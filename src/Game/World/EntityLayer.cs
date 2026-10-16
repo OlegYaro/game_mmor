@@ -13,16 +13,32 @@ namespace Game.World;
 /// interpolated over the tick duration, lifted by the height of the tile it stands on. Also draws a marker on the hero's
 /// destination tile.
 /// </summary>
+/// <remarks>
+/// Animation (ADR 0010): walking shows <c>hero_walk_{dir}</c> looping, gathering next to the node <c>hero_chop_{dir}</c> facing
+/// the node, anything else frame 0 of the walk set. The direction comes from the move between the last two sampled Core
+/// positions (the mover's current step when that is zero). The frame changes through the region of the sprite's own
+/// <see cref="AtlasTexture"/>; nothing is allocated per frame.
+/// </remarks>
 public partial class EntityLayer : Node2D
 {
-    /// <summary>Art id of the hero sprite in the objects atlas.</summary>
-    public const string HeroArtId = "hero";
+    /// <summary>Art id prefix of the walking cells (<c>hero_walk_{se|sw|ne|nw}</c>; frame 0 is the standing pose).</summary>
+    public const string WalkPrefix = "hero_walk";
+
+    /// <summary>Art id prefix of the gathering cells (<c>hero_chop_{se|sw|ne|nw}</c>).</summary>
+    public const string ChopPrefix = "hero_chop";
+
+    private readonly AtlasCell[] _walk = new AtlasCell[CellAnimation.FacingCount];
+    private readonly AtlasCell[] _chop = new AtlasCell[CellAnimation.FacingCount];
 
     private Simulation? _sim;
     private WorldArt? _art;
     private Node2D? _heroRoot;
     private Sprite2D? _sprite;
     private TargetMarker? _marker;
+    private CellPlayer? _player;
+    private Facing _facing;
+    private Core.Entities.Position _lastPosition;
+    private bool _hasLastPosition;
     private long _sampledTick = -1;
     private Vector2 _prevGround;
     private Vector2 _curGround;
@@ -38,6 +54,15 @@ public partial class EntityLayer : Node2D
 
     /// <summary>The y-sorted node of the hero (its position is the ground point under the feet), or null.</summary>
     public Node2D? HeroNode => _heroRoot;
+
+    /// <summary>The atlas cell the hero sprite plays (a walk or chop cell), or null.</summary>
+    public AtlasCell? HeroCell => _player?.Cell;
+
+    /// <summary>The frame of <see cref="HeroCell"/> shown.</summary>
+    public int HeroFrame => _player?.Frame ?? 0;
+
+    /// <summary>The direction the hero faces.</summary>
+    public Facing HeroFacing => _facing;
 
     /// <summary>True while a hero is shown.</summary>
     public bool HasHero => _heroRoot is { Visible: true };
@@ -58,18 +83,28 @@ public partial class EntityLayer : Node2D
         Unbind();
         _sim = simulation;
         _art = art;
-        if (!EntityMotion.TryMakeObjectTexture(art, HeroArtId, out AtlasTexture texture, out Vector2 offset))
+        if (!CellAnimation.TryGetFacingCells(art.Table, WalkPrefix, _walk) || !CellAnimation.TryGetFacingCells(art.Table, ChopPrefix, _chop))
+        {
+            GD.PushError($"The art table lacks the '{WalkPrefix}_*' or '{ChopPrefix}_*' cells; the hero is not drawn.");
+            return;
+        }
+
+        if (CellAnimation.LoadAtlas(art.Table, _walk[0].Atlas) is not { } atlas)
         {
             return;
         }
 
+        _facing = Facing.SE;
+        _hasLastPosition = false;
+        _player = new CellPlayer(atlas);
+        _player.Play(_walk[(int)_facing], animate: false);
         _heroRoot = new Node2D { Name = "Hero", Visible = false };
         _sprite = new Sprite2D
         {
             Name = "HeroSprite",
-            Texture = texture,
+            Texture = _player.Texture,
             Centered = false,
-            Offset = offset,
+            Offset = -new Vector2(_walk[0].Origin.X, _walk[0].Origin.Y),
         };
         _heroRoot.AddChild(_sprite);
         _marker = new TargetMarker { Name = "TargetMarker", Visible = false };
@@ -93,6 +128,7 @@ public partial class EntityLayer : Node2D
         _heroRoot = null;
         _sprite = null;
         _marker = null;
+        _player = null;
         _sim = null;
         _art = null;
         _sampledTick = -1;
@@ -139,6 +175,7 @@ public partial class EntityLayer : Node2D
 
         double tickSeconds = Math.Max(TickSeconds?.Invoke() ?? EntityMotion.FallbackTickSeconds, 0.001);
         Apply((float)Math.Clamp(_sinceTick / tickSeconds, 0.0, 1.0));
+        _player?.Advance(delta);
     }
 
     // Reads the hero's position and height at the current tick into the "current" values; false without a hero.
@@ -161,7 +198,46 @@ public partial class EntityLayer : Node2D
         _curGround = EntityMotion.GroundPoint(position);
         _curLift = EntityMotion.Lift(world, _art, position.TileX, position.TileY);
         UpdateMarker(world, hero);
+        UpdatePose(world, hero, position);
         return true;
+    }
+
+    // Picks the cell for the sampled tick: walking, gathering next to the node, or standing (frame 0 of the walk set).
+    private void UpdatePose(GameWorld world, EntityId hero, Core.Entities.Position position)
+    {
+        if (_player is null || _sprite is null)
+        {
+            return;
+        }
+
+        long dx = _hasLastPosition ? position.X - _lastPosition.X : 0;
+        long dy = _hasLastPosition ? position.Y - _lastPosition.Y : 0;
+        _lastPosition = position;
+        _hasLastPosition = true;
+        world.Heroes.TryGet(hero, out Hero state);
+        if (world.Movers.TryGet(hero, out Mover mover) && mover.NextTile >= 0)
+        {
+            if (dx == 0 && dy == 0)
+            {
+                dx = (mover.NextTile % world.Size) - (mover.CurrentTile % world.Size);
+                dy = (mover.NextTile / world.Size) - (mover.CurrentTile / world.Size);
+            }
+
+            _facing = CellAnimation.FacingOf(dx, dy, _facing);
+            _player.Play(_walk[(int)_facing], animate: true);
+        }
+        else if (state.Activity == HeroActivity.Gathering && state.TargetX >= 0)
+        {
+            _facing = CellAnimation.FacingOf(state.TargetX - position.TileX, state.TargetY - position.TileY, _facing);
+            _player.Play(_chop[(int)_facing], animate: true);
+        }
+        else
+        {
+            _player.Play(_walk[(int)_facing], animate: false);
+        }
+
+        AtlasCell cell = _player.Cell!;
+        _sprite.Offset = -new Vector2(cell.Origin.X, cell.Origin.Y);
     }
 
     private int HeightAt(GameWorld world, int x, int y) => EntityMotion.HeightAt(world, _art!, x, y);

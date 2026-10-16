@@ -163,10 +163,14 @@ public static class ResidentSmoke
                 return $"residents: resident {i} has art '{layer.ArtIdOf(entity)}', expected '{expected[i]}'";
             }
 
-            art.Table.TryGet(expected[i], out AtlasCell cell);
-            if (texture.Region != new Rect2(cell.Region.Position, cell.Region.Size))
+            // The sprite plays a walk or work cell of its set (frame 0 of the walk cell while it stands).
+            AtlasCell? cell = layer.CellOf(entity);
+            if (cell is null || !art.Table.TryGet(cell.Id, out _)
+                || !(cell.Id.StartsWith(expected[i] + ResidentLayer.WalkSuffix + "_", StringComparison.Ordinal)
+                    || cell.Id.StartsWith(expected[i] + ResidentLayer.WorkSuffix + "_", StringComparison.Ordinal))
+                || texture.Region != CellAnimation.FrameRegion(cell, layer.FrameOf(entity)))
             {
-                return $"residents: resident {i} shows the wrong region of the atlas";
+                return $"residents: resident {i} shows cell '{cell?.Id}' frame {layer.FrameOf(entity)}, region {texture.Region}";
             }
 
             Core.Entities.Position position = sim.Positions.Get(entity);

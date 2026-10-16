@@ -2,6 +2,8 @@ using Core.Content;
 using Core.Entities;
 using Core.Fog;
 using Core.Geometry;
+using Core.Heroes;
+using Core.Jobs;
 using Core.Residents;
 using Core.Sim;
 using Godot;
@@ -16,6 +18,12 @@ namespace Game.World;
 /// (<c>resident_{profession}</c> in the objects atlas; specialists share <c>resident_specialist</c>, everything else
 /// <c>resident_unemployed</c>). Residents on tiles of unknown fog are not shown, like objects there.
 /// </summary>
+/// <remarks>
+/// Animation (ADR 0010): a walking resident plays <c>{set}_walk_{dir}</c>, one working next to its target (job phase
+/// <see cref="JobPhase.Working"/>) plays <c>{set}_work_{dir}</c> facing the target, anyone else shows frame 0 of the walk cell
+/// it faces. The direction comes from the move between the last two sampled positions (the mover's current step when that is
+/// zero). Each pooled sprite has its own <see cref="AtlasTexture"/> whose region moves; nothing is allocated per frame.
+/// </remarks>
 /// <remarks>
 /// Sprites are pooled: a slot is created the first time a resident is seen, hidden and kept for the next newcomer when the
 /// resident leaves, and nothing is allocated per frame. The layer follows the one simulation it was bound to; the owner calls
@@ -32,6 +40,12 @@ public partial class ResidentLayer : Node2D
     /// <summary>Art id of residents without a profession (or one without a sprite).</summary>
     public const string UnemployedArtId = "resident_unemployed";
 
+    /// <summary>Art id suffix of the walking cells of a set (<c>{set}_walk_{se|sw|ne|nw}</c>; frame 0 is the standing pose).</summary>
+    public const string WalkSuffix = "_walk";
+
+    /// <summary>Art id suffix of the working cells of a set (<c>{set}_work_{se|sw|ne|nw}</c>).</summary>
+    public const string WorkSuffix = "_work";
+
     /// <summary>Widest clickable part of a resident sprite, in pixels.</summary>
     public const float HitWidth = 16f;
 
@@ -45,8 +59,9 @@ public partial class ResidentLayer : Node2D
     private readonly Dictionary<EntityId, Slot> _slots = [];
     private readonly Stack<Slot> _free = new();
     private readonly List<EntityId> _gone = [];
-    private readonly Dictionary<int, Frame> _frames = [];
-    private Frame? _unemployed;
+    private readonly Dictionary<int, AnimSet> _frames = [];
+    private AnimSet? _unemployed;
+    private Texture2D? _atlas;
     private Simulation? _sim;
     private WorldArt? _art;
     private long _sampledTick = -1;
@@ -114,6 +129,7 @@ public partial class ResidentLayer : Node2D
         _slots.Clear();
         _frames.Clear();
         _unemployed = null;
+        _atlas = null;
         _sim = null;
         _art = null;
         _sampledTick = -1;
@@ -160,6 +176,7 @@ public partial class ResidentLayer : Node2D
         foreach (Slot slot in _slots.Values)
         {
             Apply(slot, alpha);
+            slot.Player.Advance(delta);
         }
     }
 
@@ -170,7 +187,13 @@ public partial class ResidentLayer : Node2D
     public Node2D? NodeOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Root : null;
 
     /// <summary>The art id of the sprite a shown resident has, or null when it is not shown.</summary>
-    public string? ArtIdOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Frame.ArtId : null;
+    public string? ArtIdOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Set.ArtId : null;
+
+    /// <summary>The animated cell a shown resident plays (a walk or work cell of its set), or null when it is not shown.</summary>
+    public AtlasCell? CellOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Player.Cell : null;
+
+    /// <summary>The frame of <see cref="CellOf"/> a shown resident shows (0 when it is not shown).</summary>
+    public int FrameOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Player.Frame : 0;
 
     /// <summary>The visible selection ring under a shown resident, or null.</summary>
     public Node2D? RingOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Ring : null;
@@ -190,7 +213,7 @@ public partial class ResidentLayer : Node2D
         footY = float.MinValue;
         foreach (Slot slot in _slots.Values)
         {
-            Vector2 size = slot.Frame.Texture.Region.Size;
+            Vector2 size = slot.Player.Texture.Region.Size;
             Vector2 topLeft = slot.Root.Position + slot.Sprite.Position + slot.Sprite.Offset;
             float width = Math.Min(size.X, HitWidth);
             var hit = new Rect2(topLeft + new Vector2((size.X - width) / 2, size.Y / 3), new Vector2(width, size.Y * 2 / 3));
@@ -204,11 +227,18 @@ public partial class ResidentLayer : Node2D
         return resident != EntityId.None;
     }
 
-    // One sprite frame per art id; professions map onto them. False when the unemployed sprite (the fallback) cannot be built.
+    // One animation set per art id; professions map onto them. False when the unemployed set (the fallback) cannot be built.
     private bool BuildFrames(ContentCatalog content, WorldArt art)
     {
-        var byArt = new Dictionary<string, Frame>();
-        if (!TryFrame(art, UnemployedArtId, byArt, out Frame? fallback))
+        var byArt = new Dictionary<string, AnimSet>();
+        if (!TrySet(art, UnemployedArtId, byArt, out AnimSet? fallback))
+        {
+            GD.PushError($"The art table lacks the '{UnemployedArtId}_walk_*' or '_work_*' cells; residents are not drawn.");
+            return false;
+        }
+
+        _atlas = CellAnimation.LoadAtlas(art.Table, fallback.Walk[0].Atlas);
+        if (_atlas is null)
         {
             return false;
         }
@@ -216,32 +246,30 @@ public partial class ResidentLayer : Node2D
         _unemployed = fallback;
         foreach (ProfessionDef profession in content.Professions)
         {
-            string artId = ArtPrefix + profession.Id;
-            if (!art.Table.TryGet(artId, out _))
+            string shared = profession.Kind == "specialist" ? SpecialistArtId : UnemployedArtId;
+            if (content.TryGetId(profession.Id, out DefId id)
+                && (TrySet(art, ArtPrefix + profession.Id, byArt, out AnimSet? set) || TrySet(art, shared, byArt, out set)))
             {
-                artId = profession.Kind == "specialist" ? SpecialistArtId : UnemployedArtId;
-            }
-
-            if (content.TryGetId(profession.Id, out DefId id) && TryFrame(art, artId, byArt, out Frame? frame))
-            {
-                _frames[id.Value] = frame;
+                _frames[id.Value] = set;
             }
         }
 
         return true;
     }
 
-    private static bool TryFrame(WorldArt art, string artId, Dictionary<string, Frame> cache, out Frame frame)
+    private static bool TrySet(WorldArt art, string artId, Dictionary<string, AnimSet> cache, out AnimSet set)
     {
-        if (!cache.TryGetValue(artId, out frame!))
+        if (!cache.TryGetValue(artId, out set!))
         {
-            if (!EntityMotion.TryMakeObjectTexture(art, artId, out AtlasTexture texture, out Vector2 offset))
+            var walk = new AtlasCell[CellAnimation.FacingCount];
+            var work = new AtlasCell[CellAnimation.FacingCount];
+            if (!CellAnimation.TryGetFacingCells(art.Table, artId + WalkSuffix, walk) || !CellAnimation.TryGetFacingCells(art.Table, artId + WorkSuffix, work))
             {
                 return false;
             }
 
-            frame = new Frame(artId, texture, offset);
-            cache[artId] = frame;
+            set = new AnimSet(artId, walk, work);
+            cache[artId] = set;
         }
 
         return true;
@@ -281,8 +309,9 @@ public partial class ResidentLayer : Node2D
             slot.PrevLift = snap ? lift : slot.CurLift;
             slot.Cur = ground;
             slot.CurLift = lift;
+            slot.Set = _frames.GetValueOrDefault(residents[i].Profession.Value) ?? _unemployed!;
+            UpdatePose(world, slot, position, slot.Fresh);
             slot.Fresh = false;
-            SetFrame(slot, _frames.GetValueOrDefault(residents[i].Profession.Value) ?? _unemployed!);
         }
 
         Recycle();
@@ -314,10 +343,10 @@ public partial class ResidentLayer : Node2D
     {
         if (!_free.TryPop(out Slot? slot))
         {
-            slot = new Slot();
+            slot = new Slot { Player = new CellPlayer(_atlas!) };
             slot.Root = new Node2D { Name = "Resident", Visible = false };
             slot.Ring = new Ring { Name = "Ring", Visible = false };
-            slot.Sprite = new Sprite2D { Name = "Sprite", Centered = false };
+            slot.Sprite = new Sprite2D { Name = "Sprite", Centered = false, Texture = slot.Player.Texture };
             slot.Root.AddChild(slot.Ring);
             slot.Root.AddChild(slot.Sprite);
             AddChild(slot.Root);
@@ -329,14 +358,47 @@ public partial class ResidentLayer : Node2D
         return slot;
     }
 
-    private static void SetFrame(Slot slot, Frame frame)
+    // Picks the cell for the sampled tick: walking, working next to the job's target, or standing (frame 0 of the walk set).
+    private static void UpdatePose(GameWorld world, Slot slot, Core.Entities.Position position, bool fresh)
     {
-        if (!ReferenceEquals(slot.Frame, frame))
+        long dx = fresh ? 0 : position.X - slot.LastPosition.X;
+        long dy = fresh ? 0 : position.Y - slot.LastPosition.Y;
+        slot.LastPosition = position;
+        if (fresh)
         {
-            slot.Frame = frame;
-            slot.Sprite.Texture = frame.Texture;
-            slot.Sprite.Offset = frame.Offset;
+            slot.Facing = Facing.SE;
         }
+
+        EntityId entity = slot.Entity;
+        AnimSet set = slot.Set;
+        if (world.Movers.TryGet(entity, out Mover mover) && mover.NextTile >= 0)
+        {
+            if (dx == 0 && dy == 0)
+            {
+                dx = (mover.NextTile % world.Size) - (mover.CurrentTile % world.Size);
+                dy = (mover.NextTile / world.Size) - (mover.CurrentTile / world.Size);
+            }
+
+            slot.Facing = CellAnimation.FacingOf(dx, dy, slot.Facing);
+            slot.Player.Play(set.Walk[(int)slot.Facing], animate: true);
+        }
+        else if (world.Jobs.TryGet(entity, out ResidentJob job) && job.Phase == JobPhase.Working)
+        {
+            int target = job.TargetTile >= 0 ? job.TargetTile : job.GoalTile;
+            if (target >= 0)
+            {
+                slot.Facing = CellAnimation.FacingOf((target % world.Size) - position.TileX, (target / world.Size) - position.TileY, slot.Facing);
+            }
+
+            slot.Player.Play(set.Work[(int)slot.Facing], animate: true);
+        }
+        else
+        {
+            slot.Player.Play(set.Walk[(int)slot.Facing], animate: false);
+        }
+
+        AtlasCell cell = slot.Player.Cell!;
+        slot.Sprite.Offset = -new Vector2(cell.Origin.X, cell.Origin.Y);
     }
 
     private static void Apply(Slot slot, float alpha)
@@ -366,14 +428,18 @@ public partial class ResidentLayer : Node2D
         return ring;
     }
 
-    private sealed record Frame(string ArtId, AtlasTexture Texture, Vector2 Offset);
+    // The walk and work cells of one art set (indexed by Facing).
+    private sealed record AnimSet(string ArtId, AtlasCell[] Walk, AtlasCell[] Work);
 
     private sealed class Slot
     {
         public Node2D Root = null!;
         public Sprite2D Sprite = null!;
         public Ring Ring = null!;
-        public Frame Frame = null!;
+        public CellPlayer Player = null!;
+        public AnimSet Set = null!;
+        public Core.Entities.Position LastPosition;
+        public Facing Facing;
         public EntityId Entity;
         public Vector2 Prev;
         public Vector2 Cur;
