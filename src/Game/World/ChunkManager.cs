@@ -7,15 +7,16 @@ using Godot;
 
 namespace Game.World;
 
-/// <summary>The three layers of one 32×32 chunk (ADR 0010): flat ground, road overlays and y-sorted objects. Cells use map coordinates.</summary>
+/// <summary>The layers of one 32×32 chunk (ADR 0010): flat ground, edge and road overlays, y-sorted objects and decor. Cells use map coordinates.</summary>
 public sealed class WorldChunk
 {
-    internal WorldChunk(TileMapLayer ground, TileMapLayer edges, TileMapLayer roads, TileMapLayer objects)
+    internal WorldChunk(TileMapLayer ground, TileMapLayer edges, TileMapLayer roads, TileMapLayer objects, TileMapLayer decor)
     {
         Ground = ground;
         Edges = edges;
         Roads = roads;
         Objects = objects;
+        Decor = decor;
     }
 
     /// <summary>The chunk shown, valid while <see cref="IsActive"/>.</summary>
@@ -39,6 +40,12 @@ public sealed class WorldChunk
     /// <summary>Objects layer (y-sorted under the shared objects root).</summary>
     public TileMapLayer Objects { get; }
 
+    /// <summary>
+    /// Decor layer (y-sorted under the shared objects root, like <see cref="Objects"/>): tufts, flowers, pebbles and the like
+    /// on explored free tiles (<see cref="DecorRules"/>); rebuilt with the objects.
+    /// </summary>
+    public TileMapLayer Decor { get; }
+
     /// <summary>True while the chunk is shown; false while pooled.</summary>
     public bool IsActive { get; internal set; }
 
@@ -51,8 +58,8 @@ public sealed class WorldChunk
 
 /// <summary>
 /// Creates chunk layers around the camera and returns far ones to a pool (ADR 0010). Only reads the map and the fog:
-/// ground cells come from the terrain, objects (resources, points of interest, sites, the start marker) appear only on
-/// explored tiles and are rebuilt when the fog of their chunk changes.
+/// ground cells come from the terrain, objects (resources, points of interest, sites, the start marker) and decor appear only
+/// on explored tiles and are rebuilt when the fog or the tile changes of their chunk change.
 /// </summary>
 public sealed class ChunkManager
 {
@@ -71,6 +78,7 @@ public sealed class ChunkManager
     private readonly byte[] _fogChunk = new byte[ChunkCoord.Size * ChunkCoord.Size];
     private readonly bool[] _taken = new bool[ChunkCoord.Size * ChunkCoord.Size];
     private readonly List<(int X, int Y, WorldObject Object)> _objects = [];
+    private readonly List<(int X, int Y, WorldObject Object)> _decor = [];
 
     private WorldArt? _art;
     private GameWorld? _world;
@@ -186,6 +194,19 @@ public sealed class ChunkManager
     {
         _lastView = default;
         Update(view, int.MaxValue, ulong.MaxValue);
+    }
+
+    /// <summary>Number of decor cells a chunk must show for the current fog and tile changes (smoke test).</summary>
+    public int ExpectedDecorCount(ChunkCoord coord)
+    {
+        if (_world is null)
+        {
+            return 0;
+        }
+
+        CollectObjects(coord);
+        CollectDecor(coord);
+        return _decor.Count;
     }
 
     /// <summary>Number of object cells a chunk must show for the current fog (smoke test).</summary>
@@ -403,6 +424,7 @@ public sealed class ChunkManager
         chunk.Roads.ZIndex = ground.ZIndex;
         chunk.Roads.Visible = true;
         chunk.Objects.Visible = true;
+        chunk.Decor.Visible = true;
     }
 
     private void BuildObjects(WorldChunk chunk)
@@ -421,6 +443,55 @@ public sealed class ChunkManager
         }
 
         BuildRoads(chunk);
+        BuildDecor(chunk);
+    }
+
+    // Decor cells on explored free tiles. CollectObjects has just filled _fogChunk and _taken for this chunk.
+    private void BuildDecor(WorldChunk chunk)
+    {
+        TileMapLayer layer = chunk.Decor;
+        layer.Clear();
+        WorldArt art = _art!;
+        ReadOnlySpan<byte> heights = _world!.Map.Terrain.Heights;
+        int size = _world.Size;
+        CollectDecor(chunk.Coord);
+        foreach ((int x, int y, WorldObject obj) in _decor)
+        {
+            layer.SetCell(new Vector2I(x, y), WorldArt.ObjectSource, art.ObjectTile(obj), heights[(y * size) + x]);
+        }
+    }
+
+    // Fills _decor for the chunk whose fog and objects CollectObjects has just gathered: explored dry land without an object
+    // (node, flora, special), a building or a road.
+    private void CollectDecor(ChunkCoord coord)
+    {
+        _decor.Clear();
+        GameWorld world = _world!;
+        TerrainMap terrain = world.Map.Terrain;
+        TileChanges tiles = world.Tiles;
+        bool anyRoad = tiles.TrailTiles != 0 || tiles.RoadTiles != 0;
+        bool anyOccupied = tiles.OccupiedTiles != 0;
+        int x0 = coord.X * ChunkCoord.Size;
+        int y0 = coord.Y * ChunkCoord.Size;
+        for (int ly = 0; ly < ChunkCoord.Size; ly++)
+        {
+            for (int lx = 0; lx < ChunkCoord.Size; lx++)
+            {
+                int local = (ly * ChunkCoord.Size) + lx;
+                int x = x0 + lx;
+                int y = y0 + ly;
+                if (_fogChunk[local] == (byte)FogState.Unknown || _taken[local]
+                    || (terrain.GetFeatures(x, y) & (TileFeatures.Water | TileFeatures.River)) != 0
+                    || (anyOccupied && tiles.IsOccupied(x, y))
+                    || (anyRoad && tiles.GetRoadClass(x, y) != RoadClass.None)
+                    || DecorRules.DecorAt(terrain.GetBiome(x, y), x, y) is not { } decor)
+                {
+                    continue;
+                }
+
+                _decor.Add((x, y, decor));
+            }
+        }
     }
 
     // Trail and road overlays on explored tiles, lifted like the ground tile they lie on. CollectObjects has just filled
@@ -602,6 +673,7 @@ public sealed class ChunkManager
                 obj ??= WorldArt.ObjectOf(tiles.GetEffectiveResource(x0 + lx, y0 + ly));
                 if (obj is not null)
                 {
+                    _taken[local] = true;
                     _objects.Add((x0 + lx, y0 + ly, obj.Value));
                 }
             }
@@ -714,11 +786,21 @@ public sealed class ChunkManager
             NavigationEnabled = false,
             OcclusionEnabled = false,
         };
+        var decor = new TileMapLayer
+        {
+            Name = $"Decor{_groundRoot.GetChildCount()}",
+            TileSet = tileSet,
+            YSortEnabled = true,
+            CollisionEnabled = false,
+            NavigationEnabled = false,
+            OcclusionEnabled = false,
+        };
         _groundRoot.AddChild(ground);
         _groundRoot.AddChild(edges);
         _groundRoot.AddChild(roads);
         _objectsRoot.AddChild(objects);
-        return new WorldChunk(ground, edges, roads, objects);
+        _objectsRoot.AddChild(decor);
+        return new WorldChunk(ground, edges, roads, objects, decor);
     }
 
     private void Deactivate(WorldChunk chunk)
@@ -727,10 +809,12 @@ public sealed class ChunkManager
         chunk.Edges.Clear();
         chunk.Roads.Clear();
         chunk.Objects.Clear();
+        chunk.Decor.Clear();
         chunk.Ground.Visible = false;
         chunk.Edges.Visible = false;
         chunk.Roads.Visible = false;
         chunk.Objects.Visible = false;
+        chunk.Decor.Visible = false;
         chunk.IsActive = false;
         _pool.Add(chunk);
     }

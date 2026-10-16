@@ -49,6 +49,45 @@ public enum WorldObject : byte
 
     /// <summary>Stump of a felled tree (flora).</summary>
     Stump = 13,
+
+    /// <summary>Grass tuft decor, variant 0 (decor values are drawn on the decor layer only, see <see cref="DecorRules"/>).</summary>
+    DecorTuft0 = 14,
+
+    /// <summary>Grass tuft decor, variant 1.</summary>
+    DecorTuft1 = 15,
+
+    /// <summary>Grass tuft decor, variant 2.</summary>
+    DecorTuft2 = 16,
+
+    /// <summary>Flower decor, variant 0.</summary>
+    DecorFlower0 = 17,
+
+    /// <summary>Flower decor, variant 1.</summary>
+    DecorFlower1 = 18,
+
+    /// <summary>Flower decor, variant 2.</summary>
+    DecorFlower2 = 19,
+
+    /// <summary>Pebbles decor, variant 0.</summary>
+    DecorPebbles0 = 20,
+
+    /// <summary>Pebbles decor, variant 1.</summary>
+    DecorPebbles1 = 21,
+
+    /// <summary>Mushroom decor.</summary>
+    DecorMushroom = 22,
+
+    /// <summary>Fallen log decor.</summary>
+    DecorLog = 23,
+
+    /// <summary>Small bush decor (no resource).</summary>
+    DecorBush = 24,
+
+    /// <summary>Bare dirt patch decor, variant 0.</summary>
+    DecorDirt0 = 25,
+
+    /// <summary>Bare dirt patch decor, variant 1.</summary>
+    DecorDirt1 = 26,
 }
 
 /// <summary>
@@ -75,13 +114,23 @@ public sealed class WorldArt
     /// <summary>Number of art variants per road overlay kind.</summary>
     public const int OverlayVariants = 4;
 
+    /// <summary>
+    /// Art id of the tree cell: the swaying loop. A TileSet animation has no per-cell phase, so every tree of the map sways in
+    /// step (ADR 0010, "Анимация и декор").
+    /// </summary>
+    public const string TreeArtId = "tree_sway";
+
     private const int LandKinds = 4;
     private const int WaterKind = 4;
     private const int Heights = TerrainMap.MaxHeight + 1;
 
     private static readonly string[] _landNames = ["meadow", "forest", "mountain", "wasteland"];
     private static readonly string[] _objectIds =
-        [WorldNames.StartMarkerArtId, "poi_chest", "poi_ruins", "poi_lair", WorldNames.SettlementSiteArtId, "tree", "rock", "ore", "berry_bush", "coal", "ore_vein", "coal_vein", "sapling", "stump"];
+        [
+            WorldNames.StartMarkerArtId, "poi_chest", "poi_ruins", "poi_lair", WorldNames.SettlementSiteArtId, TreeArtId, "rock", "ore", "berry_bush", "coal", "ore_vein", "coal_vein", "sapling", "stump",
+            "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_pebbles_v0", "decor_pebbles_v1",
+            "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1",
+        ];
 
     private static WorldArt? _shared;
 
@@ -294,7 +343,8 @@ public sealed class WorldArt
         _ => null,
     };
 
-    private static uint CoordinateHash(int x, int y)
+    /// <summary>Deterministic hash of a tile coordinate (art variants, decor); no RNG state.</summary>
+    public static uint CoordinateHash(int x, int y)
     {
         uint h = unchecked(((uint)x * 0x9E3779B1u) ^ ((uint)y * 0x85EBCA77u));
         h ^= h >> 15;
