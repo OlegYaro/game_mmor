@@ -39,6 +39,18 @@ public static class TileArt
     /// <summary>Milliseconds one water frame is shown.</summary>
     public const int WaterFrameMs = 220;
 
+    /// <summary>Animation frames of a meadow surface (blades sway by one pixel).</summary>
+    public const int MeadowFrames = 3;
+
+    /// <summary>Milliseconds one meadow frame is shown.</summary>
+    public const int MeadowFrameMs = 400;
+
+    /// <summary>Animation frames of a tile kind (1 for still kinds).</summary>
+    public static int FramesOf(int kindIndex) => Kinds[kindIndex].Id switch { "water" => WaterFrames, "meadow" => MeadowFrames, _ => 1 };
+
+    /// <summary>Milliseconds per frame of a tile kind (0 for still kinds).</summary>
+    public static int FrameMsOf(int kindIndex) => Kinds[kindIndex].Id switch { "water" => WaterFrameMs, "meadow" => MeadowFrameMs, _ => 0 };
+
     /// <summary>Cell height of a tile at <paramref name="height"/>: the top diamond plus the side faces.</summary>
     public static int CellHeight(int height) => TileHeight + (HeightStep * height);
 
@@ -82,7 +94,7 @@ public static class TileArt
 
                 Rgba p = kind.Id switch
                 {
-                    "meadow" => Grass(x, y, variant, kind.Base),
+                    "meadow" => Grass(x, y, variant, kind.Base, frame),
                     "forest" => ForestFloor(x, y, variant, kind.Base),
                     "mountain" => Rock(x, y, variant, kind.Base),
                     "wasteland" => Sand(x, y, variant, kind.Base),
@@ -104,7 +116,7 @@ public static class TileArt
         TileKind kind = Kinds.First(k => k.Id == kindId);
         return kindId switch
         {
-            "meadow" => Grass(x, y, variant, kind.Base),
+            "meadow" => Grass(x, y, variant, kind.Base, 0),
             "forest" => ForestFloor(x, y, variant, kind.Base),
             "mountain" => Rock(x, y, variant, kind.Base),
             "wasteland" => Sand(x, y, variant, kind.Base),
@@ -146,19 +158,23 @@ public static class TileArt
     }
 
     // Meadow: three greens in soft patches, short lighter blades, a rare flower.
-    private static Rgba Grass(int x, int y, int variant, Rgba baseColour)
+    // The frame moves the blade layer by (0,0), (1,0), (1,1) pixels; patches and flowers stay put.
+    private static Rgba Grass(int x, int y, int variant, Rgba baseColour, int frame)
     {
         uint h = Hash(1, (uint)variant, (uint)((y * TileWidth) + x));
+        int bx = x - (frame >= 1 ? 1 : 0);
+        int by = y - (frame >= 2 ? 1 : 0);
+        uint blade = bx >= 0 && by >= 0 && bx < TileWidth && by < TileHeight ? Hash(1, (uint)variant, (uint)((by * TileWidth) + bx)) : 1;
         uint patch = Hash(2, (uint)variant, (uint)(((y / 3) * TileWidth) + (x / 4)));
         int tone = ((int)(patch % 3) - 1) * 7;
         Rgba c = baseColour.Shift(tone, tone + 2, tone / 2);
-        if (h % 9 == 0)
+        if (blade % 9 == 0)
         {
             // A blade: a lighter pixel with a darker root below it.
             return c.Shift(16, 22, 8);
         }
 
-        if (h % 9 == 1 && y + 1 < TileHeight && InDiamond(x, y + 1))
+        if (blade % 9 == 1 && y + 1 < TileHeight && InDiamond(x, y + 1))
         {
             return c.Shift(-10, -8, -6);
         }

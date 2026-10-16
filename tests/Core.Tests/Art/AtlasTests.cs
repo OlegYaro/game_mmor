@@ -14,7 +14,13 @@ public sealed class AtlasTests
     private static readonly string[] _objectIds =
         ["tree", "rock", "ore", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "coal", "ore_vein", "coal_vein", "hero",
          "resident_carrier", "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
-         "sapling", "stump"];
+         "sapling", "stump",
+         "tree_sway", "tree_shake", "tree_fall", "campfire_fire",
+         "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_pebbles_v0", "decor_pebbles_v1",
+         "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1"];
+
+    private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
+    private static readonly string[] _professions = ["carrier", "lumberjack", "stonemason", "farmer", "miner", "guard", "specialist", "unemployed"];
 
     // Every building of data/buildings has at least level 1 (BuildingSpecsMatchTheBuildingData checks the full list).
     private static readonly string[] _buildingIds = ["campfire", "house", "storage", "field", "sawmill", "stonecutter"];
@@ -65,6 +71,31 @@ public sealed class AtlasTests
             Assert.Contains(id, ids);
         }
 
+        foreach (string dir in _dirs)
+        {
+            AssertAnimated(art, $"hero_walk_{dir}", 32, 4, 140);
+            AssertAnimated(art, $"hero_chop_{dir}", 32, 2, 250);
+            foreach (string profession in _professions)
+            {
+                AssertAnimated(art, $"resident_{profession}_walk_{dir}", 32, 4, 160);
+                AssertAnimated(art, $"resident_{profession}_work_{dir}", 32, 2, 300);
+            }
+        }
+
+        AssertAnimated(art, "tree_sway", 32, 4, 450);
+        AssertAnimated(art, "tree_shake", 32, 2, 90);
+        AssertAnimated(art, "tree_fall", 64, 4, 110);
+        AssertAnimated(art, "campfire_fire", 32, 4, 120);
+        foreach (AtlasCell meadow in art.Cells.Where(c => c.Id.StartsWith("meadow_h", StringComparison.Ordinal)))
+        {
+            Assert.Equal((3, 400), (meadow.Frames, meadow.FrameMs));
+        }
+
+        foreach (AtlasCell water in art.Cells.Where(c => c.Id.StartsWith("water_h", StringComparison.Ordinal)))
+        {
+            Assert.Equal((4, 220), (water.Frames, water.FrameMs));
+        }
+
         foreach (string building in _buildingIds)
         {
             for (int stage = 0; stage < BuildingArt.Stages; stage++)
@@ -94,8 +125,12 @@ public sealed class AtlasTests
 
         foreach (AtlasCell obj in art.Cells.Where(c => c.Kind == "object"))
         {
-            Assert.Equal((32, 32, 16, 24), (obj.W, obj.H, obj.OriginX, obj.OriginY));
+            Assert.Equal((obj.Id == "tree_fall" ? 64 : 32, 32, 16, 24), (obj.W, obj.H, obj.OriginX, obj.OriginY));
+            Assert.Equal(0, obj.X % 32);
+            Assert.Equal(0, obj.Y % 32);
         }
+
+        Assert.Equal(256, art.Objects.Width);
     }
 
     [Fact]
@@ -110,7 +145,7 @@ public sealed class AtlasTests
             AtlasCell[] cells = group.ToArray();
             foreach (AtlasCell c in cells)
             {
-                Assert.True(c.X >= 0 && c.Y >= 0 && c.X + c.W <= atlas.Width && c.Y + c.H <= atlas.Height, c.Id + " leaves the atlas");
+                Assert.True(c.X >= 0 && c.Y >= 0 && c.X + (c.W * c.Frames) <= atlas.Width && c.Y + c.H <= atlas.Height, c.Id + " leaves the atlas");
                 Assert.True(c.OriginX < c.W && c.OriginY < c.H, c.Id + " origin outside the cell");
             }
 
@@ -120,7 +155,7 @@ public sealed class AtlasTests
                 {
                     AtlasCell a = cells[i];
                     AtlasCell b = cells[j];
-                    bool overlap = a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H;
+                    bool overlap = a.X < b.X + (b.W * b.Frames) && b.X < a.X + (a.W * a.Frames) && a.Y < b.Y + b.H && b.Y < a.Y + a.H;
                     Assert.False(overlap, a.Id + " overlaps " + b.Id);
                 }
             }
@@ -301,6 +336,82 @@ public sealed class AtlasTests
         string bad = """{ "tileWidth": 32, "tileHeight": 16, "heightStep": 8, "atlases": [], "cells": [] }""";
         using JsonDocument badDoc = JsonDocument.Parse(bad);
         Assert.False(schema.Evaluate(badDoc.RootElement, new EvaluationOptions { OutputFormat = OutputFormat.Flag }).IsValid);
+    }
+
+    [Fact]
+    public void AnimatedFramesDifferAndHaveContent()
+    {
+        ArtOutput art = ArtGenerator.Generate();
+        foreach (AtlasCell cell in art.Cells.Where(c => c.Frames > 1))
+        {
+            Canvas atlas = cell.Atlas == "tiles" ? art.Tiles : art.Objects;
+            byte[][] frames = Enumerable.Range(0, cell.Frames).Select(f => FramePixels(atlas, cell, f)).ToArray();
+            for (int i = 0; i < frames.Length; i++)
+            {
+                if (cell.Kind == "object")
+                {
+                    Assert.Contains(frames[i], b => b != 0);
+                }
+
+                for (int j = i + 1; j < frames.Length; j++)
+                {
+                    bool same = frames[i].AsSpan().SequenceEqual(frames[j]);
+                    // A meadow cell has 3 frames; frames of flat tiles may only coincide for tiles without any blade, which does not happen at 32x16.
+                    Assert.False(same, $"{cell.Id}: frames {i} and {j} are identical");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void WalkFacingsDifferAndDecorLiesOnTheGroundDiamond()
+    {
+        ArtOutput art = ArtGenerator.Generate();
+        AtlasCell se = art.Cells.Single(c => c.Id == "hero_walk_se");
+        AtlasCell sw = art.Cells.Single(c => c.Id == "hero_walk_sw");
+        AtlasCell ne = art.Cells.Single(c => c.Id == "hero_walk_ne");
+        Assert.False(FramePixels(art.Objects, se, 1).AsSpan().SequenceEqual(FramePixels(art.Objects, sw, 1)));
+        Assert.False(FramePixels(art.Objects, se, 1).AsSpan().SequenceEqual(FramePixels(art.Objects, ne, 1)));
+
+        foreach (AtlasCell dirt in art.Cells.Where(c => c.Id.StartsWith("decor_dirt_", StringComparison.Ordinal)))
+        {
+            for (int y = 0; y < dirt.H; y++)
+            {
+                for (int x = 0; x < dirt.W; x++)
+                {
+                    if (art.Objects.Get(dirt.X + x, dirt.Y + y).A != 0)
+                    {
+                        Assert.True(y >= 16 && TileArt.InDiamond(x, y - 16), $"{dirt.Id} paints outside the ground diamond at {x},{y}");
+                    }
+                }
+            }
+        }
+    }
+
+    private static void AssertAnimated(ArtOutput art, string id, int width, int frames, int frameMs)
+    {
+        AtlasCell cell = art.Cells.Single(c => c.Id == id);
+        Assert.Equal(("objects", "object", width, 32, 16, 24, frames, frameMs), (cell.Atlas, cell.Kind, cell.W, cell.H, cell.OriginX, cell.OriginY, cell.Frames, cell.FrameMs));
+        Assert.True(cell.X + (cell.W * cell.Frames) <= art.Objects.Width, id + " frames leave the atlas");
+    }
+
+    private static byte[] FramePixels(Canvas atlas, AtlasCell cell, int frame)
+    {
+        byte[] result = new byte[cell.W * cell.H * 4];
+        for (int y = 0; y < cell.H; y++)
+        {
+            for (int x = 0; x < cell.W; x++)
+            {
+                Rgba p = atlas.Get(cell.X + (frame * cell.W) + x, cell.Y + y);
+                int i = ((y * cell.W) + x) * 4;
+                result[i] = p.R;
+                result[i + 1] = p.G;
+                result[i + 2] = p.B;
+                result[i + 3] = p.A;
+            }
+        }
+
+        return result;
     }
 
     private static void AssertFile(string relative, byte[] expected)

@@ -203,6 +203,21 @@ public sealed class Canvas
         }
     }
 
+    /// <summary>Returns a copy mirrored horizontally (pixel x becomes Width - 1 - x).</summary>
+    public Canvas FlippedX()
+    {
+        Canvas result = new(Width, Height);
+        for (int y = 0; y < Height; y++)
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                result.Set(Width - 1 - x, y, Get(x, y));
+            }
+        }
+
+        return result;
+    }
+
     // Pulls vertices on the right/bottom bounding-box edge back by one pixel so the outline lands on covered pixels.
     private static Pt[] Inset(IReadOnlyList<Pt> poly)
     {

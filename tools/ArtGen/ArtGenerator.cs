@@ -50,7 +50,6 @@ public static class ArtGenerator
     public const string SchemaPath = "data/art/atlas.schema.json";
 
     private const int TilesAtlasWidth = 512;
-    private const int ObjectColumns = 3;
     private const int BuildingsAtlasWidth = 512;
 
     /// <summary>Builds all outputs in memory.</summary>
@@ -84,7 +83,7 @@ public static class ArtGenerator
         foreach ((string _, int kind, int h, int _) in tiles)
         {
             int ch = TileArt.CellHeight(h);
-            int frames = FramesOf(kind);
+            int frames = TileArt.FramesOf(kind);
             if (cx + (TileArt.TileWidth * frames) > TilesAtlasWidth)
             {
                 cx = 0;
@@ -104,7 +103,7 @@ public static class ArtGenerator
         for (int i = 0; i < tiles.Count; i++)
         {
             (string id, int kind, int height, int variant) = tiles[i];
-            int frames = FramesOf(kind);
+            int frames = TileArt.FramesOf(kind);
             for (int f = 0; f < frames; f++)
             {
                 Canvas cell = TileArt.Draw(kind, height, variant, f);
@@ -113,7 +112,7 @@ public static class ArtGenerator
 
             Pt origin = TileArt.Origin(height);
             cells.Add(new AtlasCell(id, "tiles", "tile", positions[i].X, positions[i].Y, TileArt.TileWidth, TileArt.CellHeight(height), origin.X, origin.Y, height, variant,
-                frames, frames > 1 ? TileArt.WaterFrameMs : 0));
+                frames, TileArt.FrameMsOf(kind)));
         }
 
         int overlayX = 0;
@@ -149,21 +148,37 @@ public static class ArtGenerator
             }
         }
 
-        int rows = (ObjectArt.Ids.Count + ObjectColumns - 1) / ObjectColumns;
-        Canvas objectAtlas = new(ObjectColumns * ObjectArt.CellSize, rows * ObjectArt.CellSize);
-        for (int i = 0; i < ObjectArt.Ids.Count; i++)
+        // Objects: 8 columns of 32 px; a cell takes ceil(Frames x Width / 32) slots in one row, so frames never wrap.
+        List<(ObjectArt.Spec Spec, int X, int Y)> objectPlaced = [];
+        int slot = 0;
+        int objectRow = 0;
+        foreach (ObjectArt.Spec spec in ObjectArt.Specs)
         {
-            int x = (i % ObjectColumns) * ObjectArt.CellSize;
-            int y = (i / ObjectColumns) * ObjectArt.CellSize;
-            objectAtlas.Blit(ObjectArt.Draw(ObjectArt.Ids[i]), 0, 0, ObjectArt.CellSize, ObjectArt.CellSize, x, y);
-            cells.Add(new AtlasCell(ObjectArt.Ids[i], "objects", "object", x, y, ObjectArt.CellSize, ObjectArt.CellSize, ObjectArt.Origin.X, ObjectArt.Origin.Y, 0, 0));
+            int slots = ((spec.Width * spec.Frames) + ObjectArt.CellSize - 1) / ObjectArt.CellSize;
+            if (slot + slots > ObjectArt.Columns)
+            {
+                slot = 0;
+                objectRow++;
+            }
+
+            objectPlaced.Add((spec, slot * ObjectArt.CellSize, objectRow * ObjectArt.CellSize));
+            slot += slots;
+        }
+
+        Canvas objectAtlas = new(ObjectArt.Columns * ObjectArt.CellSize, (objectRow + 1) * ObjectArt.CellSize);
+        foreach ((ObjectArt.Spec spec, int x, int y) in objectPlaced)
+        {
+            for (int f = 0; f < spec.Frames; f++)
+            {
+                objectAtlas.Blit(spec.Frame(f), 0, 0, spec.Width, ObjectArt.CellSize, x + (f * spec.Width), y);
+            }
+
+            cells.Add(new AtlasCell(spec.Id, "objects", "object", x, y, spec.Width, ObjectArt.CellSize, ObjectArt.Origin.X, ObjectArt.Origin.Y, 0, 0, spec.Frames, spec.Frames > 1 ? spec.FrameMs : 0));
         }
 
         Canvas buildingAtlas = PackBuildings(cells);
         return new ArtOutput(tileAtlas, objectAtlas, buildingAtlas, cells, PngWriter.Encode(tileAtlas), PngWriter.Encode(objectAtlas), PngWriter.Encode(buildingAtlas), BuildJson(tileAtlas, objectAtlas, buildingAtlas, cells), Schema);
     }
-
-    private static int FramesOf(int kind) => TileArt.Kinds[kind].Id == "water" ? TileArt.WaterFrames : 1;
 
     // Frames of variable size, shelf-packed left to right in building, level, stage order.
     private static Canvas PackBuildings(List<AtlasCell> cells)

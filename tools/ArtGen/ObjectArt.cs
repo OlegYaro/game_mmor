@@ -9,17 +9,119 @@ public static class ObjectArt
     /// <summary>Texture origin: the pixel that sits on the map cell's diamond centre.</summary>
     public static readonly Pt Origin = new(16, 24);
 
-    /// <summary>Object ids in atlas order.</summary>
-    public static readonly IReadOnlyList<string> Ids =
+    /// <summary>Slots (columns of CellSize) per atlas row; an animated cell reserves Frames x Width / CellSize of them.</summary>
+    public const int Columns = 8;
+
+    /// <summary>One atlas entry: a still cell (Frames 1) or an animation whose frames follow the cell to the right, each Width wide.</summary>
+    /// <param name="Id">Art id.</param>
+    /// <param name="Width">Width of one frame (32, or 64 for the falling tree).</param>
+    /// <param name="Frames">Frame count.</param>
+    /// <param name="FrameMs">Milliseconds per frame (0 for a still cell).</param>
+    /// <param name="Frame">Draws one frame as a Width x CellSize canvas.</param>
+    public sealed record Spec(string Id, int Width, int Frames, int FrameMs, Func<int, Canvas> Frame);
+
+    private static readonly string[] StillIds =
         ["tree", "rock", "ore", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "coal", "ore_vein", "coal_vein", "hero",
          "resident_carrier", "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
          "sapling", "stump"];
 
+    /// <summary>Hero walk frame time.</summary>
+    public const int HeroWalkMs = 140;
+
+    /// <summary>Hero chop frame time.</summary>
+    public const int HeroChopMs = 250;
+
+    /// <summary>Resident walk frame time.</summary>
+    public const int ResidentWalkMs = 160;
+
+    /// <summary>Resident work frame time.</summary>
+    public const int ResidentWorkMs = 300;
+
+    /// <summary>All entries in atlas order: the original still objects first, then the animations and the decor.</summary>
+    public static readonly IReadOnlyList<Spec> Specs = BuildSpecs();
+
+    /// <summary>Object ids in atlas order.</summary>
+    public static IReadOnlyList<string> Ids { get; } = Specs.Select(s => s.Id).ToArray();
+
     private static readonly Rgba Black = new(20, 20, 24);
     private static readonly Rgba White = new(250, 250, 250);
 
-    /// <summary>Draws the object with the given id.</summary>
-    public static Canvas Draw(string id)
+    /// <summary>Draws frame 0 of the object with the given id.</summary>
+    public static Canvas Draw(string id) => Draw(id, 0);
+
+    /// <summary>Draws one frame of the object with the given id.</summary>
+    public static Canvas Draw(string id, int frame)
+    {
+        Spec spec = Specs.FirstOrDefault(x => x.Id == id) ?? throw new ArgumentException("Unknown object id " + id, nameof(id));
+        return spec.Frame(frame);
+    }
+
+    private static IReadOnlyList<Spec> BuildSpecs()
+    {
+        List<Spec> specs = [];
+        foreach (string id in StillIds)
+        {
+            specs.Add(new Spec(id, CellSize, 1, 0, _ => DrawStill(id)));
+        }
+
+        foreach (string dir in DollArt.Directions)
+        {
+            specs.Add(new Spec($"hero_walk_{dir}", CellSize, DollArt.WalkFrames, HeroWalkMs, f => DollArt.Draw(DollArt.Hero, dir, false, f)));
+        }
+
+        foreach (string dir in DollArt.Directions)
+        {
+            specs.Add(new Spec($"hero_chop_{dir}", CellSize, DollArt.WorkFrames, HeroChopMs, f => DollArt.Draw(DollArt.Hero, dir, true, f)));
+        }
+
+        foreach ((string profession, DollStyle style) in DollArt.Residents)
+        {
+            foreach (string dir in DollArt.Directions)
+            {
+                specs.Add(new Spec($"resident_{profession}_walk_{dir}", CellSize, DollArt.WalkFrames, ResidentWalkMs, f => DollArt.Draw(style, dir, false, f)));
+            }
+
+            foreach (string dir in DollArt.Directions)
+            {
+                specs.Add(new Spec($"resident_{profession}_work_{dir}", CellSize, DollArt.WorkFrames, ResidentWorkMs, f => DollArt.Draw(style, dir, true, f)));
+            }
+        }
+
+        specs.Add(new Spec("tree_sway", CellSize, DecorArt.SwayFrames, 450, DecorArt.Sway));
+        specs.Add(new Spec("tree_shake", CellSize, DecorArt.ShakeFrames, 90, DecorArt.Shake));
+        specs.Add(new Spec("tree_fall", DecorArt.FallWidth, DecorArt.FallFrames, 110, DecorArt.Fall));
+        specs.Add(new Spec("campfire_fire", CellSize, DecorArt.FireFrames, 120, DecorArt.Fire));
+        for (int v = 0; v < DecorArt.TuftVariants; v++)
+        {
+            int variant = v;
+            specs.Add(new Spec($"decor_tuft_v{v}", CellSize, 1, 0, _ => DecorArt.Tuft(variant)));
+        }
+
+        for (int v = 0; v < DecorArt.FlowerVariants; v++)
+        {
+            int variant = v;
+            specs.Add(new Spec($"decor_flower_v{v}", CellSize, 1, 0, _ => DecorArt.Flower(variant)));
+        }
+
+        for (int v = 0; v < DecorArt.PebbleVariants; v++)
+        {
+            int variant = v;
+            specs.Add(new Spec($"decor_pebbles_v{v}", CellSize, 1, 0, _ => DecorArt.Pebbles(variant)));
+        }
+
+        specs.Add(new Spec("decor_mushroom", CellSize, 1, 0, _ => DecorArt.Mushroom()));
+        specs.Add(new Spec("decor_log", CellSize, 1, 0, _ => DecorArt.Log()));
+        specs.Add(new Spec("decor_bush", CellSize, 1, 0, _ => DecorArt.Bush()));
+        for (int v = 0; v < DecorArt.DirtVariants; v++)
+        {
+            int variant = v;
+            specs.Add(new Spec($"decor_dirt_v{v}", CellSize, 1, 0, _ => DecorArt.Dirt(variant)));
+        }
+
+        return specs;
+    }
+
+    private static Canvas DrawStill(string id)
     {
         Canvas c = new(CellSize, CellSize);
         switch (id)

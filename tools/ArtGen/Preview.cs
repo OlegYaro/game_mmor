@@ -5,6 +5,7 @@ public static class Preview
 {
     private const int N = 24;
     private const int Scale = 3;
+    private static readonly (int X, int Y) CampfireAt = (15, 3);
 
     /// <summary>Renders the sample scene at 1:1 pixel scale.</summary>
     public static Canvas Render(ArtOutput art)
@@ -30,7 +31,6 @@ public static class Preview
         int originX = (N * tw / 2) + (margin / 2) - (tw / 2);
         int originY = 40;
 
-        Canvas hero = Hero();
         List<string> log = [];
         string[,] kinds = new string[N, N];
         for (int x = 0; x < N; x++)
@@ -67,6 +67,21 @@ public static class Preview
 
                 string? obj = Pick(x, y, kind, height, h);
                 int lift = TileArt.HeightStep * height;
+                string? decor = obj is null ? Decor(x, y, kind, height, h) : null;
+                if (decor is not null)
+                {
+                    AtlasCell d = byId[decor];
+                    map.Blit(art.Objects, d.X, d.Y, d.W, d.H, cx - d.OriginX, cy - d.OriginY - lift);
+                }
+
+                if ((x, y) == CampfireAt)
+                {
+                    AtlasCell fire = byId["campfire_l1_s3"];
+                    map.Blit(art.Buildings, fire.X, fire.Y, fire.W, fire.H, cx - fire.OriginX, cy + (th / 2) - fire.OriginY);
+                    AtlasCell flame = byId["campfire_fire"];
+                    map.Blit(art.Objects, flame.X + flame.W, flame.Y, flame.W, flame.H, cx - flame.OriginX, cy - flame.OriginY);
+                }
+
                 if (obj is not null)
                 {
                     AtlasCell o = byId[obj];
@@ -75,7 +90,8 @@ public static class Preview
 
                 if ((x, y) is (6, 5) or (17, 8) or (12, 12))
                 {
-                    map.Blit(hero, 0, 0, hero.Width, hero.Height, cx - 8, cy - 23 - lift);
+                    AtlasCell hero = byId["hero_walk_se"];
+                    map.Blit(art.Objects, hero.X + hero.W, hero.Y, hero.W, hero.H, cx - hero.OriginX, cy - hero.OriginY - lift);
                 }
             }
         }
@@ -210,7 +226,7 @@ public static class Preview
         }
 
         // Keep the surroundings of the fixed objects free so their icons and labels can be judged.
-        (int, int)[] anchors = [(5, 5), (16, 16), (20, 6), (2, 14), (9, 20)];
+        (int, int)[] anchors = [(5, 5), (16, 16), (20, 6), (2, 14), (9, 20), (15, 3)];
         if (anchors.Any(a => Math.Abs(a.Item1 - x) <= 2 && Math.Abs(a.Item2 - y) <= 2))
         {
             return null;
@@ -230,17 +246,33 @@ public static class Preview
         };
     }
 
-    // A 16x24 stand-in hero (about 2x2 small tiles of footprint); origin at the feet (8, 23).
-    private static Canvas Hero()
+    // Scattered decor on open ground, chosen by the tile hash; never next to the fixed objects or the campfire.
+    private static string? Decor(int x, int y, string kind, int height, uint h)
     {
-        Canvas c = new(16, 24);
-        Rgba skin = Rgba.Hex(0xF1C27D);
-        Rgba cloth = Rgba.Hex(0x3A6EEA);
-        Rgba legs = Rgba.Hex(0x39476B);
-        c.FillAndOutline([new Pt(5, 1), new Pt(11, 1), new Pt(11, 8), new Pt(5, 8)], skin, skin.Scale(45));
-        c.FillAndOutline([new Pt(3, 8), new Pt(13, 8), new Pt(13, 17), new Pt(3, 17)], cloth, cloth.Scale(45));
-        c.FillAndOutline([new Pt(4, 17), new Pt(8, 17), new Pt(8, 24), new Pt(4, 24)], legs, legs.Scale(45));
-        c.FillAndOutline([new Pt(8, 17), new Pt(12, 17), new Pt(12, 24), new Pt(8, 24)], legs, legs.Scale(45));
-        return c;
+        (int, int)[] anchors = [(5, 5), (16, 16), (20, 6), (2, 14), (9, 20), (15, 3)];
+        if (kind is "water" or "river" || height >= 3 || anchors.Any(a => Math.Abs(a.Item1 - x) <= 1 && Math.Abs(a.Item2 - y) <= 1))
+        {
+            return null;
+        }
+
+        uint r = TileArt.Hash(h, (uint)x, 911) % 40;
+        return kind switch
+        {
+            "meadow" => r switch
+            {
+                < 6 => $"decor_tuft_v{r % 3}",
+                < 10 => $"decor_flower_v{r % 3}",
+                11 => "decor_mushroom",
+                12 => "decor_log",
+                13 => "decor_bush",
+                14 or 15 => $"decor_pebbles_v{r % 2}",
+                16 => $"decor_dirt_v{r % 2}",
+                _ => null,
+            },
+            "forest" => r switch { < 4 => $"decor_tuft_v{r % 3}", 4 or 5 => "decor_mushroom", 6 => "decor_log", 7 => "decor_bush", _ => null },
+            "wasteland" => r switch { < 5 => $"decor_pebbles_v{r % 2}", 5 or 6 => $"decor_dirt_v{r % 2}", _ => null },
+            "mountain" => r < 4 ? $"decor_pebbles_v{r % 2}" : null,
+            _ => null,
+        };
     }
 }
