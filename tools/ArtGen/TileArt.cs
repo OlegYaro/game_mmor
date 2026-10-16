@@ -1,6 +1,10 @@
 namespace ArtGen;
 
-/// <summary>Isometric diamond tile drawing (32x16 top face, side faces for raised tiles).</summary>
+/// <summary>
+/// Isometric diamond tile drawing (32x16 top face, side faces for raised tiles). Top faces are textured per kind
+/// (grass blades, leaf litter, rock grain, sand) with no outline, so adjacent tiles of one kind read as one surface;
+/// kind-to-kind borders are softened by <see cref="EdgeArt"/> overlays. Water is animated (<see cref="WaterFrames"/>).
+/// </summary>
 public static class TileArt
 {
     /// <summary>Tile width in pixels.</summary>
@@ -18,16 +22,22 @@ public static class TileArt
     /// <summary>The tile kinds in atlas order: id, base colour, whether raised variants exist.</summary>
     public static readonly IReadOnlyList<TileKind> Kinds =
     [
-        new("meadow", Rgba.Hex(0x7FB069), true, null),
-        new("forest", Rgba.Hex(0x3E7B4F), true, null),
-        new("mountain", Rgba.Hex(0x8A8D91), true, null),
-        new("wasteland", Rgba.Hex(0xC2A878), true, null),
-        new("water", Rgba.Hex(0x3A6EA5), false, null),
-        new("river", Rgba.Hex(0x5B8FD0), true, Rgba.Hex(0x7A5C3E)),
+        new("meadow", Rgba.Hex(0x6FAE4E), true, null),
+        new("forest", Rgba.Hex(0x3F7F45), true, null),
+        new("mountain", Rgba.Hex(0x8C8C8A), true, null),
+        new("wasteland", Rgba.Hex(0xC4A672), true, null),
+        new("water", Rgba.Hex(0x2F6FB5), false, null),
+        new("river", Rgba.Hex(0x4A88CC), true, Rgba.Hex(0x7A5C3E)),
     ];
 
     /// <summary>Variants per tile kind and height.</summary>
-    public const int Variants = 3;
+    public const int Variants = 6;
+
+    /// <summary>Animation frames of a water surface (frame 0 is the table cell; frames 1.. follow it to the right).</summary>
+    public const int WaterFrames = 4;
+
+    /// <summary>Milliseconds one water frame is shown.</summary>
+    public const int WaterFrameMs = 220;
 
     /// <summary>Cell height of a tile at <paramref name="height"/>: the top diamond plus the side faces.</summary>
     public static int CellHeight(int height) => TileHeight + (HeightStep * height);
@@ -41,79 +51,204 @@ public static class TileArt
         return (uint)((z ^ (z >> 31)) >> 16);
     }
 
-    /// <summary>Draws one tile into a new canvas of TileWidth x CellHeight(height).</summary>
-    public static Canvas Draw(int kindIndex, int height, int variant)
+    /// <summary>True when pixel (x, y) of a 32x16 cell lies inside the top-face diamond.</summary>
+    public static bool InDiamond(int x, int y) => Math.Abs((2 * x) + 1 - TileWidth) + (2 * Math.Abs((2 * y) + 1 - TileHeight)) < TileWidth;
+
+    /// <summary>Draws one tile (frame 0 of an animated kind) into a new canvas of TileWidth x CellHeight(height).</summary>
+    public static Canvas Draw(int kindIndex, int height, int variant) => Draw(kindIndex, height, variant, 0);
+
+    /// <summary>Draws one tile frame; <paramref name="frame"/> matters for water only.</summary>
+    public static Canvas Draw(int kindIndex, int height, int variant, int frame)
     {
         TileKind kind = Kinds[kindIndex];
         Canvas cell = new(TileWidth, CellHeight(height));
-        Rgba top = kind.Base;
-        if (variant > 0)
-        {
-            uint h = Hash((uint)kindIndex, (uint)height, (uint)variant);
-            top = top.Shift((int)(h % 13) - 6, (int)((h >> 4) % 13) - 6, (int)((h >> 8) % 13) - 6);
-        }
-
-        Rgba outline = top.Scale(55);
         int raise = HeightStep * height;
         int hw = TileWidth / 2;
         int hh = TileHeight / 2;
 
         if (height > 0)
         {
-            // Raised river blocks keep the riverbed colour on top and use the bank colour on the sides.
-            Rgba sideBase = kind.Side ?? top;
-            Rgba left = sideBase.Scale(75);
-            Rgba right = sideBase.Scale(55);
-            Rgba edge = sideBase.Scale(38);
-            cell.FillPolygon([new Pt(0, hh), new Pt(hw, TileHeight), new Pt(hw, TileHeight + raise), new Pt(0, hh + raise)], left);
-            cell.FillPolygon([new Pt(TileWidth, hh), new Pt(hw, TileHeight), new Pt(hw, TileHeight + raise), new Pt(TileWidth, hh + raise)], right);
-            cell.Line(0, hh - 1, 0, hh - 1 + raise, edge);
-            cell.Line(TileWidth - 1, hh - 1, TileWidth - 1, hh - 1 + raise, edge);
-            cell.Line(0, hh - 1 + raise, hw - 1, TileHeight - 2 + raise, edge);
-            cell.Line(hw, TileHeight - 2 + raise, TileWidth - 1, hh - 1 + raise, edge);
-            // Seam between the two side faces.
-            cell.Line(hw - 1, TileHeight - 1, hw - 1, TileHeight - 2 + raise, edge);
+            DrawSides(cell, kindIndex, kind, variant, raise, hw, hh);
         }
 
-        cell.FillPolygon([new Pt(0, hh), new Pt(hw, 0), new Pt(TileWidth, hh), new Pt(hw, TileHeight)], top);
-        AddSpecks(cell, kindIndex, height, variant, top, kind.Id is "water" or "river");
+        for (int y = 0; y < TileHeight; y++)
+        {
+            for (int x = 0; x < TileWidth; x++)
+            {
+                if (!InDiamond(x, y))
+                {
+                    continue;
+                }
 
-        // 1px outline of the top face (the apex pixels are two wide so it is mirror symmetric).
-        cell.Line(0, hh - 1, hw - 1, 0, outline);
-        cell.Line(hw, 0, TileWidth - 1, hh - 1, outline);
-        cell.Line(TileWidth - 1, hh, hw, TileHeight - 1, outline);
-        cell.Line(hw - 1, TileHeight - 1, 0, hh, outline);
+                Rgba p = kind.Id switch
+                {
+                    "meadow" => Grass(x, y, variant, kind.Base),
+                    "forest" => ForestFloor(x, y, variant, kind.Base),
+                    "mountain" => Rock(x, y, variant, kind.Base),
+                    "wasteland" => Sand(x, y, variant, kind.Base),
+                    _ => Water(x, y, variant, frame, kind.Base),
+                };
+                cell.Set(x, y, p);
+            }
+        }
+
         return cell;
     }
 
     /// <summary>Texture origin of a tile cell: the pixel that lands on the map cell's ground diamond centre.</summary>
     public static Pt Origin(int height) => new(TileWidth / 2, (TileHeight / 2) + (HeightStep * height));
 
-    private static void AddSpecks(Canvas cell, int kindIndex, int height, int variant, Rgba top, bool wet)
+    /// <summary>Top-face colour of a kind at a pixel, used by <see cref="EdgeArt"/> to continue the texture across a border.</summary>
+    public static Rgba Surface(string kindId, int x, int y, int variant)
     {
-        for (uint i = 0; i < 4; i++)
+        TileKind kind = Kinds.First(k => k.Id == kindId);
+        return kindId switch
         {
-            uint h = Hash((uint)kindIndex, ((uint)height << 8) | (uint)variant, i + 100);
-            int x = 6 + (int)(h % 20);
-            int y = 3 + (int)((h >> 8) % 10);
-            // Keep the speck (and its right neighbours) well inside the diamond.
-            if (Math.Abs((2 * x) - (TileWidth - 1)) + (2 * Math.Abs((2 * y) - (TileHeight - 1))) > 22)
-            {
-                continue;
-            }
+            "meadow" => Grass(x, y, variant, kind.Base),
+            "forest" => ForestFloor(x, y, variant, kind.Base),
+            "mountain" => Rock(x, y, variant, kind.Base),
+            "wasteland" => Sand(x, y, variant, kind.Base),
+            _ => Water(x, y, variant, 0, kind.Base),
+        };
+    }
 
-            bool light = (h & 0x10000) != 0;
-            Rgba c = top.Shift(light ? 12 : -12);
-            cell.Set(x, y, c);
-            if (wet)
+    // Side faces of a raised block: two shaded planes with a soft 1 px rim; a few horizontal strata lines keep them from looking flat.
+    private static void DrawSides(Canvas cell, int kindIndex, TileKind kind, int variant, int raise, int hw, int hh)
+    {
+        Rgba sideBase = kind.Side ?? kind.Base;
+        Rgba left = sideBase.Scale(72);
+        Rgba right = sideBase.Scale(54);
+        Rgba edge = sideBase.Scale(40);
+        cell.FillPolygon([new Pt(0, hh), new Pt(hw, TileHeight), new Pt(hw, TileHeight + raise), new Pt(0, hh + raise)], left);
+        cell.FillPolygon([new Pt(TileWidth, hh), new Pt(hw, TileHeight), new Pt(hw, TileHeight + raise), new Pt(TileWidth, hh + raise)], right);
+        for (int y = hh; y < TileHeight + raise; y++)
+        {
+            for (int x = 0; x < TileWidth; x++)
             {
-                cell.Set(x + 1, y, c);
-            }
-            else if ((h & 0x20000) != 0)
-            {
-                cell.Set(x + 1, y, c);
+                Rgba p = cell.Get(x, y);
+                if (p.A == 0)
+                {
+                    continue;
+                }
+
+                uint h = Hash((uint)kindIndex + 40, (uint)variant, (uint)((y * TileWidth) + x));
+                int band = (y + (x / 7)) % 5 == 0 ? -8 : 0;
+                int grain = (int)(h % 7) - 3;
+                cell.Set(x, y, p.Shift(band + grain));
             }
         }
+
+        cell.Line(0, hh - 1, 0, hh - 1 + raise, edge);
+        cell.Line(TileWidth - 1, hh - 1, TileWidth - 1, hh - 1 + raise, edge);
+        cell.Line(0, hh - 1 + raise, hw - 1, TileHeight - 2 + raise, edge);
+        cell.Line(hw, TileHeight - 2 + raise, TileWidth - 1, hh - 1 + raise, edge);
+        cell.Line(hw - 1, TileHeight - 1, hw - 1, TileHeight - 2 + raise, edge);
+    }
+
+    // Meadow: three greens in soft patches, short lighter blades, a rare flower.
+    private static Rgba Grass(int x, int y, int variant, Rgba baseColour)
+    {
+        uint h = Hash(1, (uint)variant, (uint)((y * TileWidth) + x));
+        uint patch = Hash(2, (uint)variant, (uint)(((y / 3) * TileWidth) + (x / 4)));
+        int tone = ((int)(patch % 3) - 1) * 7;
+        Rgba c = baseColour.Shift(tone, tone + 2, tone / 2);
+        if (h % 9 == 0)
+        {
+            // A blade: a lighter pixel with a darker root below it.
+            return c.Shift(16, 22, 8);
+        }
+
+        if (h % 9 == 1 && y + 1 < TileHeight && InDiamond(x, y + 1))
+        {
+            return c.Shift(-10, -8, -6);
+        }
+
+        if (h % 97 == 5)
+        {
+            return (h & 0x100) != 0 ? Rgba.Hex(0xF2E27A) : Rgba.Hex(0xF4F1E8);
+        }
+
+        return c.Shift((int)((h >> 8) % 5) - 2);
+    }
+
+    // Forest floor: darker green with leaf litter and moss patches.
+    private static Rgba ForestFloor(int x, int y, int variant, Rgba baseColour)
+    {
+        uint h = Hash(3, (uint)variant, (uint)((y * TileWidth) + x));
+        uint patch = Hash(4, (uint)variant, (uint)(((y / 2) * TileWidth) + (x / 3)));
+        int tone = ((int)(patch % 3) - 1) * 6;
+        Rgba c = baseColour.Shift(tone - 2, tone, tone - 4);
+        return (h % 13) switch
+        {
+            0 => Rgba.Hex(0x6B5A3A).Shift((int)(h >> 8) % 11 - 5),
+            1 => c.Shift(10, 16, 4),
+            2 => c.Shift(-12, -10, -8),
+            _ => c.Shift((int)((h >> 8) % 5) - 2),
+        };
+    }
+
+    // Mountain: grey rock grain with cracks and a few pale and dark chips.
+    private static Rgba Rock(int x, int y, int variant, Rgba baseColour)
+    {
+        uint h = Hash(5, (uint)variant, (uint)((y * TileWidth) + x));
+        uint crack = Hash(6, (uint)variant, (uint)((((y + x / 5) / 4) * TileWidth) + ((x - y / 2) / 6)));
+        Rgba c = baseColour.Shift((int)((h >> 8) % 9) - 4);
+        if (crack % 5 == 0 && (x + y) % 7 == 0)
+        {
+            return c.Shift(-26);
+        }
+
+        return (h % 17) switch
+        {
+            0 => c.Shift(18),
+            1 => c.Shift(-16),
+            _ => c,
+        };
+    }
+
+    // Wasteland: sand with faint ripples and pebbles.
+    private static Rgba Sand(int x, int y, int variant, Rgba baseColour)
+    {
+        uint h = Hash(7, (uint)variant, (uint)((y * TileWidth) + x));
+        int ripple = ((x + (2 * y) + (variant * 3)) % 9) < 2 ? -7 : 0;
+        Rgba c = baseColour.Shift(ripple + (int)((h >> 8) % 5) - 2);
+        return (h % 23) switch
+        {
+            0 => c.Shift(-20, -18, -14),
+            1 => c.Shift(14, 12, 6),
+            _ => c,
+        };
+    }
+
+    // Water: depth-shaded blue with drifting lighter wave crests; the frame moves the crests across the face.
+    private static Rgba Water(int x, int y, int variant, int frame, Rgba baseColour)
+    {
+        uint h = Hash(8, (uint)variant, (uint)((y * TileWidth) + x));
+        int depth = (int)((h >> 8) % 5) - 2;
+        Rgba c = baseColour.Shift(depth - 2, depth, depth + 4);
+        // Diagonal crests travelling down-right, two per tile, shifted by the frame so adjacent tiles keep in phase.
+        int phase = (x - (2 * y) + (frame * 2) + (variant * 5)) % 14;
+        if (phase < 0)
+        {
+            phase += 14;
+        }
+
+        if (phase == 0 && h % 3 != 0)
+        {
+            return c.Shift(26, 30, 34);
+        }
+
+        if (phase == 1 && h % 4 == 0)
+        {
+            return c.Shift(14, 18, 20);
+        }
+
+        if (phase == 7 && h % 5 == 0)
+        {
+            return c.Shift(-10, -10, -6);
+        }
+
+        return c;
     }
 }
 

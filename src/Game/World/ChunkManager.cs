@@ -10,9 +10,10 @@ namespace Game.World;
 /// <summary>The three layers of one 32×32 chunk (ADR 0010): flat ground, road overlays and y-sorted objects. Cells use map coordinates.</summary>
 public sealed class WorldChunk
 {
-    internal WorldChunk(TileMapLayer ground, TileMapLayer roads, TileMapLayer objects)
+    internal WorldChunk(TileMapLayer ground, TileMapLayer edges, TileMapLayer roads, TileMapLayer objects)
     {
         Ground = ground;
+        Edges = edges;
         Roads = roads;
         Objects = objects;
     }
@@ -22,6 +23,12 @@ public sealed class WorldChunk
 
     /// <summary>Ground layer (no y-sort, one rendering quadrant per chunk).</summary>
     public TileMapLayer Ground { get; }
+
+    /// <summary>
+    /// Edge overlay layer: a stronger neighbouring ground kind spills over the shared edge of a tile (shore bands, soft
+    /// biome borders); no y-sort, same z as the ground, drawn right after it. Built from the terrain alone.
+    /// </summary>
+    public TileMapLayer Edges { get; }
 
     /// <summary>
     /// Road overlay layer: trail and road diamonds over the ground of explored tiles (no y-sort, same z as the ground, drawn
@@ -389,6 +396,9 @@ public sealed class ChunkManager
         // Back-to-front chunk order for overlapping raised blocks: deeper (larger cx + cy) chunks draw later.
         ground.ZIndex = GroundZBase + coord.X + coord.Y;
         ground.Visible = true;
+        BuildEdges(chunk);
+        chunk.Edges.ZIndex = ground.ZIndex;
+        chunk.Edges.Visible = true;
         BuildObjects(chunk);
         chunk.Roads.ZIndex = ground.ZIndex;
         chunk.Roads.Visible = true;
@@ -415,6 +425,80 @@ public sealed class ChunkManager
 
     // Trail and road overlays on explored tiles, lifted like the ground tile they lie on. CollectObjects has just filled
     // _fogChunk for this chunk.
+    // One overlay per tile: the strongest edge neighbour (same visual height, higher rank) spills over every edge it or an
+    // equally strong neighbour shares with the tile. Neighbours across the chunk border are read from the map.
+    private void BuildEdges(WorldChunk chunk)
+    {
+        TileMapLayer layer = chunk.Edges;
+        layer.Clear();
+        WorldArt art = _art!;
+        TerrainMap terrain = _world!.Map.Terrain;
+        int size = _world.Size;
+        int x0 = chunk.Coord.X * ChunkCoord.Size;
+        int y0 = chunk.Coord.Y * ChunkCoord.Size;
+        ReadOnlySpan<(int Dx, int Dy)> edges = [(-1, 0), (0, -1), (1, 0), (0, 1)];
+        for (int y = y0; y < y0 + ChunkCoord.Size; y++)
+        {
+            for (int x = x0; x < x0 + ChunkCoord.Size; x++)
+            {
+                Biome biome = terrain.GetBiome(x, y);
+                TileFeatures features = terrain.GetFeatures(x, y);
+                int height = art.VisualHeight(biome, features, terrain.GetHeight(x, y));
+                int ownRank = WorldArt.EdgeRankOf(biome, features);
+                int bestRank = ownRank;
+                int bestKind = -1;
+                for (int e = 0; e < 4; e++)
+                {
+                    int nx = x + edges[e].Dx;
+                    int ny = y + edges[e].Dy;
+                    if ((uint)nx >= (uint)size || (uint)ny >= (uint)size)
+                    {
+                        continue;
+                    }
+
+                    Biome nb = terrain.GetBiome(nx, ny);
+                    TileFeatures nf = terrain.GetFeatures(nx, ny);
+                    if (art.VisualHeight(nb, nf, terrain.GetHeight(nx, ny)) != height)
+                    {
+                        continue;
+                    }
+
+                    int rank = WorldArt.EdgeRankOf(nb, nf);
+                    if (rank > bestRank)
+                    {
+                        bestRank = rank;
+                        bestKind = WorldArt.EdgeKindOf(nb, nf);
+                    }
+                }
+
+                if (bestKind < 0)
+                {
+                    continue;
+                }
+
+                int mask = 0;
+                for (int e = 0; e < 4; e++)
+                {
+                    int nx = x + edges[e].Dx;
+                    int ny = y + edges[e].Dy;
+                    if ((uint)nx >= (uint)size || (uint)ny >= (uint)size)
+                    {
+                        continue;
+                    }
+
+                    Biome nb = terrain.GetBiome(nx, ny);
+                    TileFeatures nf = terrain.GetFeatures(nx, ny);
+                    if (art.VisualHeight(nb, nf, terrain.GetHeight(nx, ny)) == height && WorldArt.EdgeRankOf(nb, nf) == bestRank)
+                    {
+                        mask |= 1 << e;
+                    }
+                }
+
+                layer.SetCell(new Vector2I(x, y), WorldArt.GroundSource, art.EdgeTile(bestKind, mask, WorldArt.EdgeVariantOf(x, y)), height);
+            }
+        }
+    }
+
     private void BuildRoads(WorldChunk chunk)
     {
         TileMapLayer layer = chunk.Roads;
@@ -601,6 +685,16 @@ public sealed class ChunkManager
             NavigationEnabled = false,
             OcclusionEnabled = false,
         };
+        var edges = new TileMapLayer
+        {
+            Name = $"Edges{_groundRoot.GetChildCount()}",
+            TileSet = tileSet,
+            YSortEnabled = false,
+            RenderingQuadrantSize = ChunkCoord.Size,
+            CollisionEnabled = false,
+            NavigationEnabled = false,
+            OcclusionEnabled = false,
+        };
         var roads = new TileMapLayer
         {
             Name = $"Roads{_groundRoot.GetChildCount()}",
@@ -621,17 +715,20 @@ public sealed class ChunkManager
             OcclusionEnabled = false,
         };
         _groundRoot.AddChild(ground);
+        _groundRoot.AddChild(edges);
         _groundRoot.AddChild(roads);
         _objectsRoot.AddChild(objects);
-        return new WorldChunk(ground, roads, objects);
+        return new WorldChunk(ground, edges, roads, objects);
     }
 
     private void Deactivate(WorldChunk chunk)
     {
         chunk.Ground.Clear();
+        chunk.Edges.Clear();
         chunk.Roads.Clear();
         chunk.Objects.Clear();
         chunk.Ground.Visible = false;
+        chunk.Edges.Visible = false;
         chunk.Roads.Visible = false;
         chunk.Objects.Visible = false;
         chunk.IsActive = false;

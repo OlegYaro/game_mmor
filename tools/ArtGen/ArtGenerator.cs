@@ -15,7 +15,9 @@ namespace ArtGen;
 /// <param name="OriginY">Cell pixel (y) that sits on the map cell's ground diamond centre (buildings: bottom corner of the footprint diamond).</param>
 /// <param name="Height">Height level of a tile (0 for objects and buildings).</param>
 /// <param name="Variant">Colour variant of a tile (0 for objects); construction stage 0..3 of a building frame.</param>
-public sealed record AtlasCell(string Id, string Atlas, string Kind, int X, int Y, int W, int H, int OriginX, int OriginY, int Height, int Variant);
+/// <param name="Frames">Animation frames; frames 1.. lie to the right of the cell, each W wide (1 for a still cell).</param>
+/// <param name="FrameMs">Milliseconds per animation frame (0 for a still cell).</param>
+public sealed record AtlasCell(string Id, string Atlas, string Kind, int X, int Y, int W, int H, int OriginX, int OriginY, int Height, int Variant, int Frames = 1, int FrameMs = 0);
 
 /// <summary>Everything the generator produces; all of it is a pure function of the code.</summary>
 /// <param name="Tiles">Tile atlas image.</param>
@@ -74,14 +76,16 @@ public static class ArtGenerator
             }
         }
 
+        // Shelf packing left to right; an animated cell reserves room for all its frames so they stay on one row.
         List<(int X, int Y)> positions = [];
         int cx = 0;
         int cy = 0;
         int shelfHeight = 0;
-        foreach ((string _, int _, int h, int _) in tiles)
+        foreach ((string _, int kind, int h, int _) in tiles)
         {
             int ch = TileArt.CellHeight(h);
-            if (cx + TileArt.TileWidth > TilesAtlasWidth)
+            int frames = FramesOf(kind);
+            if (cx + (TileArt.TileWidth * frames) > TilesAtlasWidth)
             {
                 cx = 0;
                 cy += shelfHeight;
@@ -89,20 +93,27 @@ public static class ArtGenerator
             }
 
             positions.Add((cx, cy));
-            cx += TileArt.TileWidth;
+            cx += TileArt.TileWidth * frames;
             shelfHeight = Math.Max(shelfHeight, ch);
         }
 
-        // Road overlays (32x16) get their own shelf below the tiles; its y is a multiple of 8, so the atlas grid stays 32x8.
+        // Road and edge overlays (32x16) get their own shelves below the tiles; every shelf y is a multiple of 8, so the atlas grid stays 32x8.
         int overlayY = cy + shelfHeight;
-        Canvas tileAtlas = new(TilesAtlasWidth, overlayY + OverlayArt.Height);
+        int overlayRows = 1 + ((EdgeArt.Kinds.Count * (EdgeArt.Masks - 1) * EdgeArt.Variants) + (TilesAtlasWidth / EdgeArt.Width) - 1) / (TilesAtlasWidth / EdgeArt.Width);
+        Canvas tileAtlas = new(TilesAtlasWidth, overlayY + (OverlayArt.Height * overlayRows));
         for (int i = 0; i < tiles.Count; i++)
         {
             (string id, int kind, int height, int variant) = tiles[i];
-            Canvas cell = TileArt.Draw(kind, height, variant);
-            tileAtlas.Blit(cell, 0, 0, cell.Width, cell.Height, positions[i].X, positions[i].Y);
+            int frames = FramesOf(kind);
+            for (int f = 0; f < frames; f++)
+            {
+                Canvas cell = TileArt.Draw(kind, height, variant, f);
+                tileAtlas.Blit(cell, 0, 0, cell.Width, cell.Height, positions[i].X + (f * TileArt.TileWidth), positions[i].Y);
+            }
+
             Pt origin = TileArt.Origin(height);
-            cells.Add(new AtlasCell(id, "tiles", "tile", positions[i].X, positions[i].Y, cell.Width, cell.Height, origin.X, origin.Y, height, variant));
+            cells.Add(new AtlasCell(id, "tiles", "tile", positions[i].X, positions[i].Y, TileArt.TileWidth, TileArt.CellHeight(height), origin.X, origin.Y, height, variant,
+                frames, frames > 1 ? TileArt.WaterFrameMs : 0));
         }
 
         int overlayX = 0;
@@ -113,6 +124,28 @@ public static class ArtGenerator
                 tileAtlas.Blit(OverlayArt.Draw(kind, v), 0, 0, OverlayArt.Width, OverlayArt.Height, overlayX, overlayY);
                 cells.Add(new AtlasCell(OverlayArt.CellId(kind, v), "tiles", "overlay", overlayX, overlayY, OverlayArt.Width, OverlayArt.Height, OverlayArt.Origin.X, OverlayArt.Origin.Y, 0, v));
                 overlayX += OverlayArt.Width;
+            }
+        }
+
+        // Edge overlays continue on the following shelves.
+        int edgeX = 0;
+        int edgeY = overlayY + OverlayArt.Height;
+        foreach (string kind in EdgeArt.Kinds)
+        {
+            for (int mask = 1; mask < EdgeArt.Masks; mask++)
+            {
+                for (int v = 0; v < EdgeArt.Variants; v++)
+                {
+                    if (edgeX + EdgeArt.Width > TilesAtlasWidth)
+                    {
+                        edgeX = 0;
+                        edgeY += EdgeArt.Height;
+                    }
+
+                    tileAtlas.Blit(EdgeArt.Draw(kind, mask, v), 0, 0, EdgeArt.Width, EdgeArt.Height, edgeX, edgeY);
+                    cells.Add(new AtlasCell(EdgeArt.CellId(kind, mask, v), "tiles", "overlay", edgeX, edgeY, EdgeArt.Width, EdgeArt.Height, EdgeArt.Origin.X, EdgeArt.Origin.Y, 0, v));
+                    edgeX += EdgeArt.Width;
+                }
             }
         }
 
@@ -129,6 +162,8 @@ public static class ArtGenerator
         Canvas buildingAtlas = PackBuildings(cells);
         return new ArtOutput(tileAtlas, objectAtlas, buildingAtlas, cells, PngWriter.Encode(tileAtlas), PngWriter.Encode(objectAtlas), PngWriter.Encode(buildingAtlas), BuildJson(tileAtlas, objectAtlas, buildingAtlas, cells), Schema);
     }
+
+    private static int FramesOf(int kind) => TileArt.Kinds[kind].Id == "water" ? TileArt.WaterFrames : 1;
 
     // Frames of variable size, shelf-packed left to right in building, level, stage order.
     private static Canvas PackBuildings(List<AtlasCell> cells)
@@ -188,7 +223,7 @@ public static class ArtGenerator
         for (int i = 0; i < cells.Count; i++)
         {
             AtlasCell c = cells[i];
-            sb.Append(inv, $"    {{ \"id\": \"{c.Id}\", \"atlas\": \"{c.Atlas}\", \"kind\": \"{c.Kind}\", \"x\": {c.X}, \"y\": {c.Y}, \"w\": {c.W}, \"h\": {c.H}, \"originX\": {c.OriginX}, \"originY\": {c.OriginY}, \"height\": {c.Height}, \"variant\": {c.Variant} }}");
+            sb.Append(inv, $"    {{ \"id\": \"{c.Id}\", \"atlas\": \"{c.Atlas}\", \"kind\": \"{c.Kind}\", \"x\": {c.X}, \"y\": {c.Y}, \"w\": {c.W}, \"h\": {c.H}, \"originX\": {c.OriginX}, \"originY\": {c.OriginY}, \"height\": {c.Height}, \"variant\": {c.Variant}, \"frames\": {c.Frames}, \"frameMs\": {c.FrameMs} }}");
             sb.Append(i + 1 < cells.Count ? ",\n" : "\n");
         }
 
@@ -230,7 +265,7 @@ public static class ArtGenerator
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["id", "atlas", "kind", "x", "y", "w", "h", "originX", "originY", "height", "variant"],
+                "required": ["id", "atlas", "kind", "x", "y", "w", "h", "originX", "originY", "height", "variant", "frames", "frameMs"],
                 "properties": {
                   "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
                   "atlas": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
@@ -242,7 +277,9 @@ public static class ArtGenerator
                   "originX": { "type": "integer", "minimum": 0, "description": "Cell pixel on the ground diamond centre; for kind building: x of the bottom corner of the footprint diamond (frame width / 2)." },
                   "originY": { "type": "integer", "minimum": 0, "description": "Cell pixel on the ground diamond centre; for kind building: y of the bottom corner of the footprint diamond (frame height - 1)." },
                   "height": { "type": "integer", "minimum": 0, "maximum": 3 },
-                  "variant": { "type": "integer", "minimum": 0, "description": "Colour variant of a tile; for kind building: construction stage 0..3 (marking, planks, scaffolding, finished)." }
+                  "variant": { "type": "integer", "minimum": 0, "description": "Colour variant of a tile; for kind building: construction stage 0..3 (marking, planks, scaffolding, finished)." },
+                  "frames": { "type": "integer", "minimum": 1, "description": "Animation frames; frames 1.. lie to the right of the cell, each w wide (1 for a still cell)." },
+                  "frameMs": { "type": "integer", "minimum": 0, "description": "Milliseconds per animation frame (0 for a still cell)." }
                 }
               }
             }

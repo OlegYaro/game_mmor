@@ -70,7 +70,7 @@ public sealed class WorldArt
     public const int RiverSource = 2;
 
     /// <summary>Number of art variants per ground kind and height.</summary>
-    public const int Variants = 3;
+    public const int Variants = 6;
 
     /// <summary>Number of art variants per road overlay kind.</summary>
     public const int OverlayVariants = 4;
@@ -94,6 +94,15 @@ public sealed class WorldArt
 
     // Road overlay tiles (ground source, one alternative per height step) per class (trail, road) × variant.
     private readonly Vector2I[] _overlays = new Vector2I[2 * OverlayVariants];
+
+    /// <summary>Shape variants per edge overlay (kind × mask).</summary>
+    public const int EdgeVariants = 2;
+
+    /// <summary>Edge overlay kinds in rank order: land kinds 0–3, then water (shore band).</summary>
+    public const int EdgeKinds = LandKinds + 1;
+
+    // Edge overlay tiles (ground source, one alternative per height step) per kind × mask (1..15) × variant.
+    private readonly Vector2I[] _edges = new Vector2I[EdgeKinds * 16 * EdgeVariants];
 
     private WorldArt(TileSet tileSet) => TileSet = tileSet;
 
@@ -222,12 +231,53 @@ public sealed class WorldArt
             }
         }
 
+        // Edge overlays: a stronger neighbouring kind spills over the shared edge of a tile (ADR 0010).
+        for (int k = 0; k < EdgeKinds; k++)
+        {
+            string kindName = k == WaterKind ? "water" : _landNames[k];
+            for (int mask = 1; mask < 16; mask++)
+            {
+                for (int v = 0; v < EdgeVariants; v++)
+                {
+                    string id = $"edge_{kindName}_m{mask}_v{v}";
+                    if (!table.TryGet(id, out AtlasCell cell) || cell.Kind != "overlay")
+                    {
+                        error = $"Art table has no edge overlay cell '{id}'.";
+                        return false;
+                    }
+
+                    built._edges[EdgeIndex(k, mask, v)] = AddTile(ground, cell, groundUnit, heights: Heights);
+                }
+            }
+        }
+
         art = built;
         error = string.Empty;
         return true;
     }
 
-    /// <summary>Deterministic art variant 0..2 of tile (<paramref name="x"/>, <paramref name="y"/>): a coordinate hash, no RNG state.</summary>
+    /// <summary>Deterministic edge overlay variant 0..1 of tile (<paramref name="x"/>, <paramref name="y"/>).</summary>
+    public static int EdgeVariantOf(int x, int y) => (int)((CoordinateHash(x, y) >> 8) % EdgeVariants);
+
+    /// <summary>
+    /// Rank of a ground kind for edge overlays: the stronger kind spills over the weaker one along their shared edge.
+    /// Water and rivers rank highest (a shore band on the land), then mountain, forest, wasteland, meadow.
+    /// </summary>
+    public static int EdgeRankOf(Biome biome, TileFeatures features)
+    {
+        int kind = GroundKindOf(biome, features);
+        return kind >= WaterKind ? 5 : kind switch { 2 => 4, 1 => 3, 3 => 2, _ => 1 };
+    }
+
+    /// <summary>Edge overlay kind index (0–3 land, 4 water) of a ground kind; rivers spill as water.</summary>
+    public static int EdgeKindOf(Biome biome, TileFeatures features) => Math.Min(GroundKindOf(biome, features), WaterKind);
+
+    /// <summary>Edge overlay cell of a stronger neighbour kind over the edges in <paramref name="mask"/> (bits: upper-left, upper-right, lower-right, lower-left).</summary>
+    public Vector2I EdgeTile(int edgeKind, int mask, int variant) => _edges[EdgeIndex(edgeKind, mask, variant)];
+
+    private static int EdgeIndex(int kind, int mask, int variant) => (((kind * 16) + mask) * EdgeVariants) + variant;
+
+    /// <summary>Deterministic art variant 0..5 of tile (<paramref name="x"/>, <paramref name="y"/>): a coordinate hash, no RNG state.</summary>
     public static int VariantOf(int x, int y) => (int)(CoordinateHash(x, y) % Variants);
 
     /// <summary>Deterministic road overlay variant 0..3 of tile (<paramref name="x"/>, <paramref name="y"/>).</summary>
@@ -511,6 +561,16 @@ public sealed class WorldArt
         }
 
         source.CreateTile(coords, new Vector2I(cell.Region.Size.X / unit.X, cell.Region.Size.Y / unit.Y));
+        if (cell.Frames > 1)
+        {
+            // Frames lie to the right of the cell in the atlas; the tile animates by itself in every layer that shows it.
+            source.SetTileAnimationColumns(coords, cell.Frames);
+            source.SetTileAnimationFramesCount(coords, cell.Frames);
+            for (int f = 0; f < cell.Frames; f++)
+            {
+                source.SetTileAnimationFrameDuration(coords, f, cell.FrameMs / 1000f);
+            }
+        }
 
         // The region is drawn centred on the cell centre, minus TextureOrigin: shift so that the art's origin pixel
         // lands on the ground centre of the cell.

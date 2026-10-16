@@ -32,6 +32,15 @@ public static class Preview
 
         Canvas hero = Hero();
         List<string> log = [];
+        string[,] kinds = new string[N, N];
+        for (int x = 0; x < N; x++)
+        {
+            for (int y = 0; y < N; y++)
+            {
+                (kinds[x, y], heights[x, y]) = KindOf(x, y, heights[x, y]);
+            }
+        }
+
         for (int sum = 0; sum <= 2 * (N - 1); sum++)
         {
             for (int x = 0; x < N; x++)
@@ -44,39 +53,17 @@ public static class Preview
 
                 uint h = TileArt.Hash((uint)x, (uint)y, 7);
                 int height = heights[x, y];
-                string kind;
-                bool lake = x is >= 3 and <= 6 && y is >= 17 and <= 20;
-                bool river = !lake && (y == 9 || (y == 10 && x >= 16)) && true;
-                if (lake)
-                {
-                    kind = "water";
-                    height = 0;
-                }
-                else if (river)
-                {
-                    kind = "river";
-                }
-                else if (height >= 2)
-                {
-                    kind = "mountain";
-                }
-                else if (x < 8 && y > 11)
-                {
-                    kind = "forest";
-                }
-                else if (x > 17 && y > 17)
-                {
-                    kind = "wasteland";
-                }
-                else
-                {
-                    kind = "meadow";
-                }
-
-                AtlasCell tile = byId[$"{kind}_h{height}_v{h % 3}"];
+                string kind = kinds[x, y];
+                AtlasCell tile = byId[$"{kind}_h{height}_v{h % TileArt.Variants}"];
                 int cx = originX + (tw * (x - y) / 2) + (tw / 2);
                 int cy = originY + (th * (x + y) / 2) + (th / 2);
                 map.Blit(art.Tiles, tile.X, tile.Y, tile.W, tile.H, cx - tile.OriginX, cy - tile.OriginY);
+                int mask = EdgeMask(kinds, heights, x, y);
+                if (mask != 0)
+                {
+                    AtlasCell edge = byId[EdgeArt.CellId(StrongestNeighbour(kinds, heights, x, y), mask, (int)(h % EdgeArt.Variants))];
+                    map.Blit(art.Tiles, edge.X, edge.Y, edge.W, edge.H, cx - edge.OriginX, cy - edge.OriginY - (TileArt.HeightStep * height));
+                }
 
                 string? obj = Pick(x, y, kind, height, h);
                 int lift = TileArt.HeightStep * height;
@@ -110,6 +97,96 @@ public static class Preview
         }
 
         return dst;
+    }
+
+    private static (string Kind, int Height) KindOf(int x, int y, int height)
+    {
+        bool lake = x is >= 3 and <= 6 && y is >= 17 and <= 20;
+        bool river = !lake && (y == 9 || (y == 10 && x >= 16));
+        if (lake)
+        {
+            return ("water", 0);
+        }
+
+        if (river)
+        {
+            return ("river", height);
+        }
+
+        if (height >= 2)
+        {
+            return ("mountain", height);
+        }
+
+        if (x < 8 && y > 11)
+        {
+            return ("forest", height);
+        }
+
+        if (x > 17 && y > 17)
+        {
+            return ("wasteland", height);
+        }
+
+        return ("meadow", height);
+    }
+
+    // The same rule the renderer uses: edge neighbours of the same height whose kind is stronger spill over this tile.
+    private static int Rank(string kind) => kind switch { "water" or "river" => 5, "mountain" => 4, "forest" => 3, "wasteland" => 2, _ => 1 };
+
+    private static string EdgeKind(string kind) => kind == "river" ? "water" : kind;
+
+    private static int EdgeMask(string[,] kinds, int[,] heights, int x, int y)
+    {
+        string strongest = StrongestNeighbour(kinds, heights, x, y);
+        if (strongest.Length == 0)
+        {
+            return 0;
+        }
+
+        int mask = 0;
+        (int Dx, int Dy, int Bit)[] edges = [(-1, 0, 1), (0, -1, 2), (1, 0, 4), (0, 1, 8)];
+        foreach ((int dx, int dy, int bit) in edges)
+        {
+            int nx = x + dx;
+            int ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= N || ny >= N || heights[nx, ny] != heights[x, y])
+            {
+                continue;
+            }
+
+            if (EdgeKind(kinds[nx, ny]) == strongest)
+            {
+                mask |= bit;
+            }
+        }
+
+        return mask;
+    }
+
+    private static string StrongestNeighbour(string[,] kinds, int[,] heights, int x, int y)
+    {
+        string best = string.Empty;
+        int bestRank = Rank(kinds[x, y]);
+        (int Dx, int Dy)[] edges = [(-1, 0), (0, -1), (1, 0), (0, 1)];
+        foreach ((int dx, int dy) in edges)
+        {
+            int nx = x + dx;
+            int ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= N || ny >= N || heights[nx, ny] != heights[x, y])
+            {
+                continue;
+            }
+
+            int rank = Rank(kinds[nx, ny]);
+            if (rank > bestRank)
+            {
+                bestRank = rank;
+                best = EdgeKind(kinds[nx, ny]);
+            }
+        }
+
+        return best;
     }
 
     private static string? Pick(int x, int y, string kind, int height, uint h)

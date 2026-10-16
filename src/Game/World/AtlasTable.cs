@@ -16,7 +16,9 @@ namespace Game.World;
 /// </param>
 /// <param name="Height">Height step the art is drawn for.</param>
 /// <param name="Variant">Variant number; for <c>building</c> cells the construction stage 0..3.</param>
-public sealed record AtlasCell(string Id, string Atlas, string Kind, Rect2I Region, Vector2I Origin, int Height, int Variant);
+/// <param name="Frames">Animation frames; frames 1.. lie to the right of <paramref name="Region"/>, each as wide (1 for a still cell).</param>
+/// <param name="FrameMs">Milliseconds per animation frame (0 for a still cell).</param>
+public sealed record AtlasCell(string Id, string Atlas, string Kind, Rect2I Region, Vector2I Origin, int Height, int Variant, int Frames = 1, int FrameMs = 0);
 
 /// <summary>One atlas image of the table.</summary>
 /// <param name="Id">Atlas id.</param>
@@ -113,7 +115,9 @@ public sealed class AtlasTable
                 new Rect2I(Int(c, "x"), Int(c, "y"), Int(c, "w"), Int(c, "h")),
                 new Vector2I(Int(c, "originX"), Int(c, "originY")),
                 Int(c, "height"),
-                Int(c, "variant"));
+                Int(c, "variant"),
+                c.TryGetProperty("frames", out JsonElement frames) ? frames.GetInt32() : 1,
+                c.TryGetProperty("frameMs", out JsonElement frameMs) ? frameMs.GetInt32() : 0);
             if (!cells.TryAdd(cell.Id, cell))
             {
                 throw new InvalidOperationException($"Duplicate art id '{cell.Id}'.");
