@@ -23,6 +23,7 @@ public partial class GameRoot : Node
     private MinimapView? _minimapView;
     private Control _errorPanel = null!;
     private EntityLayer? _entities;
+    private FloatingText? _floatingText;
     private PlayerInput? _playerInput;
     private ResidentLayer? _residents;
     private ResidentPicker? _residentPicker;
@@ -71,9 +72,14 @@ public partial class GameRoot : Node
             AddChild(_residentPicker);
             var buildings = new BuildingLayer { Name = "BuildingLayer" };
             var overlay = new FootprintOverlay();
+            var trees = new TreeEffects { Name = "TreeEffects" };
+            _floatingText = new FloatingText { Name = "FloatingText" };
             AddChild(buildings);
+            AddChild(trees);
             _worldView.AddChild(overlay);
+            _worldView.AddChild(_floatingText);
             buildings.Attach(_worldView);
+            trees.Attach(_worldView);
             overlay.Attach(_worldView, Selection);
             AddChild(BuildMode);
             BuildMode.Attach(_worldView, InputState, Selection, overlay, command => _host?.Send(command));
@@ -245,11 +251,14 @@ public partial class GameRoot : Node
         }
 
         _entities.Unbind();
+        _floatingText?.Unbind();
         _worldView.Camera.FollowProvider = null;
         _worldView.Camera.KeyPanEnabled = true;
         if (WorldArt.TryGetShared(out WorldArt art, out _))
         {
             _entities.Bind(_host.Simulation, art);
+            EntityLayer entities = _entities;
+            _floatingText?.Bind(_host.Simulation, () => entities.HeroFollowPoint);
         }
     }
 

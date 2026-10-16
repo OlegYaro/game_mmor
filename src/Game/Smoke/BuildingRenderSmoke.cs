@@ -177,6 +177,11 @@ public static class BuildingRenderSmoke
                 break;
             }
 
+            if (layer.FireOf(campfire) is not null)
+            {
+                return $"buildings: the campfire burns while it is built ({have})";
+            }
+
             sim.Step();
         }
 
@@ -186,7 +191,28 @@ public static class BuildingRenderSmoke
             return $"buildings: construction showed frames [{string.Join(", ", seen)}], want all four stages and an active building";
         }
 
-        return null;
+        return CheckFire(view, layer, campfire);
+    }
+
+    // An active campfire gets the flame loop over it, its frames running on with time.
+    private static string? CheckFire(WorldView view, BuildingLayer layer, EntityId campfire)
+    {
+        layer.Refresh(0);
+        Sprite2D? fire = layer.FireOf(campfire);
+        CellPlayer? player = layer.FirePlayerOf(campfire);
+        if (fire is null || player?.Cell is not { } cell || cell.Id != BuildingLayer.FireArtId || !fire.Visible || fire.GetParent() != view.ObjectsRoot
+            || fire.Texture is not AtlasTexture texture || texture.Region != CellAnimation.FrameRegion(cell, player.Frame))
+        {
+            return "buildings: the active campfire has no flame sprite under the objects root";
+        }
+
+        if (fire.Position.Y <= layer.SpriteOf(campfire)!.Position.Y)
+        {
+            return "buildings: the flame is not sorted in front of the campfire";
+        }
+
+        layer.Refresh((cell.FrameMs / 1000.0) + 0.001);
+        return player.Frame == 1 && texture.Region == CellAnimation.FrameRegion(cell, 1) ? null : $"buildings: the flame did not advance (frame {player.Frame})";
     }
 
     // A move keeps the old sprite finished and marks the target with a ghost until it ends.

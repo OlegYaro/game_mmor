@@ -187,8 +187,42 @@ public static class WorldRenderSmoke
             return $"world render: after reveal fog uploads {view.Fog.UploadCount}, minimap uploads {minimap.UploadCount}, objects {objects} -> {revealedObjects}";
         }
 
-        GD.Print($"Smoke world render: map {MapSize}, {view.Chunks.Active.Count} chunks, start chunk {ground} ground + {objects} -> {revealedObjects} object cells");
+        string? decor = CheckDecorAndTrees(view, chunk);
+        if (decor is not null)
+        {
+            return decor;
+        }
+
+        GD.Print($"Smoke world render: map {MapSize}, {view.Chunks.Active.Count} chunks, start chunk {ground} ground + {objects} -> {revealedObjects} object cells, {chunk.Decor.GetUsedCells().Count} decor cells");
         return CheckHero(view, sim, start) ?? BuildingRenderSmoke.Check(view, sim);
+    }
+
+    // The decor layer holds the expected cells, none of them on an object; trees are the animated sway tile.
+    private static string? CheckDecorAndTrees(WorldView view, WorldChunk chunk)
+    {
+        Godot.Collections.Array<Vector2I> cells = chunk.Decor.GetUsedCells();
+        int expected = view.Chunks.ExpectedDecorCount(chunk.Coord);
+        if (cells.Count != expected || expected == 0)
+        {
+            return $"decor: the start chunk has {cells.Count} decor cells, want {expected} > 0";
+        }
+
+        foreach (Vector2I cell in cells)
+        {
+            if (chunk.Objects.GetCellSourceId(cell) != -1)
+            {
+                return $"decor: decor at {cell} shares the tile with an object";
+            }
+        }
+
+        WorldArt art = view.Chunks.Art!;
+        var objects = (TileSetAtlasSource)art.TileSet.GetSource(WorldArt.ObjectSource);
+        if (!art.Table.TryGet(WorldArt.TreeArtId, out AtlasCell sway) || objects.GetTileAnimationFramesCount(art.ObjectTile(WorldObject.Tree)) != sway.Frames || sway.Frames < 2)
+        {
+            return "trees: the tree tile is not the animated sway cell";
+        }
+
+        return null;
     }
 
     // Picking, the hero sprite, a move order and a gather order through the Core commands (FR-HERO-01, FR-HERO-02).
@@ -203,14 +237,19 @@ public static class WorldRenderSmoke
         }
 
         var layer = new EntityLayer();
+        var effects = new HeroEffects(new TreeEffects(), new Game.Ui.FloatingText());
         view.ObjectsRoot.AddChild(layer);
+        view.AddChild(effects.Trees);
+        view.AddChild(effects.Text);
         try
         {
             layer.Bind(sim, art);
-            string? result = CheckHeroSprite(layer, sim, world, art, start) ?? CheckHeroOrders(view, layer, sim, world);
+            effects.Trees.Attach(view);
+            effects.Text.Bind(sim, () => layer.HeroFollowPoint);
+            string? result = CheckHeroSprite(layer, sim, world, art, start) ?? CheckHeroOrders(view, layer, sim, world, effects);
             if (result is null)
             {
-                GD.Print("Smoke world render: picking, hero sprite, move and gather orders ok");
+                GD.Print("Smoke world render: picking, hero sprite and animation, move and gather orders, tree effects, +N popup ok");
             }
 
             return result;
@@ -218,8 +257,13 @@ public static class WorldRenderSmoke
         finally
         {
             layer.Unbind();
+            effects.Text.Unbind();
             view.ObjectsRoot.RemoveChild(layer);
+            view.RemoveChild(effects.Trees);
+            view.RemoveChild(effects.Text);
             layer.Free();
+            effects.Trees.Free();
+            effects.Text.Free();
         }
     }
 
@@ -373,7 +417,28 @@ public static class WorldRenderSmoke
         return null;
     }
 
-    private static string? CheckHeroOrders(WorldView view, EntityLayer layer, CoreSimulation sim, GameWorld world)
+    // True when the hero sprite shows a frame of a cell whose id starts with prefix, facing one way the move (dx, dy) can face.
+    private static string? CheckHeroCell(EntityLayer layer, string prefix, long dx, long dy, string when)
+    {
+        AtlasCell? cell = layer.HeroCell;
+        string want = $"{prefix}_{CellAnimation.FacingSuffixes[(int)layer.HeroFacing]}";
+        if (cell is null || cell.Id != want || layer.HeroSprite?.Texture is not AtlasTexture texture
+            || texture.Region != CellAnimation.FrameRegion(cell, layer.HeroFrame))
+        {
+            return $"hero animation {when}: cell '{cell?.Id}' frame {layer.HeroFrame}, want '{want}'";
+        }
+
+        bool fits = layer.HeroFacing switch
+        {
+            Facing.SE => dx > 0,
+            Facing.NW => dx < 0,
+            Facing.SW => dy > 0,
+            _ => dy < 0,
+        };
+        return fits || (dx == 0 && dy == 0) ? null : $"hero animation {when}: facing {layer.HeroFacing} for a move or look by ({dx}, {dy})";
+    }
+
+    private static string? CheckHeroOrders(WorldView view, EntityLayer layer, CoreSimulation sim, GameWorld world, HeroEffects effects)
     {
         Core.Pathfinding.PassabilityGrid grid = world.Pathfinder.Grid;
         Core.Entities.EntityId hero = world.HeroEntity;
@@ -398,6 +463,7 @@ public static class WorldRenderSmoke
             return "hero: no walkable tile near the start";
         }
 
+        layer.Sync();
         sim.Enqueue(new MoveHeroCommand(target.Value.X, target.Value.Y));
         sim.Step(5);
         Core.Entities.Position moved = sim.Positions.Get(hero);
@@ -407,6 +473,21 @@ public static class WorldRenderSmoke
             return $"hero: no movement after a move order to {target.Value.X},{target.Value.Y} ({state.LastOrder})";
         }
 
+        // Walking: the walk cell of the direction of the move, its frames running on with time.
+        layer._Process(0);
+        string? walk = CheckHeroCell(layer, EntityLayer.WalkPrefix, moved.X - before.X, moved.Y - before.Y, "while walking");
+        if (walk is not null)
+        {
+            return walk;
+        }
+
+        Rect2 firstRegion = ((AtlasTexture)layer.HeroSprite!.Texture).Region;
+        layer._Process((layer.HeroCell!.FrameMs / 1000.0) + 0.001);
+        if (((AtlasTexture)layer.HeroSprite.Texture).Region == firstRegion || layer.HeroFrame == 0)
+        {
+            return $"hero animation: the walk frame did not advance ({layer.HeroFrame})";
+        }
+
         for (int i = 0; i < 600 && world.Heroes.Get(hero).Activity != Core.Heroes.HeroActivity.Idle; i++)
         {
             sim.Step();
@@ -414,6 +495,11 @@ public static class WorldRenderSmoke
 
         Core.Entities.Position arrived = sim.Positions.Get(hero);
         layer.Sync();
+        if (layer.HeroFrame != 0 || layer.HeroCell?.Id.StartsWith(EntityLayer.WalkPrefix, StringComparison.Ordinal) != true)
+        {
+            return $"hero animation: standing hero shows '{layer.HeroCell?.Id}' frame {layer.HeroFrame}, want frame 0 of a walk cell";
+        }
+
         (int ax, int ay) = IsoProjection.TileCenter(arrived.TileX, arrived.TileY);
         if (arrived.TileX != target.Value.X || arrived.TileY != target.Value.Y || layer.HeroGroundPoint.DistanceTo(new Vector2(ax, ay)) > 0.5f)
         {
@@ -436,7 +522,7 @@ public static class WorldRenderSmoke
             return "camera: Recenter does not follow the hero";
         }
 
-        return CheckGather(view, sim, world);
+        return CheckGather(view, sim, world, layer, effects);
     }
 
     // The hero walks to and fro until a tile becomes a trail; the roads layer of its chunk then holds that overlay cell (FR-WORLD-15).
@@ -519,7 +605,7 @@ public static class WorldRenderSmoke
         return null;
     }
 
-    private static string? CheckGather(WorldView view, CoreSimulation sim, GameWorld world)
+    private static string? CheckGather(WorldView view, CoreSimulation sim, GameWorld world, EntityLayer layer, HeroEffects effects)
     {
         Core.Entities.EntityId hero = world.HeroEntity;
         Core.Entities.Position at = sim.Positions.Get(hero);
@@ -553,14 +639,65 @@ public static class WorldRenderSmoke
                 return $"gather: the tree at {x},{y} is not drawn before gathering";
             }
 
+            // Every tick the hero sprite, the tree effects and the popups see the new state, as once per frame in the game.
+            const double frame = 0.05;
+            string? chop = null;
+            bool shook = false;
             for (int i = 0; i < 3000 && world.Tiles.GetEffectiveResource(x, y) != ResourceKind.None; i++)
             {
                 sim.Step();
+                layer._Process(frame);
+                effects.Trees.Refresh(frame);
+                effects.Text.Poll(frame);
+                Core.Heroes.Hero state = world.Heroes.Get(hero);
+                if (state.Activity == Core.Heroes.HeroActivity.Gathering && !world.Movers.Get(hero).IsMoving && world.Tiles.GetEffectiveResource(x, y) == ResourceKind.Tree)
+                {
+                    Core.Entities.Position p = sim.Positions.Get(hero);
+                    chop ??= CheckHeroCell(layer, EntityLayer.ChopPrefix, x - p.TileX, y - p.TileY, "while gathering") ?? string.Empty;
+                    shook |= effects.Trees.ShakeAt(x, y) is { Visible: true };
+                }
             }
 
             if (world.Tiles.GetEffectiveResource(x, y) != ResourceKind.None)
             {
                 return $"gather: the tree at {x},{y} was not used up ({world.Heroes.Get(hero).LastStop})";
+            }
+
+            if (chop is null || chop.Length > 0)
+            {
+                return chop ?? "hero animation: the hero was never seen gathering next to the tree";
+            }
+
+            if (!shook)
+            {
+                return $"trees: the tree at {x},{y} did not shake while it was felled";
+            }
+
+            if (effects.Trees.FallAt(x, y) is not { Visible: true } fall || effects.Trees.FallsStarted != 1 || effects.Trees.ShakeAt(x, y) is not null)
+            {
+                return $"trees: no fall sprite at {x},{y} after the tree was felled ({effects.Trees.FallsStarted} falls, shake left {effects.Trees.ShakeAt(x, y) is not null})";
+            }
+
+            if (fall.Texture is not AtlasTexture fallTexture || !view.Chunks.Art!.Table.TryGet(TreeEffects.FallArtId, out AtlasCell fallCell)
+                || fallTexture.Region.Size != new Vector2(fallCell.Region.Size.X, fallCell.Region.Size.Y))
+            {
+                return "trees: the fall sprite does not show the tree_fall cell";
+            }
+
+            effects.Trees.Refresh(CellAnimation.LoopSeconds(fallCell) + TreeEffects.FadeSeconds + 0.01);
+            if (effects.Trees.FallCount != 0 || fall.Visible)
+            {
+                return "trees: the fall sprite stayed after its animation";
+            }
+
+            for (int i = 0; i < 20 && effects.Text.ShownCount == 0; i++)
+            {
+                effects.Text.Poll(Game.Ui.FloatingText.MinGapSeconds);
+            }
+
+            if (effects.Text.ShownCount == 0 || !effects.Text.LastText.StartsWith('+'))
+            {
+                return $"popup: no '+N' popup after gathering ({effects.Text.ShownCount} shown, last '{effects.Text.LastText}')";
             }
 
             view.BuildNow();
@@ -575,10 +712,13 @@ public static class WorldRenderSmoke
                 return $"gather: the tree at {x},{y} is not drawn as a stump after it was cut";
             }
 
-            GD.Print($"Smoke world render: felled tree at {x},{y} shows a stump");
+            GD.Print($"Smoke world render: felled tree at {x},{y} shook, fell and shows a stump; popup '{effects.Text.LastText}'");
             return CheckRoads(view, sim, world);
         }
 
         return $"gather: no reachable tree near the hero to test ({trees.Count} candidates, last order {world.Heroes.Get(hero).LastOrder})";
     }
+
+    // The extra nodes the hero checks drive next to the entity layer.
+    private sealed record HeroEffects(TreeEffects Trees, Game.Ui.FloatingText Text);
 }

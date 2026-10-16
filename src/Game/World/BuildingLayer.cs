@@ -10,7 +10,9 @@ namespace Game.World;
 /// Draws the buildings of the bound simulation (ADR 0010, ADR 0012): one <see cref="Sprite2D"/> per building, a direct child
 /// of <see cref="WorldView.ObjectsRoot"/> so the y-sort interleaves it with trees and creatures. The frame comes from the
 /// buildings atlas (<c>{building}_l{level}_s{stage}</c>); sprites are created once and only touched when a building's frame
-/// or place changes. Reads Core state only. A moving building also gets a translucent marking frame at its target.
+/// or place changes. Reads Core state only. A moving building also gets a translucent marking frame at its target, and an
+/// active campfire (<see cref="FireBuildingId"/>, a settlement centre) a looping <see cref="FireArtId"/> flame from the objects
+/// atlas over its footprint centre, its frame moved through the region of its own <see cref="AtlasTexture"/>.
 /// </summary>
 /// <remarks>
 /// A plain <see cref="Node"/> on purpose: a <see cref="Node2D"/> parent would hide its sprites from the shared y-sort.
@@ -24,6 +26,18 @@ public partial class BuildingLayer : Node
     /// <summary>Construction stage frames: the staked-out footprint, planks, scaffolding, finished.</summary>
     public const int FinishedStage = 3;
 
+    /// <summary>Building that burns when active.</summary>
+    public const string FireBuildingId = "campfire";
+
+    /// <summary>Category the burning building must have.</summary>
+    public const string FireCategory = "settlement_center";
+
+    /// <summary>Art id of the flame loop in the objects atlas (origin on the ground centre).</summary>
+    public const string FireArtId = "campfire_fire";
+
+    // Draws the flame in front of the building sprite that sits on the same bottom pixel.
+    private const float FireSortNudge = 0.5f;
+
     private static readonly Color _ghostTint = new(0.75f, 1f, 0.75f, 0.8f);
 
     private readonly Dictionary<EntityId, Entry> _entries = [];
@@ -32,6 +46,8 @@ public partial class BuildingLayer : Node
     private Simulation? _sim;
     private AtlasTable? _table;
     private Texture2D? _texture;
+    private AtlasCell? _fireCell;
+    private Texture2D? _fireAtlas;
     private bool _artFailed;
     private int _pass;
 
@@ -73,15 +89,24 @@ public partial class BuildingLayer : Node
     /// <summary>The sprite of <paramref name="building"/>, or null.</summary>
     public Sprite2D? SpriteOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Body.Sprite : null;
 
+    /// <summary>The flame sprite over an active campfire, or null.</summary>
+    public Sprite2D? FireOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Fire?.Sprite : null;
+
+    /// <summary>The animation player of the flame over an active campfire, or null.</summary>
+    public CellPlayer? FirePlayerOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Fire?.Player : null;
+
     /// <summary>The translucent marking sprite at the target of a moving building, or null.</summary>
     public Sprite2D? GhostOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Ghost?.Sprite : null;
 
-    public override void _Process(double delta) => Refresh();
+    public override void _Process(double delta) => Refresh(delta);
 
     public override void _ExitTree() => Clear();
 
-    /// <summary>Brings the sprites in line with the simulation. Runs every frame; public for tests.</summary>
-    public void Refresh()
+    /// <summary>Brings the sprites in line with the simulation without moving animations on; public for tests.</summary>
+    public void Refresh() => Refresh(0);
+
+    /// <summary>Brings the sprites in line with the simulation and moves the flames on by <paramref name="delta"/> seconds. Runs every frame.</summary>
+    public void Refresh(double delta)
     {
         Simulation? sim = _view?.Simulation;
         if (!ReferenceEquals(sim, _sim))
@@ -122,6 +147,8 @@ public partial class BuildingLayer : Node
                 entry.Ghost.Free();
                 entry.Ghost = null;
             }
+
+            UpdateFire(entry, art, world, def, building, delta);
         }
 
         _stale.Clear();
@@ -138,6 +165,42 @@ public partial class BuildingLayer : Node
             _entries[id].Free();
             _entries.Remove(id);
         }
+    }
+
+    // The flame of an active campfire: centred on the footprint's top face, sorted just in front of the building sprite.
+    private void UpdateFire(Entry entry, WorldArt art, GameWorld world, BuildingDef def, Building building, double delta)
+    {
+        bool burns = building.State == BuildingState.Active && def.Id == FireBuildingId && def.Category == FireCategory && _fireCell is not null;
+        if (!burns)
+        {
+            entry.Fire?.Free();
+            entry.Fire = null;
+            return;
+        }
+
+        if (entry.Fire is null)
+        {
+            var player = new CellPlayer(_fireAtlas!);
+            var sprite = new Sprite2D { Name = "CampfireFire", Texture = player.Texture, Centered = false };
+            player.Play(_fireCell!, animate: true);
+            _view!.ObjectsRoot.AddChild(sprite);
+            entry.Fire = new Fire(sprite, player);
+        }
+
+        (int width, int height) = Construction.FootprintOf(def, building.Rotation);
+        if (entry.Fire.X != building.X || entry.Fire.Y != building.Y)
+        {
+            Vector2 bottom = BuildingGeometry.BottomPixel(art, world, building.X, building.Y, width, height);
+            Vector2 centre = (BuildingGeometry.TileTop(art, world, building.X, building.Y)
+                + BuildingGeometry.TileTop(art, world, building.X + width - 1, building.Y + height - 1)) / 2;
+            Vector2 position = bottom + new Vector2(0, FireSortNudge);
+            entry.Fire.Sprite.Position = position;
+            entry.Fire.Sprite.Offset = centre - position - new Vector2(_fireCell!.Origin.X, _fireCell.Origin.Y);
+            entry.Fire.X = building.X;
+            entry.Fire.Y = building.Y;
+        }
+
+        entry.Fire.Player.Advance(delta);
     }
 
     private bool EnsureArt(out WorldArt art, out AtlasTable table, out Texture2D texture)
@@ -166,6 +229,15 @@ public partial class BuildingLayer : Node
 
             _table = loaded;
             _texture = loadedTexture;
+            if (art.Table.TryGet(FireArtId, out AtlasCell fire) && CellAnimation.LoadAtlas(art.Table, fire.Atlas) is { } fireAtlas)
+            {
+                _fireCell = fire;
+                _fireAtlas = fireAtlas;
+            }
+            else
+            {
+                GD.PushError($"BuildingLayer: the '{FireArtId}' cell is missing; campfires burn without a flame.");
+            }
         }
 
         table = _table;
@@ -276,12 +348,35 @@ public partial class BuildingLayer : Node
 
         public Slot? Ghost { get; set; }
 
+        public Fire? Fire { get; set; }
+
         public int Seen { get; set; }
 
         public void Free()
         {
             Body.Free();
             Ghost?.Free();
+            Fire?.Free();
+            Fire = null;
+        }
+    }
+
+    private sealed class Fire(Sprite2D sprite, CellPlayer player)
+    {
+        public Sprite2D Sprite { get; } = sprite;
+
+        public CellPlayer Player { get; } = player;
+
+        public int X { get; set; } = int.MinValue;
+
+        public int Y { get; set; } = int.MinValue;
+
+        public void Free()
+        {
+            if (GodotObject.IsInstanceValid(Sprite))
+            {
+                Sprite.QueueFree();
+            }
         }
     }
 }
