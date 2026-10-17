@@ -32,6 +32,7 @@ public sealed class PlantJobTests
     {
         EntityId lumberjack = Spawn(sim, "lumberjack");
         StepUntil(sim, () => JobOf(sim, lumberjack).Kind == JobKind.Chop);
+        SetPriorities(sim, lumberjack, (JobKind.Chop, 1), (JobKind.Plant, 1)); // no other work at the lowest tier
         sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "chop", 0));
         sim.Step();
         return lumberjack;

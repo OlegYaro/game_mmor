@@ -369,6 +369,7 @@ internal static class HeroRules
         int taken = world.Tiles.TakeResource(x, y, Math.Min(def.YieldPerAction, space));
         inventory = inventory.Add(item, taken, stackSize, out _);
         world.Ledger.Add(LedgerFlow.Gathered, item, taken);
+        EconomyRules.WarnIfNowhereToPut(sim, world, item, inventory.Count(item));
         hero = hero with { ActionTicks = 0 };
         if (sim.Log.IsEnabled(LogLevel.Debug))
         {

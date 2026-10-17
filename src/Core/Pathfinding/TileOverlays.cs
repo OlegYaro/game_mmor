@@ -2,7 +2,7 @@ namespace Core.Pathfinding;
 
 /// <summary>
 /// Dynamic blocking layer on top of the static terrain passability (ADR 0003): buildings, walls, changed tiles.
-/// The static terrain (water, rivers, cliffs) is already impassable; a blocker can only remove passable tiles.
+/// The static terrain (water, cliffs) is already impassable; a blocker can only remove passable tiles.
 /// </summary>
 /// <remarks>
 /// <para>Answers must be deterministic and must change only together with the simulation state. Whenever the answer
@@ -31,7 +31,7 @@ public sealed class NoTileBlocker : ITileBlocker
 
 /// <summary>
 /// Integer cost of entering a tile with a straight step (ADR 0003): <see cref="PathCosts.Straight"/> (10) is the
-/// normal ground, roads (M3) are cheaper, rough ground or a wall to breach (M4) dearer. A diagonal step into the tile
+/// normal ground, roads (M3) are cheaper, rivers to wade, rough ground or a wall to breach (M4) dearer. A diagonal step into the tile
 /// costs <see cref="PathCosts.Diagonal(int)"/> of that value. Costs change only the price of a path, never the
 /// connectivity, so changing them needs no <see cref="ConnectivityMap.Invalidate"/>.
 /// </summary>

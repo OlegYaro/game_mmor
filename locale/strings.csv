@@ -180,6 +180,8 @@ ui.residents.toast.food_low,Еды хватит на {0} дн.,Food will last {0
 ui.residents.toast.food_last_day,Еды хватит меньше чем на день,Food will last less than a day
 ui.residents.toast.food_shortage,Еда кончилась: работа замедлена,Out of food: work is slowed down
 ui.residents.toast.tax,Налог: +{0} золота,Tax: +{0} gold
+ui.residents.toast.item_refused,Ни один склад не принимает {0}: включите категорию в фильтре склада,No storage takes {0}: allow its category in a storage filter
+ui.residents.toast.storages_full,Склады полны: некуда деть {0},The storages are full: nowhere to put {0}
 ui.window.close,Закрыть,Close
 ui.window.residents_button,Жители (J),Residents (J)
 ui.window.storage_button,Склад (K),Storage (K)
@@ -202,6 +204,9 @@ ui.residents.state.idle,Ждёт работы,Waiting for work
 ui.residents.state.walking,Идёт,Walking
 ui.residents.state.working,Работает,Working
 ui.residents.state.leaving,Уходит,Leaving
+ui.residents.state.load_filtered,Некуда деть {0}: склады не принимают,Nowhere to put {0}: no storage takes it
+ui.residents.state.load_full,Некуда деть {0}: склады полны,Nowhere to put {0}: the storages are full
+ui.residents.state.load_no_storage,Некуда деть {0}: нет склада,Nowhere to put {0}: there is no storage
 ui.residents.work.haul,Носит грузы,Hauling
 ui.residents.work.chop,Рубит деревья,Chopping trees
 ui.residents.work.plant,Сажает деревья,Planting trees
@@ -229,6 +234,8 @@ ui.storage.none,Готовых складов пока нет,There are no finis
 ui.storage.row,{0}: уровень {1}   ячеек занято {2} из {3}   {4},{0}: level {1}   stacks used {2} of {3}   {4}
 ui.storage.filter,Выбранный склад принимает,The chosen storage accepts
 ui.storage.filter.tooltip,Какие категории предметов склад принимает,Which item categories the storage accepts
+ui.storage.accepts,Принимает: {0},Accepts: {0}
+ui.storage.accepts.none,Не принимает ничего: жители и герой не смогут сдать сюда предметы,Accepts nothing: residents and the hero cannot hand in items here
 ui.storage.category.resource,Ресурсы,Resources
 ui.storage.category.food,Еда,Food
 ui.storage.category.material,Материалы,Materials

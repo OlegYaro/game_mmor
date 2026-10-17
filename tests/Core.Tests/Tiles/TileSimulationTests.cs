@@ -129,4 +129,43 @@ public sealed class TileSimulationTests
         Assert.Equal(Mover.StepCost(stepTicks, diagonal: false) * sim.Content.Roads.RoadCostPermille / 1000, AgentMovement.StepCost(world, stepTicks, from, to));
         Assert.Equal(PathCosts.Straight * sim.Content.Roads.RoadCostPermille / 1000, world.Pathfinder.Grid.TileCost(grid.XOf(to), grid.YOf(to)));
     }
+
+    [Fact]
+    [Trait("Req", "FR-HERO-01")]
+    [Trait("Req", "FR-WORLD-15")]
+    public void TheHeroWadesARiverThreeTimesSlowerAndLeavesNoTrailInIt()
+    {
+        WorldMap map = Core.Tests.WorldGen.WorldGenTestData.GoldenWorld(0);
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(map.Seed, map.Size, Difficulty.Normal), null, map);
+        sim.Enqueue(new RevealAllCommand());
+        sim.Step();
+        GameWorld world = sim.World!;
+        PassabilityGrid grid = world.Pathfinder.Grid;
+
+        // A land tile with a river tile east of it and land west of it, all one step apart in height.
+        (int x, int y) = Enumerable.Range(0, grid.TileCount).Select(i => (X: i % grid.Size, Y: i / grid.Size))
+            .First(t => t.X > 0 && t.X < grid.Size - 1 && !map.Terrain.IsRiver(t.X, t.Y) && map.Terrain.IsRiver(t.X + 1, t.Y)
+                && !map.Terrain.IsRiver(t.X - 1, t.Y) && grid.CanStep(t.X, t.Y, 0) && grid.CanStep(t.X, t.Y, 2));
+        int stepTicks = sim.Content.Economy.ResidentStepTicks;
+        Assert.Equal(3 * Mover.StepCost(stepTicks, diagonal: false),
+            AgentMovement.StepCost(world, stepTicks, grid.Index(x, y), grid.Index(x + 1, y)));
+        Assert.Equal(Mover.StepCost(stepTicks, diagonal: false), AgentMovement.StepCost(world, stepTicks, grid.Index(x, y), grid.Index(x - 1, y)));
+
+        int land = Walk(sim, (x, y), (x - 1, y));
+        int river = Walk(sim, (x, y), (x + 1, y));
+        Assert.InRange(river, (3 * land) - 1, (3 * land) + 1);
+        Assert.Equal(0, world.Tiles.GetWalkCounter(x + 1, y));
+        Assert.True(world.Tiles.GetWalkCounter(x - 1, y) > 0);
+    }
+
+    // Puts the idle hero on `from`, orders it to `to` and returns the ticks until it stands there.
+    private static int Walk(Simulation sim, (int X, int Y) from, (int X, int Y) to)
+    {
+        sim.Positions.Get(sim.World!.HeroEntity) = Simulation.TileCenter(from.X, from.Y);
+        sim.Enqueue(new MoveHeroCommand(to.X, to.Y));
+        sim.Step();
+        int ticks = 1 + HeroTestWorld.StepUntil(sim, () => !HeroTestWorld.MoverOf(sim).IsMoving);
+        Assert.Equal(to, HeroTestWorld.HeroTile(sim));
+        return ticks;
+    }
 }

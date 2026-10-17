@@ -93,7 +93,7 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
         _occupancy = new OccupancyChunk?[chunks];
         _flora = new FloraLayer(chunks);
         _chunkVersions = new long[chunks];
-        _walks = new WalkLayer(roads, map.Size, Touch);
+        _walks = new WalkLayer(roads, map.Terrain, Touch);
     }
 
     /// <summary>The tick lazy values are read at and changes are stamped with: the simulation's last executed tick.</summary>

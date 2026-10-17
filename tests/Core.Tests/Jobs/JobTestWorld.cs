@@ -96,6 +96,29 @@ internal static class JobTestWorld
         r = r with { Priorities = set };
     }
 
+    /// <summary>
+    /// Sets every priority of <paramref name="resident"/> to 0 through <see cref="SetWorkPriorityCommand"/> (one tick), which
+    /// also ends its running job: it then never works (by default every job type has a priority, ADR 0009).
+    /// </summary>
+    public static void ForbidAllWork(Simulation sim, EntityId resident)
+    {
+        foreach (JobKind kind in JobKinds.TierOrder)
+        {
+            sim.Enqueue(new SetWorkPriorityCommand(resident, JobKinds.NameOf(kind), 0));
+        }
+
+        sim.Step();
+        Assert.Equal(JobKind.None, JobOf(sim, resident).Kind);
+    }
+
+    /// <summary>Spawns a resident of <paramref name="profession"/> that never works (<see cref="ForbidAllWork"/>).</summary>
+    public static EntityId SpawnIdle(Simulation sim, string profession)
+    {
+        EntityId resident = Spawn(sim, profession);
+        ForbidAllWork(sim, resident);
+        return resident;
+    }
+
     /// <summary>The tile index of (x, y).</summary>
     public static int TileIndex(Simulation sim, int x, int y) => (y * sim.World!.Size) + x;
 

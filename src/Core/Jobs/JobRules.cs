@@ -286,7 +286,7 @@ internal static class JobRules
                 job = job with { Phase = JobPhase.Working, WorkLeft = sim.Content.Regrowth.PlantActionTicks * JobBoard.BaseSpeedPermille };
                 return;
             default:
-                job = job with { Phase = JobPhase.Working, WorkLeft = GatherWorkLeft(sim, GatherDefOf(sim, job.Kind)) };
+                job = job with { Phase = JobPhase.Working, WorkLeft = GatherWorkLeft(GatherDefOf(sim, job.Kind)) };
                 return;
         }
     }
@@ -327,12 +327,12 @@ internal static class JobRules
         PassabilityGrid grid = world.Pathfinder.Grid;
         int x = grid.XOf(job.TargetTile);
         int y = grid.YOf(job.TargetTile);
-        int taken = world.Tiles.TakeResource(x, y, Math.Min(def.YieldPerAction, capacity - job.CarryCount));
+        int taken = world.Tiles.TakeResource(x, y, Math.Min(JobBoard.ResidentGatherYield(sim, def.YieldPerAction), capacity - job.CarryCount));
         job = job with { CarryItem = ItemId(sim.Content, def.Item), CarryCount = job.CarryCount + taken, WorkLeft = 0 };
         world.Ledger.Add(Economy.LedgerFlow.Gathered, job.CarryItem, taken);
         if (taken > 0 && job.CarryCount < capacity && world.Tiles.GetEffectiveAmount(x, y) > 0)
         {
-            job = job with { WorkLeft = GatherWorkLeft(sim, def) };
+            job = job with { WorkLeft = GatherWorkLeft(def) };
         }
         else if (!TryHeadToStorage(sim, world, entity, ref job))
         {
@@ -359,6 +359,11 @@ internal static class JobRules
             if (started)
             {
                 job = job with { Kind = JobKind.Haul };
+            }
+            else
+            {
+                // The resident stands idle with its load; the residents window shows why (JobBoard.LoadRefusal).
+                EconomyRules.WarnIfNowhereToPut(sim, world, job.CarryItem, job.CarryCount);
             }
         }
         else
@@ -706,8 +711,10 @@ internal static class JobRules
             shared |= !other.IsMoving && tile == here && owners[i].Index < entity.Index;
         }
 
+        // Nobody parks in a river (it is waded, not stood in).
+        WorldGen.TerrainMap terrain = world.Map.Terrain;
         int ring = RingOf(building, width, height, position.TileX, position.TileY);
-        if (ring >= 1 && ring <= rings && !shared)
+        if (ring >= 1 && ring <= rings && !shared && !terrain.IsRiver(position.TileX, position.TileY))
         {
             return;
         }
@@ -721,7 +728,7 @@ internal static class JobRules
             {
                 for (int x = building.X - r; x < building.X + width + r; x++)
                 {
-                    if (RingOf(building, width, height, x, y) != r || !grid.Contains(x, y))
+                    if (RingOf(building, width, height, x, y) != r || !grid.Contains(x, y) || terrain.IsRiver(x, y))
                     {
                         continue;
                     }
@@ -935,9 +942,9 @@ internal static class JobRules
         Construction.LevelOf(sim.Content, world.Buildings.Get(building)).Work
             ?? throw new InvalidOperationException($"Building {building} has no work at its level.");
 
-    // Work left at the start of one resident gathering action: the hero's ticks stretched by residentGatherSpeedPermille.
-    private static int GatherWorkLeft(Simulation sim, GatherDef def) =>
-        (int)Math.Min(int.MaxValue, JobBoard.ResidentGatherWork(sim, def.TicksPerAction));
+    // Work left at the start of one resident gathering action: the hero's ticks per action (the yield is scaled instead,
+    // JobBoard.ResidentGatherYield).
+    private static int GatherWorkLeft(GatherDef def) => def.TicksPerAction * JobBoard.BaseSpeedPermille;
 
     private static GatherDef GatherDefOf(Simulation sim, JobKind kind) =>
         HeroRules.FindGatherDef(sim.Content.Hero, JobKinds.ResourceOf(kind))

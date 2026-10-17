@@ -17,7 +17,7 @@ public sealed class PassabilityGridTests
 
     [Fact]
     [Trait("Req", "FR-HERO-01")]
-    public void WaterOceanLakeAndRiverAreImpassable()
+    public void WaterOfOceansAndLakesIsImpassableARiverIsWaded()
     {
         TestMap map = PathTestMaps.Parse(
             ".~or",
@@ -28,10 +28,37 @@ public sealed class PassabilityGridTests
         Assert.True(map.Grid.IsPassable(0, 0));
         Assert.False(map.Grid.IsPassable(1, 0));
         Assert.False(map.Grid.IsPassable(2, 0));
-        Assert.False(map.Grid.IsPassable(3, 0));
+        Assert.True(map.Grid.IsPassable(3, 0)); // a river tile is land that is waded
         Assert.False(map.Grid.CanStep(0, 0, E));
         Assert.False(map.Grid.CanStep(1, 1, N));
         Assert.Equal(0, map.Grid.StepMask(2, 0));
+        Assert.True(map.Grid.CanStep(3, 1, N));
+        Assert.True(map.Grid.CanStep(3, 0, S));
+        Assert.False(map.Grid.CanStep(3, 0, W)); // into the ocean
+        Assert.False(map.Grid.CanStep(3, 1, NW)); // past the ocean's corner
+    }
+
+    [Fact]
+    [Trait("Req", "FR-HERO-01")]
+    public void ARiverKeepsItsHeightSoACliffAtTheBankStillStopsTheWalker()
+    {
+        // River tiles carry the height of their land: the same climb rules as anywhere else.
+        TestMap map = PathTestMaps.Parse(
+            "....",
+            "....",
+            "2...",
+            "....");
+        map.Terrain.FeatureArray[map.Index(1, 1)] = TileFeatures.River;
+        map.Terrain.HeightArray[map.Index(1, 1)] = 1;
+        map.Terrain.FeatureArray[map.Index(0, 1)] = TileFeatures.River;
+        map.Terrain.HeightArray[map.Index(0, 1)] = 3;
+        var grid = new PassabilityGrid(map.Terrain);
+
+        Assert.True(grid.CanStep(1, 0, S)); // 0 -> river 1
+        Assert.True(grid.CanStep(1, 1, S)); // river 1 -> 0
+        Assert.False(grid.CanStep(1, 1, W)); // river 1 -> river 3: a cliff
+        Assert.True(grid.CanStep(0, 1, S)); // river 3 -> 2
+        Assert.False(grid.CanStep(0, 1, N)); // river 3 -> 0
     }
 
     [Fact]
@@ -216,6 +243,7 @@ public sealed class PassabilityGridTests
         TerrainMap terrain = WorldGenTestData.Golden(0);
         var grid = new PassabilityGrid(terrain);
         int allowed = 0;
+        int rivers = 0;
         for (int y = 0; y < terrain.Size; y++)
         {
             for (int x = 0; x < terrain.Size; x++)
@@ -231,12 +259,14 @@ public sealed class PassabilityGridTests
                     allowed++;
                     int nx = x + PassabilityGrid.DirectionX(d);
                     int ny = y + PassabilityGrid.DirectionY(d);
-                    Assert.False(terrain.IsWater(nx, ny) || terrain.IsRiver(nx, ny) || terrain.IsWater(x, y) || terrain.IsRiver(x, y));
+                    Assert.False(terrain.IsWater(nx, ny) || terrain.IsWater(x, y));
+                    rivers += terrain.IsRiver(nx, ny) ? 1 : 0;
                     Assert.InRange(Math.Abs(terrain.GetHeight(nx, ny) - terrain.GetHeight(x, y)), 0, PassabilityGrid.MaxClimb);
                 }
             }
         }
 
         Assert.True(allowed > terrain.TileCount, "A generated map should be mostly walkable.");
+        Assert.True(rivers > 0, "Rivers of a generated map are waded.");
     }
 }

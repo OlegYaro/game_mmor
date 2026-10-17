@@ -147,13 +147,18 @@ public sealed class PathfindingBenchmarkTests(ITestOutputHelper output)
         WorldMap world = WorldGenTestData.GoldenWorld(0);
         var plainTiles = new Core.Tiles.TileChanges(world, Core.Tests.Sim.SimTestData.Real.Roads);
         var roadTiles = new Core.Tiles.TileChanges(world, Core.Tests.Sim.SimTestData.Real.Roads);
-        var plain = new Pathfinder(new PassabilityGrid(world.Terrain, plainTiles, plainTiles));
+        var plain = new Pathfinder(new PassabilityGrid(world.Terrain, plainTiles)); // no cost layer: the map's rivers would make it non-uniform
         var roads = new Pathfinder(new PassabilityGrid(world.Terrain, roadTiles, roadTiles));
         int mainland = plain.Connectivity.GetComponent(world.Start.X, world.Start.Y);
         var rng = new Xoshiro256StarStar(5);
         for (int i = 0; i < 4000; i++)
         {
             int tile = RandomTileIn(roads, mainland, rng, -1, 0);
+            if (world.Terrain.IsRiver(tile % world.Size, tile / world.Size))
+            {
+                continue; // no trail forms on a river
+            }
+
             int counter = i % 4 == 0 ? Core.Tests.Sim.SimTestData.Real.Roads.RoadThreshold : Core.Tests.Sim.SimTestData.Real.Roads.TrailThreshold;
             while (roadTiles.GetWalkCounter(tile % world.Size, tile / world.Size) < counter)
             {

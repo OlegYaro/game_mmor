@@ -105,9 +105,9 @@ public sealed class PathRequestSchedulerTests
     public void FailedSearchesCountOneNode()
     {
         TestMap map = PathTestMaps.Parse(
-            ".r.",
-            ".r.",
-            ".r.");
+            ".~.",
+            ".~.",
+            ".~.");
         var scheduler = new PathRequestScheduler(map.Pathfinder, new PathfinderConfig(100, 2, 0));
         var sink = new RecordingSink();
         for (int i = 0; i < 3; i++)

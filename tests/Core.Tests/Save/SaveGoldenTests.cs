@@ -275,13 +275,14 @@ public sealed class SaveGoldenTests
             ("Osric", "blacksmith", [3, 6, 0, 0, 4, 2, 4, 2, 3, 0, 3, 2], house1, Core.Residents.ResidentState.Idle),
             ("Loris", "lumberjack", [1, 5, 5, 0, 6, 3, 4, 0, 4, 4, 0, 4], house1, Core.Residents.ResidentState.Working),
             ("Merrin", "farmer", [5, 2, 6, 6, 5, 1, 4, 3, 1, 2, 0, 0], house2, Core.Residents.ResidentState.Working),
-            ("Wilmer", "stonemason", [5, 5, 0, 2, 6, 6, 5, 2, 2, 0, 6, 6], house2, Core.Residents.ResidentState.Arriving),
+            ("Wilmer", "carrier", [5, 5, 0, 2, 6, 6, 5, 2, 2, 0, 6, 6], house2, Core.Residents.ResidentState.Arriving),
         ];
         EntityId[] residents = [new EntityId(6, 1), new EntityId(7, 1), new EntityId(8, 1), new EntityId(9, 1)];
         Assert.Equal(residents, world.Residents.Entities.ToArray());
         Assert.Equal(expected, world.Residents.Values.ToArray().Select(r => (Core.Residents.ResidentRules.NameOf(sim.Content, r),
             sim.Content.Get(r.Profession).Id, r.Skills.ToArray(), r.Home, r.State)));
-        Assert.All(world.Residents.Values.ToArray(), r => Assert.Equal(WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(r.Profession)), r.Priorities));
+        Assert.Equal(default, world.Residents.Get(residents[0]).Priorities); // the smith was told to do nothing
+        Assert.All(world.Residents.Values.ToArray()[1..], r => Assert.Equal(WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(r.Profession)), r.Priorities));
 
         // Jobs: the lumberjack works its tree with a partial load, the farmer works the field; their targets are reserved.
         Assert.True(SimTestData.Real.TryGetId("wood", out DefId wood));
@@ -335,28 +336,32 @@ public sealed class SaveGoldenTests
     // the MVP wave 1 balance (slower gathering, field cycle 900 with yield 3, resident gather speed 250 permille): the map
     // hash, the lumberjack's tree, load, work left and thought, the farmer's work left and thought, the field output, the
     // stored wood and the walk counters changed, and no tree is felled by the lumberjack yet; the tick, the buildings,
-    // the residents, the smith's looks and the newcomer's goal stayed the same.
+    // the residents, the smith's looks and the newcomer's goal stayed the same. Made again on 17.10.2026 evening for
+    // hero-paced resident gathering with a scaled yield, fallback work at priority 4 and the new automatic pattern: the
+    // smith is told to do nothing and the second resident is spawned as a lumberjack explicitly; the newcomer is a
+    // carrier; the lumberjack's work left, load and thought, the smith's thought, the pending sequence and the walk
+    // counters changed.
     private static class V4Frozen
     {
         public const long Tick = 2253;             // day 0, 06:00 + 3 ticks: the first morning brought the newcomer
         public const string MapHash = "b21088ae44c2b2de";
-        public const long PendingSequence = 11;
+        public const long PendingSequence = 17;
         public const int CampfireX = 30;
         public const int CampfireY = 30;
         public const int NewcomerGoal = 1886;      // tile (30, 29), next to the campfire
         public const int Tree = 987;               // tile (27, 15)
-        public const int ChopLeft = 111875;
-        public const int Carried = 5;
-        public const long LumberjackThought = 1733;
+        public const int ChopLeft = 50750;
+        public const int Carried = 2;
+        public const long LumberjackThought = 2033;
         public const int FieldTile = 1891;         // tile (35, 29), the field's nearest tile
         public const int FarmLeft = 706800;
         public const long FarmerThought = 2084;
-        public const long SmithThinks = 2412;
+        public const long SmithThinks = 2413;
         public const int SmithIdleLooks = 8;
         public const int FieldOutput = 6;
         public const int StoredWood = 20;
-        public const int WalkedTiles = 1;          // tile (30, 2), the newcomer's first step
-        public const int WalkSum = 4;
+        public const int WalkedTiles = 33;         // the newcomer's first step and the walks of the morning that have not faded yet
+        public const int WalkSum = 72;
     }
 
     private static void CreateV4SampleIfMissing()

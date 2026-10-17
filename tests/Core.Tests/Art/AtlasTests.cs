@@ -71,7 +71,8 @@ public sealed class AtlasTests
             Assert.DoesNotContain($"water_h1_v{v}", ids);
             for (int h = 0; h <= 3; h++)
             {
-                Assert.Contains($"river_h{h}_v{v}", ids);
+                // Rivers are drawn as ribbons over the land of their bank biome (Game.World.RiverLayer), not as tiles.
+                Assert.DoesNotContain($"river_h{h}_v{v}", ids);
             }
         }
 

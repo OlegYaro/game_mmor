@@ -160,12 +160,12 @@ public sealed class EconomyContentTests
         Assert.Equal([0, 10, 20, 30], economy.ArrivalEraPoints);
         Assert.Equal(800, economy.ArrivalChanceCapPermille);
         Assert.Equal(20, economy.HaulCapacity);
-        Assert.Equal(250, economy.ResidentGatherSpeedPermille);
+        Assert.Equal(250, economy.ResidentGatherYieldPermille);
         Assert.Equal(600, economy.JobRetryCooldownTicks);
         Assert.Equal(10, economy.ThinkIntervalTicks);
         Assert.Equal(25, economy.SkillSpeedPermillePerPoint);
         Assert.Equal(6, economy.InitialSkillMax);
-        Assert.Equal(["carrier", "lumberjack", "farmer", "stonemason"], economy.AutoAssignPattern);
+        Assert.Equal(["lumberjack", "farmer", "stonemason", "carrier"], economy.AutoAssignPattern);
         Assert.Equal(RealCatalog().Eras.Count, economy.ArrivalEraPoints.Count);
     }
 
@@ -178,7 +178,7 @@ public sealed class EconomyContentTests
             ("foodPerResidentPerDay", 0), ("shortageSlowdownPermille", 1001), ("shortageSlowdownPermille", 0),
             ("leaveIntervalDays", 0), ("taxPerResidentPerDay", -1), ("maxResidents", 0), ("arrivalHour", 24),
             ("arrivalFreeSlotPoints", 101), ("arrivalMaxSlots", 0), ("arrivalFoodDays", 0), ("arrivalFamePointsDivisor", 0),
-            ("arrivalChanceCapPermille", 1001), ("haulCapacity", 0), ("residentGatherSpeedPermille", 0), ("residentGatherSpeedPermille", 1001), ("thinkIntervalTicks", 0),
+            ("arrivalChanceCapPermille", 1001), ("haulCapacity", 0), ("residentGatherYieldPermille", 0), ("residentGatherYieldPermille", 1001), ("thinkIntervalTicks", 0),
 
             // A ban of 0 ticks would end in the tick it was given, and a save of that tick would hold an ended ban
             // (review of M3a).
@@ -264,6 +264,7 @@ public sealed class EconomyContentTests
         Assert.Equal(90, roads.RoadKeepThreshold);
         Assert.Equal(800, roads.TrailCostPermille);
         Assert.Equal(600, roads.RoadCostPermille);
+        Assert.Equal(3000, roads.RiverWadePermille);
     }
 
     [Fact]
@@ -292,6 +293,16 @@ public sealed class EconomyContentTests
         AssertSingleError(
             LoadWith("balance/roads.json", items => First(items)["decayEveryTicks"] = 0),
             ContentErrorKind.Validation, "balance/roads.json", "$.items[0].decayEveryTicks");
+
+        // A river cheaper than plain ground would break the A* heuristic (it assumes nothing outside the trails' area
+        // costs less than plain ground); a river dearer than the largest tile cost would break the path cost bound.
+        AssertSingleError(
+            LoadWith("balance/roads.json", items => First(items)["riverWadePermille"] = 999),
+            ContentErrorKind.Validation, "balance/roads.json", "$.items[0].riverWadePermille");
+        AssertSingleError(
+            LoadWith("balance/roads.json", items => First(items)["riverWadePermille"] = 100001),
+            ContentErrorKind.Validation, "balance/roads.json", "$.items[0].riverWadePermille");
+        Assert.NotNull(LoadWith("balance/roads.json", items => First(items)["riverWadePermille"] = 1000).Catalog);
     }
 
     [Fact]

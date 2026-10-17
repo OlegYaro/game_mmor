@@ -28,6 +28,7 @@ public sealed class DevConsoleWorkTests
         ConsoleType console = Console(sim);
         EntityId lumberjack = Spawn(sim, "lumberjack");
         EntityId smith = Spawn(sim, "blacksmith");
+        ForbidAllWork(sim, smith);
         int tree = JobOf(sim, lumberjack).TargetTile;
         sim.World!.Reservations.Ban(smith, ReservationTarget.OfBuilding(ReservationLayer.Storage, storage), sim.Tick + 40);
 
@@ -36,7 +37,7 @@ public sealed class DevConsoleWorkTests
         Assert.True(jobs.Success, jobs.Text);
         Assert.Equal("residents 2 | with a job 1 | reservations 1 | bans 1", jobs.Lines[0]);
         string name = ResidentRules.NameOf(sim.Content, sim.World.Residents.Get(lumberjack));
-        Assert.Equal($"{lumberjack} {name} lumberjack walking: chop to_target at node {tree % 64},{tree / 64} | carries nothing | farm=0 forage=0 chop=1 quarry=0 plant=1 haul=0",
+        Assert.Equal($"{lumberjack} {name} lumberjack walking: chop to_target at node {tree % 64},{tree / 64} | carries nothing | farm=4 forage=4 chop=1 quarry=4 plant=1 haul=4",
             jobs.Lines[1]);
         Assert.StartsWith($"{smith} ", jobs.Lines[2], StringComparison.Ordinal);
         Assert.Contains($": no job (looks again at tick {JobOf(sim, smith).NextThinkTick}) | carries nothing | farm=0 ", jobs.Lines[2], StringComparison.Ordinal);
@@ -110,8 +111,8 @@ public sealed class DevConsoleWorkTests
         ConsoleType console = Console(sim);
         Assert.Equal("food 0 units in storages | 0 residents eat 0 a day | nobody eats | no shortage", console.Execute("food").Lines[0]);
 
-        Spawn(sim, "blacksmith");
-        Spawn(sim, "blacksmith");
+        SpawnIdle(sim, "blacksmith");
+        SpawnIdle(sim, "blacksmith");
         Fill(sim, storage, "berries", 14);
         ConsoleResult food = console.Execute("food");
         Assert.True(food.Success, food.Text);

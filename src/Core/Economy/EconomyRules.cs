@@ -24,6 +24,8 @@ namespace Core.Economy;
 /// <see cref="EconomyBalanceDef.WarnDaysBeforeEmpty"/> days the player is warned. Then the tax
 /// (<see cref="FoodSupply.TaxPerDay"/>) goes into the storages that take <see cref="FoodSupply.TaxItem"/>; what does not
 /// fit is lost.</para>
+/// <para>When a resident or the hero holds an item that no storage takes (filters or full storages), the player is warned
+/// at most once per game day per item (<see cref="WarnIfNowhereToPut"/>).</para>
 /// </remarks>
 internal static class EconomyRules
 {
@@ -113,6 +115,34 @@ internal static class EconomyRules
 
         world.AddEconomyEvent(sim.Tick, EconomyEventKind.HeroDeposit, string.Empty, moved, kept, 0);
         Log(sim, LogLevel.Info, $"The hero stored {moved} items in {storage}; {kept} stay in the backpack");
+    }
+
+    /// <summary>
+    /// Warns the player when a resident or the hero holds <paramref name="count"/> <paramref name="item"/> that no storage
+    /// takes: an <see cref="EconomyEventKind.ItemRefused"/> or <see cref="EconomyEventKind.StoragesFull"/> event and a
+    /// warning in the log, at most once per game day per item. Nothing while some storage takes the item or while the
+    /// settlement has no storage at all (the hero gathers before the first one is built).
+    /// </summary>
+    public static void WarnIfNowhereToPut(Simulation sim, GameWorld world, DefId item, int count)
+    {
+        long day = sim.Now.Day;
+        if (count <= 0 || world.WasRefusalWarned(item, day))
+        {
+            return;
+        }
+
+        StorageRefusal refusal = Storages.RefusalOf(sim, item);
+        if (refusal is not (StorageRefusal.Filtered or StorageRefusal.Full) || !world.TryMarkRefusalWarning(item, day))
+        {
+            return;
+        }
+
+        string id = sim.Content.Get(item).Id;
+        bool full = refusal == StorageRefusal.Full;
+        world.AddEconomyEvent(sim.Tick, full ? EconomyEventKind.StoragesFull : EconomyEventKind.ItemRefused, id, count, 0, 0);
+        Log(sim, LogLevel.Warning, full
+            ? $"Nowhere to put {count} {id}: every storage that takes it is full"
+            : $"Nowhere to put {count} {id}: no storage filter allows it");
     }
 
     /// <summary>Loads the work outputs, storage filters and food state after the buildings and residents, validating them.</summary>

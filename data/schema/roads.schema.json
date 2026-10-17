@@ -71,6 +71,12 @@
             "minimum": 1,
             "maximum": 1000,
             "description": "Path step cost on a road relative to base, in thousandths; lower is faster (provisional)."
+          },
+          "riverWadePermille": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 100000,
+            "description": "Path step cost and step duration of wading through a river tile relative to base, in thousandths; at least 1000 so a river is never cheaper than plain ground (provisional)."
           }
         },
         "required": [
@@ -83,7 +89,8 @@
           "trailKeepThreshold",
           "roadKeepThreshold",
           "trailCostPermille",
-          "roadCostPermille"
+          "roadCostPermille",
+          "riverWadePermille"
         ],
         "additionalProperties": false
       }

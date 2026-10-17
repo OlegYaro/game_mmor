@@ -70,7 +70,7 @@ internal sealed class TestMap
         }
 
         TileFeatures f = Terrain.GetFeatures(x, y);
-        return (f & (TileFeatures.Water | TileFeatures.River)) != 0 ? -1 : Terrain.GetHeight(x, y);
+        return (f & TileFeatures.Water) != 0 ? -1 : Terrain.GetHeight(x, y); // a river is waded
     }
 
     /// <summary>Reference: may a walker step from (x, y) by (dx, dy), each -1..1?</summary>

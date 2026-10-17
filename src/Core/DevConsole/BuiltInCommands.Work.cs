@@ -53,7 +53,7 @@ internal static partial class BuiltInCommands
             Resident resident = world.Residents.Values[i];
             ResidentJob job = world.Jobs.Get(owners[i]);
             string what = job.Kind == JobKind.None
-                ? string.Create(inv, $"no job (looks again at tick {job.NextThinkTick})")
+                ? string.Create(inv, $"no job{DescribeRefusal(JobBoard.LoadRefusal(sim, owners[i]))} (looks again at tick {job.NextThinkTick})")
                 : $"{JobKinds.NameOf(job.Kind)} {JobKinds.PhaseNames[(int)job.Phase]} {DescribeJobTarget(world, job)}";
             string carry = job.IsCarrying ? string.Create(inv, $"{job.CarryCount} {sim.Content.Get(job.CarryItem).Id}") : "nothing";
             string priorities = string.Join(" ", JobKinds.TierOrder.Select(k => string.Create(inv, $"{JobKinds.NameOf(k)}={resident.Priorities.Get(k)}")));
@@ -74,6 +74,15 @@ internal static partial class BuiltInCommands
 
         return ConsoleResult.Ok(lines);
     }
+
+    // Why an idle resident still holds its load, for the jobs listing.
+    private static string DescribeRefusal(StorageRefusal refusal) => refusal switch
+    {
+        StorageRefusal.Filtered => ", nowhere to put the load: no storage filter allows it",
+        StorageRefusal.Full => ", nowhere to put the load: the storages are full",
+        StorageRefusal.NoStorage => ", nowhere to put the load: there is no storage",
+        _ => string.Empty,
+    };
 
     private static ConsoleResult SetProfession(DevConsoleContext context, IReadOnlyList<string> args)
     {

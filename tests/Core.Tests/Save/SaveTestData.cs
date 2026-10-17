@@ -105,7 +105,8 @@ internal static class SaveTestData
     /// field outputs, storage filters, the food state, flora and walk counters; made again on 16.10.2026 when the job
     /// board and then the stumps, saplings, trails and roads joined format v4 before its release): a normal 64² game; 150
     /// wood and 30 berries given in tick 1; a campfire, two houses, a storage (that refuses money) and a field built near
-    /// the hero; a blacksmith, an automatic resident (a lumberjack) and a farmer spawned at the center; then mornings run
+    /// the hero; a blacksmith (every work priority set to 0 at once, so it stays idle), a lumberjack (automatic until the
+/// pattern of 17.10.2026 evening gave a farmer there) and a farmer spawned at the center; then mornings run
     /// until the first newcomer arrives. Three ticks into its walk, while the others work, the first tree in tile order that
     /// nobody works is felled (a stump) and a sapling is planted on the first free tile of the row three below the
     /// center (straight into the tile layer, as a lumberjack and a planter would), and the save is taken with a pending
@@ -127,9 +128,14 @@ internal static class SaveTestData
 
         sim.Enqueue(new SetStorageFilterCommand(sim.World!.Buildings.Entities[3], 0b0111));
         sim.Enqueue(new SpawnResidentCommand("blacksmith"));
-        sim.Enqueue(new SpawnResidentCommand());
+        sim.Enqueue(new SpawnResidentCommand("lumberjack"));
         sim.Enqueue(new SpawnResidentCommand("farmer"));
         sim.Step();
+        foreach (Core.Jobs.JobKind kind in Core.Jobs.JobKinds.TierOrder)
+        {
+            sim.Enqueue(new SetWorkPriorityCommand(sim.World.Residents.Entities[0], Core.Jobs.JobKinds.NameOf(kind), 0));
+        }
+
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Residents.Count == 4, limit: 100_000);
         sim.Step(3);
         GameWorld world = sim.World!;

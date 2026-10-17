@@ -118,10 +118,10 @@ public static class WindowsUiSmoke
             return $"windows ui: expected {Residents} residents but there are {sim.World.Residents.Count}";
         }
 
-        return CheckResidents(host, residents, buttons) ?? CheckStorage(host, root, residents, storage, buttons, store);
+        return CheckResidents(host, root, residents, buttons, store) ?? CheckStorage(host, root, residents, storage, buttons, store);
     }
 
-    private static string? CheckResidents(SimulationHost host, ResidentsWindow residents, WindowButtons buttons)
+    private static string? CheckResidents(SimulationHost host, GameRoot root, ResidentsWindow residents, WindowButtons buttons, EntityId store)
     {
         CoreSimulation sim = host.Simulation;
         buttons.ResidentsButton.EmitSignal(BaseButton.SignalName.Pressed);
@@ -164,6 +164,12 @@ public static class WindowsUiSmoke
             return "windows ui: the profession drop-down did not change the profession";
         }
 
+        string? refusal = CheckRefusal(host, root, residents, first, store);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
         residents.Close();
         residents.Focus(first);
         if (!residents.IsOpen || residents.RowOf(first) is null)
@@ -192,6 +198,53 @@ public static class WindowsUiSmoke
         return residents.IsOpen ? "windows ui: J did not close the residents window" : null;
     }
 
+    // A resident holding a load that no storage takes shows why, and the warning becomes a toast.
+    private static string? CheckRefusal(SimulationHost host, GameRoot root, ResidentsWindow residents, EntityId first, EntityId store)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        var messages = root.GetNode<ResidentMessages>("Ui/ResidentMessages");
+        messages.Poll(ResidentMessages.GapSeconds);
+        var toasts = new List<string>();
+        host.Toast += toasts.Add;
+        host.Send(new SetStorageFilterCommand(store, 0));
+
+        sim.Step(2);
+        if (!sim.Content.TryGetId("wood", out DefId wood))
+        {
+            return "windows ui: no wood item";
+        }
+
+        world.Jobs.Set(first, ResidentJob.Idle(long.MaxValue) with { CarryItem = wood, CarryCount = 3 });
+        residents.Refresh();
+        string woodName = residents.Tr(sim.Content.Get<ItemDef>(wood).EffectiveNameKey);
+        string text = residents.RowOf(first)?.StateText ?? string.Empty;
+        string expected = string.Format(System.Globalization.CultureInfo.InvariantCulture, residents.Tr("ui.residents.state.load_filtered"), woodName);
+        if (JobBoard.LoadRefusal(sim, first) != StorageRefusal.Filtered || text != expected)
+        {
+            return $"windows ui: a resident with an unplaceable load shows '{text}' (expected '{expected}')";
+        }
+
+        // The idle resident looks for a place again and Core warns (at most once a game day per item).
+        world.Jobs.Set(first, ResidentJob.Idle(0) with { CarryItem = wood, CarryCount = 3 });
+        sim.Step(40);
+        messages.Poll(ResidentMessages.GapSeconds);
+        host.Toast -= toasts.Add;
+        string toast = string.Format(System.Globalization.CultureInfo.InvariantCulture, messages.Tr(ResidentMessages.ItemRefusedKey), woodName);
+        if (!toasts.Contains(toast))
+        {
+            return $"windows ui: the item-refused toast '{toast}' was not shown";
+        }
+
+        host.Send(new SetStorageFilterCommand(store, ItemCategories.AllMask));
+
+        world.Jobs.Set(first, ResidentJob.Idle(0));
+        sim.Step(2);
+        residents.Refresh();
+        GD.Print("Smoke residents window: undeliverable load status and toast OK");
+        return null;
+    }
+
     private static string? CheckStorage(SimulationHost host, GameRoot root, ResidentsWindow residents, StorageWindow storage, WindowButtons buttons, EntityId store)
     {
         CoreSimulation sim = host.Simulation;
@@ -215,6 +268,12 @@ public static class WindowsUiSmoke
             return "windows ui: a new storage must accept every category";
         }
 
+        string foodName = storage.Tr("ui.storage.category." + ItemCategories.Food).ToLowerInvariant();
+        if (storage.AcceptsText != StorageWindow.FormatAccepts(storage, ItemCategories.AllMask) || !storage.AcceptsText.Contains(foodName, StringComparison.Ordinal))
+        {
+            return $"windows ui: the accepts line '{storage.AcceptsText}' does not list every category";
+        }
+
         food.EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step(2);
         storage.Refresh();
@@ -223,11 +282,23 @@ public static class WindowsUiSmoke
             return "windows ui: the food switch did not remove food from the filter";
         }
 
+        if (storage.AcceptsText != StorageWindow.FormatAccepts(storage, ItemCategories.AllMask & ~foodBit) || storage.AcceptsText.Contains(foodName, StringComparison.Ordinal))
+        {
+            return $"windows ui: the accepts line '{storage.AcceptsText}' still lists food after it was switched off";
+        }
+
+        string nothing = StorageWindow.FormatAccepts(storage, 0);
+        if (nothing == storage.AcceptsText || nothing.Contains(foodName, StringComparison.Ordinal))
+        {
+            return $"windows ui: an empty filter must read as accepting nothing, got '{nothing}'";
+        }
+
         food.EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step(2);
-        if (Storages.FilterOf(sim.World!, store) != ItemCategories.AllMask)
+        storage.Refresh();
+        if (Storages.FilterOf(sim.World!, store) != ItemCategories.AllMask || storage.AcceptsText != StorageWindow.FormatAccepts(storage, ItemCategories.AllMask))
         {
-            return "windows ui: the second press did not restore the filter";
+            return "windows ui: the second press did not restore the filter and the accepts line";
         }
 
         int before = BackpackCount(sim, "wood");

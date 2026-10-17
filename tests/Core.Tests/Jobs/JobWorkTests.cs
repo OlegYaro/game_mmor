@@ -166,7 +166,7 @@ public sealed class JobWorkTests
         Assert.Equal(0, produced % work.Yield); // nothing appears or disappears on the way
         Assert.True(Stored(sim, storage, "vegetable") > 3 * work.Yield);
         Assert.InRange(sim.World.WorkOutputs.Get(field).Count, 0, sim.Content.Get<ItemDef>(Item(sim, "vegetable")).StackSize);
-        Assert.Equal(0, sim.World.Residents.Get(farmer).Priorities.Get(JobKind.Haul)); // the farmer never hauls
+        Assert.Equal(WorkPriorities.OtherWorkDefault, sim.World.Residents.Get(farmer).Priorities.Get(JobKind.Haul)); // hauls only when the field has no work
     }
 
     [Fact]
@@ -179,6 +179,7 @@ public sealed class JobWorkTests
         sim.World!.WorkOutputs.Get(field) = new WorkOutput(12);
         EntityId carrier = Spawn(sim, "carrier");
         Assert.Equal((JobKind.Haul, JobPhase.ToTarget, storage), (JobOf(sim, carrier).Kind, JobOf(sim, carrier).Phase, JobOf(sim, carrier).Storage));
+        SetPriorities(sim, carrier, (JobKind.Haul, 1)); // only hauling: no farming while the output waits
 
         // The storage starts to move while the carrier walks to the field: the haul ends in that tick, before anything is
         // taken (review R1 of M3a: a haul on its way to the source needs the storage it reserved room in), and with no
@@ -261,7 +262,7 @@ public sealed class JobWorkTests
         var idle = new List<EntityId>();
         for (int i = 0; i < 10; i++)
         {
-            idle.Add(Spawn(sim, "blacksmith"));
+            idle.Add(SpawnIdle(sim, "blacksmith"));
         }
 
         StepUntil(sim, () => idle.All(e => !sim.World!.Movers.Get(e).IsMoving && sim.World.Residents.Get(e).State == ResidentState.Idle), 500);

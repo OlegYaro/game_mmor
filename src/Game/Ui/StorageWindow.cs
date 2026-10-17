@@ -13,8 +13,9 @@ namespace Game.Ui;
 
 /// <summary>
 /// Window "Storage" (K; FR-UI-04, FR-ECO-01): the stock of every item (hero's backpack | storages), the list of storages
-/// (name, level, stacks used of capacity, state) and, for the chosen storage, a switch for every item category it takes
-/// (<see cref="SetStorageFilterCommand"/>), the button that puts the hero's backpack into it (<see cref="DepositHeroItemsCommand"/>)
+/// (name, level, stacks used of capacity, state) and, for the chosen storage, a check box for every item category it takes
+/// (<see cref="SetStorageFilterCommand"/>; a category that is off shows a muted label) with an "accepts: …" line under them
+/// spelled out from the filter, the button that puts the hero's backpack into it (<see cref="DepositHeroItemsCommand"/>)
 /// and the food supply in days. The window only shows Core state and sends commands; Core decides what is allowed.
 /// </summary>
 public partial class StorageWindow : ToggleWindow
@@ -27,7 +28,12 @@ public partial class StorageWindow : ToggleWindow
     private const ulong PendingMsec = 3000;
 
     private readonly List<StorageRow> _storageRows = [];
-    private readonly List<Button> _categoryButtons = [];
+    private static readonly Color _categoryOff = new(0.55f, 0.55f, 0.55f);
+    private static readonly Color _categoryOn = new(0.95f, 0.95f, 0.95f);
+    private static readonly Color _acceptsAll = new(0.8f, 0.9f, 0.8f);
+    private static readonly Color _acceptsSome = new(1f, 0.75f, 0.4f);
+
+    private readonly List<CheckBox> _categoryButtons = [];
     private readonly List<ItemRow> _itemRows = [];
     private GridContainer _totals = null!;
     private VBoxContainer _storageList = null!;
@@ -35,6 +41,8 @@ public partial class StorageWindow : ToggleWindow
     private Label _noStorages = null!;
     private Label _filterTitle = null!;
     private HBoxContainer _filterRow = null!;
+    private Label _accepts = null!;
+    private int _acceptsMask = Unset;
     private Label _food = null!;
     private Button _deposit = null!;
     private string _foodShown = string.Empty;
@@ -52,8 +60,11 @@ public partial class StorageWindow : ToggleWindow
     /// <summary>The "give the backpack" button.</summary>
     public Button DepositButton => _deposit;
 
-    /// <summary>The category switches in <see cref="ItemCategories.All"/> order.</summary>
-    public IReadOnlyList<Button> CategoryButtons => _categoryButtons;
+    /// <summary>The category check boxes in <see cref="ItemCategories.All"/> order.</summary>
+    public IReadOnlyList<CheckBox> CategoryButtons => _categoryButtons;
+
+    /// <summary>The "accepts: …" line under the category check boxes.</summary>
+    public string AcceptsText => _accepts.Text;
 
     /// <summary>The food line.</summary>
     public string FoodText => _food.Text;
@@ -84,6 +95,25 @@ public partial class StorageWindow : ToggleWindow
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The "accepts: …" line for filter <paramref name="mask"/>: the names of the accepted categories in
+    /// <see cref="ItemCategories.All"/> order, or the "accepts nothing" warning.
+    /// </summary>
+    public static string FormatAccepts(Node owner, int mask)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        var names = new List<string>(ItemCategories.All.Count);
+        foreach (string category in ItemCategories.All)
+        {
+            if ((mask & ItemCategories.BitOf(category)) != 0)
+            {
+                names.Add(owner.Tr("ui.storage.category." + category).ToLowerInvariant());
+            }
+        }
+
+        return names.Count == 0 ? owner.Tr("ui.storage.accepts.none") : BuildingText.Format(owner, "ui.storage.accepts", string.Join(", ", names));
     }
 
     public override void _Notification(int what)
@@ -129,20 +159,27 @@ public partial class StorageWindow : ToggleWindow
         for (int i = 0; i < ItemCategories.All.Count; i++)
         {
             int bit = ItemCategories.BitOf(ItemCategories.All[i]);
-            var button = new Button
+            var button = new CheckBox
             {
                 Text = "ui.storage.category." + ItemCategories.All[i],
-                ToggleMode = true,
                 CustomMinimumSize = new Vector2(150, 40),
                 FocusMode = Control.FocusModeEnum.None,
                 TooltipText = "ui.storage.filter.tooltip",
             };
+
+            // Unchecked (category off) labels are muted, checked ones bright, so an excluded category stands out.
+            button.AddThemeColorOverride("font_color", _categoryOff);
+            button.AddThemeColorOverride("font_hover_color", _categoryOff);
+            button.AddThemeColorOverride("font_pressed_color", _categoryOn);
+            button.AddThemeColorOverride("font_hover_pressed_color", _categoryOn);
             button.Pressed += () => OnCategoryPressed(bit);
             _categoryButtons.Add(button);
             _filterRow.AddChild(button);
         }
 
         column.AddChild(_filterRow);
+        _accepts = UiKit.Label(string.Empty, 16);
+        column.AddChild(_accepts);
         _deposit = UiKit.Button("ui.storage.deposit", OnDepositPressed);
         _deposit.TooltipText = "ui.storage.deposit.tooltip";
         column.AddChild(_deposit);
@@ -168,6 +205,7 @@ public partial class StorageWindow : ToggleWindow
         _storageRows.Clear();
         ShownStorages = 0;
         Selected = EntityId.None;
+        _acceptsMask = Unset;
         _languageDirty = true;
     }
 
@@ -276,6 +314,7 @@ public partial class StorageWindow : ToggleWindow
         bool any = Selected != EntityId.None;
         _filterTitle.Visible = any;
         _filterRow.Visible = any;
+        _accepts.Visible = any;
         _deposit.Visible = any;
         if (!any)
         {
@@ -286,6 +325,13 @@ public partial class StorageWindow : ToggleWindow
         for (int i = 0; i < _categoryButtons.Count; i++)
         {
             _categoryButtons[i].SetPressedNoSignal((mask & ItemCategories.BitOf(ItemCategories.All[i])) != 0);
+        }
+
+        if (mask != _acceptsMask || _languageDirty)
+        {
+            _acceptsMask = mask;
+            _accepts.Text = FormatAccepts(this, mask);
+            _accepts.AddThemeColorOverride("font_color", (mask & ItemCategories.AllMask) == ItemCategories.AllMask ? _acceptsAll : _acceptsSome);
         }
     }
 

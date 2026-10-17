@@ -73,7 +73,17 @@ public sealed class JobKindTests
         WorkPriorities defaults = WorkPriorities.ForProfession(farmer);
         Assert.Equal(1, defaults.Get(JobKind.Farm));
         Assert.Equal(1, defaults.Get(JobKind.Forage));
-        Assert.Equal(0, defaults.Get(JobKind.Haul));
+        Assert.Equal(WorkPriorities.OtherWorkDefault, defaults.Get(JobKind.Haul)); // other work at the lowest tier
+        Assert.Equal(WorkPriorities.Max, WorkPriorities.OtherWorkDefault);
+        Assert.All(new[] { JobKind.Chop, JobKind.Plant, JobKind.Quarry }, k => Assert.Equal(WorkPriorities.Max, defaults.Get(k)));
+
+        // A profession without job types (a specialist too) does everything at the lowest tier: nobody stands idle
+        // while there is work.
+        Assert.True(SimTestData.Real.TryGet("blacksmith", out ProfessionDef smith));
+        Assert.Empty(smith.JobTypes);
+        WorkPriorities any = WorkPriorities.ForProfession(smith);
+        Assert.All(JobKinds.TierOrder, k => Assert.Equal(WorkPriorities.Max, any.Get(k)));
+        Assert.True(any.IsValid());
     }
 
     [Fact]

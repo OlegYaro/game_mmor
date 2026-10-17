@@ -1,4 +1,5 @@
 using Core.Content;
+using Core.Economy;
 using Core.Residents;
 using Core.Sim;
 
@@ -48,30 +49,41 @@ public static class JobBoard
 
     /// <summary>
     /// The weight of a candidate inside its tier, type and site priority (lower is better): the ticks a resident needs to
-    /// walk <paramref name="distance"/> tiles and do <paramref name="workTicks"/> of work at its speed. For a gathering
-    /// job (<see cref="JobKinds.IsGathering"/>) <paramref name="workTicks"/> are the hero's ticks per action and are
-    /// stretched by <see cref="EconomyBalanceDef.ResidentGatherSpeedPermille"/> like the action itself
-    /// (<see cref="ResidentGatherWork"/>). For one resident and one job type the work part is the same for every
-    /// candidate, so the nearest wins; the skill enters through the speed.
+    /// walk <paramref name="distance"/> tiles and do <paramref name="workTicks"/> of work at its speed (for a gathering
+    /// job the hero's ticks per action: a resident swings as often as the hero). For one resident and one job type the
+    /// work part is the same for every candidate, so the nearest wins; the skill enters through the speed.
     /// </summary>
     public static long Weight(Simulation sim, Resident resident, JobKind kind, int distance, int workTicks)
     {
         ArgumentNullException.ThrowIfNull(sim);
         long walk = (long)distance * sim.Content.Economy.ResidentStepTicks * BaseSpeedPermille;
-        long units = JobKinds.IsGathering(kind) ? ResidentGatherWork(sim, workTicks) : (long)workTicks * BaseSpeedPermille;
-        long work = units * BaseSpeedPermille / WorkSpeedPermille(sim, resident, kind);
+        long work = (long)workTicks * BaseSpeedPermille * BaseSpeedPermille / WorkSpeedPermille(sim, resident, kind);
         return walk + work;
     }
 
     /// <summary>
-    /// Work units (ticks times <see cref="BaseSpeedPermille"/>) of one resident gathering action whose hero rule takes
-    /// <paramref name="ticksPerAction"/> ticks: the hero's ticks divided by
-    /// <see cref="EconomyBalanceDef.ResidentGatherSpeedPermille"/> / 1000, so 250 ‰ makes the action four times longer.
+    /// Items one resident gathering action takes when the hero's rule yields <paramref name="heroYield"/>: the hero's
+    /// yield times <see cref="EconomyBalanceDef.ResidentGatherYieldPermille"/> / 1000, rounded down, at least 1. The action
+    /// takes the hero's ticks (at the resident's work speed), so residents swing like the hero but bring less.
     /// </summary>
-    public static long ResidentGatherWork(Simulation sim, int ticksPerAction)
+    public static int ResidentGatherYield(Simulation sim, int heroYield)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return (long)ticksPerAction * BaseSpeedPermille * BaseSpeedPermille / sim.Content.Economy.ResidentGatherSpeedPermille;
+        return Math.Max(1, (int)((long)heroYield * sim.Content.Economy.ResidentGatherYieldPermille / BaseSpeedPermille));
+    }
+
+    /// <summary>
+    /// Why <paramref name="resident"/> stands idle with a load (<see cref="Storages.RefusalOf"/> of the carried item):
+    /// <see cref="StorageRefusal.None"/> while it has a job, carries nothing, is not a resident, or a storage would take
+    /// the load (it then only waits for its next look or for a path). The residents window and the <c>jobs</c> console
+    /// command show it instead of "waiting for work".
+    /// </summary>
+    public static StorageRefusal LoadRefusal(Simulation sim, Entities.EntityId resident)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && world.Jobs.TryGet(resident, out ResidentJob job) && job.Kind == JobKind.None && job.IsCarrying
+            ? Storages.RefusalOf(sim, job.CarryItem)
+            : StorageRefusal.None;
     }
 
     /// <summary>The job of <paramref name="resident"/>, or an idle job when it is not a resident.</summary>

@@ -32,6 +32,17 @@ public static class EntityMotion
         return terrain.Contains(x, y) ? art.VisualHeight(terrain.GetBiome(x, y), terrain.GetFeatures(x, y), terrain.GetHeight(x, y)) : 0;
     }
 
-    /// <summary>How many pixels a creature on the tile is lifted above the ground plane.</summary>
-    public static float Lift(GameWorld world, WorldArt art, int x, int y) => IsoProjection.HeightStep * HeightAt(world, art, x, y);
+    /// <summary>Pixels a creature on a river tile sinks below the land surface, so it reads as wading in the water.</summary>
+    public const float WadeDepthPixels = 3f;
+
+    /// <summary>
+    /// How many pixels a creature on the tile is lifted above the ground plane: the tile's height steps, minus
+    /// <see cref="WadeDepthPixels"/> on a river tile.
+    /// </summary>
+    public static float Lift(GameWorld world, WorldArt art, int x, int y)
+    {
+        float lift = IsoProjection.HeightStep * HeightAt(world, art, x, y);
+        TerrainMap terrain = world.Map.Terrain;
+        return terrain.Contains(x, y) && terrain.IsRiver(x, y) ? lift - WadeDepthPixels : lift;
+    }
 }

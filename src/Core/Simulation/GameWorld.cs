@@ -96,6 +96,9 @@ public sealed class GameWorld
     private readonly List<BuildingEvent> _buildingEvents = [];
     private readonly List<ResidentEvent> _residentEvents = [];
     private readonly List<EconomyEvent> _economyEvents = [];
+
+    // Day of the last "nowhere to put" warning per item (presentation, like the events: not saved, not hashed).
+    private readonly Dictionary<DefId, long> _refusalWarningDays = [];
     private Pathfinder? _pathfinder;
 
     internal GameWorld(WorldMap map, ulong mapHash, EntityWorld entities, DefId firstEra, RoadsBalanceDef roads, int contentCount)
@@ -283,6 +286,24 @@ public sealed class GameWorld
         _economyEvents.Add(added);
         return added;
     }
+
+    /// <summary>
+    /// True (and remembered) when no "nowhere to put" warning for <paramref name="item"/> was given on
+    /// <paramref name="day"/> yet; false when one was. Presentation only, like the events: a loaded game starts afresh.
+    /// </summary>
+    internal bool TryMarkRefusalWarning(DefId item, long day)
+    {
+        if (_refusalWarningDays.TryGetValue(item, out long last) && last == day)
+        {
+            return false;
+        }
+
+        _refusalWarningDays[item] = day;
+        return true;
+    }
+
+    /// <summary>True when a "nowhere to put" warning for <paramref name="item"/> was given on <paramref name="day"/>.</summary>
+    internal bool WasRefusalWarned(DefId item, long day) => _refusalWarningDays.TryGetValue(item, out long last) && last == day;
 
     /// <summary>Writes the food state: days without food and the last leave day.</summary>
     internal void WriteEconomyState(StateWriter writer)

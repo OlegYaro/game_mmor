@@ -24,7 +24,7 @@ public sealed class FoodAndTaxTests
         (Simulation sim, EntityId storage) = NewSettlement();
         for (int i = 0; i < 3; i++)
         {
-            Spawn(sim, "blacksmith"); // no job: the stock changes only by eating
+            SpawnIdle(sim, "blacksmith"); // no job: the stock changes only by eating
         }
 
         Fill(sim, storage, "vegetable", 10);
@@ -58,7 +58,7 @@ public sealed class FoodAndTaxTests
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId house = Build(sim, "house");
-        EntityId[] residents = [Spawn(sim, "blacksmith"), Spawn(sim, "blacksmith"), Spawn(sim, "blacksmith")];
+        EntityId[] residents = [SpawnIdle(sim, "blacksmith"), SpawnIdle(sim, "blacksmith"), SpawnIdle(sim, "blacksmith")];
         EconomyBalanceDef economy = sim.Content.Economy;
         Assert.Equal(2, economy.DaysWithoutFoodUntilFirstLeaves);
         Assert.Equal(1, economy.LeaveIntervalDays);
@@ -130,7 +130,7 @@ public sealed class FoodAndTaxTests
         (Simulation sim, EntityId storage) = NewSettlement();
         for (int i = 0; i < 3; i++)
         {
-            Spawn(sim, "blacksmith");
+            SpawnIdle(sim, "blacksmith");
         }
 
         Fill(sim, storage, "vegetable", 100);

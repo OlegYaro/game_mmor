@@ -29,7 +29,7 @@ namespace Core.Content;
 /// <param name="ArrivalEraPoints">Chance points per era, in era order; one entry per era.</param>
 /// <param name="ArrivalChanceCapPermille">Largest arrival chance, in thousandths.</param>
 /// <param name="HaulCapacity">Items a carrier moves in one trip.</param>
-/// <param name="ResidentGatherSpeedPermille">Speed of a resident's gathering action (chop, quarry, forage) against the hero's ticks per action, in thousandths: 250 makes one action take four times the hero's ticks.</param>
+/// <param name="ResidentGatherYieldPermille">Yield of a resident's gathering action (chop, quarry, forage) against the hero's yield per action, in thousandths, rounded down but at least 1; the action itself takes the hero's ticks.</param>
 /// <param name="JobRetryCooldownTicks">Ticks a failed job stays banned for the resident.</param>
 /// <param name="ThinkIntervalTicks">Ticks between two decisions of an idle resident.</param>
 /// <param name="IdleThinkMaxIntervalTicks">Longest wait between two looks of a resident that keeps finding no work: the wait doubles from <paramref name="ThinkIntervalTicks"/> after every look that found nothing, up to this.</param>
@@ -58,7 +58,7 @@ public sealed record EconomyBalanceDef(
     [property: Description("Arrival chance points per era, in era order; one entry per era, each 0..100 (provisional).")] IReadOnlyList<int> ArrivalEraPoints,
     [property: Range(0, 1000)] [property: Description("Largest arrival chance, in thousandths (provisional).")] int ArrivalChanceCapPermille,
     [property: Range(1, 1000)] [property: Description("Items a carrier moves in one trip (provisional).")] int HaulCapacity,
-    [property: Range(1, 1000)] [property: Description("Speed of a resident's gathering action (chop, quarry, forage) against the hero's ticksPerAction, in thousandths; 250 = four times the hero's ticks (provisional).")] int ResidentGatherSpeedPermille,
+    [property: Range(1, 1000)] [property: Description("Yield of a resident's gathering action (chop, quarry, forage) against the hero's yieldPerAction, in thousandths, rounded down but at least 1 item; the action takes the hero's ticksPerAction (provisional).")] int ResidentGatherYieldPermille,
     [property: Range(1, 1000000)] [property: Description("Ticks a failed job stays banned for the resident, at least 1 so a ban outlives the tick it was given in (provisional).")] int JobRetryCooldownTicks,
     [property: Range(1, 1000)] [property: Description("Ticks between two decisions of an idle resident (provisional).")] int ThinkIntervalTicks,
     [property: Range(1, 1000000)] [property: Description("Longest wait between two looks of a resident that keeps finding no work; the wait doubles from thinkIntervalTicks after every look that found nothing (provisional).")] int IdleThinkMaxIntervalTicks,
@@ -110,6 +110,7 @@ public sealed record EconomyBalanceDef(
 /// <param name="RoadKeepThreshold">A road stays a road while the counter is at least this (hysteresis).</param>
 /// <param name="TrailCostPermille">Path step cost on a trail relative to base, in thousandths (lower is faster).</param>
 /// <param name="RoadCostPermille">Path step cost on a road relative to base, in thousandths (lower is faster).</param>
+/// <param name="RiverWadePermille">Path step cost and step duration of wading through a river tile relative to base, in thousandths (1000 or more: a river is never cheaper than plain ground, which keeps the A* heuristic admissible).</param>
 public sealed record RoadsBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 255)] [property: Description("Counter growth per step on a tile (provisional).")] int StepIncrement,
@@ -120,7 +121,8 @@ public sealed record RoadsBalanceDef(
     [property: Range(1, 255)] [property: Description("A trail stays a trail while the counter is at least this (provisional).")] int TrailKeepThreshold,
     [property: Range(1, 255)] [property: Description("A road stays a road while the counter is at least this (provisional).")] int RoadKeepThreshold,
     [property: Range(1, 1000)] [property: Description("Path step cost on a trail relative to base, in thousandths; lower is faster (provisional).")] int TrailCostPermille,
-    [property: Range(1, 1000)] [property: Description("Path step cost on a road relative to base, in thousandths; lower is faster (provisional).")] int RoadCostPermille) : IContentDef
+    [property: Range(1, 1000)] [property: Description("Path step cost on a road relative to base, in thousandths; lower is faster (provisional).")] int RoadCostPermille,
+    [property: Range(1000, 100000)] [property: Description("Path step cost and step duration of wading through a river tile relative to base, in thousandths; at least 1000 so a river is never cheaper than plain ground (provisional).")] int RiverWadePermille) : IContentDef
 {
     /// <summary>Checks the cross-field rules that attributes cannot express.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>

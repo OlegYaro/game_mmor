@@ -4,6 +4,7 @@ namespace ArtGen;
 /// Isometric diamond tile drawing (32x16 top face, side faces for raised tiles). Top faces are textured per kind
 /// (grass blades, leaf litter, rock grain, sand) with no outline, so adjacent tiles of one kind read as one surface;
 /// kind-to-kind borders are softened by <see cref="EdgeArt"/> overlays. Water is animated (<see cref="WaterFrames"/>).
+/// Rivers have no tiles: the game draws them as ribbons over the land of their bank biome (<c>Game.World.RiverLayer</c>).
 /// </summary>
 public static class TileArt
 {
@@ -22,12 +23,11 @@ public static class TileArt
     /// <summary>The tile kinds in atlas order: id, base colour, whether raised variants exist.</summary>
     public static readonly IReadOnlyList<TileKind> Kinds =
     [
-        new("meadow", Rgba.Hex(0x6FAE4E), true, null),
-        new("forest", Rgba.Hex(0x3F7F45), true, null),
-        new("mountain", Rgba.Hex(0x8C8C8A), true, null),
-        new("wasteland", Rgba.Hex(0xC4A672), true, null),
-        new("water", Rgba.Hex(0x2F6FB5), false, null),
-        new("river", Rgba.Hex(0x4A88CC), true, Rgba.Hex(0x7A5C3E)),
+        new("meadow", Rgba.Hex(0x6FAE4E), true),
+        new("forest", Rgba.Hex(0x3F7F45), true),
+        new("mountain", Rgba.Hex(0x8C8C8A), true),
+        new("wasteland", Rgba.Hex(0xC4A672), true),
+        new("water", Rgba.Hex(0x2F6FB5), false),
     ];
 
     /// <summary>Variants per tile kind and height.</summary>
@@ -127,7 +127,7 @@ public static class TileArt
     // Side faces of a raised block: two shaded planes with a soft 1 px rim; a few horizontal strata lines keep them from looking flat.
     private static void DrawSides(Canvas cell, int kindIndex, TileKind kind, int variant, int raise, int hw, int hh)
     {
-        Rgba sideBase = kind.Side ?? kind.Base;
+        Rgba sideBase = kind.Base;
         Rgba left = sideBase.Scale(72);
         Rgba right = sideBase.Scale(54);
         Rgba edge = sideBase.Scale(40);
@@ -316,5 +316,4 @@ public static class TileArt
 /// <param name="Id">Content id.</param>
 /// <param name="Base">Top-face colour of variant 0.</param>
 /// <param name="Raisable">Whether heights 1-3 exist (water is flat).</param>
-/// <param name="Side">Base colour of the side faces of raised tiles; null means the top colour.</param>
-public sealed record TileKind(string Id, Rgba Base, bool Raisable, Rgba? Side);
+public sealed record TileKind(string Id, Rgba Base, bool Raisable);

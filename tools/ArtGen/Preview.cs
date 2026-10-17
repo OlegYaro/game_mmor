@@ -65,6 +65,41 @@ public static class Preview
                     map.Blit(art.Tiles, edge.X, edge.Y, edge.W, edge.H, cx - edge.OriginX, cy - edge.OriginY - (TileArt.HeightStep * height));
                 }
 
+            }
+        }
+
+        // River ribbons over the finished ground, one stroke kind at a time (banks, water, glints), as the game's RiverLayer.
+        foreach ((int width, Rgba colour) in new[] { (14, Rgba.Hex(0x6B5A3A)), (10, Rgba.Hex(0x4A88CC)), (2, Rgba.Hex(0x8FC3EC)) })
+        {
+            for (int x = 0; x < N; x++)
+            {
+                for (int y = 0; y < N; y++)
+                {
+                    if (IsRiver(x, y))
+                    {
+                        int cx = originX + (tw * (x - y) / 2) + (tw / 2);
+                        int cy = originY + (th * (x + y) / 2) + (th / 2) - (TileArt.HeightStep * heights[x, y]);
+                        DrawRiver(map, x, y, cx, cy, width, colour);
+                    }
+                }
+            }
+        }
+
+        for (int sum = 0; sum <= 2 * (N - 1); sum++)
+        {
+            for (int x = 0; x < N; x++)
+            {
+                int y = sum - x;
+                if (y < 0 || y >= N)
+                {
+                    continue;
+                }
+
+                uint h = TileArt.Hash((uint)x, (uint)y, 7);
+                int height = heights[x, y];
+                string kind = kinds[x, y];
+                int cx = originX + (tw * (x - y) / 2) + (tw / 2);
+                int cy = originY + (th * (x + y) / 2) + (th / 2);
                 string? obj = Pick(x, y, kind, height, h);
                 int lift = TileArt.HeightStep * height;
                 string? decor = obj is null ? Decor(x, y, kind, height, h) : null;
@@ -166,15 +201,9 @@ public static class Preview
     private static (string Kind, int Height) KindOf(int x, int y, int height)
     {
         bool lake = x is >= 3 and <= 6 && y is >= 17 and <= 20;
-        bool river = !lake && (y == 9 || (y == 10 && x >= 16));
         if (lake)
         {
             return ("water", 0);
-        }
-
-        if (river)
-        {
-            return ("river", height);
         }
 
         if (height >= 2)
@@ -196,9 +225,34 @@ public static class Preview
     }
 
     // The same rule the renderer uses: edge neighbours of the same height whose kind is stronger spill over this tile.
-    private static int Rank(string kind) => kind switch { "water" or "river" => 5, "mountain" => 4, "forest" => 3, "wasteland" => 2, _ => 1 };
+    private static int Rank(string kind) => kind switch { "water" => 5, "mountain" => 4, "forest" => 3, "wasteland" => 2, _ => 1 };
 
-    private static string EdgeKind(string kind) => kind == "river" ? "water" : kind;
+    // The sample river: a band along y = 9 that widens at x >= 16; its tiles keep their land kind and get a ribbon on top.
+    private static bool IsRiver(int x, int y) => !(x is >= 3 and <= 6 && y is >= 17 and <= 20) && (y == 9 || (y == 10 && x >= 16));
+
+    // One stroke of the half-ribbons from the tile centre towards each orthogonal river neighbour (like the game's RiverLayer).
+    private static void DrawRiver(Canvas map, int x, int y, int cx, int cy, int width, Rgba colour)
+    {
+        (int Dx, int Dy)[] links = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+        int tall = Math.Max(1, width / 2);
+        map.FillEllipse(cx - (width / 2), cy - (tall / 2), width, tall, colour);
+        foreach ((int dx, int dy) in links)
+        {
+            if (x + dx < 0 || y + dy < 0 || x + dx >= N || y + dy >= N || !IsRiver(x + dx, y + dy))
+            {
+                continue;
+            }
+
+            int ex = cx + (TileArt.TileWidth * (dx - dy) / 4);
+            int ey = cy + (TileArt.TileHeight * (dx + dy) / 4);
+            for (int t = 0; t <= 8; t++)
+            {
+                int px = cx + ((ex - cx) * t / 8);
+                int py = cy + ((ey - cy) * t / 8);
+                map.FillEllipse(px - (width / 2), py - (tall / 2), width, tall, colour);
+            }
+        }
+    }
 
     private static int EdgeMask(string[,] kinds, int[,] heights, int x, int y)
     {
@@ -219,7 +273,7 @@ public static class Preview
                 continue;
             }
 
-            if (EdgeKind(kinds[nx, ny]) == strongest)
+            if (kinds[nx, ny] == strongest)
             {
                 mask |= bit;
             }
@@ -246,7 +300,7 @@ public static class Preview
             if (rank > bestRank)
             {
                 bestRank = rank;
-                best = EdgeKind(kinds[nx, ny]);
+                best = kinds[nx, ny];
             }
         }
 
@@ -280,7 +334,7 @@ public static class Preview
             return null;
         }
 
-        if (kind is "water" or "river" || height >= 3 || (x, y) is (6, 5) or (17, 8) or (12, 12))
+        if (kind is "water" || IsRiver(x, y) || height >= 3 || (x, y) is (6, 5) or (17, 8) or (12, 12))
         {
             return null;
         }
@@ -310,7 +364,7 @@ public static class Preview
     private static string? Decor(int x, int y, string kind, int height, uint h)
     {
         (int, int)[] anchors = [(5, 5), (16, 16), (20, 6), (2, 14), (9, 20), (15, 3)];
-        if (kind is "water" or "river" || height >= 3 || anchors.Any(a => Math.Abs(a.Item1 - x) <= 1 && Math.Abs(a.Item2 - y) <= 1))
+        if (kind is "water" || IsRiver(x, y) || height >= 3 || anchors.Any(a => Math.Abs(a.Item1 - x) <= 1 && Math.Abs(a.Item2 - y) <= 1))
         {
             return null;
         }

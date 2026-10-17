@@ -133,11 +133,11 @@
             "maximum": 1000,
             "description": "Items a carrier moves in one trip (provisional)."
           },
-          "residentGatherSpeedPermille": {
+          "residentGatherYieldPermille": {
             "type": "integer",
             "minimum": 1,
             "maximum": 1000,
-            "description": "Speed of a resident's gathering action (chop, quarry, forage) against the hero's ticksPerAction, in thousandths; 250 = four times the hero's ticks (provisional)."
+            "description": "Yield of a resident's gathering action (chop, quarry, forage) against the hero's yieldPerAction, in thousandths, rounded down but at least 1 item; the action takes the hero's ticksPerAction (provisional)."
           },
           "jobRetryCooldownTicks": {
             "type": "integer",
@@ -207,7 +207,7 @@
           "arrivalEraPoints",
           "arrivalChanceCapPermille",
           "haulCapacity",
-          "residentGatherSpeedPermille",
+          "residentGatherYieldPermille",
           "jobRetryCooldownTicks",
           "thinkIntervalTicks",
           "idleThinkMaxIntervalTicks",

@@ -25,6 +25,11 @@ namespace Core.Tiles;
 /// <para><b>State.</b> Saves and the hash hold, in chunk order, the tiles whose counter is above 0 now: counter after the
 /// last step, its tick and the current class. Tiles that faded to 0 are behaviourally equal to untouched ones; the daily
 /// <see cref="Compact"/> drops them from memory, which changes neither the hash nor the behaviour.</para>
+/// <para><b>Rivers.</b> A river tile (<see cref="TileFeatures.River"/>) is waded: entering it costs
+/// <see cref="RoadsBalanceDef.RiverWadePermille"/> / 1000 of plain ground, in path cost and in step duration. Walks on it
+/// are not counted, so no trail or road ever forms on a river. The river tiles are fixed by the terrain; while the map
+/// has one, the costs are not uniform. A river is never cheaper than plain ground (the permille is at least 1000), so
+/// <see cref="MinCost"/> and <see cref="CheapArea"/> ignore rivers and the A* heuristic stays admissible.</para>
 /// </remarks>
 internal sealed class WalkLayer
 {
@@ -35,6 +40,12 @@ internal sealed class WalkLayer
     private readonly SortedSet<(long Due, int Tile)> _falls = [];
     private readonly Action<int> _touch;
 
+    // Terrain features per tile (only the river bit is read), whether any tile is a river, and the river's cost and step permille.
+    private readonly TileFeatures[] _features;
+    private readonly bool _hasRivers;
+    private readonly int _riverCost;
+    private readonly int _riverPermille;
+
     // Trails and roads per chunk, and the chunk-aligned rectangle around every chunk that has one (derived, rebuilt lazily).
     private readonly int[] _cheapPerChunk;
     private TileArea _cheapArea = TileArea.None;
@@ -44,11 +55,15 @@ internal sealed class WalkLayer
     private readonly int[] _costs;
     private readonly int[] _permille;
 
-    public WalkLayer(RoadsBalanceDef roads, int size, Action<int> touch)
+    public WalkLayer(RoadsBalanceDef roads, TerrainMap terrain, Action<int> touch)
     {
         _roads = roads;
-        _size = size;
-        _chunksPerSide = ChunkCoord.CountPerSide(size);
+        _size = terrain.Size;
+        _features = terrain.FeatureArray;
+        _hasRivers = Array.Exists(_features, f => (f & TileFeatures.River) != 0);
+        _riverPermille = roads.RiverWadePermille;
+        _riverCost = Math.Clamp((int)((long)PathCosts.Straight * roads.RiverWadePermille / PermilleBase), PathCosts.Straight, PathCosts.MaxTileCost);
+        _chunksPerSide = ChunkCoord.CountPerSide(_size);
         _chunks = new Chunk?[_chunksPerSide * _chunksPerSide];
         _cheapPerChunk = new int[_chunks.Length];
         _touch = touch;
@@ -78,8 +93,11 @@ internal sealed class WalkLayer
     /// <summary>Lower bound of <see cref="Cost"/> over all tiles now: the road cost while a road exists, else the trail cost while a trail exists, else plain ground.</summary>
     public int MinCost => _costs[Roads > 0 ? (int)RoadClass.Road : Trails > 0 ? (int)RoadClass.Trail : (int)RoadClass.None];
 
-    /// <summary>True while no tile is a trail or a road (every tile costs plain ground).</summary>
-    public bool IsUniform => Trails == 0 && Roads == 0;
+    /// <summary>True while no tile is a trail or a road and the map has no river (every tile costs plain ground).</summary>
+    public bool IsUniform => !_hasRivers && NoTrails;
+
+    // True while no tile is a trail or a road.
+    private bool NoTrails => Trails == 0 && Roads == 0;
 
     /// <summary>
     /// The rectangle of whole chunks around every chunk with a trail or a road (<see cref="ITileCost.CheapArea"/>):
@@ -113,7 +131,7 @@ internal sealed class WalkLayer
     }
 
     /// <summary>Class of tile (<paramref name="x"/>, <paramref name="y"/>) (on the map) now.</summary>
-    public RoadClass ClassAt(int x, int y) => IsUniform || _chunks[ChunkOf(x, y)] is not { } chunk
+    public RoadClass ClassAt(int x, int y) => NoTrails || _chunks[ChunkOf(x, y)] is not { } chunk
         ? RoadClass.None
         : (RoadClass)chunk.Classes[ChunkMask.LocalIndex(x, y)];
 
@@ -121,12 +139,20 @@ internal sealed class WalkLayer
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public int Cost(int x, int y)
     {
+        if (_hasRivers && (_features[(y * _size) + x] & TileFeatures.River) != 0)
+        {
+            return _riverCost;
+        }
+
         Chunk? chunk = _chunks[((y >> ChunkShift) * _chunksPerSide) + (x >> ChunkShift)];
         return chunk is null ? PathCosts.Straight : _costs[chunk.Classes[((y & ChunkMaskBits) << ChunkShift) | (x & ChunkMaskBits)]];
     }
 
-    /// <summary>Duration of a step onto the tile in thousandths of a step on plain ground.</summary>
-    public int StepPermille(int x, int y) => _permille[(int)ClassAt(x, y)];
+    /// <summary>Duration of a step onto the tile in thousandths of a step on plain ground (a river's wade permille on a river).</summary>
+    public int StepPermille(int x, int y) => IsRiver(x, y) ? _riverPermille : _permille[(int)ClassAt(x, y)];
+
+    /// <summary>True when a river flows over the tile (on the map).</summary>
+    public bool IsRiver(int x, int y) => _hasRivers && (_features[(y * _size) + x] & TileFeatures.River) != 0;
 
     /// <summary>Walk counter of the tile now (faded).</summary>
     public int CounterAt(int x, int y)
@@ -165,9 +191,14 @@ internal sealed class WalkLayer
         }
     }
 
-    /// <summary>A walker stepped onto tile (<paramref name="x"/>, <paramref name="y"/>) at <see cref="Tick"/>.</summary>
+    /// <summary>A walker stepped onto tile (<paramref name="x"/>, <paramref name="y"/>) at <see cref="Tick"/>; a river tile counts no walks.</summary>
     public void Step(int x, int y)
     {
+        if (IsRiver(x, y))
+        {
+            return;
+        }
+
         int chunkIndex = ChunkOf(x, y);
         Chunk chunk = _chunks[chunkIndex] ??= new Chunk();
         int local = ChunkMask.LocalIndex(x, y);

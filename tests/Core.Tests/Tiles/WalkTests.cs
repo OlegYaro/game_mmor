@@ -189,12 +189,13 @@ public sealed class WalkTests
         tiles.AdvanceTo(0);
         var pathfinder = new Pathfinder(new PassabilityGrid(map.Terrain, tiles, tiles));
         PassabilityGrid grid = pathfinder.Grid;
-        (int x, int y) = OpenStretch(grid, 11, 2);
+        (int x, int y) = OpenStretch(grid, map.Terrain, 11, 2);
         int start = grid.Index(x, y);
         int goal = grid.Index(x + 10, y);
         var path = new List<int>();
 
-        Assert.True(grid.HasUniformCost);
+        Assert.False(grid.HasUniformCost); // the map has rivers, which are dearer: the heuristic stays the plain one
+        Assert.Equal(PathCosts.Straight, grid.MinStraightCost);
         PathResult plain = pathfinder.FindPath(start, goal, path, PathfinderConfig.MaxNodeLimit);
         Assert.Equal(10 * PathCosts.Straight, plain.Cost);
 
@@ -326,8 +327,128 @@ public sealed class WalkTests
         Assert.Equal(1, tiles.RoadTiles);
     }
 
+    [Fact]
+    [Trait("Req", "FR-WORLD-15")]
+    [Trait("Req", "FR-HERO-01")]
+    public void ARiverIsWadedAtItsPermilleAndNoTrailFormsOnIt()
+    {
+        WorldMap map = WorldGenTestData.GoldenWorld(0);
+        TileChanges tiles = NewTiles(map);
+        tiles.AdvanceTo(0);
+        (int rx, int ry) = FirstTile(map, (x, y) => map.Terrain.IsRiver(x, y));
+        (int lx, int ly) = FirstTile(map, (x, y) => !map.Terrain.IsRiver(x, y) && !map.Terrain.IsWater(x, y));
+        int wade = PathCosts.Straight * Roads.RiverWadePermille / 1000;
+
+        Assert.Equal(3000, Roads.RiverWadePermille);
+        Assert.Equal(3 * PathCosts.Straight, wade);
+        Assert.False(tiles.IsUniform); // the map has a river
+        Assert.Equal(PathCosts.Straight, tiles.MinCost); // a river is dearer than plain ground: the lower bound stays
+        Assert.True(tiles.CheapArea.IsEmpty);
+        Assert.Equal(wade, tiles.GetCost(rx, ry));
+        Assert.Equal(Roads.RiverWadePermille, tiles.GetStepPermille(rx, ry));
+        Assert.Equal(PathCosts.Straight, tiles.GetCost(lx, ly));
+        Assert.Equal(1000, tiles.GetStepPermille(lx, ly));
+
+        // Many more steps than a road needs: a river tile counts none.
+        ulong before = Hash(tiles);
+        for (int i = 0; i < 2 * Roads.RoadThreshold; i++)
+        {
+            tiles.Trample(rx, ry);
+        }
+
+        Assert.Equal(0, tiles.GetWalkCounter(rx, ry));
+        Assert.Equal(RoadClass.None, tiles.GetRoadClass(rx, ry));
+        Assert.Equal((0, 0, 0), (tiles.WalkedTiles, tiles.TrailTiles, tiles.RoadTiles));
+        Assert.Equal(wade, tiles.GetCost(rx, ry));
+        Assert.Equal(before, Hash(tiles));
+
+        // A map without a river keeps the uniform costs until the first trail.
+        Assert.True(NewTiles(SmallWorld(".....")).IsUniform);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-HERO-01")]
+    public void APathWadesARiverWhenTheDetourIsLongerAndGoesAroundWhenItIsNot()
+    {
+        // A river from top to bottom with a ford (land) only in the last row: wading two steps beats the detour.
+        WorldMap across = SmallWorld(
+            "...r...",
+            "...r...",
+            "...r...",
+            "...r...",
+            "...r...",
+            "...r...",
+            ".......");
+        (Pathfinder pathfinder, PassabilityGrid grid) = PathfinderOver(across);
+        var path = new List<int>();
+        int wade = PathCosts.Straight * Roads.RiverWadePermille / 1000;
+        PathResult wading = pathfinder.FindPath(grid.Index(2, 0), grid.Index(4, 0), path, PathfinderConfig.MaxNodeLimit);
+        Assert.Equal(PathStatus.Found, wading.Status);
+        Assert.Equal(wade + PathCosts.Straight, wading.Cost);
+        Assert.Equal([grid.Index(2, 0), grid.Index(3, 0), grid.Index(4, 0)], path);
+        Assert.True(pathfinder.IsReachable(0, 0, 6, 0)); // the banks are one component
+
+        // A single river tile with land below it: the two diagonal steps around it cost less than wading.
+        WorldMap pond = SmallWorld(
+            "...r...",
+            ".......",
+            ".......",
+            ".......",
+            ".......",
+            ".......",
+            ".......");
+        (pathfinder, grid) = PathfinderOver(pond);
+        PathResult around = pathfinder.FindPath(grid.Index(2, 0), grid.Index(4, 0), path, PathfinderConfig.MaxNodeLimit);
+        Assert.Equal(2 * PathCosts.DiagonalBase, around.Cost);
+        Assert.Equal([grid.Index(2, 0), grid.Index(3, 1), grid.Index(4, 0)], path);
+    }
+
+    // A 32² world (one chunk) of flat land whose top-left corner is given by rows of '.' (land) and 'r' (river, height 0); no resources.
+    private static WorldMap SmallWorld(params string[] rows)
+    {
+        const int Size = 32;
+        var terrain = new TerrainMap(0, Size, 0);
+        for (int y = 0; y < rows.Length; y++)
+        {
+            for (int x = 0; x < rows[y].Length; x++)
+            {
+                if (rows[y][x] == 'r')
+                {
+                    terrain.FeatureArray[(y * Size) + x] = TileFeatures.River;
+                }
+            }
+        }
+
+        return new WorldMap(terrain);
+    }
+
+    // A pathfinder over the map's terrain whose tile costs come from a fresh change layer at tick 0.
+    private static (Pathfinder Pathfinder, PassabilityGrid Grid) PathfinderOver(WorldMap map)
+    {
+        TileChanges tiles = NewTiles(map);
+        tiles.AdvanceTo(0);
+        var pathfinder = new Pathfinder(new PassabilityGrid(map.Terrain, tiles, tiles));
+        return (pathfinder, pathfinder.Grid);
+    }
+
+    private static (int X, int Y) FirstTile(WorldMap map, Func<int, int, bool> match)
+    {
+        for (int y = 0; y < map.Size; y++)
+        {
+            for (int x = 0; x < map.Size; x++)
+            {
+                if (match(x, y))
+                {
+                    return (x, y);
+                }
+            }
+        }
+
+        throw new InvalidOperationException("No such tile on the test map.");
+    }
+
     // The top-left corner of a flat open stretch `width` tiles wide whose row and the `rows` rows below allow every step.
-    private static (int X, int Y) OpenStretch(PassabilityGrid grid, int width, int rows)
+    private static (int X, int Y) OpenStretch(PassabilityGrid grid, TerrainMap terrain, int width, int rows)
     {
         for (int y = 1; y < grid.Size - rows - 1; y++)
         {
@@ -338,7 +459,7 @@ public sealed class WalkTests
                 {
                     for (int dx = -1; dx <= width && open; dx++)
                     {
-                        open = grid.StepMask(x + dx, y + dy) == 0xFF;
+                        open = grid.StepMask(x + dx, y + dy) == 0xFF && !terrain.IsRiver(x + dx, y + dy);
                     }
                 }
 

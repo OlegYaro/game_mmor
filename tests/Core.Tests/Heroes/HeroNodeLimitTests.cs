@@ -52,9 +52,9 @@ public sealed class HeroNodeLimitTests
 
     [Theory]
     [Trait("Req", "FR-HERO-01")]
-    [InlineData(1024, 612, 463, 608, 448)] // the first limited search is the start alone: the order was rejected as unreachable
-    [InlineData(2048, 115, 1323, 109, 1323)] // 6 tiles apart, 270-tile detour: the hero stopped one tile from the goal
-    [InlineData(2048, 761, 1301, 789, 1341)] // the hero stopped two tiles from the goal
+    [InlineData(1024, 900, 533, 899, 572)] // the limited search ends after 12 tiles at an obstacle it cannot get around
+    [InlineData(2048, 1624, 143, 1588, 183)]
+    [InlineData(2048, 1761, 894, 1794, 932)]
     public void TheHeroWalksToAReachableGoalThatTheLimitedSearchCannotGetCloserTo(int size, int sx, int sy, int gx, int gy)
     {
         Simulation sim = GameWithHeroAt(size, sx, sy);
@@ -75,17 +75,14 @@ public sealed class HeroNodeLimitTests
     [Theory]
     [Trait("Req", "FR-HERO-01")]
     [Trait("Req", "FR-HERO-02")]
-    [InlineData(614, 460)] // the first limited search is the start alone: the order was rejected as unreachable
-    [InlineData(615, 461)] // a partial path of 4 tiles, then the hero stopped with PathBlocked
-    public void TheHeroGathersFromANodeThatTheLimitedSearchCannotGetCloserTo(int tx, int ty)
+    [InlineData(903, 573, 929, 536)] // a partial path of 3 tiles, then the limited search gets no closer
+    public void TheHeroGathersFromANodeThatTheLimitedSearchCannotGetCloserTo(int sx, int sy, int tx, int ty)
     {
-        const int Sx = 612;
-        const int Sy = 463;
-        Simulation sim = GameWithHeroAt(1024, Sx, Sy);
+        Simulation sim = GameWithHeroAt(1024, sx, sy);
         Pathfinder pathfinder = sim.World!.Pathfinder;
         Assert.Equal(ResourceKind.Tree, sim.World.Tiles.GetEffectiveResource(tx, ty));
-        Assert.True(HeroRules.Distance(Sx, Sy, tx, ty) > Balance.InteractionRange);
-        AssertLimitedSearchStalls(pathfinder, Sx, Sy, pathfinder.Grid.Index(tx, ty), adjacent: true);
+        Assert.True(HeroRules.Distance(sx, sy, tx, ty) > Balance.InteractionRange);
+        AssertLimitedSearchStalls(pathfinder, sx, sy, pathfinder.Grid.Index(tx, ty), adjacent: true);
         Assert.True(sim.Content.TryGetId("wood", out DefId wood));
 
         sim.Enqueue(new GatherCommand(tx, ty));

@@ -359,6 +359,7 @@ public partial class RenderBench : Node2D
         await Shot(dir, "hills_z2", hx, hy, 2);
         (int wx, int wy) = FindRiver(world);
         await Shot(dir, "river_z2", wx, wy, 2);
+        await Shot(dir, "river_z3", wx, wy, 3);
         camera.SetZoomIndex(2);
     }
 

@@ -11,7 +11,8 @@
       "trailKeepThreshold": 25,
       "roadKeepThreshold": 90,
       "trailCostPermille": 800,
-      "roadCostPermille": 600
+      "roadCostPermille": 600,
+      "riverWadePermille": 3000
     }
   ]
 }

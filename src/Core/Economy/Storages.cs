@@ -104,6 +104,47 @@ public static class Storages
     }
 
     /// <summary>
+    /// Why no storage takes <paramref name="item"/> now (<see cref="StorageRefusal"/>); <see cref="StorageRefusal.None"/>
+    /// when some available storage has room for at least one (<see cref="RoomFor"/>). Unlike <see cref="FindNearest"/> it
+    /// ignores bans: it answers what the player can change (filters, room, storages), not what one walker can reach.
+    /// </summary>
+    public static StorageRefusal RefusalOf(Simulation sim, DefId item)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return StorageRefusal.NoStorage;
+        }
+
+        bool anyStorage = false;
+        bool anyAllows = false;
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (!Construction.IsAvailableStorage(world, owners[i], buildings[i]) || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i])))
+            {
+                continue;
+            }
+
+            anyStorage = true;
+            if (!Accepts(sim, owners[i], item))
+            {
+                continue;
+            }
+
+            if (RoomFor(sim, owners[i], item) > 0)
+            {
+                return StorageRefusal.None;
+            }
+
+            anyAllows = true;
+        }
+
+        return anyAllows ? StorageRefusal.Full : anyStorage ? StorageRefusal.Filtered : StorageRefusal.NoStorage;
+    }
+
+    /// <summary>
     /// The footprint tile of <paramref name="building"/> nearest to (<paramref name="x"/>, <paramref name="y"/>): the
     /// point clamped into the footprint rectangle.
     /// </summary>

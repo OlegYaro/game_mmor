@@ -182,7 +182,7 @@ public partial class ResidentsWindow : ToggleWindow
             Row row = _rows[i];
             row.Root.Visible = true;
             housed += residents[i].Home != EntityId.None ? 1 : 0;
-            row.Show(this, content, _names, owners[i], residents[i], world.Jobs.Get(owners[i]), owners[i] == _focus, _languageDirty);
+            row.Show(this, content, _names, owners[i], residents[i], world.Jobs.Get(owners[i]), JobBoard.LoadRefusal(sim, owners[i]), owners[i] == _focus, _languageDirty);
         }
 
         for (int i = owners.Length; i < _rows.Count; i++)
@@ -318,7 +318,7 @@ public partial class ResidentsWindow : ToggleWindow
         // Displayed priorities: Core's value, or the value just sent while Core has not confirmed it.
         private int[] Shown { get; }
 
-        internal void Show(ResidentsWindow window, ContentCatalog content, IReadOnlyList<string> names, EntityId entity, Resident resident, ResidentJob job, bool focused, bool languageDirty)
+        internal void Show(ResidentsWindow window, ContentCatalog content, IReadOnlyList<string> names, EntityId entity, Resident resident, ResidentJob job, StorageRefusal refusal, bool focused, bool languageDirty)
         {
             if (entity != Entity)
             {
@@ -349,10 +349,18 @@ public partial class ResidentsWindow : ToggleWindow
 
             // One integer stands for the state, the job type and its phase: the text is rebuilt only when it changes.
             int stateKey = ((int)resident.State << 16) | ((int)job.Kind << 8) | (int)job.Phase;
+            if (refusal != StorageRefusal.None)
+            {
+                // An idle resident whose load no storage takes: the reason and the item replace "waiting for work".
+                stateKey = (1 << 30) | ((int)refusal << 24) | (job.CarryItem.Value & 0xFFFFFF);
+            }
+
             if (stateKey != _stateKey)
             {
                 _stateKey = stateKey;
-                _state.Text = DescribeState(window, resident.State, job);
+                _state.Text = refusal != StorageRefusal.None
+                    ? DescribeRefusal(window, content, refusal, job)
+                    : DescribeState(window, resident.State, job);
             }
 
             int homeKey = resident.Home != EntityId.None ? 1 : 0;
@@ -390,6 +398,17 @@ public partial class ResidentsWindow : ToggleWindow
                 _focused = focused;
                 Root.Modulate = focused ? new Color(1f, 0.9f, 0.45f) : Colors.White;
             }
+        }
+
+        private static string DescribeRefusal(ResidentsWindow window, ContentCatalog content, StorageRefusal refusal, ResidentJob job)
+        {
+            string key = refusal switch
+            {
+                StorageRefusal.Filtered => "ui.residents.state.load_filtered",
+                StorageRefusal.Full => "ui.residents.state.load_full",
+                _ => "ui.residents.state.load_no_storage",
+            };
+            return BuildingText.Format(window, key, window.Tr(content.Get<ItemDef>(job.CarryItem).EffectiveNameKey));
         }
 
         private static string DescribeState(ResidentsWindow window, ResidentState state, ResidentJob job)

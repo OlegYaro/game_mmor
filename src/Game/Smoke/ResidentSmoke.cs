@@ -107,6 +107,7 @@ public static class ResidentSmoke
         host.Send(new SpawnResidentCommand("blacksmith"));
         host.Send(new SpawnResidentCommand("builder"));
         sim.Step(3);
+        ForbidAllWork(host, sim);
         layer.Sync();
         messages.Poll(ResidentMessages.GapSeconds);
         string? error = CheckSprites(sim, layer, art);
@@ -236,6 +237,21 @@ public static class ResidentSmoke
         }
 
         return null;
+    }
+
+    // Residents fall back to any work at the lowest tier, so without this they would forage berries and feed themselves;
+    // the hunger check below needs them idle.
+    private static void ForbidAllWork(SimulationHost host, CoreSimulation sim)
+    {
+        foreach (EntityId resident in sim.World!.Residents.Entities.ToArray())
+        {
+            foreach (Core.Jobs.JobKind kind in Core.Jobs.JobKinds.TierOrder)
+            {
+                host.Send(new SetWorkPriorityCommand(resident, Core.Jobs.JobKinds.NameOf(kind), 0));
+            }
+        }
+
+        sim.Step();
     }
 
     // Three hungry days: shortage toasts, then the first resident leaves, its sprite goes back to the pool.

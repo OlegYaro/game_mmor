@@ -17,17 +17,30 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     /// <summary>The priority of a profession's own job types (<see cref="ForProfession"/>).</summary>
     public const int ProfessionDefault = 1;
 
+    /// <summary>
+    /// The priority of every other job type (<see cref="ForProfession"/>): the lowest tier, so a resident does foreign
+    /// work only when none of its own is there, instead of standing idle.
+    /// </summary>
+    public const int OtherWorkDefault = Max;
+
     private const int BitsPerKind = 3;
     private const int KindMask = (1 << BitsPerKind) - 1;
 
     /// <summary>
     /// The defaults of <paramref name="profession"/>: <see cref="ProfessionDefault"/> for each of its
-    /// <see cref="ProfessionDef.JobTypes"/>, 0 for every other job type.
+    /// <see cref="ProfessionDef.JobTypes"/>, <see cref="OtherWorkDefault"/> for every other job type (a profession
+    /// without job types does everything at the lowest tier). The job board goes through the tiers strictly, so a
+    /// resident takes foreign work only in a look that found none of its own.
     /// </summary>
     public static WorkPriorities ForProfession(ProfessionDef profession)
     {
         ArgumentNullException.ThrowIfNull(profession);
         var priorities = default(WorkPriorities);
+        for (int k = 1; k <= JobKinds.Count; k++)
+        {
+            priorities = priorities.With((JobKind)k, OtherWorkDefault);
+        }
+
         foreach (string job in profession.JobTypes)
         {
             if (JobKinds.TryParse(job, out JobKind kind))

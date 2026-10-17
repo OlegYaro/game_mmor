@@ -44,7 +44,7 @@ public sealed class ResidentScenarioTests(ITestOutputHelper output)
         Assert.Equal(ResidentScenario.Newcomers, arrivals.Count);
         Assert.All(arrivals, a => Assert.Equal(sim.Calendar.FirstTickOf(sim.Calendar.At(a.Tick).Day, sim.Content.Economy.ArrivalHour), a.Tick));
         Assert.Equal(arrivals.Count, arrivals.Select(a => sim.Calendar.At(a.Tick).Day).Distinct().Count());
-        Assert.Equal(["carrier", "lumberjack", "farmer"], arrivals.Select(a => a.Profession));
+        Assert.Equal(["lumberjack", "farmer", "stonemason"], arrivals.Select(a => a.Profession));
         Assert.Equal(ResidentScenario.Newcomers, world.Residents.Count);
         Assert.All(world.Residents.Values.ToArray(), r =>
         {

@@ -35,6 +35,12 @@ public partial class ResidentMessages : Node
     /// <summary>Key of "tax: +N gold" (<c>{0}</c> is N).</summary>
     public const string TaxKey = "ui.residents.toast.tax";
 
+    /// <summary>Key of "no storage filter takes {0}".</summary>
+    public const string ItemRefusedKey = "ui.residents.toast.item_refused";
+
+    /// <summary>Key of "every storage that takes {0} is full".</summary>
+    public const string StoragesFullKey = "ui.residents.toast.storages_full";
+
     /// <summary>Real seconds between two toasts.</summary>
     public const double GapSeconds = 2.0;
 
@@ -133,6 +139,12 @@ public partial class ResidentMessages : Node
                 case EconomyEventKind.FoodLow:
                     Enqueue(entry.DaysLeft > 0 ? Format(FoodLowKey, entry.DaysLeft) : FoodLastDayKey);
                     break;
+                case EconomyEventKind.ItemRefused:
+                    Enqueue(FormatItem(sim, ItemRefusedKey, entry.Item));
+                    break;
+                case EconomyEventKind.StoragesFull:
+                    Enqueue(FormatItem(sim, StoragesFullKey, entry.Item));
+                    break;
                 case EconomyEventKind.Tax when entry.Amount > 0 && entry.Tick - _lastTaxTick >= TicksPerDay(sim):
                     _lastTaxTick = entry.Tick;
                     Enqueue(Format(TaxKey, entry.Amount));
@@ -149,6 +161,13 @@ public partial class ResidentMessages : Node
 
     // The toast host translates what it is given; a text with a number is translated and filled in here (it is a few seconds old at most).
     private string Format(string key, int value) => string.Format(CultureInfo.InvariantCulture, Tr(key), value);
+
+    // Fills the item name into the text; Core already limits these events to one per item per game day.
+    private string FormatItem(Simulation sim, string key, string itemId)
+    {
+        string name = sim.Content.TryGetId(itemId, out Core.Content.DefId id) ? Tr(sim.Content.Get<Core.Content.ItemDef>(id).EffectiveNameKey) : itemId;
+        return string.Format(CultureInfo.InvariantCulture, Tr(key), name);
+    }
 
     private void Enqueue(string message)
     {

@@ -1,4 +1,5 @@
 using Core.Content;
+using Core.Economy;
 using Core.Entities;
 using Core.Jobs;
 using Core.Residents;
@@ -27,7 +28,7 @@ public sealed class JobSelectionTests
         Resident resident = sim.World!.Residents.Get(lumberjack);
         Assert.Equal(WorkPriorities.ProfessionDefault, resident.Priorities.Get(JobKind.Chop));
         Assert.Equal(WorkPriorities.ProfessionDefault, resident.Priorities.Get(JobKind.Plant));
-        Assert.Equal(0, resident.Priorities.Get(JobKind.Haul));
+        Assert.Equal(WorkPriorities.OtherWorkDefault, resident.Priorities.Get(JobKind.Haul)); // other work at the lowest tier
         ResidentJob job = JobOf(sim, lumberjack);
         Assert.Equal(JobKind.Chop, job.Kind);
         Assert.Equal(JobPhase.ToTarget, job.Phase);
@@ -79,13 +80,14 @@ public sealed class JobSelectionTests
 
         // Forage at 1, farm at 2: the tier wins over the type order.
         EntityId second = Spawn(sim, "blacksmith");
-        Assert.Equal(JobKind.None, JobOf(sim, second).Kind); // a specialist without job types does nothing
+        ForbidAllWork(sim, second); // a specialist without job types would do anything at the lowest tier
         SetPriorities(sim, second, (JobKind.Farm, 2), (JobKind.Forage, 1));
         StepUntil(sim, () => JobOf(sim, second).Kind != JobKind.None);
         Assert.Equal(JobKind.Forage, JobOf(sim, second).Kind);
 
         // A job type at tier 4 alone is still taken when nothing ranks higher.
         EntityId third = Spawn(sim, "blacksmith");
+        ForbidAllWork(sim, third);
         SetPriorities(sim, third, (JobKind.Farm, 4));
         StepUntil(sim, () => JobOf(sim, third).Kind != JobKind.None);
         Assert.Equal(JobKind.Farm, JobOf(sim, third).Kind);
@@ -94,6 +96,53 @@ public sealed class JobSelectionTests
         // The field has two slots: a fourth farmer forages instead.
         EntityId fourth = Spawn(sim, "farmer");
         Assert.Equal(JobKind.Forage, JobOf(sim, fourth).Kind);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-NPC-05")]
+    [Trait("Req", "FR-NPC-06")]
+    public void ACarrierWithNothingToHaulDoesOtherWorkAndHaulsAgainOnceThereIsOutput()
+    {
+        (Simulation sim, EntityId storage) = NewSettlement();
+
+        // No field: nothing to haul, so the carrier takes the first other job type with work at the lowest tier.
+        EntityId carrier = Spawn(sim, "carrier");
+        Assert.Equal(JobKind.Forage, JobOf(sim, carrier).Kind);
+        Assert.Equal(WorkPriorities.OtherWorkDefault, sim.World!.Residents.Get(carrier).Priorities.Get(JobKind.Forage));
+
+        // Without foraging it chops: trees and a storage that takes wood are there.
+        sim.Enqueue(new SetWorkPriorityCommand(carrier, "forage", 0));
+        sim.Step();
+        Assert.Equal(JobKind.Chop, JobOf(sim, carrier).Kind);
+        StepUntil(sim, () => Stored(sim, storage, "wood") > 0);
+
+        // A field with output: as soon as the chop is over, its own work comes first again.
+        EntityId field = Build(sim, "field");
+        sim.World.WorkOutputs.Get(field) = new WorkOutput(6);
+        StepUntil(sim, () => JobOf(sim, carrier).Kind == JobKind.Haul && JobOf(sim, carrier).Building == field);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-NPC-06")]
+    public void AResidentWithItsOwnWorkAvailableNeverTakesForeignWork()
+    {
+        (Simulation sim, _) = NewSettlement();
+        EntityId field = Build(sim, "field");
+        Assert.True(sim.World!.WorkOutputs.Has(field)); // free farm slots all the time
+        EntityId lumberjack = Spawn(sim, "lumberjack");
+        var kinds = new HashSet<JobKind>();
+        for (int i = 0; i < 4000; i++)
+        {
+            kinds.Add(JobOf(sim, lumberjack).Kind);
+            sim.Step();
+        }
+
+        // Chopping, carrying its own load (a haul without a building), and between two jobs nothing for a tick.
+        Assert.Contains(JobKind.Chop, kinds);
+        Assert.DoesNotContain(JobKind.Farm, kinds);
+        Assert.DoesNotContain(JobKind.Forage, kinds);
+        Assert.DoesNotContain(JobKind.Quarry, kinds);
+        Assert.Equal(4, sim.World.Residents.Get(lumberjack).Priorities.Get(JobKind.Farm));
     }
 
     [Fact]
@@ -148,8 +197,10 @@ public sealed class JobSelectionTests
         Resident r = sim.World!.Residents.Get(resident);
         Assert.Equal("carrier", sim.Content.Get(r.Profession).Id);
         Assert.Equal(WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(r.Profession)), r.Priorities);
-        Assert.Equal(JobKind.None, JobOf(sim, resident).Kind); // nothing to haul yet
-        Assert.Empty(sim.World.Reservations.Reservations);
+        // The chop ended; nothing to haul yet, so it does other work at the lowest tier (forage comes before chop in
+        // the type order).
+        Assert.Equal(JobKind.Forage, JobOf(sim, resident).Kind);
+        Assert.Equal(WorkPriorities.OtherWorkDefault, r.Priorities.Get(JobKind.Forage));
 
         sim.Enqueue(new SetProfessionCommand(resident, "blacksmith"));
         sim.Enqueue(new SetProfessionCommand(resident, "astronaut"));
@@ -184,14 +235,12 @@ public sealed class JobSelectionTests
             JobBoard.WorkSpeedPermille(sim, skilled, JobKind.Chop));
         sim.World.DaysWithoutFood = 0;
 
-        // The first action of the skilled lumberjack takes ceil(work / speed) ticks, the work being the hero's ticks
-        // stretched by the residents' gather speed.
+        // The first action of the skilled lumberjack takes ceil(work / speed) ticks, the work being the hero's ticks.
         StepUntil(sim, () => JobOf(sim, resident).Phase == JobPhase.Working);
         int ticks = StepUntil(sim, () => JobOf(sim, resident).CarryCount > 0);
         GatherDef tree = sim.Content.Hero.Gathering.Single(g => g.Source == "tree");
         int speed = JobBoard.WorkSpeedPermille(sim, skilled, JobKind.Chop);
-        long work = JobBoard.ResidentGatherWork(sim, tree.TicksPerAction);
-        Assert.Equal((long)tree.TicksPerAction * 1000 * 1000 / economy.ResidentGatherSpeedPermille, work);
+        long work = (long)tree.TicksPerAction * 1000;
         Assert.Equal((work + speed - 1) / speed, ticks);
     }
 
@@ -200,34 +249,41 @@ public sealed class JobSelectionTests
     [Trait("Req", "FR-ECO-10")]
     [InlineData(250)]
     [InlineData(1000)]
-    public void TheResidentsGatherSpeedStretchesAChopAgainstTheHerosTicks(int permille)
+    public void AResidentSwingsLikeTheHeroAndTheGatherYieldPermilleScalesItsYield(int permille)
     {
         ContentCatalog content = permille == 250 ? Quiet : Residents.ResidentTestWorld.WithEconomy(json => json
             .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
             .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
             .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
             .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)
-            .Replace("\"residentGatherSpeedPermille\": 250", $"\"residentGatherSpeedPermille\": {permille}", StringComparison.Ordinal));
-        Assert.Equal(permille, content.Economy.ResidentGatherSpeedPermille);
+            .Replace("\"residentGatherYieldPermille\": 250", $"\"residentGatherYieldPermille\": {permille}", StringComparison.Ordinal));
+        Assert.Equal(permille, content.Economy.ResidentGatherYieldPermille);
         (Simulation sim, _) = NewSettlement(content);
         EntityId resident = Spawn(sim, "lumberjack");
         ref Resident r = ref sim.World!.Residents.Get(resident);
         r = r with { Skills = default };
         GatherDef tree = sim.Content.Hero.Gathering.Single(g => g.Source == "tree");
 
-        // An unskilled resident works at base speed, so one chop takes the hero's ticks × 1000 / permille: four times as
-        // long at 250 ‰, as long as the hero at 1000 ‰.
+        // An unskilled resident works at base speed, so one chop takes exactly the hero's ticks whatever the permille;
+        // the permille scales what one chop brings: the hero's yield × permille / 1000, rounded down, at least 1.
         StepUntil(sim, () => JobOf(sim, resident).Phase == JobPhase.Working);
         Assert.Equal(JobKind.Chop, JobOf(sim, resident).Kind);
         int ticks = StepUntil(sim, () => JobOf(sim, resident).CarryCount > 0);
 
-        Assert.Equal(tree.TicksPerAction * 1000 / permille, ticks);
-        Assert.Equal(permille == 250 ? 4 * tree.TicksPerAction : tree.TicksPerAction, ticks);
+        Assert.Equal(tree.TicksPerAction, ticks);
+        int yield = Math.Max(1, tree.YieldPerAction * permille / 1000);
+        Assert.Equal(yield, JobBoard.ResidentGatherYield(sim, tree.YieldPerAction));
+        Assert.Equal(yield, JobOf(sim, resident).CarryCount);
+        Assert.Equal(permille == 1000 ? tree.YieldPerAction : 1, yield);
+        Assert.Equal(1, JobBoard.ResidentGatherYield(sim, 1));
 
-        // The job weight counts the same stretched work: at 250 ‰ the work part of a chop weighs four hero actions.
+        // The next action starts at once with the hero's ticks again.
+        Assert.Equal(JobPhase.Working, JobOf(sim, resident).Phase);
+        Assert.Equal(tree.TicksPerAction * 1000, JobOf(sim, resident).WorkLeft);
+
+        // The job weight counts the hero's ticks as the work part, like any other job.
         Resident unskilled = sim.World.Residents.Get(resident);
-        long weight = JobBoard.Weight(sim, unskilled, JobKind.Chop, 0, tree.TicksPerAction);
-        Assert.Equal((long)tree.TicksPerAction * 1000 * 1000 / permille, weight);
+        Assert.Equal((long)tree.TicksPerAction * 1000, JobBoard.Weight(sim, unskilled, JobKind.Chop, 0, tree.TicksPerAction));
         Assert.Equal((long)tree.TicksPerAction * 1000, JobBoard.Weight(sim, unskilled, JobKind.Farm, 0, tree.TicksPerAction));
     }
 
@@ -265,7 +321,7 @@ public sealed class JobSelectionTests
     public void AResidentWithoutWorkLooksLessOftenUntilWorkTurnsUp()
     {
         (Simulation sim, _) = NewSettlement();
-        EntityId smith = Spawn(sim, "blacksmith"); // no job types: nothing to find
+        EntityId smith = SpawnIdle(sim, "blacksmith"); // every priority 0: nothing to find
         EconomyBalanceDef economy = sim.Content.Economy;
         var waits = new List<(int Looks, long Wait)>();
         while (waits.Count < 9)

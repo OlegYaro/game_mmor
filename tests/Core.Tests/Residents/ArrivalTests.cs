@@ -93,7 +93,7 @@ public sealed class ArrivalTests
         Assert.Equal(ResidentState.Arriving, resident.State);
         AssertComesFromTheNearestEdge(sim, arrived.X, arrived.Y);
         Assert.Equal(houses[0], resident.Home);
-        Assert.Equal("carrier", sim.Content.Get(resident.Profession).Id); // the first entry of the pattern
+        Assert.Equal("lumberjack", sim.Content.Get(resident.Profession).Id); // the first entry of the pattern
         Assert.Equal(sim.Content.Get<ProfessionDef>(resident.Profession).Id, arrived.Profession);
         Assert.Equal(ResidentRules.NameOf(sim.Content, resident), arrived.Name);
         Assert.Contains(arrived.Name, Assert.Single(sim.Content.Names).Names);

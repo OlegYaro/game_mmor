@@ -26,6 +26,18 @@ public enum EconomyEventKind : byte
     /// <see cref="EconomyEvent.Lost"/> stayed in the backpack (no room, or the filter refuses them).
     /// </summary>
     HeroDeposit = 3,
+
+    /// <summary>
+    /// A resident or the hero holds <see cref="EconomyEvent.Amount"/> of <see cref="EconomyEvent.Item"/> and the filter of
+    /// every available storage refuses the item (<see cref="StorageRefusal.Filtered"/>). At most once per game day per item.
+    /// </summary>
+    ItemRefused = 4,
+
+    /// <summary>
+    /// A resident or the hero holds <see cref="EconomyEvent.Amount"/> of <see cref="EconomyEvent.Item"/>, storages allow it,
+    /// but all of them are full (<see cref="StorageRefusal.Full"/>). At most once per game day per item.
+    /// </summary>
+    StoragesFull = 5,
 }
 
 /// <summary>
@@ -36,7 +48,7 @@ public enum EconomyEventKind : byte
 /// <param name="Sequence">Running number (1, 2, ...) since the simulation object was created.</param>
 /// <param name="Tick">Tick it happened in.</param>
 /// <param name="Kind">What happened.</param>
-/// <param name="Item">The item id of a tax; empty otherwise.</param>
+/// <param name="Item">The item id of a tax or of an item no storage takes; empty otherwise.</param>
 /// <param name="Amount">See <see cref="EconomyEventKind"/>.</param>
 /// <param name="Lost">See <see cref="EconomyEventKind"/>.</param>
 /// <param name="DaysLeft">See <see cref="EconomyEventKind"/>; 0 where it has no meaning.</param>

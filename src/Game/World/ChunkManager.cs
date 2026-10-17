@@ -7,13 +7,14 @@ using Godot;
 
 namespace Game.World;
 
-/// <summary>The layers of one 32×32 chunk (ADR 0010): flat ground, edge and road overlays, y-sorted objects and decor. Cells use map coordinates.</summary>
+/// <summary>The layers of one 32×32 chunk (ADR 0010): flat ground, edge overlays, river ribbons, road overlays, y-sorted objects and decor. Cells use map coordinates.</summary>
 public sealed class WorldChunk
 {
-    internal WorldChunk(TileMapLayer ground, TileMapLayer edges, TileMapLayer roads, TileMapLayer objects, TileMapLayer decor)
+    internal WorldChunk(TileMapLayer ground, TileMapLayer edges, RiverLayer river, TileMapLayer roads, TileMapLayer objects, TileMapLayer decor)
     {
         Ground = ground;
         Edges = edges;
+        River = river;
         Roads = roads;
         Objects = objects;
         Decor = decor;
@@ -30,6 +31,12 @@ public sealed class WorldChunk
     /// biome borders); no y-sort, same z as the ground, drawn right after it. Built from the terrain alone.
     /// </summary>
     public TileMapLayer Edges { get; }
+
+    /// <summary>
+    /// River ribbons over the land of explored river tiles (<see cref="RiverLayer"/>); same z as the ground, drawn after the
+    /// edges and before the roads. Rebuilt with the objects (fog version).
+    /// </summary>
+    public RiverLayer River { get; }
 
     /// <summary>
     /// Road overlay layer: trail and road diamonds over the ground of explored tiles (no y-sort, same z as the ground, drawn
@@ -58,7 +65,7 @@ public sealed class WorldChunk
 
 /// <summary>
 /// Creates chunk layers around the camera and returns far ones to a pool (ADR 0010). Only reads the map and the fog:
-/// ground cells come from the terrain, objects (resources, points of interest, sites, the start marker) and decor appear only
+/// ground cells come from the terrain, river ribbons (<see cref="RiverLayer"/>, animated only inside the view), objects (resources, points of interest, sites, the start marker) and decor appear only
 /// on explored tiles and are rebuilt when the fog or the tile changes of their chunk change.
 /// </summary>
 public sealed class ChunkManager
@@ -87,6 +94,7 @@ public sealed class ChunkManager
     private bool[] _keep = [];
     private Rect2 _lastView;
     private int _chunksPerSide;
+    private int _riverPhase;
 
     /// <summary>Creates a manager that parents ground layers under <paramref name="groundRoot"/> and objects under <paramref name="objectsRoot"/>.</summary>
     public ChunkManager(Node2D groundRoot, Node2D objectsRoot)
@@ -185,6 +193,7 @@ public sealed class ChunkManager
         int refreshed = RefreshStale(view, maxBuilds, budgetUsec);
         ulong spent = Time.GetTicksUsec() - start;
         BuildMissing(view, maxBuilds - refreshed, budgetUsec > spent ? budgetUsec - spent : 0);
+        AnimateRivers();
         LastBuilds = (int)(BuildCount - builds);
         LastUpdateUsec = Time.GetTicksUsec() - start;
     }
@@ -219,6 +228,25 @@ public sealed class ChunkManager
 
         CollectObjects(coord);
         return _objects.Count;
+    }
+
+    // Moves the river flow on by one phase every RiverLayer.PhaseMs, redrawing only the chunks inside the view.
+    private void AnimateRivers()
+    {
+        int phase = RiverLayer.PhaseAt(Time.GetTicksMsec());
+        if (phase == _riverPhase)
+        {
+            return;
+        }
+
+        _riverPhase = phase;
+        foreach (WorldChunk chunk in _active.Values)
+        {
+            if (_visible[(chunk.Coord.Y * _chunksPerSide) + chunk.Coord.X])
+            {
+                chunk.River.SetPhase(phase);
+            }
+        }
     }
 
     private void Place(int x, int y, WorldObject obj)
@@ -420,6 +448,9 @@ public sealed class ChunkManager
         BuildEdges(chunk);
         chunk.Edges.ZIndex = ground.ZIndex;
         chunk.Edges.Visible = true;
+        chunk.River.ZIndex = ground.ZIndex;
+        chunk.River.SetPhase(_riverPhase);
+        chunk.River.Visible = true;
         BuildObjects(chunk);
         chunk.Roads.ZIndex = ground.ZIndex;
         chunk.Roads.Visible = true;
@@ -438,6 +469,7 @@ public sealed class ChunkManager
         int size = _world.Size;
         TerrainMap terrain = _world.Map.Terrain;
         CollectObjects(chunk.Coord);
+        chunk.River.Rebuild(_world, art, chunk.Coord, _fogChunk);
         foreach ((int x, int y, WorldObject obj) in _objects)
         {
             // Trees and rocks get their species or art variant and a small jitter (presentation only, from the coordinates).
@@ -770,6 +802,7 @@ public sealed class ChunkManager
             NavigationEnabled = false,
             OcclusionEnabled = false,
         };
+        var river = new RiverLayer { Name = $"River{_groundRoot.GetChildCount()}" };
         var roads = new TileMapLayer
         {
             Name = $"Roads{_groundRoot.GetChildCount()}",
@@ -800,21 +833,24 @@ public sealed class ChunkManager
         };
         _groundRoot.AddChild(ground);
         _groundRoot.AddChild(edges);
+        _groundRoot.AddChild(river);
         _groundRoot.AddChild(roads);
         _objectsRoot.AddChild(objects);
         _objectsRoot.AddChild(decor);
-        return new WorldChunk(ground, edges, roads, objects, decor);
+        return new WorldChunk(ground, edges, river, roads, objects, decor);
     }
 
     private void Deactivate(WorldChunk chunk)
     {
         chunk.Ground.Clear();
         chunk.Edges.Clear();
+        chunk.River.Clear();
         chunk.Roads.Clear();
         chunk.Objects.Clear();
         chunk.Decor.Clear();
         chunk.Ground.Visible = false;
         chunk.Edges.Visible = false;
+        chunk.River.Visible = false;
         chunk.Roads.Visible = false;
         chunk.Objects.Visible = false;
         chunk.Decor.Visible = false;

@@ -249,7 +249,7 @@ public sealed class PathfinderTests
 
     [Fact]
     [Trait("Req", "FR-HERO-01")]
-    public void WaterIsAvoidedAndARiverWithoutAFordCutsTheMap()
+    public void WaterIsAvoidedAChannelOfWaterCutsTheMapAndARiverIsWaded()
     {
         TestMap lake = PathTestMaps.Parse(
             ".....",
@@ -263,19 +263,32 @@ public sealed class PathfinderTests
         Assert.Equal(lake.Dijkstra(lake.Index(0, 2))[lake.Index(4, 2)], around.Cost);
         lake.AssertValidPath(path, lake.Index(0, 2), around.Cost);
 
+        TestMap channel = PathTestMaps.Parse(
+            "..~..",
+            "..~..",
+            "..~..",
+            "..~..",
+            "..~..");
+        PathResult cut = channel.Pathfinder.FindPath(channel.Index(0, 0), channel.Index(4, 4), path, Limit);
+        Assert.Equal(new PathResult(PathStatus.Unreachable, 0, 0, -1, 0), cut);
+        Assert.Empty(path);
+        Assert.False(channel.Pathfinder.IsReachable(0, 0, 4, 4));
+        Assert.True(channel.Pathfinder.IsReachable(0, 0, 1, 4));
+        Assert.Equal(PathStatus.Blocked, channel.Pathfinder.FindPath(channel.Index(0, 0), channel.Index(2, 2), path, Limit).Status);
+        Assert.Equal(PathStatus.Blocked, channel.Pathfinder.FindPath(channel.Index(2, 2), channel.Index(0, 0), path, Limit).Status);
+
+        // A river is land one wades through (MVP wave A): the banks join, and a walker may stand in it.
         TestMap river = PathTestMaps.Parse(
             "..r..",
             "..r..",
             "..r..",
             "..r..",
             "..r..");
-        PathResult cut = river.Pathfinder.FindPath(river.Index(0, 0), river.Index(4, 4), path, Limit);
-        Assert.Equal(new PathResult(PathStatus.Unreachable, 0, 0, -1, 0), cut);
-        Assert.Empty(path);
-        Assert.False(river.Pathfinder.IsReachable(0, 0, 4, 4));
-        Assert.True(river.Pathfinder.IsReachable(0, 0, 1, 4));
-        Assert.Equal(PathStatus.Blocked, river.Pathfinder.FindPath(river.Index(0, 0), river.Index(2, 2), path, Limit).Status);
-        Assert.Equal(PathStatus.Blocked, river.Pathfinder.FindPath(river.Index(2, 2), river.Index(0, 0), path, Limit).Status);
+        Assert.True(river.Pathfinder.IsReachable(0, 0, 4, 4));
+        PathResult across = river.Pathfinder.FindPath(river.Index(0, 0), river.Index(4, 4), path, Limit);
+        Assert.Equal(PathStatus.Found, across.Status);
+        river.AssertValidPath(path, river.Index(0, 0), across.Cost);
+        Assert.Equal(PathStatus.Found, river.Pathfinder.FindPath(river.Index(0, 0), river.Index(2, 2), path, Limit).Status);
     }
 
     [Fact]
@@ -324,11 +337,11 @@ public sealed class PathfinderTests
         // What A* alone does when the goal is cut off (e.g. a caller forgot NotifyTileChanged): it floods the start's
         // component, then reports Unreachable.
         TestMap map = PathTestMaps.Parse(
-            "..r..",
-            "..r..",
-            "..r..",
-            "..r..",
-            "..r..");
+            "..~..",
+            "..~..",
+            "..~..",
+            "..~..",
+            "..~..");
         var search = new AStarSearch(map.Grid);
         var path = new List<int> { 99 };
 

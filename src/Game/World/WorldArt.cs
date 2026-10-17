@@ -119,8 +119,8 @@ public enum WorldObject : byte
 /// every chunk layer: source <see cref="GroundSource"/> holds the ground cells (one tile per biome × height × variant;
 /// the height art already contains the raised block, placed with <c>TextureOrigin</c>), source <see cref="ObjectSource"/>
 /// holds the objects with one alternative per height step and jitter offset (<see cref="ObjectAlternative"/>:
-/// <c>TextureOrigin</c> lifted by the height step per step and shifted by <see cref="TreeVariant.JitterOffsets"/>), and source
-/// <see cref="RiverSource"/> holds raised river blocks composed at load time (see <see cref="RiversRaised"/>).
+/// <c>TextureOrigin</c> lifted by the height step per step and shifted by <see cref="TreeVariant.JitterOffsets"/>). Rivers have
+/// no cells: their tiles show the land of the bank biome and <see cref="RiverLayer"/> draws the water on top.
 /// </summary>
 public sealed class WorldArt
 {
@@ -129,9 +129,6 @@ public sealed class WorldArt
 
     /// <summary>Atlas source id of objects.</summary>
     public const int ObjectSource = 1;
-
-    /// <summary>Atlas source id of the composed raised river blocks.</summary>
-    public const int RiverSource = 2;
 
     /// <summary>Number of art variants per ground kind and height.</summary>
     public const int Variants = 6;
@@ -171,8 +168,6 @@ public sealed class WorldArt
     // (source, atlas coords) per land kind × height × variant; index LandKinds is water.
     private readonly (int Source, Vector2I Coords)[] _ground = new (int, Vector2I)[(LandKinds + 1) * Heights * Variants];
 
-    // River tiles per land kind × height × variant (the bank biome shows on the sides of raised river blocks).
-    private readonly (int Source, Vector2I Coords)[] _river = new (int, Vector2I)[LandKinds * Heights * Variants];
     private readonly Vector2I[] _objects = new Vector2I[_objectIds.Length];
     private readonly Vector2I[] _trees = new Vector2I[_treeIds.Length];
     private readonly Vector2I[] _rocks = new Vector2I[_rockIds.Length];
@@ -201,13 +196,6 @@ public sealed class WorldArt
 
     /// <summary>The shared TileSet (isometric, DiamondDown, <see cref="IsoProjection.TileWidth"/>×<see cref="IsoProjection.TileHeight"/>).</summary>
     public TileSet TileSet { get; }
-
-    /// <summary>
-    /// True when rivers on raised land are drawn as raised blocks with the river on top: from <c>river_h1..3</c>
-    /// cells of the table when present, otherwise composed from the bank block and the flat river art. False only when
-    /// the atlas image cannot be read (headless runs); rivers then lie flat at height 0.
-    /// </summary>
-    public bool RiversRaised { get; private set; }
 
     /// <summary>
     /// Loads the atlas table and builds the TileSet once per process; later calls return the same instance.
@@ -285,11 +273,6 @@ public sealed class WorldArt
             }
         }
 
-        if (!built.BuildRivers(table, ground, groundUnit, out error))
-        {
-            return false;
-        }
-
         if (!built.AddObjects(table, objects, objectUnit, _objectIds, built._objects, out error)
             || !built.AddObjects(table, objects, objectUnit, _treeIds, built._trees, out error)
             || !built.AddObjects(table, objects, objectUnit, _rockIds, built._rocks, out error)
@@ -345,16 +328,20 @@ public sealed class WorldArt
 
     /// <summary>
     /// Rank of a ground kind for edge overlays: the stronger kind spills over the weaker one along their shared edge.
-    /// Water and rivers rank highest (a shore band on the land), then mountain, forest, wasteland, meadow.
+    /// Water (lakes, ocean) ranks highest (a shore band on the land), then mountain, forest, wasteland, meadow. A river tile
+    /// ranks as the land of its biome: the ribbon of <see cref="RiverLayer"/> brings its own banks.
     /// </summary>
-    public static int EdgeRankOf(Biome biome, TileFeatures features)
+    public static int EdgeRankOf(Biome biome, TileFeatures features) => EdgeKindOf(biome, features) switch
     {
-        int kind = GroundKindOf(biome, features);
-        return kind >= WaterKind ? 5 : kind switch { 2 => 4, 1 => 3, 3 => 2, _ => 1 };
-    }
+        WaterKind => 5,
+        2 => 4,
+        1 => 3,
+        3 => 2,
+        _ => 1,
+    };
 
-    /// <summary>Edge overlay kind index (0–3 land, 4 water) of a ground kind; rivers spill as water.</summary>
-    public static int EdgeKindOf(Biome biome, TileFeatures features) => Math.Min(GroundKindOf(biome, features), WaterKind);
+    /// <summary>Edge overlay kind index (0–3 land, 4 water) of a tile; a river tile spills as the land of its biome.</summary>
+    public static int EdgeKindOf(Biome biome, TileFeatures features) => IsOpenWater(biome, features) ? WaterKind : LandKind(biome);
 
     /// <summary>Edge overlay cell of a stronger neighbour kind over the edges in <paramref name="mask"/> (bits: upper-left, upper-right, lower-right, lower-left).</summary>
     public Vector2I EdgeTile(int edgeKind, int mask, int variant) => _edges[EdgeIndex(edgeKind, mask, variant)];
@@ -400,31 +387,20 @@ public sealed class WorldArt
     }
 
     /// <summary>
-    /// Height step the tile is drawn at: water lies at 0, land and rivers at their height (rivers at 0 when
-    /// <see cref="RiversRaised"/> is false). The fog mask and screen picking use the same value.
+    /// Height step the tile is drawn at: water (lakes, ocean) lies at 0, land and river tiles at their height. The fog mask,
+    /// screen picking, creature lift and the river ribbons use the same value.
     /// </summary>
-    public int VisualHeight(Biome biome, TileFeatures features, int height)
-    {
-        if ((features & TileFeatures.Water) != 0 || biome == Biome.Water)
-        {
-            return 0;
-        }
+    public int VisualHeight(Biome biome, TileFeatures features, int height) => IsOpenWater(biome, features) ? 0 : height;
 
-        return (features & TileFeatures.River) != 0 && !RiversRaised ? 0 : height;
-    }
+    /// <summary>
+    /// Ground cell of a map tile: atlas source and coordinates (alternative 0). A river tile shows the land of its bank
+    /// biome at its height; <see cref="RiverLayer"/> draws the water over it.
+    /// </summary>
+    public (int Source, Vector2I Coords) GroundCell(Biome biome, TileFeatures features, int height, int variant) =>
+        IsOpenWater(biome, features) ? _ground[Index(WaterKind, 0, variant)] : _ground[Index(LandKind(biome), height, variant)];
 
-    /// <summary>Ground cell of a map tile: atlas source and coordinates (alternative 0).</summary>
-    public (int Source, Vector2I Coords) GroundCell(Biome biome, TileFeatures features, int height, int variant)
-    {
-        if ((features & TileFeatures.Water) != 0 || biome == Biome.Water)
-        {
-            return _ground[Index(WaterKind, 0, variant)];
-        }
-
-        return (features & TileFeatures.River) != 0
-            ? _river[Index(LandKind(biome), height, variant)]
-            : _ground[Index(LandKind(biome), height, variant)];
-    }
+    // Lakes and ocean: flat water tiles at height 0 (rivers are land tiles with a ribbon on top).
+    private static bool IsOpenWater(Biome biome, TileFeatures features) => (features & TileFeatures.Water) != 0 || biome == Biome.Water;
 
     /// <summary>
     /// Atlas coordinates of an object (source <see cref="ObjectSource"/>; the alternative is the height step, see
@@ -504,144 +480,6 @@ public sealed class WorldArt
         Biome.Wasteland => 3,
         _ => 0,
     };
-
-    // River cells: flat river art at height 0; at heights 1-3 either river_h{h} cells from the table or blocks composed
-    // from the bank biome's block with the flat river diamond pasted on its top face (source RiverSource).
-    private bool BuildRivers(AtlasTable table, TileSetAtlasSource ground, Vector2I unit, out string error)
-    {
-        for (int v = 0; v < Variants; v++)
-        {
-            if (!table.TryGet($"river_h0_v{v}", out AtlasCell flat))
-            {
-                error = $"Art table has no ground cell 'river_h0_v{v}'.";
-                return false;
-            }
-
-            Vector2I coords = AddTile(ground, flat, unit, heights: 1);
-            for (int kind = 0; kind < LandKinds; kind++)
-            {
-                for (int h = 0; h < Heights; h++)
-                {
-                    _river[Index(kind, h, v)] = (GroundSource, coords);
-                }
-            }
-        }
-
-        error = string.Empty;
-        bool fromTable = true;
-        for (int h = 1; h < Heights && fromTable; h++)
-        {
-            for (int v = 0; v < Variants; v++)
-            {
-                fromTable &= table.TryGet($"river_h{h}_v{v}", out _);
-            }
-        }
-
-        if (fromTable)
-        {
-            for (int h = 1; h < Heights; h++)
-            {
-                for (int v = 0; v < Variants; v++)
-                {
-                    table.TryGet($"river_h{h}_v{v}", out AtlasCell cell);
-                    Vector2I coords = AddTile(ground, cell, unit, heights: 1);
-                    for (int kind = 0; kind < LandKinds; kind++)
-                    {
-                        _river[Index(kind, h, v)] = (GroundSource, coords);
-                    }
-                }
-            }
-
-            RiversRaised = true;
-            return true;
-        }
-
-        Image? atlas = ReadImage(ground.Texture);
-        if (atlas is null)
-        {
-            return true; // flat rivers (headless or unreadable atlas)
-        }
-
-        // Composite layout: one column per (bank biome, variant), rows for heights 1..3 stacked; cell sizes come from the table's block cells.
-        int columns = LandKinds * Variants;
-        int cellWidth = table.TileWidth;
-        int step = table.HeightStep;
-        int[] rowTop = new int[Heights];
-        int imageHeight = 0;
-        for (int h = 1; h < Heights; h++)
-        {
-            rowTop[h] = imageHeight;
-            imageHeight += table.TileHeight + (step * h);
-        }
-
-        var composite = Image.CreateEmpty(columns * cellWidth, imageHeight, false, Image.Format.Rgba8);
-        var source = new TileSetAtlasSource
-        {
-            Texture = null,
-            TextureRegionSize = new Vector2I(cellWidth, step),
-            UseTexturePadding = false,
-        };
-        var pending = new List<(Vector2I Coords, Vector2I Size, Vector2I Origin, int Kind, int Height, int Variant)>();
-        for (int kind = 0; kind < LandKinds; kind++)
-        {
-            for (int v = 0; v < Variants; v++)
-            {
-                table.TryGet($"river_h0_v{v}", out AtlasCell flat);
-                int column = (kind * Variants) + v;
-                for (int h = 1; h < Heights; h++)
-                {
-                    if (!table.TryGet($"{_landNames[kind]}_h{h}_v{v}", out AtlasCell block))
-                    {
-                        continue;
-                    }
-
-                    var at = new Vector2I(column * cellWidth, rowTop[h]);
-                    composite.BlitRect(atlas, block.Region, at);
-
-                    // The top face of a block cell spans its top TileHeight rows (origin minus h steps minus half a tile).
-                    int topFace = block.Origin.Y - (step * h) - (table.TileHeight / 2);
-                    composite.BlendRect(atlas, flat.Region, at + new Vector2I(0, topFace));
-                    var size = new Vector2I(1, block.Region.Size.Y / step);
-                    var origin = new Vector2I(block.Origin.X - (block.Region.Size.X / 2), block.Origin.Y - (block.Region.Size.Y / 2));
-                    pending.Add((new Vector2I(column, rowTop[h] / step), size, origin, kind, h, v));
-                }
-            }
-        }
-
-        source.Texture = ImageTexture.CreateFromImage(composite);
-        TileSet.AddSource(source, RiverSource);
-        foreach ((Vector2I coords, Vector2I size, Vector2I origin, int kind, int h, int v) in pending)
-        {
-            source.CreateTile(coords, size);
-            source.GetTileData(coords, 0).TextureOrigin = origin;
-            _river[Index(kind, h, v)] = (RiverSource, coords);
-        }
-
-        RiversRaised = true;
-        return true;
-    }
-
-    // Pixels of an atlas texture as RGBA8, or null when the renderer cannot give them back (headless dummy renderer).
-    private static Image? ReadImage(Texture2D texture)
-    {
-        if (DisplayServer.GetName() == "headless")
-        {
-            return null;
-        }
-
-        Image? image = texture.GetImage();
-        if (image is null || image.IsEmpty())
-        {
-            return null;
-        }
-
-        if (image.GetFormat() != Image.Format.Rgba8)
-        {
-            image.Convert(Image.Format.Rgba8);
-        }
-
-        return image;
-    }
 
     // One source per atlas image. The region unit is the GCD of all cell positions and sizes, so differently sized
     // cells (flat diamonds, tall blocks, 32x32 objects) are tiles spanning several units.

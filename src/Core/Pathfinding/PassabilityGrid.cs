@@ -8,8 +8,8 @@ namespace Core.Pathfinding;
 /// connectivity map. Tiles are indexed <c>y * Size + x</c> like <see cref="TerrainMap"/>.
 /// </summary>
 /// <remarks>
-/// <para>A tile is passable when it is land without a river (water of oceans and lakes and river tiles are
-/// impassable) and the <see cref="ITileBlocker"/> does not block it. A straight step between two passable tiles is
+/// <para>A tile is passable when it is land (water of oceans and lakes is impassable; a river tile is land that is
+/// waded, dearer through <see cref="ITileCost"/>) and the <see cref="ITileBlocker"/> does not block it. A straight step between two passable tiles is
 /// allowed when their height steps differ by at most <see cref="MaxClimb"/>: a difference of 2 or more is a cliff
 /// (B2), in both directions.</para>
 /// <para>A diagonal step is allowed only when both straight detours through the two side tiles are allowed and the
@@ -49,7 +49,7 @@ public sealed class PassabilityGrid
         1 << 7,
     ];
 
-    // Height step 0..3 per tile, or Impassable for water and rivers.
+    // Height step 0..3 per tile (rivers keep their land height), or Impassable for water.
     private readonly byte[] _static;
 
     // Allowed directions per tile by the terrain alone.
@@ -90,7 +90,7 @@ public sealed class PassabilityGrid
         ReadOnlySpan<TileFeatures> features = terrain.Features;
         for (int i = 0; i < _static.Length; i++)
         {
-            _static[i] = (features[i] & (TileFeatures.Water | TileFeatures.River)) != 0 ? Impassable : heights[i];
+            _static[i] = (features[i] & TileFeatures.Water) != 0 ? Impassable : heights[i];
         }
 
         _staticMask = new byte[terrain.TileCount];
@@ -172,10 +172,10 @@ public sealed class PassabilityGrid
     /// <summary>True when the index is a tile of the map.</summary>
     public bool ContainsIndex(int index) => (uint)index < (uint)_static.Length;
 
-    /// <summary>True when the tile is on the map, not water or river and not blocked.</summary>
+    /// <summary>True when the tile is on the map, not water and not blocked (a river tile is passable).</summary>
     public bool IsPassable(int x, int y) => Contains(x, y) && _static[(y * Size) + x] != Impassable && !IsBlockedAt(x, y);
 
-    /// <summary>True when the tile is on the map, not water or river and not blocked.</summary>
+    /// <summary>True when the tile is on the map, not water and not blocked (a river tile is passable).</summary>
     public bool IsPassable(int index) => ContainsIndex(index) && IsPassable(index % Size, index / Size);
 
     /// <summary>True when a step from (<paramref name="x"/>, <paramref name="y"/>) in <paramref name="direction"/> (0..7) is allowed.</summary>
@@ -305,7 +305,7 @@ public sealed class PassabilityGrid
         return mask;
     }
 
-    // Height step of a tile the terrain lets one stand on; -1 for water, rivers and off-map.
+    // Height step of a tile the terrain lets one stand on; -1 for water and off-map.
     private int StaticHeight(int x, int y)
     {
         if (!Contains(x, y))

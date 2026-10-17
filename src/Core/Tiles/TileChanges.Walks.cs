@@ -10,6 +10,10 @@ namespace Core.Tiles;
 /// no tile is a trail or a road, so A* keeps its plain octile heuristic (and its paths) until the first trail appears;
 /// after that the heuristic uses the cheapest class and stays admissible (ADR 0003). Costs change only the price of a
 /// path, never the connectivity.</para>
+/// <para>Rivers are waded (<see cref="Content.RoadsBalanceDef.RiverWadePermille"/>, 3× plain ground): a river tile costs
+/// and takes that much, counts no walks (no trail or road on a river) and makes the costs non-uniform for the whole game
+/// on a map with a river. A river is dearer than plain ground, so <see cref="MinCost"/> and <see cref="CheapArea"/> stay
+/// those of the trails and roads and the heuristic stays admissible.</para>
 /// </remarks>
 public sealed partial class TileChanges
 {
@@ -54,7 +58,7 @@ public sealed partial class TileChanges
 
     /// <summary>
     /// How long a step onto tile (<paramref name="x"/>, <paramref name="y"/>) takes, in thousandths of a step on plain
-    /// ground: 1000, or the trail or road cost permille.
+    /// ground: 1000, the trail or road cost permille, or the river wade permille on a river.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map.</exception>
     public int GetStepPermille(int x, int y)
@@ -73,7 +77,7 @@ public sealed partial class TileChanges
         _walks.AdvanceTo(tick);
     }
 
-    /// <summary>A walker stepped onto tile (<paramref name="x"/>, <paramref name="y"/>) at <see cref="Tick"/>: its counter grows and its class may rise.</summary>
+    /// <summary>A walker stepped onto tile (<paramref name="x"/>, <paramref name="y"/>) at <see cref="Tick"/>: its counter grows and its class may rise (not on a river).</summary>
     /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map.</exception>
     internal void Trample(int x, int y)
     {

@@ -1,0 +1,22 @@
+namespace Core.Economy;
+
+/// <summary>
+/// Why no storage of the settlement takes an item now (<see cref="Storages.RefusalOf"/>): the reason a resident stands
+/// idle with its load (<see cref="Jobs.JobBoard.LoadRefusal"/>) and the reason of the "nowhere to put" warning
+/// (<see cref="EconomyEventKind.ItemRefused"/>, <see cref="EconomyEventKind.StoragesFull"/>). Presentation only: not saved,
+/// not hashed.
+/// </summary>
+public enum StorageRefusal : byte
+{
+    /// <summary>A storage takes at least one of the item.</summary>
+    None = 0,
+
+    /// <summary>There are available storages, but the filter of every one of them refuses the item's category.</summary>
+    Filtered = 1,
+
+    /// <summary>A storage's filter allows the item, but every such storage is full (counting the loads on their way).</summary>
+    Full = 2,
+
+    /// <summary>The settlement has no available storage (none built yet, or all are under construction or gone).</summary>
+    NoStorage = 3,
+}
