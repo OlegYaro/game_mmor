@@ -77,17 +77,15 @@ public sealed class StorageTests
         DefId wood = Item(sim, "wood");
         DefId stone = Item(sim, "stone");
         int stacks = sim.World!.Inventories.Get(storage).Backpack.Count;
-        int perItem = sim.Content.Economy.StorageStacksPerItem;
-        Assert.True(perItem < stacks);
-        Assert.Equal(perItem * 100, Storages.RoomFor(sim, storage, wood)); // one item never takes the whole storage
+        Assert.Equal(stacks * 100, Storages.RoomFor(sim, storage, wood)); // every stack is free for any item
 
         Fill(sim, storage, "wood", 150);
         ReservationTarget room = ReservationTarget.OfBuilding(ReservationLayer.Storage, storage);
         Assert.True(sim.World.Reservations.TryReserveAll(new EntityId(40, 1), [new ReservationRequest(room, stone, 60, 1000)]));
 
-        // 150 wood fill two stacks; 60 stone on the way take two more. Each item is capped at its stacks per item.
-        Assert.Equal((perItem * 100) - 150, Storages.RoomFor(sim, storage, wood));
-        Assert.Equal((perItem * 50) - 60, Storages.RoomFor(sim, storage, stone));
+        // 150 wood fill two stacks; 60 stone on the way take two more. The rest is shared room.
+        Assert.Equal(((stacks - 4) * 100) + 50, Storages.RoomFor(sim, storage, wood));
+        Assert.Equal(((stacks - 4) * 50) + 40, Storages.RoomFor(sim, storage, stone));
         Assert.Equal(storage, Storages.FindNearest(sim, 0, 0, wood, EntityId.None, out int found));
         Assert.Equal(Storages.RoomFor(sim, storage, wood), found);
 
@@ -95,9 +93,10 @@ public sealed class StorageTests
         Fill(sim, storage, "berries", (stacks - 5) * 100);
         Assert.Equal(150, Storages.RoomFor(sim, storage, wood));
 
-        // A deposit (which does not wait for the loads on their way) stops at the cap as well: what does not fit stays out.
-        Assert.Equal((perItem * 100) - 150, Storages.Deposit(sim, storage, wood, 1000));
-        Assert.Equal(perItem * 100, Stored(sim, storage, "wood"));
+        // A deposit does not wait for the loads on their way: it fills the three free stacks and the second wood stack, and
+        // what does not fit stays out.
+        Assert.Equal(350, Storages.Deposit(sim, storage, wood, 1000));
+        Assert.Equal(500, Stored(sim, storage, "wood"));
         Assert.Equal(0, Storages.Deposit(sim, storage, wood, 1));
         Assert.Equal(0, Storages.RoomFor(sim, storage, wood));
 
@@ -105,6 +104,23 @@ public sealed class StorageTests
         sim.World.Reservations.Ban(new EntityId(41, 1), room, sim.Tick + 100);
         Assert.Equal(EntityId.None, Storages.FindNearest(sim, 0, 0, wood, new EntityId(41, 1), out _));
         Assert.Equal(0, Storages.RoomFor(sim, Construction.FindCenter(sim), wood));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-01")]
+    public void OneItemCanFillTheWholeStorage()
+    {
+        (Simulation sim, EntityId storage) = NewSettlement();
+        DefId stone = Item(sim, "stone");
+        int capacity = sim.World!.Inventories.Get(storage).Backpack.Count * sim.Content.Get<ItemDef>(stone).StackSize;
+
+        // No per-item cap: the stacks of the building level are shared space, and stone alone may take all of them.
+        Assert.Equal(capacity, Storages.RoomFor(sim, storage, stone));
+        Assert.Equal(capacity, Storages.Deposit(sim, storage, stone, capacity + 7));
+        Assert.Equal(capacity, Stored(sim, storage, "stone"));
+        Assert.Equal(0, Storages.RoomFor(sim, storage, stone));
+        Assert.Equal(0, Storages.RoomFor(sim, storage, Item(sim, "berries")));
+        Assert.Equal(EntityId.None, Storages.FindNearest(sim, 0, 0, stone, EntityId.None, out _));
     }
 
     [Fact]

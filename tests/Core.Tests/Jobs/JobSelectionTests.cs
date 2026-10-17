@@ -184,12 +184,51 @@ public sealed class JobSelectionTests
             JobBoard.WorkSpeedPermille(sim, skilled, JobKind.Chop));
         sim.World.DaysWithoutFood = 0;
 
-        // The first action of the skilled lumberjack takes ceil(ticks × 1000 / speed) ticks of work.
+        // The first action of the skilled lumberjack takes ceil(work / speed) ticks, the work being the hero's ticks
+        // stretched by the residents' gather speed.
         StepUntil(sim, () => JobOf(sim, resident).Phase == JobPhase.Working);
         int ticks = StepUntil(sim, () => JobOf(sim, resident).CarryCount > 0);
         GatherDef tree = sim.Content.Hero.Gathering.Single(g => g.Source == "tree");
         int speed = JobBoard.WorkSpeedPermille(sim, skilled, JobKind.Chop);
-        Assert.Equal(((tree.TicksPerAction * 1000) + speed - 1) / speed, ticks);
+        long work = JobBoard.ResidentGatherWork(sim, tree.TicksPerAction);
+        Assert.Equal((long)tree.TicksPerAction * 1000 * 1000 / economy.ResidentGatherSpeedPermille, work);
+        Assert.Equal((work + speed - 1) / speed, ticks);
+    }
+
+    [Theory]
+    [Trait("Req", "FR-NPC-06")]
+    [Trait("Req", "FR-ECO-10")]
+    [InlineData(250)]
+    [InlineData(1000)]
+    public void TheResidentsGatherSpeedStretchesAChopAgainstTheHerosTicks(int permille)
+    {
+        ContentCatalog content = permille == 250 ? Quiet : Residents.ResidentTestWorld.WithEconomy(json => json
+            .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
+            .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
+            .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
+            .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)
+            .Replace("\"residentGatherSpeedPermille\": 250", $"\"residentGatherSpeedPermille\": {permille}", StringComparison.Ordinal));
+        Assert.Equal(permille, content.Economy.ResidentGatherSpeedPermille);
+        (Simulation sim, _) = NewSettlement(content);
+        EntityId resident = Spawn(sim, "lumberjack");
+        ref Resident r = ref sim.World!.Residents.Get(resident);
+        r = r with { Skills = default };
+        GatherDef tree = sim.Content.Hero.Gathering.Single(g => g.Source == "tree");
+
+        // An unskilled resident works at base speed, so one chop takes the hero's ticks × 1000 / permille: four times as
+        // long at 250 ‰, as long as the hero at 1000 ‰.
+        StepUntil(sim, () => JobOf(sim, resident).Phase == JobPhase.Working);
+        Assert.Equal(JobKind.Chop, JobOf(sim, resident).Kind);
+        int ticks = StepUntil(sim, () => JobOf(sim, resident).CarryCount > 0);
+
+        Assert.Equal(tree.TicksPerAction * 1000 / permille, ticks);
+        Assert.Equal(permille == 250 ? 4 * tree.TicksPerAction : tree.TicksPerAction, ticks);
+
+        // The job weight counts the same stretched work: at 250 ‰ the work part of a chop weighs four hero actions.
+        Resident unskilled = sim.World.Residents.Get(resident);
+        long weight = JobBoard.Weight(sim, unskilled, JobKind.Chop, 0, tree.TicksPerAction);
+        Assert.Equal((long)tree.TicksPerAction * 1000 * 1000 / permille, weight);
+        Assert.Equal((long)tree.TicksPerAction * 1000, JobBoard.Weight(sim, unskilled, JobKind.Farm, 0, tree.TicksPerAction));
     }
 
     [Fact]

@@ -237,7 +237,7 @@ public sealed class HeroGatherTests
         // Back to the tree while leaving tile A, which is within range of it: the step is finished, not undone.
         sim.Enqueue(new GatherCommand(x, y));
         sim.Step();
-        Assert.Equal(2 * Mover.ProgressPerTick, MoverOf(sim).StepProgress);
+        Assert.Equal(2 * Mover.ProgressPerTick % (Balance.StepTicks * Mover.ProgressPerTick), MoverOf(sim).StepProgress);
         Assert.NotEqual(Simulation.TileCenter(ax, ay), sim.Positions.Get(Hero(sim)));
         Assert.Equal(HeroActivity.Gathering, HeroOf(sim).Activity);
 

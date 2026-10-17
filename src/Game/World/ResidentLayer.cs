@@ -12,9 +12,10 @@ namespace Game.World;
 
 /// <summary>
 /// The residents of the settlement standing on the map (FR-NPC-01), drawn under <see cref="WorldView.ObjectsRoot"/> so they are
-/// y-sorted with the chunk objects and the hero. Reads Core state only: every resident's <see cref="Position"/> is sampled once
-/// per Core tick and shown interpolated over the tick duration, lifted by the height of its tile (the same maths as
-/// <see cref="EntityLayer"/>, see <see cref="EntityMotion"/>). The sprite is chosen by the profession
+/// y-sorted with the chunk objects and the hero. Reads Core state only: once per Core tick every resident sprite starts from
+/// where it is drawn and moves over the tick duration to where the resident will be on the next tick
+/// (<see cref="WalkPreview.TryNextPosition"/>; its Core position when it stands), lifted by the height of its tile (the same
+/// maths as <see cref="EntityLayer"/>, see <see cref="EntityMotion"/>). The sprite is chosen by the profession
 /// (<c>resident_{profession}</c> in the objects atlas; specialists share <c>resident_specialist</c>, everything else
 /// <c>resident_unemployed</c>). Residents on tiles of unknown fog are not shown, like objects there.
 /// </summary>
@@ -22,7 +23,7 @@ namespace Game.World;
 /// Animation (ADR 0010): a walking resident plays <c>{set}_walk_{dir}</c>, one working next to its target (job phase
 /// <see cref="JobPhase.Working"/>) plays <c>{set}_work_{dir}</c> facing the target, anyone else shows frame 0 of the walk cell
 /// it faces. The direction comes from the move between the last two sampled positions (the mover's current step when that is
-/// zero). Each pooled sprite has its own <see cref="AtlasTexture"/> whose region moves; nothing is allocated per frame.
+/// zero). The walk cycle runs at the resident pace (<see cref="CellAnimation.WalkSpeedScale"/>) and turning keeps it going. Each pooled sprite has its own <see cref="AtlasTexture"/> whose region moves; nothing is allocated per frame.
 /// </remarks>
 /// <remarks>
 /// Sprites are pooled: a slot is created the first time a resident is seen, hidden and kept for the next newcomer when the
@@ -146,8 +147,8 @@ public partial class ResidentLayer : Node2D
         Sample();
         foreach (Slot slot in _slots.Values)
         {
-            slot.Prev = slot.Cur;
-            slot.PrevLift = slot.CurLift;
+            slot.Prev = slot.Cur = slot.Sampled;
+            slot.PrevLift = slot.CurLift = slot.SampledLift;
             Apply(slot, 1f);
         }
 
@@ -176,6 +177,9 @@ public partial class ResidentLayer : Node2D
         foreach (Slot slot in _slots.Values)
         {
             Apply(slot, alpha);
+            slot.Player.SpeedScale = slot.Walking && slot.Player.Cell is { } cell
+                ? CellAnimation.WalkSpeedScale(cell, slot.Pace.StepTicks, slot.Pace.Rate, tickSeconds)
+                : 1.0;
             slot.Player.Advance(delta);
         }
     }
@@ -191,6 +195,9 @@ public partial class ResidentLayer : Node2D
 
     /// <summary>The animated cell a shown resident plays (a walk or work cell of its set), or null when it is not shown.</summary>
     public AtlasCell? CellOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Player.Cell : null;
+
+    /// <summary>Speed scale of a shown resident's animation clock (1 when it is not shown or not walking).</summary>
+    public double AnimationScaleOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Player.SpeedScale : 1.0;
 
     /// <summary>The frame of <see cref="CellOf"/> a shown resident shows (0 when it is not shown).</summary>
     public int FrameOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Player.Frame : 0;
@@ -304,13 +311,27 @@ public partial class ResidentLayer : Node2D
             slot.Stamp = _stamp;
             Vector2 ground = EntityMotion.GroundPoint(position);
             float lift = EntityMotion.Lift(world, _art, position.TileX, position.TileY);
-            bool snap = slot.Fresh || slot.Cur.DistanceTo(ground) > EntityMotion.SnapDistancePixels;
-            slot.Prev = snap ? ground : slot.Cur;
-            slot.PrevLift = snap ? lift : slot.CurLift;
-            slot.Cur = ground;
-            slot.CurLift = lift;
+            slot.Sampled = ground;
+            slot.SampledLift = lift;
+
+            // Start from where the sprite is drawn now (a jump starts at the Core position) and head for the next tick's position.
+            Vector2 drawn = slot.Root.Position;
+            bool snap = slot.Fresh || !slot.Root.Visible || drawn.DistanceTo(ground) > EntityMotion.SnapDistancePixels;
+            slot.Prev = snap ? ground : drawn;
+            slot.PrevLift = snap ? lift : -slot.Sprite.Position.Y;
+            if (WalkPreview.TryNextPosition(_sim, entities[i], out Core.Entities.Position next))
+            {
+                slot.Cur = EntityMotion.GroundPoint(next);
+                slot.CurLift = EntityMotion.Lift(world, _art, next.TileX, next.TileY);
+            }
+            else
+            {
+                slot.Cur = ground;
+                slot.CurLift = lift;
+            }
+
             slot.Set = _frames.GetValueOrDefault(residents[i].Profession.Value) ?? _unemployed!;
-            UpdatePose(world, slot, position, slot.Fresh);
+            UpdatePose(_sim, world, slot, position, slot.Fresh);
             slot.Fresh = false;
         }
 
@@ -359,7 +380,7 @@ public partial class ResidentLayer : Node2D
     }
 
     // Picks the cell for the sampled tick: walking, working next to the job's target, or standing (frame 0 of the walk set).
-    private static void UpdatePose(GameWorld world, Slot slot, Core.Entities.Position position, bool fresh)
+    private static void UpdatePose(Simulation sim, GameWorld world, Slot slot, Core.Entities.Position position, bool fresh)
     {
         long dx = fresh ? 0 : position.X - slot.LastPosition.X;
         long dy = fresh ? 0 : position.Y - slot.LastPosition.Y;
@@ -371,8 +392,10 @@ public partial class ResidentLayer : Node2D
 
         EntityId entity = slot.Entity;
         AnimSet set = slot.Set;
+        slot.Walking = false;
         if (world.Movers.TryGet(entity, out Mover mover) && mover.NextTile >= 0)
         {
+            slot.Walking = WalkPreview.TryGetPace(sim, entity, out slot.Pace);
             if (dx == 0 && dy == 0)
             {
                 dx = (mover.NextTile % world.Size) - (mover.CurrentTile % world.Size);
@@ -441,12 +464,16 @@ public partial class ResidentLayer : Node2D
         public Core.Entities.Position LastPosition;
         public Facing Facing;
         public EntityId Entity;
+        public Vector2 Sampled;
+        public float SampledLift;
         public Vector2 Prev;
         public Vector2 Cur;
         public float PrevLift;
         public float CurLift;
         public long Stamp;
         public bool Fresh;
+        public bool Walking;
+        public WalkPace Pace;
     }
 
     /// <summary>Ellipse on the ground under the selected resident, drawn before (under) its sprite.</summary>

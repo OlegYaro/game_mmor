@@ -147,42 +147,35 @@ internal static class AgentMovement
     {
         PassabilityGrid grid = world.Pathfinder.Grid;
         IReadOnlyList<int> path = mover.Path;
-        int index = mover.StepIndex;
-        int progress = mover.StepProgress + rate;
-        bool stepStarts = mover.StepProgress == 0;
-
-        // The range check applies only on a tile (at a step boundary): mid-step the walker always finishes the step.
-        while (index < path.Count - 1 && !(stepStarts && InRange(grid, path[index], mover)))
+        var walk = new StepWalk(mover.StepIndex, mover.StepProgress + rate, mover.StepProgress == 0);
+        while (true)
         {
-            int from = path[index];
-            int to = path[index + 1];
-            if (stepStarts && !CanStep(grid, from, to))
+            switch (NextStep(world, path, mover, stepTicks, ref walk, out int cost))
             {
-                if (!TryReplan(world, from, mover, out path))
-                {
-                    return Halt(sim, entity, ref mover, from, logCategory);
-                }
+                case StepState.Finished:
+                    int to = path[walk.Index];
+                    world.Tiles.Trample(grid.XOf(to), grid.YOf(to));
+                    continue;
+                case StepState.Inside:
+                    mover = mover with { Path = path, StepIndex = walk.Index, StepProgress = walk.Progress };
+                    sim.Positions.Get(entity) = Lerp(grid, path[walk.Index], path[walk.Index + 1], walk.Progress, cost);
+                    return WalkOutcome.Walking;
+                case StepState.Blocked:
+                    int from = path[walk.Index];
+                    if (!TryReplan(world, from, mover, out path))
+                    {
+                        return Halt(sim, entity, ref mover, from, logCategory);
+                    }
 
-                index = 0;
-                continue;
+                    walk = walk with { Index = 0 };
+                    continue;
             }
 
-            int cost = StepCost(world, stepTicks, from, to);
-            if (progress < cost)
-            {
-                mover = mover with { Path = path, StepIndex = index, StepProgress = progress };
-                sim.Positions.Get(entity) = Lerp(grid, from, to, progress, cost);
-                return WalkOutcome.Walking;
-            }
-
-            progress -= cost;
-            index++;
-            stepStarts = true;
-            world.Tiles.Trample(grid.XOf(to), grid.YOf(to));
+            break;
         }
 
         // End of the path (or within range of the goal): leftover progress is dropped.
-        int tile = path[index];
+        int tile = path[walk.Index];
         sim.Positions.Get(entity) = Center(grid, tile);
         if (InRange(grid, tile, mover) || (mover.GoalRange == 0 && tile == mover.Goal))
         {
@@ -198,6 +191,69 @@ internal static class AgentMovement
         }
 
         return Halt(sim, entity, ref mover, tile, logCategory);
+    }
+
+    /// <summary>
+    /// Where <paramref name="entity"/> will stand after the next movement tick if nothing changes its path: the same step
+    /// arithmetic as <see cref="Advance"/> (<see cref="NextStep"/>) at the agent's pace (<see cref="TryGetPace"/>), without
+    /// changing any state. Where the real tick would plan again (a blocked step, the end of a partial path) the preview
+    /// stops on the tile centre that planning starts from. False when the entity is not walking.
+    /// </summary>
+    /// <remarks>
+    /// Trampling during the tick cannot change the cost of a later step of the same tick (a path never steps onto a tile
+    /// twice in a row), so the preview matches the real tick wherever no new path is planned.
+    /// </remarks>
+    public static bool PreviewNextPosition(Simulation sim, GameWorld world, EntityId entity, out Position next)
+    {
+        next = default;
+        if (!TryGetPace(sim, world, entity, out int stepTicks, out int rate))
+        {
+            return false;
+        }
+
+        PassabilityGrid grid = world.Pathfinder.Grid;
+        Mover mover = world.Movers.Get(entity);
+        IReadOnlyList<int> path = mover.Path;
+        var walk = new StepWalk(mover.StepIndex, mover.StepProgress + rate, mover.StepProgress == 0);
+        StepState state;
+        int cost;
+        do
+        {
+            state = NextStep(world, path, mover, stepTicks, ref walk, out cost);
+        }
+        while (state == StepState.Finished);
+
+        next = state == StepState.Inside
+            ? Lerp(grid, path[walk.Index], path[walk.Index + 1], walk.Progress, cost)
+            : Center(grid, path[walk.Index]);
+        return true;
+    }
+
+    /// <summary>
+    /// The walking pace the movement system gives <paramref name="entity"/> on its next tick: the step ticks of a straight
+    /// step and the progress units per tick (the hero sprints while ordered to and it has stamina; residents walk at
+    /// <see cref="EconomyBalanceDef.ResidentStepTicks"/>; any other walker at the hero's step pace). False when it is not walking.
+    /// </summary>
+    public static bool TryGetPace(Simulation sim, GameWorld world, EntityId entity, out int stepTicks, out int rate)
+    {
+        HeroBalanceDef heroBalance = sim.Content.Hero;
+        stepTicks = heroBalance.StepTicks;
+        rate = Mover.ProgressPerTick;
+        if (!world.Movers.TryGet(entity, out Mover mover) || !mover.IsMoving || !sim.Positions.Has(entity))
+        {
+            return false;
+        }
+
+        if (world.Heroes.TryGet(entity, out Hero hero))
+        {
+            rate = HeroRules.WalkRate(heroBalance, hero, mover);
+        }
+        else if (world.Residents.Has(entity))
+        {
+            stepTicks = sim.Content.Economy.ResidentStepTicks;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -277,6 +333,38 @@ internal static class AgentMovement
         return true;
     }
 
+    // One iteration of the walk along `path` (pure: reads the grid and the step costs only). At a step boundary the walker
+    // stops when it is in range of the goal (End), or cannot take the step (Blocked); otherwise the step costs `cost`
+    // units and is either finished (Finished: the progress pays for it, `walk` moves to the next tile) or still under way
+    // (Inside). Past the last tile it is End.
+    private static StepState NextStep(GameWorld world, IReadOnlyList<int> path, in Mover mover, int stepTicks, ref StepWalk walk, out int cost)
+    {
+        PassabilityGrid grid = world.Pathfinder.Grid;
+        cost = 0;
+
+        // The range check applies only on a tile (at a step boundary): mid-step the walker always finishes the step.
+        if (walk.Index >= path.Count - 1 || (walk.StepStarts && InRange(grid, path[walk.Index], mover)))
+        {
+            return StepState.End;
+        }
+
+        int from = path[walk.Index];
+        int to = path[walk.Index + 1];
+        if (walk.StepStarts && !CanStep(grid, from, to))
+        {
+            return StepState.Blocked;
+        }
+
+        cost = StepCost(world, stepTicks, from, to);
+        if (walk.Progress < cost)
+        {
+            return StepState.Inside;
+        }
+
+        walk = new StepWalk(walk.Index + 1, walk.Progress - cost, true);
+        return StepState.Finished;
+    }
+
     // A path from `start` that leaves it, or false: no path, or a stalled partial one.
     private static bool TryFindPath(GameWorld world, int start, int goal, int range, out List<int> path)
     {
@@ -336,4 +424,17 @@ internal static class AgentMovement
             a.X + (int)((long)(b.X - a.X) * progress / cost),
             a.Y + (int)((long)(b.Y - a.Y) * progress / cost));
     }
+
+    // How one NextStep call ended.
+    private enum StepState : byte
+    {
+        Finished,
+        Inside,
+        Blocked,
+        End,
+    }
+
+    // The walk through one tick: the index of the tile the current step starts from, the progress left to spend on it,
+    // and whether the walker stands on that tile (no part of the step taken yet).
+    private readonly record struct StepWalk(int Index, int Progress, bool StepStarts);
 }

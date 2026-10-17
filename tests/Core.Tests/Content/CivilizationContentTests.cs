@@ -242,9 +242,9 @@ public sealed class CivilizationContentTests
         Assert.True(hero.Provisional);
         Assert.Equal((2, 2, 1, 1), (hero.Attack, hero.Defense, hero.SpellPower, hero.Knowledge));
         Assert.Equal((100, 100), (hero.Health, hero.Stamina));
-        Assert.Equal((3, 1500, 2, 1, 2), (hero.StepTicks, hero.SprintPermille, hero.SprintStaminaDrain, hero.StaminaRegen, hero.InteractionRange));
+        Assert.Equal((2, 1500, 2, 1, 2), (hero.StepTicks, hero.SprintPermille, hero.SprintStaminaDrain, hero.StaminaRegen, hero.InteractionRange));
         Assert.Equal(
-            [new GatherDef("tree", "wood", 50, 10), new GatherDef("rock", "stone", 80, 10), new GatherDef("berry_bush", "berries", 20, 3)],
+            [new GatherDef("tree", "wood", 80, 5), new GatherDef("rock", "stone", 120, 5), new GatherDef("berry_bush", "berries", 60, 1)],
             hero.Gathering);
         Assert.Equal(30, hero.BackpackStacks);
         Assert.Equal(HeroBalanceDef.AllSlots, hero.EquipmentSlots);

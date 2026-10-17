@@ -112,21 +112,21 @@ public sealed class DevConsoleWorkTests
 
         Spawn(sim, "blacksmith");
         Spawn(sim, "blacksmith");
-        Fill(sim, storage, "berries", 7);
+        Fill(sim, storage, "berries", 14);
         ConsoleResult food = console.Execute("food");
         Assert.True(food.Success, food.Text);
-        Assert.Equal(["food 7 units in storages | 2 residents eat 2 a day | lasts 3 days | no shortage", "tax 4 gold a day (2 x residents x center level 1)"], food.Lines);
+        Assert.Equal(["food 14 units in storages | 2 residents eat 4 a day | lasts 3 days | no shortage", "tax 4 gold a day (2 x residents x center level 1)"], food.Lines);
 
         sim.World!.DaysWithoutFood = 2;
         sim.World.LastLeaveDay = 0;
         StepToDay(sim, 1);
         string[] lines = [.. console.Execute("food").Lines];
-        Assert.Equal("food 5 units in storages | 2 residents eat 2 a day | lasts 2 days | no shortage", lines[0]);
+        Assert.Equal("food 10 units in storages | 2 residents eat 4 a day | lasts 2 days | no shortage", lines[0]);
         Assert.Equal($"last event (tick {sim.Tick}): Tax amount 4 lost 0 days 0", lines[2]);
 
         sim.World.DaysWithoutFood = 3;
         sim.World.LastLeaveDay = 1;
-        Assert.Equal("food 5 units in storages | 2 residents eat 2 a day | lasts 2 days | SHORTAGE 3 days (work at 500‰, last left on day 1)", console.Execute("food").Lines[0]);
+        Assert.Equal("food 10 units in storages | 2 residents eat 4 a day | lasts 2 days | SHORTAGE 3 days (work at 500‰, last left on day 1)", console.Execute("food").Lines[0]);
     }
 
     [Fact]

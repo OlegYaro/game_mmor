@@ -436,10 +436,13 @@ public sealed class ChunkManager
         WorldArt art = _art!;
         ReadOnlySpan<byte> heights = _world.Map.Terrain.Heights;
         int size = _world.Size;
+        TerrainMap terrain = _world.Map.Terrain;
         CollectObjects(chunk.Coord);
         foreach ((int x, int y, WorldObject obj) in _objects)
         {
-            layer.SetCell(new Vector2I(x, y), WorldArt.ObjectSource, art.ObjectTile(obj), heights[(y * size) + x]);
+            // Trees and rocks get their species or art variant and a small jitter (presentation only, from the coordinates).
+            (Vector2I coords, int alternative) = art.ObjectCell(obj, terrain.GetBiome(x, y), x, y, heights[(y * size) + x]);
+            layer.SetCell(new Vector2I(x, y), WorldArt.ObjectSource, coords, alternative);
         }
 
         BuildRoads(chunk);

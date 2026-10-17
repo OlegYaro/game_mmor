@@ -69,8 +69,12 @@ public static class WorldGenerator
     /// <see cref="Save.SaveErrorKind.UnsupportedWorldGenVersion"/> before the map is rebuilt
     /// (<see cref="IsSupportedVersion"/> knows only the current version; no world migration before the first release).
     /// <see cref="Sim.WorldGenMismatchException"/> stays for a changed map under the same version, i.e. a forgotten bump.</para>
+    /// <para>v3 (MVP wave 1, FR-WORLD-04): ragged stone, ore and coal clusters (a radial falloff against the biome's fill),
+    /// lone stones scattered outside the clusters and clearings in the forests (<see cref="Placement.ResourceStep"/>).
+    /// The terrain is the same as in v2, but the resources (and with them the start and the settlement sites) change in
+    /// every world, so a save of a v2 world is rejected at the header the same way.</para>
     /// </remarks>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>True when this build can reproduce worlds of generator <paramref name="version"/>.</summary>
     public static bool IsSupportedVersion(int version) => version == Version;

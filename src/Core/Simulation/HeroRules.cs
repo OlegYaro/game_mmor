@@ -267,8 +267,7 @@ internal static class HeroRules
         bool sprinting = sprintOrder && hero.Stamina > 0;
         if (moving)
         {
-            WalkOutcome outcome = AgentMovement.Advance(sim, world, entity, ref mover, balance.StepTicks,
-                sprinting ? balance.SprintPermille : Mover.ProgressPerTick, LogCategory);
+            WalkOutcome outcome = AgentMovement.Advance(sim, world, entity, ref mover, balance.StepTicks, WalkRate(balance, hero, mover), LogCategory);
             if (outcome == WalkOutcome.Arrived && hero.Activity == HeroActivity.Walking)
             {
                 hero = hero.Stop(HeroStopReason.Arrived);
@@ -291,6 +290,13 @@ internal static class HeroRules
 
         world.Heroes.Get(entity) = hero;
     }
+
+    /// <summary>
+    /// Progress units the hero walks per tick with <paramref name="mover"/>: <see cref="HeroBalanceDef.SprintPermille"/> while
+    /// ordered to sprint and it has stamina, <see cref="Mover.ProgressPerTick"/> otherwise.
+    /// </summary>
+    public static int WalkRate(HeroBalanceDef balance, Hero hero, Mover mover) =>
+        mover.Sprint && hero.Stamina > 0 ? balance.SprintPermille : Mover.ProgressPerTick;
 
     /// <summary>Gathering system body: heroes next to their node work on it and fill the backpack.</summary>
     public static void UpdateGathering(Simulation sim)

@@ -1,5 +1,5 @@
 # Full map hashes (WorldMap.ComputeHash): generator version, seed, size, hash.
 # Regenerate deliberately with UPDATE_GOLDEN=1 tools/test.sh.
-2 1 512 b1f4caaf3eaa2377
-2 2 512 5a472932c743de45
-2 3 512 29f1de8f4251a598
+3 1 512 89a1794a6dcfbf08
+3 2 512 59c260b91225cbcf
+3 3 512 869606563e7b22ca

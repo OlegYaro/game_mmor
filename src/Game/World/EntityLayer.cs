@@ -9,15 +9,18 @@ namespace Game.World;
 
 /// <summary>
 /// Creatures standing on the map (M2: the hero), drawn under <see cref="WorldView.ObjectsRoot"/> so they are y-sorted with the
-/// chunk object layers. Reads Core state only: the hero's <see cref="Position"/> is sampled once per Core tick and shown
-/// interpolated over the tick duration, lifted by the height of the tile it stands on. Also draws a marker on the hero's
-/// destination tile.
+/// chunk object layers. Reads Core state only: once per Core tick the sprite starts from where it is drawn and moves over the
+/// tick duration to where the hero will be on the next tick (<see cref="WalkPreview.TryNextPosition"/>; the Core position
+/// when it stands), lifted by the height of the tile. So it reaches the Core position of a tick as that tick arrives instead
+/// of trailing a tick behind, and a new order bends the motion without a jump. Also draws a marker on the hero's destination
+/// tile.
 /// </summary>
 /// <remarks>
 /// Animation (ADR 0010): walking shows <c>hero_walk_{dir}</c> looping, gathering next to the node <c>hero_chop_{dir}</c> facing
 /// the node, anything else frame 0 of the walk set. The direction comes from the move between the last two sampled Core
-/// positions (the mover's current step when that is zero). The frame changes through the region of the sprite's own
-/// <see cref="AtlasTexture"/>; nothing is allocated per frame.
+/// positions (the mover's current step when that is zero). The walk cycle runs at the walking pace: one pass every two steps
+/// (<see cref="CellAnimation.WalkSpeedScale"/>), and turning keeps the cycle going. The frame changes through the region of the
+/// sprite's own <see cref="AtlasTexture"/>; nothing is allocated per frame.
 /// </remarks>
 public partial class EntityLayer : Node2D
 {
@@ -45,6 +48,8 @@ public partial class EntityLayer : Node2D
     private float _prevLift;
     private float _curLift;
     private double _sinceTick;
+    private WalkPace _pace;
+    private bool _walking;
 
     /// <summary>Seconds one Core tick lasts at the current game speed (the host knows the speed); null means 1/10 s.</summary>
     public Func<double>? TickSeconds { get; set; }
@@ -60,6 +65,12 @@ public partial class EntityLayer : Node2D
 
     /// <summary>The frame of <see cref="HeroCell"/> shown.</summary>
     public int HeroFrame => _player?.Frame ?? 0;
+
+    /// <summary>Speed scale of the hero's animation clock (above 1 while the walk cycle runs faster than its frame time).</summary>
+    public double HeroAnimationScale => _player?.SpeedScale ?? 1.0;
+
+    /// <summary>World point (ground plane) the hero sprite moves towards during the current tick.</summary>
+    public Vector2 HeroTargetPoint => _curGround;
 
     /// <summary>The direction the hero faces.</summary>
     public Facing HeroFacing => _facing;
@@ -157,14 +168,16 @@ public partial class EntityLayer : Node2D
 
         if (_sim.Tick != _sampledTick)
         {
-            Vector2 previous = _curGround;
-            float previousLift = _curLift;
+            // Start from where the sprite is drawn now; a jump (teleport, first sight) starts at the Core position instead.
+            Vector2 drawn = _heroRoot.Position;
+            float drawnLift = -(_sprite?.Position.Y ?? 0f);
             bool had = _heroRoot.Visible;
             if (Sample())
             {
-                bool snap = !had || previous.DistanceTo(_curGround) > EntityMotion.SnapDistancePixels;
-                _prevGround = snap ? _curGround : previous;
-                _prevLift = snap ? _curLift : previousLift;
+                bool snap = !had || drawn.DistanceTo(_curGround) > EntityMotion.SnapDistancePixels;
+                _prevGround = snap ? _curGround : drawn;
+                _prevLift = snap ? _curLift : drawnLift;
+                Predict();
                 _sinceTick = 0;
             }
         }
@@ -175,7 +188,24 @@ public partial class EntityLayer : Node2D
 
         double tickSeconds = Math.Max(TickSeconds?.Invoke() ?? EntityMotion.FallbackTickSeconds, 0.001);
         Apply((float)Math.Clamp(_sinceTick / tickSeconds, 0.0, 1.0));
-        _player?.Advance(delta);
+        if (_player is not null)
+        {
+            _player.SpeedScale = _walking && _player.Cell is { } cell ? CellAnimation.WalkSpeedScale(cell, _pace.StepTicks, _pace.Rate, tickSeconds) : 1.0;
+            _player.Advance(delta);
+        }
+    }
+
+    // Moves the "current" values from the hero's Core position to where it will be on the next tick, while it walks.
+    private void Predict()
+    {
+        GameWorld? world = _sim?.World;
+        if (_sim is null || _art is null || world is null || !WalkPreview.TryNextPosition(_sim, world.HeroEntity, out Core.Entities.Position next))
+        {
+            return;
+        }
+
+        _curGround = EntityMotion.GroundPoint(next);
+        _curLift = EntityMotion.Lift(world, _art, next.TileX, next.TileY);
     }
 
     // Reads the hero's position and height at the current tick into the "current" values; false without a hero.
@@ -215,8 +245,10 @@ public partial class EntityLayer : Node2D
         _lastPosition = position;
         _hasLastPosition = true;
         world.Heroes.TryGet(hero, out Hero state);
+        _walking = false;
         if (world.Movers.TryGet(hero, out Mover mover) && mover.NextTile >= 0)
         {
+            _walking = WalkPreview.TryGetPace(_sim!, hero, out _pace);
             if (dx == 0 && dy == 0)
             {
                 dx = (mover.NextTile % world.Size) - (mover.CurrentTile % world.Size);

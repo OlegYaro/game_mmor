@@ -113,8 +113,9 @@ public sealed class HeroMovementTests
         sim.Enqueue(new MoveHeroCommand(tx, ty, Sprint: true));
         sim.Step(2);
         Assert.Equal(0, HeroOf(sim).Stamina);
-        Assert.Equal(1, MoverOf(sim).StepIndex); // 2 × 1500 units: exactly one 3000-unit step
-        Assert.Equal(0, MoverOf(sim).StepProgress);
+        int stepUnits = Balance.StepTicks * Mover.ProgressPerTick; // 2 × 1500 units: one and a half 2000-unit steps
+        Assert.Equal(2 * Balance.SprintPermille / stepUnits, MoverOf(sim).StepIndex);
+        Assert.Equal(2 * Balance.SprintPermille % stepUnits, MoverOf(sim).StepProgress);
 
         // Two sprinting ticks covered 3000 units; the remaining 15 000 take 15 walking ticks.
         int remaining = ((Steps * Balance.StepTicks * Mover.ProgressPerTick) - (2 * Balance.SprintPermille)) / Mover.ProgressPerTick;
@@ -193,16 +194,18 @@ public sealed class HeroMovementTests
         sim.Step();
         Position midStep = sim.Positions.Get(Hero(sim));
 
-        // Back to the start: the first step (one third done) is finished, then the hero turns around.
+        // Back to the start: the first step (partly done) is finished, then the hero turns around.
         sim.Enqueue(new MoveHeroCommand(hx, hy));
         sim.Step();
         Mover turned = MoverOf(sim);
         int grid(int x, int y) => (y * 64) + x;
         Assert.Equal([grid(hx, hy), grid(hx + dx, hy + dy), grid(hx, hy)], turned.Path);
-        Assert.Equal(2 * Mover.ProgressPerTick, turned.StepProgress);
+        Assert.True(Balance.StepTicks >= 2);
+        Assert.Equal(2 / Balance.StepTicks, turned.StepIndex);
+        Assert.Equal(2 * Mover.ProgressPerTick % (Balance.StepTicks * Mover.ProgressPerTick), turned.StepProgress);
         Assert.NotEqual(midStep, sim.Positions.Get(Hero(sim)));
         int back = StepUntil(sim, () => !MoverOf(sim).IsMoving);
-        Assert.Equal(1 + Balance.StepTicks, back);
+        Assert.Equal(Balance.StepTicks - 2 + Balance.StepTicks, back);
         Assert.Equal((hx, hy), HeroTile(sim));
 
         sim.Enqueue(new MoveHeroCommand(tx, ty));

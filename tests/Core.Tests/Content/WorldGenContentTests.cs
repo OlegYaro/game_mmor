@@ -121,7 +121,7 @@ public sealed class WorldGenContentTests
         ContentLoadResult result = LoadWorld(Edited(d =>
         {
             d["resources"]!["trees"]!["stockMin"] = 100; // above stockMax 80
-            d["resources"]!["ore"]!["biomes"]!.AsArray().Add(JsonNode.Parse("""{ "biome": "mountain", "chancePermille": 10, "radius": 2 }"""));
+            d["resources"]!["ore"]!["biomes"]!.AsArray().Add(JsonNode.Parse("""{ "biome": "mountain", "chancePermille": 10, "radius": 2, "fillPermille": 1000, "scatterPermille": 0 }"""));
             d["pointsOfInterest"]!["kinds"] = new JsonArray();
             d["settlements"]!["siteSize"] = 8;
             d["settlements"]!["factions"]![1]!["minStartDistance"] = 30; // inside the start zone

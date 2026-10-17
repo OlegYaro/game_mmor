@@ -187,6 +187,55 @@ public sealed class Canvas
         Outline(inner, outline);
     }
 
+    /// <summary>
+    /// Fills the ellipse inscribed in the pixel box <c>[left, left+w) × [top, top+h)</c>; a pixel is covered when its centre
+    /// lies inside (integer math in doubled coordinates, so odd and even sizes are both symmetric).
+    /// </summary>
+    public void FillEllipse(int left, int top, int w, int h, Rgba c)
+    {
+        long cx = (2L * left) + w;
+        long cy = (2L * top) + h;
+        long rx2 = (long)w * w;
+        long ry2 = (long)h * h;
+        for (int y = top; y < top + h; y++)
+        {
+            for (int x = left; x < left + w; x++)
+            {
+                long dx = (2L * x) + 1 - cx;
+                long dy = (2L * y) + 1 - cy;
+                if ((dx * dx * ry2) + (dy * dy * rx2) <= rx2 * ry2)
+                {
+                    Set(x, y, c);
+                }
+            }
+        }
+    }
+
+    /// <summary>Recolours every opaque pixel that has a transparent 4-neighbour (or the canvas border) with <paramref name="c"/>: a 1 px outline inside the shape.</summary>
+    public void OutlineShape(Rgba c)
+    {
+        bool[] edge = new bool[Width * Height];
+        for (int y = 0; y < Height; y++)
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                edge[(y * Width) + x] = Get(x, y).A != 0
+                    && (Get(x - 1, y).A == 0 || Get(x + 1, y).A == 0 || Get(x, y - 1).A == 0 || Get(x, y + 1).A == 0);
+            }
+        }
+
+        for (int i = 0; i < edge.Length; i++)
+        {
+            if (edge[i])
+            {
+                Set(i % Width, i / Width, c);
+            }
+        }
+    }
+
+    /// <summary>True when the pixel is opaque (any alpha).</summary>
+    public bool IsSet(int x, int y) => Get(x, y).A != 0;
+
     /// <summary>Copies the non-transparent pixels of <paramref name="src"/> region onto this canvas.</summary>
     public void Blit(Canvas src, int sx, int sy, int w, int h, int dx, int dy)
     {

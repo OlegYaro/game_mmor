@@ -141,14 +141,14 @@ public sealed class EconomyContentTests
         EconomyBalanceDef economy = RealCatalog().Economy;
 
         Assert.Equal("economy", economy.Id);
-        Assert.Equal(1, economy.FoodPerResidentPerDay);
+        Assert.Equal(2, economy.FoodPerResidentPerDay);
         Assert.Equal(500, economy.ShortageSlowdownPermille);
         Assert.Equal(2, economy.DaysWithoutFoodUntilFirstLeaves);
         Assert.Equal(1, economy.LeaveIntervalDays);
         Assert.Equal(2, economy.WarnDaysBeforeEmpty);
         Assert.Equal(2, economy.TaxPerResidentPerDay);
         Assert.Equal(100, economy.MaxResidents);
-        Assert.Equal(4, economy.ResidentStepTicks);
+        Assert.Equal(3, economy.ResidentStepTicks);
         Assert.Equal(6, economy.ArrivalHour);
         Assert.Equal(25, economy.ArrivalFreeSlotPoints);
         Assert.Equal(2, economy.ArrivalMaxSlots);
@@ -160,6 +160,7 @@ public sealed class EconomyContentTests
         Assert.Equal([0, 10, 20, 30], economy.ArrivalEraPoints);
         Assert.Equal(800, economy.ArrivalChanceCapPermille);
         Assert.Equal(20, economy.HaulCapacity);
+        Assert.Equal(250, economy.ResidentGatherSpeedPermille);
         Assert.Equal(600, economy.JobRetryCooldownTicks);
         Assert.Equal(10, economy.ThinkIntervalTicks);
         Assert.Equal(25, economy.SkillSpeedPermillePerPoint);
@@ -177,7 +178,7 @@ public sealed class EconomyContentTests
             ("foodPerResidentPerDay", 0), ("shortageSlowdownPermille", 1001), ("shortageSlowdownPermille", 0),
             ("leaveIntervalDays", 0), ("taxPerResidentPerDay", -1), ("maxResidents", 0), ("arrivalHour", 24),
             ("arrivalFreeSlotPoints", 101), ("arrivalMaxSlots", 0), ("arrivalFoodDays", 0), ("arrivalFamePointsDivisor", 0),
-            ("arrivalChanceCapPermille", 1001), ("haulCapacity", 0), ("thinkIntervalTicks", 0),
+            ("arrivalChanceCapPermille", 1001), ("haulCapacity", 0), ("residentGatherSpeedPermille", 0), ("residentGatherSpeedPermille", 1001), ("thinkIntervalTicks", 0),
 
             // A ban of 0 ticks would end in the tick it was given, and a save of that tick would hold an ended ban
             // (review of M3a).
@@ -377,7 +378,7 @@ public sealed class EconomyContentTests
         Assert.True(field.Provisional);
         BuildingLevelDef level = Assert.Single(field.Levels);
         Assert.Equal([new ItemAmountDef("wood", 15)], level.Cost);
-        Assert.Equal(new WorkDef("farm", Slots: 2, CycleTicks: 400, Item: "vegetable", Yield: 6), level.Work);
+        Assert.Equal(new WorkDef("farm", Slots: 2, CycleTicks: 900, Item: "vegetable", Yield: 3), level.Work);
         Assert.Null(RealCatalog().Buildings.Single(b => b.Id == "house").Levels[0].Work);
     }
 

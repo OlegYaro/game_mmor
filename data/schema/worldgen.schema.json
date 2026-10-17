@@ -289,6 +289,16 @@
                     "minimum": 0,
                     "maximum": 1000
                   },
+                  "clearingWavelength": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 1024
+                  },
+                  "clearingPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                  },
                   "automatonPasses": {
                     "type": "integer",
                     "minimum": 0,
@@ -344,6 +354,8 @@
                   "noiseWavelength",
                   "noiseOctaves",
                   "noisePermille",
+                  "clearingWavelength",
+                  "clearingPermille",
                   "automatonPasses",
                   "birthNeighbours",
                   "surviveNeighbours",
@@ -397,12 +409,24 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 64
+                        },
+                        "fillPermille": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000
+                        },
+                        "scatterPermille": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000
                         }
                       },
                       "required": [
                         "biome",
                         "chancePermille",
-                        "radius"
+                        "radius",
+                        "fillPermille",
+                        "scatterPermille"
                       ],
                       "additionalProperties": false
                     }

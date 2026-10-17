@@ -14,10 +14,19 @@ public sealed class AtlasTests
     private static readonly string[] _objectIds =
         ["tree", "rock", "ore", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "coal", "ore_vein", "coal_vein", "hero",
          "resident_carrier", "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
-         "sapling", "stump",
-         "tree_sway", "tree_shake", "tree_fall", "campfire_fire",
-         "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_pebbles_v0", "decor_pebbles_v1",
-         "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1"];
+         "sapling", "stump", "rock_v1", "rock_v2",
+         "tree_sway", "tree_shake", "tree_fall", "tree_sway_p1", "tree_sway_b", "tree_sway_b_p1", "tree_shake_b", "tree_fall_b",
+         "tree_fir_sway", "tree_fir_sway_p1", "tree_fir_shake", "tree_fir_fall", "campfire_fire",
+         "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_flower_v3", "decor_flower_v4",
+         "decor_pebbles_v0", "decor_pebbles_v1", "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1",
+         "decor_fern", "decor_drygrass_v0", "decor_drygrass_v1", "decor_sand_drift_p0", "decor_sand_drift_p1", "decor_sand_drift_p2"];
+
+    private static readonly string[] _swayIds = ["tree_sway", "tree_sway_b", "tree_fir_sway"];
+    private static readonly string[] _shakeIds = ["tree_shake", "tree_shake_b", "tree_fir_shake"];
+    private static readonly string[] _fallIds = ["tree_fall", "tree_fall_b", "tree_fir_fall"];
+
+    // Still objects 25, hero 8, residents 64, trees 12, campfire flame 1, decor 21.
+    private const int ObjectCellCount = 131;
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["carrier", "lumberjack", "stonemason", "farmer", "miner", "guard", "specialist", "unemployed"];
@@ -82,10 +91,38 @@ public sealed class AtlasTests
             }
         }
 
-        AssertAnimated(art, "tree_sway", 32, 4, 450);
-        AssertAnimated(art, "tree_shake", 32, 2, 90);
-        AssertAnimated(art, "tree_fall", 64, 4, 110);
+        foreach (string sway in _swayIds)
+        {
+            AssertAnimated(art, sway, 32, 4, 450);
+            AssertAnimated(art, sway + "_p1", 32, 4, 450);
+        }
+
+        foreach (string shake in _shakeIds)
+        {
+            AssertAnimated(art, shake, 32, 2, 90);
+        }
+
+        foreach (string fall in _fallIds)
+        {
+            AssertAnimated(art, fall, 64, 4, 110);
+        }
+
         AssertAnimated(art, "campfire_fire", 32, 4, 120);
+        for (int v = 0; v < 3; v++)
+        {
+            AssertAnimated(art, $"decor_tuft_v{v}", 32, 3, 400);
+        }
+
+        for (int k = 0; k < 3; k++)
+        {
+            AssertAnimated(art, $"decor_sand_drift_p{k}", 32, 6, 250);
+        }
+
+        foreach (string still in new[] { "tree", "rock", "rock_v1", "rock_v2", "decor_fern", "decor_drygrass_v0", "decor_drygrass_v1", "decor_flower_v3", "decor_flower_v4" })
+        {
+            Assert.Equal((1, 0), (art.Cells.Single(c => c.Id == still).Frames, art.Cells.Single(c => c.Id == still).FrameMs));
+        }
+
         foreach (AtlasCell meadow in art.Cells.Where(c => c.Id.StartsWith("meadow_h", StringComparison.Ordinal)))
         {
             Assert.Equal((3, 400), (meadow.Frames, meadow.FrameMs));
@@ -125,12 +162,65 @@ public sealed class AtlasTests
 
         foreach (AtlasCell obj in art.Cells.Where(c => c.Kind == "object"))
         {
-            Assert.Equal((obj.Id == "tree_fall" ? 64 : 32, 32, 16, 24), (obj.W, obj.H, obj.OriginX, obj.OriginY));
+            Assert.Equal((_fallIds.Contains(obj.Id) ? 64 : 32, 32, 16, 24), (obj.W, obj.H, obj.OriginX, obj.OriginY));
             Assert.Equal(0, obj.X % 32);
             Assert.Equal(0, obj.Y % 32);
         }
 
         Assert.Equal(256, art.Objects.Width);
+        Assert.Equal(ObjectCellCount, art.Cells.Count(c => c.Kind == "object"));
+    }
+
+    [Fact]
+    public void PhaseCopiesAreTheSameFramesInRotatedOrder()
+    {
+        ArtOutput art = ArtGenerator.Generate();
+        foreach (string sway in _swayIds)
+        {
+            AtlasCell a = art.Cells.Single(c => c.Id == sway);
+            AtlasCell b = art.Cells.Single(c => c.Id == sway + "_p1");
+            for (int f = 0; f < 4; f++)
+            {
+                Assert.True(FramePixels(art.Objects, b, f).AsSpan().SequenceEqual(FramePixels(art.Objects, a, (f + 2) % 4)), $"{b.Id} frame {f}");
+            }
+        }
+
+        AtlasCell drift = art.Cells.Single(c => c.Id == "decor_sand_drift_p0");
+        for (int k = 1; k < 3; k++)
+        {
+            AtlasCell copy = art.Cells.Single(c => c.Id == $"decor_sand_drift_p{k}");
+            for (int f = 0; f < 6; f++)
+            {
+                Assert.True(FramePixels(art.Objects, copy, f).AsSpan().SequenceEqual(FramePixels(art.Objects, drift, (f + (2 * k)) % 6)), $"{copy.Id} frame {f}");
+            }
+        }
+    }
+
+    [Fact]
+    public void StandingTreesStayInsideTheObjectPickBox()
+    {
+        // IsoProjection.PickObject: |x - 16| <= 12 and y in [0, 28] around the origin (16, 24); trees are picked by their crown.
+        // Every pose the sway and the shake use (lower shift -1..1, upper -2..2) must stay inside; the ground shadow is left out.
+        foreach (TreeSpecies sp in DecorArt.Species)
+        {
+            for (int lower = -1; lower <= 1; lower++)
+            {
+                for (int upper = -2; upper <= 2; upper++)
+                {
+                    Canvas tree = DecorArt.TreeFrame(sp, lower, upper, shadow: false);
+                    for (int y = 0; y < tree.Height; y++)
+                    {
+                        for (int x = 0; x < tree.Width; x++)
+                        {
+                            if (tree.Get(x, y).A != 0)
+                            {
+                                Assert.True(x >= 4 && x <= 28 && y <= 28, $"{sp.SwayId} ({lower}, {upper}) paints outside the pick box at {x},{y}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     [Fact]
@@ -373,15 +463,15 @@ public sealed class AtlasTests
         Assert.False(FramePixels(art.Objects, se, 1).AsSpan().SequenceEqual(FramePixels(art.Objects, sw, 1)));
         Assert.False(FramePixels(art.Objects, se, 1).AsSpan().SequenceEqual(FramePixels(art.Objects, ne, 1)));
 
-        foreach (AtlasCell dirt in art.Cells.Where(c => c.Id.StartsWith("decor_dirt_", StringComparison.Ordinal)))
+        foreach (AtlasCell dirt in art.Cells.Where(c => c.Id.StartsWith("decor_dirt_", StringComparison.Ordinal) || c.Id.StartsWith("decor_sand_drift_", StringComparison.Ordinal)))
         {
             for (int y = 0; y < dirt.H; y++)
             {
-                for (int x = 0; x < dirt.W; x++)
+                for (int x = 0; x < dirt.W * dirt.Frames; x++)
                 {
                     if (art.Objects.Get(dirt.X + x, dirt.Y + y).A != 0)
                     {
-                        Assert.True(y >= 16 && TileArt.InDiamond(x, y - 16), $"{dirt.Id} paints outside the ground diamond at {x},{y}");
+                        Assert.True(y >= 16 && TileArt.InDiamond(x % dirt.W, y - 16), $"{dirt.Id} paints outside the ground diamond at {x},{y}");
                     }
                 }
             }

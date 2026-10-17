@@ -37,7 +37,8 @@ public sealed class SaveJobTests
         Spawn(sim, "farmer");
         EntityId carrier = Spawn(sim, "carrier");
         Spawn(sim, "blacksmith");
-        sim.World!.Reservations.Ban(lumberjack, ReservationTarget.OfTile(TileIndex(sim, 0, 0)), sim.Tick + 5000);
+        // Long enough to outlast the run below (about 16 500 ticks with the residents' gather speed of wave 1).
+        sim.World!.Reservations.Ban(lumberjack, ReservationTarget.OfTile(TileIndex(sim, 0, 0)), sim.Tick + 50_000);
         StepUntil(sim, () => JobOf(sim, lumberjack).Phase == JobPhase.ToStorage && JobOf(sim, carrier).Kind == JobKind.Haul);
         sim.World.DaysWithoutFood = 2;
         sim.World.LastLeaveDay = 0;

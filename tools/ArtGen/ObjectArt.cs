@@ -23,7 +23,7 @@ public static class ObjectArt
     private static readonly string[] StillIds =
         ["tree", "rock", "ore", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "coal", "ore_vein", "coal_vein", "hero",
          "resident_carrier", "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
-         "sapling", "stump"];
+         "sapling", "stump", "rock_v1", "rock_v2"];
 
     /// <summary>Hero walk frame time.</summary>
     public const int HeroWalkMs = 140;
@@ -87,14 +87,28 @@ public static class ObjectArt
             }
         }
 
-        specs.Add(new Spec("tree_sway", CellSize, DecorArt.SwayFrames, 450, DecorArt.Sway));
-        specs.Add(new Spec("tree_shake", CellSize, DecorArt.ShakeFrames, 90, DecorArt.Shake));
-        specs.Add(new Spec("tree_fall", DecorArt.FallWidth, DecorArt.FallFrames, 110, DecorArt.Fall));
+        // Trees: per species the sway loop and its out-of-phase copy, then all shakes, then all falls (a fall fills a whole row).
+        foreach (TreeSpecies sp in DecorArt.Species)
+        {
+            specs.Add(new Spec(sp.SwayId, CellSize, DecorArt.SwayFrames, DecorArt.SwayMs, f => DecorArt.Sway(sp, f)));
+            specs.Add(new Spec(sp.SwayPhaseId, CellSize, DecorArt.SwayFrames, DecorArt.SwayMs, f => DecorArt.Sway(sp, (f + 2) % DecorArt.SwayFrames)));
+        }
+
+        foreach (TreeSpecies sp in DecorArt.Species)
+        {
+            specs.Add(new Spec(sp.ShakeId, CellSize, DecorArt.ShakeFrames, DecorArt.ShakeMs, f => DecorArt.Shake(sp, f)));
+        }
+
+        foreach (TreeSpecies sp in DecorArt.Species)
+        {
+            specs.Add(new Spec(sp.FallId, DecorArt.FallWidth, DecorArt.FallFrames, DecorArt.FallMs, f => DecorArt.Fall(sp, f)));
+        }
+
         specs.Add(new Spec("campfire_fire", CellSize, DecorArt.FireFrames, 120, DecorArt.Fire));
         for (int v = 0; v < DecorArt.TuftVariants; v++)
         {
             int variant = v;
-            specs.Add(new Spec($"decor_tuft_v{v}", CellSize, 1, 0, _ => DecorArt.Tuft(variant)));
+            specs.Add(new Spec($"decor_tuft_v{v}", CellSize, DecorArt.TuftFrames, DecorArt.TuftMs, f => DecorArt.Tuft(variant, f)));
         }
 
         for (int v = 0; v < DecorArt.FlowerVariants; v++)
@@ -118,6 +132,20 @@ public static class ObjectArt
             specs.Add(new Spec($"decor_dirt_v{v}", CellSize, 1, 0, _ => DecorArt.Dirt(variant)));
         }
 
+        specs.Add(new Spec("decor_fern", CellSize, 1, 0, _ => DecorArt.Fern()));
+        for (int v = 0; v < DecorArt.DryGrassVariants; v++)
+        {
+            int variant = v;
+            specs.Add(new Spec($"decor_drygrass_v{v}", CellSize, 1, 0, _ => DecorArt.DryGrass(variant)));
+        }
+
+        // Three copies of the blowing sand loop, started 0, 2 and 4 frames apart, so neighbouring tiles gust at different moments.
+        for (int k = 0; k < DecorArt.DriftPhases; k++)
+        {
+            int shift = 2 * k;
+            specs.Add(new Spec($"decor_sand_drift_p{k}", CellSize, DecorArt.DriftFrames, DecorArt.DriftMs, f => DecorArt.SandDrift((f + shift) % DecorArt.DriftFrames)));
+        }
+
         return specs;
     }
 
@@ -126,9 +154,11 @@ public static class ObjectArt
         Canvas c = new(CellSize, CellSize);
         switch (id)
         {
-            case "tree": Tree(c); break;
-            case "rock": Rock(c, false); break;
-            case "ore": Rock(c, true); break;
+            case "tree": c.Blit(DecorArt.Sway(DecorArt.Green, 0), 0, 0, CellSize, CellSize, 0, 0); break;
+            case "rock": Rock(c, 0, false); break;
+            case "rock_v1": Rock(c, 1, false); break;
+            case "rock_v2": Rock(c, 2, false); break;
+            case "ore": Rock(c, 0, true); break;
             case "berry_bush": Bush(c); break;
             case "poi_chest": Labelled(c, Chest, "CHEST"); break;
             case "poi_ruins": Labelled(c, Ruins, "RUINS"); break;
@@ -345,10 +375,10 @@ public static class ObjectArt
     {
         Rgba soil = Rgba.Hex(0x6B4A2B);
         c.FillAndOutline([new Pt(10, 24), new Pt(13, 22), new Pt(19, 22), new Pt(22, 24), new Pt(19, 26), new Pt(13, 26)], soil, soil.Scale(55));
-        Rgba stem = Rgba.Hex(0x7A5A33);
+        Rgba stem = DecorArt.Green.Trunk.Shift(12);
         c.FillRect(15, 12, 2, 11, stem);
-        Rgba g1 = Rgba.Hex(0x4C9A4F);
-        Rgba g2 = Rgba.Hex(0x6BBF6A);
+        Rgba g1 = DecorArt.Green.Mid;
+        Rgba g2 = DecorArt.Green.Light;
         c.FillAndOutline([new Pt(16, 18), new Pt(23, 14), new Pt(24, 17), new Pt(17, 21)], g1, g1.Scale(50));
         c.FillAndOutline([new Pt(16, 18), new Pt(9, 14), new Pt(8, 17), new Pt(15, 21)], g1, g1.Scale(50));
         c.FillAndOutline([new Pt(16, 12), new Pt(21, 6), new Pt(22, 10), new Pt(17, 15)], g2, g2.Scale(50));
@@ -359,8 +389,8 @@ public static class ObjectArt
     // Stump: a cut trunk with a light top with rings, short roots.
     private static void Stump(Canvas c)
     {
-        Rgba bark = Rgba.Hex(0x6B4A2B);
-        Rgba top = Rgba.Hex(0xC8A06A);
+        Rgba bark = DecorArt.Green.Trunk;
+        Rgba top = Rgba.Hex(0xD2AA72);
         c.FillAndOutline([new Pt(8, 25), new Pt(11, 22), new Pt(11, 17), new Pt(21, 17), new Pt(21, 22), new Pt(24, 25), new Pt(20, 26), new Pt(16, 24), new Pt(12, 26)], bark, bark.Scale(50));
         c.FillRect(13, 19, 1, 4, bark.Scale(75));
         c.FillRect(18, 19, 1, 5, bark.Scale(75));
@@ -369,25 +399,42 @@ public static class ObjectArt
         c.FillRect(15, 16, 2, 2, top.Scale(60));
     }
 
-    private static void Tree(Canvas c)
+    // Rock variants: 0 the classic boulder (neutral grey; ore draws on it), 1 flatter and wider (warm grey), 2 taller with a second
+    // lump in front (cool grey). Each lump: base fill, lit top facet, dark lower-right facet, a crack, then a dark outline;
+    // a soft ground shadow underneath.
+    private static void Rock(Canvas c, int variant, bool ore)
     {
-        Rgba trunk = Rgba.Hex(0x6B4A2B);
-        c.FillRect(14, 19, 4, 7, trunk);
-        c.Outline([new Pt(14, 19), new Pt(17, 19), new Pt(17, 25), new Pt(14, 25)], trunk.Scale(55));
-        Rgba g1 = Rgba.Hex(0x2F6B3F);
-        Rgba g2 = Rgba.Hex(0x3F8A50);
-        c.FillAndOutline([new Pt(16, 8), new Pt(27, 22), new Pt(5, 22)], g1, g1.Scale(55));
-        c.FillAndOutline([new Pt(16, 0), new Pt(25, 14), new Pt(7, 14)], g2, g2.Scale(55));
-    }
+        c.FillEllipse(6, 23, 21, 5, new Rgba(20, 22, 26, 80));
+        switch (variant)
+        {
+            case 1:
+                RockLump(c, Rgba.Hex(0x968F86),
+                    [new Pt(3, 24), new Pt(5, 20), new Pt(10, 17), new Pt(19, 16), new Pt(26, 18), new Pt(29, 22), new Pt(27, 26), new Pt(17, 28), new Pt(7, 27)],
+                    [new Pt(6, 20), new Pt(10, 18), new Pt(19, 17), new Pt(25, 19), new Pt(17, 21), new Pt(9, 21)],
+                    [new Pt(17, 21), new Pt(25, 19), new Pt(28, 22), new Pt(26, 26), new Pt(17, 27)],
+                    (12, 22, 15, 24));
+                break;
+            case 2:
+                RockLump(c, Rgba.Hex(0x858C96),
+                    [new Pt(7, 24), new Pt(8, 14), new Pt(11, 8), new Pt(16, 6), new Pt(20, 9), new Pt(22, 16), new Pt(21, 25), new Pt(13, 27)],
+                    [new Pt(9, 14), new Pt(11, 9), new Pt(16, 7), new Pt(19, 10), new Pt(15, 13)],
+                    [new Pt(15, 13), new Pt(19, 10), new Pt(21, 16), new Pt(20, 24), new Pt(15, 25)],
+                    (12, 15, 13, 19));
+                RockLump(c, Rgba.Hex(0x8B929C),
+                    [new Pt(15, 25), new Pt(17, 19), new Pt(21, 16), new Pt(25, 18), new Pt(27, 23), new Pt(24, 27), new Pt(18, 28)],
+                    [new Pt(17, 20), new Pt(21, 17), new Pt(25, 19), new Pt(21, 21)],
+                    [new Pt(21, 21), new Pt(25, 19), new Pt(26, 23), new Pt(23, 26), new Pt(20, 26)],
+                    (19, 23, 20, 25));
+                break;
+            default:
+                RockLump(c, Rgba.Hex(0x8E9094),
+                    [new Pt(7, 23), new Pt(9, 16), new Pt(15, 13), new Pt(21, 15), new Pt(25, 22), new Pt(20, 26), new Pt(12, 26)],
+                    [new Pt(10, 16), new Pt(15, 14), new Pt(21, 16), new Pt(16, 19)],
+                    [new Pt(16, 19), new Pt(21, 16), new Pt(24, 22), new Pt(20, 25), new Pt(16, 25)],
+                    (11, 20, 13, 22));
+                break;
+        }
 
-    private static void Rock(Canvas c, bool ore)
-    {
-        Rgba grey = Rgba.Hex(0x8E9094);
-        Pt[] body = [new Pt(7, 23), new Pt(9, 16), new Pt(15, 13), new Pt(21, 15), new Pt(25, 22), new Pt(20, 26), new Pt(12, 26)];
-        c.FillAndOutline(body, grey, grey.Scale(45));
-        Rgba light = grey.Shift(26);
-        c.FillPolygon([new Pt(10, 16), new Pt(15, 14), new Pt(21, 16), new Pt(16, 19)], light);
-        c.FillPolygon([new Pt(16, 19), new Pt(21, 16), new Pt(24, 22), new Pt(20, 25), new Pt(16, 25)], grey.Scale(82));
         if (ore)
         {
             Rgba orange = Rgba.Hex(0xE8892B);
@@ -398,6 +445,20 @@ public static class ObjectArt
                 c.FillRect(flecks[i, 0], flecks[i, 1], 2, 2, i % 2 == 0 ? orange : blue);
             }
         }
+    }
+
+    private static void RockLump(Canvas c, Rgba grey, Pt[] body, Pt[] top, Pt[] shade, (int X0, int Y0, int X1, int Y1) crack)
+    {
+        Canvas lump = new(CellSize, CellSize);
+        lump.FillPolygon(body, grey);
+        lump.FillPolygon(top, grey.Shift(26));
+        lump.FillPolygon(shade, grey.Scale(76));
+        lump.Line(crack.X0, crack.Y0, crack.X1, crack.Y1, grey.Scale(60));
+        Pt hi = top[1];
+        lump.Set(hi.X + 1, hi.Y + 1, grey.Shift(48));
+        lump.Set(hi.X + 2, hi.Y + 1, grey.Shift(40));
+        lump.OutlineShape(grey.Scale(42));
+        c.Blit(lump, 0, 0, CellSize, CellSize, 0, 0);
     }
 
     private static void Coal(Canvas c)

@@ -9,6 +9,14 @@ if (args.Length >= 2 && args[0] == "preview")
     return;
 }
 
+if (args.Length >= 4 && args[0] == "sheet")
+{
+    // sheet <out.png> <ground tile id> <id prefix>...: enlarged contact sheet of object cells, for eyeballing new art.
+    File.WriteAllBytes(args[1], PngWriter.Encode(Preview.Enlarge(Preview.Sheet(ArtGenerator.Generate(), args[3..], args[2]), 4)));
+    Console.WriteLine("artgen: sheet -> " + args[1]);
+    return;
+}
+
 ArtOutput art = ArtGenerator.Generate();
 Write(ArtGenerator.TilesPath, art.TilesPng);
 Write(ArtGenerator.ObjectsPath, art.ObjectsPng);

@@ -133,11 +133,11 @@
             "maximum": 1000,
             "description": "Items a carrier moves in one trip (provisional)."
           },
-          "storageStacksPerItem": {
+          "residentGatherSpeedPermille": {
             "type": "integer",
             "minimum": 1,
             "maximum": 1000,
-            "description": "Stacks of one item a storage holds at most, so that one good cannot fill it (provisional)."
+            "description": "Speed of a resident's gathering action (chop, quarry, forage) against the hero's ticksPerAction, in thousandths; 250 = four times the hero's ticks (provisional)."
           },
           "jobRetryCooldownTicks": {
             "type": "integer",
@@ -207,7 +207,7 @@
           "arrivalEraPoints",
           "arrivalChanceCapPermille",
           "haulCapacity",
-          "storageStacksPerItem",
+          "residentGatherSpeedPermille",
           "jobRetryCooldownTicks",
           "thinkIntervalTicks",
           "idleThinkMaxIntervalTicks",

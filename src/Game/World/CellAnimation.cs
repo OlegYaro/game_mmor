@@ -69,6 +69,24 @@ public static class CellAnimation
         return (int)((long)(seconds * 1000.0) / cell.FrameMs % cell.Frames);
     }
 
+    /// <summary>Tiles one pass of a walk cycle covers: the feet go through the whole loop every two steps.</summary>
+    public const int WalkCycleTiles = 2;
+
+    /// <summary>
+    /// Speed scale of a walk <paramref name="cell"/> that keeps the feet in step with the movement: one pass over its frames
+    /// covers <see cref="WalkCycleTiles"/> straight steps. A straight step lasts <c>stepTicks × 1000 / rate</c> ticks of
+    /// <paramref name="tickSeconds"/> (<paramref name="rate"/>: progress units per tick, more when sprinting), so the scale is
+    /// <c>loop seconds / (2 × step seconds)</c>; game speed ×2 or ×4 shortens <paramref name="tickSeconds"/> and speeds the feet up
+    /// with the body. 1 for a still cell or a pace that is not positive.
+    /// </summary>
+    public static double WalkSpeedScale(AtlasCell cell, int stepTicks, int rate, double tickSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        double loop = LoopSeconds(cell);
+        double stepSeconds = stepTicks * tickSeconds * 1000.0 / Math.Max(rate, 1);
+        return loop <= 0 || stepSeconds <= 0 ? 1.0 : loop / (WalkCycleTiles * stepSeconds);
+    }
+
     /// <summary>Seconds one pass over all frames of <paramref name="cell"/> takes (0 for a still cell).</summary>
     public static double LoopSeconds(AtlasCell cell)
     {
@@ -122,8 +140,9 @@ public static class CellAnimation
 
 /// <summary>
 /// Plays animated atlas cells on one <see cref="AtlasTexture"/> by moving its <see cref="AtlasTexture.Region"/> (ADR 0010). The
-/// texture belongs to one sprite alone. <see cref="Play"/> switches the cell (the loop restarts), <see cref="Advance"/> moves the
-/// clock on; the region is only written when the frame changes, and nothing is allocated after construction.
+/// texture belongs to one sprite alone. <see cref="Play"/> switches the cell (the loop restarts, except between two running cells
+/// of the same timing, such as the walk cells of two facings), <see cref="Advance"/> moves the clock on, scaled by
+/// <see cref="SpeedScale"/>; the region is only written when the frame changes, and nothing is allocated after construction.
 /// </summary>
 public sealed class CellPlayer
 {
@@ -145,13 +164,20 @@ public sealed class CellPlayer
     /// <summary>Seconds since the cell started.</summary>
     public double Elapsed { get; private set; }
 
+    /// <summary>
+    /// How fast the clock runs against wall time (1: the cell's own <see cref="AtlasCell.FrameMs"/>). The creature layers set it
+    /// from the walking pace (<see cref="CellAnimation.WalkSpeedScale"/>) and back to 1 for other cells.
+    /// </summary>
+    public double SpeedScale { get; set; } = 1.0;
+
     /// <summary>True once a one-shot pass (see <see cref="LoopSeconds"/>) is over.</summary>
     public bool Finished => Cell is not null && Elapsed >= CellAnimation.LoopSeconds(Cell);
 
     /// <summary>
     /// Shows <paramref name="cell"/>: animated from its first frame, or held on frame 0 when <paramref name="animate"/> is false.
     /// Without <paramref name="loop"/> the last frame stays once the pass is over. Playing the cell already shown only changes
-    /// the hold flag (the loop runs on).
+    /// the hold flag (the loop runs on). Switching from a running looped cell to another running looped cell with the same frame
+    /// count and frame time (a walk turning to a new facing) keeps the clock, so the cycle does not restart.
     /// </summary>
     public void Play(AtlasCell cell, bool animate, bool loop = true)
     {
@@ -168,12 +194,14 @@ public sealed class CellPlayer
             return;
         }
 
+        bool keepClock = Cell is not null && _animate && animate && _loop && loop && cell.Frames > 1
+            && cell.Frames == Cell.Frames && cell.FrameMs == Cell.FrameMs;
         Cell = cell;
         _animate = animate;
         _loop = loop;
-        Elapsed = 0;
+        Elapsed = keepClock ? Elapsed : 0;
         Frame = -1;
-        Show(0);
+        Show(keepClock ? CellAnimation.FrameAt(cell, Elapsed) : 0);
     }
 
     /// <summary>Moves the clock on by <paramref name="delta"/> seconds and shows the frame of that moment.</summary>
@@ -184,7 +212,7 @@ public sealed class CellPlayer
             return;
         }
 
-        Elapsed += Math.Max(delta, 0);
+        Elapsed += Math.Max(delta, 0) * Math.Max(SpeedScale, 0);
         Show(!_loop && Finished ? Cell.Frames - 1 : CellAnimation.FrameAt(Cell, Elapsed));
     }
 

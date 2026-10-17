@@ -51,6 +51,8 @@
           "noiseWavelength": 32,
           "noiseOctaves": 2,
           "noisePermille": 600,
+          "clearingWavelength": 10,
+          "clearingPermille": 250,
           "automatonPasses": 3,
           "birthNeighbours": 5,
           "surviveNeighbours": 4,
@@ -67,10 +69,10 @@
           "stockMin": 150,
           "stockMax": 300,
           "biomes": [
-            { "biome": "mountain", "chancePermille": 650, "radius": 10 },
-            { "biome": "wasteland", "chancePermille": 250, "radius": 6 },
-            { "biome": "meadow", "chancePermille": 150, "radius": 4 },
-            { "biome": "forest", "chancePermille": 100, "radius": 4 }
+            { "biome": "mountain", "chancePermille": 650, "radius": 10, "fillPermille": 750, "scatterPermille": 20 },
+            { "biome": "wasteland", "chancePermille": 250, "radius": 6, "fillPermille": 650, "scatterPermille": 8 },
+            { "biome": "meadow", "chancePermille": 150, "radius": 4, "fillPermille": 600, "scatterPermille": 3 },
+            { "biome": "forest", "chancePermille": 100, "radius": 4, "fillPermille": 600, "scatterPermille": 2 }
           ]
         },
         "ore": {
@@ -79,7 +81,7 @@
           "stockMin": 300,
           "stockMax": 600,
           "biomes": [
-            { "biome": "mountain", "chancePermille": 400, "radius": 6 }
+            { "biome": "mountain", "chancePermille": 400, "radius": 6, "fillPermille": 800, "scatterPermille": 0 }
           ]
         },
         "coal": {
@@ -88,7 +90,7 @@
           "stockMin": 300,
           "stockMax": 600,
           "biomes": [
-            { "biome": "mountain", "chancePermille": 400, "radius": 6 }
+            { "biome": "mountain", "chancePermille": 400, "radius": 6, "fillPermille": 800, "scatterPermille": 0 }
           ]
         },
         "berries": {

@@ -320,7 +320,7 @@ public sealed class WorldPlacementTests
             Resources = P.Resources with
             {
                 Stone = P.Resources.Stone with { Biomes = [] },
-                Ore = P.Resources.Ore with { Biomes = [new ClusterBiomeDef("mountain", 0, 3)] },
+                Ore = P.Resources.Ore with { Biomes = [new ClusterBiomeDef("mountain", 0, 3, 1000, 0)] },
                 Coal = P.Resources.Coal with { Biomes = [] },
                 Berries = P.Resources.Berries with { Biomes = [new BiomeShareDef("meadow", 1000)] },
                 Veins = P.Resources.Veins with { Kinds = [] },
@@ -351,7 +351,7 @@ public sealed class WorldPlacementTests
     {
         WorldGenParamsDef p = field switch
         {
-            "resourceBiome" => P with { Resources = P.Resources with { Ore = P.Resources.Ore with { Biomes = [new ClusterBiomeDef("water", 100, 3)] } } },
+            "resourceBiome" => P with { Resources = P.Resources with { Ore = P.Resources.Ore with { Biomes = [new ClusterBiomeDef("water", 100, 3, 1000, 0)] } } },
             "poiKind" => P with { PointsOfInterest = P.PointsOfInterest with { Kinds = [new PoiKindDef("portal", 1)] } },
             "noPoiKinds" => P with { PointsOfInterest = P.PointsOfInterest with { Kinds = [] } },
             "faction" => P with { Settlements = P.Settlements with { Factions = [new FactionSitesDef("elf", 10, 200, "forest")] } },

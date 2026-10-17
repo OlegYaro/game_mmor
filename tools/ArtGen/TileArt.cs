@@ -39,7 +39,7 @@ public static class TileArt
     /// <summary>Milliseconds one water frame is shown.</summary>
     public const int WaterFrameMs = 220;
 
-    /// <summary>Animation frames of a meadow surface (blades sway by one pixel).</summary>
+    /// <summary>Animation frames of a meadow surface (blade tips sway by up to two pixels).</summary>
     public const int MeadowFrames = 3;
 
     /// <summary>Milliseconds one meadow frame is shown.</summary>
@@ -157,26 +157,55 @@ public static class TileArt
         cell.Line(hw - 1, TileHeight - 1, hw - 1, TileHeight - 2 + raise, edge);
     }
 
-    // Meadow: three greens in soft patches, short lighter blades, a rare flower.
-    // The frame moves the blade layer by (0,0), (1,0), (1,1) pixels; patches and flowers stay put.
+    // Per-variant tint of the meadow: some tiles a little warmer and yellower, some cooler, so the field is not one flat green.
+    private static readonly (int R, int G, int B)[] MeadowTints = [(0, 0, 0), (7, 5, -4), (-5, 0, 5), (10, 7, -6), (-3, -2, 4), (4, 3, -2)];
+
+    // Tip offset of a meadow blade per frame: 0, 2, 1 px to the right, so the loop never jumps by more than 2 px.
+    private static readonly int[] MeadowSway = [0, 2, 1];
+
+    // Meadow: three greens in soft patches, blades 3-4 px tall that lean with the frame (the root stays, the tip moves up to 2 px),
+    // a darker root pixel under each blade, a rare flower. Patches and flowers stay put.
     private static Rgba Grass(int x, int y, int variant, Rgba baseColour, int frame)
     {
         uint h = Hash(1, (uint)variant, (uint)((y * TileWidth) + x));
-        int bx = x - (frame >= 1 ? 1 : 0);
-        int by = y - (frame >= 2 ? 1 : 0);
-        uint blade = bx >= 0 && by >= 0 && bx < TileWidth && by < TileHeight ? Hash(1, (uint)variant, (uint)((by * TileWidth) + bx)) : 1;
         uint patch = Hash(2, (uint)variant, (uint)(((y / 3) * TileWidth) + (x / 4)));
         int tone = ((int)(patch % 3) - 1) * 7;
-        Rgba c = baseColour.Shift(tone, tone + 2, tone / 2);
-        if (blade % 9 == 0)
+        (int tr, int tg, int tb) = MeadowTints[((variant % Variants) + Variants) % Variants];
+        Rgba c = baseColour.Shift(tone + tr, tone + 2 + tg, (tone / 2) + tb);
+
+        // Blade pixel k rows above its root at (rx, ry), shifted right by tip * k / (len - 1).
+        for (int k = 0; k < 4; k++)
         {
-            // A blade: a lighter pixel with a darker root below it.
-            return c.Shift(16, 22, 8);
+            int ry = y + k;
+            for (int dx = 0; dx <= 2; dx++)
+            {
+                int rx = x - dx;
+                if (rx < 0 || ry >= TileHeight || !InDiamond(rx, ry))
+                {
+                    continue;
+                }
+
+                uint root = Hash(1, (uint)variant, (uint)((ry * TileWidth) + rx));
+                if (root % 13 != 0)
+                {
+                    continue;
+                }
+
+                int len = 3 + (int)((root >> 12) % 2);
+                if (k >= len || (MeadowSway[frame % MeadowFrames] * k / (len - 1)) != dx)
+                {
+                    continue;
+                }
+
+                // Darker at the root, lightest at the tip.
+                return k == len - 1 ? c.Shift(22, 28, 10) : k == 0 ? c.Shift(2, 6, -2) : c.Shift(12, 18, 6);
+            }
         }
 
-        if (blade % 9 == 1 && y + 1 < TileHeight && InDiamond(x, y + 1))
+        // A dark root shadow under each blade.
+        if (y > 0 && InDiamond(x, y - 1) && Hash(1, (uint)variant, (uint)(((y - 1) * TileWidth) + x)) % 13 == 0)
         {
-            return c.Shift(-10, -8, -6);
+            return c.Shift(-12, -10, -8);
         }
 
         if (h % 97 == 5)
@@ -187,18 +216,25 @@ public static class TileArt
         return c.Shift((int)((h >> 8) % 5) - 2);
     }
 
-    // Forest floor: darker green with leaf litter and moss patches.
+    // Forest floor: a darker green base, moss patches (coarse noise, yellow-green), brown leaf litter and a few dark dots.
     private static Rgba ForestFloor(int x, int y, int variant, Rgba baseColour)
     {
         uint h = Hash(3, (uint)variant, (uint)((y * TileWidth) + x));
         uint patch = Hash(4, (uint)variant, (uint)(((y / 2) * TileWidth) + (x / 3)));
+        uint moss = Hash(9, (uint)variant, (uint)(((y / 3) * TileWidth) + ((x + (y % 2)) / 5)));
         int tone = ((int)(patch % 3) - 1) * 6;
-        Rgba c = baseColour.Shift(tone - 2, tone, tone - 4);
-        return (h % 13) switch
+        Rgba c = baseColour.Shift(tone - 12, tone - 10, tone - 10);
+        if (moss % 5 == 0)
         {
-            0 => Rgba.Hex(0x6B5A3A).Shift((int)(h >> 8) % 11 - 5),
-            1 => c.Shift(10, 16, 4),
-            2 => c.Shift(-12, -10, -8),
+            c = c.Shift(12, 18, -2);
+        }
+
+        return (h % 17) switch
+        {
+            0 or 1 => Rgba.Hex(0x6B5A3A).Shift((int)(h >> 8) % 11 - 5),
+            2 or 3 => c.Shift(8, 14, 2),
+            4 => Rgba.Hex(0x1E3A24),
+            5 => c.Shift(-12, -10, -8),
             _ => c.Shift((int)((h >> 8) % 5) - 2),
         };
     }
@@ -222,13 +258,21 @@ public static class TileArt
         };
     }
 
-    // Wasteland: sand with faint ripples and pebbles.
+    // Per-variant tint of the sand: warm (redder) and cool (greyer) shades.
+    private static readonly (int R, int G, int B)[] SandTints = [(0, 0, 0), (5, 2, -4), (-4, -3, 1), (3, 0, -3), (-2, -2, 2), (6, 4, -1)];
+
+    // Wasteland: tinted sand with soft wind ripples (a dark trough line with a lit crest above it, gently wavy; the ripple
+    // direction alternates by variant), some grain and a few pebbles.
     private static Rgba Sand(int x, int y, int variant, Rgba baseColour)
     {
         uint h = Hash(7, (uint)variant, (uint)((y * TileWidth) + x));
-        int ripple = ((x + (2 * y) + (variant * 3)) % 9) < 2 ? -7 : 0;
-        Rgba c = baseColour.Shift(ripple + (int)((h >> 8) % 5) - 2);
-        return (h % 23) switch
+        (int tr, int tg, int tb) = SandTints[((variant % Variants) + Variants) % Variants];
+        int wave = (int)(Hash(10, (uint)variant, (uint)(x / 4)) % 2);
+        int along = variant % 2 == 0 ? x + (2 * y) : (2 * y) - x + TileWidth;
+        int phase = (along + wave + (variant * 3)) % 8;
+        int ripple = phase == 0 ? -8 : phase == 1 ? 5 : 0;
+        Rgba c = baseColour.Shift(tr + ripple, tg + ripple, tb + ripple).Shift((int)((h >> 8) % 5) - 2);
+        return (h % 29) switch
         {
             0 => c.Shift(-20, -18, -14),
             1 => c.Shift(14, 12, 6),

@@ -89,7 +89,7 @@
           "buildTicks": 100,
           "moveTicks": 33,
           "requirements": [],
-          "work": { "job": "farm", "slots": 2, "cycleTicks": 400, "item": "vegetable", "yield": 6 }
+          "work": { "job": "farm", "slots": 2, "cycleTicks": 900, "item": "vegetable", "yield": 3 }
         }
       ]
     },

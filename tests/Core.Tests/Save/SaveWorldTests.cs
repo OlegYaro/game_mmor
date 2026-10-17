@@ -101,7 +101,7 @@ public sealed class SaveWorldTests
         Assert.Equal(64 * 64, runs.Sum(r => (int)r!));
         int rows = (2 * SimTestData.Real.Fog.HeroDay) + 1;
         Assert.InRange(runs.Count, 3, (2 * rows) + 1); // two runs per row of the hero's day disc (radius 24), at most
-        Assert.Contains("\"worldGenVersion\":2,", Encoding.UTF8.GetString(bytes, 0, Array.IndexOf(bytes, (byte)'\n')), StringComparison.Ordinal);
+        Assert.Contains("\"worldGenVersion\":3,", Encoding.UTF8.GetString(bytes, 0, Array.IndexOf(bytes, (byte)'\n')), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -167,14 +167,15 @@ public sealed class SaveWorldTests
     [Trait("Req", "FR-WORLD-01")]
     public void WorldSaveOfThePreviousGeneratorIsRejectedBeforeTheMapIsRebuilt()
     {
-        // v2 added the veins and cut the density (P-21): a v1 world save fails at the header, not with a map mismatch.
+        // v3 made the clusters ragged and added lone stones and clearings (FR-WORLD-04): a v2 world save fails at the
+        // header, not with a map mismatch.
         byte[] bytes = Edit(SaveTestData.BuildWorld(), (header, _) => header["worldGenVersion"] = SaveFormat.WorldGenVersion - 1);
 
         SaveLoadResult result = Load(bytes);
 
-        Assert.Equal(2, SaveFormat.WorldGenVersion);
+        Assert.Equal(3, SaveFormat.WorldGenVersion);
         Assert.Equal(SaveErrorKind.UnsupportedWorldGenVersion, result.Error!.Kind);
-        Assert.Contains("world generator v1", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("world generator v2", result.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

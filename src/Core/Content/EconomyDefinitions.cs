@@ -29,7 +29,7 @@ namespace Core.Content;
 /// <param name="ArrivalEraPoints">Chance points per era, in era order; one entry per era.</param>
 /// <param name="ArrivalChanceCapPermille">Largest arrival chance, in thousandths.</param>
 /// <param name="HaulCapacity">Items a carrier moves in one trip.</param>
-/// <param name="StorageStacksPerItem">Stacks of one item a storage holds at most, so that one good cannot fill it and leave no room for food and the tax.</param>
+/// <param name="ResidentGatherSpeedPermille">Speed of a resident's gathering action (chop, quarry, forage) against the hero's ticks per action, in thousandths: 250 makes one action take four times the hero's ticks.</param>
 /// <param name="JobRetryCooldownTicks">Ticks a failed job stays banned for the resident.</param>
 /// <param name="ThinkIntervalTicks">Ticks between two decisions of an idle resident.</param>
 /// <param name="IdleThinkMaxIntervalTicks">Longest wait between two looks of a resident that keeps finding no work: the wait doubles from <paramref name="ThinkIntervalTicks"/> after every look that found nothing, up to this.</param>
@@ -58,7 +58,7 @@ public sealed record EconomyBalanceDef(
     [property: Description("Arrival chance points per era, in era order; one entry per era, each 0..100 (provisional).")] IReadOnlyList<int> ArrivalEraPoints,
     [property: Range(0, 1000)] [property: Description("Largest arrival chance, in thousandths (provisional).")] int ArrivalChanceCapPermille,
     [property: Range(1, 1000)] [property: Description("Items a carrier moves in one trip (provisional).")] int HaulCapacity,
-    [property: Range(1, 1000)] [property: Description("Stacks of one item a storage holds at most, so that one good cannot fill it (provisional).")] int StorageStacksPerItem,
+    [property: Range(1, 1000)] [property: Description("Speed of a resident's gathering action (chop, quarry, forage) against the hero's ticksPerAction, in thousandths; 250 = four times the hero's ticks (provisional).")] int ResidentGatherSpeedPermille,
     [property: Range(1, 1000000)] [property: Description("Ticks a failed job stays banned for the resident, at least 1 so a ban outlives the tick it was given in (provisional).")] int JobRetryCooldownTicks,
     [property: Range(1, 1000)] [property: Description("Ticks between two decisions of an idle resident (provisional).")] int ThinkIntervalTicks,
     [property: Range(1, 1000000)] [property: Description("Longest wait between two looks of a resident that keeps finding no work; the wait doubles from thinkIntervalTicks after every look that found nothing (provisional).")] int IdleThinkMaxIntervalTicks,

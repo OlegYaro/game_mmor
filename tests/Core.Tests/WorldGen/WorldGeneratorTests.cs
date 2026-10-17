@@ -99,7 +99,8 @@ public sealed class WorldGeneratorTests
     [Trait("Req", "FR-WORLD-01")]
     [InlineData(0)]
     [InlineData(1)] // v1 had no veins (P-21); only the current version is reproduced
-    [InlineData(3)]
+    [InlineData(2)] // v2 had full cluster discs and no forest clearings (FR-WORLD-04)
+    [InlineData(4)]
     public void OtherGeneratorVersionsAreNotSupported(int version)
     {
         Assert.False(WorldGenerator.IsSupportedVersion(version));

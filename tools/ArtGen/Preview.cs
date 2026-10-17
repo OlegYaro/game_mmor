@@ -71,7 +71,7 @@ public static class Preview
                 if (decor is not null)
                 {
                     AtlasCell d = byId[decor];
-                    map.Blit(art.Objects, d.X, d.Y, d.W, d.H, cx - d.OriginX, cy - d.OriginY - lift);
+                    BlendRegion(map, art.Objects, d, cx - d.OriginX, cy - d.OriginY - lift);
                 }
 
                 if ((x, y) == CampfireAt)
@@ -85,7 +85,7 @@ public static class Preview
                 if (obj is not null)
                 {
                     AtlasCell o = byId[obj];
-                    map.Blit(art.Objects, o.X, o.Y, o.W, o.H, cx - o.OriginX, cy - o.OriginY - lift);
+                    BlendRegion(map, art.Objects, o, cx - o.OriginX, cy - o.OriginY - lift);
                 }
 
                 if ((x, y) is (6, 5) or (17, 8) or (12, 12))
@@ -98,6 +98,54 @@ public static class Preview
 
         _ = log;
         return map;
+    }
+
+    /// <summary>
+    /// A contact sheet of object cells whose id starts with one of <paramref name="prefixes"/>: one row per cell with all its
+    /// frames, each on a ground diamond of <paramref name="groundTile"/> so the colours are judged against the terrain.
+    /// </summary>
+    public static Canvas Sheet(ArtOutput art, IReadOnlyList<string> prefixes, string groundTile = "meadow_h0_v0")
+    {
+        AtlasCell[] cells = art.Cells.Where(c => c.Kind == "object" && prefixes.Any(p => c.Id.StartsWith(p, StringComparison.Ordinal))).ToArray();
+        AtlasCell ground = art.Cells.Single(c => c.Id == groundTile);
+        int cols = cells.Length == 0 ? 1 : cells.Max(c => c.Frames * c.W / 32);
+        Canvas sheet = new(Math.Max(1, cols) * 36, Math.Max(1, cells.Length) * 36);
+        sheet.FillRect(0, 0, sheet.Width, sheet.Height, new Rgba(30, 32, 38));
+        for (int i = 0; i < cells.Length; i++)
+        {
+            AtlasCell c = cells[i];
+            for (int f = 0; f < c.Frames; f++)
+            {
+                int x = 2 + (f * (c.W + 4));
+                int y = 2 + (i * 36);
+                sheet.Blit(art.Tiles, ground.X, ground.Y, ground.W, ground.H, x + c.OriginX - ground.OriginX, y + c.OriginY - ground.OriginY);
+                Canvas frame = new(c.W, c.H);
+                frame.Blit(art.Objects, c.X + (f * c.W), c.Y, c.W, c.H, 0, 0);
+                BlendOnto(sheet, frame, x, y);
+            }
+        }
+
+        return sheet;
+    }
+
+    // Alpha-blends src onto dst at (dx, dy), so semi-transparent shadows and sand show as they would in the game.
+    private static void BlendOnto(Canvas dst, Canvas src, int dx, int dy)
+    {
+        for (int y = 0; y < src.Height; y++)
+        {
+            for (int x = 0; x < src.Width; x++)
+            {
+                Rgba s = src.Get(x, y);
+                if (s.A == 0)
+                {
+                    continue;
+                }
+
+                Rgba d = dst.Get(dx + x, dy + y);
+                int a = s.A;
+                dst.Set(dx + x, dy + y, new Rgba((byte)(((s.R * a) + (d.R * (255 - a))) / 255), (byte)(((s.G * a) + (d.G * (255 - a))) / 255), (byte)(((s.B * a) + (d.B * (255 - a))) / 255)));
+            }
+        }
     }
 
     /// <summary>Nearest-neighbour enlargement, used for the human-readable preview.</summary>
@@ -239,11 +287,23 @@ public static class Preview
 
         return kind switch
         {
-            "forest" => h % 3 != 0 ? "tree" : null,
-            "meadow" => h % 11 == 0 ? "tree" : h % 17 == 1 ? "rock" : null,
-            "mountain" => h % 5 == 0 ? "rock" : null,
+            "forest" => h % 3 != 0 ? Tree(h, (h >> 8) % 3 == 0 ? 2 : (int)((h >> 10) % 2)) : null,
+            "meadow" => h % 11 == 0 ? Tree(h, (int)((h >> 8) % 2)) : h % 17 == 1 ? Rock(h) : null,
+            "mountain" => h % 5 == 0 ? Rock(h) : null,
             _ => null,
         };
+    }
+
+    // Tree species 0 green, 1 light, 2 fir; odd hashes take the out-of-phase copy (frame 0 of it shows another pose).
+    private static string Tree(uint h, int species) => (species switch { 1 => "tree_sway_b", 2 => "tree_fir_sway", _ => "tree_sway" }) + ((h >> 4) % 2 == 0 ? string.Empty : "_p1");
+
+    private static string Rock(uint h) => ((h >> 6) % 3) switch { 1 => "rock_v1", 2 => "rock_v2", _ => "rock" };
+
+    private static void BlendRegion(Canvas dst, Canvas atlas, AtlasCell cell, int dx, int dy)
+    {
+        Canvas frame = new(cell.W, cell.H);
+        frame.Blit(atlas, cell.X, cell.Y, cell.W, cell.H, 0, 0);
+        BlendOnto(dst, frame, dx, dy);
     }
 
     // Scattered decor on open ground, chosen by the tile hash; never next to the fixed objects or the campfire.
@@ -261,7 +321,7 @@ public static class Preview
             "meadow" => r switch
             {
                 < 6 => $"decor_tuft_v{r % 3}",
-                < 10 => $"decor_flower_v{r % 3}",
+                < 10 => $"decor_flower_v{r % 5}",
                 11 => "decor_mushroom",
                 12 => "decor_log",
                 13 => "decor_bush",
@@ -269,8 +329,8 @@ public static class Preview
                 16 => $"decor_dirt_v{r % 2}",
                 _ => null,
             },
-            "forest" => r switch { < 4 => $"decor_tuft_v{r % 3}", 4 or 5 => "decor_mushroom", 6 => "decor_log", 7 => "decor_bush", _ => null },
-            "wasteland" => r switch { < 5 => $"decor_pebbles_v{r % 2}", 5 or 6 => $"decor_dirt_v{r % 2}", _ => null },
+            "forest" => r switch { < 4 => $"decor_tuft_v{r % 3}", 4 or 5 => "decor_mushroom", 6 => "decor_log", 7 => "decor_bush", 8 or 9 or 10 => "decor_fern", _ => null },
+            "wasteland" => r switch { < 3 => $"decor_pebbles_v{r % 2}", 5 or 6 => $"decor_dirt_v{r % 2}", 7 or 8 or 9 => $"decor_drygrass_v{r % 2}", _ => null },
             "mountain" => r < 4 ? $"decor_pebbles_v{r % 2}" : null,
             _ => null,
         };

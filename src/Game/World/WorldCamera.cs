@@ -20,7 +20,7 @@ public partial class WorldCamera : Camera2D
     private const float EdgePanSpeed = 900f;   // screen pixels per second
     private const float EdgeMargin = 10f;      // screen pixels
     private const float ZoomSharpness = 14f;   // 1/s, exponential approach
-    private const float FollowSharpness = 10f; // 1/s
+    private const float FollowSharpness = 14f; // 1/s
 
     private float _zoom = ZoomLevels[DefaultZoomIndex];
     private int _zoomIndex = DefaultZoomIndex;

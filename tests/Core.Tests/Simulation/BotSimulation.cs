@@ -304,7 +304,7 @@ internal static class BotSimulation
             Assert.InRange(inventory.UsedStacks, 0, inventory.Backpack.Count);
         }
 
-        // No stock grows without a bound: a storage holds at most its stacks per item of anything.
+        // No stock grows without a bound: a storage holds at most its stacks full of one item.
         ReadOnlySpan<EntityId> buildings = world.Buildings.Entities;
         for (int i = 0; i < buildings.Length; i++)
         {
@@ -312,7 +312,7 @@ internal static class BotSimulation
             {
                 foreach (ItemSlot slot in stock.Backpack.Where(s => !s.IsEmpty))
                 {
-                    Assert.InRange(stock.Count(slot.Item), 1, sim.Content.Economy.StorageStacksPerItem * sim.Content.Get<ItemDef>(slot.Item).StackSize);
+                    Assert.InRange(stock.Count(slot.Item), 1, stock.Backpack.Count * sim.Content.Get<ItemDef>(slot.Item).StackSize);
                 }
             }
         }

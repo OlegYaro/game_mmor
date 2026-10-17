@@ -68,33 +68,58 @@ public enum WorldObject : byte
     /// <summary>Flower decor, variant 2.</summary>
     DecorFlower2 = 19,
 
+    /// <summary>Flower decor, variant 3.</summary>
+    DecorFlower3 = 20,
+
+    /// <summary>Flower decor, variant 4.</summary>
+    DecorFlower4 = 21,
+
     /// <summary>Pebbles decor, variant 0.</summary>
-    DecorPebbles0 = 20,
+    DecorPebbles0 = 22,
 
     /// <summary>Pebbles decor, variant 1.</summary>
-    DecorPebbles1 = 21,
+    DecorPebbles1 = 23,
 
     /// <summary>Mushroom decor.</summary>
-    DecorMushroom = 22,
+    DecorMushroom = 24,
 
     /// <summary>Fallen log decor.</summary>
-    DecorLog = 23,
+    DecorLog = 25,
 
     /// <summary>Small bush decor (no resource).</summary>
-    DecorBush = 24,
+    DecorBush = 26,
 
     /// <summary>Bare dirt patch decor, variant 0.</summary>
-    DecorDirt0 = 25,
+    DecorDirt0 = 27,
 
     /// <summary>Bare dirt patch decor, variant 1.</summary>
-    DecorDirt1 = 26,
+    DecorDirt1 = 28,
+
+    /// <summary>Fern decor (forest).</summary>
+    DecorFern = 29,
+
+    /// <summary>Dry grass decor (wasteland), variant 0.</summary>
+    DecorDryGrass0 = 30,
+
+    /// <summary>Dry grass decor, variant 1.</summary>
+    DecorDryGrass1 = 31,
+
+    /// <summary>Drifting sand decor (wasteland), phase copy 0 of the loop.</summary>
+    DecorSandDrift0 = 32,
+
+    /// <summary>Drifting sand decor, phase copy 1.</summary>
+    DecorSandDrift1 = 33,
+
+    /// <summary>Drifting sand decor, phase copy 2.</summary>
+    DecorSandDrift2 = 34,
 }
 
 /// <summary>
 /// The TileSet built in code from the atlas table (ADR 0010) and the lookups from map data to tiles. One TileSet serves
 /// every chunk layer: source <see cref="GroundSource"/> holds the ground cells (one tile per biome × height × variant;
 /// the height art already contains the raised block, placed with <c>TextureOrigin</c>), source <see cref="ObjectSource"/>
-/// holds the objects with one alternative per height step (<c>TextureOrigin</c> lifted by the height step per step), and source
+/// holds the objects with one alternative per height step and jitter offset (<see cref="ObjectAlternative"/>:
+/// <c>TextureOrigin</c> lifted by the height step per step and shifted by <see cref="TreeVariant.JitterOffsets"/>), and source
 /// <see cref="RiverSource"/> holds raised river blocks composed at load time (see <see cref="RiversRaised"/>).
 /// </summary>
 public sealed class WorldArt
@@ -115,8 +140,8 @@ public sealed class WorldArt
     public const int OverlayVariants = 4;
 
     /// <summary>
-    /// Art id of the tree cell: the swaying loop. A TileSet animation has no per-cell phase, so every tree of the map sways in
-    /// step (ADR 0010, "Анимация и декор").
+    /// Art id of the base tree cell (broadleaf, phase copy 0): the swaying loop. A TileSet animation has no per-cell phase, so
+    /// the map mixes species and a phase copy per tile (<see cref="TreeVariant"/>) to keep trees from swaying in step.
     /// </summary>
     public const string TreeArtId = "tree_sway";
 
@@ -128,9 +153,18 @@ public sealed class WorldArt
     private static readonly string[] _objectIds =
         [
             WorldNames.StartMarkerArtId, "poi_chest", "poi_ruins", "poi_lair", WorldNames.SettlementSiteArtId, TreeArtId, "rock", "ore", "berry_bush", "coal", "ore_vein", "coal_vein", "sapling", "stump",
-            "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_pebbles_v0", "decor_pebbles_v1",
-            "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1",
+            "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_flower_v3", "decor_flower_v4",
+            "decor_pebbles_v0", "decor_pebbles_v1", "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1", "decor_fern",
+            "decor_drygrass_v0", "decor_drygrass_v1", "decor_sand_drift_p0", "decor_sand_drift_p1", "decor_sand_drift_p2",
         ];
+
+    // Tree tiles per species (TreeSpecies order) × sway phase copy, and the matching shake and fall cells (sprites).
+    private static readonly string[] _treeIds = [TreeArtId, TreeArtId + "_p1", "tree_sway_b", "tree_sway_b_p1", "tree_fir_sway", "tree_fir_sway_p1"];
+    private static readonly string[] _treeShakeIds = ["tree_shake", "tree_shake_b", "tree_fir_shake"];
+    private static readonly string[] _treeFallIds = ["tree_fall", "tree_fall_b", "tree_fir_fall"];
+
+    // Rock tiles: the art variants of a stone node.
+    private static readonly string[] _rockIds = ["rock", "rock_v1", "rock_v2"];
 
     private static WorldArt? _shared;
 
@@ -140,6 +174,10 @@ public sealed class WorldArt
     // River tiles per land kind × height × variant (the bank biome shows on the sides of raised river blocks).
     private readonly (int Source, Vector2I Coords)[] _river = new (int, Vector2I)[LandKinds * Heights * Variants];
     private readonly Vector2I[] _objects = new Vector2I[_objectIds.Length];
+    private readonly Vector2I[] _trees = new Vector2I[_treeIds.Length];
+    private readonly Vector2I[] _rocks = new Vector2I[_rockIds.Length];
+    private readonly AtlasCell[] _treeShakes = new AtlasCell[_treeShakeIds.Length];
+    private readonly AtlasCell[] _treeFalls = new AtlasCell[_treeFallIds.Length];
 
     // Road overlay tiles (ground source, one alternative per height step) per class (trail, road) × variant.
     private readonly Vector2I[] _overlays = new Vector2I[2 * OverlayVariants];
@@ -252,16 +290,13 @@ public sealed class WorldArt
             return false;
         }
 
-        for (int i = 0; i < _objectIds.Length; i++)
+        if (!built.AddObjects(table, objects, objectUnit, _objectIds, built._objects, out error)
+            || !built.AddObjects(table, objects, objectUnit, _treeIds, built._trees, out error)
+            || !built.AddObjects(table, objects, objectUnit, _rockIds, built._rocks, out error)
+            || !TryGetCells(table, _treeShakeIds, built._treeShakes, out error)
+            || !TryGetCells(table, _treeFallIds, built._treeFalls, out error))
         {
-            if (!table.TryGet(_objectIds[i], out AtlasCell cell))
-            {
-                error = $"Art table has no object cell '{_objectIds[i]}'.";
-                return false;
-            }
-
-            built.ObjectRise = Math.Max(built.ObjectRise, cell.Origin.Y);
-            built._objects[i] = AddTile(objects, cell, objectUnit, heights: Heights);
+            return false;
         }
 
         // Overlays live in the tiles atlas next to the ground, so they share its source; alternative h lifts them h steps.
@@ -391,8 +426,53 @@ public sealed class WorldArt
             : _ground[Index(LandKind(biome), height, variant)];
     }
 
-    /// <summary>Atlas coordinates of an object (source <see cref="ObjectSource"/>; the alternative is the height step).</summary>
+    /// <summary>
+    /// Atlas coordinates of an object (source <see cref="ObjectSource"/>; the alternative is the height step, see
+    /// <see cref="ObjectAlternative"/>). Trees and rocks give their base cell (<see cref="TreeArtId"/>, <c>rock</c>); the map
+    /// draws them through <see cref="ObjectCell"/>.
+    /// </summary>
     public Vector2I ObjectTile(WorldObject obj) => _objects[(int)obj];
+
+    /// <summary>Atlas coordinates of the tree tile of <paramref name="species"/> in sway phase copy <paramref name="phase"/> (0 or 1).</summary>
+    public Vector2I TreeTile(TreeSpecies species, int phase) => _trees[((int)species * TreeVariant.Phases) + phase];
+
+    /// <summary>The shaking loop (a sprite cell) of a tree of <paramref name="species"/>.</summary>
+    public AtlasCell TreeShakeCell(TreeSpecies species) => _treeShakes[(int)species];
+
+    /// <summary>The one-shot fall (a sprite cell) of a tree of <paramref name="species"/>.</summary>
+    public AtlasCell TreeFallCell(TreeSpecies species) => _treeFalls[(int)species];
+
+    /// <summary>Number of rock art variants (<see cref="RockTile"/>).</summary>
+    public static int RockVariants => _rockIds.Length;
+
+    /// <summary>Atlas coordinates of rock art variant <paramref name="variant"/> (0..<see cref="RockVariants"/>-1).</summary>
+    public Vector2I RockTile(int variant) => _rocks[variant];
+
+    /// <summary>
+    /// Alternative tile of an object cell: <paramref name="height"/> lifts it that many height steps, <paramref name="jitter"/>
+    /// shifts it by <see cref="TreeVariant.JitterOffsets"/>[jitter]: <c>height + 4 × jitter</c> (4 = height steps 0..3).
+    /// </summary>
+    public static int ObjectAlternative(int height, int jitter) => height + (Heights * jitter);
+
+    /// <summary>
+    /// The cell and alternative an object on tile (<paramref name="x"/>, <paramref name="y"/>) of <paramref name="biome"/> is
+    /// drawn with at <paramref name="height"/>: trees by <see cref="TreeVariant.Of"/>, rocks by <see cref="TreeVariant.RockOf"/>
+    /// (art variant and jitter), anything else <see cref="ObjectTile"/> unshifted.
+    /// </summary>
+    public (Vector2I Coords, int Alternative) ObjectCell(WorldObject obj, Biome biome, int x, int y, int height)
+    {
+        switch (obj)
+        {
+            case WorldObject.Tree:
+                TreeVariant tree = TreeVariant.Of(biome, x, y);
+                return (TreeTile(tree.Species, tree.Phase), ObjectAlternative(height, tree.Jitter));
+            case WorldObject.Rock:
+                (int variant, int jitter) = TreeVariant.RockOf(x, y, RockVariants);
+                return (RockTile(variant), ObjectAlternative(height, jitter));
+            default:
+                return (ObjectTile(obj), height);
+        }
+    }
 
     /// <summary>Object drawn for a resource node, or null for none.</summary>
     public static WorldObject? ObjectOf(ResourceKind kind) => kind switch
@@ -601,8 +681,9 @@ public sealed class WorldArt
         return new TileSetAtlasSource { Texture = texture, TextureRegionSize = unit, UseTexturePadding = false };
     }
 
-    // Creates the tile of `cell` and `heights` alternatives (alternative h = lifted by h steps); returns its atlas coords.
-    private static Vector2I AddTile(TileSetAtlasSource source, AtlasCell cell, Vector2I unit, int heights)
+    // Creates the tile of `cell` and its alternatives: alternative `heights × j + h` is lifted by h steps and shifted by jitter
+    // offset j (ground and edge sources have one jitter, so alternative h); returns its atlas coords.
+    private static Vector2I AddTile(TileSetAtlasSource source, AtlasCell cell, Vector2I unit, int heights, int jitters = 1)
     {
         var coords = new Vector2I(cell.Region.Position.X / unit.X, cell.Region.Position.Y / unit.Y);
         if (source.HasTile(coords))
@@ -626,13 +707,51 @@ public sealed class WorldArt
         // lands on the ground centre of the cell.
         var baseOrigin = new Vector2I(cell.Origin.X - (cell.Region.Size.X / 2), cell.Origin.Y - (cell.Region.Size.Y / 2));
         source.GetTileData(coords, 0).TextureOrigin = baseOrigin;
-        for (int h = 1; h < heights; h++)
+        for (int j = 0; j < jitters; j++)
         {
-            int alternative = source.CreateAlternativeTile(coords, h);
-            source.GetTileData(coords, alternative).TextureOrigin = baseOrigin + new Vector2I(0, IsoProjection.HeightStep * h);
+            for (int h = j == 0 ? 1 : 0; h < heights; h++)
+            {
+                // TextureOrigin moves the art the other way: a larger origin draws it higher (lift) or further left.
+                int alternative = source.CreateAlternativeTile(coords, (heights * j) + h);
+                source.GetTileData(coords, alternative).TextureOrigin = baseOrigin + new Vector2I(0, IsoProjection.HeightStep * h) - TreeVariant.JitterOffsets[j];
+            }
         }
 
         return coords;
+    }
+
+    // Adds the object cells `ids` (every height and jitter alternative) into `coords`; false with an error when one is missing.
+    private bool AddObjects(AtlasTable table, TileSetAtlasSource objects, Vector2I unit, string[] ids, Vector2I[] coords, out string error)
+    {
+        for (int i = 0; i < ids.Length; i++)
+        {
+            if (!table.TryGet(ids[i], out AtlasCell cell))
+            {
+                error = $"Art table has no object cell '{ids[i]}'.";
+                return false;
+            }
+
+            ObjectRise = Math.Max(ObjectRise, cell.Origin.Y);
+            coords[i] = AddTile(objects, cell, unit, heights: Heights, jitters: TreeVariant.JitterOffsets.Count);
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
+    private static bool TryGetCells(AtlasTable table, string[] ids, AtlasCell[] cells, out string error)
+    {
+        for (int i = 0; i < ids.Length; i++)
+        {
+            if (!table.TryGet(ids[i], out cells[i]))
+            {
+                error = $"Art table has no sprite cell '{ids[i]}'.";
+                return false;
+            }
+        }
+
+        error = string.Empty;
+        return true;
     }
 
     private static int Gcd(int a, int b)

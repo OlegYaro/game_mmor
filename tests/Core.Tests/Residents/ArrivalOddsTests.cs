@@ -65,19 +65,19 @@ public sealed class ArrivalOddsTests
         EntityId storage = Build(sim, "storage");
 
         ArrivalOdds odds = Arrivals.ComputeOdds(sim);
-        Assert.Equal(new ArrivalOdds(true, 0, 2, 50, 0, 3, 0, 20, 0, 0, 700), odds);
+        Assert.Equal(new ArrivalOdds(true, 0, 2, 50, 0, 6, 0, 20, 0, 0, 700), odds);
         Assert.Equal(70, odds.Points);
 
         // Food in the hero's backpack is the hero's own: residents eat from the storages only.
         Give(sim, "berries", 50);
         Assert.Equal((0L, 0), (Arrivals.ComputeOdds(sim).Food, Arrivals.ComputeOdds(sim).FoodPoints));
 
-        // Food for 3 days for one newcomer: 3 berries (food value 1, 1 a day) in the storage. One short gives no food points.
-        StoreFood(sim, storage, 2);
+        // Food for 3 days for one newcomer: 6 berries (food value 1, 2 a day) in the storage. One short gives no food points.
+        StoreFood(sim, storage, 5);
         Assert.Equal(0, Arrivals.ComputeOdds(sim).FoodPoints);
         StoreFood(sim, storage, 1);
         ArrivalOdds fed = Arrivals.ComputeOdds(sim);
-        Assert.Equal((3L, 3L, 25), (fed.Food, fed.FoodNeeded, fed.FoodPoints));
+        Assert.Equal((6L, 6L, 25), (fed.Food, fed.FoodNeeded, fed.FoodPoints));
         Assert.Equal(95, fed.Points);
         Assert.Equal(800, fed.ChancePermille); // 950 capped at arrivalChanceCapPermille
 
@@ -100,7 +100,7 @@ public sealed class ArrivalOddsTests
         ArrivalOdds odds = Arrivals.ComputeOdds(sim);
 
         Assert.Equal((3, 1, 25), (odds.Population, odds.FreePlaces, odds.SlotPoints));
-        Assert.Equal(12, odds.FoodNeeded); // (3 residents + the newcomer) × 1 a day × 3 days
+        Assert.Equal(24, odds.FoodNeeded); // (3 residents + the newcomer) × 2 a day × 3 days
         Assert.Equal(450, odds.ChancePermille);
     }
 

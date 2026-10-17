@@ -300,13 +300,16 @@ public sealed record ResourceParams(
     VeinParams Veins) : IContentSection;
 
 /// <summary>
-/// Trees: every eligible tile gets a value mixing OpenSimplex2 FBm with per-tile white noise; tiles whose rank among
-/// eligible tiles is below their biome's share start as trees. Then a cellular automaton (B/S rule over the 8
-/// neighbours) turns that into dense forests with clearings and small groves.
+/// Trees: every eligible tile gets a value mixing OpenSimplex2 FBm with per-tile white noise, minus a second, short
+/// OpenSimplex2 noise (one octave) scaled by <c>ClearingPermille</c> that cuts clearings and ragged edges into the
+/// forests; tiles whose rank among eligible tiles is below their biome's share start as trees. Then a cellular automaton
+/// (B/S rule over the 8 neighbours) turns that into dense forests with clearings and small groves.
 /// </summary>
 /// <param name="NoiseWavelength">Feature size of the density noise in tiles.</param>
 /// <param name="NoiseOctaves">FBm octaves of the density noise.</param>
 /// <param name="NoisePermille">Weight of the smooth noise against per-tile white noise (1000 = noise only).</param>
+/// <param name="ClearingWavelength">Feature size of the clearing noise in tiles.</param>
+/// <param name="ClearingPermille">Weight of the clearing noise subtracted from the density, against the full density range (0 = no clearings).</param>
 /// <param name="AutomatonPasses">Cellular automaton passes.</param>
 /// <param name="BirthNeighbours">A treeless tile grows a tree with at least this many tree neighbours (9 = never).</param>
 /// <param name="SurviveNeighbours">A tree stays with at least this many tree neighbours (0 = always).</param>
@@ -317,6 +320,8 @@ public sealed record TreeParams(
     [property: Range(4, 1024)] int NoiseWavelength,
     [property: Range(1, 8)] int NoiseOctaves,
     [property: Range(0, 1000)] int NoisePermille,
+    [property: Range(2, 1024)] int ClearingWavelength,
+    [property: Range(0, 1000)] int ClearingPermille,
     [property: Range(0, 16)] int AutomatonPasses,
     [property: Range(0, 9)] int BirthNeighbours,
     [property: Range(0, 9)] int SurviveNeighbours,
@@ -333,8 +338,12 @@ public sealed record BiomeShareDef(
 
 /// <summary>
 /// Clustered resources (cellular noise): the map is cut into square cells; each cell has one random feature point,
-/// and around it a cluster of three overlapping discs. A tile belongs to a cluster when it lies in a disc of a cell
-/// whose roll is below the chance of the tile's biome, using that biome's radius.
+/// and around it a cluster of three overlapping discs. A tile can belong to a cluster when it lies in a disc of a cell
+/// whose roll is below the chance of the tile's biome, using that biome's radius. Inside a disc the tile's falloff
+/// <c>1000 - 1000 * d² / r²</c> (1000 at the centre, 0 at the rim) is averaged with per-tile white noise (0..999); the
+/// tile is taken when that average reaches <c>1000 - fillPermille</c>, so clusters thin out towards ragged edges and
+/// get holes (fill 1000 keeps the whole discs). Outside clusters single nodes are scattered with the biome's
+/// <c>scatterPermille</c>.
 /// </summary>
 /// <param name="CellSize">Side of a cell in tiles: on average at most one cluster per cell.</param>
 /// <param name="MinHeight">Lowest height step (0–3) that can hold the resource.</param>
@@ -352,10 +361,14 @@ public sealed record ClusterResourceParams(
 /// <param name="Biome">Land biome name.</param>
 /// <param name="ChancePermille">Chance that a cell holds a cluster, permille.</param>
 /// <param name="Radius">Largest disc radius in tiles (each disc gets a random radius from half of it up to it).</param>
+/// <param name="FillPermille">How full a cluster is, permille: 1000 fills the whole discs, lower values thin the rim out and leave holes (0 = no cluster tiles).</param>
+/// <param name="ScatterPermille">Chance of a lone node on an eligible tile of the biome outside the clusters, permille.</param>
 public sealed record ClusterBiomeDef(
     [property: RegularExpression(BiomeNames.LandPattern)] string Biome,
     [property: Range(0, 1000)] int ChancePermille,
-    [property: Range(1, 64)] int Radius) : IContentSection;
+    [property: Range(1, 64)] int Radius,
+    [property: Range(0, 1000)] int FillPermille,
+    [property: Range(0, 1000)] int ScatterPermille) : IContentSection;
 
 /// <summary>
 /// Veins (P-21): compact deposits of ore or coal for mines, placed after the resource nodes like the points of interest.

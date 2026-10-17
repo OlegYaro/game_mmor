@@ -9,19 +9,21 @@ using Godot;
 namespace Game.World;
 
 /// <summary>
-/// Reactions of trees to felling (ADR 0010, "Анимация и декор"): while the hero or a resident works on a tree, a
-/// <c>tree_shake</c> sprite plays over its cell; when a tree that was being felled disappears from the map, a one-shot
-/// <c>tree_fall</c> sprite plays there and fades out (the stump is drawn by the chunk layer). Reads Core state only: the trees
+/// Reactions of trees to felling (ADR 0010, "Анимация и декор"): while the hero or a resident works on a tree, the shake
+/// sprite of its species (<see cref="WorldArt.TreeShakeCell"/>) plays over its cell; when a tree that was being felled
+/// disappears from the map, the one-shot fall of its species (<see cref="WorldArt.TreeFallCell"/>) plays there and fades
+/// out (the stump is drawn by the chunk layer). Species and jitter come from <see cref="TreeVariant.Of"/>, as for the tile,
+/// so the effect covers the tile sprite exactly. Reads Core state only: the trees
 /// worked on are found from the hero's gathering target and the targets of chop jobs in the working phase, so the map is never
 /// scanned. Sprites are direct children of <see cref="WorldView.ObjectsRoot"/> (y-sorted with the tree cells) and pooled.
 /// </summary>
 /// <remarks>A plain <see cref="Node"/> on purpose, like <see cref="BuildingLayer"/>: a <see cref="Node2D"/> parent would hide its sprites from the shared y-sort.</remarks>
 public partial class TreeEffects : Node
 {
-    /// <summary>Art id of the shaking tree loop.</summary>
+    /// <summary>Art id of the shaking loop of the base species (broadleaf).</summary>
     public const string ShakeArtId = "tree_shake";
 
-    /// <summary>Art id of the falling tree (played once).</summary>
+    /// <summary>Art id of the fall of the base species (played once).</summary>
     public const string FallArtId = "tree_fall";
 
     /// <summary>Seconds the fallen tree fades out after its last frame.</summary>
@@ -38,8 +40,7 @@ public partial class TreeEffects : Node
     private HashSet<int> _previous = [];
     private WorldView? _view;
     private Simulation? _sim;
-    private AtlasCell? _shake;
-    private AtlasCell? _fall;
+    private WorldArt? _art;
     private Texture2D? _atlas;
     private bool _artFailed;
     private long _sampledTick = -1;
@@ -134,7 +135,7 @@ public partial class TreeEffects : Node
         {
             Effect effect = _falls[i];
             effect.Player.Advance(delta);
-            double fading = effect.Player.Elapsed - CellAnimation.LoopSeconds(_fall!);
+            double fading = effect.Player.Elapsed - CellAnimation.LoopSeconds(effect.Player.Cell!);
             if (fading >= FadeSeconds)
             {
                 _falls.RemoveAt(i);
@@ -184,8 +185,8 @@ public partial class TreeEffects : Node
         {
             if (!_shakes.ContainsKey(tile))
             {
-                Effect effect = Rent(world, tile % world.Size, tile / world.Size);
-                effect.Player.Play(_shake!, animate: true);
+                Effect effect = Rent(world, tile % world.Size, tile / world.Size, out TreeSpecies species);
+                effect.Player.Play(_art!.TreeShakeCell(species), animate: true);
                 _shakes.Add(tile, effect);
             }
         }
@@ -216,14 +217,14 @@ public partial class TreeEffects : Node
 
     private void StartFall(GameWorld world, int x, int y)
     {
-        Effect effect = Rent(world, x, y);
-        effect.Player.Play(_fall!, animate: true, loop: false);
+        Effect effect = Rent(world, x, y, out TreeSpecies species);
+        effect.Player.Play(_art!.TreeFallCell(species), animate: true, loop: false);
         _falls.Add(effect);
         FallsStarted++;
     }
 
-    // A pooled sprite placed on the ground point of the tile, lifted like the object cell there.
-    private Effect Rent(GameWorld world, int x, int y)
+    // A pooled sprite placed on the ground point of the tile, lifted and shifted like the tree cell there; gives its species.
+    private Effect Rent(GameWorld world, int x, int y, out TreeSpecies species)
     {
         if (!_free.TryPop(out Effect? effect))
         {
@@ -235,10 +236,14 @@ public partial class TreeEffects : Node
 
         (int px, int py) = IsoProjection.TileCenter(x, y);
         int lift = IsoProjection.HeightStep * world.Map.Terrain.GetHeight(x, y);
+        TreeVariant tree = TreeVariant.Of(world.Map.Terrain.GetBiome(x, y), x, y);
+        Vector2I jitter = TreeVariant.JitterOffsets[tree.Jitter];
+        Vector2I origin = _art!.TreeShakeCell(tree.Species).Origin;
+        species = tree.Species;
         effect.X = x;
         effect.Y = y;
         effect.Sprite.Position = new Vector2(px, py + SortNudge);
-        effect.Sprite.Offset = -new Vector2(_shake!.Origin.X, _shake.Origin.Y + lift + SortNudge);
+        effect.Sprite.Offset = new Vector2(jitter.X - origin.X, jitter.Y - origin.Y - lift - SortNudge);
         effect.Sprite.Modulate = Colors.White;
         effect.Sprite.Visible = true;
         return effect;
@@ -262,16 +267,22 @@ public partial class TreeEffects : Node
             return false;
         }
 
-        if (!art.Table.TryGet(ShakeArtId, out AtlasCell shake) || !art.Table.TryGet(FallArtId, out AtlasCell fall)
-            || shake.Origin != fall.Origin || CellAnimation.LoadAtlas(art.Table, shake.Atlas) is not { } atlas)
+        bool sameOrigin = true;
+        for (int s = 0; s < TreeVariant.SpeciesCount; s++)
+        {
+            AtlasCell shake = art.TreeShakeCell((TreeSpecies)s);
+            AtlasCell fall = art.TreeFallCell((TreeSpecies)s);
+            sameOrigin &= shake.Origin == fall.Origin && shake.Atlas == fall.Atlas && shake.Atlas == art.TreeShakeCell(TreeSpecies.Broadleaf).Atlas;
+        }
+
+        if (!sameOrigin || CellAnimation.LoadAtlas(art.Table, art.TreeShakeCell(TreeSpecies.Broadleaf).Atlas) is not { } atlas)
         {
             _artFailed = true;
-            GD.PushError($"TreeEffects: the '{ShakeArtId}' or '{FallArtId}' cell is missing or they differ in origin; tree effects are off.");
+            GD.PushError("TreeEffects: the tree shake and fall cells differ in origin or atlas; tree effects are off.");
             return false;
         }
 
-        _shake = shake;
-        _fall = fall;
+        _art = art;
         _atlas = atlas;
         return true;
     }

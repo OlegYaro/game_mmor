@@ -99,7 +99,7 @@ public sealed class SaveGoldenTests
 
         Assert.True(result.Succeeded, result.Error?.Message);
         Assert.Equal(2, result.SourceFormatVersion);
-        Assert.Equal(2, result.Header!.WorldGenVersion);
+        Assert.Equal(3, result.Header!.WorldGenVersion);
         Assert.Equal(SaveTestData.V2SampleSeed, result.Header.Seed);
 
         Simulation sim = result.Simulation!;
@@ -283,11 +283,11 @@ public sealed class SaveGoldenTests
             sim.Content.Get(r.Profession).Id, r.Skills.ToArray(), r.Home, r.State)));
         Assert.All(world.Residents.Values.ToArray(), r => Assert.Equal(WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(r.Profession)), r.Priorities));
 
-        // Jobs: the lumberjack works its tree with a half load, the farmer works the field; their targets are reserved.
+        // Jobs: the lumberjack works its tree with a partial load, the farmer works the field; their targets are reserved.
         Assert.True(SimTestData.Real.TryGetId("wood", out DefId wood));
         Assert.Equal(new ResidentJob(JobKind.None, JobPhase.None, EntityId.None, -1, EntityId.None, -1, 0, default, 0, V4Frozen.SmithThinks, V4Frozen.SmithIdleLooks),
             world.Jobs.Get(residents[0])); // the smith has nothing to do: it looks less and less often
-        Assert.Equal(new ResidentJob(JobKind.Chop, JobPhase.Working, EntityId.None, V4Frozen.Tree, EntityId.None, V4Frozen.Tree, V4Frozen.ChopLeft, wood, 10,
+        Assert.Equal(new ResidentJob(JobKind.Chop, JobPhase.Working, EntityId.None, V4Frozen.Tree, EntityId.None, V4Frozen.Tree, V4Frozen.ChopLeft, wood, V4Frozen.Carried,
             V4Frozen.LumberjackThought), world.Jobs.Get(residents[1]));
         Assert.Equal(new ResidentJob(JobKind.Farm, JobPhase.Working, field, -1, EntityId.None, V4Frozen.FieldTile, V4Frozen.FarmLeft, default, 0,
             V4Frozen.FarmerThought), world.Jobs.Get(residents[2]));
@@ -304,11 +304,12 @@ public sealed class SaveGoldenTests
         Assert.Equal((0, GameWorld.NoLeaveDay), (world.DaysWithoutFood, world.LastLeaveDay));
         Assert.Equal(new Revealer(RevealerKind.Villager), world.Revealers.Get(residents[3]));
 
-        // Flora: the lumberjack's two felled trees and the sample's own stump and sapling; the residents' walks.
+        // Flora: the sample's own stump and sapling (at the slower gathering of MVP wave 1 the lumberjack has not felled a
+        // tree yet); the residents' walks.
         Assert.Equal(
-            [(23, 18, FloraState.Stump, 1015L), (24, 18, FloraState.Stump, 1848L), (41, 4, FloraState.Stump, V4Frozen.Tick), (4, 33, FloraState.Sapling, V4Frozen.Tick)],
-            new[] { (23, 18), (24, 18), (41, 4), (4, 33) }.Select(t => (t.Item1, t.Item2, world.Tiles.GetFlora(t.Item1, t.Item2), world.Tiles.GetFloraTick(t.Item1, t.Item2))));
-        Assert.Equal(4, world.Tiles.FloraTiles);
+            [(41, 4, FloraState.Stump, V4Frozen.Tick), (4, 33, FloraState.Sapling, V4Frozen.Tick)],
+            new[] { (41, 4), (4, 33) }.Select(t => (t.Item1, t.Item2, world.Tiles.GetFlora(t.Item1, t.Item2), world.Tiles.GetFloraTick(t.Item1, t.Item2))));
+        Assert.Equal(2, world.Tiles.FloraTiles);
         Assert.Equal((V4Frozen.WalkedTiles, 0, 0), (world.Tiles.WalkedTiles, world.Tiles.TrailTiles, world.Tiles.RoadTiles));
         Assert.Equal(V4Frozen.WalkSum, Enumerable.Range(0, 64 * 64).Sum(i => world.Tiles.GetWalkCounter(i % 64, i / 64)));
 
@@ -330,28 +331,32 @@ public sealed class SaveGoldenTests
     // Frozen together with save_v4.sav (values read once from the generated file, never from today's code). The sample
     // was made again on 16.10.2026 when jobs, reservations, field outputs, storage filters and the food state joined
     // format v4 before its release, and twice more the same day: for flora and walk counters, and for the idle looks of
-    // the job (ADR 0007). Only the flora and walk values and the smith's next look (now after 8 looks that found nothing)
-    // are new; the rest stayed the same.
+    // the job (ADR 0007). Made again on 17.10.2026 for world generator v3 (ragged clusters, lone stones, clearings) and
+    // the MVP wave 1 balance (slower gathering, field cycle 900 with yield 3, resident gather speed 250 permille): the map
+    // hash, the lumberjack's tree, load, work left and thought, the farmer's work left and thought, the field output, the
+    // stored wood and the walk counters changed, and no tree is felled by the lumberjack yet; the tick, the buildings,
+    // the residents, the smith's looks and the newcomer's goal stayed the same.
     private static class V4Frozen
     {
         public const long Tick = 2253;             // day 0, 06:00 + 3 ticks: the first morning brought the newcomer
-        public const string MapHash = "0efbce35c5418c88";
+        public const string MapHash = "b21088ae44c2b2de";
         public const long PendingSequence = 11;
         public const int CampfireX = 30;
         public const int CampfireY = 30;
         public const int NewcomerGoal = 1886;      // tile (30, 29), next to the campfire
-        public const int Tree = 1110;              // tile (22, 17)
-        public const int ChopLeft = 35375;
-        public const long LumberjackThought = 2129;
+        public const int Tree = 987;               // tile (27, 15)
+        public const int ChopLeft = 111875;
+        public const int Carried = 5;
+        public const long LumberjackThought = 1733;
         public const int FieldTile = 1891;         // tile (35, 29), the field's nearest tile
-        public const int FarmLeft = 14750;
-        public const long FarmerThought = 1917;
+        public const int FarmLeft = 706800;
+        public const long FarmerThought = 2084;
         public const long SmithThinks = 2412;
         public const int SmithIdleLooks = 8;
-        public const int FieldOutput = 24;
-        public const int StoredWood = 141;
-        public const int WalkedTiles = 41;
-        public const int WalkSum = 389;
+        public const int FieldOutput = 6;
+        public const int StoredWood = 20;
+        public const int WalkedTiles = 1;          // tile (30, 2), the newcomer's first step
+        public const int WalkSum = 4;
     }
 
     private static void CreateV4SampleIfMissing()
@@ -365,22 +370,26 @@ public sealed class SaveGoldenTests
     }
 
     // Frozen together with save_v3.sav (values read once from the generated file, never from today's code). The sample
-    // was made again on 15.10.2026 when buildings joined format v3 before its release (ADR 0007).
+    // was made again on 15.10.2026 when buildings joined format v3 before its release (ADR 0007). Made again on
+    // 17.10.2026 for world generator v3 and the MVP wave 1 balance: format v3 has no writer any more, so the script
+    // (SaveTestData.BuildV3Sample) was saved as format v4 and turned back into v3 by removing exactly what the v3 -> v4
+    // migration adds (no residents, jobs or flora in this script; its walk counters, which v3 cannot hold, are dropped)
+    // and setting formatVersion 3; the map hash, the tree, the gathered wood, the hero's goal and the house changed.
     private static class V3Frozen
     {
         public const long Tick = 103;
-        public const string MapHash = "221e3e5aed2fc2d0";
+        public const string MapHash = "943a6a2c9a5dfd54";
         public const int Stamina = 98;   // one sprinting tick
-        public const int Goal = 1763;    // tile (35, 27)
-        public const int Gathered = 10;  // one tree action
-        public const int TreeX = 27;
-        public const int TreeY = 25;
-        public const int TreeStock = 62;
+        public const int Goal = 1698;    // tile (34, 26)
+        public const int Gathered = 5;   // one tree action
+        public const int TreeX = 26;
+        public const int TreeY = 24;
+        public const int TreeStock = 71;
         public const long PendingSequence = 6;
         public const int CampfireX = 29;
         public const int CampfireY = 29;
-        public const int HouseX = 32;
-        public const int HouseY = 24;
+        public const int HouseX = 28;
+        public const int HouseY = 23;
         public const int HouseTicksLeft = 98;
     }
 
@@ -397,9 +406,11 @@ public sealed class SaveGoldenTests
     // Frozen together with save_v2.sav (values read once from the generated file, never from today's code).
     private static class V2Frozen
     {
-        // Sample refreshed again on 15.10.2026 for world generator v2 (veins, density cut, P-21): only the map hash and
-        // the header's worldGenVersion changed; the start and the fog counts stayed the same.
-        public const string MapHash = "d5da9187d3d82518";
+        // Sample refreshed again on 15.10.2026 for world generator v2 (veins, density cut, P-21) and on 17.10.2026 for
+        // generator v3 (ragged clusters, lone stones, clearings; made the same way as save_v3.sav, from
+        // SaveTestData.BuildV2Sample without what the v2 -> v3 and v3 -> v4 migrations add): only the map hash and the
+        // header's worldGenVersion changed; the start and the fog counts stayed the same.
+        public const string MapHash = "f2837523d835748e";
         public const int StartX = 32;
         public const int StartY = 32;
 

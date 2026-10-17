@@ -286,7 +286,7 @@ internal static class JobRules
                 job = job with { Phase = JobPhase.Working, WorkLeft = sim.Content.Regrowth.PlantActionTicks * JobBoard.BaseSpeedPermille };
                 return;
             default:
-                job = job with { Phase = JobPhase.Working, WorkLeft = GatherDefOf(sim, job.Kind).TicksPerAction * JobBoard.BaseSpeedPermille };
+                job = job with { Phase = JobPhase.Working, WorkLeft = GatherWorkLeft(sim, GatherDefOf(sim, job.Kind)) };
                 return;
         }
     }
@@ -332,7 +332,7 @@ internal static class JobRules
         world.Ledger.Add(Economy.LedgerFlow.Gathered, job.CarryItem, taken);
         if (taken > 0 && job.CarryCount < capacity && world.Tiles.GetEffectiveAmount(x, y) > 0)
         {
-            job = job with { WorkLeft = def.TicksPerAction * JobBoard.BaseSpeedPermille };
+            job = job with { WorkLeft = GatherWorkLeft(sim, def) };
         }
         else if (!TryHeadToStorage(sim, world, entity, ref job))
         {
@@ -934,6 +934,10 @@ internal static class JobRules
     private static WorkDef WorkOf(Simulation sim, GameWorld world, EntityId building) =>
         Construction.LevelOf(sim.Content, world.Buildings.Get(building)).Work
             ?? throw new InvalidOperationException($"Building {building} has no work at its level.");
+
+    // Work left at the start of one resident gathering action: the hero's ticks stretched by residentGatherSpeedPermille.
+    private static int GatherWorkLeft(Simulation sim, GatherDef def) =>
+        (int)Math.Min(int.MaxValue, JobBoard.ResidentGatherWork(sim, def.TicksPerAction));
 
     private static GatherDef GatherDefOf(Simulation sim, JobKind kind) =>
         HeroRules.FindGatherDef(sim.Content.Hero, JobKinds.ResourceOf(kind))

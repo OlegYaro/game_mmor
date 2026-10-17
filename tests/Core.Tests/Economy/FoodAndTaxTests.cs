@@ -27,28 +27,29 @@ public sealed class FoodAndTaxTests
             Spawn(sim, "blacksmith"); // no job: the stock changes only by eating
         }
 
-        Fill(sim, storage, "vegetable", 5);
-        Fill(sim, storage, "berries", 2);
+        Fill(sim, storage, "vegetable", 10);
+        Fill(sim, storage, "berries", 4);
         Give(sim, "berries", 10); // the hero's own
         Assert.True(string.CompareOrdinal("berries", "vegetable") < 0);
-        Assert.Equal(3, FoodSupply.DailyNeed(sim));
-        Assert.Equal(7, FoodSupply.Stored(sim));
+        Assert.Equal(2, sim.Content.Economy.FoodPerResidentPerDay);
+        Assert.Equal(6, FoodSupply.DailyNeed(sim));
+        Assert.Equal(14, FoodSupply.Stored(sim));
         Assert.Equal(2, FoodSupply.DaysLeft(sim));
 
         StepToDay(sim, 1);
 
-        Assert.Equal(0, Stored(sim, storage, "berries")); // berries first, then one vegetable
-        Assert.Equal(4, Stored(sim, storage, "vegetable"));
+        Assert.Equal(0, Stored(sim, storage, "berries")); // berries first, then two vegetables
+        Assert.Equal(8, Stored(sim, storage, "vegetable"));
         Assert.Equal(10, BackpackCount(sim, "berries"));
         Assert.Equal(0, sim.World!.DaysWithoutFood);
         EconomyEvent low = sim.World.EconomyEvents.Single(e => e.Kind == EconomyEventKind.FoodLow);
-        Assert.Equal((sim.Tick, 3, 0, 1), (low.Tick, low.Amount, low.Lost, low.DaysLeft));
+        Assert.Equal((sim.Tick, 6, 0, 1), (low.Tick, low.Amount, low.Lost, low.DaysLeft));
 
         // A day with plenty: no warning.
         Fill(sim, storage, "vegetable", 50);
         StepToDay(sim, 2);
         Assert.DoesNotContain(sim.World.EconomyEvents, e => e.Kind == EconomyEventKind.FoodLow && e.Tick == sim.Tick);
-        Assert.Equal(51, Stored(sim, storage, "vegetable"));
+        Assert.Equal(52, Stored(sim, storage, "vegetable"));
     }
 
     [Fact]
@@ -67,7 +68,7 @@ public sealed class FoodAndTaxTests
         StepToDay(sim, 1);
         Assert.Equal(1, sim.World.DaysWithoutFood);
         EconomyEvent shortage = sim.World.EconomyEvents.Single(e => e.Kind == EconomyEventKind.FoodShortage);
-        Assert.Equal((0, 3, 1), (shortage.Amount, shortage.Lost, shortage.DaysLeft));
+        Assert.Equal((0, 3 * economy.FoodPerResidentPerDay, 1), (shortage.Amount, shortage.Lost, shortage.DaysLeft));
         Assert.Equal(1000 * economy.ShortageSlowdownPermille / 1000, JobBoard.WorkSpeedPermille(sim, first with { Skills = default }, JobKind.Chop));
         Assert.All(residents, r => Assert.NotEqual(ResidentState.Leaving, sim.World.Residents.Get(r).State));
 

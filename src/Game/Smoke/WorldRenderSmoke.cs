@@ -222,7 +222,137 @@ public static class WorldRenderSmoke
             return "trees: the tree tile is not the animated sway cell";
         }
 
+        for (int species = 0; species < TreeVariant.SpeciesCount; species++)
+        {
+            for (int phase = 0; phase < TreeVariant.Phases; phase++)
+            {
+                if (objects.GetTileAnimationFramesCount(art.TreeTile((TreeSpecies)species, phase)) != sway.Frames)
+                {
+                    return $"trees: the {(TreeSpecies)species} tile of phase {phase} does not have the {sway.Frames} sway frames";
+                }
+            }
+        }
+
+        return CheckDecorRules() ?? CheckTreeVariants() ?? CheckObjectCells(view, art, objects);
+    }
+
+    // Over a 256² block of coordinates every biome gets decor at the share of its rules (±1 %), every listed kind and
+    // variant shows up, and the other biomes get none.
+    private static string? CheckDecorRules()
+    {
+        const int Side = 256;
+        var seen = new HashSet<WorldObject>();
+        foreach (Biome biome in Enum.GetValues<Biome>())
+        {
+            int hits = 0;
+            for (int y = 0; y < Side; y++)
+            {
+                for (int x = 0; x < Side; x++)
+                {
+                    if (DecorRules.DecorAt(biome, x, y) is { } decor)
+                    {
+                        hits++;
+                        seen.Add(decor);
+                    }
+                }
+            }
+
+            double want = (double)DecorRules.ShareOf(biome) / DecorRules.ShareScale;
+            double got = (double)hits / (Side * Side);
+            if (want >= 1 || Math.Abs(got - want) > 0.01)
+            {
+                return $"decor: {biome} gets decor on {got:P1} of the tiles, its rules say {want:P1}";
+            }
+        }
+
+        foreach (WorldObject decor in Enum.GetValues<WorldObject>().Where(o => o >= WorldObject.DecorTuft0))
+        {
+            if (!seen.Contains(decor))
+            {
+                return $"decor: {decor} never comes up";
+            }
+        }
+
         return null;
+    }
+
+    // Firs make half of the forest trees, 15 % of the meadow trees and none elsewhere; 30 % of the rest are light; both phase
+    // copies and all jitter offsets come up (±3 % over 128² tiles).
+    private static string? CheckTreeVariants()
+    {
+        const int Side = 128;
+        foreach ((Biome biome, double firs) in new[] { (Biome.Forest, 0.5), (Biome.Meadow, 0.15), (Biome.Wasteland, 0.0), (Biome.Mountain, 0.0) })
+        {
+            int fir = 0;
+            int light = 0;
+            int phase1 = 0;
+            var jitters = new int[TreeVariant.JitterOffsets.Count];
+            for (int y = 0; y < Side; y++)
+            {
+                for (int x = 0; x < Side; x++)
+                {
+                    TreeVariant tree = TreeVariant.Of(biome, x, y);
+                    fir += tree.Species == TreeSpecies.Fir ? 1 : 0;
+                    light += tree.Species == TreeSpecies.Light ? 1 : 0;
+                    phase1 += tree.Phase;
+                    jitters[tree.Jitter]++;
+                }
+            }
+
+            const int all = Side * Side;
+            double lightShare = (double)light / Math.Max(all - fir, 1);
+            if (Math.Abs(((double)fir / all) - firs) > 0.03 || Math.Abs(lightShare - 0.3) > 0.03
+                || Math.Abs(((double)phase1 / all) - 0.5) > 0.03 || jitters.Any(j => Math.Abs(((double)j / all) - (1.0 / jitters.Length)) > 0.03))
+            {
+                return $"trees: {biome} has {fir} firs, {light} light trees, {phase1} in phase 1, jitters {string.Join('/', jitters)} of {all}";
+            }
+        }
+
+        return null;
+    }
+
+    // Every tree and rock cell of the built chunks uses its species (or art variant) and jitter alternative, and the alternative
+    // moves the art by the height lift and the jitter offset; the map shows more than one tree species.
+    private static string? CheckObjectCells(WorldView view, WorldArt art, TileSetAtlasSource objects)
+    {
+        GameWorld world = view.Simulation!.World!;
+        TerrainMap terrain = world.Map.Terrain;
+        var species = new HashSet<Vector2I>();
+        int trees = 0;
+        foreach (WorldChunk chunk in view.Chunks.Active.Values)
+        {
+            foreach (Vector2I cell in chunk.Objects.GetUsedCells())
+            {
+                ResourceKind kind = world.Tiles.GetEffectiveResource(cell.X, cell.Y);
+                if ((kind != ResourceKind.Tree && kind != ResourceKind.Stone) || world.Tiles.GetFlora(cell.X, cell.Y) != FloraState.None)
+                {
+                    continue;
+                }
+
+                WorldObject obj = kind == ResourceKind.Tree ? WorldObject.Tree : WorldObject.Rock;
+                int height = terrain.GetHeight(cell.X, cell.Y);
+                (Vector2I coords, int alternative) = art.ObjectCell(obj, terrain.GetBiome(cell.X, cell.Y), cell.X, cell.Y, height);
+                if (chunk.Objects.GetCellAtlasCoords(cell) != coords || chunk.Objects.GetCellAlternativeTile(cell) != alternative)
+                {
+                    return $"objects: the {obj} at {cell} shows {chunk.Objects.GetCellAtlasCoords(cell)}/{chunk.Objects.GetCellAlternativeTile(cell)}, want {coords}/{alternative}";
+                }
+
+                int jitter = alternative / (TerrainMap.MaxHeight + 1);
+                Vector2I shift = objects.GetTileData(coords, alternative).TextureOrigin - objects.GetTileData(coords, 0).TextureOrigin;
+                if (alternative % (TerrainMap.MaxHeight + 1) != height || shift != new Vector2I(0, IsoProjection.HeightStep * height) - TreeVariant.JitterOffsets[jitter])
+                {
+                    return $"objects: alternative {alternative} of the {obj} at {cell} shifts the art by {shift}";
+                }
+
+                if (obj == WorldObject.Tree)
+                {
+                    trees++;
+                    species.Add(coords);
+                }
+            }
+        }
+
+        return trees > 20 && species.Count < 2 ? $"trees: {trees} trees around the start all use one tile" : null;
     }
 
     // Picking, the hero sprite, a move order and a gather order through the Core commands (FR-HERO-01, FR-HERO-02).
@@ -481,9 +611,25 @@ public static class WorldRenderSmoke
             return walk;
         }
 
+        // The walk cycle runs at the walking pace: two steps per pass, so faster than the frame time at two ticks a step, and the
+        // frame moves on within half a step.
+        double stepSeconds = sim.Content.Hero.StepTicks * EntityMotion.FallbackTickSeconds;
+        double wantScale = CellAnimation.LoopSeconds(layer.HeroCell!) / (CellAnimation.WalkCycleTiles * stepSeconds);
+        if (layer.HeroAnimationScale <= 1.0 || Math.Abs(layer.HeroAnimationScale - wantScale) > 1e-6)
+        {
+            return $"hero animation: walk speed scale {layer.HeroAnimationScale:F3}, want {wantScale:F3} (> 1)";
+        }
+
+        int startFrame = layer.HeroFrame;
+        layer._Process((stepSeconds / 2) + 0.001);
+        if (layer.HeroFrame == startFrame)
+        {
+            return $"hero animation: the walk frame did not change within half a step ({layer.HeroFrame})";
+        }
+
         Rect2 firstRegion = ((AtlasTexture)layer.HeroSprite!.Texture).Region;
         layer._Process((layer.HeroCell!.FrameMs / 1000.0) + 0.001);
-        if (((AtlasTexture)layer.HeroSprite.Texture).Region == firstRegion || layer.HeroFrame == 0)
+        if (((AtlasTexture)layer.HeroSprite.Texture).Region == firstRegion)
         {
             return $"hero animation: the walk frame did not advance ({layer.HeroFrame})";
         }
@@ -504,6 +650,12 @@ public static class WorldRenderSmoke
         if (arrived.TileX != target.Value.X || arrived.TileY != target.Value.Y || layer.HeroGroundPoint.DistanceTo(new Vector2(ax, ay)) > 0.5f)
         {
             return $"hero: arrived at {arrived.TileX},{arrived.TileY}, wanted {target.Value.X},{target.Value.Y}; sprite {layer.HeroGroundPoint}";
+        }
+
+        string? predicted = CheckPredictedWalk(layer, sim, world, before);
+        if (predicted is not null)
+        {
+            return predicted;
         }
 
         // Camera follow and the key panning switch.
@@ -634,6 +786,7 @@ public static class WorldRenderSmoke
 
             WorldChunk chunk = view.Chunks.Active[ChunkCoord.OfTile(x, y)];
             var cell = new Vector2I(x, y);
+            TreeSpecies species = TreeVariant.Of(world.Map.Terrain.GetBiome(x, y), x, y).Species;
             if (chunk.Objects.GetCellSourceId(cell) != WorldArt.ObjectSource)
             {
                 return $"gather: the tree at {x},{y} is not drawn before gathering";
@@ -654,7 +807,15 @@ public static class WorldRenderSmoke
                 {
                     Core.Entities.Position p = sim.Positions.Get(hero);
                     chop ??= CheckHeroCell(layer, EntityLayer.ChopPrefix, x - p.TileX, y - p.TileY, "while gathering") ?? string.Empty;
-                    shook |= effects.Trees.ShakeAt(x, y) is { Visible: true };
+                    if (effects.Trees.ShakeAt(x, y) is { Visible: true } shake)
+                    {
+                        if (effects.Trees.PlayerOf(shake)?.Cell != view.Chunks.Art!.TreeShakeCell(species) || shake.Offset != EffectOffset(view.Chunks.Art!, world, x, y))
+                        {
+                            return $"trees: the shake at {x},{y} plays '{effects.Trees.PlayerOf(shake)?.Cell?.Id}' at {shake.Offset}, want the {species} cell at {EffectOffset(view.Chunks.Art!, world, x, y)}";
+                        }
+
+                        shook = true;
+                    }
                 }
             }
 
@@ -678,10 +839,11 @@ public static class WorldRenderSmoke
                 return $"trees: no fall sprite at {x},{y} after the tree was felled ({effects.Trees.FallsStarted} falls, shake left {effects.Trees.ShakeAt(x, y) is not null})";
             }
 
-            if (fall.Texture is not AtlasTexture fallTexture || !view.Chunks.Art!.Table.TryGet(TreeEffects.FallArtId, out AtlasCell fallCell)
-                || fallTexture.Region.Size != new Vector2(fallCell.Region.Size.X, fallCell.Region.Size.Y))
+            AtlasCell fallCell = view.Chunks.Art!.TreeFallCell(species);
+            if (fall.Texture is not AtlasTexture fallTexture || effects.Trees.PlayerOf(fall)?.Cell != fallCell
+                || fallTexture.Region.Size != new Vector2(fallCell.Region.Size.X, fallCell.Region.Size.Y) || fall.Offset != EffectOffset(view.Chunks.Art!, world, x, y))
             {
-                return "trees: the fall sprite does not show the tree_fall cell";
+                return $"trees: the fall sprite at {x},{y} does not show the {species} fall cell '{fallCell.Id}' over the tile";
             }
 
             effects.Trees.Refresh(CellAnimation.LoopSeconds(fallCell) + TreeEffects.FadeSeconds + 0.01);
@@ -712,11 +874,103 @@ public static class WorldRenderSmoke
                 return $"gather: the tree at {x},{y} is not drawn as a stump after it was cut";
             }
 
-            GD.Print($"Smoke world render: felled tree at {x},{y} shook, fell and shows a stump; popup '{effects.Text.LastText}'");
+            GD.Print($"Smoke world render: felled {species} tree at {x},{y} shook, fell and shows a stump; popup '{effects.Text.LastText}'");
             return CheckRoads(view, sim, world);
         }
 
         return $"gather: no reachable tree near the hero to test ({trees.Count} candidates, last order {world.Heroes.Get(hero).LastOrder})";
+    }
+
+    // Sprite offset a tree effect at (x, y) must have: the cell origin, the height lift and the tile's jitter, as the tile itself.
+    private static Vector2 EffectOffset(WorldArt art, GameWorld world, int x, int y)
+    {
+        TreeVariant tree = TreeVariant.Of(world.Map.Terrain.GetBiome(x, y), x, y);
+        Vector2I origin = art.TreeShakeCell(tree.Species).Origin;
+        Vector2I jitter = TreeVariant.JitterOffsets[tree.Jitter];
+        int lift = IsoProjection.HeightStep * world.Map.Terrain.GetHeight(x, y);
+        return new Vector2(jitter.X - origin.X, jitter.Y - origin.Y - lift - 0.01f);
+    }
+
+    // A walk with a new order half way, three frames per tick: the sprite never jumps (no frame moves it more than the snap
+    // distance, nor more than the hero walks in a tick) and, while the path stays, it stands on the Core position of a tick
+    // at the moment that tick arrives (the motion leads by the preview instead of trailing a tick behind).
+    private static string? CheckPredictedWalk(EntityLayer layer, CoreSimulation sim, GameWorld world, Core.Entities.Position home)
+    {
+        Core.Entities.EntityId hero = world.HeroEntity;
+        Core.Entities.Position from = sim.Positions.Get(hero);
+        Core.Pathfinding.PassabilityGrid grid = world.Pathfinder.Grid;
+        (int X, int Y)? far = null;
+        for (int d = 6; d >= 3 && far is null; d--)
+        {
+            foreach ((int dx, int dy) in new[] { (d, 0), (0, d), (-d, 0), (0, -d), (d, d), (-d, -d) })
+            {
+                if (grid.IsPassable(from.TileX + dx, from.TileY + dy))
+                {
+                    far = (from.TileX + dx, from.TileY + dy);
+                    break;
+                }
+            }
+        }
+
+        if (far is null)
+        {
+            return "hero motion: no walkable tile near the hero";
+        }
+
+        const int FramesPerTick = 3;
+        double tick = EntityMotion.FallbackTickSeconds;
+        float maxPerFrame = 2f * IsoProjection.TileWidth * sim.Content.Hero.SprintPermille / (1000f * sim.Content.Hero.StepTicks);
+        layer.Sync();
+        sim.Enqueue(new MoveHeroCommand(far.Value.X, far.Value.Y, Sprint: true));
+        int ticks = 0;
+        int onTime = 0;
+        for (; ticks < 400 && (ticks < 2 || world.Heroes.Get(hero).Activity != Core.Heroes.HeroActivity.Idle); ticks++)
+        {
+            bool reorder = ticks == 6;
+            if (reorder)
+            {
+                sim.Enqueue(new MoveHeroCommand(home.TileX, home.TileY));
+            }
+
+            Vector2 before = layer.HeroGroundPoint;
+            sim.Step();
+            layer._Process(0);
+            Vector2 core = EntityMotion.GroundPoint(sim.Positions.Get(hero));
+            if (ticks > 1 && !reorder)
+            {
+                if (layer.HeroGroundPoint.DistanceTo(core) > 0.5f)
+                {
+                    return $"hero motion: at tick {ticks} the sprite is at {layer.HeroGroundPoint}, Core at {core} (the motion lags)";
+                }
+
+                onTime++;
+            }
+
+            for (int f = 0; f < FramesPerTick; f++)
+            {
+                Vector2 was = layer.HeroGroundPoint;
+                layer._Process(tick / FramesPerTick);
+                float moved = layer.HeroGroundPoint.DistanceTo(was);
+                if (moved > EntityMotion.SnapDistancePixels || moved > maxPerFrame)
+                {
+                    return $"hero motion: the sprite jumped {moved:F1} px in a frame at tick {ticks} (limit {Math.Min(maxPerFrame, EntityMotion.SnapDistancePixels):F1})";
+                }
+            }
+
+            if (layer.HeroGroundPoint.DistanceTo(before) > EntityMotion.SnapDistancePixels)
+            {
+                return $"hero motion: the sprite moved {layer.HeroGroundPoint.DistanceTo(before):F1} px in tick {ticks}";
+            }
+        }
+
+        if (world.Heroes.Get(hero).Activity != Core.Heroes.HeroActivity.Idle || onTime < 5)
+        {
+            return $"hero motion: the walk did not end ({ticks} ticks, {onTime} on time)";
+        }
+
+        layer.Sync();
+        GD.Print($"Smoke world render: predicted motion over {ticks} ticks, the sprite on the Core position at {onTime} tick arrivals, no jumps");
+        return null;
     }
 
     // The extra nodes the hero checks drive next to the entity layer.
