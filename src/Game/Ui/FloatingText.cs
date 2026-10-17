@@ -23,7 +23,7 @@ public partial class FloatingText : Node2D
     /// <summary>Least time between two popups; gains in between wait and are merged.</summary>
     public const double MinGapSeconds = 0.4;
 
-    /// <summary>Z index of the popups: above the fog and night tint pass (z 100) so the text stays readable.</summary>
+    /// <summary>Z index of the popups: above the fog pass (z 100) so the text stays readable.</summary>
     public const int ZLayer = 110;
 
     private const int PoolSize = 4;

@@ -145,34 +145,11 @@ internal static class EconomyRules
             : $"Nowhere to put {count} {id}: no storage filter allows it");
     }
 
-    /// <summary>Loads the work outputs, storage filters and food state after the buildings and residents, validating them.</summary>
+    /// <summary>Loads the storage filters and food state after the buildings and residents, validating them.</summary>
     /// <exception cref="ArgumentException">An entry is inconsistent.</exception>
     public static void Restore(Simulation sim, WorldState state)
     {
         GameWorld world = sim.World!;
-        foreach (ComponentEntry<WorkOutput> entry in state.WorkOutputs)
-        {
-            if (!world.Buildings.TryGet(entry.Entity, out Building building) || building.State == BuildingState.Constructing
-                || Construction.LevelOf(sim.Content, building).Work is not { } work || entry.Value.Count < 0
-                || !sim.Content.TryGet(work.Item, out ItemDef item) || entry.Value.Count > item.StackSize)
-            {
-                throw new ArgumentException($"Work output of {entry.Entity} is invalid: {entry.Value}.", nameof(state));
-            }
-
-            world.WorkOutputs.Add(entry.Entity, entry.Value);
-        }
-
-        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
-        Span<Building> buildings = world.Buildings.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            bool works = buildings[i].State != BuildingState.Constructing && Construction.LevelOf(sim.Content, buildings[i]).Work is not null;
-            if (works != world.WorkOutputs.Has(owners[i]))
-            {
-                throw new ArgumentException($"Building {owners[i]} must {(works ? string.Empty : "not ")}have a work output.", nameof(state));
-            }
-        }
-
         foreach (ComponentEntry<StorageFilter> entry in state.StorageFilters)
         {
             if (!world.Buildings.TryGet(entry.Entity, out Building building) || !Construction.IsStorage(Construction.DefOf(sim.Content, building))

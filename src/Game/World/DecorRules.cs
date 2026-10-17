@@ -4,7 +4,7 @@ namespace Game.World;
 
 /// <summary>
 /// Ground decor of explored free tiles (ADR 0010, "Анимация и декор"): tufts, flowers, pebbles, ferns, mushrooms, logs, bushes,
-/// dirt patches, dry grass and sand drifts picked per tile by a coordinate hash, so the same tile always gets the same decor
+/// dirt patches, dry grass, sand drifts and butterflies picked per tile by a coordinate hash, so the same tile always gets the same decor
 /// and nothing is stored. Pure presentation: decor never blocks anything and Core does not know it.
 /// </summary>
 public static class DecorRules
@@ -20,6 +20,7 @@ public static class DecorRules
         new(WorldObject.DecorFlower0, 5, 10),
         new(WorldObject.DecorPebbles0, 2, 40),
         new(WorldObject.DecorDirt0, 2, 30),
+        new(WorldObject.DecorButterfly0, 2, 60),
     ];
 
     private static readonly Rule[] _forest =

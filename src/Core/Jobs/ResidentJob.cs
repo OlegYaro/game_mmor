@@ -13,22 +13,23 @@ namespace Core.Jobs;
 /// <para>Bodies: a gathering job (<see cref="JobKind.Chop"/>, <see cref="JobKind.Quarry"/>, <see cref="JobKind.Forage"/>)
 /// walks to its node (<see cref="JobPhase.ToTarget"/>), works action after action while the load fits
 /// (<see cref="JobPhase.Working"/>), then carries the load to a storage (<see cref="JobPhase.ToStorage"/>).
-/// <see cref="JobKind.Farm"/> walks to its field and works one cycle. <see cref="JobKind.Plant"/> walks to a free tile
-/// next to a stump (<see cref="TargetTile"/>), works <see cref="RegrowthBalanceDef.PlantActionTicks"/> and leaves a
-/// sapling there. <see cref="JobKind.Haul"/> walks to a building,
-/// takes its output and carries it to a storage; without a building it only carries the resident's own load.</para>
+/// <see cref="JobKind.Farm"/> walks to its field (holding a work slot) and works cycle after cycle, each yield going into
+/// the farmer's own load, while one more yield fits; then it releases the slot and becomes a <see cref="JobKind.Deliver"/>
+/// job. <see cref="JobKind.Plant"/> walks to a free tile next to a stump (<see cref="TargetTile"/>), works
+/// <see cref="RegrowthBalanceDef.PlantActionTicks"/> and leaves a sapling there. <see cref="JobKind.Deliver"/> only
+/// carries the resident's own load to a storage (<see cref="JobPhase.ToStorage"/>).</para>
 /// <para>The load stays with the resident when a job ends without handing it in (no storage, cancelled): the
-/// resident then hauls it first as soon as a storage has room, and takes no other job while it carries something.</para>
+/// resident then delivers it first as soon as a storage has room, and takes no other job while it carries something.</para>
 /// </remarks>
 /// <param name="Kind">The job type; <see cref="JobKind.None"/> without a job.</param>
 /// <param name="Phase">Where in the job body it is.</param>
-/// <param name="Building">The field (farm) or the building whose output it hauls; <see cref="EntityId.None"/> otherwise.</param>
+/// <param name="Building">The field of a farm job; <see cref="EntityId.None"/> otherwise.</param>
 /// <param name="TargetTile">The node tile of a gathering job or the tile of a planting job; -1 otherwise.</param>
 /// <param name="Storage">The storage it carries the load to; <see cref="EntityId.None"/> until one is reserved.</param>
 /// <param name="GoalTile">The tile it walks to or works next to (a node, a footprint tile of the building or storage); -1 without one.</param>
 /// <param name="WorkLeft">Work left in the current action or cycle, in thousandths of a tick at base speed.</param>
 /// <param name="CarryItem">The carried item; default when it carries nothing.</param>
-/// <param name="CarryCount">How many it carries, 0 to <see cref="EconomyBalanceDef.HaulCapacity"/>.</param>
+/// <param name="CarryCount">How many it carries, 0 to <see cref="EconomyBalanceDef.CarryCapacity"/>.</param>
 /// <param name="NextThinkTick">
 /// First tick at which an idle resident looks for a job again (at once after a job ends; after a look that found nothing
 /// <see cref="EconomyBalanceDef.ThinkIntervalTicks"/>, doubling with every further such look up to

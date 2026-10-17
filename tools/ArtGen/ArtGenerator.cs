@@ -17,7 +17,9 @@ namespace ArtGen;
 /// <param name="Variant">Colour variant of a tile (0 for objects); construction stage 0..3 of a building frame.</param>
 /// <param name="Frames">Animation frames; frames 1.. lie to the right of the cell, each W wide (1 for a still cell).</param>
 /// <param name="FrameMs">Milliseconds per animation frame (0 for a still cell).</param>
-public sealed record AtlasCell(string Id, string Atlas, string Kind, int X, int Y, int W, int H, int OriginX, int OriginY, int Height, int Variant, int Frames = 1, int FrameMs = 0);
+/// <param name="Anchors">Named pixels as offsets from the origin (a finished house's <c>chimney</c>); null when there are none.</param>
+public sealed record AtlasCell(string Id, string Atlas, string Kind, int X, int Y, int W, int H, int OriginX, int OriginY, int Height, int Variant, int Frames = 1, int FrameMs = 0,
+    IReadOnlyList<(string Name, int X, int Y)>? Anchors = null);
 
 /// <summary>Everything the generator produces; all of it is a pure function of the code.</summary>
 /// <param name="Tiles">Tile atlas image.</param>
@@ -214,7 +216,9 @@ public static class ArtGenerator
             Canvas frame = BuildingArt.Draw(b, level, stage);
             atlas.Blit(frame, 0, 0, frame.Width, frame.Height, x, y);
             Pt origin = BuildingArt.Origin(b);
-            cells.Add(new AtlasCell(BuildingArt.FrameId(b.Id, level, stage), "buildings", "building", x, y, frame.Width, frame.Height, origin.X, origin.Y, 0, stage));
+            IReadOnlyList<(string Name, int X, int Y)> anchors = BuildingArt.Anchors(b, level, stage);
+            cells.Add(new AtlasCell(BuildingArt.FrameId(b.Id, level, stage), "buildings", "building", x, y, frame.Width, frame.Height, origin.X, origin.Y, 0, stage, 1, 0,
+                anchors.Count == 0 ? null : anchors));
         }
 
         return atlas;
@@ -238,7 +242,15 @@ public static class ArtGenerator
         for (int i = 0; i < cells.Count; i++)
         {
             AtlasCell c = cells[i];
-            sb.Append(inv, $"    {{ \"id\": \"{c.Id}\", \"atlas\": \"{c.Atlas}\", \"kind\": \"{c.Kind}\", \"x\": {c.X}, \"y\": {c.Y}, \"w\": {c.W}, \"h\": {c.H}, \"originX\": {c.OriginX}, \"originY\": {c.OriginY}, \"height\": {c.Height}, \"variant\": {c.Variant}, \"frames\": {c.Frames}, \"frameMs\": {c.FrameMs} }}");
+            sb.Append(inv, $"    {{ \"id\": \"{c.Id}\", \"atlas\": \"{c.Atlas}\", \"kind\": \"{c.Kind}\", \"x\": {c.X}, \"y\": {c.Y}, \"w\": {c.W}, \"h\": {c.H}, \"originX\": {c.OriginX}, \"originY\": {c.OriginY}, \"height\": {c.Height}, \"variant\": {c.Variant}, \"frames\": {c.Frames}, \"frameMs\": {c.FrameMs}");
+            if (c.Anchors is { Count: > 0 } anchors)
+            {
+                sb.Append(", \"anchors\": { ");
+                sb.Append(string.Join(", ", anchors.Select(a => string.Create(inv, $"\"{a.Name}\": [{a.X}, {a.Y}]"))));
+                sb.Append(" }");
+            }
+
+            sb.Append(" }");
             sb.Append(i + 1 < cells.Count ? ",\n" : "\n");
         }
 
@@ -294,7 +306,12 @@ public static class ArtGenerator
                   "height": { "type": "integer", "minimum": 0, "maximum": 3 },
                   "variant": { "type": "integer", "minimum": 0, "description": "Colour variant of a tile; for kind building: construction stage 0..3 (marking, planks, scaffolding, finished)." },
                   "frames": { "type": "integer", "minimum": 1, "description": "Animation frames; frames 1.. lie to the right of the cell, each w wide (1 for a still cell)." },
-                  "frameMs": { "type": "integer", "minimum": 0, "description": "Milliseconds per animation frame (0 for a still cell)." }
+                  "frameMs": { "type": "integer", "minimum": 0, "description": "Milliseconds per animation frame (0 for a still cell)." },
+                  "anchors": {
+                    "type": "object",
+                    "description": "Optional named pixels as [x, y] offsets from the origin (y negative is up), e.g. chimney on a finished house frame.",
+                    "additionalProperties": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2 }
+                  }
                 }
               }
             }

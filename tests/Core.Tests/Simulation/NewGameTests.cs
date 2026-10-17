@@ -102,7 +102,7 @@ public sealed class NewGameTests
         Assert.Equal(
             [
                 Simulation.PositionStoreName, Simulation.RevealerStoreName, Simulation.HeroStoreName, Simulation.InventoryStoreName, Simulation.MoverStoreName,
-                Simulation.BuildingStoreName, Simulation.ResidentStoreName, Simulation.JobStoreName, Simulation.WorkOutputStoreName,
+                Simulation.BuildingStoreName, Simulation.ResidentStoreName, Simulation.JobStoreName,
                 Simulation.StorageFilterStoreName,
             ],
             sim.Entities.Stores.Select(s => s.Name));
@@ -118,7 +118,8 @@ public sealed class NewGameTests
     [Trait("Req", "FR-TIME-01")]
     public void NightHalvesTheHeroRadiusAndDawnRestoresIt()
     {
-        Simulation sim = NewGame();
+        // data/ has no night since MVP wave 3; the mechanism is kept and tested with the GDD's night.
+        Simulation sim = Simulation.CreateNewGame(SimTestData.WithNight, new NewGameOptions(0xF06, Size, Difficulty.Normal));
         GameWorld world = sim.World!;
         StartPoint start = world.Map.Start;
         long nightfall = sim.Calendar.FirstTickOf(0, sim.Calendar.NightStartHour);
@@ -139,6 +140,25 @@ public sealed class NewGameTests
         sim.Step(sim.Calendar.TicksPerDay - (int)nightfall);
         Assert.False(sim.Now.IsNight);
         Assert.Equal(day, world.Fog.CountStates().Visible);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WORLD-06")]
+    [Trait("Req", "FR-TIME-01")]
+    public void TheRealDataHasNoNightSoTheHeroRadiusStaysTheDayRadius()
+    {
+        Simulation sim = NewGame();
+        GameWorld world = sim.World!;
+        StartPoint start = world.Map.Start;
+        Assert.Equal(0, SimTestData.Real.Time.NightPermille);
+        Assert.Equal(Calendar.HoursPerDay, sim.Calendar.NightStartHour);
+        int day = DiscTiles(world, start.X, start.Y, SimTestData.Real.Fog.HeroDay);
+        for (int hour = 0; hour < Calendar.HoursPerDay; hour++)
+        {
+            sim.Step(sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
+            Assert.False(sim.Now.IsNight);
+            Assert.Equal(day, world.Fog.CountStates().Visible);
+        }
     }
 
     [Fact]

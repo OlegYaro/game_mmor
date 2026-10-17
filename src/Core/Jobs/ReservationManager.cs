@@ -16,8 +16,7 @@ public enum ReservationLayer : byte
     /// <summary>A work slot of a building (a field): as many holders as the level's slots.</summary>
     WorkSlot = 1,
 
-    /// <summary>Items waiting in a building's output (the thing): an amount, at most what the output holds.</summary>
-    Output = 2,
+    // 2 was Output (items waiting in a field's output, hauled by carriers); retired with save format v5, never reused.
 
     /// <summary>Room in a storage for a load on its way: an amount of one item.</summary>
     Storage = 3,
@@ -71,8 +70,8 @@ public readonly record struct ReservationTarget(ReservationLayer Layer, int Inde
 /// <summary>One reservation: <paramref name="Holder"/> holds <paramref name="Amount"/> of <paramref name="Target"/>.</summary>
 /// <param name="Target">What is reserved.</param>
 /// <param name="Holder">The resident holding it.</param>
-/// <param name="Item">The item of an <see cref="ReservationLayer.Output"/> or <see cref="ReservationLayer.Storage"/> reservation; default otherwise.</param>
-/// <param name="Amount">Items (output, storage room) or 1 (a tile, a work slot).</param>
+/// <param name="Item">The item of a <see cref="ReservationLayer.Storage"/> reservation; default otherwise.</param>
+/// <param name="Amount">Items (storage room) or 1 (a tile, a work slot).</param>
 public readonly record struct Reservation(ReservationTarget Target, EntityId Holder, DefId Item, int Amount);
 
 /// <summary>A target a resident failed to reach: it does not take it again before <paramref name="UntilTick"/>.</summary>
@@ -83,7 +82,7 @@ public readonly record struct JobBan(EntityId Holder, ReservationTarget Target, 
 
 /// <summary>A target to reserve, with the most that may be reserved of it in total (this request included).</summary>
 /// <param name="Target">What to reserve.</param>
-/// <param name="Item">The item (output, storage room); default otherwise.</param>
+/// <param name="Item">The item (storage room); default otherwise.</param>
 /// <param name="Amount">How much.</param>
 /// <param name="Limit">Upper bound of the sum of all reservations of the target after this one.</param>
 public readonly record struct ReservationRequest(ReservationTarget Target, DefId Item, int Amount, int Limit);
@@ -108,7 +107,10 @@ public sealed class ReservationManager : IStateHashable
     private readonly List<Reservation> _reservations = [];
     private readonly List<JobBan> _bans = [];
 
-    /// <summary>Stable save names of <see cref="ReservationLayer"/>, indexed by value. Append only.</summary>
+    /// <summary>
+    /// Stable save names of <see cref="ReservationLayer"/>, indexed by value. Append only. Index 2 (<c>output</c>) is the
+    /// retired layer of format v4: the v5 migration drops its entries, and a save that still names it fails to load.
+    /// </summary>
     public static IReadOnlyList<string> LayerNames { get; } = ["tile", "work_slot", "output", "storage"];
 
     /// <summary>All reservations, by target then holder.</summary>

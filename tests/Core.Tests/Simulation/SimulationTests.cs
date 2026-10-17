@@ -264,7 +264,7 @@ public sealed class SimulationTests
     [Trait("Req", "NFR-08")]
     public void ClockLogsNightfallDawnAndNewDays()
     {
-        var sim = new Simulation(Seed, SimTestData.Real);
+        var sim = new Simulation(Seed, SimTestData.WithNight); // data/ has no night since MVP wave 3
         int ticksPerDay = sim.Calendar.TicksPerDay;
         long nightfall = sim.Calendar.FirstTickOf(0, sim.Calendar.NightStartHour);
 
@@ -273,6 +273,11 @@ public sealed class SimulationTests
         Assert.Equal(
             [$"[{nightfall}] Info calendar: Night falls", $"[{ticksPerDay}] Info calendar: Day 1 begins", $"[{ticksPerDay}] Info calendar: Dawn breaks"],
             sim.Log.GetEvents().Select(e => e.ToString()));
+
+        // Without night (the real data) only the days are logged.
+        var day = new Simulation(Seed, SimTestData.Real);
+        day.Step(ticksPerDay);
+        Assert.Equal([$"[{ticksPerDay}] Info calendar: Day 1 begins"], day.Log.GetEvents().Select(e => e.ToString()));
     }
 
     [Fact]
@@ -283,7 +288,7 @@ public sealed class SimulationTests
 
         sim.Step(sim.Calendar.TicksPerDay * sim.Calendar.DaysPerYear);
 
-        Assert.Equal(["Year 1 begins", "Season 0 begins", "Day 60 begins", "Dawn breaks"],
+        Assert.Equal(["Year 1 begins", "Season 0 begins", "Day 60 begins"], // no night in data/ since MVP wave 3: no dawn
             sim.Log.GetEvents().Where(e => e.Tick == sim.Tick).Select(e => e.Render()));
         Assert.Equal(SimTestData.Real.Time.SeasonsPerYear,
             sim.Log.GetEvents().Count(e => e.Template.StartsWith("Season", StringComparison.Ordinal)));

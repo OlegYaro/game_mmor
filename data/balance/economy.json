@@ -21,7 +21,7 @@
       "arrivalFamePointsDivisor": 5,
       "arrivalEraPoints": [ 0, 10, 20, 30 ],
       "arrivalChanceCapPermille": 800,
-      "haulCapacity": 20,
+      "carryCapacity": 20,
       "residentGatherYieldPermille": 250,
       "jobRetryCooldownTicks": 600,
       "thinkIntervalTicks": 10,
@@ -29,7 +29,7 @@
       "skillSpeedPermillePerPoint": 25,
       "initialSkillMax": 6,
       "jobSearchMarginTiles": 8,
-      "autoAssignPattern": [ "lumberjack", "farmer", "stonemason", "carrier" ]
+      "autoAssignPattern": [ "lumberjack", "farmer", "stonemason" ]
     }
   ]
 }

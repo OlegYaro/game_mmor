@@ -87,7 +87,7 @@ internal static class JobRules
             return;
         }
 
-        if (!JobKinds.TryParse(jobType, out JobKind kind) || priority < 0 || priority > WorkPriorities.Max)
+        if (!JobKinds.TryParseWorkType(jobType, out JobKind kind) || priority < 0 || priority > WorkPriorities.Max)
         {
             Log(sim, LogLevel.Warning, $"{SetWorkPriorityCommand.KindName} ignored: '{jobType}' {priority} is not a job type with a priority 0..{WorkPriorities.Max}");
             return;
@@ -156,7 +156,7 @@ internal static class JobRules
         return lost;
     }
 
-    /// <summary>Loads the saved jobs and reservations after the residents and the work outputs, validating them.</summary>
+    /// <summary>Loads the saved jobs and reservations after the residents and the buildings, validating them.</summary>
     /// <exception cref="ArgumentException">A job, a reservation or a ban is inconsistent.</exception>
     public static void Restore(Simulation sim, WorldState state)
     {
@@ -228,7 +228,7 @@ internal static class JobRules
             case JobPhase.ToTarget when !walking:
                 if (IsNear(sim, world, entity, job.GoalTile))
                 {
-                    Arrive(sim, world, entity, ref job);
+                    Arrive(sim, world, ref job);
                 }
                 else
                 {
@@ -253,34 +253,13 @@ internal static class JobRules
         }
     }
 
-    // Next to the target: gathering and farming start to work, a carrier takes the output and heads for the storage.
-    private static void Arrive(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
+    // Next to the target: gathering, farming and planting start to work.
+    private static void Arrive(Simulation sim, GameWorld world, ref ResidentJob job)
     {
         switch (job.Kind)
         {
             case JobKind.Farm:
                 job = job with { Phase = JobPhase.Working, WorkLeft = WorkOf(sim, world, job.Building).CycleTicks * JobBoard.BaseSpeedPermille };
-                return;
-            case JobKind.Haul:
-                WorkDef work = WorkOf(sim, world, job.Building);
-                int reserved = HeldAmount(world, entity, ReservationTarget.OfBuilding(ReservationLayer.Output, job.Building));
-                ref WorkOutput output = ref world.WorkOutputs.Get(job.Building);
-                int take = Math.Min(reserved, output.Count);
-                output = new WorkOutput(output.Count - take);
-                job = job with { CarryItem = ItemId(sim.Content, work.Item), CarryCount = take };
-                if (take == 0)
-                {
-                    End(sim, world, entity, ref job, "the output was empty");
-                }
-                else if (!TryPlanTo(sim, world, entity, job.Storage, out int goal))
-                {
-                    Fail(sim, world, entity, ref job, ReservationTarget.OfBuilding(ReservationLayer.Storage, job.Storage));
-                }
-                else
-                {
-                    job = job with { Phase = JobPhase.ToStorage, GoalTile = goal };
-                }
-
                 return;
             case JobKind.Plant:
                 job = job with { Phase = JobPhase.Working, WorkLeft = sim.Content.Regrowth.PlantActionTicks * JobBoard.BaseSpeedPermille };
@@ -311,19 +290,12 @@ internal static class JobRules
 
         if (job.Kind == JobKind.Farm)
         {
-            WorkDef work = WorkOf(sim, world, job.Building);
-            DefId harvest = ItemId(sim.Content, work.Item);
-            int stackSize = sim.Content.Get<ItemDef>(harvest).StackSize;
-            ref WorkOutput output = ref world.WorkOutputs.Get(job.Building);
-            int harvested = Math.Min(work.Yield, stackSize - output.Count);
-            output = new WorkOutput(output.Count + harvested);
-            world.Ledger.Add(Economy.LedgerFlow.Harvested, harvest, harvested);
-            End(sim, world, entity, ref job, "the cycle is done");
+            Harvest(sim, world, entity, ref job);
             return;
         }
 
         GatherDef def = GatherDefOf(sim, job.Kind);
-        int capacity = sim.Content.Economy.HaulCapacity;
+        int capacity = sim.Content.Economy.CarryCapacity;
         PassabilityGrid grid = world.Pathfinder.Grid;
         int x = grid.XOf(job.TargetTile);
         int y = grid.YOf(job.TargetTile);
@@ -340,7 +312,33 @@ internal static class JobRules
         }
     }
 
-    // At the storage: what fits goes in; a rest stays with the resident and is hauled again.
+    // A field cycle is done: the farmer takes the yield into its own load and works the next cycle while one more yield
+    // fits; then it leaves the field (the slot is released, another farmer may take it) and delivers the load as a
+    // Deliver job. When no storage takes the load the job ends and the load stays with the farmer (the residents window
+    // shows why, JobBoard.LoadRefusal).
+    private static void Harvest(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
+    {
+        WorkDef work = WorkOf(sim, world, job.Building);
+        DefId harvest = ItemId(sim.Content, work.Item);
+        int capacity = sim.Content.Economy.CarryCapacity;
+        int harvested = Math.Min(work.Yield, capacity - job.CarryCount);
+        job = job with { CarryItem = harvest, CarryCount = job.CarryCount + harvested, WorkLeft = 0 };
+        world.Ledger.Add(Economy.LedgerFlow.Harvested, harvest, harvested);
+        if (job.CarryCount + work.Yield <= capacity)
+        {
+            job = job with { WorkLeft = work.CycleTicks * JobBoard.BaseSpeedPermille };
+            return;
+        }
+
+        world.Reservations.ReleaseAll(entity);
+        job = job with { Kind = JobKind.Deliver, Phase = JobPhase.None, Building = EntityId.None, TargetTile = -1, GoalTile = -1 };
+        if (!TryHeadToStorage(sim, world, entity, ref job))
+        {
+            End(sim, world, entity, ref job, "no storage has room for the harvest");
+        }
+    }
+
+    // At the storage: what fits goes in; a rest stays with the resident and is delivered again.
     private static void HandIn(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
     {
         int added = Storages.Deposit(sim, job.Storage, job.CarryItem, job.CarryCount);
@@ -358,7 +356,7 @@ internal static class JobRules
             started = TryHeadToStorage(sim, world, entity, ref job);
             if (started)
             {
-                job = job with { Kind = JobKind.Haul };
+                job = job with { Kind = JobKind.Deliver };
             }
             else
             {
@@ -420,7 +418,6 @@ internal static class JobRules
                 bool started = kind switch
                 {
                     JobKind.Farm => TryStartFarm(sim, world, entity, resident, at, ref job),
-                    JobKind.Haul => TryStartHaul(sim, world, entity, resident, at, ref job),
                     JobKind.Chop or JobKind.Quarry or JobKind.Forage => TryStartGather(sim, world, entity, kind, at, ref job, ref checkedTiles),
                     JobKind.Plant => TryStartPlant(sim, world, entity, at, ref job, ref checkedTiles),
                     _ => false,
@@ -506,7 +503,7 @@ internal static class JobRules
         int bestGoal = -1;
         long bestWeight = long.MaxValue;
         int slots = 0;
-        ReadOnlySpan<EntityId> owners = world.WorkOutputs.Entities;
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         for (int i = 0; i < owners.Length; i++)
         {
             if (!TryGetWorkplace(sim, world, owners[i], JobKind.Farm, out Building building, out WorkDef? work))
@@ -514,11 +511,11 @@ internal static class JobRules
                 continue;
             }
 
+            // A farmer carries its harvest itself: it may come with a load of the field's item while one more yield fits.
             ReservationTarget target = ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, owners[i]);
-            int holders = world.Reservations.HolderCount(target);
-            int stackSize = sim.Content.Get<ItemDef>(ItemId(sim.Content, work.Item)).StackSize;
-            if (holders >= work.Slots || world.WorkOutputs.Values[i].Count + ((long)work.Yield * (holders + 1)) > stackSize
-                || world.Reservations.IsBanned(entity, target, sim.Tick))
+            bool loadFits = !job.IsCarrying
+                || (job.CarryItem == ItemId(sim.Content, work.Item) && job.CarryCount + work.Yield <= sim.Content.Economy.CarryCapacity);
+            if (!loadFits || world.Reservations.HolderCount(target) >= work.Slots || world.Reservations.IsBanned(entity, target, sim.Tick))
             {
                 continue;
             }
@@ -531,7 +528,9 @@ internal static class JobRules
             }
         }
 
-        if (best == EntityId.None)
+        // Like gathering: nothing is harvested that no storage could take (the load would only block the farmer).
+        if (best == EntityId.None
+            || Storages.FindNearest(sim, at.X, at.Y, ItemId(sim.Content, WorkOf(sim, world, best).Item), entity, out _) == EntityId.None)
         {
             return false;
         }
@@ -543,64 +542,6 @@ internal static class JobRules
         }
 
         job = job with { Kind = JobKind.Farm, Phase = JobPhase.ToTarget, Building = best, TargetTile = -1, Storage = EntityId.None, GoalTile = bestGoal, WorkLeft = 0 };
-        return true;
-    }
-
-    private static bool TryStartHaul(Simulation sim, GameWorld world, EntityId entity, Resident resident, Spot at, ref ResidentJob job)
-    {
-        EntityId best = EntityId.None;
-        int bestGoal = -1;
-        long bestWeight = long.MaxValue;
-        int available = 0;
-        int stock = 0;
-        DefId item = default;
-        ReadOnlySpan<EntityId> owners = world.WorkOutputs.Entities;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            Building building = world.Buildings.Get(owners[i]);
-            WorkDef? work = Construction.LevelOf(sim.Content, building).Work;
-            ReservationTarget target = ReservationTarget.OfBuilding(ReservationLayer.Output, owners[i]);
-            int count = world.WorkOutputs.Values[i].Count;
-            int free = count - world.Reservations.AmountReserved(target);
-            if (work is null || building.State != BuildingState.Active || free <= 0 || world.Reservations.IsBanned(entity, target, sim.Tick))
-            {
-                continue;
-            }
-
-            int goal = JobSearch.ApproachTile(sim.Content, world, building, at.X, at.Y, at.Component);
-            long weight = goal < 0 ? long.MaxValue : JobBoard.Weight(sim, resident, JobKind.Haul, at.DistanceTo(world, goal), 0);
-            if (weight < bestWeight)
-            {
-                (best, bestGoal, bestWeight, available, stock, item) = (owners[i], goal, weight, free, count, ItemId(sim.Content, work.Item));
-            }
-        }
-
-        if (best == EntityId.None)
-        {
-            return false;
-        }
-
-        PassabilityGrid grid = world.Pathfinder.Grid;
-        EntityId storage = Storages.FindNearest(sim, grid.XOf(bestGoal), grid.YOf(bestGoal), item, entity, out int room);
-        if (storage == EntityId.None)
-        {
-            return false;
-        }
-
-        int amount = Math.Min(Math.Min(available, sim.Content.Economy.HaulCapacity), room);
-        ReservationTarget source = ReservationTarget.OfBuilding(ReservationLayer.Output, best);
-        ReservationTarget into = ReservationTarget.OfBuilding(ReservationLayer.Storage, storage);
-        ReservationRequest[] requests =
-        [
-            new ReservationRequest(source, item, amount, stock),
-            new ReservationRequest(into, item, amount, world.Reservations.AmountReserved(into) + room),
-        ];
-        if (!TryPlanAndReserve(sim, world, entity, bestGoal, source, requests))
-        {
-            return false;
-        }
-
-        job = job with { Kind = JobKind.Haul, Phase = JobPhase.ToTarget, Building = best, TargetTile = -1, Storage = storage, GoalTile = bestGoal, WorkLeft = 0 };
         return true;
     }
 
@@ -812,25 +753,15 @@ internal static class JobRules
             return world.Tiles.CanPlant(grid.XOf(job.TargetTile), grid.YOf(job.TargetTile));
         }
 
-        if (job.Kind == JobKind.Farm)
-        {
-            return TryGetWorkplace(sim, world, job.Building, JobKind.Farm, out _, out _);
-        }
-
-        // A haul on its way to the source also needs the storage it reserved room in (review R1 of M3a): a storage that
-        // is gone or no longer takes the item ends the job here, in the tick it changed, so a saved haul always has its
-        // storage (IsValid) and the carrier looks for the haul again with another storage.
-        return world.Buildings.TryGet(job.Building, out Building source) && source.State == BuildingState.Active && world.WorkOutputs.Has(job.Building)
-            && Construction.LevelOf(sim.Content, source).Work is { } work && Storages.Accepts(sim, job.Storage, ItemId(sim.Content, work.Item));
+        return job.Kind == JobKind.Farm && TryGetWorkplace(sim, world, job.Building, JobKind.Farm, out _, out _);
     }
 
-    // An active building of the player's settlement where residents do `kind`, with its output store.
+    // An active building of the player's settlement where residents do `kind`.
     private static bool TryGetWorkplace(Simulation sim, GameWorld world, EntityId entity, JobKind kind, out Building building,
         [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out WorkDef? work)
     {
         work = null;
-        if (!world.Buildings.TryGet(entity, out building) || building.State != BuildingState.Active || building.Settlement != Building.PlayerSettlement
-            || !world.WorkOutputs.Has(entity))
+        if (!world.Buildings.TryGet(entity, out building) || building.State != BuildingState.Active || building.Settlement != Building.PlayerSettlement)
         {
             return false;
         }
@@ -849,7 +780,6 @@ internal static class JobRules
     private static ReservationTarget TargetOf(ResidentJob job) => job.Kind switch
     {
         JobKind.Farm => ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, job.Building),
-        JobKind.Haul => ReservationTarget.OfBuilding(ReservationLayer.Output, job.Building),
         _ => ReservationTarget.OfTile(job.TargetTile),
     };
 
@@ -864,10 +794,6 @@ internal static class JobRules
         {
             yield return ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, job.Building);
         }
-        else if (job.Kind == JobKind.Haul && job.Building != EntityId.None)
-        {
-            yield return ReservationTarget.OfBuilding(ReservationLayer.Output, job.Building);
-        }
 
         if (job.Storage != EntityId.None)
         {
@@ -878,7 +804,7 @@ internal static class JobRules
     // True when `reservation` is one of the targets `job` holds, with a fitting item and amount.
     private static bool Requires(Simulation sim, ResidentJob job, Reservation reservation)
     {
-        bool counted = reservation.Target.Layer is ReservationLayer.Output or ReservationLayer.Storage;
+        bool counted = reservation.Target.Layer == ReservationLayer.Storage;
         bool itemOk = counted
             ? reservation.Item.Value >= 1 && reservation.Item.Value <= sim.Content.Count && sim.Content.Get(reservation.Item) is ItemDef
             : reservation.Item == default && reservation.Amount == 1;
@@ -890,12 +816,11 @@ internal static class JobRules
         int tiles = world.Size * world.Size;
         bool carryOk = job.CarryCount == 0
             ? job.CarryItem == default
-            : job.CarryCount > 0 && job.CarryCount <= sim.Content.Economy.HaulCapacity && job.CarryItem.Value >= 1
+            : job.CarryCount > 0 && job.CarryCount <= sim.Content.Economy.CarryCapacity && job.CarryItem.Value >= 1
                 && job.CarryItem.Value <= sim.Content.Count && sim.Content.Get(job.CarryItem) is ItemDef;
         // Live play ends a job whose storage is gone in the tick it went (IsTargetValid), so a saved job heading for a
-        // storage, or a haul on its way to the source with room reserved, always names a storage building.
+        // storage always names a storage building.
         bool storageOk = job.Phase == JobPhase.ToStorage ? job.CarryCount > 0 && IsStorageBuilding(sim, world, job.Storage)
-            : job.Kind == JobKind.Haul && job.Phase == JobPhase.ToTarget ? IsStorageBuilding(sim, world, job.Storage)
             : job.Storage == EntityId.None;
         bool workOk = job.Phase == JobPhase.Working ? job.WorkLeft > 0 : job.WorkLeft == 0;
         bool goalOk = job.Kind == JobKind.None ? job.GoalTile == -1 : job.GoalTile >= 0 && job.GoalTile < tiles;
@@ -906,10 +831,10 @@ internal static class JobRules
                 && job.TargetTile >= 0 && job.TargetTile < tiles,
             JobKind.Plant => job.Phase is JobPhase.ToTarget or JobPhase.Working && job.Building == EntityId.None && job.CarryCount == 0
                 && job.TargetTile >= 0 && job.TargetTile < tiles,
-            JobKind.Farm => job.Phase is JobPhase.ToTarget or JobPhase.Working && job.TargetTile == -1 && job.CarryCount == 0
-                && TryGetWorkplace(sim, world, job.Building, JobKind.Farm, out _, out _),
-            JobKind.Haul => job.TargetTile == -1 && (job.Phase == JobPhase.ToStorage
-                || (job.Phase == JobPhase.ToTarget && job.CarryCount == 0 && world.WorkOutputs.Has(job.Building))),
+            JobKind.Farm => job.Phase is JobPhase.ToTarget or JobPhase.Working && job.TargetTile == -1
+                && TryGetWorkplace(sim, world, job.Building, JobKind.Farm, out _, out WorkDef? work)
+                && (job.CarryCount == 0 || job.CarryItem == ItemId(sim.Content, work.Item)),
+            JobKind.Deliver => job.Phase == JobPhase.ToStorage && job.Building == EntityId.None && job.TargetTile == -1,
             _ => false,
         };
         bool leavingOk = resident.State != ResidentState.Leaving || (job.Kind == JobKind.None && job.CarryCount == 0);
@@ -920,19 +845,6 @@ internal static class JobRules
 
     private static bool IsStorageBuilding(Simulation sim, GameWorld world, EntityId entity) =>
         world.Buildings.TryGet(entity, out Building building) && Construction.IsStorage(Construction.DefOf(sim.Content, building));
-
-    private static int HeldAmount(GameWorld world, EntityId holder, ReservationTarget target)
-    {
-        foreach (Reservation reservation in world.Reservations.HeldBy(holder))
-        {
-            if (reservation.Target == target)
-            {
-                return reservation.Amount;
-            }
-        }
-
-        return 0;
-    }
 
     private static string DescribeTarget(ResidentJob job) => job.Phase == JobPhase.ToStorage
         ? $"load to storage {job.Storage}"

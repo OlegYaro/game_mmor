@@ -106,9 +106,10 @@ public partial class ResidentsWindow : ToggleWindow
         header.AddChild(Cell("ui.residents.col.profession", ProfessionWidth));
         header.AddChild(Cell("ui.residents.col.state", StateWidth));
         header.AddChild(Cell("ui.residents.col.home", HomeWidth));
-        for (int kind = 1; kind <= JobKinds.Count; kind++)
+        // One column per board job type; delivering the own load is not a priority.
+        foreach (JobKind kind in JobKinds.WorkTypes)
         {
-            Label job = Cell("ui.residents.job." + JobKinds.Names[kind], PriorityWidth);
+            Label job = Cell("ui.residents.job." + JobKinds.NameOf(kind), PriorityWidth);
             job.TooltipText = "ui.residents.priority.tooltip";
             job.MouseFilter = MouseFilterEnum.Stop;
             header.AddChild(job);
@@ -277,20 +278,20 @@ public partial class ResidentsWindow : ToggleWindow
             Root.AddChild(Profession);
             Root.AddChild(_state);
             Root.AddChild(_home);
-            Priorities = new Button[JobKinds.Count];
+            Priorities = new Button[JobKinds.WorkTypes.Count];
             for (int i = 0; i < Priorities.Length; i++)
             {
-                JobKind kind = (JobKind)(i + 1);
+                int slot = i;
                 var button = new Button { CustomMinimumSize = new Vector2(PriorityWidth, 0), FocusMode = Control.FocusModeEnum.None };
-                button.Pressed += () => OnPriorityPressed(kind);
+                button.Pressed += () => OnPriorityPressed(slot);
                 Priorities[i] = button;
                 Root.AddChild(button);
             }
 
-            Shown = new int[JobKinds.Count];
+            Shown = new int[Priorities.Length];
             Array.Fill(Shown, Unset);
-            _pending = new int[JobKinds.Count];
-            _pendingUntil = new ulong[JobKinds.Count];
+            _pending = new int[Priorities.Length];
+            _pendingUntil = new ulong[Priorities.Length];
             Array.Fill(_pending, Unset);
         }
 
@@ -303,7 +304,7 @@ public partial class ResidentsWindow : ToggleWindow
         /// <summary>The profession drop-down.</summary>
         public MenuButton Profession { get; }
 
-        /// <summary>The priority buttons in <see cref="JobKinds.Names"/> order (without "none").</summary>
+        /// <summary>The priority buttons in <see cref="JobKinds.WorkTypes"/> order.</summary>
         public Button[] Priorities { get; }
 
         /// <summary>The state text.</summary>
@@ -372,7 +373,7 @@ public partial class ResidentsWindow : ToggleWindow
 
             for (int i = 0; i < Priorities.Length; i++)
             {
-                int priority = resident.Priorities.Get((JobKind)(i + 1));
+                int priority = resident.Priorities.Get(JobKinds.WorkTypes[i]);
                 if (_pending[i] != Unset)
                 {
                     // Drop the sent value once Core shows it, or when Core did not take it in time.
@@ -481,7 +482,7 @@ public partial class ResidentsWindow : ToggleWindow
             }
         }
 
-        private void OnPriorityPressed(JobKind kind)
+        private void OnPriorityPressed(int slot)
         {
             if (_window.Host is not { } host)
             {
@@ -489,9 +490,8 @@ public partial class ResidentsWindow : ToggleWindow
             }
 
             // Step from the displayed value, so two quick clicks give 0 to 1 to 2 even before Core has ticked.
-            int slot = (int)kind - 1;
             int next = (Math.Max(Shown[slot], 0) + 1) % (WorkPriorities.Max + 1);
-            host.Send(new SetWorkPriorityCommand(Entity, JobKinds.Names[(int)kind], next));
+            host.Send(new SetWorkPriorityCommand(Entity, JobKinds.NameOf(JobKinds.WorkTypes[slot]), next));
             _pending[slot] = next;
             _pendingUntil[slot] = Time.GetTicksMsec() + PendingMsec;
             Shown[slot] = next;

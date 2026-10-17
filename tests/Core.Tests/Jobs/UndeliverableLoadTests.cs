@@ -46,7 +46,7 @@ public sealed class UndeliverableLoadTests
         StepUntil(sim, () => JobOf(sim, lumberjack).Kind == JobKind.None && JobOf(sim, lumberjack).IsCarrying);
         Assert.Equal(StorageRefusal.Filtered, JobBoard.LoadRefusal(sim, lumberjack));
         EconomyEvent first = Assert.Single(Warnings(sim));
-        Assert.Equal((EconomyEventKind.ItemRefused, "wood", sim.Content.Economy.HaulCapacity, 0), (first.Kind, first.Item, first.Amount, first.Lost));
+        Assert.Equal((EconomyEventKind.ItemRefused, "wood", sim.Content.Economy.CarryCapacity, 0), (first.Kind, first.Item, first.Amount, first.Lost));
         Assert.Contains(sim.Log.GetEvents(), e => e.Tick == first.Tick && e.Level == LogLevel.Warning && e.Category == EconomyRules.LogCategory);
 
         var console = new ConsoleType(new DevConsoleContext(new SimulationHolder(sim), new TickScheduler(10), new SimLog(), SimTestData.Real, Path.GetTempPath()));
@@ -72,7 +72,7 @@ public sealed class UndeliverableLoadTests
     public void FullStoragesAndNoStorageAreToldApartAndOnlyTheFirstWarns()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
-        EntityId resident = SpawnIdle(sim, "carrier");
+        EntityId resident = SpawnIdle(sim, "builder");
         DefId wood = Item(sim, "wood");
         Fill(sim, storage, "stone", 50 * 19);
         Fill(sim, storage, "berries", 100);
@@ -88,7 +88,7 @@ public sealed class UndeliverableLoadTests
 
         // Without any storage the status says so, but nobody is warned (the hero gathers before the first storage).
         (Simulation empty, _) = NewSettlement(storage: false);
-        EntityId other = SpawnIdle(empty, "carrier");
+        EntityId other = SpawnIdle(empty, "builder");
         Assert.Equal(StorageRefusal.NoStorage, Storages.RefusalOf(empty, wood));
         ref ResidentJob load = ref empty.World!.Jobs.Get(other);
         load = load with { CarryItem = wood, CarryCount = 3, NextThinkTick = empty.Tick + 1 };

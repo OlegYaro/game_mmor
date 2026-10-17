@@ -14,7 +14,7 @@ namespace Game.World;
 /// Creates a new game (seed 1), reveals the whole map, then scrolls corner to corner at every zoom step and sweeps the
 /// whole map at the widest zoom with vsync off, and prints
 /// <c>BENCH avg_fps=.. min_fps=.. p1_low=..</c>. Exit code 0 when the average is at least <see cref="TargetFps"/>.
-/// With <c>--bench-shots=DIR</c> it first saves review screenshots (fog by day and night, revealed map at every zoom,
+/// With <c>--bench-shots=DIR</c> it first saves review screenshots (fog around the start, revealed map at every zoom,
 /// hills, water) into DIR. With <c>--bench-shots-only</c> it stops after the screenshots.
 /// </summary>
 public partial class RenderBench : Node2D
@@ -331,22 +331,7 @@ public partial class RenderBench : Node2D
         // Fog at day: visible circle around the start, everything else unknown.
         await Shot(dir, "fog_day_z1", start.X, start.Y, 2);
 
-        // Night: smaller circle, the day circle stays explored (dimmed), bluish tint.
-        while (!_sim.Now.IsNight)
-        {
-            _sim.Step();
-        }
-
-        _sim.Step(_sim.Calendar.TicksPerDay / 24);
-        await Shot(dir, "fog_night_z1", start.X, start.Y, 2);
-        await Shot(dir, "fog_night_z2", start.X, start.Y, 3);
-
-        // Back to the day, whole map explored.
-        while (_sim.Now.IsNight || _sim.Now.Hour < 6)
-        {
-            _sim.Step();
-        }
-
+        // Whole map explored.
         _sim.Enqueue(new RevealAllCommand());
         _sim.Step();
         for (int z = WorldCamera.ZoomLevels.Length - 1; z >= 0; z--)

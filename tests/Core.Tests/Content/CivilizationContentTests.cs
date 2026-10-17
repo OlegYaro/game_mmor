@@ -352,14 +352,14 @@ public sealed class CivilizationContentTests
         IReadOnlyList<ProfessionDef> professions = RealCatalog().Professions;
 
         Assert.Equal(
-            ["armorer", "blacksmith", "builder", "carrier", "farmer", "guard", "healer", "hunter", "lumberjack", "miner", "stonemason"],
+            ["armorer", "blacksmith", "builder", "farmer", "guard", "healer", "hunter", "lumberjack", "miner", "stonemason"],
             professions.Select(p => p.Id));
         Assert.Equal(["armorer", "blacksmith", "healer"], professions.Where(p => p.Kind == "specialist").Select(p => p.Id));
-        Assert.Equal(8, professions.Count(p => p.Kind == "ordinary"));
+        Assert.Equal(7, professions.Count(p => p.Kind == "ordinary"));
         Assert.Equal("smithing", professions.Single(p => p.Id == "blacksmith").Skill);
         Assert.Equal("medicine", professions.Single(p => p.Id == "healer").Skill);
-        Assert.Contains(LoadWith("professions/professions.json", items => Item(items, "guard")["skill"] = "magic").Errors, e => e.JsonPath == "$.items[7].skill");
-        Assert.Contains(LoadWith("professions/professions.json", items => Item(items, "guard")["kind"] = "boss").Errors, e => e.JsonPath == "$.items[7].kind");
+        Assert.Contains(LoadWith("professions/professions.json", items => Item(items, "guard")["skill"] = "magic").Errors, e => e.JsonPath == "$.items[6].skill");
+        Assert.Contains(LoadWith("professions/professions.json", items => Item(items, "guard")["kind"] = "boss").Errors, e => e.JsonPath == "$.items[6].kind");
     }
 
     [Fact]

@@ -15,14 +15,14 @@ namespace Core.Tests.Save;
 /// orders (storage filters, work priorities, professions, placing, upgrading, moving, cancelling and demolishing
 /// buildings, newcomers, items, hero gathering) while a copy of it is saved and loaded every few ticks. Every save must
 /// load, and the copy must stay in step with the uninterrupted game. It finds states that live play reaches but the
-/// load rejects (before the fix: a haul whose storage was demolished on the way). Category <c>Simulation</c>: the two
+/// load rejects (before the fix of M3a: a haul whose storage was demolished on the way). Category <c>Simulation</c>: the two
 /// runs take about 17 s, too long for the coverage run.
 /// </summary>
 [Collection(Collection)]
 public sealed class SaveUnderOrdersTests(ITestOutputHelper output)
 {
-    private static readonly string[] _jobTypes = ["haul", "chop", "plant", "quarry", "forage", "farm"];
-    private static readonly string[] _professions = ["carrier", "builder", "lumberjack", "stonemason", "miner", "farmer", "hunter", "guard"];
+    private static readonly string[] _jobTypes = ["chop", "plant", "quarry", "forage", "farm"];
+    private static readonly string[] _professions = ["builder", "lumberjack", "stonemason", "miner", "farmer", "hunter", "guard"];
 
     [Theory]
     [Trait("Category", "Simulation")]
@@ -43,7 +43,7 @@ public sealed class SaveUnderOrdersTests(ITestOutputHelper output)
         Build(sim, "house");
         Build(sim, "field");
         Fill(sim, storage, "berries", 60);
-        foreach (string profession in new[] { "carrier", "lumberjack", "stonemason", "farmer", "lumberjack", "farmer", "carrier", "builder" })
+        foreach (string profession in new[] { "farmer", "lumberjack", "stonemason", "farmer", "lumberjack", "farmer", "builder", "builder" })
         {
             Spawn(sim, profession);
         }

@@ -121,14 +121,14 @@ public sealed record ProfessionDef(
     [property: Description("ordinary or specialist. The specialist list (blacksmith, healer, armorer) is proposal A7, not yet confirmed by the owner.")]
     string Kind,
     [property: RegularExpression(SkillNames.Pattern)] string Skill,
-    [property: Description("Job types this profession takes: haul, chop, plant, quarry, forage or farm. No repeats; may be empty.")]
+    [property: Description("Job types this profession takes: chop, plant, quarry, forage or farm. No repeats; may be empty.")]
     IReadOnlyList<string> JobTypes) : IContentDef;
 
 /// <summary>Job types of the resident job board (M3a); the pattern is also emitted into the JSON schemas.</summary>
 public static class JobTypes
 {
-    /// <summary>Pattern of a job type.</summary>
-    public const string Pattern = "^(haul|chop|plant|quarry|forage|farm)$";
+    /// <summary>Pattern of a job type: the board's work types (<c>Jobs.JobKinds.WorkTypes</c>), never <c>deliver</c>.</summary>
+    public const string Pattern = "^(chop|plant|quarry|forage|farm)$";
 
     /// <summary>True when <paramref name="value"/> is a known job type.</summary>
     public static bool IsValid(string value) => System.Text.RegularExpressions.Regex.IsMatch(value, Pattern);

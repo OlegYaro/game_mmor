@@ -22,7 +22,7 @@ public static class ObjectArt
 
     private static readonly string[] StillIds =
         ["tree", "rock", "ore", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "coal", "ore_vein", "coal_vein", "hero",
-         "resident_carrier", "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
+         "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
          "sapling", "stump", "rock_v1", "rock_v2"];
 
     /// <summary>Hero walk frame time.</summary>
@@ -146,6 +146,14 @@ public static class ObjectArt
             specs.Add(new Spec($"decor_sand_drift_p{k}", CellSize, DecorArt.DriftFrames, DecorArt.DriftMs, f => DecorArt.SandDrift((f + shift) % DecorArt.DriftFrames)));
         }
 
+        // Alive touches: smoke over a house chimney (placed at the frame's chimney anchor) and two butterflies.
+        specs.Add(new Spec("chimney_smoke", CellSize, DecorArt.SmokeFrames, DecorArt.SmokeMs, DecorArt.ChimneySmoke));
+        for (int v = 0; v < DecorArt.ButterflyVariants; v++)
+        {
+            int variant = v;
+            specs.Add(new Spec($"decor_butterfly_v{v}", CellSize, DecorArt.ButterflyFrames, DecorArt.ButterflyMs, f => DecorArt.Butterfly(variant, f)));
+        }
+
         return specs;
     }
 
@@ -169,7 +177,6 @@ public static class ObjectArt
             case "ore_vein": Vein(c, Rgba.Hex(0x5A5E6B), Rgba.Hex(0xE8892B), Rgba.Hex(0x4DA6FF)); break;
             case "coal_vein": Vein(c, Rgba.Hex(0x1C1C22), Rgba.Hex(0xF2C230), Rgba.Hex(0xE8E8F0)); break;
             case "hero": Hero(c); break;
-            case "resident_carrier": Carrier(c); break;
             case "resident_lumberjack": Lumberjack(c); break;
             case "resident_stonemason": Stonemason(c); break;
             case "resident_farmer": Farmer(c); break;
@@ -248,22 +255,6 @@ public static class ObjectArt
     {
         c.FillRect(x, y0, 2, y1 - y0 + 1, Haft);
         c.FillRect(x + 1, y0, 1, y1 - y0 + 1, Haft.Scale(70));
-    }
-
-    // Carrier: brown tunic and a huge wicker basket on the back, red headband.
-    private static void Carrier(Canvas c)
-    {
-        Rgba basket = Rgba.Hex(0xD9A441);
-        c.FillAndOutline([new Pt(20, 6), new Pt(30, 6), new Pt(30, 19), new Pt(20, 19)], basket, basket.Scale(45));
-        for (int y = 9; y < 19; y += 3)
-        {
-            c.FillRect(21, y, 8, 1, basket.Scale(70));
-        }
-
-        c.FillRect(22, 3, 6, 3, Rgba.Hex(0x7FB069));
-        Person(c, Rgba.Hex(0x8B5E34), Rgba.Hex(0x5A4630), Rgba.Hex(0x3B2A1A));
-        c.FillRect(12, 4, 8, 2, Rgba.Hex(0xD7263D));
-        c.FillRect(20, 12, 2, 5, basket.Scale(70));
     }
 
     // Lumberjack: red tunic, beard, big axe with a steel blade.

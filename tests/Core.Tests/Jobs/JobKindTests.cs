@@ -15,16 +15,24 @@ public sealed class JobKindTests
         Assert.Equal(JobKinds.Count + 1, JobKinds.Names.Count);
         for (int k = 1; k <= JobKinds.Count; k++)
         {
-            Assert.True(JobTypes.IsValid(JobKinds.Names[k]));
             Assert.True(JobKinds.TryParse(JobKinds.Names[k], out JobKind kind));
             Assert.Equal((JobKind)k, kind);
             Assert.Equal(JobKinds.Names[k], JobKinds.NameOf(kind));
+            Assert.Equal(JobKinds.IsWorkType(kind), JobTypes.IsValid(JobKinds.Names[k])); // the data names only the board's types
+            Assert.Equal(JobKinds.IsWorkType(kind), JobKinds.TryParseWorkType(JobKinds.Names[k], out JobKind work));
+            Assert.Equal(JobKinds.IsWorkType(kind) ? kind : JobKind.None, work);
         }
 
         Assert.False(JobKinds.TryParse("none", out _));
         Assert.False(JobKinds.TryParse(null, out _));
+        Assert.False(JobKinds.TryParse("haul", out _)); // format v4's name of deliver
+        Assert.Equal("deliver", JobKinds.NameOf(JobKind.Deliver));
+        Assert.False(JobKinds.IsWorkType(JobKind.Deliver));
+        Assert.False(JobKinds.IsWorkType(JobKind.None));
         Assert.Throws<ArgumentOutOfRangeException>(() => JobKinds.NameOf((JobKind)40));
-        Assert.Equal(JobKinds.Count, JobKinds.TierOrder.Distinct().Count());
+        Assert.Equal(JobKinds.Count - 1, JobKinds.WorkTypes.Distinct().Count());
+        Assert.DoesNotContain(JobKind.Deliver, JobKinds.WorkTypes);
+        Assert.Equal(JobKinds.WorkTypes, JobKinds.TierOrder);
         Assert.Equal(Enum.GetValues<JobPhase>().Length, JobKinds.PhaseNames.Count);
     }
 
@@ -43,11 +51,11 @@ public sealed class JobKindTests
         }
 
         Assert.False(JobKinds.IsGathering(JobKind.Farm));
-        Assert.Equal(ResourceKind.None, JobKinds.ResourceOf(JobKind.Haul));
+        Assert.Equal(ResourceKind.None, JobKinds.ResourceOf(JobKind.Deliver));
 
         ContentCatalog content = SimTestData.Real;
         List<string> skills = [.. SkillNames.All];
-        Assert.Equal(skills.IndexOf("construction"), JobKinds.SkillOf(content, JobKind.Haul));
+        Assert.Equal(-1, JobKinds.SkillOf(content, JobKind.Deliver)); // no profession lists it
         Assert.Equal(skills.IndexOf("mining"), JobKinds.SkillOf(content, JobKind.Quarry));
         Assert.Equal(skills.IndexOf("farming"), JobKinds.SkillOf(content, JobKind.Farm));
     }
@@ -56,13 +64,16 @@ public sealed class JobKindTests
     [Trait("Req", "FR-NPC-06")]
     public void PrioritiesPackThreeBitsPerJobTypeAndProfessionsGiveOneToTheirJobs()
     {
-        WorkPriorities priorities = default(WorkPriorities).With(JobKind.Farm, 4).With(JobKind.Haul, 2).With(JobKind.Haul, 3);
+        WorkPriorities priorities = default(WorkPriorities).With(JobKind.Farm, 4).With(JobKind.Chop, 2).With(JobKind.Chop, 3);
 
-        Assert.Equal(3, priorities.Get(JobKind.Haul));
+        Assert.Equal(3, priorities.Get(JobKind.Chop));
         Assert.Equal(4, priorities.Get(JobKind.Farm));
-        Assert.Equal(0, priorities.Get(JobKind.Chop));
+        Assert.Equal(0, priorities.Get(JobKind.Plant));
+        Assert.Equal(0, priorities.Get(JobKind.Deliver));
         Assert.True(priorities.IsValid());
-        Assert.False(new WorkPriorities(5).IsValid()); // haul = 5
+        Assert.False(new WorkPriorities(5 << 6).IsValid()); // plant = 5
+        Assert.False(new WorkPriorities(1).IsValid()); // deliver = 1: deliver never has a priority
+        Assert.Throws<ArgumentOutOfRangeException>(() => priorities.With(JobKind.Deliver, 1));
         Assert.False(new WorkPriorities(1 << 18).IsValid()); // a bit past the last job type
         Assert.False(new WorkPriorities(-1).IsValid());
         Assert.Throws<ArgumentOutOfRangeException>(() => priorities.With(JobKind.Chop, 5));
@@ -73,7 +84,7 @@ public sealed class JobKindTests
         WorkPriorities defaults = WorkPriorities.ForProfession(farmer);
         Assert.Equal(1, defaults.Get(JobKind.Farm));
         Assert.Equal(1, defaults.Get(JobKind.Forage));
-        Assert.Equal(WorkPriorities.OtherWorkDefault, defaults.Get(JobKind.Haul)); // other work at the lowest tier
+        Assert.Equal(0, defaults.Get(JobKind.Deliver)); // not a board job
         Assert.Equal(WorkPriorities.Max, WorkPriorities.OtherWorkDefault);
         Assert.All(new[] { JobKind.Chop, JobKind.Plant, JobKind.Quarry }, k => Assert.Equal(WorkPriorities.Max, defaults.Get(k)));
 

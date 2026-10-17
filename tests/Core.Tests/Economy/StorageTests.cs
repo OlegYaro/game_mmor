@@ -139,35 +139,4 @@ public sealed class StorageTests
         Assert.Equal(0, Stored(sim, storage, "wood"));
         Assert.True(BackpackCount(sim, "wood") > before);
     }
-
-    [Fact]
-    [Trait("Req", "FR-ECO-01")]
-    [Trait("Req", "FR-BUILD-12")]
-    public void ADemolishedFieldGivesItsWaitingOutputBack()
-    {
-        (Simulation sim, EntityId storage) = NewSettlement();
-        EntityId field = Build(sim, "field");
-        sim.World!.WorkOutputs.Get(field) = new WorkOutput(17);
-
-        Order(sim, new DemolishBuildingCommand(field));
-
-        Assert.Equal(17, Stored(sim, storage, "vegetable"));
-        Assert.False(sim.World.WorkOutputs.Has(field));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-ECO-01")]
-    public void AFieldGetsItsOutputWhenFinishedAndAStorageNone()
-    {
-        (Simulation sim, EntityId storage) = NewSettlement();
-        GiveCost(sim, "field", 1);
-        (int x, int y) = FindSpot(sim, "field");
-        EntityId field = Place(sim, "field", x, y, give: false);
-
-        Assert.False(sim.World!.WorkOutputs.Has(field));
-        StepUntilActive(sim, field);
-        Assert.Equal(new WorkOutput(0), sim.World.WorkOutputs.Get(field));
-        Assert.False(sim.World.WorkOutputs.Has(storage));
-        Assert.False(sim.World.Inventories.Has(field)); // the output is not a stock: nobody spends from it
-    }
 }

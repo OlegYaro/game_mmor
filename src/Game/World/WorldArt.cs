@@ -112,6 +112,12 @@ public enum WorldObject : byte
 
     /// <summary>Drifting sand decor, phase copy 2.</summary>
     DecorSandDrift2 = 34,
+
+    /// <summary>Butterfly decor (meadow), variant 0: a fluttering loop over the grass.</summary>
+    DecorButterfly0 = 35,
+
+    /// <summary>Butterfly decor, variant 1.</summary>
+    DecorButterfly1 = 36,
 }
 
 /// <summary>
@@ -131,7 +137,7 @@ public sealed class WorldArt
     public const int ObjectSource = 1;
 
     /// <summary>Number of art variants per ground kind and height.</summary>
-    public const int Variants = 6;
+    public const int Variants = 12;
 
     /// <summary>Number of art variants per road overlay kind.</summary>
     public const int OverlayVariants = 4;
@@ -153,6 +159,7 @@ public sealed class WorldArt
             "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_flower_v3", "decor_flower_v4",
             "decor_pebbles_v0", "decor_pebbles_v1", "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1", "decor_fern",
             "decor_drygrass_v0", "decor_drygrass_v1", "decor_sand_drift_p0", "decor_sand_drift_p1", "decor_sand_drift_p2",
+            "decor_butterfly_v0", "decor_butterfly_v1",
         ];
 
     // Tree tiles per species (TreeSpecies order) × sway phase copy, and the matching shake and fall cells (sprites).
@@ -348,7 +355,7 @@ public sealed class WorldArt
 
     private static int EdgeIndex(int kind, int mask, int variant) => (((kind * 16) + mask) * EdgeVariants) + variant;
 
-    /// <summary>Deterministic art variant 0..5 of tile (<paramref name="x"/>, <paramref name="y"/>): a coordinate hash, no RNG state.</summary>
+    /// <summary>Deterministic art variant 0..<see cref="Variants"/>-1 of tile (<paramref name="x"/>, <paramref name="y"/>): a coordinate hash, no RNG state.</summary>
     public static int VariantOf(int x, int y) => (int)(CoordinateHash(x, y) % Variants);
 
     /// <summary>Deterministic road overlay variant 0..3 of tile (<paramref name="x"/>, <paramref name="y"/>).</summary>

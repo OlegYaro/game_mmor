@@ -143,7 +143,7 @@
                   "properties": {
                     "job": {
                       "type": "string",
-                      "pattern": "^(haul|chop|plant|quarry|forage|farm)$"
+                      "pattern": "^(chop|plant|quarry|forage|farm)$"
                     },
                     "slots": {
                       "type": "integer",

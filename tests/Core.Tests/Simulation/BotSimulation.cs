@@ -90,7 +90,6 @@ internal sealed record BotDay(
     int ZeroFoodDays,
     int Busy,
     int FreeFieldSlots,
-    int OutputWaiting,
     long GatheredWood,
     long GatheredStone,
     long GatheredBerries,
@@ -110,13 +109,13 @@ internal sealed record BotDay(
     // back into the map's tree and leaves the flora, so regrown_stumps counts the stumps that became trees that day.
     public const string Header =
         "day,population,arrivals,departures,wood,stone,berries,vegetables,gold,food,food_net,idle_permille,zero_food_days,busy,free_field_slots,"
-        + "output_waiting,gathered_wood,gathered_stone,gathered_berries,harvested,eaten,lost,spent_wood,spent_stone,trails,roads,stumps,saplings,"
+        + "gathered_wood,gathered_stone,gathered_berries,harvested,eaten,lost,spent_wood,spent_stone,trails,roads,stumps,saplings,"
         + "grown_trees,regrown_stumps";
 
     public string ToCsv() => string.Join(',', new object[]
     {
         Day, Population, Arrivals, Departures, Wood, Stone, Berries, Vegetables, Gold, Food, FoodNet, IdlePermille, ZeroFoodDays, Busy,
-        FreeFieldSlots, OutputWaiting, GatheredWood, GatheredStone, GatheredBerries, Harvested, Eaten, Lost, SpentWood, SpentStone, Trails, Roads,
+        FreeFieldSlots, GatheredWood, GatheredStone, GatheredBerries, Harvested, Eaten, Lost, SpentWood, SpentStone, Trails, Roads,
         Stumps, Saplings, GrownTrees, RegrownStumps,
     }.Select(v => Convert.ToString(v, CultureInfo.InvariantCulture)));
 }
@@ -224,7 +223,6 @@ internal static class BotSimulation
                 zeroFoodDays,
                 world.Jobs.Values.ToArray().Count(j => j.Kind != JobKind.None),
                 FreeFieldSlots(sim),
-                world.WorkOutputs.Values.ToArray().Sum(o => o.Count),
                 now[0] - ledger[0],
                 now[1] - ledger[1],
                 now[2] - ledger[2],
@@ -254,7 +252,7 @@ internal static class BotSimulation
     }
 
     /// <summary>
-    /// Every item held anywhere: storages and the hero's backpack and equipment, residents' loads, building outputs; by
+    /// Every item held anywhere: storages and the hero's backpack and equipment, residents' loads; by
     /// item id value.
     /// </summary>
     public static long[] Census(Simulation sim)
@@ -274,20 +272,12 @@ internal static class BotSimulation
             held[job.CarryItem.Value] += job.CarryCount;
         }
 
-        ReadOnlySpan<EntityId> outputs = world.WorkOutputs.Entities;
-        for (int i = 0; i < outputs.Length; i++)
-        {
-            WorkDef work = Construction.LevelOf(sim.Content, world.Buildings.Get(outputs[i])).Work!;
-            Assert.True(sim.Content.TryGetId(work.Item, out DefId item));
-            held[item.Value] += world.WorkOutputs.Values[i].Count;
-        }
-
         return held;
     }
 
     /// <summary>
     /// The daily checks: no slot negative or above its stack, no inventory with more stacks than it has, no storage with
-    /// more of an item than its stacks per item, no load above the haul capacity, no output above a stack, and every item
+    /// more of an item than its stacks per item, no load above the carry capacity, and every item
     /// accounted for by the ledger.
     /// </summary>
     public static void CheckInvariants(Simulation sim)
@@ -319,12 +309,7 @@ internal static class BotSimulation
 
         foreach (ResidentJob job in world.Jobs.Values)
         {
-            Assert.InRange(job.CarryCount, 0, sim.Content.Economy.HaulCapacity);
-        }
-
-        foreach (WorkOutput output in world.WorkOutputs.Values)
-        {
-            Assert.InRange(output.Count, 0, 100);
+            Assert.InRange(job.CarryCount, 0, sim.Content.Economy.CarryCapacity);
         }
 
         long[] held = Census(sim);
@@ -368,11 +353,14 @@ internal static class BotSimulation
     {
         GameWorld world = sim.World!;
         int free = 0;
-        ReadOnlySpan<EntityId> outputs = world.WorkOutputs.Entities;
-        for (int i = 0; i < outputs.Length; i++)
+        ReadOnlySpan<EntityId> buildings = world.Buildings.Entities;
+        for (int i = 0; i < buildings.Length; i++)
         {
-            WorkDef work = Construction.LevelOf(sim.Content, world.Buildings.Get(outputs[i])).Work!;
-            free += work.Slots - world.Reservations.HolderCount(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, outputs[i]));
+            Building building = world.Buildings.Values[i];
+            if (building.State == BuildingState.Active && Construction.LevelOf(sim.Content, building).Work is { } work)
+            {
+                free += work.Slots - world.Reservations.HolderCount(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, buildings[i]));
+            }
         }
 
         return free;

@@ -187,7 +187,7 @@ public static class WorldRenderSmoke
             return $"world render: after reveal fog uploads {view.Fog.UploadCount}, minimap uploads {minimap.UploadCount}, objects {objects} -> {revealedObjects}";
         }
 
-        string? decor = CheckDecorAndTrees(view, chunk);
+        string? decor = CheckGroundVariants(view) ?? CheckDecorAndTrees(view, chunk);
         if (decor is not null)
         {
             return decor;
@@ -195,6 +195,40 @@ public static class WorldRenderSmoke
 
         GD.Print($"Smoke world render: map {MapSize}, {view.Chunks.Active.Count} chunks, start chunk {ground} ground + {objects} -> {revealedObjects} object cells, {chunk.Decor.GetUsedCells().Count} decor cells");
         return CheckHero(view, sim, start) ?? BuildingRenderSmoke.Check(view, sim);
+    }
+
+    // Every ground cell of the built chunks shows the cell of its tile's hashed variant, and the variants spread over (nearly) all
+    // WorldArt.Variants ground variants.
+    private static string? CheckGroundVariants(WorldView view)
+    {
+        WorldArt art = view.Chunks.Art!;
+        TerrainMap terrain = view.Simulation!.World!.Map.Terrain;
+        var variants = new HashSet<int>();
+        var cells = new HashSet<Vector2I>();
+        foreach (WorldChunk chunk in view.Chunks.Active.Values)
+        {
+            foreach (Vector2I cell in chunk.Ground.GetUsedCells())
+            {
+                int variant = WorldArt.VariantOf(cell.X, cell.Y);
+                (int source, Vector2I coords) = art.GroundCell(terrain.GetBiome(cell.X, cell.Y), terrain.GetFeatures(cell.X, cell.Y), terrain.GetHeight(cell.X, cell.Y), variant);
+                if (chunk.Ground.GetCellSourceId(cell) != source || chunk.Ground.GetCellAtlasCoords(cell) != coords)
+                {
+                    return $"ground: tile {cell} shows {chunk.Ground.GetCellAtlasCoords(cell)}, want variant {variant} at {coords}";
+                }
+
+                variants.Add(variant);
+                cells.Add(coords);
+            }
+        }
+
+        const int MinVariants = 10;
+        if (WorldArt.Variants != 12 || variants.Count < MinVariants)
+        {
+            return $"ground: the built chunks use {variants.Count} of {WorldArt.Variants} ground variants (want 12 variants, at least {MinVariants} used)";
+        }
+
+        GD.Print($"Smoke world render: ground uses {variants.Count} of {WorldArt.Variants} variants ({cells.Count} distinct cells)");
+        return null;
     }
 
     // The decor layer holds the expected cells, none of them on an object; trees are the animated sway tile.
@@ -237,7 +271,7 @@ public static class WorldRenderSmoke
     }
 
     // Over a 256² block of coordinates every biome gets decor at the share of its rules (±1 %), every listed kind and
-    // variant shows up, and the other biomes get none.
+    // variant shows up (the meadow butterflies included), and the other biomes get none.
     private static string? CheckDecorRules()
     {
         const int Side = 256;

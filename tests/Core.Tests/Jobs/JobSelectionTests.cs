@@ -28,7 +28,8 @@ public sealed class JobSelectionTests
         Resident resident = sim.World!.Residents.Get(lumberjack);
         Assert.Equal(WorkPriorities.ProfessionDefault, resident.Priorities.Get(JobKind.Chop));
         Assert.Equal(WorkPriorities.ProfessionDefault, resident.Priorities.Get(JobKind.Plant));
-        Assert.Equal(WorkPriorities.OtherWorkDefault, resident.Priorities.Get(JobKind.Haul)); // other work at the lowest tier
+        Assert.Equal(WorkPriorities.OtherWorkDefault, resident.Priorities.Get(JobKind.Farm)); // other work at the lowest tier
+        Assert.Equal(0, resident.Priorities.Get(JobKind.Deliver)); // delivering one's own load has no priority
         ResidentJob job = JobOf(sim, lumberjack);
         Assert.Equal(JobKind.Chop, job.Kind);
         Assert.Equal(JobPhase.ToTarget, job.Phase);
@@ -71,7 +72,6 @@ public sealed class JobSelectionTests
     {
         (Simulation sim, _) = NewSettlement();
         EntityId field = Build(sim, "field");
-        Assert.True(sim.World!.WorkOutputs.Has(field));
 
         // A farmer has farm and forage at 1: the field comes first in the type order.
         EntityId farmer = Spawn(sim, "farmer");
@@ -91,7 +91,7 @@ public sealed class JobSelectionTests
         SetPriorities(sim, third, (JobKind.Farm, 4));
         StepUntil(sim, () => JobOf(sim, third).Kind != JobKind.None);
         Assert.Equal(JobKind.Farm, JobOf(sim, third).Kind);
-        Assert.Equal(2, sim.World.Reservations.HolderCount(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, field)));
+        Assert.Equal(2, sim.World!.Reservations.HolderCount(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, field)));
 
         // The field has two slots: a fourth farmer forages instead.
         EntityId fourth = Spawn(sim, "farmer");
@@ -101,25 +101,18 @@ public sealed class JobSelectionTests
     [Fact]
     [Trait("Req", "FR-NPC-05")]
     [Trait("Req", "FR-NPC-06")]
-    public void ACarrierWithNothingToHaulDoesOtherWorkAndHaulsAgainOnceThereIsOutput()
+    public void AFarmerWithoutAFieldForagesAndFarmsOnceAFieldIsBuilt()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
 
-        // No field: nothing to haul, so the carrier takes the first other job type with work at the lowest tier.
-        EntityId carrier = Spawn(sim, "carrier");
-        Assert.Equal(JobKind.Forage, JobOf(sim, carrier).Kind);
-        Assert.Equal(WorkPriorities.OtherWorkDefault, sim.World!.Residents.Get(carrier).Priorities.Get(JobKind.Forage));
+        // No field: the farmer's other own job type (forage, the same tier) has work.
+        EntityId farmer = Spawn(sim, "farmer");
+        Assert.Equal(JobKind.Forage, JobOf(sim, farmer).Kind);
+        StepUntil(sim, () => Stored(sim, storage, "berries") > 0);
 
-        // Without foraging it chops: trees and a storage that takes wood are there.
-        sim.Enqueue(new SetWorkPriorityCommand(carrier, "forage", 0));
-        sim.Step();
-        Assert.Equal(JobKind.Chop, JobOf(sim, carrier).Kind);
-        StepUntil(sim, () => Stored(sim, storage, "wood") > 0);
-
-        // A field with output: as soon as the chop is over, its own work comes first again.
+        // A field: as soon as the current job is over, the field comes first in the type order.
         EntityId field = Build(sim, "field");
-        sim.World.WorkOutputs.Get(field) = new WorkOutput(6);
-        StepUntil(sim, () => JobOf(sim, carrier).Kind == JobKind.Haul && JobOf(sim, carrier).Building == field);
+        StepUntil(sim, () => JobOf(sim, farmer).Kind == JobKind.Farm && JobOf(sim, farmer).Building == field);
     }
 
     [Fact]
@@ -127,8 +120,7 @@ public sealed class JobSelectionTests
     public void AResidentWithItsOwnWorkAvailableNeverTakesForeignWork()
     {
         (Simulation sim, _) = NewSettlement();
-        EntityId field = Build(sim, "field");
-        Assert.True(sim.World!.WorkOutputs.Has(field)); // free farm slots all the time
+        Build(sim, "field"); // free farm slots all the time
         EntityId lumberjack = Spawn(sim, "lumberjack");
         var kinds = new HashSet<JobKind>();
         for (int i = 0; i < 4000; i++)
@@ -137,12 +129,12 @@ public sealed class JobSelectionTests
             sim.Step();
         }
 
-        // Chopping, carrying its own load (a haul without a building), and between two jobs nothing for a tick.
+        // Chopping, carrying its own load, and between two jobs nothing for a tick.
         Assert.Contains(JobKind.Chop, kinds);
         Assert.DoesNotContain(JobKind.Farm, kinds);
         Assert.DoesNotContain(JobKind.Forage, kinds);
         Assert.DoesNotContain(JobKind.Quarry, kinds);
-        Assert.Equal(4, sim.World.Residents.Get(lumberjack).Priorities.Get(JobKind.Farm));
+        Assert.Equal(4, sim.World!.Residents.Get(lumberjack).Priorities.Get(JobKind.Farm));
     }
 
     [Fact]
@@ -174,11 +166,12 @@ public sealed class JobSelectionTests
         // Bad orders change nothing.
         WorkPriorities before = sim.World.Residents.Get(lumberjack).Priorities;
         sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "dance", 1));
+        sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "deliver", 1)); // delivering has no priority
         sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "chop", 5));
         sim.Enqueue(new SetWorkPriorityCommand(new EntityId(60, 1), "chop", 1));
         sim.Step();
         Assert.Equal(before, sim.World.Residents.Get(lumberjack).Priorities);
-        Assert.Equal(3, sim.Log.GetEvents().Count(e => e.Tick == sim.Tick && e.Level == Core.Logging.LogLevel.Warning && e.Category == "jobs"));
+        Assert.Equal(4, sim.Log.GetEvents().Count(e => e.Tick == sim.Tick && e.Level == Core.Logging.LogLevel.Warning && e.Category == "jobs"));
     }
 
     [Fact]
@@ -188,24 +181,24 @@ public sealed class JobSelectionTests
     {
         (Simulation sim, _) = NewSettlement();
         EntityId resident = Spawn(sim, "lumberjack");
-        sim.Enqueue(new SetWorkPriorityCommand(resident, "haul", 2));
+        sim.Enqueue(new SetWorkPriorityCommand(resident, "farm", 2));
         sim.Step();
 
-        sim.Enqueue(new SetProfessionCommand(resident, "carrier"));
+        sim.Enqueue(new SetProfessionCommand(resident, "builder"));
         sim.Step();
 
         Resident r = sim.World!.Residents.Get(resident);
-        Assert.Equal("carrier", sim.Content.Get(r.Profession).Id);
+        Assert.Equal("builder", sim.Content.Get(r.Profession).Id);
         Assert.Equal(WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(r.Profession)), r.Priorities);
-        // The chop ended; nothing to haul yet, so it does other work at the lowest tier (forage comes before chop in
-        // the type order).
+        // The chop ended; a builder has no job types of the board yet, so it does other work at the lowest tier (forage
+        // comes before chop in the type order).
         Assert.Equal(JobKind.Forage, JobOf(sim, resident).Kind);
         Assert.Equal(WorkPriorities.OtherWorkDefault, r.Priorities.Get(JobKind.Forage));
 
         sim.Enqueue(new SetProfessionCommand(resident, "blacksmith"));
         sim.Enqueue(new SetProfessionCommand(resident, "astronaut"));
         sim.Step();
-        Assert.Equal("carrier", sim.Content.Get(sim.World.Residents.Get(resident).Profession).Id);
+        Assert.Equal("builder", sim.Content.Get(sim.World.Residents.Get(resident).Profession).Id);
     }
 
     [Fact]
@@ -225,8 +218,7 @@ public sealed class JobSelectionTests
 
         Assert.Equal(mining, JobKinds.SkillOf(sim.Content, JobKind.Chop));
         Assert.Equal(1000 + (20 * economy.SkillSpeedPermillePerPoint), JobBoard.WorkSpeedPermille(sim, skilled, JobKind.Chop));
-        Assert.Equal(1000 + (skilled.Skills.Get(SkillNames.All.ToList().IndexOf("construction")) * economy.SkillSpeedPermillePerPoint),
-            JobBoard.WorkSpeedPermille(sim, skilled, JobKind.Haul));
+        Assert.Equal(1000, JobBoard.WorkSpeedPermille(sim, skilled, JobKind.Deliver)); // no profession lists it: no skill
         Assert.True(JobBoard.Weight(sim, skilled, JobKind.Chop, 10, 50) < JobBoard.Weight(sim, skilled with { Skills = default }, JobKind.Chop, 10, 50));
         Assert.True(JobBoard.Weight(sim, skilled, JobKind.Chop, 9, 50) < JobBoard.Weight(sim, skilled, JobKind.Chop, 10, 50));
 
@@ -306,7 +298,7 @@ public sealed class JobSelectionTests
         {
             (Simulation sim, _) = NewSettlement();
             Build(sim, "field");
-            foreach (string profession in new[] { "lumberjack", "farmer", "carrier", "lumberjack", "farmer" })
+            foreach (string profession in new[] { "lumberjack", "farmer", "stonemason", "lumberjack", "farmer" })
             {
                 Spawn(sim, profession);
             }

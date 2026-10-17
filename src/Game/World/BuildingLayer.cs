@@ -12,7 +12,9 @@ namespace Game.World;
 /// buildings atlas (<c>{building}_l{level}_s{stage}</c>); sprites are created once and only touched when a building's frame
 /// or place changes. Reads Core state only. A moving building also gets a translucent marking frame at its target, and an
 /// active campfire (<see cref="FireBuildingId"/>, a settlement centre) a looping <see cref="FireArtId"/> flame from the objects
-/// atlas over its footprint centre, its frame moved through the region of its own <see cref="AtlasTexture"/>.
+/// atlas over its footprint centre, its frame moved through the region of its own <see cref="AtlasTexture"/>. An active
+/// house (<see cref="SmokeBuildingId"/>) of level <see cref="SmokeMinLevel"/> or higher gets a looping <see cref="SmokeArtId"/>
+/// puff the same way, standing on the <see cref="ChimneyAnchor"/> anchor of its finished frame.
 /// </summary>
 /// <remarks>
 /// A plain <see cref="Node"/> on purpose: a <see cref="Node2D"/> parent would hide its sprites from the shared y-sort.
@@ -35,7 +37,19 @@ public partial class BuildingLayer : Node
     /// <summary>Art id of the flame loop in the objects atlas (origin on the ground centre).</summary>
     public const string FireArtId = "campfire_fire";
 
-    // Draws the flame in front of the building sprite that sits on the same bottom pixel.
+    /// <summary>Building whose chimney smokes when active.</summary>
+    public const string SmokeBuildingId = "house";
+
+    /// <summary>Lowest level of <see cref="SmokeBuildingId"/> with a smoking chimney.</summary>
+    public const int SmokeMinLevel = 2;
+
+    /// <summary>Art id of the chimney smoke loop in the objects atlas (origin where the puff leaves the chimney).</summary>
+    public const string SmokeArtId = "chimney_smoke";
+
+    /// <summary>Name of the anchor on a finished building frame the smoke stands on (<see cref="AtlasCell.Anchors"/>).</summary>
+    public const string ChimneyAnchor = "chimney";
+
+    // Draws the flame and the smoke in front of the building sprite that sits on the same bottom pixel.
     private const float FireSortNudge = 0.5f;
 
     private static readonly Color _ghostTint = new(0.75f, 1f, 0.75f, 0.8f);
@@ -48,6 +62,8 @@ public partial class BuildingLayer : Node
     private Texture2D? _texture;
     private AtlasCell? _fireCell;
     private Texture2D? _fireAtlas;
+    private AtlasCell? _smokeCell;
+    private Texture2D? _smokeAtlas;
     private bool _artFailed;
     private int _pass;
 
@@ -95,6 +111,12 @@ public partial class BuildingLayer : Node
     /// <summary>The animation player of the flame over an active campfire, or null.</summary>
     public CellPlayer? FirePlayerOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Fire?.Player : null;
 
+    /// <summary>The chimney smoke sprite over an active house of level 2 or higher, or null.</summary>
+    public Sprite2D? SmokeOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Smoke?.Sprite : null;
+
+    /// <summary>The animation player of the chimney smoke, or null.</summary>
+    public CellPlayer? SmokePlayerOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Smoke?.Player : null;
+
     /// <summary>The translucent marking sprite at the target of a moving building, or null.</summary>
     public Sprite2D? GhostOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Ghost?.Sprite : null;
 
@@ -105,7 +127,7 @@ public partial class BuildingLayer : Node
     /// <summary>Brings the sprites in line with the simulation without moving animations on; public for tests.</summary>
     public void Refresh() => Refresh(0);
 
-    /// <summary>Brings the sprites in line with the simulation and moves the flames on by <paramref name="delta"/> seconds. Runs every frame.</summary>
+    /// <summary>Brings the sprites in line with the simulation and moves the flames and smoke on by <paramref name="delta"/> seconds. Runs every frame.</summary>
     public void Refresh(double delta)
     {
         Simulation? sim = _view?.Simulation;
@@ -149,6 +171,7 @@ public partial class BuildingLayer : Node
             }
 
             UpdateFire(entry, art, world, def, building, delta);
+            UpdateSmoke(entry, def, building, delta);
         }
 
         _stale.Clear();
@@ -184,7 +207,7 @@ public partial class BuildingLayer : Node
             var sprite = new Sprite2D { Name = "CampfireFire", Texture = player.Texture, Centered = false };
             player.Play(_fireCell!, animate: true);
             _view!.ObjectsRoot.AddChild(sprite);
-            entry.Fire = new Fire(sprite, player);
+            entry.Fire = new Effect(sprite, player);
         }
 
         (int width, int height) = Construction.FootprintOf(def, building.Rotation);
@@ -201,6 +224,49 @@ public partial class BuildingLayer : Node
         }
 
         entry.Fire.Player.Advance(delta);
+    }
+
+    // The chimney smoke of an active house of level 2+: its origin on the chimney anchor of the shown frame (mirrored with a
+    // quarter-turned sprite), sorted just in front of the building sprite. Constructing, upgrading and moving houses do not smoke.
+    private void UpdateSmoke(Entry entry, BuildingDef def, Building building, double delta)
+    {
+        Sprite2D? body = entry.Body.Sprite;
+        Vector2I? anchor = entry.Body.Cell?.AnchorOf(ChimneyAnchor);
+        bool smokes = building.State == BuildingState.Active && def.Id == SmokeBuildingId && building.Level >= SmokeMinLevel
+            && _smokeCell is not null && body is { Visible: true } && anchor is not null;
+        if (!smokes)
+        {
+            entry.Smoke?.Free();
+            entry.Smoke = null;
+            return;
+        }
+
+        if (entry.Smoke is null)
+        {
+            var player = new CellPlayer(_smokeAtlas!);
+            var sprite = new Sprite2D { Name = "ChimneySmoke", Texture = player.Texture, Centered = false };
+            player.Play(_smokeCell!, animate: true);
+            _view!.ObjectsRoot.AddChild(sprite);
+            entry.Smoke = new Effect(sprite, player);
+        }
+
+        if (!ReferenceEquals(entry.Smoke.Cell, entry.Body.Cell) || entry.Smoke.X != building.X || entry.Smoke.Y != building.Y || entry.Smoke.Flip != body!.FlipH)
+        {
+            // A flipped sprite draws region pixel px at width - 1 - px, so the anchor pixel moves to the mirrored column.
+            AtlasCell frame = entry.Body.Cell!;
+            int anchorX = body!.FlipH ? frame.Region.Size.X - 1 - (2 * frame.Origin.X) - anchor!.Value.X : anchor!.Value.X;
+            Vector2 bottom = body.Position;
+            Vector2 chimney = bottom + new Vector2(anchorX, anchor.Value.Y);
+            Vector2 position = bottom + new Vector2(0, FireSortNudge);
+            entry.Smoke.Sprite.Position = position;
+            entry.Smoke.Sprite.Offset = chimney - position - new Vector2(_smokeCell!.Origin.X, _smokeCell.Origin.Y);
+            entry.Smoke.Cell = entry.Body.Cell;
+            entry.Smoke.X = building.X;
+            entry.Smoke.Y = building.Y;
+            entry.Smoke.Flip = body.FlipH;
+        }
+
+        entry.Smoke.Player.Advance(delta);
     }
 
     private bool EnsureArt(out WorldArt art, out AtlasTable table, out Texture2D texture)
@@ -237,6 +303,16 @@ public partial class BuildingLayer : Node
             else
             {
                 GD.PushError($"BuildingLayer: the '{FireArtId}' cell is missing; campfires burn without a flame.");
+            }
+
+            if (art.Table.TryGet(SmokeArtId, out AtlasCell smoke) && CellAnimation.LoadAtlas(art.Table, smoke.Atlas) is { } smokeAtlas)
+            {
+                _smokeCell = smoke;
+                _smokeAtlas = smokeAtlas;
+            }
+            else
+            {
+                GD.PushError($"BuildingLayer: the '{SmokeArtId}' cell is missing; chimneys do not smoke.");
             }
         }
 
@@ -348,7 +424,9 @@ public partial class BuildingLayer : Node
 
         public Slot? Ghost { get; set; }
 
-        public Fire? Fire { get; set; }
+        public Effect? Fire { get; set; }
+
+        public Effect? Smoke { get; set; }
 
         public int Seen { get; set; }
 
@@ -358,10 +436,13 @@ public partial class BuildingLayer : Node
             Ghost?.Free();
             Fire?.Free();
             Fire = null;
+            Smoke?.Free();
+            Smoke = null;
         }
     }
 
-    private sealed class Fire(Sprite2D sprite, CellPlayer player)
+    // A looping effect sprite over a building (campfire flame, chimney smoke) and where it was last placed.
+    private sealed class Effect(Sprite2D sprite, CellPlayer player)
     {
         public Sprite2D Sprite { get; } = sprite;
 
@@ -370,6 +451,10 @@ public partial class BuildingLayer : Node
         public int X { get; set; } = int.MinValue;
 
         public int Y { get; set; } = int.MinValue;
+
+        public AtlasCell? Cell { get; set; }
+
+        public bool Flip { get; set; }
 
         public void Free()
         {

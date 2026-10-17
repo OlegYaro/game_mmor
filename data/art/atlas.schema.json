@@ -44,7 +44,12 @@
           "height": { "type": "integer", "minimum": 0, "maximum": 3 },
           "variant": { "type": "integer", "minimum": 0, "description": "Colour variant of a tile; for kind building: construction stage 0..3 (marking, planks, scaffolding, finished)." },
           "frames": { "type": "integer", "minimum": 1, "description": "Animation frames; frames 1.. lie to the right of the cell, each w wide (1 for a still cell)." },
-          "frameMs": { "type": "integer", "minimum": 0, "description": "Milliseconds per animation frame (0 for a still cell)." }
+          "frameMs": { "type": "integer", "minimum": 0, "description": "Milliseconds per animation frame (0 for a still cell)." },
+          "anchors": {
+            "type": "object",
+            "description": "Optional named pixels as [x, y] offsets from the origin (y negative is up), e.g. chimney on a finished house frame.",
+            "additionalProperties": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2 }
+          }
         }
       }
     }

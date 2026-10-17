@@ -8,9 +8,7 @@ item.gold.name,Золото,Gold
 item.lumber.name,Доски,Lumber
 item.stone_block.name,Каменные блоки,Stone block
 ui.hud.day,День,Day
-ui.hud.night,Ночь,Night
 ui.speed.paused,Пауза,Paused
-ui.hud.daylight,Светло,Daylight
 ui.hud.season.spring,Весна,Spring
 ui.hud.season.summer,Лето,Summer
 ui.hud.season.autumn,Осень,Autumn
@@ -191,7 +189,6 @@ ui.residents.col.name,Имя,Name
 ui.residents.col.profession,Профессия,Profession
 ui.residents.col.state,Состояние,State
 ui.residents.col.home,Дом,Home
-ui.residents.job.haul,Носка,Haul
 ui.residents.job.chop,Рубка,Chop
 ui.residents.job.plant,Посадка,Plant
 ui.residents.job.quarry,Камень,Quarry
@@ -207,7 +204,7 @@ ui.residents.state.leaving,Уходит,Leaving
 ui.residents.state.load_filtered,Некуда деть {0}: склады не принимают,Nowhere to put {0}: no storage takes it
 ui.residents.state.load_full,Некуда деть {0}: склады полны,Nowhere to put {0}: the storages are full
 ui.residents.state.load_no_storage,Некуда деть {0}: нет склада,Nowhere to put {0}: there is no storage
-ui.residents.work.haul,Носит грузы,Hauling
+ui.residents.work.deliver,Несёт груз,Delivering
 ui.residents.work.chop,Рубит деревья,Chopping trees
 ui.residents.work.plant,Сажает деревья,Planting trees
 ui.residents.work.quarry,Добывает камень,Quarrying stone
@@ -244,7 +241,6 @@ ui.storage.deposit,Сдать рюкзак героя,Deposit hero backpack
 ui.storage.deposit.tooltip,Герой должен стоять рядом со складом,The hero must stand next to the storage
 ui.storage.food,Еды на {0} дн. (запас {1}; нужно {2} в день),Food for {0} days (stock {1}; {2} needed per day)
 ui.storage.food_none,Еда: некому есть,Food: nobody to feed
-profession.carrier.name,Носильщик,Carrier
 profession.builder.name,Строитель,Builder
 profession.lumberjack.name,Лесоруб,Lumberjack
 profession.stonemason.name,Каменотёс,Stonemason

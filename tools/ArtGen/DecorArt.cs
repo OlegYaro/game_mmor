@@ -590,6 +590,120 @@ public static class DecorArt
         return c;
     }
 
+    /// <summary>
+    /// Chimney smoke loop frame (4 frames): three soft puffs rise from just above the origin (the chimney opening, the
+    /// <c>chimney</c> anchor of a house frame) and drift a little to the right, growing and fading as they climb. Puff k is
+    /// <c>(frame + k) % 4</c> steps up, so each puff moves one step per frame and the top one is reborn at the bottom.
+    /// </summary>
+    public static Canvas ChimneySmoke(int frame)
+    {
+        Canvas c = new(32, 32);
+        int[] rise = [2, 8, 14, 20];
+        int[] drift = [0, 1, 3, 5];
+        int[] width = [3, 4, 5, 6];
+        int[] height = [2, 3, 4, 4];
+        int[] alpha = [210, 170, 120, 70];
+
+        // Highest (oldest) puff first, so younger puffs lie over it.
+        for (int step = SmokeFrames - 1; step >= 0; step--)
+        {
+            bool present = false;
+            for (int k = 0; k < 3; k++)
+            {
+                present |= (frame + k) % SmokeFrames == step;
+            }
+
+            if (!present)
+            {
+                continue;
+            }
+
+            int w = width[step];
+            int h = height[step];
+            int left = 16 + drift[step] - (w / 2);
+            int top = 24 - rise[step] - h;
+            byte a = (byte)alpha[step];
+            c.FillEllipse(left, top, w, h, new Rgba(176, 176, 184, a));
+            c.FillEllipse(left, top, w - 1, h - 1, new Rgba(206, 206, 212, a));
+            c.Set(left + 1, top + (h > 2 ? 1 : 0), new Rgba(232, 232, 236, a));
+        }
+
+        return c;
+    }
+
+    /// <summary>Frames of the chimney smoke loop.</summary>
+    public const int SmokeFrames = 4;
+
+    /// <summary>Milliseconds per chimney smoke frame.</summary>
+    public const int SmokeMs = 300;
+
+    /// <summary>Butterfly colour variants (pale yellow, orange).</summary>
+    public const int ButterflyVariants = 2;
+
+    /// <summary>Frames of the butterfly flutter.</summary>
+    public const int ButterflyFrames = 4;
+
+    /// <summary>Milliseconds per butterfly frame.</summary>
+    public const int ButterflyMs = 180;
+
+    /// <summary>
+    /// Butterfly frame (2 variants, 4 frames): wings open, half, folded up, half while the body drifts ±2 px sideways and
+    /// bobs; it flies about 11 px above a faint ground shadow at the origin.
+    /// </summary>
+    public static Canvas Butterfly(int variant, int frame)
+    {
+        Canvas c = new(32, 32);
+        int[] dx = [0, 2, 0, -2];
+        int[] dy = [0, -1, -2, -1];
+        int bx = 16 + dx[frame];
+        int by = 13 + dy[frame];
+        Rgba wing = variant == 0 ? Rgba.Hex(0xF4E68C) : Rgba.Hex(0xEC8A34);
+        Rgba edge = variant == 0 ? Rgba.Hex(0xB89A3A) : Rgba.Hex(0x5A2C18);
+        Rgba spot = variant == 0 ? Rgba.Hex(0x4A4030) : Rgba.Hex(0xF6E2B0);
+        Rgba body = Rgba.Hex(0x2A2420);
+
+        c.FillRect(15 + (dx[frame] / 2), 24, 3, 1, new Rgba(20, 34, 20, 70));
+        switch (frame)
+        {
+            case 0:
+                // Open: upper wings 3x2 with dark tips, lower wings 2x2.
+                foreach (int side in new[] { -1, 1 })
+                {
+                    int x0 = side < 0 ? bx - 3 : bx + 1;
+                    c.FillRect(x0, by - 2, 3, 2, wing);
+                    c.Set(side < 0 ? bx - 3 : bx + 3, by - 2, edge);
+                    c.Set(side < 0 ? bx - 2 : bx + 2, by - 1, spot);
+                    c.FillRect(side < 0 ? bx - 2 : bx + 1, by, 2, 2, wing.Scale(90));
+                    c.Set(side < 0 ? bx - 2 : bx + 2, by + 1, edge);
+                }
+
+                break;
+            case 1:
+            case 3:
+                // Half: wings tilted up, seen narrower.
+                foreach (int side in new[] { -1, 1 })
+                {
+                    c.FillRect(side < 0 ? bx - 2 : bx + 1, by - 3, 2, 2, wing);
+                    c.Set(side < 0 ? bx - 2 : bx + 2, by - 3, edge);
+                    c.Set(side < 0 ? bx - 1 : bx + 1, by - 1, wing.Scale(88));
+                }
+
+                break;
+            default:
+                // Folded: both wings straight up over the body.
+                c.FillRect(bx - 1, by - 4, 1, 3, wing.Scale(92));
+                c.FillRect(bx + 1, by - 4, 1, 3, wing);
+                c.Set(bx + 1, by - 4, edge);
+                c.Set(bx - 1, by - 4, edge);
+                break;
+        }
+
+        c.FillRect(bx, by - 1, 1, 3, body);
+        c.Set(bx - 1, by - 2, body.Shift(30));
+        c.Set(bx + 1, by - 2, body.Shift(30));
+        return c;
+    }
+
     /// <summary>Flat patch of bare earth drawn inside the ground diamond (rows 16..31 of the cell).</summary>
     public static Canvas Dirt(int variant)
     {

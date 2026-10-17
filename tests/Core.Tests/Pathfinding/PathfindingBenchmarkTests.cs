@@ -214,9 +214,10 @@ public sealed class PathfindingBenchmarkTests(ITestOutputHelper output)
             $"{trails} trails and {roadCount} roads {roadNs:F1} ns/node ({roadNodes / pairs.Length} nodes/search, x{(double)roadNodes / plainNodes:F2}); " +
             $"per-node overhead {overhead * 100:F1} % (the same costs from a plain array: {arrayNs:F1} ns/node, the tile layer's lookup {lookup * 100:+0.0;-0.0} %)"));
 
-        // Loose bounds for noisy runners: the lookup costs no more than an array read; the whole per-node price (with the
-        // larger open list of the weaker heuristic) stays well under a quarter. Measured on macOS: 5-10 %.
-        Assert.InRange(lookup, -1.0, 0.10);
+        // Loose bounds for noisy runners: the lookup costs little more than an array read (since rivers are wadable the
+        // layer also reads the terrain's river flag per tile, measured on macOS: 10-14 %); the whole per-node price (with
+        // the larger open list of the weaker heuristic) stays well under a quarter.
+        Assert.InRange(lookup, -1.0, 0.15);
         Assert.InRange(overhead, -1.0, 0.25);
 
         (double Ns, long Nodes) Measure(Pathfinder pathfinder)

@@ -134,7 +134,7 @@ public sealed class PlantJobTests
         (Simulation sim, _) = NewSettlement();
         Fell(sim);
         EntityId lumberjack = Planter(sim);
-        Spawn(sim, "carrier");
+        Spawn(sim, "farmer");
         StepUntil(sim, () => JobOf(sim, lumberjack).Phase == JobPhase.Working && JobOf(sim, lumberjack).Kind == JobKind.Plant);
 
         byte[] bytes = SaveGame.ToBytes(sim);

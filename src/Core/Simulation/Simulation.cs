@@ -112,10 +112,7 @@ public sealed class Simulation : IStateHashable
     /// <summary>Name of the <see cref="Jobs.ResidentJob"/> store (games only; registered after <see cref="ResidentStoreName"/>).</summary>
     public const string JobStoreName = "job";
 
-    /// <summary>Name of the <see cref="Economy.WorkOutput"/> store (games only; registered after <see cref="JobStoreName"/>).</summary>
-    public const string WorkOutputStoreName = "work_output";
-
-    /// <summary>Name of the <see cref="Economy.StorageFilter"/> store (games only; registered after <see cref="WorkOutputStoreName"/>).</summary>
+    /// <summary>Name of the <see cref="Economy.StorageFilter"/> store (games only; registered after <see cref="JobStoreName"/>).</summary>
     public const string StorageFilterStoreName = "storage_filter";
 
     private const string EcbCategory = "ecb";
@@ -403,7 +400,7 @@ public sealed class Simulation : IStateHashable
                 : new WorldState(World.Size, World.Map.Version, World.MapHash, World.Fog.CopyExplored(), World.Revealers.GetEntries(),
                     World.Heroes.GetEntries(), World.Inventories.GetEntries(), World.Movers.GetEntries(), World.Buildings.GetEntries(),
                     World.Tiles.CaptureState(), World.Residents.GetEntries(), World.ReachedEra, World.Jobs.GetEntries(),
-                    World.WorkOutputs.GetEntries(), World.StorageFilters.GetEntries(), World.Reservations.CaptureState(), World.DaysWithoutFood,
+                    World.StorageFilters.GetEntries(), World.Reservations.CaptureState(), World.DaysWithoutFood,
                     World.LastLeaveDay));
     }
 

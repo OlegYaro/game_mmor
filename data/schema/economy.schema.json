@@ -127,11 +127,11 @@
             "maximum": 1000,
             "description": "Largest arrival chance, in thousandths (provisional)."
           },
-          "haulCapacity": {
+          "carryCapacity": {
             "type": "integer",
             "minimum": 1,
             "maximum": 1000,
-            "description": "Items a carrier moves in one trip (provisional)."
+            "description": "Items a resident carries at most: a gatherer's or a farmer's load, delivered to a storage in one trip (provisional)."
           },
           "residentGatherYieldPermille": {
             "type": "integer",
@@ -206,7 +206,7 @@
           "arrivalFamePointsDivisor",
           "arrivalEraPoints",
           "arrivalChanceCapPermille",
-          "haulCapacity",
+          "carryCapacity",
           "residentGatherYieldPermille",
           "jobRetryCooldownTicks",
           "thinkIntervalTicks",

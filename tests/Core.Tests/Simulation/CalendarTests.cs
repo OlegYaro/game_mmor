@@ -17,14 +17,27 @@ public sealed class CalendarTests
         Assert.Equal(16, _calendar.NightStartHour);
     }
 
-    // GDD §14: a third of the day is night. Hours 0-15 are day, 16-23 night.
+    // GDD §14: a third of the day is night. Hours 0-15 are day, 16-23 night. data/ turned night off in MVP wave 3, so the
+    // GDD night lives in the test content (SimTestData.WithNight).
     [Fact]
     [Trait("Req", "FR-TIME-01")]
-    public void RealDataGivesNightHoursSixteenToTwentyThree()
+    public void GddNightGivesNightHoursSixteenToTwentyThree()
+    {
+        var calendar = new Calendar(SimTestData.WithNight.Time);
+
+        Assert.Equal(Enumerable.Range(16, 8), Enumerable.Range(0, Calendar.HoursPerDay).Where(calendar.IsNightHour));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-TIME-01")]
+    public void RealDataHasNoNight()
     {
         var calendar = new Calendar(SimTestData.Real.Time);
 
-        Assert.Equal(Enumerable.Range(16, 8), Enumerable.Range(0, Calendar.HoursPerDay).Where(calendar.IsNightHour));
+        Assert.Equal(0, calendar.NightHours);
+        Assert.Equal(Calendar.HoursPerDay, calendar.NightStartHour);
+        Assert.DoesNotContain(Enumerable.Range(0, Calendar.HoursPerDay), calendar.IsNightHour);
+        Assert.False(calendar.At(calendar.TicksPerDay - 1).IsNight);
     }
 
     [Theory]

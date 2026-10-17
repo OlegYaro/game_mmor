@@ -171,8 +171,9 @@ public sealed class GoldenReplayTests(ITestOutputHelper output)
         Assert.True(second.IsFinished);
     }
 
-    // M1 scenario: a game with a world, fog through nightfall and dawn, a reveal command, and a save + load in the
-    // middle (between nightfall and the reveal); every sampled hash matches the golden of an uninterrupted run.
+    // M1 scenario: a game with a world, fog over most of a day (through nightfall and dawn while data/ had a night; MVP
+    // wave 3 turned it off), a reveal command, and a save + load in the middle (in the evening, before the reveal); every
+    // sampled hash matches the golden of an uninterrupted run.
     [Fact]
     [Trait("Req", "NFR-04")]
     [Trait("Req", "FR-SAVE-04")]
@@ -198,7 +199,8 @@ public sealed class GoldenReplayTests(ITestOutputHelper output)
 
         ReplayPlayer first = ReplayPlayer.Start(golden.Replay, SimTestData.Real);
         first.RunTo(6500);
-        Assert.True(first.Simulation.Now.IsNight);
+        Assert.Equal((0L, 17), (first.Simulation.Now.Day, first.Simulation.Now.Hour)); // the evening of day 0 (no night in data/)
+        Assert.Equal(SimTestData.Real.Time.NightPermille > 0, first.Simulation.Now.IsNight);
 
         // The save is taken while the hero walks to a tree it will gather after the load.
         GameWorld world = first.Simulation.World!;

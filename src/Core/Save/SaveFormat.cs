@@ -19,8 +19,10 @@ public static class SaveFormat
     /// without a world. v3 (M2): adds <c>tiles</c> (tile changes) and the <c>hero</c>, <c>inventory</c> and
     /// <c>mover</c> stores; v2 files get empty ones, and their hero revealer becomes the hero on load. v4 (M3a): adds
     /// <c>settlement</c> (the reached era) and the <c>resident</c> store; v3 files get no residents and the first era.
+    /// v5 (MVP wave 3): no <c>workOutput</c> store, no <c>output</c> reservations, no <c>haul</c> job or priority (farmers
+    /// carry their harvest, the <c>deliver</c> job carries a resident's own load), no carrier profession.
     /// </remarks>
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

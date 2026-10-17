@@ -35,7 +35,7 @@
                 "null"
               ]
             },
-            "description": "Job types this profession takes: haul, chop, plant, quarry, forage or farm. No repeats; may be empty."
+            "description": "Job types this profession takes: chop, plant, quarry, forage or farm. No repeats; may be empty."
           }
         },
         "required": [

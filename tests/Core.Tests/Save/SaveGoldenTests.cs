@@ -25,6 +25,7 @@ public sealed class SaveGoldenTests
     private const string V2Sample = "save_v2.sav";
     private const string V3Sample = "save_v3.sav";
     private const string V4Sample = "save_v4.sav";
+    private const string V5Sample = "save_v5.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -275,13 +276,14 @@ public sealed class SaveGoldenTests
             ("Osric", "blacksmith", [3, 6, 0, 0, 4, 2, 4, 2, 3, 0, 3, 2], house1, Core.Residents.ResidentState.Idle),
             ("Loris", "lumberjack", [1, 5, 5, 0, 6, 3, 4, 0, 4, 4, 0, 4], house1, Core.Residents.ResidentState.Working),
             ("Merrin", "farmer", [5, 2, 6, 6, 5, 1, 4, 3, 1, 2, 0, 0], house2, Core.Residents.ResidentState.Working),
-            ("Wilmer", "carrier", [5, 5, 0, 2, 6, 6, 5, 2, 2, 0, 6, 6], house2, Core.Residents.ResidentState.Arriving),
+            ("Wilmer", "lumberjack", [5, 5, 0, 2, 6, 6, 5, 2, 2, 0, 6, 6], house2, Core.Residents.ResidentState.Arriving), // v4 -> v5: was a carrier
         ];
         EntityId[] residents = [new EntityId(6, 1), new EntityId(7, 1), new EntityId(8, 1), new EntityId(9, 1)];
         Assert.Equal(residents, world.Residents.Entities.ToArray());
         Assert.Equal(expected, world.Residents.Values.ToArray().Select(r => (Core.Residents.ResidentRules.NameOf(sim.Content, r),
             sim.Content.Get(r.Profession).Id, r.Skills.ToArray(), r.Home, r.State)));
         Assert.Equal(default, world.Residents.Get(residents[0]).Priorities); // the smith was told to do nothing
+        // v4 -> v5: the haul priorities are gone; the carrier's chop and plant are at 1, so it has a lumberjack's defaults.
         Assert.All(world.Residents.Values.ToArray()[1..], r => Assert.Equal(WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(r.Profession)), r.Priorities));
 
         // Jobs: the lumberjack works its tree with a partial load, the farmer works the field; their targets are reserved.
@@ -299,7 +301,8 @@ public sealed class SaveGoldenTests
             ],
             world.Reservations.Reservations);
         Assert.Empty(world.Reservations.Bans);
-        Assert.Equal(new WorkOutput(V4Frozen.FieldOutput), world.WorkOutputs.Get(field));
+        // v4 -> v5: the field's waiting output (V4Frozen.FieldOutput vegetables) is dropped with the store.
+        Assert.DoesNotContain(sim.Entities.Stores, store => store.Name == "work_output");
         Assert.Equal([new ComponentEntry<StorageFilter>(storage, new StorageFilter(0b0111))], world.StorageFilters.GetEntries());
         Assert.Equal(V4Frozen.StoredWood, world.Inventories.Get(storage).Count(wood));
         Assert.Equal((0, GameWorld.NoLeaveDay), (world.DaysWithoutFood, world.LastLeaveDay));
@@ -327,6 +330,89 @@ public sealed class SaveGoldenTests
         Position at = sim.Positions.Get(residents[3]);
         Assert.Equal(1, AgentMovement.Distance(at.TileX, at.TileY, V4Frozen.CampfireX, V4Frozen.CampfireY));
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(wood) > V4Frozen.StoredWood);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV4SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV5 = SaveGame.Read(GoldenFiles.ReadBytes(V4Sample), SimTestData.Real, null,
+            [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4()]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV5.Error!.Kind);
+        Assert.Contains("v4 to v5", withoutV5.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The first format where farmers carry their own harvest (no field output, no carriers, the deliver job).
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-NPC-05")]
+    [Trait("Req", "FR-NPC-06")]
+    [Trait("Req", "FR-ECO-01")]
+    public void SaveV5SampleLoads()
+    {
+        CreateV5SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V5Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(5, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V5SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V5Frozen.Tick, sim.Tick);
+        Assert.Equal(V5Frozen.MapHash, ContentHash.Format(world.MapHash));
+
+        var storage = new EntityId(3, 1);
+        var field = new EntityId(4, 1);
+        EntityId[] residents = [new EntityId(5, 1), new EntityId(6, 1), new EntityId(7, 1)];
+        Assert.Equal(residents, world.Residents.Entities.ToArray());
+        Assert.Equal(["farmer", "lumberjack", "farmer"], world.Residents.Values.ToArray().Select(r => sim.Content.Get(r.Profession).Id));
+        Assert.All(world.Residents.Values.ToArray(), r => Assert.Equal(WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(r.Profession)), r.Priorities));
+
+        // A farmer mid-cycle with two cycles of vegetables in its load, holding a work slot of the field.
+        Assert.True(SimTestData.Real.TryGetId("vegetable", out DefId vegetable));
+        Assert.Equal(new ResidentJob(JobKind.Farm, JobPhase.Working, field, -1, EntityId.None, V5Frozen.FarmerGoal, V5Frozen.FarmLeft, vegetable,
+            V5Frozen.FarmerLoad, V5Frozen.FarmerThought), world.Jobs.Get(residents[V5Frozen.Farmer]));
+        Assert.Contains(world.Reservations.Reservations, r => r == new Reservation(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, field),
+            residents[V5Frozen.Farmer], default, 1));
+        Assert.Equal((JobKind.Farm, JobPhase.Working, vegetable, V5Frozen.OtherFarmerLoad), (world.Jobs.Get(residents[2]).Kind,
+            world.Jobs.Get(residents[2]).Phase, world.Jobs.Get(residents[2]).CarryItem, world.Jobs.Get(residents[2]).CarryCount)); // one cycle in
+        Assert.Equal(2, world.Reservations.HolderCount(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, field)));
+        Assert.Equal(V5Frozen.StoredVegetables, world.Inventories.Get(storage).Count(vegetable));
+        Assert.Equal([new PendingCommand(V5Frozen.Tick + 1, V5Frozen.PendingSequence, new SpawnResidentCommand("stonemason"))], sim.PendingCommands);
+
+        // It keeps running: the farmer fills its load, delivers it and goes back to the field.
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Jobs.Get(residents[V5Frozen.Farmer]).Kind == JobKind.Deliver, limit: 100_000);
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(vegetable) > V5Frozen.StoredVegetables, limit: 100_000);
+        Assert.Equal(4, Construction.SettlementPopulation(sim));
+    }
+
+    // Frozen together with save_v5.sav (values read once from the generated file on 17.10.2026, never from today's code).
+    private static class V5Frozen
+    {
+        public const long Tick = 2022;
+        public const string MapHash = "900069f946e92c02";
+        public const long PendingSequence = 9;
+        public const int Farmer = 0;               // index among the residents
+        public const int FarmerGoal = 2082;        // tile (34, 32), the field's nearest tile
+        public const int FarmLeft = 900000;        // the third cycle has just begun
+        public const int FarmerLoad = 6;           // two cycles of yield 3
+        public const long FarmerThought = 402;
+        public const int OtherFarmerLoad = 3;
+        public const int StoredVegetables = 0;     // nothing delivered yet
+    }
+
+    private static void CreateV5SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V5Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 5)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV5Sample()));
+        }
     }
 
     // Frozen together with save_v4.sav (values read once from the generated file, never from today's code). The sample

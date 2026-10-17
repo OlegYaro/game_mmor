@@ -31,7 +31,6 @@ namespace Core.Sim;
 /// <param name="Residents">Resident components in ascending entity index order.</param>
 /// <param name="ReachedEra">The highest era the player's settlement has reached (<see cref="GameWorld.ReachedEra"/>).</param>
 /// <param name="Jobs">Resident job components in ascending entity index order.</param>
-/// <param name="WorkOutputs">Work output components of buildings in ascending entity index order.</param>
 /// <param name="StorageFilters">Storage filter components in ascending entity index order.</param>
 /// <param name="Reservations">Reservations and banned targets of the job board.</param>
 /// <param name="DaysWithoutFood">Days in a row the settlement could not eat its fill (<see cref="GameWorld.DaysWithoutFood"/>).</param>
@@ -50,7 +49,6 @@ public sealed record WorldState(
     IReadOnlyList<ComponentEntry<Resident>> Residents,
     DefId ReachedEra,
     IReadOnlyList<ComponentEntry<ResidentJob>> Jobs,
-    IReadOnlyList<ComponentEntry<WorkOutput>> WorkOutputs,
     IReadOnlyList<ComponentEntry<StorageFilter>> StorageFilters,
     ReservationsState Reservations,
     int DaysWithoutFood,
@@ -77,7 +75,7 @@ public sealed record WorldState(
 /// game interpolates them like the hero), housing in <see cref="Housing"/>, the arrival odds in <see cref="Arrivals"/>,
 /// arrivals and housing changes in <see cref="ResidentEvents"/>; the era never falls below <see cref="ReachedEra"/>.</para>
 /// <para>Work (ADR 0009): each resident's job, load and priorities in <see cref="Jobs"/> and <see cref="Resident.Priorities"/>,
-/// the held targets in <see cref="Reservations"/>; a field's waiting output in <see cref="WorkOutputs"/>; storage filters
+/// the held targets in <see cref="Reservations"/>; storage filters
 /// in <see cref="StorageFilters"/> (read-only rules in <see cref="Storages"/>). Food and tax: <see cref="DaysWithoutFood"/>,
 /// the daily outcome in <see cref="EconomyEvents"/>, the numbers in <see cref="FoodSupply"/>.</para>
 /// </remarks>
@@ -112,7 +110,6 @@ public sealed class GameWorld
         Buildings = entities.AddStore<Building>(Simulation.BuildingStoreName);
         Residents = entities.AddStore<Resident>(Simulation.ResidentStoreName);
         Jobs = entities.AddStore<ResidentJob>(Simulation.JobStoreName);
-        WorkOutputs = entities.AddStore<WorkOutput>(Simulation.WorkOutputStoreName);
         StorageFilters = entities.AddStore<StorageFilter>(Simulation.StorageFilterStoreName);
         ReachedEra = firstEra;
         LastLeaveDay = NoLeaveDay;
@@ -153,9 +150,6 @@ public sealed class GameWorld
 
     /// <summary>Resident job components (store <see cref="Simulation.JobStoreName"/>): one per resident.</summary>
     public ComponentStore<ResidentJob> Jobs { get; }
-
-    /// <summary>Work output components (store <see cref="Simulation.WorkOutputStoreName"/>) of finished buildings where residents work.</summary>
-    public ComponentStore<WorkOutput> WorkOutputs { get; }
 
     /// <summary>Storage filter components (store <see cref="Simulation.StorageFilterStoreName"/>); a storage without one takes everything.</summary>
     public ComponentStore<StorageFilter> StorageFilters { get; }

@@ -12,8 +12,8 @@ using static Core.Tests.Jobs.JobTestWorld;
 namespace Core.Tests.Save;
 
 /// <summary>
-/// Saves with work and food (format v4, FR-SAVE-02/04, FR-NPC-06, FR-NPC-07, FR-ECO-01, FR-ECO-10): jobs, reservations,
-/// bans, field outputs, storage filters and the food state are saved; a game saved in the middle of the work continues
+/// Saves with work and food (format v5, FR-SAVE-02/04, FR-NPC-06, FR-NPC-07, FR-ECO-01, FR-ECO-10): jobs (a farmer's load
+/// mid-cycle included), reservations, bans, storage filters and the food state are saved; a game saved in the middle of the work continues
 /// exactly like the uninterrupted one; damaged entries are rejected.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
@@ -22,9 +22,9 @@ public sealed class SaveJobTests
     private static readonly Lazy<byte[]> _working = new(() => SaveGame.ToBytes(BuildWorking(), new SaveWriteOptions(Indented: true)));
 
     /// <summary>
-    /// A settlement at work: storage (no money taken in), field, house; a lumberjack, two farmers, a carrier and a
-    /// blacksmith; a lumberjack banned from a far tree; two days without food so far (one resident has left); run until the
-    /// lumberjack carries wood to the storage while the carrier hauls the field's output.
+    /// A settlement at work: storage (no money taken in), field, house; a lumberjack, two farmers and a blacksmith; a
+    /// lumberjack banned from a far tree; two days without food so far (one resident has left); run until the lumberjack
+    /// carries wood to the storage while a farmer works the field with vegetables of earlier cycles in its load.
     /// </summary>
     internal static Simulation BuildWorking()
     {
@@ -33,15 +33,12 @@ public sealed class SaveJobTests
         Build(sim, "house");
         sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.AllMask & ~ItemCategories.BitOf(ItemCategories.Currency)));
         EntityId lumberjack = Spawn(sim, "lumberjack");
-        Spawn(sim, "farmer");
-        Spawn(sim, "farmer");
-        EntityId carrier = Spawn(sim, "carrier");
-        SetPriorities(sim, carrier, (JobKind.Haul, 1)); // only hauling, so it is at the field when the lumberjack carries
+        EntityId[] farmers = [Spawn(sim, "farmer"), Spawn(sim, "farmer")];
         SpawnIdle(sim, "blacksmith"); // every priority 0: an idle resident in the save
-        // Long enough to outlast the run below (about 56 600 ticks since wave A: the lumberjack's short trips to the storage
-        // rarely meet a haul of the carrier).
+        // Long enough to outlast the run below.
         sim.World!.Reservations.Ban(lumberjack, ReservationTarget.OfTile(TileIndex(sim, 0, 0)), sim.Tick + 200_000);
-        StepUntil(sim, () => JobOf(sim, lumberjack).Phase == JobPhase.ToStorage && JobOf(sim, carrier).Kind == JobKind.Haul, limit: 100_000);
+        StepUntil(sim, () => JobOf(sim, lumberjack).Phase == JobPhase.ToStorage
+            && farmers.Any(f => JobOf(sim, f) is { Kind: JobKind.Farm, Phase: JobPhase.Working, CarryCount: > 0 }), limit: 100_000);
         sim.World.DaysWithoutFood = 2;
         sim.World.LastLeaveDay = 0;
         return sim;
@@ -76,30 +73,32 @@ public sealed class SaveJobTests
     }
 
     /// <summary>
-    /// Review R1 of M3a: a carrier walks to a field (haul, to the target) with room reserved in storage B; B is demolished.
-    /// The job ends in that tick (its reservations with it) and the carrier takes the haul again with the other storage,
-    /// so a save made right after loads and continues like the uninterrupted game.
+    /// Review R1 of M3a, for deliveries: a farmer carries its harvest to storage B (room reserved there); B is demolished.
+    /// The delivery ends in that tick (its reservation with it) and the farmer heads for the other storage at once, so a
+    /// save made right after loads and continues like the uninterrupted game.
     /// </summary>
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "FR-NPC-07")]
-    public void ACarrierWhoseStorageIsDemolishedOnTheWayToTheFieldTakesTheHaulAgainAndTheGameSaves()
+    public void AFarmerWhoseStorageIsDemolishedOnTheWayDeliversToTheOtherStorageAndTheGameSaves()
     {
         (Simulation sim, EntityId first) = NewSettlement();
         EntityId second = Build(sim, "storage");
-        EntityId field = Build(sim, "field");
-        sim.World!.WorkOutputs.Get(field) = new WorkOutput(10);
-        EntityId carrier = Spawn(sim, "carrier");
-        StepUntil(sim, () => JobOf(sim, carrier) is { Kind: JobKind.Haul, Phase: JobPhase.ToTarget });
-        EntityId reserved = JobOf(sim, carrier).Storage;
+        Build(sim, "field");
+        EntityId farmer = Spawn(sim, "farmer");
+        SetPriorities(sim, farmer, (JobKind.Farm, 1));
+        StepUntil(sim, () => JobOf(sim, farmer) is { Kind: JobKind.Deliver, Phase: JobPhase.ToStorage }, limit: 100_000);
+        EntityId reserved = JobOf(sim, farmer).Storage;
         EntityId other = reserved == first ? second : first;
+        int load = JobOf(sim, farmer).CarryCount;
 
         sim.Enqueue(new DemolishBuildingCommand(reserved));
         sim.Step();
 
-        Assert.False(sim.World.Buildings.Has(reserved));
+        Assert.False(sim.World!.Buildings.Has(reserved));
         Assert.DoesNotContain(sim.World.Reservations.Reservations, r => r.Target == ReservationTarget.OfBuilding(ReservationLayer.Storage, reserved));
-        Assert.Equal((JobKind.Haul, JobPhase.ToTarget, field, other), (JobOf(sim, carrier).Kind, JobOf(sim, carrier).Phase, JobOf(sim, carrier).Building, JobOf(sim, carrier).Storage));
+        Assert.Equal((JobKind.Deliver, JobPhase.ToStorage, EntityId.None, other, load),
+            (JobOf(sim, farmer).Kind, JobOf(sim, farmer).Phase, JobOf(sim, farmer).Building, JobOf(sim, farmer).Storage, JobOf(sim, farmer).CarryCount));
 
         byte[] bytes = SaveGame.ToBytes(sim);
         SaveLoadResult loaded = SaveGame.Read(bytes, Quiet);
@@ -112,13 +111,13 @@ public sealed class SaveJobTests
             Assert.Null(copy.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
         }
 
-        Assert.Equal(10, Stored(sim, other, "vegetable"));
+        Assert.Equal(load, Stored(sim, other, "vegetable"));
     }
 
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "FR-NPC-07")]
-    public void TheBodyHoldsJobsReservationsBansOutputsFiltersAndTheFoodState()
+    public void TheBodyHoldsJobsReservationsBansFiltersAndTheFoodState()
     {
         Simulation sim = BuildWorking();
         JsonObject body = Body(_working.Value);
@@ -130,9 +129,12 @@ public sealed class SaveJobTests
                 "workLeft", "carryItem", "carryCount", "nextThinkTick", "idleLooks"],
             components["job"]![0]!.AsObject().Select(p => p.Key));
         JsonObject lumberjack = components["job"]!.AsArray().Single(j => (string?)j!["kind"] == "chop")!.AsObject();
-        Assert.Equal(("to_storage", "wood", sim.Content.Economy.HaulCapacity), ((string?)lumberjack["phase"], (string?)lumberjack["carryItem"], (int)lumberjack["carryCount"]!));
+        Assert.Equal(("to_storage", "wood", sim.Content.Economy.CarryCapacity), ((string?)lumberjack["phase"], (string?)lumberjack["carryItem"], (int)lumberjack["carryCount"]!));
+        Assert.Contains(components["job"]!.AsArray(), j => (string?)j!["kind"] == "farm" && (string?)j["phase"] == "working" && (string?)j["carryItem"] == "vegetable"
+            && (int)j["carryCount"]! > 0);
         Assert.Equal("", (string?)components["job"]!.AsArray().Single(j => (string?)j!["kind"] == "none")!["carryItem"]);
-        Assert.Single(components["workOutput"]!.AsArray());
+        Assert.False(components.ContainsKey("workOutput")); // gone with format v5
+        Assert.DoesNotContain(components["resident"]!.AsArray().SelectMany(r => r!["priorities"]!.AsArray()), p => (string?)p!["job"] == "deliver");
         Assert.Equal(["resource", "food", "material"], components["storageFilter"]![0]!["categories"]!.AsArray().Select(c => (string)c!));
 
         JsonArray reservations = body["jobs"]!["reservations"]!.AsArray();
@@ -156,13 +158,16 @@ public sealed class SaveJobTests
     [InlineData("ban that has ended")]
     [InlineData("filter on a house")]
     [InlineData("filter that allows everything")]
-    [InlineData("output on a house")]
-    [InlineData("field without output")]
-    [InlineData("output above a stack")]
+    [InlineData("farm load of another item")]
+    [InlineData("deliver with a building")]
+    [InlineData("deliver walking to a target")]
+    [InlineData("deliver priority")]
+    [InlineData("haul job")]
+    [InlineData("output reservation")]
     [InlineData("negative days without food")]
     [InlineData("leave day without a shortage")]
     [InlineData("leave day in the future")]
-    [InlineData("load above the haul capacity")]
+    [InlineData("load above the carry capacity")]
     [InlineData("idle but working")]
     [InlineData("idle looks with a job")]
     [InlineData("idle looks out of range")]
@@ -190,6 +195,140 @@ public sealed class SaveJobTests
         Assert.True(SaveGame.Read(_working.Value, Quiet).Succeeded);
     }
 
+    /// <summary>
+    /// Save format v4 → v5 on a hand-written v4 fragment: the field output store and every output reservation and ban go;
+    /// a haul to a field is cleared with all its reservations, a haul with a load becomes a deliver job; haul priorities
+    /// go; a carrier becomes a lumberjack with chop and plant at 1.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-NPC-05")]
+    public void MigrationV4ToV5DropsOutputsHaulsAndCarriers()
+    {
+        JsonObject body = JsonNode.Parse("""
+            {
+              "tick": 500,
+              "components": {
+                "resident": [
+                  { "index": 5, "generation": 1, "profession": "carrier", "priorities": [ { "job": "haul", "priority": 1 }, { "job": "chop", "priority": 4 },
+                    { "job": "plant", "priority": 4 }, { "job": "quarry", "priority": 4 }, { "job": "forage", "priority": 2 }, { "job": "farm", "priority": 4 } ] },
+                  { "index": 6, "generation": 1, "profession": "farmer", "priorities": [ { "job": "haul", "priority": 4 }, { "job": "farm", "priority": 1 } ] },
+                  { "index": 7, "generation": 1, "profession": "lumberjack", "priorities": [ { "job": "chop", "priority": 1 } ] }
+                ],
+                "job": [
+                  { "index": 5, "generation": 1, "kind": "haul", "phase": "to_target", "buildingIndex": 4, "buildingGeneration": 1, "targetTile": -1,
+                    "storageIndex": 3, "storageGeneration": 1, "goalTile": 100, "workLeft": 0, "carryItem": "", "carryCount": 0, "nextThinkTick": 420, "idleLooks": 0 },
+                  { "index": 6, "generation": 1, "kind": "haul", "phase": "to_storage", "buildingIndex": 4, "buildingGeneration": 1, "targetTile": -1,
+                    "storageIndex": 3, "storageGeneration": 1, "goalTile": 90, "workLeft": 0, "carryItem": "vegetable", "carryCount": 6, "nextThinkTick": 410, "idleLooks": 0 },
+                  { "index": 7, "generation": 1, "kind": "chop", "phase": "working", "buildingIndex": 0, "buildingGeneration": 0, "targetTile": 77,
+                    "storageIndex": 0, "storageGeneration": 0, "goalTile": 77, "workLeft": 300, "carryItem": "wood", "carryCount": 2, "nextThinkTick": 400, "idleLooks": 0 }
+                ],
+                "workOutput": [ { "index": 4, "generation": 1, "count": 6 } ],
+                "storageFilter": []
+              },
+              "jobs": {
+                "reservations": [
+                  { "layer": "tile", "index": 77, "generation": 0, "holderIndex": 7, "holderGeneration": 1, "item": "", "amount": 1 },
+                  { "layer": "output", "index": 4, "generation": 1, "holderIndex": 5, "holderGeneration": 1, "item": "vegetable", "amount": 6 },
+                  { "layer": "output", "index": 4, "generation": 1, "holderIndex": 6, "holderGeneration": 1, "item": "vegetable", "amount": 6 },
+                  { "layer": "storage", "index": 3, "generation": 1, "holderIndex": 5, "holderGeneration": 1, "item": "vegetable", "amount": 6 },
+                  { "layer": "storage", "index": 3, "generation": 1, "holderIndex": 6, "holderGeneration": 1, "item": "vegetable", "amount": 6 }
+                ],
+                "bans": [
+                  { "holderIndex": 5, "holderGeneration": 1, "layer": "output", "index": 9, "generation": 1, "untilTick": 900 },
+                  { "holderIndex": 7, "holderGeneration": 1, "layer": "tile", "index": 12, "generation": 0, "untilTick": 900 }
+                ]
+              }
+            }
+            """)!.AsObject();
+        var migration = new SaveMigrationV4ToV5();
+
+        migration.Migrate(new JsonObject(), body);
+
+        Assert.Equal(4, migration.FromVersion);
+        Assert.Contains(SaveMigrations.All, m => m is SaveMigrationV4ToV5);
+        JsonObject components = body["components"]!.AsObject();
+        Assert.False(components.ContainsKey("workOutput"));
+
+        // A haul to the field is cleared (thinking at once, nothing reserved); a haul with a load delivers it.
+        JsonArray jobs = components["job"]!.AsArray();
+        Assert.Equal(
+            """{"index":5,"generation":1,"kind":"none","phase":"none","buildingIndex":0,"buildingGeneration":0,"targetTile":-1,"storageIndex":0,"storageGeneration":0,"goalTile":-1,"workLeft":0,"carryItem":"","carryCount":0,"nextThinkTick":500,"idleLooks":0}""",
+            jobs[0]!.ToJsonString());
+        Assert.Equal(
+            """{"index":6,"generation":1,"kind":"deliver","phase":"to_storage","buildingIndex":0,"buildingGeneration":0,"targetTile":-1,"storageIndex":3,"storageGeneration":1,"goalTile":90,"workLeft":0,"carryItem":"vegetable","carryCount":6,"nextThinkTick":410,"idleLooks":0}""",
+            jobs[1]!.ToJsonString());
+        Assert.Equal("chop", (string?)jobs[2]!["kind"]);
+        Assert.Equal(
+            [("tile", 77, 7), ("storage", 3, 6)],
+            body["jobs"]!["reservations"]!.AsArray().Select(r => ((string)r!["layer"]!, (int)r["index"]!, (int)r["holderIndex"]!)));
+        Assert.Equal([("tile", 12)], body["jobs"]!["bans"]!.AsArray().Select(b => ((string)b!["layer"]!, (int)b["index"]!)));
+
+        // Priorities without haul, in job type order; the carrier is a lumberjack now.
+        JsonArray residents = components["resident"]!.AsArray();
+        Assert.Equal(["lumberjack", "farmer", "lumberjack"], residents.Select(r => (string?)r!["profession"]));
+        Assert.Equal([("chop", 1), ("plant", 1), ("quarry", 4), ("forage", 2), ("farm", 4)], Priorities(residents[0]!));
+        Assert.Equal([("farm", 1)], Priorities(residents[1]!));
+        Assert.Equal([("chop", 1)], Priorities(residents[2]!));
+
+        // A body that is not v4 is refused.
+        Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), body)); // no workOutput any more
+        Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), new JsonObject { ["tick"] = 1 }));
+
+        static (string, int)[] Priorities(JsonNode resident) =>
+            [.. resident["priorities"]!.AsArray().Select(p => ((string)p!["job"]!, (int)p["priority"]!))];
+    }
+
+    /// <summary>
+    /// A save of the working settlement turned into format v4 (a carrier, haul priorities, the lumberjack's own load as a
+    /// haul, a field output) loads through the v4 → v5 migration and plays on.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void AV4SaveWithAHaulAndACarrierLoadsThroughTheMigration()
+    {
+        byte[] v5 = _working.Value;
+        int newline = Array.IndexOf(v5, (byte)'\n');
+        JsonObject header = JsonNode.Parse(Encoding.UTF8.GetString(v5, 0, newline))!.AsObject();
+        header["formatVersion"] = 4;
+        JsonObject body = Body(v5);
+        JsonObject components = body["components"]!.AsObject();
+        JsonObject field = components["building"]!.AsArray().Single(b => (string?)b!["building"] == "field")!.AsObject();
+        components["workOutput"] = new JsonArray(new JsonObject { ["index"] = field["index"]!.DeepClone(), ["generation"] = field["generation"]!.DeepClone(), ["count"] = 5 });
+        JsonObject chop = components["job"]!.AsArray().Single(j => (string?)j!["kind"] == "chop")!.AsObject();
+        chop["kind"] = "haul";
+        chop["targetTile"] = -1;
+        JsonArray reservations = body["jobs"]!["reservations"]!.AsArray();
+        reservations.Remove(reservations.Single(r => (string?)r!["layer"] == "tile"));
+        JsonObject smith = components["resident"]!.AsArray().Single(r => (string?)r!["profession"] == "blacksmith")!.AsObject();
+        smith["profession"] = "carrier";
+        smith["priorities"] = new JsonArray(new JsonObject { ["job"] = "haul", ["priority"] = 1 });
+        foreach (JsonNode? resident in components["resident"]!.AsArray().Where(r => r != smith))
+        {
+            resident!["priorities"]!.AsArray().Insert(0, new JsonObject { ["job"] = "haul", ["priority"] = 4 });
+        }
+
+        byte[] v4 = [.. Encoding.UTF8.GetBytes(header.ToJsonString() + "\n"), .. Encoding.UTF8.GetBytes(body.ToJsonString())];
+        SaveLoadResult loaded = SaveGame.Read(v4, Quiet);
+
+        Assert.True(loaded.Succeeded, loaded.Error?.Message);
+        Assert.Equal(4, loaded.SourceFormatVersion);
+        Simulation sim = loaded.Simulation!;
+        EntityId lumberjack = new((int)chop["index"]!, (int)chop["generation"]!);
+        Assert.Equal((JobKind.Deliver, JobPhase.ToStorage, -1), (JobOf(sim, lumberjack).Kind, JobOf(sim, lumberjack).Phase, JobOf(sim, lumberjack).TargetTile));
+        EntityId former = new((int)smith["index"]!, (int)smith["generation"]!);
+        Core.Residents.Resident carrier = sim.World!.Residents.Get(former);
+        Assert.Equal("lumberjack", sim.Content.Get(carrier.Profession).Id);
+        Assert.Equal((1, 1, 0), (carrier.Priorities.Get(JobKind.Chop), carrier.Priorities.Get(JobKind.Plant), carrier.Priorities.Get(JobKind.Farm)));
+        EntityId storage = JobOf(sim, lumberjack).Storage;
+        int stored = Stored(sim, storage, "wood");
+        StepUntil(sim, () => JobOf(sim, lumberjack).Kind != JobKind.Deliver);
+        Assert.False(JobOf(sim, lumberjack).IsCarrying);
+        Assert.Equal(stored + sim.Content.Economy.CarryCapacity, Stored(sim, storage, "wood"));
+        StepUntil(sim, () => JobOf(sim, former).Kind == JobKind.Chop);
+    }
+
     private static byte[] Damage(string damage) => Edit(_working.Value, body =>
     {
         JsonObject components = body["components"]!.AsObject();
@@ -203,6 +342,7 @@ public sealed class SaveJobTests
         JsonObject ban = body["jobs"]!["bans"]![0]!.AsObject();
         JsonObject settlement = body["settlement"]!.AsObject();
         JsonObject lumberjack = components["resident"]!.AsArray().Single(r => (int)r!["index"]! == (int)chop["index"]!)!.AsObject();
+        JsonObject farm = jobs.First(j => (string?)j!["kind"] == "farm" && (int)j["carryCount"]! > 0)!.AsObject();
         switch (damage)
         {
             case "job of a building":
@@ -219,13 +359,23 @@ public sealed class SaveJobTests
             case "ban that has ended": ban["untilTick"] = body["tick"]!.DeepClone(); break;
             case "filter on a house": components["storageFilter"]![0]!["index"] = house["index"]!.DeepClone(); break;
             case "filter that allows everything": components["storageFilter"]![0]!["categories"] = new JsonArray("resource", "food", "material", "currency"); break;
-            case "output on a house": components["workOutput"]![0]!["index"] = house["index"]!.DeepClone(); break;
-            case "field without output": components["workOutput"]!.AsArray().Clear(); break;
-            case "output above a stack": components["workOutput"]![0]!["count"] = 101; break;
+            case "farm load of another item": farm["carryItem"] = "wood"; break;
+            case "deliver with a building":
+                chop["kind"] = "deliver";
+                chop["buildingIndex"] = storage["index"]!.DeepClone();
+                chop["buildingGeneration"] = storage["generation"]!.DeepClone();
+                break;
+            case "deliver walking to a target":
+                farm["kind"] = "deliver";
+                farm["phase"] = "to_target";
+                break;
+            case "deliver priority": lumberjack["priorities"]!.AsArray().Insert(0, new JsonObject { ["job"] = "deliver", ["priority"] = 1 }); break;
+            case "haul job": chop["kind"] = "haul"; break;
+            case "output reservation": reservations.First(r => (string?)r!["layer"] == "work_slot")!["layer"] = "output"; break;
             case "negative days without food": settlement["daysWithoutFood"] = -1; break;
             case "leave day without a shortage": settlement["daysWithoutFood"] = 0; break;
             case "leave day in the future": settlement["lastLeaveDay"] = 9; break;
-            case "load above the haul capacity": chop["carryCount"] = 21; break;
+            case "load above the carry capacity": chop["carryCount"] = 21; break;
             case "idle but working": idle["phase"] = "working"; break;
             case "idle looks with a job": chop["idleLooks"] = 2; break;
             case "idle looks out of range": idle["idleLooks"] = ResidentJob.MaxIdleLooks + 1; break;

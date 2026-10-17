@@ -6,14 +6,14 @@ namespace Game.World;
 
 /// <summary>
 /// Shows the world of a simulation (ADR 0010): chunked ground and object layers around <see cref="Camera"/>, the fog
-/// of war and the day/night tint. Reads Core state only; it never changes the simulation.
+/// of war. Reads Core state only; it never changes the simulation.
 /// Scene: <c>res://World/WorldView.tscn</c>. Usage: instance it, then <see cref="Bind(Simulation)"/> (or
 /// <see cref="Bind(SimulationHolder)"/> to follow console <c>load</c>), <see cref="Unbind"/> when leaving the game.
 /// </summary>
 /// <remarks>
 /// Tree: <c>Ground</c> (flat chunk layers, drawn back to front by z-index), <c>Objects</c> (the one shared y-sorted
 /// parent: chunk object layers now, creature sprites later go here via <see cref="ObjectsRoot"/>), <c>Fog</c> (the
-/// multiplicative fog/tint pass) and <c>Camera</c>.
+/// multiplicative fog pass) and <c>Camera</c>.
 /// </remarks>
 public partial class WorldView : Node2D
 {
@@ -33,7 +33,7 @@ public partial class WorldView : Node2D
     /// <summary>Shared y-sorted parent of everything standing on the map (chunk object layers, creatures).</summary>
     public Node2D ObjectsRoot { get; private set; } = null!;
 
-    /// <summary>The fog/tint pass.</summary>
+    /// <summary>The fog pass.</summary>
     public FogOverlay Fog { get; private set; } = null!;
 
     /// <summary>Chunk layers (null until the node is ready).</summary>
@@ -44,9 +44,6 @@ public partial class WorldView : Node2D
 
     /// <summary>True while a simulation with a world is shown.</summary>
     public bool IsBound => Simulation?.World is not null;
-
-    /// <summary>When true the day/night tint follows the clock; when false it stays neutral.</summary>
-    public bool DayNightEnabled { get; set; } = true;
 
     public override void _Ready()
     {
@@ -88,7 +85,7 @@ public partial class WorldView : Node2D
         UnbindSimulation();
     }
 
-    /// <summary>Builds all chunks needed for the current camera view at once, refreshes fog and tint (tests, benchmark).</summary>
+    /// <summary>Builds all chunks needed for the current camera view at once, refreshes the fog (tests, benchmark).</summary>
     public void BuildNow()
     {
         if (!IsBound)
@@ -98,7 +95,6 @@ public partial class WorldView : Node2D
 
         _chunks!.BuildAll(Camera.VisibleWorldRect);
         Fog.Refresh();
-        UpdateTint();
     }
 
     public override void _Process(double delta)
@@ -115,7 +111,6 @@ public partial class WorldView : Node2D
 
         _chunks!.Update(Camera.VisibleWorldRect, MaxChunkBuildsPerFrame, ChunkBuildBudgetUsec);
         Fog.Refresh();
-        UpdateTint();
     }
 
     private void BindSimulation(Simulation simulation)
@@ -148,7 +143,6 @@ public partial class WorldView : Node2D
         Camera.SetMap(world.Size, new Vector2I(world.Map.Start.X, world.Map.Start.Y));
         Camera.MakeCurrent();
         Camera.CenterOnTile(world.Map.Start.X, world.Map.Start.Y);
-        UpdateTint();
     }
 
     private void UnbindSimulation()
@@ -158,7 +152,4 @@ public partial class WorldView : Node2D
         Fog?.Unbind();
         Simulation = null;
     }
-
-    private void UpdateTint() =>
-        Fog.SetTint(DayNightEnabled && Simulation is not null ? DayNightTint.At(Simulation) : Colors.White);
 }

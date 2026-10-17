@@ -103,7 +103,7 @@ public static class ResidentSmoke
         messages.Poll(ResidentMessages.GapSeconds);
         toasts.Clear();
 
-        host.Send(new SpawnResidentCommand("carrier"));
+        host.Send(new SpawnResidentCommand("farmer"));
         host.Send(new SpawnResidentCommand("blacksmith"));
         host.Send(new SpawnResidentCommand("builder"));
         sim.Step(3);
@@ -154,7 +154,7 @@ public static class ResidentSmoke
         }
 
         ReadOnlySpan<EntityId> entities = world.Residents.Entities;
-        string[] expected = [ResidentLayer.ArtPrefix + "carrier", ResidentLayer.SpecialistArtId, ResidentLayer.UnemployedArtId];
+        string[] expected = [ResidentLayer.ArtPrefix + "farmer", ResidentLayer.SpecialistArtId, ResidentLayer.UnemployedArtId];
         for (int i = 0; i < entities.Length; i++)
         {
             EntityId entity = entities[i];

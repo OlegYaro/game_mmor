@@ -11,7 +11,8 @@ namespace Game.Smoke;
 
 /// <summary>
 /// Building part of the smoke test: build mode (preview colours, rotation anchor, flags, command), the building sprites under the
-/// y-sorted objects root (frame follows the construction stage) and the selection frame. Pixels are not checked (headless).
+/// y-sorted objects root (frame follows the construction stage), the campfire flame, the chimney smoke of a level 2 house and the
+/// selection frame. Pixels are not checked (headless).
 /// Returns null when everything passed, otherwise the reason.
 /// </summary>
 public static class BuildingRenderSmoke
@@ -253,12 +254,121 @@ public static class BuildingRenderSmoke
         }
 
         GD.Print($"Smoke buildings: campfire {cx},{cy} built through s0-s3, moved to {tx},{ty}; build mode, preview and selection ok");
+        return CheckChimneySmoke(sim, layer, tx, ty);
+    }
+
+    // A house smokes only while active at level 2+: not while built, not at level 1, not while upgrading; the puff's origin stands
+    // on the chimney anchor of the finished frame and sorts in front of the house; demolition removes it.
+    private static string? CheckChimneySmoke(Simulation sim, BuildingLayer layer, int cx, int cy)
+    {
+        GameWorld world = sim.World!;
+        GiveItem(sim, "wood", 60);
+        GiveItem(sim, "stone", 20);
+        if (!FindSpot(sim, "house", EntityId.None, cx + 2, cy, out int hx, out int hy))
+        {
+            return "chimney smoke: no free spot for a house next to the campfire";
+        }
+
+        sim.Enqueue(new PlaceBuildingCommand("house", hx, hy));
+        sim.Step();
+        EntityId house = EntityId.None;
+        for (int i = 0; i < world.Buildings.Count; i++)
+        {
+            if (world.Buildings.Values[i].X == hx && world.Buildings.Values[i].Y == hy)
+            {
+                house = world.Buildings.Entities[i];
+            }
+        }
+
+        if (house == EntityId.None)
+        {
+            return $"chimney smoke: the house at {hx},{hy} was not placed";
+        }
+
+        layer.Refresh();
+        if (layer.SmokeOf(house) is not null)
+        {
+            return "chimney smoke: a house under construction smokes";
+        }
+
+        string? active = WaitActive(sim, house);
+        layer.Refresh();
+        if (active is not null || layer.SmokeOf(house) is not null)
+        {
+            return active ?? "chimney smoke: a level 1 house smokes";
+        }
+
+        sim.Enqueue(new UpgradeBuildingCommand(house));
+        sim.Step();
+        layer.Refresh();
+        if (world.Buildings.Get(house).State != BuildingState.Upgrading || layer.SmokeOf(house) is not null)
+        {
+            return $"chimney smoke: the house is {world.Buildings.Get(house).State} after the upgrade order, smoke {layer.SmokeOf(house) is not null} (want upgrading, none)";
+        }
+
+        active = WaitActive(sim, house);
+        layer.Refresh(0);
+        Sprite2D? smoke = layer.SmokeOf(house);
+        CellPlayer? player = layer.SmokePlayerOf(house);
+        Sprite2D body = layer.SpriteOf(house)!;
+        if (active is not null || world.Buildings.Get(house).Level != 2 || smoke is null || player?.Cell is not { } cell || cell.Id != BuildingLayer.SmokeArtId
+            || !smoke.Visible || smoke.GetParent() != body.GetParent())
+        {
+            return active ?? $"chimney smoke: the active level 2 house ({layer.FrameIdOf(house)}) has no '{BuildingLayer.SmokeArtId}' sprite next to it";
+        }
+
+        if (!WorldArt.TryGetShared(out WorldArt art, out _)
+            || !art.Table.TryGet(layer.FrameIdOf(house)!, out AtlasCell frame) || frame.AnchorOf(BuildingLayer.ChimneyAnchor) is not { } anchor)
+        {
+            return $"chimney smoke: the frame '{layer.FrameIdOf(house)}' has no '{BuildingLayer.ChimneyAnchor}' anchor";
+        }
+
+        int anchorX = body.FlipH ? frame.Region.Size.X - 1 - (2 * frame.Origin.X) - anchor.X : anchor.X;
+        Vector2 want = body.Position + new Vector2(anchorX, anchor.Y);
+        Vector2 origin = smoke.Position + smoke.Offset + new Vector2(cell.Origin.X, cell.Origin.Y);
+        if (origin.DistanceTo(want) > 0.01f)
+        {
+            return $"chimney smoke: the puff starts at {origin}, the chimney anchor of '{frame.Id}' is at {want}";
+        }
+
+        if (smoke.Position.Y <= body.Position.Y)
+        {
+            return "chimney smoke: the smoke is not sorted in front of the house";
+        }
+
+        layer.Refresh((cell.FrameMs / 1000.0) + 0.001);
+        if (player.Frame != 1)
+        {
+            return $"chimney smoke: the smoke did not advance (frame {player.Frame})";
+        }
+
+        sim.Enqueue(new DemolishBuildingCommand(house));
+        sim.Step();
+        layer.Refresh();
+        if (world.Buildings.Has(house) || layer.SmokeOf(house) is not null || (GodotObject.IsInstanceValid(smoke) && !smoke.IsQueuedForDeletion()))
+        {
+            return "chimney smoke: the smoke stayed after the house was demolished";
+        }
+
+        GD.Print($"Smoke buildings: house {hx},{hy} smokes at level 2 from the '{frame.Id}' chimney anchor {anchor}, not while built, at level 1 or upgrading; demolition removes it");
         return null;
     }
 
-    private static void GiveWood(Simulation sim, int count)
+    private static string? WaitActive(Simulation sim, EntityId building)
     {
-        sim.Content.TryGetId("wood", out DefId id);
+        for (int i = 0; i < MaxSteps && sim.World!.Buildings.Get(building).State != BuildingState.Active; i++)
+        {
+            sim.Step();
+        }
+
+        return sim.World!.Buildings.Get(building).State == BuildingState.Active ? null : $"chimney smoke: the house did not finish ({sim.World.Buildings.Get(building).State})";
+    }
+
+    private static void GiveWood(Simulation sim, int count) => GiveItem(sim, "wood", count);
+
+    private static void GiveItem(Simulation sim, string item, int count)
+    {
+        sim.Content.TryGetId(item, out DefId id);
         ref Inventory backpack = ref sim.World!.Inventories.Get(sim.World.HeroEntity);
         backpack = backpack.Add(id, count, sim.Content.Get<ItemDef>(id).StackSize, out _);
     }

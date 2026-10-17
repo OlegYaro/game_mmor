@@ -87,7 +87,6 @@ public static class DollArt
     /// <summary>Profession id to doll style, in atlas order.</summary>
     public static readonly IReadOnlyList<(string Profession, DollStyle Style)> Residents =
     [
-        ("carrier", new(Rgba.Hex(0x8B5E34), Rgba.Hex(0x5A4630), Rgba.Hex(0x3B2A1A), Headband, ToolKind.None, ToolKind.Sack, Pack: Rgba.Hex(0xD9A441))),
         ("lumberjack", new(Rgba.Hex(0xC0392B), Rgba.Hex(0x3C4A5C), Rgba.Hex(0x6B3A1E), Beard, ToolKind.Axe, ToolKind.Axe, Belt: Rgba.Hex(0x1E1E22))),
         ("stonemason", new(Rgba.Hex(0xB9B6AE), Rgba.Hex(0x5C5F6A), Rgba.Hex(0x7A7A7A), null, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x7C521F))),
         ("farmer", new(Rgba.Hex(0x5BA24A), Rgba.Hex(0x7A6240), Rgba.Hex(0x5B3A1E), StrawHat, ToolKind.Hoe, ToolKind.Hoe)),

@@ -18,7 +18,15 @@ namespace Game.World;
 /// <param name="Variant">Variant number; for <c>building</c> cells the construction stage 0..3.</param>
 /// <param name="Frames">Animation frames; frames 1.. lie to the right of <paramref name="Region"/>, each as wide (1 for a still cell).</param>
 /// <param name="FrameMs">Milliseconds per animation frame (0 for a still cell).</param>
-public sealed record AtlasCell(string Id, string Atlas, string Kind, Rect2I Region, Vector2I Origin, int Height, int Variant, int Frames = 1, int FrameMs = 0);
+/// <param name="Anchors">
+/// Optional named pixels as offsets from <paramref name="Origin"/> (y negative is up), e.g. <c>chimney</c> on a finished house
+/// frame; null when the cell has none.
+/// </param>
+public sealed record AtlasCell(string Id, string Atlas, string Kind, Rect2I Region, Vector2I Origin, int Height, int Variant, int Frames = 1, int FrameMs = 0, IReadOnlyDictionary<string, Vector2I>? Anchors = null)
+{
+    /// <summary>The anchor <paramref name="name"/> as an offset from the origin, or null when the cell has no such anchor.</summary>
+    public Vector2I? AnchorOf(string name) => Anchors is not null && Anchors.TryGetValue(name, out Vector2I offset) ? offset : null;
+}
 
 /// <summary>One atlas image of the table.</summary>
 /// <param name="Id">Atlas id.</param>
@@ -117,7 +125,8 @@ public sealed class AtlasTable
                 Int(c, "height"),
                 Int(c, "variant"),
                 c.TryGetProperty("frames", out JsonElement frames) ? frames.GetInt32() : 1,
-                c.TryGetProperty("frameMs", out JsonElement frameMs) ? frameMs.GetInt32() : 0);
+                c.TryGetProperty("frameMs", out JsonElement frameMs) ? frameMs.GetInt32() : 0,
+                c.TryGetProperty("anchors", out JsonElement anchors) ? ParseAnchors(anchors) : null);
             if (!cells.TryAdd(cell.Id, cell))
             {
                 throw new InvalidOperationException($"Duplicate art id '{cell.Id}'.");
@@ -128,4 +137,21 @@ public sealed class AtlasTable
     }
 
     private static int Int(JsonElement element, string name) => element.GetProperty(name).GetInt32();
+
+    // "anchors": { "name": [x, y], ... } (offsets from the origin).
+    private static Dictionary<string, Vector2I> ParseAnchors(JsonElement anchors)
+    {
+        var result = new Dictionary<string, Vector2I>(StringComparer.Ordinal);
+        foreach (JsonProperty anchor in anchors.EnumerateObject())
+        {
+            if (anchor.Value.GetArrayLength() != 2)
+            {
+                throw new FormatException($"Anchor '{anchor.Name}' must be [x, y].");
+            }
+
+            result.Add(anchor.Name, new Vector2I(anchor.Value[0].GetInt32(), anchor.Value[1].GetInt32()));
+        }
+
+        return result;
+    }
 }

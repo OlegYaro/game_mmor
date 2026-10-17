@@ -56,7 +56,7 @@ internal static partial class BuiltInCommands
                 ? string.Create(inv, $"no job{DescribeRefusal(JobBoard.LoadRefusal(sim, owners[i]))} (looks again at tick {job.NextThinkTick})")
                 : $"{JobKinds.NameOf(job.Kind)} {JobKinds.PhaseNames[(int)job.Phase]} {DescribeJobTarget(world, job)}";
             string carry = job.IsCarrying ? string.Create(inv, $"{job.CarryCount} {sim.Content.Get(job.CarryItem).Id}") : "nothing";
-            string priorities = string.Join(" ", JobKinds.TierOrder.Select(k => string.Create(inv, $"{JobKinds.NameOf(k)}={resident.Priorities.Get(k)}")));
+            string priorities = string.Join(" ", JobKinds.WorkTypes.Select(k => string.Create(inv, $"{JobKinds.NameOf(k)}={resident.Priorities.Get(k)}")));
             lines.Add(string.Create(inv,
                 $"{owners[i]} {ResidentRules.NameOf(sim.Content, resident)} {sim.Content.Get(resident.Profession).Id} {SaveMapper.ResidentStateNames[(int)resident.State]}: {what} | carries {carry} | {priorities}"));
         }
@@ -123,9 +123,9 @@ internal static partial class BuiltInCommands
         }
 
         string job = args[1].ToLowerInvariant();
-        if (!JobKinds.TryParse(job, out _))
+        if (!JobKinds.TryParseWorkType(job, out _))
         {
-            return ConsoleResult.Fail($"Unknown job type '{args[1]}'. Job types: {string.Join(", ", JobKinds.Names.Skip(1))}.");
+            return ConsoleResult.Fail($"Unknown job type '{args[1]}'. Job types: {string.Join(", ", JobKinds.WorkTypes.Select(JobKinds.NameOf))}.");
         }
 
         if (!TryParseInt(args[2], out int priority) || priority < 0 || priority > WorkPriorities.Max)

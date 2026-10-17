@@ -12,8 +12,12 @@ public enum JobKind : byte
     /// <summary>No job.</summary>
     None = 0,
 
-    /// <summary>Carry items to a storage: a building's output, or the resident's own load.</summary>
-    Haul = 1,
+    /// <summary>
+    /// Carry the resident's own load to a storage. Not a board job (not in <see cref="JobKinds.WorkTypes"/>, no
+    /// priority): a resident that carries something takes it before anything else. Saved as <c>deliver</c>; format v4
+    /// called it <c>haul</c> (v5 migration).
+    /// </summary>
+    Deliver = 1,
 
     /// <summary>Fell a tree and carry the wood to a storage.</summary>
     Chop = 2,
@@ -27,7 +31,7 @@ public enum JobKind : byte
     /// <summary>Pick berries from a bush and carry them to a storage.</summary>
     Forage = 5,
 
-    /// <summary>Work a slot of a field: every cycle puts the yield into the field's output.</summary>
+    /// <summary>Work a slot of a field: every cycle puts the yield into the farmer's own load, which it delivers when full.</summary>
     Farm = 6,
 }
 
@@ -37,7 +41,7 @@ public enum JobPhase : byte
     /// <summary>No job.</summary>
     None = 0,
 
-    /// <summary>Walking to the job's target (a node, a field, the building whose output it hauls).</summary>
+    /// <summary>Walking to the job's target (a node, a field, a tile to plant).</summary>
     ToTarget = 1,
 
     /// <summary>Working next to the target; <see cref="ResidentJob.WorkLeft"/> counts down.</summary>
@@ -50,26 +54,51 @@ public enum JobPhase : byte
 /// <summary>Names, order and data links of the job types.</summary>
 public static class JobKinds
 {
-    /// <summary>Number of job types (every <see cref="JobKind"/> but <see cref="JobKind.None"/>).</summary>
+    /// <summary>Number of job kinds (every <see cref="JobKind"/> but <see cref="JobKind.None"/>, <see cref="JobKind.Deliver"/> included).</summary>
     public const int Count = 6;
 
-    /// <summary>Stable names indexed by <see cref="JobKind"/> value (index 0 is <see cref="JobKind.None"/>); the job type names of the data. Append only.</summary>
-    public static IReadOnlyList<string> Names { get; } = ["none", "haul", "chop", "plant", "quarry", "forage", "farm"];
+    /// <summary>
+    /// Stable names indexed by <see cref="JobKind"/> value (index 0 is <see cref="JobKind.None"/>); the job type names of
+    /// the data and the saves. Append only; index 1 was <c>haul</c> up to save format v4.
+    /// </summary>
+    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm"];
 
     /// <summary>Stable save names of <see cref="JobPhase"/>, indexed by value. Append only.</summary>
     public static IReadOnlyList<string> PhaseNames { get; } = ["none", "to_target", "working", "to_storage"];
 
     /// <summary>
-    /// Order of the job types inside one priority tier (ADR 0009: the type order comes right after the tier): food first
-    /// (field, then berries), then the raw materials, hauling last, as the work tab of RimWorld puts hauling near the end.
+    /// The job types of the job board, the ones with a work priority (<see cref="WorkPriorities"/>), professions'
+    /// <see cref="ProfessionDef.JobTypes"/> and building work: every kind but <see cref="JobKind.None"/> and
+    /// <see cref="JobKind.Deliver"/>. Listed in <see cref="TierOrder"/>.
     /// </summary>
-    public static IReadOnlyList<JobKind> TierOrder { get; } = [JobKind.Farm, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Plant, JobKind.Haul];
+    public static IReadOnlyList<JobKind> WorkTypes { get; } = [JobKind.Farm, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Plant];
+
+    /// <summary>
+    /// Order of the job types inside one priority tier (ADR 0009: the type order comes right after the tier): food first
+    /// (field, then berries), then the raw materials, planting last. The same list as <see cref="WorkTypes"/>.
+    /// </summary>
+    public static IReadOnlyList<JobKind> TierOrder => WorkTypes;
 
     /// <summary>The stable name of <paramref name="kind"/>.</summary>
     public static string NameOf(JobKind kind) =>
         (int)kind < Names.Count ? Names[(int)kind] : throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown job kind.");
 
-    /// <summary>The job type named <paramref name="name"/> (not <c>none</c>); false for anything else.</summary>
+    /// <summary>True for a job type of the board (<see cref="WorkTypes"/>): not <see cref="JobKind.None"/> or <see cref="JobKind.Deliver"/>.</summary>
+    public static bool IsWorkType(JobKind kind) => kind is >= JobKind.Chop and <= JobKind.Farm;
+
+    /// <summary>The board job type (<see cref="WorkTypes"/>) named <paramref name="name"/>; false for anything else, <c>deliver</c> included.</summary>
+    public static bool TryParseWorkType(string? name, out JobKind kind)
+    {
+        if (TryParse(name, out kind) && IsWorkType(kind))
+        {
+            return true;
+        }
+
+        kind = JobKind.None;
+        return false;
+    }
+
+    /// <summary>The job kind named <paramref name="name"/> (not <c>none</c>, <c>deliver</c> included); false for anything else.</summary>
     public static bool TryParse(string? name, out JobKind kind)
     {
         for (int i = 1; i < Names.Count; i++)

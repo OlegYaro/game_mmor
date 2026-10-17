@@ -6,7 +6,9 @@ namespace Core.Jobs;
 /// <summary>
 /// A resident's priority for every job type (ADR 0009, GDD priorities 1–4): 1 is the highest tier, 4 the lowest, 0 means
 /// the resident does not take that job. Packed into one word: job type <c>k</c> (its <see cref="JobKind"/> value, 1 to
-/// <see cref="JobKinds.Count"/>) is bits <c>3(k − 1) .. 3(k − 1) + 2</c>; the other bits are always 0.
+/// <see cref="JobKinds.Count"/>) is bits <c>3(k − 1) .. 3(k − 1) + 2</c>; the other bits are always 0. Only the board's
+/// <see cref="JobKinds.WorkTypes"/> have a priority: the bits of <see cref="JobKind.Deliver"/> are always 0 (a resident
+/// delivers its own load before anything else).
 /// </summary>
 /// <param name="Bits">The packed priorities.</param>
 public readonly record struct WorkPriorities(int Bits) : IStateHashable
@@ -36,14 +38,14 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     {
         ArgumentNullException.ThrowIfNull(profession);
         var priorities = default(WorkPriorities);
-        for (int k = 1; k <= JobKinds.Count; k++)
+        foreach (JobKind kind in JobKinds.WorkTypes)
         {
-            priorities = priorities.With((JobKind)k, OtherWorkDefault);
+            priorities = priorities.With(kind, OtherWorkDefault);
         }
 
         foreach (string job in profession.JobTypes)
         {
-            if (JobKinds.TryParse(job, out JobKind kind))
+            if (JobKinds.TryParseWorkType(job, out JobKind kind))
             {
                 priorities = priorities.With(kind, ProfessionDefault);
             }
@@ -52,24 +54,31 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
         return priorities;
     }
 
-    /// <summary>The priority of <paramref name="kind"/>, 0 to <see cref="Max"/>.</summary>
+    /// <summary>The priority of <paramref name="kind"/>, 0 to <see cref="Max"/> (always 0 for <see cref="JobKind.Deliver"/>).</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is <see cref="JobKind.None"/> or unknown.</exception>
     public int Get(JobKind kind) => (Bits >> Shift(kind)) & KindMask;
 
     /// <summary>The same priorities with <paramref name="kind"/> set to <paramref name="priority"/>.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">The kind is not a job type or the priority is outside 0..<see cref="Max"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The kind is not one of the <see cref="JobKinds.WorkTypes"/> or the priority is outside 0..<see cref="Max"/>.
+    /// </exception>
     public WorkPriorities With(JobKind kind, int priority)
     {
+        if (!JobKinds.IsWorkType(kind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "Only the board's job types have a priority.");
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegative(priority);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(priority, Max);
         int shift = Shift(kind);
         return new WorkPriorities((Bits & ~(KindMask << shift)) | (priority << shift));
     }
 
-    /// <summary>True when every priority is 0..<see cref="Max"/> and the unused bits are 0.</summary>
+    /// <summary>True when every priority is 0..<see cref="Max"/> and the unused bits (<see cref="JobKind.Deliver"/>'s included) are 0.</summary>
     public bool IsValid()
     {
-        if (Bits < 0 || Bits >> (JobKinds.Count * BitsPerKind) != 0)
+        if (Bits < 0 || Bits >> (JobKinds.Count * BitsPerKind) != 0 || Get(JobKind.Deliver) != 0)
         {
             return false;
         }

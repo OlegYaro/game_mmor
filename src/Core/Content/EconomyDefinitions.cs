@@ -28,7 +28,7 @@ namespace Core.Content;
 /// <param name="ArrivalFamePointsDivisor">Fame is divided by this to get chance points.</param>
 /// <param name="ArrivalEraPoints">Chance points per era, in era order; one entry per era.</param>
 /// <param name="ArrivalChanceCapPermille">Largest arrival chance, in thousandths.</param>
-/// <param name="HaulCapacity">Items a carrier moves in one trip.</param>
+/// <param name="CarryCapacity">Items a resident carries at most (a gatherer's or a farmer's load, delivered to a storage in one trip).</param>
 /// <param name="ResidentGatherYieldPermille">Yield of a resident's gathering action (chop, quarry, forage) against the hero's yield per action, in thousandths, rounded down but at least 1; the action itself takes the hero's ticks.</param>
 /// <param name="JobRetryCooldownTicks">Ticks a failed job stays banned for the resident.</param>
 /// <param name="ThinkIntervalTicks">Ticks between two decisions of an idle resident.</param>
@@ -57,7 +57,7 @@ public sealed record EconomyBalanceDef(
     [property: Range(1, 1000)] [property: Description("Fame is divided by this to get arrival chance points (provisional).")] int ArrivalFamePointsDivisor,
     [property: Description("Arrival chance points per era, in era order; one entry per era, each 0..100 (provisional).")] IReadOnlyList<int> ArrivalEraPoints,
     [property: Range(0, 1000)] [property: Description("Largest arrival chance, in thousandths (provisional).")] int ArrivalChanceCapPermille,
-    [property: Range(1, 1000)] [property: Description("Items a carrier moves in one trip (provisional).")] int HaulCapacity,
+    [property: Range(1, 1000)] [property: Description("Items a resident carries at most: a gatherer's or a farmer's load, delivered to a storage in one trip (provisional).")] int CarryCapacity,
     [property: Range(1, 1000)] [property: Description("Yield of a resident's gathering action (chop, quarry, forage) against the hero's yieldPerAction, in thousandths, rounded down but at least 1 item; the action takes the hero's ticksPerAction (provisional).")] int ResidentGatherYieldPermille,
     [property: Range(1, 1000000)] [property: Description("Ticks a failed job stays banned for the resident, at least 1 so a ban outlives the tick it was given in (provisional).")] int JobRetryCooldownTicks,
     [property: Range(1, 1000)] [property: Description("Ticks between two decisions of an idle resident (provisional).")] int ThinkIntervalTicks,

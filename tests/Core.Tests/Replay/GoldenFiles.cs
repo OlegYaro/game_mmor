@@ -52,8 +52,8 @@ internal static class GoldenFiles
     public static ReplayGolden Scenario => _scenario.Value;
 
     /// <summary>
-    /// M1 scenario: a new game on a 64² world (hard), through nightfall (fog radius halves) and dawn, with markers,
-    /// destroys and a <c>reveal</c> after nightfall; hashes every 250 ticks. Since M2 the hero also walks (and
+    /// M1 scenario: a new game on a 64² world (hard), over a day (through nightfall and dawn while data/ had a night; MVP
+    /// wave 3 turned night off), with markers, destroys and a <c>reveal</c> in the evening; hashes every 250 ticks. Since M2 the hero also walks (and
     /// sprints), gathers, gets items, is stopped and receives rejected orders (<see cref="WorldHeroTicks"/>).
     /// </summary>
     public static ReplayGolden World => _world.Value;
@@ -70,7 +70,7 @@ internal static class GoldenFiles
     /// <summary>New-game parameters of <see cref="World"/>.</summary>
     public static NewGameOptions WorldOptions { get; } = new(0x3011D_F06, 64, Difficulty.Hard);
 
-    /// <summary>Tick at which <see cref="World"/> reveals the map (after nightfall at tick 6000).</summary>
+    /// <summary>Tick at which <see cref="World"/> reveals the map (in the evening: nightfall was at tick 6000 while data/ had a night).</summary>
     public const long WorldRevealTick = 7000;
 
     /// <summary>

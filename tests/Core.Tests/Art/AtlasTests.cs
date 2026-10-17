@@ -13,23 +13,24 @@ public sealed class AtlasTests
     private static readonly string[] _biomes = ["meadow", "forest", "mountain", "wasteland"];
     private static readonly string[] _objectIds =
         ["tree", "rock", "ore", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "coal", "ore_vein", "coal_vein", "hero",
-         "resident_carrier", "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
+         "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
          "sapling", "stump", "rock_v1", "rock_v2",
          "tree_sway", "tree_shake", "tree_fall", "tree_sway_p1", "tree_sway_b", "tree_sway_b_p1", "tree_shake_b", "tree_fall_b",
          "tree_fir_sway", "tree_fir_sway_p1", "tree_fir_shake", "tree_fir_fall", "campfire_fire",
          "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_flower_v3", "decor_flower_v4",
          "decor_pebbles_v0", "decor_pebbles_v1", "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1",
-         "decor_fern", "decor_drygrass_v0", "decor_drygrass_v1", "decor_sand_drift_p0", "decor_sand_drift_p1", "decor_sand_drift_p2"];
+         "decor_fern", "decor_drygrass_v0", "decor_drygrass_v1", "decor_sand_drift_p0", "decor_sand_drift_p1", "decor_sand_drift_p2",
+         "chimney_smoke", "decor_butterfly_v0", "decor_butterfly_v1"];
 
     private static readonly string[] _swayIds = ["tree_sway", "tree_sway_b", "tree_fir_sway"];
     private static readonly string[] _shakeIds = ["tree_shake", "tree_shake_b", "tree_fir_shake"];
     private static readonly string[] _fallIds = ["tree_fall", "tree_fall_b", "tree_fir_fall"];
 
-    // Still objects 25, hero 8, residents 64, trees 12, campfire flame 1, decor 21.
-    private const int ObjectCellCount = 131;
+    // Still objects 25, hero 8, residents 64, trees 12, campfire flame 1, decor 21, chimney smoke 1, butterflies 2.
+    private const int ObjectCellCount = 125;
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
-    private static readonly string[] _professions = ["carrier", "lumberjack", "stonemason", "farmer", "miner", "guard", "specialist", "unemployed"];
+    private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "specialist", "unemployed"];
 
     // Every building of data/buildings has at least level 1 (BuildingSpecsMatchTheBuildingData checks the full list).
     private static readonly string[] _buildingIds = ["campfire", "house", "storage", "field", "sawmill", "stonecutter"];
@@ -118,6 +119,10 @@ public sealed class AtlasTests
         {
             AssertAnimated(art, $"decor_sand_drift_p{k}", 32, 6, 250);
         }
+
+        AssertAnimated(art, "chimney_smoke", 32, 4, 300);
+        AssertAnimated(art, "decor_butterfly_v0", 32, 4, 180);
+        AssertAnimated(art, "decor_butterfly_v1", 32, 4, 180);
 
         foreach (string still in new[] { "tree", "rock", "rock_v1", "rock_v2", "decor_fern", "decor_drygrass_v0", "decor_drygrass_v1", "decor_flower_v3", "decor_flower_v4" })
         {
@@ -326,6 +331,80 @@ public sealed class AtlasTests
             for (int level = 2; level <= b.Levels; level++)
             {
                 Assert.False(BuildingArt.Draw(b, level - 1, 3).Pixels.AsSpan().SequenceEqual(BuildingArt.Draw(b, level, 3).Pixels), $"{b.Id} levels {level - 1} and {level} are identical");
+            }
+        }
+    }
+
+    [Fact]
+    public void FinishedHousesCarryAChimneyAnchorOnTheChimney()
+    {
+        ArtOutput art = ArtGenerator.Generate();
+        using JsonDocument doc = JsonDocument.Parse(art.AtlasJson);
+        Dictionary<string, JsonElement> json = doc.RootElement.GetProperty("cells").EnumerateArray().ToDictionary(c => c.GetProperty("id").GetString()!, c => c.Clone(), StringComparer.Ordinal);
+        foreach (AtlasCell cell in art.Cells.Where(c => c.Kind == "building"))
+        {
+            bool house = cell.Id.StartsWith("house_", StringComparison.Ordinal) && cell.Variant == 3;
+            Assert.Equal(house, cell.Anchors is { Count: > 0 });
+            Assert.Equal(house, json[cell.Id].TryGetProperty("anchors", out _));
+            if (!house)
+            {
+                continue;
+            }
+
+            (string name, int ax, int ay) = Assert.Single(cell.Anchors!);
+            Assert.Equal("chimney", name);
+            JsonElement pair = json[cell.Id].GetProperty("anchors").GetProperty("chimney");
+            Assert.Equal((ax, ay), (pair[0].GetInt32(), pair[1].GetInt32()));
+
+            // The anchor is above the roof, inside the frame, with the chimney cap right below it and open sky above.
+            int x = cell.X + cell.OriginX + ax;
+            int y = cell.Y + cell.OriginY + ay;
+            Assert.True(ay < -cell.H / 2 && y > cell.Y, cell.Id + " anchor outside the upper half of the frame");
+            Assert.Equal(0, art.Buildings.Get(x, y).A);
+            Assert.NotEqual(0, art.Buildings.Get(x, y + 1).A);
+            Assert.Equal(0, art.Buildings.Get(x, y - 2).A);
+        }
+    }
+
+    [Fact]
+    public void GroundVariantsHaveRealFeaturesAndLookDifferent()
+    {
+        foreach (string biome in _biomes)
+        {
+            int kind = TileArt.Kinds.Select((k, i) => (k, i)).Single(p => p.k.Id == biome).i;
+            int plain = Enumerable.Range(0, TileArt.Variants).Count(v => TileArt.FeaturesOf(biome, v).Count == 0);
+            Assert.InRange(plain, TileArt.Variants / 4, TileArt.Variants / 2);
+            byte[][] tops = Enumerable.Range(0, TileArt.Variants).Select(v => TileArt.Draw(kind, 0, v).Pixels).ToArray();
+            for (int i = 0; i < tops.Length; i++)
+            {
+                for (int j = i + 1; j < tops.Length; j++)
+                {
+                    Assert.False(tops[i].AsSpan().SequenceEqual(tops[j]), $"{biome} variants {i} and {j} are identical");
+                }
+            }
+
+            // A featured variant differs from the plain variant 0 in a noticeable number of pixels, not only by noise.
+            for (int v = 0; v < TileArt.Variants; v++)
+            {
+                if (TileArt.FeaturesOf(biome, v).Count == 0)
+                {
+                    continue;
+                }
+
+                Canvas plainTop = TileArt.Draw(kind, 0, 0);
+                Canvas top = TileArt.Draw(kind, 0, v);
+                int strong = 0;
+                for (int y = 0; y < TileArt.TileHeight; y++)
+                {
+                    for (int x = 0; x < TileArt.TileWidth; x++)
+                    {
+                        Rgba a = plainTop.Get(x, y);
+                        Rgba b = top.Get(x, y);
+                        strong += Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) > 40 ? 1 : 0;
+                    }
+                }
+
+                Assert.True(strong >= 8, $"{biome} variant {v} ({string.Join(", ", TileArt.FeaturesOf(biome, v))}) differs from plain in only {strong} pixels");
             }
         }
     }

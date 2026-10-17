@@ -136,11 +136,6 @@ internal static class BuildingRules
             }
         }
 
-        if (world.WorkOutputs.TryGet(entity, out WorkOutput output) && output.Count > 0)
-        {
-            returned.Add(new ItemAmountDef(Construction.LevelOf(sim.Content, building).Work!.Item, output.Count));
-        }
-
         returned.AddRange(Refund(sim, Construction.Refund(def, 1, building.Level, sim.Content.Construction.DemolishRefundPermille)));
         Remove(sim, world, entity, building, def);
         Residents.ResidentRules.Evict(sim, entity);
@@ -354,11 +349,6 @@ internal static class BuildingRules
             Inventory stock = world.Inventories.TryGet(entity, out Inventory existing) ? existing : Inventory.Create(0, 0);
             int extra = Math.Max(0, level.Storage - stock.Backpack.Count);
             sim.Buffer.Add(entity, new Inventory(stock.Backpack.Concat(new ItemSlot[extra]), []));
-        }
-
-        if (level.Work is not null && !world.WorkOutputs.Has(entity))
-        {
-            sim.Buffer.Add(entity, new WorkOutput(0));
         }
 
         building = building with { State = BuildingState.Active, TicksLeft = 0 };

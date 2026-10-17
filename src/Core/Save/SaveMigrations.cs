@@ -24,7 +24,7 @@ public interface ISaveMigration
 public static class SaveMigrations
 {
     /// <summary>All shipped migrations, one per format step (order does not matter; the chain is resolved by version).</summary>
-    public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4()];
+    public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5()];
 }
 
 /// <summary>
@@ -152,6 +152,126 @@ internal sealed class SaveMigrationV3ToV4 : ISaveMigration
             ["reservations"] = new JsonArray(),
             ["bans"] = new JsonArray(),
         };
+    }
+}
+
+/// <summary>
+/// v4 → v5 (MVP wave 3, FR-NPC-05, FR-ECO-01): farmers carry their own harvest, so the field output, the carrier
+/// profession and the <c>haul</c> job are gone. Rules: <c>components.workOutput</c> is dropped (what waited in a field is
+/// lost); every <c>output</c> reservation and ban in <c>jobs</c> is dropped; <c>haul</c> priority entries are dropped;
+/// a job of kind <c>haul</c> walking to a field (<c>to_target</c>) is cleared (no job, thinking at the save's tick, its
+/// load kept) together with all its reservations, and one carrying a load (<c>to_storage</c>) becomes a <c>deliver</c>
+/// job without a building; a resident of profession <c>carrier</c> becomes a <c>lumberjack</c> with <c>chop</c> and
+/// <c>plant</c> at priority 1 (its other priorities kept). The header is unchanged. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV4ToV5 : ISaveMigration
+{
+    // Job type order of the saved priorities in v5 (job kind values 2..6); "haul" (value 1) is gone.
+    private static readonly string[] _priorityOrder = ["chop", "plant", "quarry", "forage", "farm"];
+
+    /// <inheritdoc />
+    public int FromVersion => 4;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["components"] is not JsonObject components || components["resident"] is not JsonArray residents
+            || components["job"] is not JsonArray jobs || body["jobs"] is not JsonObject board
+            || board["reservations"] is not JsonArray reservations || board["bans"] is not JsonArray bans
+            || body["tick"] is not JsonValue tickValue || !tickValue.TryGetValue(out long tick))
+        {
+            throw new InvalidOperationException("v4 body has no 'tick', 'components.resident', 'components.job', 'jobs.reservations' or 'jobs.bans'.");
+        }
+
+        if (!components.Remove("workOutput"))
+        {
+            throw new InvalidOperationException("v4 body has no 'components.workOutput' store.");
+        }
+
+        var cleared = new HashSet<(int Index, int Generation)>();
+        foreach (JsonObject job in jobs.OfType<JsonObject>())
+        {
+            if ((string?)job["kind"] != "haul")
+            {
+                continue;
+            }
+
+            if ((string?)job["phase"] == "to_storage")
+            {
+                job["kind"] = "deliver";
+                job["buildingIndex"] = 0;
+                job["buildingGeneration"] = 0;
+            }
+            else
+            {
+                cleared.Add(((int)job["index"]!, (int)job["generation"]!));
+                job["kind"] = "none";
+                job["phase"] = "none";
+                job["buildingIndex"] = 0;
+                job["buildingGeneration"] = 0;
+                job["targetTile"] = -1;
+                job["storageIndex"] = 0;
+                job["storageGeneration"] = 0;
+                job["goalTile"] = -1;
+                job["workLeft"] = 0;
+                job["nextThinkTick"] = tick;
+                job["idleLooks"] = 0;
+            }
+        }
+
+        RemoveWhere(reservations, r => (string?)r["layer"] == "output" || cleared.Contains(((int)r["holderIndex"]!, (int)r["holderGeneration"]!)));
+        RemoveWhere(bans, b => (string?)b["layer"] == "output");
+
+        foreach (JsonObject resident in residents.OfType<JsonObject>())
+        {
+            if (resident["priorities"] is not JsonArray priorities)
+            {
+                throw new InvalidOperationException("A v4 resident has no 'priorities' list.");
+            }
+
+            var byJob = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+            foreach (JsonObject entry in priorities.OfType<JsonObject>())
+            {
+                byJob[(string?)entry["job"] ?? string.Empty] = entry["priority"]?.DeepClone();
+            }
+
+            byJob.Remove("haul");
+            if ((string?)resident["profession"] == "carrier")
+            {
+                resident["profession"] = "lumberjack";
+                byJob["chop"] = 1;
+                byJob["plant"] = 1;
+            }
+
+            var migrated = new JsonArray();
+            foreach (string job in _priorityOrder)
+            {
+                if (byJob.Remove(job, out JsonNode? priority))
+                {
+                    migrated.Add(new JsonObject { ["job"] = job, ["priority"] = priority });
+                }
+            }
+
+            // Anything else (an unknown job type) is kept at the end, so loading reports it as before.
+            foreach ((string job, JsonNode? priority) in byJob.OrderBy(p => p.Key, StringComparer.Ordinal))
+            {
+                migrated.Add(new JsonObject { ["job"] = job, ["priority"] = priority });
+            }
+
+            resident["priorities"] = migrated;
+        }
+    }
+
+    private static void RemoveWhere(JsonArray array, Func<JsonObject, bool> drop)
+    {
+        for (int i = array.Count - 1; i >= 0; i--)
+        {
+            if (array[i] is JsonObject item && drop(item))
+            {
+                array.RemoveAt(i);
+            }
+        }
     }
 }
 

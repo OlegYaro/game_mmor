@@ -40,7 +40,7 @@ public sealed class ContentCatalogTests
         ContentCatalog catalog = result.Catalog!;
         Assert.Equal(10, catalog.Time.TicksPerSecond);
         Assert.Equal(15, catalog.Time.RealMinutesPerGameDay);
-        Assert.Equal(333, catalog.Time.NightPermille);
+        Assert.Equal(0, catalog.Time.NightPermille); // night off since MVP wave 3 (the mechanism stays, see SimTestData.WithNight)
         Assert.Equal(7, catalog.Time.DaysPerWeek);
         Assert.Equal(15, catalog.Time.DaysPerSeason);
         Assert.Equal(4, catalog.Time.SeasonsPerYear);
@@ -56,19 +56,19 @@ public sealed class ContentCatalogTests
     {
         ContentCatalog catalog = ContentCatalog.Load(TestPaths.LoadDataSource()).Catalog!;
 
-        // Sorted ordinal over all 47 ids (balance, items, world, eras, races, professions, relation reasons, buildings, recipes).
+        // Sorted ordinal over all 46 ids (balance, items, world, eras, races, professions, relation reasons, buildings, recipes).
         Assert.True(catalog.TryGetId("fog", out DefId fog));
         Assert.True(catalog.TryGetId("stone", out DefId stone));
         Assert.True(catalog.TryGetId("time", out DefId time));
         Assert.True(catalog.TryGetId("wood", out DefId wood));
         Assert.True(catalog.TryGetId("world", out DefId world));
-        Assert.Equal(new DefId(12), fog);
-        Assert.Equal(new DefId(35), stone);
-        Assert.Equal(new DefId(40), time);
-        Assert.Equal(new DefId(46), wood);
-        Assert.Equal(new DefId(47), world);
+        Assert.Equal(new DefId(11), fog);
+        Assert.Equal(new DefId(34), stone);
+        Assert.Equal(new DefId(39), time);
+        Assert.Equal(new DefId(45), wood);
+        Assert.Equal(new DefId(46), world);
         Assert.Equal("wood", catalog.Get(wood).Id);
-        Assert.Equal(47, catalog.Count);
+        Assert.Equal(46, catalog.Count);
         Assert.False(catalog.TryGetId("nope", out _));
         Assert.Throws<KeyNotFoundException>(() => catalog.Get(new DefId(0)));
         Assert.Throws<InvalidCastException>(() => catalog.Get<ItemDef>(time));

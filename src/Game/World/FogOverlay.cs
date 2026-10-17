@@ -7,7 +7,7 @@ using Godot;
 namespace Game.World;
 
 /// <summary>
-/// Fog of war and day/night tint drawn as one multiplicative full-map pass (ADR 0010): a shader reads a mask texture
+/// Fog of war drawn as one multiplicative full-map pass (ADR 0010): a shader reads a mask texture
 /// with one texel per tile (R = fog state, G = visual height). The mask is re-uploaded only when the fog version of
 /// some chunk changed since the last upload.
 /// </summary>
@@ -80,9 +80,6 @@ public partial class FogOverlay : Node2D
         _world = null;
         Visible = false;
     }
-
-    /// <summary>Sets the day/night colour multiplied over the world.</summary>
-    public void SetTint(Color tint) => _material?.SetShaderParameter("tint", new Vector3(tint.R, tint.G, tint.B));
 
     /// <summary>Copies the states of chunks whose fog version changed and uploads the mask if anything changed.</summary>
     /// <returns>True when the mask was uploaded.</returns>

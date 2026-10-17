@@ -98,7 +98,7 @@ public sealed class EconomyContentTests
         IReadOnlyList<ProfessionDef> professions = RealCatalog().Professions;
         string[] JobsOf(string id) => professions.Single(p => p.Id == id).JobTypes.ToArray();
 
-        Assert.Equal(["haul"], JobsOf("carrier"));
+        Assert.DoesNotContain(professions, p => p.Id == "carrier"); // farmers and gatherers carry their own loads (MVP wave 3)
         Assert.Equal(["chop", "plant"], JobsOf("lumberjack"));
         Assert.Equal(["quarry"], JobsOf("stonemason"));
         Assert.Equal(["farm", "forage"], JobsOf("farmer"));
@@ -118,18 +118,25 @@ public sealed class EconomyContentTests
     public void JobTypesMustBeKnownAndUnique()
     {
         AssertSingleError(
-            LoadWith("professions/professions.json", items => Item(items, "carrier")["jobTypes"] = new JsonArray("fly")),
+            LoadWith("professions/professions.json", items => Item(items, "builder")["jobTypes"] = new JsonArray("fly")),
             ContentErrorKind.Validation, "professions/professions.json", "$.items[0].jobTypes[0]");
         AssertSingleError(
-            LoadWith("professions/professions.json", items => Item(items, "carrier")["jobTypes"] = new JsonArray("haul", "haul")),
+            LoadWith("professions/professions.json", items => Item(items, "builder")["jobTypes"] = new JsonArray("chop", "chop")),
             ContentErrorKind.Validation, "professions/professions.json", "$.items[0].jobTypes[1]");
+        foreach (string notABoardJob in new[] { "haul", "deliver" })
+        {
+            AssertSingleError(
+                LoadWith("professions/professions.json", items => Item(items, "builder")["jobTypes"] = new JsonArray(notABoardJob)),
+                ContentErrorKind.Validation, "professions/professions.json", "$.items[0].jobTypes[0]");
+        }
+
         ContentLoadResult all = LoadWith("professions/professions.json", items =>
-            Item(items, "guard")["jobTypes"] = new JsonArray("haul", "chop", "plant", "quarry", "forage", "farm"));
-        Assert.Equal(6, all.Catalog!.Professions.Single(p => p.Id == "guard").JobTypes.Count);
+            Item(items, "guard")["jobTypes"] = new JsonArray("chop", "plant", "quarry", "forage", "farm"));
+        Assert.Equal(5, all.Catalog!.Professions.Single(p => p.Id == "guard").JobTypes.Count);
         Assert.True(JobTypes.IsValid("farm"));
         Assert.False(JobTypes.IsValid("farming"));
         Assert.Contains(
-            LoadWith("professions/professions.json", items => Item(items, "carrier").Remove("jobTypes")).Errors,
+            LoadWith("professions/professions.json", items => Item(items, "builder").Remove("jobTypes")).Errors,
             e => e.Kind == ContentErrorKind.Parse);
     }
 
@@ -159,13 +166,13 @@ public sealed class EconomyContentTests
         Assert.Equal(5, economy.ArrivalFamePointsDivisor);
         Assert.Equal([0, 10, 20, 30], economy.ArrivalEraPoints);
         Assert.Equal(800, economy.ArrivalChanceCapPermille);
-        Assert.Equal(20, economy.HaulCapacity);
+        Assert.Equal(20, economy.CarryCapacity);
         Assert.Equal(250, economy.ResidentGatherYieldPermille);
         Assert.Equal(600, economy.JobRetryCooldownTicks);
         Assert.Equal(10, economy.ThinkIntervalTicks);
         Assert.Equal(25, economy.SkillSpeedPermillePerPoint);
         Assert.Equal(6, economy.InitialSkillMax);
-        Assert.Equal(["lumberjack", "farmer", "stonemason", "carrier"], economy.AutoAssignPattern);
+        Assert.Equal(["lumberjack", "farmer", "stonemason"], economy.AutoAssignPattern);
         Assert.Equal(RealCatalog().Eras.Count, economy.ArrivalEraPoints.Count);
     }
 
@@ -178,7 +185,7 @@ public sealed class EconomyContentTests
             ("foodPerResidentPerDay", 0), ("shortageSlowdownPermille", 1001), ("shortageSlowdownPermille", 0),
             ("leaveIntervalDays", 0), ("taxPerResidentPerDay", -1), ("maxResidents", 0), ("arrivalHour", 24),
             ("arrivalFreeSlotPoints", 101), ("arrivalMaxSlots", 0), ("arrivalFoodDays", 0), ("arrivalFamePointsDivisor", 0),
-            ("arrivalChanceCapPermille", 1001), ("haulCapacity", 0), ("residentGatherYieldPermille", 0), ("residentGatherYieldPermille", 1001), ("thinkIntervalTicks", 0),
+            ("arrivalChanceCapPermille", 1001), ("carryCapacity", 0), ("residentGatherYieldPermille", 0), ("residentGatherYieldPermille", 1001), ("thinkIntervalTicks", 0),
 
             // A ban of 0 ticks would end in the tick it was given, and a save of that tick would hold an ended ban
             // (review of M3a).
@@ -209,7 +216,7 @@ public sealed class EconomyContentTests
             LoadWith("balance/economy.json", items => First(items)["autoAssignPattern"] = new JsonArray("Bad Id")),
             ContentErrorKind.Reference, "balance/economy.json", "$.items[0].autoAssignPattern[0]");
         AssertSingleError(
-            LoadWith("balance/economy.json", items => First(items)["autoAssignPattern"] = new JsonArray("carrier", "wizard")),
+            LoadWith("balance/economy.json", items => First(items)["autoAssignPattern"] = new JsonArray("lumberjack", "wizard")),
             ContentErrorKind.Reference, "balance/economy.json", "$.items[0].autoAssignPattern[1]");
         AssertSingleError(
             LoadWith("balance/economy.json", items => First(items)["autoAssignPattern"] = new JsonArray("wood")),
@@ -406,7 +413,7 @@ public sealed class EconomyContentTests
             LoadWith("buildings/buildings.json", items => Work(items)["item"] = "mithril"),
             ContentErrorKind.Reference, "buildings/buildings.json", "$.items[3].levels[0].work.item");
         AssertSingleError(
-            LoadWith("buildings/buildings.json", items => Work(items)["item"] = "carrier"),
+            LoadWith("buildings/buildings.json", items => Work(items)["item"] = "farmer"),
             ContentErrorKind.Reference, "buildings/buildings.json", "$.items[3].levels[0].work.item");
         AssertSingleError(
             LoadWith("buildings/buildings.json", items => Work(items)["slots"] = 0),
@@ -451,7 +458,7 @@ public sealed class EconomyContentTests
             LoadWith("buildings/buildings.json", items => AddFieldLevel(items, level => level["work"]!["item"] = "wood")),
             ContentErrorKind.Validation, "buildings/buildings.json", "$.items[3].levels[1].work");
         AssertSingleError(
-            LoadWith("buildings/buildings.json", items => AddFieldLevel(items, level => level["work"]!["job"] = "haul")),
+            LoadWith("buildings/buildings.json", items => AddFieldLevel(items, level => level["work"]!["job"] = "chop")),
             ContentErrorKind.Validation, "buildings/buildings.json", "$.items[3].levels[1].work");
         AssertSingleError(
             LoadWith("buildings/buildings.json", items => AddFieldLevel(items, level => level.Remove("work"))),

@@ -15,7 +15,7 @@ namespace Core.Tests.Jobs;
 
 /// <summary>
 /// Doing the jobs (FR-NPC-06, FR-NPC-07, FR-ECO-01, ADR 0009): gatherers carry their load to a storage, wait with it when
-/// no storage takes it, never lose it; the field fills its output and carriers haul it; unreachable targets are skipped
+/// no storage takes it, never lose it; farmers carry their own harvest; unreachable targets are skipped
 /// or banned; idle residents spread out next to the center; residents reveal the fog around them.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
@@ -29,7 +29,7 @@ public sealed class JobWorkTests
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId lumberjack = Spawn(sim, "lumberjack");
         int tree = JobOf(sim, lumberjack).TargetTile;
-        int capacity = sim.Content.Economy.HaulCapacity;
+        int capacity = sim.Content.Economy.CarryCapacity;
 
         StepUntil(sim, () => JobOf(sim, lumberjack).Phase == JobPhase.ToStorage);
         ResidentJob carrying = JobOf(sim, lumberjack);
@@ -59,7 +59,7 @@ public sealed class JobWorkTests
         (Simulation sim, _) = NewSettlement(storage: false);
         EntityId lumberjack = Spawn(sim, "lumberjack");
         SetPriorities(sim, lumberjack, (JobKind.Chop, 1));
-        int capacity = sim.Content.Economy.HaulCapacity;
+        int capacity = sim.Content.Economy.CarryCapacity;
         sim.Step(500);
         Assert.Equal(JobKind.None, JobOf(sim, lumberjack).Kind);
         Assert.False(JobOf(sim, lumberjack).IsCarrying);
@@ -101,15 +101,15 @@ public sealed class JobWorkTests
         Assert.Equal(0, Stored(sim, storage, "wood"));
         Assert.True(JobOf(sim, lumberjack).IsCarrying);
 
-        // Everything allowed again: the filter component goes away and the wood goes in; the delivery is a haul job of the
-        // resident's own load, and then it chops again.
+        // Everything allowed again: the filter component goes away and the wood goes in; the delivery is a deliver job of
+        // the resident's own load, and then it chops again.
         sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.AllMask));
         sim.Step();
         Assert.False(sim.World.StorageFilters.Has(storage));
-        StepUntil(sim, () => JobOf(sim, lumberjack).Kind == JobKind.Haul);
+        StepUntil(sim, () => JobOf(sim, lumberjack).Kind == JobKind.Deliver);
         Assert.Equal((JobPhase.ToStorage, EntityId.None), (JobOf(sim, lumberjack).Phase, JobOf(sim, lumberjack).Building));
         StepUntil(sim, () => Stored(sim, storage, "wood") > 0);
-        Assert.Equal(sim.Content.Economy.HaulCapacity, Stored(sim, storage, "wood"));
+        Assert.Equal(sim.Content.Economy.CarryCapacity, Stored(sim, storage, "wood"));
         StepUntil(sim, () => JobOf(sim, lumberjack).Kind == JobKind.Chop);
     }
 
@@ -140,78 +140,114 @@ public sealed class JobWorkTests
 
     [Fact]
     [Trait("Req", "FR-NPC-06")]
+    [Trait("Req", "FR-NPC-05")]
     [Trait("Req", "FR-ECO-01")]
-    public void TheFieldFillsItsOutputAndACarrierHaulsItToTheStorage()
+    public void AFarmerCarriesItsHarvestCycleAfterCycleAndDeliversAFullLoad()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId field = Build(sim, "field");
         WorkDef work = Construction.LevelOf(sim.Content, sim.World!.Buildings.Get(field)).Work!;
+        int capacity = sim.Content.Economy.CarryCapacity;
+        int full = capacity / work.Yield * work.Yield; // one more yield would not fit
+        Assert.True(full > work.Yield, "the test needs several cycles per load");
         EntityId farmer = Spawn(sim, "farmer");
         Assert.Equal(JobKind.Farm, JobOf(sim, farmer).Kind);
+        ReservationTarget slot = ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, field);
 
-        StepUntil(sim, () => sim.World.WorkOutputs.Get(field).Count > 0);
-        Assert.Equal(work.Yield, sim.World.WorkOutputs.Get(field).Count);
-        Assert.Equal(0, Stored(sim, storage, "vegetable"));
+        // The first cycle goes into the farmer's own load; it keeps the slot and works the next cycle.
+        StepUntil(sim, () => JobOf(sim, farmer).IsCarrying);
+        ResidentJob first = JobOf(sim, farmer);
+        Assert.Equal((JobKind.Farm, JobPhase.Working, field, Item(sim, "vegetable"), work.Yield), (first.Kind, first.Phase, first.Building, first.CarryItem, first.CarryCount));
+        Assert.True(first.WorkLeft > 0);
+        Assert.Contains(sim.World.Reservations.HeldBy(farmer), r => r.Target == slot);
+        Assert.Equal(work.Yield, sim.World.Ledger.Get(LedgerFlow.Harvested, Item(sim, "vegetable")));
 
-        EntityId carrier = Spawn(sim, "carrier");
-        ResidentJob haul = JobOf(sim, carrier);
-        Assert.Equal(JobKind.Haul, haul.Kind);
-        Assert.Equal(field, haul.Building);
-        Assert.Equal(storage, haul.Storage);
-        Assert.Contains(sim.World.Reservations.Reservations, r => r.Target == ReservationTarget.OfBuilding(ReservationLayer.Output, field) && r.Holder == carrier);
+        // Full: the slot is free for another farmer, the load goes to the storage as a deliver job.
+        StepUntil(sim, () => JobOf(sim, farmer).Kind == JobKind.Deliver);
+        ResidentJob delivery = JobOf(sim, farmer);
+        Assert.Equal((JobPhase.ToStorage, EntityId.None, -1, storage, full), (delivery.Phase, delivery.Building, delivery.TargetTile, delivery.Storage, delivery.CarryCount));
+        Assert.False(sim.World.Reservations.IsReserved(slot));
+        Assert.Contains(sim.World.Reservations.HeldBy(farmer),
+            r => r.Target == ReservationTarget.OfBuilding(ReservationLayer.Storage, storage) && r.Amount == full);
 
         StepUntil(sim, () => Stored(sim, storage, "vegetable") > 0);
-        sim.Step(4000);
-        int produced = sim.World.WorkOutputs.Get(field).Count + Stored(sim, storage, "vegetable") + Carried(sim, "vegetable");
-        Assert.Equal(0, produced % work.Yield); // nothing appears or disappears on the way
-        Assert.True(Stored(sim, storage, "vegetable") > 3 * work.Yield);
-        Assert.InRange(sim.World.WorkOutputs.Get(field).Count, 0, sim.Content.Get<ItemDef>(Item(sim, "vegetable")).StackSize);
-        Assert.Equal(WorkPriorities.OtherWorkDefault, sim.World.Residents.Get(farmer).Priorities.Get(JobKind.Haul)); // hauls only when the field has no work
+        Assert.Equal(full, Stored(sim, storage, "vegetable"));
+        StepUntil(sim, () => JobOf(sim, farmer).Kind == JobKind.Farm); // back to the field
+        sim.Step(20_000);
+        long kept = sim.World.Ledger.Get(LedgerFlow.Harvested, Item(sim, "vegetable")) - sim.World.Ledger.Get(LedgerFlow.Eaten, Item(sim, "vegetable"));
+        Assert.Equal(kept, Stored(sim, storage, "vegetable") + Carried(sim, "vegetable")); // nothing appears or disappears
+        Assert.True(sim.World.Ledger.Get(LedgerFlow.Harvested, Item(sim, "vegetable")) >= 3 * full);
+        Assert.Equal(0, sim.World.Residents.Get(farmer).Priorities.Get(JobKind.Deliver)); // delivering has no priority
+    }
+
+    [Fact]
+    [Trait("Req", "FR-NPC-06")]
+    [Trait("Req", "FR-ECO-01")]
+    public void AFarmerWhoseHarvestNoStorageTakesKeepsItFreesTheFieldAndDeliversItLater()
+    {
+        (Simulation sim, EntityId storage) = NewSettlement();
+        EntityId field = Build(sim, "field");
+        WorkDef work = Construction.LevelOf(sim.Content, sim.World!.Buildings.Get(field)).Work!;
+        int full = sim.Content.Economy.CarryCapacity / work.Yield * work.Yield;
+        EntityId farmer = Spawn(sim, "farmer");
+        SetPriorities(sim, farmer, (JobKind.Farm, 1));
+        StepUntil(sim, () => JobOf(sim, farmer).Phase == JobPhase.Working);
+        Fill(sim, storage, "stone", 50 * 19);
+        Fill(sim, storage, "berries", 100); // the last stack: no room for vegetables
+
+        StepUntil(sim, () => JobOf(sim, farmer).Kind == JobKind.None && JobOf(sim, farmer).IsCarrying);
+        Assert.Equal(full, JobOf(sim, farmer).CarryCount);
+        Assert.Empty(sim.World.Reservations.HeldBy(farmer));
+        Assert.Equal(StorageRefusal.Full, JobBoard.LoadRefusal(sim, farmer));
+        sim.Step(200);
+        Assert.Equal(JobKind.None, JobOf(sim, farmer).Kind); // with a load it takes no field
+
+        ref Core.Heroes.Inventory stock = ref sim.World.Inventories.Get(storage);
+        stock = stock.Remove(Item(sim, "stone"), 50, out _);
+        StepUntil(sim, () => Stored(sim, storage, "vegetable") > 0);
+        Assert.Equal(full, Stored(sim, storage, "vegetable"));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-NPC-06")]
+    [Trait("Req", "FR-ECO-01")]
+    public void WithoutAStorageForTheHarvestNobodyFarms()
+    {
+        (Simulation sim, _) = NewSettlement(storage: false);
+        EntityId field = Build(sim, "field");
+        EntityId farmer = Spawn(sim, "farmer");
+        SetPriorities(sim, farmer, (JobKind.Farm, 1));
+        sim.Step(200);
+        Assert.Equal(JobKind.None, JobOf(sim, farmer).Kind);
+        Assert.False(sim.World!.Reservations.IsReserved(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, field)));
+
+        Build(sim, "storage");
+        StepUntil(sim, () => JobOf(sim, farmer).Kind == JobKind.Farm);
     }
 
     [Fact]
     [Trait("Req", "FR-NPC-07")]
     [Trait("Req", "FR-ECO-01")]
-    public void AStorageThatStopsTakingItemsOnTheWayEndsTheHaulAndTheOutputWaitsForIt()
+    public void AStorageThatStopsTakingItemsOnTheWayEndsTheDeliveryAndTheLoadWaitsWithTheFarmer()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
-        EntityId field = Build(sim, "field");
-        sim.World!.WorkOutputs.Get(field) = new WorkOutput(12);
-        EntityId carrier = Spawn(sim, "carrier");
-        Assert.Equal((JobKind.Haul, JobPhase.ToTarget, storage), (JobOf(sim, carrier).Kind, JobOf(sim, carrier).Phase, JobOf(sim, carrier).Storage));
-        SetPriorities(sim, carrier, (JobKind.Haul, 1)); // only hauling: no farming while the output waits
+        Build(sim, "field");
+        EntityId farmer = Spawn(sim, "farmer");
+        SetPriorities(sim, farmer, (JobKind.Farm, 1));
+        StepUntil(sim, () => JobOf(sim, farmer).Kind == JobKind.Deliver, limit: 100_000);
+        int load = JobOf(sim, farmer).CarryCount;
 
-        // The storage starts to move while the carrier walks to the field: the haul ends in that tick, before anything is
-        // taken (review R1 of M3a: a haul on its way to the source needs the storage it reserved room in), and with no
-        // other storage the output waits at the field.
+        // The storage starts to move while the farmer walks to it: the delivery ends in that tick, the load stays.
         Building building = BuildingOf(sim, storage);
         (int x, int y) = FindSpot(sim, "storage", minDistance: 4, near: (building.X, building.Y), moving: storage);
         sim.Enqueue(new MoveBuildingCommand(storage, x, y, 0));
         sim.Step();
         Assert.Equal(BuildingState.Moving, BuildingOf(sim, storage).State);
-        Assert.Equal((JobKind.None, 0), (JobOf(sim, carrier).Kind, JobOf(sim, carrier).CarryCount));
-        Assert.Empty(sim.World.Reservations.HeldBy(carrier));
-        Assert.Equal(12, sim.World.WorkOutputs.Get(field).Count);
+        Assert.Equal((JobKind.None, load), (JobOf(sim, farmer).Kind, JobOf(sim, farmer).CarryCount));
+        Assert.Empty(sim.World!.Reservations.HeldBy(farmer));
 
         StepUntil(sim, () => Stored(sim, storage, "vegetable") > 0);
-        Assert.Equal(12, Stored(sim, storage, "vegetable"));
-        Assert.Equal(0, sim.World.WorkOutputs.Get(field).Count);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-NPC-06")]
-    public void AFullFieldOutputStopsTheFarmer()
-    {
-        (Simulation sim, _) = NewSettlement();
-        EntityId field = Build(sim, "field");
-        WorkDef work = Construction.LevelOf(sim.Content, sim.World!.Buildings.Get(field)).Work!;
-        int stack = sim.Content.Get<ItemDef>(Item(sim, work.Item)).StackSize;
-        sim.World.WorkOutputs.Get(field) = new WorkOutput(stack - work.Yield + 1);
-
-        EntityId farmer = Spawn(sim, "farmer");
-
-        Assert.Equal(JobKind.Forage, JobOf(sim, farmer).Kind); // the field has no room for a cycle
-        Assert.False(sim.World.Reservations.IsReserved(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, field)));
+        Assert.Equal(load, Stored(sim, storage, "vegetable"));
     }
 
     [Fact]

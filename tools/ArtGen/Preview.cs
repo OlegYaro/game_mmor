@@ -7,6 +7,18 @@ public static class Preview
     private const int Scale = 3;
     private static readonly (int X, int Y) CampfireAt = (15, 3);
 
+    // A small village in the open meadow: top-left tile, footprint and frame id (finished frames, some under construction).
+    private static readonly (int X, int Y, int W, int H, string Id)[] Village =
+    [
+        (0, 0, 2, 2, "house_l1_s3"), (3, 0, 2, 2, "house_l2_s3"), (0, 3, 2, 2, "house_l3_s3"), (6, 0, 3, 2, "storage_l2_s3"),
+        (0, 6, 3, 2, "sawmill_l1_s3"), (9, 1, 3, 3, "field_l1_s3"), (18, 0, 2, 2, "stonecutter_l1_s3"), (21, 0, 2, 2, "house_l2_s2"),
+        (21, 3, 3, 2, "storage_l1_s1"), (13, 0, 3, 3, "field_l1_s2"),
+    ];
+
+    private static readonly (int X, int Y, string Id)[] Butterflies = [(7, 4, "decor_butterfly_v0"), (14, 5, "decor_butterfly_v1"), (19, 13, "decor_butterfly_v0")];
+
+    private static bool InVillage(int x, int y) => Village.Any(b => x >= b.X - 1 && x < b.X + b.W + 1 && y >= b.Y - 1 && y < b.Y + b.H + 1);
+
     /// <summary>Renders the sample scene at 1:1 pixel scale.</summary>
     public static Canvas Render(ArtOutput art)
     {
@@ -109,6 +121,37 @@ public static class Preview
                     BlendRegion(map, art.Objects, d, cx - d.OriginX, cy - d.OriginY - lift);
                 }
 
+                foreach ((int bx, int by, int bw, int bh, string id) in Village)
+                {
+                    if (bx + bw - 1 == x && by + bh - 1 == y)
+                    {
+                        AtlasCell b = byId[id];
+                        int bottomY = cy + (th / 2) - 1;
+                        BlendRegion(map, art.Buildings, b, cx - b.OriginX, bottomY - b.OriginY);
+                        if (b.Anchors is { } anchors)
+                        {
+                            AtlasCell smoke = byId["chimney_smoke"];
+                            foreach ((string _, int ax, int ay) in anchors)
+                            {
+                                Canvas f = new(smoke.W, smoke.H);
+                                f.Blit(art.Objects, smoke.X + ((x % 4) * smoke.W), smoke.Y, smoke.W, smoke.H, 0, 0);
+                                BlendOnto(map, f, cx + ax - smoke.OriginX, bottomY + ay - smoke.OriginY);
+                            }
+                        }
+                    }
+                }
+
+                foreach ((int fx, int fy, string id) in Butterflies)
+                {
+                    if ((fx, fy) == (x, y))
+                    {
+                        AtlasCell fly = byId[id];
+                        Canvas f = new(fly.W, fly.H);
+                        f.Blit(art.Objects, fly.X + ((x % 4) * fly.W), fly.Y, fly.W, fly.H, 0, 0);
+                        BlendOnto(map, f, cx - fly.OriginX, cy - fly.OriginY - lift);
+                    }
+                }
+
                 if ((x, y) == CampfireAt)
                 {
                     AtlasCell fire = byId["campfire_l1_s3"];
@@ -141,26 +184,95 @@ public static class Preview
     /// </summary>
     public static Canvas Sheet(ArtOutput art, IReadOnlyList<string> prefixes, string groundTile = "meadow_h0_v0")
     {
-        AtlasCell[] cells = art.Cells.Where(c => c.Kind == "object" && prefixes.Any(p => c.Id.StartsWith(p, StringComparison.Ordinal))).ToArray();
+        // A prefix "mosaic:<kind>" renders a patch of that ground kind (random variants, a raised step) instead of cells.
+        List<Canvas> blocks = [.. prefixes.Where(p => p.StartsWith("mosaic:", StringComparison.Ordinal)).Select(p => Mosaic(art, p["mosaic:".Length..]))];
+        AtlasCell[] cells = art.Cells.Where(c => prefixes.Any(p => c.Id.StartsWith(p, StringComparison.Ordinal))).ToArray();
         AtlasCell ground = art.Cells.Single(c => c.Id == groundTile);
-        int cols = cells.Length == 0 ? 1 : cells.Max(c => c.Frames * c.W / 32);
-        Canvas sheet = new(Math.Max(1, cols) * 36, Math.Max(1, cells.Length) * 36);
-        sheet.FillRect(0, 0, sheet.Width, sheet.Height, new Rgba(30, 32, 38));
-        for (int i = 0; i < cells.Length; i++)
+        Dictionary<string, Canvas> atlases = new() { ["tiles"] = art.Tiles, ["objects"] = art.Objects, ["buildings"] = art.Buildings };
+
+        // Flow layout: each cell is a box with all its frames side by side; rows wrap at 640 px.
+        const int wrap = 640;
+        List<(AtlasCell Cell, int X, int Y)> placed = [];
+        int cx = 2;
+        int cy = 2;
+        int rowH = 0;
+        foreach (AtlasCell c in cells)
         {
-            AtlasCell c = cells[i];
+            int boxW = (c.Frames * (c.W + 4)) + 4;
+            if (cx + boxW > wrap && cx > 2)
+            {
+                cx = 2;
+                cy += rowH;
+                rowH = 0;
+            }
+
+            placed.Add((c, cx, cy));
+            cx += boxW;
+            rowH = Math.Max(rowH, c.H + 6);
+        }
+
+        int cellsH = cy + rowH;
+        int width = Math.Max(placed.Count == 0 ? 1 : placed.Max(p => p.X + (p.Cell.Frames * (p.Cell.W + 4)) + 4), blocks.Count == 0 ? 1 : blocks.Max(b => b.Width));
+        Canvas sheet = new(width, cellsH + blocks.Sum(b => b.Height) + 2);
+        sheet.FillRect(0, 0, sheet.Width, sheet.Height, new Rgba(30, 32, 38));
+        foreach ((AtlasCell c, int bx, int by) in placed)
+        {
             for (int f = 0; f < c.Frames; f++)
             {
-                int x = 2 + (f * (c.W + 4));
-                int y = 2 + (i * 36);
-                sheet.Blit(art.Tiles, ground.X, ground.Y, ground.W, ground.H, x + c.OriginX - ground.OriginX, y + c.OriginY - ground.OriginY);
+                int x = bx + (f * (c.W + 4));
+                if (c.Kind == "object")
+                {
+                    sheet.Blit(art.Tiles, ground.X, ground.Y, ground.W, ground.H, x + c.OriginX - ground.OriginX, by + c.OriginY - ground.OriginY);
+                }
+
                 Canvas frame = new(c.W, c.H);
-                frame.Blit(art.Objects, c.X + (f * c.W), c.Y, c.W, c.H, 0, 0);
-                BlendOnto(sheet, frame, x, y);
+                frame.Blit(atlases[c.Atlas], c.X + (f * c.W), c.Y, c.W, c.H, 0, 0);
+                BlendOnto(sheet, frame, x, by);
             }
         }
 
+        int y0 = cellsH;
+        foreach (Canvas b in blocks)
+        {
+            sheet.Blit(b, 0, 0, b.Width, b.Height, 0, y0);
+            y0 += b.Height;
+        }
+
         return sheet;
+    }
+
+    // A 10x10 patch of one ground kind with hashed variants (as the renderer picks them) and a raised plateau with steps,
+    // so variant features and side faces are judged together.
+    private static Canvas Mosaic(ArtOutput art, string kind)
+    {
+        const int n = 10;
+        Dictionary<string, AtlasCell> byId = art.Cells.ToDictionary(c => c.Id, StringComparer.Ordinal);
+        int tw = TileArt.TileWidth;
+        int th = TileArt.TileHeight;
+        Canvas map = new((tw * n) + 8, (th * n) + 40);
+        map.FillRect(0, 0, map.Width, map.Height, new Rgba(30, 32, 38));
+        int originX = (n * tw / 2) + 4 - (tw / 2);
+        int originY = 32;
+        for (int sum = 0; sum <= 2 * (n - 1); sum++)
+        {
+            for (int x = 0; x < n; x++)
+            {
+                int y = sum - x;
+                if (y < 0 || y >= n)
+                {
+                    continue;
+                }
+
+                int height = kind == "water" ? 0 : x is >= 5 and <= 8 && y is >= 1 and <= 4 ? (x is >= 6 and <= 7 && y is >= 2 and <= 3 ? 2 : 1) : 0;
+                uint h = TileArt.Hash((uint)x + 3, (uint)y + 5, 7);
+                AtlasCell tile = byId[$"{kind}_h{height}_v{h % TileArt.Variants}"];
+                int px = originX + (tw * (x - y) / 2) + (tw / 2);
+                int py = originY + (th * (x + y) / 2) + (th / 2);
+                map.Blit(art.Tiles, tile.X, tile.Y, tile.W, tile.H, px - tile.OriginX, py - tile.OriginY);
+            }
+        }
+
+        return map;
     }
 
     // Alpha-blends src onto dst at (dx, dy), so semi-transparent shadows and sand show as they would in the game.
@@ -334,7 +446,7 @@ public static class Preview
             return null;
         }
 
-        if (kind is "water" || IsRiver(x, y) || height >= 3 || (x, y) is (6, 5) or (17, 8) or (12, 12))
+        if (kind is "water" || IsRiver(x, y) || height >= 3 || (x, y) is (6, 5) or (17, 8) or (12, 12) || InVillage(x, y))
         {
             return null;
         }
@@ -364,7 +476,7 @@ public static class Preview
     private static string? Decor(int x, int y, string kind, int height, uint h)
     {
         (int, int)[] anchors = [(5, 5), (16, 16), (20, 6), (2, 14), (9, 20), (15, 3)];
-        if (kind is "water" || IsRiver(x, y) || height >= 3 || anchors.Any(a => Math.Abs(a.Item1 - x) <= 1 && Math.Abs(a.Item2 - y) <= 1))
+        if (kind is "water" || IsRiver(x, y) || height >= 3 || InVillage(x, y) || anchors.Any(a => Math.Abs(a.Item1 - x) <= 1 && Math.Abs(a.Item2 - y) <= 1))
         {
             return null;
         }

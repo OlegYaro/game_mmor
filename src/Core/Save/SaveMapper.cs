@@ -96,8 +96,6 @@ internal static class SaveMapper
         BuildingEntryDto[] buildings = world is null ? [] : world.Buildings.Select(e => ToDto(e, content)).ToArray();
         ResidentEntryDto[] residents = world is null ? [] : world.Residents.Select(e => ToDto(e, content)).ToArray();
         JobEntryDto[] jobs = world is null ? [] : world.Jobs.Select(e => ToDto(e, content)).ToArray();
-        WorkOutputEntryDto[] outputs = world is null ? [] : world.WorkOutputs
-            .Select(e => new WorkOutputEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.Count)).ToArray();
         StorageFilterEntryDto[] filters = world is null ? [] : world.StorageFilters
             .Select(e => new StorageFilterEntryDto(e.Entity.Index, e.Entity.Generation, CategoryNames(e.Value.Categories))).ToArray();
         ReservationsState reservations = world?.Reservations ?? ReservationsState.Empty;
@@ -106,7 +104,7 @@ internal static class SaveMapper
             state.Tick,
             rng,
             new EntitiesDto(state.Entities.Generations.ToArray(), state.Entities.Alive.ToArray()),
-            new ComponentsDto(positions, revealers, heroes, inventories, movers, buildings, residents, jobs, outputs, filters),
+            new ComponentsDto(positions, revealers, heroes, inventories, movers, buildings, residents, jobs, filters),
             new CommandQueueDto(state.NextCommandSequence, pending),
             new GameDto(DifficultyNames.ToName(state.Difficulty), world?.MapSize ?? 0, world?.MapHash ?? 0),
             new FogDto(exploredRuns),
@@ -123,10 +121,11 @@ internal static class SaveMapper
     private static ResidentEntryDto ToDto(ComponentEntry<Resident> entry, ContentCatalog content)
     {
         Resident r = entry.Value;
+        // In job kind value order; Deliver never has a priority (WorkPriorities), so it is never written.
         var priorities = new List<WorkPriorityDto>();
         for (int k = 1; k <= JobKinds.Count; k++)
         {
-            int priority = r.Priorities.Get((JobKind)k);
+            int priority = JobKinds.IsWorkType((JobKind)k) ? r.Priorities.Get((JobKind)k) : 0;
             if (priority > 0)
             {
                 priorities.Add(new WorkPriorityDto(JobKinds.NameOf((JobKind)k), priority));
@@ -265,7 +264,7 @@ internal static class SaveMapper
             if (body.Game.MapHash != 0 || body.Fog.ExploredRuns.Count != 0 || components.Revealer.Count != 0 || components.Hero.Count != 0
                 || components.Inventory.Count != 0 || components.Mover.Count != 0 || components.Building.Count != 0 || body.Tiles.Resources.Count != 0
                 || body.Tiles.Occupancy.Count != 0 || body.Tiles.Flora.Count != 0 || body.Tiles.Walks.Count != 0 || components.Resident.Count != 0 || body.Settlement.ReachedEra.Length != 0
-                || components.Job.Count != 0 || components.WorkOutput.Count != 0 || components.StorageFilter.Count != 0
+                || components.Job.Count != 0 || components.StorageFilter.Count != 0
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
                 || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay)
             {
@@ -305,7 +304,6 @@ internal static class SaveMapper
             components.Resident.Select(r => ToResident(r, content)).ToArray(),
             ToEra(body.Settlement.ReachedEra, content),
             components.Job.Select(j => ToJob(j, content)).ToArray(),
-            components.WorkOutput.Select(ToWorkOutput).ToArray(),
             components.StorageFilter.Select(ToStorageFilter).ToArray(),
             ToReservations(body.Jobs, content),
             body.Settlement.DaysWithoutFood,
@@ -319,12 +317,6 @@ internal static class SaveMapper
             (JobKind)ValueOf(JobKinds.Names, dto.Kind, "job kind"), (JobPhase)ValueOf(JobKinds.PhaseNames, dto.Phase, "job phase"),
             new EntityId(dto.BuildingIndex, dto.BuildingGeneration), dto.TargetTile, new EntityId(dto.StorageIndex, dto.StorageGeneration),
             dto.GoalTile, dto.WorkLeft, ToItem(dto.CarryItem, content), dto.CarryCount, dto.NextThinkTick, dto.IdleLooks));
-    }
-
-    private static ComponentEntry<WorkOutput> ToWorkOutput(WorkOutputEntryDto? dto)
-    {
-        NotNull(dto, "work output entry");
-        return new ComponentEntry<WorkOutput>(new EntityId(dto.Index, dto.Generation), new WorkOutput(dto.Count));
     }
 
     private static ComponentEntry<StorageFilter> ToStorageFilter(StorageFilterEntryDto? dto)
@@ -413,9 +405,9 @@ internal static class SaveMapper
         foreach (WorkPriorityDto? entry in dto.Priorities)
         {
             NotNull(entry, "work priority");
-            if (!JobKinds.TryParse(entry.Job, out JobKind kind) || kind <= previous || entry.Priority is < 1 or > WorkPriorities.Max)
+            if (!JobKinds.TryParseWorkType(entry.Job, out JobKind kind) || kind <= previous || entry.Priority is < 1 or > WorkPriorities.Max)
             {
-                throw new InvalidDataException($"Work priority '{entry.Job}' {entry.Priority} is unknown, repeated, out of order or out of range.");
+                throw new InvalidDataException($"Work priority '{entry.Job}' {entry.Priority} is not a work type, repeated, out of order or out of range.");
             }
 
             previous = kind;

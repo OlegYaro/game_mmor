@@ -38,7 +38,7 @@ public sealed class LedgerTests
         Simulation sim = NewGame(Quiet);
         BotSimulation.Setup(sim, new BotScenario(Heroes.HeroTestWorld.Seed, 64, 0, 1, 1, [("wood", 160), ("berries", 40)], []), 0);
         EntityId house = M3aScenarioFind(sim, "house");
-        foreach (string profession in new[] { "lumberjack", "farmer", "carrier", "stonemason" })
+        foreach (string profession in new[] { "lumberjack", "farmer", "farmer", "stonemason" })
         {
             Spawn(sim, profession);
         }

@@ -1,7 +1,6 @@
 {
   "$schema": "../schema/professions.schema.json",
   "items": [
-    { "id": "carrier", "kind": "ordinary", "skill": "construction", "jobTypes": [ "haul" ] },
     { "id": "builder", "kind": "ordinary", "skill": "construction", "jobTypes": [] },
     { "id": "lumberjack", "kind": "ordinary", "skill": "mining", "jobTypes": [ "chop", "plant" ] },
     { "id": "stonemason", "kind": "ordinary", "skill": "mining", "jobTypes": [ "quarry" ] },

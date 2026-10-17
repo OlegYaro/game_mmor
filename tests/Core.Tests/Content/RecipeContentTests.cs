@@ -129,7 +129,7 @@ public sealed class RecipeContentTests
         AssertSingleError(EditLumber(r => r["outputs"]![0]!["item"] = "plank"), ContentErrorKind.Reference, "$.items[0].outputs[0].item");
         AssertSingleError(EditLumber(r => r["outputs"]![0]!["item"] = "recipe_stone_block"), ContentErrorKind.Reference, "$.items[0].outputs[0].item");
         AssertSingleError(EditLumber(r => r["specialist"] = "carpenter"), ContentErrorKind.Reference, "$.items[0].specialist");
-        AssertSingleError(EditLumber(r => r["specialist"] = "carrier"), ContentErrorKind.Reference, "$.items[0].specialist");
+        AssertSingleError(EditLumber(r => r["specialist"] = "farmer"), ContentErrorKind.Reference, "$.items[0].specialist");
         AssertSingleError(EditLumber(r => r["specialist"] = "wood"), ContentErrorKind.Reference, "$.items[0].specialist");
 
         // A specialist profession is accepted.

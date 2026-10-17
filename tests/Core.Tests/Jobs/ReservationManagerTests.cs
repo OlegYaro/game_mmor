@@ -34,11 +34,11 @@ public sealed class ReservationManagerTests
     public void ReservingIsAllOrNothing()
     {
         var manager = new ReservationManager();
-        ReservationTarget output = ReservationTarget.OfBuilding(ReservationLayer.Output, _field);
+        ReservationTarget output = ReservationTarget.OfBuilding(ReservationLayer.Storage, _field); // a second storage
         ReservationTarget room = ReservationTarget.OfBuilding(ReservationLayer.Storage, _storage);
         Assert.True(manager.TryReserveAll(_b, [new ReservationRequest(room, _wood, 15, 20)]));
 
-        // The output part fits, the storage part does not (15 + 10 > 20): nothing is reserved.
+        // The second storage's part fits, the first storage's part does not (15 + 10 > 20): nothing is reserved.
         Assert.False(manager.TryReserveAll(_a, [new ReservationRequest(output, _wood, 10, 30), new ReservationRequest(room, _wood, 10, 20)]));
         Assert.False(manager.IsReserved(output));
         Assert.Equal(15, manager.AmountReserved(room));
@@ -160,12 +160,13 @@ public sealed class ReservationManagerTests
     public void TargetsCompareByLayerIndexAndGenerationAndPrintTheirLayer()
     {
         Assert.True(ReservationTarget.Compare(ReservationTarget.OfTile(900), ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, new EntityId(0, 1))) < 0);
-        Assert.True(ReservationTarget.Compare(ReservationTarget.OfBuilding(ReservationLayer.Output, new EntityId(4, 1)), ReservationTarget.OfBuilding(ReservationLayer.Output, new EntityId(4, 2))) < 0);
+        Assert.True(ReservationTarget.Compare(ReservationTarget.OfBuilding(ReservationLayer.Storage, new EntityId(4, 1)), ReservationTarget.OfBuilding(ReservationLayer.Storage, new EntityId(4, 2))) < 0);
         Assert.Equal(0, ReservationTarget.Compare(ReservationTarget.OfTile(3), ReservationTarget.OfTile(3)));
         Assert.Equal(_field, ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, _field).Building);
         Assert.Equal("tile 12", ReservationTarget.OfTile(12).ToString());
         Assert.Equal("storage #7v4", ReservationTarget.OfBuilding(ReservationLayer.Storage, _storage).ToString());
-        Assert.Equal(["tile", "work_slot", "output", "storage"], ReservationManager.LayerNames);
+        Assert.Equal(["tile", "work_slot", "output", "storage"], ReservationManager.LayerNames); // "output" is retired (format v4)
+        Assert.False(Enum.IsDefined((ReservationLayer)2));
     }
 
     private static ulong Hash(ReservationManager manager) => new Core.Determinism.StateHasher().Hash(manager);

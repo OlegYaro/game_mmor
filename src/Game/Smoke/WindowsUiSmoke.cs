@@ -133,12 +133,12 @@ public static class WindowsUiSmoke
         EntityId first = sim.World!.Residents.Entities[0];
         ResidentsWindow.Row? row = residents.RowOf(first);
         if (row is null || row.NameText.Length == 0 || row.StateText.Length == 0 || row.HomeText.Length == 0 || row.Profession.Text.Length == 0
-            || row.Priorities.Length != JobKinds.Count || residents.SummaryText.Length == 0)
+            || row.Priorities.Length != JobKinds.WorkTypes.Count || residents.SummaryText.Length == 0)
         {
             return "windows ui: a resident row or the summary is empty";
         }
 
-        int chop = (int)JobKind.Chop - 1;
+        int chop = JobKinds.WorkTypes.ToList().IndexOf(JobKind.Chop);
         int before = sim.World.Residents.Get(first).Priorities.Get(JobKind.Chop);
         row.Priorities[chop].EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step(2);
