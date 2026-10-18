@@ -41,6 +41,7 @@ public static class Construction
         "resource_in_the_way", "occupied", "unit_in_the_way", "no_center", "center_exists", "outside_territory",
         "requirement_not_met", "not_enough_materials", "not_a_building", "busy", "max_level", "nothing_to_cancel",
         "center_not_removable", "last_storage", "center_in_use", "buildings_outside_territory", "same_place", "no_vein",
+        "not_a_workplace", "slots_full", "no_free_resident", "no_assigned_worker",
     ];
 
     private static readonly string[] _stateNames = ["constructing", "active", "upgrading", "moving"];

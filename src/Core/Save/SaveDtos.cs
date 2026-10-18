@@ -1,6 +1,6 @@
 namespace Core.Save;
 
-// Save format v6 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
+// Save format v7 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
 // date by ISaveMigration on the JSON tree before they are bound to these types. Property order is the declaration
 // order (constructor parameter order) and is part of the format; every property is always written. There are no
 // dictionaries: collections are arrays in a canonical order, so output is byte-stable.
@@ -14,10 +14,10 @@ namespace Core.Save;
 public sealed record SaveHeader(int FormatVersion, string GameVersion, int WorldGenVersion, ulong Seed, string Codec);
 
 /// <summary>
-/// Save body, format v6 (v1 plus <c>game</c>, <c>fog</c> and the <c>revealer</c> store in v2; plus <c>tiles</c> and the
+/// Save body, format v7 (v1 plus <c>game</c>, <c>fog</c> and the <c>revealer</c> store in v2; plus <c>tiles</c> and the
 /// <c>hero</c>, <c>inventory</c>, <c>mover</c> and <c>building</c> stores in v3; plus <c>settlement</c>, <c>jobs</c> and
 /// the <c>resident</c>, <c>job</c>, <c>workOutput</c> and <c>storageFilter</c> stores in v4; without <c>workOutput</c> in
-/// v5; plus the <c>workshop</c> and <c>workBonus</c> stores in v6).
+/// v5; plus the <c>workshop</c> and <c>workBonus</c> stores in v6; plus the <c>workCrew</c> store in v7).
 /// </summary>
 /// <param name="Tick">Last executed tick.</param>
 /// <param name="Rng">One entry per RNG stream, in stream id order.</param>
@@ -158,6 +158,7 @@ public sealed record EntitiesDto(IReadOnlyList<int> Generations, IReadOnlyList<b
 /// <param name="StorageFilter">Storage filter components in ascending entity index order (empty without a world).</param>
 /// <param name="Workshop">Workshop components in ascending entity index order (empty without a world).</param>
 /// <param name="WorkBonus">Work bonus components in ascending entity index order (empty without a world).</param>
+/// <param name="WorkCrew">Work crew components in ascending entity index order (empty without a world).</param>
 public sealed record ComponentsDto(
     IReadOnlyList<PositionEntryDto> Position,
     IReadOnlyList<RevealerEntryDto> Revealer,
@@ -169,7 +170,8 @@ public sealed record ComponentsDto(
     IReadOnlyList<JobEntryDto> Job,
     IReadOnlyList<StorageFilterEntryDto> StorageFilter,
     IReadOnlyList<WorkshopEntryDto> Workshop,
-    IReadOnlyList<WorkBonusEntryDto> WorkBonus);
+    IReadOnlyList<WorkBonusEntryDto> WorkBonus,
+    IReadOnlyList<WorkCrewEntryDto> WorkCrew);
 
 /// <summary>One position component with its owner.</summary>
 /// <param name="Index">Owner slot index.</param>
@@ -342,8 +344,8 @@ public sealed record StorageFilterEntryDto(int Index, int Generation, IReadOnlyL
 /// <param name="Index">Owner slot index.</param>
 /// <param name="Generation">Owner generation.</param>
 /// <param name="Recipe">Recipe id of the workshop type.</param>
-/// <param name="Ordered">Cycles the player ordered last; 0 without an order.</param>
-/// <param name="Remaining">Cycles of that order still to finish, 0 to <paramref name="Ordered"/>.</param>
+/// <param name="Ordered">Cycles the player ordered last; 0 without an order; -1 for an unlimited order (since v7).</param>
+/// <param name="Remaining">Cycles of that order still to finish, 0 to <paramref name="Ordered"/>; -1 with an unlimited order.</param>
 /// <param name="Buffer">
 /// Non-empty buffer stacks in ascending slot order; the number of stacks follows from the recipe (two input sets), so it
 /// is not saved.
@@ -356,6 +358,13 @@ public sealed record WorkshopEntryDto(int Index, int Generation, string Recipe, 
 /// <param name="Cycles">Cycles finished since the last bonus.</param>
 /// <param name="Waiting">Bonus items waiting at the building.</param>
 public sealed record WorkBonusEntryDto(int Index, int Generation, int Cycles, int Waiting);
+
+/// <summary>The residents assigned to a building (FR-NPC-06, format v7), as two parallel arrays in assignment order.</summary>
+/// <param name="Index">Building slot index.</param>
+/// <param name="Generation">Building generation.</param>
+/// <param name="WorkerIndices">Slot index of each assigned resident, the first assigned first.</param>
+/// <param name="WorkerGenerations">Generation of each assigned resident, aligned with <paramref name="WorkerIndices"/>.</param>
+public sealed record WorkCrewEntryDto(int Index, int Generation, IReadOnlyList<int> WorkerIndices, IReadOnlyList<int> WorkerGenerations);
 
 /// <summary>The command queue.</summary>
 /// <param name="NextSequence">Sequence number of the next enqueued command.</param>

@@ -57,7 +57,7 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
                     [.. craft.GetProperty("workshops").EnumerateArray().Select(w => w.GetString()!)],
                     craft.GetProperty("order").GetInt32(),
                     craft.GetProperty("storageCategory").GetString()!,
-                    craft.GetProperty("craftsmen").GetInt32(),
+                    craft.GetProperty("workersPerWorkshop").GetInt32(),
                     [.. craft.GetProperty("give").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
                     [.. craft.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())])
                 : null,
@@ -88,18 +88,19 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
 /// The workshop variant of the scenario (section <c>craft</c>, M3b): after the setup the bot is given
 /// <paramref name="Give"/>, builds one of each of <paramref name="Workshops"/> and a second storage that takes only
 /// <paramref name="StorageCategory"/> (the products: the first storage is full of wood and stone by day 2, and nothing
-/// is made that no storage takes), makes the last <paramref name="Craftsmen"/> residents craftsmen that do nothing else
-/// (the gatherers soon all hold loads no full storage takes, and a resident with a load does not craft), and orders each
-/// workshop to make <paramref name="Order"/> items; whenever an order is done it orders the same again (a player who keeps
-/// the workshops busy). The other residents also craft at the fallback priority when their own work runs out.
+/// is made that no storage takes), assigns <paramref name="WorkersPerWorkshop"/> residents to each workshop with
+/// <see cref="AssignWorkerCommand"/> (the nearest free ones; they become craftsmen) and tells them to do nothing else (the
+/// gatherers soon all hold loads no full storage takes, and a resident with a load does not craft), and orders each
+/// workshop to make <paramref name="Order"/> items; whenever a limited order is done it orders the same again (a player
+/// who keeps the workshops busy). The other residents also craft at the fallback priority when their own work runs out.
 /// </summary>
 /// <param name="Workshops">Workshop building ids.</param>
-/// <param name="Order">Cycles per order.</param>
+/// <param name="Order">Cycles per order; <see cref="Economy.Workshop.Unlimited"/> (-1) for an unlimited order.</param>
 /// <param name="StorageCategory">The one item category the second storage takes.</param>
-/// <param name="Craftsmen">Residents (the last ones) made craftsmen with every other work priority 0.</param>
+/// <param name="WorkersPerWorkshop">Residents assigned to each workshop, with every other work priority 0.</param>
 /// <param name="Give">Materials for the workshops and the storage, given after the setup.</param>
 /// <param name="Residents">Settlement sizes of this variant, one run each.</param>
-internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int Order, string StorageCategory, int Craftsmen,
+internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int Order, string StorageCategory, int WorkersPerWorkshop,
     IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents);
 
 /// <summary>
@@ -554,7 +555,7 @@ internal static class BotSimulation
 
     // The workshop variant's start: the materials are given, one of each workshop and the products' storage are built at
     // least WorkshopDistance tiles from the center (all finished before the first order), the storage gets its filter, the
-    // craftsmen their profession and priorities, and each workshop its first order. Placed right next to the
+    // workshops their assigned workers (who do nothing else), and each workshop its first order. Placed right next to the
     // cluster of the setup, the two buildings closed the last gaps around the campfire and walled the residents in.
     private static List<EntityId> SetupWorkshops(Simulation sim, BotCraftDemand craft)
     {
@@ -578,12 +579,24 @@ internal static class BotSimulation
         Heroes.HeroTestWorld.StepUntil(sim, () => workshops.All(w => world.Workshops.Has(w)) && world.Buildings.Get(products).State == BuildingState.Active,
             limit: 2000);
         sim.Enqueue(new SetStorageFilterCommand(products, ItemCategories.BitOf(craft.StorageCategory)));
-        foreach (EntityId resident in world.Residents.Entities.ToArray()[^craft.Craftsmen..])
+        foreach (EntityId workshop in workshops)
         {
-            sim.Enqueue(new SetProfessionCommand(resident, "craftsman"));
-            foreach (JobKind kind in JobKinds.WorkTypes.Where(k => k != JobKind.Craft))
+            for (int i = 0; i < craft.WorkersPerWorkshop; i++)
             {
-                sim.Enqueue(new SetWorkPriorityCommand(resident, JobKinds.NameOf(kind), 0));
+                sim.Enqueue(new AssignWorkerCommand(workshop, 1));
+            }
+        }
+
+        sim.Step();
+        foreach (EntityId workshop in workshops)
+        {
+            Assert.Equal(craft.WorkersPerWorkshop, WorkCrews.Of(world, workshop).Count);
+            foreach (EntityId resident in WorkCrews.Of(world, workshop))
+            {
+                foreach (JobKind kind in JobKinds.WorkTypes.Where(k => k != JobKind.Craft))
+                {
+                    sim.Enqueue(new SetWorkPriorityCommand(resident, JobKinds.NameOf(kind), 0));
+                }
             }
         }
 
@@ -662,7 +675,7 @@ internal static class BotSimulation
         return workshops;
     }
 
-    // Every workshop whose order is done gets the same order again (executed in the next tick).
+    // Every workshop whose order is done gets the same order again (executed in the next tick); an unlimited order is never done.
     private static void OrderWorkshops(Simulation sim, IReadOnlyList<EntityId> workshops, int order)
     {
         foreach (EntityId workshop in workshops)

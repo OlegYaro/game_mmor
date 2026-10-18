@@ -116,6 +116,10 @@ build.reason.center_in_use,Вокруг костра уже есть здани�
 build.reason.buildings_outside_territory,Здания окажутся вне территории,Buildings would end up outside the territory
 build.reason.same_place,То же место,Same place
 build.reason.no_vein,Рудник ставят на жилу: хотя бы одна клетка на руде или угле,A mine must stand on a vein: at least one tile on ore or coal
+build.reason.not_a_workplace,Здесь жители не работают,Residents do not work here
+build.reason.slots_full,Все рабочие места заняты,Every work slot is taken
+build.reason.no_free_resident,Нет свободных жителей,No free resident
+build.reason.no_assigned_worker,Никто не закреплён за зданием,Nobody is assigned to this building
 build.hint.place,ЛКМ: построить / ПКМ или Esc: отмена,LMB: build / RMB or Esc: cancel
 build.hint.place_rotate,ЛКМ: построить / R: поворот / ПКМ или Esc: отмена,LMB: build / R: rotate / RMB or Esc: cancel
 build.hint.move,ЛКМ: перенести / R: поворот / ПКМ или Esc: отмена,LMB: move / R: rotate / RMB or Esc: cancel
@@ -196,6 +200,10 @@ ui.build.result.center_in_use,Вокруг центра уже есть здан
 ui.build.result.buildings_outside_territory,Часть зданий окажется вне территории,Some buildings would end up outside the territory
 ui.build.result.same_place,Это то же самое место,This is the same place
 ui.build.result.no_vein,Рудник ставят на жилу: хотя бы одна клетка на руде или угле,A mine must stand on a vein: at least one tile on ore or coal
+ui.build.result.not_a_workplace,"Здесь жители не работают: назначать можно на поле, рудник или мастерскую","Residents do not work here: assign them to a field, a mine or a workshop"
+ui.build.result.slots_full,Все рабочие места здания заняты,Every work slot of the building is taken
+ui.build.result.no_free_resident,Нет свободных жителей: все закреплены за другими зданиями или это специалисты,No free resident: everyone is assigned to another building or is a specialist
+ui.build.result.no_assigned_worker,Никто не закреплён за этим зданием,Nobody is assigned to this building
 ui.build.result.items_lost,Часть вещей не поместилась и пропала,Some items did not fit and were lost
 ui.residents.toast.arrived,Пришёл житель,A resident has arrived
 ui.residents.toast.left_hungry,Житель ушёл голодным,A resident left hungry

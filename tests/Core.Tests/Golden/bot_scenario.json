@@ -20,11 +20,11 @@
     "residents": [ 12 ]
   },
   "craft": {
-    "description": "Workshop variant (golden bot_craft_<residents>.csv): after the setup the bot is given the materials, builds one of each workshop and a second storage that takes only storageCategory (the first one is full of wood and stone by day 2, and nothing is made that no storage takes) 8 tiles from the center, makes the last 'craftsmen' residents craftsmen that do nothing else (the gatherers soon all hold loads the full storage does not take, and a resident with a load does not craft), and orders each workshop to make 'order' items, ordering again whenever an order is done. The others craft at the fallback priority 4.",
+    "description": "Workshop variant (golden bot_craft_<residents>.csv): after the setup the bot is given the materials, builds one of each workshop and a second storage that takes only storageCategory (the first one is full of wood and stone by day 2, and nothing is made that no storage takes) 8 tiles from the center, assigns 'workersPerWorkshop' residents to each workshop (assign_worker: the nearest free ones, who become craftsmen) and tells them to do nothing else (the gatherers soon all hold loads the full storage does not take, and a resident with a load does not craft), and orders each workshop to make 'order' items (-1: an unlimited order; a limited one is ordered again whenever it is done). The others craft at the fallback priority 4.",
     "workshops": [ "sawmill", "stonecutter" ],
-    "order": 20,
+    "order": -1,
     "storageCategory": "material",
-    "craftsmen": 2,
+    "workersPerWorkshop": 1,
     "give": [
       { "item": "wood", "count": 75 },
       { "item": "stone", "count": 15 }

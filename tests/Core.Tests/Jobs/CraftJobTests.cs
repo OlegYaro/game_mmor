@@ -105,7 +105,9 @@ public sealed class CraftJobTests
         Assert.Equal((5, 5), (ShopOf(sim, sawmill).Ordered, ShopOf(sim, sawmill).Remaining));
         OrderMake(sim, sawmill, 2); // replaces the order
         Assert.Equal((2, 2), (ShopOf(sim, sawmill).Ordered, ShopOf(sim, sawmill).Remaining));
-        OrderMake(sim, sawmill, -1);
+        OrderMake(sim, sawmill, -2); // -1 is the unlimited order
+        Assert.Equal((2, 2), (ShopOf(sim, sawmill).Ordered, ShopOf(sim, sawmill).Remaining));
+        OrderMake(sim, sawmill, int.MinValue);
         Assert.Equal((2, 2), (ShopOf(sim, sawmill).Ordered, ShopOf(sim, sawmill).Remaining));
         OrderMake(sim, storage, 3); // not a workshop
         Assert.False(sim.World!.Workshops.Has(storage));

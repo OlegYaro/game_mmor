@@ -103,13 +103,16 @@ internal static class SaveMapper
                 Slots(e.Value.Buffer.Backpack, content))).ToArray();
         WorkBonusEntryDto[] bonuses = world is null ? [] : world.WorkBonuses
             .Select(e => new WorkBonusEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.Cycles, e.Value.Waiting)).ToArray();
+        WorkCrewEntryDto[] crews = world is null ? [] : world.Crews
+            .Select(e => new WorkCrewEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.Workers.Select(w => w.Index).ToArray(),
+                e.Value.Workers.Select(w => w.Generation).ToArray())).ToArray();
         ReservationsState reservations = world?.Reservations ?? ReservationsState.Empty;
 
         return new SaveBodyDto(
             state.Tick,
             rng,
             new EntitiesDto(state.Entities.Generations.ToArray(), state.Entities.Alive.ToArray()),
-            new ComponentsDto(positions, revealers, heroes, inventories, movers, buildings, residents, jobs, filters, workshops, bonuses),
+            new ComponentsDto(positions, revealers, heroes, inventories, movers, buildings, residents, jobs, filters, workshops, bonuses, crews),
             new CommandQueueDto(state.NextCommandSequence, pending),
             new GameDto(DifficultyNames.ToName(state.Difficulty), world?.MapSize ?? 0, world?.MapHash ?? 0),
             new FogDto(exploredRuns),
@@ -271,6 +274,7 @@ internal static class SaveMapper
                 || components.Inventory.Count != 0 || components.Mover.Count != 0 || components.Building.Count != 0 || body.Tiles.Resources.Count != 0
                 || body.Tiles.Occupancy.Count != 0 || body.Tiles.Flora.Count != 0 || body.Tiles.Walks.Count != 0 || components.Resident.Count != 0 || body.Settlement.ReachedEra.Length != 0
                 || components.Job.Count != 0 || components.StorageFilter.Count != 0 || components.Workshop.Count != 0 || components.WorkBonus.Count != 0
+                || components.WorkCrew.Count != 0
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
                 || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay)
             {
@@ -315,7 +319,21 @@ internal static class SaveMapper
             body.Settlement.DaysWithoutFood,
             body.Settlement.LastLeaveDay,
             components.Workshop.Select(w => ToWorkshop(w, content)).ToArray(),
-            components.WorkBonus.Select(ToWorkBonus).ToArray());
+            components.WorkBonus.Select(ToWorkBonus).ToArray(),
+            components.WorkCrew.Select(ToWorkCrew).ToArray());
+    }
+
+    // The restore checks the members against the residents and the building.
+    private static ComponentEntry<WorkCrew> ToWorkCrew(WorkCrewEntryDto? dto)
+    {
+        NotNull(dto, "work crew entry");
+        if (dto.WorkerIndices.Count != dto.WorkerGenerations.Count)
+        {
+            throw new InvalidDataException($"Work crew of building {dto.Index} has {dto.WorkerIndices.Count} worker indices but {dto.WorkerGenerations.Count} generations.");
+        }
+
+        return new ComponentEntry<WorkCrew>(new EntityId(dto.Index, dto.Generation),
+            new WorkCrew(dto.WorkerIndices.Select((index, i) => new EntityId(index, dto.WorkerGenerations[i]))));
     }
 
     // The restore checks the bonus against the building.

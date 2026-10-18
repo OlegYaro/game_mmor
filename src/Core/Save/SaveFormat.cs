@@ -24,9 +24,11 @@ public static class SaveFormat
     /// the <c>workshop</c> store (order and input buffer), the <c>workBonus</c> store (a pasture's cycles and waiting
     /// hides), the <c>craft</c> job with its <c>to_source</c> phase, the <c>mine</c> job and the <c>stock</c> reservation
     /// layer; v5 files get a workshop without an order for each built workshop, no bonuses, and the <c>craft</c> and
-    /// <c>mine</c> priorities of their profession for every resident that works at all.
+    /// <c>mine</c> priorities of their profession for every resident that works at all. v7 (M3b, assigned workers): adds
+    /// the <c>workCrew</c> store (the residents assigned to a building) and allows -1 (unlimited) as a workshop order;
+    /// v6 files get no crews and keep their orders.
     /// </remarks>
-    public const int CurrentVersion = 6;
+    public const int CurrentVersion = 7;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

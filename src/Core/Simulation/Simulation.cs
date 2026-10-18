@@ -43,7 +43,7 @@ public sealed record SimulationState(
 /// fog of war, revealers, the hero, buildings, residents and a difficulty; it adds the <c>game</c>, <c>fog</c>,
 /// <c>tiles</c>, <c>residents</c>, <c>jobs</c> and <c>economy</c> hash subsystems and the <c>revealer</c>, <c>hero</c>,
 /// <c>inventory</c>, <c>mover</c>, <c>building</c>, <c>resident</c>, <c>job</c>, <c>storage_filter</c>,
-/// <c>workshop</c> and <c>work_bonus</c> stores. A core simulation (the constructor; M0 tests and replays)
+/// <c>workshop</c>, <c>work_bonus</c> and <c>work_crew</c> stores. A core simulation (the constructor; M0 tests and replays)
 /// has no world and keeps exactly the M0 state layout.</para>
 /// <para><see cref="Tick"/> is the number of the last executed tick; it is 0 before the first <see cref="Step"/>.
 /// <see cref="Step"/> first increments it, then runs the systems for the new value.</para>
@@ -120,6 +120,9 @@ public sealed class Simulation : IStateHashable
 
     /// <summary>Name of the <see cref="Economy.WorkBonus"/> store (games only; registered after <see cref="WorkshopStoreName"/>).</summary>
     public const string WorkBonusStoreName = "work_bonus";
+
+    /// <summary>Name of the <see cref="Jobs.WorkCrew"/> store (games only; registered after <see cref="WorkBonusStoreName"/>).</summary>
+    public const string WorkCrewStoreName = "work_crew";
 
     private const string EcbCategory = "ecb";
 
@@ -409,7 +412,7 @@ public sealed class Simulation : IStateHashable
                     World.Heroes.GetEntries(), World.Inventories.GetEntries(), World.Movers.GetEntries(), World.Buildings.GetEntries(),
                     World.Tiles.CaptureState(), World.Residents.GetEntries(), World.ReachedEra, World.Jobs.GetEntries(),
                     World.StorageFilters.GetEntries(), World.Reservations.CaptureState(), World.DaysWithoutFood,
-                    World.LastLeaveDay, World.Workshops.GetEntries(), World.WorkBonuses.GetEntries()));
+                    World.LastLeaveDay, World.Workshops.GetEntries(), World.WorkBonuses.GetEntries(), World.Crews.GetEntries()));
     }
 
     /// <summary>Queues a command for tick <c><see cref="Tick"/> + 1</c> (also when called from inside a step).</summary>

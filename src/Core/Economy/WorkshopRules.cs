@@ -18,7 +18,10 @@ internal static class WorkshopRules
     /// <summary>Input sets the buffer holds at most: one being worked, one fetched meanwhile.</summary>
     public const int BufferSets = 2;
 
-    /// <summary>Executes <see cref="SetWorkshopOrderCommand"/>: "make <paramref name="count"/>"; 0 removes the order.</summary>
+    /// <summary>
+    /// Executes <see cref="SetWorkshopOrderCommand"/>: "make <paramref name="count"/>"; 0 removes the order,
+    /// <see cref="Workshop.Unlimited"/> makes it unlimited. The idle workers assigned to the workshop look for work at once.
+    /// </summary>
     public static void OrderSet(Simulation sim, EntityId building, int count)
     {
         if (sim.World is not { } world || !world.Workshops.TryGet(building, out Workshop workshop))
@@ -27,15 +30,20 @@ internal static class WorkshopRules
             return;
         }
 
-        if (count < 0)
+        if (count < 0 && count != Workshop.Unlimited)
         {
             Log(sim, LogLevel.Warning, $"{SetWorkshopOrderCommand.KindName} ignored: {count} is not an order");
             return;
         }
 
         world.Workshops.Get(building) = workshop with { Ordered = count, Remaining = count };
-        Log(sim, LogLevel.Info, $"{building} makes {count} x {sim.Content.Get(workshop.Recipe).Id}");
+        Jobs.JobRules.WakeCrew(sim, world, building);
+        string amount = count == Workshop.Unlimited ? "unlimited" : count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Log(sim, LogLevel.Info, $"{building} makes {amount} x {sim.Content.Get(workshop.Recipe).Id}");
     }
+
+    /// <summary>Cycles the order of <paramref name="workshop"/> still asks for: <see cref="int.MaxValue"/> for an unlimited order.</summary>
+    public static int CyclesLeft(Workshop workshop) => workshop.IsUnlimited ? int.MaxValue : workshop.Remaining;
 
     /// <summary>The recipe of the workshop type of <paramref name="def"/>, or null when the type has no craft work.</summary>
     public static RecipeDef? RecipeOf(ContentCatalog content, BuildingDef def) =>
@@ -114,7 +122,7 @@ internal static class WorkshopRules
 
     /// <summary>
     /// Takes one input set of <paramref name="recipe"/> out of the buffer of <paramref name="workshop"/> (a finished cycle)
-    /// and counts it as <see cref="LedgerFlow.Consumed"/>; the caller made sure the set is there.
+    /// and counts it as <see cref="LedgerFlow.Consumed"/>; a limited order counts down. The caller made sure the set is there.
     /// </summary>
     public static void ConsumeSet(Simulation sim, EntityId workshop, RecipeDef recipe)
     {
@@ -127,7 +135,7 @@ internal static class WorkshopRules
             sim.World.Ledger.Add(LedgerFlow.Consumed, item, removed);
         }
 
-        shop = shop with { Buffer = buffer, Remaining = Math.Max(0, shop.Remaining - 1) };
+        shop = shop with { Buffer = buffer, Remaining = shop.IsUnlimited ? Workshop.Unlimited : Math.Max(0, shop.Remaining - 1) };
     }
 
     /// <summary>Puts up to <paramref name="count"/> <paramref name="item"/> into the buffer of <paramref name="workshop"/>; returns how many went in.</summary>
@@ -166,7 +174,7 @@ internal static class WorkshopRules
             Workshop w = entry.Value;
             if (!world.Buildings.TryGet(entry.Entity, out Building building) || building.State == BuildingState.Constructing
                 || RecipeOf(content, Construction.DefOf(content, building)) is not { } recipe || !content.TryGetId(recipe.Id, out DefId recipeId)
-                || w.Recipe != recipeId || w.Ordered < 0 || w.Remaining < 0 || w.Remaining > w.Ordered || !IsBufferValid(content, recipe, w.Buffer))
+                || w.Recipe != recipeId || !IsOrderValid(w) || !IsBufferValid(content, recipe, w.Buffer))
             {
                 throw new ArgumentException($"Workshop of {entry.Entity} is invalid: {w}.", nameof(state));
             }
@@ -185,6 +193,10 @@ internal static class WorkshopRules
             }
         }
     }
+
+    // An unlimited order (both Unlimited), or 0 <= remaining <= ordered.
+    private static bool IsOrderValid(Workshop w) =>
+        w.IsUnlimited ? w.Remaining == Workshop.Unlimited : w.Ordered >= 0 && w.Remaining >= 0 && w.Remaining <= w.Ordered;
 
     // The buffer has the recipe's stacks, no equipment, and holds only the recipe's inputs.
     private static bool IsBufferValid(ContentCatalog content, RecipeDef recipe, Inventory buffer)

@@ -195,6 +195,7 @@ public sealed class SaveWorkshopTests
         JsonObject body = Body(v6);
         body["components"]!.AsObject().Remove("workshop");
         body["components"]!.AsObject().Remove("workBonus");
+        body["components"]!.AsObject().Remove("workCrew");
         foreach (JsonNode? resident in body["components"]!["resident"]!.AsArray())
         {
             JsonArray own = resident!["priorities"]!.AsArray();
