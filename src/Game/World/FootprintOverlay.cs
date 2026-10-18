@@ -1,6 +1,7 @@
 using Core.Buildings;
 using Core.Geometry;
 using Core.Sim;
+using Core.WorldGen;
 using Game.Gameplay;
 using Godot;
 
@@ -12,16 +13,27 @@ namespace Game.World;
 /// <see cref="BuildMode"/> and <see cref="BuildingSelection"/> tell it; validity comes from Core. Add it as a child of the
 /// <see cref="WorldView"/> (it draws in world coordinates).
 /// </summary>
+/// <remarks>
+/// Vein highlight: while a mine is chosen (<see cref="SetVeinHighlight"/>), the vein tiles with stock that the player has
+/// explored are outlined, so the player sees where a mine can stand. Only the tiles in the camera's window are visited, and
+/// the layer is redrawn when that window changes or every <see cref="VeinRefreshTicks"/> ticks (a mine takes stock, the
+/// fog opens), never every frame.
+/// </remarks>
 public partial class FootprintOverlay : Node2D
 {
     /// <summary>Draw order above the fog pass (z-index 100).</summary>
     public const int OverlayZIndex = 110;
+
+    /// <summary>Ticks between two redraws of the vein highlight while the camera stands still.</summary>
+    public const int VeinRefreshTicks = 10;
 
     private static readonly Color _okFill = new(0.25f, 0.85f, 0.35f, 0.45f);
     private static readonly Color _badFill = new(0.9f, 0.2f, 0.2f, 0.45f);
     private static readonly Color _badTileFill = new(1f, 0.1f, 0.1f, 0.75f);
     private static readonly Color _okLine = new(0.6f, 1f, 0.65f, 0.95f);
     private static readonly Color _badLine = new(1f, 0.55f, 0.5f, 0.95f);
+    private static readonly Color _veinFill = new(1f, 0.85f, 0.2f, 0.3f);
+    private static readonly Color _veinLine = new(1f, 0.9f, 0.35f, 0.9f);
     private static readonly Color _selectionLine = new(1f, 0.9f, 0.3f, 0.95f);
 
     private WorldView? _view;
@@ -33,6 +45,10 @@ public partial class FootprintOverlay : Node2D
     private int _height;
     private PlacementResult _result;
     private (int X, int Y, int W, int H, bool Has) _drawnSelection;
+    private bool _veins;
+    private Rect2I _veinWindow;
+    private long _veinTick = -1;
+    private int _veinTiles;
 
     /// <summary>True while a preview is shown.</summary>
     public bool HasPreview => _hasPreview;
@@ -51,6 +67,12 @@ public partial class FootprintOverlay : Node2D
         ZIndex = OverlayZIndex;
         Name = "FootprintOverlay";
     }
+
+    /// <summary>True while the vein tiles are highlighted.</summary>
+    public bool VeinHighlight => _veins;
+
+    /// <summary>Number of vein tiles drawn by the last redraw (explored, with stock, inside the camera window).</summary>
+    public int VeinTilesDrawn => _veinTiles;
 
     /// <summary>Connects the overlay to the world view and the selection it frames.</summary>
     public void Attach(WorldView view, BuildingSelection selection)
@@ -73,6 +95,21 @@ public partial class FootprintOverlay : Node2D
         QueueRedraw();
     }
 
+    /// <summary>Turns the vein highlight on or off (on while a mine is chosen).</summary>
+    public void SetVeinHighlight(bool on)
+    {
+        if (_veins == on)
+        {
+            return;
+        }
+
+        _veins = on;
+        _veinWindow = default;
+        _veinTick = -1;
+        _veinTiles = 0;
+        QueueRedraw();
+    }
+
     /// <summary>Hides the preview.</summary>
     public void HidePreview()
     {
@@ -92,6 +129,17 @@ public partial class FootprintOverlay : Node2D
             _drawnSelection = now;
             QueueRedraw();
         }
+
+        if (_veins && _view?.Simulation is { } sim)
+        {
+            Rect2I window = _view.Camera.VisibleTileRect;
+            if (window != _veinWindow || sim.Tick / VeinRefreshTicks != _veinTick)
+            {
+                _veinWindow = window;
+                _veinTick = sim.Tick / VeinRefreshTicks;
+                QueueRedraw();
+            }
+        }
     }
 
     public override void _Draw()
@@ -100,6 +148,11 @@ public partial class FootprintOverlay : Node2D
         if (_view is null || world is null || !WorldArt.TryGetShared(out WorldArt art, out _))
         {
             return;
+        }
+
+        if (_veins)
+        {
+            DrawVeins(art, world);
         }
 
         if (_hasPreview)
@@ -127,6 +180,34 @@ public partial class FootprintOverlay : Node2D
 
         (int w, int h) = Construction.FootprintOf(Construction.DefOf(sim.Content, building), building.Rotation);
         return (building.X, building.Y, w, h, true);
+    }
+
+    private void DrawVeins(WorldArt art, GameWorld world)
+    {
+        _veinTiles = 0;
+        Rect2I window = _view!.Camera.VisibleTileRect;
+        for (int ty = window.Position.Y; ty < window.End.Y; ty++)
+        {
+            for (int tx = window.Position.X; tx < window.End.X; tx++)
+            {
+                if (!WorldNames.IsVein(world.Tiles.GetEffectiveResource(tx, ty)) || !world.Fog.IsExplored(tx, ty))
+                {
+                    continue;
+                }
+
+                _veinTiles++;
+                Vector2 c = BuildingGeometry.TileTop(art, world, tx, ty);
+                Vector2[] diamond =
+                [
+                    c + new Vector2(0, -IsoProjection.HalfHeight),
+                    c + new Vector2(IsoProjection.HalfWidth, 0),
+                    c + new Vector2(0, IsoProjection.HalfHeight),
+                    c + new Vector2(-IsoProjection.HalfWidth, 0),
+                ];
+                DrawColoredPolygon(diamond, _veinFill);
+                DrawPolyline([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]], _veinLine, 1f);
+            }
+        }
     }
 
     private void DrawPreview(WorldArt art, GameWorld world)

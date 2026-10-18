@@ -5,6 +5,7 @@ using Core.Sim;
 using Game.Gameplay;
 using Game.Sim;
 using Game.Ui;
+using Game.World;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
 
@@ -86,6 +87,13 @@ public static class BuildingUiSmoke
             return $"building ui: the menu did not open on the center tab ({menu.Category})";
         }
 
+        string? layout = CheckTabsAndVeins(host, root, menu);
+        if (layout is not null)
+        {
+            return layout;
+        }
+
+        menu.SelectCategory(Construction.CenterCategory);
         Button? campfire = menu.ButtonOf("campfire");
         Button? house = menu.ButtonOf("house");
         if (campfire is null || house is null || menu.ButtonOf("storage") is null)
@@ -180,6 +188,79 @@ public static class BuildingUiSmoke
         menu.ToggleVisible();
         GD.Print("Smoke building ui: menu, inspector, upgrade and refusal toast OK");
         return inspector.Visible ? "building ui: Hide left the inspector open" : null;
+    }
+
+    // Every building of every tab has a button that fits the panel (the row wraps), the panel clears the minimap, and
+    // the vein highlight is on exactly for a mine (chosen in the build mode or pointed at in the menu).
+    private static string? CheckTabsAndVeins(SimulationHost host, GameRoot root, BuildMenu menu)
+    {
+        var minimap = root.GetNode<Control>("Ui/MinimapSlot");
+        if (-menu.OffsetRight < -minimap.OffsetLeft || menu.BuildingRow is not { } row)
+        {
+            return "building ui: the menu panel must stop left of the minimap";
+        }
+
+        // The width the content gets inside the panel on the smallest supported viewport, not the (unsorted) layout now.
+        float inner = menu.GetViewportRect().Size.X - BuildMenu.EdgeLeft - BuildMenu.EdgeRight - (2 * BuildMenu.ContentMargin);
+        foreach (BuildingDef def in host.Content.Buildings)
+        {
+            if (!menu.HasTab(def.Category))
+            {
+                return $"building ui: category '{def.Category}' of '{def.Id}' has no tab";
+            }
+
+            menu.SelectCategory(def.Category);
+            Button? button = menu.ButtonOf(def.Id);
+            if (button is null || button.GetParent() is not Control box || box.GetParent() != row || !box.Visible || button.CustomMinimumSize.X > inner)
+            {
+                return $"building ui: the button of '{def.Id}' is missing, hidden or wider than the panel";
+            }
+
+            foreach (string other in host.Content.Buildings.Where(d => d.Category != def.Category).Select(d => d.Id))
+            {
+                if (menu.ButtonOf(other)?.GetParent() is Control { Visible: true })
+                {
+                    return $"building ui: '{other}' is shown on the tab '{def.Category}'";
+                }
+            }
+        }
+
+        FootprintOverlay? overlay = root.Overlay;
+        if (overlay is null || overlay.VeinHighlight)
+        {
+            return "building ui: the vein highlight must exist and start off";
+        }
+
+        foreach (BuildingDef def in host.Content.Buildings)
+        {
+            bool mine = Mines.IsMine(def);
+            if (menu.HintOf(def.Id).Length > 0 != mine)
+            {
+                return $"building ui: the vein hint must be shown for mines only ('{def.Id}')";
+            }
+
+            Button button = menu.ButtonOf(def.Id)!;
+            button.EmitSignal(Control.SignalName.MouseEntered);
+            bool hovered = overlay.VeinHighlight;
+            button.EmitSignal(Control.SignalName.MouseExited);
+            if (hovered != mine || overlay.VeinHighlight)
+            {
+                return $"building ui: pointing at '{def.Id}' must {(mine ? "show" : "not show")} the vein highlight and leaving must hide it";
+            }
+
+            if (!root.BuildMode.Begin(def.Id) || overlay.VeinHighlight != mine)
+            {
+                return $"building ui: build mode of '{def.Id}' must {(mine ? "show" : "not show")} the vein highlight";
+            }
+
+            root.BuildMode.Cancel();
+            if (overlay.VeinHighlight)
+            {
+                return "building ui: leaving the build mode must hide the vein highlight";
+            }
+        }
+
+        return null;
     }
 
     // Sends GiveItemCommand and runs one tick.

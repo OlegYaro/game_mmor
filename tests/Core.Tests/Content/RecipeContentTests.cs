@@ -127,12 +127,12 @@ public sealed class RecipeContentTests
     [Fact]
     [Trait("Req", "FR-ECO-02")]
     [Trait("Req", "FR-BUILD-01")]
-    public void WorkshopBuildingsAreProductionWithCraftWork()
+    public void WorkshopBuildingsAreExtractionWithCraftWork()
     {
         ContentCatalog catalog = RealCatalog();
 
         Assert.True(catalog.TryGet("sawmill", out BuildingDef sawmill));
-        Assert.Equal(("production", 3, 2, true, false, true), (sawmill.Category, sawmill.Footprint.Width, sawmill.Footprint.Height, sawmill.Rotatable, sawmill.OutsideTerritory, sawmill.Provisional));
+        Assert.Equal(("extraction", 3, 2, true, false, true), (sawmill.Category, sawmill.Footprint.Width, sawmill.Footprint.Height, sawmill.Rotatable, sawmill.OutsideTerritory, sawmill.Provisional));
         BuildingLevelDef sawmillLevel = Assert.Single(sawmill.Levels);
         Assert.Equal([new ItemAmountDef("wood", 25), new ItemAmountDef("stone", 5)], sawmillLevel.Cost);
         Assert.Equal((100, 33, 0, 0), (sawmillLevel.BuildTicks, sawmillLevel.MoveTicks, sawmillLevel.Capacity, sawmillLevel.Storage));
@@ -141,7 +141,7 @@ public sealed class RecipeContentTests
         Assert.True(sawmillLevel.Work!.IsCraft);
 
         Assert.True(catalog.TryGet("stonecutter", out BuildingDef stonecutter));
-        Assert.Equal(("production", 2, 2, true, false, true), (stonecutter.Category, stonecutter.Footprint.Width, stonecutter.Footprint.Height, stonecutter.Rotatable, stonecutter.OutsideTerritory, stonecutter.Provisional));
+        Assert.Equal(("extraction", 2, 2, true, false, true), (stonecutter.Category, stonecutter.Footprint.Width, stonecutter.Footprint.Height, stonecutter.Rotatable, stonecutter.OutsideTerritory, stonecutter.Provisional));
         BuildingLevelDef stonecutterLevel = Assert.Single(stonecutter.Levels);
         Assert.Equal([new ItemAmountDef("wood", 20), new ItemAmountDef("stone", 10)], stonecutterLevel.Cost);
         Assert.Equal((100, 33, 0, 0), (stonecutterLevel.BuildTicks, stonecutterLevel.MoveTicks, stonecutterLevel.Capacity, stonecutterLevel.Storage));

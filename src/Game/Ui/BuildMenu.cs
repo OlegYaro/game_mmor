@@ -20,23 +20,41 @@ public partial class BuildMenu : PanelContainer
 {
     private const int FramesPerRefresh = 6;
 
+    /// <summary>Distance kept from the left edge, the right edge (the minimap column) and between content and panel edge.</summary>
+    public const int EdgeLeft = 16;
+
+    /// <summary>Right offset that keeps the panel clear of the minimap (256 px slot + 16 px gaps).</summary>
+    public const int EdgeRight = 288;
+
+    /// <summary>Margin between the panel border and its content.</summary>
+    public const int ContentMargin = 10;
+
+    /// <summary>Width of a building button.</summary>
+    public const int ButtonWidth = 190;
+
     // Order of the tabs; a category without building types gets no tab.
-    private static readonly string[] _categoryOrder = ["settlement_center", "housing", "storage", "production"];
+    private static readonly string[] _categoryOrder = ["settlement_center", "housing", "storage", "food", "extraction", "crafting"];
 
     private readonly Dictionary<string, Entry> _entries = [];
     private readonly Dictionary<string, Button> _tabs = [];
     private readonly StringBuilder _text = new();
     private SimulationHost? _host;
     private HBoxContainer _tabRow = null!;
-    private HBoxContainer _buildingRow = null!;
+    private HFlowContainer _buildingRow = null!;
     private string _category = string.Empty;
     private int _frame;
 
     /// <summary>The player chose a building type (its id). The owner starts the build mode with it.</summary>
     public event Action<string>? BuildingChosen;
 
+    /// <summary>The pointer entered the button of a building type (its id), or left it (null). Drives the vein highlight preview of a mine.</summary>
+    public event Action<string?>? BuildingHovered;
+
     /// <summary>True while the panel is open.</summary>
     public bool IsOpen => Visible;
+
+    /// <summary>The wrapping row that holds the building buttons of the shown tab.</summary>
+    public HFlowContainer BuildingRow => _buildingRow;
 
     /// <summary>Id of the shown category tab (empty before <see cref="Bind"/>).</summary>
     public string Category => _category;
@@ -46,23 +64,24 @@ public partial class BuildMenu : PanelContainer
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
         SetAnchorsPreset(LayoutPreset.BottomWide);
-        OffsetLeft = 16;
-        OffsetRight = -288;
+        OffsetLeft = EdgeLeft;
+        OffsetRight = -EdgeRight;
         OffsetBottom = -16;
         OffsetTop = -16;
         GrowVertical = GrowDirection.Begin;
         var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
         foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
         {
-            margin.AddThemeConstantOverride(side, 10);
+            margin.AddThemeConstantOverride(side, ContentMargin);
         }
 
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         column.AddThemeConstantOverride("separation", 8);
         _tabRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _tabRow.AddThemeConstantOverride("separation", 6);
-        _buildingRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        _buildingRow.AddThemeConstantOverride("separation", 10);
+        _buildingRow = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _buildingRow.AddThemeConstantOverride("h_separation", 10);
+        _buildingRow.AddThemeConstantOverride("v_separation", 8);
         column.AddChild(UiKit.Label("ui.build.title", 18));
         column.AddChild(_tabRow);
         column.AddChild(_buildingRow);
@@ -115,6 +134,7 @@ public partial class BuildMenu : PanelContainer
         if (Visible)
         {
             Visible = false;
+            BuildingHovered?.Invoke(null);
             return;
         }
 
@@ -148,11 +168,17 @@ public partial class BuildMenu : PanelContainer
         }
     }
 
+    /// <summary>True when the category has a tab (it holds at least one building type).</summary>
+    public bool HasTab(string category) => _tabs.ContainsKey(category);
+
     /// <summary>The button of a building type, or null when the type is unknown.</summary>
     public Button? ButtonOf(string buildingId) => _entries.TryGetValue(buildingId, out Entry? entry) ? entry.Button : null;
 
     /// <summary>The text under the button of a building type (the reason it is grey); empty when it is available.</summary>
     public string ReasonOf(string buildingId) => _entries.TryGetValue(buildingId, out Entry? entry) ? entry.Reason.Text : string.Empty;
+
+    /// <summary>The line under the button of a mine ("stands on a vein"); empty for other types.</summary>
+    public string HintOf(string buildingId) => _entries.TryGetValue(buildingId, out Entry? entry) ? entry.Hint?.Text ?? string.Empty : string.Empty;
 
     /// <summary>Recomputes every button now.</summary>
     public void Refresh()
@@ -201,9 +227,11 @@ public partial class BuildMenu : PanelContainer
 
     private void AddEntry(BuildingDef def)
     {
-        var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(190, 0) };
-        var button = new Button { Text = BuildingText.NameKey(def.Id), CustomMinimumSize = new Vector2(190, 44), FocusMode = FocusModeEnum.None };
+        var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(ButtonWidth, 0) };
+        var button = new Button { Text = BuildingText.NameKey(def.Id), CustomMinimumSize = new Vector2(ButtonWidth, 44), FocusMode = FocusModeEnum.None };
         string id = def.Id;
+        button.MouseEntered += () => BuildingHovered?.Invoke(id);
+        button.MouseExited += () => BuildingHovered?.Invoke(null);
         button.Pressed += () =>
         {
             BuildingChosen?.Invoke(id);
@@ -218,10 +246,25 @@ public partial class BuildMenu : PanelContainer
         reason.AddThemeFontSizeOverride("font_size", 13);
         reason.AddThemeColorOverride("font_color", new Color(1f, 0.55f, 0.45f));
         box.AddChild(button);
+        Label? hint = null;
+        if (Mines.IsMine(def))
+        {
+            hint = new Label
+            {
+                Text = "ui.build.hint.vein",
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                CustomMinimumSize = new Vector2(ButtonWidth, 0),
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            hint.AddThemeFontSizeOverride("font_size", 13);
+            hint.AddThemeColorOverride("font_color", new Color(0.75f, 0.85f, 1f));
+            box.AddChild(hint);
+        }
+
         box.AddChild(reason);
         box.Visible = false;
         _buildingRow.AddChild(box);
-        _entries[def.Id] = new Entry(def, box, button, reason);
+        _entries[def.Id] = new Entry(def, box, button, reason, hint);
     }
 
     // Null when the type can be started; otherwise the translated reason shown under the button.
@@ -274,13 +317,14 @@ public partial class BuildMenu : PanelContainer
     private string TooltipFor(ContentCatalog content, BuildingDef def)
     {
         BuildingLevelDef first = def.Levels[0];
-        return BuildingText.Format(
+        string tip = BuildingText.Format(
             this,
             "ui.build.tooltip",
             Tr(BuildingText.NameKey(def.Id)),
             BuildingText.FormatItems(this, content, first.Cost),
             BuildingText.Seconds(content, first.BuildTicks));
+        return Mines.IsMine(def) ? tip + "\n" + Tr("ui.build.hint.vein") : tip;
     }
 
-    private sealed record Entry(BuildingDef Def, VBoxContainer Box, Button Button, Label Reason);
+    private sealed record Entry(BuildingDef Def, VBoxContainer Box, Button Button, Label Reason, Label? Hint);
 }

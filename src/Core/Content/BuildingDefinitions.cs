@@ -18,7 +18,7 @@ namespace Core.Content;
 /// <param name="Levels">Level 1 first; at least one.</param>
 public sealed record BuildingDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
-    [property: RegularExpression("^(housing|storage|settlement_center|production)$")] string Category,
+    [property: RegularExpression("^(housing|storage|settlement_center|food|extraction|crafting)$")] string Category,
     BuildingFootprint Footprint,
     bool OutsideTerritory,
     [property: RegularExpression("^(flat)$")] string Placement,
@@ -41,7 +41,7 @@ public sealed record BuildingFootprint(
 /// <param name="Requirements">Conditions to build or upgrade to this level; all must hold.</param>
 /// <param name="Capacity">Resident places (housing); 0 when the building has none.</param>
 /// <param name="Storage">Item stacks the building stores (storage); 0 when it has none.</param>
-/// <param name="Work">Resident work done at this level (production buildings); null when residents do not work here.</param>
+/// <param name="Work">Resident work done at this level (workshop buildings); null when residents do not work here.</param>
 public sealed record BuildingLevelDef(
     IReadOnlyList<ItemAmountDef> Cost,
     [property: Range(1, 100000)] int BuildTicks,

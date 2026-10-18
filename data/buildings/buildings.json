@@ -143,7 +143,7 @@
     },
     {
       "id": "field",
-      "category": "production",
+      "category": "food",
       "footprint": {
         "width": 3,
         "height": 3
@@ -175,7 +175,7 @@
     },
     {
       "id": "sawmill",
-      "category": "production",
+      "category": "extraction",
       "footprint": {
         "width": 3,
         "height": 2
@@ -208,7 +208,7 @@
     },
     {
       "id": "stonecutter",
-      "category": "production",
+      "category": "extraction",
       "footprint": {
         "width": 2,
         "height": 2
@@ -315,7 +315,7 @@
     },
     {
       "id": "mine",
-      "category": "production",
+      "category": "extraction",
       "footprint": {
         "width": 2,
         "height": 2
@@ -350,7 +350,7 @@
     },
     {
       "id": "smelter",
-      "category": "production",
+      "category": "crafting",
       "footprint": {
         "width": 2,
         "height": 2
@@ -383,7 +383,7 @@
     },
     {
       "id": "forge",
-      "category": "production",
+      "category": "crafting",
       "footprint": {
         "width": 2,
         "height": 2
@@ -416,7 +416,7 @@
     },
     {
       "id": "mill",
-      "category": "production",
+      "category": "food",
       "footprint": {
         "width": 2,
         "height": 2
@@ -449,7 +449,7 @@
     },
     {
       "id": "bakery",
-      "category": "production",
+      "category": "food",
       "footprint": {
         "width": 2,
         "height": 2
@@ -482,7 +482,7 @@
     },
     {
       "id": "tannery",
-      "category": "production",
+      "category": "crafting",
       "footprint": {
         "width": 2,
         "height": 2
@@ -515,7 +515,7 @@
     },
     {
       "id": "weaver",
-      "category": "production",
+      "category": "crafting",
       "footprint": {
         "width": 2,
         "height": 2
@@ -544,7 +544,7 @@
     },
     {
       "id": "wheat_field",
-      "category": "production",
+      "category": "food",
       "footprint": {
         "width": 3,
         "height": 3
@@ -576,7 +576,7 @@
     },
     {
       "id": "pasture",
-      "category": "production",
+      "category": "food",
       "footprint": {
         "width": 3,
         "height": 3

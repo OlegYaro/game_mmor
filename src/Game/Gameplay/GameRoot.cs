@@ -28,6 +28,8 @@ public partial class GameRoot : Node
     private ResidentLayer? _residents;
     private ResidentPicker? _residentPicker;
     private ResidentMessages? _residentMessages;
+    private FootprintOverlay? _overlay;
+    private string? _hoveredBuilding;
 
     /// <summary>Flags shared by the world input handlers (hero control, build mode, inspector).</summary>
     public GameInputState InputState { get; } = new();
@@ -43,6 +45,9 @@ public partial class GameRoot : Node
 
     /// <summary>The click handler that selects residents, or null when the world view is missing.</summary>
     public ResidentPicker? ResidentPicker => _residentPicker;
+
+    /// <summary>The footprint and vein drawings above the fog, or null when the world view is missing.</summary>
+    public FootprintOverlay? Overlay => _overlay;
 
     /// <summary>Build mode: <see cref="BuildMode.Begin"/> / <see cref="BuildMode.BeginMove"/>, <see cref="BuildMode.ToggleRequested"/>.</summary>
     public BuildMode BuildMode { get; } = new() { Name = "BuildMode" };
@@ -72,6 +77,7 @@ public partial class GameRoot : Node
             AddChild(_residentPicker);
             var buildings = new BuildingLayer { Name = "BuildingLayer" };
             var overlay = new FootprintOverlay();
+            _overlay = overlay;
             var trees = new TreeEffects { Name = "TreeEffects" };
             _floatingText = new FloatingText { Name = "FloatingText" };
             AddChild(buildings);
@@ -142,6 +148,14 @@ public partial class GameRoot : Node
         OnSimulationChanged();
     }
 
+    // Vein tiles are outlined while a mine is chosen in the build mode or pointed at in the build menu.
+    private void UpdateVeinHighlight()
+    {
+        string? id = BuildMode.BuildingId ?? _hoveredBuilding;
+        bool mine = id is not null && _host?.Simulation is { } sim && sim.Content.TryGet(id, out Core.Content.BuildingDef def) && Core.Buildings.Mines.IsMine(def);
+        _overlay?.SetVeinHighlight(mine);
+    }
+
     // Connects the build menu, the inspector and the build mode through their events (only the Game layer knows all three).
     private void WireBuildingUi()
     {
@@ -151,12 +165,19 @@ public partial class GameRoot : Node
         inspector.MoveRequested += entity => BuildMode.BeginMove(entity);
         inspector.CloseRequested += Selection.Clear;
         BuildMode.ToggleRequested += menu.ToggleVisible;
+        menu.BuildingHovered += id =>
+        {
+            _hoveredBuilding = id;
+            UpdateVeinHighlight();
+        };
         BuildMode.ActiveChanged += () =>
         {
             if (BuildMode.IsActive)
             {
                 Selection.Clear();
             }
+
+            UpdateVeinHighlight();
         };
         // A building and a resident are never selected together.
         ResidentSelection.ResidentSelected += resident =>

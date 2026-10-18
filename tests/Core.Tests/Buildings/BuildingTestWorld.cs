@@ -27,11 +27,11 @@ internal static class BuildingTestWorld
     private const string ExtraBuildings = """
         {
           "items": [
-            { "id": "test_shrine", "category": "production", "footprint": { "width": 1, "height": 1 }, "outsideTerritory": false,
+            { "id": "test_shrine", "category": "crafting", "footprint": { "width": 1, "height": 1 }, "outsideTerritory": false,
               "placement": "flat", "rotatable": false, "provisional": true,
               "levels": [ { "cost": [ { "item": "wood", "count": 1 } ], "buildTicks": 10, "moveTicks": 5,
                             "requirements": [ { "kind": "era", "value": "village" } ] } ] },
-            { "id": "test_forge", "category": "production", "footprint": { "width": 1, "height": 1 }, "outsideTerritory": false,
+            { "id": "test_forge", "category": "crafting", "footprint": { "width": 1, "height": 1 }, "outsideTerritory": false,
               "placement": "flat", "rotatable": false, "provisional": true,
               "levels": [ { "cost": [ { "item": "wood", "count": 1 } ], "buildTicks": 10, "moveTicks": 5,
                             "requirements": [ { "kind": "specialist", "value": "blacksmith" } ] } ] },

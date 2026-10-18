@@ -140,7 +140,10 @@ ui.build.title,Строительство (B - закрыть),Build (B to close
 ui.build.category.settlement_center,Центр,Center
 ui.build.category.housing,Жильё,Housing
 ui.build.category.storage,Хранение,Storage
-ui.build.category.production,Производство,Production
+ui.build.category.food,Еда,Food
+ui.build.category.extraction,Добыча,Extraction
+ui.build.category.crafting,Ремесло,Crafting
+ui.build.hint.vein,Ставится на жилу руды или угля,Stands on an ore or coal vein
 ui.build.reason.center_exists,Центр поселения уже есть,The settlement already has a center
 ui.build.reason.no_center,Сначала постройте центр (костёр),Build the center (campfire) first
 ui.build.reason.requirement,Не выполнено требование уровня,A requirement is not met

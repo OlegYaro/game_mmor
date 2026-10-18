@@ -391,7 +391,7 @@ public sealed class EconomyContentTests
     {
         BuildingDef field = RealCatalog().Buildings.Single(b => b.Id == "field");
 
-        Assert.Equal("production", field.Category);
+        Assert.Equal("food", field.Category);
         Assert.Equal(3, field.Footprint.Width);
         Assert.Equal(3, field.Footprint.Height);
         Assert.True(field.Provisional);
@@ -482,7 +482,7 @@ public sealed class EconomyContentTests
             ("economy.schema.json", """{ "items": [ { "id": "economy", "foodPerResidentPerDay": 0 } ] }"""),
             ("roads.schema.json", """{ "items": [ { "id": "roads", "stepIncrement": 4 } ] }"""),
             ("regrowth.schema.json", """{ "items": [ { "id": "regrowth", "nearTreeRadius": 2 } ] }"""),
-            ("buildings.schema.json", """{ "items": [ { "id": "a", "category": "production", "footprint": { "width": 1, "height": 1 }, "outsideTerritory": false, "placement": "flat", "rotatable": false, "provisional": true, "levels": [ { "cost": [], "buildTicks": 1, "moveTicks": 1, "requirements": [], "work": { "job": "fish", "slots": 1, "cycleTicks": 1, "item": "wood", "yield": 1 } } ] } ] }"""),
+            ("buildings.schema.json", """{ "items": [ { "id": "a", "category": "crafting", "footprint": { "width": 1, "height": 1 }, "outsideTerritory": false, "placement": "flat", "rotatable": false, "provisional": true, "levels": [ { "cost": [], "buildTicks": 1, "moveTicks": 1, "requirements": [], "work": { "job": "fish", "slots": 1, "cycleTicks": 1, "item": "wood", "yield": 1 } } ] } ] }"""),
         ];
         foreach ((string schemaName, string json) in bad)
         {
