@@ -13,7 +13,7 @@ namespace Game.Ui;
 /// <summary>
 /// Panel of the selected building, right above the minimap (FR-BUILD-09, FR-BUILD-12, FR-BUILD-13): name, level, state
 /// with progress, a storage's stock, and the orders upgrade, move, demolish (with a confirmation that shows the refund)
-/// and cancel. Whether an order is possible is answered by Core (<see cref="Construction.CheckUpgrade"/>,
+/// and cancel, and for a building where residents work the "Work" block (<c>InspectorPanel.Work.cs</c>). Whether an order is possible is answered by Core (<see cref="Construction.CheckUpgrade"/>,
 /// <see cref="Construction.CheckDemolish"/>); this panel only shows the answer and sends the command through
 /// <see cref="SimulationHost.Send"/>. Refusals of the commands themselves come back as toasts (<see cref="BuildingMessages"/>).
 /// </summary>
@@ -93,6 +93,7 @@ public partial class InspectorPanel : PanelContainer
         column.AddChild(_info);
         column.AddChild(_progress);
         column.AddChild(_stock);
+        column.AddChild(BuildWork());
 
         UpgradeButton = UiKit.Button("ui.inspector.upgrade", OnUpgrade);
         _upgradeInfo = Wrapped(small: true);
@@ -190,6 +191,7 @@ public partial class InspectorPanel : PanelContainer
             + Tr("ui.inspector.state") + ": " + Tr(BuildingText.StateKey(building.State)));
         ShowProgress(content, building);
         ShowStock(world, content, def, building);
+        ShowWork(sim, world, def, building);
 
         bool constructing = building.State == BuildingState.Constructing;
         bool active = building.State == BuildingState.Active;

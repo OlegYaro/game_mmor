@@ -1,3 +1,4 @@
+using Core.Buildings;
 using Core.Content;
 using Core.Economy;
 using Core.Entities;
@@ -5,6 +6,7 @@ using Core.Heroes;
 using Core.Jobs;
 using Core.Residents;
 using Core.Sim;
+using Core.WorldGen;
 using Game.Gameplay;
 using Game.Sim;
 using Game.Ui;
@@ -118,7 +120,89 @@ public static class WindowsUiSmoke
             return $"windows ui: expected {Residents} residents but there are {sim.World.Residents.Count}";
         }
 
-        return CheckResidents(host, root, residents, buttons, store) ?? CheckStorage(host, root, residents, storage, buttons, store);
+        return CheckWork(host, root, house) ?? CheckResidents(host, root, residents, buttons, store) ?? CheckStorage(host, root, residents, storage, buttons, store);
+    }
+
+    // The "Work" block of the inspector: a sawmill gets a worker and orders through its buttons, a mine shows its vein, a house has no block.
+    private static string? CheckWork(SimulationHost host, GameRoot root, EntityId house)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        var inspector = root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        BuildingUiSmoke.Give(host, "wood", 100);
+        BuildingUiSmoke.Give(host, "stone", 50);
+        EntityId sawmill = BuildingUiSmoke.Place(host, "sawmill");
+        EntityId mine = BuildingUiSmoke.Place(host, "mine");
+        if (sawmill == EntityId.None || mine == EntityId.None)
+        {
+            return "windows ui: no place for the sawmill or the mine";
+        }
+
+        sim.Step(StorageTicks);
+        inspector.Show(house);
+        if (inspector.WorkVisible)
+        {
+            return "windows ui: a house must not show the work block";
+        }
+
+        inspector.Show(sawmill);
+        if (!inspector.WorkVisible || inspector.WorkersText.Length == 0 || inspector.OrderText.Length == 0 || inspector.IdleText.Length == 0
+            || !inspector.RemoveWorkerButton.Disabled || inspector.AddWorkerButton.Disabled)
+        {
+            return $"windows ui: the sawmill work block is wrong (workers '{inspector.WorkersText}', order '{inspector.OrderText}', idle '{inspector.IdleText}')";
+        }
+
+        inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
+        sim.Step(2);
+        inspector.Refresh();
+        if (WorkCrews.Of(world, sawmill).Count != 1 || inspector.WorkersText.Split('\n').Length != 2)
+        {
+            return $"windows ui: '+' did not assign a worker (workers '{inspector.WorkersText}')";
+        }
+
+        inspector.UnlimitedButton.EmitSignal(BaseButton.SignalName.Pressed);
+        sim.Step(2);
+        inspector.Refresh();
+        if (!world.Workshops.Get(sawmill).IsUnlimited || inspector.OrderText != inspector.Tr("ui.inspector.work.order_unlimited"))
+        {
+            return $"windows ui: the infinity button did not make the order unlimited ('{inspector.OrderText}')";
+        }
+
+        inspector.OrderCount.GetLineEdit().Text = "5";
+        inspector.OrderButton.EmitSignal(BaseButton.SignalName.Pressed);
+        sim.Step(2);
+        if (world.Workshops.Get(sawmill).Ordered != 5)
+        {
+            return "windows ui: the order button did not order 5 cycles";
+        }
+
+        inspector.StopButton.EmitSignal(BaseButton.SignalName.Pressed);
+        sim.Step(2);
+        inspector.Refresh();
+        if (world.Workshops.Get(sawmill).Ordered != 0 || inspector.OrderText != inspector.Tr("ui.inspector.work.order_none"))
+        {
+            return $"windows ui: Stop did not remove the order ('{inspector.OrderText}')";
+        }
+
+        inspector.RemoveWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
+        sim.Step(2);
+        inspector.Refresh();
+        if (WorkCrews.Of(world, sawmill).Count != 0 || inspector.IdleText != inspector.Tr("ui.inspector.work.idle.no_order"))
+        {
+            return $"windows ui: '-' did not free the worker or the idle reason is wrong ('{inspector.IdleText}')";
+        }
+
+        inspector.Show(mine);
+        (ResourceKind vein, _) = Mines.VeinUnder(sim.Content, world, world.Buildings.Get(mine));
+        if (!inspector.WorkVisible || vein == ResourceKind.None
+            || !inspector.ResourceText.Contains(BuildingText.ItemName(inspector, sim.Content, WorldNames.VeinName(vein)), StringComparison.Ordinal))
+        {
+            return $"windows ui: the mine does not show its vein ('{inspector.ResourceText}')";
+        }
+
+        inspector.Hide();
+        GD.Print("Smoke work block: workers, orders, vein and idle reason OK");
+        return null;
     }
 
     private static string? CheckResidents(SimulationHost host, GameRoot root, ResidentsWindow residents, WindowButtons buttons, EntityId store)

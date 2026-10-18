@@ -175,6 +175,25 @@ ui.inspector.stacks,Ячеек занято: {0} из {1},Stacks used: {0} of {1
 ui.inspector.upgrade_cost,Доплата: {0} ({1} с),Extra cost: {0} ({1} s)
 ui.inspector.refund,Вернётся: {0},Refund: {0}
 ui.inspector.demolish_confirm,Снести «{0}»? Вернётся: {1},Demolish {0}? Refund: {1}
+ui.inspector.work,Работа,Work
+ui.inspector.work.workers,Работники {0}/{1},Workers {0}/{1}
+ui.inspector.work.add,+,+
+ui.inspector.work.remove,−,−
+ui.inspector.work.recipe,Рецепт,Recipe
+ui.inspector.work.order,Заказать,Order
+ui.inspector.work.unlimited,∞,∞
+ui.inspector.work.stop,Стоп,Stop
+ui.inspector.work.order_left,Заказ: осталось {0} из {1},Order: {0} of {1} left
+ui.inspector.work.order_unlimited,Заказ: бесконечно,Order: unlimited
+ui.inspector.work.order_none,Заказа нет,No order
+ui.inspector.work.buffer,В мастерской,At the workshop
+ui.inspector.work.vein,"Жила: {0}, запас {1}","Vein: {0}, {1} left"
+ui.inspector.work.bonus,Накоплено: {0} {1},Waiting: {0} {1}
+ui.inspector.work.idle.no_order,Нет заказа,No order
+ui.inspector.work.idle.no_workers,Нет работников,No workers
+ui.inspector.work.idle.no_inputs,Нет сырья на складах,No inputs in the storages
+ui.inspector.work.idle.storage_full,Склады полны — некуда деть изделие,Storages are full: nowhere to put the product
+ui.inspector.work.idle.vein_empty,Жила пуста,The vein is empty
 ui.build.result.no_world,Нет мира,There is no world
 ui.build.result.unknown_building,Неизвестное здание,Unknown building
 ui.build.result.invalid_rotation,Недопустимый поворот,Invalid rotation
