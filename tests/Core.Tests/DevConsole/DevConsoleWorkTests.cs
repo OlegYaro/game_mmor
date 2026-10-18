@@ -10,7 +10,7 @@ using ConsoleType = Core.DevConsole.DevConsole;
 
 namespace Core.Tests.DevConsoleTests;
 
-/// <summary>Work, food, tile and workshop console commands (NFR-07, FR-NPC-06, FR-NPC-07, FR-ECO-10, FR-WORLD-04, FR-WORLD-15, FR-ECO-02): jobs, setprofession, setpriority, food, tile, order.</summary>
+/// <summary>Work, food, tile and workshop console commands (NFR-07, FR-NPC-06, FR-NPC-07, FR-ECO-10, FR-WORLD-04, FR-WORLD-15, FR-ECO-02): jobs, setprofession, setpriority, food, tile, order, assign.</summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class DevConsoleWorkTests
 {
@@ -173,11 +173,11 @@ public sealed class DevConsoleWorkTests
         Assert.True(queued.Success, queued.Text);
         Assert.Equal($"order 2 at {sawmill} queued for tick {sim.Tick + 1} (see 'order' for the result)", queued.Text);
         StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.ToSource);
-        Assert.Equal(["workshops 1", $"{sawmill} sawmill recipe_lumber: ordered 2, left 2 | inputs none"], console.Execute("order").Lines);
+        Assert.Equal(["workshops 1", $"{sawmill} sawmill recipe_lumber: ordered 2, left 2 | inputs none | crew none"], console.Execute("order").Lines);
         Assert.Contains(console.Execute("jobs").Lines, l => l.Contains($"craft to_source at {sawmill} <- storage {storage}", StringComparison.Ordinal));
         Assert.Contains(console.Execute("jobs").Lines, l => l == $"reserved stock of {storage} by {craftsman}: 4 wood");
         StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.Working);
-        Assert.Equal($"{sawmill} sawmill recipe_lumber: ordered 2, left 2 | inputs 4 wood", console.Execute("order").Lines[1]);
+        Assert.Equal($"{sawmill} sawmill recipe_lumber: ordered 2, left 2 | inputs 4 wood | crew none", console.Execute("order").Lines[1]);
 
         Assert.False(console.Execute("order 1").Success);
         Assert.Equal($"'{storage.Index}' is not a finished workshop. Type 'order' for a list.", console.Execute($"order {storage.Index} 1").Text);
@@ -185,5 +185,41 @@ public sealed class DevConsoleWorkTests
         Assert.False(console.Execute($"order {sawmill} many").Success);
         Assert.False(console.Execute("order 999 1").Success);
         Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("order").Success);
+    }
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-ECO-02")]
+    [Trait("Req", "FR-NPC-06")]
+    public void OrderInfKeepsAWorkshopRunningAndAssignAddsAndTakesOffWorkers()
+    {
+        (Simulation sim, EntityId storage) = NewSettlement();
+        ConsoleType console = Console(sim);
+        EntityId sawmill = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "sawmill");
+        Fill(sim, storage, "wood", 10);
+        EntityId resident = SpawnIdle(sim, "lumberjack");
+
+        ConsoleResult unlimited = console.Execute($"order {sawmill} inf");
+        Assert.True(unlimited.Success, unlimited.Text);
+        Assert.Equal($"order inf at {sawmill} queued for tick {sim.Tick + 1} (see 'order' for the result)", unlimited.Text);
+        ConsoleResult assign = console.Execute($"assign {sawmill} +1");
+        Assert.True(assign.Success, assign.Text);
+        Assert.Equal($"assign +1 at {sawmill} queued for tick {sim.Tick + 1} (see 'buildings' for the result)", assign.Text);
+        sim.Step();
+        Assert.Equal($"{sawmill} sawmill recipe_lumber: ordered inf | inputs none | crew {resident}", console.Execute("order").Lines[1]);
+        Assert.Contains(console.Execute("jobs").Lines, l => l.StartsWith($"{resident} ", StringComparison.Ordinal) && l.EndsWith($" | assigned to {sawmill}", StringComparison.Ordinal));
+        Assert.True(console.Execute($"order {sawmill} INF").Success);
+
+        Assert.True(console.Execute($"assign {sawmill} -1").Success);
+        sim.Step();
+        Assert.Empty(WorkCrews.Of(sim.World!, sawmill));
+        Assert.DoesNotContain(console.Execute("jobs").Lines, l => l.Contains("assigned to", StringComparison.Ordinal));
+
+        Assert.False(console.Execute($"assign {sawmill}").Success);
+        Assert.False(console.Execute($"assign {sawmill} 2").Success);
+        Assert.False(console.Execute($"assign {sawmill} 0").Success);
+        Assert.False(console.Execute($"assign {sawmill} plus").Success);
+        Assert.False(console.Execute("assign 999 1").Success);
+        Assert.False(console.Execute($"order {sawmill} infinity").Success);
     }
 }

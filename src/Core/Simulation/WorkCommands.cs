@@ -101,10 +101,11 @@ public sealed record SetStorageFilterCommand(EntityId Storage, int Categories) :
 /// <summary>
 /// Orders a workshop to run its recipe <paramref name="Count"/> times (M3b, FR-ECO-02, window "Building"): "make N".
 /// The order replaces the previous one (the remaining cycles become <paramref name="Count"/>); 0 removes it, a cycle
-/// already running is finished. Ignored (logged) for anything but a finished workshop or a negative count.
+/// already running is finished; <see cref="Economy.Workshop.Unlimited"/> (-1) orders it to keep making while the storages
+/// hold inputs and take the output. Ignored (logged) for anything but a finished workshop or any other negative count.
 /// </summary>
 /// <param name="Building">The workshop building.</param>
-/// <param name="Count">Cycles to run, 0 or more.</param>
+/// <param name="Count">Cycles to run, 0 or more, or <see cref="Economy.Workshop.Unlimited"/>.</param>
 public sealed record SetWorkshopOrderCommand(EntityId Building, int Count) : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>
@@ -153,4 +154,42 @@ public sealed record DepositHeroItemsCommand(EntityId Storage) : ISimCommand
 
     /// <summary>Writes the storage.</summary>
     public void WriteState(StateWriter writer) => Storage.WriteState(writer);
+}
+
+/// <summary>
+/// Assigns a worker to a building where residents work, or takes one off (FR-NPC-06, FR-ECO-02, window "Building": the
+/// "+" and "−" next to the workers). <paramref name="Delta"/> +1 takes the free resident nearest to the building (see
+/// <see cref="Jobs.WorkCrew"/>; one whose profession already does the work first, then by walking distance to the
+/// building, ties to the lower entity id) and gives it the profession of the building's work if it has another one
+/// (<see cref="Jobs.WorkCrews.TryGetProfessionFor"/>; a running job ends then, the load stays); −1 takes the last
+/// assigned resident off (its profession stays). The outcome, a refusal with its reason included
+/// (<see cref="Buildings.BuildResult.NotAWorkplace"/>, <see cref="Buildings.BuildResult.SlotsFull"/>,
+/// <see cref="Buildings.BuildResult.NoFreeResident"/>, <see cref="Buildings.BuildResult.NoAssignedWorker"/>,
+/// <see cref="Buildings.BuildResult.NotABuilding"/>), is a <see cref="Buildings.BuildingEvent"/> of this kind. Ignored
+/// (logged) without a world or for a delta other than ±1.
+/// </summary>
+/// <param name="Building">The building.</param>
+/// <param name="Delta">+1 to assign a resident, −1 to take the last assigned one off.</param>
+public sealed record AssignWorkerCommand(EntityId Building, int Delta) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "assign_worker";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Jobs.JobRules.OrderAssign(sim, Building, Delta);
+    }
+
+    /// <summary>Writes the building and the delta.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        Building.WriteState(writer);
+        writer.WriteInt32(Delta);
+    }
 }

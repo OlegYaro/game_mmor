@@ -51,6 +51,7 @@ internal static partial class JobRules
         }
 
         world.Reservations.Prune(sim.Tick, sim.Entities.Registry);
+        PruneCrews(sim, world);
         int checkedTiles = 0;
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
         for (int i = 0; i < owners.Length; i++)
@@ -110,7 +111,7 @@ internal static partial class JobRules
 
     /// <summary>
     /// Executes <see cref="SetProfessionCommand"/>: an ordinary profession only; the priorities become the new
-    /// profession's defaults and a running job ends (the load stays with the resident).
+    /// profession's defaults, a running job ends (the load stays with the resident) and an assignment to a building ends.
     /// </summary>
     public static void OrderSetProfession(Simulation sim, EntityId entity, string profession)
     {
@@ -125,7 +126,15 @@ internal static partial class JobRules
             return;
         }
 
-        sim.Content.TryGetId(profession, out DefId id);
+        ChangeProfession(sim, world, entity, def);
+        Unassign(sim, world, entity, "its profession was changed by hand");
+        Log(sim, LogLevel.Info, $"{entity} is now a {profession}");
+    }
+
+    // A new profession: its default priorities, a running job ends (the load stays with the resident).
+    private static void ChangeProfession(Simulation sim, GameWorld world, EntityId entity, ProfessionDef def)
+    {
+        sim.Content.TryGetId(def.Id, out DefId id);
         ref Resident resident = ref world.Residents.Get(entity);
         resident = resident with { Profession = id, Priorities = WorkPriorities.ForProfession(def) };
         ref ResidentJob job = ref world.Jobs.Get(entity);
@@ -133,16 +142,15 @@ internal static partial class JobRules
         {
             End(sim, world, entity, ref job, "its profession changed");
         }
-
-        Log(sim, LogLevel.Info, $"{entity} is now a {profession}");
     }
 
     /// <summary>
-    /// Ends the job of a resident that leaves the settlement and takes its load from it: the load goes into the storages
-    /// that accept it; what does not fit is lost (returned for the log).
+    /// Ends the job and the assignment of a resident that leaves the settlement and takes its load from it: the load goes
+    /// into the storages that accept it; what does not fit is lost (returned for the log).
     /// </summary>
     public static int CancelForLeaving(Simulation sim, GameWorld world, EntityId entity)
     {
+        Unassign(sim, world, entity, "it leaves the settlement");
         ref ResidentJob job = ref world.Jobs.Get(entity);
         if (job.Kind != JobKind.None)
         {
@@ -160,8 +168,8 @@ internal static partial class JobRules
         return lost;
     }
 
-    /// <summary>Loads the saved jobs and reservations after the residents and the buildings, validating them.</summary>
-    /// <exception cref="ArgumentException">A job, a reservation or a ban is inconsistent.</exception>
+    /// <summary>Loads the saved jobs, reservations and crews after the residents and the buildings, validating them.</summary>
+    /// <exception cref="ArgumentException">A job, a reservation, a ban or a crew is inconsistent.</exception>
     public static void Restore(Simulation sim, WorldState state)
     {
         GameWorld world = sim.World!;
@@ -217,6 +225,7 @@ internal static partial class JobRules
         }
 
         CheckRunningCycles(sim, world, state);
+        RestoreCrews(sim, state);
     }
 
     // A running job: target check, then the step of its phase.
@@ -510,6 +519,11 @@ internal static partial class JobRules
         }
 
         var at = new Spot(position.TileX, position.TileY, component);
+        if (TryStartAtWorkplace(sim, world, entity, resident, at, ref job))
+        {
+            return true;
+        }
+
         for (int tier = 1; tier <= WorkPriorities.Max; tier++)
         {
             foreach (JobKind kind in JobKinds.TierOrder)
@@ -602,8 +616,10 @@ internal static partial class JobRules
         return true;
     }
 
-    // A field or a mine (`kind`): the building with a free slot and something to yield that is nearest by weight.
-    private static bool TryStartCycleWork(Simulation sim, GameWorld world, EntityId entity, Resident resident, JobKind kind, Spot at, ref ResidentJob job)
+    // A field or a mine (`kind`): the building with a free slot and something to yield that is nearest by weight; `only`:
+    // the building the resident is assigned to (its crew looks there first), or None for every building.
+    private static bool TryStartCycleWork(Simulation sim, GameWorld world, EntityId entity, Resident resident, JobKind kind, Spot at, ref ResidentJob job,
+        EntityId only = default)
     {
         EntityId best = EntityId.None;
         int bestGoal = -1;
@@ -612,7 +628,8 @@ internal static partial class JobRules
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         for (int i = 0; i < owners.Length; i++)
         {
-            if (!TryGetWorkplace(sim, world, owners[i], kind, out Building building, out WorkDef? work)
+            if ((only != EntityId.None && owners[i] != only)
+                || !TryGetWorkplace(sim, world, owners[i], kind, out Building building, out WorkDef? work)
                 || !TryCycleOf(sim, world, building, work, out FieldCycle cycle))
             {
                 continue;
@@ -622,7 +639,7 @@ internal static partial class JobRules
             ReservationTarget target = ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, owners[i]);
             bool loadFits = !job.IsCarrying
                 || (job.CarryItem == cycle.Item && job.CarryCount + cycle.Yield <= sim.Content.Economy.CarryCapacity);
-            if (!loadFits || world.Reservations.HolderCount(target) >= work.Slots || world.Reservations.IsBanned(entity, target, sim.Tick))
+            if (!loadFits || !HasOpenSlot(world, owners[i], entity, work.Slots) || world.Reservations.IsBanned(entity, target, sim.Tick))
             {
                 continue;
             }

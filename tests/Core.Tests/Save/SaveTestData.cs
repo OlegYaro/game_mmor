@@ -220,6 +220,49 @@ internal static class SaveTestData
         return sim;
     }
 
+    /// <summary>Seed of <see cref="BuildV7Sample"/>; part of the frozen save_v7.sav expectations.</summary>
+    public const ulong V7SampleSeed = 0x5A5E_0007;
+
+    /// <summary>
+    /// Script of the frozen <c>Golden/save_v7.sav</c> (first format with assigned workers and unlimited orders): a normal
+    /// 64² game; 150 wood, 20 stone and 30 berries given in tick 1; a campfire, a house, a storage, a sawmill and a field
+    /// built near the hero; two lumberjacks, a farmer and a stonemason spawned at the center; one worker assigned to the
+    /// field (the farmer: its profession already farms) and one to the sawmill (the nearest of the others becomes a
+    /// craftsman), and the sawmill ordered without a limit; run until the craftsman runs its second cycle with the first
+    /// board in its load, and the save is taken with a pending assignment of a second sawmill worker.
+    /// </summary>
+    public static Simulation BuildV7Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V7SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 150));
+        sim.Enqueue(new GiveItemCommand("stone", 20));
+        sim.Enqueue(new GiveItemCommand("berries", 30));
+        sim.Step();
+        foreach (string building in new[] { "campfire", "house", "storage", "sawmill", "field" })
+        {
+            (int x, int y) = Buildings.BuildingTestWorld.FindSpot(sim, building);
+            sim.Enqueue(new PlaceBuildingCommand(building, x, y));
+            sim.Step();
+            Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Buildings.Values[^1].State == Core.Buildings.BuildingState.Active);
+        }
+
+        EntityId sawmill = sim.World!.Buildings.Entities[^2];
+        EntityId field = sim.World.Buildings.Entities[^1];
+        sim.Enqueue(new SpawnResidentCommand("lumberjack"));
+        sim.Enqueue(new SpawnResidentCommand("farmer"));
+        sim.Enqueue(new SpawnResidentCommand("stonemason"));
+        sim.Enqueue(new SpawnResidentCommand("lumberjack"));
+        sim.Step();
+        sim.Enqueue(new AssignWorkerCommand(field, 1));
+        sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
+        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Core.Economy.Workshop.Unlimited));
+        sim.Step();
+        Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
+            j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
+        sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
+        return sim;
+    }
+
     /// <summary>
     /// A new 64² game where the hero walks (sprinting) to a node, gathers from it and is then sent elsewhere; a marker
     /// occupies a tile. Runs <paramref name="ticks"/> ticks after the orders.

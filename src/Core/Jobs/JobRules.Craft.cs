@@ -9,7 +9,7 @@ namespace Core.Jobs;
 
 /// <summary>
 /// The workshop job (<see cref="JobKind.Craft"/>, M3b, FR-ECO-02, ADR 0009): a worker holds a work slot of a workshop
-/// that has an order (<see cref="Workshop.Remaining"/> cycles) and either runs the recipe or fetches an input for it.
+/// that has an order (<see cref="Workshop.Remaining"/> cycles, or an unlimited one) and either runs the recipe or fetches an input for it.
 /// </summary>
 /// <remarks>
 /// <para>Choice: among the workshops with a free slot, an order and something to do, the one with the lowest
@@ -35,7 +35,9 @@ namespace Core.Jobs;
 /// </remarks>
 internal static partial class JobRules
 {
-    private static bool TryStartCraft(Simulation sim, GameWorld world, EntityId entity, Resident resident, Spot at, ref ResidentJob job)
+    // `only`: the workshop the resident is assigned to (its crew looks there first), or None for every workshop.
+    private static bool TryStartCraft(Simulation sim, GameWorld world, EntityId entity, Resident resident, Spot at, ref ResidentJob job,
+        EntityId only = default)
     {
         EntityId best = EntityId.None;
         long bestWeight = long.MaxValue;
@@ -45,13 +47,14 @@ internal static partial class JobRules
         ReadOnlySpan<EntityId> shops = world.Workshops.Entities;
         for (int i = 0; i < shops.Length; i++)
         {
-            if (!TryGetWorkshop(sim, world, shops[i], out Building building, out WorkDef? work, out Workshop shop, out RecipeDef? recipe))
+            if ((only != EntityId.None && shops[i] != only)
+                || !TryGetWorkshop(sim, world, shops[i], out Building building, out WorkDef? work, out Workshop shop, out RecipeDef? recipe))
             {
                 continue;
             }
 
             ReservationTarget slot = ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, shops[i]);
-            if (shop.Remaining == 0 || world.Reservations.HolderCount(slot) >= work.Slots || world.Reservations.IsBanned(entity, slot, sim.Tick)
+            if (shop.Remaining == 0 || !HasOpenSlot(world, shops[i], entity, work.Slots) || world.Reservations.IsBanned(entity, slot, sim.Tick)
                 || !MayCraft(sim, resident, recipe))
             {
                 continue;
@@ -113,7 +116,7 @@ internal static partial class JobRules
         }
 
         int[] incoming = Incoming(sim, world, workshop, recipe);
-        int sets = Math.Min(WorkshopRules.BufferSets, shop.Remaining);
+        int sets = Math.Min(WorkshopRules.BufferSets, WorkshopRules.CyclesLeft(shop));
         if (!WorkshopRules.TryFindMissingInput(sim.Content, recipe, shop.Buffer, sets, incoming, out DefId item, out int missing))
         {
             return null;
@@ -209,7 +212,7 @@ internal static partial class JobRules
     {
         Workshop shop = world.Workshops.Get(workshop);
         int others = CountWorking(world, workshop, entity);
-        return shop.Remaining > others && recipe.Output.Count <= sim.Content.Economy.CarryCapacity
+        return WorkshopRules.CyclesLeft(shop) > others && recipe.Output.Count <= sim.Content.Economy.CarryCapacity
             && WorkshopRules.HasInputSets(sim.Content, recipe, shop.Buffer, others + 1);
     }
 

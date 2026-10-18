@@ -11,7 +11,7 @@ namespace Core.DevConsole;
 
 /// <summary>
 /// Console commands of the job board, the food and the tiles (NFR-07, FR-NPC-06, FR-NPC-07, FR-ECO-10, FR-WORLD-04,
-/// FR-WORLD-15, FR-ECO-02): jobs, setprofession, setpriority, food, tile, order.
+/// FR-WORLD-15, FR-ECO-02): jobs, setprofession, setpriority, food, tile, order, assign.
 /// </summary>
 internal static partial class BuiltInCommands
 {
@@ -24,13 +24,40 @@ internal static partial class BuiltInCommands
             "Set a resident's priority for a job type: 1 highest, 4 lowest, 0 never (runs next tick; see 'jobs').", SetPriority);
         console.Register("food", "food", "Print the stored food, the daily need, the days it lasts, the shortage and the tax.", FoodInfo);
         console.Register("tile", "tile [x y]", "Print the stumps, saplings, trails and roads of the map, or one tile: node, flora, walk counter and class.", TileInfo);
-        console.Register("order", "order [<workshop> <count>]",
-            "List the workshops (order, cycles left, inputs waiting), or order one to run its recipe count times; 0 cancels (runs next tick).", WorkshopOrder);
+        console.Register("order", "order [<workshop> <count|inf>]",
+            "List the workshops (order, cycles left, inputs waiting, crew), or order one to run its recipe count times; inf keeps it running while there are inputs and room, 0 cancels (runs next tick).",
+            WorkshopOrder);
+        console.Register("assign", "assign <building> <+1|-1>",
+            "Assign the nearest free resident to a field, mine or workshop (+1), or take the last assigned one off (-1) (runs next tick; see 'jobs' and 'buildings').",
+            AssignWorker);
+    }
+
+    private static ConsoleResult AssignWorker(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        const string UsageText = "Usage: assign <building> <+1|-1>";
+        if (args.Count != 2)
+        {
+            return ConsoleResult.Fail(UsageText);
+        }
+
+        if (!TryGetBuildingArg(context, args[0], out _, out EntityId building, out ConsoleResult failure))
+        {
+            return failure;
+        }
+
+        if (!TryParseInt(args[1], out int delta) || delta is not (1 or -1))
+        {
+            return ConsoleResult.Fail($"The change must be +1 or -1. {UsageText}");
+        }
+
+        PendingCommand pending = context.Simulation.Current.Enqueue(new AssignWorkerCommand(building, delta));
+        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
+            $"assign {(delta > 0 ? "+1" : "-1")} at {building} queued for tick {pending.ExecuteTick} (see 'buildings' for the result)"));
     }
 
     private static ConsoleResult WorkshopOrder(DevConsoleContext context, IReadOnlyList<string> args)
     {
-        const string UsageText = "Usage: order [<workshop> <count>]";
+        const string UsageText = "Usage: order [<workshop> <count|inf>]";
         if (args.Count is not (0 or 2))
         {
             return ConsoleResult.Fail(UsageText);
@@ -50,8 +77,10 @@ internal static partial class BuiltInCommands
             {
                 Workshop shop = entry.Value;
                 string buffer = string.Join(", ", shop.Buffer.Backpack.Where(s => !s.IsEmpty).Select(s => string.Create(inv, $"{s.Count} {sim.Content.Get(s.Item).Id}")));
+                string order = shop.IsUnlimited ? "ordered inf" : string.Create(inv, $"ordered {shop.Ordered}, left {shop.Remaining}");
+                IReadOnlyList<EntityId> crew = WorkCrews.Of(world, entry.Entity);
                 lines.Add(string.Create(inv,
-                    $"{entry.Entity} {sim.Content.Get(world.Buildings.Get(entry.Entity).Def).Id} {sim.Content.Get(shop.Recipe).Id}: ordered {shop.Ordered}, left {shop.Remaining} | inputs {(buffer.Length == 0 ? "none" : buffer)}"));
+                    $"{entry.Entity} {sim.Content.Get(world.Buildings.Get(entry.Entity).Def).Id} {sim.Content.Get(shop.Recipe).Id}: {order} | inputs {(buffer.Length == 0 ? "none" : buffer)} | crew {(crew.Count == 0 ? "none" : string.Join(" ", crew))}"));
             }
 
             return ConsoleResult.Ok(lines);
@@ -67,13 +96,16 @@ internal static partial class BuiltInCommands
             return ConsoleResult.Fail($"'{args[0]}' is not a finished workshop. Type 'order' for a list.");
         }
 
-        if (!TryParseInt(args[1], out int count) || count < 0)
+        bool unlimited = string.Equals(args[1], "inf", StringComparison.OrdinalIgnoreCase);
+        int count = Workshop.Unlimited;
+        if (!unlimited && (!TryParseInt(args[1], out count) || count < 0))
         {
-            return ConsoleResult.Fail($"The count must be a whole number, 0 or more. {UsageText}");
+            return ConsoleResult.Fail($"The count must be a whole number, 0 or more, or inf. {UsageText}");
         }
 
         PendingCommand pending = sim.Enqueue(new SetWorkshopOrderCommand(workshop, count));
-        return ConsoleResult.Ok(string.Create(inv, $"order {count} at {workshop} queued for tick {pending.ExecuteTick} (see 'order' for the result)"));
+        return ConsoleResult.Ok(string.Create(inv,
+            $"order {(unlimited ? "inf" : count.ToString(inv))} at {workshop} queued for tick {pending.ExecuteTick} (see 'order' for the result)"));
     }
 
     private static ConsoleResult JobList(DevConsoleContext context, IReadOnlyList<string> args)
@@ -107,8 +139,10 @@ internal static partial class BuiltInCommands
                 : $"{JobKinds.NameOf(job.Kind)} {JobKinds.PhaseNames[(int)job.Phase]} {DescribeJobTarget(world, job)}";
             string carry = job.IsCarrying ? string.Create(inv, $"{job.CarryCount} {sim.Content.Get(job.CarryItem).Id}") : "nothing";
             string priorities = string.Join(" ", JobKinds.WorkTypes.Select(k => string.Create(inv, $"{JobKinds.NameOf(k)}={resident.Priorities.Get(k)}")));
+            EntityId workplace = WorkCrews.WorkplaceOf(world, owners[i]);
+            string assigned = workplace == EntityId.None ? string.Empty : $" | assigned to {workplace}";
             lines.Add(string.Create(inv,
-                $"{owners[i]} {ResidentRules.NameOf(sim.Content, resident)} {sim.Content.Get(resident.Profession).Id} {SaveMapper.ResidentStateNames[(int)resident.State]}: {what} | carries {carry} | {priorities}"));
+                $"{owners[i]} {ResidentRules.NameOf(sim.Content, resident)} {sim.Content.Get(resident.Profession).Id} {SaveMapper.ResidentStateNames[(int)resident.State]}: {what} | carries {carry} | {priorities}{assigned}"));
         }
 
         foreach (Reservation r in reservations.Reservations)

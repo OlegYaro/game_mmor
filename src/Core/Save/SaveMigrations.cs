@@ -25,7 +25,7 @@ public static class SaveMigrations
 {
     /// <summary>All shipped migrations, one per format step (order does not matter; the chain is resolved by version).</summary>
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
-        new SaveMigrationV5ToV6()];
+        new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7()];
 }
 
 /// <summary>
@@ -350,6 +350,35 @@ internal sealed class SaveMigrationV5ToV6 : ISaveMigration
                 priorities.Add(new JsonObject { ["job"] = "mine", ["priority"] = (string?)resident["profession"] == Miner ? 1 : 4 });
             }
         }
+    }
+}
+
+/// <summary>
+/// v6 → v7 (M3b, FR-NPC-06, FR-ECO-02): residents can be assigned to a building, and a workshop order can be unlimited.
+/// Adds an empty <c>components.workCrew</c> store: nobody was assigned in v6, every resident keeps its profession,
+/// priorities and job. Workshop orders keep their values (v6 knew no unlimited order, so <c>-1</c> does not occur in it).
+/// The header is unchanged. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV6ToV7 : ISaveMigration
+{
+    /// <inheritdoc />
+    public int FromVersion => 6;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["components"] is not JsonObject components)
+        {
+            throw new InvalidOperationException("v6 body has no 'components' object.");
+        }
+
+        if (components.ContainsKey("workCrew"))
+        {
+            throw new InvalidOperationException("v6 body already has the v7 member 'components.workCrew'.");
+        }
+
+        components["workCrew"] = new JsonArray();
     }
 }
 

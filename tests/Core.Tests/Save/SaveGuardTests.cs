@@ -79,6 +79,10 @@ public sealed class SaveGuardTests
         ["ComponentEntry<WorkBonus>.Value"] = ["WorkBonusEntryDto"],
         ["WorkBonus.Cycles"] = ["WorkBonusEntryDto.cycles"],
         ["WorkBonus.Waiting"] = ["WorkBonusEntryDto.waiting"],
+        ["WorldState.Crews"] = ["ComponentsDto.workCrew"],
+        ["ComponentEntry<WorkCrew>.Entity"] = ["WorkCrewEntryDto"],
+        ["ComponentEntry<WorkCrew>.Value"] = ["WorkCrewEntryDto"],
+        ["WorkCrew.Workers"] = ["WorkCrewEntryDto.workerIndices", "WorkCrewEntryDto.workerGenerations"],
         ["WorldState.Reservations"] = ["SaveBodyDto.jobs"],
         ["ReservationsState.Reservations"] = ["JobsDto.reservations"],
         ["ReservationsState.Bans"] = ["JobsDto.bans"],
@@ -180,7 +184,8 @@ public sealed class SaveGuardTests
             "ResidentEntryDto.homeIndex", "JobEntryDto.index", "JobEntryDto.buildingIndex", "JobEntryDto.storageIndex",
             "StorageFilterEntryDto.index", "ReservationDto.holderIndex", "JobBanDto.holderIndex", "SetWorkPriorityCommandDto.index",
             "SetProfessionCommandDto.index", "SetStorageFilterCommandDto.index", "DepositHeroItemsCommandDto.index",
-            "WorkshopEntryDto.index", "SetWorkshopOrderCommandDto.index", "WorkBonusEntryDto.index",
+            "WorkshopEntryDto.index", "SetWorkshopOrderCommandDto.index", "WorkBonusEntryDto.index", "WorkCrewEntryDto.index",
+            "WorkCrewEntryDto.workerIndices", "AssignWorkerCommandDto.index",
         ],
         ["EntityId.Generation"] =
         [
@@ -192,6 +197,7 @@ public sealed class SaveGuardTests
             "ReservationDto.holderGeneration", "JobBanDto.holderGeneration", "SetWorkPriorityCommandDto.generation",
             "SetProfessionCommandDto.generation", "SetStorageFilterCommandDto.generation", "DepositHeroItemsCommandDto.generation",
             "WorkshopEntryDto.generation", "SetWorkshopOrderCommandDto.generation", "WorkBonusEntryDto.generation",
+            "WorkCrewEntryDto.generation", "WorkCrewEntryDto.workerGenerations", "AssignWorkerCommandDto.generation",
         ],
         ["Position.X"] = ["PositionEntryDto.x", "SpawnMarkerCommandDto.x"],
         ["Position.Y"] = ["PositionEntryDto.y", "SpawnMarkerCommandDto.y"],
@@ -247,6 +253,9 @@ public sealed class SaveGuardTests
         ["SetWorkshopOrderCommand.Kind"] = ["CommandDto.kind"],
         ["SetWorkshopOrderCommand.Building"] = ["SetWorkshopOrderCommandDto.index", "SetWorkshopOrderCommandDto.generation"],
         ["SetWorkshopOrderCommand.Count"] = ["SetWorkshopOrderCommandDto.count"],
+        ["AssignWorkerCommand.Kind"] = ["CommandDto.kind"],
+        ["AssignWorkerCommand.Building"] = ["AssignWorkerCommandDto.index", "AssignWorkerCommandDto.generation"],
+        ["AssignWorkerCommand.Delta"] = ["AssignWorkerCommandDto.delta"],
     };
 
     // State members deliberately not saved.
@@ -263,6 +272,7 @@ public sealed class SaveGuardTests
         ["Mover.CurrentTile"] = "Derived from Path and StepIndex.",
         ["Mover.NextTile"] = "Derived from Path and StepIndex.",
         ["ResidentJob.IsCarrying"] = "Derived from CarryCount.",
+        ["Workshop.IsUnlimited"] = "Derived from Ordered.",
         ["ReservationTarget.Building"] = "Derived from Index and Generation.",
     };
 
@@ -364,6 +374,9 @@ public sealed class SaveGuardTests
             new SetStorageFilterCommand(new Core.Entities.EntityId(11, 4), 0b0101),
             new DepositHeroItemsCommand(new Core.Entities.EntityId(12, 1)),
             new SetWorkshopOrderCommand(new Core.Entities.EntityId(13, 2), 5),
+            new SetWorkshopOrderCommand(new Core.Entities.EntityId(13, 2), Core.Economy.Workshop.Unlimited),
+            new AssignWorkerCommand(new Core.Entities.EntityId(14, 3), 1),
+            new AssignWorkerCommand(new Core.Entities.EntityId(14, 3), -1),
         ];
 
         foreach (ISimCommand command in commands)

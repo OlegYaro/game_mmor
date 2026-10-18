@@ -34,6 +34,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(SetStorageFilterCommandDto), SetStorageFilterCommand.KindName)]
 [JsonDerivedType(typeof(DepositHeroItemsCommandDto), DepositHeroItemsCommand.KindName)]
 [JsonDerivedType(typeof(SetWorkshopOrderCommandDto), SetWorkshopOrderCommand.KindName)]
+[JsonDerivedType(typeof(AssignWorkerCommandDto), AssignWorkerCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -68,6 +69,7 @@ public abstract record CommandDto
             SetStorageFilterCommand c => new SetStorageFilterCommandDto(c.Storage.Index, c.Storage.Generation, c.Categories),
             DepositHeroItemsCommand c => new DepositHeroItemsCommandDto(c.Storage.Index, c.Storage.Generation),
             SetWorkshopOrderCommand c => new SetWorkshopOrderCommandDto(c.Building.Index, c.Building.Generation, c.Count),
+            AssignWorkerCommand c => new AssignWorkerCommandDto(c.Building.Index, c.Building.Generation, c.Delta),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -234,9 +236,19 @@ public sealed record DepositHeroItemsCommandDto(int Index, int Generation) : Com
 /// <summary>DTO of <see cref="SetWorkshopOrderCommand"/>.</summary>
 /// <param name="Index">Workshop entity slot index.</param>
 /// <param name="Generation">Workshop entity generation.</param>
-/// <param name="Count">Cycles to run.</param>
+/// <param name="Count">Cycles to run; -1 for an unlimited order.</param>
 public sealed record SetWorkshopOrderCommandDto(int Index, int Generation, int Count) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new SetWorkshopOrderCommand(new EntityId(Index, Generation), Count);
+}
+
+/// <summary>DTO of <see cref="AssignWorkerCommand"/>.</summary>
+/// <param name="Index">Building entity slot index.</param>
+/// <param name="Generation">Building entity generation.</param>
+/// <param name="Delta">+1 to assign a resident, -1 to take the last assigned one off.</param>
+public sealed record AssignWorkerCommandDto(int Index, int Generation, int Delta) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new AssignWorkerCommand(new EntityId(Index, Generation), Delta);
 }

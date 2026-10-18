@@ -27,6 +27,7 @@ public sealed class SaveGoldenTests
     private const string V4Sample = "save_v4.sav";
     private const string V5Sample = "save_v5.sav";
     private const string V6Sample = "save_v6.sav";
+    private const string V7Sample = "save_v7.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -458,6 +459,90 @@ public sealed class SaveGoldenTests
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(lumber) == 6, limit: 100_000);
         Assert.Equal((5L, 0), (world.Ledger.Get(LedgerFlow.Produced, lumber), world.Workshops.Get(sawmill).Remaining)); // the ledger starts at the load
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(hide) > 0, limit: 100_000); // the third cycle's hide
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV6SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV7 = SaveGame.Read(GoldenFiles.ReadBytes(V6Sample), SimTestData.Real, null,
+            [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(), new SaveMigrationV5ToV6()]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV7.Error!.Kind);
+        Assert.Contains("v6 to v7", withoutV7.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The first format with assigned workers (the work crews) and unlimited workshop orders.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-NPC-06")]
+    [Trait("Req", "FR-ECO-02")]
+    public void SaveV7SampleLoads()
+    {
+        CreateV7SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V7Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(7, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V7SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V7Frozen.Tick, sim.Tick);
+        Assert.Equal(V7Frozen.MapHash, ContentHash.Format(world.MapHash));
+
+        var storage = new EntityId(3, 1);
+        var sawmill = new EntityId(4, 1);
+        var field = new EntityId(5, 1);
+        EntityId[] residents = [new EntityId(6, 1), new EntityId(7, 1), new EntityId(8, 1), new EntityId(9, 1)];
+        Assert.Equal(residents, world.Residents.Entities.ToArray());
+        Assert.Equal(V7Frozen.Professions, world.Residents.Values.ToArray().Select(r => sim.Content.Get(r.Profession).Id));
+
+        // The farmer works the field, the craftsman the sawmill; each is the crew of its building.
+        Assert.Equal([sawmill, field], world.Crews.Entities.ToArray());
+        Assert.Equal([residents[V7Frozen.Craftsman]], WorkCrews.Of(world, sawmill));
+        Assert.Equal([residents[1]], WorkCrews.Of(world, field));
+        Assert.True(SimTestData.Real.TryGetId("lumber", out DefId lumber));
+        Assert.True(SimTestData.Real.TryGetId("wood", out DefId wood));
+        Workshop shop = world.Workshops.Get(sawmill);
+        Assert.Equal((Workshop.Unlimited, Workshop.Unlimited, V7Frozen.BufferWood), (shop.Ordered, shop.Remaining, shop.Buffer.Count(wood)));
+        Assert.Equal(new ResidentJob(JobKind.Craft, JobPhase.Working, sawmill, -1, EntityId.None, V7Frozen.CraftsmanGoal, V7Frozen.CycleLeft, lumber, 1,
+            V7Frozen.CraftsmanThought), world.Jobs.Get(residents[V7Frozen.Craftsman]));
+        Assert.Equal((JobKind.Farm, field), (world.Jobs.Get(residents[1]).Kind, world.Jobs.Get(residents[1]).Building));
+        Assert.Equal([new PendingCommand(V7Frozen.Tick + 1, V7Frozen.PendingSequence, new AssignWorkerCommand(sawmill, 1))], sim.PendingCommands);
+
+        // It keeps running: the second worker joins the sawmill, which goes on making boards from the wood brought in.
+        sim.Step();
+        Assert.Equal(2, WorkCrews.Of(world, sawmill).Count);
+        Assert.Equal("craftsman", sim.Content.Get(world.Residents.Get(WorkCrews.Of(world, sawmill)[1]).Profession).Id);
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(lumber) >= 4, limit: 100_000);
+        Assert.Equal(Workshop.Unlimited, world.Workshops.Get(sawmill).Remaining);
+    }
+
+    // Frozen together with save_v7.sav (values read once from the generated file on 18.10.2026, never from today's code).
+    private static class V7Frozen
+    {
+        public const long Tick = 6246;
+        public const string MapHash = "f24986ab0d7457a4";
+        public const long PendingSequence = 15;
+        public const int Craftsman = 0;            // index among the residents: the first lumberjack, the nearest to the sawmill
+        public const int BufferWood = 2;           // one set of 2 wood for the second cycle
+        public const int CraftsmanGoal = 2144;     // tile (32, 33), the sawmill's nearest tile
+        public const int CycleLeft = 600000;       // the second cycle has just begun
+        public const long CraftsmanThought = 5672;
+        public static readonly string[] Professions = ["craftsman", "farmer", "stonemason", "lumberjack"];
+    }
+
+    private static void CreateV7SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V7Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 7)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV7Sample()));
+        }
     }
 
     // Frozen together with save_v6.sav (values read once from the generated file on 18.10.2026, never from today's code).

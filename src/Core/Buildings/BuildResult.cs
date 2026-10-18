@@ -90,6 +90,21 @@ public enum BuildResult : byte
 
     /// <summary>A mine needs at least one tile of its footprint on a vein tile that still has stock (<see cref="Mines"/>).</summary>
     NoVein = 26,
+
+    /// <summary>Assign a worker: residents are not assigned to this building (it has no field, mine or workshop work, or nobody's profession does it).</summary>
+    NotAWorkplace = 27,
+
+    /// <summary>Assign a worker: every work slot of the building already has an assigned resident.</summary>
+    SlotsFull = 28,
+
+    /// <summary>
+    /// Assign a worker: no resident is free for it (every one is assigned elsewhere, leaving or a specialist; or, for a recipe
+    /// that needs a specialist, no such specialist is free).
+    /// </summary>
+    NoFreeResident = 29,
+
+    /// <summary>Unassign a worker: nobody is assigned to the building.</summary>
+    NoAssignedWorker = 30,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>
