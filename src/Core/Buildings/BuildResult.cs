@@ -87,6 +87,9 @@ public enum BuildResult : byte
 
     /// <summary>Move: the target is the building's current place and rotation.</summary>
     SamePlace = 25,
+
+    /// <summary>A mine needs at least one tile of its footprint on a vein tile that still has stock (<see cref="Mines"/>).</summary>
+    NoVein = 26,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>

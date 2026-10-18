@@ -11,7 +11,7 @@ namespace Core.DevConsole;
 
 /// <summary>
 /// Console commands of the job board, the food and the tiles (NFR-07, FR-NPC-06, FR-NPC-07, FR-ECO-10, FR-WORLD-04,
-/// FR-WORLD-15): jobs, setprofession, setpriority, food, tile.
+/// FR-WORLD-15, FR-ECO-02): jobs, setprofession, setpriority, food, tile, order.
 /// </summary>
 internal static partial class BuiltInCommands
 {
@@ -24,6 +24,56 @@ internal static partial class BuiltInCommands
             "Set a resident's priority for a job type: 1 highest, 4 lowest, 0 never (runs next tick; see 'jobs').", SetPriority);
         console.Register("food", "food", "Print the stored food, the daily need, the days it lasts, the shortage and the tax.", FoodInfo);
         console.Register("tile", "tile [x y]", "Print the stumps, saplings, trails and roads of the map, or one tile: node, flora, walk counter and class.", TileInfo);
+        console.Register("order", "order [<workshop> <count>]",
+            "List the workshops (order, cycles left, inputs waiting), or order one to run its recipe count times; 0 cancels (runs next tick).", WorkshopOrder);
+    }
+
+    private static ConsoleResult WorkshopOrder(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        const string UsageText = "Usage: order [<workshop> <count>]";
+        if (args.Count is not (0 or 2))
+        {
+            return ConsoleResult.Fail(UsageText);
+        }
+
+        if (!TryGetWorld(context, out GameWorld? world))
+        {
+            return NoWorld();
+        }
+
+        Simulation sim = context.Simulation.Current;
+        CultureInfo inv = CultureInfo.InvariantCulture;
+        if (args.Count == 0)
+        {
+            List<string> lines = [string.Create(inv, $"workshops {world.Workshops.Count}")];
+            foreach (ComponentEntry<Workshop> entry in world.Workshops.GetEntries())
+            {
+                Workshop shop = entry.Value;
+                string buffer = string.Join(", ", shop.Buffer.Backpack.Where(s => !s.IsEmpty).Select(s => string.Create(inv, $"{s.Count} {sim.Content.Get(s.Item).Id}")));
+                lines.Add(string.Create(inv,
+                    $"{entry.Entity} {sim.Content.Get(world.Buildings.Get(entry.Entity).Def).Id} {sim.Content.Get(shop.Recipe).Id}: ordered {shop.Ordered}, left {shop.Remaining} | inputs {(buffer.Length == 0 ? "none" : buffer)}"));
+            }
+
+            return ConsoleResult.Ok(lines);
+        }
+
+        if (!TryGetBuildingArg(context, args[0], out _, out EntityId workshop, out ConsoleResult failure))
+        {
+            return failure;
+        }
+
+        if (!world.Workshops.Has(workshop))
+        {
+            return ConsoleResult.Fail($"'{args[0]}' is not a finished workshop. Type 'order' for a list.");
+        }
+
+        if (!TryParseInt(args[1], out int count) || count < 0)
+        {
+            return ConsoleResult.Fail($"The count must be a whole number, 0 or more. {UsageText}");
+        }
+
+        PendingCommand pending = sim.Enqueue(new SetWorkshopOrderCommand(workshop, count));
+        return ConsoleResult.Ok(string.Create(inv, $"order {count} at {workshop} queued for tick {pending.ExecuteTick} (see 'order' for the result)"));
     }
 
     private static ConsoleResult JobList(DevConsoleContext context, IReadOnlyList<string> args)
@@ -253,6 +303,11 @@ internal static partial class BuiltInCommands
         if (job.Phase == JobPhase.ToStorage)
         {
             return $"-> storage {job.Storage}";
+        }
+
+        if (job.Phase == JobPhase.ToSource)
+        {
+            return $"at {job.Building} <- storage {job.Storage}";
         }
 
         return job.Building != EntityId.None

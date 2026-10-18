@@ -33,6 +33,7 @@ public sealed class JobKindTests
         Assert.Equal(JobKinds.Count - 1, JobKinds.WorkTypes.Distinct().Count());
         Assert.DoesNotContain(JobKind.Deliver, JobKinds.WorkTypes);
         Assert.Equal(JobKinds.WorkTypes, JobKinds.TierOrder);
+        Assert.Equal([JobKind.Farm, JobKind.Craft, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Mine, JobKind.Plant], JobKinds.TierOrder); // food, then orders, then raw materials
         Assert.Equal(Enum.GetValues<JobPhase>().Length, JobKinds.PhaseNames.Count);
     }
 
@@ -58,6 +59,10 @@ public sealed class JobKindTests
         Assert.Equal(-1, JobKinds.SkillOf(content, JobKind.Deliver)); // no profession lists it
         Assert.Equal(skills.IndexOf("mining"), JobKinds.SkillOf(content, JobKind.Quarry));
         Assert.Equal(skills.IndexOf("farming"), JobKinds.SkillOf(content, JobKind.Farm));
+        Assert.Equal(skills.IndexOf("crafting"), JobKinds.SkillOf(content, JobKind.Craft)); // the craftsman's; a cycle uses its recipe's skill
+        Assert.Equal(skills.IndexOf("mining"), JobKinds.SkillOf(content, JobKind.Mine)); // the miner's
+        Assert.False(JobKinds.IsGathering(JobKind.Mine)); // a building job, not a node
+        Assert.Equal("mine", JobKinds.NameOf(JobKind.Mine));
     }
 
     [Fact]
@@ -74,7 +79,9 @@ public sealed class JobKindTests
         Assert.False(new WorkPriorities(5 << 6).IsValid()); // plant = 5
         Assert.False(new WorkPriorities(1).IsValid()); // deliver = 1: deliver never has a priority
         Assert.Throws<ArgumentOutOfRangeException>(() => priorities.With(JobKind.Deliver, 1));
-        Assert.False(new WorkPriorities(1 << 18).IsValid()); // a bit past the last job type
+        Assert.True(new WorkPriorities(4 << 18).IsValid()); // craft = 4
+        Assert.True(new WorkPriorities(4 << 21).IsValid()); // mine = 4, the last job type
+        Assert.False(new WorkPriorities(1 << 24).IsValid()); // a bit past the last job type
         Assert.False(new WorkPriorities(-1).IsValid());
         Assert.Throws<ArgumentOutOfRangeException>(() => priorities.With(JobKind.Chop, 5));
         Assert.Throws<ArgumentOutOfRangeException>(() => priorities.With(JobKind.None, 1));
@@ -86,7 +93,9 @@ public sealed class JobKindTests
         Assert.Equal(1, defaults.Get(JobKind.Forage));
         Assert.Equal(0, defaults.Get(JobKind.Deliver)); // not a board job
         Assert.Equal(WorkPriorities.Max, WorkPriorities.OtherWorkDefault);
-        Assert.All(new[] { JobKind.Chop, JobKind.Plant, JobKind.Quarry }, k => Assert.Equal(WorkPriorities.Max, defaults.Get(k)));
+        Assert.All(new[] { JobKind.Chop, JobKind.Plant, JobKind.Quarry, JobKind.Mine }, k => Assert.Equal(WorkPriorities.Max, defaults.Get(k)));
+        Assert.True(SimTestData.Real.TryGet("miner", out ProfessionDef miner));
+        Assert.Equal(1, WorkPriorities.ForProfession(miner).Get(JobKind.Mine));
 
         // A profession without job types (a specialist too) does everything at the lowest tier: nobody stands idle
         // while there is work.

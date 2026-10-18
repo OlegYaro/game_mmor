@@ -15,7 +15,9 @@ namespace Core.Jobs;
 /// (<see cref="JobPhase.Working"/>), then carries the load to a storage (<see cref="JobPhase.ToStorage"/>).
 /// <see cref="JobKind.Farm"/> walks to its field (holding a work slot) and works cycle after cycle, each yield going into
 /// the farmer's own load, while one more yield fits; then it releases the slot and becomes a <see cref="JobKind.Deliver"/>
-/// job. <see cref="JobKind.Plant"/> walks to a free tile next to a stump (<see cref="TargetTile"/>), works
+/// job; a farmer that comes with empty hands to a pasture whose bonus waits (<see cref="Economy.WorkBonus"/>) carries the
+/// bonus to a storage first, on its own trip. <see cref="JobKind.Mine"/> works like a field, each cycle taking ore or
+/// coal from the vein under the mine (<see cref="Buildings.Mines"/>). <see cref="JobKind.Plant"/> walks to a free tile next to a stump (<see cref="TargetTile"/>), works
 /// <see cref="RegrowthBalanceDef.PlantActionTicks"/> and leaves a sapling there. <see cref="JobKind.Deliver"/> only
 /// carries the resident's own load to a storage (<see cref="JobPhase.ToStorage"/>).</para>
 /// <para>The load stays with the resident when a job ends without handing it in (no storage, cancelled): the
@@ -23,7 +25,7 @@ namespace Core.Jobs;
 /// </remarks>
 /// <param name="Kind">The job type; <see cref="JobKind.None"/> without a job.</param>
 /// <param name="Phase">Where in the job body it is.</param>
-/// <param name="Building">The field of a farm job; <see cref="EntityId.None"/> otherwise.</param>
+/// <param name="Building">The field of a farm job, the workshop of a craft job, the mine of a mine job; <see cref="EntityId.None"/> otherwise.</param>
 /// <param name="TargetTile">The node tile of a gathering job or the tile of a planting job; -1 otherwise.</param>
 /// <param name="Storage">The storage it carries the load to; <see cref="EntityId.None"/> until one is reserved.</param>
 /// <param name="GoalTile">The tile it walks to or works next to (a node, a footprint tile of the building or storage); -1 without one.</param>

@@ -104,6 +104,75 @@ public static class Storages
     }
 
     /// <summary>
+    /// How many <paramref name="item"/> a worker may still plan to take from <paramref name="storage"/>: its stock less
+    /// the <see cref="ReservationLayer.Stock"/> reservations of that item on it; 0 for anything but an available storage.
+    /// </summary>
+    public static int AvailableFrom(Simulation sim, EntityId storage, DefId item)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !IsAvailableStorage(sim, storage))
+        {
+            return 0;
+        }
+
+        int reserved = world.Reservations.AmountReserved(ReservationTarget.OfBuilding(ReservationLayer.Stock, storage), item);
+        return Math.Max(0, world.Inventories.Get(storage).Count(item) - reserved);
+    }
+
+    /// <summary>True when <paramref name="storage"/> is a storage building that items can be put into and taken out of now (<see cref="Construction.IsAvailableStorage"/>).</summary>
+    public static bool IsAvailableStorage(Simulation sim, EntityId storage)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && world.Buildings.TryGet(storage, out Building building) && Construction.IsAvailableStorage(world, storage, building)
+            && Construction.IsStorage(Construction.DefOf(sim.Content, building));
+    }
+
+    /// <summary>
+    /// The storage nearest to tile (<paramref name="x"/>, <paramref name="y"/>) (as <see cref="FindNearest"/> measures)
+    /// that holds at least one <paramref name="item"/> nobody has planned to take (<see cref="AvailableFrom"/>), skipping
+    /// storages <paramref name="holder"/> is banned from taking stock of; <see cref="EntityId.None"/> when there is none.
+    /// <paramref name="available"/> is how many that storage has free.
+    /// </summary>
+    public static EntityId FindNearestHolding(Simulation sim, int x, int y, DefId item, EntityId holder, out int available)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        available = 0;
+        EntityId best = EntityId.None;
+        if (sim.World is not { } world)
+        {
+            return best;
+        }
+
+        long bestDistance = long.MaxValue;
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (!world.Inventories.Has(owners[i]) || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i])))
+            {
+                continue;
+            }
+
+            long distance = DistanceSquared(sim.Content, buildings[i], x, y);
+            if (distance >= bestDistance
+                || world.Reservations.IsBanned(holder, ReservationTarget.OfBuilding(ReservationLayer.Stock, owners[i]), sim.Tick))
+            {
+                continue;
+            }
+
+            int free = AvailableFrom(sim, owners[i], item);
+            if (free > 0)
+            {
+                best = owners[i];
+                bestDistance = distance;
+                available = free;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
     /// Why no storage takes <paramref name="item"/> now (<see cref="StorageRefusal"/>); <see cref="StorageRefusal.None"/>
     /// when some available storage has room for at least one (<see cref="RoomFor"/>). Unlike <see cref="FindNearest"/> it
     /// ignores bans: it answers what the player can change (filters, room, storages), not what one walker can reach.
@@ -177,6 +246,24 @@ public static class Storages
         ref Inventory stock = ref sim.World!.Inventories.Get(storage);
         stock = stock.Add(item, count, sim.Content.Get<ItemDef>(item).StackSize, out int added);
         return added;
+    }
+
+    /// <summary>
+    /// Takes up to <paramref name="count"/> <paramref name="item"/> out of <paramref name="storage"/> (an available
+    /// storage; nothing otherwise) and returns how many came out. Moving items between holders is not a ledger flow: the
+    /// caller counts one when the items leave the economy (<see cref="LedgerFlow.Spent"/>).
+    /// </summary>
+    internal static int Withdraw(Simulation sim, EntityId storage, DefId item, int count)
+    {
+        GameWorld world = sim.World!;
+        if (count <= 0 || !world.Buildings.TryGet(storage, out Building building) || !Construction.IsAvailableStorage(world, storage, building))
+        {
+            return 0;
+        }
+
+        ref Inventory stock = ref world.Inventories.Get(storage);
+        stock = stock.Remove(item, count, out int taken);
+        return taken;
     }
 
     /// <summary>

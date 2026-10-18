@@ -1,6 +1,6 @@
 namespace Core.Save;
 
-// Save format v4 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
+// Save format v6 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
 // date by ISaveMigration on the JSON tree before they are bound to these types. Property order is the declaration
 // order (constructor parameter order) and is part of the format; every property is always written. There are no
 // dictionaries: collections are arrays in a canonical order, so output is byte-stable.
@@ -14,9 +14,10 @@ namespace Core.Save;
 public sealed record SaveHeader(int FormatVersion, string GameVersion, int WorldGenVersion, ulong Seed, string Codec);
 
 /// <summary>
-/// Save body, format v4 (v1 plus <c>game</c>, <c>fog</c> and the <c>revealer</c> store in v2; plus <c>tiles</c> and the
+/// Save body, format v6 (v1 plus <c>game</c>, <c>fog</c> and the <c>revealer</c> store in v2; plus <c>tiles</c> and the
 /// <c>hero</c>, <c>inventory</c>, <c>mover</c> and <c>building</c> stores in v3; plus <c>settlement</c>, <c>jobs</c> and
-/// the <c>resident</c>, <c>job</c>, <c>workOutput</c> and <c>storageFilter</c> stores in v4).
+/// the <c>resident</c>, <c>job</c>, <c>workOutput</c> and <c>storageFilter</c> stores in v4; without <c>workOutput</c> in
+/// v5; plus the <c>workshop</c> and <c>workBonus</c> stores in v6).
 /// </summary>
 /// <param name="Tick">Last executed tick.</param>
 /// <param name="Rng">One entry per RNG stream, in stream id order.</param>
@@ -54,12 +55,12 @@ public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long 
 public sealed record JobsDto(IReadOnlyList<ReservationDto> Reservations, IReadOnlyList<JobBanDto> Bans);
 
 /// <summary>A reservation: a resident holds an amount of a target.</summary>
-/// <param name="Layer">Layer name: <c>tile</c>, <c>work_slot</c> or <c>storage</c> (<c>output</c> was retired with format v5).</param>
+/// <param name="Layer">Layer name: <c>tile</c>, <c>work_slot</c>, <c>storage</c> or <c>stock</c> (<c>output</c> was retired with format v5).</param>
 /// <param name="Index">Tile index (<c>tile</c>) or the building's slot index.</param>
 /// <param name="Generation">The building's generation; 0 for a tile.</param>
 /// <param name="HolderIndex">The resident's slot index.</param>
 /// <param name="HolderGeneration">The resident's generation.</param>
-/// <param name="Item">Item id of a storage reservation; empty otherwise.</param>
+/// <param name="Item">Item id of a <c>storage</c> or <c>stock</c> reservation; empty otherwise.</param>
 /// <param name="Amount">Items, or 1 for a tile or a work slot.</param>
 public sealed record ReservationDto(string Layer, int Index, int Generation, int HolderIndex, int HolderGeneration, string Item, int Amount);
 
@@ -155,6 +156,8 @@ public sealed record EntitiesDto(IReadOnlyList<int> Generations, IReadOnlyList<b
 /// <param name="Resident">Resident components in ascending entity index order (empty without a world).</param>
 /// <param name="Job">Resident job components in ascending entity index order (empty without a world).</param>
 /// <param name="StorageFilter">Storage filter components in ascending entity index order (empty without a world).</param>
+/// <param name="Workshop">Workshop components in ascending entity index order (empty without a world).</param>
+/// <param name="WorkBonus">Work bonus components in ascending entity index order (empty without a world).</param>
 public sealed record ComponentsDto(
     IReadOnlyList<PositionEntryDto> Position,
     IReadOnlyList<RevealerEntryDto> Revealer,
@@ -164,7 +167,9 @@ public sealed record ComponentsDto(
     IReadOnlyList<BuildingEntryDto> Building,
     IReadOnlyList<ResidentEntryDto> Resident,
     IReadOnlyList<JobEntryDto> Job,
-    IReadOnlyList<StorageFilterEntryDto> StorageFilter);
+    IReadOnlyList<StorageFilterEntryDto> StorageFilter,
+    IReadOnlyList<WorkshopEntryDto> Workshop,
+    IReadOnlyList<WorkBonusEntryDto> WorkBonus);
 
 /// <summary>One position component with its owner.</summary>
 /// <param name="Index">Owner slot index.</param>
@@ -277,7 +282,7 @@ public sealed record BuildingEntryDto(
 /// <param name="HomeIndex">Home building slot index; 0 with generation 0 when homeless.</param>
 /// <param name="HomeGeneration">Home building generation; 0 when homeless.</param>
 /// <param name="State">State name: <c>arriving</c>, <c>idle</c>, <c>walking</c>, <c>working</c> or <c>leaving</c>.</param>
-/// <param name="Priorities">The job types with a priority above 0, in job type order (chop, plant, quarry, forage, farm); never <c>deliver</c>.</param>
+/// <param name="Priorities">The job types with a priority above 0, in job type order (chop, plant, quarry, forage, farm, craft, mine); never <c>deliver</c>.</param>
 public sealed record ResidentEntryDto(
     int Index,
     int Generation,
@@ -298,11 +303,11 @@ public sealed record WorkPriorityDto(string Job, int Priority);
 /// <param name="Index">Owner slot index.</param>
 /// <param name="Generation">Owner generation.</param>
 /// <param name="Kind">Job type name, or <c>none</c>.</param>
-/// <param name="Phase">Phase name: <c>none</c>, <c>to_target</c>, <c>working</c> or <c>to_storage</c>.</param>
-/// <param name="BuildingIndex">Slot index of the field; 0 with generation 0 for none.</param>
+/// <param name="Phase">Phase name: <c>none</c>, <c>to_target</c>, <c>working</c>, <c>to_storage</c> or <c>to_source</c>.</param>
+/// <param name="BuildingIndex">Slot index of the field, the workshop or the mine; 0 with generation 0 for none.</param>
 /// <param name="BuildingGeneration">Generation of that building; 0 for none.</param>
 /// <param name="TargetTile">Node tile index of a gathering job; -1 otherwise.</param>
-/// <param name="StorageIndex">Slot index of the storage the load goes to; 0 with generation 0 for none.</param>
+/// <param name="StorageIndex">Slot index of the storage the load goes to (<c>to_storage</c>) or a craft input is taken from (<c>to_source</c>); 0 with generation 0 for none.</param>
 /// <param name="StorageGeneration">Generation of that storage; 0 for none.</param>
 /// <param name="GoalTile">Tile the resident walks to or works next to; -1 without one.</param>
 /// <param name="WorkLeft">Work left in the current action or cycle, in thousandths of a tick at base speed.</param>
@@ -332,6 +337,25 @@ public sealed record JobEntryDto(
 /// <param name="Generation">Owner generation.</param>
 /// <param name="Categories">Allowed category names in category order (resource, food, material, currency); may be empty.</param>
 public sealed record StorageFilterEntryDto(int Index, int Generation, IReadOnlyList<string> Categories);
+
+/// <summary>A workshop (FR-ECO-02): the player's order and the inputs waiting in its buffer.</summary>
+/// <param name="Index">Owner slot index.</param>
+/// <param name="Generation">Owner generation.</param>
+/// <param name="Recipe">Recipe id of the workshop type.</param>
+/// <param name="Ordered">Cycles the player ordered last; 0 without an order.</param>
+/// <param name="Remaining">Cycles of that order still to finish, 0 to <paramref name="Ordered"/>.</param>
+/// <param name="Buffer">
+/// Non-empty buffer stacks in ascending slot order; the number of stacks follows from the recipe (two input sets), so it
+/// is not saved.
+/// </param>
+public sealed record WorkshopEntryDto(int Index, int Generation, string Recipe, int Ordered, int Remaining, IReadOnlyList<ItemSlotDto> Buffer);
+
+/// <summary>The bonus of a building whose work has one (a pasture's hides, M3b); the item follows from the building type.</summary>
+/// <param name="Index">Owner slot index.</param>
+/// <param name="Generation">Owner generation.</param>
+/// <param name="Cycles">Cycles finished since the last bonus.</param>
+/// <param name="Waiting">Bonus items waiting at the building.</param>
+public sealed record WorkBonusEntryDto(int Index, int Generation, int Cycles, int Waiting);
 
 /// <summary>The command queue.</summary>
 /// <param name="NextSequence">Sequence number of the next enqueued command.</param>

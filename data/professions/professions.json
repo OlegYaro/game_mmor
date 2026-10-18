@@ -4,10 +4,11 @@
     { "id": "builder", "kind": "ordinary", "skill": "construction", "jobTypes": [] },
     { "id": "lumberjack", "kind": "ordinary", "skill": "mining", "jobTypes": [ "chop", "plant" ] },
     { "id": "stonemason", "kind": "ordinary", "skill": "mining", "jobTypes": [ "quarry" ] },
-    { "id": "miner", "kind": "ordinary", "skill": "mining", "jobTypes": [] },
+    { "id": "miner", "kind": "ordinary", "skill": "mining", "jobTypes": [ "mine" ] },
     { "id": "farmer", "kind": "ordinary", "skill": "farming", "jobTypes": [ "farm", "forage" ] },
     { "id": "hunter", "kind": "ordinary", "skill": "hunting", "jobTypes": [] },
     { "id": "guard", "kind": "ordinary", "skill": "melee", "jobTypes": [] },
+    { "id": "craftsman", "kind": "ordinary", "skill": "crafting", "jobTypes": [ "craft" ] },
     { "id": "blacksmith", "kind": "specialist", "skill": "smithing", "jobTypes": [] },
     { "id": "healer", "kind": "specialist", "skill": "medicine", "jobTypes": [] },
     { "id": "armorer", "kind": "specialist", "skill": "smithing", "jobTypes": [] }

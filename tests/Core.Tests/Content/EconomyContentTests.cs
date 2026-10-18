@@ -102,7 +102,8 @@ public sealed class EconomyContentTests
         Assert.Equal(["chop", "plant"], JobsOf("lumberjack"));
         Assert.Equal(["quarry"], JobsOf("stonemason"));
         Assert.Equal(["farm", "forage"], JobsOf("farmer"));
-        foreach (string id in new[] { "miner", "builder", "hunter", "guard", "blacksmith", "healer", "armorer" })
+        Assert.Equal(["mine"], JobsOf("miner"));
+        foreach (string id in new[] { "builder", "hunter", "guard", "blacksmith", "healer", "armorer" })
         {
             Assert.Empty(JobsOf(id));
         }

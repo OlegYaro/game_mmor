@@ -20,6 +20,12 @@ public enum ReservationLayer : byte
 
     /// <summary>Room in a storage for a load on its way: an amount of one item.</summary>
     Storage = 3,
+
+    /// <summary>
+    /// Stock in a storage a worker is on its way to take (a recipe input, M3b): an amount of one item, so two workers
+    /// never plan on the same items.
+    /// </summary>
+    Stock = 4,
 }
 
 /// <summary>A reservable target: a tile index (<see cref="ReservationLayer.Tile"/>) or a building entity.</summary>
@@ -70,8 +76,8 @@ public readonly record struct ReservationTarget(ReservationLayer Layer, int Inde
 /// <summary>One reservation: <paramref name="Holder"/> holds <paramref name="Amount"/> of <paramref name="Target"/>.</summary>
 /// <param name="Target">What is reserved.</param>
 /// <param name="Holder">The resident holding it.</param>
-/// <param name="Item">The item of a <see cref="ReservationLayer.Storage"/> reservation; default otherwise.</param>
-/// <param name="Amount">Items (storage room) or 1 (a tile, a work slot).</param>
+/// <param name="Item">The item of a <see cref="ReservationLayer.Storage"/> or <see cref="ReservationLayer.Stock"/> reservation; default otherwise.</param>
+/// <param name="Amount">Items (storage room or stock) or 1 (a tile, a work slot).</param>
 public readonly record struct Reservation(ReservationTarget Target, EntityId Holder, DefId Item, int Amount);
 
 /// <summary>A target a resident failed to reach: it does not take it again before <paramref name="UntilTick"/>.</summary>
@@ -111,7 +117,10 @@ public sealed class ReservationManager : IStateHashable
     /// Stable save names of <see cref="ReservationLayer"/>, indexed by value. Append only. Index 2 (<c>output</c>) is the
     /// retired layer of format v4: the v5 migration drops its entries, and a save that still names it fails to load.
     /// </summary>
-    public static IReadOnlyList<string> LayerNames { get; } = ["tile", "work_slot", "output", "storage"];
+    public static IReadOnlyList<string> LayerNames { get; } = ["tile", "work_slot", "output", "storage", "stock"];
+
+    /// <summary>True for the layers whose reservations carry an item and an amount (<see cref="ReservationLayer.Storage"/>, <see cref="ReservationLayer.Stock"/>).</summary>
+    public static bool IsCounted(ReservationLayer layer) => layer is ReservationLayer.Storage or ReservationLayer.Stock;
 
     /// <summary>All reservations, by target then holder.</summary>
     public IReadOnlyList<Reservation> Reservations => _reservations;
@@ -126,6 +135,18 @@ public sealed class ReservationManager : IStateHashable
         for (int i = First(target); i < _reservations.Count && _reservations[i].Target == target; i++)
         {
             total += _reservations[i].Amount;
+        }
+
+        return total;
+    }
+
+    /// <summary>Sum of the amounts of <paramref name="item"/> reserved of <paramref name="target"/> (a counted layer).</summary>
+    public int AmountReserved(ReservationTarget target, DefId item)
+    {
+        int total = 0;
+        for (int i = First(target); i < _reservations.Count && _reservations[i].Target == target; i++)
+        {
+            total += _reservations[i].Item == item ? _reservations[i].Amount : 0;
         }
 
         return total;
@@ -205,9 +226,33 @@ public sealed class ReservationManager : IStateHashable
         return true;
     }
 
+    /// <summary>The reservation <paramref name="holder"/> holds of <paramref name="target"/>; false when it holds none.</summary>
+    public bool TryGet(EntityId holder, ReservationTarget target, out Reservation reservation)
+    {
+        int slot = Find(target, holder);
+        reservation = slot >= 0 ? _reservations[slot] : default;
+        return slot >= 0;
+    }
+
     /// <summary>The single release point: drops every reservation of <paramref name="holder"/> (its job ended or was cancelled).</summary>
     /// <returns>How many were released.</returns>
     public int ReleaseAll(EntityId holder) => _reservations.RemoveAll(r => r.Holder == holder);
+
+    /// <summary>
+    /// Drops the one reservation <paramref name="holder"/> holds of <paramref name="target"/> because the job used it up
+    /// (a craft worker took the reserved stock out of the storage, ADR 0009); the job's other reservations stay.
+    /// </summary>
+    /// <returns>True when there was one.</returns>
+    public bool Release(EntityId holder, ReservationTarget target)
+    {
+        int slot = Find(target, holder);
+        if (slot >= 0)
+        {
+            _reservations.RemoveAt(slot);
+        }
+
+        return slot >= 0;
+    }
 
     /// <summary>Bans <paramref name="target"/> for <paramref name="holder"/> until <paramref name="untilTick"/> (replacing an older ban of it).</summary>
     public void Ban(EntityId holder, ReservationTarget target, long untilTick)

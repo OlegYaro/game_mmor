@@ -20,9 +20,13 @@ public static class SaveFormat
     /// <c>mover</c> stores; v2 files get empty ones, and their hero revealer becomes the hero on load. v4 (M3a): adds
     /// <c>settlement</c> (the reached era) and the <c>resident</c> store; v3 files get no residents and the first era.
     /// v5 (MVP wave 3): no <c>workOutput</c> store, no <c>output</c> reservations, no <c>haul</c> job or priority (farmers
-    /// carry their harvest, the <c>deliver</c> job carries a resident's own load), no carrier profession.
+    /// carry their harvest, the <c>deliver</c> job carries a resident's own load), no carrier profession. v6 (M3b): adds
+    /// the <c>workshop</c> store (order and input buffer), the <c>workBonus</c> store (a pasture's cycles and waiting
+    /// hides), the <c>craft</c> job with its <c>to_source</c> phase, the <c>mine</c> job and the <c>stock</c> reservation
+    /// layer; v5 files get a workshop without an order for each built workshop, no bonuses, and the <c>craft</c> and
+    /// <c>mine</c> priorities of their profession for every resident that works at all.
     /// </remarks>
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

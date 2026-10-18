@@ -99,6 +99,37 @@ public sealed record SetStorageFilterCommand(EntityId Storage, int Categories) :
 }
 
 /// <summary>
+/// Orders a workshop to run its recipe <paramref name="Count"/> times (M3b, FR-ECO-02, window "Building"): "make N".
+/// The order replaces the previous one (the remaining cycles become <paramref name="Count"/>); 0 removes it, a cycle
+/// already running is finished. Ignored (logged) for anything but a finished workshop or a negative count.
+/// </summary>
+/// <param name="Building">The workshop building.</param>
+/// <param name="Count">Cycles to run, 0 or more.</param>
+public sealed record SetWorkshopOrderCommand(EntityId Building, int Count) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "set_workshop_order";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Economy.WorkshopRules.OrderSet(sim, Building, Count);
+    }
+
+    /// <summary>Writes the building and the count.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        Building.WriteState(writer);
+        writer.WriteInt32(Count);
+    }
+}
+
+/// <summary>
 /// The hero hands its backpack in at a storage (FR-ECO-01): every backpack stack, in slot order, goes in as far as the
 /// storage has room and its filter allows; the rest stays in the backpack. The hero must stand within
 /// <see cref="Content.HeroBalanceDef.InteractionRange"/> of the storage's footprint, and the storage must be available.

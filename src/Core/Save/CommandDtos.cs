@@ -33,6 +33,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(SetProfessionCommandDto), SetProfessionCommand.KindName)]
 [JsonDerivedType(typeof(SetStorageFilterCommandDto), SetStorageFilterCommand.KindName)]
 [JsonDerivedType(typeof(DepositHeroItemsCommandDto), DepositHeroItemsCommand.KindName)]
+[JsonDerivedType(typeof(SetWorkshopOrderCommandDto), SetWorkshopOrderCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -66,6 +67,7 @@ public abstract record CommandDto
             SetProfessionCommand c => new SetProfessionCommandDto(c.Resident.Index, c.Resident.Generation, c.Profession),
             SetStorageFilterCommand c => new SetStorageFilterCommandDto(c.Storage.Index, c.Storage.Generation, c.Categories),
             DepositHeroItemsCommand c => new DepositHeroItemsCommandDto(c.Storage.Index, c.Storage.Generation),
+            SetWorkshopOrderCommand c => new SetWorkshopOrderCommandDto(c.Building.Index, c.Building.Generation, c.Count),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -227,4 +229,14 @@ public sealed record DepositHeroItemsCommandDto(int Index, int Generation) : Com
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new DepositHeroItemsCommand(new EntityId(Index, Generation));
+}
+
+/// <summary>DTO of <see cref="SetWorkshopOrderCommand"/>.</summary>
+/// <param name="Index">Workshop entity slot index.</param>
+/// <param name="Generation">Workshop entity generation.</param>
+/// <param name="Count">Cycles to run.</param>
+public sealed record SetWorkshopOrderCommandDto(int Index, int Generation, int Count) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new SetWorkshopOrderCommand(new EntityId(Index, Generation), Count);
 }

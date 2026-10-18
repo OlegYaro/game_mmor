@@ -1,0 +1,213 @@
+using Core.Buildings;
+using Core.Content;
+using Core.Entities;
+using Core.Heroes;
+using Core.Logging;
+using Core.Sim;
+
+namespace Core.Economy;
+
+/// <summary>
+/// The workshop rules (M3b, FR-ECO-02): the player's orders, the buffer shape of a recipe, creating the component when
+/// a workshop is completed, loading saved workshops. The work itself (fetching inputs, running cycles) is the
+/// <see cref="Jobs.JobKind.Craft"/> job in <see cref="Jobs.JobRules"/>. Stateless: everything lives in
+/// <see cref="GameWorld.Workshops"/>.
+/// </summary>
+internal static class WorkshopRules
+{
+    /// <summary>Input sets the buffer holds at most: one being worked, one fetched meanwhile.</summary>
+    public const int BufferSets = 2;
+
+    /// <summary>Executes <see cref="SetWorkshopOrderCommand"/>: "make <paramref name="count"/>"; 0 removes the order.</summary>
+    public static void OrderSet(Simulation sim, EntityId building, int count)
+    {
+        if (sim.World is not { } world || !world.Workshops.TryGet(building, out Workshop workshop))
+        {
+            Log(sim, LogLevel.Warning, $"{SetWorkshopOrderCommand.KindName} ignored: {building} is not a workshop of the settlement");
+            return;
+        }
+
+        if (count < 0)
+        {
+            Log(sim, LogLevel.Warning, $"{SetWorkshopOrderCommand.KindName} ignored: {count} is not an order");
+            return;
+        }
+
+        world.Workshops.Get(building) = workshop with { Ordered = count, Remaining = count };
+        Log(sim, LogLevel.Info, $"{building} makes {count} x {sim.Content.Get(workshop.Recipe).Id}");
+    }
+
+    /// <summary>The recipe of the workshop type of <paramref name="def"/>, or null when the type has no craft work.</summary>
+    public static RecipeDef? RecipeOf(ContentCatalog content, BuildingDef def) =>
+        def.Levels[0].Work is { IsCraft: true } ? content.RecipeOf(def.Id) : null;
+
+    /// <summary>
+    /// An empty buffer for <paramref name="recipe"/>: for every input the stacks that hold <see cref="BufferSets"/> times
+    /// its count (by the item's stack size), so the buffer always has room for the next set while one is worked.
+    /// </summary>
+    public static Inventory BufferFor(ContentCatalog content, RecipeDef recipe)
+    {
+        int stacks = 0;
+        foreach (ItemAmountDef input in recipe.Inputs)
+        {
+            int stackSize = content.Get<ItemDef>(ItemId(content, input.Item)).StackSize;
+            stacks += ((BufferSets * input.Count) + stackSize - 1) / stackSize;
+        }
+
+        return Inventory.Create(stacks, 0);
+    }
+
+    /// <summary>True when <paramref name="buffer"/> holds <paramref name="sets"/> full input sets of <paramref name="recipe"/>.</summary>
+    public static bool HasInputSets(ContentCatalog content, RecipeDef recipe, Inventory buffer, int sets)
+    {
+        foreach (ItemAmountDef input in recipe.Inputs)
+        {
+            if (buffer.Count(ItemId(content, input.Item)) < (long)sets * input.Count)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The first input of <paramref name="recipe"/> (in recipe order) of which the buffer plus the inputs already on their
+    /// way (<paramref name="incoming"/>, aligned with <see cref="RecipeDef.Inputs"/>) hold less than <paramref name="sets"/>
+    /// sets, with how many are missing; false when nothing is missing.
+    /// </summary>
+    public static bool TryFindMissingInput(ContentCatalog content, RecipeDef recipe, Inventory buffer, int sets, ReadOnlySpan<int> incoming,
+        out DefId item, out int missing)
+    {
+        for (int i = 0; i < recipe.Inputs.Count; i++)
+        {
+            item = ItemId(content, recipe.Inputs[i].Item);
+            long lacking = ((long)sets * recipe.Inputs[i].Count) - buffer.Count(item) - incoming[i];
+            if (lacking > 0)
+            {
+                missing = (int)lacking;
+                return true;
+            }
+        }
+
+        item = default;
+        missing = 0;
+        return false;
+    }
+
+    /// <summary>The index of <paramref name="item"/> in <see cref="RecipeDef.Inputs"/>, or -1 when it is no input.</summary>
+    public static int InputIndex(ContentCatalog content, RecipeDef recipe, DefId item)
+    {
+        for (int i = 0; i < recipe.Inputs.Count; i++)
+        {
+            if (ItemId(content, recipe.Inputs[i].Item) == item)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>The item made by <paramref name="recipe"/> (its one output).</summary>
+    public static DefId OutputOf(ContentCatalog content, RecipeDef recipe) => ItemId(content, recipe.Output.Item);
+
+    /// <summary>
+    /// Takes one input set of <paramref name="recipe"/> out of the buffer of <paramref name="workshop"/> (a finished cycle)
+    /// and counts it as <see cref="LedgerFlow.Consumed"/>; the caller made sure the set is there.
+    /// </summary>
+    public static void ConsumeSet(Simulation sim, EntityId workshop, RecipeDef recipe)
+    {
+        ref Workshop shop = ref sim.World!.Workshops.Get(workshop);
+        Inventory buffer = shop.Buffer;
+        foreach (ItemAmountDef input in recipe.Inputs)
+        {
+            DefId item = ItemId(sim.Content, input.Item);
+            buffer = buffer.Remove(item, input.Count, out int removed);
+            sim.World.Ledger.Add(LedgerFlow.Consumed, item, removed);
+        }
+
+        shop = shop with { Buffer = buffer, Remaining = Math.Max(0, shop.Remaining - 1) };
+    }
+
+    /// <summary>Puts up to <paramref name="count"/> <paramref name="item"/> into the buffer of <paramref name="workshop"/>; returns how many went in.</summary>
+    public static int AddInput(Simulation sim, EntityId workshop, DefId item, int count)
+    {
+        ref Workshop shop = ref sim.World!.Workshops.Get(workshop);
+        shop = shop with { Buffer = shop.Buffer.Add(item, count, sim.Content.Get<ItemDef>(item).StackSize, out int added) };
+        return added;
+    }
+
+    /// <summary>True when <paramref name="item"/> is an input of <paramref name="recipe"/>.</summary>
+    public static bool IsInput(ContentCatalog content, RecipeDef recipe, DefId item) => InputIndex(content, recipe, item) >= 0;
+
+    /// <summary>
+    /// The component of a workshop whose construction just completed (buffered: played back after the construction
+    /// system); nothing for a building without craft work or one that already has its component (an upgrade, a move).
+    /// </summary>
+    public static void OnCompleted(Simulation sim, GameWorld world, EntityId entity, BuildingDef def)
+    {
+        if (world.Workshops.Has(entity) || RecipeOf(sim.Content, def) is not { } recipe)
+        {
+            return;
+        }
+
+        sim.Buffer.Add(entity, new Workshop(ItemId(sim.Content, recipe.Id), 0, 0, BufferFor(sim.Content, recipe)));
+    }
+
+    /// <summary>Loads the saved workshops after the buildings, validating them against the content and the buildings.</summary>
+    /// <exception cref="ArgumentException">A workshop is inconsistent, or a finished workshop building has none.</exception>
+    public static void Restore(Simulation sim, WorldState state)
+    {
+        GameWorld world = sim.World!;
+        ContentCatalog content = sim.Content;
+        foreach (ComponentEntry<Workshop> entry in state.Workshops)
+        {
+            Workshop w = entry.Value;
+            if (!world.Buildings.TryGet(entry.Entity, out Building building) || building.State == BuildingState.Constructing
+                || RecipeOf(content, Construction.DefOf(content, building)) is not { } recipe || !content.TryGetId(recipe.Id, out DefId recipeId)
+                || w.Recipe != recipeId || w.Ordered < 0 || w.Remaining < 0 || w.Remaining > w.Ordered || !IsBufferValid(content, recipe, w.Buffer))
+            {
+                throw new ArgumentException($"Workshop of {entry.Entity} is invalid: {w}.", nameof(state));
+            }
+
+            world.Workshops.Add(entry.Entity, w);
+        }
+
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (buildings[i].State != BuildingState.Constructing && RecipeOf(content, Construction.DefOf(content, buildings[i])) is not null
+                && !world.Workshops.Has(owners[i]))
+            {
+                throw new ArgumentException($"Workshop building {owners[i]} has no workshop component.", nameof(state));
+            }
+        }
+    }
+
+    // The buffer has the recipe's stacks, no equipment, and holds only the recipe's inputs.
+    private static bool IsBufferValid(ContentCatalog content, RecipeDef recipe, Inventory buffer)
+    {
+        if (buffer.Backpack.Count != BufferFor(content, recipe).Backpack.Count || buffer.Equipment.Count != 0)
+        {
+            return false;
+        }
+
+        foreach (ItemSlot slot in buffer.Backpack)
+        {
+            if (!slot.IsEmpty && !IsInput(content, recipe, slot.Item))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static DefId ItemId(ContentCatalog content, string id) =>
+        content.TryGetId(id, out DefId item) ? item : throw new InvalidOperationException($"'{id}' is not in the content.");
+
+    private static void Log(Simulation sim, LogLevel level, string message) =>
+        sim.Log.Write(sim.Tick, level, EconomyRules.LogCategory, "{message}", LogField.Of("message", message));
+}

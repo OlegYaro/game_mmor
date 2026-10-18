@@ -67,6 +67,18 @@ public sealed class SaveGuardTests
         ["ComponentEntry<StorageFilter>.Entity"] = ["StorageFilterEntryDto"],
         ["ComponentEntry<StorageFilter>.Value"] = ["StorageFilterEntryDto"],
         ["StorageFilter.Categories"] = ["StorageFilterEntryDto.categories"],
+        ["WorldState.Workshops"] = ["ComponentsDto.workshop"],
+        ["ComponentEntry<Workshop>.Entity"] = ["WorkshopEntryDto"],
+        ["ComponentEntry<Workshop>.Value"] = ["WorkshopEntryDto"],
+        ["Workshop.Recipe"] = ["WorkshopEntryDto.recipe"],
+        ["Workshop.Ordered"] = ["WorkshopEntryDto.ordered"],
+        ["Workshop.Remaining"] = ["WorkshopEntryDto.remaining"],
+        ["Workshop.Buffer"] = ["WorkshopEntryDto.buffer"],
+        ["WorldState.WorkBonuses"] = ["ComponentsDto.workBonus"],
+        ["ComponentEntry<WorkBonus>.Entity"] = ["WorkBonusEntryDto"],
+        ["ComponentEntry<WorkBonus>.Value"] = ["WorkBonusEntryDto"],
+        ["WorkBonus.Cycles"] = ["WorkBonusEntryDto.cycles"],
+        ["WorkBonus.Waiting"] = ["WorkBonusEntryDto.waiting"],
         ["WorldState.Reservations"] = ["SaveBodyDto.jobs"],
         ["ReservationsState.Reservations"] = ["JobsDto.reservations"],
         ["ReservationsState.Bans"] = ["JobsDto.bans"],
@@ -118,7 +130,7 @@ public sealed class SaveGuardTests
         ["DefId.Value"] =
         [
             "ItemSlotDto.item", "BuildingEntryDto.building", "ResidentEntryDto.profession", "SettlementDto.reachedEra", "JobEntryDto.carryItem",
-            "ReservationDto.item",
+            "ReservationDto.item", "WorkshopEntryDto.recipe",
         ],
         ["ComponentEntry<Mover>.Entity"] = ["MoverEntryDto"],
         ["ComponentEntry<Mover>.Value"] = ["MoverEntryDto"],
@@ -168,6 +180,7 @@ public sealed class SaveGuardTests
             "ResidentEntryDto.homeIndex", "JobEntryDto.index", "JobEntryDto.buildingIndex", "JobEntryDto.storageIndex",
             "StorageFilterEntryDto.index", "ReservationDto.holderIndex", "JobBanDto.holderIndex", "SetWorkPriorityCommandDto.index",
             "SetProfessionCommandDto.index", "SetStorageFilterCommandDto.index", "DepositHeroItemsCommandDto.index",
+            "WorkshopEntryDto.index", "SetWorkshopOrderCommandDto.index", "WorkBonusEntryDto.index",
         ],
         ["EntityId.Generation"] =
         [
@@ -178,6 +191,7 @@ public sealed class SaveGuardTests
             "JobEntryDto.buildingGeneration", "JobEntryDto.storageGeneration", "StorageFilterEntryDto.generation",
             "ReservationDto.holderGeneration", "JobBanDto.holderGeneration", "SetWorkPriorityCommandDto.generation",
             "SetProfessionCommandDto.generation", "SetStorageFilterCommandDto.generation", "DepositHeroItemsCommandDto.generation",
+            "WorkshopEntryDto.generation", "SetWorkshopOrderCommandDto.generation", "WorkBonusEntryDto.generation",
         ],
         ["Position.X"] = ["PositionEntryDto.x", "SpawnMarkerCommandDto.x"],
         ["Position.Y"] = ["PositionEntryDto.y", "SpawnMarkerCommandDto.y"],
@@ -230,6 +244,9 @@ public sealed class SaveGuardTests
         ["SetStorageFilterCommand.Categories"] = ["SetStorageFilterCommandDto.categories"],
         ["DepositHeroItemsCommand.Kind"] = ["CommandDto.kind"],
         ["DepositHeroItemsCommand.Storage"] = ["DepositHeroItemsCommandDto"],
+        ["SetWorkshopOrderCommand.Kind"] = ["CommandDto.kind"],
+        ["SetWorkshopOrderCommand.Building"] = ["SetWorkshopOrderCommandDto.index", "SetWorkshopOrderCommandDto.generation"],
+        ["SetWorkshopOrderCommand.Count"] = ["SetWorkshopOrderCommandDto.count"],
     };
 
     // State members deliberately not saved.
@@ -346,6 +363,7 @@ public sealed class SaveGuardTests
             new SetProfessionCommand(new Core.Entities.EntityId(10, 1), "farmer"),
             new SetStorageFilterCommand(new Core.Entities.EntityId(11, 4), 0b0101),
             new DepositHeroItemsCommand(new Core.Entities.EntityId(12, 1)),
+            new SetWorkshopOrderCommand(new Core.Entities.EntityId(13, 2), 5),
         ];
 
         foreach (ISimCommand command in commands)

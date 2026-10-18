@@ -106,6 +106,20 @@ public sealed class ContentCatalog
     /// <summary>All workshop recipes, ordered by id (data/recipes/*.json); loaded in M3a, run by workshops from M3b.</summary>
     public IReadOnlyList<RecipeDef> Recipes { get; }
 
+    /// <summary>The recipe of the workshop type <paramref name="buildingId"/> (exactly one per building with craft work), or null.</summary>
+    public RecipeDef? RecipeOf(string buildingId)
+    {
+        foreach (RecipeDef recipe in Recipes)
+        {
+            if (string.Equals(recipe.Building, buildingId, StringComparison.Ordinal))
+            {
+                return recipe;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Number of definitions.</summary>
     public int Count => _defs.Length;
 
@@ -283,7 +297,8 @@ public sealed class ContentCatalog
     }
 
     // Validates the DataAnnotations of `obj`, then recurses into IContentSection properties and lists of them
-    // (Validator itself does not descend into nested objects). Properties are visited in declaration order.
+    // (Validator itself does not descend into nested objects). Properties are visited in declaration order; computed
+    // members ([JsonIgnore], e.g. RecipeDef.Output) are not data and are skipped.
     private static void Validate(string file, string path, object obj, List<ContentError> errors)
     {
         List<ValidationResult> results = [];
@@ -298,7 +313,7 @@ public sealed class ContentCatalog
 
         foreach (System.Reflection.PropertyInfo property in obj.GetType().GetProperties().OrderBy(p => p.MetadataToken))
         {
-            if (property.GetIndexParameters().Length > 0)
+            if (property.GetIndexParameters().Length > 0 || property.IsDefined(typeof(System.Text.Json.Serialization.JsonIgnoreAttribute), inherit: true))
             {
                 continue;
             }
@@ -335,6 +350,8 @@ public sealed class ContentCatalog
     private static void CheckReferences(List<(string File, int Index, IContentDef Def)> loaded, List<ContentError> errors)
     {
         Dictionary<string, IContentDef> byId = loaded.ToDictionary(l => l.Def.Id, l => l.Def, StringComparer.Ordinal);
+        Dictionary<string, int> recipesPerBuilding = loaded.Select(l => l.Def).OfType<RecipeDef>()
+            .GroupBy(r => r.Building, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         CheckEras(loaded, errors);
         foreach ((string file, int index, IContentDef def) in loaded)
         {
@@ -410,7 +427,7 @@ public sealed class ContentCatalog
 
             if (def is BuildingDef building)
             {
-                CheckBuilding(file, index, building, byId, errors);
+                CheckBuilding(file, index, building, byId, recipesPerBuilding, errors);
             }
 
             if (def is ItemDef { SpoilsInto: { } target })
@@ -508,11 +525,20 @@ public sealed class ContentCatalog
         }
     }
 
-    private static void CheckBuilding(string file, int index, BuildingDef building, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    private static void CheckBuilding(string file, int index, BuildingDef building, Dictionary<string, IContentDef> byId,
+        Dictionary<string, int> recipesPerBuilding, List<ContentError> errors)
     {
         if (building.Levels.Count == 0)
         {
             errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels", $"Building '{building.Id}' needs at least one level."));
+        }
+
+        // A workshop runs exactly one recipe in the MVP (the recipe names the building; see CheckRecipe for the other direction).
+        int recipes = recipesPerBuilding.GetValueOrDefault(building.Id);
+        if (building.Levels.Count > 0 && building.Levels[0].Work is { IsCraft: true } && recipes != 1)
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[0].work",
+                $"Building '{building.Id}' has craft work, so exactly one recipe must name it; {recipes} do."));
         }
 
         for (int level = 0; level < building.Levels.Count; level++)
@@ -540,7 +566,7 @@ public sealed class ContentCatalog
 
             if (levelDef.Work is { } work)
             {
-                CheckTarget<ItemDef>(file, $"$.items[{index}].levels[{level}].work.item", building.Id, work.Item, "item", byId, errors);
+                CheckWork(file, index, level, building.Id, work, byId, errors);
             }
 
             if (level > 0 && !IsSameWork(building.Levels[0].Work, levelDef.Work))
@@ -548,7 +574,7 @@ public sealed class ContentCatalog
                 // An upgrade keeps the building's work: its output exists while it is upgraded and the saved output and
                 // jobs name the item of the current level (EconomyRules.Restore, review of M3a).
                 errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[{level}].work",
-                    $"Building '{building.Id}' level {level + 1} changes its work; every level needs the same job and item, or no level has work."));
+                    $"Building '{building.Id}' level {level + 1} changes its work; every level needs the same job, item and bonus item, or no level has work."));
             }
 
             for (int i = 0; i < levelDef.Requirements.Count; i++)
@@ -571,9 +597,50 @@ public sealed class ContentCatalog
         }
     }
 
+    // The work's own consistency and its items: the work's item, the bonus item (a bonus fits one stack, which is what
+    // waits at the building at most), and for a mine the item of every vein kind.
+    private static void CheckWork(string file, int index, int level, string building, WorkDef work, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        string path = $"$.items[{index}].levels[{level}].work";
+        AddConsistency(file, index, work.CheckConsistency().Select(p => ($"levels[{level}].work.{p.Path}", p.Message)), errors);
+        if (work.Item is { } item)
+        {
+            CheckTarget<ItemDef>(file, $"{path}.item", building, item, "item", byId, errors);
+        }
+
+        if (work.Bonus is { } bonus)
+        {
+            CheckTarget<ItemDef>(file, $"{path}.bonus.item", building, bonus.Item, "item", byId, errors);
+            if (byId.TryGetValue(bonus.Item, out IContentDef? found) && found is ItemDef bonusItem && bonus.Yield > bonusItem.StackSize)
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{path}.bonus.yield",
+                    $"Building '{building}' gives a bonus of {bonus.Yield} '{bonus.Item}', more than one stack ({bonusItem.StackSize})."));
+            }
+        }
+
+        if (work.IsMine)
+        {
+            foreach (Core.WorldGen.ResourceKind vein in Core.WorldGen.WorldNames.VeinKinds)
+            {
+                // A mine yields the item named like its vein's kind (Buildings.Mines.ItemOf).
+                CheckTarget<ItemDef>(file, $"{path}.job", building, Core.WorldGen.WorldNames.VeinName(vein), "item", byId, errors);
+            }
+        }
+    }
+
     private static void CheckRecipe(string file, int index, RecipeDef recipe, Dictionary<string, IContentDef> byId, List<ContentError> errors)
     {
-        CheckTarget<BuildingDef>(file, $"$.items[{index}].building", recipe.Id, recipe.Building, "building", byId, errors);
+        if (byId.TryGetValue(recipe.Building, out IContentDef? workshop) && workshop is BuildingDef { Levels.Count: > 0 } def
+            && def.Levels[0].Work is not { IsCraft: true })
+        {
+            // Residents run a recipe only through the craft job of its building (JobRules.TryStartCraft).
+            errors.Add(new ContentError(ContentErrorKind.Reference, file, $"$.items[{index}].building",
+                $"Recipe '{recipe.Id}' names '{recipe.Building}', whose work is not the craft job."));
+        }
+        else
+        {
+            CheckTarget<BuildingDef>(file, $"$.items[{index}].building", recipe.Id, recipe.Building, "building", byId, errors);
+        }
         foreach ((string name, IReadOnlyList<ItemAmountDef> list) in new[] { ("inputs", recipe.Inputs), ("outputs", recipe.Outputs) })
         {
             for (int i = 0; i < list.Count; i++)
@@ -598,10 +665,12 @@ public sealed class ContentCatalog
         }
     }
 
-    // Both levels without work, or both with the same job and item (slots, cycle and yield may differ).
+    // Both levels without work, or both with the same job, item and bonus item (slots, cycle, yield and the bonus's yield
+    // and period may differ).
     private static bool IsSameWork(WorkDef? first, WorkDef? other) =>
         first is null ? other is null
-            : other is not null && string.Equals(first.Job, other.Job, StringComparison.Ordinal) && string.Equals(first.Item, other.Item, StringComparison.Ordinal);
+            : other is not null && string.Equals(first.Job, other.Job, StringComparison.Ordinal) && string.Equals(first.Item, other.Item, StringComparison.Ordinal)
+                && string.Equals(first.Bonus?.Item, other.Bonus?.Item, StringComparison.Ordinal);
 
     // Reports a Reference error when `target` is missing or is not a definition of type T.
     private static void CheckTarget<T>(string file, string path, string owner, string target, string what, Dictionary<string, IContentDef> byId, List<ContentError> errors)

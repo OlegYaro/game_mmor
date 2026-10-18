@@ -24,7 +24,8 @@ public interface ISaveMigration
 public static class SaveMigrations
 {
     /// <summary>All shipped migrations, one per format step (order does not matter; the chain is resolved by version).</summary>
-    public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5()];
+    public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
+        new SaveMigrationV5ToV6()];
 }
 
 /// <summary>
@@ -270,6 +271,83 @@ internal sealed class SaveMigrationV4ToV5 : ISaveMigration
             if (array[i] is JsonObject item && drop(item))
             {
                 array.RemoveAt(i);
+            }
+        }
+    }
+}
+
+/// <summary>
+/// v5 → v6 (M3b, FR-ECO-02): workshops run recipes, pastures yield a bonus, mines work veins. Adds the
+/// <c>components.workshop</c> store: one entry without an order and with an empty buffer for every built sawmill
+/// (<c>recipe_lumber</c>) and stonecutter (<c>recipe_stone_block</c>), the two workshops of v5's data, which had no work
+/// in v5 (any state but <c>constructing</c>; a workshop component is created when a construction completes). Adds an
+/// empty <c>components.workBonus</c> store (v5's data had no building with a bonus). Every resident with at least one
+/// priority gets the new job types <c>craft</c> and <c>mine</c> (appended in job type order: they are the last two) at
+/// the default of its v6 profession: 1 for the job types the profession lists (a miner's <c>mine</c>; v5's miner listed
+/// none), 4 for the others; a resident told to do nothing (no priority at all) keeps doing nothing. Jobs, reservations
+/// and bans are unchanged (no <c>craft</c> or <c>mine</c> job, <c>to_source</c> phase or <c>stock</c> reservation
+/// existed). The header is unchanged. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV5ToV6 : ISaveMigration
+{
+    // The workshops of the v5 data and their recipes.
+    private static readonly Dictionary<string, string> _recipes = new(StringComparer.Ordinal)
+    {
+        ["sawmill"] = "recipe_lumber",
+        ["stonecutter"] = "recipe_stone_block",
+    };
+
+    // The v6 profession that lists the new mine job type (v6 data; no v6 profession lists craft but the new craftsman).
+    private const string Miner = "miner";
+
+    /// <inheritdoc />
+    public int FromVersion => 5;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["components"] is not JsonObject components || components["building"] is not JsonArray buildings
+            || components["resident"] is not JsonArray residents)
+        {
+            throw new InvalidOperationException("v5 body has no 'components.building' or 'components.resident'.");
+        }
+
+        if (components.ContainsKey("workshop") || components.ContainsKey("workBonus"))
+        {
+            throw new InvalidOperationException("v5 body already has a v6 member 'components.workshop' or 'components.workBonus'.");
+        }
+
+        var workshops = new JsonArray();
+        foreach (JsonObject building in buildings.OfType<JsonObject>())
+        {
+            if ((string?)building["state"] != "constructing" && _recipes.TryGetValue((string?)building["building"] ?? string.Empty, out string? recipe))
+            {
+                workshops.Add(new JsonObject
+                {
+                    ["index"] = building["index"]?.DeepClone(),
+                    ["generation"] = building["generation"]?.DeepClone(),
+                    ["recipe"] = recipe,
+                    ["ordered"] = 0,
+                    ["remaining"] = 0,
+                    ["buffer"] = new JsonArray(),
+                });
+            }
+        }
+
+        components["workshop"] = workshops;
+        components["workBonus"] = new JsonArray();
+        foreach (JsonObject resident in residents.OfType<JsonObject>())
+        {
+            if (resident["priorities"] is not JsonArray priorities)
+            {
+                throw new InvalidOperationException("A v5 resident has no 'priorities' list.");
+            }
+
+            if (priorities.Count > 0)
+            {
+                priorities.Add(new JsonObject { ["job"] = "craft", ["priority"] = 4 });
+                priorities.Add(new JsonObject { ["job"] = "mine", ["priority"] = (string?)resident["profession"] == Miner ? 1 : 4 });
             }
         }
     }

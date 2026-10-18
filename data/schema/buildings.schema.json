@@ -143,7 +143,7 @@
                   "properties": {
                     "job": {
                       "type": "string",
-                      "pattern": "^(chop|plant|quarry|forage|farm)$"
+                      "pattern": "^(chop|plant|quarry|forage|farm|craft|mine)$"
                     },
                     "slots": {
                       "type": "integer",
@@ -151,26 +151,68 @@
                       "maximum": 100
                     },
                     "cycleTicks": {
-                      "type": "integer",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null,
                       "minimum": 1,
-                      "maximum": 1000000
+                      "maximum": 1000000,
+                      "description": "Ticks of one work cycle at base speed. Required unless the job is craft (the recipe gives it)."
                     },
                     "item": {
-                      "type": "string",
-                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null,
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                      "description": "Item produced per cycle. Required unless the job is craft (the recipe gives it) or mine (the vein gives it)."
                     },
                     "yield": {
-                      "type": "integer",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null,
                       "minimum": 1,
-                      "maximum": 100000
+                      "maximum": 100000,
+                      "description": "Items produced per cycle. Required unless the job is craft (the recipe gives it)."
+                    },
+                    "bonus": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "item": {
+                          "type": "string",
+                          "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                        },
+                        "yield": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        },
+                        "everyCycles": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000
+                        }
+                      },
+                      "required": [
+                        "item",
+                        "yield",
+                        "everyCycles"
+                      ],
+                      "additionalProperties": false,
+                      "default": null,
+                      "description": "A second item every few cycles, waiting at the building until a worker with empty hands takes it to a storage. Only for the farm job."
                     }
                   },
                   "required": [
                     "job",
-                    "slots",
-                    "cycleTicks",
-                    "item",
-                    "yield"
+                    "slots"
                   ],
                   "additionalProperties": false,
                   "default": null

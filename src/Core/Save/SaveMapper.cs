@@ -98,13 +98,18 @@ internal static class SaveMapper
         JobEntryDto[] jobs = world is null ? [] : world.Jobs.Select(e => ToDto(e, content)).ToArray();
         StorageFilterEntryDto[] filters = world is null ? [] : world.StorageFilters
             .Select(e => new StorageFilterEntryDto(e.Entity.Index, e.Entity.Generation, CategoryNames(e.Value.Categories))).ToArray();
+        WorkshopEntryDto[] workshops = world is null ? [] : world.Workshops
+            .Select(e => new WorkshopEntryDto(e.Entity.Index, e.Entity.Generation, content.Get(e.Value.Recipe).Id, e.Value.Ordered, e.Value.Remaining,
+                Slots(e.Value.Buffer.Backpack, content))).ToArray();
+        WorkBonusEntryDto[] bonuses = world is null ? [] : world.WorkBonuses
+            .Select(e => new WorkBonusEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.Cycles, e.Value.Waiting)).ToArray();
         ReservationsState reservations = world?.Reservations ?? ReservationsState.Empty;
 
         return new SaveBodyDto(
             state.Tick,
             rng,
             new EntitiesDto(state.Entities.Generations.ToArray(), state.Entities.Alive.ToArray()),
-            new ComponentsDto(positions, revealers, heroes, inventories, movers, buildings, residents, jobs, filters),
+            new ComponentsDto(positions, revealers, heroes, inventories, movers, buildings, residents, jobs, filters, workshops, bonuses),
             new CommandQueueDto(state.NextCommandSequence, pending),
             new GameDto(DifficultyNames.ToName(state.Difficulty), world?.MapSize ?? 0, world?.MapHash ?? 0),
             new FogDto(exploredRuns),
@@ -158,14 +163,15 @@ internal static class SaveMapper
             NameOf(HeroStopReasonNames, (int)h.LastStop, "hero stop reason"), NameOf(HeroOrderResultNames, (int)h.LastOrder, "hero order result"));
     }
 
+    // The non-empty slots with their slot numbers.
+    private static ItemSlotDto[] Slots(IReadOnlyList<ItemSlot> slots, ContentCatalog content) => slots
+        .Select((slot, i) => (slot, i))
+        .Where(p => !p.slot.IsEmpty)
+        .Select(p => new ItemSlotDto(p.i, content.Get(p.slot.Item).Id, p.slot.Count))
+        .ToArray();
+
     private static InventoryEntryDto ToDto(ComponentEntry<Inventory> entry, ContentCatalog content)
     {
-        static ItemSlotDto[] Slots(IReadOnlyList<ItemSlot> slots, ContentCatalog content) => slots
-            .Select((slot, i) => (slot, i))
-            .Where(p => !p.slot.IsEmpty)
-            .Select(p => new ItemSlotDto(p.i, content.Get(p.slot.Item).Id, p.slot.Count))
-            .ToArray();
-
         Inventory inventory = entry.Value;
         return new InventoryEntryDto(entry.Entity.Index, entry.Entity.Generation, inventory.Backpack.Count, Slots(inventory.Backpack, content),
             inventory.Equipment.Count, Slots(inventory.Equipment, content));
@@ -264,7 +270,7 @@ internal static class SaveMapper
             if (body.Game.MapHash != 0 || body.Fog.ExploredRuns.Count != 0 || components.Revealer.Count != 0 || components.Hero.Count != 0
                 || components.Inventory.Count != 0 || components.Mover.Count != 0 || components.Building.Count != 0 || body.Tiles.Resources.Count != 0
                 || body.Tiles.Occupancy.Count != 0 || body.Tiles.Flora.Count != 0 || body.Tiles.Walks.Count != 0 || components.Resident.Count != 0 || body.Settlement.ReachedEra.Length != 0
-                || components.Job.Count != 0 || components.StorageFilter.Count != 0
+                || components.Job.Count != 0 || components.StorageFilter.Count != 0 || components.Workshop.Count != 0 || components.WorkBonus.Count != 0
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
                 || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay)
             {
@@ -307,7 +313,29 @@ internal static class SaveMapper
             components.StorageFilter.Select(ToStorageFilter).ToArray(),
             ToReservations(body.Jobs, content),
             body.Settlement.DaysWithoutFood,
-            body.Settlement.LastLeaveDay);
+            body.Settlement.LastLeaveDay,
+            components.Workshop.Select(w => ToWorkshop(w, content)).ToArray(),
+            components.WorkBonus.Select(ToWorkBonus).ToArray());
+    }
+
+    // The restore checks the bonus against the building.
+    private static ComponentEntry<WorkBonus> ToWorkBonus(WorkBonusEntryDto? dto)
+    {
+        NotNull(dto, "work bonus entry");
+        return new ComponentEntry<WorkBonus>(new EntityId(dto.Index, dto.Generation), new WorkBonus(dto.Cycles, dto.Waiting));
+    }
+
+    // The buffer's size follows from the recipe (WorkshopRules.BufferFor); the restore checks the rest.
+    private static ComponentEntry<Workshop> ToWorkshop(WorkshopEntryDto? dto, ContentCatalog content)
+    {
+        NotNull(dto, "workshop entry");
+        if (!content.TryGetId(dto.Recipe, out DefId recipe) || content.Get(recipe) is not RecipeDef def)
+        {
+            throw new InvalidDataException($"Unknown recipe '{dto.Recipe}'.");
+        }
+
+        Inventory buffer = new(ToSlots(WorkshopRules.BufferFor(content, def).Backpack.Count, dto.Buffer, content), []);
+        return new ComponentEntry<Workshop>(new EntityId(dto.Index, dto.Generation), new Workshop(recipe, dto.Ordered, dto.Remaining, buffer));
     }
 
     private static ComponentEntry<ResidentJob> ToJob(JobEntryDto? dto, ContentCatalog content)

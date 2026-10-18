@@ -40,7 +40,7 @@ public static class Construction
         "none", "ok", "no_world", "unknown_building", "invalid_rotation", "out_of_map", "not_explored", "water", "not_flat",
         "resource_in_the_way", "occupied", "unit_in_the_way", "no_center", "center_exists", "outside_territory",
         "requirement_not_met", "not_enough_materials", "not_a_building", "busy", "max_level", "nothing_to_cancel",
-        "center_not_removable", "last_storage", "center_in_use", "buildings_outside_territory", "same_place",
+        "center_not_removable", "last_storage", "center_in_use", "buildings_outside_territory", "same_place", "no_vein",
     ];
 
     private static readonly string[] _stateNames = ["constructing", "active", "upgrading", "moving"];
@@ -286,10 +286,13 @@ public static class Construction
         return -1;
     }
 
+    /// <summary>Requirement kind: a resident of the given specialist profession must live in the settlement.</summary>
+    public const string SpecialistRequirement = "specialist";
+
     /// <summary>
     /// True when the settlement meets every requirement of <paramref name="level"/>: an <c>era</c> requirement needs the
-    /// current era's order to be at least the required era's; a <c>specialist</c> requirement is never met yet
-    /// (specialists come with M3b).
+    /// current era's order to be at least the required era's; a <c>specialist</c> requirement needs a resident of that
+    /// profession in the settlement (<see cref="HasResidentOf"/>).
     /// </summary>
     public static bool MeetsRequirements(Simulation sim, BuildingLevelDef level)
     {
@@ -299,7 +302,8 @@ public static class Construction
         foreach (RequirementDef requirement in level.Requirements)
         {
             bool met = string.Equals(requirement.Kind, EraRequirement, StringComparison.Ordinal)
-                && sim.Content.TryGet(requirement.Value, out EraDef required) && era >= required.Order;
+                ? sim.Content.TryGet(requirement.Value, out EraDef required) && era >= required.Order
+                : string.Equals(requirement.Kind, SpecialistRequirement, StringComparison.Ordinal) && HasResidentOf(sim, requirement.Value);
             if (!met)
             {
                 return false;
@@ -307,6 +311,26 @@ public static class Construction
         }
 
         return true;
+    }
+
+    /// <summary>True when a resident of <paramref name="profession"/> (a profession id) lives in the settlement and is not leaving it.</summary>
+    public static bool HasResidentOf(Simulation sim, string profession)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !sim.Content.TryGetId(profession, out DefId id))
+        {
+            return false;
+        }
+
+        foreach (Residents.Resident resident in world.Residents.Values)
+        {
+            if (resident.Profession == id && resident.State != Residents.ResidentState.Leaving)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -428,12 +452,15 @@ public static class Construction
     /// bounds, fog (every tile explored), center and territory (a center only when there is none, outside the territory
     /// allowed; other buildings need a center and, unless the type may stand outside, the whole footprint inside the
     /// territory; moving the center must keep every other building inside the new territory), water and rivers, flat
-    /// ground (one height), resource nodes (none under the footprint), occupancy (other buildings; a moving building's
-    /// own tiles are free), units (the hero's tile and the tile it is stepping onto), and for a new building the
-    /// requirements and the materials of level 1.</para>
+    /// ground (one height), resource nodes (none under the footprint; a mine may stand on vein tiles), occupancy (other
+    /// buildings; a moving building's own tiles are free), units (the hero's tile and the tile it is stepping onto), for a
+    /// mine a vein under it (<see cref="BuildResult.NoVein"/>), and for a new building the requirements and the
+    /// materials of level 1.</para>
     /// <para>Resource nodes block placement (<see cref="BuildResult.ResourceInTheWay"/>) instead of being cleared:
-    /// a node is stock on the map (trees, rocks, ore veins for later mines); removing it silently would destroy
-    /// resources the player did not gather, and gathering first is the hero's job. The same rule holds for a move target.</para>
+    /// a node is stock on the map (trees, rocks, ore veins); removing it silently would destroy resources the player did
+    /// not gather, and gathering first is the hero's job. The same rule holds for a move target. The one exception is a
+    /// mine on a vein (<see cref="Mines"/>): it stands on the vein tiles to mine them, and at least one of its tiles must
+    /// be a vein tile with stock left.</para>
     /// </remarks>
     public static PlacementResult CheckPlacement(Simulation sim, string buildingId, int x, int y, int rotation, EntityId moving = default)
     {
@@ -477,7 +504,8 @@ public static class Construction
             return new PlacementResult(BuildResult.OutOfMap, x, y);
         }
 
-        PlacementResult tiles = CheckTiles(world, sim.Positions, x, y, width, height, moving);
+        bool mine = Mines.IsMine(def);
+        PlacementResult tiles = CheckTiles(world, sim.Positions, x, y, width, height, moving, mine);
         if (tiles.Reason == BuildResult.NotExplored)
         {
             return tiles;
@@ -492,6 +520,11 @@ public static class Construction
         if (!tiles.IsOk)
         {
             return tiles;
+        }
+
+        if (mine && !Mines.HasVein(world, x, y, width, height))
+        {
+            return PlacementResult.Refuse(BuildResult.NoVein);
         }
 
         if (!isMove)
@@ -519,8 +552,10 @@ public static class Construction
     }
 
     // Terrain, fog, nodes, occupancy and units, each checked over the whole footprint before the next, so the reason
-    // is the most basic one. NotExplored comes back first so the caller can rank it before the settlement rules.
-    private static PlacementResult CheckTiles(GameWorld world, ComponentStore<Position> positions, int x, int y, int width, int height, EntityId moving)
+    // is the most basic one. NotExplored comes back first so the caller can rank it before the settlement rules. Vein
+    // tiles are no obstacle for a mine (`onVeins`).
+    private static PlacementResult CheckTiles(GameWorld world, ComponentStore<Position> positions, int x, int y, int width, int height, EntityId moving,
+        bool onVeins)
     {
         for (int pass = 0; pass < 5; pass++)
         {
@@ -534,7 +569,7 @@ public static class Construction
                         0 => world.Fog.GetState(tx, ty) == FogState.Unknown ? BuildResult.NotExplored : BuildResult.Ok,
                         1 => world.Map.Terrain.IsWater(tx, ty) || world.Map.Terrain.IsRiver(tx, ty) ? BuildResult.Water : BuildResult.Ok,
                         2 => world.Map.Terrain.GetHeight(tx, ty) != baseHeight ? BuildResult.NotFlat : BuildResult.Ok,
-                        3 => world.Tiles.GetEffectiveResource(tx, ty) != WorldGen.ResourceKind.None ? BuildResult.ResourceInTheWay : BuildResult.Ok,
+                        3 => IsInTheWay(world.Tiles.GetEffectiveResource(tx, ty), onVeins) ? BuildResult.ResourceInTheWay : BuildResult.Ok,
                         _ => world.Tiles.GetOccupant(tx, ty) != EntityId.None && world.Tiles.GetOccupant(tx, ty) != moving ? BuildResult.Occupied : BuildResult.Ok,
                     };
                     if (reason != BuildResult.Ok)
@@ -547,6 +582,9 @@ public static class Construction
 
         return CheckUnits(world, positions, x, y, width, height);
     }
+
+    private static bool IsInTheWay(WorldGen.ResourceKind node, bool onVeins) =>
+        node != WorldGen.ResourceKind.None && !(onVeins && WorldGen.WorldNames.IsVein(node));
 
     // A walker standing on a footprint tile, or stepping onto one, would be shut in.
     private static PlacementResult CheckUnits(GameWorld world, ComponentStore<Position> positions, int x, int y, int width, int height)

@@ -26,6 +26,7 @@ public sealed class SaveGoldenTests
     private const string V3Sample = "save_v3.sav";
     private const string V4Sample = "save_v4.sav";
     private const string V5Sample = "save_v5.sav";
+    private const string V6Sample = "save_v6.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -388,6 +389,105 @@ public sealed class SaveGoldenTests
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Jobs.Get(residents[V5Frozen.Farmer]).Kind == JobKind.Deliver, limit: 100_000);
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(vegetable) > V5Frozen.StoredVegetables, limit: 100_000);
         Assert.Equal(4, Construction.SettlementPopulation(sim));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV5SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV6 = SaveGame.Read(GoldenFiles.ReadBytes(V5Sample), SimTestData.Real, null,
+            [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5()]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV6.Error!.Kind);
+        Assert.Contains("v5 to v6", withoutV6.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The first format with workshops (order, input buffer), the craft job and stock reservations, pastures (work bonus)
+    // and mines (the mine job; their stock lives in the tiles, which earlier formats already hold).
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-ECO-02")]
+    public void SaveV6SampleLoads()
+    {
+        CreateV6SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V6Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(6, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V6SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V6Frozen.Tick, sim.Tick);
+        Assert.Equal(V6Frozen.MapHash, ContentHash.Format(world.MapHash));
+
+        var storage = new EntityId(3, 1);
+        var sawmill = new EntityId(4, 1);
+        var pasture = new EntityId(5, 1);
+        EntityId[] residents = [new EntityId(6, 1), new EntityId(7, 1), new EntityId(8, 1)];
+        Assert.Equal(residents, world.Residents.Entities.ToArray());
+        Assert.Equal(["lumberjack", "farmer", "craftsman"], world.Residents.Values.ToArray().Select(r => sim.Content.Get(r.Profession).Id));
+        Assert.All(world.Residents.Values.ToArray(), r => Assert.Equal(WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(r.Profession)), r.Priorities));
+
+        // The sawmill made one board of the order of three; one input set waits for the cycle that has just begun.
+        Assert.True(SimTestData.Real.TryGetId("wood", out DefId wood));
+        Assert.True(SimTestData.Real.TryGetId("lumber", out DefId lumber));
+        Assert.True(SimTestData.Real.TryGetId("recipe_lumber", out DefId recipe));
+        Workshop shop = world.Workshops.Get(sawmill);
+        Assert.Equal((recipe, 3, 2, V6Frozen.BufferWood), (shop.Recipe, shop.Ordered, shop.Remaining, shop.Buffer.Count(wood)));
+        Assert.Equal(new ResidentJob(JobKind.Craft, JobPhase.Working, sawmill, -1, EntityId.None, V6Frozen.CraftsmanGoal, V6Frozen.CycleLeft, lumber, 1,
+            V6Frozen.CraftsmanThought), world.Jobs.Get(residents[2]));
+        Assert.Contains(new Reservation(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, sawmill), residents[2], default, 1), world.Reservations.Reservations);
+
+        // The farmer works the pasture: two cycles of wool in its load, both counted at the pasture, no hide yet.
+        Assert.True(SimTestData.Real.TryGetId("wool", out DefId wool));
+        Assert.True(SimTestData.Real.TryGetId("hide", out DefId hide));
+        Assert.Equal(new ResidentJob(JobKind.Farm, JobPhase.Working, pasture, -1, EntityId.None, V6Frozen.FarmerGoal, V6Frozen.PastureLeft, wool,
+            V6Frozen.FarmerWool, V6Frozen.FarmerThought), world.Jobs.Get(residents[1]));
+        Assert.Equal(new WorkBonus(V6Frozen.PastureCycles, 0), world.WorkBonuses.Get(pasture));
+        Assert.Equal([pasture], world.WorkBonuses.Entities.ToArray());
+        Assert.Equal(V6Frozen.StoredWood, world.Inventories.Get(storage).Count(wood));
+        Assert.Equal([new PendingCommand(V6Frozen.Tick + 1, V6Frozen.PendingSequence, new SetWorkshopOrderCommand(sawmill, 5))], sim.PendingCommands);
+
+        // It keeps running: the new order of five (the running cycle counts towards it) is made from the stored wood and
+        // the wood the lumberjack brings; the board in the load at the save is delivered with them.
+        sim.Step();
+        Assert.Equal((5, 5), (world.Workshops.Get(sawmill).Ordered, world.Workshops.Get(sawmill).Remaining));
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(lumber) == 6, limit: 100_000);
+        Assert.Equal((5L, 0), (world.Ledger.Get(LedgerFlow.Produced, lumber), world.Workshops.Get(sawmill).Remaining)); // the ledger starts at the load
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(hide) > 0, limit: 100_000); // the third cycle's hide
+    }
+
+    // Frozen together with save_v6.sav (values read once from the generated file on 18.10.2026, never from today's code).
+    // Made again the same day, before v6 was released, when pastures and mines joined format v6 (ADR 0007): the script
+    // also builds a pasture and spawns a farmer before the craftsman.
+    private static class V6Frozen
+    {
+        public const long Tick = 2814;
+        public const string MapHash = "0243ba7409cc0eb3";
+        public const long PendingSequence = 12;
+        public const int BufferWood = 2;           // one set of 2 wood for the second cycle
+        public const int CraftsmanGoal = 2146;     // tile (34, 33), the sawmill's nearest tile
+        public const int CycleLeft = 600000;       // the second cycle has just begun
+        public const long CraftsmanThought = 2290;
+        public const int StoredWood = 16;          // the lumberjack's first load less one fetch of two sets
+        public const int FarmerGoal = 2269;        // tile (29, 35), the pasture's nearest tile
+        public const int PastureLeft = 1188450;    // the third cycle has just begun
+        public const int FarmerWool = 4;           // two cycles of yield 2
+        public const long FarmerThought = 502;
+        public const int PastureCycles = 2;
+    }
+
+    private static void CreateV6SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V6Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 6)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV6Sample()));
+        }
     }
 
     // Frozen together with save_v5.sav (values read once from the generated file on 17.10.2026, never from today's code).

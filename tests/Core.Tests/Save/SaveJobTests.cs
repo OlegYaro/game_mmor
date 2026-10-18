@@ -12,7 +12,7 @@ using static Core.Tests.Jobs.JobTestWorld;
 namespace Core.Tests.Save;
 
 /// <summary>
-/// Saves with work and food (format v5, FR-SAVE-02/04, FR-NPC-06, FR-NPC-07, FR-ECO-01, FR-ECO-10): jobs (a farmer's load
+/// Saves with work and food (format v5 and v6, FR-SAVE-02/04, FR-NPC-06, FR-NPC-07, FR-ECO-01, FR-ECO-10): jobs (a farmer's load
 /// mid-cycle included), reservations, bans, storage filters and the food state are saved; a game saved in the middle of the work continues
 /// exactly like the uninterrupted one; damaged entries are rejected.
 /// </summary>
@@ -281,7 +281,7 @@ public sealed class SaveJobTests
 
     /// <summary>
     /// A save of the working settlement turned into format v4 (a carrier, haul priorities, the lumberjack's own load as a
-    /// haul, a field output) loads through the v4 → v5 migration and plays on.
+    /// haul, a field output, no workshops or work bonuses and no craft or mine priority) loads through the v4 → v5 → v6 migrations and plays on.
     /// </summary>
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -294,6 +294,19 @@ public sealed class SaveJobTests
         header["formatVersion"] = 4;
         JsonObject body = Body(v5);
         JsonObject components = body["components"]!.AsObject();
+        Assert.Empty(components["workshop"]!.AsArray()); // what v5 -> v6 adds goes
+        Assert.Empty(components["workBonus"]!.AsArray());
+        components.Remove("workshop");
+        components.Remove("workBonus");
+        foreach (JsonNode? resident in components["resident"]!.AsArray())
+        {
+            JsonArray own = resident!["priorities"]!.AsArray();
+            foreach (JsonNode? craft in own.Where(p => (string?)p!["job"] is "craft" or "mine").ToArray())
+            {
+                own.Remove(craft);
+            }
+        }
+
         JsonObject field = components["building"]!.AsArray().Single(b => (string?)b!["building"] == "field")!.AsObject();
         components["workOutput"] = new JsonArray(new JsonObject { ["index"] = field["index"]!.DeepClone(), ["generation"] = field["generation"]!.DeepClone(), ["count"] = 5 });
         JsonObject chop = components["job"]!.AsArray().Single(j => (string?)j!["kind"] == "chop")!.AsObject();

@@ -10,7 +10,7 @@ using ConsoleType = Core.DevConsole.DevConsole;
 
 namespace Core.Tests.DevConsoleTests;
 
-/// <summary>Work, food and tile console commands (NFR-07, FR-NPC-06, FR-NPC-07, FR-ECO-10, FR-WORLD-04, FR-WORLD-15): jobs, setprofession, setpriority, food, tile.</summary>
+/// <summary>Work, food, tile and workshop console commands (NFR-07, FR-NPC-06, FR-NPC-07, FR-ECO-10, FR-WORLD-04, FR-WORLD-15, FR-ECO-02): jobs, setprofession, setpriority, food, tile, order.</summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class DevConsoleWorkTests
 {
@@ -37,7 +37,7 @@ public sealed class DevConsoleWorkTests
         Assert.True(jobs.Success, jobs.Text);
         Assert.Equal("residents 2 | with a job 1 | reservations 1 | bans 1", jobs.Lines[0]);
         string name = ResidentRules.NameOf(sim.Content, sim.World.Residents.Get(lumberjack));
-        Assert.Equal($"{lumberjack} {name} lumberjack walking: chop to_target at node {tree % 64},{tree / 64} | carries nothing | farm=4 forage=4 chop=1 quarry=4 plant=1",
+        Assert.Equal($"{lumberjack} {name} lumberjack walking: chop to_target at node {tree % 64},{tree / 64} | carries nothing | farm=4 craft=4 forage=4 chop=1 quarry=4 mine=4 plant=1",
             jobs.Lines[1]);
         Assert.StartsWith($"{smith} ", jobs.Lines[2], StringComparison.Ordinal);
         Assert.Contains($": no job (looks again at tick {JobOf(sim, smith).NextThinkTick}) | carries nothing | farm=0 ", jobs.Lines[2], StringComparison.Ordinal);
@@ -86,10 +86,10 @@ public sealed class DevConsoleWorkTests
         Assert.False(console.Execute("setprofession 1").Success);
         Assert.Equal($"'{storage.Index}' is not a resident. Type 'residents' for a list.", console.Execute($"setprofession {storage.Index} farmer").Text);
         Assert.False(console.Execute("setprofession 7v9 farmer").Success);
-        Assert.StartsWith("'blacksmith' is not an ordinary profession. Ordinary professions: builder, farmer, ", console.Execute($"setprofession {resident} blacksmith").Text,
+        Assert.StartsWith("'blacksmith' is not an ordinary profession. Ordinary professions: builder, craftsman, farmer, ", console.Execute($"setprofession {resident} blacksmith").Text,
             StringComparison.Ordinal);
         Assert.False(console.Execute($"setpriority {resident} chop").Success);
-        Assert.Equal("Unknown job type 'dance'. Job types: farm, forage, chop, quarry, plant.", console.Execute($"setpriority {resident} dance 1").Text);
+        Assert.Equal("Unknown job type 'dance'. Job types: farm, craft, forage, chop, quarry, mine, plant.", console.Execute($"setpriority {resident} dance 1").Text);
         Assert.StartsWith("Unknown job type 'deliver'.", console.Execute($"setpriority {resident} deliver 1").Text, StringComparison.Ordinal); // no priority
         Assert.False(console.Execute($"setpriority {resident} chop 5").Success);
         Assert.False(console.Execute($"setpriority {resident} chop x").Success);
@@ -155,5 +155,35 @@ public sealed class DevConsoleWorkTests
         Assert.False(console.Execute("tile a b").Success);
         Assert.False(console.Execute($"tile {world.Size} 0").Success);
         Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("tile").Success);
+    }
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-ECO-02")]
+    public void OrderListsTheWorkshopsAndQueuesAnOrder()
+    {
+        (Simulation sim, EntityId storage) = NewSettlement();
+        ConsoleType console = Console(sim);
+        Assert.Equal(["workshops 0"], console.Execute("order").Lines);
+        EntityId sawmill = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "sawmill");
+        Fill(sim, storage, "wood", 10);
+        EntityId craftsman = Spawn(sim, "craftsman");
+
+        ConsoleResult queued = console.Execute($"order {sawmill} 2");
+        Assert.True(queued.Success, queued.Text);
+        Assert.Equal($"order 2 at {sawmill} queued for tick {sim.Tick + 1} (see 'order' for the result)", queued.Text);
+        StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.ToSource);
+        Assert.Equal(["workshops 1", $"{sawmill} sawmill recipe_lumber: ordered 2, left 2 | inputs none"], console.Execute("order").Lines);
+        Assert.Contains(console.Execute("jobs").Lines, l => l.Contains($"craft to_source at {sawmill} <- storage {storage}", StringComparison.Ordinal));
+        Assert.Contains(console.Execute("jobs").Lines, l => l == $"reserved stock of {storage} by {craftsman}: 4 wood");
+        StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.Working);
+        Assert.Equal($"{sawmill} sawmill recipe_lumber: ordered 2, left 2 | inputs 4 wood", console.Execute("order").Lines[1]);
+
+        Assert.False(console.Execute("order 1").Success);
+        Assert.Equal($"'{storage.Index}' is not a finished workshop. Type 'order' for a list.", console.Execute($"order {storage.Index} 1").Text);
+        Assert.False(console.Execute($"order {sawmill} -1").Success);
+        Assert.False(console.Execute($"order {sawmill} many").Success);
+        Assert.False(console.Execute("order 999 1").Success);
+        Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("order").Success);
     }
 }

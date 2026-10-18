@@ -33,6 +33,20 @@ public enum JobKind : byte
 
     /// <summary>Work a slot of a field: every cycle puts the yield into the farmer's own load, which it delivers when full.</summary>
     Farm = 6,
+
+    /// <summary>
+    /// Work a slot of a workshop (M3b): fetch a recipe input from a storage into the workshop's buffer
+    /// (<see cref="JobPhase.ToSource"/>), or run the recipe cycle after cycle, each output going into the worker's own
+    /// load, and deliver it like a farmer.
+    /// </summary>
+    Craft = 7,
+
+    /// <summary>
+    /// Work a slot of a mine (M3b): every cycle takes ore or coal from the vein tiles under the mine
+    /// (<see cref="Buildings.Mines"/>) into the miner's own load, which it delivers like a farmer. No job while the vein
+    /// under the mine is empty.
+    /// </summary>
+    Mine = 8,
 }
 
 /// <summary>Where a resident is in its job (ADR 0009: the linear job body). Values are hashed; save names are <see cref="JobKinds.PhaseNames"/>. Append only.</summary>
@@ -49,33 +63,38 @@ public enum JobPhase : byte
 
     /// <summary>Carrying the load to the reserved storage, where it is handed in on arrival.</summary>
     ToStorage = 3,
+
+    /// <summary>Walking to the storage that holds a reserved recipe input (<see cref="JobKind.Craft"/>), to take it to the workshop.</summary>
+    ToSource = 4,
 }
 
 /// <summary>Names, order and data links of the job types.</summary>
 public static class JobKinds
 {
     /// <summary>Number of job kinds (every <see cref="JobKind"/> but <see cref="JobKind.None"/>, <see cref="JobKind.Deliver"/> included).</summary>
-    public const int Count = 6;
+    public const int Count = 8;
 
     /// <summary>
     /// Stable names indexed by <see cref="JobKind"/> value (index 0 is <see cref="JobKind.None"/>); the job type names of
     /// the data and the saves. Append only; index 1 was <c>haul</c> up to save format v4.
     /// </summary>
-    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm"];
+    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
 
     /// <summary>Stable save names of <see cref="JobPhase"/>, indexed by value. Append only.</summary>
-    public static IReadOnlyList<string> PhaseNames { get; } = ["none", "to_target", "working", "to_storage"];
+    public static IReadOnlyList<string> PhaseNames { get; } = ["none", "to_target", "working", "to_storage", "to_source"];
 
     /// <summary>
     /// The job types of the job board, the ones with a work priority (<see cref="WorkPriorities"/>), professions'
     /// <see cref="ProfessionDef.JobTypes"/> and building work: every kind but <see cref="JobKind.None"/> and
     /// <see cref="JobKind.Deliver"/>. Listed in <see cref="TierOrder"/>.
     /// </summary>
-    public static IReadOnlyList<JobKind> WorkTypes { get; } = [JobKind.Farm, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Plant];
+    public static IReadOnlyList<JobKind> WorkTypes { get; } = [JobKind.Farm, JobKind.Craft, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Mine, JobKind.Plant];
 
     /// <summary>
     /// Order of the job types inside one priority tier (ADR 0009: the type order comes right after the tier): food first
-    /// (field, then berries), then the raw materials, planting last. The same list as <see cref="WorkTypes"/>.
+    /// (field, then berries), then the workshops (an order of the player waits), then the raw materials (the mine after
+    /// the nodes), planting last.
+    /// The same list as <see cref="WorkTypes"/>.
     /// </summary>
     public static IReadOnlyList<JobKind> TierOrder => WorkTypes;
 
@@ -84,7 +103,7 @@ public static class JobKinds
         (int)kind < Names.Count ? Names[(int)kind] : throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown job kind.");
 
     /// <summary>True for a job type of the board (<see cref="WorkTypes"/>): not <see cref="JobKind.None"/> or <see cref="JobKind.Deliver"/>.</summary>
-    public static bool IsWorkType(JobKind kind) => kind is >= JobKind.Chop and <= JobKind.Farm;
+    public static bool IsWorkType(JobKind kind) => kind is >= JobKind.Chop and <= JobKind.Mine;
 
     /// <summary>The board job type (<see cref="WorkTypes"/>) named <paramref name="name"/>; false for anything else, <c>deliver</c> included.</summary>
     public static bool TryParseWorkType(string? name, out JobKind kind)

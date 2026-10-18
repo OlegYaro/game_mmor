@@ -146,10 +146,10 @@ public sealed class JobWorkTests
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId field = Build(sim, "field");
-        WorkDef work = Construction.LevelOf(sim.Content, sim.World!.Buildings.Get(field)).Work!;
+        int yield = Construction.LevelOf(sim.Content, sim.World!.Buildings.Get(field)).Work!.Yield!.Value;
         int capacity = sim.Content.Economy.CarryCapacity;
-        int full = capacity / work.Yield * work.Yield; // one more yield would not fit
-        Assert.True(full > work.Yield, "the test needs several cycles per load");
+        int full = capacity / yield * yield; // one more yield would not fit
+        Assert.True(full > yield, "the test needs several cycles per load");
         EntityId farmer = Spawn(sim, "farmer");
         Assert.Equal(JobKind.Farm, JobOf(sim, farmer).Kind);
         ReservationTarget slot = ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, field);
@@ -157,10 +157,10 @@ public sealed class JobWorkTests
         // The first cycle goes into the farmer's own load; it keeps the slot and works the next cycle.
         StepUntil(sim, () => JobOf(sim, farmer).IsCarrying);
         ResidentJob first = JobOf(sim, farmer);
-        Assert.Equal((JobKind.Farm, JobPhase.Working, field, Item(sim, "vegetable"), work.Yield), (first.Kind, first.Phase, first.Building, first.CarryItem, first.CarryCount));
+        Assert.Equal((JobKind.Farm, JobPhase.Working, field, Item(sim, "vegetable"), yield), (first.Kind, first.Phase, first.Building, first.CarryItem, first.CarryCount));
         Assert.True(first.WorkLeft > 0);
         Assert.Contains(sim.World.Reservations.HeldBy(farmer), r => r.Target == slot);
-        Assert.Equal(work.Yield, sim.World.Ledger.Get(LedgerFlow.Harvested, Item(sim, "vegetable")));
+        Assert.Equal(yield, sim.World.Ledger.Get(LedgerFlow.Harvested, Item(sim, "vegetable")));
 
         // Full: the slot is free for another farmer, the load goes to the storage as a deliver job.
         StepUntil(sim, () => JobOf(sim, farmer).Kind == JobKind.Deliver);
@@ -187,8 +187,8 @@ public sealed class JobWorkTests
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId field = Build(sim, "field");
-        WorkDef work = Construction.LevelOf(sim.Content, sim.World!.Buildings.Get(field)).Work!;
-        int full = sim.Content.Economy.CarryCapacity / work.Yield * work.Yield;
+        int yield = Construction.LevelOf(sim.Content, sim.World!.Buildings.Get(field)).Work!.Yield!.Value;
+        int full = sim.Content.Economy.CarryCapacity / yield * yield;
         EntityId farmer = Spawn(sim, "farmer");
         SetPriorities(sim, farmer, (JobKind.Farm, 1));
         StepUntil(sim, () => JobOf(sim, farmer).Phase == JobPhase.Working);

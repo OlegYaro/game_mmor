@@ -105,8 +105,8 @@ internal static class BuildingRules
     }
 
     /// <summary>
-    /// Executes <see cref="DemolishBuildingCommand"/>: refund (E5), the storage's stock and a field's waiting output go to
-    /// the other storages, then the backpack; a house's residents lose their home and move into other houses with free
+    /// Executes <see cref="DemolishBuildingCommand"/>: refund (E5), the storage's stock, a workshop's waiting inputs and a
+    /// pasture's waiting bonus go to the other storages, then the backpack; a house's residents lose their home and move into other houses with free
     /// places, if any.
     /// </summary>
     public static void OrderDemolish(Simulation sim, EntityId entity)
@@ -127,13 +127,18 @@ internal static class BuildingRules
         var returned = new List<ItemAmountDef>();
         if (world.Inventories.TryGet(entity, out Inventory stock))
         {
-            foreach (ItemSlot slot in stock.Backpack)
-            {
-                if (!slot.IsEmpty)
-                {
-                    returned.Add(new ItemAmountDef(sim.Content.Get(slot.Item).Id, slot.Count));
-                }
-            }
+            AddSlots(sim, returned, stock);
+        }
+
+        // A workshop's waiting inputs and a pasture's waiting bonus go back like a storage's stock.
+        if (world.Workshops.TryGet(entity, out Workshop workshop))
+        {
+            AddSlots(sim, returned, workshop.Buffer);
+        }
+
+        if (world.WorkBonuses.TryGet(entity, out WorkBonus bonus) && bonus.Waiting > 0 && WorkBonusRules.BonusOf(def) is { } waiting)
+        {
+            returned.Add(new ItemAmountDef(waiting.Item, bonus.Waiting));
         }
 
         returned.AddRange(Refund(sim, Construction.Refund(def, 1, building.Level, sim.Content.Construction.DemolishRefundPermille)));
@@ -351,6 +356,8 @@ internal static class BuildingRules
             sim.Buffer.Add(entity, new Inventory(stock.Backpack.Concat(new ItemSlot[extra]), []));
         }
 
+        WorkshopRules.OnCompleted(sim, world, entity, def);
+        WorkBonusRules.OnCompleted(sim, world, entity, def);
         building = building with { State = BuildingState.Active, TicksLeft = 0 };
         sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{building} {id} level {level}: {state} done",
             LogField.Of("building", entity.ToString()), LogField.Of("id", def.Id), LogField.Of("level", building.Level),
@@ -375,20 +382,25 @@ internal static class BuildingRules
             }
 
             ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
-            Span<Building> buildings = world.Buildings.Values;
             for (int i = 0; i < owners.Length && left > 0; i++)
             {
-                if (Construction.IsAvailableStorage(world, owners[i], buildings[i]))
-                {
-                    ref Inventory stock = ref world.Inventories.Get(owners[i]);
-                    stock = stock.Remove(item, left, out int removed);
-                    left -= removed;
-                }
+                left -= Storages.Withdraw(sim, owners[i], item, left);
             }
 
             if (left > 0)
             {
                 throw new InvalidOperationException($"Spent a cost that cannot be paid: {left} {entry.Item} missing.");
+            }
+        }
+    }
+
+    private static void AddSlots(Simulation sim, List<ItemAmountDef> items, Inventory inventory)
+    {
+        foreach (ItemSlot slot in inventory.Backpack)
+        {
+            if (!slot.IsEmpty)
+            {
+                items.Add(new ItemAmountDef(sim.Content.Get(slot.Item).Id, slot.Count));
             }
         }
     }

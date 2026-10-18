@@ -18,5 +18,39 @@
     "upgradeTo": 3,
     "keep": 3,
     "residents": [ 12 ]
+  },
+  "craft": {
+    "description": "Workshop variant (golden bot_craft_<residents>.csv): after the setup the bot is given the materials, builds one of each workshop and a second storage that takes only storageCategory (the first one is full of wood and stone by day 2, and nothing is made that no storage takes) 8 tiles from the center, makes the last 'craftsmen' residents craftsmen that do nothing else (the gatherers soon all hold loads the full storage does not take, and a resident with a load does not craft), and orders each workshop to make 'order' items, ordering again whenever an order is done. The others craft at the fallback priority 4.",
+    "workshops": [ "sawmill", "stonecutter" ],
+    "order": 20,
+    "storageCategory": "material",
+    "craftsmen": 2,
+    "give": [
+      { "item": "wood", "count": 75 },
+      { "item": "stone", "count": 15 }
+    ],
+    "residents": [ 12 ]
+  },
+  "chains": {
+    "description": "Six chains variant (golden bot_chains_<residents>.csv, M3b): on the map of 'seed' (an ore vein 9 tiles from the start, no coal vein) the bot is given the materials, builds the farms, the mine on the vein, one of each workshop and one storage per category of 'storages' (taking only it) away from the center, hands 'stock' in at the first of them (coal, which the map lacks), gives the residents their roles in order (profession; every job type not listed gets priority 0) and orders each workshop to make 'order' items, ordering again whenever an order is done.",
+    "seed": 1029,
+    "farms": [ "wheat_field", "pasture" ],
+    "mine": "mine",
+    "workshops": [ "mill", "bakery", "smelter", "forge", "tannery", "weaver" ],
+    "order": 20,
+    "storages": [ "resource", "material" ],
+    "roles": [
+      { "profession": "farmer", "count": 7, "jobs": [ "farm", "forage" ] },
+      { "profession": "craftsman", "count": 4, "jobs": [ "craft" ] },
+      { "profession": "miner", "count": 1, "jobs": [ "mine" ] }
+    ],
+    "give": [
+      { "item": "wood", "count": 250 },
+      { "item": "stone", "count": 75 }
+    ],
+    "stock": [
+      { "item": "coal", "count": 500 }
+    ],
+    "residents": [ 12 ]
   }
 }
