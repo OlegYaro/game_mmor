@@ -100,7 +100,8 @@ public sealed class WorldGeneratorTests
     [InlineData(0)]
     [InlineData(1)] // v1 had no veins (P-21); only the current version is reproduced
     [InlineData(2)] // v2 had full cluster discs and no forest clearings (FR-WORLD-04)
-    [InlineData(4)]
+    [InlineData(3)] // v3 had no guaranteed veins near the start (M3)
+    [InlineData(5)]
     public void OtherGeneratorVersionsAreNotSupported(int version)
     {
         Assert.False(WorldGenerator.IsSupportedVersion(version));
@@ -142,7 +143,7 @@ public sealed class WorldGeneratorTests
     {
         // Sub-seeds depend on these values; renumbering would silently change every world.
         Assert.Equal(
-            [1, 2, 3, 4, 5, 6, 7, 8, 9],
+            [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
             Enum.GetValues<WorldGenStep>().Select(s => (int)s));
     }
 

@@ -636,16 +636,84 @@
                           "type": "integer",
                           "minimum": 1000,
                           "maximum": 50000
+                        },
+                        "guaranteed": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "kind",
                         "weight",
                         "stockMultiplierMinPermille",
-                        "stockMultiplierMaxPermille"
+                        "stockMultiplierMaxPermille",
+                        "guaranteed"
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "guarantee": {
+                    "type": "object",
+                    "properties": {
+                      "radiusMin": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 256
+                      },
+                      "radiusMax": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 256
+                      },
+                      "fallbackRadius": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 256
+                      },
+                      "minSpacing": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 512
+                      },
+                      "mineSide": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 8
+                      },
+                      "biomes": {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "biome": {
+                              "type": "string",
+                              "pattern": "^(meadow|forest|mountain|wasteland)$"
+                            },
+                            "minHeight": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3
+                            }
+                          },
+                          "required": [
+                            "biome",
+                            "minHeight"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "radiusMin",
+                      "radiusMax",
+                      "fallbackRadius",
+                      "minSpacing",
+                      "mineSide",
+                      "biomes"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -656,7 +724,8 @@
                   "minTiles",
                   "edgeJitterPermille",
                   "biomes",
-                  "kinds"
+                  "kinds",
+                  "guarantee"
                 ],
                 "additionalProperties": false
               }

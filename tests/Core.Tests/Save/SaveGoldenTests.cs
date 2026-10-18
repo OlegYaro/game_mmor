@@ -102,7 +102,7 @@ public sealed class SaveGoldenTests
 
         Assert.True(result.Succeeded, result.Error?.Message);
         Assert.Equal(2, result.SourceFormatVersion);
-        Assert.Equal(3, result.Header!.WorldGenVersion);
+        Assert.Equal(4, result.Header!.WorldGenVersion);
         Assert.Equal(SaveTestData.V2SampleSeed, result.Header.Seed);
 
         Simulation sim = result.Simulation!;
@@ -548,10 +548,14 @@ public sealed class SaveGoldenTests
     // Frozen together with save_v6.sav (values read once from the generated file on 18.10.2026, never from today's code).
     // Made again the same day, before v6 was released, when pastures and mines joined format v6 (ADR 0007): the script
     // also builds a pasture and spawns a farmer before the craftsman.
+    // World generator v4 (18.10.2026, guaranteed veins near the start): in this and every other sample with a world the
+    // header's worldGenVersion (3 -> 4) and the body's mapHash were rewritten to the regenerated map, nothing else. The
+    // placed veins take only empty tiles at least 8 tiles from the start (32, 32), away from every building, node and
+    // walk of the samples, so their state stays valid; only the MapHash constants changed.
     private static class V6Frozen
     {
         public const long Tick = 2814;
-        public const string MapHash = "0243ba7409cc0eb3";
+        public const string MapHash = "dbf33a94fd691b35";
         public const long PendingSequence = 12;
         public const int BufferWood = 2;           // one set of 2 wood for the second cycle
         public const int CraftsmanGoal = 2146;     // tile (34, 33), the sawmill's nearest tile
@@ -579,7 +583,7 @@ public sealed class SaveGoldenTests
     private static class V5Frozen
     {
         public const long Tick = 2022;
-        public const string MapHash = "900069f946e92c02";
+        public const string MapHash = "192d6ced9e15b678";
         public const long PendingSequence = 9;
         public const int Farmer = 0;               // index among the residents
         public const int FarmerGoal = 2082;        // tile (34, 32), the field's nearest tile
@@ -615,7 +619,7 @@ public sealed class SaveGoldenTests
     private static class V4Frozen
     {
         public const long Tick = 2253;             // day 0, 06:00 + 3 ticks: the first morning brought the newcomer
-        public const string MapHash = "b21088ae44c2b2de";
+        public const string MapHash = "2bede73ec326022d";
         public const long PendingSequence = 17;
         public const int CampfireX = 30;
         public const int CampfireY = 30;
@@ -654,7 +658,7 @@ public sealed class SaveGoldenTests
     private static class V3Frozen
     {
         public const long Tick = 103;
-        public const string MapHash = "943a6a2c9a5dfd54";
+        public const string MapHash = "21cdbe9a8d50cac1";
         public const int Stamina = 98;   // one sprinting tick
         public const int Goal = 1698;    // tile (34, 26)
         public const int Gathered = 5;   // one tree action
@@ -686,7 +690,7 @@ public sealed class SaveGoldenTests
         // generator v3 (ragged clusters, lone stones, clearings; made the same way as save_v3.sav, from
         // SaveTestData.BuildV2Sample without what the v2 -> v3 and v3 -> v4 migrations add): only the map hash and the
         // header's worldGenVersion changed; the start and the fog counts stayed the same.
-        public const string MapHash = "f2837523d835748e";
+        public const string MapHash = "b453ce2be87d730c";
         public const int StartX = 32;
         public const int StartY = 32;
 

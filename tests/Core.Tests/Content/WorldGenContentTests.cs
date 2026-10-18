@@ -153,7 +153,7 @@ public sealed class WorldGenContentTests
             resources["coal"]!["stockMax"] = 20000; // 10150 x 10 does not fit 16 bits
             resources["ore"]!["stockMin"] = 10;
             resources["ore"]!["stockMax"] = 20; // 15 x 1 cannot give each of 81 tiles a stock
-            veins["kinds"]!.AsArray().Add(JsonNode.Parse("""{ "kind": "ore", "weight": 1, "stockMultiplierMinPermille": 1000, "stockMultiplierMaxPermille": 1000 }"""));
+            veins["kinds"]!.AsArray().Add(JsonNode.Parse("""{ "kind": "ore", "weight": 1, "stockMultiplierMinPermille": 1000, "stockMultiplierMaxPermille": 1000, "guaranteed": false }"""));
         }));
 
         Assert.Null(result.Catalog);
@@ -162,6 +162,29 @@ public sealed class WorldGenContentTests
             [
                 "$.items[0].resources.veins.kinds", "$.items[0].resources.veins", "$.items[0].resources.veins.minSpacing",
                 "$.items[0].resources.veins.kinds[0]", "$.items[0].resources.veins.kinds[1]", "$.items[0].resources.veins.kinds[2]",
+            ],
+            result.Errors.Select(e => e.JsonPath));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-MOD-01")]
+    [Trait("Req", "FR-WORLD-04")]
+    public void VeinGuaranteeCrossFieldChecksRunInTheReferencePass()
+    {
+        ContentLoadResult result = LoadWorld(Edited(d =>
+        {
+            JsonNode guarantee = d["resources"]!["veins"]!["guarantee"]!;
+            guarantee["radiusMin"] = 41; // above radiusMax 40
+            guarantee["minSpacing"] = 10; // a 2x2 mine could stand on two veins of radius 4
+            guarantee["fallbackRadius"] = 77; // 77 + 4 reaches past the start zone (80), where settlement sites may lie
+        }));
+
+        Assert.Null(result.Catalog);
+        Assert.All(result.Errors, e => Assert.Equal(ContentErrorKind.Validation, e.Kind));
+        Assert.Equal(
+            [
+                "$.items[0].resources.veins.guarantee", "$.items[0].resources.veins.guarantee.minSpacing",
+                "$.items[0].resources.veins.guarantee.fallbackRadius",
             ],
             result.Errors.Select(e => e.JsonPath));
     }
@@ -238,6 +261,9 @@ public sealed class WorldGenContentTests
             Edited(d => d["resources"]!.AsObject().Remove("coal")),
             Edited(d => d["resources"]!["veins"]!["kinds"]![0]!["kind"] = "gold"),
             Edited(d => d["resources"]!["veins"]!["biomes"]![0]!["biome"] = "water"),
+            Edited(d => d["resources"]!["veins"]!["guarantee"]!["biomes"]![0]!["biome"] = "water"),
+            Edited(d => d["resources"]!["veins"]!["kinds"]![0]!.AsObject().Remove("guaranteed")),
+            Edited(d => d["resources"]!["veins"]!.AsObject().Remove("guarantee")),
         ];
         foreach (string json in bad)
         {

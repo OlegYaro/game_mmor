@@ -152,15 +152,22 @@ public sealed class WorldPlacementTests
 
         long[] trees = new long[BiomeNames.Generated.Count + 1];
         long[] tiles = new long[BiomeNames.Generated.Count + 1];
+        HashSet<int> guaranteed = [];
+        foreach (Vein vein in world.Veins.Where(v => v.Guaranteed))
+        {
+            WorldInvariants.CountInDisc(world, vein.X, vein.Y, vein.Radius, i => world.ResourceKinds[i] == vein.Kind && guaranteed.Add(i));
+        }
+
         for (int i = 0; i < world.TileCount; i++)
         {
             Biome biome = world.Terrain.Biomes[i];
             tiles[(int)biome]++;
             trees[(int)biome] += world.ResourceKinds[i] == ResourceKind.Tree ? 1 : 0;
 
-            // With the real data ore, coal and the veins are mountain resources only.
+            // With the real data ore, coal and the natural veins are mountain resources only; the veins guaranteed near
+            // the start follow their own biome list (StartVeinTests).
             Assert.True(world.ResourceKinds[i] is not (ResourceKind.Ore or ResourceKind.Coal or ResourceKind.OreVein or ResourceKind.CoalVein)
-                || biome == Biome.Mountain, $"{world.ResourceKinds[i]} outside the mountains on tile {i}.");
+                || biome == Biome.Mountain || guaranteed.Contains(i), $"{world.ResourceKinds[i]} outside the mountains on tile {i}.");
         }
 
         // Forests hold woods with clearings, meadows only groves. After the density cut (research #10: initial share
@@ -358,8 +365,8 @@ public sealed class WorldPlacementTests
             "preferredBiome" => P with { Settlements = P.Settlements with { Factions = [new FactionSitesDef("orc", 10, 200, "lava")] } },
             "startBiome" => P with { Start = P.Start with { Biome = "water" } },
             "veinBiome" => P with { Resources = P.Resources with { Veins = P.Resources.Veins with { Biomes = [new VeinBiomeDef("water", 100, 0)] } } },
-            "veinKind" => P with { Resources = P.Resources with { Veins = P.Resources.Veins with { Kinds = [new VeinKindDef("gold", 1, 5000, 10000)] } } },
-            "veinStock" => P with { Resources = P.Resources with { Veins = P.Resources.Veins with { Kinds = [new VeinKindDef("ore", 1, 5000, 200000)] } } },
+            "veinKind" => P with { Resources = P.Resources with { Veins = P.Resources.Veins with { Kinds = [new VeinKindDef("gold", 1, 5000, 10000, false)] } } },
+            "veinStock" => P with { Resources = P.Resources with { Veins = P.Resources.Veins with { Kinds = [new VeinKindDef("ore", 1, 5000, 200000, false)] } } },
             _ => throw new ArgumentOutOfRangeException(nameof(field)),
         };
 

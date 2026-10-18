@@ -34,6 +34,9 @@ public enum WorldGenStep
 
     /// <summary>Ore and coal veins (P-21); run between the resources (5) and the points of interest (6).</summary>
     Veins = 9,
+
+    /// <summary>Guaranteed veins near the start (M3); run between the start (7) and the settlement sites (8).</summary>
+    StartVeins = 10,
 }
 
 /// <summary>

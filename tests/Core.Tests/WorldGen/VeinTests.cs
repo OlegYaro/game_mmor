@@ -50,14 +50,28 @@ public sealed class VeinTests
             Assert.DoesNotContain(world.SettlementSites, s => SiteHoldsVeinTile(world, s, half, vein));
         }
 
+        // Every vein tile belongs to a listed vein (WorldInvariants.VeinsAreValid); those of the natural veins lie in the
+        // mountains at height 2+, the guaranteed ones near the start follow their own biome list (StartVeinTests).
         for (int i = 0; i < world.TileCount; i++)
         {
             if (WorldNames.IsVein(world.ResourceKinds[i]))
             {
-                Assert.Equal(Biome.Mountain, world.Terrain.Biomes[i]);
-                Assert.True(world.Terrain.Heights[i] >= 2, $"Vein tile {i} below height 2.");
                 Assert.InRange(world.ResourceAmounts[i], 1, ushort.MaxValue);
             }
+        }
+
+        foreach (Vein vein in world.Veins.Where(v => !v.Guaranteed))
+        {
+            WorldInvariants.CountInDisc(world, vein.X, vein.Y, vein.Radius, i =>
+            {
+                if (world.ResourceKinds[i] == vein.Kind)
+                {
+                    Assert.Equal(Biome.Mountain, world.Terrain.Biomes[i]);
+                    Assert.True(world.Terrain.Heights[i] >= 2, $"Vein tile {i} below height 2.");
+                }
+
+                return false;
+            });
         }
     }
 

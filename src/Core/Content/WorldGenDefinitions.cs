@@ -41,7 +41,8 @@ public sealed record WorldGenParamsDef(
     /// Cross-field checks that DataAnnotations cannot express (run in the catalog's reference pass): increasing height
     /// quantiles, ordered rule ranges, a catch-all last biome rule so every tile gets a biome, ordered stock ranges,
     /// unique names in the placement lists, vein sizes and stocks that fit (no touching veins, a vein stock fits the
-    /// 16-bit tile stock and gives every tile at least 1), and settlement sites that cannot overlap the start zone.
+    /// 16-bit tile stock and gives every tile at least 1), guaranteed veins that stay apart and inside the start zone,
+    /// and settlement sites that cannot overlap the start zone.
     /// </summary>
     /// <returns>(JSON path below the definition, message) per problem, in a fixed order.</returns>
     public IEnumerable<(string Path, string Message)> CheckConsistency() =>
@@ -150,6 +151,23 @@ public sealed record WorldGenParamsDef(
             {
                 yield return ($"resources.veins.kinds[{i}]", "The smallest vein stock must cover 1 per tile of the largest vein ((2 * radiusMax + 1)^2 tiles).");
             }
+        }
+
+        VeinGuaranteeParams guarantee = veins.Guarantee;
+        if (!(guarantee.RadiusMin <= guarantee.RadiusMax && guarantee.RadiusMax <= guarantee.FallbackRadius))
+        {
+            yield return ("resources.veins.guarantee", "Must hold radiusMin <= radiusMax <= fallbackRadius.");
+        }
+
+        if (guarantee.MinSpacing <= (2 * veins.RadiusMax) + guarantee.MineSide)
+        {
+            yield return ("resources.veins.guarantee.minSpacing", "Must exceed 2 * radiusMax + mineSide, so no mine stands on two veins.");
+        }
+
+        if (guarantee.FallbackRadius + veins.RadiusMax > Start.ZoneRadius)
+        {
+            yield return ("resources.veins.guarantee.fallbackRadius",
+                "fallbackRadius + radiusMax must not exceed start.zoneRadius, so no settlement site covers a guaranteed vein.");
         }
     }
 
@@ -386,6 +404,7 @@ public sealed record ClusterBiomeDef(
 /// <param name="EdgeJitterPermille">Chance that a tile of the outer ring of the disc is left out (ragged edge), permille.</param>
 /// <param name="Biomes">Biomes that hold veins, with the chance per candidate and the lowest height step.</param>
 /// <param name="Kinds">Vein kinds with their weights and stock multipliers; an empty list places no veins.</param>
+/// <param name="Guarantee">Where the veins of the guaranteed kinds go when none lies near the start (M3).</param>
 public sealed record VeinParams(
     [property: Range(16, 256)] int CellSize,
     [property: Range(1, 512)] int MinSpacing,
@@ -394,7 +413,8 @@ public sealed record VeinParams(
     [property: Range(1, 289)] int MinTiles,
     [property: Range(0, 1000)] int EdgeJitterPermille,
     IReadOnlyList<VeinBiomeDef> Biomes,
-    IReadOnlyList<VeinKindDef> Kinds) : IContentSection
+    IReadOnlyList<VeinKindDef> Kinds,
+    VeinGuaranteeParams Guarantee) : IContentSection
 {
     /// <summary>Whole stock of a vein: the average stock of a <paramref name="node"/> times a multiplier in permille.</summary>
     public static long TotalStock(ClusterResourceParams node, int multiplierPermille)
@@ -418,11 +438,45 @@ public sealed record VeinBiomeDef(
 /// <param name="Weight">Relative weight.</param>
 /// <param name="StockMultiplierMinPermille">Smallest multiplier of the average node stock, permille (5000 = x5).</param>
 /// <param name="StockMultiplierMaxPermille">Largest multiplier of the average node stock, permille (10000 = x10).</param>
+/// <param name="Guaranteed">
+/// True when every world has a vein of this kind near the start (M3, <see cref="VeinGuaranteeParams"/>), so the
+/// chains that need it work on every map.
+/// </param>
 public sealed record VeinKindDef(
     [property: RegularExpression(WorldNames.VeinKindPattern)] string Kind,
     [property: Range(1, 1000)] int Weight,
     [property: Range(1000, 50000)] int StockMultiplierMinPermille,
-    [property: Range(1000, 50000)] int StockMultiplierMaxPermille) : IContentSection;
+    [property: Range(1000, 50000)] int StockMultiplierMaxPermille,
+    bool Guaranteed) : IContentSection;
+
+/// <summary>
+/// Guaranteed veins at the start (M3, P-29; ADR 0006): placed after the start (step 7), before the settlement sites. For
+/// every guaranteed kind with no usable vein centred within <see cref="RadiusMax"/> of the start, one vein of that kind
+/// is placed with its centre between <see cref="RadiusMin"/> and <see cref="RadiusMax"/> tiles from the start, or, when
+/// no tile there fits, up to <see cref="FallbackRadius"/>. A vein is usable when a walker can reach it from the start
+/// and a <see cref="MineSide"/> square mine fits on it. It takes only open tiles without a node and is sized, stocked
+/// and edged like a natural vein.
+/// </summary>
+/// <param name="RadiusMin">Nearest distance in tiles from the start to the centre of a placed vein (keeps it off the camp).</param>
+/// <param name="RadiusMax">Farthest distance of a vein that counts, and of a placed one in the first pass.</param>
+/// <param name="FallbackRadius">Farthest distance of a placed vein in the second pass; inside the first era's territory.</param>
+/// <param name="MinSpacing">Smallest distance in tiles between a placed vein and any other vein.</param>
+/// <param name="MineSide">Side of the square a mine needs (the mine footprint in <c>data/buildings</c>).</param>
+/// <param name="Biomes">Where a vein may be placed, in order of preference: a tile takes the rank of the first entry it matches; tiles matching none are never used.</param>
+public sealed record VeinGuaranteeParams(
+    [property: Range(1, 256)] int RadiusMin,
+    [property: Range(1, 256)] int RadiusMax,
+    [property: Range(1, 256)] int FallbackRadius,
+    [property: Range(1, 512)] int MinSpacing,
+    [property: Range(1, 8)] int MineSide,
+    IReadOnlyList<VeinGuaranteeBiomeDef> Biomes) : IContentSection;
+
+/// <summary>A biome (from a height step) where a guaranteed vein may be placed.</summary>
+/// <param name="Biome">Land biome name.</param>
+/// <param name="MinHeight">Lowest height step (0–3) of the vein centre.</param>
+public sealed record VeinGuaranteeBiomeDef(
+    [property: RegularExpression(BiomeNames.LandPattern)] string Biome,
+    [property: Range(0, 3)] int MinHeight) : IContentSection;
 
 /// <summary>Berry bushes: on tiles of a listed biome within <c>EdgeDistance</c> of a tile of another listed biome.</summary>
 /// <param name="EdgeDistance">Largest Chebyshev distance in tiles to the other biome.</param>
