@@ -28,12 +28,12 @@ public sealed record BuildingSpec(string Id, int Width, int Height, int Levels, 
 /// <c>chimney</c>, an offset from the frame origin (y is negative, upwards); the game puts the <c>chimney_smoke</c> origin there.
 /// </para>
 /// </summary>
-public static class BuildingArt
+public static partial class BuildingArt
 {
     /// <summary>Number of construction stages per level (<c>s0</c>..<c>s3</c>).</summary>
     public const int Stages = 4;
 
-    /// <summary>The buildings in atlas order.</summary>
+    /// <summary>The buildings in atlas order (the M3b workshops are drawn in BuildingArt.Workshops.cs).</summary>
     public static readonly IReadOnlyList<BuildingSpec> All =
     [
         new("campfire", 1, 1, 1, 14),
@@ -42,7 +42,23 @@ public static class BuildingArt
         new("field", 3, 3, 1, 8),
         new("sawmill", 3, 2, 1, 22),
         new("stonecutter", 2, 2, 1, 22),
+        new("town_hall", 3, 3, 3, 56),
+        new("mine", 2, 2, 1, 30),
+        new("smelter", 2, 2, 1, 36),
+        new("forge", 2, 2, 1, 34),
+        new("mill", 2, 2, 1, 50),
+        new("bakery", 2, 2, 1, 32),
+        new("tannery", 2, 2, 1, 26),
+        new("weaver", 2, 2, 1, 30),
+        new("wheat_field", 3, 3, 1, 8),
+        new("pasture", 3, 3, 1, 20),
     ];
+
+    /// <summary>Buildings drawn as a plot (no body, no scaffolding): the construction stages double as growth stages.</summary>
+    private static bool IsPlot(string id) => id is "field" or "wheat_field";
+
+    /// <summary>Buildings that are a low fence round open ground: nothing to crop or to put scaffolding round while they are built.</summary>
+    private static bool IsFenceOnly(string id) => id == "pasture";
 
     private static readonly Rgba Dirt = Rgba.Hex(0x8B7355);
     private static readonly Rgba Wood = Rgba.Hex(0x6B4A2B);
@@ -76,10 +92,10 @@ public static class BuildingArt
     /// <summary>Frame id; the level is 1-based and the stage 0-based: <c>house_l2_s3</c>.</summary>
     public static string FrameId(string building, int level, int stage) => $"{building}_l{level}_s{stage}";
 
-    /// <summary>Named anchor pixels of a frame as offsets from its origin (only finished houses have one: <c>chimney</c>).</summary>
+    /// <summary>Named anchor pixels of a frame as offsets from its origin (finished buildings with a chimney have one: <c>chimney</c>).</summary>
     public static IReadOnlyList<(string Name, int X, int Y)> Anchors(BuildingSpec b, int level, int stage)
     {
-        if (stage != Stages - 1 || b.Id == "field" || b.Id == "campfire")
+        if (stage != Stages - 1 || IsPlot(b.Id) || b.Id == "campfire")
         {
             return [];
         }
@@ -93,9 +109,9 @@ public static class BuildingArt
     public static Canvas Draw(BuildingSpec b, int level, int stage)
     {
         Geo g = new(b);
-        if (b.Id == "field")
+        if (IsPlot(b.Id))
         {
-            return Field(g, stage);
+            return Field(g, stage, b.Id == "wheat_field");
         }
 
         if (b.Id == "campfire")
@@ -115,8 +131,8 @@ public static class BuildingArt
         return stage switch
         {
             0 => Staked(done.C, g),
-            1 => Planks(b, Crop(Final(b, level, Build.Frame).C, 2), g),
-            2 => Scaffold(Final(b, level, Build.Shell)),
+            1 => Planks(b, IsFenceOnly(b.Id) ? Final(b, level, Build.Frame).C : Crop(Final(b, level, Build.Frame).C, 2), g),
+            2 => IsFenceOnly(b.Id) ? Final(b, level, Build.Shell).C : Scaffold(Final(b, level, Build.Shell)),
             3 => done.C,
             _ => throw new ArgumentOutOfRangeException(nameof(stage)),
         };
@@ -203,6 +219,15 @@ public static class BuildingArt
             case "storage": Storage(s, g, level); break;
             case "sawmill": Sawmill(s, g); break;
             case "stonecutter": Stonecutter(s, g); break;
+            case "town_hall": TownHall(s, g, level); break;
+            case "mine": Mine(s, g); break;
+            case "smelter": Smelter(s, g); break;
+            case "forge": Forge(s, g); break;
+            case "mill": Mill(s, g); break;
+            case "bakery": Bakery(s, g); break;
+            case "tannery": Tannery(s, g); break;
+            case "weaver": Weaver(s, g); break;
+            case "pasture": Pasture(s, g); break;
             default: throw new ArgumentException("Unknown building id " + b.Id, nameof(b));
         }
 
@@ -218,6 +243,7 @@ public static class BuildingArt
         BarnDoor,
         Hayloft,
         Loft,
+        Hearth,
     }
 
     private sealed record Opening(Hole Kind, int U, int V, int W, int H);
@@ -327,7 +353,7 @@ public static class BuildingArt
 
             for (int u = 0; u < w.Length; u++)
             {
-                if (!st.Openings.Any(o => o.Kind is Hole.Door or Hole.BarnDoor && u >= o.U && u < o.U + o.W && r < o.V + o.H))
+                if (!st.Openings.Any(o => o.Kind is Hole.Door or Hole.BarnDoor or Hole.Hearth && u >= o.U && u < o.U + o.W && r < o.V + o.H))
                 {
                     Put(s, w, u, r, r == v1 - 1 ? beam.Scale(85) : beam);
                 }
@@ -449,6 +475,9 @@ public static class BuildingArt
                     Put(s, w, o.U + half, v, Timber.Scale(70));
                 }
 
+                break;
+            case Hole.Hearth:
+                Firebox(s, w, o.U, o.W, o.H);
                 break;
             case Hole.Hayloft:
                 for (int u = o.U; u < o.U + o.W; u++)
@@ -651,20 +680,23 @@ public static class BuildingArt
     }
 
     // A square stone chimney standing on the ridge `u` pixels from its gable end, `rise` pixels tall; records its anchor.
-    private static void Chimney(Sketch s, Roof r, int u, int rise)
+    private static void Chimney(Sketch s, Roof r, int u, int rise) => StoneStack(s, r.RidgeAt(u), rise, true);
+
+    // A square stone stack 6 px wide whose base centre is `p`, `rise` pixels tall; on a ridge its foot follows the two
+    // slopes, otherwise it stands on a flat base. Skipped on a bare frame; records the chimney anchor above its cap.
+    private static void StoneStack(Sketch s, Pt p, int rise, bool ridge)
     {
         if (s.Mode == Build.Frame)
         {
             return;
         }
 
-        Pt p = r.RidgeAt(u);
         int top = p.Y - rise;
         Rgba stone = Footing.Shift(6);
         for (int x = p.X - 3; x <= p.X + 2; x++)
         {
             bool left = x < p.X;
-            int bottom = left ? p.Y + 2 + ((x - (p.X - 3)) / 2) : p.Y + 3 - ((x - p.X) / 2);
+            int bottom = !ridge ? p.Y + 2 : left ? p.Y + 2 + ((x - (p.X - 3)) / 2) : p.Y + 3 - ((x - p.X) / 2);
             for (int y = top; y <= bottom; y++)
             {
                 Rgba c = (y - top) % 3 == 2 ? stone.Shift(-18) : stone;
@@ -1045,12 +1077,18 @@ public static class BuildingArt
     }
 
     // Field stages: s0 pegged-out plot, s1 tidy furrows, s2 green sprouts, s3 ripe wheat. Furrows run parallel to the
-    // top-right edge; a grass rim frames the plot.
-    private static Canvas Field(Geo g, int stage)
+    // top-right edge; a grass rim frames the plot. A wheat field grows instead: s1 green shoots in the furrows, s2 tall
+    // green wheat, s3 golden ears.
+    private static Canvas Field(Geo g, int stage, bool wheat)
     {
         if (stage == 0)
         {
             return Staked(new Canvas(g.W, g.H), g);
+        }
+
+        if (wheat)
+        {
+            return WheatField(g, stage);
         }
 
         Canvas c = new(g.W, g.H);

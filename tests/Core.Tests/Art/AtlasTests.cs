@@ -33,7 +33,7 @@ public sealed class AtlasTests
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "specialist", "unemployed"];
 
     // Every building of data/buildings has at least level 1 (BuildingSpecsMatchTheBuildingData checks the full list).
-    private static readonly string[] _buildingIds = ["campfire", "house", "storage", "field", "sawmill", "stonecutter"];
+    private static readonly string[] _buildingIds = ["campfire", "house", "storage", "field", "sawmill", "stonecutter", "town_hall", "mine", "smelter", "forge", "mill", "bakery", "tannery", "weaver", "wheat_field", "pasture"];
 
     [Fact]
     public void GenerationIsDeterministic()
@@ -335,15 +335,18 @@ public sealed class AtlasTests
         }
     }
 
+    // Finished frames (s3) of these buildings have a chimney anchor, all other frames none.
+    private static readonly string[] _chimneyBuildings = ["house", "town_hall", "smelter", "forge", "bakery"];
+
     [Fact]
-    public void FinishedHousesCarryAChimneyAnchorOnTheChimney()
+    public void FinishedBuildingsWithAChimneyCarryAnAnchorOnTheChimney()
     {
         ArtOutput art = ArtGenerator.Generate();
         using JsonDocument doc = JsonDocument.Parse(art.AtlasJson);
         Dictionary<string, JsonElement> json = doc.RootElement.GetProperty("cells").EnumerateArray().ToDictionary(c => c.GetProperty("id").GetString()!, c => c.Clone(), StringComparer.Ordinal);
         foreach (AtlasCell cell in art.Cells.Where(c => c.Kind == "building"))
         {
-            bool house = cell.Id.StartsWith("house_", StringComparison.Ordinal) && cell.Variant == 3;
+            bool house = cell.Variant == 3 && _chimneyBuildings.Any(b => cell.Id.StartsWith(b + "_l", StringComparison.Ordinal));
             Assert.Equal(house, cell.Anchors is { Count: > 0 });
             Assert.Equal(house, json[cell.Id].TryGetProperty("anchors", out _));
             if (!house)

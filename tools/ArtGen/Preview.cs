@@ -501,4 +501,43 @@ public static class Preview
             _ => null,
         };
     }
+
+    /// <summary>
+    /// A contact sheet of building frames: one row per (building, level), the construction stages side by side, each on
+    /// its footprint tile in the meadow colour. An entry is <c>id</c> (all four stages) or <c>id:stage</c> (one stage, for a
+    /// closer look); no entries means every building. For eyeballing new building art.
+    /// </summary>
+    public static Canvas Buildings(IReadOnlyList<string> entries)
+    {
+        Dictionary<string, int?> wanted = entries.Select(e => e.Split(':')).ToDictionary(p => p[0], p => p.Length > 1 ? int.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture) : (int?)null);
+        List<(BuildingSpec Spec, int Level)> rows = [];
+        foreach (BuildingSpec b in BuildingArt.All.Where(b => wanted.Count == 0 || wanted.ContainsKey(b.Id)))
+        {
+            for (int level = 1; level <= b.Levels; level++)
+            {
+                rows.Add((b, level));
+            }
+        }
+
+        const int gap = 4;
+        int cellW = rows.Max(r => BuildingArt.FrameWidth(r.Spec)) + gap;
+        int columns = wanted.Values.Any(v => v is not null) ? 1 : BuildingArt.Stages;
+        int height = rows.Sum(r => BuildingArt.FrameHeight(r.Spec) + gap);
+        Canvas sheet = new((cellW * columns) + gap, height + gap);
+        sheet.FillRect(0, 0, sheet.Width, sheet.Height, new Rgba(76, 122, 66));
+        int y = gap;
+        foreach ((BuildingSpec spec, int level) in rows)
+        {
+            int[] stages = wanted.TryGetValue(spec.Id, out int? only) && only is int one ? [one] : Enumerable.Range(0, BuildingArt.Stages).ToArray();
+            for (int i = 0; i < stages.Length; i++)
+            {
+                Canvas frame = BuildingArt.Draw(spec, level, stages[i]);
+                sheet.Blit(frame, 0, 0, frame.Width, frame.Height, gap + (i * cellW), y);
+            }
+
+            y += BuildingArt.FrameHeight(spec) + gap;
+        }
+
+        return sheet;
+    }
 }
