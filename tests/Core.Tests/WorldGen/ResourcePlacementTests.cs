@@ -16,9 +16,11 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
 
     // Map hash of seed 1 at 512² from the generator before ragged clusters, lone stones and clearings (world_512 golden of
     // 16.10.2026, generator v2: b1f4caaf3eaa2377). The world hash includes the generator version, so the pin was refreshed
-    // with the bump to v3 (17.10.2026) right after the legacy parameters reproduced the v2 value. Frozen: if another
-    // generator change breaks it on purpose, drop or refresh this pin.
-    private const string LegacyWorld1Hash = "52ea6c3f18830de3";
+    // with the bump to v3 (17.10.2026) right after the legacy parameters reproduced the v2 value. Refreshed again with
+    // the bump to v4 (18.10.2026, guaranteed veins near the start, which the legacy parameters switch off) right after
+    // the v4 code with version 3, no guarantee and no guaranteed flag in the hash reproduced 52ea6c3f18830de3. Frozen: if
+    // another generator change breaks it on purpose, drop or refresh this pin.
+    private const string LegacyWorld1Hash = "c7754edc99ff974e";
 
     private static WorldGenParamsDef P => WorldGenTestData.Params;
 
@@ -133,6 +135,7 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
                 Ore = Full(p.Resources.Ore),
                 Coal = Full(p.Resources.Coal),
                 Trees = p.Resources.Trees with { ClearingPermille = 0 },
+                Veins = p.Resources.Veins with { Kinds = [.. p.Resources.Veins.Kinds.Select(k => k with { Guaranteed = false })] },
             },
         };
     }

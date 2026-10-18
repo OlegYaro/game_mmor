@@ -88,7 +88,7 @@ public sealed class WorldMap : IStateHashable
     /// Writes the canonical world bytes: a tag, version, seed, size, the terrain hash
     /// (<see cref="TerrainMap.ComputeHash"/>), then in this fixed order: resource kinds, resource amounts (16-bit
     /// little-endian), points of interest (count, then kind, x, y each), start (x, y, relaxation), settlement sites
-    /// (count, then faction, x, y each), veins (count, then kind, x, y, radius, tiles, stock each).
+    /// (count, then faction, x, y each), veins (count, then kind, x, y, radius, tiles, stock, guaranteed each).
     /// </summary>
     public void WriteState(StateWriter writer)
     {
@@ -128,6 +128,7 @@ public sealed class WorldMap : IStateHashable
             writer.WriteInt32(vein.Radius);
             writer.WriteInt32(vein.Tiles);
             writer.WriteInt32(vein.Stock);
+            writer.WriteByte(vein.Guaranteed ? (byte)1 : (byte)0);
         }
     }
 

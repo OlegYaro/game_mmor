@@ -18,8 +18,9 @@ namespace Core.Buildings;
 /// the tile changes (<see cref="Tiles.TileChanges.TakeResource"/>), which the save already holds, like a gathered node.
 /// A tile at 0 is no vein tile any more; a mine without stock gets no workers.</para>
 /// <para>Item: the vein kind's name (<see cref="WorldNames.VeinName"/>), i.e. <c>ore</c> or <c>coal</c>. Veins lie
-/// far apart (<c>minSpacing</c>), so a footprint holds one kind; if it held two, the first kind in row-major order would be
-/// mined out first.</para>
+/// far apart (<c>minSpacing</c>; the veins guaranteed near the start keep <c>guarantee.minSpacing</c>, more than two vein
+/// radii plus a mine), so a footprint holds one kind; if it held two, the first kind in row-major order would be mined out
+/// first.</para>
 /// </remarks>
 public static class Mines
 {

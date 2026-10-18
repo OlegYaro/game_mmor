@@ -113,9 +113,23 @@
             { "biome": "mountain", "chancePermille": 350, "minHeight": 2 }
           ],
           "kinds": [
-            { "kind": "ore", "weight": 60, "stockMultiplierMinPermille": 5000, "stockMultiplierMaxPermille": 10000 },
-            { "kind": "coal", "weight": 40, "stockMultiplierMinPermille": 5000, "stockMultiplierMaxPermille": 10000 }
-          ]
+            { "kind": "ore", "weight": 60, "stockMultiplierMinPermille": 5000, "stockMultiplierMaxPermille": 10000, "guaranteed": true },
+            { "kind": "coal", "weight": 40, "stockMultiplierMinPermille": 5000, "stockMultiplierMaxPermille": 10000, "guaranteed": true }
+          ],
+          "guarantee": {
+            "radiusMin": 12,
+            "radiusMax": 40,
+            "fallbackRadius": 44,
+            "minSpacing": 16,
+            "mineSide": 2,
+            "biomes": [
+              { "biome": "mountain", "minHeight": 2 },
+              { "biome": "wasteland", "minHeight": 0 },
+              { "biome": "mountain", "minHeight": 0 },
+              { "biome": "meadow", "minHeight": 0 },
+              { "biome": "forest", "minHeight": 0 }
+            ]
+          }
         }
       },
       "pointsOfInterest": {
