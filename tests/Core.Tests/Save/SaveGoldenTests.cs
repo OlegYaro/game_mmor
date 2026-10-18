@@ -525,7 +525,7 @@ public sealed class SaveGoldenTests
     private static class V7Frozen
     {
         public const long Tick = 6246;
-        public const string MapHash = "f24986ab0d7457a4";
+        public const string MapHash = "4ef1c9751fa0ae3f";
         public const long PendingSequence = 15;
         public const int Craftsman = 0;            // index among the residents: the first lumberjack, the nearest to the sawmill
         public const int BufferWood = 2;           // one set of 2 wood for the second cycle

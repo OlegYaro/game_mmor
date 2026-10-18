@@ -64,7 +64,7 @@ public sealed class WorkCrewTests
         source.Add("buildings/test_crew.json", """
             {
               "items": [
-                { "id": "test_field", "category": "production", "footprint": { "width": 1, "height": 1 }, "outsideTerritory": false,
+                { "id": "test_field", "category": "food", "footprint": { "width": 1, "height": 1 }, "outsideTerritory": false,
                   "placement": "flat", "rotatable": false, "provisional": true,
                   "levels": [
                     { "cost": [ { "item": "wood", "count": 1 } ], "buildTicks": 10, "moveTicks": 5, "requirements": [],
