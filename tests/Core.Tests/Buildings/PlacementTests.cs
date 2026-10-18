@@ -180,6 +180,17 @@ public sealed class PlacementTests
         Assert.Equal(PlacementResult.Refuse(BuildResult.RequirementNotMet), Construction.CheckPlacement(sim, "test_shrine", x, y, 0)); // village era
         Assert.Equal(PlacementResult.Refuse(BuildResult.RequirementNotMet), Construction.CheckPlacement(sim, "test_forge", x, y, 0)); // blacksmith
         Assert.Equal(PlacementResult.Valid, Construction.CheckPlacement(sim, "test_depot", x, y, 0));
+
+        // A specialist requirement is met while a resident of that profession lives in the settlement (not one leaving it).
+        Core.Entities.EntityId smith = Residents.ResidentTestWorld.Spawn(sim, "blacksmith");
+        Assert.True(Construction.HasResidentOf(sim, "blacksmith"));
+        Assert.False(Construction.HasResidentOf(sim, "healer"));
+        Assert.False(Construction.HasResidentOf(sim, "no_such_profession"));
+        (int fx, int fy) = FindSpot(sim, "test_depot"); // the smith may stand on the first spot
+        Assert.Equal(PlacementResult.Valid, Construction.CheckPlacement(sim, "test_forge", fx, fy, 0));
+        Core.Residents.ResidentRules.Leave(sim, smith);
+        Assert.Equal(PlacementResult.Refuse(BuildResult.RequirementNotMet), Construction.CheckPlacement(sim, "test_forge", fx, fy, 0));
+        Assert.False(Construction.HasResidentOf(new Simulation(1, Extended), "blacksmith")); // no world
     }
 
     [Fact]

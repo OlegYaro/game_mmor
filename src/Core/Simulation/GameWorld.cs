@@ -35,6 +35,8 @@ namespace Core.Sim;
 /// <param name="Reservations">Reservations and banned targets of the job board.</param>
 /// <param name="DaysWithoutFood">Days in a row the settlement could not eat its fill (<see cref="GameWorld.DaysWithoutFood"/>).</param>
 /// <param name="LastLeaveDay">Day the last hungry resident left during this shortage; -1 when none did (<see cref="GameWorld.LastLeaveDay"/>).</param>
+/// <param name="Workshops">Workshop components in ascending entity index order (empty in saves from before M3b).</param>
+/// <param name="WorkBonuses">Work bonus components in ascending entity index order (empty in saves from before M3b).</param>
 public sealed record WorldState(
     int MapSize,
     int GeneratorVersion,
@@ -52,7 +54,9 @@ public sealed record WorldState(
     IReadOnlyList<ComponentEntry<StorageFilter>> StorageFilters,
     ReservationsState Reservations,
     int DaysWithoutFood,
-    long LastLeaveDay);
+    long LastLeaveDay,
+    IReadOnlyList<ComponentEntry<Workshop>> Workshops,
+    IReadOnlyList<ComponentEntry<WorkBonus>> WorkBonuses);
 
 /// <summary>
 /// The world of a game simulation (<see cref="Simulation.CreateNewGame"/>): the generated map, the tile changes, the
@@ -76,7 +80,9 @@ public sealed record WorldState(
 /// arrivals and housing changes in <see cref="ResidentEvents"/>; the era never falls below <see cref="ReachedEra"/>.</para>
 /// <para>Work (ADR 0009): each resident's job, load and priorities in <see cref="Jobs"/> and <see cref="Resident.Priorities"/>,
 /// the held targets in <see cref="Reservations"/>; storage filters
-/// in <see cref="StorageFilters"/> (read-only rules in <see cref="Storages"/>). Food and tax: <see cref="DaysWithoutFood"/>,
+/// in <see cref="StorageFilters"/> (read-only rules in <see cref="Storages"/>); workshops (orders, input buffers) in
+/// <see cref="Workshops"/>, ordered with <see cref="SetWorkshopOrderCommand"/>; a pasture's bonus (cycles, waiting hides)
+/// in <see cref="WorkBonuses"/>; a mine's stock is the vein's in the tiles (<see cref="Buildings.Mines"/>). Food and tax: <see cref="DaysWithoutFood"/>,
 /// the daily outcome in <see cref="EconomyEvents"/>, the numbers in <see cref="FoodSupply"/>.</para>
 /// </remarks>
 public sealed class GameWorld
@@ -111,6 +117,8 @@ public sealed class GameWorld
         Residents = entities.AddStore<Resident>(Simulation.ResidentStoreName);
         Jobs = entities.AddStore<ResidentJob>(Simulation.JobStoreName);
         StorageFilters = entities.AddStore<StorageFilter>(Simulation.StorageFilterStoreName);
+        Workshops = entities.AddStore<Workshop>(Simulation.WorkshopStoreName);
+        WorkBonuses = entities.AddStore<WorkBonus>(Simulation.WorkBonusStoreName);
         ReachedEra = firstEra;
         LastLeaveDay = NoLeaveDay;
         Fog = new FogOfWar(map.Size);
@@ -153,6 +161,12 @@ public sealed class GameWorld
 
     /// <summary>Storage filter components (store <see cref="Simulation.StorageFilterStoreName"/>); a storage without one takes everything.</summary>
     public ComponentStore<StorageFilter> StorageFilters { get; }
+
+    /// <summary>Workshop components (store <see cref="Simulation.WorkshopStoreName"/>): one per finished building with craft work; see <see cref="WorkshopRules"/>.</summary>
+    public ComponentStore<Workshop> Workshops { get; }
+
+    /// <summary>Work bonus components (store <see cref="Simulation.WorkBonusStoreName"/>): one per finished building whose work has a bonus; see <see cref="WorkBonusRules"/>.</summary>
+    public ComponentStore<WorkBonus> WorkBonuses { get; }
 
     /// <summary>Reservations and banned targets of the job board (subsystem <see cref="Simulation.JobsHashName"/>).</summary>
     public ReservationManager Reservations { get; } = new();

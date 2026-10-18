@@ -42,8 +42,8 @@ public sealed record SimulationState(
 /// <para>Two kinds exist. A game (<see cref="CreateNewGame"/>) has a <see cref="World"/>: generated map, tile changes,
 /// fog of war, revealers, the hero, buildings, residents and a difficulty; it adds the <c>game</c>, <c>fog</c>,
 /// <c>tiles</c>, <c>residents</c>, <c>jobs</c> and <c>economy</c> hash subsystems and the <c>revealer</c>, <c>hero</c>,
-/// <c>inventory</c>, <c>mover</c>, <c>building</c>, <c>resident</c>, <c>job</c>, <c>work_output</c> and
-/// <c>storage_filter</c> stores. A core simulation (the constructor; M0 tests and replays)
+/// <c>inventory</c>, <c>mover</c>, <c>building</c>, <c>resident</c>, <c>job</c>, <c>storage_filter</c>,
+/// <c>workshop</c> and <c>work_bonus</c> stores. A core simulation (the constructor; M0 tests and replays)
 /// has no world and keeps exactly the M0 state layout.</para>
 /// <para><see cref="Tick"/> is the number of the last executed tick; it is 0 before the first <see cref="Step"/>.
 /// <see cref="Step"/> first increments it, then runs the systems for the new value.</para>
@@ -114,6 +114,12 @@ public sealed class Simulation : IStateHashable
 
     /// <summary>Name of the <see cref="Economy.StorageFilter"/> store (games only; registered after <see cref="JobStoreName"/>).</summary>
     public const string StorageFilterStoreName = "storage_filter";
+
+    /// <summary>Name of the <see cref="Economy.Workshop"/> store (games only; registered after <see cref="StorageFilterStoreName"/>).</summary>
+    public const string WorkshopStoreName = "workshop";
+
+    /// <summary>Name of the <see cref="Economy.WorkBonus"/> store (games only; registered after <see cref="WorkshopStoreName"/>).</summary>
+    public const string WorkBonusStoreName = "work_bonus";
 
     private const string EcbCategory = "ecb";
 
@@ -298,6 +304,8 @@ public sealed class Simulation : IStateHashable
             BuildingRules.Restore(sim, state.World);
             ResidentRules.Restore(sim, state.World);
             Economy.EconomyRules.Restore(sim, state.World);
+            Economy.WorkshopRules.Restore(sim, state.World);
+            Economy.WorkBonusRules.Restore(sim, state.World);
             Jobs.JobRules.Restore(sim, state.World);
         }
 
@@ -401,7 +409,7 @@ public sealed class Simulation : IStateHashable
                     World.Heroes.GetEntries(), World.Inventories.GetEntries(), World.Movers.GetEntries(), World.Buildings.GetEntries(),
                     World.Tiles.CaptureState(), World.Residents.GetEntries(), World.ReachedEra, World.Jobs.GetEntries(),
                     World.StorageFilters.GetEntries(), World.Reservations.CaptureState(), World.DaysWithoutFood,
-                    World.LastLeaveDay));
+                    World.LastLeaveDay, World.Workshops.GetEntries(), World.WorkBonuses.GetEntries()));
     }
 
     /// <summary>Queues a command for tick <c><see cref="Tick"/> + 1</c> (also when called from inside a step).</summary>

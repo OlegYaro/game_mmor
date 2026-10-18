@@ -36,8 +36,18 @@ public static class JobBoard
     public static int WorkSpeedPermille(Simulation sim, Resident resident, JobKind kind)
     {
         ArgumentNullException.ThrowIfNull(sim);
+        return SkillSpeedPermille(sim, resident, JobKinds.SkillOf(sim.Content, kind));
+    }
+
+    /// <summary>
+    /// Work speed of <paramref name="resident"/> at work sped up by <paramref name="skill"/> (index in
+    /// <see cref="SkillNames.All"/>, -1 for none), as <see cref="WorkSpeedPermille"/> computes it. A workshop cycle uses
+    /// its recipe's skill (<see cref="RecipeDef.Skill"/>), not the craft profession's.
+    /// </summary>
+    public static int SkillSpeedPermille(Simulation sim, Resident resident, int skill)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
         EconomyBalanceDef economy = sim.Content.Economy;
-        int skill = JobKinds.SkillOf(sim.Content, kind);
         int speed = BaseSpeedPermille + (skill < 0 ? 0 : resident.Skills.Get(skill) * economy.SkillSpeedPermillePerPoint);
         if (sim.World is { DaysWithoutFood: > 0 })
         {
@@ -53,11 +63,15 @@ public static class JobBoard
     /// job the hero's ticks per action: a resident swings as often as the hero). For one resident and one job type the
     /// work part is the same for every candidate, so the nearest wins; the skill enters through the speed.
     /// </summary>
-    public static long Weight(Simulation sim, Resident resident, JobKind kind, int distance, int workTicks)
+    public static long Weight(Simulation sim, Resident resident, JobKind kind, int distance, int workTicks) =>
+        Weight(sim, WorkSpeedPermille(sim, resident, kind), distance, workTicks);
+
+    /// <summary>The weight of <see cref="Weight(Simulation, Resident, JobKind, int, int)"/> at a given work speed (thousandths, at least 1).</summary>
+    public static long Weight(Simulation sim, int speedPermille, int distance, int workTicks)
     {
         ArgumentNullException.ThrowIfNull(sim);
         long walk = (long)distance * sim.Content.Economy.ResidentStepTicks * BaseSpeedPermille;
-        long work = (long)workTicks * BaseSpeedPermille * BaseSpeedPermille / WorkSpeedPermille(sim, resident, kind);
+        long work = (long)workTicks * BaseSpeedPermille * BaseSpeedPermille / Math.Max(1, speedPermille);
         return walk + work;
     }
 

@@ -4,45 +4,84 @@
     {
       "id": "campfire",
       "category": "settlement_center",
-      "footprint": { "width": 1, "height": 1 },
+      "footprint": {
+        "width": 1,
+        "height": 1
+      },
       "outsideTerritory": true,
       "placement": "flat",
       "rotatable": false,
       "provisional": true,
       "levels": [
         {
-          "cost": [ { "item": "wood", "count": 5 } ],
+          "cost": [
+            {
+              "item": "wood",
+              "count": 5
+            }
+          ],
           "buildTicks": 100,
           "moveTicks": 33,
-          "requirements": [ { "kind": "era", "value": "camp" } ]
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "camp"
+            }
+          ]
         }
       ]
     },
     {
       "id": "house",
       "category": "housing",
-      "footprint": { "width": 2, "height": 2 },
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
       "outsideTerritory": false,
       "placement": "flat",
       "rotatable": true,
       "provisional": true,
       "levels": [
         {
-          "cost": [ { "item": "wood", "count": 20 } ],
+          "cost": [
+            {
+              "item": "wood",
+              "count": 20
+            }
+          ],
           "buildTicks": 100,
           "moveTicks": 33,
           "requirements": [],
           "capacity": 2
         },
         {
-          "cost": [ { "item": "wood", "count": 30 }, { "item": "stone", "count": 10 } ],
+          "cost": [
+            {
+              "item": "wood",
+              "count": 30
+            },
+            {
+              "item": "stone",
+              "count": 10
+            }
+          ],
           "buildTicks": 100,
           "moveTicks": 33,
           "requirements": [],
           "capacity": 3
         },
         {
-          "cost": [ { "item": "wood", "count": 40 }, { "item": "stone", "count": 20 } ],
+          "cost": [
+            {
+              "item": "wood",
+              "count": 40
+            },
+            {
+              "item": "stone",
+              "count": 20
+            }
+          ],
           "buildTicks": 120,
           "moveTicks": 40,
           "requirements": [],
@@ -53,24 +92,51 @@
     {
       "id": "storage",
       "category": "storage",
-      "footprint": { "width": 3, "height": 2 },
+      "footprint": {
+        "width": 3,
+        "height": 2
+      },
       "outsideTerritory": false,
       "placement": "flat",
       "rotatable": true,
       "provisional": true,
       "levels": [
         {
-          "cost": [ { "item": "wood", "count": 30 } ],
+          "cost": [
+            {
+              "item": "wood",
+              "count": 30
+            }
+          ],
           "buildTicks": 100,
           "moveTicks": 33,
-          "requirements": [ { "kind": "era", "value": "camp" } ],
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "camp"
+            }
+          ],
           "storage": 20
         },
         {
-          "cost": [ { "item": "wood", "count": 40 }, { "item": "stone", "count": 20 } ],
+          "cost": [
+            {
+              "item": "wood",
+              "count": 40
+            },
+            {
+              "item": "stone",
+              "count": 20
+            }
+          ],
           "buildTicks": 120,
           "moveTicks": 40,
-          "requirements": [ { "kind": "era", "value": "village" } ],
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
           "storage": 40
         }
       ]
@@ -78,52 +144,470 @@
     {
       "id": "field",
       "category": "production",
-      "footprint": { "width": 3, "height": 3 },
+      "footprint": {
+        "width": 3,
+        "height": 3
+      },
       "outsideTerritory": false,
       "placement": "flat",
       "rotatable": false,
       "provisional": true,
       "levels": [
         {
-          "cost": [ { "item": "wood", "count": 15 } ],
+          "cost": [
+            {
+              "item": "wood",
+              "count": 15
+            }
+          ],
           "buildTicks": 100,
           "moveTicks": 33,
           "requirements": [],
-          "work": { "job": "farm", "slots": 2, "cycleTicks": 900, "item": "vegetable", "yield": 3 }
+          "work": {
+            "job": "farm",
+            "slots": 2,
+            "cycleTicks": 900,
+            "item": "vegetable",
+            "yield": 3
+          }
         }
       ]
     },
     {
       "id": "sawmill",
       "category": "production",
-      "footprint": { "width": 3, "height": 2 },
+      "footprint": {
+        "width": 3,
+        "height": 2
+      },
       "outsideTerritory": false,
       "placement": "flat",
       "rotatable": true,
       "provisional": true,
       "levels": [
         {
-          "cost": [ { "item": "wood", "count": 25 }, { "item": "stone", "count": 5 } ],
+          "cost": [
+            {
+              "item": "wood",
+              "count": 25
+            },
+            {
+              "item": "stone",
+              "count": 5
+            }
+          ],
           "buildTicks": 100,
           "moveTicks": 33,
-          "requirements": []
+          "requirements": [],
+          "work": {
+            "job": "craft",
+            "slots": 2
+          }
         }
       ]
     },
     {
       "id": "stonecutter",
       "category": "production",
-      "footprint": { "width": 2, "height": 2 },
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
       "outsideTerritory": false,
       "placement": "flat",
       "rotatable": true,
       "provisional": true,
       "levels": [
         {
-          "cost": [ { "item": "wood", "count": 20 }, { "item": "stone", "count": 10 } ],
+          "cost": [
+            {
+              "item": "wood",
+              "count": 20
+            },
+            {
+              "item": "stone",
+              "count": 10
+            }
+          ],
           "buildTicks": 100,
           "moveTicks": 33,
-          "requirements": []
+          "requirements": [],
+          "work": {
+            "job": "craft",
+            "slots": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "town_hall",
+      "category": "settlement_center",
+      "footprint": {
+        "width": 3,
+        "height": 3
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 40
+            },
+            {
+              "item": "stone",
+              "count": 20
+            }
+          ],
+          "buildTicks": 150,
+          "moveTicks": 50,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ]
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 40
+            },
+            {
+              "item": "stone_block",
+              "count": 20
+            }
+          ],
+          "buildTicks": 200,
+          "moveTicks": 66,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ]
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 80
+            },
+            {
+              "item": "stone_block",
+              "count": 60
+            }
+          ],
+          "buildTicks": 300,
+          "moveTicks": 100,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "fortress"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mine",
+      "category": "production",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": true,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 20
+            },
+            {
+              "item": "stone",
+              "count": 10
+            }
+          ],
+          "buildTicks": 100,
+          "moveTicks": 33,
+          "requirements": [],
+          "work": {
+            "job": "mine",
+            "slots": 2,
+            "cycleTicks": 600,
+            "yield": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "smelter",
+      "category": "production",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": true,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 20
+            },
+            {
+              "item": "stone",
+              "count": 20
+            }
+          ],
+          "buildTicks": 100,
+          "moveTicks": 33,
+          "requirements": [],
+          "work": {
+            "job": "craft",
+            "slots": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "forge",
+      "category": "production",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": true,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 20
+            },
+            {
+              "item": "stone",
+              "count": 25
+            }
+          ],
+          "buildTicks": 100,
+          "moveTicks": 33,
+          "requirements": [],
+          "work": {
+            "job": "craft",
+            "slots": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "mill",
+      "category": "production",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": true,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 25
+            },
+            {
+              "item": "stone",
+              "count": 5
+            }
+          ],
+          "buildTicks": 100,
+          "moveTicks": 33,
+          "requirements": [],
+          "work": {
+            "job": "craft",
+            "slots": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "bakery",
+      "category": "production",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": true,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 20
+            },
+            {
+              "item": "stone",
+              "count": 10
+            }
+          ],
+          "buildTicks": 100,
+          "moveTicks": 33,
+          "requirements": [],
+          "work": {
+            "job": "craft",
+            "slots": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tannery",
+      "category": "production",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": true,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 20
+            },
+            {
+              "item": "stone",
+              "count": 5
+            }
+          ],
+          "buildTicks": 100,
+          "moveTicks": 33,
+          "requirements": [],
+          "work": {
+            "job": "craft",
+            "slots": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "weaver",
+      "category": "production",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": true,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 25
+            }
+          ],
+          "buildTicks": 100,
+          "moveTicks": 33,
+          "requirements": [],
+          "work": {
+            "job": "craft",
+            "slots": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "wheat_field",
+      "category": "production",
+      "footprint": {
+        "width": 3,
+        "height": 3
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 15
+            }
+          ],
+          "buildTicks": 100,
+          "moveTicks": 33,
+          "requirements": [],
+          "work": {
+            "job": "farm",
+            "slots": 2,
+            "cycleTicks": 900,
+            "item": "wheat",
+            "yield": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "pasture",
+      "category": "production",
+      "footprint": {
+        "width": 3,
+        "height": 3
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 25
+            }
+          ],
+          "buildTicks": 100,
+          "moveTicks": 33,
+          "requirements": [],
+          "work": {
+            "job": "farm",
+            "slots": 1,
+            "cycleTicks": 1200,
+            "item": "wool",
+            "yield": 2,
+            "bonus": {
+              "item": "hide",
+              "yield": 1,
+              "everyCycles": 3
+            }
+          }
         }
       ]
     }

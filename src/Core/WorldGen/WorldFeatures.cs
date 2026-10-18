@@ -172,6 +172,21 @@ public static class WorldNames
     /// <summary>True for the tiles of a vein (<see cref="ResourceKind.OreVein"/>, <see cref="ResourceKind.CoalVein"/>).</summary>
     public static bool IsVein(ResourceKind kind) => kind is ResourceKind.OreVein or ResourceKind.CoalVein;
 
+    /// <summary>The vein tile kinds, in numeric order.</summary>
+    public static IReadOnlyList<ResourceKind> VeinKinds { get; } = [ResourceKind.OreVein, ResourceKind.CoalVein];
+
+    /// <summary>
+    /// Data name of a vein tile kind (<c>ore</c> or <c>coal</c>, as in <c>data/worldgen</c>); it is also the id of the item
+    /// a mine takes from such a vein (the content check makes sure the item exists).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Not a vein kind.</exception>
+    public static string VeinName(ResourceKind kind) => kind switch
+    {
+        ResourceKind.OreVein => "ore",
+        ResourceKind.CoalVein => "coal",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a vein kind."),
+    };
+
     /// <summary>Parses a vein kind name (<c>ore</c> or <c>coal</c>) into the vein tile kind; false for unknown names.</summary>
     public static bool TryParseVein(string? name, out ResourceKind kind)
     {

@@ -4,8 +4,18 @@
     {
       "id": "recipe_lumber",
       "building": "sawmill",
-      "inputs": [ { "item": "wood", "count": 2 } ],
-      "outputs": [ { "item": "lumber", "count": 1 } ],
+      "inputs": [
+        {
+          "item": "wood",
+          "count": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "lumber",
+          "count": 1
+        }
+      ],
       "cycleTicks": 600,
       "skill": "crafting",
       "provisional": true
@@ -13,10 +23,138 @@
     {
       "id": "recipe_stone_block",
       "building": "stonecutter",
-      "inputs": [ { "item": "stone", "count": 2 } ],
-      "outputs": [ { "item": "stone_block", "count": 1 } ],
+      "inputs": [
+        {
+          "item": "stone",
+          "count": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "stone_block",
+          "count": 1
+        }
+      ],
       "cycleTicks": 900,
       "skill": "mining",
+      "provisional": true
+    },
+    {
+      "id": "recipe_flour",
+      "building": "mill",
+      "inputs": [
+        {
+          "item": "wheat",
+          "count": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "flour",
+          "count": 1
+        }
+      ],
+      "cycleTicks": 450,
+      "skill": "crafting",
+      "provisional": true
+    },
+    {
+      "id": "recipe_bread",
+      "building": "bakery",
+      "inputs": [
+        {
+          "item": "flour",
+          "count": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "bread",
+          "count": 2
+        }
+      ],
+      "cycleTicks": 600,
+      "skill": "crafting",
+      "provisional": true
+    },
+    {
+      "id": "recipe_ingot",
+      "building": "smelter",
+      "inputs": [
+        {
+          "item": "ore",
+          "count": 2
+        },
+        {
+          "item": "coal",
+          "count": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ingot",
+          "count": 1
+        }
+      ],
+      "cycleTicks": 1200,
+      "skill": "smithing",
+      "provisional": true
+    },
+    {
+      "id": "recipe_sword",
+      "building": "forge",
+      "inputs": [
+        {
+          "item": "ingot",
+          "count": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "sword",
+          "count": 1
+        }
+      ],
+      "cycleTicks": 1800,
+      "skill": "smithing",
+      "provisional": true
+    },
+    {
+      "id": "recipe_leather",
+      "building": "tannery",
+      "inputs": [
+        {
+          "item": "hide",
+          "count": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "leather",
+          "count": 1
+        }
+      ],
+      "cycleTicks": 900,
+      "skill": "crafting",
+      "provisional": true
+    },
+    {
+      "id": "recipe_cloth",
+      "building": "weaver",
+      "inputs": [
+        {
+          "item": "wool",
+          "count": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cloth",
+          "count": 1
+        }
+      ],
+      "cycleTicks": 900,
+      "skill": "crafting",
       "provisional": true
     }
   ]

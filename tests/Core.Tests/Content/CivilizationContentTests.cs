@@ -13,6 +13,7 @@ public sealed class CivilizationContentTests
         "balance/time.json", "balance/fog.json", "balance/saves.json", "balance/hero.json", "balance/construction.json", "worldgen/world.json", "items/basic.json",
         "balance/economy.json", "balance/roads.json", "balance/regrowth.json", "names/names.json",
         "eras/eras.json", "races/races.json", "professions/professions.json", "balance/relations.json", "buildings/buildings.json",
+        "recipes/recipes.json", // the workshops of buildings.json need their recipes
     ];
 
     private static string Read(string path) => File.ReadAllText(Path.Combine(TestPaths.Data, path));
@@ -141,11 +142,13 @@ public sealed class CivilizationContentTests
     {
         ContentCatalog catalog = RealCatalog();
 
-        Assert.Equal(["campfire", "field", "house", "sawmill", "stonecutter", "storage"], catalog.Buildings.Select(b => b.Id));
+        Assert.Equal(
+            ["bakery", "campfire", "field", "forge", "house", "mill", "mine", "pasture", "sawmill", "smelter", "stonecutter", "storage", "tannery", "town_hall", "weaver", "wheat_field"],
+            catalog.Buildings.Select(b => b.Id));
         Assert.All(catalog.Buildings, b => Assert.True(b.Provisional));
-        BuildingDef campfire = catalog.Buildings[0];
-        BuildingDef house = catalog.Buildings[2];
-        BuildingDef storage = catalog.Buildings[5];
+        BuildingDef campfire = catalog.Buildings.Single(b => b.Id == "campfire");
+        BuildingDef house = catalog.Buildings.Single(b => b.Id == "house");
+        BuildingDef storage = catalog.Buildings.Single(b => b.Id == "storage");
 
         Assert.Equal("settlement_center", campfire.Category);
         Assert.True(campfire.OutsideTerritory);
@@ -157,8 +160,9 @@ public sealed class CivilizationContentTests
         Assert.Equal([2, 3, 4], house.Levels.Select(l => l.Capacity));
         Assert.All(house.Levels, l => Assert.Empty(l.Requirements)); // the era requirement is lifted for M2 (no residents before M3)
         Assert.Equal(["camp", "village"], storage.Levels.Select(l => l.Requirements.Single().Value));
-        Assert.Equal([false, false, true, true, true, true], catalog.Buildings.Select(b => b.Rotatable));
-        Assert.Equal([33, 33, 33, 33, 40, 33, 33, 33, 40], catalog.Buildings.SelectMany(b => b.Levels).Select(l => l.MoveTicks));
+        Assert.Equal(
+            ["bakery", "forge", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage", "tannery", "weaver"],
+            catalog.Buildings.Where(b => b.Rotatable).Select(b => b.Id));
         Assert.All(catalog.Buildings.SelectMany(b => b.Levels), l => Assert.Equal(Math.Max(1, l.BuildTicks / 3), l.MoveTicks));
 
         Assert.Equal(2, storage.Levels.Count);
@@ -166,7 +170,7 @@ public sealed class CivilizationContentTests
 
         foreach (BuildingDef building in catalog.Buildings)
         {
-            Assert.All(building.Levels, l => Assert.InRange(l.BuildTicks, 100, 150));
+            Assert.All(building.Levels, l => Assert.InRange(l.BuildTicks, 100, 300));
             Assert.All(building.Levels.SelectMany(l => l.Cost), c => Assert.True(catalog.TryGet<ItemDef>(c.Item, out _)));
         }
     }
@@ -352,10 +356,12 @@ public sealed class CivilizationContentTests
         IReadOnlyList<ProfessionDef> professions = RealCatalog().Professions;
 
         Assert.Equal(
-            ["armorer", "blacksmith", "builder", "farmer", "guard", "healer", "hunter", "lumberjack", "miner", "stonemason"],
+            ["armorer", "blacksmith", "builder", "craftsman", "farmer", "guard", "healer", "hunter", "lumberjack", "miner", "stonemason"],
             professions.Select(p => p.Id));
         Assert.Equal(["armorer", "blacksmith", "healer"], professions.Where(p => p.Kind == "specialist").Select(p => p.Id));
-        Assert.Equal(7, professions.Count(p => p.Kind == "ordinary"));
+        Assert.Equal(8, professions.Count(p => p.Kind == "ordinary"));
+        Assert.Equal("crafting", professions.Single(p => p.Id == "craftsman").Skill);
+        Assert.Equal(["craft"], professions.Single(p => p.Id == "craftsman").JobTypes); // the workshops' job
         Assert.Equal("smithing", professions.Single(p => p.Id == "blacksmith").Skill);
         Assert.Equal("medicine", professions.Single(p => p.Id == "healer").Skill);
         Assert.Contains(LoadWith("professions/professions.json", items => Item(items, "guard")["skill"] = "magic").Errors, e => e.JsonPath == "$.items[6].skill");

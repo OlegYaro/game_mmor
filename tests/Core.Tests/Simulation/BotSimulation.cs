@@ -24,8 +24,11 @@ namespace Core.Tests.Sim;
 /// <param name="Give">Items given to the hero at the start (building materials, a first food stock).</param>
 /// <param name="Residents">Settlement sizes: residents spawned at the start, one run each.</param>
 /// <param name="Build">The building demand variant (runs <c>bot_build_&lt;residents&gt;</c>), or null.</param>
+/// <param name="Craft">The workshop variant (runs <c>bot_craft_&lt;residents&gt;</c>), or null.</param>
+/// <param name="Chains">The six chains variant (runs <c>bot_chains_&lt;residents&gt;</c>), or null.</param>
 internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses, int Fields,
-    IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents, BotBuildDemand? Build = null)
+    IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents, BotBuildDemand? Build = null, BotCraftDemand? Craft = null,
+    BotChainsDemand? Chains = null)
 {
     public const string FileName = "bot_scenario.json";
 
@@ -48,13 +51,85 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
                     build.GetProperty("upgradeTo").GetInt32(),
                     build.GetProperty("keep").GetInt32(),
                     [.. build.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())])
+                : null,
+            root.TryGetProperty("craft", out JsonElement craft)
+                ? new BotCraftDemand(
+                    [.. craft.GetProperty("workshops").EnumerateArray().Select(w => w.GetString()!)],
+                    craft.GetProperty("order").GetInt32(),
+                    craft.GetProperty("storageCategory").GetString()!,
+                    craft.GetProperty("craftsmen").GetInt32(),
+                    [.. craft.GetProperty("give").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
+                    [.. craft.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())])
+                : null,
+            root.TryGetProperty("chains", out JsonElement chains)
+                ? new BotChainsDemand(
+                    chains.GetProperty("seed").GetUInt64(),
+                    [.. chains.GetProperty("farms").EnumerateArray().Select(w => w.GetString()!)],
+                    chains.GetProperty("mine").GetString()!,
+                    [.. chains.GetProperty("workshops").EnumerateArray().Select(w => w.GetString()!)],
+                    chains.GetProperty("order").GetInt32(),
+                    [.. chains.GetProperty("storages").EnumerateArray().Select(c => c.GetString()!)],
+                    [.. chains.GetProperty("roles").EnumerateArray().Select(r => new BotRole(
+                        r.GetProperty("profession").GetString()!,
+                        r.GetProperty("count").GetInt32(),
+                        [.. r.GetProperty("jobs").EnumerateArray().Select(j => j.GetString()!)]))],
+                    [.. chains.GetProperty("give").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
+                    [.. chains.GetProperty("stock").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
+                    [.. chains.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())])
                 : null);
     }
 
-    /// <summary>File name of the golden CSV of the run with <paramref name="residents"/> residents (with the building demand when <paramref name="build"/>).</summary>
-    public static string CsvName(int residents, bool build = false) =>
-        string.Create(CultureInfo.InvariantCulture, $"bot_{(build ? "build_" : string.Empty)}{residents}.csv");
+    /// <summary>File name of the golden CSV of the run with <paramref name="residents"/> residents of <paramref name="variant"/> (<c>build</c>, <c>craft</c>, <c>chains</c>; null for the plain run).</summary>
+    public static string CsvName(int residents, string? variant = null) =>
+        string.Create(CultureInfo.InvariantCulture, $"bot_{(variant is null ? string.Empty : variant + "_")}{residents}.csv");
 }
+
+/// <summary>
+/// The workshop variant of the scenario (section <c>craft</c>, M3b): after the setup the bot is given
+/// <paramref name="Give"/>, builds one of each of <paramref name="Workshops"/> and a second storage that takes only
+/// <paramref name="StorageCategory"/> (the products: the first storage is full of wood and stone by day 2, and nothing
+/// is made that no storage takes), makes the last <paramref name="Craftsmen"/> residents craftsmen that do nothing else
+/// (the gatherers soon all hold loads no full storage takes, and a resident with a load does not craft), and orders each
+/// workshop to make <paramref name="Order"/> items; whenever an order is done it orders the same again (a player who keeps
+/// the workshops busy). The other residents also craft at the fallback priority when their own work runs out.
+/// </summary>
+/// <param name="Workshops">Workshop building ids.</param>
+/// <param name="Order">Cycles per order.</param>
+/// <param name="StorageCategory">The one item category the second storage takes.</param>
+/// <param name="Craftsmen">Residents (the last ones) made craftsmen with every other work priority 0.</param>
+/// <param name="Give">Materials for the workshops and the storage, given after the setup.</param>
+/// <param name="Residents">Settlement sizes of this variant, one run each.</param>
+internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int Order, string StorageCategory, int Craftsmen,
+    IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents);
+
+/// <summary>
+/// The six chains variant of the scenario (section <c>chains</c>, M3b): on the map of <paramref name="Seed"/> (an ore vein
+/// next to the start) the bot, after the usual setup, is given <paramref name="Give"/>, builds <paramref name="Farms"/>,
+/// one <paramref name="Mine"/> on the vein nearest to the center, one of each of <paramref name="Workshops"/> and one
+/// storage per category of <paramref name="Storages"/> (taking only that category) away from the center, hands
+/// <paramref name="Stock"/> in at the first of those storages (what the map lacks, e.g. coal without a coal vein), gives
+/// the residents the <paramref name="Roles"/> in order (profession, and priority 0 for every job type not listed), and
+/// orders each workshop to make <paramref name="Order"/> items, again whenever an order is done.
+/// </summary>
+/// <param name="Seed">World seed of this variant.</param>
+/// <param name="Farms">Farm buildings (wheat field, pasture).</param>
+/// <param name="Mine">The mine building, placed on the vein nearest to the center.</param>
+/// <param name="Workshops">Workshop building ids.</param>
+/// <param name="Order">Cycles per order.</param>
+/// <param name="Storages">One storage per item category, taking only it.</param>
+/// <param name="Roles">Professions and job types of the residents, in resident order; the counts add up to the residents.</param>
+/// <param name="Give">Materials for the buildings, given after the setup.</param>
+/// <param name="Stock">Items handed in at the first chain storage after the buildings are done.</param>
+/// <param name="Residents">Settlement sizes of this variant, one run each.</param>
+internal sealed record BotChainsDemand(ulong Seed, IReadOnlyList<string> Farms, string Mine, IReadOnlyList<string> Workshops, int Order,
+    IReadOnlyList<string> Storages, IReadOnlyList<BotRole> Roles, IReadOnlyList<(string Item, int Count)> Give,
+    IReadOnlyList<(string Item, int Count)> Stock, IReadOnlyList<int> Residents);
+
+/// <summary>Residents the bot gives a profession and the job types they do (every other job type gets priority 0).</summary>
+/// <param name="Profession">Profession id.</param>
+/// <param name="Count">How many residents.</param>
+/// <param name="Jobs">Job types they keep (at the profession's default priority).</param>
+internal sealed record BotRole(string Profession, int Count, IReadOnlyList<string> Jobs);
 
 /// <summary>
 /// The building demand of the scenario (section <c>build</c>): M3a has no consumers of wood and stone yet, so without it
@@ -103,20 +178,35 @@ internal sealed record BotDay(
     int Stumps,
     int Saplings,
     int GrownTrees,
-    int RegrownStumps)
+    int RegrownStumps,
+    long MadeLumber,
+    long MadeStoneBlocks,
+    long HarvestedWheat,
+    long HarvestedWool,
+    long HarvestedHide,
+    long MinedOre,
+    long MinedCoal,
+    long MadeFlour,
+    long MadeBread,
+    long MadeIngot,
+    long MadeSword,
+    long MadeLeather,
+    long MadeCloth)
 {
     // grown_trees counts the trees standing on tiles without a generated tree (flora); a stump on a map tree's tile grows
     // back into the map's tree and leaves the flora, so regrown_stumps counts the stumps that became trees that day.
     public const string Header =
         "day,population,arrivals,departures,wood,stone,berries,vegetables,gold,food,food_net,idle_permille,zero_food_days,busy,free_field_slots,"
         + "gathered_wood,gathered_stone,gathered_berries,harvested,eaten,lost,spent_wood,spent_stone,trails,roads,stumps,saplings,"
-        + "grown_trees,regrown_stumps";
+        + "grown_trees,regrown_stumps,made_lumber,made_stone_block,harvested_wheat,harvested_wool,harvested_hide,mined_ore,mined_coal,"
+        + "made_flour,made_bread,made_ingot,made_sword,made_leather,made_cloth";
 
     public string ToCsv() => string.Join(',', new object[]
     {
         Day, Population, Arrivals, Departures, Wood, Stone, Berries, Vegetables, Gold, Food, FoodNet, IdlePermille, ZeroFoodDays, Busy,
         FreeFieldSlots, GatheredWood, GatheredStone, GatheredBerries, Harvested, Eaten, Lost, SpentWood, SpentStone, Trails, Roads,
-        Stumps, Saplings, GrownTrees, RegrownStumps,
+        Stumps, Saplings, GrownTrees, RegrownStumps, MadeLumber, MadeStoneBlocks, HarvestedWheat, HarvestedWool, HarvestedHide, MinedOre,
+        MinedCoal, MadeFlour, MadeBread, MadeIngot, MadeSword, MadeLeather, MadeCloth,
     }.Select(v => Convert.ToString(v, CultureInfo.InvariantCulture)));
 }
 
@@ -128,20 +218,23 @@ internal sealed record BotRun(IReadOnlyList<BotDay> Days, string Csv, long Setup
 /// (materials and food given, campfire, houses, storage, fields, the leftovers handed in at the storage, residents
 /// spawned), then no order at all for the given days, or only the building orders of <see cref="BotBuildDemand"/>.
 /// Every day the metrics go into a CSV row and the invariants are checked: no negative or overfull stock, every item
-/// accounted for (held = gathered + harvested + taxed + given + refunded − eaten − spent − lost,
+/// accounted for (held = gathered + harvested + taxed + given + refunded + produced − eaten − spent − lost − consumed,
 /// <see cref="EconomyLedger"/>), the population never 0.
 /// </summary>
 internal static class BotSimulation
 {
     /// <summary>
     /// Plays the scenario with <paramref name="residents"/> residents for <paramref name="days"/> days, with the building
-    /// orders of <paramref name="build"/> when given.
+    /// orders of <paramref name="build"/>, the workshops of <paramref name="craft"/> or the chains of <paramref name="chains"/> when given.
     /// </summary>
-    public static BotRun Run(BotScenario scenario, int residents, int days, BotBuildDemand? build = null)
+    public static BotRun Run(BotScenario scenario, int residents, int days, BotBuildDemand? build = null, BotCraftDemand? craft = null,
+        BotChainsDemand? chains = null)
     {
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
-        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(scenario.Seed, scenario.MapSize, Difficulty.Normal));
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(chains?.Seed ?? scenario.Seed, scenario.MapSize, Difficulty.Normal));
         Setup(sim, scenario, residents);
+        IReadOnlyList<EntityId> workshops = craft is not null ? SetupWorkshops(sim, craft) : chains is not null ? SetupChains(sim, chains) : [];
+        int order = craft?.Order ?? chains?.Order ?? 0;
         long setupTicks = sim.Tick;
         GameWorld world = sim.World!;
         int ticksPerDay = sim.Calendar.TicksPerDay;
@@ -198,6 +291,8 @@ internal static class BotSimulation
                 OrderBuildings(sim, build, built);
             }
 
+            OrderWorkshops(sim, workshops, order);
+
             if (sim.Now.TickOfDay != 0)
             {
                 continue;
@@ -236,7 +331,20 @@ internal static class BotSimulation
                 CountFlora(world, FloraState.Stump),
                 CountFlora(world, FloraState.Sapling),
                 CountFlora(world, FloraState.Tree),
-                regrownStumps));
+                regrownStumps,
+                now[8] - ledger[8],
+                now[9] - ledger[9],
+                now[10] - ledger[10],
+                now[11] - ledger[11],
+                now[12] - ledger[12],
+                now[13] - ledger[13],
+                now[14] - ledger[14],
+                now[15] - ledger[15],
+                now[16] - ledger[16],
+                now[17] - ledger[17],
+                now[18] - ledger[18],
+                now[19] - ledger[19],
+                now[20] - ledger[20]));
             (ledger, food, arrivals, departures, residentTicks, idleTicks, regrownStumps) = (now, stored, 0, 0, 0, 0, 0);
             Assert.True(world.Residents.Count > 0, $"Day {sim.Now.Day}: the settlement is empty.");
         }
@@ -252,14 +360,14 @@ internal static class BotSimulation
     }
 
     /// <summary>
-    /// Every item held anywhere: storages and the hero's backpack and equipment, residents' loads; by
-    /// item id value.
+    /// Every item held anywhere: storages and the hero's backpack and equipment, workshop buffers, residents' loads, the
+    /// bonus waiting at pastures; by item id value.
     /// </summary>
     public static long[] Census(Simulation sim)
     {
         GameWorld world = sim.World!;
         var held = new long[sim.Content.Count + 1];
-        foreach (Inventory inventory in world.Inventories.Values)
+        foreach (Inventory inventory in world.Inventories.Values.ToArray().Concat(world.Workshops.Values.ToArray().Select(w => w.Buffer)))
         {
             foreach (ItemSlot slot in inventory.Backpack.Concat(inventory.Equipment))
             {
@@ -270,6 +378,12 @@ internal static class BotSimulation
         foreach (ResidentJob job in world.Jobs.Values)
         {
             held[job.CarryItem.Value] += job.CarryCount;
+        }
+
+        foreach (ComponentEntry<WorkBonus> entry in world.WorkBonuses.GetEntries())
+        {
+            WorkBonusDef bonus = WorkBonusRules.BonusOf(Construction.DefOf(sim.Content, world.Buildings.Get(entry.Entity)))!;
+            held[Jobs.JobTestWorld.Item(sim, bonus.Item).Value] += entry.Value.Waiting;
         }
 
         return held;
@@ -326,6 +440,10 @@ internal static class BotSimulation
     [
         (LedgerFlow.Gathered, "wood"), (LedgerFlow.Gathered, "stone"), (LedgerFlow.Gathered, "berries"), (LedgerFlow.Harvested, "vegetable"),
         (LedgerFlow.Eaten, string.Empty), (LedgerFlow.Lost, string.Empty), (LedgerFlow.Spent, "wood"), (LedgerFlow.Spent, "stone"),
+        (LedgerFlow.Produced, "lumber"), (LedgerFlow.Produced, "stone_block"), (LedgerFlow.Harvested, "wheat"), (LedgerFlow.Harvested, "wool"),
+        (LedgerFlow.Harvested, "hide"), (LedgerFlow.Gathered, "ore"), (LedgerFlow.Gathered, "coal"), (LedgerFlow.Produced, "flour"),
+        (LedgerFlow.Produced, "bread"), (LedgerFlow.Produced, "ingot"), (LedgerFlow.Produced, "sword"), (LedgerFlow.Produced, "leather"),
+        (LedgerFlow.Produced, "cloth"),
     ];
 
     // Cumulative ledger values of the CSV columns (an empty item sums the flow over every item).
@@ -434,6 +552,128 @@ internal static class BotSimulation
         }
     }
 
+    // The workshop variant's start: the materials are given, one of each workshop and the products' storage are built at
+    // least WorkshopDistance tiles from the center (all finished before the first order), the storage gets its filter, the
+    // craftsmen their profession and priorities, and each workshop its first order. Placed right next to the
+    // cluster of the setup, the two buildings closed the last gaps around the campfire and walled the residents in.
+    private static List<EntityId> SetupWorkshops(Simulation sim, BotCraftDemand craft)
+    {
+        GameWorld world = sim.World!;
+        foreach ((string item, int count) in craft.Give)
+        {
+            sim.Enqueue(new GiveItemCommand(item, count));
+        }
+
+        sim.Step();
+        Building center = world.Buildings.Get(Construction.FindCenter(sim));
+        var workshops = new List<EntityId>();
+        foreach (string id in craft.Workshops)
+        {
+            Place(sim, id, (center.X, center.Y), WorkshopDistance);
+            workshops.Add(world.BuildingEvents[^1].Building);
+        }
+
+        Place(sim, "storage", (center.X, center.Y), WorkshopDistance);
+        EntityId products = world.BuildingEvents[^1].Building;
+        Heroes.HeroTestWorld.StepUntil(sim, () => workshops.All(w => world.Workshops.Has(w)) && world.Buildings.Get(products).State == BuildingState.Active,
+            limit: 2000);
+        sim.Enqueue(new SetStorageFilterCommand(products, ItemCategories.BitOf(craft.StorageCategory)));
+        foreach (EntityId resident in world.Residents.Entities.ToArray()[^craft.Craftsmen..])
+        {
+            sim.Enqueue(new SetProfessionCommand(resident, "craftsman"));
+            foreach (JobKind kind in JobKinds.WorkTypes.Where(k => k != JobKind.Craft))
+            {
+                sim.Enqueue(new SetWorkPriorityCommand(resident, JobKinds.NameOf(kind), 0));
+            }
+        }
+
+        OrderWorkshops(sim, workshops, craft.Order);
+        return workshops;
+    }
+
+    // The chains variant's start (see BotChainsDemand): materials, farms, the mine on the vein nearest to the center,
+    // workshops and the chain storages at least WorkshopDistance tiles from the center, all finished before the first
+    // order; the storages get their filters, the stock goes into the first of them, the residents their roles.
+    private static List<EntityId> SetupChains(Simulation sim, BotChainsDemand chains)
+    {
+        GameWorld world = sim.World!;
+        foreach ((string item, int count) in chains.Give)
+        {
+            sim.Enqueue(new GiveItemCommand(item, count));
+        }
+
+        sim.Step();
+        Building center = world.Buildings.Get(Construction.FindCenter(sim));
+        Assert.NotEmpty(world.Map.Veins); // the variant's seed is chosen for its vein
+        Core.WorldGen.Vein vein = world.Map.Veins.MinBy(v => Math.Max(Math.Abs(v.X - center.X), Math.Abs(v.Y - center.Y)));
+        Place(sim, chains.Mine, (vein.X, vein.Y), minDistance: 0);
+        foreach (string id in chains.Farms)
+        {
+            Place(sim, id, (center.X, center.Y), WorkshopDistance);
+        }
+
+        var workshops = new List<EntityId>();
+        foreach (string id in chains.Workshops)
+        {
+            Place(sim, id, (center.X, center.Y), WorkshopDistance);
+            workshops.Add(world.BuildingEvents[^1].Building);
+        }
+
+        var storages = new List<EntityId>();
+        foreach (string category in chains.Storages)
+        {
+            Place(sim, "storage", (center.X, center.Y), WorkshopDistance);
+            storages.Add(world.BuildingEvents[^1].Building);
+        }
+
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Buildings.Values.ToArray().All(b => b.State == BuildingState.Active), limit: 2000);
+        for (int i = 0; i < storages.Count; i++)
+        {
+            sim.Enqueue(new SetStorageFilterCommand(storages[i], ItemCategories.BitOf(chains.Storages[i])));
+        }
+
+        foreach ((string item, int count) in chains.Stock)
+        {
+            sim.Enqueue(new GiveItemCommand(item, count));
+        }
+
+        sim.Enqueue(M3aScenario.WalkNextTo(sim, storages[0]));
+        sim.Step();
+        Heroes.HeroTestWorld.StepUntil(sim, () => !world.Movers.Get(world.HeroEntity).IsMoving, limit: 2000);
+        sim.Enqueue(new DepositHeroItemsCommand(storages[0]));
+        EntityId[] residents = world.Residents.Entities.ToArray();
+        Assert.Equal(residents.Length, chains.Roles.Sum(r => r.Count));
+        int next = 0;
+        foreach (BotRole role in chains.Roles)
+        {
+            for (int i = 0; i < role.Count; i++, next++)
+            {
+                sim.Enqueue(new SetProfessionCommand(residents[next], role.Profession));
+                foreach (JobKind kind in JobKinds.WorkTypes.Where(k => !role.Jobs.Contains(JobKinds.NameOf(k))))
+                {
+                    sim.Enqueue(new SetWorkPriorityCommand(residents[next], JobKinds.NameOf(kind), 0));
+                }
+            }
+        }
+
+        sim.Step();
+        Assert.All(chains.Stock, s => Assert.True(Jobs.JobTestWorld.Stored(sim, storages[0], s.Item) == s.Count, $"{s.Item} was not handed in."));
+        OrderWorkshops(sim, workshops, chains.Order);
+        return workshops;
+    }
+
+    // Every workshop whose order is done gets the same order again (executed in the next tick).
+    private static void OrderWorkshops(Simulation sim, IReadOnlyList<EntityId> workshops, int order)
+    {
+        foreach (EntityId workshop in workshops)
+        {
+            if (sim.World!.Workshops.Get(workshop).Remaining == 0)
+            {
+                sim.Enqueue(new SetWorkshopOrderCommand(workshop, order));
+            }
+        }
+    }
+
     /// <summary>The orders of the start: give, build, hand in, spawn; each waits for the previous to take effect.</summary>
     public static void Setup(Simulation sim, BotScenario scenario, int residents)
     {
@@ -472,9 +712,12 @@ internal static class BotSimulation
         Assert.Equal(residents, world.Residents.Count);
     }
 
-    private static void Place(Simulation sim, string id, (int X, int Y) near)
+    // Chebyshev distance of the workshops from the center (see SetupWorkshops).
+    private const int WorkshopDistance = 8;
+
+    private static void Place(Simulation sim, string id, (int X, int Y) near, int minDistance = 2)
     {
-        (int x, int y) = FindSpot(sim, id, minDistance: 2, near: near);
+        (int x, int y) = FindSpot(sim, id, minDistance: minDistance, near: near);
         sim.Enqueue(new PlaceBuildingCommand(id, x, y));
         sim.Step();
         Assert.Equal(BuildResult.Ok, sim.World!.BuildingEvents[^1].Result);

@@ -176,10 +176,47 @@ internal static class SaveTestData
         sim.Enqueue(new SpawnResidentCommand("lumberjack"));
         sim.Enqueue(new SpawnResidentCommand("farmer"));
         sim.Step();
-        int twoCycles = 2 * Core.Buildings.Construction.LevelOf(sim.Content, sim.World!.Buildings.Values[^1]).Work!.Yield;
+        int twoCycles = 2 * Core.Buildings.Construction.LevelOf(sim.Content, sim.World!.Buildings.Values[^1]).Work!.Yield!.Value;
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
             j is { Kind: Core.Jobs.JobKind.Farm, Phase: Core.Jobs.JobPhase.Working } && j.CarryCount == twoCycles), limit: 100_000);
         sim.Enqueue(new SpawnResidentCommand("stonemason"));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV6Sample"/>; part of the frozen save_v6.sav expectations.</summary>
+    public const ulong V6SampleSeed = 0x5A5E_0006;
+
+    /// <summary>
+    /// Script of the frozen <c>Golden/save_v6.sav</c> (first format with workshops, pastures and mines, M3b): a normal 64²
+    /// game; 150 wood, 20 stone and 30 berries given in tick 1; a campfire, a house, a storage, a sawmill and a pasture
+    /// built near the hero; a lumberjack, a farmer and a craftsman spawned at the center and the sawmill ordered to make 3
+    /// boards; run until the craftsman runs its second cycle with the first board in its load, and the save is taken with
+    /// a pending order of 5 boards.
+    /// </summary>
+    public static Simulation BuildV6Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V6SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 150));
+        sim.Enqueue(new GiveItemCommand("stone", 20));
+        sim.Enqueue(new GiveItemCommand("berries", 30));
+        sim.Step();
+        foreach (string building in new[] { "campfire", "house", "storage", "sawmill", "pasture" })
+        {
+            (int x, int y) = Buildings.BuildingTestWorld.FindSpot(sim, building);
+            sim.Enqueue(new PlaceBuildingCommand(building, x, y));
+            sim.Step();
+            Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Buildings.Values[^1].State == Core.Buildings.BuildingState.Active);
+        }
+
+        EntityId sawmill = sim.World!.Buildings.Entities[^2];
+        sim.Enqueue(new SpawnResidentCommand("lumberjack"));
+        sim.Enqueue(new SpawnResidentCommand("farmer"));
+        sim.Enqueue(new SpawnResidentCommand("craftsman"));
+        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 3));
+        sim.Step();
+        Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
+            j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
+        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 5));
         return sim;
     }
 

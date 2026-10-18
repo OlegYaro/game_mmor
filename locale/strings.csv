@@ -7,6 +7,16 @@ item.vegetable.name,Овощи,Vegetables
 item.gold.name,Золото,Gold
 item.lumber.name,Доски,Lumber
 item.stone_block.name,Каменные блоки,Stone block
+item.ore.name,Руда,Ore
+item.coal.name,Уголь,Coal
+item.ingot.name,Слиток,Ingot
+item.sword.name,Меч,Sword
+item.flour.name,Мука,Flour
+item.bread.name,Хлеб,Bread
+item.hide.name,Шкура,Hide
+item.leather.name,Кожа,Leather
+item.wool.name,Шерсть,Wool
+item.cloth.name,Ткань,Cloth
 ui.hud.day,День,Day
 ui.speed.paused,Пауза,Paused
 ui.hud.season.spring,Весна,Spring
@@ -105,6 +115,7 @@ build.reason.last_storage,Последний склад нельзя снест�
 build.reason.center_in_use,Вокруг костра уже есть здания,Other buildings stand around the campfire
 build.reason.buildings_outside_territory,Здания окажутся вне территории,Buildings would end up outside the territory
 build.reason.same_place,То же место,Same place
+build.reason.no_vein,Рудник ставят на жилу: хотя бы одна клетка на руде или угле,A mine must stand on a vein: at least one tile on ore or coal
 build.hint.place,ЛКМ: построить / ПКМ или Esc: отмена,LMB: build / RMB or Esc: cancel
 build.hint.place_rotate,ЛКМ: построить / R: поворот / ПКМ или Esc: отмена,LMB: build / R: rotate / RMB or Esc: cancel
 build.hint.move,ЛКМ: перенести / R: поворот / ПКМ или Esc: отмена,LMB: move / R: rotate / RMB or Esc: cancel
@@ -114,6 +125,16 @@ building.storage.name,Склад,Storage
 building.field.name,Поле,Field
 building.sawmill.name,Лесопилка,Sawmill
 building.stonecutter.name,Каменотёсная,Stonecutter
+building.town_hall.name,Ратуша,Town hall
+building.mine.name,Рудник,Mine
+building.smelter.name,Плавильня,Smelter
+building.forge.name,Кузница,Forge
+building.mill.name,Мельница,Mill
+building.bakery.name,Пекарня,Bakery
+building.tannery.name,Кожевня,Tannery
+building.weaver.name,Ткацкая,Weaver
+building.wheat_field.name,Пшеничное поле,Wheat field
+building.pasture.name,Пастбище,Pasture
 ui.res.tooltip,В рюкзаке | на складах,In the backpack | in the storages
 ui.build.title,Строительство (B - закрыть),Build (B to close)
 ui.build.category.settlement_center,Центр,Center
@@ -171,6 +192,7 @@ ui.build.result.last_storage,Последний склад нельзя снес
 ui.build.result.center_in_use,Вокруг центра уже есть здания,Other buildings stand around the center
 ui.build.result.buildings_outside_territory,Часть зданий окажется вне территории,Some buildings would end up outside the territory
 ui.build.result.same_place,Это то же самое место,This is the same place
+ui.build.result.no_vein,Рудник ставят на жилу: хотя бы одна клетка на руде или угле,A mine must stand on a vein: at least one tile on ore or coal
 ui.build.result.items_lost,Часть вещей не поместилась и пропала,Some items did not fit and were lost
 ui.residents.toast.arrived,Пришёл житель,A resident has arrived
 ui.residents.toast.left_hungry,Житель ушёл голодным,A resident left hungry
@@ -194,6 +216,8 @@ ui.residents.job.plant,Посадка,Plant
 ui.residents.job.quarry,Камень,Quarry
 ui.residents.job.forage,Сбор,Forage
 ui.residents.job.farm,Поле,Farm
+ui.residents.job.craft,Ремесло,Craft
+ui.residents.job.mine,Рудник,Mine
 ui.residents.priority.tooltip,Приоритет работы: 1 - в первую очередь и далее до 4; 0 - не выполнять. Нажатие переключает на следующее значение,Work priority: 1 is done first up to 4; 0 means never. A click switches to the next value
 ui.residents.profession.tooltip,Сменить профессию (специалистов сменить нельзя),Change the profession (specialists cannot be changed)
 ui.residents.state.arriving,Идёт в поселение,Arriving
@@ -215,6 +239,7 @@ ui.residents.phase.none,ждёт,waiting
 ui.residents.phase.to_target,идёт к цели,going to the target
 ui.residents.phase.working,работает,working
 ui.residents.phase.to_storage,несёт на склад,carrying to storage
+ui.residents.phase.to_source,идёт за сырьём,fetching an input
 ui.residents.home.yes,Есть,Yes
 ui.residents.home.no,Бездомный,Homeless
 ui.residents.summary.population,Жителей: {0} из {1} мест в домах,Residents: {0} with {1} places in houses
@@ -248,6 +273,7 @@ profession.miner.name,Шахтёр,Miner
 profession.farmer.name,Фермер,Farmer
 profession.hunter.name,Охотник,Hunter
 profession.guard.name,Стражник,Guard
+profession.craftsman.name,Ремесленник,Craftsman
 profession.blacksmith.name,Кузнец,Blacksmith
 profession.healer.name,Лекарь,Healer
 profession.armorer.name,Бронник,Armorer

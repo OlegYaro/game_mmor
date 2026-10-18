@@ -54,7 +54,7 @@
             "items": {
               "$ref": "#/properties/items/items/properties/inputs/items"
             },
-            "description": "Items made per cycle; at least one entry, no item twice."
+            "description": "Items made per cycle; exactly one entry in the MVP (a worker carries one item type)."
           },
           "cycleTicks": {
             "type": "integer",

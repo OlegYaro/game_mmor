@@ -6,8 +6,8 @@ using Json.Schema;
 namespace Core.Tests.Content;
 
 /// <summary>
-/// Workshop data loaded in M3a for M3b: recipes, their items (lumber, stone blocks) and buildings (sawmill,
-/// stonecutter). Numbers from docs/research/economy-six-chains.md, all provisional.
+/// Workshop data: recipes, their items (lumber, stone blocks) and buildings (sawmill, stonecutter) with the craft work of
+/// M3b. Numbers from docs/research/economy-six-chains.md, all provisional.
 /// </summary>
 public sealed class RecipeContentTests
 {
@@ -40,14 +40,37 @@ public sealed class RecipeContentTests
 
     private static ContentLoadResult EditLumber(Action<JsonObject> edit) => LoadWith(RecipesPath, items => edit(items[0]!.AsObject()));
 
-    private static void AssertSingleError(ContentLoadResult result, ContentErrorKind kind, string jsonPath)
+    private static void AssertSingleError(ContentLoadResult result, ContentErrorKind kind, string jsonPath, string file = RecipesPath)
     {
         Assert.Null(result.Catalog);
         ContentError error = Assert.Single(result.Errors);
         Assert.Equal(kind, error.Kind);
-        Assert.Equal(RecipesPath, error.File);
+        Assert.Equal(file, error.File);
         Assert.Equal(jsonPath, error.JsonPath);
     }
+
+    // A recipe moved away from the sawmill also leaves the sawmill's craft work without its recipe.
+    private static void AssertMovedAway(ContentLoadResult result, ContentErrorKind kind, string jsonPath)
+    {
+        Assert.Null(result.Catalog);
+        Assert.Equal(
+            [(ContentErrorKind.Validation, BuildingsPath, "$.items[4].levels[0].work"), (kind, RecipesPath, jsonPath)],
+            result.Errors.Select(e => (e.Kind, e.File, e.JsonPath)).OrderBy(e => e.File, StringComparer.Ordinal));
+    }
+
+    private static void AssertChain(ContentCatalog catalog, string id, string building, ItemAmountDef[] inputs, ItemAmountDef output, int seconds)
+    {
+        RecipeDef recipe = catalog.Recipes.Single(r => r.Id == id);
+        Assert.Equal(building, recipe.Building);
+        Assert.Equal(inputs, recipe.Inputs);
+        Assert.Equal([output], recipe.Outputs);
+        Assert.Equal(catalog.Time.TicksPerSecond * seconds, recipe.CycleTicks);
+        Assert.Same(recipe, catalog.RecipeOf(building));
+    }
+
+    private const string BuildingsPath = "buildings/buildings.json";
+
+    private static JsonObject Building(JsonArray items, string id) => items.Single(i => (string?)i!["id"] == id)!.AsObject();
 
     [Fact]
     [Trait("Req", "FR-ECO-02")]
@@ -55,20 +78,30 @@ public sealed class RecipeContentTests
     {
         ContentCatalog catalog = RealCatalog();
 
-        Assert.Equal(["recipe_lumber", "recipe_stone_block"], catalog.Recipes.Select(r => r.Id));
-        RecipeDef lumber = catalog.Recipes[0];
+        Assert.Equal(
+            ["recipe_bread", "recipe_cloth", "recipe_flour", "recipe_ingot", "recipe_leather", "recipe_lumber", "recipe_stone_block", "recipe_sword"],
+            catalog.Recipes.Select(r => r.Id));
+        RecipeDef lumber = catalog.Recipes.Single(r => r.Id == "recipe_lumber");
         Assert.Equal("sawmill", lumber.Building);
         Assert.Equal([new ItemAmountDef("wood", 2)], lumber.Inputs);
         Assert.Equal([new ItemAmountDef("lumber", 1)], lumber.Outputs);
         Assert.Equal(600, lumber.CycleTicks); // 60 s at 10 ticks per second
         Assert.Equal("crafting", lumber.Skill);
 
-        RecipeDef block = catalog.Recipes[1];
+        RecipeDef block = catalog.Recipes.Single(r => r.Id == "recipe_stone_block");
         Assert.Equal("stonecutter", block.Building);
         Assert.Equal([new ItemAmountDef("stone", 2)], block.Inputs);
         Assert.Equal([new ItemAmountDef("stone_block", 1)], block.Outputs);
         Assert.Equal(900, block.CycleTicks); // 90 s
         Assert.Equal("mining", block.Skill);
+
+        // The M3b chains (economy-six-chains.md): building, inputs, output, cycle in seconds x 10 ticks.
+        AssertChain(catalog, "recipe_flour", "mill", [new ItemAmountDef("wheat", 2)], new ItemAmountDef("flour", 1), 45);
+        AssertChain(catalog, "recipe_bread", "bakery", [new ItemAmountDef("flour", 1)], new ItemAmountDef("bread", 2), 60);
+        AssertChain(catalog, "recipe_ingot", "smelter", [new ItemAmountDef("ore", 2), new ItemAmountDef("coal", 1)], new ItemAmountDef("ingot", 1), 120);
+        AssertChain(catalog, "recipe_sword", "forge", [new ItemAmountDef("ingot", 2)], new ItemAmountDef("sword", 1), 180);
+        AssertChain(catalog, "recipe_leather", "tannery", [new ItemAmountDef("hide", 2)], new ItemAmountDef("leather", 1), 90);
+        AssertChain(catalog, "recipe_cloth", "weaver", [new ItemAmountDef("wool", 2)], new ItemAmountDef("cloth", 1), 90);
 
         Assert.All(catalog.Recipes, r => Assert.True(r.Provisional));
         Assert.All(catalog.Recipes, r => Assert.Null(r.Specialist));
@@ -94,7 +127,7 @@ public sealed class RecipeContentTests
     [Fact]
     [Trait("Req", "FR-ECO-02")]
     [Trait("Req", "FR-BUILD-01")]
-    public void WorkshopBuildingsAreProductionWithoutWorkYet()
+    public void WorkshopBuildingsAreProductionWithCraftWork()
     {
         ContentCatalog catalog = RealCatalog();
 
@@ -104,7 +137,8 @@ public sealed class RecipeContentTests
         Assert.Equal([new ItemAmountDef("wood", 25), new ItemAmountDef("stone", 5)], sawmillLevel.Cost);
         Assert.Equal((100, 33, 0, 0), (sawmillLevel.BuildTicks, sawmillLevel.MoveTicks, sawmillLevel.Capacity, sawmillLevel.Storage));
         Assert.Empty(sawmillLevel.Requirements);
-        Assert.Null(sawmillLevel.Work); // the workshop logic that runs recipe_lumber is M3b
+        Assert.Equal(new WorkDef("craft", 2), sawmillLevel.Work); // the recipe gives the cycle, the inputs and the output
+        Assert.True(sawmillLevel.Work!.IsCraft);
 
         Assert.True(catalog.TryGet("stonecutter", out BuildingDef stonecutter));
         Assert.Equal(("production", 2, 2, true, false, true), (stonecutter.Category, stonecutter.Footprint.Width, stonecutter.Footprint.Height, stonecutter.Rotatable, stonecutter.OutsideTerritory, stonecutter.Provisional));
@@ -112,18 +146,118 @@ public sealed class RecipeContentTests
         Assert.Equal([new ItemAmountDef("wood", 20), new ItemAmountDef("stone", 10)], stonecutterLevel.Cost);
         Assert.Equal((100, 33, 0, 0), (stonecutterLevel.BuildTicks, stonecutterLevel.MoveTicks, stonecutterLevel.Capacity, stonecutterLevel.Storage));
         Assert.Empty(stonecutterLevel.Requirements);
-        Assert.Null(stonecutterLevel.Work);
+        Assert.Equal(new WorkDef("craft", 2), stonecutterLevel.Work);
 
-        // Every recipe names one of these buildings.
+        // Every recipe names one of these buildings, and each has exactly one recipe.
         Assert.All(catalog.Recipes, r => Assert.True(catalog.TryGet(r.Building, out BuildingDef _)));
+        Assert.Equal("recipe_lumber", catalog.RecipeOf("sawmill")!.Id);
+        Assert.Equal("recipe_stone_block", catalog.RecipeOf("stonecutter")!.Id);
+        Assert.Null(catalog.RecipeOf("field"));
+        Assert.Equal(new ItemAmountDef("lumber", 1), catalog.RecipeOf("sawmill")!.Output);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-02")]
+    public void CraftWorkTakesItsCycleFromTheRecipeAndOtherWorkGivesItsOwn()
+    {
+        // Craft work with a cycle of its own, or field work without one, is refused field by field.
+        AssertSingleError(LoadWith(BuildingsPath, items => Building(items, "sawmill")["levels"]![0]!["work"]!["cycleTicks"] = 600),
+            ContentErrorKind.Validation, "$.items[4].levels[0].work.cycleTicks", BuildingsPath);
+        AssertSingleError(LoadWith(BuildingsPath, items => Building(items, "stonecutter")["levels"]![0]!["work"]!["item"] = "stone_block"),
+            ContentErrorKind.Validation, "$.items[5].levels[0].work.item", BuildingsPath);
+        AssertSingleError(LoadWith(BuildingsPath, items => Building(items, "field")["levels"]![0]!["work"]!.AsObject().Remove("yield")),
+            ContentErrorKind.Validation, "$.items[3].levels[0].work.yield", BuildingsPath);
+
+        // A recipe for a building whose work is not craft, and a second recipe for one workshop.
+        AssertMovedAway(EditLumber(r => r["building"] = "field"), ContentErrorKind.Reference, "$.items[0].building");
+        ContentLoadResult twice = LoadWith(RecipesPath, items => items[1]!["building"] = "sawmill");
+        Assert.Equal(
+            [
+                (ContentErrorKind.Validation, BuildingsPath, "$.items[4].levels[0].work"), // two recipes
+                (ContentErrorKind.Validation, BuildingsPath, "$.items[5].levels[0].work"), // none
+            ],
+            twice.Errors.Select(e => (e.Kind, e.File, e.JsonPath)));
+        Assert.Contains("2 do", twice.Errors[0].Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-02")]
+    public void TheMineThePastureAndTheWheatFieldHaveTheirWork()
+    {
+        ContentCatalog catalog = RealCatalog();
+
+        Assert.True(catalog.TryGet("mine", out BuildingDef mine));
+        Assert.Equal(new WorkDef("mine", 2, 600, null, 2), mine.Levels[0].Work); // the vein gives the item
+        Assert.True(mine.Levels[0].Work!.IsMine);
+        Assert.Null(catalog.RecipeOf("mine"));
+        Assert.True(catalog.TryGet("pasture", out BuildingDef pasture));
+        Assert.Equal(new WorkDef("farm", 1, 1200, "wool", 2, new WorkBonusDef("hide", 1, 3)), pasture.Levels[0].Work);
+        Assert.True(catalog.TryGet("wheat_field", out BuildingDef wheat));
+        Assert.Equal(new WorkDef("farm", 2, 900, "wheat", 4), wheat.Levels[0].Work);
+        foreach (string id in (string[])["smelter", "forge", "mill", "bakery", "tannery", "weaver"])
+        {
+            Assert.Equal(new WorkDef("craft", 1), catalog.Buildings.Single(b => b.Id == id).Levels[0].Work);
+        }
+        Assert.Equal(["mine"], catalog.Professions.Single(p => p.Id == "miner").JobTypes);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-02")]
+    public void MineWorkTakesItsItemFromTheVeinAndOnlyFarmWorkHasABonus()
+    {
+        const int Mine = 7;
+        const int Pasture = 15;
+        JsonObject WorkOf(JsonArray items, string id, int level = 0) => Building(items, id)["levels"]![level]!["work"]!.AsObject();
+
+        // Mine work: no item, but a cycle and a yield.
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "mine")["item"] = "ore"),
+            ContentErrorKind.Validation, $"$.items[{Mine}].levels[0].work.item", BuildingsPath);
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "mine").Remove("yield")),
+            ContentErrorKind.Validation, $"$.items[{Mine}].levels[0].work.yield", BuildingsPath);
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "mine").Remove("cycleTicks")),
+            ContentErrorKind.Validation, $"$.items[{Mine}].levels[0].work.cycleTicks", BuildingsPath);
+
+        // A bonus only on farm work, with a second item that exists and fits one stack.
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "mine")["bonus"] = WorkOf(items, "pasture")["bonus"]!.DeepClone()),
+            ContentErrorKind.Validation, $"$.items[{Mine}].levels[0].work.bonus", BuildingsPath);
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "pasture")["bonus"]!["item"] = "wool"),
+            ContentErrorKind.Validation, $"$.items[{Pasture}].levels[0].work.bonus.item", BuildingsPath);
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "pasture")["bonus"]!["item"] = "fleece"),
+            ContentErrorKind.Reference, $"$.items[{Pasture}].levels[0].work.bonus.item", BuildingsPath);
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "pasture")["bonus"]!["yield"] = 51),
+            ContentErrorKind.Validation, $"$.items[{Pasture}].levels[0].work.bonus.yield", BuildingsPath);
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "pasture")["bonus"]!["everyCycles"] = 0),
+            ContentErrorKind.Validation, $"$.items[{Pasture}].levels[0].work.bonus.everyCycles", BuildingsPath);
+
+        // An upgrade keeps the bonus item (the saved waiting items name no item of their own).
+        ContentLoadResult changed = LoadWith(BuildingsPath, items =>
+        {
+            JsonArray levels = Building(items, "pasture")["levels"]!.AsArray();
+            JsonNode second = levels[0]!.DeepClone();
+            second["work"]!["bonus"]!["item"] = "leather";
+            levels.Add(second);
+        });
+        AssertSingleError(changed, ContentErrorKind.Validation, $"$.items[{Pasture}].levels[1].work", BuildingsPath);
+        ContentLoadResult kept = LoadWith(BuildingsPath, items =>
+        {
+            JsonArray levels = Building(items, "pasture")["levels"]!.AsArray();
+            JsonNode second = levels[0]!.DeepClone();
+            second["work"]!["bonus"]!["everyCycles"] = 2;
+            levels.Add(second);
+        });
+        Assert.NotNull(kept.Catalog);
+
+        // A mine needs the item of every vein kind.
+        ContentLoadResult noCoal = LoadWith("items/basic.json", items => items.Remove(items.Single(i => (string?)i!["id"] == "coal")));
+        Assert.Contains(noCoal.Errors, e => (e.Kind, e.File, e.JsonPath) == (ContentErrorKind.Reference, BuildingsPath, $"$.items[{Mine}].levels[0].work.job"));
     }
 
     [Fact]
     [Trait("Req", "FR-ECO-02")]
     public void RecipeReferencesAreChecked()
     {
-        AssertSingleError(EditLumber(r => r["building"] = "mill"), ContentErrorKind.Reference, "$.items[0].building");
-        AssertSingleError(EditLumber(r => r["building"] = "wood"), ContentErrorKind.Reference, "$.items[0].building");
+        AssertMovedAway(EditLumber(r => r["building"] = "house"), ContentErrorKind.Reference, "$.items[0].building");
+        AssertMovedAway(EditLumber(r => r["building"] = "wood"), ContentErrorKind.Reference, "$.items[0].building");
         AssertSingleError(EditLumber(r => r["inputs"]![0]!["item"] = "plank"), ContentErrorKind.Reference, "$.items[0].inputs[0].item");
         AssertSingleError(EditLumber(r => r["inputs"]![0]!["item"] = "sawmill"), ContentErrorKind.Reference, "$.items[0].inputs[0].item");
         AssertSingleError(EditLumber(r => r["outputs"]![0]!["item"] = "plank"), ContentErrorKind.Reference, "$.items[0].outputs[0].item");
@@ -135,7 +269,7 @@ public sealed class RecipeContentTests
         // A specialist profession is accepted.
         ContentLoadResult specialist = EditLumber(r => r["specialist"] = "blacksmith");
         Assert.Empty(specialist.Errors);
-        Assert.Equal("blacksmith", specialist.Catalog!.Recipes[0].Specialist);
+        Assert.Equal("blacksmith", specialist.Catalog!.Recipes.Single(r => r.Id == "recipe_lumber").Specialist);
     }
 
     [Fact]
@@ -151,15 +285,20 @@ public sealed class RecipeContentTests
         AssertSingleError(
             EditLumber(r => r["inputs"] = new JsonArray(Amount("wood", 1), Amount("stone", 1), Amount("wood", 1))),
             ContentErrorKind.Validation, "$.items[0].inputs[2].item");
-        AssertSingleError(
-            EditLumber(r => r["outputs"] = new JsonArray(Amount("lumber", 1), Amount("lumber", 1))),
-            ContentErrorKind.Validation, "$.items[0].outputs[1].item");
 
-        // The same item may be an input and an output, and several different items are fine.
+        // A worker carries one item type, so a recipe makes exactly one (MVP).
+        AssertSingleError(
+            EditLumber(r => r["outputs"] = new JsonArray(Amount("lumber", 1), Amount("wood", 1))),
+            ContentErrorKind.Validation, "$.items[0].outputs");
+        Assert.Equal(
+            ["$.items[0].outputs", "$.items[0].outputs[1].item"],
+            EditLumber(r => r["outputs"] = new JsonArray(Amount("lumber", 1), Amount("lumber", 1))).Errors.Select(e => e.JsonPath));
+
+        // The same item may be an input and the output, and several different inputs are fine.
         ContentLoadResult mixed = EditLumber(r =>
         {
             r["inputs"] = new JsonArray(Amount("wood", 2), Amount("stone", 1));
-            r["outputs"] = new JsonArray(Amount("lumber", 1), Amount("wood", 1));
+            r["outputs"] = new JsonArray(Amount("wood", 1));
         });
         Assert.Empty(mixed.Errors);
 
@@ -182,10 +321,22 @@ public sealed class RecipeContentTests
     [Trait("Req", "FR-MOD-01")]
     public void RecipesAreOptional()
     {
+        // Data without recipes loads when no building has craft work (a workshop needs its recipe).
         InMemoryContentSource source = new();
         foreach (ContentFile file in TestPaths.LoadDataSource().GetFiles().Where(f => f.Path != RecipesPath))
         {
-            source.Add(file.Path, file.Text);
+            JsonObject root = JsonNode.Parse(file.Text)!.AsObject();
+            if (file.Path == BuildingsPath)
+            {
+                Building(root["items"]!.AsArray(), "sawmill")["levels"]![0]!.AsObject().Remove("work");
+                Building(root["items"]!.AsArray(), "stonecutter")["levels"]![0]!.AsObject().Remove("work");
+                foreach (string workshop in new[] { "smelter", "forge", "mill", "bakery", "tannery", "weaver" })
+                {
+                    Building(root["items"]!.AsArray(), workshop)["levels"]![0]!.AsObject().Remove("work");
+                }
+            }
+
+            source.Add(file.Path, root.ToJsonString());
         }
 
         ContentLoadResult result = ContentCatalog.Load(source);

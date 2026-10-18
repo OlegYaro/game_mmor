@@ -54,6 +54,33 @@ public sealed class FoodAndTaxTests
 
     [Fact]
     [Trait("Req", "FR-ECO-10")]
+    [Trait("Req", "FR-ECO-02")]
+    public void BreadIsFoodASettlementLivingOnBreadAloneDoesNotGoHungry()
+    {
+        (Simulation sim, EntityId storage) = NewSettlement();
+        Assert.True(sim.Content.TryGet("bread", out ItemDef bread));
+        Assert.Equal((ItemCategories.Food, 1), (bread.Category, bread.FoodValue)); // from the data
+        Assert.True(sim.Content.TryGet("flour", out ItemDef flour));
+        Assert.Equal(0, flour.FoodValue); // flour is not eaten
+        EntityId[] residents = [SpawnIdle(sim, "blacksmith"), SpawnIdle(sim, "blacksmith"), SpawnIdle(sim, "blacksmith")];
+        Fill(sim, storage, "bread", 20);
+        Fill(sim, storage, "flour", 10);
+        Assert.Equal(20, FoodSupply.Stored(sim));
+
+        for (long day = 1; day <= 3; day++)
+        {
+            StepToDay(sim, day);
+            Assert.Equal(0, sim.World!.DaysWithoutFood);
+            Assert.Equal(20 - (int)(day * 3 * sim.Content.Economy.FoodPerResidentPerDay), Stored(sim, storage, "bread"));
+        }
+
+        Assert.Equal(10, Stored(sim, storage, "flour"));
+        Assert.All(residents, r => Assert.NotEqual(ResidentState.Leaving, sim.World!.Residents.Get(r).State));
+        Assert.DoesNotContain(sim.World!.EconomyEvents, e => e.Kind == EconomyEventKind.FoodShortage);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-10")]
     public void AShortageSlowsTheWorkThenResidentsLeaveOneByOneAndAFullMealEndsIt()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
