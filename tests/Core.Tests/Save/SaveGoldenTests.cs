@@ -102,7 +102,7 @@ public sealed class SaveGoldenTests
 
         Assert.True(result.Succeeded, result.Error?.Message);
         Assert.Equal(2, result.SourceFormatVersion);
-        Assert.Equal(4, result.Header!.WorldGenVersion);
+        Assert.Equal(5, result.Header!.WorldGenVersion);
         Assert.Equal(SaveTestData.V2SampleSeed, result.Header.Seed);
 
         Simulation sim = result.Simulation!;
@@ -525,7 +525,7 @@ public sealed class SaveGoldenTests
     private static class V7Frozen
     {
         public const long Tick = 6246;
-        public const string MapHash = "4ef1c9751fa0ae3f";
+        public const string MapHash = "e769871299d72255";
         public const long PendingSequence = 15;
         public const int Craftsman = 0;            // index among the residents: the first lumberjack, the nearest to the sawmill
         public const int BufferWood = 2;           // one set of 2 wood for the second cycle
@@ -555,7 +555,7 @@ public sealed class SaveGoldenTests
     private static class V6Frozen
     {
         public const long Tick = 2814;
-        public const string MapHash = "dbf33a94fd691b35";
+        public const string MapHash = "75a82dc775117ebc";
         public const long PendingSequence = 12;
         public const int BufferWood = 2;           // one set of 2 wood for the second cycle
         public const int CraftsmanGoal = 2146;     // tile (34, 33), the sawmill's nearest tile
@@ -583,7 +583,7 @@ public sealed class SaveGoldenTests
     private static class V5Frozen
     {
         public const long Tick = 2022;
-        public const string MapHash = "192d6ced9e15b678";
+        public const string MapHash = "b6bd345895151af5";
         public const long PendingSequence = 9;
         public const int Farmer = 0;               // index among the residents
         public const int FarmerGoal = 2082;        // tile (34, 32), the field's nearest tile
@@ -619,7 +619,7 @@ public sealed class SaveGoldenTests
     private static class V4Frozen
     {
         public const long Tick = 2253;             // day 0, 06:00 + 3 ticks: the first morning brought the newcomer
-        public const string MapHash = "2bede73ec326022d";
+        public const string MapHash = "5aeafdc778f7f862";
         public const long PendingSequence = 17;
         public const int CampfireX = 30;
         public const int CampfireY = 30;
@@ -658,7 +658,7 @@ public sealed class SaveGoldenTests
     private static class V3Frozen
     {
         public const long Tick = 103;
-        public const string MapHash = "21cdbe9a8d50cac1";
+        public const string MapHash = "e254808c683747d9";
         public const int Stamina = 98;   // one sprinting tick
         public const int Goal = 1698;    // tile (34, 26)
         public const int Gathered = 5;   // one tree action
@@ -690,7 +690,7 @@ public sealed class SaveGoldenTests
         // generator v3 (ragged clusters, lone stones, clearings; made the same way as save_v3.sav, from
         // SaveTestData.BuildV2Sample without what the v2 -> v3 and v3 -> v4 migrations add): only the map hash and the
         // header's worldGenVersion changed; the start and the fog counts stayed the same.
-        public const string MapHash = "b453ce2be87d730c";
+        public const string MapHash = "896f0dcb9c32b713";
         public const int StartX = 32;
         public const int StartY = 32;
 
