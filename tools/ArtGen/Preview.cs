@@ -130,9 +130,9 @@ public static class Preview
                         BlendRegion(map, art.Buildings, b, cx - b.OriginX, bottomY - b.OriginY);
                         if (b.Anchors is { } anchors)
                         {
-                            AtlasCell smoke = byId["chimney_smoke"];
-                            foreach ((string _, int ax, int ay) in anchors)
+                            foreach ((string anchorName, int ax, int ay) in anchors)
                             {
+                                AtlasCell smoke = byId[anchorName == "dust" ? (id == "mill_l1_s3" ? "work_flour" : "work_dust") : "chimney_smoke"];
                                 Canvas f = new(smoke.W, smoke.H);
                                 f.Blit(art.Objects, smoke.X + ((x % 4) * smoke.W), smoke.Y, smoke.W, smoke.H, 0, 0);
                                 BlendOnto(map, f, cx + ax - smoke.OriginX, bottomY + ay - smoke.OriginY);

@@ -631,6 +631,37 @@ public static class DecorArt
         return c;
     }
 
+    /// <summary>
+    /// Work dust loop frame (4 frames, origin at the foot of the cell): a low cloud near the origin whose puffs spread sideways
+    /// and rise a few pixels while they fade. <paramref name="flour"/> makes it white (a mill), otherwise it is sandy grey.
+    /// </summary>
+    public static Canvas WorkDust(int frame, bool flour)
+    {
+        Canvas c = new(32, 32);
+        Rgba body = flour ? new Rgba(244, 242, 232, 0) : new Rgba(188, 176, 150, 0);
+        Rgba light = flour ? new Rgba(255, 255, 250, 0) : new Rgba(220, 210, 184, 0);
+        int[] rise = [1, 4, 7, 10];
+        int[] spread = [3, 5, 7, 9];
+        int[] alpha = [235, 210, 160, 100];
+        for (int k = 0; k < 3; k++)
+        {
+            int step = (frame + k) % SmokeFrames;
+            int side = k - 1;
+            int w = 5 + step;
+            int h = 3 + (step / 2);
+            int left = 16 + (side * spread[step]) - (w / 2);
+            int top = 24 - rise[step] - h - (k == 1 ? 1 : 0);
+            byte a = (byte)alpha[step];
+            c.FillEllipse(left, top, w, h, body with { A = a });
+            c.Set(left + 1, top, light with { A = a });
+        }
+
+        return c;
+    }
+
+    /// <summary>Milliseconds per work dust frame.</summary>
+    public const int DustMs = 220;
+
     /// <summary>Frames of the chimney smoke loop.</summary>
     public const int SmokeFrames = 4;
 

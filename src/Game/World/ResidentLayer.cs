@@ -1,3 +1,4 @@
+using Core.Buildings;
 using Core.Content;
 using Core.Entities;
 using Core.Fog;
@@ -23,7 +24,10 @@ namespace Game.World;
 /// Animation (ADR 0010): a walking resident plays <c>{set}_walk_{dir}</c>, one working next to its target (job phase
 /// <see cref="JobPhase.Working"/>) plays <c>{set}_work_{dir}</c> facing the target, anyone else shows frame 0 of the walk cell
 /// it faces. The direction comes from the move between the last two sampled positions (the mover's current step when that is
-/// zero). The walk cycle runs at the resident pace (<see cref="CellAnimation.WalkSpeedScale"/>) and turning keeps it going. Each pooled sprite has its own <see cref="AtlasTexture"/> whose region moves; nothing is allocated per frame.
+/// zero). A worker whose set has a cell for its job (<c>{set}_{job}_{dir}</c>, job names of <see cref="JobKinds.Names"/>: chop,
+/// quarry, farm, forage, plant, craft, mine) plays that one instead of the generic work cell. Craft and mine workers are
+/// hidden while they work (they are inside the building); a farmer working a field walks between the cells of the field
+/// (<see cref="FieldWalkTicks"/> per move, the cell chosen by a hash of the resident and its work cycle), purely visual. The walk cycle runs at the resident pace (<see cref="CellAnimation.WalkSpeedScale"/>) and turning keeps it going. Each pooled sprite has its own <see cref="AtlasTexture"/> whose region moves; nothing is allocated per frame.
 /// </remarks>
 /// <remarks>
 /// Sprites are pooled: a slot is created the first time a resident is seen, hidden and kept for the next newcomer when the
@@ -46,6 +50,9 @@ public partial class ResidentLayer : Node2D
 
     /// <summary>Art id suffix of the working cells of a set (<c>{set}_work_{se|sw|ne|nw}</c>).</summary>
     public const string WorkSuffix = "_work";
+
+    /// <summary>Core ticks a farmer takes to walk to the next cell of its field (visual only).</summary>
+    public const int FieldWalkTicks = 6;
 
     /// <summary>Widest clickable part of a resident sprite, in pixels.</summary>
     public const float HitWidth = 16f;
@@ -220,6 +227,11 @@ public partial class ResidentLayer : Node2D
         footY = float.MinValue;
         foreach (Slot slot in _slots.Values)
         {
+            if (slot.Hidden)
+            {
+                continue;
+            }
+
             Vector2 size = slot.Player.Texture.Region.Size;
             Vector2 topLeft = slot.Root.Position + slot.Sprite.Position + slot.Sprite.Offset;
             float width = Math.Min(size.X, HitWidth);
@@ -275,7 +287,17 @@ public partial class ResidentLayer : Node2D
                 return false;
             }
 
-            set = new AnimSet(artId, walk, work);
+            var jobs = new AtlasCell[JobKinds.Count + 1][];
+            foreach (JobKind kind in JobKinds.WorkTypes)
+            {
+                var cells = new AtlasCell[CellAnimation.FacingCount];
+                if (CellAnimation.TryGetFacingCells(art.Table, $"{artId}_{JobKinds.NameOf(kind)}", cells))
+                {
+                    jobs[(int)kind] = cells;
+                }
+            }
+
+            set = new AnimSet(artId, walk, work, jobs);
             cache[artId] = set;
         }
 
@@ -331,7 +353,7 @@ public partial class ResidentLayer : Node2D
             }
 
             slot.Set = _frames.GetValueOrDefault(residents[i].Profession.Value) ?? _unemployed!;
-            UpdatePose(_sim, world, slot, position, slot.Fresh);
+            UpdatePose(_sim, world, _art, slot, position, slot.Fresh);
             slot.Fresh = false;
         }
 
@@ -380,7 +402,7 @@ public partial class ResidentLayer : Node2D
     }
 
     // Picks the cell for the sampled tick: walking, working next to the job's target, or standing (frame 0 of the walk set).
-    private static void UpdatePose(Simulation sim, GameWorld world, Slot slot, Core.Entities.Position position, bool fresh)
+    private static void UpdatePose(Simulation sim, GameWorld world, WorldArt art, Slot slot, Core.Entities.Position position, bool fresh)
     {
         long dx = fresh ? 0 : position.X - slot.LastPosition.X;
         long dy = fresh ? 0 : position.Y - slot.LastPosition.Y;
@@ -393,6 +415,13 @@ public partial class ResidentLayer : Node2D
         EntityId entity = slot.Entity;
         AnimSet set = slot.Set;
         slot.Walking = false;
+        slot.Hidden = false;
+        if (!(world.Jobs.TryGet(entity, out ResidentJob running) && running.Kind == JobKind.Farm && running.Phase == JobPhase.Working))
+        {
+            slot.FarmBuilding = EntityId.None;
+            slot.FarmMoving = false;
+        }
+
         if (world.Movers.TryGet(entity, out Mover mover) && mover.NextTile >= 0)
         {
             slot.Walking = WalkPreview.TryGetPace(sim, entity, out slot.Pace);
@@ -413,7 +442,19 @@ public partial class ResidentLayer : Node2D
                 slot.Facing = CellAnimation.FacingOf((target % world.Size) - position.TileX, (target / world.Size) - position.TileY, slot.Facing);
             }
 
-            slot.Player.Play(set.Work[(int)slot.Facing], animate: true);
+            AtlasCell[] cells = (int)job.Kind < set.Jobs.Length && set.Jobs[(int)job.Kind] is { } own ? own : set.Work;
+            slot.Hidden = job.Kind is JobKind.Craft or JobKind.Mine;
+            bool moving = false;
+            if (job.Kind == JobKind.Farm && TryFieldCell(sim, world, art, slot, job, out Vector2 from, out Vector2 to, out float fromLift, out float toLift, out moving))
+            {
+                // Visual only: walk to the next cell of the field, then hoe there.
+                slot.Prev = from;
+                slot.Cur = to;
+                slot.PrevLift = fromLift;
+                slot.CurLift = toLift;
+            }
+
+            slot.Player.Play((moving ? set.Walk : cells)[(int)slot.Facing], animate: true);
         }
         else
         {
@@ -430,8 +471,80 @@ public partial class ResidentLayer : Node2D
         slot.Root.Position = slot.Prev.Lerp(slot.Cur, alpha);
         slot.Sprite.Position = new Vector2(0, -lift);
         slot.Ring.Position = slot.Sprite.Position;
-        slot.Root.Visible = true;
+        slot.Root.Visible = !slot.Hidden;
     }
+
+    // Visual wandering of a farmer over the cells of its field: the cell comes from a hash of the resident and its work cycle
+    // (a new cycle is seen as WorkLeft going up), the move to it takes FieldWalkTicks. False when the job has no field.
+    private static bool TryFieldCell(Simulation sim, GameWorld world, WorldArt art, Slot slot, ResidentJob job, out Vector2 from, out Vector2 to, out float fromLift, out float toLift, out bool moving)
+    {
+        from = to = default;
+        fromLift = toLift = 0;
+        moving = false;
+        slot.FarmMoving = false;
+        if (!world.Buildings.TryGet(job.Building, out Building field))
+        {
+            return false;
+        }
+
+        BuildingDef def = Construction.DefOf(sim.Content, field);
+        if ((def.Id != "field" && def.Id != "wheat_field"))
+        {
+            return false;
+        }
+
+        (int width, int height) = Construction.FootprintOf(def, field.Rotation);
+        if (slot.FarmBuilding != job.Building)
+        {
+            slot.FarmBuilding = job.Building;
+            slot.FarmCycle = 0;
+            slot.FarmTo = FieldCell(slot.Entity, 0, width, height, -1);
+            slot.FarmFrom = slot.FarmTo;
+            slot.FarmStartTick = sim.Tick - FieldWalkTicks;
+        }
+        else if (job.WorkLeft > slot.FarmLeft)
+        {
+            slot.FarmCycle++;
+            slot.FarmFrom = slot.FarmTo;
+            slot.FarmTo = FieldCell(slot.Entity, slot.FarmCycle, width, height, slot.FarmTo);
+            slot.FarmStartTick = sim.Tick;
+        }
+
+        slot.FarmLeft = job.WorkLeft;
+        long elapsed = Math.Max(0, sim.Tick - slot.FarmStartTick);
+        Vector2 a = CellCentre(field, width, slot.FarmFrom);
+        Vector2 b = CellCentre(field, width, slot.FarmTo);
+        Vector2 now = a.Lerp(b, Math.Min(1f, (float)elapsed / FieldWalkTicks));
+        Vector2 next = a.Lerp(b, Math.Min(1f, (float)(elapsed + 1) / FieldWalkTicks));
+        from = TileToGround(now);
+        to = TileToGround(next);
+        fromLift = EntityMotion.Lift(world, art, (int)MathF.Floor(now.X), (int)MathF.Floor(now.Y));
+        toLift = EntityMotion.Lift(world, art, (int)MathF.Floor(next.X), (int)MathF.Floor(next.Y));
+        moving = elapsed < FieldWalkTicks && slot.FarmFrom != slot.FarmTo;
+        slot.FarmMoving = moving;
+        if (moving)
+        {
+            slot.Facing = CellAnimation.FacingOf((long)Math.Round((b.X - a.X) * 100), (long)Math.Round((b.Y - a.Y) * 100), slot.Facing);
+        }
+
+        return true;
+    }
+
+    private static int FieldCell(EntityId entity, int cycle, int width, int height, int avoid)
+    {
+        int count = Math.Max(1, width * height);
+        uint hash = (uint)((entity.Index * 73856093) ^ (cycle * 19349663) ^ 0x2545F491);
+        hash ^= hash >> 15;
+        hash *= 2246822519u;
+        hash ^= hash >> 13;
+        int cell = (int)(hash % (uint)count);
+        return cell == avoid && count > 1 ? (cell + 1) % count : cell;
+    }
+
+    private static Vector2 CellCentre(Building field, int width, int cell) => new(field.X + (cell % width) + 0.5f, field.Y + (cell / width) + 0.5f);
+
+    private static Vector2 TileToGround(Vector2 tile) =>
+        EntityMotion.GroundPoint(new Core.Entities.Position((int)(tile.X * Core.Entities.Position.UnitsPerTile), (int)(tile.Y * Core.Entities.Position.UnitsPerTile)));
 
     private void Discard(Slot slot)
     {
@@ -452,7 +565,8 @@ public partial class ResidentLayer : Node2D
     }
 
     // The walk and work cells of one art set (indexed by Facing).
-    private sealed record AnimSet(string ArtId, AtlasCell[] Walk, AtlasCell[] Work);
+    // Jobs is indexed by JobKind value; an entry is null when the set has no cell for that job (the generic Work cells are used).
+    private sealed record AnimSet(string ArtId, AtlasCell[] Walk, AtlasCell[] Work, AtlasCell[]?[] Jobs);
 
     private sealed class Slot
     {
@@ -473,7 +587,15 @@ public partial class ResidentLayer : Node2D
         public long Stamp;
         public bool Fresh;
         public bool Walking;
+        public bool Hidden;
         public WalkPace Pace;
+        public EntityId FarmBuilding;
+        public int FarmCycle;
+        public int FarmFrom;
+        public int FarmTo;
+        public int FarmLeft;
+        public long FarmStartTick;
+        public bool FarmMoving;
     }
 
     /// <summary>Ellipse on the ground under the selected resident, drawn before (under) its sprite.</summary>

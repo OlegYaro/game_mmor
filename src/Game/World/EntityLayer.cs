@@ -16,7 +16,7 @@ namespace Game.World;
 /// tile.
 /// </summary>
 /// <remarks>
-/// Animation (ADR 0010): walking shows <c>hero_walk_{dir}</c> looping, gathering next to the node <c>hero_chop_{dir}</c> facing
+/// Animation (ADR 0010): walking shows <c>hero_walk_{dir}</c> looping, gathering next to the node <c>hero_{chop|quarry|mine|forage}_{dir}</c> by the kind of the node, facing
 /// the node, anything else frame 0 of the walk set. The direction comes from the move between the last two sampled Core
 /// positions (the mover's current step when that is zero). The walk cycle runs at the walking pace: one pass every two steps
 /// (<see cref="CellAnimation.WalkSpeedScale"/>), and turning keeps the cycle going. The frame changes through the region of the
@@ -32,6 +32,18 @@ public partial class EntityLayer : Node2D
 
     private readonly AtlasCell[] _walk = new AtlasCell[CellAnimation.FacingCount];
     private readonly AtlasCell[] _chop = new AtlasCell[CellAnimation.FacingCount];
+    private readonly AtlasCell[] _quarry = new AtlasCell[CellAnimation.FacingCount];
+    private readonly AtlasCell[] _mine = new AtlasCell[CellAnimation.FacingCount];
+    private readonly AtlasCell[] _forage = new AtlasCell[CellAnimation.FacingCount];
+
+    /// <summary>Art id prefix of the quarrying cells (a stone node: hammer).</summary>
+    public const string QuarryPrefix = "hero_quarry";
+
+    /// <summary>Art id prefix of the mining cells (an ore or coal node: pickaxe).</summary>
+    public const string MinePrefix = "hero_mine";
+
+    /// <summary>Art id prefix of the foraging cells (a berry bush: bending to pick).</summary>
+    public const string ForagePrefix = "hero_forage";
 
     private Simulation? _sim;
     private WorldArt? _art;
@@ -103,6 +115,15 @@ public partial class EntityLayer : Node2D
         if (CellAnimation.LoadAtlas(art.Table, _walk[0].Atlas) is not { } atlas)
         {
             return;
+        }
+
+        // Gathering cells by resource; a set the art lacks falls back to the chopping cells.
+        foreach ((string prefix, AtlasCell[] cells) in new[] { (QuarryPrefix, _quarry), (MinePrefix, _mine), (ForagePrefix, _forage) })
+        {
+            if (!CellAnimation.TryGetFacingCells(art.Table, prefix, cells))
+            {
+                Array.Copy(_chop, cells, cells.Length);
+            }
         }
 
         _facing = Facing.SE;
@@ -261,7 +282,14 @@ public partial class EntityLayer : Node2D
         else if (state.Activity == HeroActivity.Gathering && state.TargetX >= 0)
         {
             _facing = CellAnimation.FacingOf(state.TargetX - position.TileX, state.TargetY - position.TileY, _facing);
-            _player.Play(_chop[(int)_facing], animate: true);
+            AtlasCell[] gather = world.Tiles.GetEffectiveResource(state.TargetX, state.TargetY) switch
+            {
+                ResourceKind.Stone => _quarry,
+                ResourceKind.Ore or ResourceKind.Coal or ResourceKind.OreVein or ResourceKind.CoalVein => _mine,
+                ResourceKind.BerryBush => _forage,
+                _ => _chop,
+            };
+            _player.Play(gather[(int)_facing], animate: true);
         }
         else
         {

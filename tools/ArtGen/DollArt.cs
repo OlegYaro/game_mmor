@@ -93,8 +93,149 @@ public static class DollArt
         ("miner", new(Rgba.Hex(0x4B4F63), Rgba.Hex(0x2C2F3B), null, MinerHelmet, ToolKind.Pick, ToolKind.Pick, Belt: Rgba.Hex(0xE8892B))),
         ("guard", new(Rgba.Hex(0x7E2A2F), Rgba.Hex(0x30343F), null, GuardHelmet, ToolKind.Spear, ToolKind.Spear, Belt: Rgba.Hex(0xE8C95A))),
         ("specialist", new(Rgba.Hex(0x7B4FB0), Rgba.Hex(0x7B4FB0), null, WizardHat, ToolKind.Book, ToolKind.Book, Robe: true)),
+        ("craftsman", new(Rgba.Hex(0x3E7C8C), Rgba.Hex(0x4A3F34), Rgba.Hex(0x5B3A1E), Headband, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x5A3A22))),
+        ("builder", new(Rgba.Hex(0xD9A441), Rgba.Hex(0x5E4B33), Rgba.Hex(0x4A3320), BuilderCap, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x8A6A3C), Belt: Rgba.Hex(0x3A2A18))),
+        ("hunter", new(Rgba.Hex(0x4E6B3A), Rgba.Hex(0x5A4630), Rgba.Hex(0x3B2A1A), HunterCap, ToolKind.Spear, ToolKind.Spear, Pack: Rgba.Hex(0x7A5230))),
         ("unemployed", new(Rgba.Hex(0x9C9684), Rgba.Hex(0x6E6A5C), Rgba.Hex(0x8A8A8A), null, ToolKind.Bundle, ToolKind.Bundle)),
     ];
+
+    /// <summary>Frames of a per-job work cycle (<see cref="Jobs"/>).</summary>
+    public const int JobFrames = 4;
+
+    /// <summary>
+    /// Job (and hero gathering) animations by name: the job names of <c>JobKinds.Names</c> that have a pose. Each is a
+    /// <see cref="JobFrames"/>-frame loop; the hero uses <c>chop</c>, <c>quarry</c>, <c>mine</c> and <c>forage</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Jobs = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
+
+    /// <summary>Job animations a profession gets besides the generic <c>work</c> cell (an unemployed resident can take any job).</summary>
+    public static IReadOnlyList<string> JobsOf(string profession) => profession switch
+    {
+        "lumberjack" => ["chop", "plant"],
+        "stonemason" => ["quarry"],
+        "farmer" => ["farm", "forage"],
+        "miner" => ["mine"],
+        "craftsman" => ["craft"],
+        "unemployed" => Jobs,
+        _ => [],
+    };
+
+    // One pose of a job cycle: right hand and tool tip in upper-body coordinates, and how the whole upper body is moved.
+    private readonly record struct JobPose(int Hx, int Hy, int Tx, int Ty, int ShiftX, int ShiftY);
+
+    private static readonly JobPose[] ChopPoses =
+    [
+        new(23, 8, 27, 2, 0, -1),
+        new(24, 12, 29, 10, 1, 0),
+        new(25, 16, 29, 21, 1, 1),
+        new(23, 13, 26, 9, 0, 0),
+    ];
+
+    private static readonly JobPose[] OverheadPoses =
+    [
+        new(23, 6, 24, 1, 0, 0),
+        new(24, 10, 25, 5, 0, 0),
+        new(24, 16, 26, 22, 1, 1),
+        new(23, 13, 24, 8, 0, 0),
+    ];
+
+    private static readonly JobPose[] HoePoses =
+    [
+        new(23, 10, 27, 4, 0, 0),
+        new(24, 13, 28, 12, 1, 0),
+        new(24, 16, 27, 23, 2, 2),
+        new(23, 15, 26, 19, 1, 1),
+    ];
+
+    private static readonly JobPose[] CraftPoses =
+    [
+        new(23, 9, 24, 4, 0, -1),
+        new(24, 12, 25, 9, 0, 0),
+        new(24, 15, 25, 19, 0, 1),
+        new(23, 11, 24, 6, 0, 0),
+    ];
+
+    // Bending down to pick or dig: no tool, the hand reaches the ground (upper body shifted down and forward).
+    private static readonly JobPose[] GatherPoses =
+    [
+        new(24, 18, 0, 0, 2, 3),
+        new(25, 20, 0, 0, 2, 4),
+        new(24, 15, 0, 0, 1, 3),
+        new(22, 13, 0, 0, 0, 1),
+    ];
+
+    private static readonly JobPose[] PlantPoses =
+    [
+        new(23, 17, 0, 0, 1, 5),
+        new(24, 19, 0, 0, 2, 5),
+        new(24, 19, 0, 0, 2, 5),
+        new(23, 18, 0, 0, 1, 5),
+    ];
+
+    /// <summary>Draws one frame of the cycle of <paramref name="job"/> (one of <see cref="Jobs"/>), 32x32, feet on (16, 24).</summary>
+    public static Canvas DrawJob(DollStyle style, string dir, string job, int frame)
+    {
+        bool back = dir[0] == 'n';
+        bool mirror = dir[1] == 'w';
+        (JobPose[] poses, ToolKind tool) = job switch
+        {
+            "chop" => (ChopPoses, ToolKind.Axe),
+            "quarry" => (OverheadPoses, ToolKind.Hammer),
+            "mine" => (OverheadPoses, ToolKind.Pick),
+            "farm" => (HoePoses, ToolKind.Hoe),
+            "craft" => (CraftPoses, ToolKind.Hammer),
+            "forage" => (GatherPoses, ToolKind.None),
+            "plant" => (PlantPoses, ToolKind.None),
+            _ => throw new ArgumentException("Unknown job animation " + job, nameof(job)),
+        };
+        JobPose pose = poses[frame];
+        Canvas c = new(32, 32);
+        if (job == "craft" && back)
+        {
+            Anvil(c);
+        }
+
+        Legs(c, style, 0, 0);
+        if (job == "craft" && !back)
+        {
+            Anvil(c);
+        }
+
+        Canvas upper = new(32, 32);
+        Upper(upper, style, back, 0, Stance.Strike, tool, new Hand(pose.Hx, pose.Hy, pose.Tx, pose.Ty));
+        if (job == "forage" && frame >= 2)
+        {
+            upper.FillRect(pose.Hx, pose.Hy - 2, 2, 2, Rgba.Hex(0xC8324B));
+            upper.Set(pose.Hx + 2, pose.Hy - 1, Rgba.Hex(0x7A2E8E));
+        }
+
+        if (job == "plant" && frame >= 2)
+        {
+            Rgba green = Rgba.Hex(0x4E9A3C);
+            upper.FillRect(pose.Hx + 3, pose.Hy - 4, 1, 5, green.Scale(70));
+            upper.FillRect(pose.Hx + 2, pose.Hy - 5, 3, 2, green);
+        }
+
+        c.Blit(upper, 0, 0, 32, 32, pose.ShiftX, pose.ShiftY);
+        if (job == "craft" && frame == 2)
+        {
+            Rgba spark = Rgba.Hex(0xFFD54A);
+            c.Set(25, 19, spark);
+            c.Set(28, 18, spark);
+            c.Set(27, 21, Rgba.Hex(0xFFF2B0));
+        }
+
+        return mirror ? c.FlippedX() : c;
+    }
+
+    // A small anvil block in front of the craftsman, at the hammer's reach.
+    private static void Anvil(Canvas c)
+    {
+        Rgba iron = Rgba.Hex(0x50545C);
+        c.FillAndOutline([new Pt(21, 21), new Pt(29, 21), new Pt(28, 23), new Pt(22, 23)], iron.Shift(20), Black);
+        c.FillRect(23, 23, 4, 3, iron);
+        c.FillRect(22, 25, 6, 1, iron.Scale(70));
+    }
 
     /// <summary>Draws one frame (32x32, feet on (16, 24)) of a walk (<paramref name="work"/> false) or work/chop cycle.</summary>
     public static Canvas Draw(DollStyle style, string dir, bool work, int frame)
@@ -152,7 +293,9 @@ public static class DollArt
     }
 
     // Torso, arms, head, headgear and tool, drawn on their own canvas so the whole upper body can bob.
-    private static void Upper(Canvas c, DollStyle s, bool back, int swing, Stance stance, ToolKind tool)
+    private readonly record struct Hand(int X, int Y, int TipX, int TipY);
+
+    private static void Upper(Canvas c, DollStyle s, bool back, int swing, Stance stance, ToolKind tool, Hand? pose = null)
     {
         if (s.Pack is Rgba pack && !back)
         {
@@ -210,7 +353,7 @@ public static class DollArt
         s.Hat?.Invoke(c, back);
 
         // Right arm and tool.
-        (int hx, int hy) = stance switch
+        (int hx, int hy) = pose is { } given ? (given.X, given.Y) : stance switch
         {
             Stance.Raise => (23, 8),
             Stance.Strike => (24, 16),
@@ -229,19 +372,19 @@ public static class DollArt
             }
         }
 
-        DrawTool(c, tool, stance, back, hx, hy);
+        DrawTool(c, tool, stance, back, hx, hy, pose);
         c.FillRect(hx - 1, hy - 1, 3, 3, Skin);
     }
 
     // The tool in the right hand (hx, hy); the tip position depends on the stance and on the view direction.
-    private static void DrawTool(Canvas c, ToolKind tool, Stance stance, bool back, int hx, int hy)
+    private static void DrawTool(Canvas c, ToolKind tool, Stance stance, bool back, int hx, int hy, Hand? pose = null)
     {
         if (tool == ToolKind.None)
         {
             return;
         }
 
-        (int tx, int ty) = stance switch
+        (int tx, int ty) = pose is { } given ? (given.TipX, given.TipY) : stance switch
         {
             Stance.Raise => (hx + 3, hy - 7),
             Stance.Strike => back ? (hx + 3, hy - 3) : (hx + 3, hy + 7),
@@ -327,6 +470,20 @@ public static class DollArt
         {
             c.FillRect(14, 8, 4, 3, Rgba.Hex(0x6B3A1E));
         }
+    }
+
+    private static void BuilderCap(Canvas c, bool back)
+    {
+        Rgba cap = Rgba.Hex(0x8A5A2B);
+        c.FillAndOutline([new Pt(12, 6), new Pt(12, 3), new Pt(14, 1), new Pt(18, 1), new Pt(20, 3), new Pt(20, 6)], cap, cap.Scale(50));
+        c.FillRect(11, 5, 10, 2, cap.Scale(85));
+    }
+
+    private static void HunterCap(Canvas c, bool back)
+    {
+        Rgba hood = Rgba.Hex(0x3C5430);
+        c.FillAndOutline([new Pt(12, 7), new Pt(12, 3), new Pt(15, 1), new Pt(19, 2), new Pt(20, 4), new Pt(20, 7)], hood, hood.Scale(50));
+        c.FillRect(18, 0, 1, 3, Rgba.Hex(0xE8E2CF));
     }
 
     private static void StrawHat(Canvas c, bool back)
