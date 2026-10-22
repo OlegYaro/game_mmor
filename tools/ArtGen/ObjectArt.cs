@@ -21,7 +21,7 @@ public static class ObjectArt
     public sealed record Spec(string Id, int Width, int Frames, int FrameMs, Func<int, Canvas> Frame);
 
     private static readonly string[] StillIds =
-        ["tree", "rock", "ore", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "coal", "ore_vein", "coal_vein", "hero",
+        ["tree", "rock", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "hero",
          "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
          "sapling", "stump", "rock_v1", "rock_v2"];
 
@@ -163,19 +163,15 @@ public static class ObjectArt
         switch (id)
         {
             case "tree": c.Blit(DecorArt.Sway(DecorArt.Green, 0), 0, 0, CellSize, CellSize, 0, 0); break;
-            case "rock": Rock(c, 0, false); break;
-            case "rock_v1": Rock(c, 1, false); break;
-            case "rock_v2": Rock(c, 2, false); break;
-            case "ore": Rock(c, 0, true); break;
+            case "rock": Rock(c, 0); break;
+            case "rock_v1": Rock(c, 1); break;
+            case "rock_v2": Rock(c, 2); break;
             case "berry_bush": Bush(c); break;
             case "poi_chest": Labelled(c, Chest, "CHEST"); break;
             case "poi_ruins": Labelled(c, Ruins, "RUINS"); break;
             case "poi_lair": Labelled(c, Lair, "LAIR"); break;
             case "settlement_site": Labelled(c, Site, "SITE"); break;
             case "start_marker": Marker(c); break;
-            case "coal": Coal(c); break;
-            case "ore_vein": Vein(c, Rgba.Hex(0x5A5E6B), Rgba.Hex(0xE8892B), Rgba.Hex(0x4DA6FF)); break;
-            case "coal_vein": Vein(c, Rgba.Hex(0x1C1C22), Rgba.Hex(0xF2C230), Rgba.Hex(0xE8E8F0)); break;
             case "hero": Hero(c); break;
             case "resident_lumberjack": Lumberjack(c); break;
             case "resident_stonemason": Stonemason(c); break;
@@ -390,10 +386,10 @@ public static class ObjectArt
         c.FillRect(15, 16, 2, 2, top.Scale(60));
     }
 
-    // Rock variants: 0 the classic boulder (neutral grey; ore draws on it), 1 flatter and wider (warm grey), 2 taller with a second
+    // Rock variants: 0 the classic boulder (neutral grey), 1 flatter and wider (warm grey), 2 taller with a second
     // lump in front (cool grey). Each lump: base fill, lit top facet, dark lower-right facet, a crack, then a dark outline;
     // a soft ground shadow underneath.
-    private static void Rock(Canvas c, int variant, bool ore)
+    private static void Rock(Canvas c, int variant)
     {
         c.FillEllipse(6, 23, 21, 5, new Rgba(20, 22, 26, 80));
         switch (variant)
@@ -425,17 +421,6 @@ public static class ObjectArt
                     (11, 20, 13, 22));
                 break;
         }
-
-        if (ore)
-        {
-            Rgba orange = Rgba.Hex(0xE8892B);
-            Rgba blue = Rgba.Hex(0x4DA6FF);
-            int[,] flecks = { { 11, 20 }, { 17, 16 }, { 14, 23 }, { 20, 21 } };
-            for (int i = 0; i < flecks.GetLength(0); i++)
-            {
-                c.FillRect(flecks[i, 0], flecks[i, 1], 2, 2, i % 2 == 0 ? orange : blue);
-            }
-        }
     }
 
     private static void RockLump(Canvas c, Rgba grey, Pt[] body, Pt[] top, Pt[] shade, (int X0, int Y0, int X1, int Y1) crack)
@@ -450,31 +435,6 @@ public static class ObjectArt
         lump.Set(hi.X + 2, hi.Y + 1, grey.Shift(40));
         lump.OutlineShape(grey.Scale(42));
         c.Blit(lump, 0, 0, CellSize, CellSize, 0, 0);
-    }
-
-    private static void Coal(Canvas c)
-    {
-        Rgba coal = Rgba.Hex(0x2B2B31);
-        Pt[] body = [new Pt(7, 23), new Pt(9, 16), new Pt(15, 13), new Pt(21, 15), new Pt(25, 22), new Pt(20, 26), new Pt(12, 26)];
-        c.FillAndOutline(body, coal, Black);
-        c.FillPolygon([new Pt(10, 16), new Pt(15, 14), new Pt(21, 16), new Pt(16, 19)], coal.Shift(30));
-        c.FillPolygon([new Pt(16, 19), new Pt(21, 16), new Pt(24, 22), new Pt(20, 25), new Pt(16, 25)], coal.Scale(70));
-        Rgba glint = Rgba.Hex(0x9AA0B4);
-        c.FillRect(12, 20, 2, 2, glint);
-        c.FillRect(19, 18, 2, 2, glint);
-    }
-
-    // Veins fill nearly the whole cell and carry big bright crystals, so they read from far away on the map.
-    private static void Vein(Canvas c, Rgba rock, Rgba glowA, Rgba glowB)
-    {
-        Pt[] body = [new Pt(2, 24), new Pt(4, 14), new Pt(10, 8), new Pt(17, 6), new Pt(25, 9), new Pt(30, 16), new Pt(29, 25), new Pt(21, 29), new Pt(9, 29)];
-        c.FillAndOutline(body, rock, Black);
-        c.FillPolygon([new Pt(6, 15), new Pt(11, 9), new Pt(17, 7), new Pt(24, 10), new Pt(18, 15)], rock.Shift(26));
-        c.FillPolygon([new Pt(18, 15), new Pt(24, 10), new Pt(29, 16), new Pt(28, 24), new Pt(21, 28), new Pt(18, 26)], rock.Scale(75));
-        c.FillAndOutline([new Pt(7, 24), new Pt(9, 15), new Pt(12, 15), new Pt(13, 24)], glowA, glowA.Scale(45));
-        c.FillAndOutline([new Pt(15, 27), new Pt(16, 11), new Pt(20, 11), new Pt(21, 27)], glowB, glowB.Scale(45));
-        c.FillAndOutline([new Pt(23, 25), new Pt(24, 17), new Pt(27, 17), new Pt(27, 25)], glowA, glowA.Scale(45));
-        c.FillRect(17, 12, 1, 6, White);
     }
 
     private static void Bush(Canvas c)

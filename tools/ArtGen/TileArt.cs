@@ -165,7 +165,6 @@ public static class TileArt
         CrackB,
         Lichen,
         Scree,
-        Vein,
         Slabs,
         Weathered,
         RipplesSparse,
@@ -188,7 +187,7 @@ public static class TileArt
          (Feature.BareDirt, P), (P, P), (Feature.Pebbles, P), (Feature.TallGrass, P), (P, P), (Feature.LightPatch, Feature.YellowFlowers)],
         [(P, P), (Feature.LitterLight, P), (Feature.LitterDense, P), (Feature.Roots, P), (P, P), (Feature.Moss, P),
          (Feature.Twig, P), (P, P), (Feature.Fern, P), (Feature.Needles, P), (P, P), (Feature.Roots, Feature.Moss)],
-        [(P, P), (Feature.Lichen, P), (Feature.Scree, P), (Feature.CrackA, P), (P, P), (Feature.Vein, P),
+        [(P, P), (Feature.Lichen, P), (Feature.Scree, P), (Feature.CrackA, P), (P, P), (P, P),
          (Feature.CrackB, P), (P, P), (Feature.Slabs, P), (Feature.Weathered, P), (P, P), (Feature.CrackA, Feature.Lichen)],
         [(P, P), (Feature.Stones, P), (Feature.RipplesSparse, P), (Feature.Clay, P), (P, P), (Feature.DryGrass, P),
          (Feature.RipplesDense, P), (P, P), (Feature.Salt, P), (Feature.Gravel, P), (P, P), (Feature.RipplesCross, Feature.Stones)],
@@ -459,18 +458,6 @@ public static class TileArt
                     uint h = Hash(salt, (uint)x, (uint)y);
                     l.Under.Set(x, y, (h % 5) switch { 0 => Rel(26), 1 => Rel(-22), 2 => Rel(12), _ => Rel(-4) });
                 });
-                break;
-            case Feature.Vein:
-                for (int x = cx - 11; x <= cx + 11; x++)
-                {
-                    int y = cy + ((x - cx) / 4) + (int)(Hash(salt, (uint)(x / 3), 3) % 2);
-                    SetIn(l.Under, x, y, Rel(26, 26, 22));
-                    if ((x + cx) % 3 != 0)
-                    {
-                        SetIn(l.Under, x, y + 1, Rel(-12));
-                    }
-                }
-
                 break;
             case Feature.Slabs:
                 Pt[] slab = [new Pt(cx - 9, cy), new Pt(cx - 1, cy - 4), new Pt(cx + 8, cy - 1), new Pt(cx + 1, cy + 4)];

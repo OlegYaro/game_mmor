@@ -194,7 +194,7 @@ public static class WorldRenderSmoke
         }
 
         GD.Print($"Smoke world render: map {MapSize}, {view.Chunks.Active.Count} chunks, start chunk {ground} ground + {objects} -> {revealedObjects} object cells, {chunk.Decor.GetUsedCells().Count} decor cells");
-        return CheckHero(view, sim, start) ?? BuildingRenderSmoke.Check(view, sim);
+        return CheckVeins(view, world) ?? CheckHero(view, sim, start) ?? BuildingRenderSmoke.Check(view, sim);
     }
 
     // Every ground cell of the built chunks shows the cell of its tile's hashed variant, and the variants spread over (nearly) all
@@ -387,6 +387,50 @@ public static class WorldRenderSmoke
         }
 
         return trees > 20 && species.Count < 2 ? $"trees: {trees} trees around the start all use one tile" : null;
+    }
+
+    // Ore and coal veins are streaks in the roads layer of their chunk (no object, no decor); ADR 0010.
+    private static string? CheckVeins(WorldView view, GameWorld world)
+    {
+        WorldArt art = view.Chunks.Art!;
+        int checkedVeins = 0;
+        foreach (Vein vein in world.Map.Veins.GroupBy(v => v.Kind).Select(g => g.First()))
+        {
+            var tile = new Vector2I(vein.X, vein.Y);
+            view.Camera.CenterOnTile(vein.X, vein.Y);
+            view.BuildNow();
+            if (!view.Chunks.Active.TryGetValue(ChunkCoord.OfTile(vein.X, vein.Y), out WorldChunk? chunk))
+            {
+                return $"veins: chunk of the {vein.Kind} vein at {vein.X},{vein.Y} is not active";
+            }
+
+            Vector2I? want = art.VeinTile(world.Tiles.GetEffectiveResource(vein.X, vein.Y), WorldArt.OverlayVariantOf(vein.X, vein.Y));
+            if (want is null || world.Tiles.GetRoadClass(vein.X, vein.Y) != RoadClass.None)
+            {
+                continue;
+            }
+
+            if (chunk.Roads.GetCellSourceId(tile) != WorldArt.GroundSource || chunk.Roads.GetCellAtlasCoords(tile) != want
+                || chunk.Objects.GetCellSourceId(tile) != -1 || chunk.Decor.GetCellSourceId(tile) != -1)
+            {
+                return $"veins: the {vein.Kind} vein tile {vein.X},{vein.Y} is not a streak overlay without an object or decor";
+            }
+
+            if (chunk.Roads.GetUsedCells().Count < view.Chunks.ExpectedVeinCount(chunk.Coord))
+            {
+                return $"veins: chunk {chunk.Coord} shows fewer streak cells than veins";
+            }
+
+            checkedVeins++;
+            GD.Print($"Smoke world render: {vein.Kind} vein at {vein.X},{vein.Y} is a streak overlay");
+        }
+
+        if (world.Map.Veins.Count > 0 && checkedVeins == 0)
+        {
+            return "veins: no vein tile could be checked";
+        }
+
+        return null;
     }
 
     // Picking, the hero sprite, a move order and a gather order through the Core commands (FR-HERO-01, FR-HERO-02).
@@ -780,7 +824,7 @@ public static class WorldRenderSmoke
         var cell = new Vector2I(tx, ty);
         Vector2I? want = art.OverlayTile(road, WorldArt.OverlayVariantOf(tx, ty));
         int expected = view.Chunks.ExpectedRoadCount(chunk.Coord);
-        int roadCells = chunk.Roads.GetUsedCells().Count;
+        int roadCells = chunk.Roads.GetUsedCells().Count - view.Chunks.ExpectedVeinCount(chunk.Coord);
         if (want is null || chunk.Roads.GetCellSourceId(cell) != WorldArt.GroundSource || chunk.Roads.GetCellAtlasCoords(cell) != want
             || chunk.Roads.GetCellAlternativeTile(cell) != art.VisualHeight(world.Map.Terrain.GetBiome(tx, ty), world.Map.Terrain.GetFeatures(tx, ty), world.Map.Terrain.GetHeight(tx, ty)) || roadCells != expected || expected == 0)
         {

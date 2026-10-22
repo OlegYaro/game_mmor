@@ -3,18 +3,20 @@ namespace ArtGen;
 /// <summary>
 /// Road overlays: 32x16 diamonds drawn on top of the ground tile of a map cell (atlas <c>tiles</c>, kind <c>overlay</c>).
 /// <para>
-/// Ids are <c>trail_v0..3</c> and <c>road_v0..3</c>; the variant is a shape variation (pick it by a coordinate hash).
+/// Ids are <c>trail_v0..3</c>, <c>road_v0..3</c>, <c>ore_vein_v0..3</c> and <c>coal_vein_v0..3</c>; the variant is a shape variation (pick it by a coordinate hash).
 /// Every cell is 32x16 with origin (16, 8), the centre of the top face, and <c>height</c> 0. The renderer puts the origin on
 /// the ground centre of the cell and lifts it exactly like the ground tile: 8 px up per height step (the same alternative
 /// tile / texture-origin shift the ground uses). The art covers only the inside of the diamond and keeps a transparent rim,
 /// so the ground edge and the neighbouring tiles stay visible. A road tile is nearly opaque over its whole top face, so
 /// adjacent road tiles read as one continuous surface; a trail is a half-transparent worn patch that lets the ground show through.
+/// Ore and coal veins are bold ragged streaks (copper-orange for ore, black for coal) that leave most of the ground texture
+/// visible, so they look like seams inside the mountain earth rather than separate objects.
 /// </para>
 /// </summary>
 public static class OverlayArt
 {
     /// <summary>Overlay kinds in atlas order.</summary>
-    public static readonly IReadOnlyList<string> Kinds = ["trail", "road"];
+    public static readonly IReadOnlyList<string> Kinds = ["trail", "road", "ore_vein", "coal_vein"];
 
     /// <summary>Shape variants per kind.</summary>
     public const int Variants = 4;
@@ -34,6 +36,11 @@ public static class OverlayArt
     /// <summary>Draws one overlay cell.</summary>
     public static Canvas Draw(string kind, int variant)
     {
+        if (kind is "ore_vein" or "coal_vein")
+        {
+            return Vein(kind == "ore_vein", variant);
+        }
+
         int kindIndex = kind switch { "trail" => 0, "road" => 1, _ => throw new ArgumentException("Unknown overlay " + kind, nameof(kind)) };
         Canvas c = new(Width, Height);
         for (int y = 0; y < Height; y++)
@@ -52,6 +59,112 @@ public static class OverlayArt
         }
 
         return c;
+    }
+
+    // Seams: a few jagged streaks across the top face with a bright edge pixel, plus scattered flecks near them.
+    private static Canvas Vein(bool ore, int variant)
+    {
+        Canvas c = new(Width, Height);
+        Rgba body = ore ? Rgba.Hex(0xE06A1A) : Rgba.Hex(0x08080B);
+        Rgba edge = ore ? Rgba.Hex(0xFFB45A) : Rgba.Hex(0x5E5E70);
+        uint seed = (uint)((ore ? 31 : 47) + (variant * 7));
+        int streaks = 3 + (variant % 2);
+        for (int s = 0; s < streaks; s++)
+        {
+            (int x, int y) = PointInside(seed, (uint)(s * 4));
+            // Seams follow one of the four isometric diagonals (2:1 slope) with a jittered step, so they read as cracks in the ground.
+            uint dir = TileArt.Hash(seed, (uint)s, 90);
+            int sx = (dir & 1) == 0 ? 1 : -1;
+            int sy = (dir & 2) == 0 ? 1 : -1;
+            int length = 6 + (int)((dir >> 2) % 4);
+            for (int seg = 0; seg < length; seg++)
+            {
+                uint h = TileArt.Hash(seed, (uint)s, (uint)(100 + seg));
+                int nx = x + (sx * (2 + (int)(h % 2)));
+                int ny = y + (((h >> 3) % 4) == 0 ? 0 : sy) + (((h >> 5) % 5) == 0 ? -sy : 0);
+                if (!Inside(nx, ny))
+                {
+                    break;
+                }
+
+                Line(c, x, y, nx, ny, body, edge);
+                x = nx;
+                y = ny;
+                if ((h >> 8) % 6 == 0)
+                {
+                    // A short side branch.
+                    int bx = x + (sx * 2);
+                    int by = y - sy;
+                    if (Inside(bx, by))
+                    {
+                        Line(c, x, y, bx, by, body, edge);
+                    }
+                }
+            }
+        }
+
+        // Flecks: single pixels, deterministic per variant.
+        for (int i = 0; i < 7; i++)
+        {
+            (int fx, int fy) = PointInside(seed + 5, (uint)(i * 3));
+            c.Set(fx, fy, i % 3 == 0 ? edge : body);
+            if (i % 2 == 0 && Inside(fx + 1, fy))
+            {
+                c.Set(fx + 1, fy, body);
+            }
+        }
+
+        return c;
+    }
+
+    // Inside the diamond with a margin from the rim (metric 32 on the rim).
+    private static bool Inside(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height && Metric(x, y) <= 26;
+
+    private static int Metric(int x, int y) => Math.Abs((2 * x) + 1 - Width) + (2 * Math.Abs((2 * y) + 1 - Height));
+
+    private static (int X, int Y) PointInside(uint seed, uint salt)
+    {
+        for (uint attempt = 0; attempt < 64; attempt++)
+        {
+            uint h = TileArt.Hash(seed, salt, attempt);
+            int x = 4 + (int)(h % 24);
+            int y = 2 + (int)((h >> 8) % 12);
+            if (Inside(x, y))
+            {
+                return (x, y);
+            }
+        }
+
+        return (Width / 2, Height / 2);
+    }
+
+    private static void Line(Canvas c, int x0, int y0, int x1, int y1, Rgba body, Rgba edge)
+    {
+        int steps = Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0));
+        for (int i = 0; i <= steps; i++)
+        {
+            int x = x0 + ((x1 - x0) * i / Math.Max(steps, 1));
+            int y = y0 + ((y1 - y0) * i / Math.Max(steps, 1));
+            if (Inside(x, y))
+            {
+                c.Set(x, y, body);
+            }
+
+            if (Inside(x + 1, y))
+            {
+                c.Set(x + 1, y, body);
+            }
+
+            if (Inside(x, y + 1))
+            {
+                c.Set(x, y + 1, body);
+            }
+
+            if (Inside(x, y - 1) && c.Get(x, y - 1).A == 0)
+            {
+                c.Set(x, y - 1, edge);
+            }
+        }
     }
 
     // Worn earth: a dense core and ragged half-transparent patches around it; the variant shifts the ragged edge.

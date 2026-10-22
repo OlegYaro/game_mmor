@@ -12,7 +12,7 @@ public sealed class AtlasTests
 {
     private static readonly string[] _biomes = ["meadow", "forest", "mountain", "wasteland"];
     private static readonly string[] _objectIds =
-        ["tree", "rock", "ore", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "coal", "ore_vein", "coal_vein", "hero",
+        ["tree", "rock", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "hero",
          "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
          "sapling", "stump", "rock_v1", "rock_v2",
          "tree_sway", "tree_shake", "tree_fall", "tree_sway_p1", "tree_sway_b", "tree_sway_b_p1", "tree_shake_b", "tree_fall_b",
@@ -26,8 +26,8 @@ public sealed class AtlasTests
     private static readonly string[] _shakeIds = ["tree_shake", "tree_shake_b", "tree_fir_shake"];
     private static readonly string[] _fallIds = ["tree_fall", "tree_fall_b", "tree_fir_fall"];
 
-    // Still objects 25, hero 8, residents 64, trees 12, campfire flame 1, decor 21, chimney smoke 1, butterflies 2.
-    private const int ObjectCellCount = 125;
+    // Still objects 21, hero 8, residents 64, trees 12, campfire flame 1, decor 21, chimney smoke 1, butterflies 2.
+    private const int ObjectCellCount = 121;
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "specialist", "unemployed"];
@@ -147,14 +147,35 @@ public sealed class AtlasTests
             }
         }
 
-        foreach (string kind in new[] { "trail", "road" })
+        foreach (string kind in new[] { "trail", "road", "ore_vein", "coal_vein" })
         {
             for (int v = 0; v < 4; v++)
             {
                 AtlasCell overlay = art.Cells.Single(c => c.Id == $"{kind}_v{v}");
                 Assert.Equal(("tiles", "overlay", 32, 16, 16, 8, 0), (overlay.Atlas, overlay.Kind, overlay.W, overlay.H, overlay.OriginX, overlay.OriginY, overlay.Height));
                 Assert.Equal(0, art.Tiles.Get(overlay.X, overlay.Y).A);
-                Assert.NotEqual(0, art.Tiles.Get(overlay.X + 16, overlay.Y + 8).A);
+                if (kind.EndsWith("_vein", StringComparison.Ordinal))
+                {
+                    // Seams are streaks, not a filled face: some pixels are painted, all of them inside the diamond rim, most stay clear.
+                    int painted = 0;
+                    for (int y = 0; y < 16; y++)
+                    {
+                        for (int x = 0; x < 32; x++)
+                        {
+                            if (art.Tiles.Get(overlay.X + x, overlay.Y + y).A != 0)
+                            {
+                                painted++;
+                                Assert.True(Math.Abs((2 * x) + 1 - 32) + (2 * Math.Abs((2 * y) + 1 - 16)) < 32, $"{kind}_v{v} paints the rim at {x},{y}");
+                            }
+                        }
+                    }
+
+                    Assert.InRange(painted, 8, 200);
+                }
+                else
+                {
+                    Assert.NotEqual(0, art.Tiles.Get(overlay.X + 16, overlay.Y + 8).A);
+                }
             }
         }
 

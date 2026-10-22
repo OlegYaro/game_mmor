@@ -519,6 +519,7 @@ public sealed class ChunkManager
                     || (terrain.GetFeatures(x, y) & (TileFeatures.Water | TileFeatures.River)) != 0
                     || (anyOccupied && tiles.IsOccupied(x, y))
                     || (anyRoad && tiles.GetRoadClass(x, y) != RoadClass.None)
+                    || WorldNames.IsVein(tiles.GetEffectiveResource(x, y))
                     || DecorRules.DecorAt(terrain.GetBiome(x, y), x, y) is not { } decor)
                 {
                     continue;
@@ -605,16 +606,13 @@ public sealed class ChunkManager
         }
     }
 
+    // Trail, road and ore/coal vein overlays (a road wins a tile shared with a vein). Veins follow the effective resource
+    // layer, so a mined-out tile loses its streaks (ADR 0010).
     private void BuildRoads(WorldChunk chunk)
     {
         TileMapLayer layer = chunk.Roads;
         layer.Clear();
         TileChanges tiles = _world!.Tiles;
-        if (tiles.TrailTiles == 0 && tiles.RoadTiles == 0)
-        {
-            return;
-        }
-
         WorldArt art = _art!;
         TerrainMap terrain = _world.Map.Terrain;
         int x0 = chunk.Coord.X * ChunkCoord.Size;
@@ -625,8 +623,15 @@ public sealed class ChunkManager
             {
                 int x = x0 + lx;
                 int y = y0 + ly;
-                if (_fogChunk[(ly * ChunkCoord.Size) + lx] == (byte)FogState.Unknown
-                    || art.OverlayTile(tiles.GetRoadClass(x, y), WorldArt.OverlayVariantOf(x, y)) is not { } cell)
+                if (_fogChunk[(ly * ChunkCoord.Size) + lx] == (byte)FogState.Unknown)
+                {
+                    continue;
+                }
+
+                int variant = WorldArt.OverlayVariantOf(x, y);
+                Vector2I? overlay = tiles.RoadTiles == 0 && tiles.TrailTiles == 0 ? null : art.OverlayTile(tiles.GetRoadClass(x, y), variant);
+                overlay ??= art.VeinTile(tiles.GetEffectiveResource(x, y), variant);
+                if (overlay is not { } cell)
                 {
                     continue;
                 }
@@ -635,6 +640,34 @@ public sealed class ChunkManager
                 layer.SetCell(new Vector2I(x, y), WorldArt.GroundSource, cell, height);
             }
         }
+    }
+
+    /// <summary>Number of vein streak cells a chunk must show on tiles without a road (smoke test).</summary>
+    public int ExpectedVeinCount(ChunkCoord coord)
+    {
+        if (_world is null)
+        {
+            return 0;
+        }
+
+        CollectObjects(coord);
+        int count = 0;
+        for (int ly = 0; ly < ChunkCoord.Size; ly++)
+        {
+            for (int lx = 0; lx < ChunkCoord.Size; lx++)
+            {
+                int x = (coord.X * ChunkCoord.Size) + lx;
+                int y = (coord.Y * ChunkCoord.Size) + ly;
+                if (_fogChunk[(ly * ChunkCoord.Size) + lx] != (byte)FogState.Unknown
+                    && _world.Tiles.GetRoadClass(x, y) == RoadClass.None
+                    && WorldNames.IsVein(_world.Tiles.GetEffectiveResource(x, y)))
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
     }
 
     /// <summary>Number of road overlay cells a chunk must show for the current fog and roads (smoke test).</summary>

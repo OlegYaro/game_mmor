@@ -91,7 +91,10 @@ public sealed class WorldNamesTests
         Assert.Equal(
             ["tree", "rock", "ore", "berry_bush", "coal", "ore_vein", "coal_vein", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker"],
             ids);
-        Assert.All(ids, id => Assert.Contains(id, objects));
+
+        // Ore, coal and their veins have no object art: veins are streaks over the ground (ADR 0010, overlay cells).
+        string[] noObject = ["ore", "coal", "ore_vein", "coal_vein"];
+        Assert.All(ids.Where(id => !noObject.Contains(id)), id => Assert.Contains(id, objects));
     }
 
     [Fact]

@@ -342,6 +342,12 @@ public partial class RenderBench : Node2D
         (int hx, int hy) = FindHills(world);
         await Shot(dir, "hills_z3", hx, hy, 3);
         await Shot(dir, "hills_z2", hx, hy, 2);
+        foreach (Vein vein in world.Map.Veins.GroupBy(v => v.Kind).Select(g => g.First()))
+        {
+            await Shot(dir, $"veins_{vein.Kind}_z3", vein.X, vein.Y, 3);
+            await Shot(dir, $"veins_{vein.Kind}_z2", vein.X, vein.Y, 2);
+        }
+
         (int wx, int wy) = FindRiver(world);
         await Shot(dir, "river_z2", wx, wy, 2);
         await Shot(dir, "river_z3", wx, wy, 3);

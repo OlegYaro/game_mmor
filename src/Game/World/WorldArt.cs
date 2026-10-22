@@ -29,95 +29,83 @@ public enum WorldObject : byte
     /// <summary>Stone resource node.</summary>
     Rock = 6,
 
-    /// <summary>Ore resource node.</summary>
-    Ore = 7,
-
     /// <summary>Berry bush resource node.</summary>
-    BerryBush = 8,
-
-    /// <summary>Coal resource node.</summary>
-    Coal = 9,
-
-    /// <summary>Ore vein tile.</summary>
-    OreVein = 10,
-
-    /// <summary>Coal vein tile.</summary>
-    CoalVein = 11,
+    BerryBush = 7,
 
     /// <summary>Planted sapling (flora, shown where no special object or node is).</summary>
-    Sapling = 12,
+    Sapling = 8,
 
     /// <summary>Stump of a felled tree (flora).</summary>
-    Stump = 13,
+    Stump = 9,
 
     /// <summary>Grass tuft decor, variant 0 (decor values are drawn on the decor layer only, see <see cref="DecorRules"/>).</summary>
-    DecorTuft0 = 14,
+    DecorTuft0 = 10,
 
     /// <summary>Grass tuft decor, variant 1.</summary>
-    DecorTuft1 = 15,
+    DecorTuft1 = 11,
 
     /// <summary>Grass tuft decor, variant 2.</summary>
-    DecorTuft2 = 16,
+    DecorTuft2 = 12,
 
     /// <summary>Flower decor, variant 0.</summary>
-    DecorFlower0 = 17,
+    DecorFlower0 = 13,
 
     /// <summary>Flower decor, variant 1.</summary>
-    DecorFlower1 = 18,
+    DecorFlower1 = 14,
 
     /// <summary>Flower decor, variant 2.</summary>
-    DecorFlower2 = 19,
+    DecorFlower2 = 15,
 
     /// <summary>Flower decor, variant 3.</summary>
-    DecorFlower3 = 20,
+    DecorFlower3 = 16,
 
     /// <summary>Flower decor, variant 4.</summary>
-    DecorFlower4 = 21,
+    DecorFlower4 = 17,
 
     /// <summary>Pebbles decor, variant 0.</summary>
-    DecorPebbles0 = 22,
+    DecorPebbles0 = 18,
 
     /// <summary>Pebbles decor, variant 1.</summary>
-    DecorPebbles1 = 23,
+    DecorPebbles1 = 19,
 
     /// <summary>Mushroom decor.</summary>
-    DecorMushroom = 24,
+    DecorMushroom = 20,
 
     /// <summary>Fallen log decor.</summary>
-    DecorLog = 25,
+    DecorLog = 21,
 
     /// <summary>Small bush decor (no resource).</summary>
-    DecorBush = 26,
+    DecorBush = 22,
 
     /// <summary>Bare dirt patch decor, variant 0.</summary>
-    DecorDirt0 = 27,
+    DecorDirt0 = 23,
 
     /// <summary>Bare dirt patch decor, variant 1.</summary>
-    DecorDirt1 = 28,
+    DecorDirt1 = 24,
 
     /// <summary>Fern decor (forest).</summary>
-    DecorFern = 29,
+    DecorFern = 25,
 
     /// <summary>Dry grass decor (wasteland), variant 0.</summary>
-    DecorDryGrass0 = 30,
+    DecorDryGrass0 = 26,
 
     /// <summary>Dry grass decor, variant 1.</summary>
-    DecorDryGrass1 = 31,
+    DecorDryGrass1 = 27,
 
     /// <summary>Drifting sand decor (wasteland), phase copy 0 of the loop.</summary>
-    DecorSandDrift0 = 32,
+    DecorSandDrift0 = 28,
 
     /// <summary>Drifting sand decor, phase copy 1.</summary>
-    DecorSandDrift1 = 33,
+    DecorSandDrift1 = 29,
 
     /// <summary>Drifting sand decor, phase copy 2.</summary>
-    DecorSandDrift2 = 34,
+    DecorSandDrift2 = 30,
 
     /// <summary>Butterfly decor (meadow), variant 0: a fluttering loop over the grass.</summary>
-    DecorButterfly0 = 35,
+    DecorButterfly0 = 31,
 
     /// <summary>Butterfly decor, variant 1.</summary>
-    DecorButterfly1 = 36,
+    DecorButterfly1 = 32,
 }
 
 /// <summary>
@@ -155,7 +143,7 @@ public sealed class WorldArt
     private static readonly string[] _landNames = ["meadow", "forest", "mountain", "wasteland"];
     private static readonly string[] _objectIds =
         [
-            WorldNames.StartMarkerArtId, "poi_chest", "poi_ruins", "poi_lair", WorldNames.SettlementSiteArtId, TreeArtId, "rock", "ore", "berry_bush", "coal", "ore_vein", "coal_vein", "sapling", "stump",
+            WorldNames.StartMarkerArtId, "poi_chest", "poi_ruins", "poi_lair", WorldNames.SettlementSiteArtId, TreeArtId, "rock", "berry_bush", "sapling", "stump",
             "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_flower_v3", "decor_flower_v4",
             "decor_pebbles_v0", "decor_pebbles_v1", "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1", "decor_fern",
             "decor_drygrass_v0", "decor_drygrass_v1", "decor_sand_drift_p0", "decor_sand_drift_p1", "decor_sand_drift_p2",
@@ -183,6 +171,9 @@ public sealed class WorldArt
 
     // Road overlay tiles (ground source, one alternative per height step) per class (trail, road) × variant.
     private readonly Vector2I[] _overlays = new Vector2I[2 * OverlayVariants];
+
+    // Vein overlay tiles (ground source, one alternative per height step) per kind (ore, coal) × variant.
+    private readonly Vector2I[] _veinOverlays = new Vector2I[2 * OverlayVariants];
 
     /// <summary>Shape variants per edge overlay (kind × mask).</summary>
     public const int EdgeVariants = 2;
@@ -305,6 +296,21 @@ public sealed class WorldArt
             }
         }
 
+        for (int c = 0; c < 2; c++)
+        {
+            for (int v = 0; v < OverlayVariants; v++)
+            {
+                string id = $"{(c == 0 ? "ore" : "coal")}_vein_v{v}";
+                if (!table.TryGet(id, out AtlasCell cell) || cell.Kind != "overlay")
+                {
+                    error = $"Art table has no overlay cell '{id}'.";
+                    return false;
+                }
+
+                built._veinOverlays[(c * OverlayVariants) + v] = AddTile(ground, cell, groundUnit, heights: Heights);
+            }
+        }
+
         // Edge overlays: a stronger neighbouring kind spills over the shared edge of a tile (ADR 0010).
         for (int k = 0; k < EdgeKinds; k++)
         {
@@ -369,6 +375,17 @@ public sealed class WorldArt
     {
         RoadClass.Trail => _overlays[variant],
         RoadClass.Road => _overlays[OverlayVariants + variant],
+        _ => null,
+    };
+
+    /// <summary>
+    /// Vein streak overlay of a resource kind (source <see cref="GroundSource"/>; the alternative is the height step), or
+    /// null when the kind is no vein.
+    /// </summary>
+    public Vector2I? VeinTile(ResourceKind kind, int variant) => kind switch
+    {
+        ResourceKind.OreVein => _veinOverlays[variant],
+        ResourceKind.CoalVein => _veinOverlays[OverlayVariants + variant],
         _ => null,
     };
 
@@ -457,16 +474,15 @@ public sealed class WorldArt
         }
     }
 
-    /// <summary>Object drawn for a resource node, or null for none.</summary>
+    /// <summary>
+    /// Object drawn for a resource node, or null for none. Ore and coal veins (and the legacy Ore/Coal nodes) have no object:
+    /// veins are streaks painted over the ground (<see cref="VeinTile"/>), ADR 0010.
+    /// </summary>
     public static WorldObject? ObjectOf(ResourceKind kind) => kind switch
     {
         ResourceKind.Tree => WorldObject.Tree,
         ResourceKind.Stone => WorldObject.Rock,
-        ResourceKind.Ore => WorldObject.Ore,
         ResourceKind.BerryBush => WorldObject.BerryBush,
-        ResourceKind.Coal => WorldObject.Coal,
-        ResourceKind.OreVein => WorldObject.OreVein,
-        ResourceKind.CoalVein => WorldObject.CoalVein,
         _ => null,
     };
 

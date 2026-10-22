@@ -429,7 +429,6 @@ public static class Preview
             (2, 14) => "poi_lair",
             (9, 20) => "settlement_site",
             (8, 5) => "rock",
-            (13, 11) => "ore",
             (14, 7) => "berry_bush",
             (18, 8) => "tree",
             _ => null,
