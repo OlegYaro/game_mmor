@@ -258,6 +258,7 @@ ui.residents.state.leaving,Уходит,Leaving
 ui.residents.state.load_filtered,Некуда деть {0}: склады не принимают,Nowhere to put {0}: no storage takes it
 ui.residents.state.load_full,Некуда деть {0}: склады полны,Nowhere to put {0}: the storages are full
 ui.residents.state.load_no_storage,Некуда деть {0}: нет склада,Nowhere to put {0}: there is no storage
+ui.residents.state.load_unreachable,Некуда деть {0}: не дойти до склада,Nowhere to put {0}: no storage can be reached
 ui.residents.work.deliver,Несёт груз,Delivering
 ui.residents.work.chop,Рубит деревья,Chopping trees
 ui.residents.work.plant,Сажает деревья,Planting trees

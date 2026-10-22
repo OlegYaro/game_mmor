@@ -165,6 +165,7 @@ internal static partial class BuiltInCommands
         StorageRefusal.Filtered => ", nowhere to put the load: no storage filter allows it",
         StorageRefusal.Full => ", nowhere to put the load: the storages are full",
         StorageRefusal.NoStorage => ", nowhere to put the load: there is no storage",
+        StorageRefusal.Unreachable => ", nowhere to put the load: it cannot reach a storage that takes it",
         _ => string.Empty,
     };
 

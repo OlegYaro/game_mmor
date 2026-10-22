@@ -87,16 +87,30 @@ public static class JobBoard
     }
 
     /// <summary>
-    /// Why <paramref name="resident"/> stands idle with a load (<see cref="Storages.RefusalOf"/> of the carried item):
-    /// <see cref="StorageRefusal.None"/> while it has a job, carries nothing, is not a resident, or a storage would take
-    /// the load (it then only waits for its next look or for a path). The residents window and the <c>jobs</c> console
+    /// Why <paramref name="resident"/> stands idle with a load: <see cref="Storages.RefusalOf"/> of the carried item, or
+    /// <see cref="StorageRefusal.Unreachable"/> when a storage would take it but the resident has banned every such
+    /// storage after a failed walk (<see cref="Storages.FindNearest"/> finds none for it).
+    /// <see cref="StorageRefusal.None"/> while it has a job, carries nothing, is not a resident, or a storage it may walk
+    /// to would take the load (it then only waits for its next look). The residents window and the <c>jobs</c> console
     /// command show it instead of "waiting for work".
     /// </summary>
     public static StorageRefusal LoadRefusal(Simulation sim, Entities.EntityId resident)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return sim.World is { } world && world.Jobs.TryGet(resident, out ResidentJob job) && job.Kind == JobKind.None && job.IsCarrying
-            ? Storages.RefusalOf(sim, job.CarryItem)
+        if (sim.World is not { } world || !world.Jobs.TryGet(resident, out ResidentJob job) || job.Kind != JobKind.None || !job.IsCarrying)
+        {
+            return StorageRefusal.None;
+        }
+
+        StorageRefusal refusal = Storages.RefusalOf(sim, job.CarryItem);
+        if (refusal != StorageRefusal.None)
+        {
+            return refusal;
+        }
+
+        Entities.Position at = sim.Positions.Get(resident);
+        return Storages.FindNearest(sim, at.TileX, at.TileY, job.CarryItem, resident, out _) == Entities.EntityId.None
+            ? StorageRefusal.Unreachable
             : StorageRefusal.None;
     }
 

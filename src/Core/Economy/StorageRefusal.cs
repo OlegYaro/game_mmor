@@ -19,4 +19,11 @@ public enum StorageRefusal : byte
 
     /// <summary>The settlement has no available storage (none built yet, or all are under construction or gone).</summary>
     NoStorage = 3,
+
+    /// <summary>
+    /// A storage would take the item, but this resident cannot walk up to any such storage now: a walk to each of them
+    /// failed and the resident has banned it for <see cref="Content.EconomyBalanceDef.JobRetryCooldownTicks"/>. Only
+    /// <see cref="Jobs.JobBoard.LoadRefusal"/> gives it (it is about one resident); <see cref="Storages.RefusalOf"/> never does.
+    /// </summary>
+    Unreachable = 4,
 }

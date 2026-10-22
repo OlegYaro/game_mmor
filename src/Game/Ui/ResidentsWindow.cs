@@ -407,6 +407,7 @@ public partial class ResidentsWindow : ToggleWindow
             {
                 StorageRefusal.Filtered => "ui.residents.state.load_filtered",
                 StorageRefusal.Full => "ui.residents.state.load_full",
+                StorageRefusal.Unreachable => "ui.residents.state.load_unreachable",
                 _ => "ui.residents.state.load_no_storage",
             };
             return BuildingText.Format(window, key, window.Tr(content.Get<ItemDef>(job.CarryItem).EffectiveNameKey));
