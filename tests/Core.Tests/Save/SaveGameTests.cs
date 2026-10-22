@@ -468,6 +468,7 @@ public sealed class SaveGameTests
         tree.Remove("tiles");
         tree.Remove("settlement");
         tree.Remove("jobs");
+        SaveTestData.UndoV9(tree);
         foreach (string store in new[] { "revealer", "hero", "inventory", "mover", "building", "resident", "job", "workOutput", "storageFilter", "workshop", "workCrew" })
         {
             tree["components"]!.AsObject().Remove(store);

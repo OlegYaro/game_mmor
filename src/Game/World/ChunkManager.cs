@@ -714,7 +714,9 @@ public sealed class ChunkManager
                 if (_fogChunk[local] != (byte)FogState.Unknown && !_taken[local])
                 {
                     _taken[local] = true;
-                    _objects.Add((x, y, obj));
+
+                    // An opened chest or ruins (K1): opening it moved the chunk's tile version on, so the chunk is rebuilt.
+                    _objects.Add((x, y, world.Pois.IsOpenedAt(x, y) ? WorldArt.OpenedObjectOf(obj) : obj));
                 }
             }
         }

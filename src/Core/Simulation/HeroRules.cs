@@ -19,7 +19,7 @@ namespace Core.Sim;
 /// <para>Orders are checked when they execute, in a fixed order, and a rejected order only sets
 /// <see cref="Hero.LastOrder"/> (and logs): outside the map, unknown in the fog, impassable, unreachable, no node.</para>
 /// </remarks>
-internal static class HeroRules
+internal static partial class HeroRules
 {
     /// <summary>Log category of hero events.</summary>
     public const string LogCategory = "hero";
@@ -96,7 +96,7 @@ internal static class HeroRules
         {
             CheckAlive(sim, entry.Entity, "Hero");
             Hero hero = entry.Value;
-            bool targetOk = hero.Activity == HeroActivity.Gathering
+            bool targetOk = hero.Activity is HeroActivity.Gathering or HeroActivity.Opening
                 ? world.Map.Terrain.Contains(hero.TargetX, hero.TargetY)
                 : hero.TargetX == -1 && hero.TargetY == -1;
             if (!Enum.IsDefined(hero.Activity) || !Enum.IsDefined(hero.LastStop) || !Enum.IsDefined(hero.LastOrder)
@@ -298,7 +298,10 @@ internal static class HeroRules
     public static int WalkRate(HeroBalanceDef balance, Hero hero, Mover mover) =>
         mover.Sprint && hero.Stamina > 0 ? balance.SprintPermille : Mover.ProgressPerTick;
 
-    /// <summary>Gathering system body: heroes next to their node work on it and fill the backpack.</summary>
+    /// <summary>
+    /// Gathering system body: heroes next to their node work on it and fill the backpack; heroes that walked up to a chest
+    /// or ruins open it (<see cref="UpdateOpening"/>).
+    /// </summary>
     public static void UpdateGathering(Simulation sim)
     {
         GameWorld? world = sim.World;
@@ -315,6 +318,10 @@ internal static class HeroRules
             if (heroes[i].Activity == HeroActivity.Gathering)
             {
                 Gather(sim, world, balance, owners[i], ref heroes[i]);
+            }
+            else if (heroes[i].Activity == HeroActivity.Opening)
+            {
+                UpdateOpening(sim, world, owners[i], ref heroes[i]);
             }
         }
     }

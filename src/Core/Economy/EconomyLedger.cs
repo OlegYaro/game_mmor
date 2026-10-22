@@ -34,6 +34,9 @@ public enum LedgerFlow : byte
 
     /// <summary>In: the output of a finished workshop cycle put into the worker's load (M3b).</summary>
     Produced = 9,
+
+    /// <summary>In: loot of an opened chest or ruins that went into the hero's backpack or the storages (K1).</summary>
+    Found = 10,
 }
 
 /// <summary>
@@ -47,7 +50,7 @@ public enum LedgerFlow : byte
 /// </summary>
 public sealed class EconomyLedger
 {
-    private const int FlowCount = 10;
+    private const int FlowCount = 11;
 
     private readonly long[] _amounts;
     private readonly int _items;
@@ -63,10 +66,10 @@ public sealed class EconomyLedger
     /// <summary>How many <paramref name="item"/> moved by <paramref name="flow"/> so far.</summary>
     public long Get(LedgerFlow flow, DefId item) => (uint)item.Value < (uint)_items ? _amounts[((int)flow * _items) + item.Value] : 0;
 
-    /// <summary>Everything that brought <paramref name="item"/> in: gathered, harvested, taxed, given, refunded, produced.</summary>
+    /// <summary>Everything that brought <paramref name="item"/> in: gathered, harvested, taxed, given, refunded, produced, found.</summary>
     public long Inflow(DefId item) =>
         Get(LedgerFlow.Gathered, item) + Get(LedgerFlow.Harvested, item) + Get(LedgerFlow.Taxed, item) + Get(LedgerFlow.Given, item)
-        + Get(LedgerFlow.Refunded, item) + Get(LedgerFlow.Produced, item);
+        + Get(LedgerFlow.Refunded, item) + Get(LedgerFlow.Produced, item) + Get(LedgerFlow.Found, item);
 
     /// <summary>Everything that took <paramref name="item"/> out: eaten, spent, lost, consumed.</summary>
     public long Outflow(DefId item) =>

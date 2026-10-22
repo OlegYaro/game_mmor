@@ -80,7 +80,7 @@ public sealed class SaveWorldTests
         JsonObject body = Body(bytes);
 
         Assert.Equal(
-            ["tick", "rng", "entities", "components", "commands", "game", "fog", "tiles", "settlement", "jobs"],
+            ["tick", "rng", "entities", "components", "commands", "game", "fog", "tiles", "settlement", "jobs", "pois"],
             body.Select(p => p.Key));
         Assert.Equal(["position", "revealer", "hero", "inventory", "mover", "building", "resident", "job", "storageFilter", "workshop", "workCrew"],
             body["components"]!.AsObject().Select(p => p.Key));

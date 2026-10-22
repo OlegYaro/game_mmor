@@ -39,6 +39,7 @@ public sealed class ContentCatalog
         Economy = defs.OfType<EconomyBalanceDef>().Single();
         Roads = defs.OfType<RoadsBalanceDef>().Single();
         Regrowth = defs.OfType<RegrowthBalanceDef>().Single();
+        Loot = defs.OfType<LootBalanceDef>().Single();
         Names = defs.OfType<NameListDef>().ToArray();
         Items = defs.OfType<ItemDef>().ToArray();
         Eras = defs.OfType<EraDef>().OrderBy(e => e.Order).ToArray();
@@ -78,6 +79,9 @@ public sealed class ContentCatalog
 
     /// <summary>Tree regrowth and planting numbers (data/balance/regrowth.json).</summary>
     public RegrowthBalanceDef Regrowth { get; }
+
+    /// <summary>Loot of chests and ruins and the range the hero opens them from (data/balance/loot.json).</summary>
+    public LootBalanceDef Loot { get; }
 
     /// <summary>Resident name lists, ordered by id (data/names/*.json).</summary>
     public IReadOnlyList<NameListDef> Names { get; }
@@ -187,6 +191,7 @@ public sealed class ContentCatalog
         RequireExactlyOne<EconomyBalanceDef>(loaded, errors, "data/balance/economy.json");
         RequireExactlyOne<RoadsBalanceDef>(loaded, errors, "data/balance/roads.json");
         RequireExactlyOne<RegrowthBalanceDef>(loaded, errors, "data/balance/regrowth.json");
+        RequireExactlyOne<LootBalanceDef>(loaded, errors, "data/balance/loot.json");
         if (!loaded.Any(l => l.Def is NameListDef))
         {
             errors.Add(new ContentError(ContentErrorKind.Missing, string.Empty, string.Empty, "No NameListDef found (data/names/*.json)."));
@@ -268,6 +273,7 @@ public sealed class ContentCatalog
                 EconomyBalanceFile f => f.Items,
                 RoadsBalanceFile f => f.Items,
                 RegrowthBalanceFile f => f.Items,
+                LootBalanceFile f => f.Items,
                 NameListFile f => f.Items,
                 RecipeFile f => f.Items,
                 _ => throw new JsonException("Unexpected file content."),
@@ -379,6 +385,11 @@ public sealed class ContentCatalog
             {
                 AddConsistency(file, index, regrowth.CheckConsistency(), errors);
             }
+            else if (def is LootBalanceDef loot)
+            {
+                AddConsistency(file, index, loot.CheckConsistency(), errors);
+                CheckLoot(file, index, loot, byId, errors);
+            }
             else if (def is NameListDef names)
             {
                 AddConsistency(file, index, names.CheckConsistency(), errors);
@@ -480,6 +491,17 @@ public sealed class ContentCatalog
         foreach ((string path, string message) in problems)
         {
             errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].{path}", message));
+        }
+    }
+
+    private static void CheckLoot(string file, int index, LootBalanceDef loot, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        for (int i = 0; i < loot.Tables.Count; i++)
+        {
+            for (int k = 0; k < loot.Tables[i].Items.Count; k++)
+            {
+                CheckTarget<ItemDef>(file, $"$.items[{index}].tables[{i}].items[{k}].item", loot.Id, loot.Tables[i].Items[k].Item, "item", byId, errors);
+            }
         }
     }
 

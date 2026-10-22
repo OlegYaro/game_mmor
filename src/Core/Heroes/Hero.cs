@@ -15,6 +15,12 @@ public enum HeroActivity : byte
 
     /// <summary>Gathering the node at (<see cref="Hero.TargetX"/>, <see cref="Hero.TargetY"/>): walking up to it first, then working.</summary>
     Gathering = 2,
+
+    /// <summary>
+    /// Opening the chest or ruins at (<see cref="Hero.TargetX"/>, <see cref="Hero.TargetY"/>) (K1): walking up to it,
+    /// then opening it once it is within <see cref="LootBalanceDef.OpenRange"/>.
+    /// </summary>
+    Opening = 3,
 }
 
 /// <summary>Why the hero's last activity ended (shown by the game). Append only.</summary>
@@ -40,11 +46,14 @@ public enum HeroStopReason : byte
 
     /// <summary>Gathering stopped: the target tile has no node the hero can gather.</summary>
     NoResource = 6,
+
+    /// <summary>The hero opened the chest or ruins it was sent to (K1).</summary>
+    Opened = 7,
 }
 
 /// <summary>
 /// Outcome of the hero's most recent order (<see cref="Sim.MoveHeroCommand"/>, <see cref="Sim.GatherCommand"/>,
-/// <see cref="Sim.StopHeroCommand"/>). Rejected orders change nothing else. Append only.
+/// <see cref="Sim.StopHeroCommand"/>, <see cref="Sim.OpenPointOfInterestCommand"/>). Rejected orders change nothing else. Append only.
 /// </summary>
 public enum HeroOrderResult : byte
 {
@@ -68,6 +77,12 @@ public enum HeroOrderResult : byte
 
     /// <summary>Rejected: the target tile has no node the hero can gather.</summary>
     NoResource = 6,
+
+    /// <summary>Rejected: the target tile has no chest or ruins (<see cref="Sim.OpenPointOfInterestCommand"/>).</summary>
+    NoPointOfInterest = 7,
+
+    /// <summary>Rejected: the chest or ruins has been opened before.</summary>
+    AlreadyOpened = 8,
 }
 
 /// <summary>
@@ -81,8 +96,8 @@ public enum HeroOrderResult : byte
 /// <param name="Health">Current health, 0 to <see cref="HeroBalanceDef.Health"/>.</param>
 /// <param name="Stamina">Current stamina, 0 to <see cref="HeroBalanceDef.Stamina"/>; sprinting spends it.</param>
 /// <param name="Activity">What the hero is doing.</param>
-/// <param name="TargetX">Column of the node being gathered; -1 when not gathering.</param>
-/// <param name="TargetY">Row of the node being gathered; -1 when not gathering.</param>
+/// <param name="TargetX">Column of the node being gathered or of the point being opened; -1 otherwise.</param>
+/// <param name="TargetY">Row of the node being gathered or of the point being opened; -1 otherwise.</param>
 /// <param name="ActionTicks">Ticks spent on the current gathering action (0 to <see cref="GatherDef.TicksPerAction"/> − 1).</param>
 /// <param name="LastStop">Why the last activity ended.</param>
 /// <param name="LastOrder">Outcome of the most recent order.</param>

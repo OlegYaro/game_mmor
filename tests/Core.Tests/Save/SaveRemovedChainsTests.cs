@@ -164,6 +164,7 @@ public sealed class SaveRemovedChainsTests
         JsonObject header = JsonNode.Parse(Encoding.UTF8.GetString(indented, 0, newline))!.AsObject();
         header["formatVersion"] = 7;
         JsonObject body = Body(indented);
+        SaveTestData.UndoV9(body);
         edit(body);
         return [.. Encoding.UTF8.GetBytes(header.ToJsonString() + "\n"), .. Encoding.UTF8.GetBytes(body.ToJsonString())];
     }

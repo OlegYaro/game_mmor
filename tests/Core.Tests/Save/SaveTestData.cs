@@ -9,6 +9,21 @@ namespace Core.Tests.Save;
 /// <summary>Simulations with every kind of saved state: holes in the registry, generations above 1, advanced RNG, pending commands.</summary>
 internal static class SaveTestData
 {
+    /// <summary>
+    /// Takes out of today's save body what the v8 -> v9 migration adds: the empty <c>pois</c> member and the
+    /// <c>loot</c> RNG stream (its state must still be the fresh one, which the migration derives again from the seed).
+    /// </summary>
+    public static void UndoV9(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        Assert.Empty(body["pois"]!["opened"]!.AsArray());
+        body.Remove("pois");
+        System.Text.Json.Nodes.JsonArray rng = body["rng"]!.AsArray();
+        System.Text.Json.Nodes.JsonNode loot = rng.Single(s => (string?)s!["stream"] == "loot")!;
+        Assert.Same(loot, rng[^1]);
+        rng.Remove(loot);
+    }
+
     /// <summary>Seed of <see cref="BuildV1Sample"/>; part of the frozen save_v1.sav expectations.</summary>
     public const ulong V1SampleSeed = 0x5A5E_0001;
 
@@ -306,6 +321,28 @@ internal static class SaveTestData
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
             j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
         sim.Enqueue(new AssignWorkerCommand(field, 1));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV9Sample"/>; part of the frozen save_v9.sav expectations (the loot test map's seed).</summary>
+    public const ulong V9SampleSeed = 0x10C2;
+
+    /// <summary>
+    /// Script of the frozen <c>Golden/save_v9.sav</c> (first format with opened chests and ruins, K1): a normal 192² game;
+    /// the hero opens the chest at (79, 83) near the start (walking up to it), then the whole map is revealed and the hero
+    /// is sent to open the ruins at (151, 119); after 40 ticks of that walk the save is taken with a pending order to open
+    /// the chest again (it will be rejected: open already).
+    /// </summary>
+    public static Simulation BuildV9Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V9SampleSeed, 192, Difficulty.Normal));
+        sim.Enqueue(new OpenPointOfInterestCommand(79, 83));
+        sim.Step();
+        Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Pois.OpenedCount == 1, limit: 2000);
+        sim.Enqueue(new RevealAllCommand());
+        sim.Enqueue(new OpenPointOfInterestCommand(151, 119));
+        sim.Step(40);
+        sim.Enqueue(new OpenPointOfInterestCommand(79, 83));
         return sim;
     }
 

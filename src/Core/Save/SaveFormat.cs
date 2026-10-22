@@ -29,8 +29,11 @@ public static class SaveFormat
     /// v6 files get no crews and keep their orders. v8 (MVP without the leather and cloth chains, 22.10.2026): no
     /// <c>workBonus</c> store; v7 files lose their tanneries, weavers and pastures (entities, tiles, crews, jobs at them)
     /// and every hide, wool, leather and cloth (stocks, loads, buffers, reservations) in <see cref="SaveMigrationV7ToV8"/>.
+    /// v9 (chests and ruins, K1, 23.10.2026): adds <c>pois</c> (the opened points of interest) and the <c>loot</c> RNG
+    /// stream; v8 files get no opened points and a fresh <c>loot</c> stream derived from the header's seed
+    /// (<see cref="SaveMigrationV8ToV9"/>), as a new game would have.
     /// </remarks>
-    public const int CurrentVersion = 8;
+    public const int CurrentVersion = 9;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

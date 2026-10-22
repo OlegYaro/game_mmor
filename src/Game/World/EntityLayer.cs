@@ -323,7 +323,7 @@ public partial class EntityLayer : Node2D
 
         int tx = -1;
         int ty = -1;
-        if (state.Activity == HeroActivity.Gathering)
+        if (state.Activity is HeroActivity.Gathering or HeroActivity.Opening)
         {
             tx = state.TargetX;
             ty = state.TargetY;
@@ -340,7 +340,7 @@ public partial class EntityLayer : Node2D
             return;
         }
 
-        _marker.Mark(tx, ty, HeightAt(world, tx, ty), state.Activity == HeroActivity.Gathering);
+        _marker.Mark(tx, ty, HeightAt(world, tx, ty), state.Activity is HeroActivity.Gathering or HeroActivity.Opening);
     }
 
     /// <summary>Diamond outline on the destination tile.</summary>

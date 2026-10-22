@@ -7,6 +7,7 @@ using Core.Entities;
 using Core.Fog;
 using Core.Heroes;
 using Core.Jobs;
+using Core.Loot;
 using Core.Pathfinding;
 using Core.Residents;
 using Core.Tiles;
@@ -37,6 +38,7 @@ namespace Core.Sim;
 /// <param name="LastLeaveDay">Day the last hungry resident left during this shortage; -1 when none did (<see cref="GameWorld.LastLeaveDay"/>).</param>
 /// <param name="Workshops">Workshop components in ascending entity index order (empty in saves from before M3b).</param>
 /// <param name="Crews">Work crew components in ascending entity index order (empty in saves from before format v7).</param>
+/// <param name="OpenedPois">Tile indices (<c>y * size + x</c>) of the opened chests and ruins, ascending (empty in saves from before format v9).</param>
 public sealed record WorldState(
     int MapSize,
     int GeneratorVersion,
@@ -56,7 +58,8 @@ public sealed record WorldState(
     int DaysWithoutFood,
     long LastLeaveDay,
     IReadOnlyList<ComponentEntry<Workshop>> Workshops,
-    IReadOnlyList<ComponentEntry<WorkCrew>> Crews);
+    IReadOnlyList<ComponentEntry<WorkCrew>> Crews,
+    IReadOnlyList<int> OpenedPois);
 
 /// <summary>
 /// The world of a game simulation (<see cref="Simulation.CreateNewGame"/>): the generated map, the tile changes, the
@@ -122,6 +125,7 @@ public sealed class GameWorld
         LastLeaveDay = NoLeaveDay;
         Fog = new FogOfWar(map.Size);
         Tiles = new TileChanges(map, roads);
+        Pois = new PoiStates(map);
         Ledger = new EconomyLedger(contentCount);
     }
 
@@ -169,6 +173,13 @@ public sealed class GameWorld
     /// <see cref="AssignWorkerCommand"/>; only buildings with at least one have one. Read through <see cref="WorkCrews"/>.
     /// </summary>
     public ComponentStore<WorkCrew> Crews { get; }
+
+    /// <summary>
+    /// Which chests and ruins the hero has opened (K1, <see cref="OpenPointOfInterestCommand"/>; subsystem
+    /// <see cref="Simulation.PoisHashName"/>). Opening one also moves its chunk's <see cref="TileChanges.GetChunkVersion"/> on,
+    /// so the renderer redraws it as open.
+    /// </summary>
+    public PoiStates Pois { get; }
 
     /// <summary>Reservations and banned targets of the job board (subsystem <see cref="Simulation.JobsHashName"/>).</summary>
     public ReservationManager Reservations { get; } = new();

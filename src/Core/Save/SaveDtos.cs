@@ -1,6 +1,6 @@
 namespace Core.Save;
 
-// Save format v8 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
+// Save format v9 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
 // date by ISaveMigration on the JSON tree before they are bound to these types. Property order is the declaration
 // order (constructor parameter order) and is part of the format; every property is always written. There are no
 // dictionaries: collections are arrays in a canonical order, so output is byte-stable.
@@ -14,11 +14,11 @@ namespace Core.Save;
 public sealed record SaveHeader(int FormatVersion, string GameVersion, int WorldGenVersion, ulong Seed, string Codec);
 
 /// <summary>
-/// Save body, format v8 (v1 plus <c>game</c>, <c>fog</c> and the <c>revealer</c> store in v2; plus <c>tiles</c> and the
+/// Save body, format v9 (v1 plus <c>game</c>, <c>fog</c> and the <c>revealer</c> store in v2; plus <c>tiles</c> and the
 /// <c>hero</c>, <c>inventory</c>, <c>mover</c> and <c>building</c> stores in v3; plus <c>settlement</c>, <c>jobs</c> and
 /// the <c>resident</c>, <c>job</c>, <c>workOutput</c> and <c>storageFilter</c> stores in v4; without <c>workOutput</c> in
 /// v5; plus the <c>workshop</c> and <c>workBonus</c> stores in v6; plus the <c>workCrew</c> store in v7; without
-/// <c>workBonus</c> in v8).
+/// <c>workBonus</c> in v8; plus <c>pois</c> and the <c>loot</c> RNG stream in v9).
 /// </summary>
 /// <param name="Tick">Last executed tick.</param>
 /// <param name="Rng">One entry per RNG stream, in stream id order.</param>
@@ -30,6 +30,7 @@ public sealed record SaveHeader(int FormatVersion, string GameVersion, int World
 /// <param name="Tiles">Tile changes against the generated map.</param>
 /// <param name="Settlement">State of the player's settlement.</param>
 /// <param name="Jobs">Reservations and banned targets of the job board.</param>
+/// <param name="Pois">Opened chests and ruins (since v9).</param>
 public sealed record SaveBodyDto(
     long Tick,
     IReadOnlyList<RngStreamDto> Rng,
@@ -40,7 +41,12 @@ public sealed record SaveBodyDto(
     FogDto Fog,
     TilesDto Tiles,
     SettlementDto Settlement,
-    JobsDto Jobs);
+    JobsDto Jobs,
+    PoisDto Pois);
+
+/// <summary>The points of interest the hero has opened (K1, format v9). Empty without a world.</summary>
+/// <param name="Opened">Tile indices (<c>y * mapSize + x</c>) of the opened chests and ruins, ascending.</param>
+public sealed record PoisDto(IReadOnlyList<int> Opened);
 
 /// <summary>State of the player's settlement that is not in a component (FR-BUILD-13, FR-ECO-10).</summary>
 /// <param name="ReachedEra">

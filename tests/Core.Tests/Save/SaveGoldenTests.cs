@@ -29,6 +29,7 @@ public sealed class SaveGoldenTests
     private const string V6Sample = "save_v6.sav";
     private const string V7Sample = "save_v7.sav";
     private const string V8Sample = "save_v8.sav";
+    private const string V9Sample = "save_v9.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -603,6 +604,91 @@ public sealed class SaveGoldenTests
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Jobs.Get(second) is { Kind: JobKind.Farm } j && j.Building == field, limit: 20_000);
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(flour) >= 4, limit: 100_000);
         Assert.Equal(Workshop.Unlimited, world.Workshops.Get(mill).Remaining);
+    }
+
+    // v8 -> v9 (K1): a v8 game has opened nothing and gets the loot stream a new game of its seed starts with.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-WORLD-07")]
+    public void SaveV8SampleGetsNoOpenedPointsAndAFreshLootStream()
+    {
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V8Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Simulation sim = result.Simulation!;
+        Assert.Equal(0, sim.World!.Pois.OpenedCount);
+        Assert.Equal(new RngStreams(SaveTestData.V8SampleSeed)[RngStreamId.Loot].GetState(), sim.Rng[RngStreamId.Loot].GetState());
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV8SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV9 = SaveGame.Read(GoldenFiles.ReadBytes(V8Sample), SimTestData.Real, null,
+            [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(), new SaveMigrationV5ToV6(),
+                new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8()]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV9.Error!.Kind);
+        Assert.Contains("v8 to v9", withoutV9.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The first format with opened chests and ruins (K1): one chest open, the hero on its way to the ruins.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-WORLD-07")]
+    public void SaveV9SampleLoads()
+    {
+        CreateV9SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V9Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(9, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V9SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V9Frozen.Tick, sim.Tick);
+        Assert.Equal(V9Frozen.MapHash, ContentHash.Format(world.MapHash));
+        Assert.Equal([(83 * 192) + 79], world.Pois.CopyOpenedTiles());
+        Assert.True(SimTestData.Real.TryGetId("gold", out DefId gold));
+        Assert.Equal(V9Frozen.ChestGold, world.Inventories.Get(world.HeroEntity).Count(gold));
+        Hero hero = world.Heroes.Get(world.HeroEntity);
+        Assert.Equal((HeroActivity.Opening, 151, 119), (hero.Activity, hero.TargetX, hero.TargetY));
+        Assert.Equal(new Xoshiro256State(V9Frozen.Loot0, V9Frozen.Loot1, V9Frozen.Loot2, V9Frozen.Loot3), sim.Rng[RngStreamId.Loot].GetState());
+        Assert.Equal([new PendingCommand(V9Frozen.Tick + 1, V9Frozen.PendingSequence, new OpenPointOfInterestCommand(79, 83))], sim.PendingCommands);
+
+        // It keeps running: the second order for the chest is turned down, and the hero walks on and opens the ruins.
+        sim.Step();
+        Assert.Equal((HeroActivity.Opening, HeroOrderResult.AlreadyOpened), (world.Heroes.Get(world.HeroEntity).Activity, world.Heroes.Get(world.HeroEntity).LastOrder));
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Pois.OpenedCount == 2, limit: 2000);
+        Assert.True(world.Pois.IsOpenedAt(151, 119));
+        Assert.True(world.Inventories.Get(world.HeroEntity).Count(gold) > V9Frozen.ChestGold);
+    }
+
+    // Frozen together with save_v9.sav (values read once from the generated file on 23.10.2026, never from today's code).
+    private static class V9Frozen
+    {
+        public const long Tick = 82;
+        public const string MapHash = "d788ac779d1588a3";
+        public const long PendingSequence = 3;
+        public const int ChestGold = 46;           // the chest's gold (the start backpack is empty)
+        public const ulong Loot0 = 0x98DE30A0A1BF397AUL;
+        public const ulong Loot1 = 0xF2A027D18245EC12UL;
+        public const ulong Loot2 = 0x35181E36ACA7A45BUL;
+        public const ulong Loot3 = 0x95CFEE3F4811B5A3UL;
+    }
+
+    private static void CreateV9SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V9Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 9)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV9Sample()));
+        }
     }
 
     // Frozen together with save_v8.sav (values read once from the generated file on 22.10.2026, never from today's code).

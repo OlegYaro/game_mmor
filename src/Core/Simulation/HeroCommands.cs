@@ -67,6 +67,38 @@ public sealed record GatherCommand(int X, int Y) : ISimCommand
     }
 }
 
+/// <summary>
+/// Orders the hero to open the chest or ruins on tile (<paramref name="X"/>, <paramref name="Y"/>) (K1): at once when it
+/// stands within <see cref="Content.LootBalanceDef.OpenRange"/>, otherwise after walking up to it. The loot (gold and
+/// sometimes an item, <c>data/balance/loot.json</c>) goes into the backpack, then the storages. A point opens once.
+/// Rejected like <see cref="MoveHeroCommand"/>, and when the tile has no chest or ruins or it is open already.
+/// </summary>
+/// <param name="X">Tile column of the point.</param>
+/// <param name="Y">Tile row of the point.</param>
+public sealed record OpenPointOfInterestCommand(int X, int Y) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "open_poi";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        HeroRules.OrderOpen(sim, X, Y);
+    }
+
+    /// <summary>Writes X and Y as Int32.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteInt32(X);
+        writer.WriteInt32(Y);
+    }
+}
+
 /// <summary>Stops the hero: it finishes the step it is on and stands; gathering ends.</summary>
 public sealed record StopHeroCommand : ISimCommand
 {

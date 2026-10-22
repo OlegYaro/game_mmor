@@ -88,11 +88,12 @@ public partial class PlayerInput : Node
         }
 
         // A resource sprite rises above its tile, so its crown can lie over the map edge or over a ground tile further back:
-        // ask for the resource under the point first, then for the ground tile.
+        // ask for the resource, chest or ruins under the point first (the hero gathers or walks up and opens, K1), then for
+        // the ground tile.
         bool sprint = Input.IsPhysicalKeyPressed(Key.Shift);
-        if (WorldPicker.TryPickResource(view, click.Position, out int rx, out int ry))
+        if (WorldPicker.TryPickTarget(view, click.Position, out int rx, out int ry, out bool point))
         {
-            _host!.Send(new GatherCommand(rx, ry));
+            _host!.Send(point ? new OpenPointOfInterestCommand(rx, ry) : new GatherCommand(rx, ry));
         }
         else if (WorldPicker.TryPickTile(view, click.Position, out int x, out int y))
         {

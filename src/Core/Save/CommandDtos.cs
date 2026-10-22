@@ -35,6 +35,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(DepositHeroItemsCommandDto), DepositHeroItemsCommand.KindName)]
 [JsonDerivedType(typeof(SetWorkshopOrderCommandDto), SetWorkshopOrderCommand.KindName)]
 [JsonDerivedType(typeof(AssignWorkerCommandDto), AssignWorkerCommand.KindName)]
+[JsonDerivedType(typeof(OpenPointOfInterestCommandDto), OpenPointOfInterestCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -70,6 +71,7 @@ public abstract record CommandDto
             DepositHeroItemsCommand c => new DepositHeroItemsCommandDto(c.Storage.Index, c.Storage.Generation),
             SetWorkshopOrderCommand c => new SetWorkshopOrderCommandDto(c.Building.Index, c.Building.Generation, c.Count),
             AssignWorkerCommand c => new AssignWorkerCommandDto(c.Building.Index, c.Building.Generation, c.Delta),
+            OpenPointOfInterestCommand c => new OpenPointOfInterestCommandDto(c.X, c.Y),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -108,6 +110,15 @@ public sealed record MoveHeroCommandDto(int X, int Y, bool Sprint) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new MoveHeroCommand(X, Y, Sprint);
+}
+
+/// <summary>DTO of <see cref="OpenPointOfInterestCommand"/> (since format v9).</summary>
+/// <param name="X">Tile column of the point.</param>
+/// <param name="Y">Tile row of the point.</param>
+public sealed record OpenPointOfInterestCommandDto(int X, int Y) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new OpenPointOfInterestCommand(X, Y);
 }
 
 /// <summary>DTO of <see cref="GatherCommand"/>.</summary>

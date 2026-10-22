@@ -14,7 +14,7 @@ public sealed class AtlasTests
     private static readonly string[] _objectIds =
         ["tree", "rock", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "hero",
          "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
-         "sapling", "stump", "rock_v1", "rock_v2",
+         "sapling", "stump", "rock_v1", "rock_v2", "poi_chest_open", "poi_ruins_open",
          "tree_sway", "tree_shake", "tree_fall", "tree_sway_p1", "tree_sway_b", "tree_sway_b_p1", "tree_shake_b", "tree_fall_b",
          "tree_fir_sway", "tree_fir_sway_p1", "tree_fir_shake", "tree_fir_fall", "campfire_fire",
          "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_flower_v3", "decor_flower_v4",
@@ -28,10 +28,10 @@ public sealed class AtlasTests
     private static readonly string[] _shakeIds = ["tree_shake", "tree_shake_b", "tree_fir_shake"];
     private static readonly string[] _fallIds = ["tree_fall", "tree_fall_b", "tree_fir_fall"];
 
-    // Still objects 21, hero 20 (walk, chop, quarry, mine, forage), residents 80 (ten professions, walk and work) and 56 job
+    // Still objects 23 (the opened chest and ruins since K1), hero 20 (walk, chop, quarry, mine, forage), residents 80 (ten professions, walk and work) and 56 job
     // cells (14 profession and job pairs), trees 12, campfire flame 1, decor 21, chimney smoke, dust and flour 3, butterflies 2,
     // load icons 14 (the bundle and 13 items).
-    private const int ObjectCellCount = 229;
+    private const int ObjectCellCount = 231;
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "specialist", "unemployed"];

@@ -38,6 +38,12 @@ public enum EconomyEventKind : byte
     /// but all of them are full (<see cref="StorageRefusal.Full"/>). At most once per game day per item.
     /// </summary>
     StoragesFull = 5,
+
+    /// <summary>
+    /// The hero opened a chest or ruins (K1) and found <see cref="EconomyEvent.Amount"/> of <see cref="EconomyEvent.Item"/>;
+    /// <see cref="EconomyEvent.Lost"/> of them fit neither the backpack nor the storages and were lost. One event per loot line.
+    /// </summary>
+    Found = 6,
 }
 
 /// <summary>
@@ -48,7 +54,7 @@ public enum EconomyEventKind : byte
 /// <param name="Sequence">Running number (1, 2, ...) since the simulation object was created.</param>
 /// <param name="Tick">Tick it happened in.</param>
 /// <param name="Kind">What happened.</param>
-/// <param name="Item">The item id of a tax or of an item no storage takes; empty otherwise.</param>
+/// <param name="Item">The item id of a tax, of an item no storage takes or of found loot; empty otherwise.</param>
 /// <param name="Amount">See <see cref="EconomyEventKind"/>.</param>
 /// <param name="Lost">See <see cref="EconomyEventKind"/>.</param>
 /// <param name="DaysLeft">See <see cref="EconomyEventKind"/>; 0 where it has no meaning.</param>
