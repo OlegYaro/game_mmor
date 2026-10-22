@@ -224,6 +224,9 @@ ui.residents.toast.food_shortage,Еда кончилась: работа зам�
 ui.residents.toast.tax,Налог: +{0} золота,Tax: +{0} gold
 ui.residents.toast.item_refused,Ни один склад не принимает {0}: включите категорию в фильтре склада,No storage takes {0}: allow its category in a storage filter
 ui.residents.toast.storages_full,Склады полны: некуда деть {0},The storages are full: nowhere to put {0}
+ui.poi.toast.gold,Найдено: {0} золота,Found: {0} gold
+ui.poi.toast.item,Найдено: {0} ×{1},Found: {0} ×{1}
+ui.poi.toast.lost,Не поместилось и пропало: {0} ×{1},No room: {0} ×{1} lost
 ui.window.close,Закрыть,Close
 ui.window.residents_button,Жители (J),Residents (J)
 ui.window.storage_button,Склад (K),Storage (K)

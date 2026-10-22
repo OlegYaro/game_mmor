@@ -17,7 +17,7 @@ namespace Core.DevConsole;
 /// The built-in console commands: help, tick, speed, pause, resume, seed, hash, spawn, save, load, log (M0),
 /// world, worldhash, fog, reveal, goto (M1), hero, herogo, give, build, check, upgrade, movebuilding, demolish,
 /// cancelbuilding and buildings (M2), spawnresident and residents (M3); jobs, setprofession, setpriority and food
-/// (M3a work and food, in <c>BuiltInCommands.Work.cs</c>).
+/// (M3a work and food, in <c>BuiltInCommands.Work.cs</c>); open (chests and ruins, K1, in <c>BuiltInCommands.Poi.cs</c>).
 /// </summary>
 internal static partial class BuiltInCommands
 {
@@ -55,6 +55,7 @@ internal static partial class BuiltInCommands
         console.Register("spawnresident", "spawnresident [profession]", "Create a resident next to the center (runs next tick, recorded in replays; see 'residents').", SpawnResident);
         console.Register("residents", "residents", "List the residents, the house places and today's odds of a newcomer.", ResidentList);
         RegisterWork(console);
+        RegisterPoi(console);
     }
 
     private static ConsoleResult Usage(DevConsole console, string name) =>
@@ -304,7 +305,8 @@ internal static partial class BuiltInCommands
         int size = world.Size;
 
         string activity = SaveMapper.HeroActivityNames[(int)hero.Activity]
-            + (hero.Activity == HeroActivity.Gathering ? string.Create(inv, $" {hero.TargetX},{hero.TargetY} (action {hero.ActionTicks} ticks)") : string.Empty);
+            + (hero.Activity == HeroActivity.Gathering ? string.Create(inv, $" {hero.TargetX},{hero.TargetY} (action {hero.ActionTicks} ticks)") : string.Empty)
+            + (hero.Activity == HeroActivity.Opening ? string.Create(inv, $" {hero.TargetX},{hero.TargetY}") : string.Empty);
         string path = mover.IsMoving
             ? string.Create(inv, $"path {mover.Path.Count - 1 - mover.StepIndex} steps left to {mover.Goal % size},{mover.Goal / size}{(mover.Sprint ? " (sprint)" : string.Empty)}")
             : "path none";

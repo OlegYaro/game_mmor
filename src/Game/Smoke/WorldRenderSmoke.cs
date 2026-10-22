@@ -18,6 +18,10 @@ namespace Game.Smoke;
 public static class WorldRenderSmoke
 {
     private const int MapSize = 128;
+
+    // The game of the chest check: the loot test map of Core.Tests (a chest at 79,83, ruins at 129,20 and 151,119).
+    private const ulong PoiSeed = 0x10C2;
+    private const int PoiMapSize = 192;
     private const int PixelSamples = 4000;
 
     /// <summary>Runs the checks with nodes parented under <paramref name="host"/> (freed before returning).</summary>
@@ -194,7 +198,7 @@ public static class WorldRenderSmoke
         }
 
         GD.Print($"Smoke world render: map {MapSize}, {view.Chunks.Active.Count} chunks, start chunk {ground} ground + {objects} -> {revealedObjects} object cells, {chunk.Decor.GetUsedCells().Count} decor cells");
-        return CheckVeins(view, world) ?? CheckHero(view, sim, start) ?? BuildingRenderSmoke.Check(view, sim);
+        return CheckVeins(view, world) ?? CheckHero(view, sim, start) ?? BuildingRenderSmoke.Check(view, sim) ?? CheckOpenedPoint(view, sim.Content);
     }
 
     // Every ground cell of the built chunks shows the cell of its tile's hashed variant, and the variants spread over (nearly) all
@@ -299,7 +303,7 @@ public static class WorldRenderSmoke
             }
         }
 
-        foreach (WorldObject decor in Enum.GetValues<WorldObject>().Where(o => o >= WorldObject.DecorTuft0))
+        foreach (WorldObject decor in Enum.GetValues<WorldObject>().Where(o => o is >= WorldObject.DecorTuft0 and <= WorldObject.DecorButterfly1))
         {
             if (!seen.Contains(decor))
             {
@@ -957,6 +961,84 @@ public static class WorldRenderSmoke
         }
 
         return $"gather: no reachable tree near the hero to test ({trees.Count} candidates, last order {world.Heroes.Get(hero).LastOrder})";
+    }
+
+    // K1, on a game of its own (the 128² smoke map has no chest): a click on a closed chest or ruins picks it as a point (not
+    // a tile), the hero standing next to it opens it, and the chunk then draws the opened cell, which the picker no longer
+    // offers. The view stays bound to that game; the caller unbinds it.
+    private static string? CheckOpenedPoint(WorldView view, ContentCatalog content)
+    {
+        CoreSimulation sim = CoreSimulation.CreateNewGame(content, new NewGameOptions(PoiSeed, PoiMapSize, Difficulty.Normal));
+        GameWorld world = sim.World!;
+        view.Bind(sim);
+        PointOfInterest? found = world.Map.PointsOfInterest.Where(p => p.Kind is PoiKind.Chest or PoiKind.Ruins).Select(p => (PointOfInterest?)p).FirstOrDefault();
+        if (found is not { } point)
+        {
+            return $"open: the {PoiMapSize}² map of seed {PoiSeed} has no chest or ruins";
+        }
+
+        Core.Pathfinding.PassabilityGrid grid = world.Pathfinder.Grid;
+        (int X, int Y)? stand = null;
+        foreach ((int dx, int dy) in new[] { (1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) })
+        {
+            if (world.Map.Terrain.Contains(point.X + dx, point.Y + dy) && grid.IsPassable(point.X + dx, point.Y + dy))
+            {
+                stand = (point.X + dx, point.Y + dy);
+                break;
+            }
+        }
+
+        if (stand is not { } at)
+        {
+            return $"open: no free tile next to the {point.Kind} at {point.X},{point.Y}";
+        }
+
+        sim.Positions.Get(world.HeroEntity) = CoreSimulation.TileCenter(at.X, at.Y);
+        sim.Enqueue(new RevealAllCommand());
+        sim.Step();
+        return CheckOpening(view, sim, world, point);
+    }
+
+    private static string? CheckOpening(WorldView view, CoreSimulation sim, GameWorld world, PointOfInterest point)
+    {
+        Core.Entities.EntityId hero = world.HeroEntity;
+
+        WorldArt art = view.Chunks.Art!;
+        TerrainMap terrain = world.Map.Terrain;
+        int h = art.VisualHeight(terrain.GetBiome(point.X, point.Y), terrain.GetFeatures(point.X, point.Y), terrain.GetHeight(point.X, point.Y));
+        (int px, int py) = IsoProjection.TileCenter(point.X, point.Y, h);
+        WorldCamera camera = view.Camera;
+        camera.CenterOnWorld(new Vector2(px, py));
+        Vector2 screen = ((new Vector2(px, py - 10) - camera.Position) * camera.Zoom.X) + (camera.GetViewportRect().Size / 2);
+        view.BuildNow();
+        if (!WorldPicker.TryPickTarget(view, screen, out int sx, out int sy, out bool isPoint) || !isPoint || (sx, sy) != (point.X, point.Y))
+        {
+            return $"open: a click on the {point.Kind} at {point.X},{point.Y} did not pick it as a point (picked {sx},{sy}, point {isPoint})";
+        }
+
+        sim.Enqueue(new OpenPointOfInterestCommand(point.X, point.Y));
+        sim.Step();
+        if (!world.Pois.IsOpenedAt(point.X, point.Y))
+        {
+            return $"open: the hero next to the {point.Kind} at {point.X},{point.Y} did not open it ({world.Heroes.Get(hero).LastOrder})";
+        }
+
+        view.BuildNow();
+        WorldObject opened = WorldArt.OpenedObjectOf(WorldArt.ObjectOf(point.Kind));
+        WorldChunk chunk = view.Chunks.Active[ChunkCoord.OfTile(point.X, point.Y)];
+        var cell = new Vector2I(point.X, point.Y);
+        if (chunk.Objects.GetCellSourceId(cell) != WorldArt.ObjectSource || chunk.Objects.GetCellAtlasCoords(cell) != art.ObjectTile(opened))
+        {
+            return $"open: the {point.Kind} at {point.X},{point.Y} is not drawn as {opened} after it was opened";
+        }
+
+        if (WorldPicker.TryPickTarget(view, screen, out _, out _, out bool stillPoint) && stillPoint)
+        {
+            return $"open: the opened {point.Kind} at {point.X},{point.Y} is still offered as a point to open";
+        }
+
+        GD.Print($"Smoke world render: the {point.Kind} at {point.X},{point.Y} was picked, opened and is drawn as {opened}");
+        return null;
     }
 
     // Sprite offset a tree effect at (x, y) must have: the cell origin, the height lift and the tile's jitter, as the tile itself.

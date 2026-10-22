@@ -9,7 +9,7 @@ namespace Game.Ui;
 
 /// <summary>
 /// Turns resident and economy events (<see cref="GameWorld.ResidentEvents"/>, <see cref="GameWorld.EconomyEvents"/>) into toasts:
-/// a newcomer, a resident who left hungry, food running low or out, the daily tax. Events are not saved, so the node reads them
+/// a newcomer, a resident who left hungry, food running low or out, the daily tax, the loot of an opened chest or ruins (K1). Events are not saved, so the node reads them
 /// by <c>Sequence</c> and shows each one once; after the simulation was replaced it starts from the current sequence, so a loaded
 /// game does not replay old events. The toast has one line, so messages wait in a short queue and are shown one after another
 /// <see cref="GapSeconds"/> apart (the oldest is dropped when more than <see cref="QueueLimit"/> wait, a message already waiting
@@ -40,6 +40,15 @@ public partial class ResidentMessages : Node
 
     /// <summary>Key of "every storage that takes {0} is full".</summary>
     public const string StoragesFullKey = "ui.residents.toast.storages_full";
+
+    /// <summary>Key of "found: N gold" (<c>{0}</c> is N), the gold of an opened chest or ruins.</summary>
+    public const string FoundGoldKey = "ui.poi.toast.gold";
+
+    /// <summary>Key of "found: {0} ×{1}" (item name and count), an item of an opened chest or ruins.</summary>
+    public const string FoundItemKey = "ui.poi.toast.item";
+
+    /// <summary>Key of "no room, lost: {0} ×{1}" (item name and count): loot that fit neither the backpack nor the storages.</summary>
+    public const string FoundLostKey = "ui.poi.toast.lost";
 
     /// <summary>Real seconds between two toasts.</summary>
     public const double GapSeconds = 2.0;
@@ -145,6 +154,14 @@ public partial class ResidentMessages : Node
                 case EconomyEventKind.StoragesFull:
                     Enqueue(FormatItem(sim, StoragesFullKey, entry.Item));
                     break;
+                case EconomyEventKind.Found:
+                    Enqueue(entry.Item == FoodSupply.TaxItem ? Format(FoundGoldKey, entry.Amount) : FormatItem(sim, FoundItemKey, entry.Item, entry.Amount));
+                    if (entry.Lost > 0)
+                    {
+                        Enqueue(FormatItem(sim, FoundLostKey, entry.Item, entry.Lost));
+                    }
+
+                    break;
                 case EconomyEventKind.Tax when entry.Amount > 0 && entry.Tick - _lastTaxTick >= TicksPerDay(sim):
                     _lastTaxTick = entry.Tick;
                     Enqueue(Format(TaxKey, entry.Amount));
@@ -162,11 +179,11 @@ public partial class ResidentMessages : Node
     // The toast host translates what it is given; a text with a number is translated and filled in here (it is a few seconds old at most).
     private string Format(string key, int value) => string.Format(CultureInfo.InvariantCulture, Tr(key), value);
 
-    // Fills the item name into the text; Core already limits these events to one per item per game day.
-    private string FormatItem(Simulation sim, string key, string itemId)
+    // Fills the item name (and a count) into the text; Core already limits the refusal events to one per item per game day.
+    private string FormatItem(Simulation sim, string key, string itemId, int count = 0)
     {
         string name = sim.Content.TryGetId(itemId, out Core.Content.DefId id) ? Tr(sim.Content.Get<Core.Content.ItemDef>(id).EffectiveNameKey) : itemId;
-        return string.Format(CultureInfo.InvariantCulture, Tr(key), name);
+        return string.Format(CultureInfo.InvariantCulture, Tr(key), name, count);
     }
 
     private void Enqueue(string message)

@@ -454,6 +454,16 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
 
     private void Touch(int chunkIndex) => _chunkVersions[chunkIndex] = ++Version;
 
+    /// <summary>
+    /// Moves the chunk version of tile (<paramref name="x"/>, <paramref name="y"/>) on without changing a layer, so renderers
+    /// redraw it (an opened chest or ruins, K1). Presentation only, like the versions themselves.
+    /// </summary>
+    internal void TouchTile(int x, int y)
+    {
+        CheckTile(x, y);
+        Touch(((y / ChunkCoord.Size) * ChunksPerSide) + (x / ChunkCoord.Size));
+    }
+
     private void CheckTile(int x, int y)
     {
         if ((uint)x >= (uint)Size || (uint)y >= (uint)Size)

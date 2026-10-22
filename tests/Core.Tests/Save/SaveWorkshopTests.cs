@@ -193,6 +193,7 @@ public sealed class SaveWorkshopTests
         JsonObject header = JsonNode.Parse(Encoding.UTF8.GetString(v6, 0, newline))!.AsObject();
         header["formatVersion"] = 5;
         JsonObject body = Body(v6);
+        SaveTestData.UndoV9(body);
         body["components"]!.AsObject().Remove("workshop");
         body["components"]!.AsObject().Remove("workCrew");
         foreach (JsonNode? resident in body["components"]!["resident"]!.AsArray())

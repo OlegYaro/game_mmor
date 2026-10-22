@@ -298,6 +298,7 @@ public sealed class SaveJobTests
         Assert.Empty(components["workCrew"]!.AsArray()); // what v6 -> v7 adds goes
         components.Remove("workshop");
         components.Remove("workCrew");
+        SaveTestData.UndoV9(body);
         foreach (JsonNode? resident in components["resident"]!.AsArray())
         {
             JsonArray own = resident!["priorities"]!.AsArray();

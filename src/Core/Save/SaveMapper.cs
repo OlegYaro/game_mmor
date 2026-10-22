@@ -23,7 +23,7 @@ internal static class SaveMapper
     /// <c>ToString()</c>, so renaming an enum member never changes the format. Append only.
     /// </summary>
     public static readonly IReadOnlyList<string> RngStreamNames =
-        ["world_gen", "combat", "gathering", "ai", "storyteller", "factions"];
+        ["world_gen", "combat", "gathering", "ai", "storyteller", "factions", "loot"];
 
     /// <summary>
     /// Stable save names of <see cref="RevealerKind"/>, indexed by value (index 0, <see cref="RevealerKind.None"/>,
@@ -32,15 +32,15 @@ internal static class SaveMapper
     public static readonly IReadOnlyList<string> RevealerKindNames = ["none", "hero", "villager", "tower"];
 
     /// <summary>Stable save names of <see cref="HeroActivity"/>, indexed by value. Append only.</summary>
-    public static readonly IReadOnlyList<string> HeroActivityNames = ["idle", "walking", "gathering"];
+    public static readonly IReadOnlyList<string> HeroActivityNames = ["idle", "walking", "gathering", "opening"];
 
     /// <summary>Stable save names of <see cref="HeroStopReason"/>, indexed by value. Append only.</summary>
     public static readonly IReadOnlyList<string> HeroStopReasonNames =
-        ["none", "arrived", "stopped", "path_blocked", "backpack_full", "depleted", "no_resource"];
+        ["none", "arrived", "stopped", "path_blocked", "backpack_full", "depleted", "no_resource", "opened"];
 
     /// <summary>Stable save names of <see cref="HeroOrderResult"/>, indexed by value. Append only.</summary>
     public static readonly IReadOnlyList<string> HeroOrderResultNames =
-        ["none", "accepted", "outside_map", "unexplored", "impassable", "unreachable", "no_resource"];
+        ["none", "accepted", "outside_map", "unexplored", "impassable", "unreachable", "no_resource", "no_point_of_interest", "already_opened"];
 
     /// <summary>Stable save names of <see cref="ResidentState"/>, indexed by value. Append only.</summary>
     public static readonly IReadOnlyList<string> ResidentStateNames = ["arriving", "idle", "walking", "working", "leaving"];
@@ -121,7 +121,8 @@ internal static class SaveMapper
                 reservations.Reservations.Select(r => new ReservationDto(NameOf(ReservationManager.LayerNames, (int)r.Target.Layer, "reservation layer"),
                     r.Target.Index, r.Target.Generation, r.Holder.Index, r.Holder.Generation, ItemName(content, r.Item), r.Amount)).ToArray(),
                 reservations.Bans.Select(b => new JobBanDto(b.Holder.Index, b.Holder.Generation,
-                    NameOf(ReservationManager.LayerNames, (int)b.Target.Layer, "reservation layer"), b.Target.Index, b.Target.Generation, b.UntilTick)).ToArray()));
+                    NameOf(ReservationManager.LayerNames, (int)b.Target.Layer, "reservation layer"), b.Target.Index, b.Target.Generation, b.UntilTick)).ToArray()),
+            new PoisDto(world is null ? [] : world.OpenedPois.ToArray()));
     }
 
     private static ResidentEntryDto ToDto(ComponentEntry<Resident> entry, ContentCatalog content)
@@ -274,10 +275,10 @@ internal static class SaveMapper
                 || components.Job.Count != 0 || components.StorageFilter.Count != 0 || components.Workshop.Count != 0
                 || components.WorkCrew.Count != 0
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
-                || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay)
+                || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Pois.Opened.Count != 0)
             {
                 throw new InvalidDataException(
-                    "A save without a world (mapSize 0) must have mapHash 0, no fog runs, components of the world, tile changes, reached era, jobs or food state.");
+                    "A save without a world (mapSize 0) must have mapHash 0, no fog runs, components of the world, tile changes, reached era, jobs, food state or opened points.");
             }
 
             return null;
@@ -317,7 +318,8 @@ internal static class SaveMapper
             body.Settlement.DaysWithoutFood,
             body.Settlement.LastLeaveDay,
             components.Workshop.Select(w => ToWorkshop(w, content)).ToArray(),
-            components.WorkCrew.Select(ToWorkCrew).ToArray());
+            components.WorkCrew.Select(ToWorkCrew).ToArray(),
+            body.Pois.Opened.ToArray());
     }
 
     // The restore checks the members against the residents and the building.

@@ -27,4 +27,10 @@ public enum RngStreamId
 
     /// <summary>Faction behavior.</summary>
     Factions = 5,
+
+    /// <summary>
+    /// Loot of the points of interest the hero opens (chests, ruins; K1, format v9). Its own stream, so a chest opened
+    /// earlier or later never shifts the newcomers or the gathering.
+    /// </summary>
+    Loot = 6,
 }

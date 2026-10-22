@@ -24,7 +24,7 @@ internal static class TestPaths
 
     /// <summary>
     /// Adds the real economy, roads, regrowth, name, era and profession files (M3a): the economy balance references
-    /// professions and counts eras, so these files only make sense together.
+    /// professions and counts eras, so these files only make sense together. The loot tables come along without items.
     /// </summary>
     public static InMemoryContentSource AddEconomyData(this InMemoryContentSource source)
     {
@@ -38,6 +38,15 @@ internal static class TestPaths
             source.Add(path, File.ReadAllText(Path.Combine(Data, path)));
         }
 
+        // The loot tables without their items: these sources hold no item files the entries could refer to.
+        System.Text.Json.Nodes.JsonObject loot = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/loot.json")))!.AsObject();
+        foreach (System.Text.Json.Nodes.JsonNode? table in loot["items"]![0]!["tables"]!.AsArray())
+        {
+            table!["itemChancePermille"] = 0;
+            table["items"] = new System.Text.Json.Nodes.JsonArray();
+        }
+
+        source.Add("balance/loot.json", loot.ToJsonString());
         return source;
     }
 

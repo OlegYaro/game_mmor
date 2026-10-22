@@ -41,7 +41,7 @@ public sealed record SimulationState(
 /// <remarks>
 /// <para>Two kinds exist. A game (<see cref="CreateNewGame"/>) has a <see cref="World"/>: generated map, tile changes,
 /// fog of war, revealers, the hero, buildings, residents and a difficulty; it adds the <c>game</c>, <c>fog</c>,
-/// <c>tiles</c>, <c>residents</c>, <c>jobs</c> and <c>economy</c> hash subsystems and the <c>revealer</c>, <c>hero</c>,
+/// <c>tiles</c>, <c>residents</c>, <c>jobs</c>, <c>economy</c> and <c>pois</c> hash subsystems and the <c>revealer</c>, <c>hero</c>,
 /// <c>inventory</c>, <c>mover</c>, <c>building</c>, <c>resident</c>, <c>job</c>, <c>storage_filter</c>,
 /// <c>workshop</c> and <c>work_crew</c> stores. A core simulation (the constructor; M0 tests and replays)
 /// has no world and keeps exactly the M0 state layout.</para>
@@ -87,6 +87,9 @@ public sealed class Simulation : IStateHashable
 
     /// <summary>Hash subsystem (games only): the food state (days without food, last leave day).</summary>
     public const string EconomyHashName = "economy";
+
+    /// <summary>Hash subsystem (games only): the opened chests and ruins (K1, format v9).</summary>
+    public const string PoisHashName = "pois";
 
     /// <summary>Name of the <see cref="Position"/> store.</summary>
     public const string PositionStoreName = "position";
@@ -306,6 +309,7 @@ public sealed class Simulation : IStateHashable
             Economy.EconomyRules.Restore(sim, state.World);
             Economy.WorkshopRules.Restore(sim, state.World);
             Jobs.JobRules.Restore(sim, state.World);
+            Loot.LootRules.Restore(sim, state.World);
         }
 
         long previousTick = state.Tick + 1;
@@ -408,7 +412,7 @@ public sealed class Simulation : IStateHashable
                     World.Heroes.GetEntries(), World.Inventories.GetEntries(), World.Movers.GetEntries(), World.Buildings.GetEntries(),
                     World.Tiles.CaptureState(), World.Residents.GetEntries(), World.ReachedEra, World.Jobs.GetEntries(),
                     World.StorageFilters.GetEntries(), World.Reservations.CaptureState(), World.DaysWithoutFood,
-                    World.LastLeaveDay, World.Workshops.GetEntries(), World.Crews.GetEntries()));
+                    World.LastLeaveDay, World.Workshops.GetEntries(), World.Crews.GetEntries(), World.Pois.CopyOpenedTiles()));
     }
 
     /// <summary>Queues a command for tick <c><see cref="Tick"/> + 1</c> (also when called from inside a step).</summary>
@@ -467,7 +471,7 @@ public sealed class Simulation : IStateHashable
     /// <summary>
     /// Hashes of each subsystem in fixed order: calendar, rng, entities, components, commands, and for a game also
     /// game (difficulty, map identity), fog, tiles, residents (reached era and resident components), jobs
-    /// (reservations, bans) and economy (food state). The log is excluded (see <see cref="SimLog"/>).
+    /// (reservations, bans), economy (food state) and pois (opened chests and ruins). The log is excluded (see <see cref="SimLog"/>).
     /// </summary>
     public SubsystemHashes ComputeHashes() => World is null
         ? _hasher.HashSubsystems(
@@ -487,7 +491,8 @@ public sealed class Simulation : IStateHashable
             (TilesHashName, World.Tiles),
             (ResidentsHashName, _residentState),
             (JobsHashName, World.Reservations),
-            (EconomyHashName, _economyState));
+            (EconomyHashName, _economyState),
+            (PoisHashName, World.Pois));
 
     /// <summary>Writes the full canonical state: each subsystem of <see cref="ComputeHashes"/>, in the same order.</summary>
     public void WriteState(StateWriter writer)
@@ -506,6 +511,7 @@ public sealed class Simulation : IStateHashable
             World.WriteResidentState(writer);
             World.Reservations.WriteState(writer);
             World.WriteEconomyState(writer);
+            World.Pois.WriteState(writer);
         }
     }
 

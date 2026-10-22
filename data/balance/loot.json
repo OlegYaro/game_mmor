@@ -1,0 +1,32 @@
+{
+  "$schema": "../schema/loot.schema.json",
+  "items": [
+    {
+      "id": "loot",
+      "openRange": 1,
+      "tables": [
+        {
+          "poi": "chest",
+          "goldMin": 20,
+          "goldMax": 60,
+          "itemChancePermille": 250,
+          "items": [
+            { "item": "sword", "weight": 1, "min": 1, "max": 1 },
+            { "item": "ingot", "weight": 2, "min": 2, "max": 4 }
+          ]
+        },
+        {
+          "poi": "ruins",
+          "goldMin": 5,
+          "goldMax": 25,
+          "itemChancePermille": 400,
+          "items": [
+            { "item": "stone_block", "weight": 3, "min": 5, "max": 10 },
+            { "item": "lumber", "weight": 2, "min": 5, "max": 15 },
+            { "item": "ingot", "weight": 1, "min": 1, "max": 3 }
+          ]
+        }
+      ]
+    }
+  ]
+}

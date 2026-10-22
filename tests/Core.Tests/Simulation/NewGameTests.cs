@@ -57,7 +57,7 @@ public sealed class NewGameTests
         Assert.Equal(
             [Simulation.CalendarHashName, Simulation.RngHashName, Simulation.EntitiesHashName, Simulation.ComponentsHashName,
                 Simulation.CommandsHashName, Simulation.GameHashName, Simulation.FogHashName, Simulation.TilesHashName, Simulation.ResidentsHashName,
-                Simulation.JobsHashName, Simulation.EconomyHashName],
+                Simulation.JobsHashName, Simulation.EconomyHashName, Simulation.PoisHashName],
             a.ComputeHashes().Entries.Select(e => e.Name));
         Assert.NotEqual(a.World.MapHash, NewGame(seed: 0xF07).World!.MapHash);
     }

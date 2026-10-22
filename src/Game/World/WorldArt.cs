@@ -106,6 +106,12 @@ public enum WorldObject : byte
 
     /// <summary>Butterfly decor, variant 1.</summary>
     DecorButterfly1 = 32,
+
+    /// <summary>A chest the hero has opened (K1): lid up, empty.</summary>
+    PoiChestOpen = 33,
+
+    /// <summary>Ruins the hero has searched (K1).</summary>
+    PoiRuinsOpen = 34,
 }
 
 /// <summary>
@@ -147,7 +153,7 @@ public sealed class WorldArt
             "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_flower_v3", "decor_flower_v4",
             "decor_pebbles_v0", "decor_pebbles_v1", "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1", "decor_fern",
             "decor_drygrass_v0", "decor_drygrass_v1", "decor_sand_drift_p0", "decor_sand_drift_p1", "decor_sand_drift_p2",
-            "decor_butterfly_v0", "decor_butterfly_v1",
+            "decor_butterfly_v0", "decor_butterfly_v1", "poi_chest_open", "poi_ruins_open",
         ];
 
     // Tree tiles per species (TreeSpecies order) × sway phase copy, and the matching shake and fall cells (sprites).
@@ -492,6 +498,14 @@ public sealed class WorldArt
         PoiKind.Ruins => WorldObject.PoiRuins,
         PoiKind.Lair => WorldObject.PoiLair,
         _ => WorldObject.PoiChest,
+    };
+
+    /// <summary>Object drawn for a point of interest the hero has opened (K1); a lair never opens.</summary>
+    public static WorldObject OpenedObjectOf(WorldObject closed) => closed switch
+    {
+        WorldObject.PoiChest => WorldObject.PoiChestOpen,
+        WorldObject.PoiRuins => WorldObject.PoiRuinsOpen,
+        _ => closed,
     };
 
     private static int Index(int kind, int height, int variant) => (((kind * Heights) + height) * Variants) + variant;

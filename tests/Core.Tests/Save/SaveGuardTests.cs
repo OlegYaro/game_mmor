@@ -23,7 +23,7 @@ public sealed class SaveGuardTests
         ["SimulationState.NextCommandSequence"] = ["CommandQueueDto.nextSequence"],
         ["SimulationState.PendingCommands"] = ["CommandQueueDto.pending"],
         ["SimulationState.Difficulty"] = ["GameDto.difficulty"],
-        ["SimulationState.World"] = ["SaveBodyDto.game", "SaveBodyDto.fog", "SaveBodyDto.tiles", "SaveBodyDto.settlement", "SaveBodyDto.jobs"],
+        ["SimulationState.World"] = ["SaveBodyDto.game", "SaveBodyDto.fog", "SaveBodyDto.tiles", "SaveBodyDto.settlement", "SaveBodyDto.jobs", "SaveBodyDto.pois"],
         ["WorldState.MapSize"] = ["GameDto.mapSize"],
         ["WorldState.GeneratorVersion"] = ["SaveHeader.worldGenVersion"],
         ["WorldState.MapHash"] = ["GameDto.mapHash"],
@@ -78,6 +78,7 @@ public sealed class SaveGuardTests
         ["ComponentEntry<WorkCrew>.Entity"] = ["WorkCrewEntryDto"],
         ["ComponentEntry<WorkCrew>.Value"] = ["WorkCrewEntryDto"],
         ["WorkCrew.Workers"] = ["WorkCrewEntryDto.workerIndices", "WorkCrewEntryDto.workerGenerations"],
+        ["WorldState.OpenedPois"] = ["PoisDto.opened"],
         ["WorldState.Reservations"] = ["SaveBodyDto.jobs"],
         ["ReservationsState.Reservations"] = ["JobsDto.reservations"],
         ["ReservationsState.Bans"] = ["JobsDto.bans"],
@@ -251,6 +252,9 @@ public sealed class SaveGuardTests
         ["AssignWorkerCommand.Kind"] = ["CommandDto.kind"],
         ["AssignWorkerCommand.Building"] = ["AssignWorkerCommandDto.index", "AssignWorkerCommandDto.generation"],
         ["AssignWorkerCommand.Delta"] = ["AssignWorkerCommandDto.delta"],
+        ["OpenPointOfInterestCommand.Kind"] = ["CommandDto.kind"],
+        ["OpenPointOfInterestCommand.X"] = ["OpenPointOfInterestCommandDto.x"],
+        ["OpenPointOfInterestCommand.Y"] = ["OpenPointOfInterestCommandDto.y"],
     };
 
     // State members deliberately not saved.
@@ -372,6 +376,7 @@ public sealed class SaveGuardTests
             new SetWorkshopOrderCommand(new Core.Entities.EntityId(13, 2), Core.Economy.Workshop.Unlimited),
             new AssignWorkerCommand(new Core.Entities.EntityId(14, 3), 1),
             new AssignWorkerCommand(new Core.Entities.EntityId(14, 3), -1),
+            new OpenPointOfInterestCommand(30, -4),
         ];
 
         foreach (ISimCommand command in commands)

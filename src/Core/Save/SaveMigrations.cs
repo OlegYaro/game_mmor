@@ -25,7 +25,7 @@ public static class SaveMigrations
 {
     /// <summary>All shipped migrations, one per format step (order does not matter; the chain is resolved by version).</summary>
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
-        new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8()];
+        new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9()];
 }
 
 /// <summary>
@@ -583,6 +583,65 @@ internal sealed class SaveMigrationV7ToV8 : ISaveMigration
                 array.RemoveAt(i);
             }
         }
+    }
+}
+
+/// <summary>
+/// v8 → v9 (chests and ruins, K1, 23.10.2026). Adds <c>pois = {opened: []}</c>: before v9 nothing could be opened. Adds the
+/// <c>loot</c> RNG stream after the others, in the state a new game of the header's seed starts it with: xoshiro256**
+/// seeded through SplitMix64 with <c>Mix(seed ^ Mix(7 * Gamma))</c> (ADR 0005; the stream derivation is frozen like the
+/// stream numbers, so the values are written out here rather than taken from <c>RngStreams</c>). The header is unchanged.
+/// Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV8ToV9 : ISaveMigration
+{
+    // Stream number 6 (RngStreamId.Loot) plus one, times the SplitMix64 increment (ADR 0005).
+    private const ulong LootSalt = unchecked(7UL * 0x9E3779B97F4A7C15UL);
+    private const ulong Gamma = 0x9E3779B97F4A7C15UL;
+
+    /// <inheritdoc />
+    public int FromVersion => 8;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(header);
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["rng"] is not JsonArray rng || header["seed"] is not JsonValue seedValue || !seedValue.TryGetValue(out ulong seed))
+        {
+            throw new InvalidOperationException("v8 save has no 'rng' array or no header 'seed'.");
+        }
+
+        if (body.ContainsKey("pois") || rng.OfType<JsonObject>().Any(s => (string?)s["stream"] == "loot"))
+        {
+            throw new InvalidOperationException("v8 body already has v9 members ('pois' or the 'loot' RNG stream).");
+        }
+
+        body["pois"] = new JsonObject { ["opened"] = new JsonArray() };
+        ulong state = Mix(seed ^ Mix(LootSalt));
+        var words = new ulong[4];
+        for (int i = 0; i < words.Length; i++)
+        {
+            state += Gamma;
+            words[i] = Mix(state);
+        }
+
+        rng.Add(new JsonObject
+        {
+            ["stream"] = "loot",
+            ["s0"] = words[0],
+            ["s1"] = words[1],
+            ["s2"] = words[2],
+            ["s3"] = words[3],
+        });
+    }
+
+    // The SplitMix64 finalizer (ADR 0005).
+    private static ulong Mix(ulong z)
+    {
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+        return z ^ (z >> 31);
     }
 }
 

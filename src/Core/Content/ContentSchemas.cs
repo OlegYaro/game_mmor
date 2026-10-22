@@ -32,6 +32,7 @@ public static class ContentCategories
         new("balance", "economy.schema.json", ContentJsonContext.Default.EconomyBalanceFile, "economy.json"),
         new("balance", "roads.schema.json", ContentJsonContext.Default.RoadsBalanceFile, "roads.json"),
         new("balance", "regrowth.schema.json", ContentJsonContext.Default.RegrowthBalanceFile, "regrowth.json"),
+        new("balance", "loot.schema.json", ContentJsonContext.Default.LootBalanceFile, "loot.json"),
         new("balance", "balance.schema.json", ContentJsonContext.Default.TimeBalanceFile),
         new("buildings", "buildings.schema.json", ContentJsonContext.Default.BuildingFile),
         new("eras", "eras.schema.json", ContentJsonContext.Default.EraFile),

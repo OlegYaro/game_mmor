@@ -23,7 +23,7 @@ public static class ObjectArt
     private static readonly string[] StillIds =
         ["tree", "rock", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "hero",
          "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
-         "sapling", "stump", "rock_v1", "rock_v2"];
+         "sapling", "stump", "rock_v1", "rock_v2", "poi_chest_open", "poi_ruins_open"];
 
     /// <summary>Hero walk frame time.</summary>
     public const int HeroWalkMs = 140;
@@ -190,6 +190,8 @@ public static class ObjectArt
             case "poi_chest": Labelled(c, Chest, "CHEST"); break;
             case "poi_ruins": Labelled(c, Ruins, "RUINS"); break;
             case "poi_lair": Labelled(c, Lair, "LAIR"); break;
+            case "poi_chest_open": Labelled(c, OpenChest, "EMPTY"); break;
+            case "poi_ruins_open": Labelled(c, SearchedRuins, "EMPTY"); break;
             case "settlement_site": Labelled(c, Site, "SITE"); break;
             case "start_marker": Marker(c); break;
             case "hero": Hero(c); break;
@@ -502,6 +504,31 @@ public static class ObjectArt
         c.FillAndOutline([new Pt(6, 22), new Pt(6, 12), new Pt(8, 10), new Pt(10, 13), new Pt(12, 11), new Pt(12, 22)], stone, edge);
         c.FillAndOutline([new Pt(15, 22), new Pt(15, 9), new Pt(17, 10), new Pt(18, 7), new Pt(21, 10), new Pt(21, 22)], stone.Shift(-14), edge);
         c.FillAndOutline([new Pt(24, 22), new Pt(24, 16), new Pt(27, 17), new Pt(27, 22)], stone.Shift(-26), edge);
+    }
+
+    // The chest after the hero opened it (K1): the lid tipped back behind the box, a dark empty inside, no gold.
+    private static void OpenChest(Canvas c)
+    {
+        Rgba wood = Rgba.Hex(0x9A6B33);
+        Rgba lid = Rgba.Hex(0x7C521F);
+        c.FillAndOutline([new Pt(10, 3), new Pt(22, 3), new Pt(23, 11), new Pt(9, 11)], lid, lid.Scale(45));
+        c.FillAndOutline([new Pt(9, 13), new Pt(23, 13), new Pt(23, 22), new Pt(9, 22)], wood, wood.Scale(45));
+        c.FillPolygon([new Pt(10, 11), new Pt(22, 11), new Pt(22, 14), new Pt(10, 14)], new Rgba(28, 20, 14));
+        c.FillRect(10, 17, 12, 1, wood.Scale(70));
+    }
+
+    // Ruins after the hero searched them (K1): the same walls, greyer and lower, with dug-up rubble in front.
+    private static void SearchedRuins(Canvas c)
+    {
+        Rgba stone = Rgba.Hex(0x9C978C);
+        Rgba edge = stone.Scale(45);
+        c.FillAndOutline([new Pt(6, 22), new Pt(6, 15), new Pt(8, 13), new Pt(10, 16), new Pt(12, 14), new Pt(12, 22)], stone, edge);
+        c.FillAndOutline([new Pt(15, 22), new Pt(15, 12), new Pt(17, 13), new Pt(18, 11), new Pt(21, 13), new Pt(21, 22)], stone.Shift(-14), edge);
+        c.FillAndOutline([new Pt(24, 22), new Pt(24, 18), new Pt(27, 19), new Pt(27, 22)], stone.Shift(-26), edge);
+        Rgba dirt = Rgba.Hex(0x5E4630);
+        c.FillRect(11, 21, 10, 2, dirt);
+        c.FillRect(13, 20, 2, 1, stone.Shift(-20));
+        c.FillRect(18, 20, 2, 1, stone.Shift(-30));
     }
 
     private static void Lair(Canvas c)

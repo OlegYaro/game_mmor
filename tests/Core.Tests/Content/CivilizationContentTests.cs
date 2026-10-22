@@ -11,7 +11,7 @@ public sealed class CivilizationContentTests
     private static readonly string[] _files =
     [
         "balance/time.json", "balance/fog.json", "balance/saves.json", "balance/hero.json", "balance/construction.json", "worldgen/world.json", "items/basic.json",
-        "balance/economy.json", "balance/roads.json", "balance/regrowth.json", "names/names.json",
+        "balance/economy.json", "balance/roads.json", "balance/regrowth.json", "balance/loot.json", "names/names.json",
         "eras/eras.json", "races/races.json", "professions/professions.json", "balance/relations.json", "buildings/buildings.json",
         "recipes/recipes.json", // the workshops of buildings.json need their recipes
     ];

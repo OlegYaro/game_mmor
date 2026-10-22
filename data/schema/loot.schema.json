@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LootBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "openRange": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16,
+            "description": "Chebyshev distance in tiles from the hero to a chest or ruins within which the hero opens it (provisional)."
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "poi": {
+                  "type": "string",
+                  "pattern": "^(chest|ruins)$"
+                },
+                "goldMin": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000,
+                  "description": "Least gold found (inclusive, provisional)."
+                },
+                "goldMax": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000,
+                  "description": "Most gold found (inclusive, provisional)."
+                },
+                "itemChancePermille": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "Chance in thousandths that one of the items is found as well (provisional)."
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "item": {
+                        "type": "string",
+                        "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                      },
+                      "weight": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      "min": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      "max": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      }
+                    },
+                    "required": [
+                      "item",
+                      "weight",
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "poi",
+                "goldMin",
+                "goldMax",
+                "itemChancePermille",
+                "items"
+              ],
+              "additionalProperties": false
+            },
+            "description": "One loot table per point of interest kind the hero can open (chest, ruins), each kind at most once."
+          }
+        },
+        "required": [
+          "id",
+          "openRange",
+          "tables"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}
