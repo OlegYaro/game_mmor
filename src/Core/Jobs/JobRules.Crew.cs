@@ -102,7 +102,7 @@ internal static partial class JobRules
         }
 
         SetCrew(world, entity, crew.Append(worker));
-        Wake(sim, world, worker);
+        Redirect(sim, world, worker, entity);
         ReportAssign(sim, world, BuildResult.Ok, entity, def.Id, building.X, building.Y, worker);
     }
 
@@ -218,6 +218,28 @@ internal static partial class JobRules
         }
     }
 
+    // A resident just assigned to `building` leaves other work in this tick: a job elsewhere ends (its reservations go, a
+    // workshop keeps the inputs of a cancelled cycle in its buffer), and a load is delivered first, as an idle resident's
+    // would be (Think); a job at that building and a load on its way to a storage (a delivery, a gatherer's full load) go
+    // on. Then it looks for work in this tick, its building first (the job system runs after the commands).
+    private static void Redirect(Simulation sim, GameWorld world, EntityId resident, EntityId building)
+    {
+        ref ResidentJob job = ref world.Jobs.Get(resident);
+        if (job.Kind != JobKind.None && job.Phase != JobPhase.ToStorage && job.Building != building)
+        {
+            if (job.IsCarrying)
+            {
+                LeaveToDeliver(sim, world, resident, ref job, "it was assigned to another building; no storage has room for its load");
+            }
+            else
+            {
+                End(sim, world, resident, ref job, "it was assigned to another building");
+            }
+        }
+
+        Wake(sim, world, resident);
+    }
+
     // An idle resident looks for work in this tick (the job system runs after the commands).
     private static void Wake(Simulation sim, GameWorld world, EntityId resident)
     {
@@ -229,8 +251,9 @@ internal static partial class JobRules
     }
 
     // The free resident for an assignment: not leaving, in no crew, ordinary (or the recipe's specialist, when it needs
-    // one); one whose profession already does the work first, then one that can walk to the building, then the walking
-    // distance (Chebyshev, to the building's nearest approachable tile as the job board measures it), ties to the lower id.
+    // one); one whose profession already does the work first, then one that can walk to the building, then one without a
+    // job (an assignment takes a busy resident away from its work), then the walking distance (Chebyshev, to the
+    // building's nearest approachable tile as the job board measures it), ties to the lower id.
     private static EntityId PickWorker(Simulation sim, GameWorld world, Building building, BuildingDef def, JobKind kind, DefId specialist)
     {
         var assigned = new HashSet<EntityId>();
@@ -241,7 +264,7 @@ internal static partial class JobRules
 
         PassabilityGrid grid = world.Pathfinder.Grid;
         EntityId best = EntityId.None;
-        (int Trained, int Unreachable, long Distance) bestKey = (int.MaxValue, int.MaxValue, long.MaxValue);
+        (int Trained, int Unreachable, int Busy, long Distance) bestKey = (int.MaxValue, int.MaxValue, int.MaxValue, long.MaxValue);
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
         Span<Resident> residents = world.Residents.Values;
         for (int i = 0; i < owners.Length; i++)
@@ -265,7 +288,8 @@ internal static partial class JobRules
             long distance = goal < 0
                 ? AgentMovement.Distance(position.TileX, position.TileY, building.X, building.Y)
                 : AgentMovement.Distance(position.TileX, position.TileY, grid.XOf(goal), grid.YOf(goal));
-            (int, int, long) key = (WorkCrews.CanWork(sim.Content, resident.Profession, def, kind) ? 0 : 1, goal < 0 ? 1 : 0, distance);
+            (int, int, int, long) key = (WorkCrews.CanWork(sim.Content, resident.Profession, def, kind) ? 0 : 1, goal < 0 ? 1 : 0,
+                world.Jobs.Get(owners[i]).Kind == JobKind.None ? 0 : 1, distance);
             if (key.CompareTo(bestKey) < 0)
             {
                 (best, bestKey) = (owners[i], key);

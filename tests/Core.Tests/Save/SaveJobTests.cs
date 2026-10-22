@@ -281,7 +281,7 @@ public sealed class SaveJobTests
 
     /// <summary>
     /// A save of the working settlement turned into format v4 (a carrier, haul priorities, the lumberjack's own load as a
-    /// haul, a field output, no workshops or work bonuses and no craft or mine priority) loads through the v4 → v5 → v6 → v7 migrations and plays on.
+    /// haul, a field output, no workshops or work bonuses and no craft or mine priority) loads through the v4 → v5 → v6 → v7 → v8 migrations and plays on.
     /// </summary>
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -295,10 +295,8 @@ public sealed class SaveJobTests
         JsonObject body = Body(v5);
         JsonObject components = body["components"]!.AsObject();
         Assert.Empty(components["workshop"]!.AsArray()); // what v5 -> v6 adds goes
-        Assert.Empty(components["workBonus"]!.AsArray());
         Assert.Empty(components["workCrew"]!.AsArray()); // what v6 -> v7 adds goes
         components.Remove("workshop");
-        components.Remove("workBonus");
         components.Remove("workCrew");
         foreach (JsonNode? resident in components["resident"]!.AsArray())
         {

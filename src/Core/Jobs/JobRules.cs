@@ -22,8 +22,7 @@ namespace Core.Jobs;
 /// whose <see cref="ResidentJob.NextThinkTick"/> has come looks for a job while the tick's search budget lasts
 /// (<see cref="JobSearch.TilesPerTick"/>), and one that finds none walks to a free tile next to the center.</para>
 /// <para>Reservations end in <see cref="End"/> (done or cancelled), with two exceptions inside a running job: a worker of a
-/// building (field, pasture, mine, workshop) with a full load, or a farm worker carrying a pasture's waiting bonus away,
-/// releases all of them when it turns to delivering, and a craft worker
+/// building (field, mine, workshop) with a full load releases all of them when it turns to delivering, and a craft worker
 /// releases the stock reservation it has just used up (<see cref="ReservationManager.Release"/>). A resident that cannot
 /// reach a target bans it for <see cref="EconomyBalanceDef.JobRetryCooldownTicks"/>. The workshop job is in
 /// <c>JobRules.Craft.cs</c>.</para>
@@ -279,18 +278,13 @@ internal static partial class JobRules
         }
     }
 
-    // Next to the target: gathering, farming, mining and planting start to work (a farm worker with empty hands first
-    // takes a waiting bonus away); a craft worker hands in its input or starts a cycle.
+    // Next to the target: gathering, farming, mining and planting start to work; a craft worker hands in its input or
+    // starts a cycle.
     private static void Arrive(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
     {
         switch (job.Kind)
         {
             case JobKind.Farm or JobKind.Mine:
-                if (job.Kind == JobKind.Farm && TryTakeBonus(sim, world, entity, ref job))
-                {
-                    return;
-                }
-
                 job = job with { Phase = JobPhase.Working, WorkLeft = CycleTicksOf(WorkOf(sim, world, job.Building)) * JobBoard.BaseSpeedPermille };
                 return;
             case JobKind.Craft:
@@ -363,8 +357,7 @@ internal static partial class JobRules
     // A field cycle is done: the farmer takes the yield into its own load and works the next cycle while one more yield
     // fits; then it leaves the field (the slot is released, another farmer may take it) and delivers the load as a
     // Deliver job. When no storage takes the load the job ends and the load stays with the farmer (the residents window
-    // shows why, JobBoard.LoadRefusal). A field's bonus (a pasture's hides) is counted at the building and waits there
-    // (WorkBonusRules): a worker carries one item at a time.
+    // shows why, JobBoard.LoadRefusal).
     private static void Harvest(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
     {
         WorkDef def = WorkOf(sim, world, job.Building);
@@ -373,11 +366,6 @@ internal static partial class JobRules
         int harvested = Math.Min(work.Yield, capacity - job.CarryCount);
         job = job with { CarryItem = work.Item, CarryCount = job.CarryCount + harvested, WorkLeft = 0 };
         world.Ledger.Add(Economy.LedgerFlow.Harvested, work.Item, harvested);
-        if (def.Bonus is { } bonus)
-        {
-            WorkBonusRules.CountCycle(sim, job.Building, bonus);
-        }
-
         if (job.CarryCount + work.Yield <= capacity)
         {
             job = job with { WorkLeft = work.CycleTicks * JobBoard.BaseSpeedPermille };
@@ -385,30 +373,6 @@ internal static partial class JobRules
         }
 
         LeaveToDeliver(sim, world, entity, ref job, "no storage has room for the harvest");
-    }
-
-    // A farm worker with empty hands at a building whose bonus waits (a pasture's hides) carries the bonus away first, on
-    // its own trip, if a storage takes it (ADR 0009: one item type per load); then it comes back for the cycles. False
-    // (nothing changed) otherwise.
-    private static bool TryTakeBonus(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
-    {
-        if (job.IsCarrying || WorkOf(sim, world, job.Building).Bonus is not { } bonus
-            || !world.WorkBonuses.TryGet(job.Building, out WorkBonus waiting) || waiting.Waiting == 0)
-        {
-            return false;
-        }
-
-        DefId item = ItemId(sim.Content, bonus.Item);
-        Position position = sim.Positions.Get(entity);
-        if (Storages.FindNearest(sim, position.TileX, position.TileY, item, entity, out _) == EntityId.None)
-        {
-            return false;
-        }
-
-        int taken = WorkBonusRules.TakeWaiting(sim, job.Building, sim.Content.Economy.CarryCapacity);
-        job = job with { CarryItem = item, CarryCount = taken };
-        LeaveToDeliver(sim, world, entity, ref job, "no storage has room for the bonus");
-        return true;
     }
 
     // A mine cycle is done: the miner takes the yield from the vein tiles under the mine (Mines) into its own load and

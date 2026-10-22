@@ -44,8 +44,8 @@ public sealed class ContentCatalogTests
         Assert.Equal(7, catalog.Time.DaysPerWeek);
         Assert.Equal(15, catalog.Time.DaysPerSeason);
         Assert.Equal(4, catalog.Time.SeasonsPerYear);
-        Assert.Equal(["berries", "bread", "cloth", "coal", "flour", "gold", "hide", "ingot", "leather", "lumber", "ore", "stone", "stone_block", "sword", "vegetable", "wheat", "wood", "wool"], catalog.Items.Select(i => i.Id));
-        Assert.Equal(["recipe_bread", "recipe_cloth", "recipe_flour", "recipe_ingot", "recipe_leather", "recipe_lumber", "recipe_stone_block", "recipe_sword"], catalog.Recipes.Select(r => r.Id));
+        Assert.Equal(["berries", "bread", "coal", "flour", "gold", "ingot", "lumber", "ore", "stone", "stone_block", "sword", "vegetable", "wheat", "wood"], catalog.Items.Select(i => i.Id));
+        Assert.Equal(["recipe_bread", "recipe_flour", "recipe_ingot", "recipe_lumber", "recipe_stone_block", "recipe_sword"], catalog.Recipes.Select(r => r.Id));
         Assert.Equal(new FogBalanceDef("fog", HeroDay: 24, HeroNight: 12, VillagerDay: 16, VillagerNight: 8, TowerDay: 32, TowerNight: 32), catalog.Fog);
         Assert.Equal(new SaveBalanceDef("saves", ManualSlots: 5, AutosavesKept: 3), catalog.Saves);
     }
@@ -56,19 +56,19 @@ public sealed class ContentCatalogTests
     {
         ContentCatalog catalog = ContentCatalog.Load(TestPaths.LoadDataSource()).Catalog!;
 
-        // Sorted ordinal over all 73 ids (balance, items, world, eras, races, professions, relation reasons, buildings, recipes).
+        // Sorted ordinal over all 64 ids (balance, items, world, eras, races, professions, relation reasons, buildings, recipes).
         Assert.True(catalog.TryGetId("fog", out DefId fog));
         Assert.True(catalog.TryGetId("stone", out DefId stone));
         Assert.True(catalog.TryGetId("time", out DefId time));
         Assert.True(catalog.TryGetId("wood", out DefId wood));
         Assert.True(catalog.TryGetId("world", out DefId world));
-        Assert.Equal(new DefId(17), fog);
-        Assert.Equal(new DefId(55), stone);
-        Assert.Equal(new DefId(62), time);
-        Assert.Equal(new DefId(71), wood);
-        Assert.Equal(new DefId(73), world);
+        Assert.Equal(new DefId(16), fog);
+        Assert.Equal(new DefId(49), stone);
+        Assert.Equal(new DefId(55), time);
+        Assert.Equal(new DefId(63), wood);
+        Assert.Equal(new DefId(64), world);
         Assert.Equal("wood", catalog.Get(wood).Id);
-        Assert.Equal(73, catalog.Count);
+        Assert.Equal(64, catalog.Count);
         Assert.False(catalog.TryGetId("nope", out _));
         Assert.Throws<KeyNotFoundException>(() => catalog.Get(new DefId(0)));
         Assert.Throws<InvalidCastException>(() => catalog.Get<ItemDef>(time));

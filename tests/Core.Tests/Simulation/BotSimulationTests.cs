@@ -8,7 +8,7 @@ namespace Core.Tests.Sim;
 /// scenario <c>bot_scenario.json</c> with 5, 12 and 40 residents runs 100 game days without orders, and with 12 residents
 /// once more with the building orders of its <c>build</c> section (<see cref="BotBuildDemand"/>: wood and stone are
 /// spent, so felling, planting, regrowth and roads go on over the whole run), once more with the workshops of its
-/// <c>craft</c> section (<see cref="BotCraftDemand"/>) and once more with the six chains of its <c>chains</c> section
+/// <c>craft</c> section (<see cref="BotCraftDemand"/>) and once more with the chains of its <c>chains</c> section
 /// (<see cref="BotChainsDemand"/>); the daily metrics must match the golden
 /// CSV (<c>UPDATE_GOLDEN=1</c> rewrites it), a second run in the same process gives the same CSV, and the invariants
 /// hold every day (<see cref="BotSimulation.CheckInvariants"/>). The runs take seconds, so the full hundred days are the
@@ -95,9 +95,9 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The six chains variant (M3b, FR-ECO-02): a wheat field, a pasture, a mine on the ore vein next to the start and the
-    /// mill, bakery, smelter, forge, tannery and weaver, kept busy with orders, make flour, bread, ingots, swords, leather
-    /// and cloth (coal is handed in: since generator v5 no vein is guaranteed, and the map has no coal vein near the
+    /// The chains variant (M3b, FR-ECO-02; the leather and cloth chains left the MVP on 22.10.2026, P-42): a wheat field, a
+    /// mine on the ore vein next to the start and the mill, bakery, smelter and forge, kept busy with orders, make flour,
+    /// bread, ingots and swords (coal is handed in: since generator v5 no vein is guaranteed, and the map has no coal vein near the
     /// start); every item is accounted for every day.
     /// </summary>
     [Theory]
@@ -106,18 +106,16 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
     [Trait("Req", "FR-NPC-06")]
     [Trait("Req", "NFR-04")]
     [MemberData(nameof(ChainSizes))]
-    public void TheSettlementWithTheSixChainsMakesEveryProductAndMatchesItsGolden(int residents)
+    public void TheSettlementWithTheChainsMakesEveryProductAndMatchesItsGolden(int residents)
     {
         BotScenario scenario = BotScenario.Load();
         BotRun run = RunAndCompare(scenario, residents, chains: scenario.Chains);
 
         Assert.True(run.Days.Sum(d => d.HarvestedWheat) > 0, "No wheat was harvested.");
-        Assert.True(run.Days.Sum(d => d.HarvestedWool) > 0 && run.Days.Sum(d => d.HarvestedHide) > 0, "The pasture yielded no wool or no hides.");
         Assert.True(run.Days.Sum(d => d.MinedOre) > 0, "The mine yielded no ore.");
         foreach ((string product, Func<BotDay, long> made) in new (string, Func<BotDay, long>)[]
         {
             ("flour", d => d.MadeFlour), ("bread", d => d.MadeBread), ("ingot", d => d.MadeIngot), ("sword", d => d.MadeSword),
-            ("leather", d => d.MadeLeather), ("cloth", d => d.MadeCloth),
         })
         {
             Assert.True(run.Days.Sum(made) > 0, $"No {product} was made.");

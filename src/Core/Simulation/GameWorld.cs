@@ -36,7 +36,6 @@ namespace Core.Sim;
 /// <param name="DaysWithoutFood">Days in a row the settlement could not eat its fill (<see cref="GameWorld.DaysWithoutFood"/>).</param>
 /// <param name="LastLeaveDay">Day the last hungry resident left during this shortage; -1 when none did (<see cref="GameWorld.LastLeaveDay"/>).</param>
 /// <param name="Workshops">Workshop components in ascending entity index order (empty in saves from before M3b).</param>
-/// <param name="WorkBonuses">Work bonus components in ascending entity index order (empty in saves from before M3b).</param>
 /// <param name="Crews">Work crew components in ascending entity index order (empty in saves from before format v7).</param>
 public sealed record WorldState(
     int MapSize,
@@ -57,7 +56,6 @@ public sealed record WorldState(
     int DaysWithoutFood,
     long LastLeaveDay,
     IReadOnlyList<ComponentEntry<Workshop>> Workshops,
-    IReadOnlyList<ComponentEntry<WorkBonus>> WorkBonuses,
     IReadOnlyList<ComponentEntry<WorkCrew>> Crews);
 
 /// <summary>
@@ -83,8 +81,7 @@ public sealed record WorldState(
 /// <para>Work (ADR 0009): each resident's job, load and priorities in <see cref="Jobs"/> and <see cref="Resident.Priorities"/>,
 /// the held targets in <see cref="Reservations"/>; storage filters
 /// in <see cref="StorageFilters"/> (read-only rules in <see cref="Storages"/>); workshops (orders, input buffers) in
-/// <see cref="Workshops"/>, ordered with <see cref="SetWorkshopOrderCommand"/>; a pasture's bonus (cycles, waiting hides)
-/// in <see cref="WorkBonuses"/>; the residents assigned to a building (<see cref="AssignWorkerCommand"/>) in <see cref="Crews"/>; a mine's stock is the vein's in the tiles (<see cref="Buildings.Mines"/>). Food and tax: <see cref="DaysWithoutFood"/>,
+/// <see cref="Workshops"/>, ordered with <see cref="SetWorkshopOrderCommand"/>; the residents assigned to a building (<see cref="AssignWorkerCommand"/>) in <see cref="Crews"/>; a mine's stock is the vein's in the tiles (<see cref="Buildings.Mines"/>). Food and tax: <see cref="DaysWithoutFood"/>,
 /// the daily outcome in <see cref="EconomyEvents"/>, the numbers in <see cref="FoodSupply"/>.</para>
 /// </remarks>
 public sealed class GameWorld
@@ -120,7 +117,6 @@ public sealed class GameWorld
         Jobs = entities.AddStore<ResidentJob>(Simulation.JobStoreName);
         StorageFilters = entities.AddStore<StorageFilter>(Simulation.StorageFilterStoreName);
         Workshops = entities.AddStore<Workshop>(Simulation.WorkshopStoreName);
-        WorkBonuses = entities.AddStore<WorkBonus>(Simulation.WorkBonusStoreName);
         Crews = entities.AddStore<WorkCrew>(Simulation.WorkCrewStoreName);
         ReachedEra = firstEra;
         LastLeaveDay = NoLeaveDay;
@@ -167,9 +163,6 @@ public sealed class GameWorld
 
     /// <summary>Workshop components (store <see cref="Simulation.WorkshopStoreName"/>): one per finished building with craft work; see <see cref="WorkshopRules"/>.</summary>
     public ComponentStore<Workshop> Workshops { get; }
-
-    /// <summary>Work bonus components (store <see cref="Simulation.WorkBonusStoreName"/>): one per finished building whose work has a bonus; see <see cref="WorkBonusRules"/>.</summary>
-    public ComponentStore<WorkBonus> WorkBonuses { get; }
 
     /// <summary>
     /// Work crew components (store <see cref="Simulation.WorkCrewStoreName"/>): the residents assigned to a building with

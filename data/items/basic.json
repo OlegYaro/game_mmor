@@ -14,10 +14,6 @@
     { "id": "ingot", "stackSize": 50, "weight": 3000, "category": "material" },
     { "id": "sword", "stackSize": 10, "weight": 2000, "category": "material" },
     { "id": "flour", "stackSize": 100, "weight": 100, "category": "material" },
-    { "id": "bread", "stackSize": 100, "weight": 200, "category": "food", "foodValue": 1 },
-    { "id": "hide", "stackSize": 50, "weight": 1500, "category": "resource" },
-    { "id": "leather", "stackSize": 50, "weight": 1000, "category": "material" },
-    { "id": "wool", "stackSize": 100, "weight": 300, "category": "resource" },
-    { "id": "cloth", "stackSize": 100, "weight": 400, "category": "material" }
+    { "id": "bread", "stackSize": 100, "weight": 200, "category": "food", "foodValue": 1 }
   ]
 }

@@ -143,7 +143,7 @@ public sealed class CivilizationContentTests
         ContentCatalog catalog = RealCatalog();
 
         Assert.Equal(
-            ["bakery", "campfire", "field", "forge", "house", "mill", "mine", "pasture", "sawmill", "smelter", "stonecutter", "storage", "tannery", "town_hall", "weaver", "wheat_field"],
+            ["bakery", "campfire", "field", "forge", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage", "town_hall", "wheat_field"],
             catalog.Buildings.Select(b => b.Id));
         Assert.All(catalog.Buildings, b => Assert.True(b.Provisional));
         BuildingDef campfire = catalog.Buildings.Single(b => b.Id == "campfire");
@@ -161,7 +161,7 @@ public sealed class CivilizationContentTests
         Assert.All(house.Levels, l => Assert.Empty(l.Requirements)); // the era requirement is lifted for M2 (no residents before M3)
         Assert.Equal(["camp", "village"], storage.Levels.Select(l => l.Requirements.Single().Value));
         Assert.Equal(
-            ["bakery", "forge", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage", "tannery", "weaver"],
+            ["bakery", "forge", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage"],
             catalog.Buildings.Where(b => b.Rotatable).Select(b => b.Id));
         Assert.All(catalog.Buildings.SelectMany(b => b.Levels), l => Assert.Equal(Math.Max(1, l.BuildTicks / 3), l.MoveTicks));
 

@@ -13,10 +13,6 @@ item.ingot.name,Слиток,Ingot
 item.sword.name,Меч,Sword
 item.flour.name,Мука,Flour
 item.bread.name,Хлеб,Bread
-item.hide.name,Шкура,Hide
-item.leather.name,Кожа,Leather
-item.wool.name,Шерсть,Wool
-item.cloth.name,Ткань,Cloth
 ui.hud.day,День,Day
 ui.speed.paused,Пауза,Paused
 ui.hud.season.spring,Весна,Spring
@@ -135,10 +131,7 @@ building.smelter.name,Плавильня,Smelter
 building.forge.name,Кузница,Forge
 building.mill.name,Мельница,Mill
 building.bakery.name,Пекарня,Bakery
-building.tannery.name,Кожевня,Tannery
-building.weaver.name,Ткацкая,Weaver
 building.wheat_field.name,Пшеничное поле,Wheat field
-building.pasture.name,Пастбище,Pasture
 ui.res.tooltip,В рюкзаке | на складах,In the backpack | in the storages
 ui.build.title,Строительство (B - закрыть),Build (B to close)
 ui.build.category.settlement_center,Центр,Center
@@ -188,7 +181,6 @@ ui.inspector.work.order_unlimited,Заказ: бесконечно,Order: unlimi
 ui.inspector.work.order_none,Заказа нет,No order
 ui.inspector.work.buffer,В мастерской,At the workshop
 ui.inspector.work.vein,"Жила: {0}, запас {1}","Vein: {0}, {1} left"
-ui.inspector.work.bonus,Накоплено: {0} {1},Waiting: {0} {1}
 ui.inspector.work.idle.no_order,Нет заказа,No order
 ui.inspector.work.idle.no_workers,Нет работников,No workers
 ui.inspector.work.idle.no_inputs,Нет сырья на складах,No inputs in the storages

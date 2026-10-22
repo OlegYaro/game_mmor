@@ -26,9 +26,11 @@ public static class SaveFormat
     /// layer; v5 files get a workshop without an order for each built workshop, no bonuses, and the <c>craft</c> and
     /// <c>mine</c> priorities of their profession for every resident that works at all. v7 (M3b, assigned workers): adds
     /// the <c>workCrew</c> store (the residents assigned to a building) and allows -1 (unlimited) as a workshop order;
-    /// v6 files get no crews and keep their orders.
+    /// v6 files get no crews and keep their orders. v8 (MVP without the leather and cloth chains, 22.10.2026): no
+    /// <c>workBonus</c> store; v7 files lose their tanneries, weavers and pastures (entities, tiles, crews, jobs at them)
+    /// and every hide, wool, leather and cloth (stocks, loads, buffers, reservations) in <see cref="SaveMigrationV7ToV8"/>.
     /// </remarks>
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

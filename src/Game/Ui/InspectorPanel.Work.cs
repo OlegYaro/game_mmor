@@ -14,7 +14,7 @@ namespace Game.Ui;
 /// <summary>
 /// The "Work" block of <see cref="InspectorPanel"/> (FR-NPC-06, FR-ECO-02, ADR 0009, ADR 0010): for a finished building where
 /// residents work (farm, mine, workshop) the assigned workers with the buttons "+" and "-", for a workshop the recipe, the
-/// order and the input buffer, for a mine the vein, for a pasture the hides waiting, and one line with the reason the
+/// order and the input buffer, for a mine the vein, and one line with the reason the
 /// building stands idle. Everything shown is read from Core; the buttons only send commands.
 /// </summary>
 public partial class InspectorPanel
@@ -65,7 +65,7 @@ public partial class InspectorPanel
     /// <summary>The inputs waiting at a workshop.</summary>
     public string BufferText => _buffer.Text;
 
-    /// <summary>The vein of a mine or the hides waiting at a pasture; empty when the block has no such line.</summary>
+    /// <summary>The vein of a mine; empty when the block has no such line.</summary>
     public string ResourceText => _resource.Visible ? _resource.Text : string.Empty;
 
     /// <summary>The reason the building stands idle; empty when there is none.</summary>
@@ -234,7 +234,7 @@ public partial class InspectorPanel
         SetText(_buffer, _text.ToString());
     }
 
-    // A mine's vein (kind and stock under the footprint) or a pasture's waiting bonus; hidden for the other work.
+    // A mine's vein (kind and stock under the footprint); hidden for the other work.
     private void ShowResource(GameWorld world, ContentCatalog content, Building building, JobKind kind)
     {
         _resource.Visible = false;
@@ -246,11 +246,6 @@ public partial class InspectorPanel
             {
                 SetText(_resource, BuildingText.Format(this, "ui.inspector.work.vein", BuildingText.ItemName(this, content, WorldNames.VeinName(vein)), stock));
             }
-        }
-        else if (kind == JobKind.Farm && Construction.LevelOf(content, building).Work?.Bonus is { } bonus && world.WorkBonuses.TryGet(Selected, out WorkBonus waiting))
-        {
-            _resource.Visible = true;
-            SetText(_resource, BuildingText.Format(this, "ui.inspector.work.bonus", BuildingText.ItemName(this, content, bonus.Item), waiting.Waiting));
         }
     }
 

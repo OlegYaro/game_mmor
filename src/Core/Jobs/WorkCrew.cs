@@ -7,10 +7,11 @@ using Core.Sim;
 namespace Core.Jobs;
 
 /// <summary>
-/// The residents the player assigned to a building where residents work (a field, a pasture, a mine, a workshop; FR-NPC-06,
+/// The residents the player assigned to a building where residents work (a field, a mine, a workshop; FR-NPC-06,
 /// ADR 0009) with <see cref="AssignWorkerCommand"/>, in the order they were assigned. An assigned resident looks for work
 /// at its building first, as if that building's job had priority 1 there, and takes other work by its own priorities when
-/// its building has none, so it does not stand idle. The building keeps the slots of its crew: other residents take a work
+/// its building has none, so it does not stand idle. Assigned while it works elsewhere, it drops that work in the tick of
+/// the order (a load is delivered first; decision of 22.10.2026). The building keeps the slots of its crew: other residents take a work
 /// slot only while the slots exceed the crew members that do not hold one. Only a building with at least one assigned
 /// resident has the component; it goes with the building (demolition, cancelled construction) and is kept over upgrades
 /// and moves (the entity stays the same).

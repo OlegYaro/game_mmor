@@ -191,7 +191,9 @@ internal static class SaveTestData
     /// game; 150 wood, 20 stone and 30 berries given in tick 1; a campfire, a house, a storage, a sawmill and a pasture
     /// built near the hero; a lumberjack, a farmer and a craftsman spawned at the center and the sawmill ordered to make 3
     /// boards; run until the craftsman runs its second cycle with the first board in its load, and the save is taken with
-    /// a pending order of 5 boards.
+    /// a pending order of 5 boards. The pasture left the game with format v8 (22.10.2026, P-42): the script builds a field
+    /// in its place now, so it no longer reproduces the committed file (which keeps its pasture; the v7 -> v8 migration
+    /// drops it on load).
     /// </summary>
     public static Simulation BuildV6Sample()
     {
@@ -200,7 +202,7 @@ internal static class SaveTestData
         sim.Enqueue(new GiveItemCommand("stone", 20));
         sim.Enqueue(new GiveItemCommand("berries", 30));
         sim.Step();
-        foreach (string building in new[] { "campfire", "house", "storage", "sawmill", "pasture" })
+        foreach (string building in new[] { "campfire", "house", "storage", "sawmill", "field" })
         {
             (int x, int y) = Buildings.BuildingTestWorld.FindSpot(sim, building);
             sim.Enqueue(new PlaceBuildingCommand(building, x, y));
@@ -260,6 +262,50 @@ internal static class SaveTestData
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
             j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
         sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV8Sample"/>; part of the frozen save_v8.sav expectations.</summary>
+    public const ulong V8SampleSeed = 0x5A5E_0008;
+
+    /// <summary>
+    /// Script of the frozen <c>Golden/save_v8.sav</c> (first format without the leather and cloth chains and the work
+    /// bonus, P-42): a normal 64² game; 150 wood, 20 stone and 30 berries given in tick 1; a campfire, a house, a storage,
+    /// a wheat field and a mill built near the hero; a farmer, a lumberjack, a stonemason and a lumberjack spawned at the
+    /// center; one worker assigned to the wheat field (the farmer: its profession already farms) and one to the mill (one
+    /// of the others becomes a craftsman), and the mill ordered without a limit; run until the miller runs its second
+    /// cycle with the first flour in its load, and the save is taken with a pending assignment of a second worker to the
+    /// wheat field.
+    /// </summary>
+    public static Simulation BuildV8Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V8SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 150));
+        sim.Enqueue(new GiveItemCommand("stone", 20));
+        sim.Enqueue(new GiveItemCommand("berries", 30));
+        sim.Step();
+        foreach (string building in new[] { "campfire", "house", "storage", "wheat_field", "mill" })
+        {
+            (int x, int y) = Buildings.BuildingTestWorld.FindSpot(sim, building);
+            sim.Enqueue(new PlaceBuildingCommand(building, x, y));
+            sim.Step();
+            Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Buildings.Values[^1].State == Core.Buildings.BuildingState.Active);
+        }
+
+        EntityId field = sim.World!.Buildings.Entities[^2];
+        EntityId mill = sim.World.Buildings.Entities[^1];
+        sim.Enqueue(new SpawnResidentCommand("farmer"));
+        sim.Enqueue(new SpawnResidentCommand("lumberjack"));
+        sim.Enqueue(new SpawnResidentCommand("stonemason"));
+        sim.Enqueue(new SpawnResidentCommand("lumberjack"));
+        sim.Step();
+        sim.Enqueue(new AssignWorkerCommand(field, 1));
+        sim.Enqueue(new AssignWorkerCommand(mill, 1));
+        sim.Enqueue(new SetWorkshopOrderCommand(mill, Core.Economy.Workshop.Unlimited));
+        sim.Step();
+        Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
+            j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
+        sim.Enqueue(new AssignWorkerCommand(field, 1));
         return sim;
     }
 

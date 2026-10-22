@@ -79,7 +79,7 @@ public sealed class RecipeContentTests
         ContentCatalog catalog = RealCatalog();
 
         Assert.Equal(
-            ["recipe_bread", "recipe_cloth", "recipe_flour", "recipe_ingot", "recipe_leather", "recipe_lumber", "recipe_stone_block", "recipe_sword"],
+            ["recipe_bread", "recipe_flour", "recipe_ingot", "recipe_lumber", "recipe_stone_block", "recipe_sword"],
             catalog.Recipes.Select(r => r.Id));
         RecipeDef lumber = catalog.Recipes.Single(r => r.Id == "recipe_lumber");
         Assert.Equal("sawmill", lumber.Building);
@@ -95,13 +95,12 @@ public sealed class RecipeContentTests
         Assert.Equal(900, block.CycleTicks); // 90 s
         Assert.Equal("mining", block.Skill);
 
-        // The M3b chains (economy-six-chains.md): building, inputs, output, cycle in seconds x 10 ticks.
+        // The M3b chains (economy-six-chains.md; leather and cloth left the MVP on 22.10.2026, P-42): building, inputs,
+        // output, cycle in seconds x 10 ticks.
         AssertChain(catalog, "recipe_flour", "mill", [new ItemAmountDef("wheat", 2)], new ItemAmountDef("flour", 1), 45);
         AssertChain(catalog, "recipe_bread", "bakery", [new ItemAmountDef("flour", 1)], new ItemAmountDef("bread", 2), 60);
         AssertChain(catalog, "recipe_ingot", "smelter", [new ItemAmountDef("ore", 2), new ItemAmountDef("coal", 1)], new ItemAmountDef("ingot", 1), 120);
         AssertChain(catalog, "recipe_sword", "forge", [new ItemAmountDef("ingot", 2)], new ItemAmountDef("sword", 1), 180);
-        AssertChain(catalog, "recipe_leather", "tannery", [new ItemAmountDef("hide", 2)], new ItemAmountDef("leather", 1), 90);
-        AssertChain(catalog, "recipe_cloth", "weaver", [new ItemAmountDef("wool", 2)], new ItemAmountDef("cloth", 1), 90);
 
         Assert.All(catalog.Recipes, r => Assert.True(r.Provisional));
         Assert.All(catalog.Recipes, r => Assert.Null(r.Specialist));
@@ -182,7 +181,7 @@ public sealed class RecipeContentTests
 
     [Fact]
     [Trait("Req", "FR-ECO-02")]
-    public void TheMineThePastureAndTheWheatFieldHaveTheirWork()
+    public void TheMineAndTheWheatFieldHaveTheirWork()
     {
         ContentCatalog catalog = RealCatalog();
 
@@ -190,11 +189,9 @@ public sealed class RecipeContentTests
         Assert.Equal(new WorkDef("mine", 2, 600, null, 2), mine.Levels[0].Work); // the vein gives the item
         Assert.True(mine.Levels[0].Work!.IsMine);
         Assert.Null(catalog.RecipeOf("mine"));
-        Assert.True(catalog.TryGet("pasture", out BuildingDef pasture));
-        Assert.Equal(new WorkDef("farm", 1, 1200, "wool", 2, new WorkBonusDef("hide", 1, 3)), pasture.Levels[0].Work);
         Assert.True(catalog.TryGet("wheat_field", out BuildingDef wheat));
         Assert.Equal(new WorkDef("farm", 2, 900, "wheat", 4), wheat.Levels[0].Work);
-        foreach (string id in (string[])["smelter", "forge", "mill", "bakery", "tannery", "weaver"])
+        foreach (string id in (string[])["smelter", "forge", "mill", "bakery"])
         {
             Assert.Equal(new WorkDef("craft", 1), catalog.Buildings.Single(b => b.Id == id).Levels[0].Work);
         }
@@ -203,10 +200,10 @@ public sealed class RecipeContentTests
 
     [Fact]
     [Trait("Req", "FR-ECO-02")]
-    public void MineWorkTakesItsItemFromTheVeinAndOnlyFarmWorkHasABonus()
+    public void MineWorkTakesItsItemFromTheVeinAndAnUpgradeKeepsTheWorksItem()
     {
         const int Mine = 7;
-        const int Pasture = 15;
+        const int Wheat = 12;
         JsonObject WorkOf(JsonArray items, string id, int level = 0) => Building(items, id)["levels"]![level]!["work"]!.AsObject();
 
         // Mine work: no item, but a cycle and a yield.
@@ -217,32 +214,30 @@ public sealed class RecipeContentTests
         AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "mine").Remove("cycleTicks")),
             ContentErrorKind.Validation, $"$.items[{Mine}].levels[0].work.cycleTicks", BuildingsPath);
 
-        // A bonus only on farm work, with a second item that exists and fits one stack.
-        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "mine")["bonus"] = WorkOf(items, "pasture")["bonus"]!.DeepClone()),
-            ContentErrorKind.Validation, $"$.items[{Mine}].levels[0].work.bonus", BuildingsPath);
-        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "pasture")["bonus"]!["item"] = "wool"),
-            ContentErrorKind.Validation, $"$.items[{Pasture}].levels[0].work.bonus.item", BuildingsPath);
-        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "pasture")["bonus"]!["item"] = "fleece"),
-            ContentErrorKind.Reference, $"$.items[{Pasture}].levels[0].work.bonus.item", BuildingsPath);
-        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "pasture")["bonus"]!["yield"] = 51),
-            ContentErrorKind.Validation, $"$.items[{Pasture}].levels[0].work.bonus.yield", BuildingsPath);
-        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "pasture")["bonus"]!["everyCycles"] = 0),
-            ContentErrorKind.Validation, $"$.items[{Pasture}].levels[0].work.bonus.everyCycles", BuildingsPath);
+        // The work bonus left with the pasture (22.10.2026, P-42): the member is unknown now.
+        ContentLoadResult bonus = LoadWith(BuildingsPath, items => WorkOf(items, "wheat_field")["bonus"] = new JsonObject
+        {
+            ["item"] = "wood",
+            ["yield"] = 1,
+            ["everyCycles"] = 3,
+        });
+        Assert.Null(bonus.Catalog);
+        Assert.Equal(ContentErrorKind.Parse, Assert.Single(bonus.Errors).Kind);
 
-        // An upgrade keeps the bonus item (the saved waiting items name no item of their own).
+        // An upgrade keeps the work's item (the saved loads name the item of the current level).
         ContentLoadResult changed = LoadWith(BuildingsPath, items =>
         {
-            JsonArray levels = Building(items, "pasture")["levels"]!.AsArray();
+            JsonArray levels = Building(items, "wheat_field")["levels"]!.AsArray();
             JsonNode second = levels[0]!.DeepClone();
-            second["work"]!["bonus"]!["item"] = "leather";
+            second["work"]!["item"] = "vegetable";
             levels.Add(second);
         });
-        AssertSingleError(changed, ContentErrorKind.Validation, $"$.items[{Pasture}].levels[1].work", BuildingsPath);
+        AssertSingleError(changed, ContentErrorKind.Validation, $"$.items[{Wheat}].levels[1].work", BuildingsPath);
         ContentLoadResult kept = LoadWith(BuildingsPath, items =>
         {
-            JsonArray levels = Building(items, "pasture")["levels"]!.AsArray();
+            JsonArray levels = Building(items, "wheat_field")["levels"]!.AsArray();
             JsonNode second = levels[0]!.DeepClone();
-            second["work"]!["bonus"]!["everyCycles"] = 2;
+            second["work"]!["yield"] = 5;
             levels.Add(second);
         });
         Assert.NotNull(kept.Catalog);
@@ -330,7 +325,7 @@ public sealed class RecipeContentTests
             {
                 Building(root["items"]!.AsArray(), "sawmill")["levels"]![0]!.AsObject().Remove("work");
                 Building(root["items"]!.AsArray(), "stonecutter")["levels"]![0]!.AsObject().Remove("work");
-                foreach (string workshop in new[] { "smelter", "forge", "mill", "bakery", "tannery", "weaver" })
+                foreach (string workshop in new[] { "smelter", "forge", "mill", "bakery" })
                 {
                     Building(root["items"]!.AsArray(), workshop)["levels"]![0]!.AsObject().Remove("work");
                 }

@@ -159,9 +159,11 @@ public sealed record DepositHeroItemsCommand(EntityId Storage) : ISimCommand
 /// <summary>
 /// Assigns a worker to a building where residents work, or takes one off (FR-NPC-06, FR-ECO-02, window "Building": the
 /// "+" and "−" next to the workers). <paramref name="Delta"/> +1 takes the free resident nearest to the building (see
-/// <see cref="Jobs.WorkCrew"/>; one whose profession already does the work first, then by walking distance to the
-/// building, ties to the lower entity id) and gives it the profession of the building's work if it has another one
-/// (<see cref="Jobs.WorkCrews.TryGetProfessionFor"/>; a running job ends then, the load stays); −1 takes the last
+/// <see cref="Jobs.WorkCrew"/>; one whose profession already does the work first, then one without a job, then by walking
+/// distance to the building, ties to the lower entity id) and gives it the profession of the building's work if it has
+/// another one (<see cref="Jobs.WorkCrews.TryGetProfessionFor"/>). The resident leaves other work in the same tick: a job
+/// at another building or node ends, a load is delivered first (a delivery under way goes on), then it goes to its
+/// building; −1 takes the last
 /// assigned resident off (its profession stays). The outcome, a refusal with its reason included
 /// (<see cref="Buildings.BuildResult.NotAWorkplace"/>, <see cref="Buildings.BuildResult.SlotsFull"/>,
 /// <see cref="Buildings.BuildResult.NoFreeResident"/>, <see cref="Buildings.BuildResult.NoAssignedWorker"/>,

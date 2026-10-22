@@ -56,15 +56,13 @@ public sealed record BuildingLevelDef(
 /// The <c>craft</c> job (M3b) takes its cycle, inputs and output from the building's recipe
 /// (<see cref="RecipeDef"/>), so a workshop gives only the job and the slots. The <c>mine</c> job (M3b) gives the cycle
 /// and the yield; its item is the one its vein holds (the item named like the vein kind, <c>ore</c> or <c>coal</c>).
-/// Every other job gives the cycle, the item and the yield. Only a <c>farm</c> may have a <paramref name="Bonus"/>.
-/// All numbers are provisional.
+/// Every other job gives the cycle, the item and the yield. All numbers are provisional.
 /// </summary>
 /// <param name="Job">Job type, one of the values of <see cref="JobTypes"/>.</param>
 /// <param name="Slots">Residents that can work here at once.</param>
 /// <param name="CycleTicks">Ticks of one work cycle at base speed; omitted for <c>craft</c>.</param>
 /// <param name="Item">Item produced per cycle (item definition id); omitted for <c>craft</c> and <c>mine</c>.</param>
 /// <param name="Yield">Items produced per cycle; omitted for <c>craft</c>.</param>
-/// <param name="Bonus">A second item every few cycles (a pasture's hides, M3b); only for <c>farm</c>, null without one.</param>
 public sealed record WorkDef(
     [property: RegularExpression(JobTypes.Pattern)] string Job,
     [property: Range(1, 100)] int Slots,
@@ -76,9 +74,7 @@ public sealed record WorkDef(
     string? Item = null,
     [property: Range(1, 100000)]
     [property: Description("Items produced per cycle. Required unless the job is craft (the recipe gives it).")]
-    int? Yield = null,
-    [property: Description("A second item every few cycles, waiting at the building until a worker with empty hands takes it to a storage. Only for the farm job.")]
-    WorkBonusDef? Bonus = null) : IContentSection
+    int? Yield = null) : IContentSection
 {
     /// <summary>True for the workshop job: the recipe, not this section, gives the cycle, the inputs and the output.</summary>
     [JsonIgnore]
@@ -89,8 +85,8 @@ public sealed record WorkDef(
     public bool IsMine => string.Equals(Job, JobTypes.Mine, StringComparison.Ordinal);
 
     /// <summary>
-    /// Checks that the cycle and the yield are given exactly when the job is not <c>craft</c>, the item exactly when it is
-    /// neither <c>craft</c> nor <c>mine</c>, and a bonus only for <c>farm</c>, with an item other than the main one.
+    /// Checks that the cycle and the yield are given exactly when the job is not <c>craft</c>, and the item exactly when it
+    /// is neither <c>craft</c> nor <c>mine</c>.
     /// </summary>
     /// <returns>(JSON path below the section, message) per problem.</returns>
     public IEnumerable<(string Path, string Message)> CheckConsistency()
@@ -111,36 +107,8 @@ public sealed record WorkDef(
                 yield return (name, $"Work of job '{Job}' needs {name}.");
             }
         }
-
-        if (Bonus is null)
-        {
-            yield break;
-        }
-
-        if (!string.Equals(Job, JobTypes.Farm, StringComparison.Ordinal))
-        {
-            yield return ("bonus", $"Work of job '{Job}' cannot have a bonus; only farm work can.");
-        }
-        else if (string.Equals(Bonus.Item, Item, StringComparison.Ordinal))
-        {
-            yield return ("bonus.item", $"The bonus of work '{Job}' gives '{Bonus.Item}', the work's own item; a bonus is a second item.");
-        }
     }
 }
-
-/// <summary>
-/// The second item of a farm (a pasture's hides, M3b): every <paramref name="EveryCycles"/>-th finished cycle of the
-/// building adds <paramref name="Yield"/> <paramref name="Item"/> to what waits at the building (at most one stack). A
-/// worker carries one item at a time, so the bonus is not put into the load of the main item: a farm worker that comes
-/// with empty hands takes what waits to a storage first, on its own trip (ADR 0009).
-/// </summary>
-/// <param name="Item">Item definition id; not the work's own item.</param>
-/// <param name="Yield">Items added per bonus, at most the item's stack size.</param>
-/// <param name="EveryCycles">The bonus comes with every this many finished cycles of the building.</param>
-public sealed record WorkBonusDef(
-    [property: RegularExpression(ContentId.Pattern)] string Item,
-    [property: Range(1, 100000)] int Yield,
-    [property: Range(1, 1000)] int EveryCycles) : IContentSection;
 
 /// <summary>An item and how many of it.</summary>
 /// <param name="Item">Item definition id.</param>

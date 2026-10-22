@@ -574,7 +574,7 @@ public sealed class ContentCatalog
                 // An upgrade keeps the building's work: its output exists while it is upgraded and the saved output and
                 // jobs name the item of the current level (EconomyRules.Restore, review of M3a).
                 errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[{level}].work",
-                    $"Building '{building.Id}' level {level + 1} changes its work; every level needs the same job, item and bonus item, or no level has work."));
+                    $"Building '{building.Id}' level {level + 1} changes its work; every level needs the same job and item, or no level has work."));
             }
 
             for (int i = 0; i < levelDef.Requirements.Count; i++)
@@ -597,8 +597,7 @@ public sealed class ContentCatalog
         }
     }
 
-    // The work's own consistency and its items: the work's item, the bonus item (a bonus fits one stack, which is what
-    // waits at the building at most), and for a mine the item of every vein kind.
+    // The work's own consistency and its items: the work's item, and for a mine the item of every vein kind.
     private static void CheckWork(string file, int index, int level, string building, WorkDef work, Dictionary<string, IContentDef> byId, List<ContentError> errors)
     {
         string path = $"$.items[{index}].levels[{level}].work";
@@ -606,16 +605,6 @@ public sealed class ContentCatalog
         if (work.Item is { } item)
         {
             CheckTarget<ItemDef>(file, $"{path}.item", building, item, "item", byId, errors);
-        }
-
-        if (work.Bonus is { } bonus)
-        {
-            CheckTarget<ItemDef>(file, $"{path}.bonus.item", building, bonus.Item, "item", byId, errors);
-            if (byId.TryGetValue(bonus.Item, out IContentDef? found) && found is ItemDef bonusItem && bonus.Yield > bonusItem.StackSize)
-            {
-                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{path}.bonus.yield",
-                    $"Building '{building}' gives a bonus of {bonus.Yield} '{bonus.Item}', more than one stack ({bonusItem.StackSize})."));
-            }
         }
 
         if (work.IsMine)
@@ -665,12 +654,10 @@ public sealed class ContentCatalog
         }
     }
 
-    // Both levels without work, or both with the same job, item and bonus item (slots, cycle, yield and the bonus's yield
-    // and period may differ).
+    // Both levels without work, or both with the same job and item (slots, cycle and yield may differ).
     private static bool IsSameWork(WorkDef? first, WorkDef? other) =>
         first is null ? other is null
-            : other is not null && string.Equals(first.Job, other.Job, StringComparison.Ordinal) && string.Equals(first.Item, other.Item, StringComparison.Ordinal)
-                && string.Equals(first.Bonus?.Item, other.Bonus?.Item, StringComparison.Ordinal);
+            : other is not null && string.Equals(first.Job, other.Job, StringComparison.Ordinal) && string.Equals(first.Item, other.Item, StringComparison.Ordinal);
 
     // Reports a Reference error when `target` is missing or is not a definition of type T.
     private static void CheckTarget<T>(string file, string path, string owner, string target, string what, Dictionary<string, IContentDef> byId, List<ContentError> errors)

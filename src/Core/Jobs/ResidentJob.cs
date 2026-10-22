@@ -15,8 +15,7 @@ namespace Core.Jobs;
 /// (<see cref="JobPhase.Working"/>), then carries the load to a storage (<see cref="JobPhase.ToStorage"/>).
 /// <see cref="JobKind.Farm"/> walks to its field (holding a work slot) and works cycle after cycle, each yield going into
 /// the farmer's own load, while one more yield fits; then it releases the slot and becomes a <see cref="JobKind.Deliver"/>
-/// job; a farmer that comes with empty hands to a pasture whose bonus waits (<see cref="Economy.WorkBonus"/>) carries the
-/// bonus to a storage first, on its own trip. <see cref="JobKind.Mine"/> works like a field, each cycle taking ore or
+/// job. <see cref="JobKind.Mine"/> works like a field, each cycle taking ore or
 /// coal from the vein under the mine (<see cref="Buildings.Mines"/>). <see cref="JobKind.Plant"/> walks to a free tile next to a stump (<see cref="TargetTile"/>), works
 /// <see cref="RegrowthBalanceDef.PlantActionTicks"/> and leaves a sapling there. <see cref="JobKind.Deliver"/> only
 /// carries the resident's own load to a storage (<see cref="JobPhase.ToStorage"/>).</para>

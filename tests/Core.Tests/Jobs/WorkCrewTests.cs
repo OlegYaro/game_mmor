@@ -578,4 +578,119 @@ public sealed class WorkCrewTests
         Assert.Equal(BuildResult.NotAWorkplace, Assign(sim, sawmill).Result);
         Assert.Empty(CrewOf(sim, sawmill));
     }
+
+    // A resident of `profession` that does only `kind` and works until it has started that job (`loaded`: with part of a
+    // load in its hands, else with empty hands).
+    private static EntityId SpawnBusy(Simulation sim, string profession, JobKind kind, bool loaded)
+    {
+        EntityId worker = Spawn(sim, profession);
+        SetPriorities(sim, worker, (kind, 1));
+        StepUntil(sim, () => JobOf(sim, worker) is { } job && job.Kind == kind && (loaded ? job.CarryCount > 0 && job.Phase == JobPhase.Working
+            : job.CarryCount == 0), limit: 40_000);
+        return worker;
+    }
+
+    // Assigned while busy elsewhere, a resident drops that work in the tick of the order: a load goes to a storage first (as
+    // after any job), then the resident goes to its building; it works nowhere else on the way.
+    [Theory]
+    [Trait("Req", "FR-NPC-06")]
+    [InlineData("farmer", true)]
+    [InlineData("farmer", false)]
+    [InlineData("lumberjack", true)]
+    [InlineData("lumberjack", false)]
+    public void ABusyResidentAssignedToAFieldGoesThereAtOnceDeliveringItsLoadFirst(string profession, bool loaded)
+    {
+        (Simulation sim, EntityId storage) = NewSettlement();
+        JobKind kind = profession == "farmer" ? JobKind.Farm : JobKind.Chop;
+        EntityId first = kind == JobKind.Farm ? Build(sim, "field") : EntityId.None;
+        EntityId worker = SpawnBusy(sim, profession, kind, loaded);
+        EntityId field = Build(sim, "field", minDistance: 8);
+        StepUntil(sim, () => JobOf(sim, worker) is { } job && job.Kind == kind && job.CarryCount > 0 == loaded, limit: 40_000);
+        ResidentJob before = JobOf(sim, worker);
+        Assert.Equal(first, before.Building); // a farmer at the first field, a lumberjack at a tree
+        int stored = Stored(sim, storage, "vegetable") + Stored(sim, storage, "wood");
+
+        Assert.Equal(BuildResult.Ok, Assign(sim, field).Result);
+
+        Assert.Equal([worker], CrewOf(sim, field));
+        ResidentJob now = JobOf(sim, worker);
+        if (loaded)
+        {
+            // The load goes first, the whole of it, to the storage; the old target is released. (A worker that stands next
+            // to the storage hands the load in and heads for the field in the same tick.)
+            Assert.True(now.Kind == JobKind.Deliver || (now.Kind, now.Building) == (JobKind.Farm, field), $"{now}");
+            if (now.Kind == JobKind.Deliver)
+            {
+                Assert.Equal((JobPhase.ToStorage, storage, before.CarryItem, before.CarryCount), (now.Phase, now.Storage, now.CarryItem, now.CarryCount));
+                Assert.DoesNotContain(sim.World!.Reservations.HeldBy(worker), r => r.Target.Layer is ReservationLayer.WorkSlot or ReservationLayer.Tile);
+            }
+
+            var kinds = new HashSet<JobKind>();
+            StepUntil(sim, () =>
+            {
+                kinds.Add(JobOf(sim, worker).Kind);
+                return JobOf(sim, worker).Kind == JobKind.Farm;
+            }, limit: 40_000);
+            Assert.All(kinds, k => Assert.Contains(k, new[] { JobKind.Deliver, JobKind.None, JobKind.Farm }));
+            Assert.Equal(stored + before.CarryCount, Stored(sim, storage, "vegetable") + Stored(sim, storage, "wood"));
+            now = JobOf(sim, worker);
+        }
+
+        Assert.Equal((JobKind.Farm, field, 0), (now.Kind, now.Building, now.CarryCount));
+        Assert.Contains(sim.World!.Reservations.HeldBy(worker), r => r.Target == ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, field));
+        Assert.Equal(field, WorkCrews.WorkplaceOf(sim.World, worker));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-NPC-06")]
+    public void AnAssignmentToTheBuildingAtWorkOrDuringADeliveryChangesNothingInTheRunningJob()
+    {
+        (Simulation sim, EntityId storage) = NewSettlement();
+        EntityId field = Build(sim, "field", minDistance: 10); // a walk away from the storage
+        EntityId farmer = SpawnBusy(sim, "farmer", JobKind.Farm, loaded: true);
+        EntityId other = Build(sim, "field");
+        Assert.Equal((field, JobPhase.Working), (JobOf(sim, farmer).Building, JobOf(sim, farmer).Phase));
+        ResidentJob before = JobOf(sim, farmer);
+
+        // Its own field: it works on (one tick of work later).
+        Assert.Equal(BuildResult.Ok, Assign(sim, field).Result);
+        ResidentJob now = JobOf(sim, farmer);
+        Assert.Equal((JobKind.Farm, JobPhase.Working, field, before.CarryCount), (now.Kind, now.Phase, now.Building, now.CarryCount));
+        Assert.True(now.WorkLeft < before.WorkLeft);
+
+        // On its way to a storage: the delivery goes on.
+        Assert.Equal(BuildResult.Ok, Assign(sim, field, -1).Result);
+        StepUntil(sim, () => JobOf(sim, farmer).Kind == JobKind.Deliver, limit: 40_000);
+        ResidentJob delivering = JobOf(sim, farmer);
+        Assert.Equal(BuildResult.Ok, Assign(sim, other).Result);
+        Assert.Equal((JobKind.Deliver, delivering.Storage, delivering.CarryCount), (JobOf(sim, farmer).Kind, JobOf(sim, farmer).Storage, JobOf(sim, farmer).CarryCount));
+        StepUntil(sim, () => JobOf(sim, farmer).Kind == JobKind.Farm, limit: 40_000);
+        Assert.Equal(other, JobOf(sim, farmer).Building);
+        Assert.True(Stored(sim, storage, "vegetable") > 0);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-NPC-06")]
+    public void PlusPrefersAFreeResidentToABusyOneThatIsNearer()
+    {
+        (Simulation sim, _) = NewSettlement();
+        Build(sim, "field");
+        EntityId busy = SpawnBusy(sim, "farmer", JobKind.Farm, loaded: false);
+        EntityId free = SpawnIdle(sim, "farmer");
+        EntityId target = Build(sim, "field", minDistance: 6);
+        StepUntil(sim, () => JobOf(sim, busy).Phase == JobPhase.Working, limit: 40_000);
+        Position at = sim.Positions.Get(busy);
+        PutAt(sim, free, target, RingOf(sim, target, at.TileX, at.TileY) + 3);
+        ResidentJob before = JobOf(sim, busy);
+
+        Assert.Equal(BuildResult.Ok, Assign(sim, target).Result);
+
+        Assert.Equal([free], CrewOf(sim, target));
+        Assert.Equal((before.Kind, before.Building), (JobOf(sim, busy).Kind, JobOf(sim, busy).Building));
+
+        // With nobody free left, the busy one is taken (and leaves its field at once).
+        Assert.Equal(BuildResult.Ok, Assign(sim, target).Result);
+        Assert.Equal([free, busy], CrewOf(sim, target));
+        Assert.Equal((JobKind.Farm, target), (JobOf(sim, busy).Kind, JobOf(sim, busy).Building));
+    }
 }

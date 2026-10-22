@@ -105,8 +105,8 @@ internal static class BuildingRules
     }
 
     /// <summary>
-    /// Executes <see cref="DemolishBuildingCommand"/>: refund (E5), the storage's stock, a workshop's waiting inputs and a
-    /// pasture's waiting bonus go to the other storages, then the backpack; a house's residents lose their home and move into other houses with free
+    /// Executes <see cref="DemolishBuildingCommand"/>: refund (E5), the storage's stock and a workshop's waiting inputs go
+    /// to the other storages, then the backpack; a house's residents lose their home and move into other houses with free
     /// places, if any.
     /// </summary>
     public static void OrderDemolish(Simulation sim, EntityId entity)
@@ -130,15 +130,10 @@ internal static class BuildingRules
             AddSlots(sim, returned, stock);
         }
 
-        // A workshop's waiting inputs and a pasture's waiting bonus go back like a storage's stock.
+        // A workshop's waiting inputs go back like a storage's stock.
         if (world.Workshops.TryGet(entity, out Workshop workshop))
         {
             AddSlots(sim, returned, workshop.Buffer);
-        }
-
-        if (world.WorkBonuses.TryGet(entity, out WorkBonus bonus) && bonus.Waiting > 0 && WorkBonusRules.BonusOf(def) is { } waiting)
-        {
-            returned.Add(new ItemAmountDef(waiting.Item, bonus.Waiting));
         }
 
         returned.AddRange(Refund(sim, Construction.Refund(def, 1, building.Level, sim.Content.Construction.DemolishRefundPermille)));
@@ -357,7 +352,6 @@ internal static class BuildingRules
         }
 
         WorkshopRules.OnCompleted(sim, world, entity, def);
-        WorkBonusRules.OnCompleted(sim, world, entity, def);
         building = building with { State = BuildingState.Active, TicksLeft = 0 };
         sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{building} {id} level {level}: {state} done",
             LogField.Of("building", entity.ToString()), LogField.Of("id", def.Id), LogField.Of("level", building.Level),

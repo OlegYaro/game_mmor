@@ -118,44 +118,6 @@
       "cycleTicks": 1800,
       "skill": "smithing",
       "provisional": true
-    },
-    {
-      "id": "recipe_leather",
-      "building": "tannery",
-      "inputs": [
-        {
-          "item": "hide",
-          "count": 2
-        }
-      ],
-      "outputs": [
-        {
-          "item": "leather",
-          "count": 1
-        }
-      ],
-      "cycleTicks": 900,
-      "skill": "crafting",
-      "provisional": true
-    },
-    {
-      "id": "recipe_cloth",
-      "building": "weaver",
-      "inputs": [
-        {
-          "item": "wool",
-          "count": 2
-        }
-      ],
-      "outputs": [
-        {
-          "item": "cloth",
-          "count": 1
-        }
-      ],
-      "cycleTicks": 900,
-      "skill": "crafting",
-      "provisional": true
     }
   ]
 }

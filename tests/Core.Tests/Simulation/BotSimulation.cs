@@ -25,7 +25,7 @@ namespace Core.Tests.Sim;
 /// <param name="Residents">Settlement sizes: residents spawned at the start, one run each.</param>
 /// <param name="Build">The building demand variant (runs <c>bot_build_&lt;residents&gt;</c>), or null.</param>
 /// <param name="Craft">The workshop variant (runs <c>bot_craft_&lt;residents&gt;</c>), or null.</param>
-/// <param name="Chains">The six chains variant (runs <c>bot_chains_&lt;residents&gt;</c>), or null.</param>
+/// <param name="Chains">The chains variant (runs <c>bot_chains_&lt;residents&gt;</c>), or null.</param>
 internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses, int Fields,
     IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents, BotBuildDemand? Build = null, BotCraftDemand? Craft = null,
     BotChainsDemand? Chains = null)
@@ -104,7 +104,7 @@ internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int Order
     IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents);
 
 /// <summary>
-/// The six chains variant of the scenario (section <c>chains</c>, M3b): on the map of <paramref name="Seed"/> (an ore vein
+/// The chains variant of the scenario (section <c>chains</c>, M3b): on the map of <paramref name="Seed"/> (an ore vein
 /// next to the start; no coal vein near it, since generator v5 guarantees none) the bot, after the usual setup, is given
 /// <paramref name="Give"/>, builds <paramref name="Farms"/>, one <paramref name="Mine"/> on the vein nearest to the
 /// center, one of each of <paramref name="Workshops"/> and one storage per category of <paramref name="Storages"/>
@@ -114,7 +114,7 @@ internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int Order
 /// orders each workshop to make <paramref name="Order"/> items, again whenever an order is done.
 /// </summary>
 /// <param name="Seed">World seed of this variant.</param>
-/// <param name="Farms">Farm buildings (wheat field, pasture).</param>
+/// <param name="Farms">Farm buildings (the wheat field).</param>
 /// <param name="Mine">The mine building, placed on the vein nearest to the center.</param>
 /// <param name="Workshops">Workshop building ids.</param>
 /// <param name="Order">Cycles per order.</param>
@@ -184,31 +184,27 @@ internal sealed record BotDay(
     long MadeLumber,
     long MadeStoneBlocks,
     long HarvestedWheat,
-    long HarvestedWool,
-    long HarvestedHide,
     long MinedOre,
     long MinedCoal,
     long MadeFlour,
     long MadeBread,
     long MadeIngot,
-    long MadeSword,
-    long MadeLeather,
-    long MadeCloth)
+    long MadeSword)
 {
     // grown_trees counts the trees standing on tiles without a generated tree (flora); a stump on a map tree's tile grows
     // back into the map's tree and leaves the flora, so regrown_stumps counts the stumps that became trees that day.
     public const string Header =
         "day,population,arrivals,departures,wood,stone,berries,vegetables,gold,food,food_net,idle_permille,zero_food_days,busy,free_field_slots,"
         + "gathered_wood,gathered_stone,gathered_berries,harvested,eaten,lost,spent_wood,spent_stone,trails,roads,stumps,saplings,"
-        + "grown_trees,regrown_stumps,made_lumber,made_stone_block,harvested_wheat,harvested_wool,harvested_hide,mined_ore,mined_coal,"
-        + "made_flour,made_bread,made_ingot,made_sword,made_leather,made_cloth";
+        + "grown_trees,regrown_stumps,made_lumber,made_stone_block,harvested_wheat,mined_ore,mined_coal,"
+        + "made_flour,made_bread,made_ingot,made_sword";
 
     public string ToCsv() => string.Join(',', new object[]
     {
         Day, Population, Arrivals, Departures, Wood, Stone, Berries, Vegetables, Gold, Food, FoodNet, IdlePermille, ZeroFoodDays, Busy,
         FreeFieldSlots, GatheredWood, GatheredStone, GatheredBerries, Harvested, Eaten, Lost, SpentWood, SpentStone, Trails, Roads,
-        Stumps, Saplings, GrownTrees, RegrownStumps, MadeLumber, MadeStoneBlocks, HarvestedWheat, HarvestedWool, HarvestedHide, MinedOre,
-        MinedCoal, MadeFlour, MadeBread, MadeIngot, MadeSword, MadeLeather, MadeCloth,
+        Stumps, Saplings, GrownTrees, RegrownStumps, MadeLumber, MadeStoneBlocks, HarvestedWheat, MinedOre,
+        MinedCoal, MadeFlour, MadeBread, MadeIngot, MadeSword,
     }.Select(v => Convert.ToString(v, CultureInfo.InvariantCulture)));
 }
 
@@ -342,11 +338,7 @@ internal static class BotSimulation
                 now[13] - ledger[13],
                 now[14] - ledger[14],
                 now[15] - ledger[15],
-                now[16] - ledger[16],
-                now[17] - ledger[17],
-                now[18] - ledger[18],
-                now[19] - ledger[19],
-                now[20] - ledger[20]));
+                now[16] - ledger[16]));
             (ledger, food, arrivals, departures, residentTicks, idleTicks, regrownStumps) = (now, stored, 0, 0, 0, 0, 0);
             Assert.True(world.Residents.Count > 0, $"Day {sim.Now.Day}: the settlement is empty.");
         }
@@ -362,8 +354,8 @@ internal static class BotSimulation
     }
 
     /// <summary>
-    /// Every item held anywhere: storages and the hero's backpack and equipment, workshop buffers, residents' loads, the
-    /// bonus waiting at pastures; by item id value.
+    /// Every item held anywhere: storages and the hero's backpack and equipment, workshop buffers, residents' loads; by
+    /// item id value.
     /// </summary>
     public static long[] Census(Simulation sim)
     {
@@ -380,12 +372,6 @@ internal static class BotSimulation
         foreach (ResidentJob job in world.Jobs.Values)
         {
             held[job.CarryItem.Value] += job.CarryCount;
-        }
-
-        foreach (ComponentEntry<WorkBonus> entry in world.WorkBonuses.GetEntries())
-        {
-            WorkBonusDef bonus = WorkBonusRules.BonusOf(Construction.DefOf(sim.Content, world.Buildings.Get(entry.Entity)))!;
-            held[Jobs.JobTestWorld.Item(sim, bonus.Item).Value] += entry.Value.Waiting;
         }
 
         return held;
@@ -442,10 +428,9 @@ internal static class BotSimulation
     [
         (LedgerFlow.Gathered, "wood"), (LedgerFlow.Gathered, "stone"), (LedgerFlow.Gathered, "berries"), (LedgerFlow.Harvested, "vegetable"),
         (LedgerFlow.Eaten, string.Empty), (LedgerFlow.Lost, string.Empty), (LedgerFlow.Spent, "wood"), (LedgerFlow.Spent, "stone"),
-        (LedgerFlow.Produced, "lumber"), (LedgerFlow.Produced, "stone_block"), (LedgerFlow.Harvested, "wheat"), (LedgerFlow.Harvested, "wool"),
-        (LedgerFlow.Harvested, "hide"), (LedgerFlow.Gathered, "ore"), (LedgerFlow.Gathered, "coal"), (LedgerFlow.Produced, "flour"),
-        (LedgerFlow.Produced, "bread"), (LedgerFlow.Produced, "ingot"), (LedgerFlow.Produced, "sword"), (LedgerFlow.Produced, "leather"),
-        (LedgerFlow.Produced, "cloth"),
+        (LedgerFlow.Produced, "lumber"), (LedgerFlow.Produced, "stone_block"), (LedgerFlow.Harvested, "wheat"),
+        (LedgerFlow.Gathered, "ore"), (LedgerFlow.Gathered, "coal"), (LedgerFlow.Produced, "flour"), (LedgerFlow.Produced, "bread"),
+        (LedgerFlow.Produced, "ingot"), (LedgerFlow.Produced, "sword"),
     ];
 
     // Cumulative ledger values of the CSV columns (an empty item sums the flow over every item).

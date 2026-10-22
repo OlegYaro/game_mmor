@@ -28,6 +28,7 @@ public sealed class SaveGoldenTests
     private const string V5Sample = "save_v5.sav";
     private const string V6Sample = "save_v6.sav";
     private const string V7Sample = "save_v7.sav";
+    private const string V8Sample = "save_v8.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -442,13 +443,20 @@ public sealed class SaveGoldenTests
             V6Frozen.CraftsmanThought), world.Jobs.Get(residents[2]));
         Assert.Contains(new Reservation(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, sawmill), residents[2], default, 1), world.Reservations.Reservations);
 
-        // The farmer works the pasture: two cycles of wool in its load, both counted at the pasture, no hide yet.
-        Assert.True(SimTestData.Real.TryGetId("wool", out DefId wool));
-        Assert.True(SimTestData.Real.TryGetId("hide", out DefId hide));
-        Assert.Equal(new ResidentJob(JobKind.Farm, JobPhase.Working, pasture, -1, EntityId.None, V6Frozen.FarmerGoal, V6Frozen.PastureLeft, wool,
-            V6Frozen.FarmerWool, V6Frozen.FarmerThought), world.Jobs.Get(residents[1]));
-        Assert.Equal(new WorkBonus(V6Frozen.PastureCycles, 0), world.WorkBonuses.Get(pasture));
-        Assert.Equal([pasture], world.WorkBonuses.Entities.ToArray());
+        // v7 -> v8 (P-42): the pasture the farmer worked (two cycles of wool in its load, V6Frozen.FarmerWool) is gone with
+        // its tiles, its bonus and its work slot; the entity slot is free with the next generation. The farmer has no job
+        // and no load (the wool is gone too) and looks for work at the save's tick.
+        Assert.False(world.Buildings.Has(pasture));
+        Assert.False(sim.Entities.IsAlive(pasture));
+        Assert.Equal(pasture.Generation + 1, sim.Entities.Registry.GetState().Generations[pasture.Index]);
+        Assert.Equal([new EntityId(1, 1), new EntityId(2, 1), storage, sawmill], world.Buildings.Entities.ToArray());
+        Assert.Equal(world.Buildings.Values.ToArray().Sum(b => FootprintArea(sim, b)), world.Tiles.OccupiedTiles);
+        Assert.Equal(ResidentJob.Idle(V6Frozen.Tick), world.Jobs.Get(residents[1]));
+        Assert.Equal(Core.Residents.ResidentState.Idle, world.Residents.Get(residents[1]).State);
+        Assert.Empty(world.Reservations.HeldBy(residents[1]));
+        Assert.False(SimTestData.Real.TryGetId("wool", out _));
+        Assert.False(SimTestData.Real.TryGetId("pasture", out _));
+        Assert.DoesNotContain(sim.Entities.Stores, store => store.Name == "work_bonus");
         Assert.Equal(V6Frozen.StoredWood, world.Inventories.Get(storage).Count(wood));
         Assert.Equal([new PendingCommand(V6Frozen.Tick + 1, V6Frozen.PendingSequence, new SetWorkshopOrderCommand(sawmill, 5))], sim.PendingCommands);
 
@@ -458,7 +466,28 @@ public sealed class SaveGoldenTests
         Assert.Equal((5, 5), (world.Workshops.Get(sawmill).Ordered, world.Workshops.Get(sawmill).Remaining));
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(lumber) == 6, limit: 100_000);
         Assert.Equal((5L, 0), (world.Ledger.Get(LedgerFlow.Produced, lumber), world.Workshops.Get(sawmill).Remaining)); // the ledger starts at the load
-        Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(hide) > 0, limit: 100_000); // the third cycle's hide
+    }
+
+    // Tiles a building occupies now (its footprint; both footprints while it moves).
+    private static int FootprintArea(Simulation sim, Building building)
+    {
+        BuildingDef def = Construction.DefOf(sim.Content, building);
+        (int width, int height) = Construction.FootprintOf(def, building.Rotation);
+        (int targetWidth, int targetHeight) = building.State == BuildingState.Moving ? Construction.FootprintOf(def, building.TargetRotation) : (0, 0);
+        return (width * height) + (targetWidth * targetHeight);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV7SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV8 = SaveGame.Read(GoldenFiles.ReadBytes(V7Sample), SimTestData.Real, null,
+            [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(), new SaveMigrationV5ToV6(),
+                new SaveMigrationV6ToV7()]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV8.Error!.Kind);
+        Assert.Contains("v7 to v8", withoutV8.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -521,6 +550,86 @@ public sealed class SaveGoldenTests
         Assert.Equal(Workshop.Unlimited, world.Workshops.Get(sawmill).Remaining);
     }
 
+    // The first format without the leather and cloth chains and the work bonus (P-42): the wheat chain with assigned
+    // workers.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-NPC-06")]
+    [Trait("Req", "FR-ECO-02")]
+    public void SaveV8SampleLoads()
+    {
+        CreateV8SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V8Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(8, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V8SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V8Frozen.Tick, sim.Tick);
+        Assert.Equal(V8Frozen.MapHash, ContentHash.Format(world.MapHash));
+        Assert.DoesNotContain(sim.Entities.Stores, store => store.Name == "work_bonus");
+
+        var storage = new EntityId(3, 1);
+        var field = new EntityId(4, 1);
+        var mill = new EntityId(5, 1);
+        EntityId[] residents = [new EntityId(6, 1), new EntityId(7, 1), new EntityId(8, 1), new EntityId(9, 1)];
+        Assert.Equal(residents, world.Residents.Entities.ToArray());
+        Assert.Equal(V8Frozen.Professions, world.Residents.Values.ToArray().Select(r => sim.Content.Get(r.Profession).Id));
+
+        // The farmer works the wheat field, the miller the mill; each is the crew of its building.
+        Assert.Equal([field, mill], world.Crews.Entities.ToArray());
+        Assert.Equal([residents[0]], WorkCrews.Of(world, field));
+        Assert.Equal([residents[V8Frozen.Miller]], WorkCrews.Of(world, mill));
+        Assert.True(SimTestData.Real.TryGetId("wheat", out DefId wheat));
+        Assert.True(SimTestData.Real.TryGetId("flour", out DefId flour));
+        Workshop shop = world.Workshops.Get(mill);
+        Assert.Equal((Workshop.Unlimited, Workshop.Unlimited, V8Frozen.BufferWheat), (shop.Ordered, shop.Remaining, shop.Buffer.Count(wheat)));
+        Assert.Equal(new ResidentJob(JobKind.Craft, JobPhase.Working, mill, -1, EntityId.None, V8Frozen.MillerGoal, V8Frozen.CycleLeft, flour, 1,
+            V8Frozen.MillerThought), world.Jobs.Get(residents[V8Frozen.Miller]));
+        Assert.Equal((JobKind.Farm, JobPhase.Working, field), (world.Jobs.Get(residents[0]).Kind, world.Jobs.Get(residents[0]).Phase, world.Jobs.Get(residents[0]).Building));
+        Assert.Equal(V8Frozen.StoredWheat, world.Inventories.Get(storage).Count(wheat));
+        Assert.Equal([new PendingCommand(V8Frozen.Tick + 1, V8Frozen.PendingSequence, new AssignWorkerCommand(field, 1))], sim.PendingCommands);
+
+        // It keeps running: the second worker leaves its work for the wheat field at once (a load goes to the storage first),
+        // and the mill goes on grinding.
+        sim.Step();
+        Assert.Equal(2, WorkCrews.Of(world, field).Count);
+        EntityId second = WorkCrews.Of(world, field)[1];
+        Assert.Equal("farmer", sim.Content.Get(world.Residents.Get(second).Profession).Id);
+        Assert.Contains(world.Jobs.Get(second).Kind, new[] { JobKind.Deliver, JobKind.Farm });
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Jobs.Get(second) is { Kind: JobKind.Farm } j && j.Building == field, limit: 20_000);
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(flour) >= 4, limit: 100_000);
+        Assert.Equal(Workshop.Unlimited, world.Workshops.Get(mill).Remaining);
+    }
+
+    // Frozen together with save_v8.sav (values read once from the generated file on 22.10.2026, never from today's code).
+    private static class V8Frozen
+    {
+        public const long Tick = 5374;
+        public const string MapHash = "ad331de77919ba62";
+        public const long PendingSequence = 15;
+        public const int Miller = 1;               // index among the residents: the first lumberjack became the craftsman
+        public const int BufferWheat = 2;          // one set of 2 wheat for the second cycle
+        public const int MillerGoal = 2079;        // the mill's nearest tile
+        public const int CycleLeft = 450000;       // the second cycle has just begun
+        public const long MillerThought = 4957;
+        public const int StoredWheat = 36;
+        public static readonly string[] Professions = ["farmer", "craftsman", "stonemason", "lumberjack"];
+    }
+
+    private static void CreateV8SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V8Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 8)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV8Sample()));
+        }
+    }
+
     // Frozen together with save_v7.sav (values read once from the generated file on 18.10.2026, never from today's code).
     private static class V7Frozen
     {
@@ -552,6 +661,9 @@ public sealed class SaveGoldenTests
     // header's worldGenVersion (3 -> 4) and the body's mapHash were rewritten to the regenerated map, nothing else. The
     // placed veins take only empty tiles at least 8 tiles from the start (32, 32), away from every building, node and
     // walk of the samples, so their state stays valid; only the MapHash constants changed.
+    // Format v8 (22.10.2026, P-42): the file stays as it is; the v7 -> v8 migration drops its pasture. The pasture's values
+    // below (the farmer's goal, work left, wool and thought, the cycles counted) are no longer asserted: they describe
+    // what the file holds before the migration.
     private static class V6Frozen
     {
         public const long Tick = 2814;

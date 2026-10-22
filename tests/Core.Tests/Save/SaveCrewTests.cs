@@ -176,6 +176,7 @@ public sealed class SaveCrewTests
         JsonObject body = Body(v7);
         Assert.Empty(body["components"]!["workCrew"]!.AsArray());
         body["components"]!.AsObject().Remove("workCrew");
+        body["components"]!["workBonus"] = new JsonArray(); // what v7 -> v8 removes comes back
         byte[] v6 = [.. Encoding.UTF8.GetBytes(header.ToJsonString() + "\n"), .. Encoding.UTF8.GetBytes(body.ToJsonString())];
 
         SaveLoadResult loaded = SaveGame.Read(v6, Quiet);

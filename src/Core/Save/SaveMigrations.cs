@@ -25,7 +25,7 @@ public static class SaveMigrations
 {
     /// <summary>All shipped migrations, one per format step (order does not matter; the chain is resolved by version).</summary>
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
-        new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7()];
+        new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8()];
 }
 
 /// <summary>
@@ -379,6 +379,210 @@ internal sealed class SaveMigrationV6ToV7 : ISaveMigration
         }
 
         components["workCrew"] = new JsonArray();
+    }
+}
+
+/// <summary>
+/// v7 → v8 (MVP, decision of 22.10.2026, P-42): the leather and cloth chains leave the MVP. The tannery, the weaver and
+/// the pasture are gone, and with them the items hide, wool, leather and cloth and the work bonus. Rules:
+/// <list type="bullet">
+/// <item>Every building of those types (any state) is removed: its entry in every component store (building, position,
+/// inventory, workshop, crew and the rest), its tiles in <c>tiles.occupancy</c> (a chunk left without a tile goes), and
+/// its entity slot is freed with the next generation, as a demolition would; what it held (buffer, waiting bonus) and
+/// its cost are lost. Its crew members simply lose the assignment.</item>
+/// <item>A job at such a building, and a job carrying one of those items, is cleared: no job, thinking at the save's
+/// tick, with all its reservations; a resident shown as working becomes idle (the job system sets its state again in
+/// the next tick). A load of one of those items is dropped (also from an idle resident); any other load is kept.</item>
+/// <item>Those items leave every inventory (storages, the hero) and every workshop buffer; reservations of them and
+/// reservations and bans of a removed building are dropped.</item>
+/// <item><c>components.workBonus</c> is dropped.</item>
+/// </list>
+/// Pending commands are kept: one that names a removed type or item is ignored with a warning when it runs, one that
+/// names a removed building finds no building. The header is unchanged. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV7ToV8 : ISaveMigration
+{
+    // The building types and items of the v7 data that v8 no longer has.
+    private static readonly HashSet<string> _removedBuildings = new(StringComparer.Ordinal) { "tannery", "weaver", "pasture" };
+    private static readonly HashSet<string> _removedItems = new(StringComparer.Ordinal) { "hide", "wool", "leather", "cloth" };
+
+    // Reservation layers whose target is a building (tile targets are tile indices).
+    private static readonly HashSet<string> _buildingLayers = new(StringComparer.Ordinal) { "work_slot", "storage", "stock" };
+
+    /// <inheritdoc />
+    public int FromVersion => 7;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["components"] is not JsonObject components || components["building"] is not JsonArray buildings
+            || components["job"] is not JsonArray jobs || components["resident"] is not JsonArray residents
+            || body["entities"] is not JsonObject entities || entities["generations"] is not JsonArray generations
+            || entities["alive"] is not JsonArray alive || body["tiles"] is not JsonObject tiles || tiles["occupancy"] is not JsonArray occupancy
+            || body["jobs"] is not JsonObject board || board["reservations"] is not JsonArray reservations || board["bans"] is not JsonArray bans
+            || body["tick"] is not JsonValue tickValue || !tickValue.TryGetValue(out long tick))
+        {
+            throw new InvalidOperationException(
+                "v7 body has no 'tick', 'entities', 'tiles.occupancy', 'jobs' or 'components.building', 'job', 'resident'.");
+        }
+
+        if (!components.Remove("workBonus"))
+        {
+            throw new InvalidOperationException("v7 body has no 'components.workBonus' store.");
+        }
+
+        var removed = new HashSet<(int Index, int Generation)>();
+        foreach (JsonObject building in buildings.OfType<JsonObject>())
+        {
+            if (_removedBuildings.Contains((string?)building["building"] ?? string.Empty))
+            {
+                removed.Add(KeyOf(building, "index", "generation"));
+            }
+        }
+
+        // The removed buildings' components, entity slots and tiles.
+        foreach (JsonArray store in components.Select(p => p.Value).OfType<JsonArray>())
+        {
+            RemoveWhere(store, entry => removed.Contains(KeyOf(entry, "index", "generation")));
+        }
+
+        foreach ((int index, int generation) in removed)
+        {
+            alive[index] = false;
+            generations[index] = generation == int.MaxValue ? 1 : generation + 1;
+        }
+
+        RemoveOwners(occupancy, removed);
+
+        // Jobs at a removed building or with a removed item; the residents' loads of removed items.
+        var cleared = new HashSet<(int Index, int Generation)>();
+        foreach (JsonObject job in jobs.OfType<JsonObject>())
+        {
+            bool removedLoad = _removedItems.Contains((string?)job["carryItem"] ?? string.Empty);
+            if (removedLoad)
+            {
+                job["carryItem"] = string.Empty;
+                job["carryCount"] = 0;
+            }
+
+            if ((string?)job["kind"] != "none" && (removedLoad || removed.Contains(KeyOf(job, "buildingIndex", "buildingGeneration"))))
+            {
+                cleared.Add(KeyOf(job, "index", "generation"));
+                job["kind"] = "none";
+                job["phase"] = "none";
+                job["buildingIndex"] = 0;
+                job["buildingGeneration"] = 0;
+                job["targetTile"] = -1;
+                job["storageIndex"] = 0;
+                job["storageGeneration"] = 0;
+                job["goalTile"] = -1;
+                job["workLeft"] = 0;
+                job["nextThinkTick"] = tick;
+                job["idleLooks"] = 0;
+            }
+        }
+
+        foreach (JsonObject resident in residents.OfType<JsonObject>())
+        {
+            if (cleared.Contains(KeyOf(resident, "index", "generation")) && (string?)resident["state"] == "working")
+            {
+                resident["state"] = "idle";
+            }
+        }
+
+        RemoveWhere(reservations, r => cleared.Contains(KeyOf(r, "holderIndex", "holderGeneration"))
+            || _removedItems.Contains((string?)r["item"] ?? string.Empty)
+            || (_buildingLayers.Contains((string?)r["layer"] ?? string.Empty) && removed.Contains(KeyOf(r, "index", "generation"))));
+        RemoveWhere(bans, b => _buildingLayers.Contains((string?)b["layer"] ?? string.Empty) && removed.Contains(KeyOf(b, "index", "generation")));
+
+        // The removed items leave the inventories and the workshop buffers.
+        foreach (JsonObject inventory in (components["inventory"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            RemoveItems(inventory["backpack"] as JsonArray);
+            RemoveItems(inventory["equipment"] as JsonArray);
+        }
+
+        foreach (JsonObject workshop in (components["workshop"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            RemoveItems(workshop["buffer"] as JsonArray);
+        }
+    }
+
+    private static (int Index, int Generation) KeyOf(JsonObject entry, string index, string generation) =>
+        ((int?)entry[index] ?? -1, (int?)entry[generation] ?? -1);
+
+    private static void RemoveItems(JsonArray? slots)
+    {
+        if (slots is not null)
+        {
+            RemoveWhere(slots, slot => _removedItems.Contains((string?)slot["item"] ?? string.Empty));
+        }
+    }
+
+    // Drops the tiles of the removed owners from the occupancy chunks: the mask bits and the owners (in mask order) go
+    // together; a chunk without any tile left goes.
+    private static void RemoveOwners(JsonArray occupancy, HashSet<(int Index, int Generation)> removed)
+    {
+        for (int c = occupancy.Count - 1; c >= 0; c--)
+        {
+            if (occupancy[c] is not JsonObject chunk || chunk["mask"] is not JsonArray mask || chunk["ownerIndices"] is not JsonArray indices
+                || chunk["ownerGenerations"] is not JsonArray generations)
+            {
+                throw new InvalidOperationException("A v7 occupancy chunk has no 'mask', 'ownerIndices' or 'ownerGenerations'.");
+            }
+
+            ulong[] words = mask.Select(w => (ulong)w!).ToArray();
+            var keptIndices = new JsonArray();
+            var keptGenerations = new JsonArray();
+            int next = 0;
+            for (int w = 0; w < words.Length; w++)
+            {
+                ulong word = words[w];
+                for (int bit = 0; bit < 64; bit++)
+                {
+                    ulong flag = 1UL << bit;
+                    if ((word & flag) == 0)
+                    {
+                        continue;
+                    }
+
+                    int index = (int)indices[next]!;
+                    int generation = (int)generations[next]!;
+                    next++;
+                    if (removed.Contains((index, generation)))
+                    {
+                        words[w] &= ~flag;
+                    }
+                    else
+                    {
+                        keptIndices.Add(index);
+                        keptGenerations.Add(generation);
+                    }
+                }
+            }
+
+            if (keptIndices.Count == 0)
+            {
+                occupancy.RemoveAt(c);
+                continue;
+            }
+
+            chunk["mask"] = new JsonArray(words.Select(w => (JsonNode?)JsonValue.Create(w)).ToArray());
+            chunk["ownerIndices"] = keptIndices;
+            chunk["ownerGenerations"] = keptGenerations;
+        }
+    }
+
+    private static void RemoveWhere(JsonArray array, Func<JsonObject, bool> drop)
+    {
+        for (int i = array.Count - 1; i >= 0; i--)
+        {
+            if (array[i] is JsonObject item && drop(item))
+            {
+                array.RemoveAt(i);
+            }
+        }
     }
 }
 

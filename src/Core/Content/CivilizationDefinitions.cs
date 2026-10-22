@@ -133,7 +133,7 @@ public static class JobTypes
     /// <summary>The workshop job (M3b): the building's recipe gives the cycle, the inputs and the output.</summary>
     public const string Craft = "craft";
 
-    /// <summary>The farm job: a cycle at a field or a pasture yields the work's item (and, with a bonus, a second item now and then).</summary>
+    /// <summary>The farm job: a cycle at a field yields the work's item.</summary>
     public const string Farm = "farm";
 
     /// <summary>The mine job (M3b): a cycle takes ore or coal from the vein tiles under the mine; the vein gives the item.</summary>

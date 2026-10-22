@@ -178,36 +178,6 @@
                       "minimum": 1,
                       "maximum": 100000,
                       "description": "Items produced per cycle. Required unless the job is craft (the recipe gives it)."
-                    },
-                    "bonus": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "properties": {
-                        "item": {
-                          "type": "string",
-                          "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
-                        },
-                        "yield": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 100000
-                        },
-                        "everyCycles": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 1000
-                        }
-                      },
-                      "required": [
-                        "item",
-                        "yield",
-                        "everyCycles"
-                      ],
-                      "additionalProperties": false,
-                      "default": null,
-                      "description": "A second item every few cycles, waiting at the building until a worker with empty hands takes it to a storage. Only for the farm job."
                     }
                   },
                   "required": [

@@ -481,68 +481,6 @@
       ]
     },
     {
-      "id": "tannery",
-      "category": "crafting",
-      "footprint": {
-        "width": 2,
-        "height": 2
-      },
-      "outsideTerritory": false,
-      "placement": "flat",
-      "rotatable": true,
-      "provisional": true,
-      "levels": [
-        {
-          "cost": [
-            {
-              "item": "wood",
-              "count": 20
-            },
-            {
-              "item": "stone",
-              "count": 5
-            }
-          ],
-          "buildTicks": 100,
-          "moveTicks": 33,
-          "requirements": [],
-          "work": {
-            "job": "craft",
-            "slots": 1
-          }
-        }
-      ]
-    },
-    {
-      "id": "weaver",
-      "category": "crafting",
-      "footprint": {
-        "width": 2,
-        "height": 2
-      },
-      "outsideTerritory": false,
-      "placement": "flat",
-      "rotatable": true,
-      "provisional": true,
-      "levels": [
-        {
-          "cost": [
-            {
-              "item": "wood",
-              "count": 25
-            }
-          ],
-          "buildTicks": 100,
-          "moveTicks": 33,
-          "requirements": [],
-          "work": {
-            "job": "craft",
-            "slots": 1
-          }
-        }
-      ]
-    },
-    {
       "id": "wheat_field",
       "category": "food",
       "footprint": {
@@ -570,43 +508,6 @@
             "cycleTicks": 900,
             "item": "wheat",
             "yield": 4
-          }
-        }
-      ]
-    },
-    {
-      "id": "pasture",
-      "category": "food",
-      "footprint": {
-        "width": 3,
-        "height": 3
-      },
-      "outsideTerritory": false,
-      "placement": "flat",
-      "rotatable": false,
-      "provisional": true,
-      "levels": [
-        {
-          "cost": [
-            {
-              "item": "wood",
-              "count": 25
-            }
-          ],
-          "buildTicks": 100,
-          "moveTicks": 33,
-          "requirements": [],
-          "work": {
-            "job": "farm",
-            "slots": 1,
-            "cycleTicks": 1200,
-            "item": "wool",
-            "yield": 2,
-            "bonus": {
-              "item": "hide",
-              "yield": 1,
-              "everyCycles": 3
-            }
           }
         }
       ]

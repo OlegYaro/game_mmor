@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json.Nodes;
-using Core.Economy;
 using Core.Entities;
 using Core.Jobs;
 using Core.Save;
@@ -12,24 +11,24 @@ using static Core.Tests.Jobs.JobTestWorld;
 namespace Core.Tests.Save;
 
 /// <summary>
-/// Saves with pastures and mines (format v6, FR-SAVE-02/04, FR-ECO-02): the pasture's cycles and waiting hides are
-/// saved in the <c>workBonus</c> store, a mine's stock in the tiles; a game saved in the middle of the work continues
-/// exactly like the uninterrupted one; damaged bonuses are rejected.
+/// Saves with a wheat field and a mine (FR-SAVE-02/04, FR-ECO-02): a mine's stock is saved in the tiles; a game saved in
+/// the middle of the work continues exactly like the uninterrupted one; loads that do not fit the building are rejected.
+/// (The pasture and its <c>workBonus</c> store left with format v8, P-42.)
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class SaveChainTests
 {
-    private static readonly Lazy<byte[]> _grazing = new(() => SaveGame.ToBytes(BuildGrazing(), new SaveWriteOptions(Indented: true)));
+    private static readonly Lazy<byte[]> _chain = new(() => SaveGame.ToBytes(BuildChain(), new SaveWriteOptions(Indented: true)));
 
-    /// <summary>A pasture worked by a farmer and a mine by a miner; run until a hide waits at the pasture and the miner carries ore.</summary>
-    private static Simulation BuildGrazing()
+    /// <summary>A wheat field worked by a farmer and a mine by a miner; run until both carry part of a load.</summary>
+    private static Simulation BuildChain()
     {
         (Simulation sim, _, EntityId mine) = MineJobTests.NewMine();
-        EntityId pasture = Build(sim, "pasture");
+        Build(sim, "wheat_field");
         EntityId farmer = Spawn(sim, "farmer");
         EntityId miner = MineJobTests.SpawnMiner(sim);
-        StepUntil(sim, () => sim.World!.WorkBonuses.Get(pasture).Waiting > 0 && JobOf(sim, miner) is { Kind: JobKind.Mine, CarryCount: > 0 }
-            && JobOf(sim, farmer).Kind == JobKind.Farm, 60_000);
+        StepUntil(sim, () => JobOf(sim, farmer) is { Kind: JobKind.Farm, CarryCount: > 0 } && JobOf(sim, miner) is { Kind: JobKind.Mine, CarryCount: > 0 },
+            60_000);
         Assert.True(sim.World!.Buildings.Has(mine));
         return sim;
     }
@@ -38,9 +37,9 @@ public sealed class SaveChainTests
     [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "FR-ECO-02")]
     [Trait("Req", "NFR-04")]
-    public void SavesInTheMiddleOfThePastureAndTheMineLoadIdenticallyAndContinueLikeTheUninterruptedGame()
+    public void SavesInTheMiddleOfTheFieldAndTheMineLoadIdenticallyAndContinueLikeTheUninterruptedGame()
     {
-        SaveLoadResult first = SaveGame.Read(_grazing.Value, Quiet);
+        SaveLoadResult first = SaveGame.Read(_chain.Value, Quiet);
         Assert.True(first.Succeeded, first.Error?.Message);
         Simulation sim = first.Simulation!;
         var kinds = new HashSet<(JobKind, JobPhase)>();
@@ -71,14 +70,11 @@ public sealed class SaveChainTests
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "FR-ECO-02")]
-    public void TheBodyHoldsThePastureBonusAndTheMineJob()
+    public void TheBodyHoldsTheFarmAndMineJobsAndNoWorkBonus()
     {
-        JsonObject components = Body(_grazing.Value)["components"]!.AsObject();
-        JsonObject bonus = components["workBonus"]!.AsArray().Single()!.AsObject();
-        Assert.Equal(["index", "generation", "cycles", "waiting"], bonus.Select(p => p.Key));
-        Assert.True((int)bonus["waiting"]! > 0);
-        JsonObject pasture = components["building"]!.AsArray().Single(b => (string?)b!["building"] == "pasture")!.AsObject();
-        Assert.Equal(((int)pasture["index"]!, (int)pasture["generation"]!), ((int)bonus["index"]!, (int)bonus["generation"]!));
+        JsonObject components = Body(_chain.Value)["components"]!.AsObject();
+        Assert.False(components.ContainsKey("workBonus"));
+        Assert.Contains(components["job"]!.AsArray(), j => (string?)j!["kind"] == "farm" && (string?)j["carryItem"] == "wheat");
         Assert.Contains(components["job"]!.AsArray(), j => (string?)j!["kind"] == "mine" && (string?)j["carryItem"] == "ore");
         Assert.Contains(components["resident"]!.AsArray().SelectMany(r => r!["priorities"]!.AsArray()), p => (string?)p!["job"] == "mine" && (int)p["priority"]! == 1);
     }
@@ -86,16 +82,9 @@ public sealed class SaveChainTests
     [Theory]
     [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "FR-ECO-02")]
-    [InlineData("bonus of the storage")]
-    [InlineData("bonus without its component")]
-    [InlineData("bonus of a pasture under construction")]
-    [InlineData("negative cycles")]
-    [InlineData("cycles at the period")]
-    [InlineData("negative waiting")]
-    [InlineData("more than a stack waiting")]
     [InlineData("farmer carrying ore")]
-    [InlineData("miner carrying wool")]
-    public void InconsistentBonusesAndMineJobsAreRejected(string damage)
+    [InlineData("miner carrying wheat")]
+    public void LoadsThatDoNotFitTheBuildingAreRejected(string damage)
     {
         SaveLoadResult result = SaveGame.Read(Damage(damage), Quiet);
 
@@ -105,42 +94,29 @@ public sealed class SaveChainTests
 
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
-    public void TheUndamagedChainSaveLoads()
+    public void AWorkBonusStoreIsNoLongerPartOfTheFormat()
     {
-        Assert.True(SaveGame.Read(_grazing.Value, Quiet).Succeeded);
-        Assert.True(SaveGame.Read(Edit(_grazing.Value, _ => { }), Quiet).Succeeded);
+        SaveLoadResult result = SaveGame.Read(Edit(_chain.Value, body => body["components"]!["workBonus"] = new JsonArray()), Quiet);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(SaveErrorKind.CorruptBody, result.Error!.Kind);
     }
 
-    private static byte[] Damage(string damage) => Edit(_grazing.Value, body =>
+    [Fact]
+    [Trait("Req", "FR-SAVE-04")]
+    public void TheUndamagedChainSaveLoads()
     {
-        JsonObject components = body["components"]!.AsObject();
-        JsonArray bonuses = components["workBonus"]!.AsArray();
-        JsonObject bonus = bonuses[0]!.AsObject();
-        JsonArray buildings = components["building"]!.AsArray();
-        JsonObject pasture = buildings.Single(b => (string?)b!["building"] == "pasture")!.AsObject();
-        JsonObject storage = buildings.Single(b => (string?)b!["building"] == "storage")!.AsObject();
-        JsonArray jobs = components["job"]!.AsArray();
+        Assert.True(SaveGame.Read(_chain.Value, Quiet).Succeeded);
+        Assert.True(SaveGame.Read(Edit(_chain.Value, _ => { }), Quiet).Succeeded);
+    }
+
+    private static byte[] Damage(string damage) => Edit(_chain.Value, body =>
+    {
+        JsonArray jobs = body["components"]!["job"]!.AsArray();
         switch (damage)
         {
-            case "bonus of the storage":
-                bonus["index"] = storage["index"]!.DeepClone();
-                bonus["generation"] = storage["generation"]!.DeepClone();
-                break;
-            case "bonus without its component": bonuses.Clear(); break;
-            case "bonus of a pasture under construction":
-                pasture["state"] = "constructing";
-                pasture["ticksLeft"] = 5;
-                break;
-            case "negative cycles": bonus["cycles"] = -1; break;
-            case "cycles at the period": bonus["cycles"] = 3; break;
-            case "negative waiting": bonus["waiting"] = -1; break;
-            case "more than a stack waiting": bonus["waiting"] = 51; break;
-            case "farmer carrying ore":
-                JsonObject farm = jobs.First(j => (string?)j!["kind"] == "farm")!.AsObject();
-                farm["carryItem"] = "ore";
-                farm["carryCount"] = 2;
-                break;
-            case "miner carrying wool": jobs.First(j => (string?)j!["kind"] == "mine")!["carryItem"] = "wool"; break;
+            case "farmer carrying ore": jobs.First(j => (string?)j!["kind"] == "farm")!["carryItem"] = "ore"; break;
+            case "miner carrying wheat": jobs.First(j => (string?)j!["kind"] == "mine")!["carryItem"] = "wheat"; break;
             default: throw new ArgumentOutOfRangeException(nameof(damage));
         }
     });
