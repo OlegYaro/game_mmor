@@ -38,6 +38,9 @@ internal static partial class JobRules
     /// <summary>Log category of job events.</summary>
     public const string LogCategory = "jobs";
 
+    // The largest load a saved job may hold: the upper bound of EconomyBalanceDef.CarryCapacity in the data's range check.
+    private const int MaxSavedLoad = 1000;
+
     /// <summary>A resident works from a tile next to its target (Chebyshev distance 1): geometry, not balance.</summary>
     public const int WorkRange = 1;
 
@@ -341,7 +344,7 @@ internal static partial class JobRules
         PassabilityGrid grid = world.Pathfinder.Grid;
         int x = grid.XOf(job.TargetTile);
         int y = grid.YOf(job.TargetTile);
-        int taken = world.Tiles.TakeResource(x, y, Math.Min(JobBoard.ResidentGatherYield(sim, def.YieldPerAction), capacity - job.CarryCount));
+        int taken = world.Tiles.TakeResource(x, y, Math.Min(JobBoard.ResidentGatherYield(sim, def.YieldPerAction), Math.Max(0, capacity - job.CarryCount)));
         job = job with { CarryItem = ItemId(sim.Content, def.Item), CarryCount = job.CarryCount + taken, WorkLeft = 0 };
         world.Ledger.Add(Economy.LedgerFlow.Gathered, job.CarryItem, taken);
         if (taken > 0 && job.CarryCount < capacity && world.Tiles.GetEffectiveAmount(x, y) > 0)
@@ -363,7 +366,7 @@ internal static partial class JobRules
         WorkDef def = WorkOf(sim, world, job.Building);
         FieldCycle work = FieldCycleOf(sim, def);
         int capacity = sim.Content.Economy.CarryCapacity;
-        int harvested = Math.Min(work.Yield, capacity - job.CarryCount);
+        int harvested = Math.Min(work.Yield, Math.Max(0, capacity - job.CarryCount));
         job = job with { CarryItem = work.Item, CarryCount = job.CarryCount + harvested, WorkLeft = 0 };
         world.Ledger.Add(Economy.LedgerFlow.Harvested, work.Item, harvested);
         if (job.CarryCount + work.Yield <= capacity)
@@ -388,7 +391,7 @@ internal static partial class JobRules
         DefId item = Mines.ItemOf(sim.Content, vein);
         if (!job.IsCarrying || job.CarryItem == item)
         {
-            int taken = Mines.Take(sim.Content, world, building, vein, Math.Min(yield, capacity - job.CarryCount));
+            int taken = Mines.Take(sim.Content, world, building, vein, Math.Min(yield, Math.Max(0, capacity - job.CarryCount)));
             job = job with { CarryItem = item, CarryCount = job.CarryCount + taken, WorkLeft = 0 };
             world.Ledger.Add(Economy.LedgerFlow.Gathered, item, taken);
         }
@@ -919,9 +922,11 @@ internal static partial class JobRules
     private static bool IsValid(Simulation sim, GameWorld world, ResidentJob job, Resident resident)
     {
         int tiles = world.Size * world.Size;
+        // The load is bounded by the highest carryCapacity the data may give, not the current one: a save made before the
+        // capacity went down (20 to 10, 23.10.2026) still loads, and the oversized load is delivered as it is.
         bool carryOk = job.CarryCount == 0
             ? job.CarryItem == default
-            : job.CarryCount > 0 && job.CarryCount <= sim.Content.Economy.CarryCapacity && job.CarryItem.Value >= 1
+            : job.CarryCount > 0 && job.CarryCount <= MaxSavedLoad && job.CarryItem.Value >= 1
                 && job.CarryItem.Value <= sim.Content.Count && sim.Content.Get(job.CarryItem) is ItemDef;
         // Live play ends a job whose storage is gone in the tick it went (IsTargetValid), so a saved job heading for a
         // storage (with a load, or empty-handed to take a recipe input) always names a storage building.

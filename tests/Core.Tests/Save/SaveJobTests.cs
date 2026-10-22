@@ -167,7 +167,7 @@ public sealed class SaveJobTests
     [InlineData("negative days without food")]
     [InlineData("leave day without a shortage")]
     [InlineData("leave day in the future")]
-    [InlineData("load above the carry capacity")]
+    [InlineData("load above the largest carry capacity")]
     [InlineData("idle but working")]
     [InlineData("idle looks with a job")]
     [InlineData("idle looks out of range")]
@@ -388,7 +388,7 @@ public sealed class SaveJobTests
             case "negative days without food": settlement["daysWithoutFood"] = -1; break;
             case "leave day without a shortage": settlement["daysWithoutFood"] = 0; break;
             case "leave day in the future": settlement["lastLeaveDay"] = 9; break;
-            case "load above the carry capacity": chop["carryCount"] = 21; break;
+            case "load above the largest carry capacity": chop["carryCount"] = 1001; break; // a load above today's 10 loads (older saves)
             case "idle but working": idle["phase"] = "working"; break;
             case "idle looks with a job": chop["idleLooks"] = 2; break;
             case "idle looks out of range": idle["idleLooks"] = ResidentJob.MaxIdleLooks + 1; break;

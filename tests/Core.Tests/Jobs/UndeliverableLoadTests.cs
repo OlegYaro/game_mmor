@@ -1,7 +1,9 @@
+using Core.Buildings;
 using Core.Content;
 using Core.DevConsole;
 using Core.Economy;
 using Core.Entities;
+using Core.Heroes;
 using Core.Jobs;
 using Core.Logging;
 using Core.Sim;
@@ -100,6 +102,85 @@ public sealed class UndeliverableLoadTests
         // Not a resident, or nothing carried: no refusal.
         Assert.Equal(StorageRefusal.None, JobBoard.LoadRefusal(empty, empty.World.HeroEntity));
         Assert.Equal(StorageRefusal.None, JobBoard.LoadRefusal(sim, Spawn(sim, "farmer")));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-01")]
+    [Trait("Req", "FR-NPC-06")]
+    public void AnIdleResidentWithEmptyHandsWhoseWorkHasNoRoomSaysNoRoomInsteadOfWaitingForWork()
+    {
+        // The only storage is full (stone and berries take all 20 stacks); there is a field. A lumberjack and a farmer
+        // stand idle with empty hands: wood and vegetables have no room, and nothing else they would do either.
+        (Simulation sim, EntityId storage) = NewSettlement();
+        Build(sim, "field");
+        Fill(sim, storage, "stone", 50 * 19);
+        Fill(sim, storage, "berries", 100);
+        EntityId lumberjack = Spawn(sim, "lumberjack");
+        EntityId farmer = Spawn(sim, "farmer");
+        sim.Step(20);
+        foreach (EntityId resident in new[] { lumberjack, farmer })
+        {
+            Assert.Equal(JobKind.None, JobOf(sim, resident).Kind);
+            Assert.False(JobOf(sim, resident).IsCarrying);
+            Assert.Equal(StorageRefusal.None, JobBoard.LoadRefusal(sim, resident));
+            Assert.Equal(StorageRefusal.Full, JobBoard.IdleRefusal(sim, resident));
+        }
+
+        var console = new ConsoleType(new DevConsoleContext(new SimulationHolder(sim), new TickScheduler(10), new SimLog(), SimTestData.Real, Path.GetTempPath()));
+        Assert.Equal(2, console.Execute("jobs").Lines.Count(l => l.Contains(": no job, no room in the storages for its work (looks again at tick ", StringComparison.Ordinal)));
+
+        // Room for wood again: the lumberjack's status clears and it goes chopping; the farmer still has no room.
+        ref Inventory stock = ref sim.World!.Inventories.Get(storage);
+        stock = stock.Remove(Item(sim, "stone"), 50, out _);
+        Assert.Equal(StorageRefusal.None, JobBoard.IdleRefusal(sim, lumberjack));
+        Assert.Equal(StorageRefusal.None, JobBoard.IdleRefusal(sim, farmer)); // one free stack takes vegetables too
+        StepUntil(sim, () => JobOf(sim, lumberjack).Kind == JobKind.Chop, limit: sim.Content.Economy.IdleThinkMaxIntervalTicks + 10);
+        Assert.Equal(StorageRefusal.None, JobBoard.IdleRefusal(sim, lumberjack)); // working
+
+        // A filter that refuses everything, and no storage at all, are told apart; a miner without a mine and a resident whose
+        // own work yields nothing (a builder) only wait for work.
+        (Simulation filtered, EntityId only) = NewSettlement();
+        filtered.Enqueue(new SetStorageFilterCommand(only, 0));
+        filtered.Step();
+        EntityId refused = Spawn(filtered, "lumberjack");
+        EntityId noMine = Spawn(filtered, "miner");
+        EntityId builder = Spawn(filtered, "builder");
+        filtered.Step(20);
+        Assert.Equal(StorageRefusal.Filtered, JobBoard.IdleRefusal(filtered, refused));
+        Assert.Equal(StorageRefusal.None, JobBoard.IdleRefusal(filtered, noMine));
+        Assert.Equal(StorageRefusal.None, JobBoard.IdleRefusal(filtered, builder));
+        (Simulation empty, _) = NewSettlement(storage: false);
+        EntityId alone = Spawn(empty, "lumberjack");
+        empty.Step(20);
+        Assert.Equal(StorageRefusal.NoStorage, JobBoard.IdleRefusal(empty, alone));
+        Assert.Equal(StorageRefusal.None, JobBoard.IdleRefusal(empty, empty.World!.HeroEntity));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-01")]
+    [Trait("Req", "FR-NPC-06")]
+    public void AnAssignedMinerAndACraftsmanCountByTheirBuildingsItems()
+    {
+        // A mine on the vein and a sawmill with an order; the storage is full. The miner (assigned by "+") counts by ore,
+        // the craftsman by the sawmill's lumber: both have no room.
+        (Simulation sim, EntityId storage, EntityId mine) = MineJobTests.NewMine();
+        EntityId sawmill = Build(sim, "sawmill");
+        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 5));
+        sim.Step();
+        Fill(sim, storage, "wood", 100 * 19);
+        Fill(sim, storage, "berries", 100);
+        EntityId miner = Spawn(sim, "builder");
+        Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(mine, 1)).Result);
+        EntityId craftsman = Spawn(sim, "builder");
+        Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(sawmill, 1)).Result);
+        sim.Step(20);
+        Assert.Equal(StorageRefusal.Full, JobBoard.IdleRefusal(sim, miner));
+        Assert.Equal(StorageRefusal.Full, JobBoard.IdleRefusal(sim, craftsman));
+
+        // Without an order the sawmill yields nothing: the craftsman only waits for work.
+        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 0));
+        sim.Step();
+        Assert.Equal(StorageRefusal.None, JobBoard.IdleRefusal(sim, craftsman));
     }
 
     [Fact]

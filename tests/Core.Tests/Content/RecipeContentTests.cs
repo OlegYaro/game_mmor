@@ -242,6 +242,17 @@ public sealed class RecipeContentTests
         });
         Assert.NotNull(kept.Catalog);
 
+        // A worker takes a whole cycle into its load, so a cycle yields no more than a resident carries (carryCapacity 10,
+        // 23.10.2026): a field, a mine and a recipe of 10 load; 11 do not.
+        int carry = RealCatalog().Economy.CarryCapacity;
+        Assert.Empty(LoadWith(BuildingsPath, items => WorkOf(items, "wheat_field")["yield"] = carry).Errors);
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "wheat_field")["yield"] = carry + 1),
+            ContentErrorKind.Validation, $"$.items[{Wheat}].levels[0].work.yield", BuildingsPath);
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "mine")["yield"] = carry + 1),
+            ContentErrorKind.Validation, $"$.items[{Mine}].levels[0].work.yield", BuildingsPath);
+        Assert.Empty(EditLumber(r => r["outputs"]![0]!["count"] = carry).Errors);
+        AssertSingleError(EditLumber(r => r["outputs"]![0]!["count"] = carry + 1), ContentErrorKind.Validation, "$.items[0].outputs[0].count");
+
         // A mine needs the item of every vein kind.
         ContentLoadResult noCoal = LoadWith("items/basic.json", items => items.Remove(items.Single(i => (string?)i!["id"] == "coal")));
         Assert.Contains(noCoal.Errors, e => (e.Kind, e.File, e.JsonPath) == (ContentErrorKind.Reference, BuildingsPath, $"$.items[{Mine}].levels[0].work.job"));

@@ -181,7 +181,42 @@ public static class ResidentSmoke
             }
         }
 
-        return null;
+        return CheckCarryIcon(sim, layer, entities[0]);
+    }
+
+    // A load shows its item's icon over the head (the bundle for an item without one, gold here); empty hands show none.
+    private static string? CheckCarryIcon(CoreSimulation sim, ResidentLayer layer, EntityId entity)
+    {
+        GameWorld world = sim.World!;
+        Core.Jobs.ResidentJob was = world.Jobs.Get(entity);
+        if (layer.CarryIconOf(entity) is { } before && !was.IsCarrying)
+        {
+            return $"residents: empty hands show the load icon '{before}'";
+        }
+
+        foreach ((string item, string expected) in new[] { ("wood", ResidentLayer.CarryPrefix + "wood"), ("gold", ResidentLayer.CarryBundleId) })
+        {
+            if (!sim.Content.TryGetId(item, out Core.Content.DefId id))
+            {
+                return $"residents: no item '{item}'";
+            }
+
+            world.Jobs.Set(entity, was with { CarryItem = id, CarryCount = 3 });
+            layer.Sync();
+            Sprite2D? icon = layer.CarrySpriteOf(entity);
+            Sprite2D body = layer.SpriteOf(entity)!;
+            if (layer.CarryIconOf(entity) != expected || icon is not { Visible: true, Texture: AtlasTexture { Region.Size.X: > 0 } }
+                || icon.Position.Y >= body.Position.Y)
+            {
+                world.Jobs.Set(entity, was);
+                return $"residents: a load of {item} shows '{layer.CarryIconOf(entity)}' (expected '{expected}') or no icon over the head";
+            }
+        }
+
+        world.Jobs.Set(entity, was);
+        layer.Sync();
+        GD.Print("Smoke residents: load icon over a carrying resident OK");
+        return layer.CarryIconOf(entity) is null ? null : "residents: the load icon stays after the load is gone";
     }
 
     // A click on a sprite selects the resident, on empty ground clears; build mode blocks the click.

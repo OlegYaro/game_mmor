@@ -20,15 +20,18 @@ public sealed class AtlasTests
          "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_flower_v3", "decor_flower_v4",
          "decor_pebbles_v0", "decor_pebbles_v1", "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1",
          "decor_fern", "decor_drygrass_v0", "decor_drygrass_v1", "decor_sand_drift_p0", "decor_sand_drift_p1", "decor_sand_drift_p2",
-         "chimney_smoke", "work_dust", "work_flour", "decor_butterfly_v0", "decor_butterfly_v1"];
+         "chimney_smoke", "work_dust", "work_flour", "decor_butterfly_v0", "decor_butterfly_v1",
+         "carry_bundle", "carry_wood", "carry_stone", "carry_wheat", "carry_berries", "carry_vegetable", "carry_lumber", "carry_stone_block",
+         "carry_ore", "carry_coal", "carry_ingot", "carry_sword", "carry_flour", "carry_bread"];
 
     private static readonly string[] _swayIds = ["tree_sway", "tree_sway_b", "tree_fir_sway"];
     private static readonly string[] _shakeIds = ["tree_shake", "tree_shake_b", "tree_fir_shake"];
     private static readonly string[] _fallIds = ["tree_fall", "tree_fall_b", "tree_fir_fall"];
 
     // Still objects 21, hero 20 (walk, chop, quarry, mine, forage), residents 80 (ten professions, walk and work) and 56 job
-    // cells (14 profession and job pairs), trees 12, campfire flame 1, decor 21, chimney smoke, dust and flour 3, butterflies 2.
-    private const int ObjectCellCount = 215;
+    // cells (14 profession and job pairs), trees 12, campfire flame 1, decor 21, chimney smoke, dust and flour 3, butterflies 2,
+    // load icons 14 (the bundle and 13 items).
+    private const int ObjectCellCount = 229;
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "specialist", "unemployed"];
@@ -548,6 +551,41 @@ public sealed class AtlasTests
         string bad = """{ "tileWidth": 32, "tileHeight": 16, "heightStep": 8, "atlases": [], "cells": [] }""";
         using JsonDocument badDoc = JsonDocument.Parse(bad);
         Assert.False(schema.Evaluate(badDoc.RootElement, new EvaluationOptions { OutputFormat = OutputFormat.Flag }).IsValid);
+    }
+
+    [Fact]
+    public void EveryCarriedItemHasALoadIconAboveTheOriginAndTheIconsDiffer()
+    {
+        // Every item of the data but the taxed gold has a load icon; the game falls back to the bundle for a new one.
+        Core.Content.ContentCatalog catalog = Core.Content.ContentCatalog.Load(TestPaths.LoadDataSource()).Catalog!;
+        Assert.Equal(catalog.Items.Select(i => i.Id).Where(id => id != "gold").Order(StringComparer.Ordinal), CarryArt.Items.Order(StringComparer.Ordinal));
+
+        ArtOutput art = ArtGenerator.Generate();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string id in CarryArt.Ids)
+        {
+            AtlasCell cell = art.Cells.Single(c => c.Id == id);
+            Assert.Equal(("objects", 1), (cell.Atlas, cell.Frames));
+
+            // The icon fills a Size x Size box whose bottom row is the origin row, centred on the origin; nothing outside it.
+            int painted = 0;
+            var pixels = new System.Text.StringBuilder();
+            for (int y = 0; y < 32; y++)
+            {
+                for (int x = 0; x < 32; x++)
+                {
+                    bool set = art.Objects.Get(cell.X + x, cell.Y + y).A != 0;
+                    bool inside = x >= cell.OriginX - (CarryArt.Size / 2) && x < cell.OriginX + (CarryArt.Size / 2)
+                        && y > cell.OriginY - CarryArt.Size && y <= cell.OriginY;
+                    Assert.False(set && !inside, $"{id} paints {x},{y} outside its box");
+                    painted += set ? 1 : 0;
+                    pixels.Append(set ? art.Objects.Get(cell.X + x, cell.Y + y).ToString() : ".");
+                }
+            }
+
+            Assert.InRange(painted, 30, CarryArt.Size * CarryArt.Size);
+            Assert.True(seen.Add(pixels.ToString()), $"{id} looks like another load icon");
+        }
     }
 
     [Fact]

@@ -21,7 +21,7 @@
       "arrivalFamePointsDivisor": 5,
       "arrivalEraPoints": [ 0, 10, 20, 30 ],
       "arrivalChanceCapPermille": 800,
-      "carryCapacity": 20,
+      "carryCapacity": 10,
       "residentGatherYieldPermille": 250,
       "jobRetryCooldownTicks": 600,
       "thinkIntervalTicks": 10,

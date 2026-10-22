@@ -442,6 +442,37 @@ public sealed class ContentCatalog
                 }
             }
         }
+
+        if (loaded.Select(l => l.Def).OfType<EconomyBalanceDef>().FirstOrDefault() is { } economyDef)
+        {
+            CheckLoads(loaded, economyDef.CarryCapacity, errors);
+        }
+    }
+
+    // A worker of a field, a mine or a workshop takes a whole cycle's yield into its own load, so one cycle never yields
+    // more than a resident carries (carryCapacity): the rest would never be made (JobRules.Harvest, MineCycle) or the
+    // workshop would never run (JobRules.CanRunCycle).
+    private static void CheckLoads(List<(string File, int Index, IContentDef Def)> loaded, int carryCapacity, List<ContentError> errors)
+    {
+        foreach ((string file, int index, IContentDef def) in loaded)
+        {
+            if (def is BuildingDef building)
+            {
+                for (int level = 0; level < building.Levels.Count; level++)
+                {
+                    if (building.Levels[level].Work is { Yield: { } yield } && yield > carryCapacity)
+                    {
+                        errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[{level}].work.yield",
+                            $"Building '{building.Id}' level {level + 1} yields {yield} per cycle, more than a resident carries ({carryCapacity})."));
+                    }
+                }
+            }
+            else if (def is RecipeDef { Outputs.Count: > 0 } recipe && recipe.Output.Count > carryCapacity)
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].outputs[0].count",
+                    $"Recipe '{recipe.Id}' makes {recipe.Output.Count} per cycle, more than a resident carries ({carryCapacity})."));
+            }
+        }
     }
 
     private static void AddConsistency(string file, int index, IEnumerable<(string Path, string Message)> problems, List<ContentError> errors)

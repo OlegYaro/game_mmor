@@ -223,7 +223,7 @@ ui.residents.toast.food_last_day,Еды хватит меньше чем на д
 ui.residents.toast.food_shortage,Еда кончилась: работа замедлена,Out of food: work is slowed down
 ui.residents.toast.tax,Налог: +{0} золота,Tax: +{0} gold
 ui.residents.toast.item_refused,Ни один склад не принимает {0}: включите категорию в фильтре склада,No storage takes {0}: allow its category in a storage filter
-ui.residents.toast.storages_full,Склады полны: некуда деть {0},The storages are full: nowhere to put {0}
+ui.residents.toast.storages_full,Склады полны: некуда деть {0}. Постройте ещё один склад,The storages are full: nowhere to put {0}. Build another storage
 ui.window.close,Закрыть,Close
 ui.window.residents_button,Жители (J),Residents (J)
 ui.window.storage_button,Склад (K),Storage (K)
@@ -251,6 +251,9 @@ ui.residents.state.load_filtered,Некуда деть {0}: склады не п
 ui.residents.state.load_full,Некуда деть {0}: склады полны,Nowhere to put {0}: the storages are full
 ui.residents.state.load_no_storage,Некуда деть {0}: нет склада,Nowhere to put {0}: there is no storage
 ui.residents.state.load_unreachable,Некуда деть {0}: не дойти до склада,Nowhere to put {0}: no storage can be reached
+ui.residents.state.idle_full,Нет места на складе,No room in the storages
+ui.residents.state.idle_filtered,Склады не принимают добычу,No storage takes the yield
+ui.residents.state.idle_no_storage,Нет склада,There is no storage
 ui.residents.work.deliver,Несёт груз,Delivering
 ui.residents.work.chop,Рубит деревья,Chopping trees
 ui.residents.work.plant,Сажает деревья,Planting trees

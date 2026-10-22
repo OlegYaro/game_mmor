@@ -46,8 +46,8 @@ public sealed class DevConsoleWorkTests
 
         StepUntil(sim, () => JobOf(sim, lumberjack).Phase == JobPhase.ToStorage);
         string[] carrying = [.. console.Execute("jobs").Lines];
-        Assert.Contains(carrying, l => l.Contains($"chop to_storage -> storage {storage} | carries 20 wood", StringComparison.Ordinal));
-        Assert.Contains(carrying, l => l == $"reserved storage of {storage} by {lumberjack}: 20 wood");
+        Assert.Contains(carrying, l => l.Contains($"chop to_storage -> storage {storage} | carries {sim.Content.Economy.CarryCapacity} wood", StringComparison.Ordinal));
+        Assert.Contains(carrying, l => l == $"reserved storage of {storage} by {lumberjack}: {sim.Content.Economy.CarryCapacity} wood");
     }
 
     [Fact]

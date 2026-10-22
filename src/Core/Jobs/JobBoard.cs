@@ -114,6 +114,29 @@ public static class JobBoard
             : StorageRefusal.None;
     }
 
+    /// <summary>
+    /// Why <paramref name="resident"/> stands idle with empty hands although its own work exists: no storage takes what
+    /// that work yields (ADR 0009, 23.10.2026). <see cref="StorageRefusal.Full"/>
+    /// when the storages that would take it are full (the residents window: "no room in the storages"),
+    /// <see cref="StorageRefusal.Filtered"/> or <see cref="StorageRefusal.NoStorage"/> when no filter allows it or there is
+    /// no storage. The own work is the work types it does first (priority 1) and the work of the building it is assigned
+    /// to; a gathering type counts by its item, farm and mine by the items of the active fields and mines, craft by the
+    /// products of the ordered workshops it may run. <see cref="StorageRefusal.None"/> while it has a job, carries
+    /// something (see <see cref="LoadRefusal"/>), arrives or leaves, when its own work yields nothing now (no field, no
+    /// order) or when a storage has room for some item of it (it waits for another reason: no free node or slot).
+    /// </summary>
+    public static StorageRefusal IdleRefusal(Simulation sim, Entities.EntityId resident)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !world.Residents.TryGet(resident, out Resident who) || who.State is not (ResidentState.Idle or ResidentState.Walking)
+            || !world.Jobs.TryGet(resident, out ResidentJob job) || job.Kind != JobKind.None || job.IsCarrying)
+        {
+            return StorageRefusal.None;
+        }
+
+        return JobRules.OwnWorkRefusal(sim, world, resident, who);
+    }
+
     /// <summary>The job of <paramref name="resident"/>, or an idle job when it is not a resident.</summary>
     public static ResidentJob JobOf(GameWorld world, Entities.EntityId resident)
     {

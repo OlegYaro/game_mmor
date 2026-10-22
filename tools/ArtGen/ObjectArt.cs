@@ -174,6 +174,12 @@ public static class ObjectArt
             specs.Add(new Spec($"decor_butterfly_v{v}", CellSize, DecorArt.ButterflyFrames, DecorArt.ButterflyMs, f => DecorArt.Butterfly(variant, f)));
         }
 
+        // Load icons over a carrying resident (23.10.2026), appended so the cells before them keep their places.
+        foreach (string id in CarryArt.Ids)
+        {
+            specs.Add(new Spec(id, CellSize, 1, 0, _ => CarryArt.Draw(id)));
+        }
+
         return specs;
     }
 

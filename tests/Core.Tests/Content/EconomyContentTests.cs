@@ -167,7 +167,7 @@ public sealed class EconomyContentTests
         Assert.Equal(5, economy.ArrivalFamePointsDivisor);
         Assert.Equal([0, 10, 20, 30], economy.ArrivalEraPoints);
         Assert.Equal(800, economy.ArrivalChanceCapPermille);
-        Assert.Equal(20, economy.CarryCapacity);
+        Assert.Equal(10, economy.CarryCapacity);
         Assert.Equal(250, economy.ResidentGatherYieldPermille);
         Assert.Equal(600, economy.JobRetryCooldownTicks);
         Assert.Equal(10, economy.ThinkIntervalTicks);

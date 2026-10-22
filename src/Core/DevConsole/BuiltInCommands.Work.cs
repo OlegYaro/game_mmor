@@ -135,7 +135,7 @@ internal static partial class BuiltInCommands
             Resident resident = world.Residents.Values[i];
             ResidentJob job = world.Jobs.Get(owners[i]);
             string what = job.Kind == JobKind.None
-                ? string.Create(inv, $"no job{DescribeRefusal(JobBoard.LoadRefusal(sim, owners[i]))} (looks again at tick {job.NextThinkTick})")
+                ? string.Create(inv, $"no job{DescribeRefusal(JobBoard.LoadRefusal(sim, owners[i]))}{DescribeIdleRefusal(JobBoard.IdleRefusal(sim, owners[i]))} (looks again at tick {job.NextThinkTick})")
                 : $"{JobKinds.NameOf(job.Kind)} {JobKinds.PhaseNames[(int)job.Phase]} {DescribeJobTarget(world, job)}";
             string carry = job.IsCarrying ? string.Create(inv, $"{job.CarryCount} {sim.Content.Get(job.CarryItem).Id}") : "nothing";
             string priorities = string.Join(" ", JobKinds.WorkTypes.Select(k => string.Create(inv, $"{JobKinds.NameOf(k)}={resident.Priorities.Get(k)}")));
@@ -166,6 +166,15 @@ internal static partial class BuiltInCommands
         StorageRefusal.Full => ", nowhere to put the load: the storages are full",
         StorageRefusal.NoStorage => ", nowhere to put the load: there is no storage",
         StorageRefusal.Unreachable => ", nowhere to put the load: it cannot reach a storage that takes it",
+        _ => string.Empty,
+    };
+
+    // Why an idle resident with empty hands does not do its own work, for the jobs listing.
+    private static string DescribeIdleRefusal(StorageRefusal refusal) => refusal switch
+    {
+        StorageRefusal.Full => ", no room in the storages for its work",
+        StorageRefusal.Filtered => ", no storage filter allows what its work yields",
+        StorageRefusal.NoStorage => ", there is no storage for what its work yields",
         _ => string.Empty,
     };
 

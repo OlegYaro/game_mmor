@@ -1,0 +1,97 @@
+using Core.Buildings;
+using Core.Content;
+using Core.Economy;
+using Core.Entities;
+using Core.Residents;
+using Core.Sim;
+
+namespace Core.Jobs;
+
+internal static partial class JobRules
+{
+    /// <summary>
+    /// Why the storages keep the own work of <paramref name="entity"/> from it (read-only, for <see cref="JobBoard.IdleRefusal"/>):
+    /// the refusal every item of that work meets (<see cref="Storages.RefusalOf"/>), the worst first (full, then filtered,
+    /// then no storage), or <see cref="StorageRefusal.None"/> when some item of it has room or its work yields nothing.
+    /// </summary>
+    /// <remarks>
+    /// The own work is the work types the resident does first (priority 1, its profession's by default) and the work of
+    /// the building it is assigned to. Items: the gathered item of a gathering type; the items of the active fields and
+    /// mines with something left (farm, mine); the products of the workshops with an order the resident may run (craft).
+    /// Planting yields nothing, so a lumberjack counts by its wood. Every job start already refuses work whose item no
+    /// storage takes (TryStartGather, TryStartCycleWork, TryStartCraft); this names that reason.
+    /// </remarks>
+    internal static StorageRefusal OwnWorkRefusal(Simulation sim, GameWorld world, EntityId entity, Resident resident)
+    {
+        JobKind assigned = JobKind.None;
+        if (WorkCrews.WorkplaceOf(world, entity) is var workplace && workplace != EntityId.None && world.Buildings.TryGet(workplace, out Building at))
+        {
+            WorkCrews.TryGetWork(sim.Content, at, out assigned, out _);
+        }
+
+        StorageRefusal worst = StorageRefusal.None;
+        foreach (JobKind kind in JobKinds.WorkTypes)
+        {
+            if (resident.Priorities.Get(kind) != 1 && kind != assigned)
+            {
+                continue;
+            }
+
+            if (JobKinds.IsGathering(kind))
+            {
+                if (!Fold(sim, ItemId(sim.Content, GatherDefOf(sim, kind).Item), ref worst))
+                {
+                    return StorageRefusal.None;
+                }
+            }
+            else if (kind is JobKind.Farm or JobKind.Mine)
+            {
+                ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+                for (int i = 0; i < owners.Length; i++)
+                {
+                    if (TryGetWorkplace(sim, world, owners[i], kind, out Building building, out WorkDef? work)
+                        && TryCycleOf(sim, world, building, work, out FieldCycle cycle) && !Fold(sim, cycle.Item, ref worst))
+                    {
+                        return StorageRefusal.None;
+                    }
+                }
+            }
+            else if (kind == JobKind.Craft)
+            {
+                ReadOnlySpan<EntityId> shops = world.Workshops.Entities;
+                for (int i = 0; i < shops.Length; i++)
+                {
+                    if (TryGetWorkshop(sim, world, shops[i], out _, out _, out Workshop shop, out RecipeDef? recipe)
+                        && WorkshopRules.CyclesLeft(shop) > 0 && MayCraft(sim, resident, recipe)
+                        && !Fold(sim, WorkshopRules.OutputOf(sim.Content, recipe), ref worst))
+                    {
+                        return StorageRefusal.None;
+                    }
+                }
+            }
+        }
+
+        return worst;
+    }
+
+    // Folds the refusal of `item` into `worst` (full before filtered before no storage); false when a storage has room for it.
+    private static bool Fold(Simulation sim, DefId item, ref StorageRefusal worst)
+    {
+        StorageRefusal refusal = Storages.RefusalOf(sim, item);
+        if (refusal == StorageRefusal.None)
+        {
+            return false;
+        }
+
+        worst = Rank(refusal) > Rank(worst) ? refusal : worst;
+        return true;
+    }
+
+    private static int Rank(StorageRefusal refusal) => refusal switch
+    {
+        StorageRefusal.Full => 3,
+        StorageRefusal.Filtered => 2,
+        StorageRefusal.NoStorage => 1,
+        _ => 0,
+    };
+}

@@ -59,7 +59,7 @@ public sealed class FarmChainTests
         EntityId farmer = SpawnOnly(sim, "farmer", JobKind.Farm);
         StepUntil(sim, () => JobOf(sim, farmer) is { Kind: JobKind.Farm, CarryCount: 4 }, 40_000);
         Assert.Equal((field, Item(sim, "wheat")), (JobOf(sim, farmer).Building, JobOf(sim, farmer).CarryItem));
-        StepUntil(sim, () => Stored(sim, storage, "wheat") == sim.Content.Economy.CarryCapacity, 40_000);
+        StepUntil(sim, () => Stored(sim, storage, "wheat") == sim.Content.Economy.CarryCapacity / work.Yield!.Value * work.Yield.Value, 40_000); // a full load of whole cycles
 
         EntityId miller = SpawnOnly(sim, "craftsman", JobKind.Craft);
         sim.Enqueue(new SetWorkshopOrderCommand(mill, 2));

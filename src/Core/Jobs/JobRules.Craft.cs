@@ -315,7 +315,7 @@ internal static partial class JobRules
         && (job.Phase != JobPhase.ToSource || Storages.IsAvailableStorage(sim, job.Storage));
 
     // A saved craft job: a working workshop; walking to a source empty-handed, carrying an input to the workshop (or
-    // going there empty-handed), or running a cycle with room for one more output.
+    // going there empty-handed), or running a cycle with empty hands or a load of the output.
     private static bool IsCraftShapeValid(Simulation sim, GameWorld world, ResidentJob job)
     {
         if (!TryGetWorkshop(sim, world, job.Building, out _, out _, out _, out RecipeDef? recipe))
@@ -327,8 +327,9 @@ internal static partial class JobRules
         {
             JobPhase.ToSource => job.CarryCount == 0,
             JobPhase.ToTarget => job.CarryCount == 0 || WorkshopRules.IsInput(sim.Content, recipe, job.CarryItem),
-            JobPhase.Working => job.CarryCount == 0
-                || (job.CarryItem == WorkshopRules.OutputOf(sim.Content, recipe) && job.CarryCount + recipe.Output.Count <= sim.Content.Economy.CarryCapacity),
+            // Live play starts a cycle only while one more output fits; a save made with a larger carryCapacity may hold
+            // more, and the worker delivers once the cycle ends (FinishCycle).
+            JobPhase.Working => job.CarryCount == 0 || job.CarryItem == WorkshopRules.OutputOf(sim.Content, recipe),
             _ => false,
         };
     }

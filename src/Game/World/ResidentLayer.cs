@@ -18,7 +18,9 @@ namespace Game.World;
 /// (<see cref="WalkPreview.TryNextPosition"/>; its Core position when it stands), lifted by the height of its tile (the same
 /// maths as <see cref="EntityLayer"/>, see <see cref="EntityMotion"/>). The sprite is chosen by the profession
 /// (<c>resident_{profession}</c> in the objects atlas; specialists share <c>resident_specialist</c>, everything else
-/// <c>resident_unemployed</c>). Residents on tiles of unknown fog are not shown, like objects there.
+/// <c>resident_unemployed</c>). Residents on tiles of unknown fog are not shown, like objects there. A resident that carries
+/// something (<see cref="ResidentJob.IsCarrying"/>) shows a small load icon over its head: <c>carry_{item}</c>, or the
+/// bundle <see cref="CarryBundleId"/> for an item without an icon (view only, 23.10.2026).
 /// </summary>
 /// <remarks>
 /// Animation (ADR 0010): a walking resident plays <c>{set}_walk_{dir}</c>, one working next to its target (job phase
@@ -57,6 +59,18 @@ public partial class ResidentLayer : Node2D
     /// <summary>Widest clickable part of a resident sprite, in pixels.</summary>
     public const float HitWidth = 16f;
 
+    /// <summary>Art id prefix of the load icon of an item (<c>carry_{item id}</c>) over a carrying resident.</summary>
+    public const string CarryPrefix = "carry_";
+
+    /// <summary>Art id of the generic load icon (a bundle), shown for an item without an icon of its own.</summary>
+    public const string CarryBundleId = "carry_bundle";
+
+    /// <summary>
+    /// Pixels from the feet up to the load icon's origin (its bottom row): just above the head of the resident cells, whose
+    /// head top lies 22 pixels above the origin.
+    /// </summary>
+    public const float CarryRise = 23f;
+
     private const int RingPoints = 16;
     private const float RingRadiusX = IsoProjection.HalfWidth * 0.55f;
     private const float RingRadiusY = IsoProjection.HalfHeight * 0.55f;
@@ -68,6 +82,8 @@ public partial class ResidentLayer : Node2D
     private readonly Stack<Slot> _free = new();
     private readonly List<EntityId> _gone = [];
     private readonly Dictionary<int, AnimSet> _frames = [];
+    private readonly Dictionary<int, AtlasCell> _carryCells = [];
+    private AtlasCell? _carryBundle;
     private AnimSet? _unemployed;
     private Texture2D? _atlas;
     private Simulation? _sim;
@@ -136,6 +152,8 @@ public partial class ResidentLayer : Node2D
 
         _slots.Clear();
         _frames.Clear();
+        _carryCells.Clear();
+        _carryBundle = null;
         _unemployed = null;
         _atlas = null;
         _sim = null;
@@ -209,6 +227,16 @@ public partial class ResidentLayer : Node2D
     /// <summary>The frame of <see cref="CellOf"/> a shown resident shows (0 when it is not shown).</summary>
     public int FrameOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Player.Frame : 0;
 
+    /// <summary>
+    /// The art id of the load icon over a shown resident (<c>carry_{item}</c> or <see cref="CarryBundleId"/>), or null when it
+    /// carries nothing, is not shown or the art has no load icons.
+    /// </summary>
+    public string? CarryIconOf(EntityId resident) =>
+        _slots.TryGetValue(resident, out Slot? slot) && slot.Carry.Visible ? slot.CarryCell?.Id : null;
+
+    /// <summary>The load icon sprite over a shown resident (hidden while it carries nothing), or null.</summary>
+    public Sprite2D? CarrySpriteOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Carry : null;
+
     /// <summary>The visible selection ring under a shown resident, or null.</summary>
     public Node2D? RingOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Ring : null;
 
@@ -263,6 +291,18 @@ public partial class ResidentLayer : Node2D
         }
 
         _unemployed = fallback;
+
+        // Load icons live in the same atlas as the residents; a missing bundle only means no icons are drawn.
+        string objects = fallback.Walk[0].Atlas;
+        _carryBundle = art.Table.TryGet(CarryBundleId, out AtlasCell bundle) && bundle.Atlas == objects ? bundle : null;
+        foreach (ItemDef item in content.Items)
+        {
+            if (content.TryGetId(item.Id, out DefId id) && art.Table.TryGet(CarryPrefix + item.Id, out AtlasCell icon) && icon.Atlas == objects)
+            {
+                _carryCells[id.Value] = icon;
+            }
+        }
+
         foreach (ProfessionDef profession in content.Professions)
         {
             string shared = profession.Kind == "specialist" ? SpecialistArtId : UnemployedArtId;
@@ -354,6 +394,7 @@ public partial class ResidentLayer : Node2D
 
             slot.Set = _frames.GetValueOrDefault(residents[i].Profession.Value) ?? _unemployed!;
             UpdatePose(_sim, world, _art, slot, position, slot.Fresh);
+            UpdateCarry(world, slot);
             slot.Fresh = false;
         }
 
@@ -390,13 +431,18 @@ public partial class ResidentLayer : Node2D
             slot.Root = new Node2D { Name = "Resident", Visible = false };
             slot.Ring = new Ring { Name = "Ring", Visible = false };
             slot.Sprite = new Sprite2D { Name = "Sprite", Centered = false, Texture = slot.Player.Texture };
+            slot.CarryTexture = new AtlasTexture { Atlas = _atlas };
+            slot.Carry = new Sprite2D { Name = "Carry", Centered = false, Texture = slot.CarryTexture, Visible = false };
             slot.Root.AddChild(slot.Ring);
             slot.Root.AddChild(slot.Sprite);
+            slot.Root.AddChild(slot.Carry);
             AddChild(slot.Root);
         }
 
         slot.Entity = entity;
         slot.Ring.Visible = entity == _selected;
+        slot.Carry.Visible = false;
+        slot.CarryCell = null;
         _slots[entity] = slot;
         return slot;
     }
@@ -465,11 +511,29 @@ public partial class ResidentLayer : Node2D
         slot.Sprite.Offset = -new Vector2(cell.Origin.X, cell.Origin.Y);
     }
 
+    // The load icon over the head while the resident carries something (ResidentJob.IsCarrying): the item's own icon, else
+    // the bundle; hidden with empty hands. Only the view: Core state is read, nothing else.
+    private void UpdateCarry(GameWorld world, Slot slot)
+    {
+        AtlasCell? icon = world.Jobs.TryGet(slot.Entity, out ResidentJob job) && job.IsCarrying
+            ? _carryCells.GetValueOrDefault(job.CarryItem.Value) ?? _carryBundle
+            : null;
+        slot.Carry.Visible = icon is not null;
+        if (icon is not null && !ReferenceEquals(icon, slot.CarryCell))
+        {
+            slot.CarryTexture.Region = new Rect2(icon.Region.Position, icon.Region.Size);
+            slot.Carry.Offset = -new Vector2(icon.Origin.X, icon.Origin.Y);
+        }
+
+        slot.CarryCell = icon;
+    }
+
     private static void Apply(Slot slot, float alpha)
     {
         float lift = Mathf.Lerp(slot.PrevLift, slot.CurLift, alpha);
         slot.Root.Position = slot.Prev.Lerp(slot.Cur, alpha);
         slot.Sprite.Position = new Vector2(0, -lift);
+        slot.Carry.Position = new Vector2(0, -lift - CarryRise);
         slot.Ring.Position = slot.Sprite.Position;
         slot.Root.Visible = !slot.Hidden;
     }
@@ -572,6 +636,9 @@ public partial class ResidentLayer : Node2D
     {
         public Node2D Root = null!;
         public Sprite2D Sprite = null!;
+        public Sprite2D Carry = null!;
+        public AtlasTexture CarryTexture = null!;
+        public AtlasCell? CarryCell;
         public Ring Ring = null!;
         public CellPlayer Player = null!;
         public AnimSet Set = null!;
