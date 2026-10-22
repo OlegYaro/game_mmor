@@ -24,13 +24,17 @@ namespace Game.Smoke;
 public static class WindowsUiSmoke
 {
     private const int MapSize = 64;
+
+    // A 64² map with an ore vein 11 tiles from the start (MineJobTests.VeinSeed): since generator v5 no vein is guaranteed
+    // near the start, so the mine check needs a seed that has one.
+    private const ulong VeinSeed = 214;
     private const string Folder = "user://smoke_windows_ui";
     private const int BuildTicks = 130;
     private const int StorageTicks = 400;
     private const int Residents = 3;
 
     /// <summary>Runs the checks with nodes parented under <paramref name="owner"/> (freed before returning).</summary>
-    public static string? Check(Node owner, ulong seed)
+    public static string? Check(Node owner)
     {
         string dir = ProjectSettings.GlobalizePath(Folder);
         if (System.IO.Directory.Exists(dir))
@@ -50,7 +54,7 @@ public static class WindowsUiSmoke
                 return "windows ui: host did not initialize";
             }
 
-            string? startError = host.StartNew(new NewGameOptions(seed, MapSize, Difficulty.Normal));
+            string? startError = host.StartNew(new NewGameOptions(VeinSeed, MapSize, Difficulty.Normal));
             if (startError is not null)
             {
                 return "windows ui: new game did not start " + startError;

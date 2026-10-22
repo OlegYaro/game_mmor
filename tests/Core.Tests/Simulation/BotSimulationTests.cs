@@ -95,10 +95,10 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The six chains variant (M3b, FR-ECO-02): a wheat field, a pasture, a mine on the ore vein and one on the coal vein
-    /// near the start (the coal vein is guaranteed since generator v4, nothing is handed in) and the mill, bakery,
-    /// smelter, forge, tannery and weaver, kept busy with orders, make flour, bread, ingots, swords, leather and cloth;
-    /// every item is accounted for every day.
+    /// The six chains variant (M3b, FR-ECO-02): a wheat field, a pasture, a mine on the ore vein next to the start and the
+    /// mill, bakery, smelter, forge, tannery and weaver, kept busy with orders, make flour, bread, ingots, swords, leather
+    /// and cloth (coal is handed in: since generator v5 no vein is guaranteed, and the map has no coal vein near the
+    /// start); every item is accounted for every day.
     /// </summary>
     [Theory]
     [Trait("Category", "Simulation")]
@@ -114,7 +114,6 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
         Assert.True(run.Days.Sum(d => d.HarvestedWheat) > 0, "No wheat was harvested.");
         Assert.True(run.Days.Sum(d => d.HarvestedWool) > 0 && run.Days.Sum(d => d.HarvestedHide) > 0, "The pasture yielded no wool or no hides.");
         Assert.True(run.Days.Sum(d => d.MinedOre) > 0, "The mine yielded no ore.");
-        Assert.True(run.Days.Sum(d => d.MinedCoal) > 0, "The mine yielded no coal.");
         foreach ((string product, Func<BotDay, long> made) in new (string, Func<BotDay, long>)[]
         {
             ("flour", d => d.MadeFlour), ("bread", d => d.MadeBread), ("ingot", d => d.MadeIngot), ("sword", d => d.MadeSword),

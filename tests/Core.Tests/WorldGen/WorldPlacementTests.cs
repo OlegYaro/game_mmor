@@ -142,32 +142,25 @@ public sealed class WorldPlacementTests
         int[] counts = world.CountResources();
         Assert.Equal(world.TileCount, counts.Sum());
 
-        // Since the density cut (research #10) a 512² map has only a few ore and coal clusters and one or two veins, so
-        // a single golden map may lack one of them (seed 1 has neither ore nor coal nodes); the three maps together
-        // hold every kind. Trees, stone and bushes are on every map.
+        // A 512² map has only one or two veins, so a single golden map may lack a vein kind; the three maps together hold
+        // both. Trees, stone and bushes are on every map. Ore and coal exist only as veins since generator v5 (owner,
+        // 22.10.2026): no map has a lone ore or coal node.
         Assert.All([ResourceKind.Tree, ResourceKind.Stone, ResourceKind.BerryBush], kind => Assert.True(counts[(int)kind] > 0, $"No {kind} on the map."));
-        Assert.All(WorldNames.Resources, kind => Assert.Contains(WorldGenTestData.AllGoldenWorlds, w => w.CountResources()[(int)kind] > 0));
-        Assert.True(counts[(int)ResourceKind.Ore] < counts[(int)ResourceKind.Stone], "Ore must be rarer than stone.");
-        Assert.True(counts[(int)ResourceKind.Coal] < counts[(int)ResourceKind.Stone], "Coal must be rarer than stone.");
+        Assert.All([ResourceKind.OreVein, ResourceKind.CoalVein], kind => Assert.Contains(WorldGenTestData.AllGoldenWorlds, w => w.CountResources()[(int)kind] > 0));
+        Assert.Equal((0, 0), (counts[(int)ResourceKind.Ore], counts[(int)ResourceKind.Coal]));
+        Assert.True(counts[(int)ResourceKind.OreVein] + counts[(int)ResourceKind.CoalVein] < counts[(int)ResourceKind.Stone], "Veins must be rarer than stone.");
 
         long[] trees = new long[BiomeNames.Generated.Count + 1];
         long[] tiles = new long[BiomeNames.Generated.Count + 1];
-        HashSet<int> guaranteed = [];
-        foreach (Vein vein in world.Veins.Where(v => v.Guaranteed))
-        {
-            WorldInvariants.CountInDisc(world, vein.X, vein.Y, vein.Radius, i => world.ResourceKinds[i] == vein.Kind && guaranteed.Add(i));
-        }
-
         for (int i = 0; i < world.TileCount; i++)
         {
             Biome biome = world.Terrain.Biomes[i];
             tiles[(int)biome]++;
             trees[(int)biome] += world.ResourceKinds[i] == ResourceKind.Tree ? 1 : 0;
 
-            // With the real data ore, coal and the natural veins are mountain resources only; the veins guaranteed near
-            // the start follow their own biome list (StartVeinTests).
-            Assert.True(world.ResourceKinds[i] is not (ResourceKind.Ore or ResourceKind.Coal or ResourceKind.OreVein or ResourceKind.CoalVein)
-                || biome == Biome.Mountain || guaranteed.Contains(i), $"{world.ResourceKinds[i]} outside the mountains on tile {i}.");
+            // With the real data the veins (the only ore and coal) are mountain resources only.
+            Assert.True(world.ResourceKinds[i] is not (ResourceKind.OreVein or ResourceKind.CoalVein) || biome == Biome.Mountain,
+                $"{world.ResourceKinds[i]} outside the mountains on tile {i}.");
         }
 
         // Forests hold woods with clearings, meadows only groves. After the density cut (research #10: initial share
@@ -326,9 +319,7 @@ public sealed class WorldPlacementTests
         {
             Resources = P.Resources with
             {
-                Stone = P.Resources.Stone with { Biomes = [] },
-                Ore = P.Resources.Ore with { Biomes = [new ClusterBiomeDef("mountain", 0, 3, 1000, 0)] },
-                Coal = P.Resources.Coal with { Biomes = [] },
+                Stone = P.Resources.Stone with { Biomes = [new ClusterBiomeDef("mountain", 0, 3, 1000, 0)] },
                 Berries = P.Resources.Berries with { Biomes = [new BiomeShareDef("meadow", 1000)] },
                 Veins = P.Resources.Veins with { Kinds = [] },
             },
@@ -338,8 +329,6 @@ public sealed class WorldPlacementTests
         int[] counts = world.CountResources();
 
         Assert.Equal(0, counts[(int)ResourceKind.Stone]);
-        Assert.Equal(0, counts[(int)ResourceKind.Ore]);
-        Assert.Equal(0, counts[(int)ResourceKind.Coal]);
         Assert.Equal(0, counts[(int)ResourceKind.OreVein] + counts[(int)ResourceKind.CoalVein]);
         Assert.Empty(world.Veins);
         Assert.Equal(0, counts[(int)ResourceKind.BerryBush]); // a lone listed biome has no border with another listed one
@@ -358,15 +347,15 @@ public sealed class WorldPlacementTests
     {
         WorldGenParamsDef p = field switch
         {
-            "resourceBiome" => P with { Resources = P.Resources with { Ore = P.Resources.Ore with { Biomes = [new ClusterBiomeDef("water", 100, 3, 1000, 0)] } } },
+            "resourceBiome" => P with { Resources = P.Resources with { Stone = P.Resources.Stone with { Biomes = [new ClusterBiomeDef("water", 100, 3, 1000, 0)] } } },
             "poiKind" => P with { PointsOfInterest = P.PointsOfInterest with { Kinds = [new PoiKindDef("portal", 1)] } },
             "noPoiKinds" => P with { PointsOfInterest = P.PointsOfInterest with { Kinds = [] } },
             "faction" => P with { Settlements = P.Settlements with { Factions = [new FactionSitesDef("elf", 10, 200, "forest")] } },
             "preferredBiome" => P with { Settlements = P.Settlements with { Factions = [new FactionSitesDef("orc", 10, 200, "lava")] } },
             "startBiome" => P with { Start = P.Start with { Biome = "water" } },
             "veinBiome" => P with { Resources = P.Resources with { Veins = P.Resources.Veins with { Biomes = [new VeinBiomeDef("water", 100, 0)] } } },
-            "veinKind" => P with { Resources = P.Resources with { Veins = P.Resources.Veins with { Kinds = [new VeinKindDef("gold", 1, 5000, 10000, false)] } } },
-            "veinStock" => P with { Resources = P.Resources with { Veins = P.Resources.Veins with { Kinds = [new VeinKindDef("ore", 1, 5000, 200000, false)] } } },
+            "veinKind" => P with { Resources = P.Resources with { Veins = P.Resources.Veins with { Kinds = [new VeinKindDef("gold", 1, 2250, 4500)] } } },
+            "veinStock" => P with { Resources = P.Resources with { Veins = P.Resources.Veins with { Kinds = [new VeinKindDef("ore", 1, 2250, 70000)] } } },
             _ => throw new ArgumentOutOfRangeException(nameof(field)),
         };
 

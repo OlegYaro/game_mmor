@@ -11,10 +11,10 @@ namespace Core.WorldGen.Placement;
 /// tiles. A vein replaces the resource nodes on its tiles.
 /// </summary>
 /// <remarks>
-/// Everything about a vein except whether it is accepted (kind, radius, stock multiplier, ragged edge) comes from
-/// hashes of its cell and tiles, so rejecting one candidate never changes another vein. The vein's whole stock is the
-/// average node stock of its resource times the multiplier (<see cref="VeinParams.TotalStock"/>), split over its tiles
-/// in row-major order: every tile gets the quotient, the first <c>stock % tiles</c> tiles one more.
+/// Everything about a vein except whether it is accepted (kind, radius, stock, ragged edge) comes from hashes of its cell
+/// and tiles, so rejecting one candidate never changes another vein. The vein's whole stock is rolled from its kind's
+/// range (<see cref="VeinKindDef.StockMin"/>–<see cref="VeinKindDef.StockMax"/>), split over its tiles in row-major
+/// order: every tile gets the quotient, the first <c>stock % tiles</c> tiles one more.
 /// </remarks>
 internal static class VeinStep
 {
@@ -27,7 +27,7 @@ internal static class VeinStep
     public static void Run(WorldMap world, ResourceParams p)
     {
         VeinParams v = p.Veins;
-        VeinKind[] kinds = ParseKinds(p);
+        VeinKind[] kinds = ParseKinds(v);
         int totalWeight = kinds.Sum(k => k.Weight);
         int[] chance = ResourceStep.BiomeTable(v.Biomes, b => b.Biome, b => b.ChancePermille, "Veins");
         int[] minHeight = ResourceStep.BiomeTable(v.Biomes, b => b.Biome, b => b.MinHeight, "Veins");
@@ -82,7 +82,7 @@ internal static class VeinStep
 
             VeinKind kind = kinds[PickKind(kinds, PlacementOps.InRange(vh, 0, totalWeight - 1))];
             grid.Add(cx, cy);
-            placed.Add(Fill(world, kind, vh, cx, cy, radius, tiles, guaranteed: false));
+            placed.Add(Fill(world, kind, vh, cx, cy, radius, tiles));
         }
 
         placed.Sort((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X));
@@ -102,7 +102,7 @@ internal static class VeinStep
     /// Mask tiles of the disc in row-major order into <paramref name="tiles"/>; tiles of the outer ring are left out
     /// when their hash under <paramref name="edgeSalt"/> falls below <paramref name="edgeJitterPermille"/> (ragged edge).
     /// </summary>
-    internal static void CollectTiles(int size, int cx, int cy, int radius, ulong edgeSalt, int edgeJitterPermille, Func<int, bool> inMask, List<int> tiles)
+    private static void CollectTiles(int size, int cx, int cy, int radius, ulong edgeSalt, int edgeJitterPermille, Func<int, bool> inMask, List<int> tiles)
     {
         tiles.Clear();
         long inner2 = (long)(radius - 1) * (radius - 1);
@@ -130,13 +130,12 @@ internal static class VeinStep
     }
 
     /// <summary>
-    /// Writes a vein of <paramref name="kind"/> on <paramref name="tiles"/>: its stock multiplier comes from bits 32+ of
-    /// <paramref name="hash"/>, the stock is split evenly in the tiles' order (the first <c>stock % tiles</c> get one more).
+    /// Writes a vein of <paramref name="kind"/> on <paramref name="tiles"/>: its stock comes from bits 32+ of
+    /// <paramref name="hash"/> and is split evenly in the tiles' order (the first <c>stock % tiles</c> get one more).
     /// </summary>
-    internal static Vein Fill(WorldMap world, VeinKind kind, ulong hash, int cx, int cy, int radius, List<int> tiles, bool guaranteed)
+    private static Vein Fill(WorldMap world, VeinKind kind, ulong hash, int cx, int cy, int radius, List<int> tiles)
     {
-        int multiplier = PlacementOps.InRange(hash >> 32, kind.MultiplierMin, kind.MultiplierMax);
-        int stock = (int)VeinParams.TotalStock(kind.Node, multiplier);
+        int stock = PlacementOps.InRange(hash >> 32, kind.StockMin, kind.StockMax);
         int share = stock / tiles.Count;
         int extra = stock % tiles.Count;
         for (int t = 0; t < tiles.Count; t++)
@@ -145,26 +144,19 @@ internal static class VeinStep
             world.ResourceAmountArray[tiles[t]] = (ushort)(share + (t < extra ? 1 : 0));
         }
 
-        return new Vein(kind.Kind, cx, cy, radius, tiles.Count, stock, guaranteed);
+        return new Vein(kind.Kind, cx, cy, radius, tiles.Count, stock);
     }
 
     /// <summary>The vein kinds of the data, checked. Fails loudly on data the content checks would reject: unknown kinds, or stocks that do not fit a vein's tiles.</summary>
-    internal static VeinKind[] ParseKinds(ResourceParams p)
+    private static VeinKind[] ParseKinds(VeinParams v)
     {
-        int side = (2 * p.Veins.RadiusMax) + 1;
-        return p.Veins.Kinds
-            .Select(k =>
-            {
-                ClusterResourceParams? node = WorldNames.TryParseVein(k.Kind, out ResourceKind kind)
-                    ? kind == ResourceKind.OreVein ? p.Ore : p.Coal
-                    : null;
-                return node is not null && k.Weight > 0 && k.StockMultiplierMinPermille <= k.StockMultiplierMaxPermille
-                    && VeinParams.TotalStock(node, k.StockMultiplierMaxPermille) <= ushort.MaxValue
-                    && VeinParams.TotalStock(node, k.StockMultiplierMinPermille) >= (long)side * side
-                    ? new VeinKind(kind, k.Weight, k.StockMultiplierMinPermille, k.StockMultiplierMaxPermille, node, k.Guaranteed)
+        int side = (2 * v.RadiusMax) + 1;
+        return v.Kinds
+            .Select(k => WorldNames.TryParseVein(k.Kind, out ResourceKind kind) && k.Weight > 0
+                && k.StockMin <= k.StockMax && k.StockMax <= ushort.MaxValue && k.StockMin >= side * side
+                    ? new VeinKind(kind, k.Weight, k.StockMin, k.StockMax)
                     : throw new ArgumentException(
-                        $"Vein kind '{k.Kind}' with weight {k.Weight} and multipliers {k.StockMultiplierMinPermille}–{k.StockMultiplierMaxPermille} is not valid.", nameof(p));
-            })
+                        $"Vein kind '{k.Kind}' with weight {k.Weight} and stock {k.StockMin}–{k.StockMax} is not valid.", nameof(v)))
             .ToArray();
     }
 
@@ -180,5 +172,5 @@ internal static class VeinStep
         return k;
     }
 
-    internal readonly record struct VeinKind(ResourceKind Kind, int Weight, int MultiplierMin, int MultiplierMax, ClusterResourceParams Node, bool Guaranteed);
+    private readonly record struct VeinKind(ResourceKind Kind, int Weight, int StockMin, int StockMax);
 }

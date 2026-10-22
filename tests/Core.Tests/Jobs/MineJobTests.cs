@@ -21,15 +21,14 @@ namespace Core.Tests.Jobs;
 public sealed class MineJobTests
 {
     /// <summary>
-    /// A 64² map with a natural ore vein 11 tiles from the start (centre 43,28, radius 4); since generator v4 it also has
-    /// a guaranteed coal vein (centre 28,19).
+    /// A 64² map with one vein, of ore, 11 tiles from the start (centre 43,28, radius 4).
     /// </summary>
     public const ulong VeinSeed = 214;
 
     private static readonly Lazy<WorldMap> _map = new(() => WorldGenerator.Generate(new WorldGenRequest(VeinSeed, 64, SimTestData.Real.WorldGen)));
 
-    /// <summary>The natural ore vein of <see cref="VeinSeed"/>.</summary>
-    public static Vein TheVein => Assert.Single(_map.Value.Veins, v => !v.Guaranteed);
+    /// <summary>The ore vein of <see cref="VeinSeed"/>.</summary>
+    public static Vein TheVein => Assert.Single(_map.Value.Veins);
 
     /// <summary>
     /// A new game of <see cref="VeinSeed"/> (whole map explored, nobody arrives on their own) with a campfire and a storage

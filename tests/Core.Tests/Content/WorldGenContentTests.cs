@@ -102,8 +102,6 @@ public sealed class WorldGenContentTests
         WorldGenParamsDef world = Assert.IsType<ContentCatalog>(LoadWorld(_worldJson).Catalog).WorldGen;
 
         Assert.Equal(["forest", "meadow"], world.Resources.Trees.Biomes.Select(b => b.Biome));
-        Assert.Equal(["mountain"], world.Resources.Ore.Biomes.Select(b => b.Biome));
-        Assert.Equal(["mountain"], world.Resources.Coal.Biomes.Select(b => b.Biome));
         Assert.Equal(["mountain"], world.Resources.Veins.Biomes.Select(b => b.Biome));
         Assert.Equal(["ore", "coal"], world.Resources.Veins.Kinds.Select(k => k.Kind));
         Assert.Equal(["chest", "ruins", "lair"], world.PointsOfInterest.Kinds.Select(k => k.Kind));
@@ -121,7 +119,7 @@ public sealed class WorldGenContentTests
         ContentLoadResult result = LoadWorld(Edited(d =>
         {
             d["resources"]!["trees"]!["stockMin"] = 100; // above stockMax 80
-            d["resources"]!["ore"]!["biomes"]!.AsArray().Add(JsonNode.Parse("""{ "biome": "mountain", "chancePermille": 10, "radius": 2, "fillPermille": 1000, "scatterPermille": 0 }"""));
+            d["resources"]!["stone"]!["biomes"]!.AsArray().Add(JsonNode.Parse("""{ "biome": "mountain", "chancePermille": 10, "radius": 2, "fillPermille": 1000, "scatterPermille": 0 }"""));
             d["pointsOfInterest"]!["kinds"] = new JsonArray();
             d["settlements"]!["siteSize"] = 8;
             d["settlements"]!["factions"]![1]!["minStartDistance"] = 30; // inside the start zone
@@ -131,7 +129,7 @@ public sealed class WorldGenContentTests
         Assert.All(result.Errors, e => Assert.Equal(ContentErrorKind.Validation, e.Kind));
         Assert.Equal(
             [
-                "$.items[0].resources.trees", "$.items[0].resources.ore.biomes", "$.items[0].pointsOfInterest.kinds",
+                "$.items[0].resources.trees", "$.items[0].resources.stone.biomes", "$.items[0].pointsOfInterest.kinds",
                 "$.items[0].settlements.siteSize", "$.items[0].settlements.factions[1].minStartDistance",
             ],
             result.Errors.Select(e => e.JsonPath));
@@ -144,16 +142,13 @@ public sealed class WorldGenContentTests
     {
         ContentLoadResult result = LoadWorld(Edited(d =>
         {
-            JsonNode resources = d["resources"]!;
-            JsonNode veins = resources["veins"]!;
+            JsonNode veins = d["resources"]!["veins"]!;
             veins["radiusMin"] = 5; // above radiusMax 4
             veins["minSpacing"] = 8; // two veins of radius 4 could touch
-            veins["kinds"]![0]!["stockMultiplierMinPermille"] = 9000; // above the max 6000
-            veins["kinds"]![0]!["stockMultiplierMaxPermille"] = 6000;
-            resources["coal"]!["stockMax"] = 20000; // 10150 x 10 does not fit 16 bits
-            resources["ore"]!["stockMin"] = 10;
-            resources["ore"]!["stockMax"] = 20; // 15 x 1 cannot give each of 81 tiles a stock
-            veins["kinds"]!.AsArray().Add(JsonNode.Parse("""{ "kind": "ore", "weight": 1, "stockMultiplierMinPermille": 1000, "stockMultiplierMaxPermille": 1000, "guaranteed": false }"""));
+            veins["kinds"]![0]!["stockMin"] = 9000; // above the max 6000
+            veins["kinds"]![0]!["stockMax"] = 6000;
+            veins["kinds"]![1]!["stockMin"] = 80; // cannot give each of the 81 tiles of a radius 4 vein a stock
+            veins["kinds"]!.AsArray().Add(JsonNode.Parse("""{ "kind": "ore", "weight": 1, "stockMin": 20, "stockMax": 20 }"""));
         }));
 
         Assert.Null(result.Catalog);
@@ -162,29 +157,6 @@ public sealed class WorldGenContentTests
             [
                 "$.items[0].resources.veins.kinds", "$.items[0].resources.veins", "$.items[0].resources.veins.minSpacing",
                 "$.items[0].resources.veins.kinds[0]", "$.items[0].resources.veins.kinds[1]", "$.items[0].resources.veins.kinds[2]",
-            ],
-            result.Errors.Select(e => e.JsonPath));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-MOD-01")]
-    [Trait("Req", "FR-WORLD-04")]
-    public void VeinGuaranteeCrossFieldChecksRunInTheReferencePass()
-    {
-        ContentLoadResult result = LoadWorld(Edited(d =>
-        {
-            JsonNode guarantee = d["resources"]!["veins"]!["guarantee"]!;
-            guarantee["radiusMin"] = 41; // above radiusMax 40
-            guarantee["minSpacing"] = 10; // a 2x2 mine could stand on two veins of radius 4
-            guarantee["fallbackRadius"] = 77; // 77 + 4 reaches past the start zone (80), where settlement sites may lie
-        }));
-
-        Assert.Null(result.Catalog);
-        Assert.All(result.Errors, e => Assert.Equal(ContentErrorKind.Validation, e.Kind));
-        Assert.Equal(
-            [
-                "$.items[0].resources.veins.guarantee", "$.items[0].resources.veins.guarantee.minSpacing",
-                "$.items[0].resources.veins.guarantee.fallbackRadius",
             ],
             result.Errors.Select(e => e.JsonPath));
     }
@@ -258,12 +230,12 @@ public sealed class WorldGenContentTests
             Edited(d => d["settlements"]!["factions"]![0]!["faction"] = "elf"),
             Edited(d => d["start"]!["biome"] = "water"),
             Edited(d => d["resources"]!["trees"]!["extra"] = 1),
-            Edited(d => d["resources"]!.AsObject().Remove("coal")),
+            Edited(d => d["resources"]!.AsObject().Remove("stone")),
+            Edited(d => d["resources"]!["coal"] = JsonNode.Parse(d["resources"]!["stone"]!.ToJsonString())), // no ore or coal nodes since v5
             Edited(d => d["resources"]!["veins"]!["kinds"]![0]!["kind"] = "gold"),
             Edited(d => d["resources"]!["veins"]!["biomes"]![0]!["biome"] = "water"),
-            Edited(d => d["resources"]!["veins"]!["guarantee"]!["biomes"]![0]!["biome"] = "water"),
-            Edited(d => d["resources"]!["veins"]!["kinds"]![0]!.AsObject().Remove("guaranteed")),
-            Edited(d => d["resources"]!["veins"]!.AsObject().Remove("guarantee")),
+            Edited(d => d["resources"]!["veins"]!["kinds"]![0]!.AsObject().Remove("stockMin")),
+            Edited(d => d["resources"]!["veins"]!["kinds"]![0]!["guaranteed"] = true), // the start guarantee is gone since v5
         ];
         foreach (string json in bad)
         {
