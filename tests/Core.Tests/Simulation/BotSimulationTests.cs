@@ -120,6 +120,13 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
         {
             Assert.True(run.Days.Sum(made) > 0, $"No {product} was made.");
         }
+
+        // Eras (FR-TECH-03): the town hall that replaced the campfire made the settlement a village, and nobody went
+        // hungry on any of the hundred days.
+        Assert.NotNull(run.Era);
+        Assert.True(run.Era.Order >= 2, $"The settlement ended in era '{run.Era.Id}', not the second one or later.");
+        Assert.All(run.Days, d => Assert.Equal(0, d.ZeroFoodDays));
+        Assert.All(run.Days, d => Assert.Equal(0, d.Departures));
     }
 
     private BotRun RunAndCompare(BotScenario scenario, int residents, BotBuildDemand? build = null, BotCraftDemand? craft = null, BotChainsDemand? chains = null)

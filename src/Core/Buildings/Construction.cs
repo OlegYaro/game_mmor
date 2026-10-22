@@ -130,9 +130,10 @@ public static class Construction
     }
 
     /// <summary>
-    /// The era of the player's settlement: the era of the current <see cref="SettlementPopulation"/>, but never below the
-    /// highest era reached before (<see cref="GameWorld.ReachedEra"/>). A settlement that loses residents keeps its era
-    /// and territory, so no building ends up outside the territory.
+    /// The era of the player's settlement (FR-TECH-03, GDD §6 "gate = population + key building"): the era of the current
+    /// <see cref="SettlementPopulation"/> capped by the era the center opens (<see cref="CenterEra"/>), but never below
+    /// the highest era reached before (<see cref="GameWorld.ReachedEra"/>). A settlement that loses residents keeps its
+    /// era and territory, so no building ends up outside the territory.
     /// </summary>
     public static EraDef CurrentEra(Simulation sim)
     {
@@ -143,8 +144,55 @@ public static class Construction
             return byPopulation;
         }
 
+        EraDef byCenter = CenterEra(sim);
+        EraDef gate = byCenter.Order < byPopulation.Order ? byCenter : byPopulation;
         EraDef reached = sim.Content.Get<EraDef>(world.ReachedEra);
-        return reached.Order > byPopulation.Order ? reached : byPopulation;
+        return reached.Order > gate.Order ? reached : gate;
+    }
+
+    /// <summary>
+    /// The highest era the settlement center lets the settlement reach: the <see cref="BuildingLevelDef.Era"/> of its
+    /// finished level (the previous level while upgrading). The first era without a center, while the center is under
+    /// construction, or when a center level names no era.
+    /// </summary>
+    public static EraDef CenterEra(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        EraDef first = sim.Content.Eras[0];
+        EntityId center = FindCenter(sim);
+        if (center == EntityId.None)
+        {
+            return first;
+        }
+
+        Building building = sim.World!.Buildings.Get(center);
+        int finished = building.State switch
+        {
+            BuildingState.Constructing => 0,
+            BuildingState.Upgrading => building.Level - 1,
+            _ => building.Level,
+        };
+        return finished > 0 && DefOf(sim.Content, building).Levels[finished - 1].Era is { } id && sim.Content.TryGet(id, out EraDef era) ? era : first;
+    }
+
+    /// <summary>
+    /// The center that a new center of type <paramref name="def"/> would replace (<see cref="BuildingDef.Replaces"/>): the
+    /// settlement's finished center when it is of the replaced type, otherwise <see cref="EntityId.None"/>.
+    /// </summary>
+    public static EntityId ReplacedCenter(Simulation sim, BuildingDef def)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(def);
+        EntityId center = FindCenter(sim);
+        if (def.Replaces is not { } replaced || center == EntityId.None)
+        {
+            return EntityId.None;
+        }
+
+        Building building = sim.World!.Buildings.Get(center);
+        return building.State == BuildingState.Active && string.Equals(DefOf(sim.Content, building).Id, replaced, StringComparison.Ordinal)
+            ? center
+            : EntityId.None;
     }
 
     /// <summary>The player's settlement center (any state), or <see cref="EntityId.None"/> when there is none.</summary>
@@ -290,28 +338,38 @@ public static class Construction
     /// <summary>Requirement kind: a resident of the given specialist profession must live in the settlement.</summary>
     public const string SpecialistRequirement = "specialist";
 
+    /// <summary>Requirement kind: the settlement must have at least the minimum population of the given era.</summary>
+    public const string PopulationRequirement = "population";
+
     /// <summary>
     /// True when the settlement meets every requirement of <paramref name="level"/>: an <c>era</c> requirement needs the
-    /// current era's order to be at least the required era's; a <c>specialist</c> requirement needs a resident of that
-    /// profession in the settlement (<see cref="HasResidentOf"/>).
+    /// current era's order to be at least the required era's; a <c>population</c> requirement needs at least the required
+    /// era's minimum population; a <c>specialist</c> requirement needs a resident of that profession in the settlement
+    /// (<see cref="HasResidentOf"/>).
     /// </summary>
-    public static bool MeetsRequirements(Simulation sim, BuildingLevelDef level)
+    public static bool MeetsRequirements(Simulation sim, BuildingLevelDef level) => FirstUnmetRequirement(sim, level) is null;
+
+    /// <summary>The first requirement of <paramref name="level"/> the settlement does not meet (the UI names it), or null.</summary>
+    public static RequirementDef? FirstUnmetRequirement(Simulation sim, BuildingLevelDef level)
     {
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(level);
-        int era = CurrentEra(sim).Order;
         foreach (RequirementDef requirement in level.Requirements)
         {
-            bool met = string.Equals(requirement.Kind, EraRequirement, StringComparison.Ordinal)
-                ? sim.Content.TryGet(requirement.Value, out EraDef required) && era >= required.Order
-                : string.Equals(requirement.Kind, SpecialistRequirement, StringComparison.Ordinal) && HasResidentOf(sim, requirement.Value);
+            bool met = requirement.Kind switch
+            {
+                EraRequirement => sim.Content.TryGet(requirement.Value, out EraDef era) && CurrentEra(sim).Order >= era.Order,
+                PopulationRequirement => sim.Content.TryGet(requirement.Value, out EraDef era) && SettlementPopulation(sim) >= era.MinPopulation,
+                SpecialistRequirement => HasResidentOf(sim, requirement.Value),
+                _ => false,
+            };
             if (!met)
             {
-                return false;
+                return requirement;
             }
         }
 
-        return true;
+        return null;
     }
 
     /// <summary>True when a resident of <paramref name="profession"/> (a profession id) lives in the settlement and is not leaving it.</summary>
@@ -451,7 +509,8 @@ public static class Construction
     /// <para>Checks, in this order (the first failure is the result): world, type, (move: the entity is that building
     /// and is active), rotation, (move: not the same place and rotation), map
     /// bounds, fog (every tile explored), center and territory (a center only when there is none, outside the territory
-    /// allowed; other buildings need a center and, unless the type may stand outside, the whole footprint inside the
+    /// allowed, or when it replaces the finished center (<see cref="ReplacedCenter"/>; it may cover the old center's tiles
+    /// and every other building must stay inside its territory); other buildings need a center and, unless the type may stand outside, the whole footprint inside the
     /// territory; moving the center must keep every other building inside the new territory), water and rivers, flat
     /// ground (one height), resource nodes (none under the footprint; a mine may stand on vein tiles), occupancy (other
     /// buildings; a moving building's own tiles are free), units (the hero's tile and the tile it is stepping onto), for a
@@ -506,7 +565,10 @@ public static class Construction
         }
 
         bool mine = Mines.IsMine(def);
-        PlacementResult tiles = CheckTiles(world, sim.Positions, x, y, width, height, moving, mine);
+
+        // A center replacing the old one (the town hall the campfire) may stand on the old one's tiles: it goes when this is placed.
+        EntityId ownTiles = isMove ? moving : ReplacedCenter(sim, def);
+        PlacementResult tiles = CheckTiles(world, sim.Positions, x, y, width, height, ownTiles, mine);
         if (tiles.Reason == BuildResult.NotExplored)
         {
             return tiles;
@@ -621,7 +683,15 @@ public static class Construction
         {
             if (moving == EntityId.None)
             {
-                return center == EntityId.None ? PlacementResult.Valid : PlacementResult.Refuse(BuildResult.CenterExists);
+                if (center == EntityId.None)
+                {
+                    return PlacementResult.Valid;
+                }
+
+                // Replacing the center (FR-TECH-03): every other building must stay inside the territory around the new one.
+                return ReplacedCenter(sim, def) == center
+                    ? KeepsBuildingsInside(sim, new Territory(x + ((width - 1) / 2), y + ((height - 1) / 2), CurrentEra(sim).TerritoryRadius), center)
+                    : PlacementResult.Refuse(BuildResult.CenterExists);
             }
 
             return KeepsBuildingsInside(sim, new Territory(x + ((width - 1) / 2), y + ((height - 1) / 2), CurrentEra(sim).TerritoryRadius), moving);

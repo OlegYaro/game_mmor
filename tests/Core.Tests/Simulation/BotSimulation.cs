@@ -26,9 +26,13 @@ namespace Core.Tests.Sim;
 /// <param name="Build">The building demand variant (runs <c>bot_build_&lt;residents&gt;</c>), or null.</param>
 /// <param name="Craft">The workshop variant (runs <c>bot_craft_&lt;residents&gt;</c>), or null.</param>
 /// <param name="Chains">The chains variant (runs <c>bot_chains_&lt;residents&gt;</c>), or null.</param>
+/// <param name="Center">
+/// The center that replaces the campfire once the residents are there, upgraded while the population allows its next
+/// level (the town hall: every run starts in its population's era, FR-TECH-03), or null to keep the campfire.
+/// </param>
 internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses, int Fields,
     IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents, BotBuildDemand? Build = null, BotCraftDemand? Craft = null,
-    BotChainsDemand? Chains = null)
+    BotChainsDemand? Chains = null, string? Center = null)
 {
     public const string FileName = "bot_scenario.json";
 
@@ -76,7 +80,8 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
                     [.. chains.GetProperty("give").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
                     [.. chains.GetProperty("stock").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
                     [.. chains.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())])
-                : null);
+                : null,
+            root.TryGetProperty("center", out JsonElement center) ? center.GetString() : null);
     }
 
     /// <summary>File name of the golden CSV of the run with <paramref name="residents"/> residents of <paramref name="variant"/> (<c>build</c>, <c>craft</c>, <c>chains</c>; null for the plain run).</summary>
@@ -208,8 +213,8 @@ internal sealed record BotDay(
     }.Select(v => Convert.ToString(v, CultureInfo.InvariantCulture)));
 }
 
-/// <summary>The outcome of a bot run: one row per day and the CSV text.</summary>
-internal sealed record BotRun(IReadOnlyList<BotDay> Days, string Csv, long SetupTicks, double Seconds);
+/// <summary>The outcome of a bot run: one row per day, the CSV text and the settlement's era at the end (not a CSV column).</summary>
+internal sealed record BotRun(IReadOnlyList<BotDay> Days, string Csv, long SetupTicks, double Seconds, EraDef? Era = null);
 
 /// <summary>
 /// The bot simulation of docs/research/economy-six-chains.md: a new game, a settlement set up by orders at the start
@@ -350,7 +355,7 @@ internal static class BotSimulation
             csv.Append(row.ToCsv()).Append('\n');
         }
 
-        return new BotRun(rows, csv.ToString(), setupTicks, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds);
+        return new BotRun(rows, csv.ToString(), setupTicks, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds, Construction.CurrentEra(sim));
     }
 
     /// <summary>
@@ -714,10 +719,57 @@ internal static class BotSimulation
 
         sim.Step();
         Assert.Equal(residents, world.Residents.Count);
+        if (scenario.Center is { } replacement)
+        {
+            SetupCenter(sim, replacement);
+        }
+    }
+
+    // The new center goes a few tiles from the campfire, clear of the residents waiting around it, and is upgraded while
+    // the population allows its next level; each level's cost is given just before it is ordered. A level the population
+    // does not allow yet stays for later (the run gives no more orders).
+    private static void SetupCenter(Simulation sim, string id)
+    {
+        GameWorld world = sim.World!;
+        BuildingDef def = sim.Content.Get<BuildingDef>(Jobs.JobTestWorld.Item(sim, id));
+        if (!Construction.MeetsRequirements(sim, def.Levels[0]))
+        {
+            return;
+        }
+
+        Building campfire = world.Buildings.Get(Construction.FindCenter(sim));
+        GiveLevel(sim, def, 1);
+        Place(sim, id, (campfire.X, campfire.Y), minDistance: CenterDistance);
+        EntityId center = world.BuildingEvents[^1].Building;
+        Assert.Equal(center, Construction.FindCenter(sim));
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Buildings.Get(center).State == BuildingState.Active, limit: 2000);
+        for (int level = 2; level <= def.Levels.Count && Construction.MeetsRequirements(sim, def.Levels[level - 1]); level++)
+        {
+            GiveLevel(sim, def, level);
+            sim.Enqueue(new UpgradeBuildingCommand(center));
+            sim.Step();
+            Assert.Equal(BuildResult.Ok, world.BuildingEvents[^1].Result);
+            Heroes.HeroTestWorld.StepUntil(sim, () => world.Buildings.Get(center).State == BuildingState.Active, limit: 2000);
+        }
+
+        Assert.Equal(Construction.EraFor(sim.Content, Construction.SettlementPopulation(sim)).Id, Construction.CurrentEra(sim).Id);
+    }
+
+    private static void GiveLevel(Simulation sim, BuildingDef def, int level)
+    {
+        foreach (ItemAmountDef cost in def.Levels[level - 1].Cost)
+        {
+            sim.Enqueue(new GiveItemCommand(cost.Item, cost.Count));
+        }
+
+        sim.Step();
     }
 
     // Chebyshev distance of the workshops from the center (see SetupWorkshops).
     private const int WorkshopDistance = 8;
+
+    // Chebyshev distance of a replacing center from the campfire: beyond the rings where the residents wait (SetupCenter).
+    private const int CenterDistance = 4;
 
     private static void Place(Simulation sim, string id, (int X, int Y) near, int minDistance = 2)
     {

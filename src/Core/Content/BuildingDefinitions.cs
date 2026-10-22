@@ -16,6 +16,11 @@ namespace Core.Content;
 /// <param name="Rotatable">True when the player may rotate the building before placing it (swaps width and height).</param>
 /// <param name="Provisional">True while the numbers are placeholders to be tuned in the M2 plan.</param>
 /// <param name="Levels">Level 1 first; at least one.</param>
+/// <param name="Replaces">
+/// Settlement centers only: the center type this one replaces (the town hall replaces the campfire). It may be placed
+/// while the settlement's center is of that type and finished; the old center is then taken down with the demolition
+/// refund and the new one is built where the player puts it (<see cref="Buildings.Construction.ReplacedCenter"/>).
+/// </param>
 public sealed record BuildingDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression("^(housing|storage|settlement_center|food|extraction|crafting)$")] string Category,
@@ -25,7 +30,10 @@ public sealed record BuildingDef(
     bool Rotatable,
     [property: Description("True while the costs, times and capacities are placeholders; balance is tuned in the M2 plan (docs/MVP.md).")]
     bool Provisional,
-    IReadOnlyList<BuildingLevelDef> Levels) : IContentDef;
+    IReadOnlyList<BuildingLevelDef> Levels,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Settlement centers only: id of the center type this one replaces (placed while that center stands finished; the old one is taken down with the demolition refund).")]
+    string? Replaces = null) : IContentDef;
 
 /// <summary>Size of a building in tiles.</summary>
 /// <param name="Width">Width in tiles.</param>
@@ -42,6 +50,10 @@ public sealed record BuildingFootprint(
 /// <param name="Capacity">Resident places (housing); 0 when the building has none.</param>
 /// <param name="Storage">Item stacks the building stores (storage); 0 when it has none.</param>
 /// <param name="Work">Resident work done at this level (workshop buildings); null when residents do not work here.</param>
+/// <param name="Era">
+/// Settlement centers only (required there): the highest era this finished level lets the settlement reach. The era is
+/// the population's era capped by it (FR-TECH-03: population and key building, <see cref="Buildings.Construction.CurrentEra"/>).
+/// </param>
 public sealed record BuildingLevelDef(
     IReadOnlyList<ItemAmountDef> Cost,
     [property: Range(1, 100000)] int BuildTicks,
@@ -49,7 +61,10 @@ public sealed record BuildingLevelDef(
     IReadOnlyList<RequirementDef> Requirements,
     [property: Range(0, 1000)] int Capacity = 0,
     [property: Range(0, 100000)] int Storage = 0,
-    WorkDef? Work = null) : IContentSection;
+    WorkDef? Work = null,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Settlement centers only (required there): the highest era this finished level lets the settlement reach (the population's era is capped by it).")]
+    string? Era = null) : IContentSection;
 
 /// <summary>
 /// Resident work at a building level (M3a): <paramref name="Slots"/> residents each repeat a cycle that yields items.
@@ -118,10 +133,14 @@ public sealed record ItemAmountDef(
     [property: Range(1, 100000)] int Count) : IContentSection;
 
 /// <summary>A condition on a building level.</summary>
-/// <param name="Kind"><c>era</c> (value is an era id; the settlement must have reached it) or <c>specialist</c> (value is a specialist profession id).</param>
+/// <param name="Kind">
+/// <c>era</c> (value is an era id; the settlement must have reached it), <c>population</c> (value is an era id; the
+/// settlement must have at least that era's minimum population, whatever its center) or <c>specialist</c> (value is a
+/// specialist profession id).
+/// </param>
 /// <param name="Value">Id the kind refers to.</param>
 public sealed record RequirementDef(
-    [property: RegularExpression("^(era|specialist)$")] string Kind,
+    [property: RegularExpression("^(era|population|specialist)$")] string Kind,
     [property: RegularExpression(ContentId.Pattern)] string Value) : IContentSection;
 
 /// <summary>File envelope for <c>data/buildings/*.json</c>.</summary>

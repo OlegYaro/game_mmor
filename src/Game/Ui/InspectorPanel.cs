@@ -280,7 +280,10 @@ public partial class InspectorPanel : PanelContainer
         BuildResult check = Construction.CheckUpgrade(sim, Selected);
         UpgradeButton.Disabled = check != BuildResult.Ok;
         string cost = BuildingText.Format(this, "ui.inspector.upgrade_cost", BuildingText.FormatItems(this, sim.Content, next.Cost), BuildingText.Seconds(sim.Content, next.BuildTicks));
-        SetText(_upgradeInfo, check == BuildResult.Ok ? cost : cost + "\n" + ReasonText(sim, check, next.Cost));
+        string reason = check == BuildResult.RequirementNotMet && Construction.FirstUnmetRequirement(sim, next) is { } requirement
+            ? BuildingText.RequirementText(this, sim, requirement)
+            : ReasonText(sim, check, next.Cost);
+        SetText(_upgradeInfo, check == BuildResult.Ok ? cost : cost + "\n" + reason);
     }
 
     private void ShowDemolish(Simulation sim, BuildingDef def, Building building, bool constructing)

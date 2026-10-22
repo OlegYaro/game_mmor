@@ -43,7 +43,7 @@ public sealed class DevConsoleBuildingTests
 
         ConsoleResult list = console.Execute("buildings");
         Assert.True(list.Success, list.Text);
-        Assert.Equal($"territory: center {x},{y} radius 48 | era camp | population 0", list.Lines[0]);
+        Assert.Equal($"territory: center {x},{y} radius 48 | era camp (center allows camp) | population 0", list.Lines[0]);
         EntityId campfire = sim.World!.Buildings.Entities[0];
         Assert.Equal($"{campfire} campfire L1 constructing at {x},{y} rot 0 (1x1) progress 10 (99 ticks left)", list.Lines[1]);
         Assert.Equal($"last order (tick 1): place_building campfire {campfire} at {x},{y}: ok", list.Lines[2]);

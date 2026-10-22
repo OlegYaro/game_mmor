@@ -141,11 +141,18 @@ public sealed class RecipeContentTests
 
         Assert.True(catalog.TryGet("stonecutter", out BuildingDef stonecutter));
         Assert.Equal(("extraction", 2, 2, true, false, true), (stonecutter.Category, stonecutter.Footprint.Width, stonecutter.Footprint.Height, stonecutter.Rotatable, stonecutter.OutsideTerritory, stonecutter.Provisional));
-        BuildingLevelDef stonecutterLevel = Assert.Single(stonecutter.Levels);
+        Assert.Equal(2, stonecutter.Levels.Count);
+        BuildingLevelDef stonecutterLevel = stonecutter.Levels[0];
         Assert.Equal([new ItemAmountDef("wood", 20), new ItemAmountDef("stone", 10)], stonecutterLevel.Cost);
         Assert.Equal((100, 33, 0, 0), (stonecutterLevel.BuildTicks, stonecutterLevel.MoveTicks, stonecutterLevel.Capacity, stonecutterLevel.Storage));
         Assert.Empty(stonecutterLevel.Requirements);
         Assert.Equal(new WorkDef("craft", 2), stonecutterLevel.Work);
+
+        // Level 2 (village era, 23.10.2026): paid in boards, a third worker at the same recipe.
+        BuildingLevelDef stonecutter2 = stonecutter.Levels[1];
+        Assert.Equal([new ItemAmountDef("lumber", 20), new ItemAmountDef("stone", 20)], stonecutter2.Cost);
+        Assert.Equal([new RequirementDef("era", "village")], stonecutter2.Requirements);
+        Assert.Equal(new WorkDef("craft", 3), stonecutter2.Work);
 
         // Every recipe names one of these buildings, and each has exactly one recipe.
         Assert.All(catalog.Recipes, r => Assert.True(catalog.TryGet(r.Building, out BuildingDef _)));
@@ -162,7 +169,12 @@ public sealed class RecipeContentTests
         // Craft work with a cycle of its own, or field work without one, is refused field by field.
         AssertSingleError(LoadWith(BuildingsPath, items => Building(items, "sawmill")["levels"]![0]!["work"]!["cycleTicks"] = 600),
             ContentErrorKind.Validation, "$.items[4].levels[0].work.cycleTicks", BuildingsPath);
-        AssertSingleError(LoadWith(BuildingsPath, items => Building(items, "stonecutter")["levels"]![0]!["work"]!["item"] = "stone_block"),
+        AssertSingleError(LoadWith(BuildingsPath, items =>
+            {
+                JsonArray levels = Building(items, "stonecutter")["levels"]!.AsArray();
+                levels.RemoveAt(1); // level 2 would also differ in its work
+                levels[0]!["work"]!["item"] = "stone_block";
+            }),
             ContentErrorKind.Validation, "$.items[5].levels[0].work.item", BuildingsPath);
         AssertSingleError(LoadWith(BuildingsPath, items => Building(items, "field")["levels"]![0]!["work"]!.AsObject().Remove("yield")),
             ContentErrorKind.Validation, "$.items[3].levels[0].work.yield", BuildingsPath);
@@ -323,11 +335,12 @@ public sealed class RecipeContentTests
             JsonObject root = JsonNode.Parse(file.Text)!.AsObject();
             if (file.Path == BuildingsPath)
             {
-                Building(root["items"]!.AsArray(), "sawmill")["levels"]![0]!.AsObject().Remove("work");
-                Building(root["items"]!.AsArray(), "stonecutter")["levels"]![0]!.AsObject().Remove("work");
-                foreach (string workshop in new[] { "smelter", "forge", "mill", "bakery" })
+                foreach (string workshop in new[] { "sawmill", "stonecutter", "smelter", "forge", "mill", "bakery" })
                 {
-                    Building(root["items"]!.AsArray(), workshop)["levels"]![0]!.AsObject().Remove("work");
+                    foreach (JsonNode? level in Building(root["items"]!.AsArray(), workshop)["levels"]!.AsArray())
+                    {
+                        level!.AsObject().Remove("work");
+                    }
                 }
             }
 

@@ -159,14 +159,14 @@ public sealed class CivilizationContentTests
         Assert.Equal(3, house.Levels.Count);
         Assert.Equal([2, 3, 4], house.Levels.Select(l => l.Capacity));
         Assert.All(house.Levels, l => Assert.Empty(l.Requirements)); // the era requirement is lifted for M2 (no residents before M3)
-        Assert.Equal(["camp", "village"], storage.Levels.Select(l => l.Requirements.Single().Value));
+        Assert.Equal(["camp", "village", "town"], storage.Levels.Select(l => l.Requirements.Single().Value));
         Assert.Equal(
             ["bakery", "forge", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage"],
             catalog.Buildings.Where(b => b.Rotatable).Select(b => b.Id));
         Assert.All(catalog.Buildings.SelectMany(b => b.Levels), l => Assert.Equal(Math.Max(1, l.BuildTicks / 3), l.MoveTicks));
 
-        Assert.Equal(2, storage.Levels.Count);
-        Assert.Equal([20, 40], storage.Levels.Select(l => l.Storage));
+        Assert.Equal(3, storage.Levels.Count);
+        Assert.Equal([20, 40, 60], storage.Levels.Select(l => l.Storage));
 
         foreach (BuildingDef building in catalog.Buildings)
         {
@@ -399,6 +399,76 @@ public sealed class CivilizationContentTests
 
         Assert.Contains(LoadWith("balance/relations.json", items => Item(items, "trade")["decayKind"] = "forever").Errors, e => e.JsonPath == "$.items[3].decayKind");
         Assert.Contains(LoadWith("balance/relations.json", items => Item(items, "trade")["delta"] = 101).Errors, e => e.JsonPath == "$.items[3].delta");
+    }
+
+    /// <summary>
+    /// What each era opens (23.10.2026, ADR 0012 "Эпохи: что открывает каждая"): the center chain campfire → town hall
+    /// I → II → III opens the eras one by one, each town hall level needs the population of the era it opens, and the
+    /// era requirements of the other levels make the table below. A change of the table is a balance decision: update
+    /// the ADR with it.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-TECH-03")]
+    [Trait("Req", "FR-BUILD-09")]
+    public void EachEraIsOpenedByOneCenterLevelAndUnlocksItsBuildings()
+    {
+        ContentCatalog catalog = RealCatalog();
+        BuildingDef campfire = catalog.Buildings.Single(b => b.Id == "campfire");
+        BuildingDef townHall = catalog.Buildings.Single(b => b.Id == "town_hall");
+
+        // The center chain: every era is opened by exactly one center level, in era order.
+        Assert.Equal("campfire", townHall.Replaces);
+        Assert.Null(campfire.Replaces);
+        (string Center, int Level, string Era)[] chain =
+            [.. catalog.Buildings.Where(b => b.Category == "settlement_center")
+                .SelectMany(b => b.Levels.Select((l, i) => (b.Id, i + 1, l.Era!)))
+                .OrderBy(c => catalog.Eras.Single(e => e.Id == c.Item3).Order)];
+        Assert.Equal([("campfire", 1, "camp"), ("town_hall", 1, "village"), ("town_hall", 2, "town"), ("town_hall", 3, "fortress")], chain);
+        Assert.Equal(catalog.Eras.Select(e => e.Id), chain.Select(c => c.Era));
+        Assert.Equal(["village", "town", "fortress"], townHall.Levels.Select(l => Assert.Single(l.Requirements, r => r.Kind == "population").Value));
+        Assert.All(catalog.Buildings.Where(b => b.Category != "settlement_center").SelectMany(b => b.Levels), l => Assert.Null(l.Era));
+
+        // Boards and blocks are paid only for the town hall II and III, the stonecutter II and the storage III.
+        Assert.Equal(
+            ["stonecutter 2", "storage 3", "town_hall 2", "town_hall 3"],
+            catalog.Buildings.SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
+                .Where(x => x.Cost.Any(c => c.Item is "lumber" or "stone_block")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal));
+
+        // The era requirements of the other levels (a level without one is open from the camp).
+        Dictionary<string, string[]> unlocks = catalog.Eras.ToDictionary(e => e.Id, e => catalog.Buildings
+            .Where(b => b.Category != "settlement_center")
+            .SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Requirements)))
+            .Where(x => x.Requirements.Any(r => r.Kind == "era" && r.Value == e.Id))
+            .Select(x => $"{x.Id} {x.Level}").ToArray());
+        Assert.Equal(["storage 1"], unlocks["camp"]);
+        Assert.Equal(["stonecutter 2", "storage 2"], unlocks["village"].Order(StringComparer.Ordinal));
+        Assert.Equal(["storage 3"], unlocks["town"]);
+        Assert.Empty(unlocks["fortress"]); // the castle's walls and elite troops come with M4 (open question)
+    }
+
+    [Fact]
+    [Trait("Req", "FR-TECH-03")]
+    public void CenterErasAndReplacementsAreChecked()
+    {
+        const string BuildingsFile = "buildings/buildings.json";
+        AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "town_hall")["levels"]![1]!.AsObject().Remove("era")),
+            ContentErrorKind.Validation, BuildingsFile, "$.items[6].levels[1].era");
+        AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "town_hall")["levels"]![2]!["era"] = "village"),
+            ContentErrorKind.Validation, BuildingsFile, "$.items[6].levels[2].era");
+        AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "town_hall")["levels"]![0]!["era"] = "empire"),
+            ContentErrorKind.Reference, BuildingsFile, "$.items[6].levels[0].era");
+        AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "house")["levels"]![0]!["era"] = "camp"),
+            ContentErrorKind.Validation, BuildingsFile, "$.items[1].levels[0].era");
+        AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "house")["replaces"] = "campfire"),
+            ContentErrorKind.Validation, BuildingsFile, "$.items[1].replaces");
+        AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "town_hall")["replaces"] = "house"),
+            ContentErrorKind.Reference, BuildingsFile, "$.items[6].replaces");
+        AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "town_hall")["replaces"] = "town_hall"),
+            ContentErrorKind.Reference, BuildingsFile, "$.items[6].replaces");
+        AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "town_hall")["replaces"] = "castle"),
+            ContentErrorKind.Reference, BuildingsFile, "$.items[6].replaces");
+        AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "town_hall")["levels"]![0]!["requirements"] = JsonNode.Parse("""[ { "kind": "population", "value": "wood" } ]""")),
+            ContentErrorKind.Reference, BuildingsFile, "$.items[6].levels[0].requirements[0].value");
     }
 
     [Fact]

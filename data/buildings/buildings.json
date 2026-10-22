@@ -27,7 +27,8 @@
               "kind": "era",
               "value": "camp"
             }
-          ]
+          ],
+          "era": "camp"
         }
       ]
     },
@@ -138,6 +139,27 @@
             }
           ],
           "storage": 40
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 40
+            },
+            {
+              "item": "stone_block",
+              "count": 30
+            }
+          ],
+          "buildTicks": 150,
+          "moveTicks": 50,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "storage": 60
         }
       ]
     },
@@ -236,6 +258,30 @@
             "job": "craft",
             "slots": 2
           }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 20
+            },
+            {
+              "item": "stone",
+              "count": 20
+            }
+          ],
+          "buildTicks": 120,
+          "moveTicks": 40,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "work": {
+            "job": "craft",
+            "slots": 3
+          }
         }
       ]
     },
@@ -266,10 +312,11 @@
           "moveTicks": 50,
           "requirements": [
             {
-              "kind": "era",
+              "kind": "population",
               "value": "village"
             }
-          ]
+          ],
+          "era": "village"
         },
         {
           "cost": [
@@ -286,10 +333,11 @@
           "moveTicks": 66,
           "requirements": [
             {
-              "kind": "era",
+              "kind": "population",
               "value": "town"
             }
-          ]
+          ],
+          "era": "town"
         },
         {
           "cost": [
@@ -306,12 +354,14 @@
           "moveTicks": 100,
           "requirements": [
             {
-              "kind": "era",
+              "kind": "population",
               "value": "fortress"
             }
-          ]
+          ],
+          "era": "fortress"
         }
-      ]
+      ],
+      "replaces": "campfire"
     },
     {
       "id": "mine",

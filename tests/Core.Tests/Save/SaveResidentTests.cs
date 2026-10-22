@@ -80,7 +80,7 @@ public sealed class SaveResidentTests
         JsonObject body = Body(_settled.Value);
         JsonArray residents = body["components"]!["resident"]!.AsArray();
 
-        Assert.Equal("village", (string?)body["settlement"]!["reachedEra"]); // five residents
+        Assert.Equal("camp", (string?)body["settlement"]!["reachedEra"]); // five residents, but a campfire caps the era (FR-TECH-03)
         Assert.Equal(5, residents.Count);
         Assert.Equal(
             ["index", "generation", "name", "profession", "skills", "homeIndex", "homeGeneration", "state", "priorities"],
