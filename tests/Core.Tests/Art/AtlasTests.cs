@@ -20,20 +20,21 @@ public sealed class AtlasTests
          "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_flower_v3", "decor_flower_v4",
          "decor_pebbles_v0", "decor_pebbles_v1", "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1",
          "decor_fern", "decor_drygrass_v0", "decor_drygrass_v1", "decor_sand_drift_p0", "decor_sand_drift_p1", "decor_sand_drift_p2",
-         "chimney_smoke", "decor_butterfly_v0", "decor_butterfly_v1"];
+         "chimney_smoke", "work_dust", "work_flour", "decor_butterfly_v0", "decor_butterfly_v1"];
 
     private static readonly string[] _swayIds = ["tree_sway", "tree_sway_b", "tree_fir_sway"];
     private static readonly string[] _shakeIds = ["tree_shake", "tree_shake_b", "tree_fir_shake"];
     private static readonly string[] _fallIds = ["tree_fall", "tree_fall_b", "tree_fir_fall"];
 
-    // Still objects 21, hero 8, residents 64, trees 12, campfire flame 1, decor 21, chimney smoke 1, butterflies 2.
-    private const int ObjectCellCount = 121;
+    // Still objects 21, hero 20 (walk, chop, quarry, mine, forage), residents 80 (ten professions, walk and work) and 56 job
+    // cells (14 profession and job pairs), trees 12, campfire flame 1, decor 21, chimney smoke, dust and flour 3, butterflies 2.
+    private const int ObjectCellCount = 215;
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
-    private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "specialist", "unemployed"];
+    private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "specialist", "unemployed"];
 
     // Every building of data/buildings has at least level 1 (BuildingSpecsMatchTheBuildingData checks the full list).
-    private static readonly string[] _buildingIds = ["campfire", "house", "storage", "field", "sawmill", "stonecutter", "town_hall", "mine", "smelter", "forge", "mill", "bakery", "tannery", "weaver", "wheat_field", "pasture"];
+    private static readonly string[] _buildingIds = ["campfire", "house", "storage", "field", "sawmill", "stonecutter", "town_hall", "mine", "smelter", "forge", "mill", "bakery", "wheat_field"];
 
     [Fact]
     public void GenerationIsDeterministic()
@@ -85,11 +86,19 @@ public sealed class AtlasTests
         foreach (string dir in _dirs)
         {
             AssertAnimated(art, $"hero_walk_{dir}", 32, 4, 140);
-            AssertAnimated(art, $"hero_chop_{dir}", 32, 2, 250);
+            foreach (string gather in new[] { "chop", "quarry", "mine", "forage" })
+            {
+                AssertAnimated(art, $"hero_{gather}_{dir}", 32, 4, 160);
+            }
+
             foreach (string profession in _professions)
             {
                 AssertAnimated(art, $"resident_{profession}_walk_{dir}", 32, 4, 160);
                 AssertAnimated(art, $"resident_{profession}_work_{dir}", 32, 2, 300);
+                foreach (string job in DollArt.JobsOf(profession))
+                {
+                    AssertAnimated(art, $"resident_{profession}_{job}_{dir}", 32, 4, 170);
+                }
             }
         }
 
@@ -368,8 +377,17 @@ public sealed class AtlasTests
         foreach (AtlasCell cell in art.Cells.Where(c => c.Kind == "building"))
         {
             bool house = cell.Variant == 3 && _chimneyBuildings.Any(b => cell.Id.StartsWith(b + "_l", StringComparison.Ordinal));
-            Assert.Equal(house, cell.Anchors is { Count: > 0 });
-            Assert.Equal(house, json[cell.Id].TryGetProperty("anchors", out _));
+            bool dust = cell.Variant == 3 && BuildingArt.DustBuildings.Any(b => cell.Id.StartsWith(b + "_l", StringComparison.Ordinal));
+            Assert.Equal(house || dust, cell.Anchors is { Count: > 0 });
+            Assert.Equal(house || dust, json[cell.Id].TryGetProperty("anchors", out _));
+            if (dust)
+            {
+                // The dust anchor lies on the ground in front of the building: an opaque pixel inside the frame.
+                (string dustName, int dx, int dy) = Assert.Single(cell.Anchors!);
+                Assert.Equal("dust", dustName);
+                Assert.NotEqual(0, art.Buildings.Get(cell.X + cell.OriginX + dx, cell.Y + cell.OriginY + dy).A);
+            }
+
             if (!house)
             {
                 continue;

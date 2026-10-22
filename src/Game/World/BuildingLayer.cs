@@ -1,6 +1,7 @@
 using Core.Buildings;
 using Core.Content;
 using Core.Entities;
+using Core.Jobs;
 using Core.Sim;
 using Godot;
 
@@ -49,6 +50,28 @@ public partial class BuildingLayer : Node
     /// <summary>Name of the anchor on a finished building frame the smoke stands on (<see cref="AtlasCell.Anchors"/>).</summary>
     public const string ChimneyAnchor = "chimney";
 
+    /// <summary>Art id of the sandy work dust loop (sawmill, stonecutter, mine).</summary>
+    public const string DustArtId = "work_dust";
+
+    /// <summary>Art id of the white flour dust loop (mill).</summary>
+    public const string FlourArtId = "work_flour";
+
+    /// <summary>Name of the anchor on a finished building frame the work dust stands on.</summary>
+    public const string DustAnchor = "dust";
+
+    // Workshops: building id to the effect shown while a worker is busy inside (a craft or mine job in its Working phase).
+    // Smoke leaves the chimney anchor, dust the dust anchor of the finished frame.
+    private static readonly Dictionary<string, (string ArtId, string Anchor)> _busyEffects = new()
+    {
+        ["smelter"] = (SmokeArtId, ChimneyAnchor),
+        ["forge"] = (SmokeArtId, ChimneyAnchor),
+        ["bakery"] = (SmokeArtId, ChimneyAnchor),
+        ["sawmill"] = (DustArtId, DustAnchor),
+        ["stonecutter"] = (DustArtId, DustAnchor),
+        ["mill"] = (FlourArtId, DustAnchor),
+        ["mine"] = (DustArtId, DustAnchor),
+    };
+
     // Draws the flame and the smoke in front of the building sprite that sits on the same bottom pixel.
     private const float FireSortNudge = 0.5f;
 
@@ -62,8 +85,9 @@ public partial class BuildingLayer : Node
     private Texture2D? _texture;
     private AtlasCell? _fireCell;
     private Texture2D? _fireAtlas;
-    private AtlasCell? _smokeCell;
-    private Texture2D? _smokeAtlas;
+    private readonly Dictionary<string, (AtlasCell Cell, Texture2D Atlas)> _effectArt = [];
+    private readonly HashSet<EntityId> _busy = [];
+    private long _busyTick = -1;
     private bool _artFailed;
     private int _pass;
 
@@ -143,6 +167,7 @@ public partial class BuildingLayer : Node
         }
 
         _pass++;
+        CollectBusy(world, sim.Tick);
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         ReadOnlySpan<Building> buildings = world.Buildings.Values;
         for (int i = 0; i < owners.Length; i++)
@@ -150,7 +175,7 @@ public partial class BuildingLayer : Node
             Building building = buildings[i];
             if (!_entries.TryGetValue(owners[i], out Entry? entry))
             {
-                entry = new Entry();
+                entry = new Entry { Owner = owners[i] };
                 _entries.Add(owners[i], entry);
             }
 
@@ -190,6 +215,26 @@ public partial class BuildingLayer : Node
         }
     }
 
+    // Buildings with a worker busy inside (a craft or mine job working), gathered once per Core tick.
+    private void CollectBusy(GameWorld world, long tick)
+    {
+        if (tick == _busyTick)
+        {
+            return;
+        }
+
+        _busyTick = tick;
+        _busy.Clear();
+        ReadOnlySpan<ResidentJob> jobs = world.Jobs.Values;
+        for (int i = 0; i < jobs.Length; i++)
+        {
+            if (jobs[i].Phase == JobPhase.Working && jobs[i].Kind is JobKind.Craft or JobKind.Mine && jobs[i].Building != EntityId.None)
+            {
+                _busy.Add(jobs[i].Building);
+            }
+        }
+    }
+
     // The flame of an active campfire: centred on the footprint's top face, sorted just in front of the building sprite.
     private void UpdateFire(Entry entry, WorldArt art, GameWorld world, BuildingDef def, Building building, double delta)
     {
@@ -226,40 +271,60 @@ public partial class BuildingLayer : Node
         entry.Fire.Player.Advance(delta);
     }
 
-    // The chimney smoke of an active house of level 2+: its origin on the chimney anchor of the shown frame (mirrored with a
-    // quarter-turned sprite), sorted just in front of the building sprite. Constructing, upgrading and moving houses do not smoke.
+    // The effect over a building: chimney smoke over an active house of level 2+ and over a workshop with a busy worker, work
+    // dust or flour over a sawmill, stonecutter, mill or mine with one. Its origin stands on the matching anchor of the shown
+    // frame (mirrored with a quarter-turned sprite), sorted just in front of the building sprite. Constructing, upgrading and
+    // moving buildings show none.
     private void UpdateSmoke(Entry entry, BuildingDef def, Building building, double delta)
     {
         Sprite2D? body = entry.Body.Sprite;
-        Vector2I? anchor = entry.Body.Cell?.AnchorOf(ChimneyAnchor);
-        bool smokes = building.State == BuildingState.Active && def.Id == SmokeBuildingId && building.Level >= SmokeMinLevel
-            && _smokeCell is not null && body is { Visible: true } && anchor is not null;
-        if (!smokes)
+        string? artId = null;
+        string anchorName = ChimneyAnchor;
+        if (building.State == BuildingState.Active)
+        {
+            if (def.Id == SmokeBuildingId)
+            {
+                artId = building.Level >= SmokeMinLevel ? SmokeArtId : null;
+            }
+            else if (_busyEffects.TryGetValue(def.Id, out (string ArtId, string Anchor) busyEffect) && _busy.Contains(entry.Owner))
+            {
+                (artId, anchorName) = busyEffect;
+            }
+        }
+
+        Vector2I? anchor = entry.Body.Cell?.AnchorOf(anchorName);
+        if (artId is null || !_effectArt.TryGetValue(artId, out (AtlasCell Cell, Texture2D Atlas) art) || body is not { Visible: true } || anchor is null)
         {
             entry.Smoke?.Free();
             entry.Smoke = null;
             return;
         }
 
-        if (entry.Smoke is null)
+        if (entry.Smoke is not null && entry.Smoke.ArtId != artId)
         {
-            var player = new CellPlayer(_smokeAtlas!);
-            var sprite = new Sprite2D { Name = "ChimneySmoke", Texture = player.Texture, Centered = false };
-            player.Play(_smokeCell!, animate: true);
-            _view!.ObjectsRoot.AddChild(sprite);
-            entry.Smoke = new Effect(sprite, player);
+            entry.Smoke.Free();
+            entry.Smoke = null;
         }
 
-        if (!ReferenceEquals(entry.Smoke.Cell, entry.Body.Cell) || entry.Smoke.X != building.X || entry.Smoke.Y != building.Y || entry.Smoke.Flip != body!.FlipH)
+        if (entry.Smoke is null)
+        {
+            var player = new CellPlayer(art.Atlas);
+            var sprite = new Sprite2D { Name = "BuildingEffect", Texture = player.Texture, Centered = false };
+            player.Play(art.Cell, animate: true);
+            _view!.ObjectsRoot.AddChild(sprite);
+            entry.Smoke = new Effect(sprite, player) { ArtId = artId };
+        }
+
+        if (!ReferenceEquals(entry.Smoke.Cell, entry.Body.Cell) || entry.Smoke.X != building.X || entry.Smoke.Y != building.Y || entry.Smoke.Flip != body.FlipH)
         {
             // A flipped sprite draws region pixel px at width - 1 - px, so the anchor pixel moves to the mirrored column.
             AtlasCell frame = entry.Body.Cell!;
-            int anchorX = body!.FlipH ? frame.Region.Size.X - 1 - (2 * frame.Origin.X) - anchor!.Value.X : anchor!.Value.X;
+            int anchorX = body.FlipH ? frame.Region.Size.X - 1 - (2 * frame.Origin.X) - anchor.Value.X : anchor.Value.X;
             Vector2 bottom = body.Position;
-            Vector2 chimney = bottom + new Vector2(anchorX, anchor.Value.Y);
+            Vector2 spot = bottom + new Vector2(anchorX, anchor.Value.Y);
             Vector2 position = bottom + new Vector2(0, FireSortNudge);
             entry.Smoke.Sprite.Position = position;
-            entry.Smoke.Sprite.Offset = chimney - position - new Vector2(_smokeCell!.Origin.X, _smokeCell.Origin.Y);
+            entry.Smoke.Sprite.Offset = spot - position - new Vector2(art.Cell.Origin.X, art.Cell.Origin.Y);
             entry.Smoke.Cell = entry.Body.Cell;
             entry.Smoke.X = building.X;
             entry.Smoke.Y = building.Y;
@@ -305,14 +370,16 @@ public partial class BuildingLayer : Node
                 GD.PushError($"BuildingLayer: the '{FireArtId}' cell is missing; campfires burn without a flame.");
             }
 
-            if (art.Table.TryGet(SmokeArtId, out AtlasCell smoke) && CellAnimation.LoadAtlas(art.Table, smoke.Atlas) is { } smokeAtlas)
+            foreach (string effectId in new[] { SmokeArtId, DustArtId, FlourArtId })
             {
-                _smokeCell = smoke;
-                _smokeAtlas = smokeAtlas;
-            }
-            else
-            {
-                GD.PushError($"BuildingLayer: the '{SmokeArtId}' cell is missing; chimneys do not smoke.");
+                if (art.Table.TryGet(effectId, out AtlasCell cell) && CellAnimation.LoadAtlas(art.Table, cell.Atlas) is { } effectAtlas)
+                {
+                    _effectArt[effectId] = (cell, effectAtlas);
+                }
+                else
+                {
+                    GD.PushError($"BuildingLayer: the '{effectId}' cell is missing; its effect is not shown.");
+                }
             }
         }
 
@@ -420,6 +487,8 @@ public partial class BuildingLayer : Node
 
     private sealed class Entry
     {
+        public EntityId Owner { get; set; }
+
         public Slot Body { get; } = new();
 
         public Slot? Ghost { get; set; }
@@ -453,6 +522,8 @@ public partial class BuildingLayer : Node
         public int Y { get; set; } = int.MinValue;
 
         public AtlasCell? Cell { get; set; }
+
+        public string ArtId { get; set; } = "";
 
         public bool Flip { get; set; }
 

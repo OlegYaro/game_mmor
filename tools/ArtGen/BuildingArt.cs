@@ -48,17 +48,11 @@ public static partial class BuildingArt
         new("forge", 2, 2, 1, 34),
         new("mill", 2, 2, 1, 50),
         new("bakery", 2, 2, 1, 32),
-        new("tannery", 2, 2, 1, 26),
-        new("weaver", 2, 2, 1, 30),
         new("wheat_field", 3, 3, 1, 8),
-        new("pasture", 3, 3, 1, 20),
     ];
 
     /// <summary>Buildings drawn as a plot (no body, no scaffolding): the construction stages double as growth stages.</summary>
     private static bool IsPlot(string id) => id is "field" or "wheat_field";
-
-    /// <summary>Buildings that are a low fence round open ground: nothing to crop or to put scaffolding round while they are built.</summary>
-    private static bool IsFenceOnly(string id) => id == "pasture";
 
     private static readonly Rgba Dirt = Rgba.Hex(0x8B7355);
     private static readonly Rgba Wood = Rgba.Hex(0x6B4A2B);
@@ -87,6 +81,9 @@ public static partial class BuildingArt
     public static int FrameHeight(BuildingSpec b) => (8 * (b.Width + b.Height)) + b.Rise;
 
     /// <summary>Origin pixel of every frame of the building.</summary>
+    /// <summary>Buildings whose finished frame carries a <c>dust</c> anchor (sawdust, stone dust, flour, spoil).</summary>
+    public static readonly IReadOnlyList<string> DustBuildings = ["sawmill", "stonecutter", "mill", "mine"];
+
     public static Pt Origin(BuildingSpec b) => new(FrameWidth(b) / 2, FrameHeight(b) - 1);
 
     /// <summary>Frame id; the level is 1-based and the stage 0-based: <c>house_l2_s3</c>.</summary>
@@ -102,7 +99,20 @@ public static partial class BuildingArt
 
         Sketch s = Final(b, level, Build.Done);
         Pt origin = Origin(b);
-        return s.Chimney is Pt p ? [("chimney", p.X - origin.X, p.Y - origin.Y)] : [];
+        List<(string Name, int X, int Y)> anchors = [];
+        if (s.Chimney is Pt p)
+        {
+            anchors.Add(("chimney", p.X - origin.X, p.Y - origin.Y));
+        }
+
+        if (DustBuildings.Contains(b.Id))
+        {
+            // Where the work dust leaves: the yard in front of the building, a little right of the footprint centre.
+            Geo g = new(b);
+            anchors.Add(("dust", g.Cx + (g.Hw / 5) - origin.X, g.Cy + (g.Hh / 3) - origin.Y));
+        }
+
+        return anchors;
     }
 
     /// <summary>Draws one frame.</summary>
@@ -131,8 +141,8 @@ public static partial class BuildingArt
         return stage switch
         {
             0 => Staked(done.C, g),
-            1 => Planks(b, IsFenceOnly(b.Id) ? Final(b, level, Build.Frame).C : Crop(Final(b, level, Build.Frame).C, 2), g),
-            2 => IsFenceOnly(b.Id) ? Final(b, level, Build.Shell).C : Scaffold(Final(b, level, Build.Shell)),
+            1 => Planks(b, Crop(Final(b, level, Build.Frame).C, 2), g),
+            2 => Scaffold(Final(b, level, Build.Shell)),
             3 => done.C,
             _ => throw new ArgumentOutOfRangeException(nameof(stage)),
         };
@@ -225,9 +235,6 @@ public static partial class BuildingArt
             case "forge": Forge(s, g); break;
             case "mill": Mill(s, g); break;
             case "bakery": Bakery(s, g); break;
-            case "tannery": Tannery(s, g); break;
-            case "weaver": Weaver(s, g); break;
-            case "pasture": Pasture(s, g); break;
             default: throw new ArgumentException("Unknown building id " + b.Id, nameof(b));
         }
 

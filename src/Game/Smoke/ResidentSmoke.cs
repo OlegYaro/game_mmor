@@ -154,7 +154,7 @@ public static class ResidentSmoke
         }
 
         ReadOnlySpan<EntityId> entities = world.Residents.Entities;
-        string[] expected = [ResidentLayer.ArtPrefix + "farmer", ResidentLayer.SpecialistArtId, ResidentLayer.UnemployedArtId];
+        string[] expected = [ResidentLayer.ArtPrefix + "farmer", ResidentLayer.SpecialistArtId, ResidentLayer.ArtPrefix + "builder"];
         for (int i = 0; i < entities.Length; i++)
         {
             EntityId entity = entities[i];
@@ -164,11 +164,10 @@ public static class ResidentSmoke
                 return $"residents: resident {i} has art '{layer.ArtIdOf(entity)}', expected '{expected[i]}'";
             }
 
-            // The sprite plays a walk or work cell of its set (frame 0 of the walk cell while it stands).
+            // The sprite plays a walk, work or job cell of its set (frame 0 of the walk cell while it stands).
             AtlasCell? cell = layer.CellOf(entity);
             if (cell is null || !art.Table.TryGet(cell.Id, out _)
-                || !(cell.Id.StartsWith(expected[i] + ResidentLayer.WalkSuffix + "_", StringComparison.Ordinal)
-                    || cell.Id.StartsWith(expected[i] + ResidentLayer.WorkSuffix + "_", StringComparison.Ordinal))
+                || !cell.Id.StartsWith(expected[i] + "_", StringComparison.Ordinal)
                 || texture.Region != CellAnimation.FrameRegion(cell, layer.FrameOf(entity)))
             {
                 return $"residents: resident {i} shows cell '{cell?.Id}' frame {layer.FrameOf(entity)}, region {texture.Region}";

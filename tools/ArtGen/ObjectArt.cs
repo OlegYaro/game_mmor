@@ -28,8 +28,14 @@ public static class ObjectArt
     /// <summary>Hero walk frame time.</summary>
     public const int HeroWalkMs = 140;
 
-    /// <summary>Hero chop frame time.</summary>
-    public const int HeroChopMs = 250;
+    /// <summary>Hero gathering (chop, quarry, mine, forage) frame time.</summary>
+    public const int HeroChopMs = 160;
+
+    /// <summary>Per-job work frame time of residents.</summary>
+    public const int ResidentJobMs = 170;
+
+    /// <summary>Hero gathering animations: the cell is <c>hero_{name}_{dir}</c>.</summary>
+    public static readonly IReadOnlyList<string> HeroGather = ["chop", "quarry", "mine", "forage"];
 
     /// <summary>Resident walk frame time.</summary>
     public const int ResidentWalkMs = 160;
@@ -69,9 +75,12 @@ public static class ObjectArt
             specs.Add(new Spec($"hero_walk_{dir}", CellSize, DollArt.WalkFrames, HeroWalkMs, f => DollArt.Draw(DollArt.Hero, dir, false, f)));
         }
 
-        foreach (string dir in DollArt.Directions)
+        foreach (string gather in HeroGather)
         {
-            specs.Add(new Spec($"hero_chop_{dir}", CellSize, DollArt.WorkFrames, HeroChopMs, f => DollArt.Draw(DollArt.Hero, dir, true, f)));
+            foreach (string dir in DollArt.Directions)
+            {
+                specs.Add(new Spec($"hero_{gather}_{dir}", CellSize, DollArt.JobFrames, HeroChopMs, f => DollArt.DrawJob(DollArt.Hero, dir, gather, f)));
+            }
         }
 
         foreach ((string profession, DollStyle style) in DollArt.Residents)
@@ -84,6 +93,15 @@ public static class ObjectArt
             foreach (string dir in DollArt.Directions)
             {
                 specs.Add(new Spec($"resident_{profession}_work_{dir}", CellSize, DollArt.WorkFrames, ResidentWorkMs, f => DollArt.Draw(style, dir, true, f)));
+            }
+
+            // Per-job cycles (resident_{profession}_{job}_{dir}); the game falls back to the generic work cell without one.
+            foreach (string job in DollArt.JobsOf(profession))
+            {
+                foreach (string dir in DollArt.Directions)
+                {
+                    specs.Add(new Spec($"resident_{profession}_{job}_{dir}", CellSize, DollArt.JobFrames, ResidentJobMs, f => DollArt.DrawJob(style, dir, job, f)));
+                }
             }
         }
 
@@ -148,6 +166,8 @@ public static class ObjectArt
 
         // Alive touches: smoke over a house chimney (placed at the frame's chimney anchor) and two butterflies.
         specs.Add(new Spec("chimney_smoke", CellSize, DecorArt.SmokeFrames, DecorArt.SmokeMs, DecorArt.ChimneySmoke));
+        specs.Add(new Spec("work_dust", CellSize, DecorArt.SmokeFrames, DecorArt.DustMs, f => DecorArt.WorkDust(f, false)));
+        specs.Add(new Spec("work_flour", CellSize, DecorArt.SmokeFrames, DecorArt.DustMs, f => DecorArt.WorkDust(f, true)));
         for (int v = 0; v < DecorArt.ButterflyVariants; v++)
         {
             int variant = v;
