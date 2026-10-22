@@ -9,9 +9,11 @@ namespace Core.Tests.WorldGen;
 /// </summary>
 public sealed class VeinTests
 {
-    // Owner decision: a vein as a whole holds 5 to 10 times the average stock of a normal node of its resource.
+    // Owner decision (MVP f1): a vein as a whole holds 5 to 10 times the average stock of a normal node of its resource.
+    // Since generator v5 there are no ore or coal nodes; the data keeps the ranges of the last ones (300–600, average 450).
     private const int MinTimesNode = 5;
     private const int MaxTimesNode = 10;
+    private const int FormerNodeAverage = 450;
 
     // Seeds of the start distribution run (research #10: check 40+ seeds after raising the thresholds).
     private const int StartSeedCount = 40;
@@ -25,11 +27,11 @@ public sealed class VeinTests
     {
         VeinParams v = P.Resources.Veins;
 
-        // Veins only in the mountains at height 2+, ore and coal, 5–10 times an average node in whole.
+        // Ore and coal only as veins, only in the mountains at height 2+ (owner, 22.10.2026), 5–10 times an average node
+        // in whole.
         Assert.Equal([("mountain", 2)], v.Biomes.Select(b => (b.Biome, b.MinHeight)));
         Assert.Equal(["ore", "coal"], v.Kinds.Select(k => k.Kind));
-        Assert.All(v.Kinds, k => Assert.Equal((MinTimesNode * 1000, MaxTimesNode * 1000), (k.StockMultiplierMinPermille, k.StockMultiplierMaxPermille)));
-        Assert.Equal(["mountain"], P.Resources.Coal.Biomes.Select(b => b.Biome));
+        Assert.All(v.Kinds, k => Assert.Equal((MinTimesNode * FormerNodeAverage, MaxTimesNode * FormerNodeAverage), (k.StockMin, k.StockMax)));
 
         // Start thresholds raised with the density cut (research #10, section 6).
         Assert.Equal((400, 60), (P.Start.MinTreeTiles, P.Start.MinStoneTiles));
@@ -44,23 +46,22 @@ public sealed class VeinTests
         int half = P.Settlements.SiteSize / 2;
         foreach (Vein vein in world.Veins)
         {
-            ClusterResourceParams node = vein.Kind == ResourceKind.OreVein ? P.Resources.Ore : P.Resources.Coal;
-            int average = (node.StockMin + node.StockMax) / 2;
-            Assert.InRange(vein.Stock, MinTimesNode * average, MaxTimesNode * average);
+            Assert.InRange(vein.Stock, MinTimesNode * FormerNodeAverage, MaxTimesNode * FormerNodeAverage);
             Assert.DoesNotContain(world.SettlementSites, s => SiteHoldsVeinTile(world, s, half, vein));
         }
 
-        // Every vein tile belongs to a listed vein (WorldInvariants.VeinsAreValid); those of the natural veins lie in the
-        // mountains at height 2+, the guaranteed ones near the start follow their own biome list (StartVeinTests).
+        // Every vein tile belongs to a listed vein (WorldInvariants.VeinsAreValid) and lies in the mountains at height 2+;
+        // there are no lone ore or coal nodes.
         for (int i = 0; i < world.TileCount; i++)
         {
+            Assert.True(world.ResourceKinds[i] is not (ResourceKind.Ore or ResourceKind.Coal), $"A lone {world.ResourceKinds[i]} node on tile {i}.");
             if (WorldNames.IsVein(world.ResourceKinds[i]))
             {
                 Assert.InRange(world.ResourceAmounts[i], 1, ushort.MaxValue);
             }
         }
 
-        foreach (Vein vein in world.Veins.Where(v => !v.Guaranteed))
+        foreach (Vein vein in world.Veins)
         {
             WorldInvariants.CountInDisc(world, vein.X, vein.Y, vein.Radius, i =>
             {

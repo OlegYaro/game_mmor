@@ -73,12 +73,17 @@ public static class WorldGenerator
     /// lone stones scattered outside the clusters and clearings in the forests (<see cref="Placement.ResourceStep"/>).
     /// The terrain is the same as in v2, but the resources (and with them the start and the settlement sites) change in
     /// every world, so a save of a v2 world is rejected at the header the same way.</para>
-    /// <para>v4 (M3, P-29): an ore and a coal vein near the start of every world (<see cref="Placement.StartVeinStep"/>),
-    /// and the <see cref="Vein.Guaranteed"/> flag in the hash. Terrain, nodes, natural veins, points of interest, the start
+    /// <para>v4 (M3, P-29): an ore and a coal vein near the start of every world (a step after the start),
+    /// and a "guaranteed" flag of a vein in the hash. Terrain, nodes, natural veins, points of interest, the start
     /// and the settlement sites stay as in v3; only the tiles of the placed veins change. A save of a v3 world is
     /// rejected at the header the same way.</para>
+    /// <para>v5 (M3, owner's decision of 22.10.2026): ore and coal only as veins in the mountains. The lone ore and coal
+    /// nodes are gone (stone takes some of their mountain tiles, which moves the start and the settlement sites on some
+    /// maps), the guaranteed veins near the start and their flag in the hash are gone (some maps have no ore or coal near
+    /// the start), and a vein's stock is rolled from its kind's own range. A save of a v4 world is rejected at the header
+    /// the same way.</para>
     /// </remarks>
-    public const int Version = 4;
+    public const int Version = 5;
 
     /// <summary>True when this build can reproduce worlds of generator <paramref name="version"/>.</summary>
     public static bool IsSupportedVersion(int version) => version == Version;
@@ -103,7 +108,7 @@ public static class WorldGenerator
 
     /// <summary>
     /// The whole pipeline, ADR 0006 steps 1–9: the terrain (<see cref="GenerateTerrain"/>, unchanged), then resources,
-    /// veins, points of interest, the start, the guaranteed veins near it and the settlement sites. Hash the result with
+    /// veins, points of interest, the start and the settlement sites. Hash the result with
     /// <see cref="WorldMap.ComputeHash"/>.
     /// </summary>
     /// <exception cref="ArgumentException">Invalid request or placement parameters (unknown names).</exception>
@@ -119,7 +124,6 @@ public static class WorldGenerator
         PoiStep.Run(world, p.PointsOfInterest, buildable);
         var settlements = new SettlementStep(world, p.Settlements, buildable);
         StartStep.Run(world, p.Start, buildable, settlements);
-        StartVeinStep.Run(world, p.Resources);
         settlements.Run(world.Start);
         return world;
     }

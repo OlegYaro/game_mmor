@@ -5,11 +5,12 @@ using Core.WorldGen.Terrain;
 namespace Core.WorldGen.Placement;
 
 /// <summary>
-/// ADR 0006 step 5: resource nodes as a tile layer with a stock (B5). Order: ore, coal, stone, trees, berry bushes; a
-/// later kind never replaces an earlier one. Only open land gets resources: never water, never a river.
+/// ADR 0006 step 5: resource nodes as a tile layer with a stock (B5). Order: stone, trees, berry bushes; a later kind
+/// never replaces an earlier one. Only open land gets resources: never water, never a river. Ore and coal are no nodes
+/// since generator v5: they exist only as veins (<see cref="VeinStep"/>).
 /// </summary>
 /// <remarks>
-/// Ore, coal and stone use integer cellular (Worley-style) clusters: one feature point per square cell, three overlapping
+/// Stone uses integer cellular (Worley-style) clusters: one feature point per square cell, three overlapping
 /// discs around it, a per-cell roll against the chance of the tile's biome; inside the discs a radial falloff averaged
 /// with per-tile white noise against the biome's fill gives ragged edges and holes, and lone nodes are scattered outside
 /// the clusters. Trees use OpenSimplex2 FBm (the only floating-point part, converted to 16-bit fixed point right after
@@ -20,12 +21,11 @@ internal static class ResourceStep
 {
     private const int Lobes = 3;
 
-    // Salt layers (chunk y = -3 keeps them apart from the noise seeds, which use chunk y = -1).
-    private const int OreLayer = 0;
+    // Salt layers (chunk y = -3 keeps them apart from the noise seeds, which use chunk y = -1). Layers 0 and 4 were the
+    // ore and coal nodes (up to v4); never reuse them.
     private const int StoneLayer = 1;
     private const int TreeLayer = 2;
     private const int BerryLayer = 3;
-    private const int CoalLayer = 4;
 
     // Noise layer of the tree clearings (FastNoiseLite seeds, separate from the salts above).
     private const int ClearingLayer = 5;
@@ -43,8 +43,6 @@ internal static class ResourceStep
             open[i] = (map.FeatureArray[i] & (TileFeatures.Water | TileFeatures.River)) == 0;
         }
 
-        PlaceClusters(world, open, p.Ore, ResourceKind.Ore, OreLayer);
-        PlaceClusters(world, open, p.Coal, ResourceKind.Coal, CoalLayer);
         PlaceClusters(world, open, p.Stone, ResourceKind.Stone, StoneLayer);
         PlaceTrees(world, open, p.Trees);
         PlaceBerries(world, open, p.Berries);

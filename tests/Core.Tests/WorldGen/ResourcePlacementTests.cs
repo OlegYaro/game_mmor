@@ -18,9 +18,12 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
     // 16.10.2026, generator v2: b1f4caaf3eaa2377). The world hash includes the generator version, so the pin was refreshed
     // with the bump to v3 (17.10.2026) right after the legacy parameters reproduced the v2 value. Refreshed again with
     // the bump to v4 (18.10.2026, guaranteed veins near the start, which the legacy parameters switch off) right after
-    // the v4 code with version 3, no guarantee and no guaranteed flag in the hash reproduced 52ea6c3f18830de3. Frozen: if
-    // another generator change breaks it on purpose, drop or refresh this pin.
-    private const string LegacyWorld1Hash = "c7754edc99ff974e";
+    // the v4 code with version 3, no guarantee and no guaranteed flag in the hash reproduced 52ea6c3f18830de3. Generator
+    // v5 (22.10.2026) dropped the lone ore and coal nodes, so no parameters reproduce the former worlds any more: the pin
+    // was refreshed to the v5 world of the legacy parameters (full stone discs, no lone stones, no clearings, no ore or
+    // coal nodes; v4 value c7754edc99ff974e). Frozen: if another generator change breaks it on purpose, drop or refresh
+    // this pin.
+    private const string LegacyWorld1Hash = "3a86982df073ffb2";
 
     private static WorldGenParamsDef P => WorldGenTestData.Params;
 
@@ -29,7 +32,7 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
     [Fact]
     [Trait("Req", "FR-WORLD-04")]
     [Trait("Req", "FR-WORLD-01")]
-    public void FullFillNoScatterAndNoClearingsReproduceTheFormerGenerator()
+    public void FullFillNoScatterAndNoClearingsGiveThePinnedLegacyWorld()
     {
         WorldMap world = WorldGenTestData.GenerateWorld(1, WorldGenTestData.GoldenSize, Legacy(P));
 
@@ -132,10 +135,7 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
             Resources = p.Resources with
             {
                 Stone = Full(p.Resources.Stone),
-                Ore = Full(p.Resources.Ore),
-                Coal = Full(p.Resources.Coal),
                 Trees = p.Resources.Trees with { ClearingPermille = 0 },
-                Veins = p.Resources.Veins with { Kinds = [.. p.Resources.Veins.Kinds.Select(k => k with { Guaranteed = false })] },
             },
         };
     }

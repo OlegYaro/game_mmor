@@ -101,7 +101,8 @@ public sealed class WorldGeneratorTests
     [InlineData(1)] // v1 had no veins (P-21); only the current version is reproduced
     [InlineData(2)] // v2 had full cluster discs and no forest clearings (FR-WORLD-04)
     [InlineData(3)] // v3 had no guaranteed veins near the start (M3)
-    [InlineData(5)]
+    [InlineData(4)] // v4 had lone ore and coal nodes and guaranteed veins near the start (dropped 22.10.2026)
+    [InlineData(6)]
     public void OtherGeneratorVersionsAreNotSupported(int version)
     {
         Assert.False(WorldGenerator.IsSupportedVersion(version));
@@ -141,9 +142,10 @@ public sealed class WorldGeneratorTests
     [Fact]
     public void StepNumbersAreStable()
     {
-        // Sub-seeds depend on these values; renumbering would silently change every world.
+        // Sub-seeds depend on these values; renumbering would silently change every world. 10 (the start veins of v4) is
+        // retired and must not come back as another step.
         Assert.Equal(
-            [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            [1, 2, 3, 4, 5, 6, 7, 8, 9],
             Enum.GetValues<WorldGenStep>().Select(s => (int)s));
     }
 

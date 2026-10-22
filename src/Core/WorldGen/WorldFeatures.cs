@@ -98,11 +98,7 @@ public readonly record struct PointOfInterest(PoiKind Kind, int X, int Y);
 /// <param name="Radius">Disc radius in tiles; every tile of the vein lies within it.</param>
 /// <param name="Tiles">Number of tiles of the vein.</param>
 /// <param name="Stock">Stock of the whole vein: the sum of its tiles' stocks.</param>
-/// <param name="Guaranteed">
-/// True for a vein placed near the start because none of its kind was there (M3, <see cref="Content.VeinGuaranteeParams"/>);
-/// false for a vein of the natural placement.
-/// </param>
-public readonly record struct Vein(ResourceKind Kind, int X, int Y, int Radius, int Tiles, int Stock, bool Guaranteed = false);
+public readonly record struct Vein(ResourceKind Kind, int X, int Y, int Radius, int Tiles, int Stock);
 
 /// <summary>The start tile of the hero (FR-WORLD-08).</summary>
 /// <param name="X">Tile column.</param>

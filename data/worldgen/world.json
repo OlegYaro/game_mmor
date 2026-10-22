@@ -75,24 +75,6 @@
             { "biome": "forest", "chancePermille": 100, "radius": 4, "fillPermille": 600, "scatterPermille": 2 }
           ]
         },
-        "ore": {
-          "cellSize": 96,
-          "minHeight": 2,
-          "stockMin": 300,
-          "stockMax": 600,
-          "biomes": [
-            { "biome": "mountain", "chancePermille": 400, "radius": 6, "fillPermille": 800, "scatterPermille": 0 }
-          ]
-        },
-        "coal": {
-          "cellSize": 96,
-          "minHeight": 2,
-          "stockMin": 300,
-          "stockMax": 600,
-          "biomes": [
-            { "biome": "mountain", "chancePermille": 400, "radius": 6, "fillPermille": 800, "scatterPermille": 0 }
-          ]
-        },
         "berries": {
           "edgeDistance": 4,
           "stockMin": 10,
@@ -113,23 +95,9 @@
             { "biome": "mountain", "chancePermille": 350, "minHeight": 2 }
           ],
           "kinds": [
-            { "kind": "ore", "weight": 60, "stockMultiplierMinPermille": 5000, "stockMultiplierMaxPermille": 10000, "guaranteed": true },
-            { "kind": "coal", "weight": 40, "stockMultiplierMinPermille": 5000, "stockMultiplierMaxPermille": 10000, "guaranteed": true }
-          ],
-          "guarantee": {
-            "radiusMin": 12,
-            "radiusMax": 40,
-            "fallbackRadius": 44,
-            "minSpacing": 16,
-            "mineSide": 2,
-            "biomes": [
-              { "biome": "mountain", "minHeight": 2 },
-              { "biome": "wasteland", "minHeight": 0 },
-              { "biome": "mountain", "minHeight": 0 },
-              { "biome": "meadow", "minHeight": 0 },
-              { "biome": "forest", "minHeight": 0 }
-            ]
-          }
+            { "kind": "ore", "weight": 60, "stockMin": 2250, "stockMax": 4500 },
+            { "kind": "coal", "weight": 40, "stockMin": 2250, "stockMax": 4500 }
+          ]
         }
       },
       "pointsOfInterest": {

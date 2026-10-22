@@ -17,7 +17,6 @@ internal static class WorldInvariants
         ResourcesOnlyOnOpenLandWithStock(world, p.Resources);
         ResourcesRespectTheirBiomes(world, p.Resources);
         VeinsAreValid(world, p.Resources);
-        StartVeinsAreValid(world, p.Resources);
         PointsOfInterestAreValid(world, p.PointsOfInterest);
         StartIsValid(world, p.Start);
         SettlementSitesAreValid(world, p);
@@ -88,24 +87,24 @@ internal static class WorldInvariants
             {
                 ResourceKind.Tree => (p.Trees.StockMin, p.Trees.StockMax),
                 ResourceKind.Stone => (p.Stone.StockMin, p.Stone.StockMax),
-                ResourceKind.Ore => (p.Ore.StockMin, p.Ore.StockMax),
                 ResourceKind.BerryBush => (p.Berries.StockMin, p.Berries.StockMax),
-                ResourceKind.Coal => (p.Coal.StockMin, p.Coal.StockMax),
                 ResourceKind.OreVein or ResourceKind.CoalVein => (1, ushort.MaxValue), // a share of the vein (VeinsAreValid)
-                _ => throw new InvalidOperationException($"Tile {i}: unknown resource kind {kind}."),
+                // Ore and coal are veins only since generator v5: a lone ore or coal node is a bug.
+                _ => throw new InvalidOperationException($"Tile {i}: resource kind {kind} is never generated."),
             };
             Assert.InRange(amount, min, max);
         }
     }
 
+    /// <summary>
+    /// Every resource lies in a biome its data lists; vein tiles (the only ore and coal, owner's decision of 22.10.2026)
+    /// lie in a vein biome at its height, which with the real data means the mountains at height 2+.
+    /// </summary>
     public static void ResourcesRespectTheirBiomes(WorldMap world, ResourceParams p)
     {
         HashSet<string> treeBiomes = p.Trees.Biomes.Select(b => b.Biome).ToHashSet(StringComparer.Ordinal);
         HashSet<string> stoneBiomes = p.Stone.Biomes.Select(b => b.Biome).ToHashSet(StringComparer.Ordinal);
-        HashSet<string> oreBiomes = p.Ore.Biomes.Select(b => b.Biome).ToHashSet(StringComparer.Ordinal);
-        HashSet<string> coalBiomes = p.Coal.Biomes.Select(b => b.Biome).ToHashSet(StringComparer.Ordinal);
         HashSet<string> berryBiomes = p.Berries.Biomes.Select(b => b.Biome).ToHashSet(StringComparer.Ordinal);
-        HashSet<int> guaranteedTiles = GuaranteedVeinTiles(world);
         for (int i = 0; i < world.TileCount; i++)
         {
             string biome = BiomeNames.ToName(world.Terrain.Biomes[i]);
@@ -119,25 +118,15 @@ internal static class WorldInvariants
                     Assert.Contains(biome, stoneBiomes);
                     Assert.True(height >= p.Stone.MinHeight);
                     break;
-                case ResourceKind.Ore:
-                    Assert.Contains(biome, oreBiomes);
-                    Assert.True(height >= p.Ore.MinHeight, $"Ore on tile {i} at height {height}.");
-                    break;
                 case ResourceKind.BerryBush:
                     Assert.Contains(biome, berryBiomes);
                     break;
+                case ResourceKind.Ore:
                 case ResourceKind.Coal:
-                    Assert.Contains(biome, coalBiomes);
-                    Assert.True(height >= p.Coal.MinHeight, $"Coal on tile {i} at height {height}.");
+                    Assert.Fail($"A lone {world.ResourceKinds[i]} node on tile {i}: ore and coal are veins only.");
                     break;
                 case ResourceKind.OreVein:
                 case ResourceKind.CoalVein:
-                    // A guaranteed vein follows the guarantee's biome list at its centre (StartVeinsAreValid).
-                    if (guaranteedTiles.Contains(i))
-                    {
-                        break;
-                    }
-
                     VeinBiomeDef? veinBiome = p.Veins.Biomes.SingleOrDefault(b => b.Biome == biome);
                     Assert.True(veinBiome is not null && height >= veinBiome.MinHeight, $"Vein tile {i} in {biome} at height {height}.");
                     break;
@@ -147,8 +136,8 @@ internal static class WorldInvariants
 
     /// <summary>
     /// Veins: sorted, spaced, sized as the data says; the tiles of the vein kind within its radius are exactly its tiles,
-    /// their stocks add up to its stock (split evenly: they differ by at most 1), the stock is the average node stock
-    /// times a multiplier in the data's range, and no vein tile lies outside a listed vein.
+    /// their stocks add up to its stock (split evenly: they differ by at most 1), the stock is in its kind's range, and no
+    /// vein tile lies outside a listed vein.
     /// </summary>
     public static void VeinsAreValid(WorldMap world, ResourceParams p)
     {
@@ -184,66 +173,21 @@ internal static class WorldInvariants
             Assert.True(most - least <= 1, $"{vein}: tile stocks {least}–{most} are not an even split.");
 
             VeinKindDef def = v.Kinds.Single(k => WorldNames.TryParseVein(k.Kind, out ResourceKind kind) && kind == vein.Kind);
-            ClusterResourceParams node = vein.Kind == ResourceKind.OreVein ? p.Ore : p.Coal;
-            Assert.InRange(vein.Stock, VeinParams.TotalStock(node, def.StockMultiplierMinPermille), VeinParams.TotalStock(node, def.StockMultiplierMaxPermille));
+            Assert.InRange(vein.Stock, def.StockMin, def.StockMax);
             listedTiles += tiles;
         }
 
-        // Natural veins keep minSpacing; a guaranteed vein keeps the guarantee's spacing from every other vein.
+        long spacing2 = (long)v.MinSpacing * v.MinSpacing;
         for (int a = 0; a < veins.Count; a++)
         {
             for (int b = a + 1; b < veins.Count; b++)
             {
-                int spacing = veins[a].Guaranteed || veins[b].Guaranteed ? v.Guarantee.MinSpacing : v.MinSpacing;
-                Assert.True(Distance2(veins[a].X, veins[a].Y, veins[b].X, veins[b].Y) >= (long)spacing * spacing, $"{veins[a]} and {veins[b]} are too close.");
+                Assert.True(Distance2(veins[a].X, veins[a].Y, veins[b].X, veins[b].Y) >= spacing2, $"{veins[a]} and {veins[b]} are too close.");
             }
         }
 
         int[] counts = world.CountResources();
         Assert.Equal(listedTiles, counts[(int)ResourceKind.OreVein] + counts[(int)ResourceKind.CoalVein]);
-    }
-
-    /// <summary>
-    /// Guaranteed veins (M3): at most one per guaranteed kind, only for such a kind, from radiusMin up to fallbackRadius
-    /// from the start, centred on a tile that matches the guarantee's biome list. A guaranteed kind with neither a vein
-    /// within radiusMax of the start nor a placed one has a warning, and a warned kind has no placed vein.
-    /// </summary>
-    public static void StartVeinsAreValid(WorldMap world, ResourceParams p)
-    {
-        VeinGuaranteeParams g = p.Veins.Guarantee;
-        StartPoint s = world.Start;
-        List<ResourceKind> guaranteedKinds = [.. p.Veins.Kinds.Where(k => k.Guaranteed).Select(k => WorldNames.TryParseVein(k.Kind, out ResourceKind kind) ? kind : ResourceKind.None)];
-        foreach (Vein vein in world.Veins.Where(q => q.Guaranteed))
-        {
-            Assert.Contains(vein.Kind, guaranteedKinds);
-            Assert.Single(world.Veins, q => q.Guaranteed && q.Kind == vein.Kind);
-            Assert.InRange(Distance2(s.X, s.Y, vein.X, vein.Y), (long)g.RadiusMin * g.RadiusMin, (long)g.FallbackRadius * g.FallbackRadius);
-            string biome = BiomeNames.ToName(world.Terrain.GetBiome(vein.X, vein.Y));
-            int height = world.Terrain.GetHeight(vein.X, vein.Y);
-            Assert.Contains(g.Biomes, b => b.Biome == biome && height >= b.MinHeight);
-        }
-
-        long max2 = (long)g.RadiusMax * g.RadiusMax;
-        foreach (ResourceKind kind in guaranteedKinds)
-        {
-            bool placed = world.Veins.Any(q => q.Kind == kind && q.Guaranteed);
-            bool near = placed || world.Veins.Any(q => q.Kind == kind && Distance2(s.X, s.Y, q.X, q.Y) <= max2);
-            bool warned = world.Warnings.Any(w => w.StartsWith($"Start veins: no place for a guaranteed {WorldNames.VeinName(kind)} vein", StringComparison.Ordinal));
-            Assert.True(near || warned, $"No {kind} near the start {s} and no warning.");
-            Assert.False(placed && warned, $"A {kind} vein was placed and warned about.");
-        }
-    }
-
-    // Tiles of the vein kind within the radius of a guaranteed vein.
-    private static HashSet<int> GuaranteedVeinTiles(WorldMap world)
-    {
-        HashSet<int> tiles = [];
-        foreach (Vein vein in world.Veins.Where(q => q.Guaranteed))
-        {
-            CountInDisc(world, vein.X, vein.Y, vein.Radius, i => world.ResourceKinds[i] == vein.Kind && tiles.Add(i));
-        }
-
-        return tiles;
     }
 
     public static void PointsOfInterestAreValid(WorldMap world, PoiParams p)

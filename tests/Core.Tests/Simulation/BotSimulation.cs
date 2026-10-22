@@ -104,18 +104,18 @@ internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int Order
     IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents);
 
 /// <summary>
-/// The six chains variant of the scenario (section <c>chains</c>, M3b): on the map of <paramref name="Seed"/> (an ore and a
-/// coal vein near the start, as on every map since the guarantee of generator v4) the bot, after the usual setup, is
-/// given <paramref name="Give"/>, builds <paramref name="Farms"/>, one <paramref name="Mine"/> on the vein of each kind
-/// nearest to the center, one of each of <paramref name="Workshops"/> and one storage per category of
-/// <paramref name="Storages"/> (taking only that category) away from the center, hands <paramref name="Stock"/> (if any)
-/// in at the first of those storages (what the map lacks), gives
+/// The six chains variant of the scenario (section <c>chains</c>, M3b): on the map of <paramref name="Seed"/> (an ore vein
+/// next to the start; no coal vein near it, since generator v5 guarantees none) the bot, after the usual setup, is given
+/// <paramref name="Give"/>, builds <paramref name="Farms"/>, one <paramref name="Mine"/> on the vein nearest to the
+/// center, one of each of <paramref name="Workshops"/> and one storage per category of <paramref name="Storages"/>
+/// (taking only that category) away from the center, hands <paramref name="Stock"/> (if any) in at the first of those
+/// storages (what the map lacks near the start, e.g. coal), gives
 /// the residents the <paramref name="Roles"/> in order (profession, and priority 0 for every job type not listed), and
 /// orders each workshop to make <paramref name="Order"/> items, again whenever an order is done.
 /// </summary>
 /// <param name="Seed">World seed of this variant.</param>
 /// <param name="Farms">Farm buildings (wheat field, pasture).</param>
-/// <param name="Mine">The mine building, placed on the ore vein and on the coal vein nearest to the center.</param>
+/// <param name="Mine">The mine building, placed on the vein nearest to the center.</param>
 /// <param name="Workshops">Workshop building ids.</param>
 /// <param name="Order">Cycles per order.</param>
 /// <param name="Storages">One storage per item category, taking only it.</param>
@@ -605,7 +605,7 @@ internal static class BotSimulation
         return workshops;
     }
 
-    // The chains variant's start (see BotChainsDemand): materials, farms, a mine on the nearest vein of each kind,
+    // The chains variant's start (see BotChainsDemand): materials, farms, the mine on the vein nearest to the center,
     // workshops and the chain storages at least WorkshopDistance tiles from the center, all finished before the first
     // order; the storages get their filters, the stock goes into the first of them, the residents their roles.
     private static List<EntityId> SetupChains(Simulation sim, BotChainsDemand chains)
@@ -618,13 +618,9 @@ internal static class BotSimulation
 
         sim.Step();
         Building center = world.Buildings.Get(Construction.FindCenter(sim));
-        foreach (Core.WorldGen.ResourceKind kind in Core.WorldGen.WorldNames.VeinKinds)
-        {
-            // Every map has both near the start (generator v4).
-            Core.WorldGen.Vein vein = world.Map.Veins.Where(v => v.Kind == kind)
-                .MinBy(v => Math.Max(Math.Abs(v.X - center.X), Math.Abs(v.Y - center.Y)));
-            Place(sim, chains.Mine, (vein.X, vein.Y), minDistance: 0);
-        }
+        Assert.NotEmpty(world.Map.Veins); // the variant's seed is chosen for its vein
+        Core.WorldGen.Vein vein = world.Map.Veins.MinBy(v => Math.Max(Math.Abs(v.X - center.X), Math.Abs(v.Y - center.Y)));
+        Place(sim, chains.Mine, (vein.X, vein.Y), minDistance: 0);
 
         foreach (string id in chains.Farms)
         {
