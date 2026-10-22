@@ -11,6 +11,8 @@
     { "item": "berries", "count": 120 }
   ],
   "residents": [ 5, 12, 40 ],
+  "centerDescription": "Eras (23.10.2026, FR-TECH-03: population + key building): after the residents are spawned the bot replaces the campfire with 'center' a few tiles away and upgrades it while the population allows the next level (4+: town hall I, village; 16+: II, town; 40+: III, fortress), each level's cost given just before, so every run starts in its population's era (as before the gate) and the chains run reaches at least the village; the era is not a CSV column, the tests check it.",
+  "center": "town_hall",
   "build": {
     "description": "Building demand variant (golden bot_build_<residents>.csv): every everyTicks ticks the bot upgrades its finished buildings up to upgradeTo, places one new near the center while fewer than keep would stand, and demolishes those at upgradeTo; a demolition refunds only part of the cost, so wood and stone keep being spent.",
     "building": "house",

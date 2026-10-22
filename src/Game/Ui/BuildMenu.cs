@@ -273,7 +273,8 @@ public partial class BuildMenu : PanelContainer
         bool hasCenter = Construction.FindCenter(sim) != EntityId.None;
         if (Construction.IsCenter(def))
         {
-            if (hasCenter)
+            // A center that replaces the finished one (the town hall the campfire) stays available.
+            if (hasCenter && Construction.ReplacedCenter(sim, def) == EntityId.None)
             {
                 return Tr("ui.build.reason.center_exists");
             }
@@ -284,9 +285,9 @@ public partial class BuildMenu : PanelContainer
         }
 
         BuildingLevelDef first = def.Levels[0];
-        if (!Construction.MeetsRequirements(sim, first))
+        if (Construction.FirstUnmetRequirement(sim, first) is { } requirement)
         {
-            return Tr("ui.build.reason.requirement");
+            return BuildingText.RequirementText(this, sim, requirement);
         }
 
         if (Construction.CanPay(sim, first.Cost))

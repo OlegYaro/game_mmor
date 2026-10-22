@@ -144,6 +144,13 @@ ui.build.hint.vein,Ставится на жилу руды или угля,Stand
 ui.build.reason.center_exists,Центр поселения уже есть,The settlement already has a center
 ui.build.reason.no_center,Сначала постройте центр (костёр),Build the center (campfire) first
 ui.build.reason.requirement,Не выполнено требование уровня,A requirement is not met
+ui.build.reason.need_era,Нужна эпоха «{0}» (сейчас «{1}»),Needs the {0} era (now {1})
+ui.build.reason.need_population,Нужно жителей: {0} (сейчас {1}),Needs {0} residents (now {1})
+ui.build.reason.need_specialist,Нужен специалист: {0},Needs a specialist: {0}
+era.camp.name,Лагерь,Camp
+era.village.name,Деревня,Village
+era.town.name,Город,Town
+era.fortress.name,Крепость,Fortress
 ui.build.reason.materials,Не хватает: {0},Missing: {0}
 ui.build.tooltip,"{0}
 Стоимость: {1}

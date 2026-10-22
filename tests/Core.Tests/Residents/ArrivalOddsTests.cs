@@ -138,6 +138,10 @@ public sealed class ArrivalOddsTests
             Spawn(sim);
         }
 
+        // A campfire caps the era at the camp (no era points); the village needs the town hall (FR-TECH-03).
+        Assert.Equal(("camp", 0), (Core.Buildings.Construction.CurrentEra(sim).Id, Arrivals.ComputeOdds(sim).EraPoints));
+        Assert.True(sim.Content.TryGetId("village", out DefId village));
+        sim.World!.ReachedEra = village;
         ArrivalOdds odds = Arrivals.ComputeOdds(sim);
 
         Assert.Equal("village", Core.Buildings.Construction.CurrentEra(sim).Id);

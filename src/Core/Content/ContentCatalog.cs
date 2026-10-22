@@ -594,6 +594,7 @@ public sealed class ContentCatalog
                 $"Building '{building.Id}' has craft work, so exactly one recipe must name it; {recipes} do."));
         }
 
+        CheckCenter(file, index, building, byId, errors);
         for (int level = 0; level < building.Levels.Count; level++)
         {
             BuildingLevelDef levelDef = building.Levels[level];
@@ -634,7 +635,7 @@ public sealed class ContentCatalog
             {
                 RequirementDef requirement = levelDef.Requirements[i];
                 string path = $"$.items[{index}].levels[{level}].requirements[{i}].value";
-                if (requirement.Kind == "era")
+                if (requirement.Kind is "era" or "population")
                 {
                     CheckTarget<EraDef>(file, path, building.Id, requirement.Value, "era", byId, errors);
                 }
@@ -646,6 +647,64 @@ public sealed class ContentCatalog
                 {
                     CheckTarget<ProfessionDef>(file, path, building.Id, requirement.Value, "profession", byId, errors);
                 }
+            }
+        }
+    }
+
+    // Settlement centers (FR-TECH-03): every level names the era it opens, the eras never fall over the levels, and a
+    // center that replaces another names a different center type. Other buildings name neither.
+    private static void CheckCenter(string file, int index, BuildingDef building, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        bool center = string.Equals(building.Category, "settlement_center", StringComparison.Ordinal);
+        if (building.Replaces is { } replaced)
+        {
+            string path = $"$.items[{index}].replaces";
+            if (!center)
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"Building '{building.Id}' is not a settlement center, so it replaces nothing."));
+            }
+            else if (string.Equals(replaced, building.Id, StringComparison.Ordinal)
+                || (byId.TryGetValue(replaced, out IContentDef? found) && found is BuildingDef { Category: not "settlement_center" }))
+            {
+                errors.Add(new ContentError(ContentErrorKind.Reference, file, path, $"Center '{building.Id}' must replace another settlement center, not '{replaced}'."));
+            }
+            else
+            {
+                CheckTarget<BuildingDef>(file, path, building.Id, replaced, "building", byId, errors);
+            }
+        }
+
+        int previous = 0;
+        for (int level = 0; level < building.Levels.Count; level++)
+        {
+            string path = $"$.items[{index}].levels[{level}].era";
+            string? era = building.Levels[level].Era;
+            if (!center)
+            {
+                if (era is not null)
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"Building '{building.Id}' is not a settlement center, so its levels open no era."));
+                }
+
+                continue;
+            }
+
+            if (era is null)
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"Center '{building.Id}' level {level + 1} needs the era it opens."));
+            }
+            else if (byId.TryGetValue(era, out IContentDef? found) && found is EraDef def)
+            {
+                if (def.Order < previous)
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"Center '{building.Id}' level {level + 1} opens an earlier era than level {level}."));
+                }
+
+                previous = Math.Max(previous, def.Order);
+            }
+            else
+            {
+                CheckTarget<EraDef>(file, path, building.Id, era, "era", byId, errors);
             }
         }
     }

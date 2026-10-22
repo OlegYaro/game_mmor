@@ -109,7 +109,7 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "pattern": "^(era|specialist)$"
+                        "pattern": "^(era|population|specialist)$"
                       },
                       "value": {
                         "type": "string",
@@ -186,6 +186,15 @@
                   ],
                   "additionalProperties": false,
                   "default": null
+                },
+                "era": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null,
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                  "description": "Settlement centers only (required there): the highest era this finished level lets the settlement reach (the population's era is capped by it)."
                 }
               },
               "required": [
@@ -196,6 +205,15 @@
               ],
               "additionalProperties": false
             }
+          },
+          "replaces": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Settlement centers only: id of the center type this one replaces (placed while that center stands finished; the old one is taken down with the demolition refund)."
           }
         },
         "required": [

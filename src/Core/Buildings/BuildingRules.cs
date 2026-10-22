@@ -31,7 +31,11 @@ internal static class BuildingRules
     /// <summary>Log category of building events.</summary>
     public const string LogCategory = "build";
 
-    /// <summary>Executes <see cref="PlaceBuildingCommand"/>.</summary>
+    /// <summary>
+    /// Executes <see cref="PlaceBuildingCommand"/>. A center that replaces the finished one (<see cref="BuildingDef.Replaces"/>,
+    /// the town hall the campfire) takes the old one down in the same order: its demolition refund goes to the storages,
+    /// what does not fit is lost and listed in the place event (one event per order).
+    /// </summary>
     public static void OrderPlace(Simulation sim, string buildingId, int x, int y, int rotation)
     {
         if (!TryGetWorld(sim, PlaceBuildingCommand.KindName, out GameWorld? world))
@@ -49,13 +53,28 @@ internal static class BuildingRules
         sim.Content.TryGetId(buildingId, out DefId defId);
         BuildingDef def = sim.Content.Get<BuildingDef>(defId);
         BuildingLevelDef first = def.Levels[0];
+        EntityId replaced = Construction.ReplacedCenter(sim, def);
         Spend(sim, first.Cost);
+        IReadOnlyList<ItemAmountDef> lost = [];
+        if (replaced != EntityId.None)
+        {
+            // The new center takes the old one's place as the settlement center (FR-TECH-03): the old one is taken down at
+            // once with the demolition refund, so its tiles are free for the new footprint.
+            Building old = world.Buildings.Get(replaced);
+            BuildingDef oldDef = Construction.DefOf(sim.Content, old);
+            IReadOnlyList<ItemAmountDef> refund = Refund(sim, Construction.Refund(oldDef, 1, old.Level, sim.Content.Construction.DemolishRefundPermille));
+            Remove(sim, world, replaced, old, oldDef);
+            lost = Deliver(sim, refund);
+            sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{building} {id} replaced by {new}",
+                LogField.Of("building", replaced.ToString()), LogField.Of("id", oldDef.Id), LogField.Of("new", buildingId));
+        }
+
         EntityId entity = sim.Entities.Create();
         (int width, int height) = Construction.FootprintOf(def, rotation);
         Occupy(world, entity, x, y, width, height);
         world.Buildings.Add(entity, new Building(defId, 1, BuildingState.Constructing, first.BuildTicks, x, y, rotation,
             Building.NoTarget, Building.NoTarget, Building.NoTarget, Building.PlayerSettlement));
-        Report(sim, PlaceBuildingCommand.KindName, BuildResult.Ok, entity, buildingId, x, y);
+        Report(sim, PlaceBuildingCommand.KindName, BuildResult.Ok, entity, buildingId, x, y, lost);
     }
 
     /// <summary>Executes <see cref="UpgradeBuildingCommand"/>.</summary>
@@ -353,6 +372,14 @@ internal static class BuildingRules
 
         WorkshopRules.OnCompleted(sim, world, entity, def);
         building = building with { State = BuildingState.Active, TicksLeft = 0 };
+        if (Construction.IsCenter(def))
+        {
+            // A finished center level may open the next era (FR-TECH-03); the reached era keeps it when residents leave.
+            if (sim.Content.TryGetId(Construction.CurrentEra(sim).Id, out DefId era))
+            {
+                world.ReachedEra = era;
+            }
+        }
         sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{building} {id} level {level}: {state} done",
             LogField.Of("building", entity.ToString()), LogField.Of("id", def.Id), LogField.Of("level", building.Level),
             LogField.Of("state", Construction.NameOf(was)));

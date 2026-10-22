@@ -469,7 +469,7 @@ internal static partial class BuiltInCommands
         List<string> lines =
         [
             Construction.GetTerritory(sim) is { } territory
-                ? string.Create(inv, $"territory: center {territory.CenterX},{territory.CenterY} radius {territory.Radius} | era {era.Id} | population {Construction.SettlementPopulation(sim)}")
+                ? string.Create(inv, $"territory: center {territory.CenterX},{territory.CenterY} radius {territory.Radius} | era {era.Id} (center allows {Construction.CenterEra(sim).Id}) | population {Construction.SettlementPopulation(sim)}")
                 : string.Create(inv, $"territory: none (place a center) | era {era.Id} | population {Construction.SettlementPopulation(sim)}"),
         ];
 

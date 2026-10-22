@@ -38,10 +38,10 @@ public static partial class BuildingArt
     [
         new("campfire", 1, 1, 1, 14),
         new("house", 2, 2, 3, 32),
-        new("storage", 3, 2, 2, 26),
+        new("storage", 3, 2, 3, 26),
         new("field", 3, 3, 1, 8),
         new("sawmill", 3, 2, 1, 22),
-        new("stonecutter", 2, 2, 1, 22),
+        new("stonecutter", 2, 2, 2, 22),
         new("town_hall", 3, 3, 3, 56),
         new("mine", 2, 2, 1, 30),
         new("smelter", 2, 2, 1, 36),
@@ -228,7 +228,7 @@ public static partial class BuildingArt
             case "house": House(s, g, level); break;
             case "storage": Storage(s, g, level); break;
             case "sawmill": Sawmill(s, g); break;
-            case "stonecutter": Stonecutter(s, g); break;
+            case "stonecutter": Stonecutter(s, g, level); break;
             case "town_hall": TownHall(s, g, level); break;
             case "mine": Mine(s, g); break;
             case "smelter": Smelter(s, g); break;
@@ -873,14 +873,14 @@ public static partial class BuildingArt
     // hayloft with a hoist beam (level II); barrels and crates in the yard.
     private static void Storage(Sketch s, Geo g, int level)
     {
-        (int a, int b, int h, int footing, int roofH) = level == 1 ? (22, 34, 12, 2, 13) : (24, 38, 16, 3, 15);
+        (int a, int b, int h, int footing, int roofH) = level switch { 1 => (22, 34, 12, 2, 13), 2 => (24, 38, 16, 3, 15), _ => (24, 38, 16, 5, 15) };
         Box box = Box.Centred(g.Cx + 2, g.Cy - 1, a, b);
         Roof roof = Roof.Of(box, h, roofH);
         s.Body = box;
         s.WallH = h;
 
         // Back yard first: a crate stack behind the right end.
-        if (s.Mode == Build.Done && level == 2)
+        if (s.Mode == Build.Done && level >= 2)
         {
             Crate(s.C, box.Right.X + 1, box.Right.Y + 2, 7);
         }
@@ -901,7 +901,7 @@ public static partial class BuildingArt
         // Yard: barrels by the gable end, crates in front.
         Barrel(s.C, box.Left.X + 2, box.Left.Y + 8);
         Barrel(s.C, box.Left.X + 8, box.Left.Y + 11);
-        if (level == 2)
+        if (level >= 2)
         {
             Barrel(s.C, box.Left.X - 3, box.Left.Y + 4);
             Crate(s.C, box.Front.X - 9, box.Front.Y + 4, 6);
@@ -999,7 +999,7 @@ public static partial class BuildingArt
 
     // A stone yard: a lean-to (a half-timbered back wall with a mono-pitch tiled roof on posts) over a workbench with a
     // half-cut block; cut blocks stacked in a pyramid on the left, rough stones on the right.
-    private static void Stonecutter(Sketch s, Geo g)
+    private static void Stonecutter(Sketch s, Geo g, int level)
     {
         const int a = 12;
         const int b = 30;
@@ -1041,6 +1041,12 @@ public static partial class BuildingArt
             Cube(s.C, box.Front.X + 9, box.Front.Y - 9, 6, CutStone, 62);
             s.C.Line(box.Front.X + 13, box.Front.Y - 12, box.Front.X + 16, box.Front.Y - 15, Steel.Scale(70));
             s.C.Set(box.Front.X + 16, box.Front.Y - 15, Wood);
+            if (level >= 2)
+            {
+                // Level 2 (village era): a second bench for the third worker, with a squared block on it.
+                Cube(s.C, box.Front.X + 2, box.Front.Y + 3, 8, Stone, 50);
+                Cube(s.C, box.Front.X + 2, box.Front.Y - 3, 5, CutStone, 62);
+            }
         }
 
         foreach (Pt foot in new[] { box.Front, box.Right, box.RightWall.At(b / 2, 0) })

@@ -53,6 +53,28 @@ public static class BuildingText
         return text.ToString();
     }
 
+    /// <summary>Key of the name of an era, <c>era.{id}.name</c>.</summary>
+    public static string EraKey(string eraId) => "era." + eraId + ".name";
+
+    /// <summary>
+    /// Why <paramref name="requirement"/> holds the building back (MVP i4: unavailable buildings show their reason): the
+    /// era needed and the current one, the residents needed and the current number, or the specialist needed.
+    /// </summary>
+    public static string RequirementText(Node owner, Core.Sim.Simulation sim, RequirementDef requirement)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(requirement);
+        return requirement.Kind switch
+        {
+            Construction.EraRequirement => Format(owner, "ui.build.reason.need_era", owner.Tr(EraKey(requirement.Value)), owner.Tr(EraKey(Construction.CurrentEra(sim).Id))),
+            Construction.PopulationRequirement when sim.Content.TryGet(requirement.Value, out EraDef era) =>
+                Format(owner, "ui.build.reason.need_population", era.MinPopulation, Construction.SettlementPopulation(sim)),
+            Construction.SpecialistRequirement => Format(owner, "ui.build.reason.need_specialist", owner.Tr("profession." + requirement.Value + ".name")),
+            _ => owner.Tr("ui.build.reason.requirement"),
+        };
+    }
+
     /// <summary>Seconds a number of ticks takes at the content's tick rate, rounded up.</summary>
     public static int Seconds(ContentCatalog content, int ticks) => (ticks + content.Time.TicksPerSecond - 1) / content.Time.TicksPerSecond;
 

@@ -132,4 +132,27 @@ public sealed class LocalizationTests
         Assert.Contains("building.sawmill.name", rows.Keys);
         Assert.Contains("building.stonecutter.name", rows.Keys);
     }
+
+    /// <summary>
+    /// A grey building names the requirement it misses (MVP i4, src/Game/Ui/BuildingText.RequirementText): the era by its
+    /// name, the residents needed, or the specialist; keys of every era and requirement kind exist.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-UI-09")]
+    [Trait("Req", "FR-BUILD-01")]
+    [Trait("Req", "FR-TECH-03")]
+    public void EveryEraAndRequirementReasonHasAKey()
+    {
+        Dictionary<string, string[]> rows = ReadCsv(out _);
+        ContentCatalog catalog = ContentCatalog.Load(TestPaths.LoadDataSource()).Catalog!;
+
+        Assert.All(catalog.Eras, era => Assert.Contains("era." + era.Id + ".name", rows.Keys));
+        foreach (string kind in new[] { "era", "population", "specialist" })
+        {
+            Assert.Contains("ui.build.reason.need_" + kind, rows.Keys);
+        }
+
+        Assert.All(catalog.Buildings.SelectMany(b => b.Levels).SelectMany(l => l.Requirements).Where(r => r.Kind == "specialist"),
+            r => Assert.Contains("profession." + r.Value + ".name", rows.Keys));
+    }
 }
