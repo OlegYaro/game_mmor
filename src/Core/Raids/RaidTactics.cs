@@ -87,7 +87,7 @@ public static class RaidTactics
 
     /// <summary>
     /// True when the player has a defender on the map: a fighter of the player's faction that can fight (alive, not down,
-    /// not in a shelter) and whose unit does not flee (a soldier or the hero).
+    /// not in a shelter) and whose unit does not flee (a soldier or the hero; a villager only while it defends, called to arms).
     /// </summary>
     public static bool HasDefenders(Simulation sim, GameWorld world)
     {
@@ -99,8 +99,10 @@ public static class RaidTactics
         {
             Combatant c = values[i];
             if (c.Faction == FactionIds.Player && c.Hp > 0 && (c.Flags & (CombatantConditions.Downed | CombatantConditions.Sheltered)) == 0
-                && sim.Positions.Has(owners[i]) && !sim.Content.Get<UnitDef>(c.Unit).Flees)
+                && sim.Positions.Has(owners[i]) && !sim.Content.Get<UnitDef>(c.Unit).Flees
+                && (!Combatants.IsVillager(sim, owners[i]) || world.Residents.Get(owners[i]).State == Residents.ResidentState.Defending))
             {
+                // A villager defends only when called to arms (24.10.2026); its club alone does not hold a raid.
                 return true;
             }
         }

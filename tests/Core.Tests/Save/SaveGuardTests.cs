@@ -49,6 +49,8 @@ public sealed class SaveGuardTests
         ["Resident.State"] = ["ResidentEntryDto.state"],
         ["Resident.Priorities"] = ["ResidentEntryDto.priorities"],
         ["WorkPriorities.Bits"] = ["ResidentEntryDto.priorities", "WorkPriorityDto.job", "WorkPriorityDto.priority"],
+        ["Resident.FormerProfession"] = ["ResidentEntryDto.formerProfession"],
+        ["Resident.TrainCycles"] = ["ResidentEntryDto.trainCycles"],
         ["WorldState.Jobs"] = ["ComponentsDto.job"],
         ["ComponentEntry<ResidentJob>.Entity"] = ["JobEntryDto"],
         ["ComponentEntry<ResidentJob>.Value"] = ["JobEntryDto"],
@@ -117,6 +119,11 @@ public sealed class SaveGuardTests
         ["Ladder.Party"] = ["LadderEntryDto.party"],
         ["Ladder.State"] = ["LadderEntryDto.state"],
         ["Ladder.StateTicks"] = ["LadderEntryDto.stateTicks"],
+        ["WorldState.GarrisonOrders"] = ["ComponentsDto.garrisonOrder"],
+        ["ComponentEntry<GarrisonOrder>.Entity"] = ["GarrisonOrderEntryDto"],
+        ["ComponentEntry<GarrisonOrder>.Value"] = ["GarrisonOrderEntryDto"],
+        ["GarrisonOrder.Target"] = ["GarrisonOrderEntryDto.target"],
+        ["GarrisonOrder.AutoRecruit"] = ["GarrisonOrderEntryDto.autoRecruit"],
         ["WorldState.Factions"] = ["SaveBodyDto.factions"],
         ["FactionTableState.GraceUntilTick"] = ["FactionsDto.graceUntilTick"],
         ["FactionTableState.States"] = ["FactionsDto.states"],
@@ -172,6 +179,7 @@ public sealed class SaveGuardTests
         ["AlarmState.Reason"] = ["AlarmDto.reason"],
         ["AlarmState.SinceTick"] = ["AlarmDto.sinceTick"],
         ["AlarmState.QuietSinceTick"] = ["AlarmDto.quietSinceTick"],
+        ["AlarmState.CallToArms"] = ["AlarmDto.callToArms"],
         ["Projectile.Id"] = ["ProjectileDto.id"],
         ["Projectile.Shooter"] = ["ProjectileDto.shooterIndex", "ProjectileDto.shooterGeneration"],
         ["Projectile.Target"] = ["ProjectileDto.targetIndex", "ProjectileDto.targetGeneration"],
@@ -286,6 +294,7 @@ public sealed class SaveGuardTests
             "CombatOrderEntryDto.index", "CombatOrderEntryDto.targetIndex", "PartyMemberEntryDto.index", "DurabilityEntryDto.index", "LadderEntryDto.index",
             "ProjectileDto.shooterIndex", "ProjectileDto.targetIndex", "CommandAttackCommandDto.targetIndex", "CommandMoveCommandDto.unitIndices",
             "CommandAttackCommandDto.unitIndices", "CommandHoldCommandDto.unitIndices", "CommandReleaseCommandDto.unitIndices", "CommandFollowCommandDto.unitIndices",
+            "GarrisonOrderEntryDto.index", "SetGarrisonCommandDto.index",
         ],
         ["EntityId.Generation"] =
         [
@@ -302,6 +311,7 @@ public sealed class SaveGuardTests
             "DurabilityEntryDto.generation", "LadderEntryDto.generation", "ProjectileDto.shooterGeneration", "ProjectileDto.targetGeneration",
             "CommandAttackCommandDto.targetGeneration", "CommandMoveCommandDto.unitGenerations", "CommandAttackCommandDto.unitGenerations",
             "CommandHoldCommandDto.unitGenerations", "CommandReleaseCommandDto.unitGenerations", "CommandFollowCommandDto.unitGenerations",
+            "GarrisonOrderEntryDto.generation", "SetGarrisonCommandDto.generation",
         ],
         ["Position.X"] = ["PositionEntryDto.x", "SpawnMarkerCommandDto.x"],
         ["Position.Y"] = ["PositionEntryDto.y", "SpawnMarkerCommandDto.y"],
@@ -403,6 +413,12 @@ public sealed class SaveGuardTests
         ["DevForceRaidCommand.Points"] = ["DevForceRaidCommandDto.points"],
         ["DevKillCommand.Kind"] = ["CommandDto.kind"],
         ["DevKillCommand.Entity"] = ["DevKillCommandDto"],
+        ["SetGarrisonCommand.Kind"] = ["CommandDto.kind"],
+        ["SetGarrisonCommand.Building"] = ["SetGarrisonCommandDto.index", "SetGarrisonCommandDto.generation"],
+        ["SetGarrisonCommand.Target"] = ["SetGarrisonCommandDto.target"],
+        ["SetGarrisonCommand.AutoRecruit"] = ["SetGarrisonCommandDto.autoRecruit"],
+        ["CallToArmsCommand.Kind"] = ["CommandDto.kind"],
+        ["CallToArmsCommand.On"] = ["CallToArmsCommandDto.on"],
     };
 
     // State members deliberately not saved.
@@ -541,6 +557,10 @@ public sealed class SaveGuardTests
             new DevRelationCommand("orc", -20),
             new DevForceRaidCommand("orc", 0),
             new DevKillCommand(new Core.Entities.EntityId(8, 2)),
+            new SetGarrisonCommand(new Core.Entities.EntityId(15, 2), 4, true),
+            new SetGarrisonCommand(new Core.Entities.EntityId(15, 2), 0, false),
+            new CallToArmsCommand(true),
+            new CallToArmsCommand(false),
         ];
 
         foreach (ISimCommand command in commands)

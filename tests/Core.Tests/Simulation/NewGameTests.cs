@@ -105,6 +105,7 @@ public sealed class NewGameTests
                 Simulation.BuildingStoreName, Simulation.ResidentStoreName, Simulation.JobStoreName,
                 Simulation.StorageFilterStoreName, Simulation.WorkshopStoreName, Simulation.WorkCrewStoreName, Simulation.CombatantStoreName,
                 Simulation.CombatOrderStoreName, Simulation.PartyMemberStoreName, Simulation.DurabilityStoreName, Simulation.LadderStoreName,
+                Simulation.GarrisonOrderStoreName,
             ],
             sim.Entities.Stores.Select(s => s.Name));
         Assert.Equal(marker, world.HeroEntity);

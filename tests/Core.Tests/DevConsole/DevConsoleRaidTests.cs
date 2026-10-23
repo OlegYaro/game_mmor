@@ -73,6 +73,59 @@ public sealed class DevConsoleRaidTests
 
     [Fact]
     [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-NPC-10")]
+    public void AlarmArmsCallsEveryoneToTheDefenceAndResidentsShowHealthAndFightingSkills()
+    {
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 1);
+        ConsoleType console = Console(sim);
+
+        ConsoleResult arms = console.Execute("alarm arms");
+        Assert.True(arms.Success, arms.Text);
+        Assert.Equal($"everyone to the defence on queued for tick {sim.Tick + 1}", arms.Text);
+        Assert.Equal(new CallToArmsCommand(true), Assert.Single(sim.PendingCommands).Command);
+        sim.Step();
+        Assert.True(AlarmRules.IsOn(sim) && AlarmRules.IsCallToArms(sim));
+        Assert.EndsWith("everyone to the defence", console.Execute("raids").Lines[0], StringComparison.Ordinal);
+        Assert.True(console.Execute("alarm arms off").Success);
+        sim.Step();
+        Assert.False(AlarmRules.IsCallToArms(sim));
+        Assert.False(console.Execute("alarm arms maybe").Success);
+        Assert.False(console.Execute("alarm arms on now").Success);
+
+        string line = console.Execute("residents").Lines[2];
+        Assert.Contains(" | hp 40/40", line, StringComparison.Ordinal);
+        Assert.Contains(" | melee ", line, StringComparison.Ordinal);
+        Assert.Contains(" shooting ", line, StringComparison.Ordinal);
+        Assert.Contains(" trained 0 | skills ", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-NPC-09")]
+    public void GarrisonSetsTheTargetAndTheRecruiting()
+    {
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 1);
+        ConsoleType console = Console(sim);
+        EntityIdText(sim, out string storage);
+
+        ConsoleResult set = console.Execute($"garrison {storage} 3 auto");
+        Assert.True(set.Success, set.Text);
+        Assert.StartsWith("garrison 3 auto at ", set.Text, StringComparison.Ordinal);
+        Assert.IsType<SetGarrisonCommand>(Assert.Single(sim.PendingCommands).Command);
+        Assert.True(((SetGarrisonCommand)sim.PendingCommands[0].Command).AutoRecruit);
+        sim.Step();
+        Assert.True(console.Execute($"garrison {storage} 0").Success);
+        Assert.False(((SetGarrisonCommand)sim.PendingCommands[0].Command).AutoRecruit);
+        Assert.False(console.Execute($"garrison {storage}").Success);
+        Assert.False(console.Execute($"garrison {storage} -1").Success);
+        Assert.False(console.Execute($"garrison {storage} 2 sometimes").Success);
+    }
+
+    // The first building's id as the console writes it.
+    private static void EntityIdText(Simulation sim, out string id) => id = sim.World!.Buildings.Entities[0].Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
     public void TheRaidCommandsNeedAWorld()
     {
         var sim = new Simulation(3, Tests.Sim.SimTestData.Real);

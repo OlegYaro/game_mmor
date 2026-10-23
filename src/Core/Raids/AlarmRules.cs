@@ -22,7 +22,9 @@ namespace Core.Raids;
 /// <see cref="HeroActivity.Sheltered"/>); it takes no order but <see cref="HeroShelterCommand"/> while it does, and one
 /// that leaves the shelter is not sent back for this alarm.</para>
 /// <para><b>While on</b> (every tick of the <c>raid</c> system, residents in entity order; newcomers and leavers are left
-/// alone): a resident whose unit flees (a villager) leaves its job and walks to its home or the center, whichever is
+/// alone): a villager (<see cref="Combatants.IsVillager"/>; since 24.10.2026 villagers fight with a club, but the alarm
+/// still hides them unless everyone is called to arms, <see cref="CallToArmsCommand"/>, which makes them defenders like the
+/// soldiers) leaves its job and walks to its home or the center, whichever is
 /// nearer, and takes shelter there (<see cref="ResidentState.Sheltering"/>, then <see cref="ResidentState.Sheltered"/>
 /// with <see cref="CombatantConditions.Sheltered"/>: off the map for the fight; without a way there it shelters where it
 /// stands). A soldier leaves its job (<see cref="ResidentState.Defending"/>) and, while it has no order, gets a
@@ -37,7 +39,7 @@ namespace Core.Raids;
 /// defenders become idle, every fighter of the player loses its order (command-mode.md: an order lasts until it is
 /// released or the alarm ends) and the hero leaves the shelter.</para>
 /// </remarks>
-public static class AlarmRules
+public static partial class AlarmRules
 {
     /// <summary><see cref="CombatEvent.Reason"/> of a rejected alarm or shelter command.</summary>
     public const string RefusedReason = "refused";
@@ -76,7 +78,13 @@ public static class AlarmRules
             return false;
         }
 
+        bool armed = world.Combat.Alarm.CallToArms;
         world.Combat.Alarm = AlarmState.Off;
+        if (armed)
+        {
+            ReportArms(sim, world, "off", "alarm_off");
+        }
+
         foreach (EntityId entity in world.Residents.Entities.ToArray())
         {
             ref Resident resident = ref world.Residents.Get(entity);
@@ -209,7 +217,8 @@ public static class AlarmRules
                 continue;
             }
 
-            if (content.Get<UnitDef>(c.Unit).Flees)
+            // Villagers take shelter unless everyone is called to arms (24.10.2026); a unit that never fights always does.
+            if (content.Get<UnitDef>(c.Unit).Flees || (!world.Combat.Alarm.CallToArms && Combatants.IsVillager(sim, entity)))
             {
                 ShelterResident(sim, world, entity, resident);
                 continue;

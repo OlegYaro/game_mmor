@@ -103,10 +103,14 @@ public sealed class EconomyContentTests
         Assert.Equal(["quarry"], JobsOf("stonemason"));
         Assert.Equal(["farm", "forage"], JobsOf("farmer"));
         Assert.Equal(["mine"], JobsOf("miner"));
-        foreach (string id in new[] { "builder", "hunter", "guard", "blacksmith", "healer", "armorer" })
+        foreach (string id in new[] { "builder", "hunter", "blacksmith", "healer", "armorer" })
         {
             Assert.Empty(JobsOf(id));
         }
+
+        // Soldiers train and do nothing else (24.10.2026).
+        Assert.Equal(["train"], JobsOf("guard"));
+        Assert.Equal(["train"], JobsOf("archer"));
 
         // One skill "mining" for lumberjack, stonemason and miner (F4).
         Assert.Equal("mining", professions.Single(p => p.Id == "lumberjack").Skill);
@@ -132,8 +136,13 @@ public sealed class EconomyContentTests
         }
 
         ContentLoadResult all = LoadWith("professions/professions.json", items =>
-            Item(items, "guard")["jobTypes"] = new JsonArray("chop", "plant", "quarry", "forage", "farm"));
-        Assert.Equal(5, all.Catalog!.Professions.Single(p => p.Id == "guard").JobTypes.Count);
+            Item(items, "hunter")["jobTypes"] = new JsonArray("chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train"));
+        Assert.Equal(8, all.Catalog!.Professions.Single(p => p.Id == "hunter").JobTypes.Count);
+
+        // A unit's profession is a soldier's: it trains (24.10.2026).
+        AssertSingleError(
+            LoadWith("professions/professions.json", items => Item(items, "guard")["jobTypes"] = new JsonArray("chop")),
+            ContentErrorKind.Validation, "combat/units.json", "$.items[1].profession");
         Assert.True(JobTypes.IsValid("farm"));
         Assert.False(JobTypes.IsValid("farming"));
         Assert.Contains(

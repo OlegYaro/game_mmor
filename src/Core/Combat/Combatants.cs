@@ -23,6 +23,19 @@ public static class Combatants
         return IdOf(content, unit.Id);
     }
 
+    /// <summary>
+    /// True for a villager (24.10.2026): a resident that fights as <see cref="CombatBalanceDef.VillagerUnit"/> (its
+    /// profession has no unit of its own; the combat system gives a resident its profession's unit every tick) with a club.
+    /// Villagers fight what comes within reach and do not chase; the alarm shelters them unless everyone is called to arms;
+    /// nobody orders them about but then. No allocation.
+    /// </summary>
+    public static bool IsVillager(Simulation sim, EntityId entity)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && world.Residents.Has(entity) && world.Combatants.TryGet(entity, out Combatant combatant)
+            && sim.Content.TryGetId(sim.Content.Combat.VillagerUnit, out DefId villager) && combatant.Unit == villager;
+    }
+
     /// <summary>The highest health of <paramref name="entity"/>: its unit's, for the hero <see cref="Hero.Health"/>; 0 without a combatant.</summary>
     public static int MaxHp(Simulation sim, EntityId entity)
     {

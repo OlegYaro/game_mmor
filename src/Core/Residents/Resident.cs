@@ -81,6 +81,18 @@ public readonly record struct SkillSet(ulong Bits) : IStateHashable
         return (int)((Bits >> (skill * BitsPerSkill)) & SkillMask);
     }
 
+    /// <summary>The same set with skill <paramref name="skill"/> at <paramref name="level"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The skill index or the level is out of range.</exception>
+    public SkillSet With(int skill, int level)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(skill);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(skill, Count);
+        ArgumentOutOfRangeException.ThrowIfNegative(level);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(level, MaxLevel);
+        int shift = skill * BitsPerSkill;
+        return new SkillSet((Bits & ~(SkillMask << shift)) | ((ulong)level << shift));
+    }
+
     /// <summary>All levels in <see cref="SkillNames.All"/> order.</summary>
     public int[] ToArray()
     {
@@ -133,7 +145,23 @@ public readonly record struct SkillSet(ulong Bits) : IStateHashable
 /// <param name="Priorities">Its priority 0–4 for every job type (FR-NPC-06); the profession's types start at 1.</param>
 public readonly record struct Resident(int Name, DefId Profession, SkillSet Skills, EntityId Home, ResidentState State, WorkPriorities Priorities) : IComponent
 {
-    /// <summary>Writes the name index, profession, skills, home, state (one byte) and priorities.</summary>
+    /// <summary>Most <see cref="TrainCycles"/> a saved resident may hold (above any <c>cyclesPerLevel</c> the data allows).</summary>
+    public const int MaxTrainCycles = 1000;
+
+    /// <summary>
+    /// The profession it had before a garrison made it a soldier (24.10.2026, format v11): taking it off the garrison
+    /// (<see cref="Sim.AssignWorkerCommand"/> −1, a lower <see cref="Sim.SetGarrisonCommand"/> target) gives it back. Default
+    /// (none) while it is no soldier, or a soldier that never had another profession (spawned as one, or from a v10 save).
+    /// </summary>
+    public DefId FormerProfession { get; init; }
+
+    /// <summary>
+    /// Training cycles done since its skill last grew (job <see cref="JobKind.Train"/>, format v11); 0 for anybody who
+    /// does not train. It stays when the soldier stops training, so an interrupted drill is not lost.
+    /// </summary>
+    public int TrainCycles { get; init; }
+
+    /// <summary>Writes the name index, profession, skills, home, state (one byte), priorities, former profession and training cycles.</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -143,5 +171,7 @@ public readonly record struct Resident(int Name, DefId Profession, SkillSet Skil
         Home.WriteState(writer);
         writer.WriteByte((byte)State);
         Priorities.WriteState(writer);
+        writer.WriteInt32(FormerProfession.Value);
+        writer.WriteInt32(TrainCycles);
     }
 }

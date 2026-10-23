@@ -48,6 +48,8 @@ namespace Core.Save;
 [JsonDerivedType(typeof(DevRelationCommandDto), DevRelationCommand.KindName)]
 [JsonDerivedType(typeof(DevForceRaidCommandDto), DevForceRaidCommand.KindName)]
 [JsonDerivedType(typeof(DevKillCommandDto), DevKillCommand.KindName)]
+[JsonDerivedType(typeof(SetGarrisonCommandDto), SetGarrisonCommand.KindName)]
+[JsonDerivedType(typeof(CallToArmsCommandDto), CallToArmsCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -96,6 +98,8 @@ public abstract record CommandDto
             DevRelationCommand c => new DevRelationCommandDto(c.Faction, c.Delta),
             DevForceRaidCommand c => new DevForceRaidCommandDto(c.Faction, c.Points),
             DevKillCommand c => new DevKillCommandDto(c.Entity.Index, c.Entity.Generation),
+            SetGarrisonCommand c => new SetGarrisonCommandDto(c.Building.Index, c.Building.Generation, c.Target, c.AutoRecruit),
+            CallToArmsCommand c => new CallToArmsCommandDto(c.On),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -418,4 +422,23 @@ public sealed record DevKillCommandDto(int Index, int Generation) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new DevKillCommand(new EntityId(Index, Generation));
+}
+
+/// <summary>DTO of <see cref="SetGarrisonCommand"/> (since format v11).</summary>
+/// <param name="Index">Building slot index.</param>
+/// <param name="Generation">Building generation.</param>
+/// <param name="Target">How many soldiers it should hold.</param>
+/// <param name="AutoRecruit">True to recruit free residents by themselves.</param>
+public sealed record SetGarrisonCommandDto(int Index, int Generation, int Target, bool AutoRecruit) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new SetGarrisonCommand(new EntityId(Index, Generation), Target, AutoRecruit);
+}
+
+/// <summary>DTO of <see cref="CallToArmsCommand"/> (since format v11).</summary>
+/// <param name="On">True to call everyone to arms.</param>
+public sealed record CallToArmsCommandDto(bool On) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CallToArmsCommand(On);
 }

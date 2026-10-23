@@ -47,6 +47,16 @@ public enum JobKind : byte
     /// under the mine is empty.
     /// </summary>
     Mine = 8,
+
+    /// <summary>
+    /// A soldier's job (24.10.2026, save format v11): a resident of a soldier's profession (one that lists <c>train</c>,
+    /// <see cref="Content.JobTypes.Train"/>) assigned to a garrison building walks to its drill tile next to the building
+    /// and trains cycle after cycle (<see cref="Content.CombatBalanceDef.TrainCycleTicks"/>); a shooter at a tower only
+    /// stands at its post. Every few cycles its profession's skill grows by one, up to
+    /// <see cref="Content.CombatBalanceDef.TrainSkillCap"/> (<see cref="Residents.Resident.TrainCycles"/>). No reservation,
+    /// no load.
+    /// </summary>
+    Train = 9,
 }
 
 /// <summary>Where a resident is in its job (ADR 0009: the linear job body). Values are hashed; save names are <see cref="JobKinds.PhaseNames"/>. Append only.</summary>
@@ -72,13 +82,13 @@ public enum JobPhase : byte
 public static class JobKinds
 {
     /// <summary>Number of job kinds (every <see cref="JobKind"/> but <see cref="JobKind.None"/>, <see cref="JobKind.Deliver"/> included).</summary>
-    public const int Count = 8;
+    public const int Count = 9;
 
     /// <summary>
     /// Stable names indexed by <see cref="JobKind"/> value (index 0 is <see cref="JobKind.None"/>); the job type names of
     /// the data and the saves. Append only; index 1 was <c>haul</c> up to save format v4.
     /// </summary>
-    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
+    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train"];
 
     /// <summary>Stable save names of <see cref="JobPhase"/>, indexed by value. Append only.</summary>
     public static IReadOnlyList<string> PhaseNames { get; } = ["none", "to_target", "working", "to_storage", "to_source"];
@@ -86,14 +96,16 @@ public static class JobKinds
     /// <summary>
     /// The job types of the job board, the ones with a work priority (<see cref="WorkPriorities"/>), professions'
     /// <see cref="ProfessionDef.JobTypes"/> and building work: every kind but <see cref="JobKind.None"/> and
-    /// <see cref="JobKind.Deliver"/>. Listed in <see cref="TierOrder"/>.
+    /// <see cref="JobKind.Deliver"/>. Listed in <see cref="TierOrder"/>. No building work is <see cref="JobKind.Train"/>
+    /// (soldiers train at a garrison).
     /// </summary>
-    public static IReadOnlyList<JobKind> WorkTypes { get; } = [JobKind.Farm, JobKind.Craft, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Mine, JobKind.Plant];
+    public static IReadOnlyList<JobKind> WorkTypes { get; } =
+        [JobKind.Farm, JobKind.Craft, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Mine, JobKind.Plant, JobKind.Train];
 
     /// <summary>
     /// Order of the job types inside one priority tier (ADR 0009: the type order comes right after the tier): food first
     /// (field, then berries), then the workshops (an order of the player waits), then the raw materials (the mine after
-    /// the nodes), planting last.
+    /// the nodes), planting, then training (only soldiers have it, and they have nothing else).
     /// The same list as <see cref="WorkTypes"/>.
     /// </summary>
     public static IReadOnlyList<JobKind> TierOrder => WorkTypes;
@@ -103,7 +115,7 @@ public static class JobKinds
         (int)kind < Names.Count ? Names[(int)kind] : throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown job kind.");
 
     /// <summary>True for a job type of the board (<see cref="WorkTypes"/>): not <see cref="JobKind.None"/> or <see cref="JobKind.Deliver"/>.</summary>
-    public static bool IsWorkType(JobKind kind) => kind is >= JobKind.Chop and <= JobKind.Mine;
+    public static bool IsWorkType(JobKind kind) => kind is >= JobKind.Chop and <= JobKind.Train;
 
     /// <summary>The board job type (<see cref="WorkTypes"/>) named <paramref name="name"/>; false for anything else, <c>deliver</c> included.</summary>
     public static bool TryParseWorkType(string? name, out JobKind kind)

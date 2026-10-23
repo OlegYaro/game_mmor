@@ -33,8 +33,9 @@ internal readonly record struct Conduct(bool Engages, int AnchorTile, int Radius
 /// back to it.</item>
 /// <item>Aggressive (soldiers and raiders by default): chases the nearest enemy within its sight.</item>
 /// </list>
-/// Villagers (a unit that <see cref="UnitDef.Flees"/>) never pick a fight; a ram (<see cref="UnitDef.StructuresOnly"/>) only
-/// breaks structures (slice C4). Residents arriving or leaving do not fight. The alarm posts and the shelters are slice C3.
+/// Villagers (<see cref="Combatants.IsVillager"/>, 24.10.2026) fight with a club what comes within reach and never chase; a
+/// unit that <see cref="UnitDef.Flees"/> never fights; a ram (<see cref="UnitDef.StructuresOnly"/>) only breaks structures
+/// (slice C4). Residents arriving or leaving do not fight. The alarm posts and the shelters are slice C3.
 /// </summary>
 internal static class Stances
 {
@@ -66,6 +67,13 @@ internal static class Stances
             if (unit.Flees || resident.State is ResidentState.Arriving or ResidentState.Leaving)
             {
                 return Conduct.Passive;
+            }
+
+            if (string.Equals(unit.Id, balance.VillagerUnit, StringComparison.Ordinal))
+            {
+                // 24.10.2026: a villager fights with its club only what comes within reach where it stands (at its work,
+                // its home), and never chases.
+                return new Conduct(true, -1, reach, false, -1);
             }
 
             // A soldier of a garrison also watches its barracks: enemies within sight and leash of it (FR-NPC-09).

@@ -122,13 +122,15 @@ internal static class SaveMapper
         LadderEntryDto[] ladders = world is null ? [] : world.Ladders
             .Select(e => new LadderEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.WallTile, e.Value.FootTile, e.Value.Hp, e.Value.Party,
                 NameOf(CombatNames.LadderStates, (int)e.Value.State, "ladder state"), e.Value.StateTicks)).ToArray();
+        GarrisonOrderEntryDto[] garrisons = world is null ? [] : world.GarrisonOrders
+            .Select(e => new GarrisonOrderEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.Target, e.Value.AutoRecruit)).ToArray();
 
         return new SaveBodyDto(
             state.Tick,
             rng,
             new EntitiesDto(state.Entities.Generations.ToArray(), state.Entities.Alive.ToArray()),
             new ComponentsDto(positions, revealers, heroes, inventories, movers, buildings, residents, jobs, filters, workshops, crews, combatants, orders,
-                members, durabilities, ladders),
+                members, durabilities, ladders, garrisons),
             new CommandQueueDto(state.NextCommandSequence, pending),
             new GameDto(DifficultyNames.ToName(state.Difficulty), world?.MapSize ?? 0, world?.MapHash ?? 0),
             new FogDto(exploredRuns),
@@ -170,7 +172,8 @@ internal static class SaveMapper
         table.NextPartyId);
 
     private static CombatDto ToDto(CombatSnapshot combat) => new(
-        new AlarmDto(combat.Alarm.On, NameOf(CombatNames.AlarmReasons, (int)combat.Alarm.Reason, "alarm reason"), combat.Alarm.SinceTick, combat.Alarm.QuietSinceTick),
+        new AlarmDto(combat.Alarm.On, NameOf(CombatNames.AlarmReasons, (int)combat.Alarm.Reason, "alarm reason"), combat.Alarm.SinceTick, combat.Alarm.QuietSinceTick,
+            combat.Alarm.CallToArms),
         combat.Projectiles.Select(p => new ProjectileDto(p.Id, p.Shooter.Index, p.Shooter.Generation, p.Target.Index, p.Target.Generation, p.FromTile,
             p.ImpactTick, p.Attack, p.DamageMin, p.DamageMax)).ToArray(),
         combat.NextProjectileId);
@@ -190,7 +193,8 @@ internal static class SaveMapper
         }
 
         return new ResidentEntryDto(entry.Entity.Index, entry.Entity.Generation, ResidentRules.NameOf(content, r), content.Get(r.Profession).Id,
-            r.Skills.ToArray(), r.Home.Index, r.Home.Generation, NameOf(ResidentStateNames, (int)r.State, "resident state"), priorities);
+            r.Skills.ToArray(), r.Home.Index, r.Home.Generation, NameOf(ResidentStateNames, (int)r.State, "resident state"), priorities,
+            r.FormerProfession == default ? string.Empty : content.Get(r.FormerProfession).Id, r.TrainCycles);
     }
 
     private static JobEntryDto ToDto(ComponentEntry<ResidentJob> entry, ContentCatalog content)
@@ -327,7 +331,8 @@ internal static class SaveMapper
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
                 || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Pois.Opened.Count != 0
                 || components.Combatant.Count != 0 || components.CombatOrder.Count != 0 || components.PartyMember.Count != 0
-                || components.Durability.Count != 0 || components.Ladder.Count != 0 || !IsEmpty(body.Factions) || !IsEmpty(body.Combat))
+                || components.Durability.Count != 0 || components.Ladder.Count != 0 || components.GarrisonOrder.Count != 0 || !IsEmpty(body.Factions)
+                || !IsEmpty(body.Combat))
             {
                 throw new InvalidDataException(
                     "A save without a world (mapSize 0) must have mapHash 0, no fog runs, components of the world, tile changes, reached era, jobs, food state, opened points, factions or combat.");
@@ -378,7 +383,14 @@ internal static class SaveMapper
             components.Durability.Select(ToDurability).ToArray(),
             components.Ladder.Select(ToLadder).ToArray(),
             ToFactions(body.Factions, content),
-            ToCombat(body.Combat));
+            ToCombat(body.Combat),
+            components.GarrisonOrder.Select(ToGarrisonOrder).ToArray());
+    }
+
+    private static ComponentEntry<GarrisonOrder> ToGarrisonOrder(GarrisonOrderEntryDto? dto)
+    {
+        NotNull(dto, "garrison order entry");
+        return new ComponentEntry<GarrisonOrder>(new EntityId(dto.Index, dto.Generation), new GarrisonOrder(dto.Target, dto.AutoRecruit));
     }
 
     // The empty forms of a save without a world (and of a game before its table is set up).
@@ -387,7 +399,7 @@ internal static class SaveMapper
         && factions.Parties.Count == 0 && factions.NextPartyId == FactionTable.FirstPartyId;
 
     private static bool IsEmpty(CombatDto combat) =>
-        combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1 } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
+        combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1, CallToArms: false } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
         && combat.Projectiles.Count == 0 && combat.NextProjectileId == CombatState.FirstProjectileId;
 
     private static ComponentEntry<Combatant> ToCombatant(CombatantEntryDto? dto, ContentCatalog content)
@@ -510,7 +522,7 @@ internal static class SaveMapper
         }
 
         var alarm = new AlarmState(dto.Alarm.On, (AlarmReason)ValueOf(CombatNames.AlarmReasons, dto.Alarm.Reason, "alarm reason"), dto.Alarm.SinceTick,
-            dto.Alarm.QuietSinceTick);
+            dto.Alarm.QuietSinceTick, dto.Alarm.CallToArms);
         return new CombatSnapshot(alarm, projectiles, dto.NextProjectileId);
     }
 
@@ -651,8 +663,18 @@ internal static class SaveMapper
             priorities = priorities.With(kind, entry.Priority);
         }
 
+        DefId former = default;
+        if (dto.FormerProfession.Length > 0 && (!content.TryGetId(dto.FormerProfession, out former) || content.Get(former) is not ProfessionDef))
+        {
+            throw new InvalidDataException($"Unknown former profession '{dto.FormerProfession}'.");
+        }
+
         return new ComponentEntry<Resident>(new EntityId(dto.Index, dto.Generation), new Resident(name, profession, skills,
-            new EntityId(dto.HomeIndex, dto.HomeGeneration), (ResidentState)ValueOf(ResidentStateNames, dto.State, "resident state"), priorities));
+            new EntityId(dto.HomeIndex, dto.HomeGeneration), (ResidentState)ValueOf(ResidentStateNames, dto.State, "resident state"), priorities)
+        {
+            FormerProfession = former,
+            TrainCycles = dto.TrainCycles,
+        });
     }
 
     private static ComponentEntry<Building> ToBuilding(BuildingEntryDto? dto, ContentCatalog content)

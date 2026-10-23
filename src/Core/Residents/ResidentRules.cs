@@ -220,8 +220,14 @@ internal static class ResidentRules
             }
 
             bool leavingOk = r.State != ResidentState.Leaving || r.Home == EntityId.None;
+
+            // Format v11: a former profession is remembered only by a soldier, and it is no soldier's profession itself.
+            bool formerOk = r.FormerProfession == default
+                || (professionOk && WorkPriorities.IsSoldier(content.Get<ProfessionDef>(r.Profession)) && r.FormerProfession.Value >= 1
+                    && r.FormerProfession.Value <= content.Count && content.Get(r.FormerProfession) is ProfessionDef former && !WorkPriorities.IsSoldier(former));
+            bool trainOk = r.TrainCycles is >= 0 and <= Resident.MaxTrainCycles;
             if (r.Name < 0 || r.Name >= names || !professionOk || !r.Skills.IsValid() || !homeOk || !Enum.IsDefined(r.State) || !r.Priorities.IsValid()
-                || !leavingOk)
+                || !leavingOk || !formerOk || !trainOk)
             {
                 throw new ArgumentException($"Resident of {entry.Entity} is invalid: {r}.", nameof(state));
             }

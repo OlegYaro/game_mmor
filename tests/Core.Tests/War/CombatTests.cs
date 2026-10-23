@@ -351,16 +351,19 @@ public sealed class CombatTests
 
     [Fact]
     [Trait("Req", "FR-WAR-01")]
-    public void AFighterHealsFiftyThousandthsAnHourAfterAnHourWithoutDamage()
+    public void AFighterHealsAShareAnHourOnceTheHealDelayIsOver()
     {
+        // A fighter of the player that is no resident (it never rests at a home or a barracks), hurt shortly before an hour.
         Simulation sim = NewSettlement();
-        EntityId guard = Soldier(sim, "guard", 1, 1);
+        EntityId guard = Spawn(sim, "unit_guard", Core.Factions.FactionIds.Player, 1, 1);
         int hour = sim.Calendar.TicksPerDay / Calendar.HoursPerDay;
-        Core.Tests.Residents.ResidentTestWorld.StepTo(sim, (((sim.Tick / hour) + 1) * hour) + 10);
+        Assert.True(Balance.HealDelayTicks > 10 && Balance.HealDelayTicks < hour);
+        Core.Tests.Residents.ResidentTestWorld.StepTo(sim, (((sim.Tick / hour) + 2) * hour) - 10);
         Assert.Equal(20, CombatRules.Damage(sim, guard, 20, EntityId.None));
         long hurt = sim.Tick;
         int max = UnitHp(sim, "unit_guard");
         int perHour = max * Balance.HealPermillePerHour / 1000;
+        Assert.False(CombatRules.IsResting(sim, guard, CombatantOf(sim, guard)));
 
         // The next hour comes before the heal delay is over: no healing yet.
         Core.Tests.Residents.ResidentTestWorld.StepTo(sim, ((hurt / hour) + 1) * hour);
@@ -408,12 +411,14 @@ public sealed class CombatTests
         int share = (UnitHp(sim, "unit_villager") - 20) * UnitHp(sim, "unit_guard") / UnitHp(sim, "unit_villager");
         Assert.Equal((Id(sim, "unit_guard"), share), (CombatantOf(sim, hurt).Unit, CombatantOf(sim, hurt).Hp));
 
-        // -1 takes the last one off; it stays a guard. The crew survives a save.
+        // Each remembers that it was a farmer (24.10.2026). -1 takes the last one off: a farmer again, no former profession.
+        // The crew survives a save.
+        Assert.All(crew, s => Assert.Equal(Id(sim, "farmer"), world.Residents.Get(s).FormerProfession));
         EntityId last = crew[^1];
         Assert.Equal(BuildResult.Ok, Core.Tests.Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
         Assert.Equal(slots - 1, WorkCrews.Of(world, barracks).Count);
         Assert.DoesNotContain(last, WorkCrews.Of(world, barracks));
-        Assert.Equal(guard, world.Residents.Get(last).Profession);
+        Assert.Equal((Id(sim, "farmer"), default(DefId)), (world.Residents.Get(last).Profession, world.Residents.Get(last).FormerProfession));
         byte[] bytes = SaveGame.ToBytes(sim);
         SaveLoadResult loaded = SaveGame.Read(bytes, sim.Content);
         Assert.True(loaded.Succeeded, loaded.Error?.ToString());
@@ -425,7 +430,7 @@ public sealed class CombatTests
     [Fact]
     [Trait("Req", "FR-WAR-01")]
     [Trait("Req", "FR-NPC-09")]
-    public void GuardsOfTheBarracksKillAnOrcAndVillagersStayOutOfTheFight()
+    public void GuardsOfTheBarracksKillAnOrcAndVillagersFightOnlyWithinReach()
     {
         Simulation sim = NewSettlement();
         GameWorld world = sim.World!;
@@ -445,9 +450,12 @@ public sealed class CombatTests
         IReadOnlyList<EntityId> garrison = WorkCrews.Of(world, barracks);
         StepUntil(sim, () =>
         {
-            foreach (EntityId v in villagers.Where(v => world.Combatants.Has(v)))
+            // 24.10.2026: a villager strikes with its club what stands next to it, it never goes after an enemy.
+            foreach (EntityId v in villagers.Where(v => world.Combatants.Has(v) && CombatantOf(sim, v).Target != EntityId.None))
             {
-                Assert.Equal(EntityId.None, CombatantOf(sim, v).Target);
+                (int vx, int vy) = TileOf(sim, v);
+                (int tx, int ty) = TileOf(sim, CombatantOf(sim, v).Target);
+                Assert.True(Math.Max(Math.Abs(vx - tx), Math.Abs(vy - ty)) <= 1);
             }
 
             return !CombatRules.IsAlive(sim, orc);
@@ -455,7 +463,7 @@ public sealed class CombatTests
 
         CombatEvent killed = world.CombatEvents.Single(e => e.Kind == CombatEventKind.EnemyKilled);
         Assert.Equal(orc, killed.Subject);
-        Assert.Contains(killed.Other, garrison);
+        Assert.Contains(killed.Other, garrison.Concat(villagers));
         Assert.Equal("orc_warrior", killed.Name);
         sim.Step();
         Assert.False(sim.Entities.IsAlive(orc));

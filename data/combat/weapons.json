@@ -24,6 +24,18 @@
         { "damageMin": 4, "damageMax": 7, "attackBonus": 0 },
         { "damageMin": 5, "damageMax": 8, "attackBonus": 1 }
       ]
+    },
+    {
+      "id": "weapon_club",
+      "provisional": true,
+      "ranged": false,
+      "projectileTicksPerTile": 0,
+      "tiers": [
+        { "damageMin": 2, "damageMax": 3, "attackBonus": 0 },
+        { "damageMin": 2, "damageMax": 3, "attackBonus": 0 },
+        { "damageMin": 2, "damageMax": 3, "attackBonus": 0 },
+        { "damageMin": 2, "damageMax": 3, "attackBonus": 0 }
+      ]
     }
   ]
 }

@@ -15,7 +15,9 @@ internal static partial class BuiltInCommands
         console.Register("raid", "raid [faction] [points]",
             "A faction (default: the first that raids, the orcs) decides a raid at once, past the grace period and its anger; points 0 or none: the formula's. It gathers, marches and warns like any raid (runs next tick, recorded in replays; see 'raids').",
             ForceRaid);
-        console.Register("alarm", "alarm [on|off]", "Ring the bell or call the alarm off (no argument: switch it; runs next tick, recorded in replays).", Alarm);
+        console.Register("alarm", "alarm [on|off|arms [on|off]]",
+            "Ring the bell or call the alarm off (no argument: switch it); 'arms': everyone to the defence, the villagers fight instead of hiding (raises the alarm; 'arms off': back to the shelters). Runs next tick, recorded in replays.",
+            Alarm);
         console.Register("raids", "raids", "List the raid state: alarm, anger and threshold per faction, wealth, parties with their state, strength and timeline.", RaidList);
     }
 
@@ -51,14 +53,23 @@ internal static partial class BuiltInCommands
 
     private static ConsoleResult Alarm(DevConsoleContext context, IReadOnlyList<string> args)
     {
-        if (args.Count > 1 || (args.Count == 1 && args[0] is not ("on" or "off")))
+        const string UsageText = "Usage: alarm [on|off|arms [on|off]]";
+        bool arms = args.Count > 0 && args[0] == "arms";
+        if (arms ? args.Count > 2 || (args.Count == 2 && args[1] is not ("on" or "off")) : args.Count > 1 || (args.Count == 1 && args[0] is not ("on" or "off")))
         {
-            return ConsoleResult.Fail("Usage: alarm [on|off]");
+            return ConsoleResult.Fail(UsageText);
         }
 
         if (!TryGetWorld(context, out GameWorld? world))
         {
             return NoWorld();
+        }
+
+        if (arms)
+        {
+            bool call = args.Count == 1 || args[1] == "on";
+            PendingCommand queued = context.Simulation.Current.Enqueue(new CallToArmsCommand(call));
+            return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture, $"everyone to the defence {(call ? "on" : "off")} queued for tick {queued.ExecuteTick}"));
         }
 
         bool on = args.Count == 0 ? !world.Combat.Alarm.On : args[0] == "on";
@@ -84,7 +95,7 @@ internal static partial class BuiltInCommands
         AlarmState alarm = world.Combat.Alarm;
         List<string> lines =
         [
-            string.Create(inv, $"alarm: {(alarm.On ? $"on ({CombatNames.AlarmReasons[(int)alarm.Reason]}) since tick {alarm.SinceTick}, quiet since {alarm.QuietSinceTick}" : "off")}"),
+            string.Create(inv, $"alarm: {(alarm.On ? $"on ({CombatNames.AlarmReasons[(int)alarm.Reason]}) since tick {alarm.SinceTick}, quiet since {alarm.QuietSinceTick}{(alarm.CallToArms ? ", everyone to the defence" : string.Empty)}" : "off")}"),
             string.Create(inv, $"wealth {RaidDecision.Wealth(sim)}, grace {(RaidDecision.IsInGrace(sim, world) ? "yes" : "no")} (until tick {world.Factions.GraceUntilTick}), difficulty {DifficultyNames.ToName(sim.Difficulty)}"),
         ];
         foreach (FactionState state in world.Factions.States)

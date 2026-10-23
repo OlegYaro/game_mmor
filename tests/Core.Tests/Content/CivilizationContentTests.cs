@@ -436,7 +436,8 @@ public sealed class CivilizationContentTests
             professions.Select(p => p.Id));
         Assert.Equal(["armorer", "blacksmith", "healer"], professions.Where(p => p.Kind == "specialist").Select(p => p.Id));
         Assert.Equal(9, professions.Count(p => p.Kind == "ordinary"));
-        Assert.Equal(("shooting", 0), (professions.Single(p => p.Id == "archer").Skill, professions.Single(p => p.Id == "archer").JobTypes.Count)); // M4
+        Assert.Equal("shooting", professions.Single(p => p.Id == "archer").Skill); // M4
+        Assert.Equal(["train"], professions.Single(p => p.Id == "archer").JobTypes); // soldiers train (24.10.2026)
         Assert.Equal("crafting", professions.Single(p => p.Id == "craftsman").Skill);
         Assert.Equal(["craft"], professions.Single(p => p.Id == "craftsman").JobTypes); // the workshops' job
         Assert.Equal("smithing", professions.Single(p => p.Id == "blacksmith").Skill);

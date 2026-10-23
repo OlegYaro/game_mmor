@@ -54,6 +54,7 @@ internal static partial class JobRules
 
         world.Reservations.Prune(sim.Tick, sim.Entities.Registry);
         PruneCrews(sim, world);
+        RecruitGarrisons(sim, world);
         int checkedTiles = 0;
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
         for (int i = 0; i < owners.Length; i++)
@@ -103,6 +104,14 @@ internal static partial class JobRules
         }
 
         ref Resident resident = ref world.Residents.Get(entity);
+        bool soldier = WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession));
+        if (priority > 0 && soldier != (kind == JobKind.Train))
+        {
+            // 24.10.2026: a soldier trains and does nothing else; nobody else trains.
+            Log(sim, LogLevel.Warning, $"{SetWorkPriorityCommand.KindName} ignored: {(soldier ? "a soldier takes no work but train" : "only soldiers train")}");
+            return;
+        }
+
         resident = resident with { Priorities = resident.Priorities.With(kind, priority) };
         ref ResidentJob job = ref world.Jobs.Get(entity);
         if (priority == 0 && job.Kind == kind)
@@ -135,12 +144,13 @@ internal static partial class JobRules
         Log(sim, LogLevel.Info, $"{entity} is now a {profession}");
     }
 
-    // A new profession: its default priorities, a running job ends (the load stays with the resident).
+    // A new profession: its default priorities, a running job ends (the load stays with the resident). The former profession
+    // and the training cycles belong to the old one (a garrison sets the former profession again after this).
     private static void ChangeProfession(Simulation sim, GameWorld world, EntityId entity, ProfessionDef def)
     {
         sim.Content.TryGetId(def.Id, out DefId id);
         ref Resident resident = ref world.Residents.Get(entity);
-        resident = resident with { Profession = id, Priorities = WorkPriorities.ForProfession(def) };
+        resident = resident with { Profession = id, Priorities = WorkPriorities.ForProfession(def), FormerProfession = default, TrainCycles = 0 };
         ref ResidentJob job = ref world.Jobs.Get(entity);
         if (job.Kind != JobKind.None)
         {
@@ -230,6 +240,7 @@ internal static partial class JobRules
 
         CheckRunningCycles(sim, world, state);
         RestoreCrews(sim, state);
+        RestoreGarrisonOrders(sim, state);
     }
 
     // A running job: target check, then the step of its phase.
@@ -238,6 +249,12 @@ internal static partial class JobRules
         if (!IsTargetValid(sim, world, job))
         {
             End(sim, world, entity, ref job, "its target is gone");
+            return;
+        }
+
+        if (job.Kind == JobKind.Train && !IsTrainingValid(sim, world, entity, job))
+        {
+            End(sim, world, entity, ref job, "it is no longer a soldier of that garrison");
             return;
         }
 
@@ -298,6 +315,9 @@ internal static partial class JobRules
             case JobKind.Plant:
                 job = job with { Phase = JobPhase.Working, WorkLeft = sim.Content.Regrowth.PlantActionTicks * JobBoard.BaseSpeedPermille };
                 return;
+            case JobKind.Train:
+                job = job with { Phase = JobPhase.Working, WorkLeft = sim.Content.Combat.TrainCycleTicks * JobBoard.BaseSpeedPermille };
+                return;
             default:
                 job = job with { Phase = JobPhase.Working, WorkLeft = GatherWorkLeft(GatherDefOf(sim, job.Kind)) };
                 return;
@@ -307,11 +327,22 @@ internal static partial class JobRules
     // One tick of work at the resident's speed; at the end of an action or cycle its yield.
     private static void Work(Simulation sim, GameWorld world, EntityId entity, Resident resident, ref ResidentJob job)
     {
-        int speed = job.Kind == JobKind.Craft ? CraftSpeedPermille(sim, world, resident, job.Building) : JobBoard.WorkSpeedPermille(sim, resident, job.Kind);
+        int speed = job.Kind switch
+        {
+            JobKind.Craft => CraftSpeedPermille(sim, world, resident, job.Building),
+            JobKind.Train => JobBoard.SkillSpeedPermille(sim, resident, -1), // a drill takes its time whatever the skill
+            _ => JobBoard.WorkSpeedPermille(sim, resident, job.Kind),
+        };
         int left = job.WorkLeft - speed;
         if (left > 0)
         {
             job = job with { WorkLeft = left };
+            return;
+        }
+
+        if (job.Kind == JobKind.Train)
+        {
+            FinishTrainCycle(sim, world, entity, ref job);
             return;
         }
 
@@ -508,6 +539,7 @@ internal static partial class JobRules
                     JobKind.Craft => TryStartCraft(sim, world, entity, resident, at, ref job),
                     JobKind.Chop or JobKind.Quarry or JobKind.Forage => TryStartGather(sim, world, entity, kind, at, ref job, ref checkedTiles),
                     JobKind.Plant => TryStartPlant(sim, world, entity, at, ref job, ref checkedTiles),
+                    JobKind.Train => TryStartTrain(sim, world, entity, at, ref job),
                     _ => false,
                 };
                 if (started)
@@ -858,6 +890,11 @@ internal static partial class JobRules
                 && Mines.VeinUnder(sim.Content, world, mine).Kind != WorldGen.ResourceKind.None;
         }
 
+        if (job.Kind == JobKind.Train)
+        {
+            return TryGetTrainingGround(sim, world, job.Building, out _);
+        }
+
         return job.Kind == JobKind.Farm && TryGetWorkplace(sim, world, job.Building, JobKind.Farm, out _, out _);
     }
 
@@ -884,7 +921,7 @@ internal static partial class JobRules
 
     private static ReservationTarget TargetOf(ResidentJob job) => job.Kind switch
     {
-        JobKind.Farm or JobKind.Craft or JobKind.Mine => ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, job.Building),
+        JobKind.Farm or JobKind.Craft or JobKind.Mine or JobKind.Train => ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, job.Building),
         _ => ReservationTarget.OfTile(job.TargetTile),
     };
 
@@ -957,6 +994,8 @@ internal static partial class JobRules
                 && TryGetWorkplace(sim, world, job.Building, JobKind.Mine, out _, out _)
                 && (job.CarryCount == 0 || Mines.IsMineItem(sim.Content, job.CarryItem)),
             JobKind.Deliver => job.Phase == JobPhase.ToStorage && job.Building == EntityId.None && job.TargetTile == -1,
+            JobKind.Train => job.Phase is JobPhase.ToTarget or JobPhase.Working && job.TargetTile == -1 && job.CarryCount == 0
+                && TryGetTrainingGround(sim, world, job.Building, out _) && WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)),
             _ => false,
         };
         bool leavingOk = resident.State != ResidentState.Leaving || (job.Kind == JobKind.None && job.CarryCount == 0);

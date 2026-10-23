@@ -197,14 +197,14 @@ public sealed record ProfessionDef(
     [property: Description("ordinary or specialist. The specialist list (blacksmith, healer, armorer) is proposal A7, not yet confirmed by the owner.")]
     string Kind,
     [property: RegularExpression(SkillNames.Pattern)] string Skill,
-    [property: Description("Job types this profession takes: chop, plant, quarry, forage, farm, craft or mine. No repeats; may be empty.")]
+    [property: Description("Job types this profession takes: chop, plant, quarry, forage, farm, craft, mine or train (a soldier's profession: no other work). No repeats; may be empty.")]
     IReadOnlyList<string> JobTypes) : IContentDef;
 
 /// <summary>Job types of the resident job board (M3a); the pattern is also emitted into the JSON schemas.</summary>
 public static class JobTypes
 {
     /// <summary>Pattern of a job type: the board's work types (<c>Jobs.JobKinds.WorkTypes</c>), never <c>deliver</c>.</summary>
-    public const string Pattern = "^(chop|plant|quarry|forage|farm|craft|mine)$";
+    public const string Pattern = "^(chop|plant|quarry|forage|farm|craft|mine|train)$";
 
     /// <summary>The workshop job (M3b): the building's recipe gives the cycle, the inputs and the output.</summary>
     public const string Craft = "craft";
@@ -214,6 +214,14 @@ public static class JobTypes
 
     /// <summary>The mine job (M3b): a cycle takes ore or coal from the vein tiles under the mine; the vein gives the item.</summary>
     public const string Mine = "mine";
+
+    /// <summary>
+    /// The soldiers' job (24.10.2026): a soldier assigned to a garrison building drills there (barracks) or stands at its
+    /// post (tower), and its profession's skill grows. A profession that lists it is a soldier's profession: it takes no
+    /// other work (its other priorities are 0). The profession a unit names (<see cref="UnitDef.Profession"/>) must list it.
+    /// No building work names it.
+    /// </summary>
+    public const string Train = "train";
 
     /// <summary>True when <paramref name="value"/> is a known job type.</summary>
     public static bool IsValid(string value) => System.Text.RegularExpressions.Regex.IsMatch(value, Pattern);

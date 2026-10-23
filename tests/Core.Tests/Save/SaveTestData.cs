@@ -9,14 +9,54 @@ namespace Core.Tests.Save;
 /// <summary>Simulations with every kind of saved state: holes in the registry, generations above 1, advanced RNG, pending commands.</summary>
 internal static class SaveTestData
 {
+    // The job types of format v10, in job kind order.
+    private static readonly string[] _v10JobTypes = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
+
     /// <summary>
-    /// Takes out of today's save body what format v10 adds (ADR 0014 е): the M4 stores, <c>factions</c>, <c>combat</c> and
-    /// the <c>raid</c> RNG stream. The combatants may only be the fresh ones of the hero and the residents (loading the
-    /// older body gives them again); everything else must be in the form the v9 -> v10 migration writes.
+    /// Takes out of today's save body what format v11 adds (24.10.2026): the empty <c>garrisonOrder</c> store, the alarm's
+    /// <c>callToArms</c> (false), the residents' <c>formerProfession</c> (empty) and <c>trainCycles</c> (0), and gives the
+    /// soldiers (guard, archer) back the priorities of v10 (every job type at 4) for their <c>train</c> 1, which the
+    /// v10 -> v11 migration turns back. Nobody may train or hold a <c>train</c> priority otherwise.
+    /// </summary>
+    public static void UndoV11(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        System.Text.Json.Nodes.JsonObject components = body["components"]!.AsObject();
+        Assert.Empty(components["garrisonOrder"]!.AsArray());
+        Assert.True(components.Remove("garrisonOrder"));
+        System.Text.Json.Nodes.JsonObject alarm = body["combat"]!["alarm"]!.AsObject();
+        Assert.False((bool)alarm["callToArms"]!);
+        alarm.Remove("callToArms");
+        Assert.DoesNotContain(components["job"]!.AsArray(), j => (string?)j!["kind"] == "train");
+        foreach (System.Text.Json.Nodes.JsonObject resident in components["resident"]!.AsArray().Select(r => r!.AsObject()))
+        {
+            Assert.Equal((string.Empty, 0), ((string)resident["formerProfession"]!, (int)resident["trainCycles"]!));
+            resident.Remove("formerProfession");
+            resident.Remove("trainCycles");
+            System.Text.Json.Nodes.JsonArray priorities = resident["priorities"]!.AsArray();
+            if ((string?)resident["profession"] is "guard" or "archer")
+            {
+                Assert.Equal("""[{"job":"train","priority":1}]""", priorities.ToJsonString());
+                resident["priorities"] = new System.Text.Json.Nodes.JsonArray(_v10JobTypes
+                    .Select(job => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject { ["job"] = job, ["priority"] = 4 }).ToArray());
+            }
+            else
+            {
+                Assert.DoesNotContain(priorities, p => (string?)p!["job"] == "train");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Takes out of today's save body what format v10 adds (ADR 0014 е), after <see cref="UndoV11"/>: the M4 stores,
+    /// <c>factions</c>, <c>combat</c> and the <c>raid</c> RNG stream. The combatants may only be the fresh ones of the hero
+    /// and the residents (loading the older body gives them again); everything else must be in the form the v9 -> v10
+    /// migration writes.
     /// </summary>
     public static void UndoV10(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV11(body);
         System.Text.Json.Nodes.JsonObject components = body["components"]!.AsObject();
         Assert.All(components["combatant"]!.AsArray(), c => Assert.Equal((-1L, 0), ((long)c!["lastDamageTick"]!, c["flags"]!.AsArray().Count)));
         foreach (string store in new[] { "combatOrder", "partyMember", "durability", "ladder" })
@@ -367,6 +407,54 @@ internal static class SaveTestData
             j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
         sim.Enqueue(new AssignWorkerCommand(field, 1));
         return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV11Sample"/>; part of the frozen save_v11.sav expectations.</summary>
+    public const ulong V11SampleSeed = 0x5A5E_000B;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v11.sav</c> (soldiers train, 24.10.2026): a normal 64² game; wood and stone given in tick 1;
+    /// a campfire, four farmers, a town hall (village) and a barracks near the hero; the barracks wants 2 soldiers and
+    /// recruits by itself, so two farmers become guards that remember being farmers; the save is taken while they train,
+    /// the first one cycle past its first training cycle, with three commands pending: everyone to the defence, a lower
+    /// target by hand and one more soldier by hand.
+    /// </summary>
+    public static Simulation BuildV11Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V11SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 120));
+        sim.Enqueue(new GiveItemCommand("stone", 40));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        foreach (string profession in new[] { "farmer", "farmer", "farmer", "farmer" })
+        {
+            sim.Enqueue(new SpawnResidentCommand(profession));
+        }
+
+        sim.Step();
+        PlaceAndBuild(sim, "town_hall", 4);
+        EntityId barracks = PlaceAndBuild(sim, "barracks", 2);
+        sim.Enqueue(new SetGarrisonCommand(barracks, 2, true));
+        GameWorld world = sim.World!;
+        Heroes.HeroTestWorld.StepUntil(sim, () => Core.Jobs.WorkCrews.Of(world, barracks).Count == 2);
+        EntityId first = Core.Jobs.WorkCrews.Of(world, barracks)[0];
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Residents.Get(first).TrainCycles == 1, 3000);
+        sim.Step(100);
+        sim.Enqueue(new CallToArmsCommand(true));
+        sim.Enqueue(new SetGarrisonCommand(barracks, 1, false));
+        sim.Enqueue(new AssignWorkerCommand(barracks, 1));
+        return sim;
+    }
+
+    // Places a building near the hero (its cost must be in the backpack) and runs until it is built.
+    private static EntityId PlaceAndBuild(Simulation sim, string id, int minDistance)
+    {
+        (int x, int y) = Buildings.BuildingTestWorld.FindSpot(sim, id, minDistance: minDistance);
+        sim.Enqueue(new PlaceBuildingCommand(id, x, y));
+        sim.Step();
+        EntityId placed = sim.World!.BuildingEvents[^1].Building;
+        Heroes.HeroTestWorld.StepUntil(sim, () => sim.World.Buildings.Get(placed).State == Core.Buildings.BuildingState.Active);
+        return placed;
     }
 
     /// <summary>Seed of <see cref="BuildV10Sample"/>; part of the frozen save_v10.sav expectations.</summary>

@@ -63,8 +63,8 @@ public readonly record struct SquadMember(
 /// outdated selection (e.g. while the game is paused) never fails as a whole.</para>
 /// <para>The player commands its fighters: the hero (unless it is down or sheltered) and every combatant of the player's
 /// faction whose unit fights (a resident guard or archer, a garrison soldier, a fighter spawned for the player), whether
-/// it works or stands at its post. Villagers (a unit that <see cref="UnitDef.Flees"/>) and residents arriving or leaving
-/// cannot be ordered.</para>
+/// it works or stands at its post. Villagers (<see cref="Combatants.IsVillager"/>) only while everyone is called to arms
+/// (<see cref="Sim.CallToArmsCommand"/>), and residents arriving or leaving never, cannot be ordered.</para>
 /// <para>A move gives every fighter its own cell: the free passable tiles around the goal that it can reach, nearest first
 /// (<see cref="FormationOffsets"/>), in the order of the selection; a tile another fighter of the player holds or walks to
 /// under an order is not free. The orders go through <see cref="CombatRules.SetOrder"/> and
@@ -402,8 +402,10 @@ public static class CommandOrders
             return Sheltered;
         }
 
-        if (sim.Content.Get(c.Unit) is not UnitDef { Flees: false, StructuresOnly: false } || !sim.Positions.Has(entity) || !world.Movers.Has(entity))
+        if (sim.Content.Get(c.Unit) is not UnitDef { Flees: false, StructuresOnly: false } || !sim.Positions.Has(entity) || !world.Movers.Has(entity)
+            || (!world.Combat.Alarm.CallToArms && Combatants.IsVillager(sim, entity)))
         {
+            // Villagers fight with a club since 24.10.2026, but the player orders them only while everyone is called to arms.
             return NotAFighter;
         }
 

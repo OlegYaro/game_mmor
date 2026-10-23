@@ -26,7 +26,7 @@ namespace Core.Content;
 /// <param name="PlacesLadders">True when it carries and sets up assault ladders.</param>
 /// <param name="StructureDamagePermille">Damage against gates and other structures, in thousandths of its normal damage.</param>
 /// <param name="StructuresOnly">True when it attacks only structures (a ram).</param>
-/// <param name="Flees">True when it runs from enemies instead of fighting (a villager without a weapon).</param>
+/// <param name="Flees">True when it never fights, not even back (no unit of today's data; villagers fight with a club since 24.10.2026).</param>
 /// <param name="Profession">Resident profession whose residents fight as this unit; null for the others.</param>
 /// <param name="Weapon">Weapon (<see cref="WeaponDef"/>) the unit fights with; null to fight with the unit's own damage.</param>
 /// <param name="WeaponTier">Fixed weapon tier 0..3 (the hero's sword); null when the tier follows the best forge of the settlement.</param>
@@ -146,6 +146,11 @@ public sealed record WeaponTierDef(
 /// <param name="MaxProjectiles">Most projectiles in flight at once; a shooter waits while the limit is reached.</param>
 /// <param name="HealDelayTicks">Ticks without damage before a fighter starts to heal.</param>
 /// <param name="HealPermillePerHour">Health regained per game hour, in thousandths of the maximum.</param>
+/// <param name="RestHealPermille">
+/// Healing of a resting fighter, in thousandths of <paramref name="HealPermillePerHour"/> (24.10.2026): one in a shelter,
+/// or a resident within <paramref name="RestRadiusTiles"/> of its home or of the garrison building it is assigned to.
+/// </param>
+/// <param name="RestRadiusTiles">How near (Chebyshev, to the footprint) to its home or garrison building a resident rests.</param>
 /// <param name="HeroDownedTicks">Ticks the hero lies downed before it rises at the settlement center (FR-HERO-09).</param>
 /// <param name="HeroLossPermille">Share of the backpack stacks the downed hero loses, in thousandths.</param>
 /// <param name="SkillDivisor">A resident's fighting skill (melee or shooting) divided by this is added to its Attack.</param>
@@ -155,6 +160,10 @@ public sealed record WeaponTierDef(
 /// <param name="ApproachRepathTicks">A melee fighter re-plans its way to a moving target at most once in this many ticks.</param>
 /// <param name="AlarmQuietTicks">The alarm ends after this many ticks without a living enemy in the settlement.</param>
 /// <param name="MaxCommandUnits">Most fighters one order may name (command mode).</param>
+/// <param name="TrainCycleTicks">Ticks of one training cycle of a soldier at its garrison building (job <c>train</c>, 24.10.2026).</param>
+/// <param name="TrainCyclesPerLevel">Training cycles of a melee soldier (barracks) for one level of its profession's skill.</param>
+/// <param name="PostCyclesPerLevel">Cycles a shooter stands at its post (tower) for one level of its profession's skill (slower than drill).</param>
+/// <param name="TrainSkillCap">Training raises the skill up to this level, no higher.</param>
 /// <param name="HeroUnit">Unit the hero fights as.</param>
 /// <param name="VillagerUnit">Unit of residents whose profession has no unit of its own.</param>
 /// <param name="ForgeBuilding">
@@ -172,6 +181,10 @@ public sealed record CombatBalanceDef(
     [property: Range(1, 4096)] int MaxProjectiles,
     [property: Range(1, 1000000)] int HealDelayTicks,
     [property: Range(0, 1000)] int HealPermillePerHour,
+    [property: Range(1000, 10000)]
+    [property: Description("Healing of a resting fighter (in a shelter, or a resident near its home or garrison building), in thousandths of healPermillePerHour.")]
+    int RestHealPermille,
+    [property: Range(0, 16)] int RestRadiusTiles,
     [property: Range(1, 1000000)] int HeroDownedTicks,
     [property: Range(0, 1000)] int HeroLossPermille,
     [property: Range(1, 100)] int SkillDivisor,
@@ -181,6 +194,10 @@ public sealed record CombatBalanceDef(
     [property: Range(1, 1000)] int ApproachRepathTicks,
     [property: Range(1, 1000000)] int AlarmQuietTicks,
     [property: Range(1, 1024)] int MaxCommandUnits,
+    [property: Range(1, 100000)] [property: Description("Ticks of one training cycle of a soldier at its garrison building (job train).")] int TrainCycleTicks,
+    [property: Range(1, 1000)] [property: Description("Training cycles of a melee soldier for one level of its skill.")] int TrainCyclesPerLevel,
+    [property: Range(1, 1000)] [property: Description("Cycles a shooter stands at its post for one level of its skill.")] int PostCyclesPerLevel,
+    [property: Range(0, 20)] [property: Description("Training raises the skill up to this level, no higher.")] int TrainSkillCap,
     [property: RegularExpression(ContentId.Pattern)] string HeroUnit,
     [property: RegularExpression(ContentId.Pattern)] string VillagerUnit,
     [property: RegularExpression(ContentId.Pattern)]

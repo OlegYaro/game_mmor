@@ -172,7 +172,7 @@ internal static partial class BuiltInCommands
         {
             Combatant c = values[i];
             UnitDef unit = sim.Content.Get<UnitDef>(c.Unit);
-            bool villager = world.Residents.Has(owners[i]) && unit.Flees;
+            bool villager = Combatants.IsVillager(sim, owners[i]) || (world.Residents.Has(owners[i]) && unit.Flees);
             if (villager || !sim.Positions.TryGet(owners[i], out Position p))
             {
                 continue; // villagers are in 'residents'

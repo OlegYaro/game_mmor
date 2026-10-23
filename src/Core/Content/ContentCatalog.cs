@@ -683,6 +683,13 @@ public sealed class ContentCatalog
         if (unit.Profession is { } profession)
         {
             CheckTarget<ProfessionDef>(file, $"$.items[{index}].profession", unit.Id, profession, "profession", byId, errors);
+            if (byId.TryGetValue(profession, out IContentDef? named) && named is ProfessionDef soldier
+                && !soldier.JobTypes.Contains(JobTypes.Train, StringComparer.Ordinal))
+            {
+                // 24.10.2026: residents who fight as a unit are soldiers: they train and do no other work.
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].profession",
+                    $"Unit '{unit.Id}' names profession '{profession}', which does not list the soldiers' job 'train'."));
+            }
             if (byId.Values.OfType<UnitDef>().Any(u => string.CompareOrdinal(u.Id, unit.Id) < 0 && string.Equals(u.Profession, profession, StringComparison.Ordinal)))
             {
                 errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].profession",
@@ -889,6 +896,12 @@ public sealed class ContentCatalog
     {
         string path = $"$.items[{index}].levels[{level}].work";
         AddConsistency(file, index, work.CheckConsistency().Select(p => ($"levels[{level}].work.{p.Path}", p.Message)), errors);
+        if (string.Equals(work.Job, JobTypes.Train, StringComparison.Ordinal))
+        {
+            // 24.10.2026: soldiers train at the garrison of a building (its garrison section), never as its work.
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{path}.job", $"Building '{building}': no building work is 'train'; soldiers train at a garrison."));
+        }
+
         if (work.Item is { } item)
         {
             CheckTarget<ItemDef>(file, $"{path}.item", building, item, "item", byId, errors);

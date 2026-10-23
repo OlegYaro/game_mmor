@@ -25,7 +25,8 @@ public static class SaveMigrations
 {
     /// <summary>All shipped migrations, one per format step (order does not matter; the chain is resolved by version).</summary>
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
-        new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10()];
+        new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10(),
+        new SaveMigrationV10ToV11()];
 }
 
 /// <summary>
@@ -736,6 +737,54 @@ internal sealed class SaveMigrationV9ToV10 : ISaveMigration
         z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
         z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
         return z ^ (z >> 31);
+    }
+}
+
+/// <summary>
+/// v10 → v11 (soldiers, villagers fight, healing; 24.10.2026, ADR 0014 «Стражники, бой жителей, лечение»): adds an empty
+/// <c>components.garrisonOrder</c> store (every garrison wants as many soldiers as places and recruits nobody by itself, as in
+/// v10), <c>formerProfession = ""</c> and <c>trainCycles = 0</c> to every resident (nobody trained, and v10 did not remember
+/// the profession a garrison took), and <c>callToArms = false</c> to the alarm. The soldiers of the v10 data (professions
+/// <c>guard</c> and <c>archer</c>, written out here like the carrier of v5) take no other work in v11: their priorities
+/// become <c>train</c> 1 alone. Their jobs are left: a running job ends by the job board's own rules (a soldier with
+/// priority 0 for it no longer takes it; the job in hand finishes). The header is unchanged. Frozen: never edit after
+/// release.
+/// </summary>
+internal sealed class SaveMigrationV10ToV11 : ISaveMigration
+{
+    // The soldiers' professions of the v10 data (the professions a unit names).
+    private static readonly string[] _soldiers = ["guard", "archer"];
+
+    /// <inheritdoc />
+    public int FromVersion => 10;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["components"] is not JsonObject components || components["resident"] is not JsonArray residents
+            || body["combat"] is not JsonObject combat || combat["alarm"] is not JsonObject alarm)
+        {
+            throw new InvalidOperationException("v10 body has no 'components.resident' or no 'combat.alarm'.");
+        }
+
+        if (components.ContainsKey("garrisonOrder") || alarm.ContainsKey("callToArms")
+            || residents.OfType<JsonObject>().Any(r => r.ContainsKey("formerProfession") || r.ContainsKey("trainCycles")))
+        {
+            throw new InvalidOperationException("v10 body already has v11 members ('components.garrisonOrder', 'callToArms', 'formerProfession' or 'trainCycles').");
+        }
+
+        components["garrisonOrder"] = new JsonArray();
+        alarm["callToArms"] = false;
+        foreach (JsonObject resident in residents.OfType<JsonObject>())
+        {
+            resident["formerProfession"] = string.Empty;
+            resident["trainCycles"] = 0;
+            if (_soldiers.Contains((string?)resident["profession"], StringComparer.Ordinal))
+            {
+                resident["priorities"] = new JsonArray(new JsonObject { ["job"] = "train", ["priority"] = 1 });
+            }
+        }
     }
 }
 

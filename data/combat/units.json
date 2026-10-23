@@ -18,7 +18,9 @@
       "placesLadders": false,
       "structureDamagePermille": 350,
       "structuresOnly": false,
-      "flees": true
+      "flees": false,
+      "weapon": "weapon_club",
+      "weaponTier": 0
     },
     {
       "id": "unit_guard",

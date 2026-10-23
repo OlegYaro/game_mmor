@@ -61,6 +61,17 @@
             "minimum": 0,
             "maximum": 1000
           },
+          "restHealPermille": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 10000,
+            "description": "Healing of a resting fighter (in a shelter, or a resident near its home or garrison building), in thousandths of healPermillePerHour."
+          },
+          "restRadiusTiles": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16
+          },
           "heroDownedTicks": {
             "type": "integer",
             "minimum": 1,
@@ -106,6 +117,30 @@
             "minimum": 1,
             "maximum": 1024
           },
+          "trainCycleTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "Ticks of one training cycle of a soldier at its garrison building (job train)."
+          },
+          "trainCyclesPerLevel": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Training cycles of a melee soldier for one level of its skill."
+          },
+          "postCyclesPerLevel": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Cycles a shooter stands at its post for one level of its skill."
+          },
+          "trainSkillCap": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20,
+            "description": "Training raises the skill up to this level, no higher."
+          },
           "heroUnit": {
             "type": "string",
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
@@ -132,6 +167,8 @@
           "maxProjectiles",
           "healDelayTicks",
           "healPermillePerHour",
+          "restHealPermille",
+          "restRadiusTiles",
           "heroDownedTicks",
           "heroLossPermille",
           "skillDivisor",
@@ -141,6 +178,10 @@
           "approachRepathTicks",
           "alarmQuietTicks",
           "maxCommandUnits",
+          "trainCycleTicks",
+          "trainCyclesPerLevel",
+          "postCyclesPerLevel",
+          "trainSkillCap",
           "heroUnit",
           "villagerUnit"
         ],

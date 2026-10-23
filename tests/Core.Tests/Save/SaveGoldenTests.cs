@@ -6,6 +6,7 @@ using Core.Entities;
 using Core.Fog;
 using Core.Heroes;
 using Core.Jobs;
+using Core.Residents;
 using Core.Save;
 using Core.Sim;
 using Core.Tests.Replay;
@@ -31,6 +32,7 @@ public sealed class SaveGoldenTests
     private const string V8Sample = "save_v8.sav";
     private const string V9Sample = "save_v9.sav";
     private const string V10Sample = "save_v10.sav";
+    private const string V11Sample = "save_v11.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -761,6 +763,121 @@ public sealed class SaveGoldenTests
         Assert.Empty(sim.PendingCommands);
         byte[] again = SaveGame.ToBytes(sim);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV10SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV11 = SaveGame.Read(GoldenFiles.ReadBytes(V10Sample), SimTestData.Real, null,
+            [.. SaveMigrations.All.Where(m => m.FromVersion != 10)]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV11.Error!.Kind);
+        Assert.Contains("v10 to v11", withoutV11.Error.Message, StringComparison.Ordinal);
+    }
+
+    // v10 -> v11 (24.10.2026): the guard and the archer of the sample train and do nothing else, the farmer keeps its
+    // priorities; nobody has trained or remembers a profession, no garrison has an order, nobody is called to arms.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-NPC-09")]
+    public void SaveV10SampleSoldiersTrainAfterTheMigration()
+    {
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V10Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Resident[] residents = world.Residents.Values.ToArray();
+        Assert.Equal(["guard", "archer", "farmer"], residents.Select(r => sim.Content.Get(r.Profession).Id));
+        foreach (Resident soldier in residents.Take(2))
+        {
+            Assert.All(JobKinds.WorkTypes, k => Assert.Equal(k == JobKind.Train ? 1 : 0, soldier.Priorities.Get(k)));
+        }
+
+        Assert.True(sim.Content.TryGet("farmer", out Core.Content.ProfessionDef farmer));
+        Assert.Equal(WorkPriorities.ForProfession(farmer), residents[2].Priorities);
+        Assert.All(residents, r => Assert.Equal((default(DefId), 0), (r.FormerProfession, r.TrainCycles)));
+        Assert.Equal(0, world.GarrisonOrders.Count);
+        Assert.False(world.Combat.Alarm.CallToArms);
+    }
+
+    // Soldiers training at a barracks that recruits by itself, three defence commands pending (24.10.2026).
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-NPC-09")]
+    public void SaveV11SampleLoads()
+    {
+        CreateV11SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V11Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(11, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V11SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V11Frozen.Tick, sim.Tick);
+        Assert.Equal(V11Frozen.MapHash, ContentHash.Format(world.MapHash));
+        var barracks = new EntityId(V11Frozen.Barracks, 1);
+        Assert.Equal("barracks", Construction.DefOf(sim.Content, world.Buildings.Get(barracks)).Id);
+        Assert.Equal(new GarrisonOrder(2, true), world.GarrisonOrders.Get(barracks));
+        EntityId[] crew = [.. WorkCrews.Of(world, barracks)];
+        Assert.Equal(V11Frozen.Crew, crew.Select(c => c.Index));
+        Assert.True(sim.Content.TryGetId("farmer", out DefId farmer));
+        Assert.True(sim.Content.TryGetId("guard", out DefId guard));
+        for (int i = 0; i < crew.Length; i++)
+        {
+            Resident soldier = world.Residents.Get(crew[i]);
+            Assert.Equal((guard, farmer, 1), (soldier.Profession, soldier.FormerProfession, soldier.TrainCycles));
+            Assert.Equal((JobKind.Train, JobPhase.Working, V11Frozen.WorkLeft[i]), (world.Jobs.Get(crew[i]).Kind, world.Jobs.Get(crew[i]).Phase, world.Jobs.Get(crew[i]).WorkLeft));
+        }
+
+        Assert.False(world.Combat.Alarm.On);
+        Assert.Equal(
+            [
+                new PendingCommand(V11Frozen.Tick + 1, V11Frozen.PendingSequence, new CallToArmsCommand(true)),
+                new PendingCommand(V11Frozen.Tick + 1, V11Frozen.PendingSequence + 1, new SetGarrisonCommand(barracks, 1, false)),
+                new PendingCommand(V11Frozen.Tick + 1, V11Frozen.PendingSequence + 2, new AssignWorkerCommand(barracks, 1)),
+            ],
+            sim.PendingCommands);
+
+        // It keeps running: everyone to the defence (the soldiers stop training), the last soldier goes home a farmer and is
+        // taken again by hand at once (the nearest free resident; its training count went with its old profession; the
+        // target follows the crew), and it saves the same again.
+        sim.Step(5);
+        Assert.Empty(sim.PendingCommands);
+        Assert.True(world.Combat.Alarm is { On: true, CallToArms: true });
+        Assert.Equal(crew, WorkCrews.Of(world, barracks));
+        Assert.Equal((guard, farmer, 0), (world.Residents.Get(crew[1]).Profession, world.Residents.Get(crew[1]).FormerProfession, world.Residents.Get(crew[1]).TrainCycles));
+        Assert.Equal(new GarrisonOrder(2, false), world.GarrisonOrders.Get(barracks));
+        Assert.Equal(1, world.Residents.Get(crew[0]).TrainCycles);
+        Assert.All(world.Residents.Entities.ToArray(), r => Assert.NotEqual(JobKind.Train, world.Jobs.Get(r).Kind));
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    // Frozen together with save_v11.sav (values read once from the generated file on 24.10.2026, never from today's code).
+    private static class V11Frozen
+    {
+        public const long Tick = 1270;
+        public const string MapHash = "f49235245d30da35";
+        public const long PendingSequence = 10;
+        public const int Barracks = 6;                       // the town hall took the campfire's slot (#1v2)
+        public static readonly int[] Crew = [4, 5];          // two of the four farmers (#2..#5), in the order they joined
+        public static readonly int[] WorkLeft = [500_000, 504_000]; // thousandths of a tick left in their second cycle
+    }
+
+    private static void CreateV11SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V11Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 11)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV11Sample()));
+        }
     }
 
     // Frozen together with save_v10.sav (values read once from the generated file on 23.10.2026, never from today's code).

@@ -36,9 +36,12 @@ public static class SaveFormat
     /// <c>combatOrder</c>, <c>partyMember</c>, <c>durability</c> and <c>ladder</c> stores and the <c>raid</c> RNG stream; v9
     /// files get empty stores, an empty table, the alarm off and a fresh <c>raid</c> stream (<see cref="SaveMigrationV9ToV10"/>),
     /// and on load the hero and the residents get their combatants at full health. Later M4 slices may only add fields
-    /// with a natural default to v10 (ADR 0014 е); v10 freezes at the acceptance of M4.
+    /// with a natural default to v10 (ADR 0014 е); v10 freezes at the acceptance of M4. v11 (soldiers, villagers fight,
+    /// healing, 24.10.2026): adds the <c>garrisonOrder</c> store, the residents' <c>formerProfession</c> and
+    /// <c>trainCycles</c>, the alarm's <c>callToArms</c> and the <c>train</c> job; v10 files get none, zeros and false, and
+    /// their guards and archers train instead of working (<see cref="SaveMigrationV10ToV11"/>).
     /// </remarks>
-    public const int CurrentVersion = 10;
+    public const int CurrentVersion = 11;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

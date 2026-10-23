@@ -37,7 +37,7 @@ public sealed class DevConsoleWorkTests
         Assert.True(jobs.Success, jobs.Text);
         Assert.Equal("residents 2 | with a job 1 | reservations 1 | bans 1", jobs.Lines[0]);
         string name = ResidentRules.NameOf(sim.Content, sim.World.Residents.Get(lumberjack));
-        Assert.Equal($"{lumberjack} {name} lumberjack walking: chop to_target at node {tree % 64},{tree / 64} | carries nothing | farm=4 craft=4 forage=4 chop=1 quarry=4 mine=4 plant=1",
+        Assert.Equal($"{lumberjack} {name} lumberjack walking: chop to_target at node {tree % 64},{tree / 64} | carries nothing | farm=4 craft=4 forage=4 chop=1 quarry=4 mine=4 plant=1 train=0",
             jobs.Lines[1]);
         Assert.StartsWith($"{smith} ", jobs.Lines[2], StringComparison.Ordinal);
         Assert.Contains($": no job (looks again at tick {JobOf(sim, smith).NextThinkTick}) | carries nothing | farm=0 ", jobs.Lines[2], StringComparison.Ordinal);
@@ -89,7 +89,7 @@ public sealed class DevConsoleWorkTests
         Assert.StartsWith("'blacksmith' is not an ordinary profession. Ordinary professions: archer, builder, craftsman, farmer, ", console.Execute($"setprofession {resident} blacksmith").Text,
             StringComparison.Ordinal);
         Assert.False(console.Execute($"setpriority {resident} chop").Success);
-        Assert.Equal("Unknown job type 'dance'. Job types: farm, craft, forage, chop, quarry, mine, plant.", console.Execute($"setpriority {resident} dance 1").Text);
+        Assert.Equal("Unknown job type 'dance'. Job types: farm, craft, forage, chop, quarry, mine, plant, train.", console.Execute($"setpriority {resident} dance 1").Text);
         Assert.StartsWith("Unknown job type 'deliver'.", console.Execute($"setpriority {resident} deliver 1").Text, StringComparison.Ordinal); // no priority
         Assert.False(console.Execute($"setpriority {resident} chop 5").Success);
         Assert.False(console.Execute($"setpriority {resident} chop x").Success);

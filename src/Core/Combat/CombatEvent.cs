@@ -43,6 +43,13 @@ public enum CombatEventKind : byte
     /// e.g. <see cref="CombatEvent.NotImplementedYet"/> while the slice that carries it out is not in the build).
     /// </summary>
     CommandRejected = 11,
+
+    /// <summary>
+    /// "Everyone to the defence" went on or off (24.10.2026, <see cref="Sim.CallToArmsCommand"/>; <see cref="CombatEvent.Name"/>
+    /// <c>on</c> or <c>off</c>, <see cref="CombatEvent.Reason"/> <c>manual</c>, or <c>alarm_off</c> when the alarm's end
+    /// turned it off).
+    /// </summary>
+    CallToArmsChanged = 12,
 }
 
 /// <summary>

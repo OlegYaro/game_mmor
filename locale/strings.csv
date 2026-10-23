@@ -250,6 +250,7 @@ ui.residents.job.forage,Сбор,Forage
 ui.residents.job.farm,Поле,Farm
 ui.residents.job.craft,Ремесло,Craft
 ui.residents.job.mine,Рудник,Mine
+ui.residents.job.train,Учения,Training
 ui.residents.priority.tooltip,Приоритет работы: 1 - в первую очередь и далее до 4; 0 - не выполнять. Нажатие переключает на следующее значение,Work priority: 1 is done first up to 4; 0 means never. A click switches to the next value
 ui.residents.profession.tooltip,Сменить профессию (специалистов сменить нельзя),Change the profession (specialists cannot be changed)
 ui.residents.state.arriving,Идёт в поселение,Arriving

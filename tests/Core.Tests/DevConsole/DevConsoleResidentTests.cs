@@ -43,7 +43,7 @@ public sealed class DevConsoleResidentTests
         Resident resident = sim.World.Residents.Get(first);
         (int x, int y) = TileOf(sim, first);
         Assert.Equal(
-            $"{first} {ResidentRules.NameOf(sim.Content, resident)} blacksmith idle at {x},{y} | home {house} | skills {string.Join(" ", resident.Skills.ToArray())}",
+            $"{first} {ResidentRules.NameOf(sim.Content, resident)} blacksmith idle at {x},{y} | home {house} | hp 40/40 resting | melee {resident.Skills.Get(10)} shooting {resident.Skills.Get(11)} trained 0 | skills {string.Join(" ", resident.Skills.ToArray())}",
             list.Lines[2]);
         Assert.StartsWith($"{sim.World.Residents.Entities[1]} ", list.Lines[3], StringComparison.Ordinal); // the automatic one: population 1 picks the second pattern entry
         Assert.Contains(" farmer ", list.Lines[3], StringComparison.Ordinal); // already on its way to work

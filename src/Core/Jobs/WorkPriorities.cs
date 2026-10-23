@@ -34,13 +34,24 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     /// without job types does everything at the lowest tier). The job board goes through the tiers strictly, so a
     /// resident takes foreign work only in a look that found none of its own.
     /// </summary>
+    /// <remarks>
+    /// Soldiers (24.10.2026): a profession that lists <see cref="JobKind.Train"/> (<see cref="IsSoldier"/>) takes no other
+    /// work at all, every other job type is 0. Nobody trains as foreign work: <see cref="JobKind.Train"/> gets no
+    /// <see cref="OtherWorkDefault"/>.
+    /// </remarks>
     public static WorkPriorities ForProfession(ProfessionDef profession)
     {
         ArgumentNullException.ThrowIfNull(profession);
         var priorities = default(WorkPriorities);
-        foreach (JobKind kind in JobKinds.WorkTypes)
+        if (!IsSoldier(profession))
         {
-            priorities = priorities.With(kind, OtherWorkDefault);
+            foreach (JobKind kind in JobKinds.WorkTypes)
+            {
+                if (kind != JobKind.Train)
+                {
+                    priorities = priorities.With(kind, OtherWorkDefault);
+                }
+            }
         }
 
         foreach (string job in profession.JobTypes)
@@ -52,6 +63,21 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
         }
 
         return priorities;
+    }
+
+    /// <summary>True for a soldier's profession: it lists the job <c>train</c> (<see cref="Content.JobTypes.Train"/>).</summary>
+    public static bool IsSoldier(ProfessionDef profession)
+    {
+        ArgumentNullException.ThrowIfNull(profession);
+        foreach (string job in profession.JobTypes)
+        {
+            if (string.Equals(job, Content.JobTypes.Train, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The priority of <paramref name="kind"/>, 0 to <see cref="Max"/> (always 0 for <see cref="JobKind.Deliver"/>).</summary>

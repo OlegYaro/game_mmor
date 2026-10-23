@@ -1,6 +1,6 @@
 namespace Core.Save;
 
-// Save format v10 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
+// Save format v11 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
 // date by ISaveMigration on the JSON tree before they are bound to these types. Property order is the declaration
 // order (constructor parameter order) and is part of the format; every property is always written. There are no
 // dictionaries: collections are arrays in a canonical order, so output is byte-stable.
@@ -14,13 +14,14 @@ namespace Core.Save;
 public sealed record SaveHeader(int FormatVersion, string GameVersion, int WorldGenVersion, ulong Seed, string Codec);
 
 /// <summary>
-/// Save body, format v10 (v1 plus <c>game</c>, <c>fog</c> and the <c>revealer</c> store in v2; plus <c>tiles</c> and the
+/// Save body, format v11 (v1 plus <c>game</c>, <c>fog</c> and the <c>revealer</c> store in v2; plus <c>tiles</c> and the
 /// <c>hero</c>, <c>inventory</c>, <c>mover</c> and <c>building</c> stores in v3; plus <c>settlement</c>, <c>jobs</c> and
 /// the <c>resident</c>, <c>job</c>, <c>workOutput</c> and <c>storageFilter</c> stores in v4; without <c>workOutput</c> in
 /// v5; plus the <c>workshop</c> and <c>workBonus</c> stores in v6; plus the <c>workCrew</c> store in v7; without
 /// <c>workBonus</c> in v8; plus <c>pois</c> and the <c>loot</c> RNG stream in v9; plus <c>factions</c>, <c>combat</c>,
 /// the <c>combatant</c>, <c>combatOrder</c>, <c>partyMember</c>, <c>durability</c> and <c>ladder</c> stores and the
-/// <c>raid</c> RNG stream in v10).
+/// <c>raid</c> RNG stream in v10; plus the <c>garrisonOrder</c> store, the residents' <c>formerProfession</c> and
+/// <c>trainCycles</c> and the alarm's <c>callToArms</c> in v11).
 /// </summary>
 /// <param name="Tick">Last executed tick.</param>
 /// <param name="Rng">One entry per RNG stream, in stream id order.</param>
@@ -139,7 +140,8 @@ public sealed record CombatDto(AlarmDto Alarm, IReadOnlyList<ProjectileDto> Proj
 /// <param name="Reason"><c>none</c>, <c>raid</c> or <c>manual</c>.</param>
 /// <param name="SinceTick">Tick it was raised; -1 when off.</param>
 /// <param name="QuietSinceTick">Tick since which no enemy has been in the settlement; -1 otherwise.</param>
-public sealed record AlarmDto(bool On, string Reason, long SinceTick, long QuietSinceTick);
+/// <param name="CallToArms">"Everyone to the defence": the villagers do not shelter (since v11; false when the alarm is off).</param>
+public sealed record AlarmDto(bool On, string Reason, long SinceTick, long QuietSinceTick, bool CallToArms);
 
 /// <summary>A projectile in flight.</summary>
 /// <param name="Id">Projectile number.</param>
@@ -281,6 +283,7 @@ public sealed record EntitiesDto(IReadOnlyList<int> Generations, IReadOnlyList<b
 /// <param name="PartyMember">Party member components in ascending entity index order (since v10).</param>
 /// <param name="Durability">Durability components in ascending entity index order (since v10).</param>
 /// <param name="Ladder">Ladder components in ascending entity index order (since v10).</param>
+/// <param name="GarrisonOrder">Garrison order components in ascending entity index order (since v11).</param>
 public sealed record ComponentsDto(
     IReadOnlyList<PositionEntryDto> Position,
     IReadOnlyList<RevealerEntryDto> Revealer,
@@ -297,7 +300,8 @@ public sealed record ComponentsDto(
     IReadOnlyList<CombatOrderEntryDto> CombatOrder,
     IReadOnlyList<PartyMemberEntryDto> PartyMember,
     IReadOnlyList<DurabilityEntryDto> Durability,
-    IReadOnlyList<LadderEntryDto> Ladder);
+    IReadOnlyList<LadderEntryDto> Ladder,
+    IReadOnlyList<GarrisonOrderEntryDto> GarrisonOrder);
 
 /// <summary>One combatant with its owner (M4, format v10).</summary>
 /// <param name="Index">Owner slot index.</param>
@@ -349,6 +353,13 @@ public sealed record DurabilityEntryDto(int Index, int Generation, int Hp, long 
 /// <param name="State"><c>placing</c> or <c>up</c>.</param>
 /// <param name="StateTicks">Ticks spent in the state.</param>
 public sealed record LadderEntryDto(int Index, int Generation, int WallTile, int FootTile, int Hp, int Party, string State, int StateTicks);
+
+/// <summary>The player's wish for a garrison building (format v11).</summary>
+/// <param name="Index">Building slot index.</param>
+/// <param name="Generation">Building generation.</param>
+/// <param name="Target">How many soldiers it should hold.</param>
+/// <param name="AutoRecruit">True when free residents join by themselves.</param>
+public sealed record GarrisonOrderEntryDto(int Index, int Generation, int Target, bool AutoRecruit);
 
 /// <summary>One position component with its owner.</summary>
 /// <param name="Index">Owner slot index.</param>
@@ -461,7 +472,9 @@ public sealed record BuildingEntryDto(
 /// <param name="HomeIndex">Home building slot index; 0 with generation 0 when homeless.</param>
 /// <param name="HomeGeneration">Home building generation; 0 when homeless.</param>
 /// <param name="State">State name: <c>arriving</c>, <c>idle</c>, <c>walking</c>, <c>working</c> or <c>leaving</c>.</param>
-/// <param name="Priorities">The job types with a priority above 0, in job type order (chop, plant, quarry, forage, farm, craft, mine); never <c>deliver</c>.</param>
+/// <param name="Priorities">The job types with a priority above 0, in job type order (chop, plant, quarry, forage, farm, craft, mine, train); never <c>deliver</c>.</param>
+/// <param name="FormerProfession">Profession id a garrison took away (since v11); empty when none.</param>
+/// <param name="TrainCycles">Training cycles since its skill last grew (since v11).</param>
 public sealed record ResidentEntryDto(
     int Index,
     int Generation,
@@ -471,7 +484,9 @@ public sealed record ResidentEntryDto(
     int HomeIndex,
     int HomeGeneration,
     string State,
-    IReadOnlyList<WorkPriorityDto> Priorities);
+    IReadOnlyList<WorkPriorityDto> Priorities,
+    string FormerProfession,
+    int TrainCycles);
 
 /// <summary>A resident's priority for one job type.</summary>
 /// <param name="Job">Job type name.</param>

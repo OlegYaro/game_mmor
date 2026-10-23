@@ -33,7 +33,8 @@ public sealed class JobKindTests
         Assert.Equal(JobKinds.Count - 1, JobKinds.WorkTypes.Distinct().Count());
         Assert.DoesNotContain(JobKind.Deliver, JobKinds.WorkTypes);
         Assert.Equal(JobKinds.WorkTypes, JobKinds.TierOrder);
-        Assert.Equal([JobKind.Farm, JobKind.Craft, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Mine, JobKind.Plant], JobKinds.TierOrder); // food, then orders, then raw materials
+        Assert.Equal([JobKind.Farm, JobKind.Craft, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Mine, JobKind.Plant, JobKind.Train], JobKinds.TierOrder); // food, then orders, then raw materials, soldiers last
+        Assert.Equal("train", JobKinds.NameOf(JobKind.Train)); // 24.10.2026, format v11
         Assert.Equal(Enum.GetValues<JobPhase>().Length, JobKinds.PhaseNames.Count);
     }
 
@@ -80,8 +81,9 @@ public sealed class JobKindTests
         Assert.False(new WorkPriorities(1).IsValid()); // deliver = 1: deliver never has a priority
         Assert.Throws<ArgumentOutOfRangeException>(() => priorities.With(JobKind.Deliver, 1));
         Assert.True(new WorkPriorities(4 << 18).IsValid()); // craft = 4
-        Assert.True(new WorkPriorities(4 << 21).IsValid()); // mine = 4, the last job type
-        Assert.False(new WorkPriorities(1 << 24).IsValid()); // a bit past the last job type
+        Assert.True(new WorkPriorities(4 << 21).IsValid()); // mine = 4
+        Assert.True(new WorkPriorities(4 << 24).IsValid()); // train = 4, the last job type (24.10.2026)
+        Assert.False(new WorkPriorities(1 << 27).IsValid()); // a bit past the last job type
         Assert.False(new WorkPriorities(-1).IsValid());
         Assert.Throws<ArgumentOutOfRangeException>(() => priorities.With(JobKind.Chop, 5));
         Assert.Throws<ArgumentOutOfRangeException>(() => priorities.With(JobKind.None, 1));
@@ -102,8 +104,22 @@ public sealed class JobKindTests
         Assert.True(SimTestData.Real.TryGet("blacksmith", out ProfessionDef smith));
         Assert.Empty(smith.JobTypes);
         WorkPriorities any = WorkPriorities.ForProfession(smith);
-        Assert.All(JobKinds.TierOrder, k => Assert.Equal(WorkPriorities.Max, any.Get(k)));
+        Assert.All(JobKinds.TierOrder.Where(k => k != JobKind.Train), k => Assert.Equal(WorkPriorities.Max, any.Get(k)));
+        Assert.Equal(0, any.Get(JobKind.Train)); // nobody trains as foreign work
         Assert.True(any.IsValid());
+        Assert.Equal(0, defaults.Get(JobKind.Train));
+
+        // A soldier's profession (it lists train, 24.10.2026) does nothing else.
+        Assert.True(SimTestData.Real.TryGet("guard", out ProfessionDef guard));
+        Assert.True(SimTestData.Real.TryGet("archer", out ProfessionDef archer));
+        Assert.True(WorkPriorities.IsSoldier(guard));
+        Assert.True(WorkPriorities.IsSoldier(archer));
+        Assert.False(WorkPriorities.IsSoldier(farmer));
+        foreach (ProfessionDef soldier in new[] { guard, archer })
+        {
+            WorkPriorities own = WorkPriorities.ForProfession(soldier);
+            Assert.All(JobKinds.TierOrder, k => Assert.Equal(k == JobKind.Train ? 1 : 0, own.Get(k)));
+        }
     }
 
     [Fact]

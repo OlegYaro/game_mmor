@@ -102,7 +102,8 @@ public static class CombatRules
     /// <summary>
     /// Deals <paramref name="amount"/> damage from <paramref name="source"/> to <paramref name="target"/> by the common rules
     /// and returns the damage dealt (at most the health left; 0 when the target cannot be hurt). A fighter that is not
-    /// fighting yet turns on its attacker (villagers do not); one at 0 dies: a resident for good, an enemy is removed, the
+    /// fighting yet turns on its attacker (a villager too since 24.10.2026, though it strikes back only within reach; a unit
+    /// that flees and a ram do not); one at 0 dies: a resident for good, an enemy is removed, the
     /// hero goes down (FR-HERO-09).
     /// </summary>
     public static int Damage(Simulation sim, EntityId target, int amount, EntityId source)
@@ -361,7 +362,8 @@ public static class CombatRules
         }
     }
 
-    // At the first tick of an hour: every fighter that took no damage for the heal delay regains a share of its maximum.
+    // At the first tick of an hour: every fighter that took no damage for the heal delay regains a share of its maximum; a
+    // resting one (Resting) RestHealPermille of that share.
     private static void Heal(Simulation sim, GameWorld world)
     {
         CombatBalanceDef balance = sim.Content.Combat;
@@ -379,10 +381,63 @@ public static class CombatRules
             int max = Combatants.MaxHp(sim, owners[i]);
             if (c.Hp < max)
             {
-                int heal = Math.Max(1, (int)((long)max * balance.HealPermillePerHour / DamageFormula.PermilleBase));
-                values[i] = c with { Hp = Math.Min(max, c.Hp + heal) };
+                values[i] = c with { Hp = Math.Min(max, c.Hp + HealPerHour(sim, owners[i], c, max)) };
             }
         }
+    }
+
+    /// <summary>
+    /// Health <paramref name="entity"/> (<paramref name="c"/>, maximum <paramref name="max"/>) regains in one hour without
+    /// damage (24.10.2026): <see cref="CombatBalanceDef.HealPermillePerHour"/> of the maximum, times
+    /// <see cref="CombatBalanceDef.RestHealPermille"/> / 1000 while it rests (<see cref="IsResting"/>); at least 1.
+    /// </summary>
+    internal static int HealPerHour(Simulation sim, EntityId entity, in Combatant c, int max)
+    {
+        CombatBalanceDef balance = sim.Content.Combat;
+        long heal = (long)max * balance.HealPermillePerHour / DamageFormula.PermilleBase;
+        if (IsResting(sim, entity, c))
+        {
+            heal = heal * balance.RestHealPermille / DamageFormula.PermilleBase;
+        }
+
+        return (int)Math.Max(1, heal);
+    }
+
+    /// <summary>
+    /// True while <paramref name="entity"/> rests and heals faster (24.10.2026): in a shelter (<see cref="CombatantConditions.Sheltered"/>,
+    /// the hero's too), or a resident within <see cref="CombatBalanceDef.RestRadiusTiles"/> (Chebyshev, to the footprint) of
+    /// its home or of the garrison building it is assigned to (a soldier at its barracks).
+    /// </summary>
+    public static bool IsResting(Simulation sim, EntityId entity, in Combatant c)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if ((c.Flags & CombatantConditions.Sheltered) != 0)
+        {
+            return true;
+        }
+
+        if (sim.World is not { } world || !world.Residents.TryGet(entity, out Resident resident) || !sim.Positions.TryGet(entity, out Position p))
+        {
+            return false;
+        }
+
+        int radius = sim.Content.Combat.RestRadiusTiles;
+        return IsNear(sim, world, resident.Home, p, radius) || IsNear(sim, world, WorkCrews.WorkplaceOf(world, entity), p, radius, garrisonOnly: true);
+    }
+
+    // True when `p` is within `radius` (Chebyshev) of the footprint of `building` (a garrison building only, when asked).
+    private static bool IsNear(Simulation sim, GameWorld world, EntityId building, Position p, int radius, bool garrisonOnly = false)
+    {
+        if (building == EntityId.None || !world.Buildings.TryGet(building, out Buildings.Building b)
+            || (garrisonOnly && !WorkCrews.TryGetGarrison(sim.Content, b, out _, out _)))
+        {
+            return false;
+        }
+
+        (int width, int height) = Buildings.Construction.FootprintOf(Buildings.Construction.DefOf(sim.Content, b), b.Rotation);
+        int dx = Math.Max(Math.Max(b.X - p.TileX, 0), p.TileX - (b.X + width - 1));
+        int dy = Math.Max(Math.Max(b.Y - p.TileY, 0), p.TileY - (b.Y + height - 1));
+        return Math.Max(dx, dy) <= radius;
     }
 
     // Counts the cooldowns down and returns the factions standing on the map (one bit each) that can fight.
@@ -535,7 +590,8 @@ public static class CombatRules
         int anchorY = conduct.AnchorTile >= 0 ? conduct.AnchorTile / size : pos.TileY;
         EntityId target = c.Target;
         if (target != EntityId.None && !IsFightable(sim, world, target, hostile, anchorX, anchorY, conduct.Radius)
-            && (conduct.GuardTile < 0 || !IsFightable(sim, world, target, hostile, conduct.GuardTile % size, conduct.GuardTile / size, conduct.GuardRadius)))
+            && (conduct.GuardTile < 0 || !IsFightable(sim, world, target, hostile, conduct.GuardTile % size, conduct.GuardTile / size, conduct.GuardRadius))
+            && !IsShootingAt(sim, world, self, target, hostile, pos, conduct))
         {
             target = EntityId.None;
         }
@@ -557,6 +613,22 @@ public static class CombatRules
         }
 
         return target;
+    }
+
+    // 24.10.2026: a fighter that chases keeps a shooter on the ground that is shooting at it while the shooter stands within
+    // its sight, even out of its order's zone (the contact of an objective, the leash of a post): otherwise a squad on an
+    // objective stood still under the arrows of an archer one tile past the contact radius until it was dead (seen in the
+    // M4 acceptance scenario). A shooter on a wall or tower is not chased; that is what walls are for.
+    private static bool IsShootingAt(Simulation sim, GameWorld world, EntityId self, EntityId target, uint hostile, Position pos, in Conduct conduct)
+    {
+        if (!conduct.Chases || !world.Combatants.TryGet(target, out Combatant shooter) || shooter.Target != self
+            || sim.Content.Get(shooter.Unit) is not UnitDef { IsRanged: true })
+        {
+            return false;
+        }
+
+        UnitDef own = sim.Content.Get<UnitDef>(world.Combatants.Get(self).Unit);
+        return IsFightable(sim, world, target, hostile, pos.TileX, pos.TileY, own.SightTiles);
     }
 
     // True when `target` can be fought, is hostile and stands within `radius` of the anchor.

@@ -30,6 +30,33 @@ internal static partial class BuiltInCommands
         console.Register("assign", "assign <building> <+1|-1>",
             "Assign the nearest free resident to a field, mine or workshop (+1), or take the last assigned one off (-1) (runs next tick; see 'jobs' and 'buildings').",
             AssignWorker);
+        console.Register("garrison", "garrison <building> <target> [auto|manual]",
+            "Set how many soldiers a barracks or tower should hold (0..places; fewer than now sends the last ones back to their former profession) and whether free residents join by themselves (auto) or only by 'assign' (manual, the default). Runs next tick.",
+            Garrison);
+    }
+
+    private static ConsoleResult Garrison(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        const string UsageText = "Usage: garrison <building> <target> [auto|manual]";
+        if (args.Count is not (2 or 3) || (args.Count == 3 && args[2] is not ("auto" or "manual")))
+        {
+            return ConsoleResult.Fail(UsageText);
+        }
+
+        if (!TryGetBuildingArg(context, args[0], out _, out EntityId building, out ConsoleResult failure))
+        {
+            return failure;
+        }
+
+        if (!TryParseInt(args[1], out int target) || target < 0)
+        {
+            return ConsoleResult.Fail($"The target must be a whole number, 0 or more. {UsageText}");
+        }
+
+        bool auto = args.Count == 3 && args[2] == "auto";
+        PendingCommand pending = context.Simulation.Current.Enqueue(new SetGarrisonCommand(building, target, auto));
+        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
+            $"garrison {target} {(auto ? "auto" : "manual")} at {building} queued for tick {pending.ExecuteTick} (see 'buildings' for the result)"));
     }
 
     private static ConsoleResult AssignWorker(DevConsoleContext context, IReadOnlyList<string> args)
