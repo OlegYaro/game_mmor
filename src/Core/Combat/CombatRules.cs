@@ -483,17 +483,28 @@ public static class CombatRules
 
             if (target == EntityId.None)
             {
-                GoBack(sim, world, self, conduct, ownTile);
+                // Slice C4: in front of a whole enemy gate the fighter strikes it instead of walking back.
+                if (!Siege.Fortifications.TryStrikeGate(sim, world, self, values, i, stats, ownTile))
+                {
+                    GoBack(sim, world, self, conduct, ownTile);
+                }
+
                 continue;
             }
 
             Position tpos = sim.Positions.Get(target);
             int distance = AgentMovement.Distance(pos.TileX, pos.TileY, tpos.TileX, tpos.TileY);
             int targetTile = (tpos.TileY * size) + tpos.TileX;
-            bool inReach = distance <= stats.Range && (!stats.IsRanged || world.SiegeHooks.LineOfFire(ownTile, targetTile));
+            bool inReach = distance <= stats.Range && (stats.IsRanged
+                ? world.SiegeHooks.LineOfFire(ownTile, targetTile)
+                : Math.Abs(world.SiegeHooks.RaiseAt(ownTile) - world.SiegeHooks.RaiseAt(targetTile)) <= Pathfinding.PassabilityGrid.MaxClimb);
             if (inReach)
             {
                 Attack(sim, world, self, target, ownTile, distance, stats, forge, i);
+            }
+            else if (Siege.Fortifications.TryStrikeGate(sim, world, self, values, i, stats, ownTile))
+            {
+                // Stopped in front of a whole enemy gate on the way to the target: strike the gate (slice C4).
             }
             else if (conduct.Chases)
             {
@@ -606,7 +617,10 @@ public static class CombatRules
             return;
         }
 
-        if (AgentMovement.TryPlan(sim, world, self, targetTile, stats.Range, sprint: false, out Mover planned))
+        // A melee fighter cannot strike up or down a wall: towards a target on a raised tile it walks onto the tile itself
+        // (over a ladder, the stairs or through the gate), slice C4.
+        int range = !stats.IsRanged && world.SiegeHooks.RaiseAt(targetTile) > 0 ? 0 : stats.Range;
+        if (AgentMovement.TryPlan(sim, world, self, targetTile, range, sprint: false, out Mover planned))
         {
             world.Movers.Get(self) = planned;
         }

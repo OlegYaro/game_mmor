@@ -169,11 +169,12 @@ public sealed class CivilizationContentTests
     {
         ContentCatalog catalog = RealCatalog();
 
-        // The M4 buildings (walls, gates, towers, the orc camp) are data only until their slice: the player cannot build
-        // them yet (M4BuildingsAreDataUntilTheirSlice); the barracks came with slice C2.
+        // The orc camp's buildings are data only (M4BuildingsAreDataUntilTheirSlice); the barracks came with slice C2, the
+        // walls, gates, towers and wall stairs with slice C4.
         Assert.Equal(
-            ["bakery", "barracks", "campfire", "field", "forge", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage", "town_hall", "wheat_field"],
-            catalog.Buildings.Where(b => b.PlayerBuildable).Select(b => b.Id));
+            ["bakery", "barracks", "campfire", "field", "forge", "gate", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage",
+                "tower", "town_hall", "wall", "wall_stairs", "wheat_field"],
+            catalog.Buildings.Where(b => b.PlayerBuildable).Select(b => b.Id).Order(StringComparer.Ordinal));
         Assert.All(catalog.Buildings, b => Assert.True(b.Provisional));
         BuildingDef campfire = catalog.Buildings.Single(b => b.Id == "campfire");
         BuildingDef house = catalog.Buildings.Single(b => b.Id == "house");
@@ -190,8 +191,8 @@ public sealed class CivilizationContentTests
         Assert.All(house.Levels, l => Assert.Empty(l.Requirements)); // the era requirement is lifted for M2 (no residents before M3)
         Assert.Equal(["camp", "village", "town"], storage.Levels.Select(l => l.Requirements.Single().Value));
         Assert.Equal(
-            ["bakery", "barracks", "forge", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage"],
-            catalog.Buildings.Where(b => b.Rotatable && b.PlayerBuildable).Select(b => b.Id));
+            ["bakery", "barracks", "forge", "gate", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage"],
+            catalog.Buildings.Where(b => b.Rotatable && b.PlayerBuildable).Select(b => b.Id).Order(StringComparer.Ordinal));
         Assert.All(catalog.Buildings.SelectMany(b => b.Levels), l => Assert.Equal(Math.Max(1, l.BuildTicks / 3), l.MoveTicks));
 
         Assert.Equal(3, storage.Levels.Count);
@@ -199,15 +200,17 @@ public sealed class CivilizationContentTests
 
         foreach (BuildingDef building in catalog.Buildings.Where(b => b.PlayerBuildable))
         {
-            Assert.All(building.Levels, l => Assert.InRange(l.BuildTicks, 100, 300));
+            // A wall or stairs tile is one piece of a long line (slice C4): 30–100 ticks; every other building 100–300.
+            bool piece = building.Levels[0].Defense?.Kind is "wall" or "stairs";
+            Assert.All(building.Levels, l => Assert.InRange(l.BuildTicks, piece ? 30 : 100, piece ? 100 : 300));
             Assert.All(building.Levels.SelectMany(l => l.Cost), c => Assert.True(catalog.TryGet<ItemDef>(c.Item, out _)));
         }
     }
 
     /// <summary>
-    /// The M4 buildings (ADR 0014 д, siege-walls.md) are in the data from slice C0 with their numbers, but the player
-    /// cannot place them before their slice brings the rules and the art (C2: barracks, C4: walls, gates, towers,
-    /// stairs; the orc camp's hall and huts only ever come from the camp layout).
+    /// The M4 buildings (ADR 0014 д, siege-walls.md) are in the data from slice C0 with their numbers; the player can
+    /// place them since their slice brought the rules and the art (C2: barracks, C4: walls, gates, towers, stairs). The orc
+    /// camp's hall and huts only ever come from the camp layout.
     /// </summary>
     [Fact]
     [Trait("Req", "FR-BUILD-07")]
@@ -216,8 +219,7 @@ public sealed class CivilizationContentTests
     {
         ContentCatalog catalog = RealCatalog();
 
-        Assert.Equal(["gate", "orc_hall", "orc_hut", "tower", "wall", "wall_stairs"],
-            catalog.Buildings.Where(b => !b.PlayerBuildable).Select(b => b.Id));
+        Assert.Equal(["orc_hall", "orc_hut"], catalog.Buildings.Where(b => !b.PlayerBuildable).Select(b => b.Id));
         BuildingDef wall = catalog.Buildings.Single(b => b.Id == "wall");
         BuildingDef gate = catalog.Buildings.Single(b => b.Id == "gate");
         BuildingDef tower = catalog.Buildings.Single(b => b.Id == "tower");
@@ -505,11 +507,11 @@ public sealed class CivilizationContentTests
         Assert.Equal(["village", "town", "fortress"], townHall.Levels.Select(l => Assert.Single(l.Requirements, r => r.Kind == "population").Value));
         Assert.All(catalog.Buildings.Where(b => b.Category != "settlement_center").SelectMany(b => b.Levels), l => Assert.Null(l.Era));
 
-        // Boards and blocks are paid only for the town hall II and III, the stonecutter II, the storage III, the barracks II
-        // and the forge II and III (slice C2: weapon tiers; the M4 buildings the player cannot place yet are left out:
-        // M4BuildingsAreDataUntilTheirSlice).
+        // Boards and blocks are paid only for the town hall II and III, the stonecutter II, the storage III, the barracks II,
+        // the forge II and III (slice C2: weapon tiers) and the town's fortifications: stone wall, banded gate, stone tower
+        // (slice C4; the orc camp's buildings are left out: M4BuildingsAreDataUntilTheirSlice).
         Assert.Equal(
-            ["barracks 2", "forge 2", "forge 3", "stonecutter 2", "storage 3", "town_hall 2", "town_hall 3"],
+            ["barracks 2", "forge 2", "forge 3", "gate 2", "stonecutter 2", "storage 3", "tower 2", "town_hall 2", "town_hall 3", "wall 2"],
             catalog.Buildings.Where(b => b.PlayerBuildable).SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
                 .Where(x => x.Cost.Any(c => c.Item is "lumber" or "stone_block")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal));
 
@@ -520,8 +522,9 @@ public sealed class CivilizationContentTests
             .Where(x => x.Requirements.Any(r => r.Kind == "era" && r.Value == e.Id))
             .Select(x => $"{x.Id} {x.Level}").ToArray());
         Assert.Equal(["storage 1"], unlocks["camp"]);
-        Assert.Equal(["barracks 1", "forge 2", "stonecutter 2", "storage 2"], unlocks["village"].Order(StringComparer.Ordinal));
-        Assert.Equal(["barracks 2", "forge 3", "storage 3"], unlocks["town"].Order(StringComparer.Ordinal));
+        Assert.Equal(["barracks 1", "forge 2", "gate 1", "stonecutter 2", "storage 2", "tower 1", "wall 1", "wall_stairs 1"],
+            unlocks["village"].Order(StringComparer.Ordinal));
+        Assert.Equal(["barracks 2", "forge 3", "gate 2", "storage 3", "tower 2", "wall 2"], unlocks["town"].Order(StringComparer.Ordinal));
         Assert.Empty(unlocks["fortress"]); // the castle's walls and elite troops come with M4 (open question)
     }
 

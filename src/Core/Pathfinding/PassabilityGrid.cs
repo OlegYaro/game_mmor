@@ -21,6 +21,11 @@ namespace Core.Pathfinding;
 /// <para>Speed: the terrain part of the rules is evaluated once into a byte of allowed directions per tile (with the
 /// height layer, 2 bytes per tile: 8 MiB at 2048²). A blocker can only remove tiles, so at query time it only clears
 /// bits: the step into a blocked neighbour, and for a blocked straight neighbour also the two diagonals past it.</para>
+/// <para>Raise (M4, ADR 0014, <c>docs/research/siege-walls.md</c>): <see cref="SetRaise"/> adds 0..3 height steps to a tile
+/// on top of the terrain (a wall or a tower 2, wall stairs and a standing assault ladder 1) and recomputes the masks of the
+/// tile and its eight neighbours, the only masks that read its height. The cliff rule then does the rest: the top of a
+/// wall is a surface one walks along, the ground next to it is two steps below. The raise is derived state (from
+/// buildings and ladders), never saved; the owner tells the connectivity map (<see cref="Pathfinder.SetRaise"/>).</para>
 /// </remarks>
 public sealed class PassabilityGrid
 {
@@ -52,8 +57,11 @@ public sealed class PassabilityGrid
     // Height step 0..3 per tile (rivers keep their land height), or Impassable for water.
     private readonly byte[] _static;
 
-    // Allowed directions per tile by the terrain alone.
+    // Allowed directions per tile by the terrain and the raise.
     private readonly byte[] _staticMask;
+
+    // Raise in steps per raised tile index (absent: 0); shared with the twin grids of the other path sides.
+    private readonly Dictionary<int, int> _raises;
     private readonly ITileBlocker _blocker;
     private readonly bool _hasBlocker;
     private readonly ITileCost _cost;
@@ -85,6 +93,7 @@ public sealed class PassabilityGrid
             _indexOffsets[d] = (_dy[d] * Size) + _dx[d];
         }
 
+        _raises = [];
         _static = new byte[terrain.TileCount];
         ReadOnlySpan<byte> heights = terrain.Heights;
         ReadOnlySpan<TileFeatures> features = terrain.Features;
@@ -103,8 +112,38 @@ public sealed class PassabilityGrid
         }
     }
 
+    /// <summary>
+    /// A twin of <paramref name="shared"/> with another cost layer (ADR 0014 b: the two path sides differ only in the
+    /// cost of gates): it shares the terrain, the masks, the raise and the blocker, so a <see cref="SetRaise"/> on either
+    /// changes both, and its connectivity is the same.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="ITileCost.MinCost"/> is outside <see cref="PathCosts.MinTileCost"/>..<see cref="PathCosts.MaxTileCost"/>.</exception>
+    internal PassabilityGrid(PassabilityGrid shared, ITileCost cost)
+    {
+        ArgumentNullException.ThrowIfNull(shared);
+        ArgumentNullException.ThrowIfNull(cost);
+        int minCost = cost.MinCost;
+        if (minCost < PathCosts.MinTileCost || minCost > PathCosts.MaxTileCost)
+        {
+            throw new ArgumentOutOfRangeException(nameof(cost), minCost, $"Minimum tile cost must be {PathCosts.MinTileCost}..{PathCosts.MaxTileCost}.");
+        }
+
+        Size = shared.Size;
+        _indexOffsets = shared._indexOffsets;
+        _static = shared._static;
+        _staticMask = shared._staticMask;
+        _raises = shared._raises;
+        _blocker = shared._blocker;
+        _hasBlocker = shared._hasBlocker;
+        _cost = cost;
+        _uniformCost = cost is UniformTileCost;
+    }
+
     /// <summary>Side of the square map in tiles.</summary>
     public int Size { get; }
+
+    /// <summary>Number of raised tiles (<see cref="SetRaise"/>).</summary>
+    public int RaisedTiles => _raises.Count;
 
     /// <summary>Number of tiles.</summary>
     public int TileCount => _static.Length;
@@ -171,6 +210,70 @@ public sealed class PassabilityGrid
 
     /// <summary>True when the index is a tile of the map.</summary>
     public bool ContainsIndex(int index) => (uint)index < (uint)_static.Length;
+
+    /// <summary>Raise of tile (<paramref name="x"/>, <paramref name="y"/>) in height steps (0 when not raised or off the map).</summary>
+    public int RaiseAt(int x, int y) => Contains(x, y) && _raises.TryGetValue((y * Size) + x, out int raise) ? raise : 0;
+
+    /// <summary>Height steps of the tile one stands on: the terrain plus the raise; -1 for water and off the map.</summary>
+    public int HeightAt(int x, int y) => StaticHeight(x, y);
+
+    /// <summary>
+    /// Sets the raise of tile (<paramref name="x"/>, <paramref name="y"/>) to <paramref name="steps"/> (0..<see cref="MaxRaise"/>)
+    /// and recomputes the masks of the tile and its eight neighbours. False (nothing changes) when it already has that raise.
+    /// The caller tells the connectivity map (<see cref="Pathfinder.SetRaise"/> does both).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The tile is off the map or the steps are outside 0..<see cref="MaxRaise"/>.</exception>
+    public bool SetRaise(int x, int y, int steps)
+    {
+        int index = Index(x, y);
+        ArgumentOutOfRangeException.ThrowIfNegative(steps);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(steps, MaxRaise);
+        int old = _raises.TryGetValue(index, out int raise) ? raise : 0;
+        if (old == steps)
+        {
+            return false;
+        }
+
+        if (steps == 0)
+        {
+            _raises.Remove(index);
+        }
+        else
+        {
+            _raises[index] = steps;
+        }
+
+        for (int ty = y - 1; ty <= y + 1; ty++)
+        {
+            for (int tx = x - 1; tx <= x + 1; tx++)
+            {
+                if (Contains(tx, ty))
+                {
+                    _staticMask[(ty * Size) + tx] = (byte)ComputeStaticMask(tx, ty);
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Largest raise of a tile in height steps.</summary>
+    public const int MaxRaise = 3;
+
+    /// <summary>
+    /// Recomputes the mask of every tile from the terrain and the raise (tests compare it with the masks the
+    /// <see cref="SetRaise"/> updates left, ADR 0014 risk 3).
+    /// </summary>
+    internal void RecomputeAllMasks()
+    {
+        for (int y = 0; y < Size; y++)
+        {
+            for (int x = 0; x < Size; x++)
+            {
+                _staticMask[(y * Size) + x] = (byte)ComputeStaticMask(x, y);
+            }
+        }
+    }
 
     /// <summary>True when the tile is on the map, not water and not blocked (a river tile is passable).</summary>
     public bool IsPassable(int x, int y) => Contains(x, y) && _static[(y * Size) + x] != Impassable && !IsBlockedAt(x, y);
@@ -305,7 +408,7 @@ public sealed class PassabilityGrid
         return mask;
     }
 
-    // Height step of a tile the terrain lets one stand on; -1 for water and off-map.
+    // Height step of a tile the terrain lets one stand on, with its raise; -1 for water and off-map.
     private int StaticHeight(int x, int y)
     {
         if (!Contains(x, y))
@@ -313,8 +416,14 @@ public sealed class PassabilityGrid
             return -1;
         }
 
-        byte value = _static[(y * Size) + x];
-        return value == Impassable ? -1 : value;
+        int index = (y * Size) + x;
+        byte value = _static[index];
+        if (value == Impassable)
+        {
+            return -1;
+        }
+
+        return _raises.Count != 0 && _raises.TryGetValue(index, out int raise) ? value + raise : value;
     }
 
     private static bool Joins(int a, int b) => a >= 0 && b >= 0 && Math.Abs(a - b) <= MaxClimb;

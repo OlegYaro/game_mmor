@@ -1,0 +1,262 @@
+using Core.Buildings;
+using Core.Combat;
+using Core.Content;
+using Core.Determinism;
+using Core.Entities;
+using Core.Heroes;
+using Core.Logging;
+using Core.Pathfinding;
+using Core.Sim;
+
+namespace Core.Siege;
+
+/// <summary>
+/// Gates and halls that can be broken (ADR 0014 a, b; <c>docs/research/siege-walls.md</c>, «Ворота и пролом», «Прочность
+/// после боя»; slice C4): their <see cref="Durability"/>, the blows of fighters stopped in front of a whole enemy gate, the
+/// breach at 0 and the restoration after <see cref="SiegeBalanceDef.GateRestoreTicks"/> without damage.
+/// </summary>
+/// <remarks>
+/// <para>Walls and towers are not damaged in the MVP (FR-WAR-12, question 12): only gates and a camp's hall have a
+/// <see cref="Durability"/>. A gate gets full health when its construction or upgrade is done. At 0 it is a breach:
+/// passable for everyone (its path cost drops to the base) until restored. There are no siege engines: a ram is a
+/// fighter that strikes only structures, with its <see cref="UnitDef.StructureDamagePermille"/>.</para>
+/// <para>A blow on a gate uses the fight's formula (<see cref="DamageFormula"/>, a roll of the <c>combat</c> stream) with the
+/// gate's Defense, times the unit's <see cref="UnitDef.StructureDamagePermille"/>. Restoration needs no work and no
+/// materials (no wear and repair, P-12); a broken gate stands again only when nobody stands on its tiles.</para>
+/// </remarks>
+public static class Fortifications
+{
+    /// <summary>Log category of the fortifications.</summary>
+    public const string LogCategory = "siege";
+
+    /// <summary>The highest health of building <paramref name="building"/> (its working level's <see cref="DefenseDef.Hp"/>); 0 when it has none.</summary>
+    public static int MaxHp(Simulation sim, EntityId building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && world.Buildings.TryGet(building, out Building b) ? SiegeHooks.WorkingLevel(sim.Content, b)?.Defense?.Hp ?? 0 : 0;
+    }
+
+    /// <summary>
+    /// Deals <paramref name="amount"/> damage to gate (or hall) <paramref name="building"/> and returns the damage dealt (at most
+    /// the health left; 0 without a <see cref="Durability"/>). At 0 a gate is broken (<see cref="CombatEventKind.GateBroken"/>).
+    /// </summary>
+    public static int Damage(Simulation sim, EntityId building, int amount, EntityId source)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (amount <= 0 || sim.World is not { } world || !world.Durabilities.Has(building))
+        {
+            return 0;
+        }
+
+        ref Durability d = ref world.Durabilities.Get(building);
+        int dealt = Math.Min(amount, d.Hp);
+        d = d with { Hp = d.Hp - dealt, LastDamageTick = sim.Tick };
+        if (dealt > 0 && d.Hp == 0)
+        {
+            Building b = world.Buildings.Get(building);
+            world.AddCombatEvent(sim.Tick, CombatEventKind.GateBroken, building, source, Construction.DefOf(sim.Content, b).Id, string.Empty, b.X, b.Y);
+            sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "{building} at {x},{y} is broken (by {source})",
+                LogField.Of("building", building.ToString()), LogField.Of("x", b.X), LogField.Of("y", b.Y), LogField.Of("source", source.ToString()));
+        }
+
+        return dealt;
+    }
+
+    /// <summary>
+    /// A fighter stopped in front of a whole gate of the other side (the next step of its path, or the gate its objective
+    /// order names, next to it) strikes it when its cooldown allows. True when the fighter is at such a gate (it then neither
+    /// chases nor walks back this tick), whether or not it struck.
+    /// </summary>
+    internal static bool TryStrikeGate(Simulation sim, GameWorld world, EntityId self, Span<Combatant> values, int slot, in FighterStats stats, int ownTile)
+    {
+        SiegeHooks hooks = world.Walls;
+        WallLayer layer = hooks.Layer;
+        if (layer.GateTiles == 0 || stats.IsRanged)
+        {
+            return false;
+        }
+
+        Combatant c = values[slot];
+        PathSide side = PathSides.Of(c.Faction);
+        EntityId gate = GateInFront(world, layer, self, side, ownTile);
+        if (gate == EntityId.None)
+        {
+            return false;
+        }
+
+        if (c.Cooldown > 0 || hooks.IsClimbing(self))
+        {
+            return true;
+        }
+
+        UnitDef unit = sim.Content.Get<UnitDef>(c.Unit);
+        values[slot] = c with { Cooldown = stats.CooldownTicks };
+        if (unit.StructureDamagePermille <= 0)
+        {
+            return true;
+        }
+
+        Xoshiro256StarStar rng = sim.Rng[RngStreamId.Combat];
+        int roll = DamageFormula.Roll(rng, stats.DamageMin, stats.DamageMax);
+        int defense = hooks.DefenseOf(gate)?.Defense ?? 0;
+        int damage = DamageFormula.Damage(sim.Content.Combat, roll, stats.Attack, defense);
+        damage = Math.Max(1, (int)((long)damage * unit.StructureDamagePermille / DamageFormula.PermilleBase));
+        Damage(sim, gate, damage, self);
+        return true;
+    }
+
+    /// <summary>A gate whose construction or upgrade is done gets full health (gates and halls only).</summary>
+    internal static void OnCompleted(GameWorld world, EntityId building, BuildingLevelDef level)
+    {
+        if (level.Defense is { Hp: > 0 } defense && defense.Kind is "gate" or "hall")
+        {
+            world.Durabilities.Set(building, new Durability(defense.Hp, Durability.NeverDamaged));
+        }
+    }
+
+    /// <summary>
+    /// Restores every damaged gate whose last damage is <see cref="SiegeBalanceDef.GateRestoreTicks"/> ago (a broken one only
+    /// when nobody stands on its tiles). Part of the construction system, every tick; nothing to do without gates.
+    /// </summary>
+    internal static void Update(Simulation sim, GameWorld world)
+    {
+        if (world.Durabilities.Count == 0)
+        {
+            return;
+        }
+
+        int restoreTicks = sim.Content.Siege.GateRestoreTicks;
+        ReadOnlySpan<EntityId> owners = world.Durabilities.Entities;
+        Span<Durability> values = world.Durabilities.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Durability d = values[i];
+            if (d.LastDamageTick == Durability.NeverDamaged || sim.Tick - d.LastDamageTick < restoreTicks
+                || !world.Buildings.TryGet(owners[i], out Building b) || SiegeHooks.WorkingLevel(sim.Content, b)?.Defense is not { Kind: "gate" } defense
+                || d.Hp >= defense.Hp)
+            {
+                continue;
+            }
+
+            if (d.Hp == 0 && IsStoodOn(sim, world, b))
+            {
+                continue;
+            }
+
+            values[i] = d with { Hp = defense.Hp };
+            world.AddCombatEvent(sim.Tick, CombatEventKind.GateRestored, owners[i], EntityId.None, Construction.DefOf(sim.Content, b).Id, string.Empty, b.X, b.Y);
+            sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{building} at {x},{y} is whole again",
+                LogField.Of("building", owners[i].ToString()), LogField.Of("x", b.X), LogField.Of("y", b.Y));
+        }
+    }
+
+    // The whole enemy gate a fighter stands in front of: the next tile of its path, else the gate of its objective order next to it.
+    private static EntityId GateInFront(GameWorld world, WallLayer layer, EntityId self, PathSide side, int ownTile)
+    {
+        int size = world.Size;
+        if (world.Movers.TryGet(self, out Mover mover) && mover.IsMoving && mover.StepProgress == 0)
+        {
+            int next = mover.NextTile;
+            if (next >= 0 && layer.TryGetGate(next, out EntityId gate, out PathSide gateSide) && gateSide != side && world.Walls.IsWhole(gate))
+            {
+                return gate;
+            }
+        }
+
+        if (world.CombatOrders.TryGet(self, out CombatOrder order) && order.Kind == CombatOrderKind.Objective && order.Tile >= 0
+            && layer.TryGetGate(order.Tile, out EntityId target, out PathSide targetSide) && targetSide != side && world.Walls.IsWhole(target))
+        {
+            for (int d = 0; d < PassabilityGrid.DirectionCount; d++)
+            {
+                int x = (ownTile % size) + PassabilityGrid.DirectionX(d);
+                int y = (ownTile / size) + PassabilityGrid.DirectionY(d);
+                if ((uint)x < (uint)size && (uint)y < (uint)size && layer.TryGetGate((y * size) + x, out EntityId near, out _) && near == target)
+                {
+                    return target;
+                }
+            }
+        }
+
+        return EntityId.None;
+    }
+
+    // True when a walker or a fighter stands on a tile of the building's footprint.
+    private static bool IsStoodOn(Simulation sim, GameWorld world, Building b)
+    {
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+        foreach (EntityId entity in world.Movers.Entities)
+        {
+            if (sim.Positions.TryGet(entity, out Position p) && p.TileX >= b.X && p.TileX < b.X + width && p.TileY >= b.Y && p.TileY < b.Y + height)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+/// <summary>
+/// Placement rules of the fortifications (slice C4), part of <see cref="Construction.CheckPlacement"/>: wall stairs stand
+/// next to a wall or a tower (a straight neighbour of the footprint), a gate continues a wall line (a wall or a tower at
+/// one of its two ends along its length). Walls and towers may stand anywhere the common rules allow; a wall line is
+/// placed tile by tile.
+/// </summary>
+internal static class FortificationPlacement
+{
+    /// <summary><see cref="BuildResult.Ok"/>, <see cref="BuildResult.NotNextToWall"/> or <see cref="BuildResult.NotInWallLine"/>.</summary>
+    public static BuildResult Check(Simulation sim, BuildingDef def, int x, int y, int width, int height, EntityId moving)
+    {
+        string? kind = def.Levels[0].Defense?.Kind;
+        if (kind is not ("stairs" or "gate"))
+        {
+            return BuildResult.Ok;
+        }
+
+        GameWorld world = sim.World!;
+        if (kind == "stairs")
+        {
+            for (int ty = y; ty < y + height; ty++)
+            {
+                for (int tx = x; tx < x + width; tx++)
+                {
+                    for (int d = 0; d < 4; d++)
+                    {
+                        if (IsWallAt(sim, world, tx + PassabilityGrid.DirectionX(d), ty + PassabilityGrid.DirectionY(d), moving))
+                        {
+                            return BuildResult.Ok;
+                        }
+                    }
+                }
+            }
+
+            return BuildResult.NotNextToWall;
+        }
+
+        bool horizontal = width >= height;
+        for (int i = 0; i < (horizontal ? height : width); i++)
+        {
+            bool before = horizontal ? IsWallAt(sim, world, x - 1, y + i, moving) : IsWallAt(sim, world, x + i, y - 1, moving);
+            bool after = horizontal ? IsWallAt(sim, world, x + width, y + i, moving) : IsWallAt(sim, world, x + i, y + height, moving);
+            if (before || after)
+            {
+                return BuildResult.Ok;
+            }
+        }
+
+        return BuildResult.NotInWallLine;
+    }
+
+    // True when (x, y) belongs to a wall or a tower of the player's settlement (in any state), other than the one moved.
+    private static bool IsWallAt(Simulation sim, GameWorld world, int x, int y, EntityId moving)
+    {
+        if ((uint)x >= (uint)world.Size || (uint)y >= (uint)world.Size)
+        {
+            return false;
+        }
+
+        EntityId owner = world.Tiles.GetOccupant(x, y);
+        return owner != EntityId.None && owner != moving && world.Buildings.TryGet(owner, out Building b) && b.Settlement == Building.PlayerSettlement
+            && Construction.DefOf(sim.Content, b).Levels[0].Defense?.Kind is "wall" or "tower";
+    }
+}

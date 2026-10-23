@@ -41,7 +41,8 @@ public static class Construction
         "resource_in_the_way", "occupied", "unit_in_the_way", "no_center", "center_exists", "outside_territory",
         "requirement_not_met", "not_enough_materials", "not_a_building", "busy", "max_level", "nothing_to_cancel",
         "center_not_removable", "last_storage", "center_in_use", "buildings_outside_territory", "same_place", "no_vein",
-        "not_a_workplace", "slots_full", "no_free_resident", "no_assigned_worker", "not_buildable",
+        "not_a_workplace", "slots_full", "no_free_resident", "no_assigned_worker", "not_buildable", "not_next_to_wall",
+        "not_in_wall_line",
     ];
 
     private static readonly string[] _stateNames = ["constructing", "active", "upgrading", "moving"];
@@ -341,6 +342,9 @@ public static class Construction
     /// <summary>Requirement kind: the settlement must have at least the minimum population of the given era.</summary>
     public const string PopulationRequirement = "population";
 
+    /// <summary>Requirement kind: at least <see cref="RequirementDef.Count"/> finished buildings of the type in <see cref="RequirementDef.Value"/> (M4, P6).</summary>
+    public const string BuildingRequirement = "building";
+
     /// <summary>
     /// True when the settlement meets every requirement of <paramref name="level"/>: an <c>era</c> requirement needs the
     /// current era's order to be at least the required era's; a <c>population</c> requirement needs at least the required
@@ -361,6 +365,7 @@ public static class Construction
                 EraRequirement => sim.Content.TryGet(requirement.Value, out EraDef era) && CurrentEra(sim).Order >= era.Order,
                 PopulationRequirement => sim.Content.TryGet(requirement.Value, out EraDef era) && SettlementPopulation(sim) >= era.MinPopulation,
                 SpecialistRequirement => HasResidentOf(sim, requirement.Value),
+                BuildingRequirement => CountFinished(sim, requirement.Value) >= (requirement.Count ?? 1),
                 _ => false,
             };
             if (!met)
@@ -370,6 +375,27 @@ public static class Construction
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Finished buildings of type <paramref name="buildingId"/> in the player's settlement: active, or upgrading (it works at
+    /// its old level meanwhile), or being moved; not under construction.
+    /// </summary>
+    public static int CountFinished(Simulation sim, string buildingId)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !sim.Content.TryGetId(buildingId, out DefId id))
+        {
+            return 0;
+        }
+
+        int count = 0;
+        foreach (Building building in world.Buildings.Values)
+        {
+            count += building.Def == id && building.Settlement == Building.PlayerSettlement && building.State != BuildingState.Constructing ? 1 : 0;
+        }
+
+        return count;
     }
 
     /// <summary>True when a resident of <paramref name="profession"/> (a profession id) lives in the settlement and is not leaving it.</summary>
@@ -593,6 +619,13 @@ public static class Construction
         if (mine && !Mines.HasVein(world, x, y, width, height))
         {
             return PlacementResult.Refuse(BuildResult.NoVein);
+        }
+
+        // Wall stairs lean on a wall, a gate stands in a wall's line (slice C4).
+        BuildResult fortification = Siege.FortificationPlacement.Check(sim, def, x, y, width, height, moving);
+        if (fortification != BuildResult.Ok)
+        {
+            return PlacementResult.Refuse(fortification);
         }
 
         if (!isMove)

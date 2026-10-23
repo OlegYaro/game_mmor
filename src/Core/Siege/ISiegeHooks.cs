@@ -40,6 +40,12 @@ public interface ISiegeHooks
     /// <summary>True while <paramref name="entity"/> is on an assault ladder.</summary>
     bool IsClimbing(EntityId entity);
 
+    /// <summary>Height steps tile index <paramref name="tile"/> is raised by a fortification or a ladder (0: the ground).</summary>
+    int RaiseAt(int tile);
+
+    /// <summary>Tiles of range a shooter <paramref name="shooter"/> gains from where it stands (a tower).</summary>
+    int RangeBonus(EntityId shooter);
+
     /// <summary>Tiles where the defenders of <paramref name="settlement"/> stand against a threat from <paramref name="direction"/>; empty: the settlement center.</summary>
     IReadOnlyList<int> DefenderPosts(Simulation sim, int settlement, CompassDirection direction);
 
@@ -75,6 +81,12 @@ public sealed class NoWallsSiegeHooks : ISiegeHooks
 
     /// <inheritdoc />
     public bool IsClimbing(EntityId entity) => false;
+
+    /// <inheritdoc />
+    public int RaiseAt(int tile) => 0;
+
+    /// <inheritdoc />
+    public int RangeBonus(EntityId shooter) => 0;
 
     /// <inheritdoc />
     public IReadOnlyList<int> DefenderPosts(Simulation sim, int settlement, CompassDirection direction) => [];

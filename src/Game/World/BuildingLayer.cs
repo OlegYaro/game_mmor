@@ -2,6 +2,7 @@ using Core.Buildings;
 using Core.Content;
 using Core.Entities;
 using Core.Jobs;
+using Core.Siege;
 using Core.Sim;
 using Godot;
 
@@ -75,6 +76,17 @@ public partial class BuildingLayer : Node
     // Draws the flame and the smoke in front of the building sprite that sits on the same bottom pixel.
     private const float FireSortNudge = 0.5f;
 
+    /// <summary>Art id prefix of the assault ladder cells in the objects atlas (<c>assault_ladder_{se|sw|ne|nw}</c>).</summary>
+    public const string LadderArtPrefix = "assault_ladder_";
+
+    // A ladder still being set up is drawn see-through.
+    private static readonly Color _placingTint = new(1f, 1f, 1f, 0.55f);
+
+    // Sort offset (pixels) of a ladder leaning towards the viewer: it must be drawn over the wall face it leans on, whose sprite
+    // sorts on its own bottom corner one tile edge further down; a ladder leaning away stays just in front of its tile centre.
+    private const int LadderSortNear = 17;
+    private const int LadderSortFar = 1;
+
     private static readonly Color _ghostTint = new(0.75f, 1f, 0.75f, 0.8f);
 
     private readonly Dictionary<EntityId, Entry> _entries = [];
@@ -86,6 +98,10 @@ public partial class BuildingLayer : Node
     private AtlasCell? _fireCell;
     private Texture2D? _fireAtlas;
     private readonly Dictionary<string, (AtlasCell Cell, Texture2D Atlas)> _effectArt = [];
+    private readonly Dictionary<EntityId, LadderSprite> _ladders = [];
+    private readonly List<EntityId> _staleLadders = [];
+    private readonly Dictionary<string, AtlasCell> _ladderCells = [];
+    private Texture2D? _ladderAtlas;
     private readonly HashSet<EntityId> _busy = [];
     private long _busyTick = -1;
     private bool _artFailed;
@@ -199,6 +215,8 @@ public partial class BuildingLayer : Node
             UpdateSmoke(entry, def, building, delta);
         }
 
+        UpdateLadders(world, art);
+
         _stale.Clear();
         foreach ((EntityId id, Entry entry) in _entries)
         {
@@ -213,6 +231,101 @@ public partial class BuildingLayer : Node
             _entries[id].Free();
             _entries.Remove(id);
         }
+    }
+
+    /// <summary>Number of assault ladder sprites.</summary>
+    public int LadderCount => _ladders.Count;
+
+    /// <summary>The sprite of an assault ladder entity, or null.</summary>
+    public Sprite2D? LadderSpriteOf(EntityId ladder) => _ladders.TryGetValue(ladder, out LadderSprite? entry) ? entry.Sprite : null;
+
+    /// <summary>
+    /// The lean direction cell suffix of a ladder whose foot is tile <paramref name="foot"/> and whose wall is tile
+    /// <paramref name="wall"/> (tile index y * size + x): the way the wall lies on screen, +x is south east, +y south west.
+    /// </summary>
+    public static string LadderDirection(int size, int foot, int wall)
+    {
+        int dx = (wall % size) - (foot % size);
+        int dy = (wall / size) - (foot / size);
+        return Math.Abs(dx) >= Math.Abs(dy) ? (dx >= 0 ? "se" : "nw") : (dy >= 0 ? "sw" : "ne");
+    }
+
+    // One sprite per standing or rising assault ladder: at the foot tile, leaning towards the wall tile.
+    private void UpdateLadders(GameWorld world, WorldArt art)
+    {
+        if (_ladderAtlas is null && art.Table.TryGet(LadderArtPrefix + "se", out AtlasCell any))
+        {
+            _ladderAtlas = CellAnimation.LoadAtlas(art.Table, any.Atlas);
+            foreach (string dir in new[] { "se", "sw", "ne", "nw" })
+            {
+                if (art.Table.TryGet(LadderArtPrefix + dir, out AtlasCell cell))
+                {
+                    _ladderCells[dir] = cell;
+                }
+            }
+        }
+
+        _staleLadders.Clear();
+        _staleLadders.AddRange(_ladders.Keys);
+        if (_ladderAtlas is not null && _view is not null)
+        {
+            ReadOnlySpan<EntityId> owners = world.Ladders.Entities;
+            ReadOnlySpan<Ladder> ladders = world.Ladders.Values;
+            for (int i = 0; i < owners.Length; i++)
+            {
+                ShowLadder(world, art, owners[i], ladders[i]);
+                _staleLadders.Remove(owners[i]);
+            }
+        }
+
+        foreach (EntityId id in _staleLadders)
+        {
+            if (GodotObject.IsInstanceValid(_ladders[id].Sprite))
+            {
+                _ladders[id].Sprite.QueueFree();
+            }
+
+            _ladders.Remove(id);
+        }
+    }
+
+    private void ShowLadder(GameWorld world, WorldArt art, EntityId id, Ladder ladder)
+    {
+        string dir = LadderDirection(world.Size, ladder.FootTile, ladder.WallTile);
+        if (!_ladderCells.TryGetValue(dir, out AtlasCell? cell))
+        {
+            return;
+        }
+
+        if (!_ladders.TryGetValue(id, out LadderSprite? entry))
+        {
+            var sprite = new Sprite2D
+            {
+                Name = "AssaultLadder",
+                Texture = _ladderAtlas,
+                Centered = false,
+                RegionEnabled = true,
+                TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            };
+            _view!.ObjectsRoot.AddChild(sprite);
+            entry = new LadderSprite(sprite);
+            _ladders.Add(id, entry);
+        }
+
+        int fx = ladder.FootTile % world.Size;
+        int fy = ladder.FootTile / world.Size;
+        Vector2 centre = BuildingGeometry.TileTop(art, world, fx, fy);
+        int sort = dir is "se" or "sw" ? LadderSortNear : LadderSortFar;
+        entry.Sprite.RegionRect = new Rect2(cell.Region.Position, cell.Region.Size);
+        entry.Sprite.Position = centre + new Vector2(0, sort);
+        entry.Sprite.Offset = -new Vector2(cell.Origin.X, cell.Origin.Y + sort);
+        entry.Sprite.Modulate = ladder.State == LadderState.Up ? Colors.White : _placingTint;
+        entry.Sprite.Visible = true;
+    }
+
+    private sealed class LadderSprite(Sprite2D sprite)
+    {
+        public Sprite2D Sprite { get; } = sprite;
     }
 
     // Buildings with a worker busy inside (a craft or mine job working), gathered once per Core tick.
@@ -439,6 +552,17 @@ public partial class BuildingLayer : Node
         }
 
         _entries.Clear();
+        foreach (LadderSprite ladder in _ladders.Values)
+        {
+            if (GodotObject.IsInstanceValid(ladder.Sprite))
+            {
+                ladder.Sprite.QueueFree();
+            }
+        }
+
+        _ladders.Clear();
+        _ladderAtlas = null;
+        _ladderCells.Clear();
     }
 
     private sealed class Slot

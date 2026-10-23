@@ -135,7 +135,6 @@ public sealed class GameWorld
 
     // Day of the last "nowhere to put" warning per item (presentation, like the events: not saved, not hashed).
     private readonly Dictionary<DefId, long> _refusalWarningDays = [];
-    private Pathfinder? _pathfinder;
 
     internal GameWorld(WorldMap map, ulong mapHash, EntityWorld entities, DefId firstEra, RoadsBalanceDef roads, int contentCount)
     {
@@ -162,6 +161,10 @@ public sealed class GameWorld
         Tiles = new TileChanges(map, roads);
         Pois = new PoiStates(map);
         Ledger = new EconomyLedger(contentCount);
+
+        // Slice C4: the fortifications own the two path grids and answer the siege hooks.
+        Walls = new Siege.SiegeHooks(this, entities.Store<Position>());
+        SiegeHooks = Walls;
     }
 
     /// <summary>The generated map (immutable).</summary>
@@ -237,7 +240,13 @@ public sealed class GameWorld
     /// What walls, gates and ladders change in movement and fighting (ADR 0014). <see cref="NoWallsSiegeHooks"/> until slice
     /// C4 sets its implementation; derived state, never saved.
     /// </summary>
-    public ISiegeHooks SiegeHooks { get; internal set; } = NoWallsSiegeHooks.Instance;
+    public ISiegeHooks SiegeHooks { get; internal set; }
+
+    /// <summary>
+    /// The fortifications (slice C4): the raise layer of walls, towers, stairs, gates and ladders, and the two path grids
+    /// (<see cref="PathfinderFor"/>). Derived state, never saved or hashed.
+    /// </summary>
+    public Siege.SiegeHooks Walls { get; }
 
     /// <summary>
     /// The latest faction events (relations, raids, settlements), oldest first (at most <see cref="FactionEventCapacity"/>).
@@ -334,30 +343,21 @@ public sealed class GameWorld
     public EntityId HeroEntity => Heroes.Count > 0 ? Heroes.Entities[0] : EntityId.None;
 
     /// <summary>
-    /// Path search over this map with <see cref="Tiles"/> as the blocking layer (occupied tiles are impassable) and the
-    /// cost layer (trails and roads are cheaper). Built on first use (derived state: never saved or hashed).
+    /// Path search of the player's side over this map (<see cref="PathfinderFor"/> of <see cref="PathSide.Player"/>):
+    /// <see cref="Tiles"/> is the blocking layer (occupied tiles are impassable, except the finished fortifications one
+    /// walks on), the cost layer makes trails and roads cheaper and the other side's gates dear. Built on first use
+    /// (derived state: never saved or hashed).
     /// </summary>
-    public Pathfinder Pathfinder
-    {
-        get
-        {
-            if (_pathfinder is null)
-            {
-                _pathfinder = new Pathfinder(new PassabilityGrid(Map.Terrain, Tiles, Tiles));
-                Tiles.AttachPathfinder(_pathfinder);
-            }
-
-            return _pathfinder;
-        }
-    }
+    public Pathfinder Pathfinder => Walls.PathfinderFor(PathSide.Player);
 
     /// <summary>
-    /// The path search of <paramref name="side"/> (ADR 0014 b): the two sides differ at gates only. Until slice C4 both
-    /// sides use <see cref="Pathfinder"/>; C4 replaces only this body with the two grids.
+    /// The path search of <paramref name="side"/> (ADR 0014 b, slice C4): two grids over the same raised tiles that differ
+    /// only at gates (a side's own gates cost like the ground, the other side's are breach tiles), sharing the
+    /// connectivity map and the A* node arrays.
     /// </summary>
     public Pathfinder PathfinderFor(PathSide side) => side switch
     {
-        PathSide.Player or PathSide.Ai => Pathfinder,
+        PathSide.Player or PathSide.Ai => Walls.PathfinderFor(side),
         _ => throw new ArgumentOutOfRangeException(nameof(side), side, "Unknown path side."),
     };
 

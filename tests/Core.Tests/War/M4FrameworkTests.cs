@@ -100,13 +100,17 @@ public sealed class M4FrameworkTests
         byte human = 1;
         byte orc = 2;
 
+        // Slice C4: two grids that share the connectivity and differ only at gates (SiegeTests).
         Assert.Same(world.Pathfinder, world.PathfinderFor(PathSide.Player));
-        Assert.Same(world.Pathfinder, world.PathfinderFor(PathSide.Ai));
+        Assert.NotSame(world.Pathfinder, world.PathfinderFor(PathSide.Ai));
+        Assert.Same(world.Pathfinder.Connectivity, world.PathfinderFor(PathSide.Ai).Connectivity);
         Assert.Throws<ArgumentOutOfRangeException>(() => world.PathfinderFor((PathSide)2));
         Assert.Equal((PathSide.Player, PathSide.Ai), (PathSides.Of(FactionIds.Player), PathSides.Of(orc)));
 
+        // Without fortifications the hooks of slice C4 answer like the default ones.
         ISiegeHooks hooks = world.SiegeHooks;
-        Assert.Same(NoWallsSiegeHooks.Instance, hooks);
+        Assert.Same(world.Walls, hooks);
+        Assert.Equal(0, NoWallsSiegeHooks.Instance.RaiseAt(0) + NoWallsSiegeHooks.Instance.RangeBonus(world.HeroEntity) + hooks.RaiseAt(0));
         Assert.True(hooks.CanEnter(PathSide.Ai, 0, 1));
         Assert.True(hooks.LineOfFire(0, 100));
         Assert.Equal(0, hooks.CoverPermille(world.HeroEntity, world.HeroEntity));

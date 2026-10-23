@@ -16,7 +16,7 @@
       "power": 0,
       "canClimb": false,
       "placesLadders": false,
-      "structureDamagePermille": 1000,
+      "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": true
     },
@@ -35,7 +35,7 @@
       "power": 0,
       "canClimb": false,
       "placesLadders": false,
-      "structureDamagePermille": 1000,
+      "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false,
       "profession": "guard",
@@ -56,7 +56,7 @@
       "power": 0,
       "canClimb": false,
       "placesLadders": false,
-      "structureDamagePermille": 1000,
+      "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false,
       "profession": "archer",
@@ -77,7 +77,7 @@
       "power": 0,
       "canClimb": false,
       "placesLadders": false,
-      "structureDamagePermille": 1000,
+      "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false,
       "weapon": "weapon_sword",
@@ -98,7 +98,7 @@
       "power": 30,
       "canClimb": true,
       "placesLadders": true,
-      "structureDamagePermille": 1000,
+      "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false
     },
@@ -117,7 +117,7 @@
       "power": 30,
       "canClimb": true,
       "placesLadders": false,
-      "structureDamagePermille": 1000,
+      "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false
     },
@@ -136,7 +136,7 @@
       "power": 60,
       "canClimb": false,
       "placesLadders": false,
-      "structureDamagePermille": 1000,
+      "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false
     },
@@ -174,7 +174,7 @@
       "power": 25,
       "canClimb": true,
       "placesLadders": true,
-      "structureDamagePermille": 1000,
+      "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false
     },
@@ -193,7 +193,7 @@
       "power": 25,
       "canClimb": true,
       "placesLadders": false,
-      "structureDamagePermille": 1000,
+      "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false
     }

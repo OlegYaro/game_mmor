@@ -118,6 +118,7 @@ internal static class BuildingRules
                 TargetY = y,
                 TargetRotation = rotation,
             };
+            RefreshWalls(sim, world, def);
         }
 
         Report(sim, MoveBuildingCommand.KindName, result, entity, def.Id, x, y);
@@ -157,6 +158,7 @@ internal static class BuildingRules
 
         returned.AddRange(Refund(sim, Construction.Refund(def, 1, building.Level, sim.Content.Construction.DemolishRefundPermille)));
         Remove(sim, world, entity, building, def);
+        RefreshWalls(sim, world, def);
         Residents.ResidentRules.Evict(sim, entity);
         IReadOnlyList<ItemAmountDef> lost = Deliver(sim, returned);
         Report(sim, DemolishBuildingCommand.KindName, BuildResult.Ok, entity, def.Id, building.X, building.Y, lost);
@@ -208,6 +210,11 @@ internal static class BuildingRules
                 break;
         }
 
+        if (result == BuildResult.Ok)
+        {
+            RefreshWalls(sim, world, def);
+        }
+
         Report(sim, CancelBuildingCommand.KindName, result, entity, def.Id, building.X, building.Y, lost);
     }
 
@@ -224,6 +231,8 @@ internal static class BuildingRules
             return;
         }
 
+        world.Walls.Bind(sim.Content);
+        bool fortified = false;
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         Span<Building> buildings = world.Buildings.Values;
         for (int i = 0; i < owners.Length; i++)
@@ -238,8 +247,18 @@ internal static class BuildingRules
             if (building.TicksLeft == 0)
             {
                 Complete(sim, world, owners[i], ref building);
+                fortified |= IsFortification(Construction.DefOf(sim.Content, building));
             }
         }
+
+        if (fortified)
+        {
+            world.Walls.Refresh(sim);
+        }
+
+        // Slice C4: damaged gates restore themselves, ladders are set up, pushed off and fall.
+        Siege.Fortifications.Update(sim, world);
+        Siege.LadderRules.Update(sim, world);
     }
 
     /// <summary>
@@ -285,6 +304,9 @@ internal static class BuildingRules
         {
             throw new ArgumentException("A settlement has at most one center.", nameof(state));
         }
+
+        // The raise layer is derived: the first query after the load rebuilds it (with the ladders loaded later).
+        world.Walls.Bind(sim.Content);
     }
 
     /// <summary>True when <paramref name="entity"/> is a building (<see cref="DestroyEntityCommand"/> must not remove one).</summary>
@@ -371,6 +393,11 @@ internal static class BuildingRules
         }
 
         WorkshopRules.OnCompleted(sim, world, entity, def);
+        if (was != BuildingState.Moving)
+        {
+            Siege.Fortifications.OnCompleted(world, entity, level);
+        }
+
         building = building with { State = BuildingState.Active, TicksLeft = 0 };
         if (Construction.IsCenter(def))
         {
@@ -481,6 +508,17 @@ internal static class BuildingRules
         (int width, int height) = Construction.FootprintOf(def, building.Rotation);
         Release(world, entity, building.X, building.Y, width, height, 0, 0, 0, 0);
         sim.Entities.Destroy(entity);
+    }
+
+    // True when some level of the building is a fortification (its finishing, moving or removal moves the raise layer).
+    private static bool IsFortification(BuildingDef def) => def.Levels.Any(l => l.Defense is not null);
+
+    private static void RefreshWalls(Simulation sim, GameWorld world, BuildingDef def)
+    {
+        if (IsFortification(def))
+        {
+            world.Walls.Refresh(sim);
+        }
     }
 
     private static void Occupy(GameWorld world, EntityId entity, int x, int y, int width, int height)

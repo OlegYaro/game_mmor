@@ -36,7 +36,7 @@ internal sealed class AStarSearch
     private const int FlagBits = 0x3F;
     private const int PositionShift = 6;
 
-    private readonly PassabilityGrid _grid;
+    private PassabilityGrid _grid;
     private Node[] _nodes = [];
     private ushort[] _segmentStamp = [];
     private ushort _generation;
@@ -44,6 +44,20 @@ internal sealed class AStarSearch
     private int _heapCount;
 
     public AStarSearch(PassabilityGrid grid) => _grid = grid;
+
+    /// <summary>
+    /// Searches over <paramref name="grid"/> from now on: a twin grid of the same map (shared masks, another cost layer;
+    /// ADR 0014 b), so the node arrays serve both path sides.
+    /// </summary>
+    public void Use(PassabilityGrid grid)
+    {
+        if (grid.TileCount != _grid.TileCount)
+        {
+            throw new ArgumentException("The grid must be of the same map.", nameof(grid));
+        }
+
+        _grid = grid;
+    }
 
     /// <summary>Bytes held by the node records, the stamps and the heap (0 before the first search).</summary>
     public long MemoryBytes => (8L * _nodes.Length) + (2L * _segmentStamp.Length) + (16L * _heap.Length);
