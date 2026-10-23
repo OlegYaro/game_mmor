@@ -143,12 +143,10 @@ public sealed class M4FrameworkTests
     {
         Simulation sim = NewGame();
         GameWorld world = sim.World!;
-        var units = new UnitSelection([world.HeroEntity]);
+        // The command_* orders are carried out from slice C5 on (CommandOrderTests).
         ISimCommand[] commands =
         [
-            new CommandMoveCommand(units, 1, 2), new CommandAttackCommand(units, world.HeroEntity), new CommandHoldCommand(units),
-            new CommandReleaseCommand(units), new CommandFollowCommand(units), new SetAlarmCommand(true), new HeroShelterCommand(true),
-            new SetRaidModeCommand(2, "plunder"), new DevForceRaidCommand("orc", 0),
+            new SetAlarmCommand(true), new HeroShelterCommand(true), new SetRaidModeCommand(2, "plunder"), new DevForceRaidCommand("orc", 0),
         ];
         sim.Step();
         foreach (ISimCommand command in commands)
