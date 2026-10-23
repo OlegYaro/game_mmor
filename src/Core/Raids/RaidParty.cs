@@ -1,0 +1,578 @@
+using Core.Buildings;
+using Core.Combat;
+using Core.Content;
+using Core.Determinism;
+using Core.Entities;
+using Core.Factions;
+using Core.Logging;
+using Core.Pathfinding;
+using Core.Residents;
+using Core.Sim;
+
+namespace Core.Raids;
+
+/// <summary>
+/// A raid party on the strategic layer (FR-WAR-05, FR-WAR-16, <c>docs/research/raid-decision.md</c>, ADR 0014; slice C3):
+/// its strength and fighters, the source settlement, the entry tile, the timeline (gathering, march, warning, arrival),
+/// the warning itself and the materialization of its fighters on the map. On the map the <c>raid</c> system takes over
+/// (<see cref="RaidTactics"/>); the survivors walk home on this layer and give their points back to the garrison.
+/// </summary>
+/// <remarks>
+/// <para>Timeline of a party decided at tick <c>D</c>: it gathers until <c>D + gatherTicks</c>, then marches; it arrives at
+/// <c>max(departure + distance × strategicTicksPerTile, D + gatherTicks + warningTicks)</c>, and never earlier than
+/// <see cref="RaidBalanceDef.MinArrivalGapTicks"/> after the last raid ended. The warning comes exactly
+/// <see cref="RaidBalanceDef.WarningTicks"/> before the arrival and raises the alarm. The march is not searched tile by
+/// tile: the distance is the straight line from the source to the entry tile.</para>
+/// <para>The entry tile lies on the line from the settlement center towards the source, <c>territory radius +
+/// entryMarginTiles</c> from the center (clamped to the map); the nearest tile to that point (ring by ring, row by row)
+/// that is passable and connected to a meeting tile next to the center in the AI factions' path search is taken. Its
+/// direction from the center is the warning's direction.</para>
+/// <para>Composition: units of the race's army whose minimum level the source has reached are picked by weight (rolls from
+/// the <c>factions</c> stream) among those whose power still fits the points left, until none fits or
+/// <see cref="RaidBalanceDef.MaxFighters"/> are picked. A raid takes its points out of the source's garrison.</para>
+/// </remarks>
+public static class RaidParty
+{
+    private const int Permille = 1000;
+
+    /// <summary>Rings searched around the entry tile for tiles to put the arriving fighters on (one fighter per tile while they last).</summary>
+    public const int SpawnRings = 8;
+
+    /// <summary>
+    /// Decides a party of <paramref name="faction"/> of <paramref name="kind"/> now and adds it to the table (gathering):
+    /// <paramref name="points"/> above 0 replaces the formula's points (the console), <paramref name="source"/> above 0
+    /// names the settlement it comes from (a retaliation), otherwise the nearest settlement of the faction on the
+    /// strategic layer with a garrison of at least <see cref="RaidBalanceDef.MinSourceGarrison"/>. False with the reason
+    /// (nothing changes, nothing is rolled) without a settlement center, without a source, without a tile to enter from, or
+    /// when no unit fits the points.
+    /// </summary>
+    public static bool TryLaunch(Simulation sim, GameWorld world, byte faction, PartyKind kind, int points, int source, out PartyRecord? party,
+        out string? reason)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        FactionTable table = world.Factions;
+        if (!TryPlan(sim, world, table.NextPartyId, faction, kind, points, source, out party, out reason))
+        {
+            return false;
+        }
+
+        table.NextPartyId++;
+        table.PartiesList.Add(party!);
+        return true;
+    }
+
+    /// <summary>
+    /// The event part of the strategic layer for the parties against the player (called by <see cref="FactionRules"/> every
+    /// tick, after the hourly part): a planned retaliation is decided at its tick, a gathering party marches, the warning
+    /// comes and raises the alarm, a marching party arrives on the map, and the survivors that walked home give their points
+    /// back to their garrison.
+    /// </summary>
+    internal static void UpdateStrategic(Simulation sim, GameWorld world)
+    {
+        List<PartyRecord> parties = world.Factions.PartiesList;
+        for (int i = 0; i < parties.Count; i++)
+        {
+            PartyRecord party = parties[i];
+            if (party.Target != Building.PlayerSettlement)
+            {
+                continue;
+            }
+
+            if (party.State == PartyState.Scheduled)
+            {
+                if (sim.Tick < party.DecisionTick)
+                {
+                    continue;
+                }
+
+                if (!TryPlan(sim, world, party.Id, party.Faction, PartyKind.Retaliation, 0, party.Source, out PartyRecord? decided, out string? why))
+                {
+                    sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "The retaliation {id} of {faction} is called off: {reason}",
+                        LogField.Of("id", party.Id), LogField.Of("faction", FactionIds.NameOf(sim.Content, party.Faction)), LogField.Of("reason", why ?? string.Empty));
+                    parties.RemoveAt(i--);
+                    continue;
+                }
+
+                parties[i] = party = decided!;
+            }
+
+            if (party.State is PartyState.Gathering or PartyState.Marching && sim.Tick == party.WarnTick)
+            {
+                Warn(sim, world, party);
+            }
+
+            if (party.State == PartyState.Gathering && sim.Tick >= party.DepartTick)
+            {
+                parties[i] = party = party with { State = PartyState.Marching };
+            }
+
+            if (party.State == PartyState.Marching && sim.Tick >= party.ArriveTick)
+            {
+                parties[i] = party = Materialize(sim, world, party);
+                if (party.InitialCount == 0 && RaidTactics.Finish(sim, world, i))
+                {
+                    i--;
+                }
+            }
+            else if (party.State == PartyState.Returning && sim.Tick >= party.ReturnTick)
+            {
+                Return(sim, world, party);
+                parties.RemoveAt(i--);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The entry tile of a party from (<paramref name="sourceX"/>, <paramref name="sourceY"/>) (see the class remarks), or
+    /// -1 without a settlement center or when no tile near the line reaches it.
+    /// </summary>
+    public static int FindEntryTile(Simulation sim, GameWorld world, int sourceX, int sourceY)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        if (Construction.GetTerritory(sim) is not { } territory)
+        {
+            return -1;
+        }
+
+        IReadOnlyList<int> meeting = Arrivals.MeetingTiles(sim);
+        if (meeting.Count == 0)
+        {
+            return -1;
+        }
+
+        Pathfinder ai = world.PathfinderFor(PathSide.Ai);
+        PassabilityGrid grid = ai.Grid;
+        long dx = sourceX - territory.CenterX;
+        long dy = sourceY - territory.CenterY;
+        long length = ISqrt((dx * dx) + (dy * dy));
+        if (length == 0)
+        {
+            (dx, dy, length) = (0, -1, 1);
+        }
+
+        long reach = territory.Radius + sim.Content.Raids.EntryMarginTiles;
+        int px = (int)Math.Clamp(territory.CenterX + (dx * reach / length), 0, grid.Size - 1);
+        int py = (int)Math.Clamp(territory.CenterY + (dy * reach / length), 0, grid.Size - 1);
+        for (int ring = 0; ring <= reach; ring++)
+        {
+            for (int y = py - ring; y <= py + ring; y++)
+            {
+                for (int x = px - ring; x <= px + ring; x++)
+                {
+                    if (AgentMovement.Distance(x, y, px, py) == ring && grid.IsPassable(x, y) && ReachesAny(ai, grid.Index(x, y), meeting))
+                    {
+                        return grid.Index(x, y);
+                    }
+                }
+            }
+        }
+
+        // Nothing near the point (water, a mountain): the first tile on the straight line to the center that reaches it.
+        int steps = AgentMovement.Distance(px, py, territory.CenterX, territory.CenterY);
+        for (int step = 0; step <= steps; step++)
+        {
+            int x = px + (int)((long)(territory.CenterX - px) * step / Math.Max(1, steps));
+            int y = py + (int)((long)(territory.CenterY - py) * step / Math.Max(1, steps));
+            if (grid.IsPassable(x, y) && ReachesAny(ai, grid.Index(x, y), meeting))
+            {
+                return grid.Index(x, y);
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// Which of the eight directions the vector (<paramref name="dx"/>, <paramref name="dy"/>) points to (north is towards
+    /// row 0): a straight direction within about 22.5° of an axis, a diagonal otherwise; north for the zero vector.
+    /// </summary>
+    public static CompassDirection DirectionOf(long dx, long dy)
+    {
+        long ax = Math.Abs(dx);
+        long ay = Math.Abs(dy);
+        if (ax == 0 && ay == 0)
+        {
+            return CompassDirection.North;
+        }
+
+        // tan 67.5° ≈ 2.414 ≈ 12 / 5: straight when one leg is more than 2.4 times the other.
+        if (ax * 5 > ay * 12)
+        {
+            return dx > 0 ? CompassDirection.East : CompassDirection.West;
+        }
+
+        if (ay * 5 > ax * 12)
+        {
+            return dy > 0 ? CompassDirection.South : CompassDirection.North;
+        }
+
+        return dy < 0
+            ? (dx > 0 ? CompassDirection.NorthEast : CompassDirection.NorthWest)
+            : (dx > 0 ? CompassDirection.SouthEast : CompassDirection.SouthWest);
+    }
+
+    /// <summary>The direction from the settlement center to tile <paramref name="tile"/> (north without a center).</summary>
+    public static CompassDirection DirectionFromCenter(Simulation sim, GameWorld world, int tile)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        if (Construction.GetTerritory(sim) is not { } territory || tile < 0)
+        {
+            return CompassDirection.North;
+        }
+
+        return DirectionOf((tile % world.Size) - territory.CenterX, (tile / world.Size) - territory.CenterY);
+    }
+
+    /// <summary>Ticks a party needs on the strategic layer between settlement <paramref name="settlement"/> and tile <paramref name="tile"/>: straight distance × <see cref="RaidBalanceDef.StrategicTicksPerTile"/>.</summary>
+    public static long TravelTicks(Simulation sim, GameWorld world, int settlement, int tile)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        if (!StrategicSettlements.TryGet(world, settlement, out SettlementRecord source) || tile < 0)
+        {
+            return 0;
+        }
+
+        long dx = source.X - (tile % world.Size);
+        long dy = source.Y - (tile / world.Size);
+        return ISqrt((dx * dx) + (dy * dy)) * sim.Content.Raids.StrategicTicksPerTile;
+    }
+
+    /// <summary>Raid points of the fighters in <paramref name="composition"/> (unit power × count).</summary>
+    public static int PointsOf(ContentCatalog content, IReadOnlyList<PartyUnitCount> composition)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(composition);
+        long points = 0;
+        foreach (PartyUnitCount entry in composition)
+        {
+            points += (long)content.Get<UnitDef>(entry.Unit).Power * entry.Count;
+        }
+
+        return (int)Math.Min(int.MaxValue, points);
+    }
+
+    /// <summary>Fighters in <paramref name="composition"/>.</summary>
+    public static int CountOf(IReadOnlyList<PartyUnitCount> composition)
+    {
+        ArgumentNullException.ThrowIfNull(composition);
+        return composition.Sum(c => c.Count);
+    }
+
+    /// <summary>
+    /// The footprint tile of <paramref name="building"/> a walker of <paramref name="side"/> standing on (<paramref name="x"/>,
+    /// <paramref name="y"/>) can walk up to (a neighbour in its component of the side's path search): the nearest by squared
+    /// distance, ties to the lower index; -1 when the walker is off the grid or no tile can be approached. As
+    /// <see cref="Jobs.JobSearch.ApproachTile"/>, but on the path search of the walker's side.
+    /// </summary>
+    public static int ApproachTile(ContentCatalog content, GameWorld world, PathSide side, Building building, int x, int y)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(world);
+        Pathfinder pathfinder = world.PathfinderFor(side);
+        PassabilityGrid grid = pathfinder.Grid;
+        if (!grid.Contains(x, y))
+        {
+            return -1;
+        }
+
+        int component = pathfinder.Connectivity.GetComponent(grid.Index(x, y));
+        if (component == ConnectivityMap.NoComponent)
+        {
+            return -1;
+        }
+
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(content, building), building.Rotation);
+        int best = -1;
+        long bestDistance = long.MaxValue;
+        for (int ty = building.Y; ty < building.Y + height; ty++)
+        {
+            for (int tx = building.X; tx < building.X + width; tx++)
+            {
+                long dx = tx - x;
+                long dy = ty - y;
+                long distance = (dx * dx) + (dy * dy);
+                if (distance < bestDistance && Jobs.JobSearch.CanApproach(pathfinder, component, tx, ty))
+                {
+                    best = (ty * world.Size) + tx;
+                    bestDistance = distance;
+                }
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>The integer square root (floor) of <paramref name="value"/> (0 for negative values).</summary>
+    public static long ISqrt(long value)
+    {
+        if (value <= 0)
+        {
+            return 0;
+        }
+
+        // Newton's method on integers: falls monotonically to the floor of the root.
+        long x = value;
+        long y = (x / 2) + 1;
+        while (y < x)
+        {
+            x = y;
+            y = (x + (value / x)) / 2;
+        }
+
+        return x;
+    }
+
+    // Decides the party (see TryLaunch) with number `id`; nothing changes on failure.
+    private static bool TryPlan(Simulation sim, GameWorld world, int id, byte faction, PartyKind kind, int points, int source,
+        out PartyRecord? party, out string? reason)
+    {
+        party = null;
+        ContentCatalog content = sim.Content;
+        RaidBalanceDef raids = content.Raids;
+        if (!FactionIds.IsAi(content, faction))
+        {
+            reason = "not an AI faction";
+            return false;
+        }
+
+        if (Construction.GetTerritory(sim) is not { } territory)
+        {
+            reason = "the player has no settlement center";
+            return false;
+        }
+
+        SettlementRecord origin;
+        int sourceIndex = -1;
+        if (source > 0)
+        {
+            if (!StrategicSettlements.TryGet(world, source, out origin))
+            {
+                reason = $"settlement {source} does not exist";
+                return false;
+            }
+        }
+        else if (!StrategicSettlements.TryGetNearest(world, faction, territory.CenterX, territory.CenterY, out origin,
+            s => s.State == SettlementState.Strategic && s.Garrison >= raids.MinSourceGarrison))
+        {
+            reason = "the faction has no settlement with a garrison to send";
+            return false;
+        }
+
+        List<SettlementRecord> settlements = world.Factions.SettlementsList;
+        for (int i = 0; i < settlements.Count; i++)
+        {
+            sourceIndex = settlements[i].Id == origin.Id ? i : sourceIndex;
+        }
+
+        bool retaliation = kind == PartyKind.Retaliation;
+        int difficulty = raids.DifficultyPermille(sim.Difficulty);
+        if (points <= 0)
+        {
+            points = RaidDecision.RaidPoints(content, RaidDecision.Wealth(sim), world.Residents.Count, sim.Now.Day, difficulty, retaliation);
+            if (!retaliation)
+            {
+                points = (int)Math.Min(points, (long)origin.Garrison * raids.MaxGarrisonSharePermille / Permille);
+            }
+        }
+
+        int entry = FindEntryTile(sim, world, origin.X, origin.Y);
+        if (entry < 0)
+        {
+            reason = "no tile to enter the map from reaches the settlement";
+            return false;
+        }
+
+        List<PartyUnitCount> composition = Compose(sim, FactionIds.RaceOf(content, faction), origin.Level, points);
+        if (composition.Count == 0)
+        {
+            reason = $"no unit fits {points} points";
+            return false;
+        }
+
+        long decision = sim.Tick;
+        long depart = decision + raids.GatherTicks;
+        long travel = TravelTicks(sim, world, origin.Id, entry);
+        long arrive = Math.Max(depart + travel, depart + raids.WarningTicks);
+        long lastEnd = world.Factions.States.Count == 0 ? FactionTable.Never : world.Factions.States.Max(s => s.LastRaidEndTick);
+        if (lastEnd != FactionTable.Never)
+        {
+            arrive = Math.Max(arrive, lastEnd + raids.MinArrivalGapTicks);
+        }
+
+        int spent = PointsOf(content, composition);
+        if (!retaliation && sourceIndex >= 0)
+        {
+            settlements[sourceIndex] = origin with { Garrison = Math.Max(0, origin.Garrison - spent) };
+        }
+
+        party = new PartyRecord(id, faction, kind, origin.Id, Building.PlayerSettlement, spent, composition, PartyState.Gathering, decision, depart,
+            arrive, arrive - raids.WarningTicks, entry, 0, FactionTable.Never);
+        reason = null;
+        sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory,
+            "{faction} decides a {kind} ({id}): {fighters} fighters, {points} points from settlement {source}; arrives at tick {arrive} from the {direction}",
+            LogField.Of("faction", FactionIds.NameOf(content, faction)), LogField.Of("kind", FactionNames.PartyKinds[(int)kind]), LogField.Of("id", id),
+            LogField.Of("fighters", CountOf(composition)), LogField.Of("points", spent), LogField.Of("source", origin.Id), LogField.Of("arrive", arrive),
+            LogField.Of("direction", DirectionFromCenter(sim, world, entry).ToString()));
+        return true;
+    }
+
+    // Units of the race's army allowed at the source's level, picked by weight among those that fit the points left.
+    private static List<PartyUnitCount> Compose(Simulation sim, RaceDef race, int level, int points)
+    {
+        ContentCatalog content = sim.Content;
+        var allowed = new List<(DefId Unit, int Weight, int Power)>();
+        foreach (ArmyEntryDef entry in race.Army)
+        {
+            if (entry.MinLevel <= level + 1 && content.TryGetId(entry.Unit, out DefId unit) && content.Get(unit) is UnitDef def && def.Power > 0)
+            {
+                allowed.Add((unit, entry.Weight, def.Power));
+            }
+        }
+
+        var counts = new SortedDictionary<int, int>();
+        int left = points;
+        int picked = 0;
+        Xoshiro256StarStar rng = sim.Rng[RngStreamId.Factions];
+        while (picked < content.Raids.MaxFighters)
+        {
+            int total = 0;
+            foreach ((_, int weight, int power) in allowed)
+            {
+                total += power <= left ? weight : 0;
+            }
+
+            if (total == 0)
+            {
+                break;
+            }
+
+            int roll = rng.NextInt(total);
+            foreach ((DefId unit, int weight, int power) in allowed)
+            {
+                if (power > left)
+                {
+                    continue;
+                }
+
+                if (roll < weight)
+                {
+                    counts[unit.Value] = counts.GetValueOrDefault(unit.Value) + 1;
+                    left -= power;
+                    picked++;
+                    break;
+                }
+
+                roll -= weight;
+            }
+        }
+
+        return [.. counts.Select(c => new PartyUnitCount(new DefId(c.Key), c.Value))];
+    }
+
+    // The warning: an event with the direction and the arrival, and the alarm goes on.
+    private static void Warn(Simulation sim, GameWorld world, PartyRecord party)
+    {
+        CompassDirection direction = DirectionFromCenter(sim, world, party.EntryTile);
+        FactionEventKind kind = party.Kind == PartyKind.Retaliation ? FactionEventKind.RetaliationWarning : FactionEventKind.RaidWarning;
+        world.AddFactionEvent(sim.Tick, kind, party.Faction, party.Source, string.Empty, party.Id, CountOf(party.Composition), direction, party.ArriveTick);
+        sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "{kind}: {faction} arrive from the {direction} at tick {tick}",
+            LogField.Of("kind", kind.ToString()), LogField.Of("faction", FactionIds.NameOf(sim.Content, party.Faction)),
+            LogField.Of("direction", direction.ToString()), LogField.Of("tick", party.ArriveTick));
+        AlarmRules.Raise(sim, AlarmReason.Raid);
+    }
+
+    // The party arrives: its fighters appear around the entry tile, one per tile while the tiles last.
+    private static PartyRecord Materialize(Simulation sim, GameWorld world, PartyRecord party)
+    {
+        int total = CountOf(party.Composition);
+        List<int> tiles = SpawnTiles(world, party.EntryTile, total);
+        int spawned = 0;
+        foreach (PartyUnitCount entry in party.Composition)
+        {
+            for (int n = 0; n < entry.Count; n++)
+            {
+                EntityId fighter = CombatRules.Spawn(sim, entry.Unit, party.Faction, tiles[spawned % tiles.Count]);
+                if (fighter == EntityId.None)
+                {
+                    continue;
+                }
+
+                world.PartyMembers.Add(fighter, new PartyMember(party.Id, PartyRole.Fighter));
+                spawned++;
+            }
+        }
+
+        world.AddFactionEvent(sim.Tick, FactionEventKind.RaidArrived, party.Faction, party.Source, string.Empty, party.Id, spawned,
+            DirectionFromCenter(sim, world, party.EntryTile), party.ArriveTick);
+        sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Raid {id} of {faction} arrives: {count} fighters at {x},{y}",
+            LogField.Of("id", party.Id), LogField.Of("faction", FactionIds.NameOf(sim.Content, party.Faction)), LogField.Of("count", spawned),
+            LogField.Of("x", party.EntryTile % world.Size), LogField.Of("y", party.EntryTile / world.Size));
+        return party with { State = PartyState.Engaged, InitialCount = spawned };
+    }
+
+    // Passable tiles around the entry, ring by ring, row by row, connected to it in the AI path search; at least the entry.
+    private static List<int> SpawnTiles(GameWorld world, int entry, int count)
+    {
+        Pathfinder ai = world.PathfinderFor(PathSide.Ai);
+        PassabilityGrid grid = ai.Grid;
+        int ex = grid.XOf(entry);
+        int ey = grid.YOf(entry);
+        var tiles = new List<int>();
+        for (int ring = 0; ring <= SpawnRings && tiles.Count < count; ring++)
+        {
+            for (int y = ey - ring; y <= ey + ring && tiles.Count < count; y++)
+            {
+                for (int x = ex - ring; x <= ex + ring && tiles.Count < count; x++)
+                {
+                    if (AgentMovement.Distance(x, y, ex, ey) == ring && grid.IsPassable(x, y) && ai.IsReachable(entry, grid.Index(x, y)))
+                    {
+                        tiles.Add(grid.Index(x, y));
+                    }
+                }
+            }
+        }
+
+        if (tiles.Count == 0)
+        {
+            tiles.Add(entry);
+        }
+
+        return tiles;
+    }
+
+    // The survivors are home: their points go back to the garrison of the source (up to its level's most).
+    private static void Return(Simulation sim, GameWorld world, PartyRecord party)
+    {
+        int points = PointsOf(sim.Content, party.Composition);
+        List<SettlementRecord> settlements = world.Factions.SettlementsList;
+        for (int i = 0; i < settlements.Count; i++)
+        {
+            SettlementRecord s = settlements[i];
+            if (s.Id == party.Source && s.State != SettlementState.Destroyed)
+            {
+                int most = StrategicSettlements.LevelOf(sim.Content, s).Garrison;
+                settlements[i] = s with { Garrison = (int)Math.Min(Math.Max(most, s.Garrison), (long)s.Garrison + points) };
+            }
+        }
+
+        sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The survivors of raid {id} are home: {points} points back to settlement {source}",
+            LogField.Of("id", party.Id), LogField.Of("points", points), LogField.Of("source", party.Source));
+    }
+
+    private static bool ReachesAny(Pathfinder pathfinder, int tile, IReadOnlyList<int> targets)
+    {
+        foreach (int target in targets)
+        {
+            if (pathfinder.IsReachable(tile, target))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

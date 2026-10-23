@@ -40,6 +40,9 @@ internal static class GoldenFiles
     private static readonly Lazy<ReplayGolden> _m3a = new(() => LoadOrUpdate(
         "scenario_m3a", M3aScenario.Record, sampleInterval: 500));
 
+    private static readonly Lazy<ReplayGolden> _m4Raid = new(() => LoadOrUpdate(
+        "scenario_m4_raid", M4RaidScenario.Record, sampleInterval: 250));
+
     /// <summary>True when the run may (re)write goldens.</summary>
     public static bool Updating => Environment.GetEnvironmentVariable(UpdateVariable) == "1";
 
@@ -66,6 +69,9 @@ internal static class GoldenFiles
 
     /// <summary>M3a acceptance scenario (<see cref="M3aScenario"/>): a settlement, five newcomers, three days of feeding themselves; hashes every 500 ticks.</summary>
     public static ReplayGolden M3a => _m3a.Value;
+
+    /// <summary>M4 raid scenario (<see cref="M4RaidScenario"/>, slice C3): a town, a forced orc raid, the alarm, the fight; hashes every 250 ticks.</summary>
+    public static ReplayGolden M4Raid => _m4Raid.Value;
 
     /// <summary>New-game parameters of <see cref="World"/>.</summary>
     public static NewGameOptions WorldOptions { get; } = new(0x3011D_F06, 64, Difficulty.Hard);

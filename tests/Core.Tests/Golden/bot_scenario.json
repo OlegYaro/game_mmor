@@ -2,6 +2,8 @@
   "description": "Bot simulation (docs/research/economy-six-chains.md): a settlement set up at the start, then no orders for the given days. Run by tests/Core.Tests/Simulation/BotSimulationTests.cs; golden CSVs bot_<residents>.csv.",
   "seed": 1001,
   "mapSize": 256,
+  "difficulty": "peaceful",
+  "difficultyDescription": "M4 C3: the economy runs are peaceful (no raids), so their goldens do not change with the raids; the raid variant has its own difficulty.",
   "days": 100,
   "houses": 4,
   "fields": 2,
@@ -53,6 +55,14 @@
     "stock": [
       { "item": "coal", "count": 500 }
     ],
+    "residents": [ 12 ]
+  },
+  "raid": {
+    "description": "Raid variant (golden bot_raid_<residents>.csv, M4 C3, raid-decision.md 'Как проверить'): the plain run on the 512² map of 'seed' (an orc camp about 260 tiles from the start; every 512² map has one) on the normal difficulty with the start relation of the orcs (-80); the first 'guards' residents become guards. No orders after the setup: the orcs raid on their own after the grace period, the alarm shelters the villagers, the guards defend, a raid that wins carries stacks off.",
+    "seed": 1001,
+    "mapSize": 512,
+    "difficulty": "normal",
+    "guards": 2,
     "residents": [ 12 ]
   }
 }

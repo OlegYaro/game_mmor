@@ -1,0 +1,26 @@
+{
+  "formatVersion": 1,
+  "seed": 64193,
+  "contentHash": "825af9195ca3a781",
+  "endTick": 3467,
+  "mapSize": 512,
+  "difficulty": "normal",
+  "commands": [
+    {"tick":1,"command":{"kind":"give_item","item":"wood","count":120}},
+    {"tick":2,"command":{"kind":"give_item","item":"stone","count":20}},
+    {"tick":3,"command":{"kind":"give_item","item":"berries","count":60}},
+    {"tick":4,"command":{"kind":"place_building","building":"campfire","x":150,"y":118,"rotation":0}},
+    {"tick":5,"command":{"kind":"place_building","building":"storage","x":148,"y":116,"rotation":0}},
+    {"tick":6,"command":{"kind":"place_building","building":"house","x":152,"y":116,"rotation":0}},
+    {"tick":7,"command":{"kind":"place_building","building":"house","x":148,"y":118,"rotation":0}},
+    {"tick":107,"command":{"kind":"move_hero","x":147,"y":115,"sprint":false}},
+    {"tick":126,"command":{"kind":"deposit_hero_items","index":2,"generation":1}},
+    {"tick":127,"command":{"kind":"spawn_resident","profession":"farmer"}},
+    {"tick":128,"command":{"kind":"spawn_resident","profession":"farmer"}},
+    {"tick":129,"command":{"kind":"spawn_resident","profession":"farmer"}},
+    {"tick":130,"command":{"kind":"spawn_resident","profession":"guard"}},
+    {"tick":131,"command":{"kind":"spawn_resident","profession":"guard"}},
+    {"tick":132,"command":{"kind":"spawn_resident","profession":"guard"}},
+    {"tick":133,"command":{"kind":"dev_force_raid","faction":"orc","points":200}}
+  ]
+}

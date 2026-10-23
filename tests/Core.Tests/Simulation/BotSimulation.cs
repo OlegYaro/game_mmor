@@ -32,7 +32,7 @@ namespace Core.Tests.Sim;
 /// </param>
 internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses, int Fields,
     IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents, BotBuildDemand? Build = null, BotCraftDemand? Craft = null,
-    BotChainsDemand? Chains = null, string? Center = null)
+    BotChainsDemand? Chains = null, string? Center = null, Difficulty Difficulty = Difficulty.Normal, BotRaidDemand? Raid = null)
 {
     public const string FileName = "bot_scenario.json";
 
@@ -81,8 +81,23 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
                     [.. chains.GetProperty("stock").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
                     [.. chains.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())])
                 : null,
-            root.TryGetProperty("center", out JsonElement center) ? center.GetString() : null);
+            root.TryGetProperty("center", out JsonElement center) ? center.GetString() : null,
+            DifficultyOf(root),
+            root.TryGetProperty("raid", out JsonElement raid)
+                ? new BotRaidDemand(
+                    raid.GetProperty("seed").GetUInt64(),
+                    raid.GetProperty("mapSize").GetInt32(),
+                    DifficultyOf(raid),
+                    raid.GetProperty("guards").GetInt32(),
+                    [.. raid.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())])
+                : null);
     }
+
+    // The "difficulty" of a section (normal when missing).
+    private static Difficulty DifficultyOf(JsonElement section) =>
+        section.TryGetProperty("difficulty", out JsonElement d) && DifficultyNames.TryParse(d.GetString(), out Difficulty difficulty)
+            ? difficulty
+            : Difficulty.Normal;
 
     /// <summary>File name of the golden CSV of the run with <paramref name="residents"/> residents of <paramref name="variant"/> (<c>build</c>, <c>craft</c>, <c>chains</c>; null for the plain run).</summary>
     public static string CsvName(int residents, string? variant = null) =>
@@ -131,6 +146,28 @@ internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int Order
 internal sealed record BotChainsDemand(ulong Seed, IReadOnlyList<string> Farms, string Mine, IReadOnlyList<string> Workshops, int Order,
     IReadOnlyList<string> Storages, IReadOnlyList<BotRole> Roles, IReadOnlyList<(string Item, int Count)> Give,
     IReadOnlyList<(string Item, int Count)> Stock, IReadOnlyList<int> Residents);
+
+/// <summary>
+/// The raid variant of the scenario (section <c>raid</c>, M4 slice C3): the plain run on the map of <paramref name="Seed"/>
+/// (<paramref name="MapSize"/>², with an orc camp) on <paramref name="Difficulty"/>, with <paramref name="Guards"/> of the
+/// residents made guards; orcs raid on their own (raid-decision.md "Как проверить").
+/// </summary>
+/// <param name="Seed">World seed of this variant.</param>
+/// <param name="MapSize">Side of the map.</param>
+/// <param name="Difficulty">Difficulty of the run.</param>
+/// <param name="Guards">Residents (the first ones) made guards after the setup.</param>
+/// <param name="Residents">Settlement sizes of this variant, one run each.</param>
+internal sealed record BotRaidDemand(ulong Seed, int MapSize, Difficulty Difficulty, int Guards, IReadOnlyList<int> Residents);
+
+/// <summary>One raid of a bot run.</summary>
+/// <param name="Warned">Tick of the warning.</param>
+/// <param name="Arrived">Tick it entered the map; -1 if it never did.</param>
+/// <param name="Fighters">Fighters announced.</param>
+/// <param name="Points">Raid points of the party.</param>
+/// <param name="Ended">Tick it ended (retreated or beaten); -1 while it lasts.</param>
+/// <param name="Stacks">Stacks carried off.</param>
+/// <param name="Beaten">True when no fighter got away.</param>
+internal sealed record BotRaid(long Warned, long Arrived, int Fighters, int Points, long Ended, int Stacks, bool Beaten);
 
 /// <summary>Residents the bot gives a profession and the job types they do (every other job type gets priority 0).</summary>
 /// <param name="Profession">Profession id.</param>
@@ -214,7 +251,7 @@ internal sealed record BotDay(
 }
 
 /// <summary>The outcome of a bot run: one row per day, the CSV text and the settlement's era at the end (not a CSV column).</summary>
-internal sealed record BotRun(IReadOnlyList<BotDay> Days, string Csv, long SetupTicks, double Seconds, EraDef? Era = null);
+internal sealed record BotRun(IReadOnlyList<BotDay> Days, string Csv, long SetupTicks, double Seconds, EraDef? Era = null, IReadOnlyList<BotRaid>? Raids = null);
 
 /// <summary>
 /// The bot simulation of docs/research/economy-six-chains.md: a new game, a settlement set up by orders at the start
@@ -231,12 +268,19 @@ internal static class BotSimulation
     /// orders of <paramref name="build"/>, the workshops of <paramref name="craft"/> or the chains of <paramref name="chains"/> when given.
     /// </summary>
     public static BotRun Run(BotScenario scenario, int residents, int days, BotBuildDemand? build = null, BotCraftDemand? craft = null,
-        BotChainsDemand? chains = null)
+        BotChainsDemand? chains = null, BotRaidDemand? raid = null)
     {
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
-        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(chains?.Seed ?? scenario.Seed, scenario.MapSize, Difficulty.Normal));
+        var options = new NewGameOptions(raid?.Seed ?? chains?.Seed ?? scenario.Seed, raid?.MapSize ?? scenario.MapSize, raid?.Difficulty ?? scenario.Difficulty);
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, options);
         Setup(sim, scenario, residents);
         IReadOnlyList<EntityId> workshops = craft is not null ? SetupWorkshops(sim, craft) : chains is not null ? SetupChains(sim, chains) : [];
+        if (raid is not null)
+        {
+            SetupGuards(sim, raid.Guards);
+        }
+
+        var raids = new List<BotRaid>();
         int order = craft?.Order ?? chains?.Order ?? 0;
         long setupTicks = sim.Tick;
         GameWorld world = sim.World!;
@@ -270,6 +314,7 @@ internal static class BotSimulation
                 regrownStumps += stumps.Count(t => world.Tiles.GetEffectiveResource(t % world.Size, t / world.Size) == Core.WorldGen.ResourceKind.Tree);
             }
 
+            TrackRaids(world, sim.Tick, raids);
             foreach (ResidentEvent e in world.ResidentEvents)
             {
                 if (e.Tick == sim.Tick)
@@ -355,7 +400,46 @@ internal static class BotSimulation
             csv.Append(row.ToCsv()).Append('\n');
         }
 
-        return new BotRun(rows, csv.ToString(), setupTicks, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds, Construction.CurrentEra(sim));
+        return new BotRun(rows, csv.ToString(), setupTicks, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds, Construction.CurrentEra(sim),
+            raids);
+    }
+
+    // The first `guards` residents become guards (M4 raid variant).
+    private static void SetupGuards(Simulation sim, int guards)
+    {
+        EntityId[] residents = sim.World!.Residents.Entities.ToArray();
+        foreach (EntityId resident in residents.Take(guards))
+        {
+            sim.Enqueue(new SetProfessionCommand(resident, "guard"));
+        }
+
+        sim.Step();
+    }
+
+    // The raid events of this tick: a warning opens a raid, the arrival, the retreat or the defeat fill it in.
+    private static void TrackRaids(GameWorld world, long tick, List<BotRaid> raids)
+    {
+        foreach (Core.Factions.FactionEvent e in world.FactionEvents)
+        {
+            if (e.Tick != tick)
+            {
+                continue;
+            }
+
+            switch (e.Kind)
+            {
+                case Core.Factions.FactionEventKind.RaidWarning or Core.Factions.FactionEventKind.RetaliationWarning:
+                    int points = world.Factions.Parties.FirstOrDefault(p => p.Id == e.Shift)?.Points ?? 0;
+                    raids.Add(new BotRaid(e.Tick, -1, e.Total, points, -1, 0, false));
+                    break;
+                case Core.Factions.FactionEventKind.RaidArrived when raids.Count > 0:
+                    raids[^1] = raids[^1] with { Arrived = e.Tick };
+                    break;
+                case Core.Factions.FactionEventKind.RaidRetreated or Core.Factions.FactionEventKind.RaidDefeated when raids.Count > 0:
+                    raids[^1] = raids[^1] with { Ended = e.Tick, Stacks = e.Total, Beaten = e.Kind == Core.Factions.FactionEventKind.RaidDefeated };
+                    break;
+            }
+        }
     }
 
     /// <summary>

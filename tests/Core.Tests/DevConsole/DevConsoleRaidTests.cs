@@ -1,0 +1,84 @@
+using Core.Combat;
+using Core.DevConsole;
+using Core.Factions;
+using Core.Logging;
+using Core.Raids;
+using Core.Sim;
+using Core.Tests.War;
+using ConsoleType = Core.DevConsole.DevConsole;
+
+namespace Core.Tests.DevConsoleTests;
+
+/// <summary>The raids' console commands (NFR-07, slice C3): raid, alarm, raids.</summary>
+public sealed class DevConsoleRaidTests
+{
+    private readonly SimLog _log = new();
+
+    private ConsoleType Console(Simulation sim) =>
+        new(new DevConsoleContext(new SimulationHolder(sim), new TickScheduler(10), _log, sim.Content, Path.GetTempPath()));
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-WAR-05")]
+    public void RaidForcesARaidAndRaidsListsIt()
+    {
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 3);
+        ConsoleType console = Console(sim);
+
+        ConsoleResult raid = console.Execute("raid orc 60");
+        Assert.True(raid.Success, raid.Text);
+        Assert.Equal($"raid orc queued for tick {sim.Tick + 1} (see 'raids')", raid.Text);
+        sim.Step();
+        PartyRecord party = RaidTestWorld.Party(sim);
+        Assert.Equal(60, party.Points);
+
+        string[] lines = [.. console.Execute("raids").Lines];
+        Assert.StartsWith("alarm: off", lines[0], StringComparison.Ordinal);
+        Assert.StartsWith("wealth ", lines[1], StringComparison.Ordinal);
+        Assert.Contains(lines, l => l.StartsWith("  orc: anger 0/-", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.Contains("party 1 raid of orc: gathering, 2 fighters (60 points)", StringComparison.Ordinal));
+
+        Assert.True(console.Execute("raid").Success);
+        Assert.False(console.Execute("raid elf").Success);
+        Assert.False(console.Execute("raid player").Success);
+        Assert.False(console.Execute("raid orc -5").Success);
+        Assert.False(console.Execute("raid orc 1 2").Success);
+        Assert.False(console.Execute("raids now").Success);
+    }
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-NPC-10")]
+    public void AlarmRingsTheBellAndCallsItOff()
+    {
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 1);
+        ConsoleType console = Console(sim);
+
+        Assert.True(console.Execute("alarm").Success);
+        sim.Step();
+        Assert.True(AlarmRules.IsOn(sim));
+        Assert.StartsWith("alarm: on (manual)", console.Execute("raids").Lines[0], StringComparison.Ordinal);
+        Assert.True(console.Execute("alarm").Success);
+        sim.Step();
+        Assert.False(AlarmRules.IsOn(sim));
+        Assert.True(console.Execute("alarm on").Success);
+        sim.Step();
+        Assert.True(AlarmRules.IsOn(sim));
+        Assert.True(console.Execute("alarm off").Success);
+        sim.Step();
+        Assert.False(AlarmRules.IsOn(sim));
+        Assert.False(console.Execute("alarm maybe").Success);
+        Assert.Contains(sim.World!.CombatEvents, e => e.Kind == CombatEventKind.AlarmChanged);
+    }
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
+    public void TheRaidCommandsNeedAWorld()
+    {
+        var sim = new Simulation(3, Tests.Sim.SimTestData.Real);
+        ConsoleType console = Console(sim);
+        Assert.False(console.Execute("raid").Success);
+        Assert.False(console.Execute("alarm").Success);
+        Assert.False(console.Execute("raids").Success);
+    }
+}

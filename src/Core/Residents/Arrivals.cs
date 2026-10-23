@@ -87,8 +87,8 @@ public static class Arrivals
         long foodNeeded = (long)economy.FoodPerResidentPerDay * (population + 1) * economy.ArrivalFoodDays;
         int foodPoints = food >= foodNeeded ? economy.ArrivalFoodPoints : 0;
 
-        // Raids come with M4: until then no day had a raid, so the raid-free condition always holds.
-        int noRaidPoints = economy.ArrivalNoRaidPoints;
+        // M4 (slice C3): no raid on the map now and none for ArrivalNoRaidDays days.
+        int noRaidPoints = Raids.RaidDecision.RaidFreeFor(sim, economy.ArrivalNoRaidDays) ? economy.ArrivalNoRaidPoints : 0;
         int famePoints = HeroFame / economy.ArrivalFamePointsDivisor;
         int eraOrder = Construction.CurrentEra(sim).Order;
         int eraPoints = economy.ArrivalEraPoints[Math.Min(eraOrder, economy.ArrivalEraPoints.Count) - 1];

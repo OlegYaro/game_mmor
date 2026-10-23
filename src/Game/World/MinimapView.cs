@@ -31,6 +31,7 @@ public partial class MinimapView : Control
     private static readonly Color _frame = new(0.75f, 0.72f, 0.62f, 0.9f);
     private static readonly Color _startColor = new(1f, 0.85f, 0.2f);
     private static readonly Color _cameraColor = new(1f, 1f, 1f, 0.9f);
+    private static readonly Color _raidColor = new(1f, 0.2f, 0.15f);
 
     private readonly byte[] _chunkStates = new byte[ChunkCoord.Size * ChunkCoord.Size];
     private SimulationHolder? _holder;
@@ -41,6 +42,7 @@ public partial class MinimapView : Control
     private byte[] _pixels = [];
     private long[] _drawnVersions = [];
     private Rect2 _lastCameraRect;
+    private bool _raidShown;
 
     /// <summary>The bound simulation, or null.</summary>
     public Simulation? Simulation { get; private set; }
@@ -101,11 +103,54 @@ public partial class MinimapView : Control
         bool changed = Refresh();
         WorldCamera? camera = ResolveCamera();
         Rect2 rect = camera?.VisibleWorldRect ?? default;
-        if (changed || rect != _lastCameraRect)
+        bool raid = RaidMarks(Simulation, null) > 0;
+        if (changed || rect != _lastCameraRect || raid || _raidShown)
         {
             _lastCameraRect = rect;
+            _raidShown = raid;
             QueueRedraw();
         }
+    }
+
+    /// <summary>
+    /// The raid marks of <paramref name="sim"/> (M4 slice C3): the entry tile of every announced raid against the player that
+    /// has not arrived yet, and every fighter of a raid on the map; each is passed to <paramref name="mark"/> (tile, true for
+    /// an entry) when given. Returns the number of marks.
+    /// </summary>
+    public static int RaidMarks(Simulation? sim, Action<int, bool>? mark)
+    {
+        if (sim?.World is not { } world)
+        {
+            return 0;
+        }
+
+        int count = 0;
+        foreach (Core.Factions.PartyRecord party in world.Factions.Parties)
+        {
+            if (party.Target != Core.Buildings.Building.PlayerSettlement)
+            {
+                continue;
+            }
+
+            if (party.State is Core.Factions.PartyState.Gathering or Core.Factions.PartyState.Marching && sim.Tick >= party.WarnTick && party.EntryTile >= 0)
+            {
+                mark?.Invoke(party.EntryTile, true);
+                count++;
+            }
+            else if (party.State is Core.Factions.PartyState.Engaged or Core.Factions.PartyState.Retreating)
+            {
+                foreach (Core.Entities.EntityId member in Core.Raids.RaidTactics.MembersOf(world, party.Id))
+                {
+                    if (sim.Positions.TryGet(member, out Core.Entities.Position p))
+                    {
+                        mark?.Invoke((p.TileY * world.Size) + p.TileX, false);
+                        count++;
+                    }
+                }
+            }
+        }
+
+        return count;
     }
 
     /// <summary>Recolours chunks whose fog changed and uploads the texture if anything changed.</summary>
@@ -261,6 +306,22 @@ public partial class MinimapView : Control
         }
 
         DrawMarker(TilePoint(map.Start.X, map.Start.Y), 3.5f, _startColor);
+
+        // Raids (M4): where an announced raid will enter (a pulsing ring) and the raiders on the map.
+        float pulse = 4f + (2f * (float)Math.Abs(Math.Sin(Time.GetTicksMsec() / 250.0)));
+        RaidMarks(Simulation, (tile, entry) =>
+        {
+            Vector2 at = TilePoint(tile % size, tile / size);
+            if (entry)
+            {
+                DrawArc(at, pulse, 0, Mathf.Tau, 16, _raidColor, 2f);
+                DrawMarker(at, 2.5f, _raidColor);
+            }
+            else
+            {
+                DrawCircle(at, 1.5f, _raidColor);
+            }
+        });
 
         if (ResolveCamera() is WorldCamera camera)
         {

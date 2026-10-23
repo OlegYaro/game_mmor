@@ -676,6 +676,7 @@ public static class CombatRules
         }
 
         Report(sim, world, CombatEventKind.EnemyKilled, entity, killer, sim.Content.Get(c.Unit).Id);
+        Raids.RaidTactics.LoseLoot(sim, world, entity); // a raider's loot is lost with it (slice C3)
         sim.Buffer.Destroy(entity);
     }
 

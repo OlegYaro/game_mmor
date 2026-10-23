@@ -9,8 +9,9 @@ namespace Core.Factions;
 /// The factions on the strategic layer (ADR 0014 a, в; FR-FAC-01…04, 09). Slice C1: the table is set up at a new game and
 /// after loading a table that is not set up (settlements from the generated sites, no anger, no modifiers, the grace
 /// period), and the hourly part runs in the first tick of every game hour: spent relation modifiers are dropped, settlements
-/// grow by the day, garrisons regrow and treasuries fill up to their cap. Slice C3 adds anger, the raid decision and the
-/// parties; C6 materializes the settlements. No random numbers.
+/// grow by the day, garrisons regrow and treasuries fill up to their cap. Slice C3 adds anger and the raid decision to the
+/// hourly part (<see cref="Raids.RaidDecision"/>) and the parties' events in every tick (<see cref="Raids.RaidParty"/>);
+/// C6 materializes the settlements. The raid part rolls from the <c>factions</c> stream; the rest rolls nothing.
 /// </summary>
 public static class FactionRules
 {
@@ -33,6 +34,12 @@ public static class FactionRules
         if (sim.Calendar.FirstTickOf(now.Day, now.Hour) == sim.Tick)
         {
             RunHour(sim, world, now);
+            Raids.RaidDecision.RunHour(sim, world);
+        }
+
+        if (world.Factions.PartiesList.Count > 0)
+        {
+            Raids.RaidParty.UpdateStrategic(sim, world);
         }
     }
 

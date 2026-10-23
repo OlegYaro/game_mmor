@@ -22,6 +22,7 @@ internal static partial class BuiltInCommands
         console.Register("settlements", "settlements",
             "List the faction settlements on the strategic layer: level, population, garrison, treasury, state and position.",
             SettlementList);
+        RegisterRaids(console);
     }
 
     private static ConsoleResult FactionList(DevConsoleContext context, IReadOnlyList<string> args)

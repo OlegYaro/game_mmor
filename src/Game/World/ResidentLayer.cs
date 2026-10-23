@@ -358,8 +358,9 @@ public partial class ResidentLayer : Node2D
         Span<Resident> residents = world.Residents.Values;
         for (int i = 0; i < entities.Length; i++)
         {
+            // A resident in a shelter (alarm, M4) is off the map.
             if (!_sim.Positions.TryGet(entities[i], out Core.Entities.Position position)
-                || world.Fog.GetState(position.TileX, position.TileY) == FogState.Unknown)
+                || world.Fog.GetState(position.TileX, position.TileY) == FogState.Unknown || residents[i].State == ResidentState.Sheltered)
             {
                 continue;
             }

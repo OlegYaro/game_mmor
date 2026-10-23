@@ -25,6 +25,8 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
 
     public static TheoryData<int> ChainSizes => [.. BotScenario.Load().Chains!.Residents];
 
+    public static TheoryData<int> RaidSizes => [.. BotScenario.Load().Raid!.Residents];
+
     [Theory]
     [Trait("Category", "Simulation")]
     [Trait("Req", "FR-ECO-10")]
@@ -129,17 +131,71 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
         Assert.All(run.Days, d => Assert.Equal(0, d.Departures));
     }
 
-    private BotRun RunAndCompare(BotScenario scenario, int residents, BotBuildDemand? build = null, BotCraftDemand? craft = null, BotChainsDemand? chains = null)
+    /// <summary>
+    /// The raid variant (M4 slice C3, FR-WAR-05, raid-decision.md "Как проверить"): 100 days of the 12-resident settlement on
+    /// a 512² map with an orc camp, normal difficulty, relation −80. The first raid comes no earlier than day 10, there are
+    /// 8 to 16 raids, two raids are at least two days apart, each warning comes exactly 3 hours before its arrival and the
+    /// strength grows with the days. Every item stays accounted for (the stacks the raiders carry off are lost).
+    /// </summary>
+    [Theory]
+    [Trait("Category", "Simulation")]
+    [Trait("Req", "FR-WAR-05")]
+    [Trait("Req", "FR-WAR-16")]
+    [Trait("Req", "NFR-04")]
+    [MemberData(nameof(RaidSizes))]
+    public void OrcsRaidTheSettlementOnTheirOwnAndMatchTheGolden(int residents)
     {
-        BotRun run = BotSimulation.Run(scenario, residents, scenario.Days, build, craft, chains);
+        BotScenario scenario = BotScenario.Load();
+        BotRun run = RunAndCompare(scenario, residents, raid: scenario.Raid);
+        foreach (BotRaid r in run.Raids!)
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"raid: warned day {r.Warned / 9000.0:F2}, arrived {r.Arrived}, {r.Fighters} fighters, {r.Points} points, ended {r.Ended}, stacks {r.Stacks}, beaten {r.Beaten}"));
+        }
+
+        // A raid announced in the last hours of the run that has not arrived yet does not count.
+        List<BotRaid> raids = [.. run.Raids!.Where(r => r.Arrived >= 0)];
+        int ticksPerDay = Core.Tests.Factions.FactionTestWorld.TicksPerDay;
+        long warning = SimTestData.Real.Raids.WarningTicks;
+        Assert.InRange(raids.Count, 8, 16);
+        Assert.True(raids[0].Arrived >= 10L * ticksPerDay, $"The first raid arrived on tick {raids[0].Arrived}, before day 10.");
+        Assert.All(raids, r => Assert.Equal(warning, r.Arrived - r.Warned));
+        Assert.All(raids.Take(raids.Count - 1), r => Assert.True(r.Ended > r.Arrived, "A raid never ended."));
+        Assert.Contains(raids, r => r.Stacks > 0);
+        for (int i = 1; i < raids.Count; i++)
+        {
+            Assert.True(raids[i].Arrived - raids[i - 1].Arrived >= 2L * ticksPerDay,
+                $"Raids {i - 1} and {i} arrived {raids[i].Arrived - raids[i - 1].Arrived} ticks apart, less than two days.");
+        }
+
+        Assert.True(raids[^1].Points > raids[0].Points, "The raids did not grow stronger.");
+    }
+
+    /// <summary>The same settlement on the peaceful difficulty: no raid in 100 days (raid-decision.md).</summary>
+    [Fact]
+    [Trait("Category", "Simulation")]
+    [Trait("Req", "FR-WAR-05")]
+    public void OnThePeacefulDifficultyNobodyRaids()
+    {
+        BotScenario scenario = BotScenario.Load();
+        BotRaidDemand peaceful = scenario.Raid! with { Difficulty = Core.Sim.Difficulty.Peaceful };
+        BotRun run = BotSimulation.Run(scenario, peaceful.Residents[0], scenario.Days, raid: peaceful);
+        Assert.Empty(run.Raids!);
+    }
+
+    private BotRun RunAndCompare(BotScenario scenario, int residents, BotBuildDemand? build = null, BotCraftDemand? craft = null, BotChainsDemand? chains = null,
+        BotRaidDemand? raid = null)
+    {
+        BotRun run = BotSimulation.Run(scenario, residents, scenario.Days, build, craft, chains, raid);
         Report(residents, scenario.Days, run);
-        string name = BotScenario.CsvName(residents, build is not null ? "build" : craft is not null ? "craft" : chains is not null ? "chains" : null);
+        string name = BotScenario.CsvName(residents,
+            build is not null ? "build" : craft is not null ? "craft" : chains is not null ? "chains" : raid is not null ? "raid" : null);
         if (GoldenFiles.Updating)
         {
             GoldenFiles.WriteText(name, run.Csv);
         }
 
-        BotRun again = BotSimulation.Run(scenario, residents, scenario.Days, build, craft, chains);
+        BotRun again = BotSimulation.Run(scenario, residents, scenario.Days, build, craft, chains, raid);
         Assert.Equal(run.Csv, again.Csv);
         Assert.Equal(scenario.Days, run.Days.Count);
         Assert.Equal(GoldenFiles.ReadText(name), run.Csv);

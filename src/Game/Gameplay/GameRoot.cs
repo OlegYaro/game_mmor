@@ -29,6 +29,7 @@ public partial class GameRoot : Node
     private CombatLayer? _combat;
     private ResidentPicker? _residentPicker;
     private ResidentMessages? _residentMessages;
+    private RaidPanel? _raidPanel;
     private FootprintOverlay? _overlay;
     private string? _hoveredBuilding;
 
@@ -46,6 +47,9 @@ public partial class GameRoot : Node
 
     /// <summary>The enemy fighters, health bars and arrows drawn on the map, or null when the world view is missing.</summary>
     public CombatLayer? CombatLayer => _combat;
+
+    /// <summary>The raid part of the HUD (alarm, bell, announced raid); null before <see cref="_Ready"/>.</summary>
+    public RaidPanel? RaidPanel => _raidPanel;
 
     /// <summary>The click handler that selects residents, or null when the world view is missing.</summary>
     public ResidentPicker? ResidentPicker => _residentPicker;
@@ -100,6 +104,8 @@ public partial class GameRoot : Node
 
         _residentMessages = new ResidentMessages { Name = "ResidentMessages" };
         GetNode<Node>("Ui").AddChild(_residentMessages);
+        _raidPanel = new RaidPanel { Name = "RaidPanel" };
+        GetNode<Node>("Ui").AddChild(_raidPanel);
         _errorPanel = GetNode<Control>("Ui/ErrorPanel");
         _errorPanel.Visible = _worldView is null || _minimapView is null;
         GetNode<PauseMenu>("Ui/PauseMenu").ExitToMenuRequested += () => ExitToMenuRequested?.Invoke();
@@ -151,6 +157,7 @@ public partial class GameRoot : Node
         GetNode<InspectorPanel>("Ui/InspectorPanel").Bind(host);
         GetNode<BuildingMessages>("Ui/BuildingMessages").Bind(host);
         _residentMessages?.Bind(host);
+        _raidPanel?.Bind(host);
         WireBuildingUi();
         WireWindows(host);
         DevConsolePanel console = GetNode<DevConsolePanel>("Ui/DevConsolePanel");

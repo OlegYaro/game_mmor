@@ -1,0 +1,112 @@
+using System.Globalization;
+using Core.Combat;
+using Core.Content;
+using Core.Factions;
+using Core.Raids;
+using Core.Sim;
+
+namespace Core.DevConsole;
+
+/// <summary>Console commands of the raids (M4, slice C3, NFR-07): force a raid, ring the bell, list the raids.</summary>
+internal static partial class BuiltInCommands
+{
+    private static void RegisterRaids(DevConsole console)
+    {
+        console.Register("raid", "raid [faction] [points]",
+            "A faction (default: the first that raids, the orcs) decides a raid at once, past the grace period and its anger; points 0 or none: the formula's. It gathers, marches and warns like any raid (runs next tick, recorded in replays; see 'raids').",
+            ForceRaid);
+        console.Register("alarm", "alarm [on|off]", "Ring the bell or call the alarm off (no argument: switch it; runs next tick, recorded in replays).", Alarm);
+        console.Register("raids", "raids", "List the raid state: alarm, anger and threshold per faction, wealth, parties with their state, strength and timeline.", RaidList);
+    }
+
+    private static ConsoleResult ForceRaid(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        const string UsageText = "Usage: raid [faction] [points]";
+        if (args.Count > 2)
+        {
+            return ConsoleResult.Fail(UsageText);
+        }
+
+        if (!TryGetWorld(context, out _))
+        {
+            return NoWorld();
+        }
+
+        Simulation sim = context.Simulation.Current;
+        string faction = args.Count > 0 ? args[0] : string.Empty;
+        if (faction.Length > 0 && (!FactionIds.TryParse(sim.Content, faction, out byte id) || !FactionIds.IsAi(sim.Content, id)))
+        {
+            return ConsoleResult.Fail($"'{faction}' is not a race id. {UsageText}");
+        }
+
+        int points = 0;
+        if (args.Count == 2 && (!TryParseInt(args[1], out points) || points < 0))
+        {
+            return ConsoleResult.Fail($"Points must be a whole number, 0 or more. {UsageText}");
+        }
+
+        PendingCommand pending = sim.Enqueue(new DevForceRaidCommand(faction, points));
+        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture, $"raid {(faction.Length > 0 ? faction : "(first raiding faction)")} queued for tick {pending.ExecuteTick} (see 'raids')"));
+    }
+
+    private static ConsoleResult Alarm(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        if (args.Count > 1 || (args.Count == 1 && args[0] is not ("on" or "off")))
+        {
+            return ConsoleResult.Fail("Usage: alarm [on|off]");
+        }
+
+        if (!TryGetWorld(context, out GameWorld? world))
+        {
+            return NoWorld();
+        }
+
+        bool on = args.Count == 0 ? !world.Combat.Alarm.On : args[0] == "on";
+        PendingCommand pending = context.Simulation.Current.Enqueue(new SetAlarmCommand(on));
+        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture, $"alarm {(on ? "on" : "off")} queued for tick {pending.ExecuteTick}"));
+    }
+
+    private static ConsoleResult RaidList(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        if (args.Count != 0)
+        {
+            return ConsoleResult.Fail("Usage: raids");
+        }
+
+        if (!TryGetWorld(context, out GameWorld? world))
+        {
+            return NoWorld();
+        }
+
+        Simulation sim = context.Simulation.Current;
+        ContentCatalog content = sim.Content;
+        CultureInfo inv = CultureInfo.InvariantCulture;
+        AlarmState alarm = world.Combat.Alarm;
+        List<string> lines =
+        [
+            string.Create(inv, $"alarm: {(alarm.On ? $"on ({CombatNames.AlarmReasons[(int)alarm.Reason]}) since tick {alarm.SinceTick}, quiet since {alarm.QuietSinceTick}" : "off")}"),
+            string.Create(inv, $"wealth {RaidDecision.Wealth(sim)}, grace {(RaidDecision.IsInGrace(sim, world) ? "yes" : "no")} (until tick {world.Factions.GraceUntilTick}), difficulty {DifficultyNames.ToName(sim.Difficulty)}"),
+        ];
+        foreach (FactionState state in world.Factions.States)
+        {
+            if (FactionIds.RaceOf(content, state.Faction).Raids)
+            {
+                lines.Add(string.Create(inv,
+                    $"  {FactionIds.NameOf(content, state.Faction)}: anger {state.Anger}/{(state.CycleThreshold == FactionTable.NoThreshold ? "-" : state.CycleThreshold.ToString(inv))}, cooldown until {state.CooldownUntilTick}, last raid ended {state.LastRaidEndTick}"));
+            }
+        }
+
+        foreach (PartyRecord party in world.Factions.Parties)
+        {
+            lines.Add(string.Create(inv,
+                $"  party {party.Id} {FactionNames.PartyKinds[(int)party.Kind]} of {FactionIds.NameOf(content, party.Faction)}: {FactionNames.PartyStates[(int)party.State]}, {RaidParty.CountOf(party.Composition)} fighters ({party.Points} points) from settlement {party.Source}, warn {party.WarnTick}, arrive {party.ArriveTick} from the {RaidParty.DirectionFromCenter(sim, world, party.EntryTile)}, on the map {RaidTactics.MembersOf(world, party.Id).Count} of {party.InitialCount}"));
+        }
+
+        if (world.Factions.Parties.Count == 0)
+        {
+            lines.Add("  no parties");
+        }
+
+        return ConsoleResult.Ok(lines);
+    }
+}

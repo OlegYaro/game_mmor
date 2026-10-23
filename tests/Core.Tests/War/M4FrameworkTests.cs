@@ -129,8 +129,11 @@ public sealed class M4FrameworkTests
         Assert.Empty(StrategicSettlements.All(world));
         Assert.False(StrategicSettlements.TryGet(world, 2, out _));
         Assert.False(StrategicSettlements.TryGetNearest(world, orc, 0, 0, out _));
+        // Slice C3: the alarm goes on once (a second raise changes nothing).
         Assert.False(AlarmRules.IsOn(sim));
-        Assert.False(AlarmRules.Raise(sim, AlarmReason.Manual));
+        Assert.True(AlarmRules.Raise(sim, AlarmReason.Manual));
+        Assert.False(AlarmRules.Raise(sim, AlarmReason.Raid));
+        Assert.True(AlarmRules.IsOn(sim));
         Assert.Equal(0, RaidRules.PartyOf(world, world.HeroEntity));
         Assert.False(RaidRules.BeginRetreat(sim, 1));
         Assert.Equal(SimTestData.Real.Hero.Health, world.Combatants.Get(world.HeroEntity).Hp);
@@ -147,9 +150,10 @@ public sealed class M4FrameworkTests
         ISimCommand[] commands =
         [
             new CommandMoveCommand(units, 1, 2), new CommandAttackCommand(units, world.HeroEntity), new CommandHoldCommand(units),
-            new CommandReleaseCommand(units), new CommandFollowCommand(units), new SetAlarmCommand(true), new HeroShelterCommand(true),
-            new SetRaidModeCommand(2, "plunder"), new DevForceRaidCommand("orc", 0),
+            new CommandReleaseCommand(units), new CommandFollowCommand(units), new SetRaidModeCommand(2, "plunder"),
         ];
+
+        // set_alarm, hero_shelter and dev_force_raid are carried out from slice C3 on (RaidTests, AlarmTests).
         sim.Step();
         foreach (ISimCommand command in commands)
         {

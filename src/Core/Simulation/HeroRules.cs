@@ -444,10 +444,12 @@ internal static partial class HeroRules
         hero = world?.HeroEntity ?? EntityId.None;
         if (world is not null && hero != EntityId.None && sim.Positions.Has(hero) && world.Inventories.Has(hero) && world.Movers.Has(hero))
         {
-            // M4 (FR-HERO-09): a downed hero takes no orders; items still reach its backpack.
-            if (IsDowned(world, hero) && !string.Equals(kind, GiveItemCommand.KindName, StringComparison.Ordinal))
+            // M4 (FR-HERO-09, FR-HERO-12): a downed or sheltering hero takes no orders; items still reach its backpack.
+            bool sheltered = Raids.AlarmRules.IsHeroSheltered(world, hero);
+            if ((IsDowned(world, hero) || sheltered) && !string.Equals(kind, GiveItemCommand.KindName, StringComparison.Ordinal))
             {
-                sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{kind} ignored: the hero is down", LogField.Of("kind", kind));
+                sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{kind} ignored: the hero is {why}", LogField.Of("kind", kind),
+                    LogField.Of("why", sheltered ? "in a shelter" : "down"));
                 return false;
             }
 
