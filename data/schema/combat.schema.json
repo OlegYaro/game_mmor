@@ -154,6 +154,168 @@
             "default": "forge",
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
             "description": "Building whose best finished level in the settlement is its fighters' weapon tier (0 without one)."
+          },
+          "soldiers": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "weapon": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                "description": "Item an ordinary resident is given (taken out of a storage, never given back) to join a melee garrison."
+              },
+              "drillCycles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "A barracks soldier drills this many cycles of every drillCycles + patrolCycles..."
+              },
+              "patrolCycles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "...and patrols the rest (0: no patrol)."
+              },
+              "patrolStopTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "Ticks a patrolling soldier stands at each waypoint."
+              },
+              "patrolStopsPerCycle": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Waypoint stops that count as one training cycle towards the skill."
+              },
+              "patrolInsetTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "The patrol's border points lie this many tiles inside the territory."
+              },
+              "patrolBorderPoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32,
+                "description": "Points on the territory border the patrol visits, besides the gates, towers and outposts."
+              },
+              "archerSkill": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20,
+                "description": "Least skill (melee) of a guard promoted to an archer."
+              },
+              "archerBarracksLevel": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "description": "Least level of the barracks that promotes a guard to an archer."
+              },
+              "disbandCooldownTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000000,
+                "description": "No disbanding during the alarm nor for this many ticks after a raid ended."
+              }
+            },
+            "required": [
+              "weapon",
+              "drillCycles",
+              "patrolCycles",
+              "patrolStopTicks",
+              "patrolStopsPerCycle",
+              "patrolInsetTiles",
+              "patrolBorderPoints",
+              "archerSkill",
+              "archerBarracksLevel",
+              "disbandCooldownTicks"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Recruiting, promotion, disbanding and the peacetime duties of soldiers (24.10.2026)."
+          },
+          "soldierRules": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "weapon": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                "description": "Item an ordinary resident is given (taken out of a storage, never given back) to join a melee garrison."
+              },
+              "drillCycles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "A barracks soldier drills this many cycles of every drillCycles + patrolCycles..."
+              },
+              "patrolCycles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "...and patrols the rest (0: no patrol)."
+              },
+              "patrolStopTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "Ticks a patrolling soldier stands at each waypoint."
+              },
+              "patrolStopsPerCycle": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Waypoint stops that count as one training cycle towards the skill."
+              },
+              "patrolInsetTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "The patrol's border points lie this many tiles inside the territory."
+              },
+              "patrolBorderPoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32,
+                "description": "Points on the territory border the patrol visits, besides the gates, towers and outposts."
+              },
+              "archerSkill": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20,
+                "description": "Least skill (melee) of a guard promoted to an archer."
+              },
+              "archerBarracksLevel": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "description": "Least level of the barracks that promotes a guard to an archer."
+              },
+              "disbandCooldownTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000000,
+                "description": "No disbanding during the alarm nor for this many ticks after a raid ended."
+              }
+            },
+            "required": [
+              "weapon",
+              "drillCycles",
+              "patrolCycles",
+              "patrolStopTicks",
+              "patrolStopsPerCycle",
+              "patrolInsetTiles",
+              "patrolBorderPoints",
+              "archerSkill",
+              "archerBarracksLevel",
+              "disbandCooldownTicks"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

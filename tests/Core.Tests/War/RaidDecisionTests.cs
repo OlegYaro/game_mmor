@@ -275,7 +275,8 @@ public sealed class RaidDecisionTests
         Factions.FactionTestWorld.StepTo(sim, planned.DecisionTick);
         PartyRecord decided = Party(sim);
         Assert.Equal((planned.Id, PartyState.Gathering, camp), (decided.Id, decided.State, decided.Source));
-        int raw = RaidDecision.RaidPoints(Data, RaidDecision.Wealth(sim), sim.World.Residents.Count, sim.Now.Day, 1000, retaliation: true);
+        int raw = RaidDecision.RaidPoints(Data, RaidDecision.Wealth(sim), sim.World.Residents.Count, sim.Now.Day, 1000, retaliation: true,
+            RaidDecision.GarrisonPermille(sim)); // a town without soldiers draws a stronger one (24.10.2026, P-67)
         Assert.True(decided.Points <= raw && decided.Points > raw - 60, $"{decided.Points} vs {raw}");
         StepUntil(sim, PartyState.Engaged);
         Assert.Contains(sim.World.FactionEvents, e => e.Kind == FactionEventKind.RetaliationWarning);

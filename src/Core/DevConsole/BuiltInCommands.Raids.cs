@@ -19,6 +19,60 @@ internal static partial class BuiltInCommands
             "Ring the bell or call the alarm off (no argument: switch it); 'arms': everyone to the defence, the villagers fight instead of hiding (raises the alarm; 'arms off': back to the shelters). Runs next tick, recorded in replays.",
             Alarm);
         console.Register("raids", "raids", "List the raid state: alarm, anger and threshold per faction, wealth, parties with their state, strength and timeline.", RaidList);
+        console.Register("raidtest", "raidtest [n] [n|e|s|w|auto] [ram]",
+            "A test raid: n orcs (default from data, warriors and archers) appear about 40 tiles from the center on that side (auto: towards the orc camp) and storm at once; the alarm goes on, no warning time. 'ram' adds a ram. Runs next tick, recorded in replays.",
+            TestRaid);
+    }
+
+    private static ConsoleResult TestRaid(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        const string UsageText = "Usage: raidtest [n] [n|e|s|w|auto] [ram]";
+        if (args.Count > 3)
+        {
+            return ConsoleResult.Fail(UsageText);
+        }
+
+        if (!TryGetWorld(context, out _))
+        {
+            return NoWorld();
+        }
+
+        Simulation sim = context.Simulation.Current;
+        int count = sim.Content.Raids.TestRaidRules.Count;
+        string side = "auto";
+        bool ram = false;
+        int next = 0;
+        if (next < args.Count && TryParseInt(args[next], out int parsed))
+        {
+            if (parsed < 1 || parsed > sim.Content.Raids.MaxFighters)
+            {
+                return ConsoleResult.Fail(string.Create(CultureInfo.InvariantCulture, $"The number of fighters must be 1..{sim.Content.Raids.MaxFighters}. {UsageText}"));
+            }
+
+            count = parsed;
+            next++;
+        }
+
+        if (next < args.Count && RaidRules.TestRaidSides.Contains(args[next].ToLowerInvariant()))
+        {
+            side = args[next].ToLowerInvariant();
+            next++;
+        }
+
+        if (next < args.Count && string.Equals(args[next], "ram", StringComparison.OrdinalIgnoreCase))
+        {
+            ram = true;
+            next++;
+        }
+
+        if (next != args.Count)
+        {
+            return ConsoleResult.Fail($"'{args[next]}' is not a number, a side (n, e, s, w, auto) or 'ram'. {UsageText}");
+        }
+
+        PendingCommand pending = sim.Enqueue(new DevTestRaidCommand(count, side, ram));
+        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
+            $"test raid of {count}{(ram ? " and a ram" : string.Empty)} from {side} queued for tick {pending.ExecuteTick} (see 'raids', 'fighters')"));
     }
 
     private static ConsoleResult ForceRaid(DevConsoleContext context, IReadOnlyList<string> args)

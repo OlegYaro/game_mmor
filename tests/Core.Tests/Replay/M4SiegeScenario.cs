@@ -12,10 +12,11 @@ namespace Core.Tests.Replay;
 /// The slice C4 scenario (golden <c>scenario_m4_siege</c>, ADR 0014 С4 acceptance): on a new 64² game the hero receives
 /// wood and stone, places a campfire, six residents are spawned, a town hall replaces the campfire (village), and a 9×9
 /// palisade ring is built around the hall tile by tile (a 4-connected line, one <c>place_building</c> per tile) with a
-/// wooden gate in the south side, stairs onto the wall and a wooden tower inside; two residents are put into the tower's
-/// garrison (archers). Then four orc warriors and two orc archers are spawned south of the gate (console <c>spawn</c>):
-/// the warriors stop in front of the gate and strike it, the archers shoot at the wall; once the gate is struck, three
-/// residents become guards. The scenario runs until no orc is left or <see cref="FightTicks"/> after the spawn. The script
+/// wooden gate in the south side, stairs onto the wall and a wooden tower inside; two archers are spawned and put on the
+/// tower (24.10.2026: a tower takes only archers, and they stand on it). Then four orc warriors and two orc archers are
+/// spawned south of the gate (console <c>spawn</c>): the warriors stop in front of the gate and strike it, the archers
+/// shoot at the wall; once the gate is struck, three guards are spawned (24.10.2026: nobody becomes a guard by hand). The
+/// scenario runs until no orc is left or <see cref="FightTicks"/> after the spawn. The script
 /// decides from the running simulation, at most one order per tick, only through commands (a replay holds nothing else).
 /// </summary>
 internal static class M4SiegeScenario
@@ -138,8 +139,11 @@ internal static class M4SiegeScenario
                         return null;
                     }
 
+                    // 24.10.2026 (P-65): a tower takes only archers, who come from a barracks II; two are spawned for it.
                     Stage = "tower garrison";
                     EntityId tower = Find(sim, "tower");
+                    _orders.Enqueue(new SpawnResidentCommand("archer"));
+                    _orders.Enqueue(new SpawnResidentCommand("archer"));
                     _orders.Enqueue(new AssignWorkerCommand(tower, 1));
                     _orders.Enqueue(new AssignWorkerCommand(tower, 1));
                     _stage++;
@@ -163,10 +167,11 @@ internal static class M4SiegeScenario
                         return null;
                     }
 
+                    // 24.10.2026 (P-64): nobody becomes a guard by hand any more; three are spawned (no barracks here).
                     Stage = "guards";
-                    foreach (EntityId resident in World.Residents.Entities.ToArray().Where(r => Core.Jobs.WorkCrews.WorkplaceOf(World, r) == EntityId.None).Take(3))
+                    for (int i = 0; i < 3; i++)
                     {
-                        _orders.Enqueue(new SetProfessionCommand(resident, "guard"));
+                        _orders.Enqueue(new SpawnResidentCommand("guard"));
                     }
 
                     _stage++;

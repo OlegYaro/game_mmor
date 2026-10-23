@@ -654,6 +654,15 @@ public sealed class ContentCatalog
                         $"'{combat.Id}': the villager unit is for residents whose profession has no unit, so it names no profession."));
                 }
 
+                if (combat.Soldiers is null)
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].soldiers", $"'{combat.Id}': the soldiers' rules are missing."));
+                }
+                else
+                {
+                    CheckTarget<ItemDef>(file, $"$.items[{index}].soldiers.weapon", combat.Id, combat.Soldiers.Weapon, "item", byId, errors);
+                }
+
                 break;
             case SiegeBalanceDef siege:
                 AddConsistency(file, index, siege.CheckConsistency(), errors);
@@ -667,6 +676,13 @@ public sealed class ContentCatalog
                 break;
             case RaidBalanceDef raids:
                 AddConsistency(file, index, raids.CheckConsistency(), errors);
+                if (raids.TestRaid is { } test)
+                {
+                    CheckTarget<UnitDef>(file, $"$.items[{index}].testRaid.warrior", raids.Id, test.Warrior, "unit", byId, errors);
+                    CheckTarget<UnitDef>(file, $"$.items[{index}].testRaid.archer", raids.Id, test.Archer, "unit", byId, errors);
+                    CheckTarget<UnitDef>(file, $"$.items[{index}].testRaid.ram", raids.Id, test.Ram, "unit", byId, errors);
+                }
+
                 break;
             case SettlementTemplateDef template:
                 AddConsistency(file, index, template.CheckConsistency(), errors);

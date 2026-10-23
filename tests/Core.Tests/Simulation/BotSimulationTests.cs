@@ -146,12 +146,25 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
     public void OrcsRaidTheSettlementOnTheirOwnAndMatchTheGolden(int residents)
     {
         BotScenario scenario = BotScenario.Load();
-        BotRun run = RunAndCompare(scenario, residents, raid: scenario.Raid);
+        RunAndCompare(scenario, residents, raid: scenario.Raid, check: CheckRaids);
+    }
+
+    private void CheckRaids(BotRun run)
+    {
         foreach (BotRaid r in run.Raids!)
         {
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"raid: warned day {r.Warned / 9000.0:F2}, arrived {r.Arrived}, {r.Fighters} fighters, {r.Points} points, ended {r.Ended}, stacks {r.Stacks}, beaten {r.Beaten}"));
+                $"raid: warned day {r.Warned / 9000.0:F2}, arrived {r.Arrived}, {r.Fighters} fighters, {r.Points} points, ended {r.Ended}, stacks {r.Stacks}, beaten {r.Beaten}, soldiers left {r.SoldiersAtEnd}"));
         }
+
+        // 24.10.2026 (S8): the economy holds with a garrison that does not work: at least 10 residents on day 100, never a
+        // day without food, and soldiers still alive at the end of at least half of the raids.
+        BotDay last = run.Days[^1];
+        Assert.True(last.Population >= 10, $"Population {last.Population} on day {last.Day}.");
+        Assert.Equal(0, last.ZeroFoodDays);
+        List<BotRaid> ended = [.. run.Raids!.Where(r => r.Ended >= 0)];
+        Assert.True(2 * ended.Count(r => r.SoldiersAtEnd > 0) >= ended.Count,
+            $"Soldiers were alive at the end of {ended.Count(r => r.SoldiersAtEnd > 0)} of {ended.Count} raids.");
 
         // A raid announced in the last hours of the run that has not arrived yet does not count.
         List<BotRaid> raids = [.. run.Raids!.Where(r => r.Arrived >= 0)];
@@ -184,10 +197,11 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
     }
 
     private BotRun RunAndCompare(BotScenario scenario, int residents, BotBuildDemand? build = null, BotCraftDemand? craft = null, BotChainsDemand? chains = null,
-        BotRaidDemand? raid = null)
+        BotRaidDemand? raid = null, Action<BotRun>? check = null)
     {
         BotRun run = BotSimulation.Run(scenario, residents, scenario.Days, build, craft, chains, raid);
         Report(residents, scenario.Days, run);
+        check?.Invoke(run); // the run's own checks first: a changed golden still shows what changed
         string name = BotScenario.CsvName(residents,
             build is not null ? "build" : craft is not null ? "craft" : chains is not null ? "chains" : raid is not null ? "raid" : null);
         if (GoldenFiles.Updating)

@@ -170,6 +170,7 @@ public sealed record WeaponTierDef(
 /// Building whose best finished level in the settlement is the weapon tier of its fighters (decision b2, slice C2); a
 /// missing building gives tier 0.
 /// </param>
+/// <param name="Soldiers">How soldiers are recruited, promoted, disbanded and spend their peace (24.10.2026, P-64…P-68).</param>
 public sealed record CombatBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -202,8 +203,14 @@ public sealed record CombatBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string VillagerUnit,
     [property: RegularExpression(ContentId.Pattern)]
     [property: Description("Building whose best finished level in the settlement is its fighters' weapon tier (0 without one).")]
-    string ForgeBuilding = "forge") : IContentDef
+    string ForgeBuilding = "forge",
+    [property: Description("Recruiting, promotion, disbanding and the peacetime duties of soldiers (24.10.2026).")]
+    SoldierRulesDef? Soldiers = null) : IContentDef
 {
+    /// <summary>The soldiers' rules (<see cref="Soldiers"/>); the content check makes sure the data gives them.</summary>
+    /// <exception cref="InvalidOperationException">The definition has no soldiers' rules (only a definition built in code can lack them).</exception>
+    public SoldierRulesDef SoldierRules => Soldiers ?? throw new InvalidOperationException($"Combat balance '{Id}' has no 'soldiers' section.");
+
     /// <summary>Checks that the lowest multiplier is not above the highest.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
     public IEnumerable<(string Path, string Message)> CheckConsistency()
@@ -214,6 +221,36 @@ public sealed record CombatBalanceDef(
         }
     }
 }
+
+/// <summary>
+/// The soldiers' rules (24.10.2026, owner's notes: soldiers "stand and do nothing", archers without a barracks, archers
+/// beside the tower instead of on it, guards disbanded right after a raid), section <c>soldiers</c> of
+/// <c>data/balance/combat.json</c>. All numbers are provisional.
+/// </summary>
+/// <param name="Weapon">Item an ordinary resident must be given (taken out of a storage, never given back) to join a melee garrison.</param>
+/// <param name="DrillCycles">A barracks soldier drills this many training cycles of every <c>drillCycles + patrolCycles</c>...</param>
+/// <param name="PatrolCycles">...and patrols the rest of them (the soldiers of a garrison take turns, by their place in the crew).</param>
+/// <param name="PatrolStopTicks">Ticks a patrolling soldier stands at each waypoint.</param>
+/// <param name="PatrolStopsPerCycle">Waypoint stops that count as one training cycle towards the skill (patrol trains more slowly than drill).</param>
+/// <param name="PatrolInsetTiles">The patrol's points on the territory border lie this many tiles inside it.</param>
+/// <param name="PatrolBorderPoints">Points on the territory border the patrol visits (evenly around it), besides the gates, towers and outposts.</param>
+/// <param name="ArcherSkill">A guard needs at least this level of its skill (melee) to be promoted to an archer.</param>
+/// <param name="ArcherBarracksLevel">Promotion needs a barracks (a melee garrison) of at least this level.</param>
+/// <param name="DisbandCooldownTicks">A guard cannot be disbanded during the alarm nor for this many ticks after a raid ended.</param>
+public sealed record SoldierRulesDef(
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Item an ordinary resident is given (taken out of a storage, never given back) to join a melee garrison.")]
+    string Weapon,
+    [property: Range(1, 1000)] [property: Description("A barracks soldier drills this many cycles of every drillCycles + patrolCycles...")] int DrillCycles,
+    [property: Range(0, 1000)] [property: Description("...and patrols the rest (0: no patrol).")] int PatrolCycles,
+    [property: Range(1, 100000)] [property: Description("Ticks a patrolling soldier stands at each waypoint.")] int PatrolStopTicks,
+    [property: Range(1, 100)] [property: Description("Waypoint stops that count as one training cycle towards the skill.")] int PatrolStopsPerCycle,
+    [property: Range(0, 64)] [property: Description("The patrol's border points lie this many tiles inside the territory.")] int PatrolInsetTiles,
+    [property: Range(0, 32)] [property: Description("Points on the territory border the patrol visits, besides the gates, towers and outposts.")] int PatrolBorderPoints,
+    [property: Range(0, 20)] [property: Description("Least skill (melee) of a guard promoted to an archer.")] int ArcherSkill,
+    [property: Range(1, 10)] [property: Description("Least level of the barracks that promotes a guard to an archer.")] int ArcherBarracksLevel,
+    [property: Range(0, 10000000)] [property: Description("No disbanding during the alarm nor for this many ticks after a raid ended.")] int DisbandCooldownTicks)
+    : IContentSection;
 
 /// <summary>
 /// Assault ladders, height, breach and repair (M4, ADR 0014, <c>docs/research/siege-walls.md</c>),

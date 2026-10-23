@@ -29,7 +29,19 @@
       "trainSkillCap": 10,
       "heroUnit": "unit_hero",
       "villagerUnit": "unit_villager",
-      "forgeBuilding": "forge"
+      "forgeBuilding": "forge",
+      "soldiers": {
+        "weapon": "sword",
+        "drillCycles": 4,
+        "patrolCycles": 2,
+        "patrolStopTicks": 150,
+        "patrolStopsPerCycle": 4,
+        "patrolInsetTiles": 4,
+        "patrolBorderPoints": 8,
+        "archerSkill": 3,
+        "archerBarracksLevel": 2,
+        "disbandCooldownTicks": 750
+      }
     }
   ]
 }

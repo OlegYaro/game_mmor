@@ -63,6 +63,64 @@ public static class RaidParty
     }
 
     /// <summary>
+    /// The console's test raid (<see cref="DevTestRaidCommand"/>, 24.10.2026, P-68): a raid party of <paramref name="faction"/>
+    /// with <paramref name="composition"/> enters the map now <see cref="TestRaidDef.DistanceTiles"/> from the settlement
+    /// center towards <paramref name="side"/> (null: towards the faction's nearest settlement that is not destroyed, the
+    /// north without one), with the warning event and the alarm in the same tick, and storms like any raid that arrived. Its
+    /// source is that nearest settlement (0 without one): the survivors walk home there, but its garrison pays nothing. False
+    /// with the reason (nothing changes) without a settlement center or an entry tile.
+    /// </summary>
+    internal static bool TryLaunchTest(Simulation sim, GameWorld world, byte faction, IReadOnlyList<PartyUnitCount> composition, CompassDirection? side,
+        out PartyRecord? party, out string? reason)
+    {
+        party = null;
+        if (Construction.GetTerritory(sim) is not { } territory)
+        {
+            reason = "the player has no settlement center";
+            return false;
+        }
+
+        int source = 0;
+        (long dx, long dy) = (0, -1);
+        if (StrategicSettlements.TryGetNearest(world, faction, territory.CenterX, territory.CenterY, out SettlementRecord origin,
+            s => s.State != SettlementState.Destroyed))
+        {
+            source = origin.Id;
+            (dx, dy) = (origin.X - territory.CenterX, origin.Y - territory.CenterY);
+        }
+
+        if (side is { } direction)
+        {
+            (int vx, int vy) = Siege.SiegeHooks.Vector(direction);
+            (dx, dy) = (vx, vy);
+        }
+
+        long length = ISqrt((dx * dx) + (dy * dy));
+        if (length == 0)
+        {
+            (dx, dy, length) = (0, -1, 1);
+        }
+
+        int entry = EntryToward(sim, world, territory, dx, dy, length, sim.Content.Raids.TestRaidRules.DistanceTiles);
+        if (entry < 0)
+        {
+            reason = "no tile to enter the map from reaches the settlement";
+            return false;
+        }
+
+        FactionTable table = world.Factions;
+        int id = table.NextPartyId++;
+        long now = sim.Tick;
+        party = new PartyRecord(id, faction, PartyKind.Raid, source, Building.PlayerSettlement, PointsOf(sim.Content, composition), [.. composition],
+            PartyState.Marching, now, now, now, now, entry, 0, FactionTable.Never);
+        Warn(sim, world, party);
+        party = Materialize(sim, world, party);
+        table.PartiesList.Add(party);
+        reason = null;
+        return true;
+    }
+
+    /// <summary>
     /// The event part of the strategic layer for the parties against the player (called by <see cref="FactionRules"/> every
     /// tick, after the hourly part): a planned retaliation is decided at its tick, a gathering party marches, the warning
     /// comes and raises the alarm, a marching party arrives on the map, and the survivors that walked home give their points
@@ -136,14 +194,6 @@ public static class RaidParty
             return -1;
         }
 
-        IReadOnlyList<int> meeting = Arrivals.MeetingTiles(sim);
-        if (meeting.Count == 0)
-        {
-            return -1;
-        }
-
-        Pathfinder ai = world.PathfinderFor(PathSide.Ai);
-        PassabilityGrid grid = ai.Grid;
         long dx = sourceX - territory.CenterX;
         long dy = sourceY - territory.CenterY;
         long length = ISqrt((dx * dx) + (dy * dy));
@@ -152,7 +202,22 @@ public static class RaidParty
             (dx, dy, length) = (0, -1, 1);
         }
 
-        long reach = territory.Radius + sim.Content.Raids.EntryMarginTiles;
+        return EntryToward(sim, world, territory, dx, dy, length, territory.Radius + sim.Content.Raids.EntryMarginTiles);
+    }
+
+    // The entry tile `reach` tiles from the center in direction (dx, dy) / length (clamped to the map): the nearest tile to
+    // that point (ring by ring, row by row) that is passable and reaches a meeting tile in the AI path search, or the first
+    // such tile on the straight line to the center; -1 for none.
+    private static int EntryToward(Simulation sim, GameWorld world, Territory territory, long dx, long dy, long length, long reach)
+    {
+        IReadOnlyList<int> meeting = Arrivals.MeetingTiles(sim);
+        if (meeting.Count == 0)
+        {
+            return -1;
+        }
+
+        Pathfinder ai = world.PathfinderFor(PathSide.Ai);
+        PassabilityGrid grid = ai.Grid;
         int px = (int)Math.Clamp(territory.CenterX + (dx * reach / length), 0, grid.Size - 1);
         int py = (int)Math.Clamp(territory.CenterY + (dy * reach / length), 0, grid.Size - 1);
         for (int ring = 0; ring <= reach; ring++)
@@ -372,7 +437,8 @@ public static class RaidParty
         int difficulty = raids.DifficultyPermille(sim.Difficulty);
         if (points <= 0)
         {
-            points = RaidDecision.RaidPoints(content, RaidDecision.Wealth(sim), world.Residents.Count, sim.Now.Day, difficulty, retaliation);
+            points = RaidDecision.RaidPoints(content, RaidDecision.Wealth(sim), world.Residents.Count, sim.Now.Day, difficulty, retaliation,
+                RaidDecision.GarrisonPermille(sim));
             if (!retaliation)
             {
                 points = (int)Math.Min(points, (long)origin.Garrison * raids.MaxGarrisonSharePermille / Permille);

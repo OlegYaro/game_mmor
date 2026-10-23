@@ -331,6 +331,16 @@ build.reason.too_far_from_center,Слишком далеко от центра �
 ui.build.result.too_far_from_center,Аванпост слишком далеко от центра поселения,The outpost is too far from the settlement center
 build.reason.inside_outpost,Здесь уже земля другого аванпоста,This is another outpost's land already
 ui.build.result.inside_outpost,Аванпост нельзя ставить на земле другого аванпоста,An outpost cannot stand on another outpost's land
+build.reason.no_weapon,Нужен меч,A sword is needed
+ui.build.result.no_weapon,"Нужен меч: стражника набирают, только если на складе есть меч","A sword is needed: a guard is recruited only with a sword in a storage"
+build.reason.disband_forbidden,Нельзя распустить во время тревоги и сразу после набега,Cannot disband during the alarm or right after a raid
+ui.build.result.disband_forbidden,Стражников нельзя распустить во время тревоги и сразу после набега,Guards cannot be disbanded during the alarm or right after a raid
+build.reason.not_skilled,Нет стражника с нужным навыком ближнего боя,No guard has the melee skill needed
+ui.build.result.not_skilled,Нет стражника с нужным навыком ближнего боя для повышения в лучники,No guard has the melee skill a promotion to archer needs
+build.reason.level_too_low,Нужен более высокий уровень здания,The building's level is too low
+ui.build.result.level_too_low,Лучников обучает казарма II,Archers are trained in a barracks II
+build.reason.no_archer,Нет свободных лучников,No free archers
+ui.build.result.no_archer,Нет свободных лучников: повысьте стражника в казарме II,No free archers: promote a guard in a barracks II
 ui.build.category.defense,Оборона,Defense
 ui.build.category.military,Военное,Military
 ui.build.reason.need_building,Нужно зданий «{0}»: {1} (сейчас {2}),Needs {1} × {0} (now {2})

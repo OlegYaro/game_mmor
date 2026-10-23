@@ -299,6 +299,8 @@ public sealed class OutpostTests
         EntityId farmer = Jobs.JobTestWorld.SpawnIdle(sim, "farmer");
         Assert.Equal(EntityId.None, Outposts.HomeOf(sim, world, farmer, out _));
 
+        Assert.Equal(BuildResult.NoWeapon, Order(sim, new AssignWorkerCommand(outpost, 1)).Result); // a guard needs a sword (24.10.2026)
+        War.CombatTestWorld.Arm(sim, 1);
         Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(outpost, 1)).Result);
         Assert.Equal([farmer], WorkCrews.Of(world, outpost));
         Assert.Equal("guard", sim.Content.Get<ProfessionDef>(world.Residents.Get(farmer).Profession).Id);

@@ -56,6 +56,14 @@ internal static class TestPaths
         }
 
         source.Add("balance/loot.json", loot.ToJsonString());
+
+        // The one item the war files name: the soldiers' weapon (combat.json, 24.10.2026), as in the real items file.
+        System.Text.Json.Nodes.JsonNode combat = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/combat.json")))!;
+        string weapon = combat["items"]![0]!["soldiers"]!["weapon"]!.GetValue<string>();
+        System.Text.Json.Nodes.JsonObject items = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "items/basic.json")))!.AsObject();
+        System.Text.Json.Nodes.JsonArray kept = [.. items["items"]!.AsArray().Where(i => i!["id"]!.GetValue<string>() == weapon).Select(i => i!.DeepClone())];
+        items["items"] = kept;
+        source.Add("items/soldiers.json", items.ToJsonString());
         return source;
     }
 

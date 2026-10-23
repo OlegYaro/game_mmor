@@ -234,9 +234,15 @@ public static partial class AlarmRules
 
             if (!world.CombatOrders.Has(entity) && CombatRules.IsAlive(sim, entity))
             {
-                // A soldier of an outpost's garrison holds its post at the outpost (P-58).
-                int outpostPost = OutpostPost(sim, world, entity);
-                if (outpostPost >= 0)
+                // An archer of a tower holds on top of it, shooting what comes within reach (P-65, 24.10.2026); a soldier
+                // of an outpost's garrison holds its post at the outpost (P-58).
+                int towerPost = JobRules.TakeTowerPost(sim, world, entity);
+                int outpostPost = towerPost >= 0 ? -1 : OutpostPost(sim, world, entity);
+                if (towerPost >= 0)
+                {
+                    CombatRules.SetOrder(sim, entity, new CombatOrder(CombatOrderKind.Hold, towerPost, EntityId.None, CombatStance.Hold, sim.Tick));
+                }
+                else if (outpostPost >= 0)
                 {
                     CombatRules.SetOrder(sim, entity, new CombatOrder(CombatOrderKind.Hold, outpostPost, EntityId.None, CombatStance.Defend, sim.Tick));
                 }

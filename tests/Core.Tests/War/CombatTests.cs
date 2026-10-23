@@ -284,6 +284,7 @@ public sealed class CombatTests
         EntityId[] others = [JobTestWorld.SpawnIdle(sim, "farmer"), JobTestWorld.SpawnIdle(sim, "farmer"), JobTestWorld.SpawnIdle(sim, "farmer")];
         Village(sim);
         EntityId barracks = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "barracks");
+        CombatTestWorld.Arm(sim, 10); // a guard is recruited with a sword (24.10.2026)
         Assert.Equal(BuildResult.Ok, Core.Tests.Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
         EntityId soldier = WorkCrews.Of(world, barracks)[0];
         StepUntil(sim, () => world.Jobs.Get(worker).Kind != JobKind.None && world.Reservations.HeldBy(worker).Any(), 2000);
@@ -387,6 +388,7 @@ public sealed class CombatTests
         EntityId[] residents = [.. Enumerable.Range(0, 8).Select(_ => JobTestWorld.SpawnIdle(sim, "farmer"))];
         Village(sim);
         EntityId barracks = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "barracks");
+        CombatTestWorld.Arm(sim, 10); // a guard is recruited with a sword (24.10.2026)
         Assert.True(WorkCrews.TryGetGarrison(sim.Content, world.Buildings.Get(barracks), out DefId guard, out int slots));
         Assert.Equal((Id(sim, "guard"), 6), (guard, slots));
 
@@ -403,11 +405,17 @@ public sealed class CombatTests
         Assert.All(crew, s => Assert.Equal(Id(sim, "unit_guard"), CombatantOf(sim, s).Unit));
         Assert.All(residents.Except(crew), r => Assert.Equal(Id(sim, "unit_villager"), CombatantOf(sim, r).Unit));
 
-        // The share of health is kept when the unit changes: a farmer at half health becomes a guard at half health.
+        // The share of health is kept when the unit changes: a farmer at half health becomes a guard at half health. (A
+        // guard is no longer made by hand, 24.10.2026: set_profession refuses it; the profession is set straight here.)
         EntityId hurt = residents.Except(crew).First();
         CombatRules.Damage(sim, hurt, 20, EntityId.None);
         sim.Enqueue(new SetProfessionCommand(hurt, "guard"));
         sim.Step();
+        Assert.Equal(Id(sim, "farmer"), world.Residents.Get(hurt).Profession);
+        ref Core.Residents.Resident made = ref world.Residents.Get(hurt);
+        made = made with { Profession = guard };
+        sim.Step();
+        Assert.Equal(10 - slots, JobTestWorld.StoredEverywhere(sim, sim.Content.Combat.SoldierRules.Weapon)); // one sword each, none back
         int share = (UnitHp(sim, "unit_villager") - 20) * UnitHp(sim, "unit_guard") / UnitHp(sim, "unit_villager");
         Assert.Equal((Id(sim, "unit_guard"), share), (CombatantOf(sim, hurt).Unit, CombatantOf(sim, hurt).Hp));
 
@@ -438,6 +446,7 @@ public sealed class CombatTests
         _ = JobTestWorld.Spawn(sim, "lumberjack");
         Village(sim);
         EntityId barracks = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "barracks");
+        CombatTestWorld.Arm(sim, 10); // a guard is recruited with a sword (24.10.2026)
         EntityId[] guards = [.. Enumerable.Range(0, 3).Select(_ => JobTestWorld.Spawn(sim, "farmer"))];
         for (int i = 0; i < guards.Length; i++)
         {
