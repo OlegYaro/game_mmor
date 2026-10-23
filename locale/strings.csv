@@ -536,3 +536,96 @@ building.orc_hall.desc,Шатёр вождя в лагере орков.,The chi
 building.orc_hut.desc,Хижина в лагере орков.,A hut of an orc camp.
 ui.build.card.needs,Нужно: {0},Needs: {0}
 ui.map.expand_hint,Карта: клик или M,Map: click or M
+ui.command.select_first,Сначала выберите бойцов: щёлкните по бойцу или нажмите «Все бойцы»,Select fighters first: click a fighter or press All fighters
+ui.command.none_guards,Стражников нет,There are no guards
+ui.command.none_archers,Лучников нет,There are no archers
+ui.command.none_followers,За героем никто не идёт: выберите бойцов и нажмите G,Nobody follows the hero: select fighters and press G
+ui.command.hero,Герой,Hero
+ui.command.group_saved,Отряд {0}: бойцов {1}. Клавиша {0} выбирает его,Group {0}: {1} fighters. Key {0} selects it
+ui.command.groups_full,Все 9 отрядов заняты: Ctrl+цифра перезапишет отряд,All 9 groups are taken: Ctrl+digit overwrites one
+ui.command.group_empty,Отряд {0} пуст: выберите бойцов и нажмите Ctrl+{0},Group {0} is empty: select fighters and press Ctrl+{0}
+ui.command.follow_hero_only,Герой не может идти за собой: выберите бойцов,The hero cannot follow itself: select fighters
+ui.command.hint.tool_move,ЛКМ: идти сюда · ПКМ: отмена,LMB: go here · RMB: cancel
+ui.command.hint.tool_attack_enemy,ЛКМ: атаковать этого врага,LMB: attack this enemy
+ui.command.hint.tool_attack_none,Наведите на врага и нажмите ЛКМ · ПКМ: отмена,Point at an enemy and press LMB · RMB: cancel
+ui.command.hint.tool_guard_building,ЛКМ: охранять это здание,LMB: guard this building
+ui.command.hint.tool_guard_ground,ЛКМ: держать пост здесь · ПКМ: отмена,LMB: hold a post here · RMB: cancel
+ui.command.hint.fighter_selected,ЛКМ: выбрать только его · Shift+ЛКМ: убрать,LMB: select only this one · Shift+LMB: remove
+ui.command.hint.fighter,ЛКМ: выбрать · Shift+ЛКМ: добавить · двойной клик: всех таких,LMB: select · Shift+LMB: add · double click: all of this kind
+ui.command.hint.select,ЛКМ по бойцу или рамка: выбрать,LMB on a fighter or drag a box: select
+ui.command.hint.attack,ПКМ: атаковать,RMB: attack
+ui.command.hint.move_building,ПКМ: встать у здания,RMB: stand by the building
+ui.command.hint.move,ПКМ: идти сюда,RMB: go here
+ui.command.hint.paused,(пауза: выполнят после снятия паузы),(paused: carried out when the game runs)
+ui.command.note.hero_sheltered,"Герой в укрытии: бойцы идут к нему, к ратуше",The hero is in the shelter: the fighters gather by it at the town hall
+ui.command.note.hero_down,Герой ранен: бойцы собираются у ратуши,The hero is down: the fighters gather at the town hall
+ui.command.skipped,Не выполнили приказ ({0}): {1},Did not take the order ({0}): {1}
+ui.command.rejected,Приказ не принят,Order refused
+ui.command.shelter_refused,Герой не может сейчас уйти в укрытие или выйти из него,The hero cannot take or leave the shelter now
+ui.command.reason.stale,боец уже погиб,the fighter is gone
+ui.command.reason.foreign,чужой боец,not your fighter
+ui.command.reason.not_a_fighter,это не боец,not a fighter
+ui.command.reason.dead,погиб,dead
+ui.command.reason.down,герой ранен,the hero is down
+ui.command.reason.sheltered,в укрытии,in the shelter
+ui.command.reason.duplicate,выбран дважды,selected twice
+ui.command.reason.no_cell,нет свободного места рядом с целью,no free spot near the goal
+ui.command.reason.is_hero,герой не идёт за собой,the hero does not follow itself
+ui.command.reason.no_units,никто не выбран,nobody is selected
+ui.command.reason.too_many_units,выбрано больше 64 бойцов,more than 64 fighters selected
+ui.command.reason.no_world,игра не запущена,no game is running
+ui.command.reason.off_map,точка за краем карты,the spot is beyond the map edge
+ui.command.reason.not_an_enemy,цель — не враг,the target is not an enemy
+ui.command.reason.no_hero,"нет героя и нет ратуши, у которой собраться",no hero and no town hall to gather at
+ui.command.reason.not_implemented_yet,ещё не сделано,not made yet
+ui.command.reason.hero_sheltered,герой в укрытии,the hero is in the shelter
+ui.command.reason.hero_down,герой ранен,the hero is down
+ui.command.queued,в очереди,queued
+ui.command.paused,ПАУЗА: приказы ждут в очереди,PAUSED: orders wait in the queue
+ui.command.pick,Выбрать:,Select:
+ui.command.groups,Отряды:,Groups:
+ui.command.save_group,+ Запомнить отряд,+ Save as group
+ui.command.save_group_tip,"Запомнить выбранных как отряд (или Ctrl+1…9). Потом цифра 1…9 выбирает отряд, второе нажатие показывает его на карте.","Save the selected fighters as a group (or Ctrl+1…9). Then the digit 1…9 selects the group, a second press shows it on the map."
+ui.command.none_hint,"Никто не выбран. Щёлкните по бойцу на карте (Shift — добавить ещё), обведите рамкой или нажмите «Все бойцы».","Nobody is selected. Click a fighter on the map (Shift adds more), drag a box or press All fighters."
+ui.command.guard,Охранять,Guard
+ui.command.follow_hero,За героем,Follow hero
+ui.command.cancel,Отменить,Cancel
+ui.command.hero_leave,Герой выходит,Hero out
+ui.command.alarm_off,Отбой,Stand down
+ui.command.tip.move,Идти: нажмите и щёлкните ЛКМ по земле — выбранные пойдут туда и встанут. Быстрее: ПКМ по земле.,"Move: press, then left click the ground — the selected fighters go there and stand. Quicker: right click the ground."
+ui.command.tip.attack,Атаковать: нажмите и щёлкните ЛКМ по врагу. Быстрее: ПКМ по врагу.,"Attack: press, then left click an enemy. Quicker: right click the enemy."
+ui.command.tip.hold,"Держать позицию: выбранные останавливаются и бьют тех, кто подойдёт.",Hold: the selected fighters stop and fight whoever comes close.
+ui.command.tip.guard,Охранять: нажмите и щёлкните ЛКМ по зданию — бойцы встанут вокруг него и будут держать пост (по земле — пост в этой точке).,"Guard: press, then left click a building — the fighters stand around it and hold the post (on the ground — a post at that spot)."
+ui.command.tip.follow,"За героем: выбранные входят в отряд героя и идут за ним. Если герой в укрытии — собираются у него, у ратуши.",Follow the hero: the selected fighters join the hero's squad and walk after it. With the hero in the shelter they gather by it at the town hall.
+ui.command.tip.cancel,Отменить приказ: бойцы возвращаются на пост или к работе.,Cancel the order: the fighters go back to their post or work.
+ui.command.tip.shelter,Герой уходит в укрытие (в ратушу) или выходит из него. Без тревоги герой сам не прячется.,The hero goes into the shelter (the town hall) or comes out. Without an alarm the hero does not hide by itself.
+ui.command.tip.alarm,"Тревога: мирные жители прячутся, бойцы встают на посты. Повторное нажатие — отбой.","Alarm: villagers hide, fighters take their posts. Press again to stand down."
+ui.command.status_none,Никто не выбран,Nobody selected
+ui.command.selected_of,Выбрано: {0} из {1},Selected: {0} of {1}
+ui.command.followers,За героем: {0},Following the hero: {0}
+ui.command.hero_in_shelter,Герой в укрытии,The hero is in the shelter
+ui.command.all_fighters,Все бойцы,All fighters
+ui.command.all_guards,Стражники,Guards
+ui.command.all_archers,Лучники,Archers
+ui.command.hero_squad,Отряд героя,Hero's squad
+ui.command.group_tip,Отряд {0}: выбрать (клавиша {0}); второе нажатие показывает его на карте,Group {0}: select (key {0}); a second press shows it on the map
+ui.command.order.hero,Герой,Hero
+ui.command.order.fighting,В бою,Fighting
+ui.command.order.none,Без приказа,No order
+ui.command.order.attack,Атакует цель,Attacking
+ui.command.order.post,На посту,At the post
+ui.command.order.hold,Держит позицию,Holding
+ui.command.order.follow,Идёт за героем,Following the hero
+ui.command.order.objective,Штурм,Assault
+ui.command.order.retreat,Отступает,Retreating
+ui.command.order.move,Идёт к точке,Moving
+ui.command.help1,1. ЛКМ по бойцу — выбрать; Shift+ЛКМ — добавить; рамка — несколько; двойной клик — всех таких же на экране.,1. LMB on a fighter selects it; Shift+LMB adds; a box selects several; a double click selects all of that kind on screen.
+ui.command.help2,"2. ПКМ по земле — идти туда; ПКМ по врагу — атаковать. Или кнопка приказа справа, затем ЛКМ по карте.","2. RMB on the ground — go there; RMB on an enemy — attack. Or an order button on the right, then LMB on the map."
+ui.command.help3,"3. G — за героем; Ctrl+1…9 — запомнить отряд, 1…9 — выбрать; F — камера к герою; Пробел — пауза; Esc — снять выбор.","3. G — follow the hero; Ctrl+1…9 — save a group, 1…9 — select it; F — camera to the hero; Space — pause; Esc — clear the selection."
+ui.command.tip_title,Как командовать бойцами,How to command your fighters
+ui.command.tip_step1,1. Выберите бойцов: щёлкните по бойцу ЛКМ или обведите нескольких рамкой (или кнопка «Все бойцы»).,1. Select fighters: left click a fighter or drag a box around several (or press All fighters).
+ui.command.tip_step2,2. ПКМ по земле — бойцы идут туда. ПКМ по врагу — атакуют его.,2. Right click the ground — they go there. Right click an enemy — they attack it.
+ui.command.tip_step3,3. G — бойцы идут за героем. Tab — назад к управлению героем.,3. G — they follow the hero. Tab — back to steering the hero.
+ui.command.tip_ok,Понятно,Got it
+ui.command.shelter_in,В укрытие,To shelter
+ui.command.shelter_out,Из укрытия,Out of shelter
