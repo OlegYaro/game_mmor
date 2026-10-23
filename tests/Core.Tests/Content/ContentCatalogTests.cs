@@ -56,8 +56,9 @@ public sealed class ContentCatalogTests
     {
         ContentCatalog catalog = ContentCatalog.Load(TestPaths.LoadDataSource()).Catalog!;
 
-        // Sorted ordinal over all 92 ids (balance, items, world, eras, races, professions, relation reasons, buildings, recipes;
-        // the loot tables since K1; units, weapons, the combat, faction, raid and siege balances and the camp layouts since M4).
+        // Sorted ordinal over all 93 ids (balance, items, world, eras, races, professions, relation reasons, buildings, recipes;
+        // the loot tables since K1; units, weapons, the combat, faction, raid and siege balances and the camp layouts since M4;
+        // the outpost since P-58).
         Assert.True(catalog.TryGetId("fog", out DefId fog));
         Assert.True(catalog.TryGetId("loot", out DefId loot));
         Assert.True(catalog.TryGetId("stone", out DefId stone));
@@ -66,12 +67,12 @@ public sealed class ContentCatalogTests
         Assert.True(catalog.TryGetId("world", out DefId world));
         Assert.Equal(new DefId(21), fog);
         Assert.Equal(catalog.Loot, catalog.Get(loot));
-        Assert.Equal(new DefId(66), stone);
-        Assert.Equal(new DefId(73), time);
-        Assert.Equal(new DefId(91), wood);
-        Assert.Equal(new DefId(92), world);
+        Assert.Equal(new DefId(67), stone);
+        Assert.Equal(new DefId(74), time);
+        Assert.Equal(new DefId(92), wood);
+        Assert.Equal(new DefId(93), world);
         Assert.Equal("wood", catalog.Get(wood).Id);
-        Assert.Equal(92, catalog.Count);
+        Assert.Equal(93, catalog.Count);
         Assert.False(catalog.TryGetId("nope", out _));
         Assert.Throws<KeyNotFoundException>(() => catalog.Get(new DefId(0)));
         Assert.Throws<InvalidCastException>(() => catalog.Get<ItemDef>(time));

@@ -184,6 +184,10 @@ internal static class BuildingRules
             case BuildingState.Constructing when Construction.IsCenter(def) && CountSettlementBuildings(world) > 1:
                 result = BuildResult.CenterInUse;
                 break;
+            case BuildingState.Constructing when Outposts.IsOutpost(def) && Outposts.FirstDependent(sim, entity) is not null:
+                // An outpost counts as territory from its placement (P-58): buildings placed on it keep it.
+                result = BuildResult.BuildingsOutsideTerritory;
+                break;
             case BuildingState.Constructing:
                 Remove(sim, world, entity, building, def);
                 lost = Deliver(sim, Refund(sim, Construction.Refund(def, building.Level, building.Level, permille)));

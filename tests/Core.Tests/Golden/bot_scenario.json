@@ -40,6 +40,8 @@
     "seed": 1029,
     "farms": [ "wheat_field" ],
     "mine": "mine",
+    "outpost": "outpost",
+    "outpostDescription": "P-58 (23.10.2026): when the vein's centre lies outside the center's territory the bot first places this outpost next to the vein (its cost given just before), so the mine stands on the outpost's land; the vein of 'seed' is 11 tiles from the start, inside the village territory, so the golden run places none.",
     "workshops": [ "mill", "bakery", "smelter", "forge" ],
     "order": 20,
     "storages": [ "resource", "material" ],

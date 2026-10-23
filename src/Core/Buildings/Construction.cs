@@ -42,7 +42,7 @@ public static class Construction
         "requirement_not_met", "not_enough_materials", "not_a_building", "busy", "max_level", "nothing_to_cancel",
         "center_not_removable", "last_storage", "center_in_use", "buildings_outside_territory", "same_place", "no_vein",
         "not_a_workplace", "slots_full", "no_free_resident", "no_assigned_worker", "not_buildable", "not_next_to_wall",
-        "not_in_wall_line", "foreign_territory",
+        "not_in_wall_line", "foreign_territory", "too_far_from_center", "inside_outpost",
     ];
 
     private static readonly string[] _stateNames = ["constructing", "active", "upgrading", "moving"];
@@ -68,8 +68,12 @@ public static class Construction
     /// <summary>True for the settlement center type.</summary>
     public static bool IsCenter(BuildingDef def) => string.Equals(def?.Category, CenterCategory, StringComparison.Ordinal);
 
-    /// <summary>True for a storage type.</summary>
-    public static bool IsStorage(BuildingDef def) => string.Equals(def?.Category, StorageCategory, StringComparison.Ordinal);
+    /// <summary>
+    /// True for a storage type: the storage category, or a building of another category whose levels store items (an
+    /// outpost's own stock, P-58). Residents deliver to it and take from it like from a storage.
+    /// </summary>
+    public static bool IsStorage(BuildingDef def) =>
+        string.Equals(def?.Category, StorageCategory, StringComparison.Ordinal) || (def is { Levels.Count: > 0 } && def.Levels[0].Storage > 0);
 
     /// <summary>The type of <paramref name="building"/>.</summary>
     public static BuildingDef DefOf(ContentCatalog content, Building building)
@@ -235,10 +239,24 @@ public static class Construction
         return TerritoryAt(sim, building.Def, building.X, building.Y, building.Rotation);
     }
 
+    /// <summary>The territory around the center's target place while the center is being moved; null otherwise.</summary>
+    public static Territory? CenterTargetTerritory(Simulation sim)
+    {
+        EntityId center = FindCenter(sim);
+        if (center == EntityId.None)
+        {
+            return null;
+        }
+
+        Building building = sim.World!.Buildings.Get(center);
+        return building.State == BuildingState.Moving ? TerritoryAt(sim, building.Def, building.TargetX, building.TargetY, building.TargetRotation) : null;
+    }
+
     /// <summary>
-    /// True when the whole <paramref name="width"/> × <paramref name="height"/> area at (<paramref name="x"/>,
-    /// <paramref name="y"/>) is inside the territory; while the center is moving, inside both the current and the new
-    /// territory. False without a center.
+    /// True when every tile of the <paramref name="width"/> × <paramref name="height"/> area at (<paramref name="x"/>,
+    /// <paramref name="y"/>) is inside the territory: the center's (while the center is moving, inside both the current and
+    /// the new one) or the disc of one of the player's outposts (<see cref="Outposts"/>, P-58), built or under construction.
+    /// False without a center.
     /// </summary>
     public static bool IsInTerritory(Simulation sim, int x, int y, int width, int height)
     {
@@ -249,9 +267,14 @@ public static class Construction
         }
 
         Building building = sim.World!.Buildings.Get(center);
-        bool inside = TerritoryAt(sim, building.Def, building.X, building.Y, building.Rotation).ContainsArea(x, y, width, height);
-        return inside && (building.State != BuildingState.Moving
-            || TerritoryAt(sim, building.Def, building.TargetX, building.TargetY, building.TargetRotation).ContainsArea(x, y, width, height));
+        Territory now = TerritoryAt(sim, building.Def, building.X, building.Y, building.Rotation);
+        Territory? target = CenterTargetTerritory(sim);
+        if (now.ContainsArea(x, y, width, height) && (target is not { } t || t.ContainsArea(x, y, width, height)))
+        {
+            return true;
+        }
+
+        return Outposts.HasAny(sim.Content, sim.World) && Outposts.Covered(now, target, Outposts.Zones(sim), x, y, width, height);
     }
 
     /// <summary>
@@ -496,6 +519,12 @@ public static class Construction
         if (IsCenter(def))
         {
             return BuildResult.CenterNotRemovable;
+        }
+
+        // An outpost stays while buildings stand on its territory only (P-58).
+        if (Outposts.IsOutpost(def) && Outposts.FirstDependent(sim, entity) is not null)
+        {
+            return BuildResult.BuildingsOutsideTerritory;
         }
 
         return IsStorage(def) && !BuildingRules.HasOtherBuiltStorage(sim, world, entity) ? BuildResult.LastStorage : BuildResult.Ok;
@@ -777,7 +806,12 @@ public static class Construction
             return PlacementResult.Refuse(BuildResult.NoCenter);
         }
 
-        if (def.OutsideTerritory || IsInTerritory(sim, x, y, width, height))
+        if (def.OutsideTerritory)
+        {
+            return CheckOutpostPlace(sim, def, x, y, width, height, moving);
+        }
+
+        if (IsInTerritory(sim, x, y, width, height))
         {
             return PlacementResult.Valid;
         }
@@ -796,27 +830,81 @@ public static class Construction
         return PlacementResult.Refuse(BuildResult.OutsideTerritory);
     }
 
-    // Moving the center: every other building (and the target of a building being moved) must stay in the new territory.
+    // A building that may stand outside the territory: an outpost (P-58) at most MaxCenterDistance from the center (now and,
+    // while the center moves, at its target) and not in another outpost's zone; a moved outpost keeps every building that
+    // stands on its territory inside some territory. Any other such building (none in the data) stands anywhere.
+    private static PlacementResult CheckOutpostPlace(Simulation sim, BuildingDef def, int x, int y, int width, int height, EntityId moving)
+    {
+        if (def.MaxCenterDistance is { } max && GetTerritory(sim) is { } territory)
+        {
+            Territory? target = CenterTargetTerritory(sim);
+            var reach = new Territory(territory.CenterX, territory.CenterY, max);
+            Territory? reachTarget = target is { } t ? new Territory(t.CenterX, t.CenterY, max) : null;
+            for (int ty = y; ty < y + height; ty++)
+            {
+                for (int tx = x; tx < x + width; tx++)
+                {
+                    if (!reach.Contains(tx, ty) || (reachTarget is { } r && !r.Contains(tx, ty)))
+                    {
+                        return new PlacementResult(BuildResult.TooFarFromCenter, tx, ty);
+                    }
+                }
+            }
+        }
+
+        if (!Outposts.IsOutpost(def))
+        {
+            return PlacementResult.Valid;
+        }
+
+        int middleX = x + ((width - 1) / 2);
+        int middleY = y + ((height - 1) / 2);
+        foreach (OutpostZone zone in Outposts.Zones(sim))
+        {
+            if (zone.Entity != moving && (zone.Now.Contains(middleX, middleY) || (zone.Target is { } t && t.Contains(middleX, middleY))))
+            {
+                return new PlacementResult(BuildResult.InsideOutpost, middleX, middleY);
+            }
+        }
+
+        if (moving != EntityId.None && sim.World!.Buildings.TryGet(moving, out Building self))
+        {
+            int radius = Outposts.RadiusOf(def, self);
+            var next = new OutpostZone(moving, new Territory(middleX, middleY, radius), null);
+            if (Outposts.FirstDependent(sim, moving, next) is { } dependent)
+            {
+                return new PlacementResult(BuildResult.BuildingsOutsideTerritory, dependent.X, dependent.Y);
+            }
+        }
+
+        return PlacementResult.Valid;
+    }
+
+    // Moving or replacing the center: every other building (and the target of a building being moved) must stay in the new
+    // territory or on an outpost's (P-58), and every outpost within its distance of the new center.
     private static PlacementResult KeepsBuildingsInside(Simulation sim, Territory next, EntityId center)
     {
         GameWorld world = sim.World!;
+        List<OutpostZone> zones = Outposts.Zones(sim);
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         Span<Building> buildings = world.Buildings.Values;
         for (int i = 0; i < owners.Length; i++)
         {
             Building other = buildings[i];
             BuildingDef def = DefOf(sim.Content, other);
-            if (owners[i] == center || other.Settlement != Building.PlayerSettlement || def.OutsideTerritory)
+            if (owners[i] == center || other.Settlement != Building.PlayerSettlement || (def.OutsideTerritory && def.MaxCenterDistance is null))
             {
                 continue;
             }
 
             (int width, int height) = FootprintOf(def, other.Rotation);
-            bool inside = next.ContainsArea(other.X, other.Y, width, height);
+            Territory area = def.MaxCenterDistance is { } max ? new Territory(next.CenterX, next.CenterY, max) : next;
+            List<OutpostZone> others = def.MaxCenterDistance is null ? zones : [];
+            bool inside = Outposts.Covered(area, null, others, other.X, other.Y, width, height);
             if (inside && other.State == BuildingState.Moving)
             {
                 (int targetWidth, int targetHeight) = FootprintOf(def, other.TargetRotation);
-                inside = next.ContainsArea(other.TargetX, other.TargetY, targetWidth, targetHeight);
+                inside = Outposts.Covered(area, null, others, other.TargetX, other.TargetY, targetWidth, targetHeight);
             }
 
             if (!inside)

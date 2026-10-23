@@ -79,7 +79,8 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
                         [.. r.GetProperty("jobs").EnumerateArray().Select(j => j.GetString()!)]))],
                     [.. chains.GetProperty("give").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
                     [.. chains.GetProperty("stock").EnumerateArray().Select(g => (g.GetProperty("item").GetString()!, g.GetProperty("count").GetInt32()))],
-                    [.. chains.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())])
+                    [.. chains.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())],
+                    chains.TryGetProperty("outpost", out JsonElement outpost) ? outpost.GetString() : null)
                 : null,
             root.TryGetProperty("center", out JsonElement center) ? center.GetString() : null,
             DifficultyOf(root),
@@ -143,9 +144,14 @@ internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int Order
 /// <param name="Give">Materials for the buildings, given after the setup.</param>
 /// <param name="Stock">Items handed in at the first chain storage after the buildings are done.</param>
 /// <param name="Residents">Settlement sizes of this variant, one run each.</param>
+/// <param name="Outpost">
+/// P-58: the outpost building placed next to the vein first (its cost given just before) when the vein's centre lies outside
+/// the center's territory, so the mine stands on the outpost's land; null: never. The seed's vein is inside, so the golden
+/// run places none.
+/// </param>
 internal sealed record BotChainsDemand(ulong Seed, IReadOnlyList<string> Farms, string Mine, IReadOnlyList<string> Workshops, int Order,
     IReadOnlyList<string> Storages, IReadOnlyList<BotRole> Roles, IReadOnlyList<(string Item, int Count)> Give,
-    IReadOnlyList<(string Item, int Count)> Stock, IReadOnlyList<int> Residents);
+    IReadOnlyList<(string Item, int Count)> Stock, IReadOnlyList<int> Residents, string? Outpost = null);
 
 /// <summary>
 /// The raid variant of the scenario (section <c>raid</c>, M4 slice C3): the plain run on the map of <paramref name="Seed"/>
@@ -694,6 +700,11 @@ internal static class BotSimulation
         Building center = world.Buildings.Get(Construction.FindCenter(sim));
         Assert.NotEmpty(world.Map.Veins); // the variant's seed is chosen for its vein
         Core.WorldGen.Vein vein = world.Map.Veins.MinBy(v => Math.Max(Math.Abs(v.X - center.X), Math.Abs(v.Y - center.Y)));
+        if (chains.Outpost is { } outpost && !Construction.IsInTerritory(sim, vein.X, vein.Y, 1, 1))
+        {
+            PlaceOutpost(sim, outpost, (vein.X, vein.Y));
+        }
+
         Place(sim, chains.Mine, (vein.X, vein.Y), minDistance: 0);
 
         foreach (string id in chains.Farms)
@@ -753,6 +764,19 @@ internal static class BotSimulation
         Assert.All(chains.Stock, s => Assert.True(Jobs.JobTestWorld.Stored(sim, storages[0], s.Item) == s.Count, $"{s.Item} was not handed in."));
         OrderWorkshops(sim, workshops, chains.Order);
         return workshops;
+    }
+
+    // P-58: an outpost next to a far vein, its cost given first (the chain materials are counted for the chain buildings).
+    private static void PlaceOutpost(Simulation sim, string outpost, (int X, int Y) vein)
+    {
+        Assert.True(sim.Content.TryGet(outpost, out Core.Content.BuildingDef def));
+        foreach (Core.Content.ItemAmountDef cost in def.Levels[0].Cost)
+        {
+            sim.Enqueue(new GiveItemCommand(cost.Item, cost.Count));
+        }
+
+        sim.Step();
+        Place(sim, outpost, vein, minDistance: 0);
     }
 
     // Every workshop whose order is done gets the same order again (executed in the next tick); an unlimited order is never done.

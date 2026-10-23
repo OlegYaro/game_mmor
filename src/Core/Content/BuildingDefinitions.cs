@@ -21,6 +21,11 @@ namespace Core.Content;
 /// while the settlement's center is of that type and finished; the old center is then taken down with the demolition
 /// refund and the new one is built where the player puts it (<see cref="Buildings.Construction.ReplacedCenter"/>).
 /// </param>
+/// <param name="MaxCenterDistance">
+/// Outposts only (buildings with <see cref="BuildingLevelDef.TerritoryRadius"/>, which must also set
+/// <paramref name="OutsideTerritory"/>): the farthest a footprint tile may be from the settlement center's tile, in tiles
+/// (Euclidean, like the territory). Null for every other building.
+/// </param>
 /// <param name="PlayerBuildable">
 /// False for buildings the player cannot place (faction camp buildings; the M4 walls, gates, towers and barracks until
 /// their slice brings rules and art): the build menu hides them and a placement order is refused
@@ -39,6 +44,9 @@ public sealed record BuildingDef(
     [property: RegularExpression(ContentId.Pattern)]
     [property: Description("Settlement centers only: id of the center type this one replaces (placed while that center stands finished; the old one is taken down with the demolition refund).")]
     string? Replaces = null,
+    [property: Range(1, 4096)]
+    [property: Description("Outposts only (a level gives territoryRadius; outsideTerritory must be true): the farthest a footprint tile may stand from the settlement center's tile, in tiles. Provisional.")]
+    int? MaxCenterDistance = null,
     [property: Description("False for buildings the player cannot place (faction camp buildings, M4 buildings before their slice): hidden in the build menu, placement refused. Default true.")]
     bool PlayerBuildable = true) : IContentDef;
 
@@ -63,6 +71,10 @@ public sealed record BuildingFootprint(
 /// </param>
 /// <param name="Defense">Fortification of this level (M4: wall, gate, tower, wall stairs, camp hall); null for other buildings.</param>
 /// <param name="Garrison">Soldiers assigned to this level (M4: barracks, tower); null when it has none.</param>
+/// <param name="TerritoryRadius">
+/// Outposts only (P-58): the radius in tiles of the territory disc around the building's middle tile; buildings may stand
+/// in it as in the center's territory (<see cref="Buildings.Outposts"/>). 0 for every other building.
+/// </param>
 public sealed record BuildingLevelDef(
     IReadOnlyList<ItemAmountDef> Cost,
     [property: Range(1, 100000)] int BuildTicks,
@@ -77,7 +89,10 @@ public sealed record BuildingLevelDef(
     [property: Description("Fortification of this level (M4): kind, height raise, cover, health, Defense, range bonus. Provisional.")]
     DefenseDef? Defense = null,
     [property: Description("Soldiers assigned to this level (M4): their profession and the places. Provisional.")]
-    GarrisonDef? Garrison = null) : IContentSection;
+    GarrisonDef? Garrison = null,
+    [property: Range(0, 4096)]
+    [property: Description("Outposts only (P-58): radius in tiles of the territory around the building; other buildings may stand in it. 0 for every other building. Provisional.")]
+    int TerritoryRadius = 0) : IContentSection;
 
 /// <summary>
 /// Fortification of a building level (M4, ADR 0014, <c>docs/research/siege-walls.md</c>). A raised tile is a surface
