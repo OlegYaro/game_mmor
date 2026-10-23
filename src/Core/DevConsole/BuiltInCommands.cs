@@ -33,7 +33,8 @@ internal static partial class BuiltInCommands
         console.Register("resume", "resume", "Resume the simulation.", (c, args) => SetPaused(c, args, false));
         console.Register("seed", "seed", "Print the world seed.", Seed);
         console.Register("hash", "hash", "Print the combined state hash and the hash of each subsystem.", Hash);
-        console.Register("spawn", "spawn marker <x> <y>", "Spawn a marker entity at a tile (runs next tick).", Spawn);
+        console.Register("spawn", "spawn <unit> [x y] [faction] | spawn marker <x> <y>",
+            "Spawn a fighter of a unit (e.g. orc_warrior; by default 8 tiles east of the hero, for the race that fields it) or a marker entity at a tile (runs next tick).", Spawn);
         console.Register("save", "save <name>", "Save the game to the save directory.", Save);
         console.Register("load", "load <name>", "Load a save from the save directory.", Load);
         console.Register("log", "log <trace|debug|info|warn|error> [n]", "Set log verbosity, or print the last n events at that level or above.", Log);
@@ -57,6 +58,7 @@ internal static partial class BuiltInCommands
         RegisterWork(console);
         RegisterPoi(console);
         RegisterFactions(console);
+        RegisterCombat(console);
     }
 
     private static ConsoleResult Usage(DevConsole console, string name) =>
@@ -146,7 +148,12 @@ internal static partial class BuiltInCommands
     private static ConsoleResult Spawn(DevConsoleContext context, IReadOnlyList<string> args)
     {
         const string UsageText = "Usage: spawn marker <x> <y> (tile coordinates)";
-        if (args.Count != 3 || !string.Equals(args[0], "marker", StringComparison.OrdinalIgnoreCase))
+        if (args.Count > 0 && !string.Equals(args[0], "marker", StringComparison.OrdinalIgnoreCase))
+        {
+            return SpawnUnit(context, args); // M4: spawn <unit> [x y] [faction]
+        }
+
+        if (args.Count != 3)
         {
             return ConsoleResult.Fail(UsageText);
         }

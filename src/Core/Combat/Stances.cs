@@ -1,0 +1,124 @@
+using Core.Content;
+using Core.Entities;
+using Core.Factions;
+using Core.Residents;
+using Core.Sim;
+
+namespace Core.Combat;
+
+/// <summary>
+/// How a fighter behaves right now (<c>docs/research/command-mode.md</c>, ADR 0014 b): where it looks for enemies, how far,
+/// and whether it walks after them or back to a post.
+/// </summary>
+/// <param name="Engages">False: it never picks a target (a villager, a ram, a retreating raider, a fighter on the move).</param>
+/// <param name="AnchorTile">Tile index the search radius is measured from; -1: from the fighter itself.</param>
+/// <param name="Radius">Search radius in tiles (Chebyshev) around the anchor.</param>
+/// <param name="Chases">True when it walks to a target out of reach; false when it fights only what comes in reach.</param>
+/// <param name="ReturnTile">Tile index it walks back to without a target (a post, an objective, the hero); -1 for none.</param>
+/// <param name="ReturnRange">How close to <paramref name="ReturnTile"/> is close enough (0: the tile itself).</param>
+/// <param name="GuardTile">A second place it watches (the barracks of a garrison soldier); -1 for none.</param>
+/// <param name="GuardRadius">Radius in tiles around <paramref name="GuardTile"/>.</param>
+internal readonly record struct Conduct(bool Engages, int AnchorTile, int Radius, bool Chases, int ReturnTile, int ReturnRange = 0, int GuardTile = -1,
+    int GuardRadius = 0)
+{
+    /// <summary>Never fights back on its own.</summary>
+    public static Conduct Passive { get; } = new(false, -1, 0, false, -1);
+}
+
+/// <summary>
+/// Stances and the behaviour without an order (<c>docs/research/command-mode.md</c>, table "Что делает боец без приказа"):
+/// <list type="bullet">
+/// <item>Hold (an order, or the hero by default): fights what comes within reach, does not move for it.</item>
+/// <item>Defend (an order with a post): fights enemies within <see cref="CombatBalanceDef.LeashTiles"/> of the post and walks
+/// back to it.</item>
+/// <item>Aggressive (soldiers and raiders by default): chases the nearest enemy within its sight.</item>
+/// </list>
+/// Villagers (a unit that <see cref="UnitDef.Flees"/>) never pick a fight; a ram (<see cref="UnitDef.StructuresOnly"/>) only
+/// breaks structures (slice C4). Residents arriving or leaving do not fight. The alarm posts and the shelters are slice C3.
+/// </summary>
+internal static class Stances
+{
+    /// <summary>The conduct of <paramref name="entity"/> fighting as <paramref name="unit"/> with reach <paramref name="reach"/> and sight <paramref name="sight"/>.</summary>
+    public static Conduct Of(Simulation sim, GameWorld world, EntityId entity, in Combatant combatant, UnitDef unit, int reach, int sight, int ownTile)
+    {
+        if (unit.StructuresOnly)
+        {
+            return Conduct.Passive;
+        }
+
+        CombatBalanceDef balance = sim.Content.Combat;
+        if (world.CombatOrders.TryGet(entity, out CombatOrder order))
+        {
+            return OfOrder(sim, world, order, reach, sight, ownTile, balance);
+        }
+
+        if (world.Heroes.Has(entity))
+        {
+            return new Conduct(true, -1, reach, false, -1);
+        }
+
+        if (world.Residents.TryGet(entity, out Resident resident))
+        {
+            if (unit.Flees || resident.State is ResidentState.Arriving or ResidentState.Leaving)
+            {
+                return Conduct.Passive;
+            }
+
+            // A soldier of a garrison also watches its barracks: enemies within sight and leash of it (FR-NPC-09).
+            int guardTile = GarrisonTile(sim, world, entity);
+            return new Conduct(true, -1, unit.IsRanged ? reach : sight, !unit.IsRanged, -1, 0, guardTile,
+                guardTile < 0 || unit.IsRanged ? 0 : sight + balance.LeashTiles);
+        }
+
+        // A fighter of an AI faction (or one spawned for the player without being a resident): it chases what it sees.
+        bool chases = combatant.Faction != FactionIds.Player || !unit.IsRanged;
+        return new Conduct(true, -1, chases ? sight : reach, chases, -1);
+    }
+
+    private static Conduct OfOrder(Simulation sim, GameWorld world, CombatOrder order, int reach, int sight, int ownTile, CombatBalanceDef balance)
+    {
+        switch (order.Kind)
+        {
+            case CombatOrderKind.Move:
+            case CombatOrderKind.Retreat:
+                return Conduct.Passive;
+            case CombatOrderKind.Objective:
+                return new Conduct(true, -1, Math.Min(sight, balance.ContactTiles), true, order.Tile);
+            case CombatOrderKind.Follow:
+                int hero = HeroTile(sim, world);
+                return hero < 0
+                    ? new Conduct(true, -1, reach, false, -1)
+                    : new Conduct(true, hero, balance.LeashTiles, true, hero, balance.FollowTiles);
+            case CombatOrderKind.Attack:
+                return new Conduct(true, -1, sight, true, -1);
+        }
+
+        int post = order.Tile >= 0 ? order.Tile : ownTile;
+        return order.Stance switch
+        {
+            CombatStance.Defend => new Conduct(true, post, balance.LeashTiles, true, post),
+            CombatStance.Aggressive => new Conduct(true, -1, sight, true, -1),
+            _ => new Conduct(true, -1, reach, false, -1),
+        };
+    }
+
+    // The centre tile of the garrison building `entity` is assigned to, or -1.
+    private static int GarrisonTile(Simulation sim, GameWorld world, EntityId entity)
+    {
+        EntityId building = Jobs.WorkCrews.WorkplaceOf(world, entity);
+        if (building == EntityId.None || !world.Buildings.TryGet(building, out Buildings.Building b)
+            || !Jobs.WorkCrews.TryGetGarrison(sim.Content, b, out _, out _))
+        {
+            return -1;
+        }
+
+        (int width, int height) = Buildings.Construction.FootprintOf(Buildings.Construction.DefOf(sim.Content, b), b.Rotation);
+        return ((b.Y + (height / 2)) * world.Size) + b.X + (width / 2);
+    }
+
+    private static int HeroTile(Simulation sim, GameWorld world)
+    {
+        EntityId hero = world.HeroEntity;
+        return hero != EntityId.None && sim.Positions.TryGet(hero, out Entities.Position p) ? (p.TileY * world.Size) + p.TileX : -1;
+    }
+}

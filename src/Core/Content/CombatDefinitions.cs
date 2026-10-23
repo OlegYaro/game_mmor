@@ -157,6 +157,10 @@ public sealed record WeaponTierDef(
 /// <param name="MaxCommandUnits">Most fighters one order may name (command mode).</param>
 /// <param name="HeroUnit">Unit the hero fights as.</param>
 /// <param name="VillagerUnit">Unit of residents whose profession has no unit of its own.</param>
+/// <param name="ForgeBuilding">
+/// Building whose best finished level in the settlement is the weapon tier of its fighters (decision b2, slice C2); a
+/// missing building gives tier 0.
+/// </param>
 public sealed record CombatBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -178,7 +182,10 @@ public sealed record CombatBalanceDef(
     [property: Range(1, 1000000)] int AlarmQuietTicks,
     [property: Range(1, 1024)] int MaxCommandUnits,
     [property: RegularExpression(ContentId.Pattern)] string HeroUnit,
-    [property: RegularExpression(ContentId.Pattern)] string VillagerUnit) : IContentDef
+    [property: RegularExpression(ContentId.Pattern)] string VillagerUnit,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Building whose best finished level in the settlement is its fighters' weapon tier (0 without one).")]
+    string ForgeBuilding = "forge") : IContentDef
 {
     /// <summary>Checks that the lowest multiplier is not above the highest.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>

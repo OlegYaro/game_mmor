@@ -30,14 +30,14 @@ public sealed class AtlasTests
 
     // Still objects 23 (the opened chest and ruins since K1), hero 20 (walk, chop, quarry, mine, forage), residents 80 (ten professions, walk and work) and 56 job
     // cells (14 profession and job pairs), trees 12, campfire flame 1, decor 21, chimney smoke, dust and flour 3, butterflies 2,
-    // load icons 14 (the bundle and 13 items).
-    private const int ObjectCellCount = 231;
+    // load icons 14 (the bundle and 13 items), enemy fighters 24 (orc warrior, archer and rider: walk and work, four directions).
+    private const int ObjectCellCount = 255;
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "specialist", "unemployed"];
 
     // Every building of data/buildings has at least level 1 (BuildingSpecsMatchTheBuildingData checks the full list).
-    private static readonly string[] _buildingIds = ["campfire", "house", "storage", "field", "sawmill", "stonecutter", "town_hall", "mine", "smelter", "forge", "mill", "bakery", "wheat_field"];
+    private static readonly string[] _buildingIds = ["campfire", "house", "storage", "field", "sawmill", "stonecutter", "town_hall", "mine", "smelter", "forge", "mill", "bakery", "wheat_field", "barracks"];
 
     [Fact]
     public void GenerationIsDeterministic()
@@ -92,6 +92,12 @@ public sealed class AtlasTests
             foreach (string gather in new[] { "chop", "quarry", "mine", "forage" })
             {
                 AssertAnimated(art, $"hero_{gather}_{dir}", 32, 4, 160);
+            }
+
+            foreach (string enemy in new[] { "orc_warrior", "orc_archer", "orc_rider" })
+            {
+                AssertAnimated(art, $"enemy_{enemy}_walk_{dir}", 32, 4, 160);
+                AssertAnimated(art, $"enemy_{enemy}_work_{dir}", 32, 2, 300);
             }
 
             foreach (string profession in _professions)
@@ -373,7 +379,7 @@ public sealed class AtlasTests
     }
 
     // Finished frames (s3) of these buildings have a chimney anchor, all other frames none.
-    private static readonly string[] _chimneyBuildings = ["house", "town_hall", "smelter", "forge", "bakery"];
+    private static readonly string[] _chimneyBuildings = ["house", "town_hall", "smelter", "forge", "bakery", "barracks"];
 
     [Fact]
     public void FinishedBuildingsWithAChimneyCarryAnAnchorOnTheChimney()

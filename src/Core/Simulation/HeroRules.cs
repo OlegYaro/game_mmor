@@ -444,6 +444,13 @@ internal static partial class HeroRules
         hero = world?.HeroEntity ?? EntityId.None;
         if (world is not null && hero != EntityId.None && sim.Positions.Has(hero) && world.Inventories.Has(hero) && world.Movers.Has(hero))
         {
+            // M4 (FR-HERO-09): a downed hero takes no orders; items still reach its backpack.
+            if (IsDowned(world, hero) && !string.Equals(kind, GiveItemCommand.KindName, StringComparison.Ordinal))
+            {
+                sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{kind} ignored: the hero is down", LogField.Of("kind", kind));
+                return false;
+            }
+
             return true;
         }
 

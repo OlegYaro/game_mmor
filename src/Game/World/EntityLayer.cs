@@ -62,6 +62,7 @@ public partial class EntityLayer : Node2D
     private double _sinceTick;
     private WalkPace _pace;
     private bool _walking;
+    private bool _downed;
 
     /// <summary>Seconds one Core tick lasts at the current game speed (the host knows the speed); null means 1/10 s.</summary>
     public Func<double>? TickSeconds { get; set; }
@@ -86,6 +87,9 @@ public partial class EntityLayer : Node2D
 
     /// <summary>The direction the hero faces.</summary>
     public Facing HeroFacing => _facing;
+
+    /// <summary>True while the hero is downed (lying on the ground, greyed out).</summary>
+    public bool HeroDowned => _downed;
 
     /// <summary>True while a hero is shown.</summary>
     public bool HasHero => _heroRoot is { Visible: true };
@@ -250,6 +254,7 @@ public partial class EntityLayer : Node2D
         _curLift = EntityMotion.Lift(world, _art, position.TileX, position.TileY);
         UpdateMarker(world, hero);
         UpdatePose(world, hero, position);
+        _downed = world.Heroes.TryGet(hero, out Hero current) && current.Activity == HeroActivity.Downed;
         return true;
     }
 
@@ -312,6 +317,10 @@ public partial class EntityLayer : Node2D
         _heroRoot.Position = _prevGround.Lerp(_curGround, alpha);
         _sprite.Position = new Vector2(0, -Mathf.Lerp(_prevLift, _curLift, alpha));
         _heroRoot.Visible = true;
+
+        // A downed hero (M4) lies on the ground, greyed out, until it rises.
+        _sprite.Rotation = _downed ? Mathf.Pi / 2f : 0f;
+        _sprite.Modulate = _downed ? new Color(0.55f, 0.55f, 0.6f, 0.85f) : Colors.White;
     }
 
     private void UpdateMarker(GameWorld world, EntityId hero)

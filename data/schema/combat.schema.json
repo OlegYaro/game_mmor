@@ -113,6 +113,12 @@
           "villagerUnit": {
             "type": "string",
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "forgeBuilding": {
+            "type": "string",
+            "default": "forge",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Building whose best finished level in the settlement is its fighters' weapon tier (0 without one)."
           }
         },
         "required": [

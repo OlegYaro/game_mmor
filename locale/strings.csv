@@ -385,3 +385,4 @@ ui.command.release,Отпустить,Release
 ui.command.follow,За мной,Follow me
 ui.command.alarm,Тревога,Alarm
 ui.command.hero_shelter,Герой в укрытие,Hero to shelter
+ui.inspector.garrison.soldiers,Гарнизон {0}/{1},Garrison {0}/{1}

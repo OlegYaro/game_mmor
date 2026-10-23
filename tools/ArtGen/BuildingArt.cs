@@ -45,10 +45,11 @@ public static partial class BuildingArt
         new("town_hall", 3, 3, 3, 56),
         new("mine", 2, 2, 1, 30),
         new("smelter", 2, 2, 1, 36),
-        new("forge", 2, 2, 1, 34),
+        new("forge", 2, 2, 3, 40),
         new("mill", 2, 2, 1, 50),
         new("bakery", 2, 2, 1, 32),
         new("wheat_field", 3, 3, 1, 8),
+        new("barracks", 3, 2, 2, 40),
     ];
 
     /// <summary>Buildings drawn as a plot (no body, no scaffolding): the construction stages double as growth stages.</summary>
@@ -232,7 +233,8 @@ public static partial class BuildingArt
             case "town_hall": TownHall(s, g, level); break;
             case "mine": Mine(s, g); break;
             case "smelter": Smelter(s, g); break;
-            case "forge": Forge(s, g); break;
+            case "forge": Forge(s, g, level); break;
+            case "barracks": Barracks(s, g, level); break;
             case "mill": Mill(s, g); break;
             case "bakery": Bakery(s, g); break;
             default: throw new ArgumentException("Unknown building id " + b.Id, nameof(b));

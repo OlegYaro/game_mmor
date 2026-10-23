@@ -14,7 +14,7 @@ namespace Game.Ui;
 /// <summary>
 /// The "Work" block of <see cref="InspectorPanel"/> (FR-NPC-06, FR-ECO-02, ADR 0009, ADR 0010): for a finished building where
 /// residents work (farm, mine, workshop) the assigned workers with the buttons "+" and "-", for a workshop the recipe, the
-/// order and the input buffer, for a mine the vein, and one line with the reason the
+/// order and the input buffer, for a mine the vein, for a barracks the garrison (soldiers with the same buttons), and one line with the reason the
 /// building stands idle. Everything shown is read from Core; the buttons only send commands.
 /// </summary>
 public partial class InspectorPanel
@@ -131,7 +131,9 @@ public partial class InspectorPanel
         ContentCatalog content = sim.Content;
         JobKind kind = JobKind.None;
         int slots = 0;
-        _work.Visible = building.State == BuildingState.Active && WorkCrews.TryGetWork(content, building, out kind, out slots);
+        bool garrison = false;
+        _work.Visible = building.State == BuildingState.Active
+            && (WorkCrews.TryGetWork(content, building, out kind, out slots) || (garrison = WorkCrews.TryGetGarrison(content, building, out _, out slots)));
         if (!_work.Visible)
         {
             return;
@@ -140,7 +142,7 @@ public partial class InspectorPanel
         IReadOnlyList<EntityId> crew = WorkCrews.Of(world, Selected);
         AddWorkerButton.Disabled = crew.Count >= slots;
         RemoveWorkerButton.Disabled = crew.Count == 0;
-        ShowWorkers(world, content, crew, slots);
+        ShowWorkers(world, content, crew, slots, garrison ? "ui.inspector.garrison.soldiers" : "ui.inspector.work.workers");
 
         bool craft = kind == JobKind.Craft && world.Workshops.TryGet(Selected, out _);
         _recipe.Visible = craft;
@@ -157,7 +159,7 @@ public partial class InspectorPanel
         }
 
         ShowResource(world, content, building, kind);
-        string? reason = IdleReason(sim, world, building, kind, crew, recipe, shop);
+        string? reason = garrison ? null : IdleReason(sim, world, building, kind, crew, recipe, shop);
         _idle.Visible = reason is not null;
         if (reason is not null)
         {
@@ -165,10 +167,10 @@ public partial class InspectorPanel
         }
     }
 
-    private void ShowWorkers(GameWorld world, ContentCatalog content, IReadOnlyList<EntityId> crew, int slots)
+    private void ShowWorkers(GameWorld world, ContentCatalog content, IReadOnlyList<EntityId> crew, int slots, string key)
     {
         _text.Clear();
-        _text.Append(BuildingText.Format(this, "ui.inspector.work.workers", crew.Count, slots));
+        _text.Append(BuildingText.Format(this, key, crew.Count, slots));
         if (_names.Count == 0)
         {
             LoadNames(content);

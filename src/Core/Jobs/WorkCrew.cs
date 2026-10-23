@@ -137,6 +137,26 @@ public static class WorkCrews
     }
 
     /// <summary>
+    /// The soldiers' profession of a garrison building (M4: barracks, tower; <see cref="BuildingLevelDef.Garrison"/> of its
+    /// current level) and that level's places; false (default, 0) for a building without a garrison. Soldiers are assigned
+    /// with <see cref="AssignWorkerCommand"/> like workers (P-49): the command gives the resident the garrison's profession,
+    /// and the crew of such a building holds residents of that profession that are not leaving.
+    /// </summary>
+    public static bool TryGetGarrison(ContentCatalog content, Building building, out DefId profession, out int slots)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        profession = default;
+        slots = 0;
+        if (Construction.LevelOf(content, building).Garrison is not { } garrison || !content.TryGetId(garrison.Profession, out DefId id))
+        {
+            return false;
+        }
+
+        (profession, slots) = (id, garrison.Slots);
+        return true;
+    }
+
+    /// <summary>
     /// The specialist profession the recipe of a workshop of <paramref name="def"/> needs (<see cref="RecipeDef.Specialist"/>),
     /// or default when anybody whose profession lists the job may work there.
     /// </summary>

@@ -25,6 +25,9 @@ public enum ResidentEventKind : byte
 
     /// <summary>A leaving resident reached the edge of the settlement's world and is gone.</summary>
     Left = 5,
+
+    /// <summary>The resident was killed in a fight (M4, slice C2): death is final, its home, job and assignment are free.</summary>
+    Killed = 6,
 }
 
 /// <summary>

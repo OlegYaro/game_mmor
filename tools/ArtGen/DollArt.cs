@@ -32,6 +32,9 @@ public enum ToolKind
 
     /// <summary>Bundle on a stick.</summary>
     Bundle,
+
+    /// <summary>Short bow.</summary>
+    Bow,
 }
 
 /// <summary>Arm pose of the right hand.</summary>
@@ -58,7 +61,8 @@ public enum Stance
 /// <param name="Pack">Backpack colour, if any.</param>
 /// <param name="Robe">True for a long robe instead of trousers.</param>
 /// <param name="Belt">Belt colour, if any.</param>
-public sealed record DollStyle(Rgba Cloth, Rgba Pants, Rgba? Hair, Action<Canvas, bool>? Hat, ToolKind WalkTool, ToolKind WorkTool, Rgba? Apron = null, Rgba? Pack = null, bool Robe = false, Rgba? Belt = null);
+/// <param name="SkinColor">Skin colour; null is the default human skin.</param>
+public sealed record DollStyle(Rgba Cloth, Rgba Pants, Rgba? Hair, Action<Canvas, bool>? Hat, ToolKind WalkTool, ToolKind WorkTool, Rgba? Apron = null, Rgba? Pack = null, bool Robe = false, Rgba? Belt = null, Rgba? SkinColor = null);
 
 /// <summary>
 /// A shared jointed "doll" (legs, torso, arms, head, tool) drawn facing one diagonal and mirrored for the other.
@@ -97,6 +101,16 @@ public static class DollArt
         ("builder", new(Rgba.Hex(0xD9A441), Rgba.Hex(0x5E4B33), Rgba.Hex(0x4A3320), BuilderCap, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x8A6A3C), Belt: Rgba.Hex(0x3A2A18))),
         ("hunter", new(Rgba.Hex(0x4E6B3A), Rgba.Hex(0x5A4630), Rgba.Hex(0x3B2A1A), HunterCap, ToolKind.Spear, ToolKind.Spear, Pack: Rgba.Hex(0x7A5230))),
         ("unemployed", new(Rgba.Hex(0x9C9684), Rgba.Hex(0x6E6A5C), Rgba.Hex(0x8A8A8A), null, ToolKind.Bundle, ToolKind.Bundle)),
+    ];
+
+    private static readonly Rgba OrcSkin = Rgba.Hex(0x7E9468);
+
+    /// <summary>Enemy fighter id (the unit id without the faction prefix) to doll style: orcs are green-grey with tusks.</summary>
+    public static readonly IReadOnlyList<(string Unit, DollStyle Style)> Enemies =
+    [
+        ("orc_warrior", new(Rgba.Hex(0x5A4632), Rgba.Hex(0x3A3328), null, OrcCrest, ToolKind.Axe, ToolKind.Axe, Belt: Rgba.Hex(0x1E1E22), SkinColor: OrcSkin)),
+        ("orc_archer", new(Rgba.Hex(0x6B5A3A), Rgba.Hex(0x4A4030), null, OrcCrest, ToolKind.Bow, ToolKind.Bow, Pack: Rgba.Hex(0x4A3320), SkinColor: OrcSkin)),
+        ("orc_rider", new(Rgba.Hex(0x7A2E2E), Rgba.Hex(0x30281E), null, OrcCrest, ToolKind.Spear, ToolKind.Spear, Belt: Rgba.Hex(0xE8892B), SkinColor: OrcSkin)),
     ];
 
     /// <summary>Frames of a per-job work cycle (<see cref="Jobs"/>).</summary>
@@ -307,7 +321,8 @@ public static class DollArt
         // Left arm hangs and swings opposite to the right one.
         int leftHand = 18 + swing;
         c.FillAndOutline([new Pt(9, 10), new Pt(12, 10), new Pt(12, leftHand), new Pt(9, leftHand)], s.Cloth.Scale(88), s.Cloth.Scale(45));
-        c.FillRect(9, leftHand - 2, 3, 3, Skin);
+        Rgba skin = s.SkinColor ?? Skin;
+        c.FillRect(9, leftHand - 2, 3, 3, skin);
 
         c.FillAndOutline([new Pt(11, 10), new Pt(21, 10), new Pt(21, 18), new Pt(11, 18)], s.Cloth, s.Cloth.Scale(45));
         if (s.Belt is Rgba belt)
@@ -340,7 +355,7 @@ public static class DollArt
         }
         else
         {
-            c.FillAndOutline(head, Skin, Skin.Scale(45));
+            c.FillAndOutline(head, skin, skin.Scale(45));
             if (s.Hair is Rgba h)
             {
                 c.FillPolygon([new Pt(13, 4), new Pt(14, 3), new Pt(18, 3), new Pt(19, 4), new Pt(19, 6), new Pt(13, 6)], h);
@@ -373,7 +388,7 @@ public static class DollArt
         }
 
         DrawTool(c, tool, stance, back, hx, hy, pose);
-        c.FillRect(hx - 1, hy - 1, 3, 3, Skin);
+        c.FillRect(hx - 1, hy - 1, 3, 3, s.SkinColor ?? Skin);
     }
 
     // The tool in the right hand (hx, hy); the tip position depends on the stance and on the view direction.
@@ -420,6 +435,15 @@ public static class DollArt
                 break;
             }
 
+            case ToolKind.Bow:
+            {
+                (int bx, int by) = stance == Stance.Carry ? (hx + 2, hy - 6) : (hx + 3, hy - 1);
+                c.Line(bx, by - 6, bx + 2, by, Haft);
+                c.Line(bx + 2, by, bx, by + 6, Haft);
+                c.Line(bx, by - 6, bx, by + 6, Steel.Scale(75));
+                break;
+            }
+
             case ToolKind.Sword:
                 c.Line(hx, hy, tx, ty, Steel);
                 c.Line(hx + 1, hy, tx + 1, ty, Steel.Scale(70));
@@ -459,6 +483,20 @@ public static class DollArt
                 Rgba cloth = Rgba.Hex(0xC9B98A);
                 c.FillAndOutline([new Pt(tx - 3, ty - 3), new Pt(tx + 4, ty - 3), new Pt(tx + 4, ty + 3), new Pt(tx - 3, ty + 3)], cloth, cloth.Scale(50));
                 break;
+        }
+    }
+
+    // Dark mohawk and two tusks; the thick brow makes the head read as an orc's.
+    private static void OrcCrest(Canvas c, bool back)
+    {
+        Rgba hair = Rgba.Hex(0x1C1A18);
+        c.FillRect(14, 1, 4, 3, hair);
+        c.FillRect(15, 0, 2, 1, hair);
+        if (!back)
+        {
+            c.FillRect(13, 5, 6, 1, Rgba.Hex(0x3E4A30));
+            c.Set(14, 9, Rgba.Hex(0xF2EEDC));
+            c.Set(17, 9, Rgba.Hex(0xF2EEDC));
         }
     }
 

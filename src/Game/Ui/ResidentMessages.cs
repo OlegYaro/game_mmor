@@ -1,4 +1,5 @@
 using System.Globalization;
+using Core.Combat;
 using Core.Economy;
 using Core.Residents;
 using Core.Sim;
@@ -50,6 +51,15 @@ public partial class ResidentMessages : Node
     /// <summary>Key of "no room, lost: {0} ×{1}" (item name and count): loot that fit neither the backpack nor the storages.</summary>
     public const string FoundLostKey = "ui.poi.toast.lost";
 
+    /// <summary>Key of "{0} was killed" (a resident killed in a fight, M4).</summary>
+    public const string ResidentKilledKey = "event.combat.resident_killed";
+
+    /// <summary>Key of "the hero is down".</summary>
+    public const string HeroDownedKey = "event.combat.hero_downed";
+
+    /// <summary>Key of "the hero is back on his feet".</summary>
+    public const string HeroRevivedKey = "event.combat.hero_revived";
+
     /// <summary>Real seconds between two toasts.</summary>
     public const double GapSeconds = 2.0;
 
@@ -65,6 +75,7 @@ public partial class ResidentMessages : Node
     private Simulation? _seen;
     private long _lastResident;
     private long _lastEconomy;
+    private long _lastCombat;
     private long _lastTaxTick = NoTaxToast;
 
     /// <summary>Connects the node to the host; messages are shown with <see cref="SimulationHost.ShowToast"/>.</summary>
@@ -105,13 +116,14 @@ public partial class ResidentMessages : Node
             _seen = sim;
             _lastResident = world.LastResidentEventSequence;
             _lastEconomy = world.LastEconomyEventSequence;
+            _lastCombat = world.LastCombatEventSequence;
             _lastTaxTick = NoTaxToast;
             _queue.Clear();
             _cooldown = 0;
             return;
         }
 
-        if (world.LastResidentEventSequence == _lastResident && world.LastEconomyEventSequence == _lastEconomy)
+        if (world.LastResidentEventSequence == _lastResident && world.LastEconomyEventSequence == _lastEconomy && world.LastCombatEventSequence == _lastCombat)
         {
             return;
         }
@@ -130,6 +142,27 @@ public partial class ResidentMessages : Node
             else if (entry.Kind is ResidentEventKind.Arrived or ResidentEventKind.Spawned)
             {
                 Enqueue(ArrivedKey);
+            }
+            else if (entry.Kind == ResidentEventKind.Killed)
+            {
+                Enqueue(string.Format(CultureInfo.InvariantCulture, Tr(ResidentKilledKey), string.IsNullOrEmpty(entry.Name) ? "?" : entry.Name));
+            }
+        }
+
+        foreach (CombatEvent entry in world.CombatEvents)
+        {
+            if (entry.Sequence <= _lastCombat)
+            {
+                continue;
+            }
+
+            if (entry.Kind == CombatEventKind.HeroDowned)
+            {
+                Enqueue(HeroDownedKey);
+            }
+            else if (entry.Kind == CombatEventKind.HeroRevived)
+            {
+                Enqueue(HeroRevivedKey);
             }
         }
 
@@ -171,6 +204,7 @@ public partial class ResidentMessages : Node
 
         _lastResident = world.LastResidentEventSequence;
         _lastEconomy = world.LastEconomyEventSequence;
+        _lastCombat = world.LastCombatEventSequence;
     }
 
     // Ticks in one game day, from the time balance.

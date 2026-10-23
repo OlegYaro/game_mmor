@@ -105,6 +105,19 @@ public static class ObjectArt
             }
         }
 
+        foreach ((string unit, DollStyle style) in DollArt.Enemies)
+        {
+            foreach (string dir in DollArt.Directions)
+            {
+                specs.Add(new Spec($"enemy_{unit}_walk_{dir}", CellSize, DollArt.WalkFrames, ResidentWalkMs, f => DollArt.Draw(style, dir, false, f)));
+            }
+
+            foreach (string dir in DollArt.Directions)
+            {
+                specs.Add(new Spec($"enemy_{unit}_work_{dir}", CellSize, DollArt.WorkFrames, ResidentWorkMs, f => DollArt.Draw(style, dir, true, f)));
+            }
+        }
+
         // Trees: per species the sway loop and its out-of-phase copy, then all shakes, then all falls (a fall fills a whole row).
         foreach (TreeSpecies sp in DecorArt.Species)
         {
