@@ -47,6 +47,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(DevSpawnUnitCommandDto), DevSpawnUnitCommand.KindName)]
 [JsonDerivedType(typeof(DevRelationCommandDto), DevRelationCommand.KindName)]
 [JsonDerivedType(typeof(DevForceRaidCommandDto), DevForceRaidCommand.KindName)]
+[JsonDerivedType(typeof(DevKillCommandDto), DevKillCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -94,6 +95,7 @@ public abstract record CommandDto
             DevSpawnUnitCommand c => new DevSpawnUnitCommandDto(c.Unit, c.Faction, c.X, c.Y),
             DevRelationCommand c => new DevRelationCommandDto(c.Faction, c.Delta),
             DevForceRaidCommand c => new DevForceRaidCommandDto(c.Faction, c.Points),
+            DevKillCommand c => new DevKillCommandDto(c.Entity.Index, c.Entity.Generation),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -407,4 +409,13 @@ public sealed record AssignWorkerCommandDto(int Index, int Generation, int Delta
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new AssignWorkerCommand(new EntityId(Index, Generation), Delta);
+}
+
+/// <summary>DTO of <see cref="DevKillCommand"/> (format v10, added by slice C2: older saves never hold it).</summary>
+/// <param name="Index">Slot index of the fighter.</param>
+/// <param name="Generation">Generation of the fighter.</param>
+public sealed record DevKillCommandDto(int Index, int Generation) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new DevKillCommand(new EntityId(Index, Generation));
 }

@@ -74,7 +74,7 @@ internal static class AgentMovement
             }
             else if (movers[i].IsMoving && sim.Positions.Has(entity))
             {
-                Advance(sim, world, entity, ref movers[i], heroBalance.StepTicks, Mover.ProgressPerTick, HeroRules.LogCategory);
+                Advance(sim, world, entity, ref movers[i], StepTicksOf(sim, world, entity, heroBalance.StepTicks), Mover.ProgressPerTick, HeroRules.LogCategory);
             }
         }
     }
@@ -90,11 +90,12 @@ internal static class AgentMovement
     /// </returns>
     public static bool TryPlan(Simulation sim, GameWorld world, EntityId entity, int goal, int range, bool sprint, out Mover planned)
     {
-        PassabilityGrid grid = world.Pathfinder.Grid;
+        PathSide side = SideOf(world, entity);
+        PassabilityGrid grid = world.PathfinderFor(side).Grid;
         Mover current = world.Movers.Get(entity);
         if (current.StepProgress > 0 && current.NextTile >= 0)
         {
-            if (!TryFindPath(world, current.NextTile, goal, range, out List<int> path))
+            if (!TryFindPath(world, side, current.NextTile, goal, range, out List<int> path))
             {
                 planned = Mover.Idle;
                 return false;
@@ -111,23 +112,27 @@ internal static class AgentMovement
             return false;
         }
 
-        return TryPlanFrom(world, grid.Index(position.TileX, position.TileY), goal, range, sprint, out planned);
+        return TryPlanFrom(world, side, grid.Index(position.TileX, position.TileY), goal, range, sprint, out planned);
     }
 
     /// <summary>
     /// Plans a path from tile <paramref name="start"/> for an agent standing there (not mid-step), as
     /// <see cref="TryPlan"/>: false when unreachable; true with an idle <paramref name="planned"/> when already there.
     /// </summary>
-    public static bool TryPlanFrom(GameWorld world, int start, int goal, int range, bool sprint, out Mover planned)
+    public static bool TryPlanFrom(GameWorld world, int start, int goal, int range, bool sprint, out Mover planned) =>
+        TryPlanFrom(world, PathSide.Player, start, goal, range, sprint, out planned);
+
+    /// <summary>As <see cref="TryPlanFrom(GameWorld, int, int, int, bool, out Mover)"/> on the path search of <paramref name="side"/> (ADR 0014 b).</summary>
+    public static bool TryPlanFrom(GameWorld world, PathSide side, int start, int goal, int range, bool sprint, out Mover planned)
     {
-        PassabilityGrid grid = world.Pathfinder.Grid;
+        PassabilityGrid grid = world.PathfinderFor(side).Grid;
         if (range > 0 && Distance(grid.XOf(start), grid.YOf(start), grid.XOf(goal), grid.YOf(goal)) <= range)
         {
             planned = Mover.Idle;
             return true; // already close enough
         }
 
-        if (!TryFindPath(world, start, goal, range, out List<int> path))
+        if (!TryFindPath(world, side, start, goal, range, out List<int> path))
         {
             planned = Mover.Idle;
             return false;
@@ -145,7 +150,8 @@ internal static class AgentMovement
     /// <param name="logCategory">Log category of the agent's rules, for the "blocked" message.</param>
     public static WalkOutcome Advance(Simulation sim, GameWorld world, EntityId entity, ref Mover mover, int stepTicks, int rate, string logCategory)
     {
-        PassabilityGrid grid = world.Pathfinder.Grid;
+        PathSide side = SideOf(world, entity);
+        PassabilityGrid grid = world.PathfinderFor(side).Grid;
         IReadOnlyList<int> path = mover.Path;
         var walk = new StepWalk(mover.StepIndex, mover.StepProgress + rate, mover.StepProgress == 0);
         while (true)
@@ -162,7 +168,7 @@ internal static class AgentMovement
                     return WalkOutcome.Walking;
                 case StepState.Blocked:
                     int from = path[walk.Index];
-                    if (!TryReplan(world, from, mover, out path))
+                    if (!TryReplan(world, side, from, mover, out path))
                     {
                         return Halt(sim, entity, ref mover, from, logCategory);
                     }
@@ -184,7 +190,7 @@ internal static class AgentMovement
         }
 
         // A partial path ran out before the goal: plan again from here.
-        if (TryReplan(world, tile, mover, out IReadOnlyList<int> next))
+        if (TryReplan(world, side, tile, mover, out IReadOnlyList<int> next))
         {
             mover = mover with { Path = next, StepIndex = 0, StepProgress = 0 };
             return WalkOutcome.Walking;
@@ -252,9 +258,27 @@ internal static class AgentMovement
         {
             stepTicks = sim.Content.Economy.ResidentStepTicks;
         }
+        else
+        {
+            stepTicks = StepTicksOf(sim, world, entity, stepTicks);
+        }
 
         return true;
     }
+
+    /// <summary>
+    /// The side whose path search <paramref name="entity"/> walks with (ADR 0014 b): <see cref="PathSide.Ai"/> for a fighter
+    /// of an AI faction, <see cref="PathSide.Player"/> for everyone else (the hero, the residents, markers).
+    /// </summary>
+    public static PathSide SideOf(GameWorld world, EntityId entity) =>
+        world.Combatants.TryGet(entity, out Combat.Combatant combatant) ? PathSides.Of(combatant.Faction) : PathSide.Player;
+
+    /// <summary>
+    /// The straight step ticks of a walker that is neither the hero nor a resident: its unit's <see cref="UnitDef.StepTicks"/>
+    /// for a fighter (ADR 0014), <paramref name="fallback"/> (the hero's pace) for anything else.
+    /// </summary>
+    public static int StepTicksOf(Simulation sim, GameWorld world, EntityId entity, int fallback) =>
+        world.Combatants.TryGet(entity, out Combat.Combatant combatant) && sim.Content.Get(combatant.Unit) is UnitDef unit ? unit.StepTicks : fallback;
 
     /// <summary>
     /// The path search: to the goal tile itself (<paramref name="range"/> 0) or next to it, first with
@@ -366,10 +390,10 @@ internal static class AgentMovement
     }
 
     // A path from `start` that leaves it, or false: no path, or a stalled partial one.
-    private static bool TryFindPath(GameWorld world, int start, int goal, int range, out List<int> path)
+    private static bool TryFindPath(GameWorld world, PathSide side, int start, int goal, int range, out List<int> path)
     {
         path = [];
-        PathResult result = FindPath(world.Pathfinder, start, goal, range, path);
+        PathResult result = FindPath(world.PathfinderFor(side), start, goal, range, path);
         return result.HasPath && !(result.Status == PathStatus.Partial && result.Length <= 1);
     }
 
@@ -403,10 +427,10 @@ internal static class AgentMovement
     }
 
     // A new path from `from` towards the mover's goal; false when there is none or it does not leave `from`.
-    private static bool TryReplan(GameWorld world, int from, Mover mover, out IReadOnlyList<int> path)
+    private static bool TryReplan(GameWorld world, PathSide side, int from, Mover mover, out IReadOnlyList<int> path)
     {
         var tiles = new List<int>();
-        PathResult result = FindPath(world.Pathfinder, from, mover.Goal, mover.GoalRange, tiles);
+        PathResult result = FindPath(world.PathfinderFor(side), from, mover.Goal, mover.GoalRange, tiles);
         path = [.. tiles];
         return result.Length > 1;
     }

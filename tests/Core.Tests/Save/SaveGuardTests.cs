@@ -276,7 +276,7 @@ public sealed class SaveGuardTests
         ["EntityId.Index"] =
         [
             "PositionEntryDto.index", "RevealerEntryDto.index", "HeroEntryDto.index", "InventoryEntryDto.index", "MoverEntryDto.index",
-            "BuildingEntryDto.index", "OccupancyChunkDto.ownerIndices", "DestroyEntityCommandDto.index", "CancelBuildingCommandDto.index",
+            "BuildingEntryDto.index", "OccupancyChunkDto.ownerIndices", "DestroyEntityCommandDto.index", "DevKillCommandDto.index", "CancelBuildingCommandDto.index",
             "UpgradeBuildingCommandDto.index", "MoveBuildingCommandDto.index", "DemolishBuildingCommandDto.index", "ResidentEntryDto.index",
             "ResidentEntryDto.homeIndex", "JobEntryDto.index", "JobEntryDto.buildingIndex", "JobEntryDto.storageIndex",
             "StorageFilterEntryDto.index", "ReservationDto.holderIndex", "JobBanDto.holderIndex", "SetWorkPriorityCommandDto.index",
@@ -290,7 +290,7 @@ public sealed class SaveGuardTests
         ["EntityId.Generation"] =
         [
             "PositionEntryDto.generation", "RevealerEntryDto.generation", "HeroEntryDto.generation", "InventoryEntryDto.generation",
-            "MoverEntryDto.generation", "BuildingEntryDto.generation", "OccupancyChunkDto.ownerGenerations", "DestroyEntityCommandDto.generation",
+            "MoverEntryDto.generation", "BuildingEntryDto.generation", "OccupancyChunkDto.ownerGenerations", "DestroyEntityCommandDto.generation", "DevKillCommandDto.generation",
             "CancelBuildingCommandDto.generation", "UpgradeBuildingCommandDto.generation", "MoveBuildingCommandDto.generation",
             "DemolishBuildingCommandDto.generation", "ResidentEntryDto.generation", "ResidentEntryDto.homeGeneration", "JobEntryDto.generation",
             "JobEntryDto.buildingGeneration", "JobEntryDto.storageGeneration", "StorageFilterEntryDto.generation",
@@ -401,6 +401,8 @@ public sealed class SaveGuardTests
         ["DevForceRaidCommand.Kind"] = ["CommandDto.kind"],
         ["DevForceRaidCommand.Faction"] = ["DevForceRaidCommandDto.faction"],
         ["DevForceRaidCommand.Points"] = ["DevForceRaidCommandDto.points"],
+        ["DevKillCommand.Kind"] = ["CommandDto.kind"],
+        ["DevKillCommand.Entity"] = ["DevKillCommandDto"],
     };
 
     // State members deliberately not saved.
@@ -538,6 +540,7 @@ public sealed class SaveGuardTests
             new DevSpawnUnitCommand("orc_warrior", "orc", 10, 11),
             new DevRelationCommand("orc", -20),
             new DevForceRaidCommand("orc", 0),
+            new DevKillCommand(new Core.Entities.EntityId(8, 2)),
         ];
 
         foreach (ISimCommand command in commands)

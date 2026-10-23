@@ -26,6 +26,7 @@ public partial class GameRoot : Node
     private FloatingText? _floatingText;
     private PlayerInput? _playerInput;
     private ResidentLayer? _residents;
+    private CombatLayer? _combat;
     private ResidentPicker? _residentPicker;
     private ResidentMessages? _residentMessages;
     private FootprintOverlay? _overlay;
@@ -42,6 +43,9 @@ public partial class GameRoot : Node
 
     /// <summary>The residents drawn on the map, or null when the world view is missing.</summary>
     public ResidentLayer? ResidentLayer => _residents;
+
+    /// <summary>The enemy fighters, health bars and arrows drawn on the map, or null when the world view is missing.</summary>
+    public CombatLayer? CombatLayer => _combat;
 
     /// <summary>The click handler that selects residents, or null when the world view is missing.</summary>
     public ResidentPicker? ResidentPicker => _residentPicker;
@@ -72,6 +76,8 @@ public partial class GameRoot : Node
             AddChild(_playerInput);
             _residents = new ResidentLayer { Name = "Residents" };
             _worldView.ObjectsRoot.AddChild(_residents);
+            _combat = new CombatLayer { Name = "Combat" };
+            _worldView.ObjectsRoot.AddChild(_combat);
             // Added after the hero input: unhandled input reaches the later node first, so a resident is picked before the hero walks.
             _residentPicker = new ResidentPicker { Name = "ResidentPicker" };
             AddChild(_residentPicker);
@@ -124,6 +130,11 @@ public partial class GameRoot : Node
             if (_entities is not null)
             {
                 _entities.TickSeconds = () => 1.0 / (host.Scheduler.TicksPerSecond * (int)host.Scheduler.Speed);
+            }
+
+            if (_combat is not null)
+            {
+                _combat.TickSeconds = () => 1.0 / (host.Scheduler.TicksPerSecond * (int)host.Scheduler.Speed);
             }
 
             if (_residents is not null && _residentPicker is not null)
@@ -248,6 +259,7 @@ public partial class GameRoot : Node
 
         BindHero();
         BindResidents();
+        BindCombat();
         Core.WorldGen.StartPoint? start = _host.Simulation.World?.Map.Start;
         if (start is { } point)
         {
@@ -296,6 +308,21 @@ public partial class GameRoot : Node
         if (WorldArt.TryGetShared(out WorldArt art, out _))
         {
             _residents.Bind(_host.Simulation, art);
+        }
+    }
+
+    // Shows the enemy fighters, health bars and arrows of the bound simulation (after the hero and resident layers it reads from).
+    private void BindCombat()
+    {
+        if (_combat is null || _entities is null || _residents is null || _host is null)
+        {
+            return;
+        }
+
+        _combat.Unbind();
+        if (WorldArt.TryGetShared(out WorldArt art, out _))
+        {
+            _combat.Bind(_host.Simulation, art, _entities, _residents);
         }
     }
 

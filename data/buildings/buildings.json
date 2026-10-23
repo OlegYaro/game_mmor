@@ -461,6 +461,62 @@
             "job": "craft",
             "slots": 1
           }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 15
+            },
+            {
+              "item": "stone_block",
+              "count": 15
+            },
+            {
+              "item": "ingot",
+              "count": 5
+            }
+          ],
+          "buildTicks": 150,
+          "moveTicks": 50,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "work": {
+            "job": "craft",
+            "slots": 1
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 30
+            },
+            {
+              "item": "stone_block",
+              "count": 30
+            },
+            {
+              "item": "ingot",
+              "count": 15
+            }
+          ],
+          "buildTicks": 200,
+          "moveTicks": 66,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "work": {
+            "job": "craft",
+            "slots": 1
+          }
         }
       ]
     },
@@ -870,8 +926,7 @@
             "slots": 12
           }
         }
-      ],
-      "playerBuildable": false
+      ]
     },
     {
       "id": "orc_hall",

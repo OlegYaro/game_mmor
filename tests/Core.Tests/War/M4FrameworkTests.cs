@@ -127,9 +127,6 @@ public sealed class M4FrameworkTests
         Assert.Empty(StrategicSettlements.All(world));
         Assert.False(StrategicSettlements.TryGet(world, 2, out _));
         Assert.False(StrategicSettlements.TryGetNearest(world, orc, 0, 0, out _));
-        Assert.Equal(EntityId.None, CombatRules.Spawn(sim, Id("orc_warrior"), orc, 0));
-        Assert.Equal(0, CombatRules.Damage(sim, world.HeroEntity, 10, EntityId.None));
-        Assert.False(CombatRules.SetOrder(sim, world.HeroEntity, new CombatOrder(CombatOrderKind.Hold, -1, EntityId.None, CombatStance.Hold, 0)));
         Assert.False(AlarmRules.IsOn(sim));
         Assert.False(AlarmRules.Raise(sim, AlarmReason.Manual));
         Assert.Equal(0, RaidRules.PartyOf(world, world.HeroEntity));
@@ -149,8 +146,7 @@ public sealed class M4FrameworkTests
         [
             new CommandMoveCommand(units, 1, 2), new CommandAttackCommand(units, world.HeroEntity), new CommandHoldCommand(units),
             new CommandReleaseCommand(units), new CommandFollowCommand(units), new SetAlarmCommand(true), new HeroShelterCommand(true),
-            new SetRaidModeCommand(2, "plunder"), new DevSpawnUnitCommand("orc_warrior", "orc", 3, 3), new DevRelationCommand("orc", 10),
-            new DevForceRaidCommand("orc", 0),
+            new SetRaidModeCommand(2, "plunder"), new DevRelationCommand("orc", 10), new DevForceRaidCommand("orc", 0),
         ];
         sim.Step();
         foreach (ISimCommand command in commands)
@@ -191,6 +187,7 @@ public sealed class M4FrameworkTests
             new HeroShelterCommand(true), new HeroShelterCommand(false), new SetRaidModeCommand(2, "plunder"), new SetRaidModeCommand(2, "destroy"),
             new DevSpawnUnitCommand("orc_warrior", "orc", 3, 3), new DevSpawnUnitCommand("orc_archer", "orc", 3, 3), new DevRelationCommand("orc", 10),
             new DevRelationCommand("human", 10), new DevForceRaidCommand("orc", 0), new DevForceRaidCommand("orc", 100),
+            new DevKillCommand(new EntityId(4, 1)), new DevKillCommand(new EntityId(4, 2)),
         ];
         var hashes = new HashSet<ulong>();
         foreach (ISimCommand command in commands)

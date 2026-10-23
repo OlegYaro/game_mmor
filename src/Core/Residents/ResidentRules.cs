@@ -146,6 +146,35 @@ internal static class ResidentRules
     }
 
     /// <summary>
+    /// <paramref name="entity"/> was killed (M4, FR-NPC-09, ADR 0014 b; called by <see cref="Combat.CombatRules"/>): death is
+    /// final. Its job ends and frees its reservations, its assignment to a building and its home are given up at once, the
+    /// load it carried is lost, and the entity is removed after the running system (the stores may be iterated). Reported
+    /// as <see cref="ResidentEventKind.Killed"/>.
+    /// </summary>
+    public static void Die(Simulation sim, EntityId entity)
+    {
+        GameWorld world = sim.World!;
+        if (!world.Residents.Has(entity))
+        {
+            return;
+        }
+
+        ref ResidentJob job = ref world.Jobs.Get(entity);
+        if (job.IsCarrying)
+        {
+            world.Ledger.Add(Economy.LedgerFlow.Lost, job.CarryItem, job.CarryCount);
+            job = job with { CarryItem = default, CarryCount = 0 };
+        }
+
+        JobRules.CancelForLeaving(sim, world, entity);
+        world.Movers.Get(entity) = Mover.Idle;
+        ref Resident resident = ref world.Residents.Get(entity);
+        resident = resident with { Home = EntityId.None };
+        Report(sim, world, ResidentEventKind.Killed, entity, resident);
+        sim.Buffer.Destroy(entity);
+    }
+
+    /// <summary>
     /// The residents of a demolished <paramref name="house"/> lose their home; each moves into the nearest house with a
     /// free place, if any (<see cref="Housing.FindHome"/>), and stays homeless otherwise. Called after the house is gone.
     /// </summary>
@@ -324,7 +353,7 @@ internal static class ResidentRules
         string name = NameOf(sim.Content, resident);
         string profession = sim.Content.Get(resident.Profession).Id;
         world.AddResidentEvent(sim.Tick, kind, entity, name, profession, resident.Home, position.TileX, position.TileY);
-        sim.Log.Write(sim.Tick, kind is ResidentEventKind.Evicted or ResidentEventKind.LeftHungry ? LogLevel.Warning : LogLevel.Info, LogCategory,
+        sim.Log.Write(sim.Tick, kind is ResidentEventKind.Evicted or ResidentEventKind.LeftHungry or ResidentEventKind.Killed ? LogLevel.Warning : LogLevel.Info, LogCategory,
             "{name} ({entity}, {profession}) {kind} at {x},{y}; home {home}",
             LogField.Of("name", name), LogField.Of("entity", entity.ToString()), LogField.Of("profession", profession),
             LogField.Of("kind", kind.ToString()), LogField.Of("x", position.TileX), LogField.Of("y", position.TileY),

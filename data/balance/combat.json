@@ -22,7 +22,8 @@
       "alarmQuietTicks": 750,
       "maxCommandUnits": 64,
       "heroUnit": "unit_hero",
-      "villagerUnit": "unit_villager"
+      "villagerUnit": "unit_villager",
+      "forgeBuilding": "forge"
     }
   ]
 }

@@ -453,20 +453,30 @@ public static partial class BuildingArt
 
     // A half-timbered smithy under a slate roof with a wide open hearth in the front wall and a big chimney; an anvil on a
     // stump, a quench barrel and a stack of ingots in the yard.
-    private static void Forge(Sketch s, Geo g)
+    private static void Forge(Sketch s, Geo g, int level)
     {
+        Rgba tile = level switch { 1 => Slate, 2 => BlueTile, _ => RoofTile };
+        int footing = level + 2;
+        Storey[] left = level == 1
+            ? [new Storey(0, 11, [new Opening(Hole.Window, 6, 4, 4, 4)])]
+            : [new Storey(0, 11, [new Opening(Hole.Window, 3, 4, 3, 4), new Opening(Hole.Window, 10, 4, 3, 4)])];
         Box box = Box.Centred(g.Cx + 2, g.Cy - 4, 16, 22);
         Roof roof = Cottage(
             s,
             box,
             11,
             9,
-            Slate,
-            3,
-            [new Storey(0, 11, [new Opening(Hole.Window, 6, 4, 4, 4)])],
+            tile,
+            footing,
+            left,
             new Opening(Hole.Loft, 7, 14, 2, 2),
             [new Storey(0, 11, [new Opening(Hole.Hearth, 3, 0, 9, 8), new Opening(Hole.Door, 16, 0, 4, 8)])]);
         Chimney(s, roof, box.B * 3 / 5, 10);
+        if (level >= 2)
+        {
+            Chimney(s, roof, box.B * 1 / 5, 7);
+        }
+
         if (s.Mode != Build.Done)
         {
             return;
@@ -475,14 +485,72 @@ public static partial class BuildingArt
         Anvil(s.C, g.Cx - 12, g.Cy + 10);
         Barrel(s.C, g.Cx - 24, g.Cy + 6);
         s.C.FillRect(g.Cx - 24, g.Cy - 3, 6, 1, Rgba.Hex(0x4F86A8));
-        foreach ((int dx, int dy) in new[] { (12, 9), (19, 6), (15, 7) })
+        int stack = level == 1 ? 3 : 5;
+        for (int k = 0; k < stack; k++)
         {
+            int dx = 12 + ((k % 3) * 7);
             int x = g.Cx + dx;
-            int y = g.Cy + dy - (dx == 15 ? 2 : 0);
+            int y = g.Cy + 9 - ((k % 3) * 3) - ((k / 3) * 3);
             s.C.FillRect(x, y, 6, 2, Steel.Scale(88));
             s.C.FillRect(x, y, 6, 1, Steel.Shift(20));
             s.C.FillRect(x, y + 1, 6, 1, Steel.Scale(55));
         }
+
+        if (level >= 2)
+        {
+            Anvil(s.C, g.Cx - 2, g.Cy + 14);
+        }
+
+        if (level >= 3)
+        {
+            Flag(s.C, new Pt(g.Cx + 26, g.Cy + 8), 18, Ember);
+        }
+    }
+
+    // ---- Barracks -------------------------------------------------------------------------------------------------
+
+    // A long half-timbered barrack hall under a slate roof (level 2: taller, two storeys with a brown tile roof); a red
+    // pennant, a weapon rack with spears and a straw training dummy in the yard.
+    private static void Barracks(Sketch s, Geo g, int level)
+    {
+        (int a, int b, int h, int footing, int roofH) = level == 1 ? (22, 34, 12, 3, 11) : (22, 34, 18, 5, 11);
+        Rgba tile = level == 1 ? Slate : BrownTile;
+        Box box = Box.Centred(g.Cx + 2, g.Cy - 1, a, b);
+        Storey[] left = level == 1
+            ? [new Storey(0, h, [new Opening(Hole.Window, 9, 5, 4, 4)])]
+            : [new Storey(0, 9, [new Opening(Hole.Window, 9, 3, 4, 4)]), new Storey(9, h, [new Opening(Hole.Window, 9, 12, 4, 4)])];
+        Storey[] right = level == 1
+            ? [new Storey(0, h, [new Opening(Hole.Window, 4, 5, 4, 4), new Opening(Hole.Door, 14, 0, 6, 9), new Opening(Hole.Window, 26, 5, 4, 4)])]
+            : [new Storey(0, 9, [new Opening(Hole.Window, 4, 3, 4, 4), new Opening(Hole.Door, 14, 0, 6, 9), new Opening(Hole.Window, 26, 3, 4, 4)]),
+               new Storey(9, h, [new Opening(Hole.Window, 4, 12, 4, 4), new Opening(Hole.Window, 15, 12, 4, 4), new Opening(Hole.Window, 26, 12, 4, 4)])];
+        Roof roof = Cottage(s, box, h, roofH, tile, footing, left, new Opening(Hole.Loft, (a / 2) - 1, h + 3, 2, 3), right);
+        Chimney(s, roof, box.B * 4 / 5, 8);
+        if (s.Mode != Build.Done)
+        {
+            return;
+        }
+
+        // Weapon rack: a rail on two posts with leaning spears.
+        int rx = box.Front.X + 28;
+        int ry = box.Front.Y - 2;
+        s.C.FillRect(rx, ry - 8, 1, 9, Timber);
+        s.C.FillRect(rx + 9, ry - 8, 1, 9, Timber);
+        s.C.FillRect(rx, ry - 8, 10, 1, Timber.Shift(16));
+        for (int k = 0; k < 3; k++)
+        {
+            s.C.Line(rx + 2 + (k * 3), ry, rx + 3 + (k * 3), ry - 12, Wood);
+            s.C.Set(rx + 3 + (k * 3), ry - 13, Steel);
+            s.C.Set(rx + 3 + (k * 3), ry - 14, Steel.Shift(24));
+        }
+
+        // Training dummy: a post with a straw body and a cross arm.
+        int dx = box.Front.X - 8;
+        int dy = box.Front.Y + 6;
+        s.C.FillRect(dx, dy - 12, 1, 12, Wood);
+        s.C.FillRect(dx - 3, dy - 9, 7, 1, Wood);
+        s.C.FillRect(dx - 2, dy - 11, 5, 5, Straw);
+        s.C.FillRect(dx - 1, dy - 15, 3, 3, Sack);
+        Flag(s.C, new Pt(box.Front.X + 14, box.Front.Y + 12), level == 1 ? 14 : 18, Banner);
     }
 
     // ---- Mill -----------------------------------------------------------------------------------------------------

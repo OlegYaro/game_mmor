@@ -47,6 +47,13 @@ internal static partial class JobRules
 
         BuildingDef def = Construction.DefOf(sim.Content, building);
         IReadOnlyList<EntityId> crew = WorkCrews.Of(world, entity);
+        if (WorkCrews.TryGetGarrison(sim.Content, building, out DefId garrison, out int places))
+        {
+            // M4 (P-49, slice C2): soldiers of a barracks or a tower are assigned like workers.
+            AssignGarrison(sim, world, entity, building, def, garrison, places, delta);
+            return;
+        }
+
         if (!WorkCrews.TryGetWork(sim.Content, building, out JobKind kind, out int slots))
         {
             ReportAssign(sim, world, BuildResult.NotAWorkplace, entity, def.Id, building.X, building.Y, EntityId.None);
@@ -124,7 +131,11 @@ internal static partial class JobRules
         foreach (ComponentEntry<WorkCrew> entry in state.Crews)
         {
             IReadOnlyList<EntityId> workers = entry.Value.Workers ?? [];
-            if (!world.Buildings.TryGet(entry.Entity, out Building building) || !WorkCrews.TryGetWork(sim.Content, building, out JobKind kind, out int slots)
+            JobKind kind = JobKind.None;
+            int slots = 0;
+            DefId garrison = default;
+            if (!world.Buildings.TryGet(entry.Entity, out Building building)
+                || !(WorkCrews.TryGetGarrison(sim.Content, building, out garrison, out slots) || WorkCrews.TryGetWork(sim.Content, building, out kind, out slots))
                 || workers.Count == 0 || workers.Count > slots)
             {
                 throw new ArgumentException($"Crew of {entry.Entity} is invalid: it is no workplace, or it has no members or more than its slots.", nameof(state));
@@ -133,7 +144,7 @@ internal static partial class JobRules
             BuildingDef def = Construction.DefOf(sim.Content, building);
             foreach (EntityId worker in workers)
             {
-                if (!assigned.Add(worker) || !IsCrewMember(sim, world, worker, def, kind))
+                if (!assigned.Add(worker) || !(garrison != default ? IsGarrisonMember(world, worker, garrison) : IsCrewMember(sim, world, worker, def, kind)))
                 {
                     throw new ArgumentException($"{worker} in the crew of {entry.Entity} is assigned twice, or is no resident that may work there.", nameof(state));
                 }
@@ -165,13 +176,16 @@ internal static partial class JobRules
         for (int i = 0; i < owners.Length; i++)
         {
             Building building = world.Buildings.Get(owners[i]);
-            bool works = WorkCrews.TryGetWork(sim.Content, building, out JobKind kind, out int slots);
+            JobKind kind = JobKind.None;
+            bool garrisoned = WorkCrews.TryGetGarrison(sim.Content, building, out DefId garrison, out int slots);
+            bool works = garrisoned || WorkCrews.TryGetWork(sim.Content, building, out kind, out slots);
             BuildingDef def = Construction.DefOf(sim.Content, building);
             IReadOnlyList<EntityId> workers = crews[i].Workers;
             List<EntityId>? keep = null;
             for (int w = 0; w < workers.Count; w++)
             {
-                bool stays = works && (keep?.Count ?? w) < slots && IsCrewMember(sim, world, workers[w], def, kind);
+                bool stays = works && (keep?.Count ?? w) < slots
+                    && (garrisoned ? IsGarrisonMember(world, workers[w], garrison) : IsCrewMember(sim, world, workers[w], def, kind));
                 if (!stays && keep is null)
                 {
                     keep = [.. workers.Take(w)];
