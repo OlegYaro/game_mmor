@@ -205,6 +205,10 @@ internal static partial class JobRules
                 else
                 {
                     Log(sim, LogLevel.Info, $"{workers[w]} is no longer assigned to {owners[i]}: it may not work there any more, or the slots are taken");
+                    if (garrisoned)
+                    {
+                        StepOffTower(sim, world, workers[w]); // an archer taken off its tower is put down at its foot
+                    }
                 }
             }
 
@@ -291,9 +295,11 @@ internal static partial class JobRules
         for (int i = 0; i < owners.Length; i++)
         {
             Resident resident = residents[i];
+            // Soldiers are never taken for work (24.10.2026, P-66): they leave the army only by being disbanded.
+            ProfessionDef own = sim.Content.Get<ProfessionDef>(resident.Profession);
             bool eligible = specialist != default
                 ? resident.Profession == specialist
-                : string.Equals(sim.Content.Get<ProfessionDef>(resident.Profession).Kind, "ordinary", StringComparison.Ordinal);
+                : string.Equals(own.Kind, "ordinary", StringComparison.Ordinal) && !WorkPriorities.IsSoldier(own);
             if (!eligible || resident.State == ResidentState.Leaving || assigned.Contains(owners[i]))
             {
                 continue;

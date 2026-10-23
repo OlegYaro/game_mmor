@@ -241,7 +241,8 @@ public static class WindowsUiSmoke
         // The profession drop-down: an ordinary profession other than the current one.
         List<ProfessionDef> ordinary = sim.Content.Professions.Where(p => p.Kind == "ordinary").ToList();
         DefId current = sim.World.Residents.Get(first).Profession;
-        int pick = ordinary.FindIndex(p => sim.Content.TryGetId(p.Id, out DefId id) && id != current);
+        // 24.10.2026 (P-64): Core refuses a soldier's profession by hand, so the smoke picks a working one.
+        int pick = ordinary.FindIndex(p => !WorkPriorities.IsSoldier(p) && sim.Content.TryGetId(p.Id, out DefId id) && id != current);
         row.Profession.EmitSignal(MenuButton.SignalName.AboutToPopup);
         row.Profession.GetPopup().EmitSignal(PopupMenu.SignalName.IdPressed, (long)pick);
         sim.Step(2);

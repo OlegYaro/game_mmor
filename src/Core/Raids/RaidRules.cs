@@ -1,4 +1,5 @@
 using Core.Combat;
+using Core.Content;
 using Core.Entities;
 using Core.Factions;
 using Core.Logging;
@@ -100,11 +101,85 @@ public static class RaidRules
         }
     }
 
-    private static void Refuse(Simulation sim, string why)
+    /// <summary>The sides <see cref="DevTestRaidCommand"/> takes: n, e, s, w, or auto (towards the faction's nearest settlement).</summary>
+    public static IReadOnlyList<string> TestRaidSides { get; } = ["n", "e", "s", "w", "auto"];
+
+    /// <summary>
+    /// Executes <see cref="DevTestRaidCommand"/> (see there): the first faction whose race raids sends <paramref name="count"/>
+    /// fighters (archers by <see cref="TestRaidDef.ArcherPermille"/>, rounded down, the rest warriors; a ram with
+    /// <paramref name="ram"/>) from <paramref name="side"/> at once (<see cref="RaidParty.TryLaunchTest"/>).
+    /// </summary>
+    internal static void DevTestRaid(Simulation sim, int count, string side, bool ram)
     {
-        sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "{kind} ignored: {why}", LogField.Of("kind", DevForceRaidCommand.KindName),
-            LogField.Of("why", why));
-        sim.World?.AddCombatEvent(sim.Tick, CombatEventKind.CommandRejected, EntityId.None, EntityId.None, DevForceRaidCommand.KindName,
-            AlarmRules.RefusedReason, -1, -1);
+        if (sim.World is not { } world || !world.Factions.IsSetUp)
+        {
+            Refuse(sim, DevTestRaidCommand.KindName, "the simulation has no world or its factions are not set up");
+            return;
+        }
+
+        int sideIndex = TestRaidSides.ToList().IndexOf(side ?? string.Empty);
+        if (count < 1 || count > sim.Content.Raids.MaxFighters || sideIndex < 0)
+        {
+            Refuse(sim, DevTestRaidCommand.KindName, $"{count} fighters from '{side}': 1..{sim.Content.Raids.MaxFighters} fighters from n, e, s, w or auto");
+            return;
+        }
+
+        byte faction = FirstRaidingFaction(sim);
+        if (faction == 0)
+        {
+            Refuse(sim, DevTestRaidCommand.KindName, "no faction raids");
+            return;
+        }
+
+        TestRaidDef test = sim.Content.Raids.TestRaidRules;
+        int archers = (int)((long)count * test.ArcherPermille / 1000);
+        var counts = new SortedDictionary<int, int>();
+        Add(sim, counts, test.Warrior, count - archers);
+        Add(sim, counts, test.Archer, archers);
+        Add(sim, counts, test.Ram, ram ? 1 : 0);
+        PartyUnitCount[] composition = [.. counts.Select(c => new PartyUnitCount(new Content.DefId(c.Key), c.Value))];
+        CompassDirection? direction = sideIndex switch
+        {
+            0 => CompassDirection.North,
+            1 => CompassDirection.East,
+            2 => CompassDirection.South,
+            3 => CompassDirection.West,
+            _ => null,
+        };
+
+        if (!RaidParty.TryLaunchTest(sim, world, faction, composition, direction, out _, out string? reason))
+        {
+            Refuse(sim, DevTestRaidCommand.KindName, reason ?? "no test raid is possible");
+        }
+    }
+
+    // The first AI faction (by number) whose race raids; 0 without one.
+    private static byte FirstRaidingFaction(Simulation sim)
+    {
+        for (int f = FactionIds.Player + 1; f < FactionIds.Count(sim.Content); f++)
+        {
+            if (FactionIds.RaceOf(sim.Content, f).Raids)
+            {
+                return (byte)f;
+            }
+        }
+
+        return 0;
+    }
+
+    private static void Add(Simulation sim, SortedDictionary<int, int> counts, string unit, int count)
+    {
+        if (count > 0 && sim.Content.TryGetId(unit, out Content.DefId id))
+        {
+            counts[id.Value] = counts.GetValueOrDefault(id.Value) + count;
+        }
+    }
+
+    private static void Refuse(Simulation sim, string why) => Refuse(sim, DevForceRaidCommand.KindName, why);
+
+    private static void Refuse(Simulation sim, string kind, string why)
+    {
+        sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "{kind} ignored: {why}", LogField.Of("kind", kind), LogField.Of("why", why));
+        sim.World?.AddCombatEvent(sim.Tick, CombatEventKind.CommandRejected, EntityId.None, EntityId.None, kind, AlarmRules.RefusedReason, -1, -1);
     }
 }

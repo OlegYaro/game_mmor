@@ -845,16 +845,18 @@ public sealed class SaveGoldenTests
             ],
             sim.PendingCommands);
 
-        // It keeps running: everyone to the defence (the soldiers stop training), the last soldier goes home a farmer and is
-        // taken again by hand at once (the nearest free resident; its training count went with its old profession; the
-        // target follows the crew), and it saves the same again.
+        // It keeps running: everyone to the defence (the soldiers stop training). Since 24.10.2026 (P-64, P-66) nobody is
+        // disbanded during the alarm, so the lower target is refused and the crew stays, and "+" finds no sword in the
+        // storages for a farmer; it saves the same again.
         sim.Step(5);
         Assert.Empty(sim.PendingCommands);
         Assert.True(world.Combat.Alarm is { On: true, CallToArms: true });
         Assert.Equal(crew, WorkCrews.Of(world, barracks));
-        Assert.Equal((guard, farmer, 0), (world.Residents.Get(crew[1]).Profession, world.Residents.Get(crew[1]).FormerProfession, world.Residents.Get(crew[1]).TrainCycles));
-        Assert.Equal(new GarrisonOrder(2, false), world.GarrisonOrders.Get(barracks));
+        Assert.Equal((guard, farmer, 1), (world.Residents.Get(crew[1]).Profession, world.Residents.Get(crew[1]).FormerProfession, world.Residents.Get(crew[1]).TrainCycles));
+        Assert.Equal(new GarrisonOrder(2, true), world.GarrisonOrders.Get(barracks));
         Assert.Equal(1, world.Residents.Get(crew[0]).TrainCycles);
+        Assert.Contains(world.BuildingEvents, e => e.Command == SetGarrisonCommand.KindName && e.Result == BuildResult.DisbandForbidden);
+        Assert.Contains(world.BuildingEvents, e => e.Command == AssignWorkerCommand.KindName && e.Result == BuildResult.NoWeapon);
         Assert.All(world.Residents.Entities.ToArray(), r => Assert.NotEqual(JobKind.Train, world.Jobs.Get(r).Kind));
         byte[] again = SaveGame.ToBytes(sim);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));

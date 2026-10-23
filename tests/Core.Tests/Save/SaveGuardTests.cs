@@ -296,7 +296,7 @@ public sealed class SaveGuardTests
             "CombatOrderEntryDto.index", "CombatOrderEntryDto.targetIndex", "PartyMemberEntryDto.index", "DurabilityEntryDto.index", "LadderEntryDto.index",
             "ProjectileDto.shooterIndex", "ProjectileDto.targetIndex", "CommandAttackCommandDto.targetIndex", "CommandMoveCommandDto.unitIndices",
             "CommandAttackCommandDto.unitIndices", "CommandHoldCommandDto.unitIndices", "CommandReleaseCommandDto.unitIndices", "CommandFollowCommandDto.unitIndices",
-            "GarrisonOrderEntryDto.index", "SetGarrisonCommandDto.index",
+            "GarrisonOrderEntryDto.index", "SetGarrisonCommandDto.index", "PromoteArcherCommandDto.index", "PromoteArcherCommandDto.residentIndex",
         ],
         ["EntityId.Generation"] =
         [
@@ -313,7 +313,8 @@ public sealed class SaveGuardTests
             "DurabilityEntryDto.generation", "LadderEntryDto.generation", "ProjectileDto.shooterGeneration", "ProjectileDto.targetGeneration",
             "CommandAttackCommandDto.targetGeneration", "CommandMoveCommandDto.unitGenerations", "CommandAttackCommandDto.unitGenerations",
             "CommandHoldCommandDto.unitGenerations", "CommandReleaseCommandDto.unitGenerations", "CommandFollowCommandDto.unitGenerations",
-            "GarrisonOrderEntryDto.generation", "SetGarrisonCommandDto.generation",
+            "GarrisonOrderEntryDto.generation", "SetGarrisonCommandDto.generation", "PromoteArcherCommandDto.generation",
+            "PromoteArcherCommandDto.residentGeneration",
         ],
         ["Position.X"] = ["PositionEntryDto.x", "SpawnMarkerCommandDto.x"],
         ["Position.Y"] = ["PositionEntryDto.y", "SpawnMarkerCommandDto.y"],
@@ -421,6 +422,13 @@ public sealed class SaveGuardTests
         ["SetGarrisonCommand.AutoRecruit"] = ["SetGarrisonCommandDto.autoRecruit"],
         ["CallToArmsCommand.Kind"] = ["CommandDto.kind"],
         ["CallToArmsCommand.On"] = ["CallToArmsCommandDto.on"],
+        ["PromoteArcherCommand.Kind"] = ["CommandDto.kind"],
+        ["PromoteArcherCommand.Building"] = ["PromoteArcherCommandDto.index", "PromoteArcherCommandDto.generation"],
+        ["PromoteArcherCommand.Resident"] = ["PromoteArcherCommandDto.residentIndex", "PromoteArcherCommandDto.residentGeneration"],
+        ["DevTestRaidCommand.Kind"] = ["CommandDto.kind"],
+        ["DevTestRaidCommand.Count"] = ["DevTestRaidCommandDto.count"],
+        ["DevTestRaidCommand.Side"] = ["DevTestRaidCommandDto.side"],
+        ["DevTestRaidCommand.Ram"] = ["DevTestRaidCommandDto.ram"],
     };
 
     // State members deliberately not saved.
@@ -563,6 +571,10 @@ public sealed class SaveGuardTests
             new SetGarrisonCommand(new Core.Entities.EntityId(15, 2), 0, false),
             new CallToArmsCommand(true),
             new CallToArmsCommand(false),
+            new PromoteArcherCommand(new Core.Entities.EntityId(15, 2), new Core.Entities.EntityId(7, 1)),
+            new PromoteArcherCommand(new Core.Entities.EntityId(15, 2), Core.Entities.EntityId.None),
+            new DevTestRaidCommand(6, "auto", false),
+            new DevTestRaidCommand(8, "w", true),
         ];
 
         foreach (ISimCommand command in commands)

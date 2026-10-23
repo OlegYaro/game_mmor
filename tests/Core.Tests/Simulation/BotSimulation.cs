@@ -90,7 +90,12 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
                     raid.GetProperty("mapSize").GetInt32(),
                     DifficultyOf(raid),
                     raid.GetProperty("guards").GetInt32(),
-                    [.. raid.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())])
+                    [.. raid.GetProperty("residents").EnumerateArray().Select(r => r.GetInt32())],
+                    raid.TryGetProperty("barracks", out JsonElement barracks) ? barracks.GetString() : null,
+                    raid.TryGetProperty("swords", out JsonElement swords) ? swords.GetInt32() : 0,
+                    raid.TryGetProperty("extraResidents", out JsonElement extra) ? extra.GetInt32() : 0,
+                    raid.TryGetProperty("extraFields", out JsonElement fields) ? fields.GetInt32() : 0,
+                    raid.TryGetProperty("callToArms", out JsonElement arms) && arms.GetBoolean())
                 : null);
     }
 
@@ -161,9 +166,19 @@ internal sealed record BotChainsDemand(ulong Seed, IReadOnlyList<string> Farms, 
 /// <param name="Seed">World seed of this variant.</param>
 /// <param name="MapSize">Side of the map.</param>
 /// <param name="Difficulty">Difficulty of the run.</param>
-/// <param name="Guards">Residents (the first ones) made guards after the setup.</param>
+/// <param name="Guards">The garrison's target: residents recruited into the barracks after the setup.</param>
 /// <param name="Residents">Settlement sizes of this variant, one run each.</param>
-internal sealed record BotRaidDemand(ulong Seed, int MapSize, Difficulty Difficulty, int Guards, IReadOnlyList<int> Residents);
+/// <param name="Barracks">
+/// 24.10.2026 (P-64, S8): the barracks built next to the center after the setup (its cost given); its garrison recruits by
+/// itself up to <paramref name="Guards"/>, each ordinary recruit paying a sword. Null: the old way, the first residents made
+/// guards by hand (refused since 24.10.2026).
+/// </param>
+/// <param name="Swords">Swords given and handed in at the storage for the recruits (and the replacements of the fallen).</param>
+/// <param name="ExtraResidents">Residents spawned on top of the settlement size before the recruiting (the guards' share of the work).</param>
+/// <param name="ExtraFields">Fields placed on top of the scenario's (their cost given): food for the guards, who do not work.</param>
+/// <param name="CallToArms">True: once a raid is on the map the bot calls everyone to the defence (<see cref="CallToArmsCommand"/>).</param>
+internal sealed record BotRaidDemand(ulong Seed, int MapSize, Difficulty Difficulty, int Guards, IReadOnlyList<int> Residents, string? Barracks = null,
+    int Swords = 0, int ExtraResidents = 0, int ExtraFields = 0, bool CallToArms = false);
 
 /// <summary>One raid of a bot run.</summary>
 /// <param name="Warned">Tick of the warning.</param>
@@ -173,7 +188,8 @@ internal sealed record BotRaidDemand(ulong Seed, int MapSize, Difficulty Difficu
 /// <param name="Ended">Tick it ended (retreated or beaten); -1 while it lasts.</param>
 /// <param name="Stacks">Stacks carried off.</param>
 /// <param name="Beaten">True when no fighter got away.</param>
-internal sealed record BotRaid(long Warned, long Arrived, int Fighters, int Points, long Ended, int Stacks, bool Beaten);
+/// <param name="SoldiersAtEnd">The player's soldiers (guards and archers) alive when it ended; -1 while it lasts.</param>
+internal sealed record BotRaid(long Warned, long Arrived, int Fighters, int Points, long Ended, int Stacks, bool Beaten, int SoldiersAtEnd = -1);
 
 /// <summary>Residents the bot gives a profession and the job types they do (every other job type gets priority 0).</summary>
 /// <param name="Profession">Profession id.</param>
@@ -286,7 +302,7 @@ internal static class BotSimulation
         IReadOnlyList<EntityId> workshops = craft is not null ? SetupWorkshops(sim, craft) : chains is not null ? SetupChains(sim, chains) : [];
         if (raid is not null)
         {
-            SetupGuards(sim, raid.Guards);
+            SetupGuards(sim, raid);
         }
 
         var raids = new List<BotRaid>();
@@ -324,7 +340,11 @@ internal static class BotSimulation
                 grownSaplings += saplings.Count(t => world.Tiles.GetEffectiveResource(t % world.Size, t / world.Size) == Core.WorldGen.ResourceKind.Tree);
             }
 
-            TrackRaids(world, sim.Tick, raids);
+            TrackRaids(sim, sim.Tick, raids);
+            if (raid is { CallToArms: true } && world.Combat.Alarm is { On: true, CallToArms: false } && world.Factions.Parties.Any(p => p.State == Core.Factions.PartyState.Engaged))
+            {
+                sim.Enqueue(new CallToArmsCommand(true)); // everyone to the defence once the raiders are on the map
+            }
             foreach (ResidentEvent e in world.ResidentEvents)
             {
                 if (e.Tick == sim.Tick)
@@ -415,21 +435,60 @@ internal static class BotSimulation
             raids);
     }
 
-    // The first `guards` residents become guards (M4 raid variant).
-    private static void SetupGuards(Simulation sim, int guards)
+    // The raid variant's garrison (24.10.2026, S8): extra residents and fields (their cost given), then the barracks next to
+    // the center (its cost given), swords handed in at the storage, and the barracks' garrison recruiting by itself up to
+    // `guards`. Without a barracks: the first residents are made guards by hand, as before (refused since 24.10.2026).
+    private static void SetupGuards(Simulation sim, BotRaidDemand raid)
     {
-        EntityId[] residents = sim.World!.Residents.Entities.ToArray();
-        foreach (EntityId resident in residents.Take(guards))
+        GameWorld world = sim.World!;
+        if (raid.Barracks is not { } barracksId)
         {
-            sim.Enqueue(new SetProfessionCommand(resident, "guard"));
+            foreach (EntityId resident in world.Residents.Entities.ToArray().Take(raid.Guards))
+            {
+                sim.Enqueue(new SetProfessionCommand(resident, "guard"));
+            }
+
+            sim.Step();
+            return;
         }
 
-        sim.Step();
+        for (int i = 0; i < raid.ExtraResidents; i++)
+        {
+            sim.Enqueue(new SpawnResidentCommand());
+        }
+
+        Building center = world.Buildings.Get(Construction.FindCenter(sim));
+        BuildingDef field = sim.Content.Get<BuildingDef>(Jobs.JobTestWorld.Item(sim, "field"));
+        for (int i = 0; i < raid.ExtraFields; i++)
+        {
+            GiveLevel(sim, field, 1);
+            Place(sim, "field", (center.X, center.Y));
+        }
+
+        GiveLevel(sim, sim.Content.Get<BuildingDef>(Jobs.JobTestWorld.Item(sim, barracksId)), 1);
+        Place(sim, barracksId, (center.X, center.Y), WorkshopDistance);
+        EntityId barracks = world.BuildingEvents[^1].Building;
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Buildings.Values.ToArray().All(b => b.State == BuildingState.Active), limit: 3000);
+        if (raid.Swords > 0)
+        {
+            sim.Enqueue(new GiveItemCommand(sim.Content.Combat.SoldierRules.Weapon, raid.Swords));
+            EntityId storage = M3aScenario.Find(sim, "storage");
+            sim.Enqueue(M3aScenario.WalkNextTo(sim, storage));
+            sim.Step();
+            Heroes.HeroTestWorld.StepUntil(sim, () => !world.Movers.Get(world.HeroEntity).IsMoving, limit: 2000);
+            sim.Enqueue(new DepositHeroItemsCommand(storage));
+            sim.Step();
+        }
+
+        sim.Enqueue(new SetGarrisonCommand(barracks, raid.Guards, true));
+        Heroes.HeroTestWorld.StepUntil(sim, () => WorkCrews.Of(world, barracks).Count >= Math.Min(raid.Guards, raid.Swords), limit: 200);
     }
 
-    // The raid events of this tick: a warning opens a raid, the arrival, the retreat or the defeat fill it in.
-    private static void TrackRaids(GameWorld world, long tick, List<BotRaid> raids)
+    // The raid events of this tick: a warning opens a raid, the arrival, the retreat or the defeat fill it in (with the
+    // soldiers alive at its end).
+    private static void TrackRaids(Simulation sim, long tick, List<BotRaid> raids)
     {
+        GameWorld world = sim.World!;
         foreach (Core.Factions.FactionEvent e in world.FactionEvents)
         {
             if (e.Tick != tick)
@@ -447,7 +506,11 @@ internal static class BotSimulation
                     raids[^1] = raids[^1] with { Arrived = e.Tick };
                     break;
                 case Core.Factions.FactionEventKind.RaidRetreated or Core.Factions.FactionEventKind.RaidDefeated when raids.Count > 0:
-                    raids[^1] = raids[^1] with { Ended = e.Tick, Stacks = e.Total, Beaten = e.Kind == Core.Factions.FactionEventKind.RaidDefeated };
+                    raids[^1] = raids[^1] with
+                    {
+                        Ended = e.Tick, Stacks = e.Total, Beaten = e.Kind == Core.Factions.FactionEventKind.RaidDefeated,
+                        SoldiersAtEnd = world.Residents.Values.ToArray().Count(r => WorkPriorities.IsSoldier(sim.Content.Get<Core.Content.ProfessionDef>(r.Profession))),
+                    };
                     break;
             }
         }

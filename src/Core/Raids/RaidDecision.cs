@@ -169,19 +169,72 @@ public static class RaidDecision
     /// retaliation has both the points and the cap times <see cref="RaidBalanceDef.RetaliationPermille"/>. The garrison of the
     /// source is not looked at here (<see cref="RaidParty"/> does that).
     /// </summary>
-    public static int RaidPoints(ContentCatalog content, long wealth, int residents, long day, int difficultyPermille, bool retaliation)
+    public static int RaidPoints(ContentCatalog content, long wealth, int residents, long day, int difficultyPermille, bool retaliation) =>
+        RaidPoints(content, wealth, residents, day, difficultyPermille, retaliation, Permille);
+
+    /// <summary>
+    /// <see cref="RaidPoints(ContentCatalog, long, int, long, int, bool)"/> with the garrison's weight (24.10.2026, P-67):
+    /// those points are then multiplied by <paramref name="garrisonPermille"/> / 1000 (<see cref="GarrisonPermille"/>) and
+    /// held between the same floor and <c>max(day's cap, capMax)</c> (a retaliation's times its share): the day's cap binds
+    /// most of the time, so the weight comes after it — an empty town draws a raid above the cap, a strong garrison one below.
+    /// </summary>
+    public static int RaidPoints(ContentCatalog content, long wealth, int residents, long day, int difficultyPermille, bool retaliation, int garrisonPermille)
     {
         ArgumentNullException.ThrowIfNull(content);
         RaidBalanceDef raids = content.Raids;
         long raw = ((Math.Max(0, wealth) / raids.WealthPerPoint) + ((long)raids.PointsPerResident * residents)) * difficultyPermille / Permille;
         long cap = Math.Min(raids.CapBase + ((long)raids.CapPerDay * Math.Max(0, day)), raids.CapMax);
+        long most = raids.CapMax;
         if (retaliation)
         {
             raw = raw * raids.RetaliationPermille / Permille;
             cap = cap * raids.RetaliationPermille / Permille;
+            most = most * raids.RetaliationPermille / Permille;
         }
 
-        return (int)Math.Clamp(raw, Math.Min(raids.MinPoints, cap), cap);
+        long floor = Math.Min(raids.MinPoints, cap);
+        long points = Math.Clamp(raw, floor, cap);
+
+        // The garrison's weight comes after the day's cap, which binds most of the time (else it would rarely matter): an
+        // empty town draws a raid above the cap (never above capMax), a strong garrison one below it.
+        return (int)Math.Clamp(points * Math.Max(0, garrisonPermille) / Permille, floor, Math.Max(cap, most));
+    }
+
+    /// <summary>
+    /// The garrison's weight in a raid's strength, in thousandths (24.10.2026, P-67, <see cref="RaidGarrisonDef"/>):
+    /// <c>clamp(emptyPermille − soldierPermille × soldiers − skillPermille × Σ skill, minPermille, emptyPermille)</c>, where the
+    /// soldiers are the residents of a soldier's profession that are not leaving and the skill is their profession's. A town
+    /// without soldiers lures stronger raids, a strong garrison weaker ones. 1000 without a world.
+    /// </summary>
+    public static int GarrisonPermille(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return Permille;
+        }
+
+        RaidGarrisonDef weight = sim.Content.Raids.GarrisonWeight;
+        long soldiers = 0;
+        long skills = 0;
+        ReadOnlySpan<Entities.EntityId> owners = world.Residents.Entities;
+        Span<Residents.Resident> residents = world.Residents.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Residents.Resident resident = residents[i];
+            ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
+            if (resident.State == Residents.ResidentState.Leaving || !Jobs.WorkPriorities.IsSoldier(profession))
+            {
+                continue;
+            }
+
+            int skill = IndexOf(SkillNames.All, profession.Skill);
+            soldiers++;
+            skills += skill < 0 ? 0 : resident.Skills.Get(skill);
+        }
+
+        long permille = weight.EmptyPermille - (soldiers * weight.SoldierPermille) - (skills * weight.SkillPermille);
+        return (int)Math.Clamp(permille, weight.MinPermille, weight.EmptyPermille);
     }
 
     /// <summary>
@@ -323,6 +376,19 @@ public static class RaidDecision
         int spread = raids.ThresholdSpreadPermille;
         int r = sim.Rng[RngStreamId.Factions].NextInt((2 * spread) + 1) - spread;
         return (int)Math.Max(1, (long)raids.AngerThreshold * (Permille + r) / Permille);
+    }
+
+    private static int IndexOf(IReadOnlyList<string> names, string name)
+    {
+        for (int i = 0; i < names.Count; i++)
+        {
+            if (string.Equals(names[i], name, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private static int WeightOf(WealthWeightsDef weights, ItemDef item) => item.Category switch

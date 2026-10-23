@@ -36,7 +36,9 @@
       "retaliationMaxDays": 7,
       "retaliationPermille": 1500,
       "wealthPerResident": 50,
-      "wealthWeights": { "resource": 1, "food": 1, "material": 3, "currency": 1 }
+      "wealthWeights": { "resource": 1, "food": 1, "material": 3, "currency": 1 },
+      "garrison": { "emptyPermille": 1300, "soldierPermille": 50, "skillPermille": 5, "minPermille": 700 },
+      "testRaid": { "count": 6, "distanceTiles": 40, "archerPermille": 340, "warrior": "orc_warrior", "archer": "orc_archer", "ram": "orc_ram" }
     }
   ]
 }

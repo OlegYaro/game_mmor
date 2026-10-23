@@ -212,6 +212,182 @@
               "currency"
             ],
             "additionalProperties": false
+          },
+          "garrison": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "emptyPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Raid strength multiplier of a town without soldiers, in thousandths."
+              },
+              "soldierPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Taken off the multiplier per soldier."
+              },
+              "skillPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Taken off the multiplier per level of a soldier's fighting skill."
+              },
+              "minPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Lowest multiplier, however strong the garrison."
+              }
+            },
+            "required": [
+              "emptyPermille",
+              "soldierPermille",
+              "skillPermille",
+              "minPermille"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "How the player's soldiers change a raid's strength: an empty town lures stronger raids (24.10.2026)."
+          },
+          "testRaid": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Fighters of a test raid when the console names no number."
+              },
+              "distanceTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1024,
+                "description": "Distance of the test raid's entry tile from the settlement center."
+              },
+              "archerPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Share of archers among the fighters, in thousandths."
+              },
+              "warrior": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "archer": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "ram": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              }
+            },
+            "required": [
+              "count",
+              "distanceTiles",
+              "archerPermille",
+              "warrior",
+              "archer",
+              "ram"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "The console's test raid, raidtest (24.10.2026)."
+          },
+          "garrisonWeight": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "emptyPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Raid strength multiplier of a town without soldiers, in thousandths."
+              },
+              "soldierPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Taken off the multiplier per soldier."
+              },
+              "skillPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Taken off the multiplier per level of a soldier's fighting skill."
+              },
+              "minPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Lowest multiplier, however strong the garrison."
+              }
+            },
+            "required": [
+              "emptyPermille",
+              "soldierPermille",
+              "skillPermille",
+              "minPermille"
+            ],
+            "additionalProperties": false
+          },
+          "testRaidRules": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Fighters of a test raid when the console names no number."
+              },
+              "distanceTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1024,
+                "description": "Distance of the test raid's entry tile from the settlement center."
+              },
+              "archerPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Share of archers among the fighters, in thousandths."
+              },
+              "warrior": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "archer": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "ram": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              }
+            },
+            "required": [
+              "count",
+              "distanceTiles",
+              "archerPermille",
+              "warrior",
+              "archer",
+              "ram"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

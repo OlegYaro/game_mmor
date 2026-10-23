@@ -60,11 +60,16 @@
     "residents": [ 12 ]
   },
   "raid": {
-    "description": "Raid variant (golden bot_raid_<residents>.csv, M4 C3, raid-decision.md 'Как проверить'): the plain run on the 512² map of 'seed' (an orc camp about 260 tiles from the start; every 512² map has one) on the normal difficulty with the start relation of the orcs (-80); the first 'guards' residents become guards. No orders after the setup: the orcs raid on their own after the grace period, the alarm shelters the villagers, the guards defend, a raid that wins carries stacks off.",
+    "description": "Raid variant (golden bot_raid_<residents>.csv, M4 C3, raid-decision.md 'Как проверить'): the plain run on the 512² map of 'seed' (an orc camp about 260 tiles from the start; every 512² map has one) on the normal difficulty with the start relation of the orcs (-80), with a barracks garrison of 'guards' (see garrisonDescription). No orders after the setup: the orcs raid on their own after the grace period, the alarm shelters the villagers, the guards defend, a raid that wins carries stacks off.",
     "seed": 1001,
     "mapSize": 512,
     "difficulty": "normal",
-    "guards": 2,
+    "guards": 6,
+    "garrisonDescription": "24.10.2026 (P-64, S8): guards are no longer made by hand and do not work. After the setup the bot spawns 'extraResidents' more residents and places 'extraFields' more fields (the guards' share of the work and food), builds the barracks next to the center, hands 'swords' in at the storage and lets the barracks recruit by itself up to 'guards' (each ordinary recruit pays a sword; a fallen guard is replaced while swords last).",
+    "barracks": "barracks",
+    "swords": 10,
+    "extraResidents": 8,
+    "extraFields": 3,
     "residents": [ 12 ]
   }
 }

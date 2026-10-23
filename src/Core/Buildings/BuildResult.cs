@@ -138,6 +138,27 @@ public enum BuildResult : byte
 
     /// <summary>A footprint tile holds a sapling or a young tree (P-70): it cannot be gathered, wait until it is a tree.</summary>
     SaplingInTheWay = 37,
+
+    /// <summary>
+    /// A melee garrison takes an ordinary resident only with a weapon for it in a storage
+    /// (<see cref="Content.SoldierRulesDef.Weapon"/>, 24.10.2026, P-64), and there is none (nor a free guard).
+    /// </summary>
+    NoWeapon = 38,
+
+    /// <summary>
+    /// A guard cannot be disbanded now: the alarm is on, or a raid ended less than
+    /// <see cref="Content.SoldierRulesDef.DisbandCooldownTicks"/> ago (24.10.2026, P-66).
+    /// </summary>
+    DisbandForbidden = 39,
+
+    /// <summary>No guard of the barracks has the fighting skill a promotion to an archer needs (<see cref="Content.SoldierRulesDef.ArcherSkill"/>, P-65).</summary>
+    NotSkilled = 40,
+
+    /// <summary>The barracks' level is below the one that promotes guards to archers (<see cref="Content.SoldierRulesDef.ArcherBarracksLevel"/>, P-65).</summary>
+    LevelTooLow = 41,
+
+    /// <summary>A tower takes only free archers, promoted in a barracks, and there is none (P-65).</summary>
+    NoArcher = 42,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>

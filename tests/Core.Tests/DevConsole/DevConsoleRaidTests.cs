@@ -20,6 +20,36 @@ public sealed class DevConsoleRaidTests
     [Fact]
     [Trait("Req", "NFR-07")]
     [Trait("Req", "FR-WAR-05")]
+    public void RaidTestQueuesATestRaidAndPromoteQueuesAPromotion()
+    {
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 3);
+        ConsoleType console = Console(sim);
+
+        ConsoleResult plain = console.Execute("raidtest");
+        Assert.True(plain.Success, plain.Text);
+        Assert.Equal(new DevTestRaidCommand(sim.Content.Raids.TestRaidRules.Count, "auto", false), Assert.Single(sim.PendingCommands).Command);
+        sim.Step();
+        Assert.Equal(PartyState.Engaged, RaidTestWorld.Party(sim).State);
+
+        Assert.True(console.Execute("raidtest 8 w ram").Success);
+        Assert.Equal(new DevTestRaidCommand(8, "w", true), Assert.Single(sim.PendingCommands).Command);
+        Assert.True(console.Execute("raidtest 3").Success);
+        Assert.True(console.Execute("raidtest S").Success);
+        Assert.Equal(new DevTestRaidCommand(sim.Content.Raids.TestRaidRules.Count, "s", false), sim.PendingCommands[^1].Command);
+        Assert.False(console.Execute("raidtest 0").Success);
+        Assert.False(console.Execute("raidtest 6 up").Success);
+        Assert.False(console.Execute("raidtest 6 w ram more").Success);
+
+        Core.Entities.EntityId storage = sim.World!.Buildings.Entities[0];
+        ConsoleResult promote = console.Execute($"promote {storage.Index}");
+        Assert.True(promote.Success, promote.Text);
+        Assert.Equal(new PromoteArcherCommand(storage, Core.Entities.EntityId.None), sim.PendingCommands[^1].Command);
+        Assert.False(console.Execute("promote").Success);
+    }
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-WAR-05")]
     public void RaidForcesARaidAndRaidsListsIt()
     {
         (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 3);

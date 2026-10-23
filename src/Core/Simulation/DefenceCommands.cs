@@ -41,6 +41,78 @@ public sealed record SetGarrisonCommand(EntityId Building, int Target, bool Auto
 }
 
 /// <summary>
+/// Promotes a guard of a barracks to an archer (24.10.2026, P-65): archers come only from a barracks of level
+/// <see cref="Content.SoldierRulesDef.ArcherBarracksLevel"/>, out of its crew's guards whose skill (melee) is at least
+/// <see cref="Content.SoldierRulesDef.ArcherSkill"/>. The archer leaves the barracks (an auto-recruiting barracks fills the
+/// place again), keeps its former profession, and waits free until "+" on a tower takes it. The outcome is a
+/// <see cref="Buildings.BuildingEvent"/> of this kind: <see cref="Buildings.BuildResult.LevelTooLow"/>,
+/// <see cref="Buildings.BuildResult.NotSkilled"/>, <see cref="Buildings.BuildResult.NoAssignedWorker"/> (an empty crew, or
+/// <paramref name="Resident"/> is not in it), <see cref="Buildings.BuildResult.NotAWorkplace"/> (no barracks).
+/// </summary>
+/// <param name="Building">The barracks.</param>
+/// <param name="Resident">The guard to promote; <see cref="EntityId.None"/> for the most skilled one of the crew.</param>
+public sealed record PromoteArcherCommand(EntityId Building, EntityId Resident) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "promote_archer";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Jobs.JobRules.OrderPromoteArcher(sim, Building, Resident);
+    }
+
+    /// <summary>Writes the building and the resident.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        Building.WriteState(writer);
+        Resident.WriteState(writer);
+    }
+}
+
+/// <summary>
+/// The console's test raid (<c>raidtest [n] [side] [ram]</c>, 24.10.2026, P-68): the first faction that raids sends
+/// <paramref name="Count"/> fighters (warriors and archers by <see cref="Content.TestRaidDef.ArcherPermille"/>, a ram with
+/// <paramref name="Ram"/>) that appear <see cref="Content.TestRaidDef.DistanceTiles"/> from the settlement center on
+/// <paramref name="Side"/> (<c>n</c>, <c>e</c>, <c>s</c>, <c>w</c>, or <c>auto</c>: towards the faction's nearest
+/// settlement, north without one) and storm it at once like a raid that arrived (<see cref="Raids.RaidTactics"/>): the alarm
+/// goes on, there is no gathering, march or warning time. The faction's garrison is not touched; past the grace period,
+/// the anger and "one raid at a time". A debug command; refusals are <see cref="Combat.CombatEventKind.CommandRejected"/>.
+/// </summary>
+/// <param name="Count">Fighters, 1 or more (the ram not counted).</param>
+/// <param name="Side">Where they come from: n, e, s, w or auto.</param>
+/// <param name="Ram">True to add a ram.</param>
+public sealed record DevTestRaidCommand(int Count, string Side, bool Ram) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "dev_test_raid";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Raids.RaidRules.DevTestRaid(sim, Count, Side, Ram);
+    }
+
+    /// <summary>Writes the count, the side and the flag.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteInt32(Count);
+        writer.WriteString(Side);
+        writer.WriteBool(Ram);
+    }
+}
+
+/// <summary>
 /// "Everyone to the defence" (24.10.2026, save format v11, <see cref="Raids.AlarmRules.CallToArms"/>): on raises the alarm
 /// when it is off and keeps the villagers out of the shelters, at the posts with the soldiers, while the alarm lasts; off
 /// sends them back to the shelters (the alarm stays on). The alarm's end turns it off.

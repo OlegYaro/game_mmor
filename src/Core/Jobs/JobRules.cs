@@ -133,14 +133,16 @@ internal static partial class JobRules
             return;
         }
 
-        if (!sim.Content.TryGet(profession, out ProfessionDef def) || !string.Equals(def.Kind, "ordinary", StringComparison.Ordinal))
+        string? refusal = ProfessionRefusal(sim, world, entity, profession);
+        if (refusal is not null || !sim.Content.TryGet(profession, out ProfessionDef def))
         {
-            Log(sim, LogLevel.Warning, $"{SetProfessionCommand.KindName} ignored: '{profession}' is not an ordinary profession");
+            Log(sim, LogLevel.Warning, $"{SetProfessionCommand.KindName} ignored: {refusal}");
             return;
         }
 
         ChangeProfession(sim, world, entity, def);
         Unassign(sim, world, entity, "its profession was changed by hand");
+        StepOffTower(sim, world, entity);
         Log(sim, LogLevel.Info, $"{entity} is now a {profession}");
     }
 
@@ -316,7 +318,7 @@ internal static partial class JobRules
                 job = job with { Phase = JobPhase.Working, WorkLeft = sim.Content.Regrowth.PlantActionTicks * JobBoard.BaseSpeedPermille };
                 return;
             case JobKind.Train:
-                job = job with { Phase = JobPhase.Working, WorkLeft = sim.Content.Combat.TrainCycleTicks * JobBoard.BaseSpeedPermille };
+                ArriveTrain(sim, world, entity, ref job);
                 return;
             default:
                 job = job with { Phase = JobPhase.Working, WorkLeft = GatherWorkLeft(GatherDefOf(sim, job.Kind)) };
@@ -1016,8 +1018,7 @@ internal static partial class JobRules
                 && TryGetWorkplace(sim, world, job.Building, JobKind.Mine, out _, out _)
                 && (job.CarryCount == 0 || Mines.IsMineItem(sim.Content, job.CarryItem)),
             JobKind.Deliver => job.Phase == JobPhase.ToStorage && job.Building == EntityId.None && job.TargetTile == -1,
-            JobKind.Train => job.Phase is JobPhase.ToTarget or JobPhase.Working && job.TargetTile == -1 && job.CarryCount == 0
-                && TryGetTrainingGround(sim, world, job.Building, out _) && WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)),
+            JobKind.Train => IsTrainShapeValid(sim, world, job, resident),
             _ => false,
         };
         bool leavingOk = resident.State != ResidentState.Leaving || (job.Kind == JobKind.None && job.CarryCount == 0);

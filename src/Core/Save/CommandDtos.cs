@@ -50,6 +50,8 @@ namespace Core.Save;
 [JsonDerivedType(typeof(DevKillCommandDto), DevKillCommand.KindName)]
 [JsonDerivedType(typeof(SetGarrisonCommandDto), SetGarrisonCommand.KindName)]
 [JsonDerivedType(typeof(CallToArmsCommandDto), CallToArmsCommand.KindName)]
+[JsonDerivedType(typeof(PromoteArcherCommandDto), PromoteArcherCommand.KindName)]
+[JsonDerivedType(typeof(DevTestRaidCommandDto), DevTestRaidCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -100,6 +102,8 @@ public abstract record CommandDto
             DevKillCommand c => new DevKillCommandDto(c.Entity.Index, c.Entity.Generation),
             SetGarrisonCommand c => new SetGarrisonCommandDto(c.Building.Index, c.Building.Generation, c.Target, c.AutoRecruit),
             CallToArmsCommand c => new CallToArmsCommandDto(c.On),
+            PromoteArcherCommand c => new PromoteArcherCommandDto(c.Building.Index, c.Building.Generation, c.Resident.Index, c.Resident.Generation),
+            DevTestRaidCommand c => new DevTestRaidCommandDto(c.Count, c.Side, c.Ram),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -441,4 +445,25 @@ public sealed record CallToArmsCommandDto(bool On) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new CallToArmsCommand(On);
+}
+
+/// <summary>DTO of <see cref="PromoteArcherCommand"/> (format v11, added 24.10.2026 without a bump: older saves never hold it).</summary>
+/// <param name="Index">Barracks slot index.</param>
+/// <param name="Generation">Barracks generation.</param>
+/// <param name="ResidentIndex">Slot index of the guard; 0 with generation 0 (<see cref="EntityId.None"/>) for the most skilled one.</param>
+/// <param name="ResidentGeneration">Generation of the guard.</param>
+public sealed record PromoteArcherCommandDto(int Index, int Generation, int ResidentIndex, int ResidentGeneration) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new PromoteArcherCommand(new EntityId(Index, Generation), new EntityId(ResidentIndex, ResidentGeneration));
+}
+
+/// <summary>DTO of <see cref="DevTestRaidCommand"/> (format v11, added 24.10.2026 without a bump: older saves never hold it).</summary>
+/// <param name="Count">Fighters.</param>
+/// <param name="Side">n, e, s, w or auto.</param>
+/// <param name="Ram">True to add a ram.</param>
+public sealed record DevTestRaidCommandDto(int Count, string Side, bool Ram) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new DevTestRaidCommand(Count, Side, Ram);
 }

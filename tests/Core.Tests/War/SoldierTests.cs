@@ -58,7 +58,9 @@ public sealed class SoldierTests
         Assert.Equal((ResidentState.Working, barracks), (world.Residents.Get(guard).State, JobTestWorld.JobOf(sim, guard).Building));
         Assert.Equal(1, DistanceToFootprint(sim, barracks, guard));
 
-        // A second soldier drills on another tile of the ring.
+        // A second soldier drills on another tile of the ring (a farmer: it needs a sword, 24.10.2026).
+        Assert.Equal(BuildResult.NoWeapon, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
+        Arm(sim, 1);
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
         EntityId second = WorkCrews.Of(world, barracks)[1];
         Assert.Equal(Id(sim, "farmer"), world.Residents.Get(second).FormerProfession);
@@ -81,26 +83,31 @@ public sealed class SoldierTests
         Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1));
         JobTestWorld.StepUntil(sim, () => JobTestWorld.JobOf(sim, guard).Phase == JobPhase.Working, 2000);
 
+        // Drill and patrol take turns (24.10.2026, P-67): a level takes trainCyclesPerLevel counted cycles, a drill cycle is
+        // one, a patrol counts more slowly, so a level takes at least that many cycles of time and at most a few turns.
         int cycle = Balance.TrainCycleTicks;
-        JobTestWorld.StepUntil(sim, () => world.Residents.Get(guard).Skills.Get(_melee) == cap - 1, (Balance.TrainCyclesPerLevel * cycle) + 10);
+        SoldierRulesDef rules = Balance.SoldierRules;
+        int turn = (rules.DrillCycles + rules.PatrolCycles) * cycle;
+        int most = Balance.TrainCyclesPerLevel * turn * 2;
+        JobTestWorld.StepUntil(sim, () => world.Residents.Get(guard).Skills.Get(_melee) == cap - 1, most);
         long first = sim.Tick;
         Assert.Equal(0, world.Residents.Get(guard).TrainCycles);
         int attackBefore = WeaponTiers.StatsOf(sim, guard, CombatantOf(sim, guard), 0).Attack;
 
         // Halfway to the next level: the count of cycles is in the save, and the loaded game goes on like the running one.
-        sim.Step((2 * cycle) + 7);
-        Assert.Equal(2, world.Residents.Get(guard).TrainCycles);
+        JobTestWorld.StepUntil(sim, () => world.Residents.Get(guard).TrainCycles == 2, most);
+        sim.Step(7);
         Simulation twin = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content).Simulation!;
         Assert.Equal(2, twin.World!.Residents.Get(guard).TrainCycles);
-        JobTestWorld.StepUntil(sim, () => world.Residents.Get(guard).Skills.Get(_melee) == cap, Balance.TrainCyclesPerLevel * cycle);
-        Assert.Equal(first + (Balance.TrainCyclesPerLevel * cycle), sim.Tick);
+        JobTestWorld.StepUntil(sim, () => world.Residents.Get(guard).Skills.Get(_melee) == cap, most);
+        Assert.True(sim.Tick - first >= Balance.TrainCyclesPerLevel * cycle, $"A level took {sim.Tick - first} ticks.");
         twin.Step((int)(sim.Tick - twin.Tick));
         Assert.Equal(sim.ComputeHashes().Entries, twin.ComputeHashes().Entries);
         Assert.Equal(cap, twin.World.Residents.Get(guard).Skills.Get(_melee));
         Assert.Equal(attackBefore + (cap / Balance.SkillDivisor) - ((cap - 1) / Balance.SkillDivisor),
             WeaponTiers.StatsOf(sim, guard, CombatantOf(sim, guard), 0).Attack);
 
-        // At the cap it keeps drilling, but neither the skill nor the count grows.
+        // At the cap it keeps drilling and patrolling, but neither the skill nor the count grows.
         sim.Step(3 * Balance.TrainCyclesPerLevel * cycle);
         Assert.Equal((cap, 0, JobKind.Train), (world.Residents.Get(guard).Skills.Get(_melee), world.Residents.Get(guard).TrainCycles, JobTestWorld.JobOf(sim, guard).Kind));
     }
@@ -112,9 +119,13 @@ public sealed class SoldierTests
         (Simulation sim, _) = Barracks();
         GameWorld world = sim.World!;
         EntityId tower = Buildings.BuildingTestWorld.Build(sim, "tower", minDistance: 4);
+
+        // A tower takes no farmer (24.10.2026, P-65): archers come only from a barracks II; this one is spawned.
+        Assert.Equal(BuildResult.NoArcher, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(tower, 1)).Result);
+        EntityId spawned = JobTestWorld.Spawn(sim, "archer");
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(tower, 1)).Result);
-        EntityId archer = Assert.Single(WorkCrews.Of(world, tower)); // one of the village's idle farmers
-        Assert.Equal((Id(sim, "archer"), Id(sim, "farmer")), (world.Residents.Get(archer).Profession, world.Residents.Get(archer).FormerProfession));
+        EntityId archer = Assert.Single(WorkCrews.Of(world, tower));
+        Assert.Equal((spawned, Id(sim, "archer")), (archer, world.Residents.Get(archer).Profession));
         ref Resident set = ref world.Residents.Get(archer);
         set = set with { Skills = set.Skills.With(_shooting, 0) };
         JobTestWorld.StepUntil(sim, () => JobTestWorld.JobOf(sim, archer) is { Kind: JobKind.Train, Phase: JobPhase.Working }, 2000);
@@ -123,7 +134,7 @@ public sealed class SoldierTests
 
         JobTestWorld.StepUntil(sim, () => world.Residents.Get(archer).Skills.Get(_shooting) == 1, (Balance.PostCyclesPerLevel * Balance.TrainCycleTicks) + 10);
         Assert.Equal(start + (Balance.PostCyclesPerLevel * Balance.TrainCycleTicks), sim.Tick);
-        Assert.Equal(1, DistanceToFootprint(sim, tower, archer));
+        Assert.Equal(0, DistanceToFootprint(sim, tower, archer)); // on the tower, not beside it (P-65)
     }
 
     [Fact]
@@ -134,6 +145,7 @@ public sealed class SoldierTests
         (Simulation sim, EntityId barracks) = Barracks();
         GameWorld world = sim.World!;
         EntityId[] lumberjacks = [JobTestWorld.Spawn(sim, "lumberjack"), JobTestWorld.Spawn(sim, "lumberjack")];
+        Arm(sim, 10); // every recruit pays a sword (24.10.2026)
         Assert.True(WorkCrews.TryGetGarrison(sim.Content, world.Buildings.Get(barracks), out _, out int slots));
         Assert.Equal(new GarrisonOrder(slots, false), JobRules.GarrisonOrderOf(world, barracks, slots)); // the default: all places, by hand
         sim.Step(20);

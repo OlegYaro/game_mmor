@@ -46,6 +46,18 @@ internal static class CombatTestWorld
         return hall;
     }
 
+    /// <summary>
+    /// Puts <paramref name="count"/> of the soldiers' weapon (swords, 24.10.2026: a guard is recruited only with one) into
+    /// the first finished storage of the player.
+    /// </summary>
+    public static void Arm(Simulation sim, int count)
+    {
+        GameWorld world = sim.World!;
+        EntityId storage = world.Buildings.Entities.ToArray().First(b =>
+            Core.Economy.Storages.IsAvailableStorage(sim, b) && world.Buildings.Get(b).Settlement == Core.Buildings.Building.PlayerSettlement);
+        JobTestWorld.Fill(sim, storage, sim.Content.Combat.SoldierRules.Weapon, count);
+    }
+
     /// <summary>The passable tile nearest to (<paramref name="x"/>, <paramref name="y"/>), ring by ring, row by row.</summary>
     public static (int X, int Y) PassableNear(Simulation sim, int x, int y)
     {

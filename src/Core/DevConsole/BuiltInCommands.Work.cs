@@ -31,8 +31,35 @@ internal static partial class BuiltInCommands
             "Assign the nearest free resident to a field, mine or workshop (+1), or take the last assigned one off (-1) (runs next tick; see 'jobs' and 'buildings').",
             AssignWorker);
         console.Register("garrison", "garrison <building> <target> [auto|manual]",
-            "Set how many soldiers a barracks or tower should hold (0..places; fewer than now sends the last ones back to their former profession) and whether free residents join by themselves (auto) or only by 'assign' (manual, the default). Runs next tick.",
+            "Set how many soldiers a barracks or tower should hold (0..places; fewer than now sends the last ones back to their former profession) and whether free residents join by themselves (auto) or only by 'assign' (manual, the default). A guard costs a sword from a storage; no disbanding during the alarm or right after a raid. Runs next tick.",
             Garrison);
+        console.Register("promote", "promote <barracks> [resident]",
+            "Promote a guard of a barracks (level II or higher) whose melee skill is high enough to an archer (default: the most skilled); the archer waits free until 'assign <tower> +1' takes it (runs next tick; see 'buildings').",
+            Promote);
+    }
+
+    private static ConsoleResult Promote(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        const string UsageText = "Usage: promote <barracks> [resident]";
+        if (args.Count is not (1 or 2))
+        {
+            return ConsoleResult.Fail(UsageText);
+        }
+
+        if (!TryGetBuildingArg(context, args[0], out _, out EntityId building, out ConsoleResult failure))
+        {
+            return failure;
+        }
+
+        EntityId resident = EntityId.None;
+        if (args.Count == 2 && !TryGetResidentArg(context, args[1], out resident, out failure))
+        {
+            return failure;
+        }
+
+        PendingCommand pending = context.Simulation.Current.Enqueue(new PromoteArcherCommand(building, resident));
+        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
+            $"promote {(resident == EntityId.None ? "the most skilled guard" : resident.ToString())} at {building} queued for tick {pending.ExecuteTick} (see 'buildings' for the result)"));
     }
 
     private static ConsoleResult Garrison(DevConsoleContext context, IReadOnlyList<string> args)
@@ -222,7 +249,17 @@ internal static partial class BuiltInCommands
         if (!sim.Content.TryGet(profession, out ProfessionDef def) || !string.Equals(def.Kind, "ordinary", StringComparison.Ordinal))
         {
             return ConsoleResult.Fail($"'{args[1]}' is not an ordinary profession. Ordinary professions: "
-                + string.Join(", ", sim.Content.Professions.Where(p => p.Kind == "ordinary").Select(p => p.Id)) + ".");
+                + string.Join(", ", sim.Content.Professions.Where(p => p.Kind == "ordinary" && !WorkPriorities.IsSoldier(p)).Select(p => p.Id)) + ".");
+        }
+
+        if (WorkPriorities.IsSoldier(def))
+        {
+            return ConsoleResult.Fail($"'{args[1]}' is a soldier's profession: guards join a garrison with a sword ('assign <barracks> +1'), archers are promoted in a barracks II ('promote').");
+        }
+
+        if (sim.World is { } world && JobRules.ProfessionRefusal(sim, world, resident, profession) is { } refusal)
+        {
+            return ConsoleResult.Fail($"{refusal}.");
         }
 
         PendingCommand pending = sim.Enqueue(new SetProfessionCommand(resident, profession));

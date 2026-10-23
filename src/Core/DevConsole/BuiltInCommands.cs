@@ -578,7 +578,9 @@ internal static partial class BuiltInCommands
             string hp = world.Combatants.TryGet(owners[i], out Core.Combat.Combatant c)
                 ? string.Create(inv, $" | hp {c.Hp}/{Core.Combat.Combatants.MaxHp(sim, owners[i])}{(Core.Combat.CombatRules.IsResting(sim, owners[i], c) ? " resting" : string.Empty)}")
                 : string.Empty;
-            string soldier = r.FormerProfession == default ? string.Empty : $" (was {sim.Content.Get(r.FormerProfession).Id})";
+            Core.Jobs.SoldierDuty duty = Core.Jobs.JobBoard.DutyOf(sim, owners[i]);
+            string soldier = (r.FormerProfession == default ? string.Empty : $" (was {sim.Content.Get(r.FormerProfession).Id})")
+                + (duty == Core.Jobs.SoldierDuty.None ? string.Empty : $" [{duty.ToString().ToLowerInvariant()}]");
             lines.Add(string.Create(inv,
                 $"{owners[i]} {ResidentRules.NameOf(sim.Content, r)} {sim.Content.Get(r.Profession).Id}{soldier} {SaveMapper.ResidentStateNames[(int)r.State]} at {position.TileX},{position.TileY} | home {(r.Home == EntityId.None ? "none" : r.Home.ToString())}{hp} | melee {Core.Combat.WeaponTiers.SkillOf(r, ranged: false)} shooting {Core.Combat.WeaponTiers.SkillOf(r, ranged: true)} trained {r.TrainCycles} | skills {string.Join(" ", r.Skills.ToArray())}{walk}"));
         }

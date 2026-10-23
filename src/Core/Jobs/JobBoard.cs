@@ -143,4 +143,59 @@ public static class JobBoard
         ArgumentNullException.ThrowIfNull(world);
         return world.Jobs.TryGet(resident, out ResidentJob job) ? job : ResidentJob.Idle(0);
     }
+
+    /// <summary>
+    /// What soldier <paramref name="resident"/> does now (24.10.2026, for the residents window): drill, patrol, a post on a
+    /// tower, the defence in an alarm, or nothing; <see cref="SoldierDuty.None"/> for anybody who is no soldier.
+    /// </summary>
+    public static SoldierDuty DutyOf(Simulation sim, Entities.EntityId resident)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world ? JobRules.DutyOf(sim, world, resident) : SoldierDuty.None;
+    }
+
+    /// <summary>
+    /// Whether "+" on garrison building <paramref name="building"/> would take somebody now: <see cref="Buildings.BuildResult.Ok"/>,
+    /// or why not — <see cref="Buildings.BuildResult.NoWeapon"/> ("a sword is needed"), <see cref="Buildings.BuildResult.NoArcher"/>,
+    /// <see cref="Buildings.BuildResult.NoFreeResident"/>, <see cref="Buildings.BuildResult.SlotsFull"/>, or
+    /// <see cref="Buildings.BuildResult.NotAWorkplace"/> for a building without a garrison. Read-only (24.10.2026, P-64).
+    /// </summary>
+    public static Buildings.BuildResult RecruitCheck(Simulation sim, Entities.EntityId building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world ? JobRules.RecruitCheck(sim, world, building) : Buildings.BuildResult.NoWorld;
+    }
+
+    /// <summary>
+    /// Whether guards may be disbanded now ("−" on a barracks): <see cref="Buildings.BuildResult.Ok"/>, or
+    /// <see cref="Buildings.BuildResult.DisbandForbidden"/> during the alarm, while a raid is on the map and for
+    /// <see cref="Content.SoldierRulesDef.DisbandCooldownTicks"/> after one ended. Read-only (24.10.2026, P-66).
+    /// </summary>
+    public static Buildings.BuildResult DisbandCheck(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world ? JobRules.DisbandCheck(sim, world) : Buildings.BuildResult.NoWorld;
+    }
+}
+
+/// <summary>What a soldier does now (<see cref="JobBoard.DutyOf"/>, 24.10.2026). Presentation only, not saved.</summary>
+public enum SoldierDuty : byte
+{
+    /// <summary>Not a soldier.</summary>
+    None = 0,
+
+    /// <summary>A soldier with nothing to do: no garrison, or between two jobs.</summary>
+    Idle = 1,
+
+    /// <summary>Training next to its barracks or outpost.</summary>
+    Drill = 2,
+
+    /// <summary>Walking the patrol route around the territory, the gates, the towers and the outposts.</summary>
+    Patrol = 3,
+
+    /// <summary>An archer at its post on top of its tower.</summary>
+    Post = 4,
+
+    /// <summary>At its post or fighting in an alarm.</summary>
+    Defend = 5,
 }

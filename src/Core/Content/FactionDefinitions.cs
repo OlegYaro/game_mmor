@@ -124,6 +124,8 @@ public sealed record FactionBalanceDef(
 /// <param name="RetaliationPermille">Strength and cap of a retaliation, in thousandths of a raid's.</param>
 /// <param name="WealthPerResident">Wealth points per resident.</param>
 /// <param name="WealthWeights">Wealth points per item of each category, for the stored items and the paid building costs.</param>
+/// <param name="Garrison">How the player's soldiers change a raid's strength (24.10.2026, P-67): an empty town lures stronger raids.</param>
+/// <param name="TestRaid">The console's test raid (<c>raidtest</c>, 24.10.2026, P-68).</param>
 public sealed record RaidBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -159,8 +161,20 @@ public sealed record RaidBalanceDef(
     [property: Range(0, 1000)] int RetaliationMaxDays,
     [property: Range(0, 100000)] int RetaliationPermille,
     [property: Range(0, 100000)] int WealthPerResident,
-    WealthWeightsDef WealthWeights) : IContentDef
+    WealthWeightsDef WealthWeights,
+    [property: Description("How the player's soldiers change a raid's strength: an empty town lures stronger raids (24.10.2026).")]
+    RaidGarrisonDef? Garrison = null,
+    [property: Description("The console's test raid, raidtest (24.10.2026).")]
+    TestRaidDef? TestRaid = null) : IContentDef
 {
+    /// <summary>The garrison's weight in a raid's strength (<see cref="Garrison"/>); the content check makes sure the data gives it.</summary>
+    /// <exception cref="InvalidOperationException">The definition has no garrison section (only one built in code can lack it).</exception>
+    public RaidGarrisonDef GarrisonWeight => Garrison ?? throw new InvalidOperationException($"Raid balance '{Id}' has no 'garrison' section.");
+
+    /// <summary>The test raid's numbers (<see cref="TestRaid"/>); the content check makes sure the data gives them.</summary>
+    /// <exception cref="InvalidOperationException">The definition has no test raid section (only one built in code can lack it).</exception>
+    public TestRaidDef TestRaidRules => TestRaid ?? throw new InvalidOperationException($"Raid balance '{Id}' has no 'testRaid' section.");
+
     /// <summary>The anger and strength multiplier of <paramref name="difficulty"/>, in thousandths.</summary>
     public int DifficultyPermille(Sim.Difficulty difficulty) => difficulty switch
     {
@@ -187,8 +201,57 @@ public sealed record RaidBalanceDef(
         {
             yield return ("retaliationMinDays", "retaliationMinDays must not be above retaliationMaxDays.");
         }
+
+        if (Garrison is null)
+        {
+            yield return ("garrison", "The raid balance needs a 'garrison' section.");
+        }
+        else if (Garrison.MinPermille > Garrison.EmptyPermille)
+        {
+            yield return ("garrison.minPermille", "garrison.minPermille must not be above garrison.emptyPermille.");
+        }
+
+        if (TestRaid is null)
+        {
+            yield return ("testRaid", "The raid balance needs a 'testRaid' section.");
+        }
     }
 }
+
+/// <summary>
+/// How the player's soldiers change the strength of a raid (24.10.2026, P-67): the formula's raid points are multiplied by
+/// <c>clamp(emptyPermille − soldierPermille × soldiers − skillPermille × their skill levels, minPermille, emptyPermille) / 1000</c>,
+/// so a town without soldiers lures stronger raids and a strong garrison weaker ones. Soldiers are the residents of a
+/// soldier's profession (guard, archer), their skill is their profession's. All numbers are provisional.
+/// </summary>
+/// <param name="EmptyPermille">Multiplier of a town without soldiers, in thousandths.</param>
+/// <param name="SoldierPermille">Taken off the multiplier per soldier.</param>
+/// <param name="SkillPermille">Taken off the multiplier per level of a soldier's fighting skill.</param>
+/// <param name="MinPermille">Lowest multiplier, however strong the garrison.</param>
+public sealed record RaidGarrisonDef(
+    [property: Range(0, 10000)] [property: Description("Raid strength multiplier of a town without soldiers, in thousandths.")] int EmptyPermille,
+    [property: Range(0, 10000)] [property: Description("Taken off the multiplier per soldier.")] int SoldierPermille,
+    [property: Range(0, 10000)] [property: Description("Taken off the multiplier per level of a soldier's fighting skill.")] int SkillPermille,
+    [property: Range(0, 10000)] [property: Description("Lowest multiplier, however strong the garrison.")] int MinPermille) : IContentSection;
+
+/// <summary>
+/// The console's test raid (<c>raidtest [n] [side] [ram]</c>, 24.10.2026, P-68): <see cref="Count"/> fighters by default,
+/// <see cref="ArcherPermille"/> of them archers, appear <see cref="DistanceTiles"/> from the settlement center and storm it at
+/// once (the alarm goes on; no gathering, march or warning time).
+/// </summary>
+/// <param name="Count">Fighters when the console names no number.</param>
+/// <param name="DistanceTiles">Distance of the entry tile from the settlement center.</param>
+/// <param name="ArcherPermille">Share of archers among the fighters, in thousandths (rounded down).</param>
+/// <param name="Warrior">Unit of the melee fighters.</param>
+/// <param name="Archer">Unit of the archers.</param>
+/// <param name="Ram">Unit added by the console's <c>ram</c>.</param>
+public sealed record TestRaidDef(
+    [property: Range(1, 100)] [property: Description("Fighters of a test raid when the console names no number.")] int Count,
+    [property: Range(1, 1024)] [property: Description("Distance of the test raid's entry tile from the settlement center.")] int DistanceTiles,
+    [property: Range(0, 1000)] [property: Description("Share of archers among the fighters, in thousandths.")] int ArcherPermille,
+    [property: RegularExpression(ContentId.Pattern)] string Warrior,
+    [property: RegularExpression(ContentId.Pattern)] string Archer,
+    [property: RegularExpression(ContentId.Pattern)] string Ram) : IContentSection;
 
 /// <summary>Wealth points per item of each item category (<see cref="ItemCategories"/>); an item without a category counts 1.</summary>
 /// <param name="Resource">Per resource item.</param>
