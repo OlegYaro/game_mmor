@@ -30,6 +30,9 @@ public partial class GameRoot : Node
     private ResidentPicker? _residentPicker;
     private ResidentMessages? _residentMessages;
     private RaidPanel? _raidPanel;
+    private CommandMode? _commandMode;
+    private CommandPanel? _commandPanel;
+    private CommandOverlay? _commandOverlay;
     private FootprintOverlay? _overlay;
     private string? _hoveredBuilding;
 
@@ -50,6 +53,15 @@ public partial class GameRoot : Node
 
     /// <summary>The raid part of the HUD (alarm, bell, announced raid); null before <see cref="_Ready"/>.</summary>
     public RaidPanel? RaidPanel => _raidPanel;
+
+    /// <summary>Command mode (selection, orders, groups, alarm switching); null when the world view is missing.</summary>
+    public CommandMode? CommandMode => _commandMode;
+
+    /// <summary>The command panel (mode switch, selected fighters, order buttons); null before <see cref="_Ready"/>.</summary>
+    public CommandPanel? CommandPanel => _commandPanel;
+
+    /// <summary>The order markers and selection drawing; null before <see cref="_Ready"/>.</summary>
+    public CommandOverlay? CommandOverlay => _commandOverlay;
 
     /// <summary>The click handler that selects residents, or null when the world view is missing.</summary>
     public ResidentPicker? ResidentPicker => _residentPicker;
@@ -85,6 +97,9 @@ public partial class GameRoot : Node
             // Added after the hero input: unhandled input reaches the later node first, so a resident is picked before the hero walks.
             _residentPicker = new ResidentPicker { Name = "ResidentPicker" };
             AddChild(_residentPicker);
+            // After the resident picker for the same reason: command mode sees the mouse and keys first.
+            _commandMode = new CommandMode { Name = "CommandMode", ModeApplied = ApplyMode };
+            AddChild(_commandMode);
             var buildings = new BuildingLayer { Name = "BuildingLayer" };
             var overlay = new FootprintOverlay();
             _overlay = overlay;
@@ -106,6 +121,11 @@ public partial class GameRoot : Node
         GetNode<Node>("Ui").AddChild(_residentMessages);
         _raidPanel = new RaidPanel { Name = "RaidPanel" };
         GetNode<Node>("Ui").AddChild(_raidPanel);
+        _commandOverlay = new CommandOverlay { Name = "CommandOverlay" };
+        GetNode<Node>("Ui").AddChild(_commandOverlay);
+        GetNode<Node>("Ui").MoveChild(_commandOverlay, 0);
+        _commandPanel = new CommandPanel { Name = "CommandPanel" };
+        GetNode<Node>("Ui").AddChild(_commandPanel);
         _errorPanel = GetNode<Control>("Ui/ErrorPanel");
         _errorPanel.Visible = _worldView is null || _minimapView is null;
         GetNode<PauseMenu>("Ui/PauseMenu").ExitToMenuRequested += () => ExitToMenuRequested?.Invoke();
@@ -123,16 +143,25 @@ public partial class GameRoot : Node
         {
             _host.SimulationChanged -= OnSimulationChanged;
         }
+
+        PlayerRaidPanel.HeroCommandsChanged -= OnHeroCommandsChanged;
     }
+
+    // The raid panel's "hero commands" switch (A11, variant 3): on enters command mode, off hands the hero back to the player.
+    private void OnHeroCommandsChanged(bool commands) =>
+        _commandMode?.SetMode(commands ? InputMode.Command : InputMode.Hero);
 
     /// <summary>Connects every part to the running host and shows the current simulation.</summary>
     public void Bind(SimulationHost host)
     {
         _host = host;
         host.SimulationChanged += OnSimulationChanged;
+        PlayerRaidPanel.HeroCommandsChanged -= OnHeroCommandsChanged;
+        PlayerRaidPanel.HeroCommandsChanged += OnHeroCommandsChanged;
         if (_worldView is not null)
         {
             _playerInput?.Bind(host, _worldView, InputState);
+            _commandMode?.Bind(host, _worldView, InputState, _combat);
             if (_entities is not null)
             {
                 _entities.TickSeconds = () => 1.0 / (host.Scheduler.TicksPerSecond * (int)host.Scheduler.Speed);
@@ -158,6 +187,12 @@ public partial class GameRoot : Node
         GetNode<BuildingMessages>("Ui/BuildingMessages").Bind(host);
         _residentMessages?.Bind(host);
         _raidPanel?.Bind(host);
+        if (_commandMode is not null)
+        {
+            _commandPanel?.Bind(host, _commandMode);
+            _commandOverlay?.Bind(_commandMode);
+        }
+
         WireBuildingUi();
         WireWindows(host);
         DevConsolePanel console = GetNode<DevConsolePanel>("Ui/DevConsolePanel");
@@ -330,6 +365,29 @@ public partial class GameRoot : Node
         if (WorldArt.TryGetShared(out WorldArt art, out _))
         {
             _combat.Bind(_host.Simulation, art, _entities, _residents);
+        }
+    }
+
+    // Mode switch (Tab, the alarm): command mode frees the camera and closes the build mode; hero mode follows the hero again.
+    private void ApplyMode(InputMode mode)
+    {
+        if (_worldView is null)
+        {
+            return;
+        }
+
+        if (mode == InputMode.Command)
+        {
+            BuildMode.Cancel();
+            Selection.Clear();
+            ResidentSelection.Clear();
+            _worldView.Camera.KeyPanEnabled = true;
+            _worldView.Camera.Release();
+        }
+        else if (_entities is { HasHero: true })
+        {
+            _worldView.Camera.KeyPanEnabled = false;
+            _worldView.Camera.Recenter();
         }
     }
 

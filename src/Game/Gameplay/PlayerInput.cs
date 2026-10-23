@@ -166,7 +166,7 @@ public partial class PlayerInput : Node
     {
         sim = null!;
         view = null!;
-        if (_host is not { IsRunning: true, InputBlocked: false } || _view is null || _state.BuildModeActive || _state.WorldInputBlocked)
+        if (_host is not { IsRunning: true, InputBlocked: false } || _view is null || _state.BuildModeActive || _state.WorldInputBlocked || _state.CommandModeActive)
         {
             return false;
         }
