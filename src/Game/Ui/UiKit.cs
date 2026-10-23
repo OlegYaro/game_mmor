@@ -12,18 +12,30 @@ public static class UiKit
     public static Button Button(string key, Action onPressed)
     {
         // No keyboard focus: a focused button would take Space (pause) as ui_accept and press itself again.
-        var button = new Button { Text = key, CustomMinimumSize = new Vector2(0, 44), FocusMode = Control.FocusModeEnum.None };
+        var button = new Button { Text = key, CustomMinimumSize = new Vector2(0, 40), FocusMode = Control.FocusModeEnum.None };
         button.Pressed += onPressed;
         return button;
     }
 
-    /// <summary>A label whose text is the translation key <paramref name="key"/>.</summary>
+    /// <summary>
+    /// A label whose text is the translation key <paramref name="key"/>. <paramref name="fontSize"/> picks the nearest step of
+    /// the theme's font scale (<see cref="UiTheme"/>): up to 16 small, up to 20 normal, up to 26 title, above that heading;
+    /// 0 is normal.
+    /// </summary>
     public static Label Label(string key, int fontSize = 0, HorizontalAlignment align = HorizontalAlignment.Left)
     {
         var label = new Label { Text = key, HorizontalAlignment = align };
-        if (fontSize > 0)
+        string? variation = fontSize switch
         {
-            label.AddThemeFontSizeOverride("font_size", fontSize);
+            <= 0 => null,
+            <= UiTheme.FontSmall => UiTheme.Small,
+            <= 20 => null,
+            <= 26 => UiTheme.Title,
+            _ => UiTheme.Heading,
+        };
+        if (variation is not null)
+        {
+            label.ThemeTypeVariation = variation;
         }
 
         return label;
@@ -46,7 +58,7 @@ public static class UiKit
         var margin = new MarginContainer();
         foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
         {
-            margin.AddThemeConstantOverride(side, 24);
+            margin.AddThemeConstantOverride(side, UiTheme.SpaceM);
         }
 
         margin.AddChild(content);

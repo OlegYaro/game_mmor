@@ -11,39 +11,44 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// Top-right resource strip (FR-UI-01): for every item of the catalog "in the backpack | in the storages". The backpack
-/// is the hero's, the storages are the built, available ones (<see cref="Construction.CountAvailable"/> minus the
-/// backpack). Refreshed a few times per second, and the text is rebuilt only when a number or the language changed.
+/// Top-right resource strip (FR-UI-01): one chip per item that the settlement has (wood and stone always), with a dot in the
+/// item category's colour, the name, the amount available for building (hero's backpack plus the built, available storages,
+/// <see cref="Construction.CountAvailable"/>) and, small, "+N" for what of it is in the backpack. The chip's tooltip splits
+/// backpack and storages. Refreshed a few times per second; a chip's text changes only when its numbers or the language did.
 /// </summary>
 public partial class ResourceBar : PanelContainer
 {
     private const int FramesPerRefresh = 6;
 
+    // Shown even at zero: the two building materials of the first minutes.
+    private static readonly string[] _alwaysShown = ["wood", "stone"];
+
     private readonly StringBuilder _text = new();
+    private readonly List<Chip> _chips = [];
     private SimulationHost? _host;
-    private Label _label = null!;
+    private HBoxContainer _row = null!;
     private DefId[] _items = [];
     private int[] _backpack = [];
     private int[] _total = [];
     private int _frame;
     private bool _dirty = true;
 
-    /// <summary>The text currently shown (for the smoke test).</summary>
-    public string ShownText => _label.Text;
+    /// <summary>The text currently shown, all chips in one line (for the smoke test).</summary>
+    public string ShownText { get; private set; } = string.Empty;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Stop;
+        ThemeTypeVariation = UiTheme.HudPanel;
         SetAnchorsPreset(LayoutPreset.TopRight);
-        OffsetLeft = -16;
-        OffsetRight = -16;
+        OffsetLeft = -UiTheme.SpaceL;
+        OffsetRight = -UiTheme.SpaceL;
         OffsetTop = 12;
         OffsetBottom = 12;
         GrowHorizontal = GrowDirection.Begin;
-        _label = new Label { MouseFilter = MouseFilterEnum.Ignore };
-        _label.AddThemeFontSizeOverride("font_size", 18);
-        AddChild(_label);
-        TooltipText = "ui.res.tooltip";
+        _row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 36) };
+        _row.AddThemeConstantOverride("separation", UiTheme.SpaceL);
+        AddChild(_row);
     }
 
     /// <summary>Connects the bar to the host; it follows simulation swaps (load) by itself.</summary>
@@ -104,7 +109,7 @@ public partial class ResourceBar : PanelContainer
 
         if (_dirty)
         {
-            UpdateText(sim.Content);
+            UpdateChips(sim.Content);
         }
     }
 
@@ -124,26 +129,83 @@ public partial class ResourceBar : PanelContainer
         _total = new int[_items.Length];
         Array.Fill(_backpack, -1);
         Array.Fill(_total, -1);
+        foreach (Chip chip in _chips)
+        {
+            chip.Root.QueueFree();
+        }
+
+        _chips.Clear();
+        foreach (DefId id in _items)
+        {
+            ItemDef item = content.Get<ItemDef>(id);
+            var chip = new Chip(item.Id, UiTheme.CategoryColor(item.Category));
+            _chips.Add(chip);
+            _row.AddChild(chip.Root);
+        }
+
         _dirty = true;
     }
 
-    private void UpdateText(ContentCatalog content)
+    private void UpdateChips(ContentCatalog content)
     {
         _dirty = false;
         _text.Clear();
         for (int i = 0; i < _items.Length; i++)
         {
-            if (i > 0)
+            ItemDef item = content.Get<ItemDef>(_items[i]);
+            Chip chip = _chips[i];
+            bool shown = _total[i] > 0 || _alwaysShown.Contains(item.Id);
+            chip.Root.Visible = shown;
+            if (!shown)
+            {
+                continue;
+            }
+
+            string name = Tr(item.EffectiveNameKey);
+            int stored = _total[i] - _backpack[i];
+            chip.Name.Text = name;
+            chip.Value.Text = _total[i].ToString(CultureInfo.InvariantCulture);
+            chip.Carried.Visible = _backpack[i] > 0;
+            chip.Carried.Text = "+" + _backpack[i].ToString(CultureInfo.InvariantCulture);
+            chip.Root.TooltipText = BuildingText.Format(this, "ui.res.chip_tooltip", name, _backpack[i], stored);
+            if (_text.Length > 0)
             {
                 _text.Append("   ");
             }
 
-            ItemDef item = content.Get<ItemDef>(_items[i]);
-            _text.Append(Tr(item.EffectiveNameKey)).Append(' ')
+            _text.Append(name).Append(' ')
                 .Append(_backpack[i].ToString(CultureInfo.InvariantCulture)).Append(" | ")
-                .Append((_total[i] - _backpack[i]).ToString(CultureInfo.InvariantCulture));
+                .Append(stored.ToString(CultureInfo.InvariantCulture));
         }
 
-        _label.Text = _text.ToString();
+        ShownText = _text.ToString();
+    }
+
+    private sealed class Chip
+    {
+        internal Chip(string id, Color color)
+        {
+            Root = new HBoxContainer { MouseFilter = MouseFilterEnum.Stop, Name = id };
+            Root.AddThemeConstantOverride("separation", 6);
+            Root.AddChild(UiTheme.Dot(color));
+            Name = UiTheme.Label(string.Empty, UiTheme.Muted);
+            Name.VerticalAlignment = VerticalAlignment.Center;
+            Value = UiTheme.Label(string.Empty);
+            Value.VerticalAlignment = VerticalAlignment.Center;
+            Carried = UiTheme.Label(string.Empty, UiTheme.Small);
+            Carried.VerticalAlignment = VerticalAlignment.Center;
+            Carried.AddThemeColorOverride("font_color", UiTheme.AccentLight);
+            Root.AddChild(Name);
+            Root.AddChild(Value);
+            Root.AddChild(Carried);
+        }
+
+        internal HBoxContainer Root { get; }
+
+        internal Label Name { get; }
+
+        internal Label Value { get; }
+
+        internal Label Carried { get; }
     }
 }

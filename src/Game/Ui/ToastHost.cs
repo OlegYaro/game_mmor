@@ -2,52 +2,121 @@ using Godot;
 
 namespace Game.Ui;
 
-/// <summary>Shows short non-fatal messages at the bottom of the screen for a few seconds. Messages are translation keys.</summary>
+/// <summary>
+/// Shows short non-fatal messages as a stack of small panels at the top centre, under the HUD row (clear of the build menu, the
+/// command panel and the minimap at the bottom). A message stays a few seconds and fades; at most <see cref="MaxShown"/> are
+/// shown, the oldest goes first. Messages are translation keys (or ready text) and follow a language switch.
+/// </summary>
 public partial class ToastHost : Control
 {
-    private const double SecondsVisible = 4.0;
+    /// <summary>Most messages shown at once.</summary>
+    public const int MaxShown = 4;
 
-    private Label _label = null!;
-    private Godot.Timer _timer = null!;
-    private string _key = string.Empty;
+    /// <summary>Distance of the stack from the top of the screen.</summary>
+    public const int Top = 176;
+
+    private const double SecondsVisible = 4.5;
+    private const double FadeSeconds = 0.6;
+
+    private readonly List<Entry> _entries = [];
+    private VBoxContainer _stack = null!;
+
+    /// <summary>The newest message as shown, or empty.</summary>
+    public string LastText => _entries.Count > 0 ? _entries[^1].Label.Text : string.Empty;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        SetAnchorsPreset(LayoutPreset.FullRect);
-        _label = new Label
-        {
-            Visible = false,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            MouseFilter = MouseFilterEnum.Ignore,
-        };
-        _label.SetAnchorsPreset(LayoutPreset.BottomWide);
-        _label.OffsetTop = -96;
-        _label.OffsetBottom = -48;
-        _label.AddThemeFontSizeOverride("font_size", 22);
-        _label.AddThemeColorOverride("font_color", new Color(1f, 0.85f, 0.4f));
-        _label.AddThemeColorOverride("font_outline_color", Colors.Black);
-        _label.AddThemeConstantOverride("outline_size", 6);
-        AddChild(_label);
-        _timer = new Godot.Timer { OneShot = true };
-        _timer.Timeout += () => _label.Visible = false;
-        AddChild(_timer);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        Theme ??= UiTheme.Shared;
+        _stack = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _stack.AddThemeConstantOverride("separation", 6);
+        _stack.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
+        _stack.OffsetTop = Top;
+        _stack.OffsetBottom = Top;
+        _stack.GrowHorizontal = GrowDirection.Both;
+        AddChild(_stack);
     }
 
     public override void _Notification(int what)
     {
-        if (what == NotificationTranslationChanged && _label is not null && _key.Length > 0)
+        if (what == NotificationTranslationChanged)
         {
-            _label.Text = Tr(_key);
+            foreach (Entry entry in _entries)
+            {
+                entry.Label.Text = Tr(entry.Key);
+            }
         }
     }
 
     /// <summary>Shows the translation <paramref name="key"/>.</summary>
     public void Show(string key)
     {
-        _key = key;
-        _label.Text = Tr(key);
-        _label.Visible = true;
-        _timer.Start(SecondsVisible);
+        if (_stack is null)
+        {
+            return;
+        }
+
+        // The same message again only refreshes its time.
+        foreach (Entry entry in _entries)
+        {
+            if (entry.Key == key)
+            {
+                entry.Left = SecondsVisible;
+                entry.Panel.Modulate = Colors.White;
+                return;
+            }
+        }
+
+        if (_entries.Count >= MaxShown)
+        {
+            Remove(_entries[0]);
+        }
+
+        var panel = new PanelContainer { ThemeTypeVariation = UiTheme.ToastPanel, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        var label = new Label
+        {
+            Text = Tr(key),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+            AutowrapMode = TextServer.AutowrapMode.Off,
+        };
+        panel.AddChild(label);
+        _stack.AddChild(panel);
+        _entries.Add(new Entry(key, panel, label) { Left = SecondsVisible });
+    }
+
+    public override void _Process(double delta)
+    {
+        for (int i = _entries.Count - 1; i >= 0; i--)
+        {
+            Entry entry = _entries[i];
+            entry.Left -= delta;
+            if (entry.Left <= 0)
+            {
+                Remove(entry);
+            }
+            else if (entry.Left < FadeSeconds)
+            {
+                entry.Panel.Modulate = new Color(1, 1, 1, (float)(entry.Left / FadeSeconds));
+            }
+        }
+    }
+
+    private void Remove(Entry entry)
+    {
+        _entries.Remove(entry);
+        entry.Panel.QueueFree();
+    }
+
+    private sealed class Entry(string key, PanelContainer panel, Label label)
+    {
+        internal string Key { get; } = key;
+
+        internal PanelContainer Panel { get; } = panel;
+
+        internal Label Label { get; } = label;
+
+        internal double Left { get; set; }
     }
 }

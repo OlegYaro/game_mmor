@@ -11,7 +11,8 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// Panel of the selected building, right above the minimap (FR-BUILD-09, FR-BUILD-12, FR-BUILD-13): name, level, state
+/// Panel of the selected building, right above the minimap (FR-BUILD-09, FR-BUILD-12, FR-BUILD-13): a title bar with the
+/// building's picture, name and a close cross, level, state
 /// with progress, a storage's stock, and the orders upgrade, move, demolish (with a confirmation that shows the refund)
 /// and cancel, and for a building where residents work the "Work" block (<c>InspectorPanel.Work.cs</c>). Whether an order is possible is answered by Core (<see cref="Construction.CheckUpgrade"/>,
 /// <see cref="Construction.CheckDemolish"/>); this panel only shows the answer and sends the command through
@@ -20,12 +21,17 @@ namespace Game.Ui;
 public partial class InspectorPanel : PanelContainer
 {
     private const int FramesPerRefresh = 3;
-    private const int PanelWidth = 320;
+    private const int PanelWidth = MinimapLayout.SlotWidth;
+
+    /// <summary>Gap between the panel's bottom and the screen bottom: the minimap slot and a margin stay free.</summary>
+    public const int BottomClear = MinimapLayout.SlotHeight + MinimapLayout.Margin + UiTheme.SpaceM;
     private const int PermilleOfWhole = 1000;
 
     private readonly StringBuilder _text = new();
     private SimulationHost? _host;
     private Label _title = null!;
+    private TextureRect _icon = null!;
+    private ProgressBar _bar = null!;
     private Label _info = null!;
     private Label _progress = null!;
     private Label _stock = null!;
@@ -69,49 +75,63 @@ public partial class InspectorPanel : PanelContainer
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
         SetAnchorsPreset(LayoutPreset.BottomRight);
-        OffsetLeft = -16 - PanelWidth;
-        OffsetRight = -16;
-        OffsetBottom = -288;
-        OffsetTop = -288;
+        OffsetLeft = -MinimapLayout.Margin - PanelWidth;
+        OffsetRight = -MinimapLayout.Margin;
+        OffsetBottom = -BottomClear;
+        OffsetTop = -BottomClear;
         GrowHorizontal = GrowDirection.Begin;
         GrowVertical = GrowDirection.Begin;
         CustomMinimumSize = new Vector2(PanelWidth, 0);
 
-        var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
-        {
-            margin.AddThemeConstantOverride(side, 10);
-        }
-
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", 4);
-        _title = UiKit.Label(string.Empty, 20);
-        _info = Wrapped();
-        _progress = Wrapped();
+        column.AddThemeConstantOverride("separation", 6);
+        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        head.AddThemeConstantOverride("separation", UiTheme.SpaceM);
+        _icon = BuildingArt.Icon(new Vector2(72, 56));
+        head.AddChild(_icon);
+        var titles = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        titles.AddThemeConstantOverride("separation", 0);
+        _title = UiTheme.Label(string.Empty, UiTheme.Title);
+        _info = UiTheme.Label(string.Empty, UiTheme.Muted);
+        titles.AddChild(_title);
+        titles.AddChild(_info);
+        head.AddChild(titles);
+        var close = new Button { Text = "×", FocusMode = FocusModeEnum.None, ThemeTypeVariation = UiTheme.FlatButton, TooltipText = "ui.inspector.close", CustomMinimumSize = new Vector2(40, 36), SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        close.Pressed += () => CloseRequested?.Invoke();
+        head.AddChild(close);
+        column.AddChild(head);
+        _bar = new ProgressBar { CustomMinimumSize = new Vector2(0, 10), ShowPercentage = false, MaxValue = PermilleOfWhole, MouseFilter = MouseFilterEnum.Ignore };
+        _bar.AddThemeStyleboxOverride("fill", UiTheme.Box(UiTheme.AccentLight, UiTheme.AccentLight, 0, 4, 0, 0));
+        column.AddChild(_bar);
+        _progress = Wrapped(small: true);
         _stock = Wrapped();
-        column.AddChild(_title);
-        column.AddChild(_info);
         column.AddChild(_progress);
         column.AddChild(_stock);
         column.AddChild(BuildWork());
+        column.AddChild(new HSeparator());
 
         UpgradeButton = UiKit.Button("ui.inspector.upgrade", OnUpgrade);
+        UpgradeButton.ThemeTypeVariation = UiTheme.AccentButton;
         _upgradeInfo = Wrapped(small: true);
         MoveButton = UiKit.Button("ui.inspector.move", () => MoveRequested?.Invoke(Selected));
+        MoveButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         DemolishButton = UiKit.Button("ui.inspector.demolish", OnDemolish);
+        DemolishButton.ThemeTypeVariation = UiTheme.DangerButton;
+        DemolishButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _demolishInfo = Wrapped(small: true);
         CancelButton = UiKit.Button("ui.inspector.cancel", OnCancel);
+        CancelButton.ThemeTypeVariation = UiTheme.DangerButton;
         _cancelInfo = Wrapped(small: true);
         column.AddChild(UpgradeButton);
         column.AddChild(_upgradeInfo);
-        column.AddChild(MoveButton);
-        column.AddChild(DemolishButton);
+        var orders = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        orders.AddChild(MoveButton);
+        orders.AddChild(DemolishButton);
+        column.AddChild(orders);
         column.AddChild(_demolishInfo);
         column.AddChild(CancelButton);
         column.AddChild(_cancelInfo);
-        column.AddChild(UiKit.Button("ui.inspector.close", () => CloseRequested?.Invoke()));
-        margin.AddChild(column);
-        AddChild(margin);
+        AddChild(column);
     }
 
     /// <summary>Connects the panel to the host. The panel closes when the simulation is replaced.</summary>
@@ -187,8 +207,9 @@ public partial class InspectorPanel : PanelContainer
         ContentCatalog content = sim.Content;
         BuildingDef def = Construction.DefOf(content, building);
         SetText(_title, Tr(BuildingText.NameKey(def.Id)));
-        SetText(_info, BuildingText.Format(this, "ui.inspector.level", building.Level, def.Levels.Count) + "\n"
-            + Tr("ui.inspector.state") + ": " + Tr(BuildingText.StateKey(building.State)));
+        SetText(_info, BuildingText.Format(this, "ui.inspector.level", building.Level, def.Levels.Count) + "  ·  "
+            + Tr(BuildingText.StateKey(building.State)));
+        BuildingArt.SetIcon(_icon, def.Id, building.Level);
         ShowProgress(content, building);
         ShowStock(world, content, def, building);
         ShowWork(sim, world, def, building);
@@ -205,10 +226,10 @@ public partial class InspectorPanel : PanelContainer
     private static Label Wrapped(bool small = false)
     {
         var label = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
-        label.CustomMinimumSize = new Vector2(PanelWidth - 20, 0);
+        label.CustomMinimumSize = new Vector2(PanelWidth - (2 * UiTheme.SpaceM), 0);
         if (small)
         {
-            label.AddThemeFontSizeOverride("font_size", 13);
+            label.ThemeTypeVariation = UiTheme.Muted;
         }
 
         return label;
@@ -226,11 +247,13 @@ public partial class InspectorPanel : PanelContainer
     {
         bool busy = building.State != BuildingState.Active;
         _progress.Visible = busy;
+        _bar.Visible = busy;
         if (!busy)
         {
             return;
         }
 
+        _bar.Value = Construction.ProgressPermille(content, building);
         int percent = Construction.ProgressPermille(content, building) / (PermilleOfWhole / 100);
         SetText(_progress, BuildingText.Format(this, "ui.inspector.progress", percent, BuildingText.Seconds(content, building.TicksLeft)));
     }

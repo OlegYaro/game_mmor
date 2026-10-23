@@ -11,10 +11,11 @@ namespace Game.Ui;
 /// <summary>
 /// The raid part of the HUD (M4 slice C3, FR-WAR-16, FR-NPC-10): under the date an alarm indicator and the bell button
 /// (<see cref="SetAlarmCommand"/>), and while a raid is announced the arrow of its direction with the time left; the
-/// raid's warning, arrival and end and the alarm's changes become toasts. Faction and combat events are read by
+/// raid's warning, arrival and end and the alarm's changes become toasts. It is a HUD block in the HUD's alert column
+/// (no fixed coordinates); while the alarm is on the block turns red. Faction and combat events are read by
 /// <c>Sequence</c> like <see cref="ResidentMessages"/>, so a loaded game does not repeat old ones.
 /// </summary>
-public partial class RaidPanel : Control
+public partial class RaidPanel : PanelContainer
 {
     /// <summary>Key of the bell button.</summary>
     public const string BellKey = "ui.raid.bell";
@@ -44,20 +45,23 @@ public partial class RaidPanel : Control
 
     public override void _Ready()
     {
-        MouseFilter = MouseFilterEnum.Ignore;
-        Position = new Vector2(16, 168);
+        MouseFilter = MouseFilterEnum.Stop;
+        ThemeTypeVariation = UiTheme.HudPanel;
+        SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        box.AddThemeConstantOverride("separation", 4);
         AddChild(box);
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         box.AddChild(row);
-        _bell = new Button { Text = Tr(BellKey), FocusMode = FocusModeEnum.None, TooltipText = Tr(BellKey) };
+        _bell = new Button { Text = Tr(BellKey), FocusMode = FocusModeEnum.None, TooltipText = "ui.raid.bell_tooltip" };
         _bell.Pressed += OnBell;
         row.AddChild(_bell);
-        _alarm = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-        Style(_alarm, new Color(1f, 0.3f, 0.25f));
+        _alarm = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
+        _alarm.AddThemeColorOverride("font_color", Colors.White);
+        _alarm.AddThemeFontSizeOverride("font_size", UiTheme.FontTitle);
         row.AddChild(_alarm);
-        _incoming = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-        Style(_incoming, new Color(1f, 0.75f, 0.35f));
+        _incoming = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.WarnText };
+        _incoming.AddThemeFontSizeOverride("font_size", UiTheme.FontNormal);
         box.AddChild(_incoming);
     }
 
@@ -94,6 +98,12 @@ public partial class RaidPanel : Control
         bool on = world.Combat.Alarm.On;
         _blink += delta;
         _alarm.Visible = on;
+        string variation = on ? UiTheme.AlarmPanel : UiTheme.HudPanel;
+        if (ThemeTypeVariation != variation)
+        {
+            ThemeTypeVariation = variation;
+        }
+
         if (on)
         {
             _alarm.Text = Tr(AlarmKey);
@@ -188,13 +198,5 @@ public partial class RaidPanel : Control
 
         _lastFaction = world.LastFactionEventSequence;
         _lastCombat = world.LastCombatEventSequence;
-    }
-
-    private static void Style(Label label, Color color)
-    {
-        label.AddThemeFontSizeOverride("font_size", 22);
-        label.AddThemeColorOverride("font_color", color);
-        label.AddThemeColorOverride("font_outline_color", Colors.Black);
-        label.AddThemeConstantOverride("outline_size", 6);
     }
 }

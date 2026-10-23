@@ -133,7 +133,7 @@ building.mill.name,Мельница,Mill
 building.bakery.name,Пекарня,Bakery
 building.wheat_field.name,Пшеничное поле,Wheat field
 ui.res.tooltip,В рюкзаке | на складах,In the backpack | in the storages
-ui.build.title,Строительство (B - закрыть),Build (B to close)
+ui.build.title,Строительство,Build
 ui.build.category.settlement_center,Центр,Center
 ui.build.category.housing,Жильё,Housing
 ui.build.category.storage,Хранение,Storage
@@ -444,3 +444,89 @@ ui.command.none,Никого не выбрано,Nobody selected
 ui.command.more,и ещё {0},and {0} more
 ui.command.no_follow,Герой в укрытии: «за мной» недоступно,The hero is sheltered: follow is unavailable
 ui.command.hints,"ЛКМ - выбор (рамка, Shift - добавить). ПКМ - идти или атаковать. H держать, R отпустить, G за мной. Ctrl+1..9 - группа, 1..9 - выбрать. WASD, край экрана, СКМ - камера, F - к герою.","LMB select (drag a box, Shift adds). RMB move or attack. H hold, R release, G follow me. Ctrl+1..9 store a group, 1..9 recall. WASD, screen edge, MMB move the camera, F to the hero."
+ui.hud.food,Еда на {0} дн.,Food for {0} days
+ui.hud.food_none,Еда: некому есть,Food: nobody to feed
+ui.hud.gold,Золото {0},Gold {0}
+ui.hud.people,Жители {0}/{1},Residents {0}/{1}
+ui.hud.hints,F2 — язык · Esc — меню · F — к герою · Пробел — пауза · 1/2/3 — скорость,F2 — language · Esc — menu · F — to the hero · Space — pause · 1/2/3 — speed
+ui.hud.pause_tooltip,Пауза (Пробел),Pause (Space)
+ui.hud.speed_tooltip,Скорость игры (клавиши 1/2/3),Game speed (keys 1/2/3)
+ui.hud.food_tooltip,"Сколько дней хватит еды на складах при нынешнем числе жителей","How many days the food in the storages lasts for the current residents"
+ui.hud.gold_tooltip,Золото на складах и в рюкзаке; приносит налог,Gold in the storages and the backpack; the tax brings it
+ui.hud.people_tooltip,Жители / места в домах,Residents / places in houses
+ui.res.chip_tooltip,"{0}: в рюкзаке {1}, на складах {2}","{0}: {1} in the backpack, {2} in the storages"
+ui.raid.bell_tooltip,"Колокол: поднять или снять тревогу. По тревоге жители прячутся, стражники встают на посты","Bell: raise or call off the alarm. On alarm residents take shelter and guards go to their posts"
+ui.window.build_button,Стройка (B),Build (B)
+ui.window.map_button,Карта (M),Map (M)
+ui.window.command_button,Командование (Tab),Command (Tab)
+ui.residents.col.health,Здоровье,Health
+ui.residents.col.combat,Бой,Combat
+ui.residents.col.combat.tooltip,Навык боя: лучший из ближнего боя и стрельбы (0–20),Fighting skill: the better of melee and shooting (0–20)
+ui.build.keys,"Наведите на карточку — описание справа, клик — поставить. R — повернуть, Esc — отмена","Point at a card for its details on the right, click to place. R rotates, Esc cancels"
+ui.build.close,Закрыть (B),Close (B)
+ui.build.hint.vein_short,на жилу,on a vein
+ui.build.category.territory,Территория,Territory
+ui.build.details.cost,Стоимость,Cost
+ui.build.details.time,Стройка,Build time
+ui.build.details.requires,Требует,Requires
+ui.build.details.gives,Даёт,Gives
+ui.build.details.none,нет,none
+ui.build.details.free,бесплатно,free
+ui.build.details.seconds,{0} с,{0} s
+ui.build.details.levels,уровней: {0},{0} levels
+ui.build.details.can_build,Можно строить,Can be built
+ui.build.details.empty,"Наведите курсор на карточку здания, чтобы увидеть его описание","Point at a building card to see its details"
+ui.build.place,Поставить,Place
+ui.build.rotate,Повернуть (R),Rotate (R)
+ui.build.cancel,Отмена,Cancel
+ui.build.req.era,Эпоха «{0}»,The {0} era
+ui.build.req.population,Жителей не меньше {0},At least {0} residents
+ui.build.req.specialist,Специалист: {0},Specialist: {0}
+ui.build.req.building,«{0}» × {1},{0} × {1}
+ui.build.gives.housing,Жильё на {0} чел.,Homes for {0}
+ui.build.gives.storage,Склад на {0} ячеек,Storage for {0} stacks
+ui.build.gives.work,Работа для {0} чел.: {1},Work for {0}: {1}
+ui.build.gives.vein,руда или уголь из жилы,ore or coal from the vein
+ui.build.gives.defense,"Прочность {0}, защита {1}","Durability {0}, defence {1}"
+ui.build.gives.garrison,Гарнизон: {0} ({1}),Garrison: {0} ({1})
+ui.build.gives.era,Открывает эпоху «{0}»,Opens the {0} era
+ui.build.gives.territory,Задаёт территорию поселения,Sets the settlement territory
+ui.command.title,Командование,Command mode
+ui.command.banner,РЕЖИМ КОМАНДОВАНИЯ — Tab: выйти,COMMAND MODE — Tab to leave
+ui.command.no_fighters,Нет бойцов: постройте казарму,No fighters: build a barracks
+ui.command.no_fighters_hint,"Бойцы — это жители, назначенные в казарму (стражники) или в башню (лучники). Постройте казарму на вкладке «Военное» и назначьте в ней жителей кнопкой «+».","Fighters are residents assigned to a barracks (guards) or a tower (archers). Build a barracks on the Military tab and assign residents with its + button."
+ui.command.build_barracks,Казарма в меню стройки,Barracks in the build menu
+ui.command.squad,в отряде: {0},in the squad: {0}
+ui.map.title,Карта мира,World map
+ui.map.hint,Колесо — масштаб · перетаскивание — сдвиг · клик — перейти туда · Esc или M — закрыть,Wheel zooms · drag pans · click goes there · Esc or M closes
+ui.map.site.human,Поселение людей,Human settlement
+ui.map.site.orc,Лагерь орков,Orc camp
+ui.map.poi.chest,Сундук,Chest
+ui.map.poi.ruins,Руины,Ruins
+ui.map.poi.lair,Логово,Lair
+ui.map.start,Ваше поселение,Your settlement
+ui.map.legend.raid,Набег,Raid
+ui.map.legend.view,Обзор камеры,Camera view
+building.campfire.desc,"Центр первого лагеря. Задаёт территорию поселения: остальные здания ставятся вокруг него. Позже его заменит ратуша.","The heart of the first camp. It sets the settlement territory: every other building goes around it. Later a town hall replaces it."
+building.house.desc,"Дом для жителей. Бездомные работают хуже и могут уйти; новые жители приходят, только если есть свободные места.","A home for residents. The homeless work worse and may leave; newcomers arrive only while there are free places."
+building.storage.desc,"Склад: сюда жители относят добычу и изделия, отсюда берут материалы для стройки и сырьё для мастерских. Фильтр выбирает, что он принимает.","A storage: residents bring their yield and goods here and take building materials and workshop inputs from it. Its filter chooses what it accepts."
+building.field.desc,"Огород. Фермеры выращивают на нём овощи — основную еду поселения.","A vegetable plot. Farmers grow vegetables on it, the settlement's staple food."
+building.wheat_field.desc,"Поле пшеницы. Зерно идёт на мельницу, мука — в пекарню.","A wheat field. The grain goes to the mill, the flour to the bakery."
+building.sawmill.desc,"Лесопилка распиливает брёвна на доски для зданий получше.","The sawmill saws logs into lumber for better buildings."
+building.stonecutter.desc,"Каменотёсная обтёсывает камень в блоки для прочных построек.","The stonecutter dresses stone into blocks for sturdy buildings."
+building.town_hall.desc,"Ратуша заменяет костёр, когда в поселении достаточно жителей. Расширяет территорию и открывает следующую эпоху.","The town hall replaces the campfire once enough residents live here. It widens the territory and opens the next era."
+building.mine.desc,"Рудник ставят на жилу руды или угля: шахтёры добывают из неё, пока жила не иссякнет.","A mine stands on an ore or coal vein: miners dig from it until the vein runs dry."
+building.smelter.desc,"Плавильня выплавляет из руды и угля слитки металла.","The smelter turns ore and coal into metal ingots."
+building.forge.desc,"Кузница куёт из слитков оружие для стражников.","The forge makes weapons for the guards out of ingots."
+building.mill.desc,"Мельница мелет пшеницу в муку.","The mill grinds wheat into flour."
+building.bakery.desc,"Пекарня печёт из муки хлеб — сытную еду для жителей.","The bakery bakes bread from flour, a filling food for the residents."
+building.wall.desc,"Участок стены. Тянется линией: зажмите мышь и проведите. По стене ходят защитники, враги ломают её тараном.","A wall section. Drag with the mouse to build a line. Defenders walk on top; enemies break it with a ram."
+building.gate.desc,"Ворота в линии стены: свои проходят, враги должны их выбить.","A gate in the wall line: your people pass, enemies have to break it."
+building.tower.desc,"Башня у стены. Лучники в ней стреляют дальше и прячутся за зубцами.","A tower by the wall. Archers in it shoot farther and take cover behind the battlements."
+building.wall_stairs.desc,"Лестница вплотную к стене: по ней защитники поднимаются наверх.","Stairs right next to a wall: defenders climb up the wall by them."
+building.barracks.desc,"Казарма. Жители, назначенные сюда, становятся стражниками и защищают поселение по тревоге.","Barracks. Residents assigned here become guards and defend the settlement on alarm."
+building.outpost.desc,"Аванпост за пределами территории: закрепляет за поселением дальний участок земли и его ресурсы.","An outpost beyond the territory: it claims a distant piece of land and its resources for the settlement."
+building.orc_hall.desc,Шатёр вождя в лагере орков.,The chieftain's hall of an orc camp.
+building.orc_hut.desc,Хижина в лагере орков.,A hut of an orc camp.
+ui.build.card.needs,Нужно: {0},Needs: {0}
+ui.map.expand_hint,Карта: клик или M,Map: click or M

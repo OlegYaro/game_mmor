@@ -9,6 +9,7 @@ namespace Game.Gameplay;
 /// <summary>
 /// The running game: the world view and the minimap (from <c>res://World</c>), the HUD, the developer
 /// console and the pause menu. It rebinds the views whenever the host swaps the simulation (load, console <c>load</c>).
+/// Every panel of the UI layer gets the shared <see cref="UiTheme"/>; the minimap slot is sized from <see cref="MinimapLayout"/>.
 /// </summary>
 public partial class GameRoot : Node
 {
@@ -63,6 +64,15 @@ public partial class GameRoot : Node
     /// <summary>The order markers and selection drawing; null before <see cref="_Ready"/>.</summary>
     public CommandOverlay? CommandOverlay => _commandOverlay;
 
+    /// <summary>The minimap, or null when its scene is missing.</summary>
+    public MinimapView? Minimap => _minimapView;
+
+    /// <summary>Centres the camera on a tile.</summary>
+    public void CenterOn(int tileX, int tileY) => CenterCamera(tileX, tileY);
+
+    /// <summary>The HUD (date, speed, food, gold, residents, alerts).</summary>
+    public Hud Hud => GetNode<Hud>("Ui/Hud");
+
     /// <summary>The click handler that selects residents, or null when the world view is missing.</summary>
     public ResidentPicker? ResidentPicker => _residentPicker;
 
@@ -78,10 +88,15 @@ public partial class GameRoot : Node
     public override void _Ready()
     {
         _worldView = Instance(WorldViewScene, GetNode<Node>("World")) as WorldView;
-        _minimapView = Instance(MinimapScene, GetNode<Control>("Ui/MinimapSlot")) as MinimapView;
+        var slot = GetNode<Control>("Ui/MinimapSlot");
+        slot.OffsetLeft = -MinimapLayout.Margin - MinimapLayout.SlotWidth;
+        slot.OffsetTop = -MinimapLayout.Margin - MinimapLayout.SlotHeight;
+        slot.OffsetRight = -MinimapLayout.Margin;
+        slot.OffsetBottom = -MinimapLayout.Margin;
+        _minimapView = Instance(MinimapScene, slot) as MinimapView;
         if (_minimapView is Control minimap)
         {
-            minimap.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            minimap.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         }
 
         if (_worldView is not null)
@@ -121,12 +136,14 @@ public partial class GameRoot : Node
         _residentMessages = new ResidentMessages { Name = "ResidentMessages" };
         GetNode<Node>("Ui").AddChild(_residentMessages);
         _raidPanel = new RaidPanel { Name = "RaidPanel" };
-        GetNode<Node>("Ui").AddChild(_raidPanel);
+        // The raid block stacks under the HUD strip (the player's own raid follows it, added by the HUD's Bind).
+        GetNode<Hud>("Ui/Hud").AlertColumn.AddChild(_raidPanel);
         _commandOverlay = new CommandOverlay { Name = "CommandOverlay" };
         GetNode<Node>("Ui").AddChild(_commandOverlay);
         GetNode<Node>("Ui").MoveChild(_commandOverlay, 0);
         _commandPanel = new CommandPanel { Name = "CommandPanel" };
         GetNode<Node>("Ui").AddChild(_commandPanel);
+        UiTheme.ApplyTo(GetNode<Node>("Ui"));
         _errorPanel = GetNode<Control>("Ui/ErrorPanel");
         _errorPanel.Visible = _worldView is null || _minimapView is null;
         GetNode<PauseMenu>("Ui/PauseMenu").ExitToMenuRequested += () => ExitToMenuRequested?.Invoke();
@@ -194,6 +211,12 @@ public partial class GameRoot : Node
             _commandOverlay?.Bind(_commandMode);
         }
 
+        if (_commandPanel is not null)
+        {
+            _commandPanel.BarracksRequested -= OnBarracksRequested;
+            _commandPanel.BarracksRequested += OnBarracksRequested;
+        }
+
         WireBuildingUi();
         WireWindows(host);
         DevConsolePanel console = GetNode<DevConsolePanel>("Ui/DevConsolePanel");
@@ -215,7 +238,20 @@ public partial class GameRoot : Node
     {
         var menu = GetNode<BuildMenu>("Ui/BuildMenu");
         var inspector = GetNode<InspectorPanel>("Ui/InspectorPanel");
-        menu.BuildingChosen += id => BuildMode.Begin(id);
+        menu.BuildingChosen += id =>
+        {
+            if (BuildMode.Begin(id))
+            {
+                // The quarter turns asked with the menu's Rotate button.
+                for (int i = 0; i < menu.PendingRotation; i++)
+                {
+                    BuildMode.RotateStep();
+                }
+            }
+
+            menu.PendingRotation = 0;
+        };
+        menu.CancelRequested += BuildMode.Cancel;
         inspector.MoveRequested += entity => BuildMode.BeginMove(entity);
         inspector.CloseRequested += Selection.Clear;
         BuildMode.ToggleRequested += menu.ToggleVisible;
@@ -277,6 +313,9 @@ public partial class GameRoot : Node
         storage.Bind(host);
         buttons.ResidentsRequested += residents.Toggle;
         buttons.StorageRequested += storage.Toggle;
+        buttons.BuildRequested += GetNode<BuildMenu>("Ui/BuildMenu").ToggleVisible;
+        buttons.MapRequested += () => _minimapView?.ToggleExpanded();
+        buttons.CommandRequested += () => _commandMode?.ToggleMode();
         residents.Opened += storage.Close;
         storage.Opened += residents.Close;
     }
@@ -369,9 +408,33 @@ public partial class GameRoot : Node
         }
     }
 
-    // Mode switch (Tab, the alarm): command mode frees the camera and closes the build mode; hero mode follows the hero again.
+    // The command panel's "no fighters" button: back to the hero, the build menu open on the barracks.
+    private void OnBarracksRequested()
+    {
+        _commandMode?.SetMode(InputMode.Hero);
+        var menu = GetNode<BuildMenu>("Ui/BuildMenu");
+        if (!menu.IsOpen)
+        {
+            menu.ToggleVisible();
+        }
+
+        if (menu.HasTab("military"))
+        {
+            menu.SelectCategory("military");
+            menu.Preview("barracks");
+        }
+    }
+
+    // Mode switch (Tab, the alarm): command mode frees the camera and closes the build mode and its menu; hero mode follows the hero again.
     private void ApplyMode(InputMode mode)
     {
+        if (mode == InputMode.Command && GetNodeOrNull<BuildMenu>("Ui/BuildMenu") is { IsOpen: true } menu)
+        {
+            menu.ToggleVisible();
+        }
+
+        GetNodeOrNull<WindowButtons>("Ui/WindowButtons")?.SetCommandActive(mode == InputMode.Command);
+
         if (_worldView is null)
         {
             return;

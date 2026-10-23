@@ -183,6 +183,12 @@ public static class BuildingUiSmoke
         }
 
         inspector.Hide();
+        string? modes = CheckMapAndCommandMode(root, menu);
+        if (modes is not null)
+        {
+            return modes;
+        }
+
         menu.ToggleVisible();
         menu.ToggleVisible();
         menu.ToggleVisible();
@@ -190,18 +196,19 @@ public static class BuildingUiSmoke
         return inspector.Visible ? "building ui: Hide left the inspector open" : null;
     }
 
-    // Every building of every tab has a button that fits the panel (the row wraps), the panel clears the minimap, and
-    // the vein highlight is on exactly for a mine (chosen in the build mode or pointed at in the menu).
+    // Every building of every tab has a card that fits the panel (the row wraps), the panel clears the minimap and the
+    // inspector column, the details column describes the card pointed at, and the vein highlight is on exactly for a mine
+    // (chosen in the build mode or pointed at in the menu).
     private static string? CheckTabsAndVeins(SimulationHost host, GameRoot root, BuildMenu menu)
     {
-        var minimap = root.GetNode<Control>("Ui/MinimapSlot");
-        if (-menu.OffsetRight < -minimap.OffsetLeft || menu.BuildingRow is not { } row)
+        string? layout = CheckLayout(root, menu);
+        if (layout is not null || menu.BuildingRow is not { } row)
         {
-            return "building ui: the menu panel must stop left of the minimap";
+            return layout ?? "building ui: the card row is missing";
         }
 
-        // The width the content gets inside the panel on the smallest supported viewport, not the (unsorted) layout now.
-        float inner = menu.GetViewportRect().Size.X - BuildMenu.EdgeLeft - BuildMenu.EdgeRight - (2 * BuildMenu.ContentMargin);
+        // The width the cards get inside the panel on the smallest supported viewport, not the (unsorted) layout now.
+        float inner = menu.GetViewportRect().Size.X - BuildMenu.EdgeLeft - BuildMenu.EdgeRight - (2 * BuildMenu.ContentMargin) - BuildMenu.DetailsWidth - 40;
         foreach (BuildingDef def in host.Content.Buildings.Where(d => d.PlayerBuildable))
         {
             if (!menu.HasTab(def.Category))
@@ -211,17 +218,24 @@ public static class BuildingUiSmoke
 
             menu.SelectCategory(def.Category);
             Button? button = menu.ButtonOf(def.Id);
-            if (button is null || button.GetParent() is not Control box || box.GetParent() != row || !box.Visible || button.CustomMinimumSize.X > inner)
+            if (button is null || button.GetParent() != row || !button.Visible || button.CustomMinimumSize.X > inner)
             {
-                return $"building ui: the button of '{def.Id}' is missing, hidden or wider than the panel";
+                return $"building ui: the card of '{def.Id}' is missing, hidden or wider than the panel";
             }
 
             foreach (string other in host.Content.Buildings.Where(d => d.PlayerBuildable && d.Category != def.Category).Select(d => d.Id))
             {
-                if (menu.ButtonOf(other)?.GetParent() is Control { Visible: true })
+                if (menu.ButtonOf(other) is { Visible: true })
                 {
                     return $"building ui: '{other}' is shown on the tab '{def.Category}'";
                 }
+            }
+
+            // Pointing at a card shows it in the details column with its description.
+            menu.Preview(def.Id);
+            if (menu.PreviewId != def.Id || menu.DetailsText.Length == 0 || menu.DetailsText == BuildingText.DescKey(def.Id))
+            {
+                return $"building ui: the details column does not describe '{def.Id}' ('{menu.DetailsText}')";
             }
         }
 
@@ -266,6 +280,91 @@ public static class BuildingUiSmoke
             if (overlay.VeinHighlight)
             {
                 return "building ui: leaving the build mode must hide the vein highlight";
+            }
+        }
+
+        return null;
+    }
+
+    // The big map opens and closes; command mode without fighters closes the build menu, shows the banner and the "no
+    // fighters" state, and its button opens the build menu on the barracks again.
+    private static string? CheckMapAndCommandMode(GameRoot root, BuildMenu menu)
+    {
+        if (root.Minimap is not { } minimap || root.CommandMode is not { } mode || root.CommandPanel is not { } panel || root.CommandOverlay is not { } overlay)
+        {
+            return "building ui: the minimap, command mode, its panel or overlay is missing";
+        }
+
+        minimap.ToggleExpanded();
+        if (!minimap.IsExpanded || minimap.Window is null)
+        {
+            return "building ui: the minimap did not open the big map";
+        }
+
+        minimap.ToggleExpanded();
+        if (minimap.IsExpanded)
+        {
+            return "building ui: the big map did not close";
+        }
+
+        if (!menu.IsOpen)
+        {
+            menu.ToggleVisible();
+        }
+
+        mode.SetMode(InputMode.Command);
+        panel.Refresh();
+        overlay._Process(0);
+        if (menu.IsOpen || !panel.Visible || !panel.EmptyShown || panel.BodyShown || !overlay.BannerShown)
+        {
+            return $"building ui: command mode without fighters: menu open={menu.IsOpen}, panel={panel.Visible}, empty={panel.EmptyShown}, banner={overlay.BannerShown}";
+        }
+
+        mode.SetMode(InputMode.Hero);
+        panel.Refresh();
+        overlay._Process(0);
+        if (panel.Visible || overlay.BannerShown)
+        {
+            return "building ui: hero mode must hide the command panel and the banner";
+        }
+
+        if (menu.IsOpen)
+        {
+            menu.ToggleVisible();
+        }
+
+        return null;
+    }
+
+    // Offsets, not rectangles: containers sort their children a frame later. The build menu stops left of the minimap and
+    // inspector column, the inspector sits above the minimap slot, and the command panel keeps clear of that column too.
+    private static string? CheckLayout(GameRoot root, BuildMenu menu)
+    {
+        var minimap = root.GetNode<Control>("Ui/MinimapSlot");
+        var inspector = root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        if (-menu.OffsetRight < -minimap.OffsetLeft || -menu.OffsetRight < -inspector.OffsetLeft)
+        {
+            return "building ui: the menu panel must stop left of the minimap and the inspector";
+        }
+
+        if (-inspector.OffsetBottom < -minimap.OffsetTop)
+        {
+            return "building ui: the inspector must sit above the minimap";
+        }
+
+        if (Math.Abs(((minimap.OffsetRight - minimap.OffsetLeft) / (minimap.OffsetBottom - minimap.OffsetTop)) - 2f) > 0.2f)
+        {
+            return "building ui: the minimap slot must be about 2:1 like the map";
+        }
+
+        if (root.CommandPanel is { } panel)
+        {
+            float width = menu.GetViewportRect().Size.X;
+            float right = (width / 2) + panel.OffsetRight;
+            float left = (width / 2) + panel.OffsetLeft;
+            if (right > width + minimap.OffsetLeft || left < BuildMenu.EdgeLeft)
+            {
+                return $"building ui: the command panel ({left}..{right}) must stay left of the minimap column";
             }
         }
 

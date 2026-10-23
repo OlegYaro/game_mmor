@@ -10,7 +10,8 @@ namespace Game.World;
 /// <summary>
 /// Minimap (FR-WORLD-12, FR-UI-01): the map as a diamond like the world view, one texel per tile, coloured by biome
 /// and height, black where unknown and dimmed where only explored. Draws the start, points of interest and settlement
-/// sites on explored tiles and the camera rectangle; a left click or drag moves the camera. Only chunks whose fog
+/// sites on explored tiles and the camera rectangle. A drag moves the camera; a click or the key M opens the big map
+/// (<see cref="MapWindow"/>, <see cref="ToggleExpanded"/>) with names, a legend, zoom and pan. Only chunks whose fog
 /// changed are recoloured. Scene: <c>res://World/MinimapView.tscn</c> (anchored bottom-right).
 /// </summary>
 public partial class MinimapView : Control
@@ -19,6 +20,7 @@ public partial class MinimapView : Control
     public const string ScenePath = "res://World/MinimapView.tscn";
 
     private const float Padding = 6f;
+    private const float DragThreshold = 4f;
     private const float ExploredFactor = 0.55f;
 
     private static readonly Color _meadow = Color.FromHtml("#7FB069");
@@ -43,6 +45,9 @@ public partial class MinimapView : Control
     private long[] _drawnVersions = [];
     private Rect2 _lastCameraRect;
     private bool _raidShown;
+    private MapWindow? _window;
+    private Vector2 _pressAt;
+    private bool _dragging;
 
     /// <summary>The bound simulation, or null.</summary>
     public Simulation? Simulation { get; private set; }
@@ -74,6 +79,11 @@ public partial class MinimapView : Control
     /// <summary>Stops showing the map.</summary>
     public void Unbind()
     {
+        if (_window is not null)
+        {
+            ToggleExpanded();
+        }
+
         _holder = null;
         Simulation = null;
         _texture = null;
@@ -109,6 +119,7 @@ public partial class MinimapView : Control
             _lastCameraRect = rect;
             _raidShown = raid;
             QueueRedraw();
+            _window?.Redraw();
         }
     }
 
@@ -226,40 +237,121 @@ public partial class MinimapView : Control
     }
 
     /// <summary>Minimap-local point of a world point.</summary>
-    public Vector2 WorldToMinimap(Vector2 world)
-    {
-        (float scale, Vector2 origin, Vector2 worldMin) = Layout();
-        return ((world - worldMin) * scale) + origin;
-    }
+    public Vector2 WorldToMinimap(Vector2 world) => Layout().ToLocal(world);
 
     /// <summary>World point of a minimap-local point.</summary>
-    public Vector2 MinimapToWorld(Vector2 local)
-    {
-        (float scale, Vector2 origin, Vector2 worldMin) = Layout();
-        return ((local - origin) / scale) + worldMin;
-    }
+    public Vector2 MinimapToWorld(Vector2 local) => Layout().ToWorld(local);
 
-    public override void _GuiInput(InputEvent @event)
+    /// <summary>True while the big map is open over the screen.</summary>
+    public bool IsExpanded => _window is not null;
+
+    /// <summary>The big map, or null while it is closed.</summary>
+    public MapWindow? Window => _window;
+
+    /// <summary>Raised when the big map opens or closes.</summary>
+    public event Action<bool>? ExpandedChanged;
+
+    /// <summary>
+    /// Opens the big map (about 85% of the screen, centred, the rest dimmed) or closes it. In the big map the wheel zooms,
+    /// a drag pans, a click centres the camera there and closes it; Esc, M or a click on the dimmed rest closes it.
+    /// </summary>
+    public void ToggleExpanded()
     {
-        bool move = @event switch
+        if (_window is not null)
         {
-            InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } => true,
-            InputEventMouseMotion motion => (motion.ButtonMask & MouseButtonMask.Left) != 0,
-            _ => false,
-        };
-        if (!move || Simulation?.World is null || ResolveCamera() is not WorldCamera camera)
+            _window.QueueFree();
+            _window = null;
+            ExpandedChanged?.Invoke(false);
+            return;
+        }
+
+        if (Simulation?.World is null)
         {
             return;
         }
 
-        Vector2 local = @event is InputEventMouse mouse ? mouse.Position : Vector2.Zero;
-        camera.CenterOnWorld(MinimapToWorld(local));
-        AcceptEvent();
+        _window = new MapWindow(this) { Name = "MapWindow" };
+        AddChild(_window);
+        ExpandedChanged?.Invoke(true);
+    }
+
+    /// <summary>Centres the camera on a world point (the big map's click).</summary>
+    public void CenterCamera(Vector2 world) => ResolveCamera()?.CenterOnWorld(world);
+
+    public override void _GuiInput(InputEvent @event)
+    {
+        if (Simulation?.World is null)
+        {
+            return;
+        }
+
+        // A click opens the big map; a drag moves the camera like before.
+        switch (@event)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press:
+                _pressAt = press.Position;
+                _dragging = false;
+                AcceptEvent();
+                break;
+            case InputEventMouseMotion motion when (motion.ButtonMask & MouseButtonMask.Left) != 0:
+                if (!_dragging && motion.Position.DistanceTo(_pressAt) > DragThreshold)
+                {
+                    _dragging = true;
+                }
+
+                if (_dragging)
+                {
+                    CenterCamera(MinimapToWorld(motion.Position));
+                }
+
+                AcceptEvent();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }:
+                if (!_dragging)
+                {
+                    ToggleExpanded();
+                }
+
+                _dragging = false;
+                AcceptEvent();
+                break;
+        }
+    }
+
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (@event is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.M, CtrlPressed: false, AltPressed: false, MetaPressed: false }
+            && Simulation?.World is not null && IsVisibleInTree())
+        {
+            ToggleExpanded();
+            GetViewport().SetInputAsHandled();
+        }
     }
 
     public override void _Draw()
     {
         DrawRect(new Rect2(Vector2.Zero, Size), _background);
+        DrawMapOn(this, Layout(), detailed: false);
+        DrawRect(new Rect2(Vector2.Zero, Size), _frame with { A = 0.5f }, filled: false, width: 1f);
+        if (Simulation?.World is not null)
+        {
+            // The way to the big map, small in the corner.
+            Font font = ThemeDB.FallbackFont;
+            string hint = Tr(ExpandHintKey);
+            var at = new Vector2(Padding, Padding + 12);
+            DrawStringOutline(font, at, hint, HorizontalAlignment.Left, -1, 13, 3, new Color(0, 0, 0, 0.8f));
+            DrawString(font, at, hint, HorizontalAlignment.Left, -1, 13, new Color(1, 1, 1, 0.75f));
+        }
+    }
+
+    /// <summary>
+    /// Draws the map onto <paramref name="canvas"/> (during its draw) with <paramref name="layout"/>: the fog-coloured texture,
+    /// the map's outline, settlement sites, points of interest, the start, raids and the camera frame; with
+    /// <paramref name="detailed"/> also the names of the places (the big map).
+    /// </summary>
+    public void DrawMapOn(CanvasItem canvas, MapLayout layout, bool detailed)
+    {
+        ArgumentNullException.ThrowIfNull(canvas);
         GameWorld? world = Simulation?.World;
         if (world is null || _texture is null)
         {
@@ -267,28 +359,34 @@ public partial class MinimapView : Control
         }
 
         int size = world.Size;
-        (float scale, Vector2 origin, _) = Layout();
-        float a = IsoProjection.HalfWidth * scale;
-        float b = IsoProjection.HalfHeight * scale;
+        float a = IsoProjection.HalfWidth * layout.Scale;
+        float b = IsoProjection.HalfHeight * layout.Scale;
+        Vector2 top = layout.ToLocal(new Vector2(layout.WorldMin.X + (IsoProjection.HalfWidth * size), 0));
 
-        // Texel (i, j) covers tile-space [i, i+1) x [j, j+1): x' = a(i - j) + a*size, y' = b(i + j).
-        DrawSetTransformMatrix(new Transform2D(new Vector2(a, b), new Vector2(-a, b), origin + new Vector2(a * size, 0)));
-        DrawTexture(_texture, Vector2.Zero);
-        DrawSetTransformMatrix(Transform2D.Identity);
+        // Texel (i, j) covers tile-space [i, i+1) x [j, j+1): x' = a(i - j) + top.x, y' = b(i + j) + top.y.
+        canvas.DrawSetTransformMatrix(new Transform2D(new Vector2(a, b), new Vector2(-a, b), top));
+        canvas.DrawTexture(_texture, Vector2.Zero);
+        canvas.DrawSetTransformMatrix(Transform2D.Identity);
 
-        Vector2 top = origin + new Vector2(a * size, 0);
-        Vector2 right = origin + new Vector2(2 * a * size, b * size);
-        Vector2 bottom = origin + new Vector2(a * size, 2 * b * size);
-        Vector2 left = origin + new Vector2(0, b * size);
-        DrawPolyline([top, right, bottom, left, top], _frame, 1f);
+        Vector2 right = top + new Vector2(a * size, b * size);
+        Vector2 bottom = top + new Vector2(0, 2 * b * size);
+        Vector2 left = top + new Vector2(-a * size, b * size);
+        canvas.DrawPolyline([top, right, bottom, left, top], _frame, detailed ? 2f : 1f);
 
+        float k = detailed ? 2f : 1f;
         FogOfWar fog = world.Fog;
         WorldMap map = world.Map;
+        Font font = ThemeDB.FallbackFont;
         foreach (SettlementSite site in map.SettlementSites)
         {
             if (fog.IsExplored(site.X, site.Y))
             {
-                DrawMarker(TilePoint(site.X, site.Y), 2.5f, WorldNames.IsEvil(site.Faction) ? new Color(0.75f, 0.15f, 0.15f) : new Color(0.3f, 0.6f, 1f));
+                Vector2 at = layout.ToLocal(TileCenter(site.X, site.Y));
+                DrawMarker(canvas, at, 2.5f * k, SiteColor(site.Faction));
+                if (detailed)
+                {
+                    DrawName(canvas, font, at, canvas.Tr(SiteKey(site.Faction)));
+                }
             }
         }
 
@@ -296,40 +394,110 @@ public partial class MinimapView : Control
         {
             if (fog.IsExplored(poi.X, poi.Y))
             {
-                DrawMarker(TilePoint(poi.X, poi.Y), 2f, poi.Kind switch
+                Vector2 at = layout.ToLocal(TileCenter(poi.X, poi.Y));
+                DrawMarker(canvas, at, 2f * k, PoiColor(poi.Kind));
+                if (detailed)
                 {
-                    PoiKind.Lair => new Color(0.9f, 0.25f, 0.2f),
-                    PoiKind.Ruins => new Color(0.85f, 0.85f, 0.85f),
-                    _ => new Color(0.95f, 0.78f, 0.25f),
-                });
+                    DrawName(canvas, font, at, canvas.Tr(PoiKey(poi.Kind)));
+                }
             }
         }
 
-        DrawMarker(TilePoint(map.Start.X, map.Start.Y), 3.5f, _startColor);
+        Vector2 start = layout.ToLocal(TileCenter(map.Start.X, map.Start.Y));
+        DrawMarker(canvas, start, 3.5f * k, _startColor);
+        if (detailed)
+        {
+            DrawName(canvas, font, start, canvas.Tr(StartKey));
+        }
 
         // Raids (M4): where an announced raid will enter (a pulsing ring) and the raiders on the map.
-        float pulse = 4f + (2f * (float)Math.Abs(Math.Sin(Time.GetTicksMsec() / 250.0)));
+        float pulse = (4f + (2f * (float)Math.Abs(Math.Sin(Time.GetTicksMsec() / 250.0)))) * k;
         RaidMarks(Simulation, (tile, entry) =>
         {
-            Vector2 at = TilePoint(tile % size, tile / size);
+            Vector2 at = layout.ToLocal(TileCenter(tile % size, tile / size));
             if (entry)
             {
-                DrawArc(at, pulse, 0, Mathf.Tau, 16, _raidColor, 2f);
-                DrawMarker(at, 2.5f, _raidColor);
+                canvas.DrawArc(at, pulse, 0, Mathf.Tau, 16, _raidColor, 2f);
+                DrawMarker(canvas, at, 2.5f * k, _raidColor);
             }
             else
             {
-                DrawCircle(at, 1.5f, _raidColor);
+                canvas.DrawCircle(at, 1.5f * k, _raidColor);
             }
         });
 
         if (ResolveCamera() is WorldCamera camera)
         {
             Rect2 view = camera.VisibleWorldRect;
-            Vector2 p0 = WorldToMinimap(view.Position);
-            Vector2 p1 = WorldToMinimap(view.End);
-            DrawRect(new Rect2(p0, p1 - p0), _cameraColor, filled: false, width: 1f);
+            Vector2 p0 = layout.ToLocal(view.Position);
+            Vector2 p1 = layout.ToLocal(view.End);
+            canvas.DrawRect(new Rect2(p0, p1 - p0), _cameraColor, filled: false, width: detailed ? 2f : 1f);
         }
+    }
+
+    /// <summary>Colour of a settlement site's marker.</summary>
+    public static Color SiteColor(Faction faction) => WorldNames.IsEvil(faction) ? new Color(0.85f, 0.2f, 0.2f) : new Color(0.3f, 0.6f, 1f);
+
+    /// <summary>Colour of a point of interest's marker.</summary>
+    public static Color PoiColor(PoiKind kind) => kind switch
+    {
+        PoiKind.Lair => new Color(0.9f, 0.35f, 0.2f),
+        PoiKind.Ruins => new Color(0.85f, 0.85f, 0.85f),
+        _ => new Color(0.95f, 0.78f, 0.25f),
+    };
+
+    /// <summary>Colour of the start marker.</summary>
+    public static Color StartColor => _startColor;
+
+    /// <summary>Colour of raid marks.</summary>
+    public static Color RaidColor => _raidColor;
+
+    /// <summary>Translation key of a settlement site's name on the big map.</summary>
+    public static string SiteKey(Faction faction) => "ui.map.site." + WorldNames.ToName(faction);
+
+    /// <summary>Translation key of a point of interest's name on the big map.</summary>
+    public static string PoiKey(PoiKind kind) => "ui.map.poi." + WorldNames.ToName(kind);
+
+    /// <summary>Translation key of the corner hint of the minimap ("click or M: big map").</summary>
+    public const string ExpandHintKey = "ui.map.expand_hint";
+
+    /// <summary>Translation key of the start's name on the big map.</summary>
+    public const string StartKey = "ui.map.start";
+
+    /// <summary>The fit-to-box layout of the map in a box of <paramref name="box"/> at <paramref name="zoom"/> around world point <paramref name="center"/> (null: the map's middle).</summary>
+    public MapLayout LayoutFor(Rect2 box, float zoom, Vector2? center)
+    {
+        int size = Simulation?.World?.Size ?? 1;
+        float worldWidth = IsoProjection.TileWidth * size;
+        float worldHeight = IsoProjection.TileHeight * size;
+        Vector2 avail = box.Size - new Vector2(2 * Padding, 2 * Padding);
+        float scale = Math.Max(Math.Min(avail.X / worldWidth, avail.Y / worldHeight), 1e-6f) * zoom;
+        (int minX, _, _, _) = IsoProjection.MapBounds(size);
+        var worldMin = new Vector2(minX, 0);
+        Vector2 middle = worldMin + (new Vector2(worldWidth, worldHeight) / 2);
+        Vector2 origin = (box.GetCenter() - (((center ?? middle) - worldMin) * scale)).Round();
+        return new MapLayout(scale, origin, worldMin);
+    }
+
+    private static void DrawMarker(CanvasItem canvas, Vector2 at, float radius, Color color)
+    {
+        canvas.DrawCircle(at, radius + 1f, Colors.Black);
+        canvas.DrawCircle(at, radius, color);
+    }
+
+    private static void DrawName(CanvasItem canvas, Font font, Vector2 at, string text)
+    {
+        const int FontSize = 15;
+        Vector2 size = font.GetStringSize(text, HorizontalAlignment.Left, -1, FontSize);
+        Vector2 pos = at + new Vector2(-size.X / 2, -9);
+        canvas.DrawStringOutline(font, pos, text, HorizontalAlignment.Left, -1, FontSize, 4, new Color(0, 0, 0, 0.85f));
+        canvas.DrawString(font, pos, text, HorizontalAlignment.Left, -1, FontSize, Colors.White);
+    }
+
+    private static Vector2 TileCenter(int x, int y)
+    {
+        (int px, int py) = IsoProjection.TileCenter(x, y);
+        return new Vector2(px, py);
     }
 
     private static Color BaseColor(Biome biome, TileFeatures features, int height)
@@ -399,31 +567,8 @@ public partial class MinimapView : Control
         _pixels[p + 3] = 255;
     }
 
-    private void DrawMarker(Vector2 at, float radius, Color color)
-    {
-        DrawCircle(at, radius + 1f, Colors.Black);
-        DrawCircle(at, radius, color);
-    }
-
-    private Vector2 TilePoint(int x, int y)
-    {
-        (int px, int py) = IsoProjection.TileCenter(x, y);
-        return WorldToMinimap(new Vector2(px, py));
-    }
-
     // Scale (minimap px per world px), top-left of the diamond's box in the control, world top-left of the map box.
-    private (float Scale, Vector2 Origin, Vector2 WorldMin) Layout()
-    {
-        int size = Simulation?.World?.Size ?? 1;
-        float worldWidth = IsoProjection.TileWidth * size;
-        float worldHeight = IsoProjection.TileHeight * size;
-        Vector2 avail = Size - new Vector2(2 * Padding, 2 * Padding);
-        float scale = Math.Max(Math.Min(avail.X / worldWidth, avail.Y / worldHeight), 1e-6f);
-        Vector2 box = new Vector2(worldWidth, worldHeight) * scale;
-        Vector2 origin = ((Size - box) / 2).Round();
-        (int minX, _, _, _) = IsoProjection.MapBounds(size);
-        return (scale, origin, new Vector2(minX, 0));
-    }
+    private MapLayout Layout() => LayoutFor(new Rect2(Vector2.Zero, Size), 1f, null);
 
     private WorldCamera? ResolveCamera() => _camera ?? GetViewport()?.GetCamera2D() as WorldCamera;
 }

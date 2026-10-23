@@ -6,11 +6,20 @@ using Godot;
 
 namespace Game.Ui;
 
-/// <summary>Text helpers shared by the building panels: localization keys of buildings and results, item lists.</summary>
+/// <summary>
+/// Text helpers shared by the building panels: localization keys of buildings (name, description) and results, item lists,
+/// requirement names, sizes and what a building gives.
+/// </summary>
 public static class BuildingText
 {
     /// <summary>Key of the building name, <c>building.{id}.name</c>.</summary>
     public static string NameKey(string buildingId) => "building." + buildingId.Replace(':', '.') + ".name";
+
+    /// <summary>Key of the building description, <c>building.{id}.desc</c> (the build menu's details column).</summary>
+    public static string DescKey(string buildingId) => "building." + buildingId.Replace(':', '.') + ".desc";
+
+    /// <summary>A footprint size, "2×3" (width × height in tiles).</summary>
+    public static string SizeText(int width, int height) => string.Create(CultureInfo.InvariantCulture, $"{width}×{height}");
 
     /// <summary>Key of the build menu category, <c>ui.build.category.{category}</c>.</summary>
     public static string CategoryKey(string category) => "ui.build.category." + category;
@@ -71,8 +80,93 @@ public static class BuildingText
             Construction.PopulationRequirement when sim.Content.TryGet(requirement.Value, out EraDef era) =>
                 Format(owner, "ui.build.reason.need_population", era.MinPopulation, Construction.SettlementPopulation(sim)),
             Construction.SpecialistRequirement => Format(owner, "ui.build.reason.need_specialist", owner.Tr("profession." + requirement.Value + ".name")),
+            Construction.BuildingRequirement => Format(owner, "ui.build.reason.need_building", owner.Tr(NameKey(requirement.Value)),
+                requirement.Count ?? 1, Construction.CountFinished(sim, requirement.Value)),
             _ => owner.Tr("ui.build.reason.requirement"),
         };
+    }
+
+    /// <summary>What <paramref name="requirement"/> asks for, whether met or not: "Era: Village", "Residents: 10", "Specialist: Smith", "Barracks ×1".</summary>
+    public static string RequirementName(Node owner, ContentCatalog content, RequirementDef requirement)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(requirement);
+        return requirement.Kind switch
+        {
+            Construction.EraRequirement => Format(owner, "ui.build.req.era", owner.Tr(EraKey(requirement.Value))),
+            Construction.PopulationRequirement when content.TryGet(requirement.Value, out EraDef era) =>
+                Format(owner, "ui.build.req.population", era.MinPopulation),
+            Construction.SpecialistRequirement => Format(owner, "ui.build.req.specialist", owner.Tr("profession." + requirement.Value + ".name")),
+            Construction.BuildingRequirement => Format(owner, "ui.build.req.building", owner.Tr(NameKey(requirement.Value)), requirement.Count ?? 1),
+            _ => owner.Tr("ui.build.reason.requirement"),
+        };
+    }
+
+    /// <summary>
+    /// What the first level of <paramref name="def"/> gives, one line each: places to live, storage stacks, work places and
+    /// what the work yields (the recipes for a workshop, the vein for a mine), a fortification, a garrison, the era a center
+    /// opens. "-" when it gives none of these.
+    /// </summary>
+    public static string Gives(Node owner, ContentCatalog content, BuildingDef def)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(def);
+        BuildingLevelDef level = def.Levels[0];
+        var lines = new List<string>();
+        if (level.Capacity > 0)
+        {
+            lines.Add(Format(owner, "ui.build.gives.housing", level.Capacity));
+        }
+
+        if (level.Storage > 0)
+        {
+            lines.Add(Format(owner, "ui.build.gives.storage", level.Storage));
+        }
+
+        if (level.Work is { } work)
+        {
+            string yields;
+            if (work.IsCraft)
+            {
+                var outputs = content.Recipes.Where(r => r.Building == def.Id).SelectMany(r => r.Outputs).Select(o => ItemName(owner, content, o.Item)).Distinct();
+                yields = string.Join(", ", outputs);
+            }
+            else if (work.IsMine)
+            {
+                yields = owner.Tr("ui.build.gives.vein");
+            }
+            else
+            {
+                yields = work.Item is null ? string.Empty
+                    : string.Create(CultureInfo.InvariantCulture, $"{ItemName(owner, content, work.Item)} {work.Yield ?? 1}");
+            }
+
+            lines.Add(Format(owner, "ui.build.gives.work", work.Slots, yields));
+        }
+
+        if (level.Defense is { } defense)
+        {
+            lines.Add(Format(owner, "ui.build.gives.defense", defense.Hp, defense.Defense));
+        }
+
+        if (level.Garrison is { } garrison)
+        {
+            lines.Add(Format(owner, "ui.build.gives.garrison", garrison.Slots, owner.Tr("profession." + garrison.Profession + ".name")));
+        }
+
+        if (level.Era is { } eraId)
+        {
+            lines.Add(Format(owner, "ui.build.gives.era", owner.Tr(EraKey(eraId))));
+        }
+
+        if (Construction.IsCenter(def))
+        {
+            lines.Add(owner.Tr("ui.build.gives.territory"));
+        }
+
+        return lines.Count == 0 ? "-" : string.Join('\n', lines);
     }
 
     /// <summary>Seconds a number of ticks takes at the content's tick rate, rounded up.</summary>
