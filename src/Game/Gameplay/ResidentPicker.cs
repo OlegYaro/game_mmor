@@ -69,7 +69,7 @@ public partial class ResidentPicker : Node
     public bool ClickAt(Vector2 screen)
     {
         if (_host is not { IsRunning: true, InputBlocked: false } || _view is null || _selection is null || _state.BuildModeActive
-            || _state.WorldInputBlocked || !_view.IsBound)
+            || _state.WorldInputBlocked || _state.CommandModeActive || !_view.IsBound)
         {
             return false;
         }

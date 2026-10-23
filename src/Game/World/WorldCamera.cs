@@ -193,6 +193,19 @@ public partial class WorldCamera : Camera2D
         CenterOnTile(HomeTile.X, HomeTile.Y);
     }
 
+    /// <summary>
+    /// Stops following without moving (command mode, FR-UI-11): the camera stays where it is and pans freely; <c>F</c> or
+    /// <see cref="Recenter"/> goes back to the follow target.
+    /// </summary>
+    public void Release()
+    {
+        _following = false;
+        _zoomAnchorScreen = null;
+    }
+
+    /// <summary>Viewport (screen) position of a world point; the inverse of <see cref="ScreenToWorld"/>.</summary>
+    public Vector2 WorldToScreen(Vector2 world) => ((world - Position) * _zoom) + (GetViewportRect().Size / 2);
+
     /// <summary>World point under a viewport (screen) position.</summary>
     public Vector2 ScreenToWorld(Vector2 screen) => Position + ((screen - (GetViewportRect().Size / 2)) / _zoom);
 

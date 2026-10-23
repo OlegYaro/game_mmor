@@ -393,3 +393,10 @@ ui.raid.bell,Колокол,Bell
 ui.raid.alarm,ТРЕВОГА,ALARM
 ui.raid.incoming,"Набег с направления: {0}, через {1}","Raid from the {0} in {1}"
 ui.inspector.garrison.soldiers,Гарнизон {0}/{1},Garrison {0}/{1}
+ui.command.mode,Командование (Tab),Command mode (Tab)
+ui.command.mode_hero,Герой (Tab),Hero (Tab)
+ui.command.selected,Выбрано: {0},Selected: {0}
+ui.command.none,Никого не выбрано,Nobody selected
+ui.command.more,и ещё {0},and {0} more
+ui.command.no_follow,Герой в укрытии: «за мной» недоступно,The hero is sheltered: follow is unavailable
+ui.command.hints,"ЛКМ - выбор (рамка, Shift - добавить). ПКМ - идти или атаковать. H держать, R отпустить, G за мной. Ctrl+1..9 - группа, 1..9 - выбрать. WASD, край экрана, СКМ - камера, F - к герою.","LMB select (drag a box, Shift adds). RMB move or attack. H hold, R release, G follow me. Ctrl+1..9 store a group, 1..9 recall. WASD, screen edge, MMB move the camera, F to the hero."

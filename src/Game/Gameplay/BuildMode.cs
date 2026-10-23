@@ -426,7 +426,7 @@ public partial class BuildMode : Node
 
     private void OnKey(InputEventKey key)
     {
-        if (_input?.WorldInputBlocked == true || key.CtrlPressed || key.AltPressed || key.MetaPressed || IsTyping())
+        if (_input?.WorldInputBlocked == true || _input?.CommandModeActive == true || key.CtrlPressed || key.AltPressed || key.MetaPressed || IsTyping())
         {
             return;
         }
@@ -487,7 +487,7 @@ public partial class BuildMode : Node
         }
 
         if (button.ButtonIndex is not (MouseButton.Left or MouseButton.Right)
-            || _view is null || _input?.WorldInputBlocked == true || IsOverGui())
+            || _view is null || _input?.WorldInputBlocked == true || _input?.CommandModeActive == true || IsOverGui())
         {
             return;
         }
