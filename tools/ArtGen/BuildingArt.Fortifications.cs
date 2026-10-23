@@ -1,9 +1,10 @@
 namespace ArtGen;
 
-// M4 slice C4 (ADR 0014): wall, gate, tower and wall stairs. Unlike the half-timbered houses these are plain solid blocks, so
-// that neighbouring pieces join into one rampart: a wall tile fills its whole footprint diamond up to RampartHeight (the raise
-// of 2 height steps the Core gives a wall top), a gate is two of them with a door in the face, a tower is a taller block with a
-// gallery or battlements, and the stairs are three wooden treads climbing one height step.
+// M4 slice C4 (ADR 0014), joined into rampart lines by ADR 0010 «Стены: автосоединение»: wall, gate, tower and wall stairs share
+// one style per level (level 1 a log palisade with pointed stakes, level 2 brick with merlons). A wall tile is a post in the
+// middle of its tile with sleeves towards the neighbours it joins (one frame per neighbour mask), so a row of tiles reads as one
+// wall; a gate is the same strip two tiles long with a door, a tower fills its whole 2x2 footprint, and the stairs are three
+// wooden treads climbing one height step towards the wall they lean on.
 public static partial class BuildingArt
 {
     /// <summary>Height of a wall top above the ground in pixels: two height steps, the raise of a wall in the Core.</summary>
@@ -17,37 +18,122 @@ public static partial class BuildingArt
     private static readonly Rgba Brick = Rgba.Hex(0x9A9CA0);
     private static readonly Rgba Iron = Rgba.Hex(0x3C4046);
 
+    // ---- Wall: a post with sleeves ------------------------------------------------------------------------------------------
+
+    /// <summary>Number of neighbour masks of a wall tile (bits: +x, +y, -x, -y; see <c>FortificationConnections</c> in the Core).</summary>
+    public const int WallMasks = 16;
+
+    /// <summary>Construction stages that have a frame per neighbour mask (scaffolding and finished); earlier stages share the plain frame.</summary>
+    public static readonly IReadOnlyList<int> MaskedStages = [2, 3];
+
+    /// <summary>The four sides wall stairs can lean on, as the bit index of the mask: 0 +x, 1 +y, 2 -x, 3 -y.</summary>
+    public const int StairSides = 4;
+
+    // The wall strip stands in the middle of its 16 unit tile: units 2 to 14 on both axes, so a lone wall is a 12x12 post and
+    // joined sides are sleeves that run out to the tile edge.
+    private const int TileUnits = 16;
+    private const int StripFrom = 2;
+    private const int StripTo = 14;
+
+    /// <summary>Frame id of a wall tile with the neighbour <paramref name="mask"/> (1 to 15): <c>wall_l1_s3_m5</c>.</summary>
+    public static string MaskedFrameId(string building, int level, int stage, int mask) => $"{FrameId(building, level, stage)}_m{mask}";
+
+    /// <summary>Frame id of wall stairs leaning on <paramref name="side"/> (0 +x, 1 +y, 2 -x, 3 -y): <c>wall_stairs_l1_s3_d2</c>.</summary>
+    public static string StairsFrameId(int level, int stage, int side) => $"{FrameId("wall_stairs", level, stage)}_d{side}";
+
+    /// <summary>One wall tile of a finished (stage 3) or scaffolded (stage 2) wall whose neighbours sit on the sides of <paramref name="mask"/>.</summary>
+    public static Canvas DrawWall(BuildingSpec b, int level, int stage, int mask)
+    {
+        if (b.Id != "wall" || stage is not (2 or 3) || mask is < 0 or >= WallMasks)
+        {
+            throw new ArgumentException($"No masked frame for {b.Id} stage {stage} mask {mask}.");
+        }
+
+        Geo g = new(b);
+        Sketch s = new(new Canvas(g.W, g.H), stage == 2 ? Build.Shell : Build.Done);
+        WallPiece(s, g, level, mask);
+        return stage == 2 ? Scaffold(s) : s.C;
+    }
+
+    /// <summary>A stage of wall stairs that climb towards the wall on <paramref name="side"/> (0 +x, 1 +y, 2 -x, 3 -y).</summary>
+    public static Canvas DrawStairs(BuildingSpec b, int level, int stage, int side)
+    {
+        if (b.Id != "wall_stairs" || side is < 0 or >= StairSides)
+        {
+            throw new ArgumentException($"No stairs frame for {b.Id} side {side}.");
+        }
+
+        // The wall lies on a back side (-x, -y) or a front side (+x, +y); a +y or -y side is the mirror image of +x or -x.
+        bool mirrored = side is 1 or 3;
+        bool wallBehind = side is 2 or 3;
+        Geo g = new(b);
+        Sketch Make(Build mode)
+        {
+            Sketch s = new(new Canvas(g.W, g.H), mode);
+            s.C.FillAndOutline(Diamond(g.Cx, g.Cy, g.Hw, g.Hh), Dirt, Dirt.Scale(70));
+            Stairs(s, g, wallBehind);
+            return s;
+        }
+
+        Sketch done = Make(Build.Done);
+        Canvas frame = stage switch
+        {
+            0 => Staked(done.C, g),
+            1 => Planks(b, Crop(Make(Build.Frame).C, 2), g),
+            2 => Scaffold(Make(Build.Shell)),
+            _ => done.C,
+        };
+        return mirrored ? frame.FlippedX() : frame;
+    }
+
     private static void Wall1x1(Sketch s, Geo g, int level)
     {
-        Box box = TileBox(g);
-        Rise(s, box, RampartHeight);
         if (s.Mode == Build.Frame)
         {
+            Box box = TileBox(g);
+            Rise(s, box, RampartHeight);
             BareFrame(s, box, RampartHeight);
             return;
         }
 
-        if (level == 1)
-        {
-            Slab(s, box, RampartHeight, (w, u, v) => s.Mode == Build.Done ? LogAt(w, u, v) : PlankAt(w, u, v), Plank.Shift(-12));
-            if (s.Mode == Build.Done)
-            {
-                Stakes(s, box.LeftWall, RampartHeight);
-                Stakes(s, box.RightWall, RampartHeight);
-            }
-
-            return;
-        }
-
-        Slab(s, box, RampartHeight, (w, u, v) => s.Mode == Build.Done ? BrickAt(w, u, v, Brick, 320) : RoughAt(w, u, v, Brick), Brick.Shift(26));
-        if (s.Mode == Build.Done)
-        {
-            Merlons(s, box.LeftWall, RampartHeight);
-            Merlons(s, box.RightWall, RampartHeight);
-            Slit(s, box.LeftWall, 7, 6);
-            Slit(s, box.RightWall, 7, 6);
-        }
+        WallPiece(s, g, level, 0);
     }
+
+    // The ground footprint parts of a wall tile, back to front: sleeves on the back sides first, the post, then the front sleeves.
+    private static List<Part> WallParts(int mask)
+    {
+        List<Part> parts = [];
+        if ((mask & 4) != 0)
+        {
+            parts.Add(new Part(0, StripFrom, StripFrom, StripTo, true, false));
+        }
+
+        if ((mask & 8) != 0)
+        {
+            parts.Add(new Part(StripFrom, StripTo, 0, StripFrom, false, true));
+        }
+
+        parts.Add(new Part(StripFrom, StripTo, StripFrom, StripTo, (mask & 2) == 0, (mask & 1) == 0));
+        if ((mask & 1) != 0)
+        {
+            parts.Add(new Part(StripTo, TileUnits, StripFrom, StripTo, true, true));
+        }
+
+        if ((mask & 2) != 0)
+        {
+            parts.Add(new Part(StripFrom, StripTo, StripTo, TileUnits, true, true));
+        }
+
+        return parts;
+    }
+
+    private static void WallPiece(Sketch s, Geo g, int level, int mask)
+    {
+        Rise(s, TileBox(g), RampartHeight);
+        Rampart(s, g, WallParts(mask), TileUnits, RampartHeight, level);
+    }
+
+    // ---- Gate ---------------------------------------------------------------------------------------------------------------
 
     private static void Gate(Sketch s, Geo g, int level)
     {
@@ -59,18 +145,17 @@ public static partial class BuildingArt
             return;
         }
 
+        // The same 12 unit strip as the wall, the full two tiles long, so the ends meet the sleeves of the walls beside it.
+        Part strip = new(0, 32, StripFrom, StripTo, true, true);
+        Rampart(s, g, [strip], TileUnits, RampartHeight, level);
         bool done = s.Mode == Build.Done;
-        Func<Wall, int, int, Rgba> body = level == 1
-            ? (w, u, v) => done ? LogAt(w, u, v) : PlankAt(w, u, v)
-            : (w, u, v) => done ? BrickAt(w, u, v, Brick, 330) : RoughAt(w, u, v, Brick);
-        Slab(s, box, RampartHeight, body, level == 1 ? Plank.Shift(-12) : Brick.Shift(26));
-        Wall face = box.LeftWall;
+        Wall face = PartBox(g, strip).LeftWall;
         if (level == 1)
         {
             // Timber frame: two posts and a lintel round a door of two plank leaves.
-            Fill(s, face, 3, 0, 3, RampartHeight + 3, Timber);
-            Fill(s, face, 26, 0, 3, RampartHeight + 3, Timber);
-            Fill(s, face, 3, 12, 26, 3, Timber.Shift(10));
+            Fill(s, face, 0, 0, 4, RampartHeight + 3, Timber);
+            Fill(s, face, 28, 0, 4, RampartHeight + 3, Timber);
+            Fill(s, face, 4, 12, 24, 4, Timber.Shift(10));
             if (done)
             {
                 Leaves(s, face, DoorWood, false);
@@ -136,9 +221,11 @@ public static partial class BuildingArt
         }
     }
 
+    // ---- Tower --------------------------------------------------------------------------------------------------------------
+
     private static void Tower(Sketch s, Geo g, int level)
     {
-        const int a = 26;
+        const int a = 32;
         Box box = Box.Centred(g.Cx, g.Cy, a, a);
         int h = level == 1 ? 28 : 36;
         Rise(s, box, h);
@@ -149,33 +236,31 @@ public static partial class BuildingArt
         }
 
         bool done = s.Mode == Build.Done;
+        Rampart(s, g, [new Part(0, a, 0, a, true, true)], a, h, level);
         if (level == 1)
         {
-            Slab(s, box, h, (w, u, v) => PlankAt(w, u, v).Scale(done ? 100 : 94), Plank.Shift(-8));
             if (done)
             {
+                // Round logs bound by rope-and-timber bands, a heavier post at each corner, an arrow slit and a lookout on top.
                 foreach (Wall w in new[] { box.LeftWall, box.RightWall })
                 {
-                    Fill(s, w, 0, 0, 3, h, Timber);
-                    Fill(s, w, a - 3, 0, 3, h, Timber);
-                    Fill(s, w, 0, 0, a, 2, Timber);
-                    Fill(s, w, 0, 13, a, 2, Timber);
-                    Fill(s, w, 0, h - 3, a, 3, Timber);
-                    for (int k = 0; k < 10; k++)
+                    foreach (int v in new[] { 1, 13, h - 4 })
                     {
-                        Put(s, w, 3 + (k * 2), 2 + k, Timber);
-                        Put(s, w, a - 4 - (k * 2), 15 + k, Timber);
+                        Fill(s, w, 0, v, a, 2, Timber);
                     }
                 }
 
-                Slit(s, box.LeftWall, 11, 5);
-                Gallery(s, box, h);
+                Fill(s, box.LeftWall, 0, 0, 3, h, Timber.Shift(8));
+                Fill(s, box.RightWall, a - 3, 0, 3, h, Timber.Shift(8));
+                Fill(s, box.RightWall, 0, 0, 3, h, Timber.Shift(-6));
+                Slit(s, box.LeftWall, 14, 16);
+                Slit(s, box.RightWall, 14, 16);
+                Gallery(s, new Box(Up(new Pt(box.Front.X, box.Front.Y - 3), h), a - 6, a - 6));
             }
 
             return;
         }
 
-        Slab(s, box, h, (w, u, v) => done ? BrickAt(w, u, v, Brick.Scale(92), 350) : RoughAt(w, u, v, Brick.Scale(92)), Brick.Shift(26));
         if (!done)
         {
             return;
@@ -183,13 +268,12 @@ public static partial class BuildingArt
 
         Fill(s, box.LeftWall, 0, 0, a, 3, Brick.Scale(70));
         Fill(s, box.RightWall, 0, 0, a, 3, Brick.Scale(70));
-        Merlons(s, box.LeftWall, h);
-        Merlons(s, box.RightWall, h);
-        Slit(s, box.LeftWall, 12, 14);
-        Slit(s, box.RightWall, 12, 14);
-        Slit(s, box.RightWall, 12, 24);
-        Fill(s, box.LeftWall, 9, 0, 8, 10, Attic);
-        Fill(s, box.LeftWall, 10, 10, 6, 1, Brick.Shift(30));
+        Slit(s, box.LeftWall, 14, 20);
+        Slit(s, box.LeftWall, 22, 20);
+        Slit(s, box.RightWall, 14, 20);
+        Slit(s, box.RightWall, 14, 28);
+        Fill(s, box.LeftWall, 12, 0, 8, 11, Attic);
+        Fill(s, box.LeftWall, 13, 11, 6, 1, Brick.Shift(30));
 
         // Back battlements and a pennant.
         Pt back = Up(Back(box), h);
@@ -207,11 +291,10 @@ public static partial class BuildingArt
         Flag(s.C, new Pt(top.X, top.Y + 2), 14, Banner);
     }
 
-    // Open wooden gallery on top of a timber tower: a floor course, four corner posts and a hipped shingle roof.
-    private static void Gallery(Sketch s, Box body, int h)
+    // Open wooden gallery on top of a timber tower: a floor course, four corner posts and a hipped shingle roof. The floor box
+    // is the footprint of the gallery at the tower's rim height.
+    private static void Gallery(Sketch s, Box floor)
     {
-        Box floor = new(Up(body.Front, h), body.A + 2, body.B + 2);
-        floor = new Box(new Pt(floor.Front.X, floor.Front.Y + 1), floor.A, floor.B);
         Slab(s, floor, 3, (w, u, v) => Timber.Shift(v * 3).Scale(w.Left ? 100 : 118), PalisadeLog);
         Pt[] foot = [Up(floor.Left, 3), Up(floor.Front, 3), Up(floor.Right, 3), Up(Back(floor), 3)];
         Pt[] tip = foot.Select(p => Up(p, 11)).ToArray();
@@ -239,7 +322,11 @@ public static partial class BuildingArt
         s.C.Line(tip[1].X, tip[1].Y, tip[2].X, tip[2].Y, Ridge);
     }
 
-    private static void Stairs(Sketch s, Geo g)
+    // ---- Stairs -------------------------------------------------------------------------------------------------------------
+
+    // Three wooden treads climbing one height step. With the wall behind (on a back side) the highest tread is at the back;
+    // with the wall in front the highest one is at the front, hiding the lower ones.
+    private static void Stairs(Sketch s, Geo g, bool wallBehind)
     {
         Box tile = TileBox(g);
         Rise(s, tile, StairHeight);
@@ -249,8 +336,7 @@ public static partial class BuildingArt
             return;
         }
 
-        // Three treads of decreasing height from the back (left) corner towards the front; the highest one is a full climb.
-        int[] heights = [StairHeight, 5, 2];
+        int[] heights = wallBehind ? [StairHeight, 5, 2] : [2, 5, StairHeight];
         int[] starts = [0, 5, 10];
         int[] lengths = [5, 5, 6];
         for (int k = 0; k < 3; k++)
@@ -274,11 +360,142 @@ public static partial class BuildingArt
         }
 
         // Handrail on the front side: a post at each end and a rail between them.
-        Pt lo = Up(new Pt(tile.Front.X - 1, tile.Front.Y - 1), StairHeight + 6);
-        Pt hi = Up(new Pt(tile.Left.X + 1, tile.Left.Y + 1), 2 * StairHeight);
-        s.C.Line(tile.Front.X - 1, tile.Front.Y - 1 - 2, lo.X, lo.Y, Timber);
-        s.C.Line(tile.Left.X + 1, tile.Left.Y + 1 - StairHeight, hi.X, hi.Y, Timber);
-        s.C.Line(hi.X, hi.Y, lo.X, lo.Y, CutWood);
+        Pt a = new(tile.Left.X + 1, tile.Left.Y + 1);
+        Pt b = new(tile.Front.X - 1, tile.Front.Y - 1);
+        int hA = heights[0];
+        int hB = heights[2];
+        const int post = 9;
+        Pt tipA = Up(a, hA + post);
+        Pt tipB = Up(b, hB + post);
+        s.C.Line(a.X, a.Y - hA, tipA.X, tipA.Y, Timber);
+        s.C.Line(b.X, b.Y - hB, tipB.X, tipB.Y, Timber);
+        s.C.Line(tipA.X, tipA.Y, tipB.X, tipB.Y, CutWood);
+    }
+
+    // ---- Rampart renderer ---------------------------------------------------------------------------------------------------
+
+    // A box of a rampart on the ground, in units of the footprint (a tile is 16 units; x runs to the right and down on screen,
+    // y to the left and down). LeftFace is the face towards +y, RightFace the one towards +x; faces that another part hides
+    // or that join a neighbour are left out.
+    private readonly record struct Part(int X0, int X1, int Y0, int Y1, bool LeftFace, bool RightFace);
+
+    // Screen point of the ground corner (lx, ly) of a footprint (even sums only: half pixels do not exist).
+    private static Pt Ground(Geo g, int lx, int ly) => new(g.Cx + lx - ly, g.Cy - g.Hh + ((lx + ly) / 2));
+
+    private static Box PartBox(Geo g, Part p) => new(Ground(g, p.X1, p.Y1), p.X1 - p.X0, p.Y1 - p.Y0);
+
+    // Draws the parts back to front as one solid of height h: the faces pixel by pixel, then the tops as one surface (so
+    // joined parts show no seam and the outline runs only round the outside), then the stakes or merlons on the free faces.
+    // `depth` is the footprint's extent along y: it keeps the pattern on the +x faces in step from tile to tile.
+    private static void Rampart(Sketch s, Geo g, IReadOnlyList<Part> parts, int depth, int h, int level)
+    {
+        bool done = s.Mode == Build.Done;
+        Func<Wall, int, int, Rgba> face = level == 1
+            ? (w, p, v) => done ? LogAt(w, p, v) : PlankAt(w, p, v)
+            : (w, p, v) => done ? BrickAt(w, p, v, Brick, 320) : RoughAt(w, p, v, Brick);
+        foreach (Part part in parts)
+        {
+            Box box = PartBox(g, part);
+            if (part.LeftFace)
+            {
+                Wall w = box.LeftWall;
+                for (int u = 0; u < w.Length; u++)
+                {
+                    for (int v = 0; v < h; v++)
+                    {
+                        Put(s, w, u, v, face(w, part.X0 + u, v));
+                    }
+                }
+            }
+
+            if (part.RightFace)
+            {
+                Wall w = box.RightWall;
+                int offset = depth - part.Y1;
+                for (int u = 0; u < w.Length; u++)
+                {
+                    for (int v = 0; v < h; v++)
+                    {
+                        Put(s, w, u, v, face(w, offset + u, v).Scale(u == 0 && part.LeftFace ? 72 : 100));
+                    }
+                }
+            }
+        }
+
+        Rgba top = level == 1 ? Plank.Shift(6) : Brick.Shift(4);
+        RampartTop(s, g, parts, h, top);
+        if (!done)
+        {
+            return;
+        }
+
+        foreach (Part part in parts)
+        {
+            Box box = PartBox(g, part);
+            if (part.LeftFace)
+            {
+                Crown(s, box.LeftWall, part.X0, h, level);
+            }
+
+            if (part.RightFace)
+            {
+                Crown(s, box.RightWall, depth - part.Y1, h, level);
+            }
+        }
+    }
+
+    // The top surface of all parts at height h with a one pixel outline round the silhouette; the edge over a face catches light.
+    private static void RampartTop(Sketch s, Geo g, IReadOnlyList<Part> parts, int h, Rgba top)
+    {
+        Canvas mask = new(s.C.Width, s.C.Height);
+        foreach (Part part in parts)
+        {
+            Box box = PartBox(g, part);
+            mask.FillPolygon([Up(box.Left, h), Up(box.Front, h), Up(box.Right, h), Up(Back(box), h)], top);
+        }
+
+        for (int y = 0; y < mask.Height; y++)
+        {
+            for (int x = 0; x < mask.Width; x++)
+            {
+                if (!mask.IsSet(x, y))
+                {
+                    continue;
+                }
+
+                Rgba c = top.Shift((int)(TileArt.Hash(314, (uint)x, (uint)y) % 5) - 2);
+                if (!mask.IsSet(x, y + 1))
+                {
+                    c = s.C.IsSet(x, y + 1) ? top.Shift(16) : top.Scale(78);
+                }
+                else if (!mask.IsSet(x, y - 1) || !mask.IsSet(x - 1, y) || !mask.IsSet(x + 1, y))
+                {
+                    c = top.Scale(78);
+                }
+
+                s.C.Set(x, y, c);
+            }
+        }
+    }
+
+    // Stakes (level 1) or merlons (level 2) above a free face; `from` is the pattern column of its first pixel.
+    private static void Crown(Sketch s, Wall w, int from, int h, int level)
+    {
+        if (level == 1)
+        {
+            Stakes(s, w, from, h);
+        }
+        else
+        {
+            Merlons(s, w, from, h);
+            for (int u = 0; u < w.Length; u++)
+            {
+                if ((from + u) % TileUnits == 6)
+                {
+                    Slit(s, w, u, 6);
+                }
+            }
+        }
     }
 
     // ---- Shared pieces ---------------------------------------------------------------------------------------------
@@ -350,16 +567,16 @@ public static partial class BuildingArt
         s.C.Line(mid[1].X, mid[1].Y, mid[2].X, mid[2].Y, Wood);
     }
 
-    // Vertical logs three pixels wide with a dark gap, two rope bands.
+    // Vertical logs four pixels wide (so the pattern repeats every tile) with a dark gap, two rope bands.
     private static Rgba LogAt(Wall w, int u, int v)
     {
-        int idx = (u / 3) + (w.Left ? 50 : 0);
+        int idx = (u / 4) + (w.Left ? 50 : 0);
         Rgba c = PalisadeLog.Shift((int)(TileArt.Hash(310, (uint)idx, 0) % 11) - 3);
-        if (u % 3 == 2)
+        if (u % 4 == 3)
         {
             c = c.Scale(66);
         }
-        else if (u % 3 == 0)
+        else if (u % 4 == 0)
         {
             c = c.Shift(8);
         }
@@ -370,7 +587,7 @@ public static partial class BuildingArt
     // Plain boards with horizontal seams (an unfinished stage).
     private static Rgba PlankAt(Wall w, int u, int v)
     {
-        Rgba c = Plank.Shift((int)(TileArt.Hash(311, (uint)(u / 5 + (w.Left ? 20 : 0)), (uint)(v / 3)) % 9) - 4);
+        Rgba c = Plank.Shift((int)(TileArt.Hash(311, (uint)(u / 4 + (w.Left ? 20 : 0)), (uint)(v / 3)) % 9) - 4);
         return v % 3 == 2 ? c.Scale(78) : c;
     }
 
@@ -391,41 +608,42 @@ public static partial class BuildingArt
         return v % 4 == 0 ? c.Shift(-4) : c;
     }
 
-    // Pointed stakes above a log wall: every log ends in a point of its own height.
-    private static void Stakes(Sketch s, Wall w, int h)
+    // Pointed stakes above a log wall: every log ends in a point of its own height. `from` is the pattern column of the wall's first pixel.
+    private static void Stakes(Sketch s, Wall w, int from, int h)
     {
         for (int u = 0; u < w.Length; u++)
         {
-            if (u % 3 == 2)
+            int p = from + u;
+            if (p % 4 == 3)
             {
                 continue;
             }
 
-            int idx = (u / 3) + (w.Left ? 50 : 0);
-            int extra = 4 + (int)(TileArt.Hash(313, (uint)idx, 1) % 3);
-            int rows = u % 3 == 1 ? extra : extra - 2;
+            int extra = 6 + (int)(TileArt.Hash(313, (uint)(p / 4), 1) % 3);
+            int rows = p % 4 == 1 ? extra : extra - 3;
             for (int k = 0; k < rows; k++)
             {
-                Rgba c = LogAt(w, u, h - 2);
+                Rgba c = LogAt(w, p, h - 2);
                 Put(s, w, u, h + k, k == rows - 1 ? CutWood : c);
             }
         }
     }
 
-    // Square merlons along the rim of a stone wall, three pixels wide with three-pixel gaps.
-    private static void Merlons(Sketch s, Wall w, int h)
+    // Square merlons along the rim of a stone wall, four pixels wide with four-pixel gaps (the pattern repeats every tile).
+    private static void Merlons(Sketch s, Wall w, int from, int h)
     {
         for (int u = 0; u < w.Length; u++)
         {
-            if ((u / 3) % 2 != 0)
+            int p = from + u;
+            if ((p / 4) % 2 != 0)
             {
                 continue;
             }
 
             for (int k = 0; k < 4; k++)
             {
-                Rgba c = BrickAt(w, u, h - 1 + k, Brick.Shift(6), 321);
-                Put(s, w, u, h + k, k == 3 ? c.Shift(22) : c);
+                Rgba c = BrickAt(w, p, h - 1 + k, Brick.Shift(14), 321);
+                Put(s, w, u, h + k, k == 3 ? c.Shift(26) : c);
             }
         }
     }

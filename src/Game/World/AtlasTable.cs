@@ -74,6 +74,20 @@ public sealed class AtlasTable
     public bool TryGetBuildingFrame(string building, int level, int stage, out AtlasCell cell) =>
         TryGet($"{building}_l{level}_s{stage}", out cell) && cell.Kind == "building";
 
+    /// <summary>
+    /// Looks a building frame up with a neighbour <paramref name="mask"/> (a wall joined to its neighbours: <c>wall_l1_s3_m5</c>), falling
+    /// back to the plain frame of the same level and stage when the art has no frame for that mask (an early stage, mask 0).
+    /// </summary>
+    public bool TryGetBuildingFrame(string building, int level, int stage, int mask, out AtlasCell cell) =>
+        (mask > 0 && TryGet($"{building}_l{level}_s{stage}_m{mask}", out cell) && cell.Kind == "building") || TryGetBuildingFrame(building, level, stage, out cell);
+
+    /// <summary>
+    /// Looks the frame of wall stairs up that lean on <paramref name="side"/> (0 +x, 1 +y, 2 -x, 3 -y: <c>wall_stairs_l1_s3_d2</c>), falling
+    /// back to the plain frame when the art has none.
+    /// </summary>
+    public bool TryGetStairsFrame(string building, int level, int stage, int side, out AtlasCell cell) =>
+        (side >= 0 && TryGet($"{building}_l{level}_s{stage}_d{side}", out cell) && cell.Kind == "building") || TryGetBuildingFrame(building, level, stage, out cell);
+
     /// <summary>Reads the table from the content data folder (<see cref="GodotContentSource.ResolveDataRoot"/>).</summary>
     public static bool TryLoad(out AtlasTable table, out string error)
     {

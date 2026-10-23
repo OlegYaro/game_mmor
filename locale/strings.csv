@@ -116,9 +116,14 @@ build.reason.not_a_workplace,Здесь жители не работают,Resid
 build.reason.slots_full,Все рабочие места заняты,Every work slot is taken
 build.reason.no_free_resident,Нет свободных жителей,No free resident
 build.reason.no_assigned_worker,Никто не закреплён за зданием,Nobody is assigned to this building
-build.hint.place,ЛКМ: построить / ПКМ или Esc: отмена,LMB: build / RMB or Esc: cancel
-build.hint.place_rotate,ЛКМ: построить / R: поворот / ПКМ или Esc: отмена,LMB: build / R: rotate / RMB or Esc: cancel
+build.hint.place,"ЛКМ: построить (можно подряд) / ПКМ, Esc или B: выйти","LMB: build (again and again) / RMB, Esc or B: leave"
+build.hint.place_rotate,"ЛКМ: построить (можно подряд) / R: поворот / ПКМ, Esc или B: выйти","LMB: build (again and again) / R: rotate / RMB, Esc or B: leave"
 build.hint.move,ЛКМ: перенести / R: поворот / ПКМ или Esc: отмена,LMB: move / R: rotate / RMB or Esc: cancel
+build.hint.line,"ЛКМ: поставить или протянуть линию / ПКМ, Esc или B: выйти","LMB: place or drag a line / RMB, Esc or B: leave"
+build.hint.line_rotate,"ЛКМ: поставить или протянуть линию / R: поворот / ПКМ, Esc или B: выйти","LMB: place or drag a line / R: rotate / RMB, Esc or B: leave"
+build.hint.line_drag,Отпустить: построить / ПКМ или Esc: отмена,Release: build / RMB or Esc: cancel
+build.line.item,"{0} {1}×{2} = {3} (есть {4})","{0} {1}×{2} = {3} (have {4})"
+build.line.over,"Не хватает материалов ещё на {0} шт. (янтарные клетки не строятся)","Not enough materials for {0} more (amber tiles are not built)"
 building.campfire.name,Костёр,Campfire
 building.house.name,Дом,House
 building.storage.name,Склад,Storage

@@ -17,6 +17,14 @@ if (args.Length >= 3 && args[0] == "buildings")
     return;
 }
 
+if (args.Length >= 4 && args[0] == "walls")
+{
+    // walls <out.png> <zoom> <row>...: a scene of fortifications, one string per tile row (see Preview.Walls).
+    File.WriteAllBytes(args[1], PngWriter.Encode(Preview.Enlarge(Preview.Walls(args[3..]), int.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture))));
+    Console.WriteLine("artgen: walls -> " + args[1]);
+    return;
+}
+
 if (args.Length >= 4 && args[0] == "sheet")
 {
     // sheet <out.png> <ground tile id> <id prefix>...: enlarged contact sheet of object cells, for eyeballing new art.

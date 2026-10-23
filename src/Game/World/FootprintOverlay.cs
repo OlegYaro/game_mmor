@@ -1,4 +1,5 @@
 using Core.Buildings;
+using Core.Content;
 using Core.Geometry;
 using Core.Sim;
 using Core.WorldGen;
@@ -30,6 +31,9 @@ public partial class FootprintOverlay : Node2D
     private static readonly Color _okFill = new(0.25f, 0.85f, 0.35f, 0.45f);
     private static readonly Color _badFill = new(0.9f, 0.2f, 0.2f, 0.45f);
     private static readonly Color _badTileFill = new(1f, 0.1f, 0.1f, 0.75f);
+    private static readonly Color _overFill = new(1f, 0.7f, 0.15f, 0.55f);
+    private static readonly Color _overLine = new(1f, 0.85f, 0.4f, 0.95f);
+    private static readonly Color _ghostTint = new(1f, 1f, 1f, 0.7f);
     private static readonly Color _okLine = new(0.6f, 1f, 0.65f, 0.95f);
     private static readonly Color _badLine = new(1f, 0.55f, 0.5f, 0.95f);
     private static readonly Color _veinFill = new(1f, 0.85f, 0.2f, 0.3f);
@@ -39,7 +43,13 @@ public partial class FootprintOverlay : Node2D
     private WorldView? _view;
     private BuildingSelection? _selection;
     private bool _hasPreview;
-    private readonly List<(int X, int Y, bool Ok)> _line = [];
+    private readonly List<LineTile> _line = [];
+    private int _lineWidth = 1;
+    private int _lineHeight = 1;
+    private readonly List<LineTile> _ghosts = [];
+    private string _ghostBuilding = "";
+    private int _ghostRotation;
+    private Texture2D? _ghostAtlas;
     private int _x;
     private int _y;
     private int _width;
@@ -96,19 +106,23 @@ public partial class FootprintOverlay : Node2D
         QueueRedraw();
     }
 
-    /// <summary>Tiles of the wall line being dragged (one diamond each, green when Core accepts the tile, red otherwise); empty when none.</summary>
-    public IReadOnlyList<(int X, int Y, bool Ok)> Line => _line;
+    /// <summary>Pieces of the line being dragged (one footprint diamond each: green when it is placed, red when Core refuses it, amber when the materials do not reach it); empty when none.</summary>
+    public IReadOnlyList<LineTile> Line => _line;
 
-    /// <summary>Shows a dragged line of one-tile placements, replacing the previous one.</summary>
-    public void ShowLine(IReadOnlyList<(int X, int Y, bool Ok)> tiles)
+    /// <summary>Planned pieces drawn as see-through building sprites; empty when none.</summary>
+    public IReadOnlyList<LineTile> Ghosts => _ghosts;
+
+    /// <summary>Shows a dragged line of <paramref name="width"/> by <paramref name="height"/> footprints, replacing the previous one.</summary>
+    public void ShowLine(IReadOnlyList<LineTile> tiles, int width, int height)
     {
-        if (_line.SequenceEqual(tiles))
+        if (_lineWidth == width && _lineHeight == height && _line.SequenceEqual(tiles))
         {
             return;
         }
 
         _line.Clear();
         _line.AddRange(tiles);
+        (_lineWidth, _lineHeight) = (width, height);
         QueueRedraw();
     }
 
@@ -118,6 +132,34 @@ public partial class FootprintOverlay : Node2D
         if (_line.Count > 0)
         {
             _line.Clear();
+            QueueRedraw();
+        }
+    }
+
+    /// <summary>
+    /// Shows the pieces of <paramref name="tiles"/> that are placed (<see cref="LineState.Ok"/>) as see-through sprites of
+    /// <paramref name="buildingId"/> at its finished look, a wall in the frame for its neighbour mask (<see cref="LineTile.Join"/>,
+    /// counting the other planned pieces), so the player sees the fence as it will stand.
+    /// </summary>
+    public void SetGhosts(IReadOnlyList<LineTile> tiles, string buildingId, int rotation)
+    {
+        if (_ghostBuilding == buildingId && _ghostRotation == rotation && _ghosts.SequenceEqual(tiles))
+        {
+            return;
+        }
+
+        _ghosts.Clear();
+        _ghosts.AddRange(tiles);
+        (_ghostBuilding, _ghostRotation) = (buildingId, rotation);
+        QueueRedraw();
+    }
+
+    /// <summary>Removes the planned sprites.</summary>
+    public void ClearGhosts()
+    {
+        if (_ghosts.Count > 0)
+        {
+            _ghosts.Clear();
             QueueRedraw();
         }
     }
@@ -187,12 +229,29 @@ public partial class FootprintOverlay : Node2D
             DrawPreview(art, world);
         }
 
-        foreach ((int lx, int ly, bool lineOk) in _line)
+        foreach (LineTile piece in _line)
         {
-            if (BuildingGeometry.InMap(world, lx, ly))
+            for (int ty = piece.Y; ty < piece.Y + _lineHeight; ty++)
             {
-                DrawTile(BuildingGeometry.TileTop(art, world, lx, ly), lineOk ? _okFill : _badTileFill, lineOk ? _okLine : _badLine);
+                for (int tx = piece.X; tx < piece.X + _lineWidth; tx++)
+                {
+                    if (BuildingGeometry.InMap(world, tx, ty))
+                    {
+                        (Color fill, Color line) = piece.State switch
+                        {
+                            LineState.Ok => (_okFill, _okLine),
+                            LineState.OverBudget => (_overFill, _overLine),
+                            _ => (_badTileFill, _badLine),
+                        };
+                        DrawTile(BuildingGeometry.TileTop(art, world, tx, ty), fill, line);
+                    }
+                }
             }
+        }
+
+        if (_ghosts.Count > 0)
+        {
+            DrawGhosts(art, world);
         }
 
         if (_drawnSelection.Has)
@@ -242,6 +301,38 @@ public partial class FootprintOverlay : Node2D
                 DrawColoredPolygon(diamond, _veinFill);
                 DrawPolyline([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]], _veinLine, 1f);
             }
+        }
+    }
+
+    // The planned sprites, back to front (the sprite is drawn like BuildingLayer does: its origin pixel on the footprint's bottom corner).
+    private void DrawGhosts(WorldArt art, GameWorld world)
+    {
+        if (_view?.Simulation is not { } sim || !sim.Content.TryGet(_ghostBuilding, out BuildingDef def))
+        {
+            return;
+        }
+
+        (int width, int height) = Construction.FootprintOf(def, _ghostRotation);
+        foreach (LineTile piece in _ghosts.Where(g => g.Ok).OrderBy(g => g.X + g.Y).ThenBy(g => g.X))
+        {
+            if (!BuildingLayer.TryGetFrame(art.Table, def, 1, BuildingLayer.FinishedStage, piece.Join, out AtlasCell cell) || !BuildingGeometry.InMap(world, piece.X, piece.Y))
+            {
+                continue;
+            }
+
+            _ghostAtlas ??= CellAnimation.LoadAtlas(art.Table, cell.Atlas);
+            if (_ghostAtlas is null)
+            {
+                return;
+            }
+
+            Vector2 bottom = BuildingGeometry.BottomPixel(art, world, piece.X, piece.Y, width, height);
+            var size = new Vector2(cell.Region.Size.X, cell.Region.Size.Y);
+            Vector2 topLeft = bottom - new Vector2(cell.Origin.X, cell.Origin.Y);
+
+            // A quarter turn mirrors the art (a negative width flips it inside the same rectangle).
+            Rect2 target = (_ghostRotation & 1) == 1 ? new Rect2(topLeft + new Vector2(size.X, 0), new Vector2(-size.X, size.Y)) : new Rect2(topLeft, size);
+            DrawTextureRectRegion(_ghostAtlas, target, new Rect2(cell.Region.Position, cell.Region.Size), _ghostTint);
         }
     }
 

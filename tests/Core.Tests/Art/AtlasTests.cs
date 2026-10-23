@@ -342,8 +342,13 @@ public sealed class AtlasTests
                     Assert.Equal((cell.W / 2, cell.H - 1), (cell.OriginX, cell.OriginY));
                     Assert.Equal((0, stage), (cell.Height, cell.Variant));
 
-                    // The origin (bottom corner of the footprint diamond) is painted and nothing is clipped at the frame's top row.
-                    Assert.NotEqual(0, art.Buildings.Get(cell.X + cell.OriginX, cell.Y + cell.OriginY).A);
+                    // The origin (bottom corner of the footprint diamond) is painted and nothing is clipped at the frame's top row. Walls and
+                    // gates stand in a strip in the middle of their tiles, so the corner itself stays bare.
+                    if (b.Id is not ("wall" or "gate") || stage < 2)
+                    {
+                        Assert.NotEqual(0, art.Buildings.Get(cell.X + cell.OriginX, cell.Y + cell.OriginY).A);
+                    }
+
                     for (int x = 0; x < cell.W; x++)
                     {
                         Assert.Equal(0, art.Buildings.Get(cell.X + x, cell.Y).A);
@@ -352,7 +357,84 @@ public sealed class AtlasTests
             }
         }
 
+        // A wall also has a frame per neighbour mask 1 to 15 at the scaffolding and finished stages, wall stairs one per side and stage.
+        expected += 2 * BuildingArt.MaskedStages.Count * (BuildingArt.WallMasks - 1);
+        expected += 4 * BuildingArt.StairSides;
         Assert.Equal(expected, art.Cells.Count(c => c.Kind == "building"));
+    }
+
+    [Fact]
+    public void WallFramesExistForEveryNeighbourMaskAndLookDifferent()
+    {
+        ArtOutput art = ArtGenerator.Generate();
+        BuildingSpec wall = BuildingArt.All.Single(b => b.Id == "wall");
+        AtlasCell plain = art.Cells.Single(c => c.Id == "wall_l1_s3");
+        foreach (int level in new[] { 1, 2 })
+        {
+            foreach (int stage in BuildingArt.MaskedStages)
+            {
+                HashSet<string> seen = [];
+                for (int mask = 1; mask < BuildingArt.WallMasks; mask++)
+                {
+                    AtlasCell cell = art.Cells.Single(c => c.Id == $"wall_l{level}_s{stage}_m{mask}");
+                    Assert.Equal((plain.W, plain.H, plain.OriginX, plain.OriginY), (cell.W, cell.H, cell.OriginX, cell.OriginY));
+                    Assert.Equal((0, stage), (cell.Height, cell.Variant));
+                    Assert.True(seen.Add(Convert.ToBase64String(BuildingArt.DrawWall(wall, level, stage, mask).Pixels)), $"wall level {level} stage {stage} mask {mask} repeats another mask");
+                }
+
+                Assert.True(seen.Add(Convert.ToBase64String(BuildingArt.DrawWall(wall, level, stage, 0).Pixels)), "mask 0 repeats another mask");
+            }
+        }
+
+        // The plain frame is the lone post.
+        Assert.True(BuildingArt.Draw(wall, 1, 3).Pixels.AsSpan().SequenceEqual(BuildingArt.DrawWall(wall, 1, 3, 0).Pixels));
+    }
+
+    [Fact]
+    public void JoinedWallsMeetAtTheTileEdges()
+    {
+        // A sleeve towards +x runs out to the tile edge, so the right neighbour's frame continues it: a column near the right
+        // corner is painted with the sleeve and bare without it (the lone post stands two units inside the tile).
+        BuildingSpec wall = BuildingArt.All.Single(b => b.Id == "wall");
+        Canvas joined = BuildingArt.DrawWall(wall, 1, 3, 1);
+        Canvas lone = BuildingArt.DrawWall(wall, 1, 3, 0);
+        int right = BuildingArt.FrameWidth(wall) - 3;
+        int painted(Canvas c) => Enumerable.Range(0, c.Height).Count(y => c.Get(right, y).A != 0);
+        Assert.True(painted(joined) > 0);
+        Assert.Equal(0, painted(lone));
+    }
+
+    [Fact]
+    public void WallStairsHaveAFramePerSideAndStage()
+    {
+        ArtOutput art = ArtGenerator.Generate();
+        BuildingSpec stairs = BuildingArt.All.Single(b => b.Id == "wall_stairs");
+        for (int stage = 0; stage < 4; stage++)
+        {
+            HashSet<string> seen = [];
+            for (int side = 0; side < BuildingArt.StairSides; side++)
+            {
+                Assert.Contains(BuildingArt.StairsFrameId(1, stage, side), art.Cells.Select(c => c.Id));
+                seen.Add(Convert.ToBase64String(BuildingArt.DrawStairs(stairs, 1, stage, side).Pixels));
+            }
+
+            // Stage 3 shows the stairs: every side looks different (a mirrored pair is still a different picture).
+            if (stage == 3)
+            {
+                Assert.Equal(BuildingArt.StairSides, seen.Count);
+            }
+        }
+    }
+
+    [Fact]
+    public void TowerFillsItsWholeFootprintWithoutAGap()
+    {
+        // The finished tower's body reaches both side corners of the 2x2 footprint diamond (a frame row on the diamond's middle row).
+        BuildingSpec tower = BuildingArt.All.Single(b => b.Id == "tower");
+        Canvas frame = BuildingArt.Draw(tower, 1, 3);
+        int middle = BuildingArt.FrameHeight(tower) - (8 * (tower.Width + tower.Height) / 2) - 1;
+        Assert.NotEqual(0, frame.Get(1, middle - 1).A | frame.Get(1, middle).A | frame.Get(2, middle).A);
+        Assert.NotEqual(0, frame.Get(frame.Width - 2, middle - 1).A | frame.Get(frame.Width - 2, middle).A | frame.Get(frame.Width - 3, middle).A);
     }
 
     [Fact]

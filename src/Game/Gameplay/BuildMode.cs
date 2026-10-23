@@ -2,7 +2,9 @@ using Core.Buildings;
 using Core.Content;
 using Core.Entities;
 using Core.Geometry;
+using Core.Siege;
 using Core.Sim;
+using Game.Ui;
 using Game.World;
 using Godot;
 
@@ -12,7 +14,9 @@ namespace Game.Gameplay;
 /// The build mode and the building selection on the map (FR-BUILD-01, FR-BUILD-13). While a building is chosen the cursor shows
 /// its footprint (green when <see cref="Construction.CheckPlacement"/> accepts the tile, red with a reason otherwise); the left
 /// button sends <see cref="PlaceBuildingCommand"/> (or <see cref="MoveBuildingCommand"/> when moving), the right button and Esc
-/// leave. Outside the mode a left click on a building selects it (<see cref="BuildingSelection"/>), a click on empty ground
+/// leave; Esc, the right button and B are the ways out. A placement does not end the mode (ADR 0010, «Стены: автосоединение и
+/// непрерывная стройка»): the next building of the same type can follow at once; only the settlement center and a move end it.
+/// Walls, gates and towers are dragged out along a line. Outside the mode a left click on a building selects it (<see cref="BuildingSelection"/>), a click on empty ground
 /// clears the selection and still reaches the hero.
 /// </summary>
 /// <remarks>
@@ -43,7 +47,7 @@ public partial class BuildMode : Node
     private bool _dragging;
     private int _dragX;
     private int _dragY;
-    private readonly List<(int X, int Y, bool Ok)> _lineTiles = [];
+    private readonly List<LineTile> _lineTiles = [];
 
     /// <summary>
     /// Raised when the player presses B. The build menu listens and opens or closes itself. When nobody listens, B starts the
@@ -66,14 +70,20 @@ public partial class BuildMode : Node
     /// <summary>Quarter turns of the footprint, 0 to 3.</summary>
     public int Rotation { get; private set; }
 
-    /// <summary>True when the chosen building is dragged out in a line (a wall: level 1 has defense kind <c>wall</c>) and is not being moved.</summary>
-    public bool IsLineBuilding => _def?.Levels[0].Defense?.Kind == "wall" && MovingBuilding == EntityId.None;
+    /// <summary>True when the chosen building is dragged out in a line (a wall, a gate or a tower: level 1 has that defense kind) and is not being moved.</summary>
+    public bool IsLineBuilding => _def is not null && IsLineDef(_def) && MovingBuilding == EntityId.None;
+
+    /// <summary>True for the fortification types that are dragged out in a line: walls (tile by tile), gates and towers (a footprint after a footprint).</summary>
+    public static bool IsLineDef(BuildingDef def) => def.Levels[0].Defense?.Kind is "wall" or "gate" or "tower";
 
     /// <summary>True while the left button is held down on a line building.</summary>
     public bool IsDragging => _dragging;
 
-    /// <summary>The tiles of the line being dragged, in placement order, with Core's verdict for each.</summary>
-    public IReadOnlyList<(int X, int Y, bool Ok)> LineTiles => _lineTiles;
+    /// <summary>The pieces of the line being dragged, in placement order, with Core's verdict for each (<see cref="LineState"/>).</summary>
+    public IReadOnlyList<LineTile> LineTiles => _lineTiles;
+
+    /// <summary>How many pieces of the line being dragged are valid and affordable: the number a release would place.</summary>
+    public int LineAffordable => _lineTiles.Count(t => t.State == LineState.Ok);
 
     /// <summary>The building type chosen last (also after the mode ended); null before the first choice.</summary>
     public string? LastBuildingId { get; private set; }
@@ -149,6 +159,7 @@ public partial class BuildMode : Node
         Placement = default;
         _overlay?.HidePreview();
         _overlay?.HideLine();
+        _overlay?.ClearGhosts();
         if (_tooltip is not null)
         {
             _tooltip.Visible = false;
@@ -195,13 +206,21 @@ public partial class BuildMode : Node
         Placement = Construction.CheckPlacement(sim, _def.Id, x, y, Rotation, MovingBuilding);
         (int width, int height) = Construction.FootprintOf(_def, Rotation);
         _overlay?.ShowPreview(x, y, width, height, Placement);
+        if (IsLineBuilding)
+        {
+            // The footprint shows the piece as it will look: a wall already joined to the walls beside it.
+            List<LineTile> single = [];
+            BuildLine(sim, _def, x, y, x, y, Rotation, single);
+            _overlay?.SetGhosts(single, _def.Id, Rotation);
+        }
+
         ShowTooltip(true);
         return Placement.IsOk;
     }
 
     /// <summary>
-    /// Sends the placement (or move) at the previewed tile when Core accepts it, and leaves the mode (a held Shift keeps it for
-    /// another building of the same type, except for the single campfire and for moves).
+    /// Sends the placement (or move) at the previewed tile when Core accepts it. The mode stays for the next building of the same
+    /// type (Esc, the right button or B leave it), except for the settlement center and for moves, which end it.
     /// </summary>
     /// <returns>True when a command was sent.</returns>
     public bool Confirm()
@@ -215,7 +234,7 @@ public partial class BuildMode : Node
             ? new MoveBuildingCommand(MovingBuilding, _anchorX, _anchorY, Rotation)
             : new PlaceBuildingCommand(_def.Id, _anchorX, _anchorY, Rotation);
         _send(command);
-        bool keep = Input.IsKeyPressed(Key.Shift) && MovingBuilding == EntityId.None && !Construction.IsCenter(_def);
+        bool keep = MovingBuilding == EntityId.None && !Construction.IsCenter(_def);
         if (keep)
         {
             // The next check runs on the tick after the command, when the new building stands.
@@ -254,7 +273,98 @@ public partial class BuildMode : Node
         return tiles;
     }
 
-    /// <summary>Starts a wall drag at (x, y): the line grows with the cursor until the button is released.</summary>
+    /// <summary>
+    /// Pieces of a line from (<paramref name="x0"/>, <paramref name="y0"/>) towards (<paramref name="x1"/>, <paramref name="y1"/>) for a
+    /// footprint of <paramref name="width"/> by <paramref name="height"/> tiles: top-left tiles in placement order. A one-tile
+    /// footprint follows <see cref="LineBetween"/> (an L); a larger one goes straight along the longer axis, one footprint after the
+    /// other, and stops before the cursor tile when the last footprint would not fit.
+    /// </summary>
+    public static List<(int X, int Y)> LinePieces(int x0, int y0, int x1, int y1, int width, int height)
+    {
+        if (width == 1 && height == 1)
+        {
+            return LineBetween(x0, y0, x1, y1);
+        }
+
+        List<(int X, int Y)> pieces = [];
+        bool alongX = Math.Abs(x1 - x0) >= Math.Abs(y1 - y0);
+        int step = alongX ? width : height;
+        int length = alongX ? Math.Abs(x1 - x0) : Math.Abs(y1 - y0);
+        int sign = alongX ? (x1 >= x0 ? 1 : -1) : (y1 >= y0 ? 1 : -1);
+        for (int k = 0; k * step <= length; k++)
+        {
+            // Walking towards smaller coordinates, the next footprint starts one footprint earlier (its top-left tile moves).
+            int along = k * step * sign;
+            pieces.Add(alongX ? (x0 + along, y0) : (x0, y0 + along));
+        }
+
+        return pieces;
+    }
+
+    /// <summary>
+    /// How many buildings of <paramref name="def"/> (its first level) the player can pay for together: the smallest quotient of
+    /// <see cref="Construction.CountAvailable"/> and the cost over the cost items; <see cref="int.MaxValue"/> when it costs nothing.
+    /// </summary>
+    public static int AffordableCount(Simulation sim, BuildingDef def)
+    {
+        int count = int.MaxValue;
+        foreach (ItemAmountDef item in def.Levels[0].Cost)
+        {
+            if (item.Count <= 0)
+            {
+                continue;
+            }
+
+            count = !sim.Content.TryGetId(item.Item, out DefId id) ? 0 : Math.Min(count, Construction.CountAvailable(sim, id) / item.Count);
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// Fills <paramref name="output"/> with the pieces of a line (<see cref="LinePieces"/>) checked through Core, each as valid and
+    /// affordable (<see cref="LineState.Ok"/>), refused, or valid but beyond what the player can pay (<see cref="LineState.OverBudget"/>:
+    /// the first <see cref="AffordableCount"/> valid pieces pass). Walls also get their neighbour mask, counting the other valid pieces of the line.
+    /// </summary>
+    public static void BuildLine(Simulation sim, BuildingDef def, int x0, int y0, int x1, int y1, int rotation, List<LineTile> output)
+    {
+        output.Clear();
+        (int width, int height) = Construction.FootprintOf(def, rotation);
+        int budget = AffordableCount(sim, def);
+        int accepted = 0;
+        HashSet<(int, int)> planned = [];
+        foreach ((int tx, int ty) in LinePieces(x0, y0, x1, y1, width, height))
+        {
+            PlacementResult result = Construction.CheckPlacement(sim, def.Id, tx, ty, rotation, EntityId.None);
+            LineState state = result.Reason switch
+            {
+                BuildResult.Ok => accepted < budget ? LineState.Ok : LineState.OverBudget,
+                BuildResult.NotEnoughMaterials => LineState.OverBudget,
+                _ => LineState.Refused,
+            };
+            if (state == LineState.Ok)
+            {
+                accepted++;
+                planned.Add((tx, ty));
+            }
+
+            output.Add(new LineTile(tx, ty, state, result.Reason, -1));
+        }
+
+        if (def.Levels[0].Defense?.Kind == "wall")
+        {
+            for (int i = 0; i < output.Count; i++)
+            {
+                LineTile tile = output[i];
+                if (tile.State == LineState.Ok)
+                {
+                    output[i] = tile with { Join = FortificationConnections.MaskAt(sim, tile.X, tile.Y, (px, py) => planned.Contains((px, py))) };
+                }
+            }
+        }
+    }
+
+    /// <summary>Starts a drag at (x, y): the line grows with the cursor until the button is released.</summary>
     public void BeginDrag(int x, int y)
     {
         if (!IsLineBuilding)
@@ -269,8 +379,8 @@ public partial class BuildMode : Node
     }
 
     /// <summary>
-    /// Re-checks every tile of the line from the drag start to (x, y) through Core and shows it. Placement becomes the first
-    /// refusal, or the valid answer when every tile passes (the tooltip shows it).
+    /// Re-checks every piece of the line from the drag start to (x, y) through Core and shows it, with the pieces beyond the
+    /// budget in amber. Placement becomes the first refusal, or the valid answer when every piece passes.
     /// </summary>
     public void UpdateLine(int x, int y)
     {
@@ -279,15 +389,14 @@ public partial class BuildMode : Node
             return;
         }
 
-        _lineTiles.Clear();
+        BuildLine(sim, _def, _dragX, _dragY, x, y, Rotation, _lineTiles);
         PlacementResult first = PlacementResult.Valid;
-        foreach ((int tx, int ty) in LineBetween(_dragX, _dragY, x, y))
+        foreach (LineTile tile in _lineTiles)
         {
-            PlacementResult result = Construction.CheckPlacement(sim, _def.Id, tx, ty, 0, EntityId.None);
-            _lineTiles.Add((tx, ty, result.IsOk));
-            if (first.IsOk && !result.IsOk)
+            if (tile.State == LineState.Refused)
             {
-                first = result;
+                first = PlacementResult.Refuse(tile.Reason);
+                break;
             }
         }
 
@@ -296,14 +405,16 @@ public partial class BuildMode : Node
         _anchorY = y;
         _lastPreview = (x, y, Rotation, sim.Tick);
         Placement = first;
+        (int width, int height) = Construction.FootprintOf(_def, Rotation);
         _overlay?.HidePreview();
-        _overlay?.ShowLine(_lineTiles);
+        _overlay?.ShowLine(_lineTiles, width, height);
+        _overlay?.SetGhosts(_lineTiles, _def.Id, Rotation);
         ShowTooltip(true);
     }
 
     /// <summary>
-    /// Ends a drag at (x, y): one <see cref="PlaceBuildingCommand"/> per tile of the line that Core accepted at the check, in line order
-    /// (Core checks each command again). A held Shift keeps the mode.
+    /// Ends a drag at (x, y): one <see cref="PlaceBuildingCommand"/> per piece of the line that Core accepted at the check and the
+    /// player can pay for, in line order (Core checks each command again). The mode stays for the next line.
     /// </summary>
     /// <returns>The number of commands sent.</returns>
     public int FinishDrag(int x, int y)
@@ -315,11 +426,11 @@ public partial class BuildMode : Node
 
         UpdateLine(x, y);
         int sent = 0;
-        foreach ((int tx, int ty, bool ok) in _lineTiles)
+        foreach (LineTile tile in _lineTiles)
         {
-            if (ok)
+            if (tile.State == LineState.Ok)
             {
-                _send(new PlaceBuildingCommand(_def.Id, tx, ty, 0));
+                _send(new PlaceBuildingCommand(_def.Id, tile.X, tile.Y, Rotation));
                 sent++;
             }
         }
@@ -327,15 +438,8 @@ public partial class BuildMode : Node
         _dragging = false;
         _lineTiles.Clear();
         _overlay?.HideLine();
-        if (Input.IsKeyPressed(Key.Shift))
-        {
-            _lastPreview = (-1, -1, -1, -1);
-        }
-        else
-        {
-            Cancel();
-        }
-
+        _overlay?.ClearGhosts();
+        _lastPreview = (-1, -1, -1, -1);
         return sent;
     }
 
@@ -372,6 +476,11 @@ public partial class BuildMode : Node
         if (_input?.WorldInputBlocked == true || IsOverGui() || !WorldPicker.TryPickTile(_view, GetViewport().GetMousePosition(), out int x, out int y))
         {
             _overlay?.HidePreview();
+            if (!_dragging)
+            {
+                _overlay?.ClearGhosts();
+            }
+
             ShowTooltip(false);
             _lastPreview = (-1, -1, -1, -1);
             return;
@@ -564,9 +673,22 @@ public partial class BuildMode : Node
             return;
         }
 
-        string hintKey = MovingBuilding != EntityId.None ? "build.hint.move" : _def.Rotatable ? "build.hint.place_rotate" : "build.hint.place";
-        _tooltip.Text = Tr(Placement.IsOk ? hintKey : "build.reason." + Construction.NameOf(Placement.Reason));
-        _tooltip.AddThemeColorOverride("font_color", Placement.IsOk ? new Color(0.85f, 1f, 0.85f) : new Color(1f, 0.6f, 0.55f));
+        string text;
+        bool good = Placement.IsOk;
+        if (_dragging && _view?.Simulation is { } sim)
+        {
+            (text, good) = LineText(sim);
+        }
+        else
+        {
+            string hintKey = MovingBuilding != EntityId.None ? "build.hint.move"
+                : IsLineBuilding ? (_def.Rotatable ? "build.hint.line_rotate" : "build.hint.line")
+                : _def.Rotatable ? "build.hint.place_rotate" : "build.hint.place";
+            text = Tr(Placement.IsOk ? hintKey : "build.reason." + Construction.NameOf(Placement.Reason));
+        }
+
+        _tooltip.Text = text;
+        _tooltip.AddThemeColorOverride("font_color", good ? new Color(0.85f, 1f, 0.85f) : new Color(1f, 0.6f, 0.55f));
         Vector2 mouse = GetViewport().GetMousePosition();
         Vector2 size = _tooltip.GetCombinedMinimumSize();
         Vector2 limit = GetViewport().GetVisibleRect().Size - size;
@@ -574,9 +696,56 @@ public partial class BuildMode : Node
         _tooltip.Visible = true;
     }
 
+    // The hint over a line being dragged: how many pieces, what they cost against what the player has, and what the budget leaves out.
+    private (string Text, bool Good) LineText(Simulation sim)
+    {
+        int count = LineAffordable;
+        int over = _lineTiles.Count(t => t.State == LineState.OverBudget);
+        if (count == 0)
+        {
+            string reason = over > 0 ? "not_enough_materials" : Construction.NameOf(Placement.IsOk ? BuildResult.Occupied : Placement.Reason);
+            return (Tr("build.reason." + reason), false);
+        }
+
+        List<string> parts = [];
+        foreach (ItemAmountDef item in _def!.Levels[0].Cost)
+        {
+            int have = sim.Content.TryGetId(item.Item, out DefId id) ? Construction.CountAvailable(sim, id) : 0;
+            parts.Add(BuildingText.Format(this, "build.line.item", Tr("item." + item.Item + ".name"), item.Count, count, item.Count * count, have));
+        }
+
+        string text = $"{Tr("building." + _def.Id + ".name")} ×{count}: {string.Join(", ", parts)}";
+        if (over > 0)
+        {
+            text += "\n" + BuildingText.Format(this, "build.line.over", over);
+        }
+
+        return (text + "\n" + Tr("build.hint.line_drag"), over == 0);
+    }
+
     private bool IsOverGui() => GetViewport().GuiGetHoveredControl() is not null;
 
     private bool IsTyping() => GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit;
 
     private void Consume() => GetViewport().SetInputAsHandled();
+}
+
+/// <summary>How one piece of a dragged line fares: placeable and affordable, refused by Core, or placeable but beyond the player's stock.</summary>
+public enum LineState
+{
+    /// <summary>Core accepts the piece and the player can pay for it together with the pieces before it.</summary>
+    Ok,
+
+    /// <summary>Core refuses the piece (its reason is in <see cref="LineTile.Reason"/>).</summary>
+    Refused,
+
+    /// <summary>Core would accept the piece, but the materials do not stretch that far; it is not sent.</summary>
+    OverBudget,
+}
+
+/// <summary>One piece of a dragged line: its top-left tile, the verdict, Core's reason, and what joins it to its neighbours (a wall's neighbour mask, -1 otherwise).</summary>
+public readonly record struct LineTile(int X, int Y, LineState State, BuildResult Reason, int Join)
+{
+    /// <summary>True when the piece is placed on release.</summary>
+    public bool Ok => State == LineState.Ok;
 }
