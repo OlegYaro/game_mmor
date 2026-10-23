@@ -1,33 +1,622 @@
+using Core.Content;
 using Core.Entities;
+using Core.Factions;
+using Core.Heroes;
+using Core.Logging;
+using Core.Pathfinding;
+using Core.Residents;
 using Core.Sim;
 
 namespace Core.Combat;
 
+/// <summary>What a fighter is, for the command panel (<see cref="SquadMember.Role"/>).</summary>
+public enum SquadRole : byte
+{
+    /// <summary>The hero.</summary>
+    Hero = 0,
+
+    /// <summary>A melee fighter (a guard, a soldier of a barracks).</summary>
+    Melee = 1,
+
+    /// <summary>A ranged fighter (an archer).</summary>
+    Ranged = 2,
+}
+
 /// <summary>
-/// The player's orders in command mode (FR-WAR-02, FR-WAR-14, <c>docs/research/command-mode.md</c>). Slice C5 carries
-/// them out (a cell per fighter in a spiral, skipping foreign and dead ids with an event, at most
-/// <see cref="Content.CombatBalanceDef.MaxCommandUnits"/>); in this build every order is turned down with
-/// <see cref="CombatEventKind.CommandRejected"/> (<see cref="CombatEvent.NotImplementedYet"/>).
+/// One fighter the player can order, as the command mode shows it (<see cref="CommandOrders.CollectSquad"/>): read-only
+/// data copied out of the simulation.
 /// </summary>
+/// <param name="Entity">The fighter (put it into the next order's <see cref="UnitSelection"/>).</param>
+/// <param name="Position">Where it stands (fixed point; changes every tick while it walks).</param>
+/// <param name="Hp">Current health.</param>
+/// <param name="MaxHp">Highest health (<see cref="Combatants.MaxHp"/>).</param>
+/// <param name="Unit">The unit it fights as.</param>
+/// <param name="Role">Hero, melee or ranged.</param>
+/// <param name="HasOrder">True when it carries out an order of the player; <paramref name="Order"/> is meaningful then.</param>
+/// <param name="Order">Its order (default without one).</param>
+/// <param name="Target">The enemy it fights right now, or <see cref="EntityId.None"/>.</param>
+/// <param name="IsMoving">True while it walks.</param>
+/// <param name="Goal">Tile index it walks to while <paramref name="IsMoving"/>; -1 otherwise.</param>
+public readonly record struct SquadMember(
+    EntityId Entity,
+    Position Position,
+    int Hp,
+    int MaxHp,
+    DefId Unit,
+    SquadRole Role,
+    bool HasOrder,
+    CombatOrder Order,
+    EntityId Target,
+    bool IsMoving,
+    int Goal);
+
+/// <summary>
+/// The player's orders in command mode (FR-WAR-02, FR-WAR-14, <c>docs/research/command-mode.md</c>, ADR 0014 г; slice C5):
+/// <c>command_move</c>, <c>command_attack</c>, <c>command_hold</c>, <c>command_release</c> and <c>command_follow</c>, and the
+/// read-only squad snapshot for the game.
+/// </summary>
+/// <remarks>
+/// <para>An order names at most <see cref="CombatBalanceDef.MaxCommandUnits"/> fighters; more, none, a target that is no
+/// enemy or a tile off the map turn the whole order down (<see cref="CombatEventKind.CommandRejected"/>). Each named fighter
+/// that cannot take orders now — a stale id, dead, down, of another faction, a villager, sheltered, named twice — is
+/// skipped with a <see cref="CombatEventKind.OrderSkipped"/> event, and the others carry the order out: an order given on an
+/// outdated selection (e.g. while the game is paused) never fails as a whole.</para>
+/// <para>The player commands its fighters: the hero (unless it is down or sheltered) and every combatant of the player's
+/// faction whose unit fights (a resident guard or archer, a garrison soldier, a fighter spawned for the player), whether
+/// it works or stands at its post. Villagers (a unit that <see cref="UnitDef.Flees"/>) and residents arriving or leaving
+/// cannot be ordered.</para>
+/// <para>A move gives every fighter its own cell: the free passable tiles around the goal that it can reach, nearest first
+/// (<see cref="FormationOffsets"/>), in the order of the selection; a tile another fighter of the player holds or walks to
+/// under an order is not free. The orders go through <see cref="CombatRules.SetOrder"/> and
+/// <see cref="CombatRules.ClearOrder"/> (slice C2), which plan the walk at once, so the fighters set off on the tick the
+/// order is carried out. Nothing here rolls.</para>
+/// </remarks>
 public static class CommandOrders
 {
-    /// <summary>Executes <see cref="CommandMoveCommand"/>.</summary>
-    internal static void Move(Simulation sim, UnitSelection units, int x, int y) =>
-        M4CommandOutcome.NotYet(sim, CommandMoveCommand.KindName, "C5", $"{units.Count} units to {x},{y}");
+    /// <summary>Log category of the orders.</summary>
+    public const string LogCategory = "command";
 
-    /// <summary>Executes <see cref="CommandAttackCommand"/>.</summary>
-    internal static void Attack(Simulation sim, UnitSelection units, EntityId target) =>
-        M4CommandOutcome.NotYet(sim, CommandAttackCommand.KindName, "C5", $"{units.Count} units at {target}");
+    /// <summary>Skip reason: the id names no living entity (it died and its index may be reused).</summary>
+    public const string Stale = "stale";
 
-    /// <summary>Executes <see cref="CommandHoldCommand"/>.</summary>
-    internal static void Hold(Simulation sim, UnitSelection units) =>
-        M4CommandOutcome.NotYet(sim, CommandHoldCommand.KindName, "C5", $"{units.Count} units");
+    /// <summary>Skip reason: the entity fights for another faction.</summary>
+    public const string Foreign = "foreign";
 
-    /// <summary>Executes <see cref="CommandReleaseCommand"/>.</summary>
-    internal static void Release(Simulation sim, UnitSelection units) =>
-        M4CommandOutcome.NotYet(sim, CommandReleaseCommand.KindName, "C5", $"{units.Count} units");
+    /// <summary>Skip reason: the entity is not a fighter (no combatant, a villager, a ram, a resident arriving or leaving, off the map).</summary>
+    public const string NotAFighter = "not_a_fighter";
 
-    /// <summary>Executes <see cref="CommandFollowCommand"/>.</summary>
-    internal static void Follow(Simulation sim, UnitSelection units) =>
-        M4CommandOutcome.NotYet(sim, CommandFollowCommand.KindName, "C5", $"{units.Count} units");
+    /// <summary>Skip reason: the fighter is dead (its removal is still pending).</summary>
+    public const string Dead = "dead";
+
+    /// <summary>Skip reason: the hero is down (FR-HERO-09).</summary>
+    public const string Down = "down";
+
+    /// <summary>Skip reason: the fighter sits in a shelter.</summary>
+    public const string Sheltered = "sheltered";
+
+    /// <summary>Skip reason: the selection names the fighter twice (the later one is skipped).</summary>
+    public const string Duplicate = "duplicate";
+
+    /// <summary>Skip reason of a move: no free passable tile around the goal that the fighter can reach.</summary>
+    public const string NoCell = "no_cell";
+
+    /// <summary>Skip reason of <c>command_follow</c>: the hero cannot follow itself.</summary>
+    public const string IsHero = "is_hero";
+
+    /// <summary>Rejection: the order names no fighter.</summary>
+    public const string NoUnits = "no_units";
+
+    /// <summary>Rejection: the order names more than <see cref="CombatBalanceDef.MaxCommandUnits"/> fighters.</summary>
+    public const string TooManyUnits = "too_many_units";
+
+    /// <summary>Rejection: the simulation has no world.</summary>
+    public const string NoWorld = "no_world";
+
+    /// <summary>Rejection of a move: the goal is off the map.</summary>
+    public const string OffMap = "off_map";
+
+    /// <summary>Rejection of an attack: the target is not an enemy fighter that can be fought.</summary>
+    public const string NotAnEnemy = "not_an_enemy";
+
+    /// <summary>Rejection of <c>command_follow</c>: there is no hero standing to follow.</summary>
+    public const string NoHero = "no_hero";
+
+    /// <summary>
+    /// How far (in tiles, Euclidean) the cells of a move are looked for around its goal: room for far more than
+    /// <see cref="CombatBalanceDef.MaxCommandUnits"/> fighters with walls and water around. An engine bound of the search,
+    /// not a balance number.
+    /// </summary>
+    public const int FormationRadius = 12;
+
+    [ThreadStatic]
+    private static HashSet<int>? _taken;
+
+    /// <summary>
+    /// Offsets (dx, dy) of the cells of a move around its goal, nearest first: by squared distance, then by row, then by
+    /// column. Rings grow outwards like a spiral, so the formation is a compact blob around the goal.
+    /// </summary>
+    public static IReadOnlyList<(int Dx, int Dy)> FormationOffsets { get; } = BuildOffsets(FormationRadius);
+
+    /// <summary>
+    /// True when the player can give <paramref name="entity"/> an order now (see the class remarks). The game uses it to
+    /// pick fighters from its snapshot; the orders check it again when they are carried out.
+    /// </summary>
+    public static bool IsCommandable(Simulation sim, EntityId entity)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && WhyNot(sim, world, entity) is null;
+    }
+
+    /// <summary>
+    /// Fills <paramref name="into"/> (cleared first) with every fighter the player can order, in ascending entity order, and
+    /// returns how many. Read only; it allocates nothing once the list has the capacity, so the game can call it every frame.
+    /// </summary>
+    public static int CollectSquad(Simulation sim, List<SquadMember> into)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(into);
+        into.Clear();
+        if (sim.World is not { } world)
+        {
+            return 0;
+        }
+
+        ReadOnlySpan<EntityId> owners = world.Combatants.Entities;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (WhyNot(sim, world, owners[i]) is null)
+            {
+                into.Add(MemberOf(sim, world, owners[i]));
+            }
+        }
+
+        return into.Count;
+    }
+
+    /// <summary>The snapshot of <paramref name="entity"/> when the player can order it now; false otherwise.</summary>
+    public static bool TryGetSquadMember(Simulation sim, EntityId entity, out SquadMember member)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is { } world && WhyNot(sim, world, entity) is null)
+        {
+            member = MemberOf(sim, world, entity);
+            return true;
+        }
+
+        member = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Executes <see cref="CommandMoveCommand"/>: every fighter walks to its own cell around (<paramref name="x"/>,
+    /// <paramref name="y"/>) and holds there. Returns how many fighters took the order.
+    /// </summary>
+    internal static int Move(Simulation sim, UnitSelection units, int x, int y)
+    {
+        const string Kind = CommandMoveCommand.KindName;
+        if (!TryBegin(sim, Kind, units, out GameWorld world))
+        {
+            return 0;
+        }
+
+        if ((uint)x >= (uint)world.Size || (uint)y >= (uint)world.Size)
+        {
+            Reject(sim, world, Kind, OffMap);
+            return 0;
+        }
+
+        HashSet<int> taken = _taken ??= [];
+        taken.Clear();
+        ReserveHeldTiles(world, units, taken);
+        int given = 0;
+        for (int i = 0; i < units.Count; i++)
+        {
+            EntityId unit = units[i];
+            if (!Check(sim, world, Kind, units, i))
+            {
+                continue;
+            }
+
+            int cell = FindCell(sim, world, unit, x, y, taken);
+            if (cell < 0)
+            {
+                Skip(sim, world, Kind, unit, NoCell);
+                continue;
+            }
+
+            taken.Add(cell);
+            if (CombatRules.SetOrder(sim, unit, new CombatOrder(CombatOrderKind.Move, cell, EntityId.None, CombatStance.Hold, sim.Tick)))
+            {
+                given++;
+            }
+        }
+
+        taken.Clear();
+        return Done(sim, Kind, units, given);
+    }
+
+    /// <summary>Executes <see cref="CommandAttackCommand"/>: every fighter goes for <paramref name="target"/>. Returns how many took the order.</summary>
+    internal static int Attack(Simulation sim, UnitSelection units, EntityId target)
+    {
+        const string Kind = CommandAttackCommand.KindName;
+        if (!TryBegin(sim, Kind, units, out GameWorld world))
+        {
+            return 0;
+        }
+
+        if (!sim.Entities.IsAlive(target) || !TargetIndex.CanFight(world.Combatants, target) || !sim.Positions.Has(target)
+            || !FactionRules.IsHostile(sim, FactionIds.Player, world.Combatants.Get(target).Faction))
+        {
+            Reject(sim, world, Kind, NotAnEnemy);
+            return 0;
+        }
+
+        int given = 0;
+        for (int i = 0; i < units.Count; i++)
+        {
+            if (Check(sim, world, Kind, units, i)
+                && CombatRules.SetOrder(sim, units[i], new CombatOrder(CombatOrderKind.Attack, -1, target, CombatStance.Aggressive, sim.Tick)))
+            {
+                given++;
+            }
+        }
+
+        return Done(sim, Kind, units, given);
+    }
+
+    /// <summary>
+    /// Executes <see cref="CommandHoldCommand"/>: every fighter stops (finishing the step it is in) and fights whatever comes
+    /// within its reach there. Returns how many took the order.
+    /// </summary>
+    internal static int Hold(Simulation sim, UnitSelection units)
+    {
+        const string Kind = CommandHoldCommand.KindName;
+        if (!TryBegin(sim, Kind, units, out GameWorld world))
+        {
+            return 0;
+        }
+
+        int given = 0;
+        for (int i = 0; i < units.Count; i++)
+        {
+            EntityId unit = units[i];
+            if (!Check(sim, world, Kind, units, i))
+            {
+                continue;
+            }
+
+            Mover halted = world.Movers.Get(unit).Halt();
+            Position p = sim.Positions.Get(unit);
+            int tile = halted.IsMoving ? halted.Goal : (p.TileY * world.Size) + p.TileX;
+            if (CombatRules.SetOrder(sim, unit, new CombatOrder(CombatOrderKind.Hold, tile, EntityId.None, CombatStance.Hold, sim.Tick)))
+            {
+                world.Movers.Get(unit) = halted;
+                given++;
+            }
+        }
+
+        return Done(sim, Kind, units, given);
+    }
+
+    /// <summary>
+    /// Executes <see cref="CommandReleaseCommand"/>: every fighter loses its order and goes back to its behaviour without one
+    /// (its post, its work); one that walked under the order stops first. A fighter without an order is left as it is.
+    /// Returns how many lost an order.
+    /// </summary>
+    internal static int Release(Simulation sim, UnitSelection units)
+    {
+        const string Kind = CommandReleaseCommand.KindName;
+        if (!TryBegin(sim, Kind, units, out GameWorld world))
+        {
+            return 0;
+        }
+
+        int given = 0;
+        for (int i = 0; i < units.Count; i++)
+        {
+            EntityId unit = units[i];
+            if (Check(sim, world, Kind, units, i) && CombatRules.ClearOrder(sim, unit))
+            {
+                world.Movers.Get(unit) = world.Movers.Get(unit).Halt();
+                given++;
+            }
+        }
+
+        return Done(sim, Kind, units, given);
+    }
+
+    /// <summary>
+    /// Executes <see cref="CommandFollowCommand"/>: every fighter keeps near the hero (<see cref="CombatBalanceDef.FollowTiles"/>)
+    /// and fights enemies close to it. Turned down without a hero standing; the hero itself is skipped. Returns how many
+    /// took the order.
+    /// </summary>
+    internal static int Follow(Simulation sim, UnitSelection units)
+    {
+        const string Kind = CommandFollowCommand.KindName;
+        if (!TryBegin(sim, Kind, units, out GameWorld world))
+        {
+            return 0;
+        }
+
+        EntityId hero = world.HeroEntity;
+        if (hero == EntityId.None || !CombatRules.IsAlive(sim, hero) || !sim.Positions.Has(hero))
+        {
+            Reject(sim, world, Kind, NoHero);
+            return 0;
+        }
+
+        int given = 0;
+        for (int i = 0; i < units.Count; i++)
+        {
+            EntityId unit = units[i];
+            if (!Check(sim, world, Kind, units, i))
+            {
+                continue;
+            }
+
+            if (unit == hero)
+            {
+                Skip(sim, world, Kind, unit, IsHero);
+                continue;
+            }
+
+            if (CombatRules.SetOrder(sim, unit, new CombatOrder(CombatOrderKind.Follow, -1, EntityId.None, CombatStance.Defend, sim.Tick)))
+            {
+                given++;
+            }
+        }
+
+        return Done(sim, Kind, units, given);
+    }
+
+    /// <summary>Why the player cannot order <paramref name="entity"/> now (a skip reason), or null when it can.</summary>
+    internal static string? WhyNot(Simulation sim, GameWorld world, EntityId entity)
+    {
+        if (!sim.Entities.IsAlive(entity))
+        {
+            return Stale;
+        }
+
+        if (!world.Combatants.TryGet(entity, out Combatant c))
+        {
+            return NotAFighter;
+        }
+
+        if (c.Faction != FactionIds.Player)
+        {
+            return Foreign;
+        }
+
+        if (c.Hp <= 0)
+        {
+            return Dead;
+        }
+
+        if ((c.Flags & CombatantConditions.Downed) != 0)
+        {
+            return Down;
+        }
+
+        if ((c.Flags & CombatantConditions.Sheltered) != 0)
+        {
+            return Sheltered;
+        }
+
+        if (sim.Content.Get(c.Unit) is not UnitDef { Flees: false, StructuresOnly: false } || !sim.Positions.Has(entity) || !world.Movers.Has(entity))
+        {
+            return NotAFighter;
+        }
+
+        if (world.Heroes.TryGet(entity, out Hero hero))
+        {
+            return hero.Activity switch
+            {
+                HeroActivity.Sheltering or HeroActivity.Sheltered => Sheltered,
+                HeroActivity.Downed => Down,
+                _ => null,
+            };
+        }
+
+        if (world.Residents.TryGet(entity, out Resident resident))
+        {
+            return resident.State switch
+            {
+                ResidentState.Arriving or ResidentState.Leaving => NotAFighter,
+                ResidentState.Sheltering or ResidentState.Sheltered => Sheltered,
+                _ => null,
+            };
+        }
+
+        return null;
+    }
+
+    // The order may be carried out: there is a world and the selection is neither empty nor too long.
+    private static bool TryBegin(Simulation sim, string kind, UnitSelection units, out GameWorld world)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } w)
+        {
+            world = null!;
+            sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "{kind} ignored: {reason}", LogField.Of("kind", kind), LogField.Of("reason", NoWorld));
+            return false;
+        }
+
+        world = w;
+        if (units.Count == 0)
+        {
+            Reject(sim, world, kind, NoUnits);
+            return false;
+        }
+
+        if (units.Count > sim.Content.Combat.MaxCommandUnits)
+        {
+            Reject(sim, world, kind, TooManyUnits);
+            return false;
+        }
+
+        return true;
+    }
+
+    // True when the fighter at `index` of the selection may take the order; otherwise reports the skip.
+    private static bool Check(Simulation sim, GameWorld world, string kind, UnitSelection units, int index)
+    {
+        EntityId unit = units[index];
+        string? reason = WhyNot(sim, world, unit);
+        if (reason is null)
+        {
+            for (int j = 0; j < index; j++)
+            {
+                if (units[j] == unit)
+                {
+                    reason = Duplicate;
+                    break;
+                }
+            }
+        }
+
+        if (reason is null)
+        {
+            return true;
+        }
+
+        Skip(sim, world, kind, unit, reason);
+        return false;
+    }
+
+    // Tiles fighters of the player hold or walk to under an order, except those of the selection (they get new cells).
+    private static void ReserveHeldTiles(GameWorld world, UnitSelection units, HashSet<int> taken)
+    {
+        ReadOnlySpan<EntityId> owners = world.CombatOrders.Entities;
+        Span<CombatOrder> orders = world.CombatOrders.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            CombatOrder order = orders[i];
+            if (order.Tile >= 0 && order.Kind is CombatOrderKind.Move or CombatOrderKind.Hold
+                && world.Combatants.TryGet(owners[i], out Combatant c) && c.Faction == FactionIds.Player && !Contains(units, owners[i]))
+            {
+                taken.Add(order.Tile);
+            }
+        }
+    }
+
+    private static bool Contains(UnitSelection units, EntityId entity)
+    {
+        for (int i = 0; i < units.Count; i++)
+        {
+            if (units[i] == entity)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The first free passable cell around (x, y), nearest first, that `unit` can reach on its side's grid; -1 when none.
+    private static int FindCell(Simulation sim, GameWorld world, EntityId unit, int x, int y, HashSet<int> taken)
+    {
+        Pathfinder pathfinder = world.PathfinderFor(AgentMovement.SideOf(world, unit));
+        PassabilityGrid grid = pathfinder.Grid;
+        Position p = sim.Positions.Get(unit);
+        if (!grid.Contains(p.TileX, p.TileY))
+        {
+            return -1;
+        }
+
+        int from = StandingTile(grid, p.TileX, p.TileY);
+        if (from < 0)
+        {
+            return -1;
+        }
+
+        IReadOnlyList<(int Dx, int Dy)> offsets = FormationOffsets;
+        for (int k = 0; k < offsets.Count; k++)
+        {
+            int tx = x + offsets[k].Dx;
+            int ty = y + offsets[k].Dy;
+            if (!grid.Contains(tx, ty))
+            {
+                continue;
+            }
+
+            int cell = grid.Index(tx, ty);
+            if (!taken.Contains(cell) && grid.IsPassable(tx, ty) && pathfinder.IsReachable(from, cell))
+            {
+                return cell;
+            }
+        }
+
+        return -1;
+    }
+
+    // The fighter's tile when passable, else the first passable neighbour (one standing in a doorway); -1 when none.
+    private static int StandingTile(PassabilityGrid grid, int x, int y)
+    {
+        if (grid.IsPassable(x, y))
+        {
+            return grid.Index(x, y);
+        }
+
+        for (int direction = 0; direction < 8; direction++)
+        {
+            int nx = x + PassabilityGrid.DirectionX(direction);
+            int ny = y + PassabilityGrid.DirectionY(direction);
+            if (grid.IsPassable(nx, ny))
+            {
+                return grid.Index(nx, ny);
+            }
+        }
+
+        return -1;
+    }
+
+    private static SquadMember MemberOf(Simulation sim, GameWorld world, EntityId entity)
+    {
+        Combatant c = world.Combatants.Get(entity);
+        UnitDef unit = sim.Content.Get<UnitDef>(c.Unit);
+        SquadRole role = world.Heroes.Has(entity) ? SquadRole.Hero : unit.IsRanged ? SquadRole.Ranged : SquadRole.Melee;
+        bool hasOrder = world.CombatOrders.TryGet(entity, out CombatOrder order);
+        Mover mover = world.Movers.Get(entity);
+        return new SquadMember(entity, sim.Positions.Get(entity), c.Hp, Combatants.MaxHp(sim, entity), c.Unit, role, hasOrder, order, c.Target,
+            mover.IsMoving, mover.IsMoving ? mover.Goal : -1);
+    }
+
+    private static int Done(Simulation sim, string kind, UnitSelection units, int given)
+    {
+        sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{kind}: {given} of {count} fighters took the order", LogField.Of("kind", kind),
+            LogField.Of("given", given), LogField.Of("count", units.Count));
+        return given;
+    }
+
+    private static void Reject(Simulation sim, GameWorld world, string kind, string reason)
+    {
+        sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "{kind} turned down: {reason}", LogField.Of("kind", kind), LogField.Of("reason", reason));
+        world.AddCombatEvent(sim.Tick, CombatEventKind.CommandRejected, EntityId.None, EntityId.None, kind, reason, -1, -1);
+    }
+
+    private static void Skip(Simulation sim, GameWorld world, string kind, EntityId unit, string reason)
+    {
+        Position p = default;
+        bool placed = sim.Entities.IsAlive(unit) && sim.Positions.TryGet(unit, out p);
+        sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{kind} skips {unit}: {reason}", LogField.Of("kind", kind), LogField.Of("unit", unit.ToString()),
+            LogField.Of("reason", reason));
+        world.AddCombatEvent(sim.Tick, CombatEventKind.OrderSkipped, unit, EntityId.None, kind, reason, placed ? p.TileX : -1, placed ? p.TileY : -1);
+    }
+
+    private static (int Dx, int Dy)[] BuildOffsets(int radius)
+    {
+        var offsets = new List<(int Dx, int Dy)>();
+        for (int dy = -radius; dy <= radius; dy++)
+        {
+            for (int dx = -radius; dx <= radius; dx++)
+            {
+                if ((dx * dx) + (dy * dy) <= radius * radius)
+                {
+                    offsets.Add((dx, dy));
+                }
+            }
+        }
+
+        return [.. offsets.OrderBy(o => (o.Dx * o.Dx) + (o.Dy * o.Dy)).ThenBy(o => o.Dy).ThenBy(o => o.Dx)];
+    }
 }
