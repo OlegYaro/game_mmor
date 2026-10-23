@@ -36,6 +36,17 @@ namespace Core.Save;
 [JsonDerivedType(typeof(SetWorkshopOrderCommandDto), SetWorkshopOrderCommand.KindName)]
 [JsonDerivedType(typeof(AssignWorkerCommandDto), AssignWorkerCommand.KindName)]
 [JsonDerivedType(typeof(OpenPointOfInterestCommandDto), OpenPointOfInterestCommand.KindName)]
+[JsonDerivedType(typeof(CommandMoveCommandDto), CommandMoveCommand.KindName)]
+[JsonDerivedType(typeof(CommandAttackCommandDto), CommandAttackCommand.KindName)]
+[JsonDerivedType(typeof(CommandHoldCommandDto), CommandHoldCommand.KindName)]
+[JsonDerivedType(typeof(CommandReleaseCommandDto), CommandReleaseCommand.KindName)]
+[JsonDerivedType(typeof(CommandFollowCommandDto), CommandFollowCommand.KindName)]
+[JsonDerivedType(typeof(SetAlarmCommandDto), SetAlarmCommand.KindName)]
+[JsonDerivedType(typeof(HeroShelterCommandDto), HeroShelterCommand.KindName)]
+[JsonDerivedType(typeof(SetRaidModeCommandDto), SetRaidModeCommand.KindName)]
+[JsonDerivedType(typeof(DevSpawnUnitCommandDto), DevSpawnUnitCommand.KindName)]
+[JsonDerivedType(typeof(DevRelationCommandDto), DevRelationCommand.KindName)]
+[JsonDerivedType(typeof(DevForceRaidCommandDto), DevForceRaidCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -72,9 +83,143 @@ public abstract record CommandDto
             SetWorkshopOrderCommand c => new SetWorkshopOrderCommandDto(c.Building.Index, c.Building.Generation, c.Count),
             AssignWorkerCommand c => new AssignWorkerCommandDto(c.Building.Index, c.Building.Generation, c.Delta),
             OpenPointOfInterestCommand c => new OpenPointOfInterestCommandDto(c.X, c.Y),
+            CommandMoveCommand c => new CommandMoveCommandDto(Indices(c.Units), Generations(c.Units), c.X, c.Y),
+            CommandAttackCommand c => new CommandAttackCommandDto(Indices(c.Units), Generations(c.Units), c.Target.Index, c.Target.Generation),
+            CommandHoldCommand c => new CommandHoldCommandDto(Indices(c.Units), Generations(c.Units)),
+            CommandReleaseCommand c => new CommandReleaseCommandDto(Indices(c.Units), Generations(c.Units)),
+            CommandFollowCommand c => new CommandFollowCommandDto(Indices(c.Units), Generations(c.Units)),
+            SetAlarmCommand c => new SetAlarmCommandDto(c.On),
+            HeroShelterCommand c => new HeroShelterCommandDto(c.On),
+            SetRaidModeCommand c => new SetRaidModeCommandDto(c.Settlement, c.Mode),
+            DevSpawnUnitCommand c => new DevSpawnUnitCommandDto(c.Unit, c.Faction, c.X, c.Y),
+            DevRelationCommand c => new DevRelationCommandDto(c.Faction, c.Delta),
+            DevForceRaidCommand c => new DevForceRaidCommandDto(c.Faction, c.Points),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
+
+    /// <summary>The slot indices of <paramref name="units"/>, in order.</summary>
+    protected static int[] Indices(UnitSelection units) => units.Select(u => u.Index).ToArray();
+
+    /// <summary>The generations of <paramref name="units"/>, in order.</summary>
+    protected static int[] Generations(UnitSelection units) => units.Select(u => u.Generation).ToArray();
+
+    /// <summary>The selection from two parallel arrays (as in <c>workCrew</c>).</summary>
+    /// <exception cref="ArgumentException">The arrays differ in length.</exception>
+    protected static UnitSelection Units(IReadOnlyList<int> indices, IReadOnlyList<int> generations)
+    {
+        ArgumentNullException.ThrowIfNull(indices);
+        ArgumentNullException.ThrowIfNull(generations);
+        if (indices.Count != generations.Count)
+        {
+            throw new ArgumentException($"An order names {indices.Count} unit indices but {generations.Count} generations.", nameof(generations));
+        }
+
+        return new UnitSelection(indices.Select((index, i) => new EntityId(index, generations[i])));
+    }
+}
+
+/// <summary>DTO of <see cref="CommandMoveCommand"/> (since format v10). Fighters are two parallel arrays, as in <c>workCrew</c>.</summary>
+/// <param name="UnitIndices">Slot index of each fighter.</param>
+/// <param name="UnitGenerations">Generation of each fighter, aligned with <paramref name="UnitIndices"/>.</param>
+/// <param name="X">Tile column.</param>
+/// <param name="Y">Tile row.</param>
+public sealed record CommandMoveCommandDto(IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations, int X, int Y) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CommandMoveCommand(Units(UnitIndices, UnitGenerations), X, Y);
+}
+
+/// <summary>DTO of <see cref="CommandAttackCommand"/> (since format v10).</summary>
+/// <param name="UnitIndices">Slot index of each fighter.</param>
+/// <param name="UnitGenerations">Generation of each fighter.</param>
+/// <param name="TargetIndex">Target slot index.</param>
+/// <param name="TargetGeneration">Target generation.</param>
+public sealed record CommandAttackCommandDto(IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations, int TargetIndex, int TargetGeneration) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CommandAttackCommand(Units(UnitIndices, UnitGenerations), new EntityId(TargetIndex, TargetGeneration));
+}
+
+/// <summary>DTO of <see cref="CommandHoldCommand"/> (since format v10).</summary>
+/// <param name="UnitIndices">Slot index of each fighter.</param>
+/// <param name="UnitGenerations">Generation of each fighter.</param>
+public sealed record CommandHoldCommandDto(IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CommandHoldCommand(Units(UnitIndices, UnitGenerations));
+}
+
+/// <summary>DTO of <see cref="CommandReleaseCommand"/> (since format v10).</summary>
+/// <param name="UnitIndices">Slot index of each fighter.</param>
+/// <param name="UnitGenerations">Generation of each fighter.</param>
+public sealed record CommandReleaseCommandDto(IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CommandReleaseCommand(Units(UnitIndices, UnitGenerations));
+}
+
+/// <summary>DTO of <see cref="CommandFollowCommand"/> (since format v10).</summary>
+/// <param name="UnitIndices">Slot index of each fighter.</param>
+/// <param name="UnitGenerations">Generation of each fighter.</param>
+public sealed record CommandFollowCommandDto(IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CommandFollowCommand(Units(UnitIndices, UnitGenerations));
+}
+
+/// <summary>DTO of <see cref="SetAlarmCommand"/> (since format v10).</summary>
+/// <param name="On">True to raise the alarm.</param>
+public sealed record SetAlarmCommandDto(bool On) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new SetAlarmCommand(On);
+}
+
+/// <summary>DTO of <see cref="HeroShelterCommand"/> (since format v10).</summary>
+/// <param name="On">True to take shelter.</param>
+public sealed record HeroShelterCommandDto(bool On) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new HeroShelterCommand(On);
+}
+
+/// <summary>DTO of <see cref="SetRaidModeCommand"/> (since format v10).</summary>
+/// <param name="Settlement">Settlement number.</param>
+/// <param name="Mode"><c>plunder</c> or <c>destroy</c>.</param>
+public sealed record SetRaidModeCommandDto(int Settlement, string Mode) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new SetRaidModeCommand(Settlement, Mode);
+}
+
+/// <summary>DTO of <see cref="DevSpawnUnitCommand"/> (since format v10).</summary>
+/// <param name="Unit">Unit id.</param>
+/// <param name="Faction">Faction name.</param>
+/// <param name="X">Tile column.</param>
+/// <param name="Y">Tile row.</param>
+public sealed record DevSpawnUnitCommandDto(string Unit, string Faction, int X, int Y) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new DevSpawnUnitCommand(Unit, Faction, X, Y);
+}
+
+/// <summary>DTO of <see cref="DevRelationCommand"/> (since format v10).</summary>
+/// <param name="Faction">Faction name.</param>
+/// <param name="Delta">Change of the relation.</param>
+public sealed record DevRelationCommandDto(string Faction, int Delta) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new DevRelationCommand(Faction, Delta);
+}
+
+/// <summary>DTO of <see cref="DevForceRaidCommand"/> (since format v10).</summary>
+/// <param name="Faction">Faction name.</param>
+/// <param name="Points">Raid points; 0 for the formula's.</param>
+public sealed record DevForceRaidCommandDto(string Faction, int Points) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new DevForceRaidCommand(Faction, Points);
 }
 
 /// <summary>DTO of <see cref="SpawnMarkerCommand"/>.</summary>

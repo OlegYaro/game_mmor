@@ -21,6 +21,15 @@ public enum HeroActivity : byte
     /// then opening it once it is within <see cref="LootBalanceDef.OpenRange"/>.
     /// </summary>
     Opening = 3,
+
+    /// <summary>Alarm (M4, slice C3): walking to the settlement center to take shelter; takes no orders but <c>hero_shelter</c>.</summary>
+    Sheltering = 4,
+
+    /// <summary>Alarm (M4, slice C3): sheltered at the settlement center.</summary>
+    Sheltered = 5,
+
+    /// <summary>Down after losing all health (M4, FR-HERO-09, slice C2): rises at the settlement center after a while.</summary>
+    Downed = 6,
 }
 
 /// <summary>Why the hero's last activity ended (shown by the game). Append only.</summary>
@@ -87,13 +96,17 @@ public enum HeroOrderResult : byte
 
 /// <summary>
 /// The hero (FR-HERO-01): characteristics, health, stamina and the current activity. Exactly one entity has it in M2
-/// (<see cref="Sim.GameWorld.HeroEntity"/>). Maximum health and stamina come from <see cref="HeroBalanceDef"/>.
+/// (<see cref="Sim.GameWorld.HeroEntity"/>). Maximum stamina comes from <see cref="HeroBalanceDef"/>.
 /// </summary>
 /// <param name="Attack">Attack.</param>
 /// <param name="Defense">Defense.</param>
 /// <param name="SpellPower">Spell Power.</param>
 /// <param name="Knowledge">Knowledge.</param>
-/// <param name="Health">Current health, 0 to <see cref="HeroBalanceDef.Health"/>.</param>
+/// <param name="Health">
+/// The hero's maximum health (from M4, ADR 0014 a; it starts at <see cref="HeroBalanceDef.Health"/> and grows with the level,
+/// FR-HERO-05). The current health is the hero's <see cref="Combat.Combatant.Hp"/>. Before M4 nothing hurt the hero, so
+/// the value of older saves is both.
+/// </param>
 /// <param name="Stamina">Current stamina, 0 to <see cref="HeroBalanceDef.Stamina"/>; sprinting spends it.</param>
 /// <param name="Activity">What the hero is doing.</param>
 /// <param name="TargetX">Column of the node being gathered or of the point being opened; -1 otherwise.</param>

@@ -1,12 +1,15 @@
 using Core.Buildings;
+using Core.Combat;
 using Core.Content;
 using Core.Determinism;
 using Core.Economy;
 using Core.Entities;
+using Core.Factions;
 using Core.Fog;
 using Core.Heroes;
 using Core.Jobs;
 using Core.Residents;
+using Core.Siege;
 using Core.Sim;
 using Core.Tiles;
 
@@ -23,7 +26,7 @@ internal static class SaveMapper
     /// <c>ToString()</c>, so renaming an enum member never changes the format. Append only.
     /// </summary>
     public static readonly IReadOnlyList<string> RngStreamNames =
-        ["world_gen", "combat", "gathering", "ai", "storyteller", "factions", "loot"];
+        ["world_gen", "combat", "gathering", "ai", "storyteller", "factions", "loot", "raid"];
 
     /// <summary>
     /// Stable save names of <see cref="RevealerKind"/>, indexed by value (index 0, <see cref="RevealerKind.None"/>,
@@ -32,7 +35,7 @@ internal static class SaveMapper
     public static readonly IReadOnlyList<string> RevealerKindNames = ["none", "hero", "villager", "tower"];
 
     /// <summary>Stable save names of <see cref="HeroActivity"/>, indexed by value. Append only.</summary>
-    public static readonly IReadOnlyList<string> HeroActivityNames = ["idle", "walking", "gathering", "opening"];
+    public static readonly IReadOnlyList<string> HeroActivityNames = ["idle", "walking", "gathering", "opening", "sheltering", "sheltered", "downed"];
 
     /// <summary>Stable save names of <see cref="HeroStopReason"/>, indexed by value. Append only.</summary>
     public static readonly IReadOnlyList<string> HeroStopReasonNames =
@@ -43,7 +46,8 @@ internal static class SaveMapper
         ["none", "accepted", "outside_map", "unexplored", "impassable", "unreachable", "no_resource", "no_point_of_interest", "already_opened"];
 
     /// <summary>Stable save names of <see cref="ResidentState"/>, indexed by value. Append only.</summary>
-    public static readonly IReadOnlyList<string> ResidentStateNames = ["arriving", "idle", "walking", "working", "leaving"];
+    public static readonly IReadOnlyList<string> ResidentStateNames =
+        ["arriving", "idle", "walking", "working", "leaving", "sheltering", "sheltered", "defending"];
 
     /// <summary>Header of a state: the world's generator version for a game, the running generator's otherwise.</summary>
     public static SaveHeader ToHeader(SimulationState state, string codec) =>
@@ -105,12 +109,26 @@ internal static class SaveMapper
             .Select(e => new WorkCrewEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.Workers.Select(w => w.Index).ToArray(),
                 e.Value.Workers.Select(w => w.Generation).ToArray())).ToArray();
         ReservationsState reservations = world?.Reservations ?? ReservationsState.Empty;
+        CombatantEntryDto[] combatants = world is null ? [] : world.Combatants.Select(e => ToDto(e, content)).ToArray();
+        CombatOrderEntryDto[] orders = world is null ? [] : world.CombatOrders
+            .Select(e => new CombatOrderEntryDto(e.Entity.Index, e.Entity.Generation, NameOf(CombatNames.OrderKinds, (int)e.Value.Kind, "combat order kind"),
+                e.Value.Tile, e.Value.Target.Index, e.Value.Target.Generation, NameOf(CombatNames.Stances, (int)e.Value.Stance, "stance"), e.Value.IssuedTick))
+            .ToArray();
+        PartyMemberEntryDto[] members = world is null ? [] : world.PartyMembers
+            .Select(e => new PartyMemberEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.Party, NameOf(CombatNames.PartyRoles, (int)e.Value.Role, "party role")))
+            .ToArray();
+        DurabilityEntryDto[] durabilities = world is null ? [] : world.Durabilities
+            .Select(e => new DurabilityEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.Hp, e.Value.LastDamageTick)).ToArray();
+        LadderEntryDto[] ladders = world is null ? [] : world.Ladders
+            .Select(e => new LadderEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.WallTile, e.Value.FootTile, e.Value.Hp, e.Value.Party,
+                NameOf(CombatNames.LadderStates, (int)e.Value.State, "ladder state"), e.Value.StateTicks)).ToArray();
 
         return new SaveBodyDto(
             state.Tick,
             rng,
             new EntitiesDto(state.Entities.Generations.ToArray(), state.Entities.Alive.ToArray()),
-            new ComponentsDto(positions, revealers, heroes, inventories, movers, buildings, residents, jobs, filters, workshops, crews),
+            new ComponentsDto(positions, revealers, heroes, inventories, movers, buildings, residents, jobs, filters, workshops, crews, combatants, orders,
+                members, durabilities, ladders),
             new CommandQueueDto(state.NextCommandSequence, pending),
             new GameDto(DifficultyNames.ToName(state.Difficulty), world?.MapSize ?? 0, world?.MapHash ?? 0),
             new FogDto(exploredRuns),
@@ -122,8 +140,40 @@ internal static class SaveMapper
                     r.Target.Index, r.Target.Generation, r.Holder.Index, r.Holder.Generation, ItemName(content, r.Item), r.Amount)).ToArray(),
                 reservations.Bans.Select(b => new JobBanDto(b.Holder.Index, b.Holder.Generation,
                     NameOf(ReservationManager.LayerNames, (int)b.Target.Layer, "reservation layer"), b.Target.Index, b.Target.Generation, b.UntilTick)).ToArray()),
-            new PoisDto(world is null ? [] : world.OpenedPois.ToArray()));
+            new PoisDto(world is null ? [] : world.OpenedPois.ToArray()),
+            ToDto(world?.Factions ?? FactionTable.Empty, content),
+            ToDto(world?.Combat ?? CombatState.Empty));
     }
+
+    private static CombatantEntryDto ToDto(ComponentEntry<Combatant> entry, ContentCatalog content)
+    {
+        Combatant c = entry.Value;
+        string[] flags = CombatNames.CombatantFlags.Where((_, bit) => ((int)c.Flags & (1 << bit)) != 0).ToArray();
+        return new CombatantEntryDto(entry.Entity.Index, entry.Entity.Generation, content.Get(c.Unit).Id, FactionIds.NameOf(content, c.Faction), c.Hp,
+            c.Cooldown, c.Target.Index, c.Target.Generation, c.NextThinkTick, c.LastDamageTick, flags);
+    }
+
+    private static FactionsDto ToDto(FactionTableState table, ContentCatalog content) => new(
+        table.GraceUntilTick,
+        table.States.Select(s => new FactionStateDto(FactionIds.NameOf(content, s.Faction), s.Anger, s.CycleThreshold, s.CooldownUntilTick, s.LastRaidEndTick))
+            .ToArray(),
+        table.Relations.Select(r => new RelationPairDto(FactionIds.NameOf(content, r.A), FactionIds.NameOf(content, r.B),
+            r.Modifiers.Select(m => new RelationModifierDto(content.Get(m.Reason).Id, m.Param, m.Delta, m.CreatedTick)).ToArray())).ToArray(),
+        table.Settlements.Select(s => new SettlementRecordDto(s.Id, FactionIds.NameOf(content, s.Faction), s.X, s.Y,
+            FactionIds.RaceOf(content, s.Faction).SettlementLevels[s.Level].Id, s.Garrison, s.Treasury,
+            NameOf(FactionNames.SettlementStates, (int)s.State, "settlement state"), s.StateUntilTick,
+            NameOf(FactionNames.AssaultModes, (int)s.AssaultMode, "assault mode"), s.PlunderEndTick)).ToArray(),
+        table.Parties.Select(p => new PartyDto(p.Id, FactionIds.NameOf(content, p.Faction), NameOf(FactionNames.PartyKinds, (int)p.Kind, "party kind"),
+            p.Source, p.Target, p.Points, p.Composition.Select(c => new UnitCountDto(content.Get(c.Unit).Id, c.Count)).ToArray(),
+            NameOf(FactionNames.PartyStates, (int)p.State, "party state"), p.DecisionTick, p.DepartTick, p.ArriveTick, p.WarnTick, p.EntryTile,
+            p.InitialCount, p.ReturnTick)).ToArray(),
+        table.NextPartyId);
+
+    private static CombatDto ToDto(CombatSnapshot combat) => new(
+        new AlarmDto(combat.Alarm.On, NameOf(CombatNames.AlarmReasons, (int)combat.Alarm.Reason, "alarm reason"), combat.Alarm.SinceTick, combat.Alarm.QuietSinceTick),
+        combat.Projectiles.Select(p => new ProjectileDto(p.Id, p.Shooter.Index, p.Shooter.Generation, p.Target.Index, p.Target.Generation, p.FromTile,
+            p.ImpactTick, p.Attack, p.DamageMin, p.DamageMax)).ToArray(),
+        combat.NextProjectileId);
 
     private static ResidentEntryDto ToDto(ComponentEntry<Resident> entry, ContentCatalog content)
     {
@@ -275,10 +325,12 @@ internal static class SaveMapper
                 || components.Job.Count != 0 || components.StorageFilter.Count != 0 || components.Workshop.Count != 0
                 || components.WorkCrew.Count != 0
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
-                || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Pois.Opened.Count != 0)
+                || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Pois.Opened.Count != 0
+                || components.Combatant.Count != 0 || components.CombatOrder.Count != 0 || components.PartyMember.Count != 0
+                || components.Durability.Count != 0 || components.Ladder.Count != 0 || !IsEmpty(body.Factions) || !IsEmpty(body.Combat))
             {
                 throw new InvalidDataException(
-                    "A save without a world (mapSize 0) must have mapHash 0, no fog runs, components of the world, tile changes, reached era, jobs, food state or opened points.");
+                    "A save without a world (mapSize 0) must have mapHash 0, no fog runs, components of the world, tile changes, reached era, jobs, food state, opened points, factions or combat.");
             }
 
             return null;
@@ -319,8 +371,155 @@ internal static class SaveMapper
             body.Settlement.LastLeaveDay,
             components.Workshop.Select(w => ToWorkshop(w, content)).ToArray(),
             components.WorkCrew.Select(ToWorkCrew).ToArray(),
-            body.Pois.Opened.ToArray());
+            body.Pois.Opened.ToArray(),
+            components.Combatant.Select(c => ToCombatant(c, content)).ToArray(),
+            components.CombatOrder.Select(ToCombatOrder).ToArray(),
+            components.PartyMember.Select(ToPartyMember).ToArray(),
+            components.Durability.Select(ToDurability).ToArray(),
+            components.Ladder.Select(ToLadder).ToArray(),
+            ToFactions(body.Factions, content),
+            ToCombat(body.Combat));
     }
+
+    // The empty forms of a save without a world (and of a game before its table is set up).
+    private static bool IsEmpty(FactionsDto factions) =>
+        factions.GraceUntilTick == FactionTable.NotSetUp && factions.States.Count == 0 && factions.Relations.Count == 0 && factions.Settlements.Count == 0
+        && factions.Parties.Count == 0 && factions.NextPartyId == FactionTable.FirstPartyId;
+
+    private static bool IsEmpty(CombatDto combat) =>
+        combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1 } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
+        && combat.Projectiles.Count == 0 && combat.NextProjectileId == CombatState.FirstProjectileId;
+
+    private static ComponentEntry<Combatant> ToCombatant(CombatantEntryDto? dto, ContentCatalog content)
+    {
+        NotNull(dto, "combatant entry");
+        int flags = 0;
+        int previous = -1;
+        foreach (string? name in dto.Flags)
+        {
+            int bit = IndexOf(CombatNames.CombatantFlags, name ?? string.Empty);
+            if (bit <= previous)
+            {
+                throw new InvalidDataException($"Combatant flag '{name}' is unknown, repeated or out of order.");
+            }
+
+            previous = bit;
+            flags |= 1 << bit;
+        }
+
+        return new ComponentEntry<Combatant>(new EntityId(dto.Index, dto.Generation), new Combatant(ToDef<UnitDef>(dto.Unit, content, "unit"),
+            ToFaction(dto.Faction, content), dto.Hp, dto.Cooldown, new EntityId(dto.TargetIndex, dto.TargetGeneration), dto.NextThinkTick,
+            dto.LastDamageTick, (CombatantConditions)flags));
+    }
+
+    private static ComponentEntry<CombatOrder> ToCombatOrder(CombatOrderEntryDto? dto)
+    {
+        NotNull(dto, "combat order entry");
+        return new ComponentEntry<CombatOrder>(new EntityId(dto.Index, dto.Generation), new CombatOrder(
+            (CombatOrderKind)ValueOf(CombatNames.OrderKinds, dto.Kind, "combat order kind"), dto.Tile, new EntityId(dto.TargetIndex, dto.TargetGeneration),
+            (CombatStance)ValueOf(CombatNames.Stances, dto.Stance, "stance"), dto.IssuedTick));
+    }
+
+    private static ComponentEntry<PartyMember> ToPartyMember(PartyMemberEntryDto? dto)
+    {
+        NotNull(dto, "party member entry");
+        return new ComponentEntry<PartyMember>(new EntityId(dto.Index, dto.Generation),
+            new PartyMember(dto.Party, (PartyRole)ValueOf(CombatNames.PartyRoles, dto.Role, "party role")));
+    }
+
+    private static ComponentEntry<Durability> ToDurability(DurabilityEntryDto? dto)
+    {
+        NotNull(dto, "durability entry");
+        return new ComponentEntry<Durability>(new EntityId(dto.Index, dto.Generation), new Durability(dto.Hp, dto.LastDamageTick));
+    }
+
+    private static ComponentEntry<Ladder> ToLadder(LadderEntryDto? dto)
+    {
+        NotNull(dto, "ladder entry");
+        return new ComponentEntry<Ladder>(new EntityId(dto.Index, dto.Generation), new Ladder(dto.WallTile, dto.FootTile, dto.Hp, dto.Party,
+            (LadderState)ValueOf(CombatNames.LadderStates, dto.State, "ladder state"), dto.StateTicks));
+    }
+
+    private static FactionTableState ToFactions(FactionsDto dto, ContentCatalog content)
+    {
+        var states = new FactionState[dto.States.Count];
+        for (int i = 0; i < states.Length; i++)
+        {
+            FactionStateDto? s = dto.States[i];
+            NotNull(s, "faction state");
+            states[i] = new FactionState(ToFaction(s.Faction, content), s.Anger, s.CycleThreshold, s.CooldownUntilTick, s.LastRaidEndTick);
+        }
+
+        var relations = new RelationPair[dto.Relations.Count];
+        for (int i = 0; i < relations.Length; i++)
+        {
+            RelationPairDto? r = dto.Relations[i];
+            NotNull(r, "relation pair");
+            relations[i] = new RelationPair(ToFaction(r.A, content), ToFaction(r.B, content), r.Modifiers.Select(m =>
+            {
+                NotNull(m, "relation modifier");
+                return new RelationModifier(ToDef<RelationModifierDef>(m.Reason, content, "relation reason"), m.Param, m.Delta, m.CreatedTick);
+            }).ToArray());
+        }
+
+        var settlements = new SettlementRecord[dto.Settlements.Count];
+        for (int i = 0; i < settlements.Length; i++)
+        {
+            SettlementRecordDto? s = dto.Settlements[i];
+            NotNull(s, "settlement");
+            byte faction = ToFaction(s.Faction, content);
+            int level = faction == FactionIds.Player ? -1 : FactionIds.RaceOf(content, faction).LevelIndexOf(s.Level);
+            if (level < 0)
+            {
+                throw new InvalidDataException($"Settlement {s.Id} has level '{s.Level}', which faction '{s.Faction}' does not have.");
+            }
+
+            settlements[i] = new SettlementRecord(s.Id, faction, s.X, s.Y, level, s.Garrison, s.Treasury,
+                (SettlementState)ValueOf(FactionNames.SettlementStates, s.State, "settlement state"), s.StateUntilTick,
+                (AssaultMode)ValueOf(FactionNames.AssaultModes, s.AssaultMode, "assault mode"), s.PlunderEndTick);
+        }
+
+        var parties = new PartyRecord[dto.Parties.Count];
+        for (int i = 0; i < parties.Length; i++)
+        {
+            PartyDto? p = dto.Parties[i];
+            NotNull(p, "party");
+            parties[i] = new PartyRecord(p.Id, ToFaction(p.Faction, content), (PartyKind)ValueOf(FactionNames.PartyKinds, p.Kind, "party kind"), p.Source,
+                p.Target, p.Points, p.Composition.Select(c =>
+                {
+                    NotNull(c, "party unit");
+                    return new PartyUnitCount(ToDef<UnitDef>(c.Unit, content, "unit"), c.Count);
+                }).ToArray(),
+                (PartyState)ValueOf(FactionNames.PartyStates, p.State, "party state"), p.DecisionTick, p.DepartTick, p.ArriveTick, p.WarnTick, p.EntryTile,
+                p.InitialCount, p.ReturnTick);
+        }
+
+        return new FactionTableState(dto.GraceUntilTick, states, relations, settlements, parties, dto.NextPartyId);
+    }
+
+    private static CombatSnapshot ToCombat(CombatDto dto)
+    {
+        NotNull(dto.Alarm, "alarm");
+        var projectiles = new Projectile[dto.Projectiles.Count];
+        for (int i = 0; i < projectiles.Length; i++)
+        {
+            ProjectileDto? p = dto.Projectiles[i];
+            NotNull(p, "projectile");
+            projectiles[i] = new Projectile(p.Id, new EntityId(p.ShooterIndex, p.ShooterGeneration), new EntityId(p.TargetIndex, p.TargetGeneration),
+                p.FromTile, p.ImpactTick, p.Attack, p.DamageMin, p.DamageMax);
+        }
+
+        var alarm = new AlarmState(dto.Alarm.On, (AlarmReason)ValueOf(CombatNames.AlarmReasons, dto.Alarm.Reason, "alarm reason"), dto.Alarm.SinceTick,
+            dto.Alarm.QuietSinceTick);
+        return new CombatSnapshot(alarm, projectiles, dto.NextProjectileId);
+    }
+
+    private static byte ToFaction(string name, ContentCatalog content) =>
+        FactionIds.TryParse(content, name, out byte faction) ? faction : throw new InvalidDataException($"Unknown faction '{name}'.");
+
+    private static DefId ToDef<T>(string id, ContentCatalog content, string what)
+        where T : class, IContentDef =>
+        content.TryGetId(id, out DefId def) && content.Get(def) is T ? def : throw new InvalidDataException($"Unknown {what} '{id}'.");
 
     // The restore checks the members against the residents and the building.
     private static ComponentEntry<WorkCrew> ToWorkCrew(WorkCrewEntryDto? dto)

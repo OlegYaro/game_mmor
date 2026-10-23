@@ -9,7 +9,7 @@ public enum RngStreamId
     /// <summary>World generation.</summary>
     WorldGen = 0,
 
-    /// <summary>Combat resolution.</summary>
+    /// <summary>Combat resolution (M4, ADR 0014 в): damage rolls and cover. Only the <c>combat</c> system draws from it.</summary>
     Combat = 1,
 
     /// <summary>Gathering, mining, harvesting.</summary>
@@ -25,7 +25,10 @@ public enum RngStreamId
     /// </summary>
     Events = 4,
 
-    /// <summary>Faction behavior.</summary>
+    /// <summary>
+    /// Faction behavior on the strategic layer (M4, ADR 0014 в): the anger cycle's threshold, the composition of a raid, the
+    /// delay of a retaliation. Only the hourly and event parts of the <c>factions</c> system draw from it.
+    /// </summary>
     Factions = 5,
 
     /// <summary>
@@ -33,4 +36,11 @@ public enum RngStreamId
     /// earlier or later never shifts the newcomers or the gathering.
     /// </summary>
     Loot = 6,
+
+    /// <summary>
+    /// The tactics of a raid on the map (M4, ADR 0014 в, format v10): ties between ladder spots, the stack a raider takes
+    /// when the full key gives no order. Only the <c>raid</c> system draws from it, so future creatures on <see cref="Ai"/>
+    /// never shift the raids.
+    /// </summary>
+    Raid = 7,
 }

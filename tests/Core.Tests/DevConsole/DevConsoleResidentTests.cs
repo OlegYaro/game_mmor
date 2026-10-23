@@ -59,7 +59,7 @@ public sealed class DevConsoleResidentTests
         Assert.False(console.Execute("spawnresident a b").Success);
         ConsoleResult unknown = console.Execute("spawnresident astronaut");
         Assert.False(unknown.Success);
-        Assert.StartsWith("Unknown profession 'astronaut'. Professions: armorer, ", unknown.Text, StringComparison.Ordinal);
+        Assert.StartsWith("Unknown profession 'astronaut'. Professions: archer, armorer, ", unknown.Text, StringComparison.Ordinal);
         Assert.False(console.Execute("residents now").Success);
         Assert.Equal("no residents", console.Execute("residents").Lines[^1]);
         Assert.Empty(sim.PendingCommands);

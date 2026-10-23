@@ -31,9 +31,14 @@ public static class SaveFormat
     /// and every hide, wool, leather and cloth (stocks, loads, buffers, reservations) in <see cref="SaveMigrationV7ToV8"/>.
     /// v9 (chests and ruins, K1, 23.10.2026): adds <c>pois</c> (the opened points of interest) and the <c>loot</c> RNG
     /// stream; v8 files get no opened points and a fresh <c>loot</c> stream derived from the header's seed
-    /// (<see cref="SaveMigrationV8ToV9"/>), as a new game would have.
+    /// (<see cref="SaveMigrationV8ToV9"/>), as a new game would have. v10 (M4 framework, slice C0, ADR 0014 е, 23.10.2026):
+    /// adds <c>factions</c> (the factions' table), <c>combat</c> (alarm, projectiles), the <c>combatant</c>,
+    /// <c>combatOrder</c>, <c>partyMember</c>, <c>durability</c> and <c>ladder</c> stores and the <c>raid</c> RNG stream; v9
+    /// files get empty stores, an empty table, the alarm off and a fresh <c>raid</c> stream (<see cref="SaveMigrationV9ToV10"/>),
+    /// and on load the hero and the residents get their combatants at full health. Later M4 slices may only add fields
+    /// with a natural default to v10 (ADR 0014 е); v10 freezes at the acceptance of M4.
     /// </remarks>
-    public const int CurrentVersion = 9;
+    public const int CurrentVersion = 10;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

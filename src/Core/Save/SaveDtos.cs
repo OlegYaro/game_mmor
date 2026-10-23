@@ -1,6 +1,6 @@
 namespace Core.Save;
 
-// Save format v9 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
+// Save format v10 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
 // date by ISaveMigration on the JSON tree before they are bound to these types. Property order is the declaration
 // order (constructor parameter order) and is part of the format; every property is always written. There are no
 // dictionaries: collections are arrays in a canonical order, so output is byte-stable.
@@ -14,11 +14,13 @@ namespace Core.Save;
 public sealed record SaveHeader(int FormatVersion, string GameVersion, int WorldGenVersion, ulong Seed, string Codec);
 
 /// <summary>
-/// Save body, format v9 (v1 plus <c>game</c>, <c>fog</c> and the <c>revealer</c> store in v2; plus <c>tiles</c> and the
+/// Save body, format v10 (v1 plus <c>game</c>, <c>fog</c> and the <c>revealer</c> store in v2; plus <c>tiles</c> and the
 /// <c>hero</c>, <c>inventory</c>, <c>mover</c> and <c>building</c> stores in v3; plus <c>settlement</c>, <c>jobs</c> and
 /// the <c>resident</c>, <c>job</c>, <c>workOutput</c> and <c>storageFilter</c> stores in v4; without <c>workOutput</c> in
 /// v5; plus the <c>workshop</c> and <c>workBonus</c> stores in v6; plus the <c>workCrew</c> store in v7; without
-/// <c>workBonus</c> in v8; plus <c>pois</c> and the <c>loot</c> RNG stream in v9).
+/// <c>workBonus</c> in v8; plus <c>pois</c> and the <c>loot</c> RNG stream in v9; plus <c>factions</c>, <c>combat</c>,
+/// the <c>combatant</c>, <c>combatOrder</c>, <c>partyMember</c>, <c>durability</c> and <c>ladder</c> stores and the
+/// <c>raid</c> RNG stream in v10).
 /// </summary>
 /// <param name="Tick">Last executed tick.</param>
 /// <param name="Rng">One entry per RNG stream, in stream id order.</param>
@@ -31,6 +33,8 @@ public sealed record SaveHeader(int FormatVersion, string GameVersion, int World
 /// <param name="Settlement">State of the player's settlement.</param>
 /// <param name="Jobs">Reservations and banned targets of the job board.</param>
 /// <param name="Pois">Opened chests and ruins (since v9).</param>
+/// <param name="Factions">The factions' table (since v10).</param>
+/// <param name="Combat">The alarm and the projectiles in flight (since v10).</param>
 public sealed record SaveBodyDto(
     long Tick,
     IReadOnlyList<RngStreamDto> Rng,
@@ -42,7 +46,114 @@ public sealed record SaveBodyDto(
     TilesDto Tiles,
     SettlementDto Settlement,
     JobsDto Jobs,
-    PoisDto Pois);
+    PoisDto Pois,
+    FactionsDto Factions,
+    CombatDto Combat);
+
+/// <summary>
+/// The factions' table (M4, ADR 0014 a, format v10). Without a world, and in a game whose table is not set up, it is
+/// <c>{graceUntilTick: -1, states: [], relations: [], settlements: [], parties: [], nextPartyId: 1}</c>.
+/// </summary>
+/// <param name="GraceUntilTick">End of the grace period; -1 while the table is not set up.</param>
+/// <param name="States">Raid state per AI faction, in faction order.</param>
+/// <param name="Relations">Relation modifiers per pair of factions, in (a, b) faction order.</param>
+/// <param name="Settlements">Faction settlements in number order.</param>
+/// <param name="Parties">Parties in number order.</param>
+/// <param name="NextPartyId">Number of the next party.</param>
+public sealed record FactionsDto(
+    long GraceUntilTick,
+    IReadOnlyList<FactionStateDto> States,
+    IReadOnlyList<RelationPairDto> Relations,
+    IReadOnlyList<SettlementRecordDto> Settlements,
+    IReadOnlyList<PartyDto> Parties,
+    int NextPartyId);
+
+/// <summary>The raid state of one AI faction.</summary>
+/// <param name="Faction">Faction name (the race id).</param>
+/// <param name="Anger">Anger of the current cycle.</param>
+/// <param name="CycleThreshold">The cycle's threshold; -1 while not rolled.</param>
+/// <param name="CooldownUntilTick">Anger does not grow before this tick.</param>
+/// <param name="LastRaidEndTick">Tick the last raid ended; -1 before the first.</param>
+public sealed record FactionStateDto(string Faction, int Anger, int CycleThreshold, long CooldownUntilTick, long LastRaidEndTick);
+
+/// <summary>The relation modifiers of a pair of factions.</summary>
+/// <param name="A">The lower faction's name (<c>player</c> or a race id).</param>
+/// <param name="B">The higher faction's name.</param>
+/// <param name="Modifiers">Modifiers by creation tick, then in the order they were added.</param>
+public sealed record RelationPairDto(string A, string B, IReadOnlyList<RelationModifierDto> Modifiers);
+
+/// <summary>One relation modifier.</summary>
+/// <param name="Reason">Relation reason id (<c>data/balance/relations.json</c>).</param>
+/// <param name="Param">What it is about (a resident's index, a settlement number) or 0.</param>
+/// <param name="Delta">The shift when it was made.</param>
+/// <param name="CreatedTick">Tick it was made.</param>
+public sealed record RelationModifierDto(string Reason, int Param, int Delta, long CreatedTick);
+
+/// <summary>A faction settlement on the strategic layer.</summary>
+/// <param name="Id">Settlement number, from 2.</param>
+/// <param name="Faction">Owning faction's name (a race id).</param>
+/// <param name="X">Column of the site's center.</param>
+/// <param name="Y">Row of the site's center.</param>
+/// <param name="Level">Level id of the race (<c>settlementLevels[].id</c>).</param>
+/// <param name="Garrison">Garrison in raid points.</param>
+/// <param name="Treasury">Gold in the treasury.</param>
+/// <param name="State"><c>strategic</c>, <c>active</c>, <c>plundered</c> or <c>destroyed</c>.</param>
+/// <param name="StateUntilTick">End of a timed state; -1 otherwise.</param>
+/// <param name="AssaultMode"><c>none</c>, <c>plunder</c> or <c>destroy</c>.</param>
+/// <param name="PlunderEndTick">Tick the running plunder ends; -1 when none runs.</param>
+public sealed record SettlementRecordDto(int Id, string Faction, int X, int Y, string Level, int Garrison, int Treasury, string State,
+    long StateUntilTick, string AssaultMode, long PlunderEndTick);
+
+/// <summary>A party.</summary>
+/// <param name="Id">Party number, from 1.</param>
+/// <param name="Faction">Its faction's name.</param>
+/// <param name="Kind"><c>raid</c>, <c>retaliation</c> or <c>player</c>.</param>
+/// <param name="Source">Settlement it comes from.</param>
+/// <param name="Target">Settlement it goes to.</param>
+/// <param name="Points">Raid points.</param>
+/// <param name="Composition">Fighters by unit, in unit id order.</param>
+/// <param name="State"><c>scheduled</c>, <c>gathering</c>, <c>marching</c>, <c>engaged</c>, <c>retreating</c> or <c>returning</c>.</param>
+/// <param name="DecisionTick">Tick the raid was decided.</param>
+/// <param name="DepartTick">Tick it leaves its settlement.</param>
+/// <param name="ArriveTick">Tick it arrives.</param>
+/// <param name="WarnTick">Tick the player is warned.</param>
+/// <param name="EntryTile">Tile index where it enters the map; -1 before it is chosen.</param>
+/// <param name="InitialCount">Fighters that entered the map.</param>
+/// <param name="ReturnTick">Tick the survivors are home; -1 before it leaves the map.</param>
+public sealed record PartyDto(int Id, string Faction, string Kind, int Source, int Target, int Points, IReadOnlyList<UnitCountDto> Composition,
+    string State, long DecisionTick, long DepartTick, long ArriveTick, long WarnTick, int EntryTile, int InitialCount, long ReturnTick);
+
+/// <summary>Fighters of one unit in a party.</summary>
+/// <param name="Unit">Unit id.</param>
+/// <param name="Count">Fighters.</param>
+public sealed record UnitCountDto(string Unit, int Count);
+
+/// <summary>The alarm and the projectiles in flight (M4, format v10). Without a world: alarm off, none in flight, next number 1.</summary>
+/// <param name="Alarm">The alarm.</param>
+/// <param name="Projectiles">Projectiles in number order.</param>
+/// <param name="NextProjectileId">Number of the next projectile.</param>
+public sealed record CombatDto(AlarmDto Alarm, IReadOnlyList<ProjectileDto> Projectiles, int NextProjectileId);
+
+/// <summary>The settlement's alarm.</summary>
+/// <param name="On">True while on.</param>
+/// <param name="Reason"><c>none</c>, <c>raid</c> or <c>manual</c>.</param>
+/// <param name="SinceTick">Tick it was raised; -1 when off.</param>
+/// <param name="QuietSinceTick">Tick since which no enemy has been in the settlement; -1 otherwise.</param>
+public sealed record AlarmDto(bool On, string Reason, long SinceTick, long QuietSinceTick);
+
+/// <summary>A projectile in flight.</summary>
+/// <param name="Id">Projectile number.</param>
+/// <param name="ShooterIndex">Shooter slot index.</param>
+/// <param name="ShooterGeneration">Shooter generation.</param>
+/// <param name="TargetIndex">Target slot index.</param>
+/// <param name="TargetGeneration">Target generation.</param>
+/// <param name="FromTile">Tile index it was shot from.</param>
+/// <param name="ImpactTick">Tick it hits.</param>
+/// <param name="Attack">The shooter's Attack.</param>
+/// <param name="DamageMin">Least damage.</param>
+/// <param name="DamageMax">Most damage.</param>
+public sealed record ProjectileDto(int Id, int ShooterIndex, int ShooterGeneration, int TargetIndex, int TargetGeneration, int FromTile, long ImpactTick,
+    int Attack, int DamageMin, int DamageMax);
 
 /// <summary>The points of interest the hero has opened (K1, format v9). Empty without a world.</summary>
 /// <param name="Opened">Tile indices (<c>y * mapSize + x</c>) of the opened chests and ruins, ascending.</param>
@@ -165,6 +276,11 @@ public sealed record EntitiesDto(IReadOnlyList<int> Generations, IReadOnlyList<b
 /// <param name="StorageFilter">Storage filter components in ascending entity index order (empty without a world).</param>
 /// <param name="Workshop">Workshop components in ascending entity index order (empty without a world).</param>
 /// <param name="WorkCrew">Work crew components in ascending entity index order (empty without a world).</param>
+/// <param name="Combatant">Combatant components in ascending entity index order (since v10; empty without a world).</param>
+/// <param name="CombatOrder">Combat order components in ascending entity index order (since v10).</param>
+/// <param name="PartyMember">Party member components in ascending entity index order (since v10).</param>
+/// <param name="Durability">Durability components in ascending entity index order (since v10).</param>
+/// <param name="Ladder">Ladder components in ascending entity index order (since v10).</param>
 public sealed record ComponentsDto(
     IReadOnlyList<PositionEntryDto> Position,
     IReadOnlyList<RevealerEntryDto> Revealer,
@@ -176,7 +292,63 @@ public sealed record ComponentsDto(
     IReadOnlyList<JobEntryDto> Job,
     IReadOnlyList<StorageFilterEntryDto> StorageFilter,
     IReadOnlyList<WorkshopEntryDto> Workshop,
-    IReadOnlyList<WorkCrewEntryDto> WorkCrew);
+    IReadOnlyList<WorkCrewEntryDto> WorkCrew,
+    IReadOnlyList<CombatantEntryDto> Combatant,
+    IReadOnlyList<CombatOrderEntryDto> CombatOrder,
+    IReadOnlyList<PartyMemberEntryDto> PartyMember,
+    IReadOnlyList<DurabilityEntryDto> Durability,
+    IReadOnlyList<LadderEntryDto> Ladder);
+
+/// <summary>One combatant with its owner (M4, format v10).</summary>
+/// <param name="Index">Owner slot index.</param>
+/// <param name="Generation">Owner generation.</param>
+/// <param name="Unit">Unit id.</param>
+/// <param name="Faction">Faction name (<c>player</c> or a race id).</param>
+/// <param name="Hp">Current health.</param>
+/// <param name="Cooldown">Ticks until the next blow or shot.</param>
+/// <param name="TargetIndex">Target slot index; 0 with generation 0 for none.</param>
+/// <param name="TargetGeneration">Target generation; 0 for none.</param>
+/// <param name="NextThinkTick">First tick it picks a target again.</param>
+/// <param name="LastDamageTick">Tick it last took damage; -1 never.</param>
+/// <param name="Flags">Set flags in bit order: <c>climbing</c>, <c>downed</c>, <c>sheltered</c>, <c>fleeing</c>; may be empty.</param>
+public sealed record CombatantEntryDto(int Index, int Generation, string Unit, string Faction, int Hp, int Cooldown, int TargetIndex, int TargetGeneration,
+    long NextThinkTick, long LastDamageTick, IReadOnlyList<string> Flags);
+
+/// <summary>One combat order with its owner.</summary>
+/// <param name="Index">Owner slot index.</param>
+/// <param name="Generation">Owner generation.</param>
+/// <param name="Kind"><c>move</c>, <c>attack</c>, <c>hold</c>, <c>follow</c>, <c>objective</c> or <c>retreat</c>.</param>
+/// <param name="Tile">Tile index of the order; -1 without one.</param>
+/// <param name="TargetIndex">Target slot index; 0 with generation 0 for none.</param>
+/// <param name="TargetGeneration">Target generation; 0 for none.</param>
+/// <param name="Stance"><c>defend</c>, <c>hold</c> or <c>aggressive</c>.</param>
+/// <param name="IssuedTick">Tick it was given.</param>
+public sealed record CombatOrderEntryDto(int Index, int Generation, string Kind, int Tile, int TargetIndex, int TargetGeneration, string Stance, long IssuedTick);
+
+/// <summary>One party member with its owner.</summary>
+/// <param name="Index">Owner slot index.</param>
+/// <param name="Generation">Owner generation.</param>
+/// <param name="Party">Party number.</param>
+/// <param name="Role"><c>fighter</c> or <c>ladder_carrier</c>.</param>
+public sealed record PartyMemberEntryDto(int Index, int Generation, int Party, string Role);
+
+/// <summary>Health of a gate or a camp hall, with its building.</summary>
+/// <param name="Index">Building slot index.</param>
+/// <param name="Generation">Building generation.</param>
+/// <param name="Hp">Current health.</param>
+/// <param name="LastDamageTick">Tick it last took damage; -1 never.</param>
+public sealed record DurabilityEntryDto(int Index, int Generation, int Hp, long LastDamageTick);
+
+/// <summary>An assault ladder.</summary>
+/// <param name="Index">Ladder slot index.</param>
+/// <param name="Generation">Ladder generation.</param>
+/// <param name="WallTile">Tile index of the wall it leans on.</param>
+/// <param name="FootTile">Tile index of its foot.</param>
+/// <param name="Hp">Current health.</param>
+/// <param name="Party">The party that set it up.</param>
+/// <param name="State"><c>placing</c> or <c>up</c>.</param>
+/// <param name="StateTicks">Ticks spent in the state.</param>
+public sealed record LadderEntryDto(int Index, int Generation, int WallTile, int FootTile, int Hp, int Party, string State, int StateTicks);
 
 /// <summary>One position component with its owner.</summary>
 /// <param name="Index">Owner slot index.</param>

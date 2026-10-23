@@ -1,0 +1,42 @@
+{
+  "$schema": "../schema/raids.schema.json",
+  "items": [
+    {
+      "id": "raids",
+      "provisional": true,
+      "baseAngerPerHour": 2,
+      "relationAngerPermille": 200,
+      "wealthPerAnger": 1000,
+      "angerDecayPerHour": 5,
+      "angerThreshold": 1000,
+      "thresholdSpreadPermille": 200,
+      "cooldownTicks": 18000,
+      "minArrivalGapTicks": 9000,
+      "peacefulPermille": 0,
+      "normalPermille": 1000,
+      "hardPermille": 1500,
+      "wealthPerPoint": 10,
+      "pointsPerResident": 15,
+      "minPoints": 60,
+      "capBase": 100,
+      "capPerDay": 20,
+      "capMax": 1500,
+      "maxGarrisonSharePermille": 600,
+      "minSourceGarrison": 60,
+      "maxFighters": 40,
+      "gatherTicks": 750,
+      "strategicTicksPerTile": 4,
+      "entryMarginTiles": 24,
+      "warningTicks": 1125,
+      "retreatAtPermille": 500,
+      "maxSiegeTicks": 2250,
+      "lootRadiusTiles": 40,
+      "stacksPerFighter": 1,
+      "retaliationMinDays": 3,
+      "retaliationMaxDays": 7,
+      "retaliationPermille": 1500,
+      "wealthPerResident": 50,
+      "wealthWeights": { "resource": 1, "food": 1, "material": 3, "currency": 1 }
+    }
+  ]
+}

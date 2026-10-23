@@ -33,7 +33,7 @@ public partial class BuildMenu : PanelContainer
     public const int ButtonWidth = 190;
 
     // Order of the tabs; a category without building types gets no tab.
-    private static readonly string[] _categoryOrder = ["settlement_center", "housing", "storage", "food", "extraction", "crafting"];
+    private static readonly string[] _categoryOrder = ["settlement_center", "housing", "storage", "food", "extraction", "crafting", "defense", "military"];
 
     private readonly Dictionary<string, Entry> _entries = [];
     private readonly Dictionary<string, Button> _tabs = [];
@@ -105,7 +105,8 @@ public partial class BuildMenu : PanelContainer
 
         _entries.Clear();
         _tabs.Clear();
-        IReadOnlyList<BuildingDef> defs = host.Content.Buildings;
+        // Buildings the player cannot place (faction camps, M4 buildings before their slice) are not offered.
+        BuildingDef[] defs = [.. host.Content.Buildings.Where(d => d.PlayerBuildable)];
         foreach (string category in _categoryOrder)
         {
             if (!defs.Any(d => d.Category == category))

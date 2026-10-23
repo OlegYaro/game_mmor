@@ -1,0 +1,24 @@
+{
+  "$schema": "../schema/siege.schema.json",
+  "items": [
+    {
+      "id": "siege",
+      "provisional": true,
+      "ladderHp": 40,
+      "ladderPlaceTicks": 30,
+      "climbStepPermille": 4000,
+      "fightersPerLadder": 10,
+      "minLadders": 1,
+      "maxLadders": 6,
+      "ladderSpacingTiles": 4,
+      "pushTicks": 20,
+      "fallDamagePermille": 250,
+      "heightDefenseBonus": 2,
+      "climbDefensePenalty": 3,
+      "breachBaseCost": 10,
+      "breachHpDivisor": 5,
+      "breachMaxCost": 1000,
+      "gateRestoreTicks": 2250
+    }
+  ]
+}

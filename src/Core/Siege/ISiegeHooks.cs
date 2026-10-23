@@ -1,0 +1,84 @@
+using Core.Entities;
+using Core.Pathfinding;
+using Core.Raids;
+using Core.Sim;
+
+namespace Core.Siege;
+
+/// <summary>
+/// Where an AI party attacks a fortified settlement (<see cref="ISiegeHooks.PlanAssault"/>). <see cref="None"/> means "no
+/// fortification to plan for": the raid rules fall back to the gate or the settlement center.
+/// </summary>
+/// <param name="ObjectiveTile">Tile index the party heads for; -1 for the default.</param>
+/// <param name="ObjectiveBuilding">Building to break (a gate), or <see cref="EntityId.None"/>.</param>
+/// <param name="LadderWallTiles">Wall tiles to set ladders against, in the order they are taken; empty without walls.</param>
+public sealed record AssaultPlan(int ObjectiveTile, EntityId ObjectiveBuilding, IReadOnlyList<int> LadderWallTiles)
+{
+    /// <summary>No plan: attack the default objective.</summary>
+    public static AssaultPlan None { get; } = new(-1, EntityId.None, []);
+}
+
+/// <summary>
+/// What walls, gates, towers and ladders change in movement and fighting (ADR 0014, interfaces between slices). The
+/// combat (C2) and raid (C3, C6) rules ask the world's hooks (<see cref="GameWorld.SiegeHooks"/>); until slice C4 puts
+/// its implementation in, <see cref="NoWallsSiegeHooks"/> answers as if there were no fortification anywhere.
+/// </summary>
+public interface ISiegeHooks
+{
+    /// <summary>True when a fighter of <paramref name="side"/> may step from tile <paramref name="fromTile"/> to <paramref name="toTile"/> (a whole enemy gate stops it).</summary>
+    bool CanEnter(PathSide side, int fromTile, int toTile);
+
+    /// <summary>True when nothing raised between the two tiles stops a shot from <paramref name="fromTile"/> at <paramref name="toTile"/>.</summary>
+    bool LineOfFire(int fromTile, int toTile);
+
+    /// <summary>Chance in thousandths that a shot of <paramref name="shooter"/> hits the battlements in front of <paramref name="target"/>.</summary>
+    int CoverPermille(EntityId shooter, EntityId target);
+
+    /// <summary>Defense <paramref name="target"/> gains against the melee blow of <paramref name="attacker"/> for standing higher.</summary>
+    int HeightDefenseBonus(EntityId attacker, EntityId target);
+
+    /// <summary>True while <paramref name="entity"/> is on an assault ladder.</summary>
+    bool IsClimbing(EntityId entity);
+
+    /// <summary>Tiles where the defenders of <paramref name="settlement"/> stand against a threat from <paramref name="direction"/>; empty: the settlement center.</summary>
+    IReadOnlyList<int> DefenderPosts(Simulation sim, int settlement, CompassDirection direction);
+
+    /// <summary>Where party <paramref name="party"/>, entering at tile <paramref name="entryTile"/>, attacks its target.</summary>
+    AssaultPlan PlanAssault(Simulation sim, int party, int entryTile);
+}
+
+/// <summary>
+/// The hooks of a world without fortifications (the default until slice C4): every step is allowed, every shot has a
+/// line of fire, there is no cover, no height and no ladder, defenders gather at the center and raids take the default
+/// objective.
+/// </summary>
+public sealed class NoWallsSiegeHooks : ISiegeHooks
+{
+    private NoWallsSiegeHooks()
+    {
+    }
+
+    /// <summary>The single instance (the hooks have no state).</summary>
+    public static NoWallsSiegeHooks Instance { get; } = new();
+
+    /// <inheritdoc />
+    public bool CanEnter(PathSide side, int fromTile, int toTile) => true;
+
+    /// <inheritdoc />
+    public bool LineOfFire(int fromTile, int toTile) => true;
+
+    /// <inheritdoc />
+    public int CoverPermille(EntityId shooter, EntityId target) => 0;
+
+    /// <inheritdoc />
+    public int HeightDefenseBonus(EntityId attacker, EntityId target) => 0;
+
+    /// <inheritdoc />
+    public bool IsClimbing(EntityId entity) => false;
+
+    /// <inheritdoc />
+    public IReadOnlyList<int> DefenderPosts(Simulation sim, int settlement, CompassDirection direction) => [];
+
+    /// <inheritdoc />
+    public AssaultPlan PlanAssault(Simulation sim, int party, int entryTile) => AssaultPlan.None;
+}

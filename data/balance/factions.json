@@ -1,0 +1,24 @@
+{
+  "$schema": "../schema/factions.schema.json",
+  "items": [
+    {
+      "id": "factions",
+      "provisional": true,
+      "hostileRelation": -50,
+      "neutralMin": -10,
+      "neutralMax": 10,
+      "friendlyMin": 10,
+      "allianceMin": 50,
+      "evilFriendshipPenaltyPermille": 500,
+      "maxModifiersPerPair": 32,
+      "graceDays": 10,
+      "graceResidents": 3,
+      "plunderRecoveryDays": 20,
+      "materializeTiles": 96,
+      "dematerializeTiles": 128,
+      "dematerializeQuietTicks": 375,
+      "friendOfEvilReason": "friend_of_evil",
+      "debugReason": "debug"
+    }
+  ]
+}

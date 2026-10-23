@@ -49,7 +49,7 @@ public sealed class StateHasherTests
     {
         var hasher = new StateHasher();
 
-        Assert.Equal(0x4C0314CD060B4460UL, hasher.Hash(new RngStreams(42))); // seven streams since the loot stream (K1, 23.10.2026)
+        Assert.Equal(0x574C63085F43CA6DUL, hasher.Hash(new RngStreams(42))); // eight streams since the raid stream (M4 C0, format v10, 23.10.2026)
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class StateHasherTests
         Assert.True(hashes.TryGetHash("single", out ulong singleHash));
         Assert.Equal(hashes.Entries[1].Hash, singleHash);
         Assert.False(hashes.TryGetHash("missing", out _));
-        Assert.Equal(0x6F9B3E8BB0C92A29UL, hashes.Combined); // seven RNG streams since K1
+        Assert.Equal(0x722FF22C0BCECE46UL, hashes.Combined); // eight RNG streams since M4 C0
     }
 
     [Fact]

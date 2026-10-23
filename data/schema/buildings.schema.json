@@ -20,7 +20,7 @@
           },
           "category": {
             "type": "string",
-            "pattern": "^(housing|storage|settlement_center|food|extraction|crafting)$"
+            "pattern": "^(housing|storage|settlement_center|food|extraction|crafting|defense|military)$"
           },
           "footprint": {
             "type": "object",
@@ -109,11 +109,21 @@
                     "properties": {
                       "kind": {
                         "type": "string",
-                        "pattern": "^(era|population|specialist)$"
+                        "pattern": "^(era|population|specialist|building)$"
                       },
                       "value": {
                         "type": "string",
                         "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                      },
+                      "count": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "default": null,
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "description": "For kind building only (required there): how many finished buildings of the type named by value are needed."
                       }
                     },
                     "required": [
@@ -195,6 +205,78 @@
                   "default": null,
                   "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
                   "description": "Settlement centers only (required there): the highest era this finished level lets the settlement reach (the population's era is capped by it)."
+                },
+                "defense": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "pattern": "^(wall|gate|tower|stairs|hall)$"
+                    },
+                    "raise": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    },
+                    "coverPermille": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "hp": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "defense": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "rangeBonus": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 16
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "raise",
+                    "coverPermille",
+                    "hp",
+                    "defense",
+                    "rangeBonus"
+                  ],
+                  "additionalProperties": false,
+                  "default": null,
+                  "description": "Fortification of this level (M4): kind, height raise, cover, health, Defense, range bonus. Provisional."
+                },
+                "garrison": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "profession": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "slots": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "profession",
+                    "slots"
+                  ],
+                  "additionalProperties": false,
+                  "default": null,
+                  "description": "Soldiers assigned to this level (M4): their profession and the places. Provisional."
                 }
               },
               "required": [
@@ -214,6 +296,11 @@
             "default": null,
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
             "description": "Settlement centers only: id of the center type this one replaces (placed while that center stands finished; the old one is taken down with the demolition refund)."
+          },
+          "playerBuildable": {
+            "type": "boolean",
+            "default": true,
+            "description": "False for buildings the player cannot place (faction camp buildings, M4 buildings before their slice): hidden in the build menu, placement refused. Default true."
           }
         },
         "required": [

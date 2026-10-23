@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RaidBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "baseAngerPerHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "relationAngerPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "wealthPerAnger": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000
+          },
+          "angerDecayPerHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "angerThreshold": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "thresholdSpreadPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 999
+          },
+          "cooldownTicks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "minArrivalGapTicks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "peacefulPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "normalPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "hardPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "wealthPerPoint": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "pointsPerResident": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "minPoints": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "capBase": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "capPerDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "capMax": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "maxGarrisonSharePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "minSourceGarrison": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "maxFighters": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "gatherTicks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "strategicTicksPerTile": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "entryMarginTiles": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1024
+          },
+          "warningTicks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "retreatAtPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "maxSiegeTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000
+          },
+          "lootRadiusTiles": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1024
+          },
+          "stacksPerFighter": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "retaliationMinDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "retaliationMaxDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "retaliationPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "wealthPerResident": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "wealthWeights": {
+            "type": "object",
+            "properties": {
+              "resource": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "food": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "material": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "currency": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              }
+            },
+            "required": [
+              "resource",
+              "food",
+              "material",
+              "currency"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "baseAngerPerHour",
+          "relationAngerPermille",
+          "wealthPerAnger",
+          "angerDecayPerHour",
+          "angerThreshold",
+          "thresholdSpreadPermille",
+          "cooldownTicks",
+          "minArrivalGapTicks",
+          "peacefulPermille",
+          "normalPermille",
+          "hardPermille",
+          "wealthPerPoint",
+          "pointsPerResident",
+          "minPoints",
+          "capBase",
+          "capPerDay",
+          "capMax",
+          "maxGarrisonSharePermille",
+          "minSourceGarrison",
+          "maxFighters",
+          "gatherTicks",
+          "strategicTicksPerTile",
+          "entryMarginTiles",
+          "warningTicks",
+          "retreatAtPermille",
+          "maxSiegeTicks",
+          "lootRadiusTiles",
+          "stacksPerFighter",
+          "retaliationMinDays",
+          "retaliationMaxDays",
+          "retaliationPermille",
+          "wealthPerResident",
+          "wealthWeights"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

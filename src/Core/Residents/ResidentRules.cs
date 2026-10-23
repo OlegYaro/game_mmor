@@ -266,6 +266,7 @@ internal static class ResidentRules
         world.Movers.Add(entity, mover);
         world.Residents.Add(entity, resident);
         world.Jobs.Add(entity, ResidentJob.Idle(sim.Tick));
+        world.Combatants.Add(entity, Combat.Combatants.ForResident(sim.Content, profession));
         world.ReachedEra = IdOf(sim.Content, Construction.CurrentEra(sim).Id);
         Report(sim, world, kind, entity, resident);
     }

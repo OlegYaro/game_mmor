@@ -40,6 +40,13 @@ public sealed class ContentCatalog
         Roads = defs.OfType<RoadsBalanceDef>().Single();
         Regrowth = defs.OfType<RegrowthBalanceDef>().Single();
         Loot = defs.OfType<LootBalanceDef>().Single();
+        Combat = defs.OfType<CombatBalanceDef>().Single();
+        Factions = defs.OfType<FactionBalanceDef>().Single();
+        Raids = defs.OfType<RaidBalanceDef>().Single();
+        Siege = defs.OfType<SiegeBalanceDef>().Single();
+        Units = defs.OfType<UnitDef>().ToArray();
+        Weapons = defs.OfType<WeaponDef>().ToArray();
+        SettlementTemplates = defs.OfType<SettlementTemplateDef>().ToArray();
         Names = defs.OfType<NameListDef>().ToArray();
         Items = defs.OfType<ItemDef>().ToArray();
         Eras = defs.OfType<EraDef>().OrderBy(e => e.Order).ToArray();
@@ -82,6 +89,41 @@ public sealed class ContentCatalog
 
     /// <summary>Loot of chests and ruins and the range the hero opens them from (data/balance/loot.json).</summary>
     public LootBalanceDef Loot { get; }
+
+    /// <summary>Combat formula and fighter behaviour (data/balance/combat.json, M4).</summary>
+    public CombatBalanceDef Combat { get; }
+
+    /// <summary>Relations and the strategic layer of the factions (data/balance/factions.json, M4).</summary>
+    public FactionBalanceDef Factions { get; }
+
+    /// <summary>Raid decision, party, march, retreat and retaliation (data/balance/raids.json, M4).</summary>
+    public RaidBalanceDef Raids { get; }
+
+    /// <summary>Ladders, height, breach and gate repair (data/balance/siege.json, M4).</summary>
+    public SiegeBalanceDef Siege { get; }
+
+    /// <summary>All fighter types, ordered by id (data/combat/units.json, M4).</summary>
+    public IReadOnlyList<UnitDef> Units { get; }
+
+    /// <summary>All weapons, ordered by id (data/combat/weapons.json, M4).</summary>
+    public IReadOnlyList<WeaponDef> Weapons { get; }
+
+    /// <summary>All faction camp layouts, ordered by id (data/settlements/templates.json, M4).</summary>
+    public IReadOnlyList<SettlementTemplateDef> SettlementTemplates { get; }
+
+    /// <summary>The unit residents of <paramref name="professionId"/> fight as (the one naming it), or null.</summary>
+    public UnitDef? UnitOfProfession(string professionId)
+    {
+        foreach (UnitDef unit in Units)
+        {
+            if (string.Equals(unit.Profession, professionId, StringComparison.Ordinal))
+            {
+                return unit;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Resident name lists, ordered by id (data/names/*.json).</summary>
     public IReadOnlyList<NameListDef> Names { get; }
@@ -192,6 +234,10 @@ public sealed class ContentCatalog
         RequireExactlyOne<RoadsBalanceDef>(loaded, errors, "data/balance/roads.json");
         RequireExactlyOne<RegrowthBalanceDef>(loaded, errors, "data/balance/regrowth.json");
         RequireExactlyOne<LootBalanceDef>(loaded, errors, "data/balance/loot.json");
+        RequireExactlyOne<CombatBalanceDef>(loaded, errors, "data/balance/combat.json");
+        RequireExactlyOne<FactionBalanceDef>(loaded, errors, "data/balance/factions.json");
+        RequireExactlyOne<RaidBalanceDef>(loaded, errors, "data/balance/raids.json");
+        RequireExactlyOne<SiegeBalanceDef>(loaded, errors, "data/balance/siege.json");
         if (!loaded.Any(l => l.Def is NameListDef))
         {
             errors.Add(new ContentError(ContentErrorKind.Missing, string.Empty, string.Empty, "No NameListDef found (data/names/*.json)."));
@@ -276,6 +322,13 @@ public sealed class ContentCatalog
                 LootBalanceFile f => f.Items,
                 NameListFile f => f.Items,
                 RecipeFile f => f.Items,
+                UnitFile f => f.Items,
+                WeaponFile f => f.Items,
+                CombatBalanceFile f => f.Items,
+                SiegeBalanceFile f => f.Items,
+                FactionBalanceFile f => f.Items,
+                RaidBalanceFile f => f.Items,
+                SettlementTemplateFile f => f.Items,
                 _ => throw new JsonException("Unexpected file content."),
             };
         }
@@ -415,8 +468,11 @@ public sealed class ContentCatalog
 
             if (def is RaceDef race)
             {
+                AddConsistency(file, index, race.CheckConsistency(), errors);
                 CheckRace(file, index, race, byId, errors);
             }
+
+            CheckWar(file, index, def, byId, errors);
 
             if (def is HeroBalanceDef hero)
             {
@@ -557,24 +613,119 @@ public sealed class ContentCatalog
 
     private static void CheckRace(string file, int index, RaceDef race, Dictionary<string, IContentDef> byId, List<ContentError> errors)
     {
-        foreach ((string name, IReadOnlyList<string> ids) in new[]
+        for (int i = 0; i < race.StartTechnologies.Count; i++)
         {
-            ("startTechnologies", race.StartTechnologies),
-            ("army", race.Army),
-        })
-        {
-            for (int i = 0; i < ids.Count; i++)
+            if (!ContentId.IsValid(race.StartTechnologies[i]))
             {
-                if (!ContentId.IsValid(ids[i]))
-                {
-                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].{name}[{i}]", $"Race '{race.Id}' has an invalid id '{ids[i]}'."));
-                }
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].startTechnologies[{i}]",
+                    $"Race '{race.Id}' has an invalid id '{race.StartTechnologies[i]}'."));
             }
+        }
+
+        for (int i = 0; i < race.Army.Count; i++)
+        {
+            CheckTarget<UnitDef>(file, $"$.items[{index}].army[{i}].unit", race.Id, race.Army[i].Unit, "unit", byId, errors);
         }
 
         for (int i = 0; i < race.SettlementBuildings.Count; i++)
         {
             CheckTarget<BuildingDef>(file, $"$.items[{index}].settlementBuildings[{i}]", race.Id, race.SettlementBuildings[i], "building", byId, errors);
+        }
+    }
+
+    // The M4 definitions (ADR 0014): units, weapons, the combat, faction, raid and siege balances and the camp layouts.
+    private static void CheckWar(string file, int index, IContentDef def, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        switch (def)
+        {
+            case UnitDef unit:
+                CheckUnit(file, index, unit, byId, errors);
+                break;
+            case WeaponDef weapon:
+                AddConsistency(file, index, weapon.CheckConsistency(), errors);
+                break;
+            case CombatBalanceDef combat:
+                AddConsistency(file, index, combat.CheckConsistency(), errors);
+                CheckTarget<UnitDef>(file, $"$.items[{index}].heroUnit", combat.Id, combat.HeroUnit, "unit", byId, errors);
+                CheckTarget<UnitDef>(file, $"$.items[{index}].villagerUnit", combat.Id, combat.VillagerUnit, "unit", byId, errors);
+                if (byId.TryGetValue(combat.VillagerUnit, out IContentDef? villager) && villager is UnitDef { Profession: not null })
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].villagerUnit",
+                        $"'{combat.Id}': the villager unit is for residents whose profession has no unit, so it names no profession."));
+                }
+
+                break;
+            case SiegeBalanceDef siege:
+                AddConsistency(file, index, siege.CheckConsistency(), errors);
+                break;
+            case FactionBalanceDef factions:
+                AddConsistency(file, index, factions.CheckConsistency(), errors);
+                CheckTarget<RelationModifierDef>(file, $"$.items[{index}].friendOfEvilReason", factions.Id, factions.FriendOfEvilReason, "relation reason", byId, errors);
+                CheckTarget<RelationModifierDef>(file, $"$.items[{index}].debugReason", factions.Id, factions.DebugReason, "relation reason", byId, errors);
+                break;
+            case RaidBalanceDef raids:
+                AddConsistency(file, index, raids.CheckConsistency(), errors);
+                break;
+            case SettlementTemplateDef template:
+                AddConsistency(file, index, template.CheckConsistency(), errors);
+                CheckTemplate(file, index, template, byId, errors);
+                break;
+        }
+    }
+
+    // A unit's profession and weapon exist, at most one unit names a profession, and only the hero's unit has no health
+    // of its own (hero.json gives it).
+    private static void CheckUnit(string file, int index, UnitDef unit, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        AddConsistency(file, index, unit.CheckConsistency(), errors);
+        if (unit.Profession is { } profession)
+        {
+            CheckTarget<ProfessionDef>(file, $"$.items[{index}].profession", unit.Id, profession, "profession", byId, errors);
+            if (byId.Values.OfType<UnitDef>().Any(u => string.CompareOrdinal(u.Id, unit.Id) < 0 && string.Equals(u.Profession, profession, StringComparison.Ordinal)))
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].profession",
+                    $"Unit '{unit.Id}' names profession '{profession}', which another unit names already."));
+            }
+        }
+
+        if (unit.Weapon is { } weapon)
+        {
+            CheckTarget<WeaponDef>(file, $"$.items[{index}].weapon", unit.Id, weapon, "weapon", byId, errors);
+        }
+
+        bool heroUnit = byId.Values.OfType<CombatBalanceDef>().Any(c => string.Equals(c.HeroUnit, unit.Id, StringComparison.Ordinal));
+        if ((unit.Hp == 0) != heroUnit)
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].hp",
+                $"Unit '{unit.Id}': hp is 0 exactly for the hero's unit (combat.json heroUnit; its health is hero.json's)."));
+        }
+    }
+
+    private static void CheckTemplate(string file, int index, SettlementTemplateDef template, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        CheckTarget<RaceDef>(file, $"$.items[{index}].race", template.Id, template.Race, "race", byId, errors);
+        if (byId.TryGetValue(template.Race, out IContentDef? found) && found is RaceDef race && race.LevelIndexOf(template.Level) < 0)
+        {
+            errors.Add(new ContentError(ContentErrorKind.Reference, file, $"$.items[{index}].level",
+                $"'{template.Id}' names level '{template.Level}', which race '{race.Id}' does not have."));
+        }
+
+        for (int i = 0; i < template.Buildings.Count; i++)
+        {
+            TemplateBuildingDef entry = template.Buildings[i];
+            string path = $"$.items[{index}].buildings[{i}]";
+            CheckTarget<BuildingDef>(file, $"{path}.building", template.Id, entry.Building, "building", byId, errors);
+            if (byId.TryGetValue(entry.Building, out IContentDef? building) && building is BuildingDef def
+                && (entry.Level > def.Levels.Count || (!def.Rotatable && entry.Rotation != 0)))
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, path,
+                    $"'{template.Id}' places '{entry.Building}' at level {entry.Level} with rotation {entry.Rotation}, which the building does not have."));
+            }
+        }
+
+        for (int i = 0; i < template.PlunderLoot.Count; i++)
+        {
+            CheckTarget<ItemDef>(file, $"$.items[{index}].plunderLoot[{i}].item", template.Id, template.PlunderLoot[i].Item, "item", byId, errors);
         }
     }
 
@@ -631,11 +782,33 @@ public sealed class ContentCatalog
                     $"Building '{building.Id}' level {level + 1} changes its work; every level needs the same job and item, or no level has work."));
             }
 
+            if (levelDef.Garrison is { } garrison)
+            {
+                CheckTarget<ProfessionDef>(file, $"$.items[{index}].levels[{level}].garrison.profession", building.Id, garrison.Profession, "profession", byId, errors);
+            }
+
+            if (level > 0 && levelDef.Defense?.Kind != building.Levels[0].Defense?.Kind)
+            {
+                // A wall stays a wall over its levels: the siege layer keys the fortification by the building.
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[{level}].defense",
+                    $"Building '{building.Id}' level {level + 1} changes its defense kind; every level needs the same kind, or no level has defense."));
+            }
+
             for (int i = 0; i < levelDef.Requirements.Count; i++)
             {
                 RequirementDef requirement = levelDef.Requirements[i];
                 string path = $"$.items[{index}].levels[{level}].requirements[{i}].value";
-                if (requirement.Kind is "era" or "population")
+                if ((requirement.Kind == "building") != (requirement.Count is not null))
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[{level}].requirements[{i}].count",
+                        $"'{building.Id}': a requirement has a count exactly when its kind is building."));
+                }
+
+                if (requirement.Kind == "building")
+                {
+                    CheckTarget<BuildingDef>(file, path, building.Id, requirement.Value, "building", byId, errors);
+                }
+                else if (requirement.Kind is "era" or "population")
                 {
                     CheckTarget<EraDef>(file, path, building.Id, requirement.Value, "era", byId, errors);
                 }

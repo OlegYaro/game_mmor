@@ -15,7 +15,17 @@ public sealed class RngStreamsTests
         { RngStreamId.Events, 0x94DCC1F74C13BE26UL, 0x02D4A61F1F5E95DDUL, 0x679AB17F4BAF405EUL },
         { RngStreamId.Factions, 0xB60E0D3654ED45C0UL, 0x3609ED41ECE96F7AUL, 0x8A8FA4F6EF08A23EUL },
         { RngStreamId.Loot, 0x2F097FEF21570BEEUL, 0x4A2E754CC3EFE6DEUL, 0xBFB1C9C9DAA7F350UL },
+        { RngStreamId.Raid, 0x993166B01C00DE09UL, 0x1188C880F014FC49UL, 0x0B05FE04FA4666E1UL }, // M4, format v10 (same Python script)
     };
+
+    [Fact]
+    [Trait("Req", "NFR-04")]
+    public void EightStreamsWithRaidLast()
+    {
+        Assert.Equal(8, RngStreams.Count);
+        Assert.Equal(7, (int)RngStreamId.Raid);
+        Assert.Equal(RngStreamId.Raid, Enum.GetValues<RngStreamId>().Max());
+    }
 
     [Theory]
     [MemberData(nameof(WorldSeed42Vectors))]

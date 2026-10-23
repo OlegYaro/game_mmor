@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UnitFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "hp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Maximum health; 0 only for the hero's unit (combat.json heroUnit), whose maximum is hero.json health."
+          },
+          "attack": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "defense": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "damageMin": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "damageMax": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "cooldownTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Ticks between two blows or shots."
+          },
+          "range": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "Reach in tiles (Chebyshev); 1 is melee, more shoots projectiles."
+          },
+          "sightTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "stepTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "power": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Raid points the unit costs its faction; 0 for the player's units."
+          },
+          "canClimb": {
+            "type": "boolean"
+          },
+          "placesLadders": {
+            "type": "boolean"
+          },
+          "structureDamagePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Damage against gates and other structures, in thousandths of the normal damage."
+          },
+          "structuresOnly": {
+            "type": "boolean"
+          },
+          "flees": {
+            "type": "boolean"
+          },
+          "profession": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Resident profession whose residents fight as this unit; omitted for units no resident becomes."
+          },
+          "weapon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Weapon the unit fights with (its tier gives the damage and an attack bonus); omitted to use the unit's own damage."
+          },
+          "weaponTier": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null,
+            "minimum": 0,
+            "maximum": 3,
+            "description": "Fixed weapon tier (the hero's sword); omitted when the tier is the level of the settlement's best forge."
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "hp",
+          "attack",
+          "defense",
+          "damageMin",
+          "damageMax",
+          "cooldownTicks",
+          "range",
+          "sightTiles",
+          "stepTicks",
+          "power",
+          "canClimb",
+          "placesLadders",
+          "structureDamagePermille",
+          "structuresOnly",
+          "flees"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

@@ -561,6 +561,367 @@
           }
         }
       ]
+    },
+    {
+      "id": "wall",
+      "category": "defense",
+      "footprint": {
+        "width": 1,
+        "height": 1
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 4
+            }
+          ],
+          "buildTicks": 30,
+          "moveTicks": 10,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "defense": {
+            "kind": "wall",
+            "raise": 2,
+            "coverPermille": 300,
+            "hp": 300,
+            "defense": 5,
+            "rangeBonus": 0
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "stone_block",
+              "count": 3
+            }
+          ],
+          "buildTicks": 60,
+          "moveTicks": 20,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "defense": {
+            "kind": "wall",
+            "raise": 2,
+            "coverPermille": 500,
+            "hp": 900,
+            "defense": 8,
+            "rangeBonus": 0
+          }
+        }
+      ],
+      "playerBuildable": false
+    },
+    {
+      "id": "gate",
+      "category": "defense",
+      "footprint": {
+        "width": 2,
+        "height": 1
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": true,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 20
+            }
+          ],
+          "buildTicks": 120,
+          "moveTicks": 40,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "defense": {
+            "kind": "gate",
+            "raise": 0,
+            "coverPermille": 0,
+            "hp": 500,
+            "defense": 5,
+            "rangeBonus": 0
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 10
+            },
+            {
+              "item": "ingot",
+              "count": 4
+            },
+            {
+              "item": "stone_block",
+              "count": 10
+            }
+          ],
+          "buildTicks": 180,
+          "moveTicks": 60,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "defense": {
+            "kind": "gate",
+            "raise": 0,
+            "coverPermille": 0,
+            "hp": 1500,
+            "defense": 10,
+            "rangeBonus": 0
+          }
+        }
+      ],
+      "playerBuildable": false
+    },
+    {
+      "id": "tower",
+      "category": "defense",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 30
+            }
+          ],
+          "buildTicks": 150,
+          "moveTicks": 50,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "defense": {
+            "kind": "tower",
+            "raise": 2,
+            "coverPermille": 500,
+            "hp": 600,
+            "defense": 6,
+            "rangeBonus": 2
+          },
+          "garrison": {
+            "profession": "archer",
+            "slots": 2
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "stone_block",
+              "count": 15
+            },
+            {
+              "item": "lumber",
+              "count": 10
+            }
+          ],
+          "buildTicks": 210,
+          "moveTicks": 70,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "defense": {
+            "kind": "tower",
+            "raise": 2,
+            "coverPermille": 650,
+            "hp": 1500,
+            "defense": 10,
+            "rangeBonus": 3
+          },
+          "garrison": {
+            "profession": "archer",
+            "slots": 3
+          }
+        }
+      ],
+      "playerBuildable": false
+    },
+    {
+      "id": "wall_stairs",
+      "category": "defense",
+      "footprint": {
+        "width": 1,
+        "height": 1
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 4
+            }
+          ],
+          "buildTicks": 30,
+          "moveTicks": 10,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "defense": {
+            "kind": "stairs",
+            "raise": 1,
+            "coverPermille": 0,
+            "hp": 300,
+            "defense": 5,
+            "rangeBonus": 0
+          }
+        }
+      ],
+      "playerBuildable": false
+    },
+    {
+      "id": "barracks",
+      "category": "military",
+      "footprint": {
+        "width": 3,
+        "height": 2
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": true,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 40
+            },
+            {
+              "item": "stone",
+              "count": 20
+            }
+          ],
+          "buildTicks": 300,
+          "moveTicks": 100,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "garrison": {
+            "profession": "guard",
+            "slots": 6
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 20
+            },
+            {
+              "item": "stone_block",
+              "count": 20
+            }
+          ],
+          "buildTicks": 300,
+          "moveTicks": 100,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "garrison": {
+            "profession": "guard",
+            "slots": 12
+          }
+        }
+      ],
+      "playerBuildable": false
+    },
+    {
+      "id": "orc_hall",
+      "category": "defense",
+      "footprint": {
+        "width": 3,
+        "height": 3
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [],
+          "buildTicks": 300,
+          "moveTicks": 100,
+          "requirements": [],
+          "defense": {
+            "kind": "hall",
+            "raise": 0,
+            "coverPermille": 0,
+            "hp": 1200,
+            "defense": 6,
+            "rangeBonus": 0
+          }
+        }
+      ],
+      "playerBuildable": false
+    },
+    {
+      "id": "orc_hut",
+      "category": "military",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [],
+          "buildTicks": 150,
+          "moveTicks": 50,
+          "requirements": []
+        }
+      ],
+      "playerBuildable": false
     }
   ]
 }

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WeaponFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "ranged": {
+            "type": "boolean"
+          },
+          "projectileTicksPerTile": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Flight ticks of a projectile per tile; 0 for a melee weapon, above 0 for a ranged one."
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "damageMin": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "damageMax": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "attackBonus": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "damageMin",
+                "damageMax",
+                "attackBonus"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Exactly four tiers (0..3): tier 0 without a forge, then one per forge level."
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "ranged",
+          "projectileTicksPerTile",
+          "tiers"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

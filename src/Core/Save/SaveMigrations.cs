@@ -25,7 +25,7 @@ public static class SaveMigrations
 {
     /// <summary>All shipped migrations, one per format step (order does not matter; the chain is resolved by version).</summary>
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
-        new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9()];
+        new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10()];
 }
 
 /// <summary>
@@ -629,6 +629,100 @@ internal sealed class SaveMigrationV8ToV9 : ISaveMigration
         rng.Add(new JsonObject
         {
             ["stream"] = "loot",
+            ["s0"] = words[0],
+            ["s1"] = words[1],
+            ["s2"] = words[2],
+            ["s3"] = words[3],
+        });
+    }
+
+    // The SplitMix64 finalizer (ADR 0005).
+    private static ulong Mix(ulong z)
+    {
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+        return z ^ (z >> 31);
+    }
+}
+
+/// <summary>
+/// v9 → v10 (M4 framework, slice C0, ADR 0014 е, 23.10.2026). Adds the empty stores <c>components.combatant</c>,
+/// <c>combatOrder</c>, <c>partyMember</c>, <c>durability</c> and <c>ladder</c>; the factions' table that is not set up,
+/// <c>factions = {graceUntilTick: -1, states: [], relations: [], settlements: [], parties: [], nextPartyId: 1}</c>; the
+/// alarm off with nothing in flight, <c>combat = {alarm: {on: false, reason: "none", sinceTick: -1, quietSinceTick: -1},
+/// projectiles: [], nextProjectileId: 1}</c>; and the <c>raid</c> RNG stream after the others, in the state a new game of
+/// the header's seed starts it with: xoshiro256** seeded through SplitMix64 with <c>Mix(seed ^ Mix(8 * Gamma))</c>
+/// (ADR 0005; written out here like the <c>loot</c> stream of v9). The data-dependent part is filled on load
+/// (<c>Simulation.Restore</c>): the hero and the residents get a combatant at full health, and the table is set up as at a
+/// new game once slice C1 is in. The header is unchanged. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV9ToV10 : ISaveMigration
+{
+    // Stream number 7 (RngStreamId.Raid) plus one, times the SplitMix64 increment (ADR 0005).
+    private const ulong RaidSalt = unchecked(8UL * 0x9E3779B97F4A7C15UL);
+    private const ulong Gamma = 0x9E3779B97F4A7C15UL;
+
+    // The stores v10 adds after workCrew, in registration order.
+    private static readonly string[] _stores = ["combatant", "combatOrder", "partyMember", "durability", "ladder"];
+
+    /// <inheritdoc />
+    public int FromVersion => 9;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(header);
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["rng"] is not JsonArray rng || body["components"] is not JsonObject components || header["seed"] is not JsonValue seedValue
+            || !seedValue.TryGetValue(out ulong seed))
+        {
+            throw new InvalidOperationException("v9 save has no 'rng' array, no 'components' object or no header 'seed'.");
+        }
+
+        if (body.ContainsKey("factions") || body.ContainsKey("combat") || _stores.Any(components.ContainsKey)
+            || rng.OfType<JsonObject>().Any(s => (string?)s["stream"] == "raid"))
+        {
+            throw new InvalidOperationException("v9 body already has v10 members ('factions', 'combat', the M4 stores or the 'raid' RNG stream).");
+        }
+
+        foreach (string store in _stores)
+        {
+            components[store] = new JsonArray();
+        }
+
+        body["factions"] = new JsonObject
+        {
+            ["graceUntilTick"] = -1,
+            ["states"] = new JsonArray(),
+            ["relations"] = new JsonArray(),
+            ["settlements"] = new JsonArray(),
+            ["parties"] = new JsonArray(),
+            ["nextPartyId"] = 1,
+        };
+        body["combat"] = new JsonObject
+        {
+            ["alarm"] = new JsonObject
+            {
+                ["on"] = false,
+                ["reason"] = "none",
+                ["sinceTick"] = -1,
+                ["quietSinceTick"] = -1,
+            },
+            ["projectiles"] = new JsonArray(),
+            ["nextProjectileId"] = 1,
+        };
+
+        ulong state = Mix(seed ^ Mix(RaidSalt));
+        var words = new ulong[4];
+        for (int i = 0; i < words.Length; i++)
+        {
+            state += Gamma;
+            words[i] = Mix(state);
+        }
+
+        rng.Add(new JsonObject
+        {
+            ["stream"] = "raid",
             ["s0"] = words[0],
             ["s1"] = words[1],
             ["s2"] = words[2],

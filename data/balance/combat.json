@@ -1,0 +1,28 @@
+{
+  "$schema": "../schema/combat.schema.json",
+  "items": [
+    {
+      "id": "combat",
+      "provisional": true,
+      "attackSlopePermille": 50,
+      "minMultiplierPermille": 300,
+      "maxMultiplierPermille": 3000,
+      "thinkIntervalTicks": 5,
+      "bucketTiles": 8,
+      "maxProjectiles": 256,
+      "healDelayTicks": 375,
+      "healPermillePerHour": 50,
+      "heroDownedTicks": 2250,
+      "heroLossPermille": 500,
+      "skillDivisor": 5,
+      "leashTiles": 6,
+      "followTiles": 3,
+      "contactTiles": 4,
+      "approachRepathTicks": 10,
+      "alarmQuietTicks": 750,
+      "maxCommandUnits": 64,
+      "heroUnit": "unit_hero",
+      "villagerUnit": "unit_villager"
+    }
+  ]
+}

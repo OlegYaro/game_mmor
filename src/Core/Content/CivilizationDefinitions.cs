@@ -86,7 +86,8 @@ public sealed record EraDef(
 
 /// <summary>
 /// A playable or hostile race, <c>data/races/*.json</c> (ROADMAP "what to build into the MVP", item 1): a new race is
-/// a new data file, not code.
+/// a new data file, not code. Every race is an AI faction (ADR 0014 a): its faction id is its position among the races
+/// ordered by id, plus 1 (0 is the player), so the id <c>player</c> is not allowed.
 /// </summary>
 /// <param name="Id">Definition id.</param>
 /// <param name="Side"><c>good</c> or <c>evil</c>.</param>
@@ -94,7 +95,11 @@ public sealed record EraDef(
 /// <param name="Biome">Land biome the race settles in.</param>
 /// <param name="StartTechnologies">Technology tags the faction knows at the start. Hard-coded tags under the MVP; the v1 technology tree will replace them.</param>
 /// <param name="SettlementBuildings">Ids of buildings the faction settlement starts with (checked against the building definitions).</param>
-/// <param name="Army">Ids of the army composition. Unit definitions do not exist yet, so only the id format is checked.</param>
+/// <param name="Army">The army table: units with weights and the first settlement level that fields them (M4).</param>
+/// <param name="SettlementLevels">The levels of the race's settlements on the strategic layer, by the day they are reached (M4, A10).</param>
+/// <param name="MaxSettlements">How many of the generated settlement sites nearest to the start become this faction's settlements.</param>
+/// <param name="Raids">True when the faction gathers anger and raids the player on its own (evil races, P-17).</param>
+/// <param name="Retaliates">True when the faction answers a destroyed settlement with a retaliation (e2).</param>
 public sealed record RaceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression("^(good|evil)$")] string Side,
@@ -104,8 +109,79 @@ public sealed record RaceDef(
     IReadOnlyList<string> StartTechnologies,
     [property: Description("Ids of buildings the faction settlement starts with; each must be a building definition.")]
     IReadOnlyList<string> SettlementBuildings,
-    [property: Description("Ids of the army composition; unit definitions do not exist yet, so only the id format is checked.")]
-    IReadOnlyList<string> Army) : IContentDef;
+    [property: Description("The army table: unit id, weight and the first settlement level (1 = the first) that fields it. Provisional.")]
+    IReadOnlyList<ArmyEntryDef> Army,
+    [property: Description("Settlement levels by the day they are reached: population, garrison (raid points), its daily regrowth, treasury per day, extra technologies. The first starts on day 0. Provisional.")]
+    IReadOnlyList<SettlementLevelDef> SettlementLevels,
+    [property: Range(0, 24)] [property: Description("How many generated settlement sites nearest to the start become this faction's settlements (provisional).")]
+    int MaxSettlements,
+    [property: Description("True when the faction gathers anger and raids on its own (evil races); good races only retaliate (P-17).")]
+    bool Raids,
+    [property: Description("True when the faction sends a retaliation after one of its settlements is destroyed (e2).")]
+    bool Retaliates) : IContentDef
+{
+    /// <summary>The reserved name of the player's faction; no race may use it.</summary>
+    public const string PlayerFactionName = "player";
+
+    /// <summary>Index (0-based) of the level with id <paramref name="level"/>, or -1.</summary>
+    public int LevelIndexOf(string level)
+    {
+        for (int i = 0; i < SettlementLevels.Count; i++)
+        {
+            if (string.Equals(SettlementLevels[i].Id, level, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Checks the reserved id, the level order (first on day 0, then later days, unique ids) and the army's levels.</summary>
+    /// <returns>(JSON path below the definition, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        if (string.Equals(Id, PlayerFactionName, StringComparison.Ordinal))
+        {
+            yield return ("id", $"'{PlayerFactionName}' is the player's faction; a race cannot use it.");
+        }
+
+        if (SettlementLevels.Count == 0)
+        {
+            yield return ("settlementLevels", $"Race '{Id}' needs at least one settlement level.");
+        }
+
+        for (int i = 0; i < SettlementLevels.Count; i++)
+        {
+            SettlementLevelDef level = SettlementLevels[i];
+            if (i == 0 ? level.FromDay != 0 : level.FromDay <= SettlementLevels[i - 1].FromDay)
+            {
+                yield return ($"settlementLevels[{i}].fromDay", $"Race '{Id}': the first level starts on day 0, each next one on a later day.");
+            }
+
+            if (LevelIndexOf(level.Id) != i)
+            {
+                yield return ($"settlementLevels[{i}].id", $"Race '{Id}' has two levels '{level.Id}'.");
+            }
+
+            for (int t = 0; t < level.Technologies.Count; t++)
+            {
+                if (!ContentId.IsValid(level.Technologies[t]))
+                {
+                    yield return ($"settlementLevels[{i}].technologies[{t}]", $"Race '{Id}' has an invalid technology '{level.Technologies[t]}'.");
+                }
+            }
+        }
+
+        for (int i = 0; i < Army.Count; i++)
+        {
+            if (Army[i].MinLevel > SettlementLevels.Count)
+            {
+                yield return ($"army[{i}].minLevel", $"Race '{Id}' fields '{Army[i].Unit}' from level {Army[i].MinLevel}, but has {SettlementLevels.Count} levels.");
+            }
+        }
+    }
+}
 
 /// <summary>
 /// A resident profession, <c>data/professions/*.json</c>. Ordinary professions can be taken by any resident;
@@ -145,17 +221,21 @@ public static class JobTypes
 
 /// <summary>
 /// A reason that changes the relation between two factions, <c>data/balance/relations.json</c> (P-18). A relation is a
-/// list of such modifiers, so the player can be told why. Values are whole points on the -100..100 scale.
+/// list of such modifiers, so the player can be told why. Values are whole points on the -100..100 scale. Decay (A9,
+/// ADR 0014 a): a <c>fading</c> modifier is worth <c>Delta × max(0, DecayTicks − age) / DecayTicks</c> (truncated), an
+/// <c>expiring</c> one <c>Delta</c> until its age reaches <c>DecayTicks</c>, then 0. Reasons whose shift is computed
+/// (<c>friend_of_evil</c>: a share of the source modifier, with its decay; <c>debug</c>: the console's value) have
+/// <c>delta</c> 0 here.
 /// </summary>
 /// <param name="Id">Definition id of the reason.</param>
-/// <param name="Delta">Change of the relation per occurrence.</param>
+/// <param name="Delta">Change of the relation per occurrence; 0 when the shift is computed.</param>
 /// <param name="DecayKind"><c>none</c>, <c>expiring</c> (gone after <paramref name="DecayTicks"/>) or <c>fading</c> (shrinks to zero over <paramref name="DecayTicks"/>).</param>
 /// <param name="DecayTicks">Duration in ticks; 0 exactly when the decay kind is <c>none</c>.</param>
 public sealed record RelationModifierDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(-100, 100)] int Delta,
     [property: RegularExpression("^(none|expiring|fading)$")]
-    [property: Description("none, expiring or fading. All reasons are none for now: whether penalties fade is the owner's open question A9.")]
+    [property: Description("none, expiring or fading (A9 in ADR 0014: friendship stays, penalties fade). A computed reason (friend_of_evil) takes the decay of its source.")]
     string DecayKind,
     [property: Range(0, 100000000)] int DecayTicks) : IContentDef
 {

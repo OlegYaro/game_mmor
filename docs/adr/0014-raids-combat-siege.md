@@ -52,7 +52,7 @@ FactionTable
     Modifiers: RelationModifier[]            // по тику создания, затем по порядку добавления; не больше 32
       Reason: DefId (relations.json), Param: int (индекс жителя, номер поселения или 0), Delta: int, CreatedTick: long
   Settlements: SettlementRecord[]            // по SettlementId, начиная с 2
-    Id, Faction, X, Y (центр площадки), Level: DefId, Garrison: int (очки силы), Treasury: int (золото),
+    Id, Faction, X, Y (центр площадки), Level: int (индекс в `settlementLevels` расы; в сохранении — id уровня), Garrison: int (очки силы), Treasury: int (золото),
     State: Strategic | Active | Plundered | Destroyed, StateUntilTick: long,
     AssaultMode: None | Plunder | Destroy, PlunderEndTick: long
   Parties: PartyRecord[]                     // по Id
@@ -139,7 +139,7 @@ damage = max(1, roll × mult / 1000)       // дробь отбрасывает�
 
 | `Kind` | Поля | Правила (срез) |
 | --- | --- | --- |
-| `command_move` | `units: int[2][]` (индекс, поколение; до 64), `x`, `y` | `CommandOrders.Move` (С5) |
+| `command_move` | `unitIndices`, `unitGenerations` (параллельные массивы, как в `workCrew`; до 64), `x`, `y` | `CommandOrders.Move` (С5) |
 | `command_attack` | `units`, `target` | `CommandOrders.Attack` (С5) |
 | `command_hold` | `units` | `CommandOrders.Hold` (С5) |
 | `command_release` | `units` | `CommandOrders.Release` (С5) |
@@ -164,7 +164,7 @@ damage = max(1, roll × mult / 1000)       // дробь отбрасывает�
 
 | Файл | Что | Ключевые числа (заглушки, см. исследования) |
 | --- | --- | --- |
-| `data/combat/units.json` | `UnitDef`: `id, profession?` (связь с профессией жителя), `hp, attack, defense, damageMin, damageMax` (без оружия), `weapon?` (id оружия), `cooldownTicks, range, sightTiles, stepTicks, power, canClimb, placesLadders, structureDamagePermille, structuresOnly, flees` | `villager` 40/0/0/1–2; `guard` 60/2/3 + меч; `archer` 50/2/1 + лук, дальность 10; `hero` (здоровье из `hero.json`) + меч 1; `orc_warrior` 70/4/3/5–9, 30 очков; `orc_archer` 50/3/2/3–6, дальность 9, 30; `wolf_rider` 90/5/3/6–10, шаг 2, 60; `orc_ram` 400/0/8/30–40, только постройки, ×5, 120; `human_militia` 60/3/3/4–8, 25; `human_archer` 50/3/2/3–6, 25 |
+| `data/combat/units.json` | `UnitDef`: `id, profession?` (связь с профессией жителя), `hp, attack, defense, damageMin, damageMax` (без оружия), `weapon?` (id оружия), `cooldownTicks, range, sightTiles, stepTicks, power, canClimb, placesLadders, structureDamagePermille, structuresOnly, flees` | `unit_villager` 40/0/0/1–2; `unit_guard` 60/2/3 + меч; `unit_archer` 50/2/1 + лук, дальность 10; `unit_hero` (здоровье из `hero.json`) + меч 1 (`weaponTier`); `orc_warrior` 70/4/3/5–9, 30 очков; `orc_archer` 50/3/2/3–6, дальность 9, 30; `wolf_rider` 90/5/3/6–10, шаг 2, 60; `orc_ram` 400/0/8/30–40, только постройки, ×5, 120; `human_militia` 60/3/3/4–8, 25; `human_archer` 50/3/2/3–6, 25 |
 | `data/combat/weapons.json` | `WeaponDef`: `id, ranged, projectileTicksPerTile, tiers[0..3]: damageMin, damageMax, attackBonus` | меч: 2–4 / 4–7 / 5–9 +1 / 6–11 +2; лук: 2–4 / 3–6 / 4–7 / 5–8 +1; 1 тик на тайл |
 | `data/balance/combat.json` | формула и поведение | наклон 50, 300…3000‰, думать раз в 5 тиков, корзина 8, снарядов 256, лечение 50‰ в час после 375 тиков без урона, герой: 2250 тиков, потеря 500‰; навык /5; поводок 6, «за мной» 3, контакт 4; тревога гаснет через 750 тиков без врагов; до 64 бойцов в команде |
 | `data/balance/factions.json` | отношения и стратегический слой | враждебность −50, нейтралитет −10…10, дружба 10…50, союз ≥ 50; `evilFriendshipPenaltyPermille` 500; 32 модификатора на пару; льготный период 10 дней и 3 жителя; восстановление после грабежа 20 дней; материализация в 96 тайлах, дематериализация за 128 и после часа без боя |
@@ -228,7 +228,7 @@ damage = max(1, roll × mult / 1000)       // дробь отбрасывает�
 | --- | --- | --- | --- |
 | `RelationRules.Get(sim, a, b)`, `RelationRules.Add(sim, a, b, reason, param)` | Итоговое отношение; добавить модификатор с зеркалом добрым | С1 | С3, С6, M5 (переманивание, торговля) |
 | `FactionRules.IsHostile(sim, a, b)` | Отношение ≤ −50 или идёт бой | С1 | С2, С3 |
-| `StrategicSettlements.Get / Nearest / All` | Записи поселений | С1 | С3, С6 |
+| `StrategicSettlements.TryGet / TryGetNearest / All` (чтение таблицы, готово в С0) | Записи поселений | С1 | С3, С6 |
 | `CombatRules.Spawn(sim, unit, faction, tile)` | Создать бойца (позиция, `mover`, `combatant`) | С2 | С3, С6 |
 | `CombatRules.Damage(sim, target, amount, source)`, `CombatRules.IsAlive` | Урон и смерть по общим правилам | С2 | С3, С4 |
 | `CombatRules.SetOrder(sim, entity, order)` | Записать `combat_order`, поставить пересчёт пути | С2 | С3, С5, С6 |
@@ -263,7 +263,7 @@ damage = max(1, roll × mult / 1000)       // дробь отбрасывает�
 
 **С4. Стены, ворота, лестницы, штурм** (Opus; FR-WAR-06, FR-WAR-15, FR-BUILD-07, 08)
 
-- Файлы: `Pathfinding/PassabilityGrid.cs` (`SetRaise`, пересчёт масок 3×3), `Pathfinding/BreachCostLayer.cs`, `Siege/WallLayer.cs` (подъём из зданий и лестниц; блокировщик пропускает стены и ворота), `Siege/SiegeHooks.cs` (реализация `ISiegeHooks`), `Siege/LadderRules.cs`, `Siege/Fortifications.cs` (прочность ворот, восстановление через 6 ч); `Simulation/GameWorld.cs` — только замена `PathfinderFor` на две сетки (одобренное исключение, С0 оставляет точку расширения); `Simulation/AgentMovement.cs` (стоп у целых чужих ворот); `Buildings/BuildingRules.cs` (лестница на стену рядом со стеной, ворота в линии, требование `building_count` для ратуши II, вопрос P6); числа `siege.json` и уровни стен, ворот, башен в `buildings.json`. Game: `Gameplay/BuildMode.cs` (протяжка стены 4-связной линией, по команде `place_building` на тайл), `World/BuildingLayer.cs` (стены, ворота, башни, лестницы), подъём юнитов по слою, `tools/ArtGen` (частокол, каменная стена, ворота, башня, лестница).
+- Файлы: `Pathfinding/PassabilityGrid.cs` (`SetRaise`, пересчёт масок 3×3), `Pathfinding/BreachCostLayer.cs`, `Siege/WallLayer.cs` (подъём из зданий и лестниц; блокировщик пропускает стены и ворота), `Siege/SiegeHooks.cs` (реализация `ISiegeHooks`), `Siege/LadderRules.cs`, `Siege/Fortifications.cs` (прочность ворот, восстановление через 6 ч); `Simulation/GameWorld.cs` — только замена `PathfinderFor` на две сетки (одобренное исключение, С0 оставляет точку расширения); `Simulation/AgentMovement.cs` (стоп у целых чужих ворот); `Buildings/BuildingRules.cs` (лестница на стену рядом со стеной, ворота в линии, требование вида `building` с полем `count` для ратуши II, вопрос P6); числа `siege.json` и уровни стен, ворот, башен в `buildings.json`. Game: `Gameplay/BuildMode.cs` (протяжка стены 4-связной линией, по команде `place_building` на тайл), `World/BuildingLayer.cs` (стены, ворота, башни, лестницы), подъём юнитов по слою, `tools/ArtGen` (частокол, каменная стена, ворота, башня, лестница).
 - Тесты: подъём — по стене можно идти от лестницы на стену, с земли нельзя, по диагональной стене нельзя; ворота своим проходимы, враг останавливается и бьёт; пролом пропускает всех; восстановление через 2250 тиков; лестница-пандус, лезущий медленный и уязвимый, сброс и падение; цена пролома выбирает ворота или обход; укрытие из потока `combat`; линия огня. Симуляция «лучше замок»: коридоры из `siege-walls.md`. Бенчмарк 60 на 60: средний тик ≤ 4 мс, 99-й перцентиль ≤ 8 мс.
 - Приёмка: орки ставят лестницы и ломают ворота; лучники на башнях и стене получают укрытие; эталон `scenario_m4_siege`.
 
@@ -292,6 +292,24 @@ damage = max(1, roll × mult / 1000)       // дробь отбрасывает�
 | **Итого** | **≤ 4 мс** | **≤ 8 мс (p99)** | Бенчмарк С4 в Release |
 
 Память: вторая сетка и связность +13 МиБ на 2048², массивы A* общие (32 МиБ).
+
+### Реализация С0 (23.10.2026)
+
+Каркас сделан целиком: формат v10 (ADR 0007, «Формат v10»), поток `Raid = 7`, хранилища `combatant`, `combat_order`, `party_member`, `durability`, `ladder`, таблицы `GameWorld.Factions` (`FactionTable`) и `GameWorld.Combat` (`CombatState`) с подсистемами хэша `factions` и `combat`, системы-заглушки `factions`, `raid`, `combat` в порядке раздела «в», `GameWorld.PathfinderFor(side)` (обе стороны — одна сетка), `GameWorld.SiegeHooks` (`NoWallsSiegeHooks`), все команды раздела «г» с DTO, все файлы раздела «д» со схемами и проверками каталога. Поведение M3 не изменилось: бот-симуляции (`bot_*.csv`) совпадают, в эталонах сценариев меняются только `rng`, `components`, `residents`, `jobs` и новые подсистемы, плюс `contentHash`.
+
+Где С0 отошёл от текста выше и почему:
+
+- **Id юнитов и оружия.** Id контента — одно пространство имён: профессии `guard` и `archer`, баланс героя `hero` и предмет `sword` уже заняты. Поэтому юниты игрока — `unit_villager`, `unit_guard`, `unit_archer`, `unit_hero`, оружие — `weapon_sword`, `weapon_bow`; вражеские юниты названы как в таблице. Здоровье `unit_hero` в данных 0 (максимум — `Hero.Health`), уровень его меча задан полем `weaponTier` (1); у остальных бойцов игрока уровень оружия — уровень кузницы. Связь «профессия → юнит» — поле `profession` юнита, юнит жителей без своего — `combat.json` `villagerUnit`.
+- **Уровень поселения** в `SettlementRecord` — индекс в `settlementLevels` расы, а не `DefId`: уровни — разделы `races.json`, а не определения каталога. В сохранении уровень пишется своим id. Id уровней: `orc_camp`, `orc_warcamp`, `orc_stronghold`, `human_village`, `human_town`, `human_castle`. `army[].minLevel` — номер уровня с 1.
+- **Флаги бойца**: перечисление названо `CombatantConditions` (анализатор CA1711 запрещает суффикс `Flags`), поле — по-прежнему `Flags`, в сохранении — список имён.
+- **Команды** с бойцами хранят их двумя параллельными массивами (`unitIndices`, `unitGenerations`), как `workCrew`, а не `int[2][]`. Исполнители всех одиннадцати команд в С0 — отказ: предупреждение в журнале и событие `CombatEvents` вида `CommandRejected` с причиной `not_implemented_yet` (новый вид события; прочие виды — из раздела «г»). Состояние не меняется.
+- **Таблица фракций новой игры** в С0 пустая (`graceUntilTick = -1`), как у загруженного v9. Заполнение (поселения из площадок, льготный период) делает С1 в точках `FactionRules.InitializeNewGame` и `FactionRules.AfterLoad`, которые С0 уже вызывает из `Simulation.CreateNewGame` и `Simulation.Restore`: С1 не нужно править `Simulation.cs`.
+- **Правила-заглушки** отвечают нейтрально и пишут в документации, какой срез их реализует. Исключения, где С0 даёт рабочий ответ: `RelationRules.Get` возвращает базу (стартовое отношение расы к игроку, 0 между расами, 100 с собой; модификаторы — С1), поэтому `FactionRules.IsHostile` уже даёт «игрок — орки враждебны, люди нет», что нужно С2; `StrategicSettlements.TryGet/TryGetNearest/All`, `AlarmRules.IsOn`, `RaidRules.PartyOf`, `CombatRules.IsAlive` — простое чтение состояния. Создание `combatant` героя и жителя и ленивое заполнение при загрузке — в отдельном файле С0 `Combat/Combatants.cs`, чтобы С2 переписывал `CombatRules.cs` без конфликтов.
+- **События** (`Factions/FactionEvent.cs`, `Combat/CombatEvent.cs`) и их списки в `GameWorld` (по 64) объявлены в С0, потому что `GameWorld.cs` правит только С0. С1 и С2 дописывают виды событий в эти файлы.
+- **Интерфейс `ISiegeHooks`** лежит в `Siege/ISiegeHooks.cs` вместе с `NoWallsSiegeHooks` и записью `AssaultPlan` (`AssaultPlan.None` — «цель по умолчанию»); `DefenderPosts` возвращает тайлы (пусто — центр). Файл `Siege/SiegeHooks.cs` свободен для реализации С4, которая ставит её в `GameWorld.SiegeHooks` (внутренний сеттер).
+- **Здания M4 в данных** (`wall`, `gate`, `tower`, `wall_stairs`, `barracks`, `orc_hall`, `orc_hut`) добавлены с новым полем `playerBuildable: false`: меню стройки их не показывает, приказ поставить отвергается новой причиной `not_buildable` (`BuildResult.NotBuildable`), проверка арта атласа их пропускает. С2 (казарма) и С4 (стены, ворота, башни, лестница на стену) снимают флаг вместе с артом и правилами; шатёр и хижины орков остаются только для шаблона лагеря. Категории меню `defense` и `military` уже есть.
+- **Новый вид требования** назван `building` (поле `value` — id здания, `count` — сколько готовых), а не `building_count`; каталог проверяет его, но правила стройки начнут его учитывать в С4, и пока ни одно здание его не использует.
+- **Числа, которых нет в исследованиях** (заглушки, `provisional: true`): население и казна поселений людей (12/25/45, 25/50/100 в день), обзор, перезарядка и шаг юнитов, стоимость и время башни, лестницы на стену и казармы, прочность стен и башен, награда грабежа шаблона. Шаблон лагеря в С0 один — стойбище (`template_orc_camp`): кольцо частокола 15×15 из 54 тайлов, ворота 2×1 на юге (материализатор С6 поворачивает раскладку к старту игрока), две лестницы на стену, шатёр 3×3, три хижины 2×2, семь постов.
 
 ## Последствия
 

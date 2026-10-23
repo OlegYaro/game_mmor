@@ -22,18 +22,27 @@ internal static class TestPaths
         return dir?.FullName ?? throw new DirectoryNotFoundException("Game.sln not found above " + AppContext.BaseDirectory);
     }
 
+    private static readonly string[] _economyFiles =
+    [
+        "balance/economy.json", "balance/roads.json", "balance/regrowth.json", "names/names.json", "eras/eras.json", "professions/professions.json",
+    ];
+
+    /// <summary>The M4 files every catalog needs (ADR 0014): the combat, faction, raid and siege balances with the units and weapons they name and the relation reasons.</summary>
+    public static IReadOnlyList<string> WarFiles { get; } =
+    [
+        "balance/combat.json", "balance/factions.json", "balance/raids.json", "balance/siege.json", "balance/relations.json",
+        "combat/units.json", "combat/weapons.json",
+    ];
+
     /// <summary>
     /// Adds the real economy, roads, regrowth, name, era and profession files (M3a): the economy balance references
-    /// professions and counts eras, so these files only make sense together. The loot tables come along without items.
+    /// professions and counts eras, so these files only make sense together. The loot tables come along without items,
+    /// and the M4 war files (<see cref="WarFiles"/>: their units name professions).
     /// </summary>
     public static InMemoryContentSource AddEconomyData(this InMemoryContentSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        foreach (string path in new[]
-        {
-            "balance/economy.json", "balance/roads.json", "balance/regrowth.json", "names/names.json",
-            "eras/eras.json", "professions/professions.json",
-        })
+        foreach (string path in _economyFiles.Concat(WarFiles))
         {
             source.Add(path, File.ReadAllText(Path.Combine(Data, path)));
         }

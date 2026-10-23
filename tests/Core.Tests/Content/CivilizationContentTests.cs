@@ -14,6 +14,8 @@ public sealed class CivilizationContentTests
         "balance/economy.json", "balance/roads.json", "balance/regrowth.json", "balance/loot.json", "names/names.json",
         "eras/eras.json", "races/races.json", "professions/professions.json", "balance/relations.json", "buildings/buildings.json",
         "recipes/recipes.json", // the workshops of buildings.json need their recipes
+        "balance/combat.json", "balance/factions.json", "balance/raids.json", "balance/siege.json", "combat/units.json", "combat/weapons.json",
+        "settlements/templates.json", // M4 (ADR 0014): required balances; the races' armies name units, the templates buildings
     ];
 
     private static string Read(string path) => File.ReadAllText(Path.Combine(TestPaths.Data, path));
@@ -104,7 +106,20 @@ public sealed class CivilizationContentTests
         Assert.Empty(races[0].StartTechnologies);
         Assert.Equal(["siege_ladders"], races[1].StartTechnologies);
         Assert.All(races, r => Assert.Empty(r.SettlementBuildings));
-        Assert.All(races, r => Assert.Empty(r.Army));
+
+        // M4 (ADR 0014 д, raid-decision.md): the armies, the settlement levels by day, three settlements each; only orcs raid.
+        Assert.Equal([("human_militia", 5, 1), ("human_archer", 3, 1)], races[0].Army.Select(a => (a.Unit, a.Weight, a.MinLevel)));
+        Assert.Equal([("orc_warrior", 5, 1), ("orc_archer", 3, 1), ("wolf_rider", 2, 2), ("orc_ram", 1, 3)], races[1].Army.Select(a => (a.Unit, a.Weight, a.MinLevel)));
+        Assert.Equal([0, 10, 22], races[1].SettlementLevels.Select(l => l.FromDay));
+        Assert.Equal([10, 20, 40], races[1].SettlementLevels.Select(l => l.Population));
+        Assert.Equal([240, 480, 900], races[1].SettlementLevels.Select(l => l.Garrison));
+        Assert.Equal([20, 40, 80], races[1].SettlementLevels.Select(l => l.TreasuryPerDay));
+        Assert.Equal(["siege_ram"], races[1].SettlementLevels[2].Technologies);
+        Assert.Equal([300, 600, 1100], races[0].SettlementLevels.Select(l => l.Garrison));
+        Assert.All(races.SelectMany(r => r.SettlementLevels), l => Assert.Equal(100, l.GarrisonRegenPermillePerDay));
+        Assert.All(races, r => Assert.Equal(3, r.MaxSettlements));
+        Assert.Equal([false, true], races.Select(r => r.Raids));
+        Assert.All(races, r => Assert.True(r.Retaliates));
     }
 
     [Fact]
@@ -123,8 +138,20 @@ public sealed class CivilizationContentTests
         ContentLoadResult badTech = LoadWith("races/races.json", items => Item(items, "orc")["startTechnologies"] = new JsonArray("Bad Id"));
         AssertSingleError(badTech, ContentErrorKind.Validation, "races/races.json", "$.items[1].startTechnologies[0]");
 
-        ContentLoadResult badArmy = LoadWith("races/races.json", items => Item(items, "orc")["army"] = new JsonArray("Bad Id"));
-        AssertSingleError(badArmy, ContentErrorKind.Validation, "races/races.json", "$.items[1].army[0]");
+        ContentLoadResult badArmy = LoadWith("races/races.json", items => Item(items, "orc")["army"]![0]!["unit"] = "wood");
+        AssertSingleError(badArmy, ContentErrorKind.Reference, "races/races.json", "$.items[1].army[0].unit");
+
+        ContentLoadResult lateUnit = LoadWith("races/races.json", items => Item(items, "orc")["army"]![3]!["minLevel"] = 4);
+        AssertSingleError(lateUnit, ContentErrorKind.Validation, "races/races.json", "$.items[1].army[3].minLevel");
+
+        ContentLoadResult firstLevel = LoadWith("races/races.json", items => Item(items, "orc")["settlementLevels"]![0]!["fromDay"] = 1);
+        AssertSingleError(firstLevel, ContentErrorKind.Validation, "races/races.json", "$.items[1].settlementLevels[0].fromDay");
+
+        ContentLoadResult twice = LoadWith("races/races.json", items => Item(items, "orc")["settlementLevels"]![2]!["id"] = "orc_camp");
+        AssertSingleError(twice, ContentErrorKind.Validation, "races/races.json", "$.items[1].settlementLevels[2].id");
+
+        ContentLoadResult player = LoadWith("races/races.json", items => Item(items, "human")["id"] = "player");
+        Assert.Contains(player.Errors, e => e.JsonPath == "$.items[0].id" && e.Message.Contains("player", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -142,9 +169,11 @@ public sealed class CivilizationContentTests
     {
         ContentCatalog catalog = RealCatalog();
 
+        // The M4 buildings (walls, gates, towers, barracks, the orc camp) are data only until their slice: the player
+        // cannot build them yet (M4BuildingsAreDataUntilTheirSlice).
         Assert.Equal(
             ["bakery", "campfire", "field", "forge", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage", "town_hall", "wheat_field"],
-            catalog.Buildings.Select(b => b.Id));
+            catalog.Buildings.Where(b => b.PlayerBuildable).Select(b => b.Id));
         Assert.All(catalog.Buildings, b => Assert.True(b.Provisional));
         BuildingDef campfire = catalog.Buildings.Single(b => b.Id == "campfire");
         BuildingDef house = catalog.Buildings.Single(b => b.Id == "house");
@@ -162,17 +191,62 @@ public sealed class CivilizationContentTests
         Assert.Equal(["camp", "village", "town"], storage.Levels.Select(l => l.Requirements.Single().Value));
         Assert.Equal(
             ["bakery", "forge", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage"],
-            catalog.Buildings.Where(b => b.Rotatable).Select(b => b.Id));
+            catalog.Buildings.Where(b => b.Rotatable && b.PlayerBuildable).Select(b => b.Id));
         Assert.All(catalog.Buildings.SelectMany(b => b.Levels), l => Assert.Equal(Math.Max(1, l.BuildTicks / 3), l.MoveTicks));
 
         Assert.Equal(3, storage.Levels.Count);
         Assert.Equal([20, 40, 60], storage.Levels.Select(l => l.Storage));
 
-        foreach (BuildingDef building in catalog.Buildings)
+        foreach (BuildingDef building in catalog.Buildings.Where(b => b.PlayerBuildable))
         {
             Assert.All(building.Levels, l => Assert.InRange(l.BuildTicks, 100, 300));
             Assert.All(building.Levels.SelectMany(l => l.Cost), c => Assert.True(catalog.TryGet<ItemDef>(c.Item, out _)));
         }
+    }
+
+    /// <summary>
+    /// The M4 buildings (ADR 0014 д, siege-walls.md) are in the data from slice C0 with their numbers, but the player
+    /// cannot place them before their slice brings the rules and the art (C2: barracks, C4: walls, gates, towers,
+    /// stairs; the orc camp's hall and huts only ever come from the camp layout).
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-BUILD-07")]
+    [Trait("Req", "FR-WAR-06")]
+    public void M4BuildingsAreDataUntilTheirSlice()
+    {
+        ContentCatalog catalog = RealCatalog();
+
+        Assert.Equal(["barracks", "gate", "orc_hall", "orc_hut", "tower", "wall", "wall_stairs"],
+            catalog.Buildings.Where(b => !b.PlayerBuildable).Select(b => b.Id));
+        BuildingDef wall = catalog.Buildings.Single(b => b.Id == "wall");
+        BuildingDef gate = catalog.Buildings.Single(b => b.Id == "gate");
+        BuildingDef tower = catalog.Buildings.Single(b => b.Id == "tower");
+        BuildingDef barracks = catalog.Buildings.Single(b => b.Id == "barracks");
+        Assert.Equal([(1, 1), (2, 1), (2, 2), (3, 2)], new[] { wall, gate, tower, barracks }.Select(b => (b.Footprint.Width, b.Footprint.Height)));
+        Assert.Equal([2, 2], wall.Levels.Select(l => l.Defense!.Raise));
+        Assert.Equal([300, 500], wall.Levels.Select(l => l.Defense!.CoverPermille));
+        Assert.Equal([new ItemAmountDef("wood", 4)], wall.Levels[0].Cost);
+        Assert.Equal([(500, 5), (1500, 10)], gate.Levels.Select(l => (l.Defense!.Hp, l.Defense.Defense)));
+        Assert.Equal([(2, 2, 500), (3, 3, 650)], tower.Levels.Select(l => (l.Garrison!.Slots, l.Defense!.RangeBonus, l.Defense.CoverPermille)));
+        Assert.Equal([("guard", 6), ("guard", 12)], barracks.Levels.Select(l => (l.Garrison!.Profession, l.Garrison.Slots)));
+        Assert.Equal(1, catalog.Buildings.Single(b => b.Id == "wall_stairs").Levels[0].Defense!.Raise);
+        Assert.Equal(("hall", 1200), (catalog.Buildings.Single(b => b.Id == "orc_hall").Levels[0].Defense!.Kind, catalog.Buildings.Single(b => b.Id == "orc_hall").Levels[0].Defense!.Hp));
+        Assert.All(new[] { wall, gate, tower }, b => Assert.Equal("town", Assert.Single(b.Levels[1].Requirements).Value));
+
+        // A level keeps the defense kind of the building; a requirement counts buildings exactly when its kind is building.
+        AssertSingleError(LoadWith("buildings/buildings.json", items => Item(items, "wall")["levels"]![1]!["defense"]!["kind"] = "tower"),
+            ContentErrorKind.Validation, "buildings/buildings.json", "$.items[13].levels[1].defense");
+        AssertSingleError(LoadWith("buildings/buildings.json", items => Item(items, "barracks")["levels"]![0]!["garrison"]!["profession"] = "wood"),
+            ContentErrorKind.Reference, "buildings/buildings.json", "$.items[17].levels[0].garrison.profession");
+        ContentLoadResult needsWalls = LoadWith("buildings/buildings.json", items =>
+            Item(items, "town_hall")["levels"]![1]!["requirements"]!.AsArray().Add(new JsonObject { ["kind"] = "building", ["value"] = "wall", ["count"] = 10 }));
+        Assert.Equal(new RequirementDef("building", "wall", 10), needsWalls.Catalog!.Buildings.Single(b => b.Id == "town_hall").Levels[1].Requirements[^1]);
+        AssertSingleError(LoadWith("buildings/buildings.json", items =>
+            Item(items, "town_hall")["levels"]![1]!["requirements"]!.AsArray().Add(new JsonObject { ["kind"] = "building", ["value"] = "wall" })),
+            ContentErrorKind.Validation, "buildings/buildings.json", "$.items[6].levels[1].requirements[1].count");
+        AssertSingleError(LoadWith("buildings/buildings.json", items =>
+            Item(items, "town_hall")["levels"]![1]!["requirements"]!.AsArray().Add(new JsonObject { ["kind"] = "building", ["value"] = "wood", ["count"] = 1 })),
+            ContentErrorKind.Reference, "buildings/buildings.json", "$.items[6].levels[1].requirements[1].value");
     }
 
     [Fact]
@@ -356,10 +430,11 @@ public sealed class CivilizationContentTests
         IReadOnlyList<ProfessionDef> professions = RealCatalog().Professions;
 
         Assert.Equal(
-            ["armorer", "blacksmith", "builder", "craftsman", "farmer", "guard", "healer", "hunter", "lumberjack", "miner", "stonemason"],
+            ["archer", "armorer", "blacksmith", "builder", "craftsman", "farmer", "guard", "healer", "hunter", "lumberjack", "miner", "stonemason"],
             professions.Select(p => p.Id));
         Assert.Equal(["armorer", "blacksmith", "healer"], professions.Where(p => p.Kind == "specialist").Select(p => p.Id));
-        Assert.Equal(8, professions.Count(p => p.Kind == "ordinary"));
+        Assert.Equal(9, professions.Count(p => p.Kind == "ordinary"));
+        Assert.Equal(("shooting", 0), (professions.Single(p => p.Id == "archer").Skill, professions.Single(p => p.Id == "archer").JobTypes.Count)); // M4
         Assert.Equal("crafting", professions.Single(p => p.Id == "craftsman").Skill);
         Assert.Equal(["craft"], professions.Single(p => p.Id == "craftsman").JobTypes); // the workshops' job
         Assert.Equal("smithing", professions.Single(p => p.Id == "blacksmith").Skill);
@@ -374,10 +449,12 @@ public sealed class CivilizationContentTests
     {
         IReadOnlyList<RelationModifierDef> reasons = RealCatalog().RelationModifiers;
 
-        Assert.Equal(["poach_resident", "raid_loot", "settlement_destroyed", "trade"], reasons.Select(r => r.Id));
-        Assert.Equal([-5, -50, -80, 1], reasons.Select(r => r.Delta));
-        Assert.All(reasons, r => Assert.Equal("none", r.DecayKind));
-        Assert.All(reasons, r => Assert.Equal(0, r.DecayTicks));
+        // A9 (ADR 0014 д): penalties fade (20, 60 and 120 days of 9000 ticks), friendship stays; friend_of_evil and debug
+        // have their shift computed.
+        Assert.Equal(["debug", "friend_of_evil", "poach_resident", "raid_loot", "settlement_destroyed", "trade"], reasons.Select(r => r.Id));
+        Assert.Equal([0, 0, -5, -50, -80, 1], reasons.Select(r => r.Delta));
+        Assert.Equal(["none", "none", "fading", "fading", "fading", "none"], reasons.Select(r => r.DecayKind));
+        Assert.Equal([0, 0, 180_000, 540_000, 1_080_000, 0], reasons.Select(r => r.DecayTicks));
     }
 
     [Fact]
@@ -387,7 +464,7 @@ public sealed class CivilizationContentTests
         ContentLoadResult none = LoadWith("balance/relations.json", items => Item(items, "trade")["decayTicks"] = 100);
         AssertSingleError(none, ContentErrorKind.Validation, "balance/relations.json", "$.items[3].decayTicks");
 
-        ContentLoadResult fading = LoadWith("balance/relations.json", items => Item(items, "raid_loot")["decayKind"] = "fading");
+        ContentLoadResult fading = LoadWith("balance/relations.json", items => Item(items, "raid_loot")["decayTicks"] = 0);
         AssertSingleError(fading, ContentErrorKind.Validation, "balance/relations.json", "$.items[1].decayTicks");
 
         ContentLoadResult valid = LoadWith("balance/relations.json", items =>
@@ -428,15 +505,16 @@ public sealed class CivilizationContentTests
         Assert.Equal(["village", "town", "fortress"], townHall.Levels.Select(l => Assert.Single(l.Requirements, r => r.Kind == "population").Value));
         Assert.All(catalog.Buildings.Where(b => b.Category != "settlement_center").SelectMany(b => b.Levels), l => Assert.Null(l.Era));
 
-        // Boards and blocks are paid only for the town hall II and III, the stonecutter II and the storage III.
+        // Boards and blocks are paid only for the town hall II and III, the stonecutter II and the storage III (the M4
+        // buildings the player cannot place yet are left out: M4BuildingsAreDataUntilTheirSlice).
         Assert.Equal(
             ["stonecutter 2", "storage 3", "town_hall 2", "town_hall 3"],
-            catalog.Buildings.SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
+            catalog.Buildings.Where(b => b.PlayerBuildable).SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
                 .Where(x => x.Cost.Any(c => c.Item is "lumber" or "stone_block")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal));
 
         // The era requirements of the other levels (a level without one is open from the camp).
         Dictionary<string, string[]> unlocks = catalog.Eras.ToDictionary(e => e.Id, e => catalog.Buildings
-            .Where(b => b.Category != "settlement_center")
+            .Where(b => b.Category != "settlement_center" && b.PlayerBuildable)
             .SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Requirements)))
             .Where(x => x.Requirements.Any(r => r.Kind == "era" && r.Value == e.Id))
             .Select(x => $"{x.Id} {x.Level}").ToArray());

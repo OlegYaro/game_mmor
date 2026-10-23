@@ -189,7 +189,7 @@ public sealed class GoldenReplayTests(ITestOutputHelper output)
         Assert.Equal(
             [Simulation.CalendarHashName, Simulation.RngHashName, Simulation.EntitiesHashName, Simulation.ComponentsHashName,
                 Simulation.CommandsHashName, Simulation.GameHashName, Simulation.FogHashName, Simulation.TilesHashName, Simulation.ResidentsHashName,
-                Simulation.JobsHashName, Simulation.EconomyHashName, Simulation.PoisHashName],
+                Simulation.JobsHashName, Simulation.EconomyHashName, Simulation.PoisHashName, Simulation.FactionsHashName, Simulation.CombatHashName],
             last.Entries.Select(e => e.Name));
 
         foreach (Type kind in new[] { typeof(MoveHeroCommand), typeof(GatherCommand), typeof(StopHeroCommand), typeof(GiveItemCommand) })

@@ -112,7 +112,23 @@ internal sealed class EconomySystem : ISimSystem
 }
 
 /// <summary>
-/// Sixth system: homeless residents move into free house places, and once a day at the arrival hour a newcomer may
+/// Sixth system (M4, ADR 0014 в): the factions' strategic layer. Its hourly part runs in the first tick of every game hour
+/// (relations fade, settlements grow, garrisons and treasuries, anger and the raid decision); its event part runs only
+/// in the tick the table's next event falls due (parties gather, march, warn, arrive, return; retaliations). Runs after
+/// the economy, so the wealth counts today's tax, and before the residents, so a newcomer sees the days without raids.
+/// The rules are <see cref="Factions.FactionRules.Update"/> (slices C1, C3, C6). Simulations without a world skip it.
+/// </summary>
+internal sealed class FactionSystem : ISimSystem
+{
+    public const string SystemName = "factions";
+
+    public string Name => SystemName;
+
+    public void Update(Simulation sim) => Core.Factions.FactionRules.Update(sim);
+}
+
+/// <summary>
+/// Seventh system: homeless residents move into free house places, and once a day at the arrival hour a newcomer may
 /// arrive (FR-NPC-01, E2). Runs after the construction, so a house finished this tick already offers its places, and
 /// before the movement, so a newcomer takes its first step in the tick it appears. Simulations without a world skip it.
 /// </summary>
@@ -126,7 +142,23 @@ internal sealed class ResidentSystem : ISimSystem
 }
 
 /// <summary>
-/// Seventh system: walkers (the hero, residents) advance along their paths and heroes spend or regain stamina
+/// Eighth system (M4, ADR 0014 в): the raid on the map and the alarm. It runs only while a party's fighters are on the
+/// map or the alarm is on, and returns at once otherwise: residents and the hero take shelter, defenders go to their
+/// posts, the party's AI picks objectives, sets ladders, plunders and retreats, and the fighters with orders get new
+/// path goals. Runs before the movement, so the goals are walked in the same tick. The rules are
+/// <see cref="Raids.RaidRules.Update"/> (slice C3). Simulations without a world skip it.
+/// </summary>
+internal sealed class RaidSystem : ISimSystem
+{
+    public const string SystemName = "raid";
+
+    public string Name => SystemName;
+
+    public void Update(Simulation sim) => Core.Raids.RaidRules.Update(sim);
+}
+
+/// <summary>
+/// Ninth system: walkers (the hero, residents) advance along their paths and heroes spend or regain stamina
 /// (FR-HERO-01, FR-NPC-02). Runs after the commands, so an order moves the hero in the tick it executes, and before the
 /// fog, so sight follows the new position. Simulations without a world skip it.
 /// </summary>
@@ -140,7 +172,24 @@ internal sealed class MovementSystem : ISimSystem
 }
 
 /// <summary>
-/// Eighth system: residents work (FR-NPC-06, FR-NPC-07, ADR 0009): a resident with a job checks it and moves it on
+/// Tenth system (M4, ADR 0014 в): the fight. It runs only while a combatant outside a shelter is near an enemy or a
+/// projectile is in flight: residents' units follow their professions, fighters pick targets, strike and shoot,
+/// projectiles hit, gates and ladders take damage, the dead are removed through the buffer, the hurt heal and broken gates
+/// are restored. Runs after the movement, so a blow lands on whoever came close this tick, and before the jobs, so the
+/// fallen and the sheltered take no work. The rules are <see cref="Combat.CombatRules.Update"/> (slice C2). Simulations
+/// without a world skip it.
+/// </summary>
+internal sealed class CombatSystem : ISimSystem
+{
+    public const string SystemName = "combat";
+
+    public string Name => SystemName;
+
+    public void Update(Simulation sim) => Core.Combat.CombatRules.Update(sim);
+}
+
+/// <summary>
+/// Eleventh system: residents work (FR-NPC-06, FR-NPC-07, ADR 0009): a resident with a job checks it and moves it on
 /// (arrived, a work cycle done, the load handed in), an idle one whose think tick has come looks for a job on the board
 /// or walks to a free tile next to the center. Runs after the movement, so work starts in the tick a resident arrives.
 /// Simulations without a world skip it.
@@ -155,7 +204,7 @@ internal sealed class JobSystem : ISimSystem
 }
 
 /// <summary>
-/// Ninth system: heroes standing next to their node work on it and fill the backpack (FR-HERO-02, FR-WORLD-05). Runs
+/// Twelfth system: heroes standing next to their node work on it and fill the backpack (FR-HERO-02, FR-WORLD-05). Runs
 /// after the movement, so gathering starts in the tick the hero arrives. Simulations without a world skip it.
 /// </summary>
 internal sealed class GatherSystem : ISimSystem

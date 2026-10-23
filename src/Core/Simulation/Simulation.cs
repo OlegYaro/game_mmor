@@ -41,9 +41,10 @@ public sealed record SimulationState(
 /// <remarks>
 /// <para>Two kinds exist. A game (<see cref="CreateNewGame"/>) has a <see cref="World"/>: generated map, tile changes,
 /// fog of war, revealers, the hero, buildings, residents and a difficulty; it adds the <c>game</c>, <c>fog</c>,
-/// <c>tiles</c>, <c>residents</c>, <c>jobs</c>, <c>economy</c> and <c>pois</c> hash subsystems and the <c>revealer</c>, <c>hero</c>,
-/// <c>inventory</c>, <c>mover</c>, <c>building</c>, <c>resident</c>, <c>job</c>, <c>storage_filter</c>,
-/// <c>workshop</c> and <c>work_crew</c> stores. A core simulation (the constructor; M0 tests and replays)
+/// <c>tiles</c>, <c>residents</c>, <c>jobs</c>, <c>economy</c>, <c>pois</c>, <c>factions</c> and <c>combat</c> hash subsystems
+/// and the <c>revealer</c>, <c>hero</c>, <c>inventory</c>, <c>mover</c>, <c>building</c>, <c>resident</c>, <c>job</c>,
+/// <c>storage_filter</c>, <c>workshop</c>, <c>work_crew</c>, <c>combatant</c>, <c>combat_order</c>, <c>party_member</c>,
+/// <c>durability</c> and <c>ladder</c> stores. A core simulation (the constructor; M0 tests and replays)
 /// has no world and keeps exactly the M0 state layout.</para>
 /// <para><see cref="Tick"/> is the number of the last executed tick; it is 0 before the first <see cref="Step"/>.
 /// <see cref="Step"/> first increments it, then runs the systems for the new value.</para>
@@ -91,6 +92,12 @@ public sealed class Simulation : IStateHashable
     /// <summary>Hash subsystem (games only): the opened chests and ruins (K1, format v9).</summary>
     public const string PoisHashName = "pois";
 
+    /// <summary>Hash subsystem (games only): the factions' table (M4, format v10).</summary>
+    public const string FactionsHashName = "factions";
+
+    /// <summary>Hash subsystem (games only): the alarm and the projectiles in flight (M4, format v10).</summary>
+    public const string CombatHashName = "combat";
+
     /// <summary>Name of the <see cref="Position"/> store.</summary>
     public const string PositionStoreName = "position";
 
@@ -123,6 +130,21 @@ public sealed class Simulation : IStateHashable
 
     /// <summary>Name of the <see cref="Jobs.WorkCrew"/> store (games only; registered after <see cref="WorkshopStoreName"/>).</summary>
     public const string WorkCrewStoreName = "work_crew";
+
+    /// <summary>Name of the <see cref="Combat.Combatant"/> store (games only; registered after <see cref="WorkCrewStoreName"/>).</summary>
+    public const string CombatantStoreName = "combatant";
+
+    /// <summary>Name of the <see cref="Combat.CombatOrder"/> store (games only; registered after <see cref="CombatantStoreName"/>).</summary>
+    public const string CombatOrderStoreName = "combat_order";
+
+    /// <summary>Name of the <see cref="Combat.PartyMember"/> store (games only; registered after <see cref="CombatOrderStoreName"/>).</summary>
+    public const string PartyMemberStoreName = "party_member";
+
+    /// <summary>Name of the <see cref="Siege.Durability"/> store (games only; registered after <see cref="PartyMemberStoreName"/>).</summary>
+    public const string DurabilityStoreName = "durability";
+
+    /// <summary>Name of the <see cref="Siege.Ladder"/> store (games only; registered after <see cref="DurabilityStoreName"/>).</summary>
+    public const string LadderStoreName = "ladder";
 
     private const string EcbCategory = "ecb";
 
@@ -231,7 +253,9 @@ public sealed class Simulation : IStateHashable
     /// Restores a simulation from <see cref="CaptureState"/> output (the save code maps its DTOs to this). A game's
     /// map is regenerated from the seed and must hash to <see cref="WorldState.MapHash"/>; the visible fog is recomputed.
     /// A game state without a hero (saves from before M2) gets one: the entity with the hero revealer becomes the hero
-    /// with the balance defaults, an empty inventory and an idle mover.
+    /// with the balance defaults, an empty inventory and an idle mover. The hero and residents without a
+    /// <see cref="Combat.Combatant"/> (saves from before format v10) get one with full health, and a table of factions
+    /// that is not set up is set up as at a new game (<see cref="Factions.FactionRules.AfterLoad"/>, slice C1).
     /// </summary>
     /// <exception cref="ArgumentException">The state is inconsistent.</exception>
     /// <exception cref="WorldGenMismatchException">The regenerated map differs from the saved one.</exception>
@@ -310,6 +334,8 @@ public sealed class Simulation : IStateHashable
             Economy.WorkshopRules.Restore(sim, state.World);
             Jobs.JobRules.Restore(sim, state.World);
             Loot.LootRules.Restore(sim, state.World);
+            Combat.Combatants.Restore(sim, state.World);
+            Factions.FactionRules.AfterLoad(sim);
         }
 
         long previousTick = state.Tick + 1;
@@ -372,6 +398,7 @@ public sealed class Simulation : IStateHashable
         sim.Positions.Add(hero, TileCenter(map.Start.X, map.Start.Y));
         world.Revealers.Add(hero, new Revealer(RevealerKind.Hero));
         HeroRules.AddHero(sim, hero, withStartItems: true);
+        Factions.FactionRules.InitializeNewGame(sim);
         sim.RefreshFog();
 
         sim.Log.Write(0, LogLevel.Info, "world", "New game: seed {seed}, map {size}, difficulty {difficulty}, start {x},{y}",
@@ -412,7 +439,9 @@ public sealed class Simulation : IStateHashable
                     World.Heroes.GetEntries(), World.Inventories.GetEntries(), World.Movers.GetEntries(), World.Buildings.GetEntries(),
                     World.Tiles.CaptureState(), World.Residents.GetEntries(), World.ReachedEra, World.Jobs.GetEntries(),
                     World.StorageFilters.GetEntries(), World.Reservations.CaptureState(), World.DaysWithoutFood,
-                    World.LastLeaveDay, World.Workshops.GetEntries(), World.Crews.GetEntries(), World.Pois.CopyOpenedTiles()));
+                    World.LastLeaveDay, World.Workshops.GetEntries(), World.Crews.GetEntries(), World.Pois.CopyOpenedTiles(),
+                    World.Combatants.GetEntries(), World.CombatOrders.GetEntries(), World.PartyMembers.GetEntries(), World.Durabilities.GetEntries(),
+                    World.Ladders.GetEntries(), World.Factions.CaptureState(), World.Combat.CaptureState()));
     }
 
     /// <summary>Queues a command for tick <c><see cref="Tick"/> + 1</c> (also when called from inside a step).</summary>
@@ -471,7 +500,8 @@ public sealed class Simulation : IStateHashable
     /// <summary>
     /// Hashes of each subsystem in fixed order: calendar, rng, entities, components, commands, and for a game also
     /// game (difficulty, map identity), fog, tiles, residents (reached era and resident components), jobs
-    /// (reservations, bans), economy (food state) and pois (opened chests and ruins). The log is excluded (see <see cref="SimLog"/>).
+    /// (reservations, bans), economy (food state), pois (opened chests and ruins), factions (the factions' table) and combat
+    /// (alarm, projectiles). The log is excluded (see <see cref="SimLog"/>).
     /// </summary>
     public SubsystemHashes ComputeHashes() => World is null
         ? _hasher.HashSubsystems(
@@ -492,7 +522,9 @@ public sealed class Simulation : IStateHashable
             (ResidentsHashName, _residentState),
             (JobsHashName, World.Reservations),
             (EconomyHashName, _economyState),
-            (PoisHashName, World.Pois));
+            (PoisHashName, World.Pois),
+            (FactionsHashName, World.Factions),
+            (CombatHashName, World.Combat));
 
     /// <summary>Writes the full canonical state: each subsystem of <see cref="ComputeHashes"/>, in the same order.</summary>
     public void WriteState(StateWriter writer)
@@ -512,6 +544,8 @@ public sealed class Simulation : IStateHashable
             World.Reservations.WriteState(writer);
             World.WriteEconomyState(writer);
             World.Pois.WriteState(writer);
+            World.Factions.WriteState(writer);
+            World.Combat.WriteState(writer);
         }
     }
 
@@ -554,8 +588,11 @@ public sealed class Simulation : IStateHashable
         new ConstructionSystem(),
         new TileSystem(),
         new EconomySystem(),
+        new FactionSystem(),
         new ResidentSystem(),
+        new RaidSystem(),
         new MovementSystem(),
+        new CombatSystem(),
         new JobSystem(),
         new GatherSystem(),
         new FogSystem(),

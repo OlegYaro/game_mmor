@@ -105,6 +105,12 @@ public enum BuildResult : byte
 
     /// <summary>Unassign a worker: nobody is assigned to the building.</summary>
     NoAssignedWorker = 30,
+
+    /// <summary>
+    /// The player cannot place this building type (<see cref="Content.BuildingDef.PlayerBuildable"/> is false: a faction
+    /// camp building, or an M4 building whose slice is not in this build yet).
+    /// </summary>
+    NotBuildable = 31,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>

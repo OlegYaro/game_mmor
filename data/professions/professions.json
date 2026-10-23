@@ -8,6 +8,7 @@
     { "id": "farmer", "kind": "ordinary", "skill": "farming", "jobTypes": [ "farm", "forage" ] },
     { "id": "hunter", "kind": "ordinary", "skill": "hunting", "jobTypes": [] },
     { "id": "guard", "kind": "ordinary", "skill": "melee", "jobTypes": [] },
+    { "id": "archer", "kind": "ordinary", "skill": "shooting", "jobTypes": [] },
     { "id": "craftsman", "kind": "ordinary", "skill": "crafting", "jobTypes": [ "craft" ] },
     { "id": "blacksmith", "kind": "specialist", "skill": "smithing", "jobTypes": [] },
     { "id": "healer", "kind": "specialist", "skill": "medicine", "jobTypes": [] },

@@ -57,7 +57,7 @@ public sealed class NewGameTests
         Assert.Equal(
             [Simulation.CalendarHashName, Simulation.RngHashName, Simulation.EntitiesHashName, Simulation.ComponentsHashName,
                 Simulation.CommandsHashName, Simulation.GameHashName, Simulation.FogHashName, Simulation.TilesHashName, Simulation.ResidentsHashName,
-                Simulation.JobsHashName, Simulation.EconomyHashName, Simulation.PoisHashName],
+                Simulation.JobsHashName, Simulation.EconomyHashName, Simulation.PoisHashName, Simulation.FactionsHashName, Simulation.CombatHashName],
             a.ComputeHashes().Entries.Select(e => e.Name));
         Assert.NotEqual(a.World.MapHash, NewGame(seed: 0xF07).World!.MapHash);
     }
@@ -103,7 +103,8 @@ public sealed class NewGameTests
             [
                 Simulation.PositionStoreName, Simulation.RevealerStoreName, Simulation.HeroStoreName, Simulation.InventoryStoreName, Simulation.MoverStoreName,
                 Simulation.BuildingStoreName, Simulation.ResidentStoreName, Simulation.JobStoreName,
-                Simulation.StorageFilterStoreName, Simulation.WorkshopStoreName, Simulation.WorkCrewStoreName,
+                Simulation.StorageFilterStoreName, Simulation.WorkshopStoreName, Simulation.WorkCrewStoreName, Simulation.CombatantStoreName,
+                Simulation.CombatOrderStoreName, Simulation.PartyMemberStoreName, Simulation.DurabilityStoreName, Simulation.LadderStoreName,
             ],
             sim.Entities.Stores.Select(s => s.Name));
         Assert.Equal(marker, world.HeroEntity);

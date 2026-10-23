@@ -21,9 +21,14 @@ namespace Core.Content;
 /// while the settlement's center is of that type and finished; the old center is then taken down with the demolition
 /// refund and the new one is built where the player puts it (<see cref="Buildings.Construction.ReplacedCenter"/>).
 /// </param>
+/// <param name="PlayerBuildable">
+/// False for buildings the player cannot place (faction camp buildings; the M4 walls, gates, towers and barracks until
+/// their slice brings rules and art): the build menu hides them and a placement order is refused
+/// (<see cref="Buildings.BuildResult.NotBuildable"/>). Default true.
+/// </param>
 public sealed record BuildingDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
-    [property: RegularExpression("^(housing|storage|settlement_center|food|extraction|crafting)$")] string Category,
+    [property: RegularExpression("^(housing|storage|settlement_center|food|extraction|crafting|defense|military)$")] string Category,
     BuildingFootprint Footprint,
     bool OutsideTerritory,
     [property: RegularExpression("^(flat)$")] string Placement,
@@ -33,7 +38,9 @@ public sealed record BuildingDef(
     IReadOnlyList<BuildingLevelDef> Levels,
     [property: RegularExpression(ContentId.Pattern)]
     [property: Description("Settlement centers only: id of the center type this one replaces (placed while that center stands finished; the old one is taken down with the demolition refund).")]
-    string? Replaces = null) : IContentDef;
+    string? Replaces = null,
+    [property: Description("False for buildings the player cannot place (faction camp buildings, M4 buildings before their slice): hidden in the build menu, placement refused. Default true.")]
+    bool PlayerBuildable = true) : IContentDef;
 
 /// <summary>Size of a building in tiles.</summary>
 /// <param name="Width">Width in tiles.</param>
@@ -54,6 +61,8 @@ public sealed record BuildingFootprint(
 /// Settlement centers only (required there): the highest era this finished level lets the settlement reach. The era is
 /// the population's era capped by it (FR-TECH-03: population and key building, <see cref="Buildings.Construction.CurrentEra"/>).
 /// </param>
+/// <param name="Defense">Fortification of this level (M4: wall, gate, tower, wall stairs, camp hall); null for other buildings.</param>
+/// <param name="Garrison">Soldiers assigned to this level (M4: barracks, tower); null when it has none.</param>
 public sealed record BuildingLevelDef(
     IReadOnlyList<ItemAmountDef> Cost,
     [property: Range(1, 100000)] int BuildTicks,
@@ -64,7 +73,37 @@ public sealed record BuildingLevelDef(
     WorkDef? Work = null,
     [property: RegularExpression(ContentId.Pattern)]
     [property: Description("Settlement centers only (required there): the highest era this finished level lets the settlement reach (the population's era is capped by it).")]
-    string? Era = null) : IContentSection;
+    string? Era = null,
+    [property: Description("Fortification of this level (M4): kind, height raise, cover, health, Defense, range bonus. Provisional.")]
+    DefenseDef? Defense = null,
+    [property: Description("Soldiers assigned to this level (M4): their profession and the places. Provisional.")]
+    GarrisonDef? Garrison = null) : IContentSection;
+
+/// <summary>
+/// Fortification of a building level (M4, ADR 0014, <c>docs/research/siege-walls.md</c>). A raised tile is a surface
+/// the fighters walk on (<paramref name="Raise"/> steps above the ground); a gate is passable for its own side and a
+/// breach tile for the other; a tower or a wall gives cover against shots from below. Provisional.
+/// </summary>
+/// <param name="Kind"><c>wall</c>, <c>gate</c>, <c>tower</c>, <c>stairs</c> (stairs onto the wall) or <c>hall</c> (a camp's center).</param>
+/// <param name="Raise">Height steps added to the ground of the footprint, 0..3 (wall and tower 2, stairs 1, gate and hall 0).</param>
+/// <param name="CoverPermille">Chance in thousandths that a shot from below hits the battlements instead of a fighter on it.</param>
+/// <param name="Hp">Health (a gate's strength; walls are not damaged in the MVP, a hall falls when it reaches 0).</param>
+/// <param name="Defense">Defense against blows (a gate).</param>
+/// <param name="RangeBonus">Tiles of range added to a shooter standing on it (a tower).</param>
+public sealed record DefenseDef(
+    [property: RegularExpression("^(wall|gate|tower|stairs|hall)$")] string Kind,
+    [property: Range(0, 3)] int Raise,
+    [property: Range(0, 1000)] int CoverPermille,
+    [property: Range(0, 1000000)] int Hp,
+    [property: Range(0, 100)] int Defense,
+    [property: Range(0, 16)] int RangeBonus) : IContentSection;
+
+/// <summary>Soldiers of a building level (M4): residents assigned to it (<c>assign_worker</c>) take this profession.</summary>
+/// <param name="Profession">Profession id the assigned residents take (<c>guard</c>, <c>archer</c>).</param>
+/// <param name="Slots">Places.</param>
+public sealed record GarrisonDef(
+    [property: RegularExpression(ContentId.Pattern)] string Profession,
+    [property: Range(1, 100)] int Slots) : IContentSection;
 
 /// <summary>
 /// Resident work at a building level (M3a): <paramref name="Slots"/> residents each repeat a cycle that yields items.
@@ -135,13 +174,18 @@ public sealed record ItemAmountDef(
 /// <summary>A condition on a building level.</summary>
 /// <param name="Kind">
 /// <c>era</c> (value is an era id; the settlement must have reached it), <c>population</c> (value is an era id; the
-/// settlement must have at least that era's minimum population, whatever its center) or <c>specialist</c> (value is a
-/// specialist profession id).
+/// settlement must have at least that era's minimum population, whatever its center), <c>specialist</c> (value is a
+/// specialist profession id) or <c>building</c> (M4, question P6: value is a building id, <paramref name="Count"/> of
+/// them must stand finished; evaluated from slice C4 on, no data uses it before).
 /// </param>
 /// <param name="Value">Id the kind refers to.</param>
+/// <param name="Count">For <c>building</c> only (required there): how many finished buildings of that type are needed.</param>
 public sealed record RequirementDef(
-    [property: RegularExpression("^(era|population|specialist)$")] string Kind,
-    [property: RegularExpression(ContentId.Pattern)] string Value) : IContentSection;
+    [property: RegularExpression("^(era|population|specialist|building)$")] string Kind,
+    [property: RegularExpression(ContentId.Pattern)] string Value,
+    [property: Range(1, 10000)]
+    [property: Description("For kind building only (required there): how many finished buildings of the type named by value are needed.")]
+    int? Count = null) : IContentSection;
 
 /// <summary>File envelope for <c>data/buildings/*.json</c>.</summary>
 /// <param name="Items">Definitions in the file.</param>

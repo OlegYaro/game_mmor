@@ -313,3 +313,75 @@ profession.craftsman.name,Ремесленник,Craftsman
 profession.blacksmith.name,Кузнец,Blacksmith
 profession.healer.name,Лекарь,Healer
 profession.armorer.name,Бронник,Armorer
+build.reason.not_buildable,Это здание пока нельзя построить,This building cannot be built yet
+ui.build.result.not_buildable,Это здание пока нельзя построить,This building cannot be built yet
+ui.build.category.defense,Оборона,Defense
+ui.build.category.military,Военное,Military
+ui.build.reason.need_building,Нужно зданий «{0}»: {1} (сейчас {2}),Needs {1} × {0} (now {2})
+building.wall.name,Стена,Wall
+building.gate.name,Ворота,Gate
+building.tower.name,Башня,Tower
+building.wall_stairs.name,Лестница на стену,Wall stairs
+building.barracks.name,Казарма,Barracks
+building.orc_hall.name,Шатёр вождя,Chieftain's hall
+building.orc_hut.name,Хижина орков,Orc hut
+profession.archer.name,Лучник,Archer
+ui.residents.state.sheltering,Идёт в укрытие,Taking shelter
+ui.residents.state.sheltered,В укрытии,Sheltered
+ui.residents.state.defending,Обороняет,Defending
+unit.unit_villager.name,Житель,Villager
+unit.unit_guard.name,Стражник,Guard
+unit.unit_archer.name,Лучник,Archer
+unit.unit_hero.name,Герой,Hero
+unit.orc_warrior.name,Орк-воин,Orc warrior
+unit.orc_archer.name,Орк-лучник,Orc archer
+unit.wolf_rider.name,Волчий всадник,Wolf rider
+unit.orc_ram.name,Таран,Battering ram
+unit.human_militia.name,Ополченец,Militiaman
+unit.human_archer.name,Лучник людей,Human archer
+relation.poach_resident.name,Переманили жителя,Lured a resident away
+relation.raid_loot.name,Грабёж,Plunder
+relation.settlement_destroyed.name,Уничтоженное поселение,Destroyed settlement
+relation.trade.name,Торговля,Trade
+relation.friend_of_evil.name,Дружба со злыми,Friendship with evil
+relation.debug.name,Отладка,Debug
+faction.player.name,Игрок,Player
+faction.human.name,Люди,Humans
+faction.orc.name,Орки,Orcs
+event.faction.relation_changed,"Отношение с {0}: {1} ({2}), теперь {3}","Relation with {0}: {1} ({2}), now {3}"
+event.faction.settlement_grew,Поселение {0} выросло,A {0} settlement has grown
+event.faction.raid_warning,"Набег {0}! Идут с направления: {1}","{0} raid! They come from the {1}"
+event.faction.raid_arrived,Набег {0} у стен,The {0} raid has arrived
+event.faction.raid_retreated,"Набег {0} отступил, унеся {1} стоп.","The {0} raid retreated with {1} stacks"
+event.faction.raid_defeated,Набег {0} отбит,The {0} raid is beaten
+event.faction.settlement_plundered,Поселение {0} разграблено,A {0} settlement is plundered
+event.faction.settlement_destroyed,Поселение {0} уничтожено,A {0} settlement is destroyed
+event.faction.retaliation_warning,"Ответный поход {0}! Идут с направления: {1}","{0} retaliation! They come from the {1}"
+event.combat.resident_killed,{0} погиб,{0} was killed
+event.combat.enemy_killed,Враг убит,An enemy was killed
+event.combat.hero_downed,Герой без сознания,The hero is down
+event.combat.hero_revived,Герой пришёл в себя,The hero is back on his feet
+event.combat.gate_broken,Ворота пробиты,The gate is broken
+event.combat.gate_restored,Ворота восстановлены,The gate is restored
+event.combat.ladder_placed,Враги поставили лестницу,The enemy set up a ladder
+event.combat.ladder_pushed,Лестница сброшена,A ladder was pushed off
+event.combat.loot_taken,Враги унесли: {0},The enemy carried off {0}
+event.combat.order_skipped,Приказ пропущен: {0},Order skipped: {0}
+event.combat.alarm_on,Тревога!,Alarm!
+event.combat.alarm_off,Тревога окончена,The alarm is over
+event.combat.command_rejected,Команда пока недоступна: {0},Command not available yet: {0}
+direction.north,север,north
+direction.north_east,северо-восток,north-east
+direction.east,восток,east
+direction.south_east,юго-восток,south-east
+direction.south,юг,south
+direction.south_west,юго-запад,south-west
+direction.west,запад,west
+direction.north_west,северо-запад,north-west
+ui.command.move,Идти,Move
+ui.command.attack,Атаковать,Attack
+ui.command.hold,Держать,Hold
+ui.command.release,Отпустить,Release
+ui.command.follow,За мной,Follow me
+ui.command.alarm,Тревога,Alarm
+ui.command.hero_shelter,Герой в укрытие,Hero to shelter

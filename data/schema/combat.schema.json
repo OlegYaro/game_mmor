@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CombatBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "attackSlopePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "minMultiplierPermille": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "maxMultiplierPermille": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 100000
+          },
+          "thinkIntervalTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "bucketTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "maxProjectiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096
+          },
+          "healDelayTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "healPermillePerHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "heroDownedTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "heroLossPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "skillDivisor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "leashTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "followTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "contactTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "approachRepathTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "alarmQuietTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "maxCommandUnits": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024
+          },
+          "heroUnit": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "villagerUnit": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "attackSlopePermille",
+          "minMultiplierPermille",
+          "maxMultiplierPermille",
+          "thinkIntervalTicks",
+          "bucketTiles",
+          "maxProjectiles",
+          "healDelayTicks",
+          "healPermillePerHour",
+          "heroDownedTicks",
+          "heroLossPermille",
+          "skillDivisor",
+          "leashTiles",
+          "followTiles",
+          "contactTiles",
+          "approachRepathTicks",
+          "alarmQuietTicks",
+          "maxCommandUnits",
+          "heroUnit",
+          "villagerUnit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

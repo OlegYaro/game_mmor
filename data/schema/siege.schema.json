@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SiegeBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "ladderHp": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "ladderPlaceTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "climbStepPermille": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 100000
+          },
+          "fightersPerLadder": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "minLadders": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "maxLadders": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "ladderSpacingTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "pushTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "fallDamagePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "heightDefenseBonus": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "climbDefensePenalty": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "breachBaseCost": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "breachHpDivisor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "breachMaxCost": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "gateRestoreTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "ladderHp",
+          "ladderPlaceTicks",
+          "climbStepPermille",
+          "fightersPerLadder",
+          "minLadders",
+          "maxLadders",
+          "ladderSpacingTiles",
+          "pushTicks",
+          "fallDamagePermille",
+          "heightDefenseBonus",
+          "climbDefensePenalty",
+          "breachBaseCost",
+          "breachHpDivisor",
+          "breachMaxCost",
+          "gateRestoreTicks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

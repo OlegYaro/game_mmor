@@ -86,7 +86,7 @@ public sealed class DevConsoleWorkTests
         Assert.False(console.Execute("setprofession 1").Success);
         Assert.Equal($"'{storage.Index}' is not a resident. Type 'residents' for a list.", console.Execute($"setprofession {storage.Index} farmer").Text);
         Assert.False(console.Execute("setprofession 7v9 farmer").Success);
-        Assert.StartsWith("'blacksmith' is not an ordinary profession. Ordinary professions: builder, craftsman, farmer, ", console.Execute($"setprofession {resident} blacksmith").Text,
+        Assert.StartsWith("'blacksmith' is not an ordinary profession. Ordinary professions: archer, builder, craftsman, farmer, ", console.Execute($"setprofession {resident} blacksmith").Text,
             StringComparison.Ordinal);
         Assert.False(console.Execute($"setpriority {resident} chop").Success);
         Assert.Equal("Unknown job type 'dance'. Job types: farm, craft, forage, chop, quarry, mine, plant.", console.Execute($"setpriority {resident} dance 1").Text);

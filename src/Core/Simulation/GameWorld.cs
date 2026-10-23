@@ -1,15 +1,18 @@
 using System.Runtime.InteropServices;
 using Core.Buildings;
+using Core.Combat;
 using Core.Content;
 using Core.Determinism;
 using Core.Economy;
 using Core.Entities;
+using Core.Factions;
 using Core.Fog;
 using Core.Heroes;
 using Core.Jobs;
 using Core.Loot;
 using Core.Pathfinding;
 using Core.Residents;
+using Core.Siege;
 using Core.Tiles;
 using Core.WorldGen;
 
@@ -39,6 +42,13 @@ namespace Core.Sim;
 /// <param name="Workshops">Workshop components in ascending entity index order (empty in saves from before M3b).</param>
 /// <param name="Crews">Work crew components in ascending entity index order (empty in saves from before format v7).</param>
 /// <param name="OpenedPois">Tile indices (<c>y * size + x</c>) of the opened chests and ruins, ascending (empty in saves from before format v9).</param>
+/// <param name="Combatants">Combatant components in ascending entity index order (empty in saves from before format v10; filled for the hero and the residents on load).</param>
+/// <param name="CombatOrders">Combat order components in ascending entity index order (empty before format v10).</param>
+/// <param name="PartyMembers">Party member components in ascending entity index order (empty before format v10).</param>
+/// <param name="Durabilities">Durability components in ascending entity index order (empty before format v10).</param>
+/// <param name="Ladders">Ladder components in ascending entity index order (empty before format v10).</param>
+/// <param name="Factions">The factions' table (<see cref="FactionTable.Empty"/> in saves from before format v10).</param>
+/// <param name="Combat">The alarm and the projectiles in flight (<see cref="CombatState.Empty"/> before format v10).</param>
 public sealed record WorldState(
     int MapSize,
     int GeneratorVersion,
@@ -59,7 +69,14 @@ public sealed record WorldState(
     long LastLeaveDay,
     IReadOnlyList<ComponentEntry<Workshop>> Workshops,
     IReadOnlyList<ComponentEntry<WorkCrew>> Crews,
-    IReadOnlyList<int> OpenedPois);
+    IReadOnlyList<int> OpenedPois,
+    IReadOnlyList<ComponentEntry<Combatant>> Combatants,
+    IReadOnlyList<ComponentEntry<CombatOrder>> CombatOrders,
+    IReadOnlyList<ComponentEntry<PartyMember>> PartyMembers,
+    IReadOnlyList<ComponentEntry<Durability>> Durabilities,
+    IReadOnlyList<ComponentEntry<Ladder>> Ladders,
+    FactionTableState Factions,
+    CombatSnapshot Combat);
 
 /// <summary>
 /// The world of a game simulation (<see cref="Simulation.CreateNewGame"/>): the generated map, the tile changes, the
@@ -86,6 +103,11 @@ public sealed record WorldState(
 /// in <see cref="StorageFilters"/> (read-only rules in <see cref="Storages"/>); workshops (orders, input buffers) in
 /// <see cref="Workshops"/>, ordered with <see cref="SetWorkshopOrderCommand"/>; the residents assigned to a building (<see cref="AssignWorkerCommand"/>) in <see cref="Crews"/>; a mine's stock is the vein's in the tiles (<see cref="Buildings.Mines"/>). Food and tax: <see cref="DaysWithoutFood"/>,
 /// the daily outcome in <see cref="EconomyEvents"/>, the numbers in <see cref="FoodSupply"/>.</para>
+/// <para>War (M4, ADR 0014): who can be hurt and how much health it has in <see cref="Combatants"/> (the hero and every
+/// resident have one), orders in <see cref="CombatOrders"/>, raid fighters' parties in <see cref="PartyMembers"/>, gate and
+/// hall health in <see cref="Durabilities"/>, assault ladders in <see cref="Ladders"/>; relations, faction settlements and
+/// parties in <see cref="Factions"/>; the alarm and the projectiles in <see cref="Combat"/>; what happened in
+/// <see cref="FactionEvents"/> and <see cref="CombatEvents"/>.</para>
 /// </remarks>
 public sealed class GameWorld
 {
@@ -98,10 +120,18 @@ public sealed class GameWorld
     /// <summary>How many of the latest <see cref="EconomyEvents"/> are kept.</summary>
     public const int EconomyEventCapacity = 64;
 
+    /// <summary>How many of the latest <see cref="FactionEvents"/> are kept.</summary>
+    public const int FactionEventCapacity = 64;
+
+    /// <summary>How many of the latest <see cref="CombatEvents"/> are kept.</summary>
+    public const int CombatEventCapacity = 64;
+
     private readonly List<RevealSource> _sources = [];
     private readonly List<BuildingEvent> _buildingEvents = [];
     private readonly List<ResidentEvent> _residentEvents = [];
     private readonly List<EconomyEvent> _economyEvents = [];
+    private readonly List<FactionEvent> _factionEvents = [];
+    private readonly List<CombatEvent> _combatEvents = [];
 
     // Day of the last "nowhere to put" warning per item (presentation, like the events: not saved, not hashed).
     private readonly Dictionary<DefId, long> _refusalWarningDays = [];
@@ -121,6 +151,11 @@ public sealed class GameWorld
         StorageFilters = entities.AddStore<StorageFilter>(Simulation.StorageFilterStoreName);
         Workshops = entities.AddStore<Workshop>(Simulation.WorkshopStoreName);
         Crews = entities.AddStore<WorkCrew>(Simulation.WorkCrewStoreName);
+        Combatants = entities.AddStore<Combatant>(Simulation.CombatantStoreName);
+        CombatOrders = entities.AddStore<CombatOrder>(Simulation.CombatOrderStoreName);
+        PartyMembers = entities.AddStore<PartyMember>(Simulation.PartyMemberStoreName);
+        Durabilities = entities.AddStore<Durability>(Simulation.DurabilityStoreName);
+        Ladders = entities.AddStore<Ladder>(Simulation.LadderStoreName);
         ReachedEra = firstEra;
         LastLeaveDay = NoLeaveDay;
         Fog = new FogOfWar(map.Size);
@@ -173,6 +208,54 @@ public sealed class GameWorld
     /// <see cref="AssignWorkerCommand"/>; only buildings with at least one have one. Read through <see cref="WorkCrews"/>.
     /// </summary>
     public ComponentStore<WorkCrew> Crews { get; }
+
+    /// <summary>
+    /// Combatant components (store <see cref="Simulation.CombatantStoreName"/>, M4): everyone who can be hurt. The hero and
+    /// every resident have one from the moment they appear (and after loading a save from before format v10).
+    /// </summary>
+    public ComponentStore<Combatant> Combatants { get; }
+
+    /// <summary>Combat order components (store <see cref="Simulation.CombatOrderStoreName"/>, M4): a fighter without one follows its default behaviour.</summary>
+    public ComponentStore<CombatOrder> CombatOrders { get; }
+
+    /// <summary>Party member components (store <see cref="Simulation.PartyMemberStoreName"/>, M4): the fighters of a party on the map.</summary>
+    public ComponentStore<PartyMember> PartyMembers { get; }
+
+    /// <summary>Durability components (store <see cref="Simulation.DurabilityStoreName"/>, M4): gates and camp halls.</summary>
+    public ComponentStore<Durability> Durabilities { get; }
+
+    /// <summary>Ladder components (store <see cref="Simulation.LadderStoreName"/>, M4): assault ladders.</summary>
+    public ComponentStore<Ladder> Ladders { get; }
+
+    /// <summary>The factions' table (M4, subsystem <see cref="Simulation.FactionsHashName"/>): relations, faction settlements, parties.</summary>
+    public FactionTable Factions { get; } = new();
+
+    /// <summary>The fight's own state (M4, subsystem <see cref="Simulation.CombatHashName"/>): the alarm and the projectiles in flight.</summary>
+    public CombatState Combat { get; } = new();
+
+    /// <summary>
+    /// What walls, gates and ladders change in movement and fighting (ADR 0014). <see cref="NoWallsSiegeHooks"/> until slice
+    /// C4 sets its implementation; derived state, never saved.
+    /// </summary>
+    public ISiegeHooks SiegeHooks { get; internal set; } = NoWallsSiegeHooks.Instance;
+
+    /// <summary>
+    /// The latest faction events (relations, raids, settlements), oldest first (at most <see cref="FactionEventCapacity"/>).
+    /// Presentation only: not part of the state, not saved, not hashed.
+    /// </summary>
+    public IReadOnlyList<FactionEvent> FactionEvents => _factionEvents;
+
+    /// <summary>Sequence of the latest faction event; 0 before the first.</summary>
+    public long LastFactionEventSequence { get; private set; }
+
+    /// <summary>
+    /// The latest combat events (deaths, gates, ladders, loot, orders, alarm), oldest first (at most
+    /// <see cref="CombatEventCapacity"/>). Presentation only: not part of the state, not saved, not hashed.
+    /// </summary>
+    public IReadOnlyList<CombatEvent> CombatEvents => _combatEvents;
+
+    /// <summary>Sequence of the latest combat event; 0 before the first.</summary>
+    public long LastCombatEventSequence { get; private set; }
 
     /// <summary>
     /// Which chests and ruins the hero has opened (K1, <see cref="OpenPointOfInterestCommand"/>; subsystem
@@ -266,6 +349,43 @@ public sealed class GameWorld
 
             return _pathfinder;
         }
+    }
+
+    /// <summary>
+    /// The path search of <paramref name="side"/> (ADR 0014 b): the two sides differ at gates only. Until slice C4 both
+    /// sides use <see cref="Pathfinder"/>; C4 replaces only this body with the two grids.
+    /// </summary>
+    public Pathfinder PathfinderFor(PathSide side) => side switch
+    {
+        PathSide.Player or PathSide.Ai => Pathfinder,
+        _ => throw new ArgumentOutOfRangeException(nameof(side), side, "Unknown path side."),
+    };
+
+    /// <summary>Appends a faction event (dropping the oldest beyond <see cref="FactionEventCapacity"/>) and returns it.</summary>
+    internal FactionEvent AddFactionEvent(long tick, FactionEventKind kind, byte faction, int settlement, string reason, int shift, int total,
+        Raids.CompassDirection direction, long atTick)
+    {
+        var added = new FactionEvent(++LastFactionEventSequence, tick, kind, faction, settlement, reason, shift, total, direction, atTick);
+        if (_factionEvents.Count == FactionEventCapacity)
+        {
+            _factionEvents.RemoveAt(0);
+        }
+
+        _factionEvents.Add(added);
+        return added;
+    }
+
+    /// <summary>Appends a combat event (dropping the oldest beyond <see cref="CombatEventCapacity"/>) and returns it.</summary>
+    internal CombatEvent AddCombatEvent(long tick, CombatEventKind kind, EntityId subject, EntityId other, string name, string reason, int x, int y)
+    {
+        var added = new CombatEvent(++LastCombatEventSequence, tick, kind, subject, other, name, reason, x, y);
+        if (_combatEvents.Count == CombatEventCapacity)
+        {
+            _combatEvents.RemoveAt(0);
+        }
+
+        _combatEvents.Add(added);
+        return added;
     }
 
     /// <summary>Appends a building event (dropping the oldest beyond <see cref="BuildingEventCapacity"/>) and returns it.</summary>

@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FactionBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "hostileRelation": {
+            "type": "integer",
+            "minimum": -100,
+            "maximum": 100
+          },
+          "neutralMin": {
+            "type": "integer",
+            "minimum": -100,
+            "maximum": 100
+          },
+          "neutralMax": {
+            "type": "integer",
+            "minimum": -100,
+            "maximum": 100
+          },
+          "friendlyMin": {
+            "type": "integer",
+            "minimum": -100,
+            "maximum": 100
+          },
+          "allianceMin": {
+            "type": "integer",
+            "minimum": -100,
+            "maximum": 100
+          },
+          "evilFriendshipPenaltyPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "maxModifiersPerPair": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 1024
+          },
+          "graceDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "graceResidents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "plunderRecoveryDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "materializeTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096
+          },
+          "dematerializeTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096
+          },
+          "dematerializeQuietTicks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "friendOfEvilReason": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "debugReason": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "hostileRelation",
+          "neutralMin",
+          "neutralMax",
+          "friendlyMin",
+          "allianceMin",
+          "evilFriendshipPenaltyPermille",
+          "maxModifiersPerPair",
+          "graceDays",
+          "graceResidents",
+          "plunderRecoveryDays",
+          "materializeTiles",
+          "dematerializeTiles",
+          "dematerializeQuietTicks",
+          "friendOfEvilReason",
+          "debugReason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

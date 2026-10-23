@@ -26,7 +26,7 @@
           "decayKind": {
             "type": "string",
             "pattern": "^(none|expiring|fading)$",
-            "description": "none, expiring or fading. All reasons are none for now: whether penalties fade is the owner's open question A9."
+            "description": "none, expiring or fading (A9 in ADR 0014: friendship stays, penalties fade). A computed reason (friend_of_evil) takes the decay of its source."
           },
           "decayTicks": {
             "type": "integer",

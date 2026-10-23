@@ -22,6 +22,15 @@ public enum ResidentState : byte
 
     /// <summary>Leaving the settlement for good (food shortage): walks to where newcomers come from and disappears there.</summary>
     Leaving = 4,
+
+    /// <summary>Alarm (M4, slice C3): walking to a house or the town hall to take shelter; takes no work.</summary>
+    Sheltering = 5,
+
+    /// <summary>Alarm (M4, slice C3): inside a shelter, off the map; takes no work.</summary>
+    Sheltered = 6,
+
+    /// <summary>Alarm (M4, slice C3): a soldier at its post or fighting; takes no work.</summary>
+    Defending = 7,
 }
 
 /// <summary>

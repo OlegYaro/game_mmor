@@ -295,7 +295,11 @@ public sealed class AtlasTests
     public void BuildingSpecsMatchTheBuildingData()
     {
         using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, "buildings", "buildings.json")));
-        JsonElement[] items = doc.RootElement.GetProperty("items").EnumerateArray().ToArray();
+
+        // The M4 buildings the player cannot place yet (playerBuildable false: walls, gates, towers, barracks, the orc camp)
+        // get their art with their slice (ADR 0014: C2 barracks, C4 fortifications, C6 the camp).
+        JsonElement[] items = doc.RootElement.GetProperty("items").EnumerateArray()
+            .Where(i => !i.TryGetProperty("playerBuildable", out JsonElement buildable) || buildable.GetBoolean()).ToArray();
 
         Assert.Equal(items.Select(i => i.GetProperty("id").GetString()).Order(StringComparer.Ordinal), BuildingArt.All.Select(b => b.Id).Order(StringComparer.Ordinal));
         foreach (JsonElement item in items)

@@ -202,7 +202,7 @@ public static class BuildingUiSmoke
 
         // The width the content gets inside the panel on the smallest supported viewport, not the (unsorted) layout now.
         float inner = menu.GetViewportRect().Size.X - BuildMenu.EdgeLeft - BuildMenu.EdgeRight - (2 * BuildMenu.ContentMargin);
-        foreach (BuildingDef def in host.Content.Buildings)
+        foreach (BuildingDef def in host.Content.Buildings.Where(d => d.PlayerBuildable))
         {
             if (!menu.HasTab(def.Category))
             {
@@ -216,12 +216,21 @@ public static class BuildingUiSmoke
                 return $"building ui: the button of '{def.Id}' is missing, hidden or wider than the panel";
             }
 
-            foreach (string other in host.Content.Buildings.Where(d => d.Category != def.Category).Select(d => d.Id))
+            foreach (string other in host.Content.Buildings.Where(d => d.PlayerBuildable && d.Category != def.Category).Select(d => d.Id))
             {
                 if (menu.ButtonOf(other)?.GetParent() is Control { Visible: true })
                 {
                     return $"building ui: '{other}' is shown on the tab '{def.Category}'";
                 }
+            }
+        }
+
+        // M4 (ADR 0014): walls, gates, towers, barracks and the orc camp are data the player cannot build yet.
+        foreach (BuildingDef def in host.Content.Buildings.Where(d => !d.PlayerBuildable))
+        {
+            if (menu.ButtonOf(def.Id) is not null)
+            {
+                return $"building ui: '{def.Id}' cannot be built by the player, so the menu must not offer it";
             }
         }
 
@@ -231,7 +240,7 @@ public static class BuildingUiSmoke
             return "building ui: the vein highlight must exist and start off";
         }
 
-        foreach (BuildingDef def in host.Content.Buildings)
+        foreach (BuildingDef def in host.Content.Buildings.Where(d => d.PlayerBuildable))
         {
             bool mine = Mines.IsMine(def);
             if (menu.HintOf(def.Id).Length > 0 != mine)

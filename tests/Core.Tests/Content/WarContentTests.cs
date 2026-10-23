@@ -1,0 +1,218 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Core.Content;
+using Json.Schema;
+
+namespace Core.Tests.Content;
+
+/// <summary>
+/// The M4 data (ADR 0014 д, slice C0): units, weapons, the combat, faction, raid and siege balances and the camp layouts —
+/// required, cross-checked, matching their schemas, with the numbers of the research (raid-decision.md, siege-walls.md).
+/// </summary>
+public sealed class WarContentTests
+{
+    // The real data with one file edited by the caller (its first definition, or the whole item list).
+    private static ContentLoadResult LoadWith(string path, Action<JsonArray> edit)
+    {
+        InMemoryContentSource source = new();
+        foreach (ContentFile file in TestPaths.LoadDataSource().GetFiles())
+        {
+            if (file.Path == path)
+            {
+                JsonObject root = JsonNode.Parse(file.Text)!.AsObject();
+                edit(root["items"]!.AsArray());
+                source.Add(file.Path, root.ToJsonString());
+            }
+            else
+            {
+                source.Add(file.Path, file.Text);
+            }
+        }
+
+        return ContentCatalog.Load(source);
+    }
+
+    private static ContentLoadResult LoadWithout(string path)
+    {
+        InMemoryContentSource source = new();
+        foreach (ContentFile file in TestPaths.LoadDataSource().GetFiles().Where(f => f.Path != path))
+        {
+            source.Add(file.Path, file.Text);
+        }
+
+        return ContentCatalog.Load(source);
+    }
+
+    private static JsonObject Item(JsonArray items, string id) => items.Single(i => i!["id"]!.GetValue<string>() == id)!.AsObject();
+
+    private static void AssertSingleError(ContentLoadResult result, ContentErrorKind kind, string file, string jsonPath)
+    {
+        Assert.Null(result.Catalog);
+        ContentError error = Assert.Single(result.Errors);
+        Assert.Equal((kind, file, jsonPath), (error.Kind, error.File, error.JsonPath));
+    }
+
+    private static ContentCatalog Real() => ContentCatalog.Load(TestPaths.LoadDataSource()).Catalog!;
+
+    [Theory]
+    [InlineData("balance/combat.json", "CombatBalanceDef")]
+    [InlineData("balance/factions.json", "FactionBalanceDef")]
+    [InlineData("balance/raids.json", "RaidBalanceDef")]
+    [InlineData("balance/siege.json", "SiegeBalanceDef")]
+    [Trait("Req", "FR-WAR-01")]
+    public void TheWarBalancesAreRequired(string path, string type)
+    {
+        ContentLoadResult missing = LoadWithout(path);
+
+        Assert.Null(missing.Catalog);
+        Assert.Contains(missing.Errors, e => e.Kind == ContentErrorKind.Missing && e.Message.Contains(type, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-01")]
+    [Trait("Req", "FR-HERO-09")]
+    public void UnitsAndWeaponsHaveTheResearchNumbers()
+    {
+        ContentCatalog catalog = Real();
+
+        Assert.Equal(
+            ["human_archer", "human_militia", "orc_archer", "orc_ram", "orc_warrior", "unit_archer", "unit_guard", "unit_hero", "unit_villager", "wolf_rider"],
+            catalog.Units.Select(u => u.Id));
+        UnitDef Unit(string id) => catalog.Units.Single(u => u.Id == id);
+        Assert.Equal((40, 0, 0, 1, 2), (Unit("unit_villager").Hp, Unit("unit_villager").Attack, Unit("unit_villager").Defense, Unit("unit_villager").DamageMin, Unit("unit_villager").DamageMax));
+        Assert.Equal((60, 2, 3, "weapon_sword", "guard"), (Unit("unit_guard").Hp, Unit("unit_guard").Attack, Unit("unit_guard").Defense, Unit("unit_guard").Weapon, Unit("unit_guard").Profession));
+        Assert.Equal((50, 10, "weapon_bow", "archer"), (Unit("unit_archer").Hp, Unit("unit_archer").Range, Unit("unit_archer").Weapon, Unit("unit_archer").Profession));
+        Assert.Equal((0, "weapon_sword", (int?)1), (Unit("unit_hero").Hp, Unit("unit_hero").Weapon, Unit("unit_hero").WeaponTier));
+        Assert.Equal((70, 4, 3, 5, 9, 30), (Unit("orc_warrior").Hp, Unit("orc_warrior").Attack, Unit("orc_warrior").Defense, Unit("orc_warrior").DamageMin, Unit("orc_warrior").DamageMax, Unit("orc_warrior").Power));
+        Assert.Equal((9, 30), (Unit("orc_archer").Range, Unit("orc_archer").Power));
+        Assert.Equal((90, 2, 60), (Unit("wolf_rider").Hp, Unit("wolf_rider").StepTicks, Unit("wolf_rider").Power));
+        Assert.Equal((400, true, 5000, 120), (Unit("orc_ram").Hp, Unit("orc_ram").StructuresOnly, Unit("orc_ram").StructureDamagePermille, Unit("orc_ram").Power));
+        Assert.Equal([25, 25], new[] { Unit("human_militia").Power, Unit("human_archer").Power });
+        Assert.True(Unit("orc_archer").IsRanged);
+        Assert.False(Unit("orc_warrior").IsRanged);
+
+        Assert.Same(Unit("unit_guard"), catalog.UnitOfProfession("guard"));
+        Assert.Same(Unit("unit_archer"), catalog.UnitOfProfession("archer"));
+        Assert.Null(catalog.UnitOfProfession("farmer"));
+
+        WeaponDef sword = catalog.Weapons.Single(w => w.Id == "weapon_sword");
+        WeaponDef bow = catalog.Weapons.Single(w => w.Id == "weapon_bow");
+        Assert.Equal([(2, 4, 0), (4, 7, 0), (5, 9, 1), (6, 11, 2)], sword.Tiers.Select(t => (t.DamageMin, t.DamageMax, t.AttackBonus)));
+        Assert.Equal([(2, 4, 0), (3, 6, 0), (4, 7, 0), (5, 8, 1)], bow.Tiers.Select(t => (t.DamageMin, t.DamageMax, t.AttackBonus)));
+        Assert.Equal((false, 0, true, 1), (sword.Ranged, sword.ProjectileTicksPerTile, bow.Ranged, bow.ProjectileTicksPerTile));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-01")]
+    [Trait("Req", "FR-WAR-05")]
+    [Trait("Req", "FR-WAR-06")]
+    [Trait("Req", "FR-FAC-02")]
+    public void BalancesHaveTheResearchNumbers()
+    {
+        ContentCatalog catalog = Real();
+
+        CombatBalanceDef combat = catalog.Combat;
+        Assert.Equal((50, 300, 3000, 5, 8, 256), (combat.AttackSlopePermille, combat.MinMultiplierPermille, combat.MaxMultiplierPermille, combat.ThinkIntervalTicks, combat.BucketTiles, combat.MaxProjectiles));
+        Assert.Equal((375, 50, 2250, 500, 5), (combat.HealDelayTicks, combat.HealPermillePerHour, combat.HeroDownedTicks, combat.HeroLossPermille, combat.SkillDivisor));
+        Assert.Equal((6, 3, 4, 750, 64), (combat.LeashTiles, combat.FollowTiles, combat.ContactTiles, combat.AlarmQuietTicks, combat.MaxCommandUnits));
+        Assert.Equal(("unit_hero", "unit_villager"), (combat.HeroUnit, combat.VillagerUnit));
+
+        FactionBalanceDef factions = catalog.Factions;
+        Assert.Equal((-50, -10, 10, 10, 50, 500, 32), (factions.HostileRelation, factions.NeutralMin, factions.NeutralMax, factions.FriendlyMin, factions.AllianceMin, factions.EvilFriendshipPenaltyPermille, factions.MaxModifiersPerPair));
+        Assert.Equal((10, 3, 20, 96, 128), (factions.GraceDays, factions.GraceResidents, factions.PlunderRecoveryDays, factions.MaterializeTiles, factions.DematerializeTiles));
+
+        RaidBalanceDef raids = catalog.Raids;
+        Assert.Equal((2, 200, 1000, 5, 1000, 200), (raids.BaseAngerPerHour, raids.RelationAngerPermille, raids.WealthPerAnger, raids.AngerDecayPerHour, raids.AngerThreshold, raids.ThresholdSpreadPermille));
+        Assert.Equal((18_000, 9000), (raids.CooldownTicks, raids.MinArrivalGapTicks));
+        Assert.Equal([0, 1000, 1500], new[] { Core.Sim.Difficulty.Peaceful, Core.Sim.Difficulty.Normal, Core.Sim.Difficulty.Hard }.Select(raids.DifficultyPermille));
+        Assert.Equal((10, 15, 60, 100, 20, 1500, 600, 40), (raids.WealthPerPoint, raids.PointsPerResident, raids.MinPoints, raids.CapBase, raids.CapPerDay, raids.CapMax, raids.MaxGarrisonSharePermille, raids.MaxFighters));
+        Assert.Equal((750, 4, 24, 1125), (raids.GatherTicks, raids.StrategicTicksPerTile, raids.EntryMarginTiles, raids.WarningTicks));
+        Assert.Equal((500, 2250, 40, 1), (raids.RetreatAtPermille, raids.MaxSiegeTicks, raids.LootRadiusTiles, raids.StacksPerFighter));
+        Assert.Equal((3, 7, 1500), (raids.RetaliationMinDays, raids.RetaliationMaxDays, raids.RetaliationPermille));
+        Assert.Equal(new WealthWeightsDef(1, 1, 3, 1), raids.WealthWeights);
+
+        SiegeBalanceDef siege = catalog.Siege;
+        Assert.Equal((40, 30, 4000, 10, 1, 6, 4), (siege.LadderHp, siege.LadderPlaceTicks, siege.ClimbStepPermille, siege.FightersPerLadder, siege.MinLadders, siege.MaxLadders, siege.LadderSpacingTiles));
+        Assert.Equal((20, 250, 2, 3), (siege.PushTicks, siege.FallDamagePermille, siege.HeightDefenseBonus, siege.ClimbDefensePenalty));
+        Assert.Equal((10, 5, 1000, 2250), (siege.BreachBaseCost, siege.BreachHpDivisor, siege.BreachMaxCost, siege.GateRestoreTicks));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-09")]
+    public void TheOrcCampLayoutRingsTheSite()
+    {
+        SettlementTemplateDef camp = Assert.Single(Real().SettlementTemplates);
+
+        Assert.Equal(("template_orc_camp", "orc", "orc_camp"), (camp.Id, camp.Race, camp.Level));
+        // A 15×15 palisade ring (56 tiles) with the 2×1 gate on the south side, two stairs, the hall and three huts.
+        Assert.Equal(54, camp.Buildings.Count(b => b.Building == "wall"));
+        Assert.All(camp.Buildings.Where(b => b.Building == "wall"), b => Assert.True(Math.Max(Math.Abs(b.Dx), Math.Abs(b.Dy)) == 7));
+        Assert.Equal((0, 7), camp.Buildings.Where(b => b.Building == "gate").Select(b => (b.Dx, b.Dy)).Single());
+        Assert.Equal(2, camp.Buildings.Count(b => b.Building == "wall_stairs"));
+        Assert.Single(camp.Buildings, b => b.Building == "orc_hall");
+        Assert.Equal(3, camp.Buildings.Count(b => b.Building == "orc_hut"));
+        Assert.Contains(camp.PlunderLoot, l => l.Item == "gold" && l.Min > 0);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-01")]
+    [Trait("Req", "FR-MOD-01")]
+    public void WarReferencesAndRulesAreChecked()
+    {
+        const string Units = "combat/units.json";
+        AssertSingleError(LoadWith(Units, i => Item(i, "unit_guard")["profession"] = "wood"), ContentErrorKind.Reference, Units, "$.items[1].profession");
+        AssertSingleError(LoadWith(Units, i => Item(i, "unit_guard")["weapon"] = "sword"), ContentErrorKind.Reference, Units, "$.items[1].weapon");
+        AssertSingleError(LoadWith(Units, i => Item(i, "unit_villager")["damageMax"] = 0), ContentErrorKind.Validation, Units, "$.items[0].damageMax");
+        AssertSingleError(LoadWith(Units, i => Item(i, "orc_warrior")["damageMax"] = 4), ContentErrorKind.Validation, Units, "$.items[4].damageMax");
+        AssertSingleError(LoadWith(Units, i => Item(i, "orc_warrior")["hp"] = 0), ContentErrorKind.Validation, Units, "$.items[4].hp");
+        AssertSingleError(LoadWith(Units, i => Item(i, "unit_hero")["hp"] = 100), ContentErrorKind.Validation, Units, "$.items[3].hp");
+        AssertSingleError(LoadWith(Units, i => Item(i, "orc_warrior")["weaponTier"] = 1), ContentErrorKind.Validation, Units, "$.items[4].weaponTier");
+        AssertSingleError(LoadWith(Units, i => Item(i, "unit_archer")["profession"] = "guard"), ContentErrorKind.Validation, Units, "$.items[1].profession");
+
+        const string Weapons = "combat/weapons.json";
+        AssertSingleError(LoadWith(Weapons, i => Item(i, "weapon_bow")["tiers"]!.AsArray().RemoveAt(3)), ContentErrorKind.Validation, Weapons, "$.items[1].tiers");
+        AssertSingleError(LoadWith(Weapons, i => Item(i, "weapon_bow")["projectileTicksPerTile"] = 0), ContentErrorKind.Validation, Weapons, "$.items[1].projectileTicksPerTile");
+        AssertSingleError(LoadWith(Weapons, i => Item(i, "weapon_sword")["tiers"]![2]!["damageMin"] = 10), ContentErrorKind.Validation, Weapons, "$.items[0].tiers[2].damageMax");
+
+        const string Combat = "balance/combat.json";
+        // A hero unit that is not a unit also leaves unit_hero as a unit with no health of its own.
+        Assert.Contains(LoadWith(Combat, i => i[0]!["heroUnit"] = "hero").Errors, e => (e.Kind, e.File, e.JsonPath) == (ContentErrorKind.Reference, Combat, "$.items[0].heroUnit"));
+        AssertSingleError(LoadWith(Combat, i => i[0]!["villagerUnit"] = "unit_guard"), ContentErrorKind.Validation, Combat, "$.items[0].villagerUnit");
+
+        const string Factions = "balance/factions.json";
+        AssertSingleError(LoadWith(Factions, i => i[0]!["neutralMin"] = -60), ContentErrorKind.Validation, Factions, "$.items[0].hostileRelation");
+        AssertSingleError(LoadWith(Factions, i => i[0]!["dematerializeTiles"] = 96), ContentErrorKind.Validation, Factions, "$.items[0].dematerializeTiles");
+        AssertSingleError(LoadWith(Factions, i => i[0]!["debugReason"] = "trade_war"), ContentErrorKind.Reference, Factions, "$.items[0].debugReason");
+
+        const string Raids = "balance/raids.json";
+        AssertSingleError(LoadWith(Raids, i => i[0]!["retaliationMinDays"] = 8), ContentErrorKind.Validation, Raids, "$.items[0].retaliationMinDays");
+        AssertSingleError(LoadWith(Raids, i => i[0]!["minPoints"] = 2000), ContentErrorKind.Validation, Raids, "$.items[0].minPoints");
+
+        const string Siege = "balance/siege.json";
+        AssertSingleError(LoadWith(Siege, i => i[0]!["minLadders"] = 7), ContentErrorKind.Validation, Siege, "$.items[0].minLadders");
+
+        const string Templates = "settlements/templates.json";
+        AssertSingleError(LoadWith(Templates, i => i[0]!["level"] = "orc_castle"), ContentErrorKind.Reference, Templates, "$.items[0].level");
+        AssertSingleError(LoadWith(Templates, i => i[0]!["race"] = "elf"), ContentErrorKind.Reference, Templates, "$.items[0].race");
+        AssertSingleError(LoadWith(Templates, i => i[0]!["buildings"]![0]!["building"] = "castle"), ContentErrorKind.Reference, Templates, "$.items[0].buildings[0].building");
+        AssertSingleError(LoadWith(Templates, i => i[0]!["buildings"]![0]!["level"] = 3), ContentErrorKind.Validation, Templates, "$.items[0].buildings[0]");
+        AssertSingleError(LoadWith(Templates, i => i[0]!["buildings"]![0]!["dx"] = 9), ContentErrorKind.Validation, Templates, "$.items[0].buildings[0]");
+        AssertSingleError(LoadWith(Templates, i => i[0]!["posts"]![0]!["role"] = "mage"), ContentErrorKind.Validation, Templates, "$.items[0].posts[0].role");
+        AssertSingleError(LoadWith(Templates, i => i[0]!["plunderLoot"]![0]!["item"] = "orc_hut"), ContentErrorKind.Reference, Templates, "$.items[0].plunderLoot[0].item");
+        AssertSingleError(LoadWith(Templates, i => i[0]!["plunderLoot"]![0]!["max"] = 1), ContentErrorKind.Validation, Templates, "$.items[0].plunderLoot[0].max");
+    }
+
+    [Theory]
+    [InlineData("units.schema.json", """{ "items": [ { "id": "orc", "provisional": true, "hp": 1 } ] }""")]
+    [InlineData("weapons.schema.json", """{ "items": [ { "id": "weapon_x", "provisional": true, "ranged": false, "projectileTicksPerTile": 0, "tiers": [ { "damageMin": 1 } ] } ] }""")]
+    [InlineData("templates.schema.json", """{ "items": [ { "id": "t", "provisional": true, "race": "orc", "level": "orc_camp", "buildings": [], "posts": [ { "dx": 0, "dy": 0, "role": "mage" } ], "plunderLoot": [] } ] }""")]
+    [InlineData("races.schema.json", """{ "items": [ { "id": "orc", "side": "evil", "startRelation": -80, "biome": "wasteland", "startTechnologies": [], "settlementBuildings": [], "army": ["orc_warrior"], "settlementLevels": [], "maxSettlements": 3, "raids": true, "retaliates": true } ] }""")]
+    [Trait("Req", "FR-MOD-01")]
+    public void WarSchemasRejectIncompleteDefinitions(string schemaFile, string json)
+    {
+        JsonSchema schema = JsonSchema.Build(JsonDocument.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, "schema", schemaFile))).RootElement);
+        using JsonDocument doc = JsonDocument.Parse(json);
+
+        Assert.False(schema.Evaluate(doc.RootElement, new EvaluationOptions { OutputFormat = OutputFormat.Flag }).IsValid, json);
+    }
+}

@@ -30,6 +30,7 @@ public sealed class SaveGoldenTests
     private const string V7Sample = "save_v7.sav";
     private const string V8Sample = "save_v8.sav";
     private const string V9Sample = "save_v9.sav";
+    private const string V10Sample = "save_v10.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -666,6 +667,120 @@ public sealed class SaveGoldenTests
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Pois.OpenedCount == 2, limit: 2000);
         Assert.True(world.Pois.IsOpenedAt(151, 119));
         Assert.True(world.Inventories.Get(world.HeroEntity).Count(gold) > V9Frozen.ChestGold);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV9SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV10 = SaveGame.Read(GoldenFiles.ReadBytes(V9Sample), SimTestData.Real, null,
+            [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(), new SaveMigrationV5ToV6(),
+                new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9()]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV10.Error!.Kind);
+        Assert.Contains("v9 to v10", withoutV10.Error.Message, StringComparison.Ordinal);
+    }
+
+    // v9 -> v10 (M4 C0): no war state yet, a fresh raid stream, and the hero gets its combatant at full health on load.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-WAR-01")]
+    public void SaveV9SampleGetsEmptyWarTablesAFreshRaidStreamAndAHeroCombatant()
+    {
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V9Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(new RngStreams(SaveTestData.V9SampleSeed)[RngStreamId.Raid].GetState(), sim.Rng[RngStreamId.Raid].GetState());
+        Assert.Equal(Core.Factions.FactionTable.Empty, world.Factions.CaptureState());
+        Assert.Equal(Core.Combat.CombatState.Empty, world.Combat.CaptureState());
+        Assert.Equal([world.HeroEntity], world.Combatants.Entities.ToArray());
+        Assert.True(SimTestData.Real.TryGetId("unit_hero", out DefId heroUnit));
+        Assert.Equal(Core.Combat.Combatant.Fresh(heroUnit, Core.Factions.FactionIds.Player, world.Heroes.Get(world.HeroEntity).Health),
+            world.Combatants.Get(world.HeroEntity));
+        Assert.Equal(0, world.CombatOrders.Count + world.PartyMembers.Count + world.Durabilities.Count + world.Ladders.Count);
+    }
+
+    // v8 -> v10: every resident gets the combatant of its profession's unit (a villager's for those without one).
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-NPC-09")]
+    public void SaveV8SampleResidentsGetCombatantsOnLoad()
+    {
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V8Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        GameWorld world = result.Simulation!.World!;
+        Assert.Equal([world.HeroEntity, .. world.Residents.Entities.ToArray()], world.Combatants.Entities.ToArray());
+        Assert.All(world.Residents.Entities.ToArray(), r =>
+            Assert.Equal(("unit_villager", 40), (SimTestData.Real.Get(world.Combatants.Get(r).Unit).Id, world.Combatants.Get(r).Hp)));
+    }
+
+    // The first format of M4 (ADR 0014 е): a guard, an archer and a farmer with their combatants, M4 commands pending.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-WAR-01")]
+    public void SaveV10SampleLoads()
+    {
+        CreateV10SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V10Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(10, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V10SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V10Frozen.Tick, sim.Tick);
+        Assert.Equal(V10Frozen.MapHash, ContentHash.Format(world.MapHash));
+        EntityId[] residents = world.Residents.Entities.ToArray();
+        Assert.Equal(V10Frozen.Residents, residents.Select(r => r.Index));
+        Assert.Equal(["guard", "archer", "farmer"], world.Residents.Values.ToArray().Select(r => sim.Content.Get(r.Profession).Id));
+        Assert.Equal([world.HeroEntity, .. residents], world.Combatants.Entities.ToArray());
+        Assert.Equal([("unit_hero", 100), ("unit_guard", 60), ("unit_archer", 50), ("unit_villager", 40)],
+            world.Combatants.Values.ToArray().Select(c => (sim.Content.Get(c.Unit).Id, c.Hp)));
+        Assert.Equal(Core.Factions.FactionTable.Empty, world.Factions.CaptureState());
+        Assert.Equal(Core.Combat.CombatState.Empty, world.Combat.CaptureState());
+        Assert.Equal(new RngStreams(SaveTestData.V10SampleSeed)[RngStreamId.Raid].GetState(), sim.Rng[RngStreamId.Raid].GetState());
+        Assert.Equal(
+            [
+                new PendingCommand(V10Frozen.Tick + 1, V10Frozen.PendingSequence, new SetAlarmCommand(true)),
+                new PendingCommand(V10Frozen.Tick + 1, V10Frozen.PendingSequence + 1,
+                    new CommandMoveCommand(new UnitSelection([residents[0], residents[1]]), V10Frozen.HeroX, V10Frozen.HeroY)),
+                new PendingCommand(V10Frozen.Tick + 1, V10Frozen.PendingSequence + 2, new DevRelationCommand("orc", -10)),
+            ],
+            sim.PendingCommands);
+
+        // It keeps running and saves the same again.
+        sim.Step(5);
+        Assert.Empty(sim.PendingCommands);
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    // Frozen together with save_v10.sav (values read once from the generated file on 23.10.2026, never from today's code).
+    private static class V10Frozen
+    {
+        public const long Tick = 221;
+        public const string MapHash = "c82fcf1641e80f73";
+        public const long PendingSequence = 6;
+        public const int HeroX = 32;            // the hero's tile when the save was taken
+        public const int HeroY = 32;
+        public static readonly int[] Residents = [3, 4, 5]; // after the hero, the campfire and the house
+    }
+
+    private static void CreateV10SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V10Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 10)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV10Sample()));
+        }
     }
 
     // Frozen together with save_v9.sav (values read once from the generated file on 23.10.2026, never from today's code).

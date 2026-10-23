@@ -58,7 +58,10 @@ internal static partial class HeroRules
     /// <summary>Chebyshev distance in tiles (<see cref="AgentMovement.Distance"/>).</summary>
     public static int Distance(int ax, int ay, int bx, int by) => AgentMovement.Distance(ax, ay, bx, by);
 
-    /// <summary>Gives <paramref name="entity"/> the hero components: balance defaults, an inventory (with the start items or empty) and an idle mover.</summary>
+    /// <summary>
+    /// Gives <paramref name="entity"/> the hero components: balance defaults, an inventory (with the start items or empty), an
+    /// idle mover and, unless it has one, a combatant at full health (M4).
+    /// </summary>
     public static void AddHero(Simulation sim, EntityId entity, bool withStartItems)
     {
         GameWorld world = sim.World!;
@@ -82,6 +85,11 @@ internal static partial class HeroRules
 
         world.Inventories.Add(entity, inventory);
         world.Movers.Add(entity, Mover.Idle);
+        if (!world.Combatants.Has(entity))
+        {
+            // M4 (ADR 0014 a): the hero can be hurt from the start, at full health.
+            world.Combatants.Add(entity, Combat.Combatants.ForHero(sim.Content, world.Heroes.Get(entity)));
+        }
     }
 
     /// <summary>

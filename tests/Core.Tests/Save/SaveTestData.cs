@@ -10,12 +10,43 @@ namespace Core.Tests.Save;
 internal static class SaveTestData
 {
     /// <summary>
-    /// Takes out of today's save body what the v8 -> v9 migration adds: the empty <c>pois</c> member and the
-    /// <c>loot</c> RNG stream (its state must still be the fresh one, which the migration derives again from the seed).
+    /// Takes out of today's save body what format v10 adds (ADR 0014 е): the M4 stores, <c>factions</c>, <c>combat</c> and
+    /// the <c>raid</c> RNG stream. The combatants may only be the fresh ones of the hero and the residents (loading the
+    /// older body gives them again); everything else must be in the form the v9 -> v10 migration writes.
+    /// </summary>
+    public static void UndoV10(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        System.Text.Json.Nodes.JsonObject components = body["components"]!.AsObject();
+        Assert.All(components["combatant"]!.AsArray(), c => Assert.Equal((-1L, 0), ((long)c!["lastDamageTick"]!, c["flags"]!.AsArray().Count)));
+        foreach (string store in new[] { "combatOrder", "partyMember", "durability", "ladder" })
+        {
+            Assert.Empty(components[store]!.AsArray());
+        }
+
+        foreach (string store in new[] { "combatant", "combatOrder", "partyMember", "durability", "ladder" })
+        {
+            Assert.True(components.Remove(store));
+        }
+
+        Assert.Equal("""{"graceUntilTick":-1,"states":[],"relations":[],"settlements":[],"parties":[],"nextPartyId":1}""", body["factions"]!.ToJsonString());
+        Assert.Equal("""{"alarm":{"on":false,"reason":"none","sinceTick":-1,"quietSinceTick":-1},"projectiles":[],"nextProjectileId":1}""", body["combat"]!.ToJsonString());
+        body.Remove("factions");
+        body.Remove("combat");
+        System.Text.Json.Nodes.JsonArray rng = body["rng"]!.AsArray();
+        System.Text.Json.Nodes.JsonNode raid = rng.Single(s => (string?)s!["stream"] == "raid")!;
+        Assert.Same(raid, rng[^1]);
+        rng.Remove(raid);
+    }
+
+    /// <summary>
+    /// Takes out of today's save body what the v8 -> v9 migration adds (after <see cref="UndoV10"/>): the empty <c>pois</c>
+    /// member and the <c>loot</c> RNG stream (its state must still be the fresh one, which the migration derives again from the seed).
     /// </summary>
     public static void UndoV9(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV10(body);
         Assert.Empty(body["pois"]!["opened"]!.AsArray());
         body.Remove("pois");
         System.Text.Json.Nodes.JsonArray rng = body["rng"]!.AsArray();
@@ -321,6 +352,41 @@ internal static class SaveTestData
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
             j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
         sim.Enqueue(new AssignWorkerCommand(field, 1));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV10Sample"/>; part of the frozen save_v10.sav expectations.</summary>
+    public const ulong V10SampleSeed = 0x5A5E_000A;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v10.sav</c> (first format of M4, slice C0, ADR 0014 е): a normal 64² game; 60 wood given in
+    /// tick 1; a campfire and a house built near the hero; a guard, an archer and a farmer spawned at the center; 20 ticks
+    /// later the save is taken with three M4 commands pending: the alarm bell, a move order for the guard and the archer
+    /// to the hero's tile, and a console relation change towards the orcs. In C0 the tables are empty and every combatant
+    /// is at full health; later M4 slices may refresh the file with fields that have a natural default (ADR 0014 е).
+    /// </summary>
+    public static Simulation BuildV10Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V10SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 60));
+        sim.Step();
+        foreach (string building in new[] { "campfire", "house" })
+        {
+            (int x, int y) = Buildings.BuildingTestWorld.FindSpot(sim, building);
+            sim.Enqueue(new PlaceBuildingCommand(building, x, y));
+            sim.Step();
+            Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Buildings.Values[^1].State == Core.Buildings.BuildingState.Active);
+        }
+
+        sim.Enqueue(new SpawnResidentCommand("guard"));
+        sim.Enqueue(new SpawnResidentCommand("archer"));
+        sim.Enqueue(new SpawnResidentCommand("farmer"));
+        sim.Step(20);
+        GameWorld world = sim.World!;
+        Position hero = sim.Positions.Get(world.HeroEntity);
+        sim.Enqueue(new SetAlarmCommand(true));
+        sim.Enqueue(new CommandMoveCommand(new UnitSelection([world.Residents.Entities[0], world.Residents.Entities[1]]), hero.TileX, hero.TileY));
+        sim.Enqueue(new DevRelationCommand("orc", -10));
         return sim;
     }
 

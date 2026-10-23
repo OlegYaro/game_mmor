@@ -8,7 +8,18 @@
       "biome": "meadow",
       "startTechnologies": [],
       "settlementBuildings": [],
-      "army": []
+      "army": [
+        { "unit": "human_militia", "weight": 5, "minLevel": 1 },
+        { "unit": "human_archer", "weight": 3, "minLevel": 1 }
+      ],
+      "settlementLevels": [
+        { "id": "human_village", "fromDay": 0, "population": 12, "garrison": 300, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 25, "technologies": [] },
+        { "id": "human_town", "fromDay": 10, "population": 25, "garrison": 600, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 50, "technologies": [] },
+        { "id": "human_castle", "fromDay": 22, "population": 45, "garrison": 1100, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 100, "technologies": [] }
+      ],
+      "maxSettlements": 3,
+      "raids": false,
+      "retaliates": true
     },
     {
       "id": "orc",
@@ -17,7 +28,20 @@
       "biome": "wasteland",
       "startTechnologies": ["siege_ladders"],
       "settlementBuildings": [],
-      "army": []
+      "army": [
+        { "unit": "orc_warrior", "weight": 5, "minLevel": 1 },
+        { "unit": "orc_archer", "weight": 3, "minLevel": 1 },
+        { "unit": "wolf_rider", "weight": 2, "minLevel": 2 },
+        { "unit": "orc_ram", "weight": 1, "minLevel": 3 }
+      ],
+      "settlementLevels": [
+        { "id": "orc_camp", "fromDay": 0, "population": 10, "garrison": 240, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 20, "technologies": [] },
+        { "id": "orc_warcamp", "fromDay": 10, "population": 20, "garrison": 480, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 40, "technologies": [] },
+        { "id": "orc_stronghold", "fromDay": 22, "population": 40, "garrison": 900, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 80, "technologies": ["siege_ram"] }
+      ],
+      "maxSettlements": 3,
+      "raids": true,
+      "retaliates": true
     }
   ]
 }

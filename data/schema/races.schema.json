@@ -55,11 +55,107 @@
             "type": "array",
             "items": {
               "type": [
-                "string",
+                "object",
                 "null"
-              ]
+              ],
+              "properties": {
+                "unit": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000
+                },
+                "minLevel": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16
+                }
+              },
+              "required": [
+                "unit",
+                "weight",
+                "minLevel"
+              ],
+              "additionalProperties": false
             },
-            "description": "Ids of the army composition; unit definitions do not exist yet, so only the id format is checked."
+            "description": "The army table: unit id, weight and the first settlement level (1 = the first) that fields it. Provisional."
+          },
+          "settlementLevels": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "fromDay": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000
+                },
+                "population": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000
+                },
+                "garrison": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "garrisonRegenPermillePerDay": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000
+                },
+                "treasuryPerDay": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "technologies": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "fromDay",
+                "population",
+                "garrison",
+                "garrisonRegenPermillePerDay",
+                "treasuryPerDay",
+                "technologies"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Settlement levels by the day they are reached: population, garrison (raid points), its daily regrowth, treasury per day, extra technologies. The first starts on day 0. Provisional."
+          },
+          "maxSettlements": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 24,
+            "description": "How many generated settlement sites nearest to the start become this faction's settlements (provisional)."
+          },
+          "raids": {
+            "type": "boolean",
+            "description": "True when the faction gathers anger and raids on its own (evil races); good races only retaliate (P-17)."
+          },
+          "retaliates": {
+            "type": "boolean",
+            "description": "True when the faction sends a retaliation after one of its settlements is destroyed (e2)."
           }
         },
         "required": [
@@ -69,7 +165,11 @@
           "biome",
           "startTechnologies",
           "settlementBuildings",
-          "army"
+          "army",
+          "settlementLevels",
+          "maxSettlements",
+          "raids",
+          "retaliates"
         ],
         "additionalProperties": false
       }

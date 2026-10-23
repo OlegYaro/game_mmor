@@ -1,0 +1,277 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+namespace Core.Content;
+
+/// <summary>
+/// A fighter type (M4, ADR 0014), <c>data/combat/units.json</c>: the player's soldiers (by profession), the hero and
+/// the faction fighters. Attack, Defense and the damage are the unit's own; a unit with a <paramref name="Weapon"/>
+/// takes the damage of the weapon's tier instead and adds its attack bonus (ADR 0014 b). All numbers are provisional
+/// (<c>docs/research/raid-decision.md</c>, <c>siege-walls.md</c>).
+/// </summary>
+/// <param name="Id">Definition id. Content ids share one namespace, so the player's units are prefixed (<c>unit_guard</c>: <c>guard</c> is the profession).</param>
+/// <param name="Provisional">True while the numbers are placeholders.</param>
+/// <param name="Hp">Maximum health; 0 only for the hero's unit, whose maximum is <see cref="HeroBalanceDef.Health"/>.</param>
+/// <param name="Attack">Attack without the weapon's bonus.</param>
+/// <param name="Defense">Defense.</param>
+/// <param name="DamageMin">Least damage of a blow without a weapon.</param>
+/// <param name="DamageMax">Most damage of a blow without a weapon.</param>
+/// <param name="CooldownTicks">Ticks between two blows or shots.</param>
+/// <param name="Range">Reach in tiles (Chebyshev); 1 is melee, more shoots projectiles.</param>
+/// <param name="SightTiles">Radius in tiles within which it picks a target.</param>
+/// <param name="StepTicks">Ticks to cross one tile walking.</param>
+/// <param name="Power">Raid points the unit costs a faction (0 for the player's units).</param>
+/// <param name="CanClimb">True when it climbs assault ladders.</param>
+/// <param name="PlacesLadders">True when it carries and sets up assault ladders.</param>
+/// <param name="StructureDamagePermille">Damage against gates and other structures, in thousandths of its normal damage.</param>
+/// <param name="StructuresOnly">True when it attacks only structures (a ram).</param>
+/// <param name="Flees">True when it runs from enemies instead of fighting (a villager without a weapon).</param>
+/// <param name="Profession">Resident profession whose residents fight as this unit; null for the others.</param>
+/// <param name="Weapon">Weapon (<see cref="WeaponDef"/>) the unit fights with; null to fight with the unit's own damage.</param>
+/// <param name="WeaponTier">Fixed weapon tier 0..3 (the hero's sword); null when the tier follows the best forge of the settlement.</param>
+public sealed record UnitDef(
+    [property: RegularExpression(ContentId.Pattern)] string Id,
+    bool Provisional,
+    [property: Range(0, 100000)] [property: Description("Maximum health; 0 only for the hero's unit (combat.json heroUnit), whose maximum is hero.json health.")] int Hp,
+    [property: Range(0, 100)] int Attack,
+    [property: Range(0, 100)] int Defense,
+    [property: Range(1, 100000)] int DamageMin,
+    [property: Range(1, 100000)] int DamageMax,
+    [property: Range(1, 1000)] [property: Description("Ticks between two blows or shots.")] int CooldownTicks,
+    [property: Range(1, 64)] [property: Description("Reach in tiles (Chebyshev); 1 is melee, more shoots projectiles.")] int Range,
+    [property: Range(1, 64)] int SightTiles,
+    [property: Range(1, 100)] int StepTicks,
+    [property: Range(0, 10000)] [property: Description("Raid points the unit costs its faction; 0 for the player's units.")] int Power,
+    bool CanClimb,
+    bool PlacesLadders,
+    [property: Range(0, 100000)] [property: Description("Damage against gates and other structures, in thousandths of the normal damage.")] int StructureDamagePermille,
+    bool StructuresOnly,
+    bool Flees,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Resident profession whose residents fight as this unit; omitted for units no resident becomes.")]
+    string? Profession = null,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Weapon the unit fights with (its tier gives the damage and an attack bonus); omitted to use the unit's own damage.")]
+    string? Weapon = null,
+    [property: Range(0, WeaponDef.TierCount - 1)]
+    [property: Description("Fixed weapon tier (the hero's sword); omitted when the tier is the level of the settlement's best forge.")]
+    int? WeaponTier = null) : IContentDef
+{
+    /// <summary>True for a ranged unit: it shoots projectiles instead of striking.</summary>
+    [JsonIgnore]
+    public bool IsRanged => Range > 1;
+
+    /// <summary>Checks the damage range and that a fixed tier comes with a weapon.</summary>
+    /// <returns>(JSON path below the definition, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        if (DamageMax < DamageMin)
+        {
+            yield return ("damageMax", $"Unit '{Id}' has damageMax below damageMin.");
+        }
+
+        if (WeaponTier is not null && Weapon is null)
+        {
+            yield return ("weaponTier", $"Unit '{Id}' has a weapon tier but no weapon.");
+        }
+    }
+}
+
+/// <summary>
+/// A weapon of the player's fighters (M4, decision b2), <c>data/combat/weapons.json</c>: its damage and attack bonus
+/// per tier; the tier is the level of the settlement's best finished forge (0 without one). Weapons are not used up and
+/// are not items (the <c>sword</c> item stays a trade good, question R6).
+/// </summary>
+/// <param name="Id">Definition id (<c>weapon_*</c>: content ids share one namespace with the items).</param>
+/// <param name="Provisional">True while the numbers are placeholders.</param>
+/// <param name="Ranged">True for a bow: it shoots projectiles.</param>
+/// <param name="ProjectileTicksPerTile">Flight time of a projectile per tile of Chebyshev distance; 0 for a melee weapon.</param>
+/// <param name="Tiers">Exactly <see cref="TierCount"/> tiers, tier 0 first.</param>
+public sealed record WeaponDef(
+    [property: RegularExpression(ContentId.Pattern)] string Id,
+    bool Provisional,
+    bool Ranged,
+    [property: Range(0, 100)] [property: Description("Flight ticks of a projectile per tile; 0 for a melee weapon, above 0 for a ranged one.")] int ProjectileTicksPerTile,
+    [property: Description("Exactly four tiers (0..3): tier 0 without a forge, then one per forge level.")] IReadOnlyList<WeaponTierDef> Tiers) : IContentDef
+{
+    /// <summary>Number of weapon tiers: 0 without a forge, 1..3 by the forge level.</summary>
+    public const int TierCount = 4;
+
+    /// <summary>Checks the tier count, the damage ranges and the projectile time.</summary>
+    /// <returns>(JSON path below the definition, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        if (Tiers.Count != TierCount)
+        {
+            yield return ("tiers", $"Weapon '{Id}' needs exactly {TierCount} tiers, not {Tiers.Count}.");
+        }
+
+        for (int i = 0; i < Tiers.Count; i++)
+        {
+            if (Tiers[i].DamageMax < Tiers[i].DamageMin)
+            {
+                yield return ($"tiers[{i}].damageMax", $"Weapon '{Id}' tier {i} has damageMax below damageMin.");
+            }
+        }
+
+        if (Ranged != (ProjectileTicksPerTile > 0))
+        {
+            yield return ("projectileTicksPerTile", $"Weapon '{Id}': a ranged weapon needs projectileTicksPerTile above 0, a melee one 0.");
+        }
+    }
+}
+
+/// <summary>One tier of a weapon.</summary>
+/// <param name="DamageMin">Least damage of a blow or shot.</param>
+/// <param name="DamageMax">Most damage of a blow or shot.</param>
+/// <param name="AttackBonus">Added to the fighter's Attack.</param>
+public sealed record WeaponTierDef(
+    [property: Range(1, 100000)] int DamageMin,
+    [property: Range(1, 100000)] int DamageMax,
+    [property: Range(0, 100)] int AttackBonus) : IContentSection;
+
+/// <summary>
+/// The combat formula and the fighters' behaviour (M4, ADR 0014 b, GDD 11.1), <c>data/balance/combat.json</c>. Damage
+/// is <c>max(1, roll × clamp(1000 + slope × (Attack − Defense), min, max) / 1000)</c>. Exactly one definition; all
+/// numbers are provisional.
+/// </summary>
+/// <param name="Id">Definition id.</param>
+/// <param name="Provisional">True while the numbers are placeholders.</param>
+/// <param name="AttackSlopePermille">Damage change per point of Attack over Defense, in thousandths.</param>
+/// <param name="MinMultiplierPermille">Lowest damage multiplier, in thousandths.</param>
+/// <param name="MaxMultiplierPermille">Highest damage multiplier, in thousandths.</param>
+/// <param name="ThinkIntervalTicks">A fighter picks a target once in this many ticks (offset by its entity index).</param>
+/// <param name="BucketTiles">Side of a cell of the fighters' spatial index, in tiles.</param>
+/// <param name="MaxProjectiles">Most projectiles in flight at once; a shooter waits while the limit is reached.</param>
+/// <param name="HealDelayTicks">Ticks without damage before a fighter starts to heal.</param>
+/// <param name="HealPermillePerHour">Health regained per game hour, in thousandths of the maximum.</param>
+/// <param name="HeroDownedTicks">Ticks the hero lies downed before it rises at the settlement center (FR-HERO-09).</param>
+/// <param name="HeroLossPermille">Share of the backpack stacks the downed hero loses, in thousandths.</param>
+/// <param name="SkillDivisor">A resident's fighting skill (melee or shooting) divided by this is added to its Attack.</param>
+/// <param name="LeashTiles">A defender in the Defend stance fights within this many tiles of its post.</param>
+/// <param name="FollowTiles">Distance to the hero kept by fighters told to follow.</param>
+/// <param name="ContactTiles">Raiders fight whatever comes within this many tiles.</param>
+/// <param name="ApproachRepathTicks">A melee fighter re-plans its way to a moving target at most once in this many ticks.</param>
+/// <param name="AlarmQuietTicks">The alarm ends after this many ticks without a living enemy in the settlement.</param>
+/// <param name="MaxCommandUnits">Most fighters one order may name (command mode).</param>
+/// <param name="HeroUnit">Unit the hero fights as.</param>
+/// <param name="VillagerUnit">Unit of residents whose profession has no unit of its own.</param>
+public sealed record CombatBalanceDef(
+    [property: RegularExpression(ContentId.Pattern)] string Id,
+    bool Provisional,
+    [property: Range(0, 1000)] int AttackSlopePermille,
+    [property: Range(1, 1000)] int MinMultiplierPermille,
+    [property: Range(1000, 100000)] int MaxMultiplierPermille,
+    [property: Range(1, 100)] int ThinkIntervalTicks,
+    [property: Range(1, 64)] int BucketTiles,
+    [property: Range(1, 4096)] int MaxProjectiles,
+    [property: Range(1, 1000000)] int HealDelayTicks,
+    [property: Range(0, 1000)] int HealPermillePerHour,
+    [property: Range(1, 1000000)] int HeroDownedTicks,
+    [property: Range(0, 1000)] int HeroLossPermille,
+    [property: Range(1, 100)] int SkillDivisor,
+    [property: Range(1, 64)] int LeashTiles,
+    [property: Range(1, 64)] int FollowTiles,
+    [property: Range(1, 64)] int ContactTiles,
+    [property: Range(1, 1000)] int ApproachRepathTicks,
+    [property: Range(1, 1000000)] int AlarmQuietTicks,
+    [property: Range(1, 1024)] int MaxCommandUnits,
+    [property: RegularExpression(ContentId.Pattern)] string HeroUnit,
+    [property: RegularExpression(ContentId.Pattern)] string VillagerUnit) : IContentDef
+{
+    /// <summary>Checks that the lowest multiplier is not above the highest.</summary>
+    /// <returns>(JSON path below the definition, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        if (MinMultiplierPermille > MaxMultiplierPermille)
+        {
+            yield return ("minMultiplierPermille", "minMultiplierPermille must not be above maxMultiplierPermille.");
+        }
+    }
+}
+
+/// <summary>
+/// Assault ladders, height, breach and repair (M4, ADR 0014, <c>docs/research/siege-walls.md</c>),
+/// <c>data/balance/siege.json</c>. The cover of a wall and the strength of a gate are in the buildings' <c>defense</c>
+/// sections. Exactly one definition; all numbers are provisional.
+/// </summary>
+/// <param name="Id">Definition id.</param>
+/// <param name="Provisional">True while the numbers are placeholders.</param>
+/// <param name="LadderHp">Health of an assault ladder.</param>
+/// <param name="LadderPlaceTicks">Ticks to set a ladder up against a wall.</param>
+/// <param name="ClimbStepPermille">Cost of a step onto a ladder tile, in thousandths of a normal step.</param>
+/// <param name="FightersPerLadder">A raid brings one ladder per this many fighters.</param>
+/// <param name="MinLadders">Least ladders a raid with ladder carriers brings.</param>
+/// <param name="MaxLadders">Most ladders a raid brings.</param>
+/// <param name="LadderSpacingTiles">Least Chebyshev distance between two ladders.</param>
+/// <param name="PushTicks">Ticks a defender next to an empty ladder needs to push it off.</param>
+/// <param name="FallDamagePermille">Damage to whoever stood on a ladder that fell, in thousandths of its maximum health.</param>
+/// <param name="HeightDefenseBonus">Defense added to a target standing higher than its melee attacker.</param>
+/// <param name="ClimbDefensePenalty">Defense taken from a fighter climbing a ladder.</param>
+/// <param name="BreachBaseCost">Path cost of an enemy gate tile before its health is added.</param>
+/// <param name="BreachHpDivisor">The gate's health divided by this is added to the path cost.</param>
+/// <param name="BreachMaxCost">Highest path cost of a gate tile.</param>
+/// <param name="GateRestoreTicks">A damaged or broken gate is whole again after this many ticks without damage.</param>
+public sealed record SiegeBalanceDef(
+    [property: RegularExpression(ContentId.Pattern)] string Id,
+    bool Provisional,
+    [property: Range(1, 100000)] int LadderHp,
+    [property: Range(1, 10000)] int LadderPlaceTicks,
+    [property: Range(1000, 100000)] int ClimbStepPermille,
+    [property: Range(1, 100)] int FightersPerLadder,
+    [property: Range(0, 64)] int MinLadders,
+    [property: Range(0, 64)] int MaxLadders,
+    [property: Range(1, 64)] int LadderSpacingTiles,
+    [property: Range(1, 10000)] int PushTicks,
+    [property: Range(0, 1000)] int FallDamagePermille,
+    [property: Range(0, 100)] int HeightDefenseBonus,
+    [property: Range(0, 100)] int ClimbDefensePenalty,
+    [property: Range(1, 1000)] int BreachBaseCost,
+    [property: Range(1, 100000)] int BreachHpDivisor,
+    [property: Range(1, 1000)] int BreachMaxCost,
+    [property: Range(1, 1000000)] int GateRestoreTicks) : IContentDef
+{
+    /// <summary>Checks the ladder count range and the breach cost range.</summary>
+    /// <returns>(JSON path below the definition, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        if (MinLadders > MaxLadders)
+        {
+            yield return ("minLadders", "minLadders must not be above maxLadders.");
+        }
+
+        if (BreachBaseCost > BreachMaxCost)
+        {
+            yield return ("breachBaseCost", "breachBaseCost must not be above breachMaxCost.");
+        }
+    }
+}
+
+/// <summary>File envelope for <c>data/combat/units.json</c>.</summary>
+/// <param name="Items">Definitions in the file.</param>
+/// <param name="Schema">Optional <c>$schema</c> reference.</param>
+public sealed record UnitFile(
+    IReadOnlyList<UnitDef> Items,
+    [property: JsonPropertyName("$schema")] string? Schema = null);
+
+/// <summary>File envelope for <c>data/combat/weapons.json</c>.</summary>
+/// <param name="Items">Definitions in the file.</param>
+/// <param name="Schema">Optional <c>$schema</c> reference.</param>
+public sealed record WeaponFile(
+    IReadOnlyList<WeaponDef> Items,
+    [property: JsonPropertyName("$schema")] string? Schema = null);
+
+/// <summary>File envelope for <c>data/balance/combat.json</c>.</summary>
+/// <param name="Items">Definitions in the file.</param>
+/// <param name="Schema">Optional <c>$schema</c> reference.</param>
+public sealed record CombatBalanceFile(
+    IReadOnlyList<CombatBalanceDef> Items,
+    [property: JsonPropertyName("$schema")] string? Schema = null);
+
+/// <summary>File envelope for <c>data/balance/siege.json</c>.</summary>
+/// <param name="Items">Definitions in the file.</param>
+/// <param name="Schema">Optional <c>$schema</c> reference.</param>
+public sealed record SiegeBalanceFile(
+    IReadOnlyList<SiegeBalanceDef> Items,
+    [property: JsonPropertyName("$schema")] string? Schema = null);
