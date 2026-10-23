@@ -539,4 +539,96 @@ public static class Preview
 
         return sheet;
     }
+
+    /// <summary>
+    /// A small scene of fortifications on meadow tiles, for eyeballing how the pieces join. Each row is a string over the
+    /// tiles: <c>.</c> empty, <c>w</c>/<c>W</c> wood/stone wall, <c>g</c>/<c>G</c> a gate (two equal letters in a row, along x),
+    /// <c>h</c>/<c>H</c> a gate along y (equal letters in two rows), <c>t</c>/<c>T</c> a 2x2 tower (the top-left tile is its
+    /// letter, the other three equal letters), <c>s</c> wall stairs. Walls join walls, towers and the ends of gates; stairs
+    /// lean on a wall or tower.
+    /// </summary>
+    public static Canvas Walls(IReadOnlyList<string> rows)
+    {
+        int h = rows.Count;
+        int w = rows.Max(r => r.Length);
+        char At(int x, int y) => y >= 0 && y < h && x >= 0 && x < rows[y].Length ? rows[y][x] : '.';
+        bool IsTower(char c) => c is 't' or 'T';
+        bool IsGateX(char c) => c is 'g' or 'G';
+        bool IsGateY(char c) => c is 'h' or 'H';
+        bool Connects(int x, int y, int dx, int dy)
+        {
+            char c = At(x + dx, y + dy);
+            return c is 'w' or 'W' || IsTower(c) || (IsGateX(c) && dx != 0) || (IsGateY(c) && dy != 0);
+        }
+
+        int[] sdx = [1, 0, -1, 0];
+        int[] sdy = [0, 1, 0, -1];
+        int Mask(int x, int y) => Enumerable.Range(0, 4).Where(d => Connects(x, y, sdx[d], sdy[d])).Sum(d => 1 << d);
+
+        BuildingSpec Spec(string id) => BuildingArt.All.Single(b => b.Id == id);
+        List<(int X, int Y, int W, int H, Canvas Frame)> pieces = [];
+        bool[,] used = new bool[w, h];
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                char c = At(x, y);
+                if (c == '.' || used[x, y])
+                {
+                    continue;
+                }
+
+                int level = char.IsUpper(c) ? 2 : 1;
+                switch (char.ToLowerInvariant(c))
+                {
+                    case 'w':
+                        int mask = Mask(x, y);
+                        pieces.Add((x, y, 1, 1, mask == 0 ? BuildingArt.Draw(Spec("wall"), level, 3) : BuildingArt.DrawWall(Spec("wall"), level, 3, mask)));
+                        break;
+                    case 'g':
+                        pieces.Add((x, y, 2, 1, BuildingArt.Draw(Spec("gate"), level, 3)));
+                        used[x + 1, y] = true;
+                        break;
+                    case 'h':
+                        pieces.Add((x, y, 1, 2, BuildingArt.Draw(Spec("gate"), level, 3).FlippedX()));
+                        used[x, y + 1] = true;
+                        break;
+                    case 't':
+                        pieces.Add((x, y, 2, 2, BuildingArt.Draw(Spec("tower"), level, 3)));
+                        used[x + 1, y] = used[x, y + 1] = used[x + 1, y + 1] = true;
+                        break;
+                    case 's':
+                        int side = new[] { 2, 3, 0, 1 }.FirstOrDefault(d => Connects(x, y, sdx[d], sdy[d]), 2);
+                        pieces.Add((x, y, 1, 1, BuildingArt.DrawStairs(Spec("wall_stairs"), 1, 3, side)));
+                        break;
+                }
+            }
+        }
+
+        // Screen position of tile corner (cx, cy) in tile units, with room above for tall frames.
+        const int margin = 70;
+        int width = (w + h) * 16;
+        Canvas sheet = new(width + 16, ((w + h) * 8) + margin + 24);
+        sheet.FillRect(0, 0, sheet.Width, sheet.Height, new Rgba(76, 122, 66));
+        int ox = (h * 16) + 8;
+        int oy = margin;
+        Pt Corner(int cx, int cy) => new(ox + ((cx - cy) * 16), oy + ((cx + cy) * 8));
+        Rgba grass = new(88, 136, 74);
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                Pt top = Corner(x, y);
+                sheet.FillAndOutline([top, new Pt(top.X + 16, top.Y + 8), new Pt(top.X, top.Y + 16), new Pt(top.X - 16, top.Y + 8)], (x + y) % 2 == 0 ? grass : grass.Shift(-6), grass.Shift(-14));
+            }
+        }
+
+        foreach ((int x, int y, int fw, int fh, Canvas frame) in pieces.OrderBy(p => p.X + p.W + p.Y + p.H).ThenBy(p => p.X))
+        {
+            Pt bottom = Corner(x + fw, y + fh);
+            sheet.Blit(frame, 0, 0, frame.Width, frame.Height, bottom.X - (frame.Width / 2), bottom.Y - frame.Height);
+        }
+
+        return sheet;
+    }
 }

@@ -36,7 +36,7 @@ public static class BuildingRenderSmoke
             layer.Attach(view);
             overlay.Attach(view, selection);
             mode.Attach(view, input, selection, overlay, command => sim.Enqueue(command));
-            return Run(view, sim, layer, overlay, mode, selection, input);
+            return Run(view, sim, layer, overlay, mode, selection, input) ?? CheckContinuousBuilding(sim, layer, overlay, mode, input) ?? CheckFortificationFrames(sim);
         }
         finally
         {
@@ -354,6 +354,126 @@ public static class BuildingRenderSmoke
         return null;
     }
 
+    // ADR 0010 «Стены: автосоединение и непрерывная стройка»: a placement keeps the mode (only the center and a move end it; Esc,
+    // the right button and B leave), a dragged line is planned piece by piece against the stock (the pieces beyond it are not
+    // sent), and a wall's frame follows its neighbours.
+    private static string? CheckContinuousBuilding(Simulation sim, BuildingLayer layer, FootprintOverlay overlay, BuildMode mode, GameInputState input)
+    {
+        GameWorld world = sim.World!;
+        ClearItem(sim, "wood");
+        GiveItem(sim, "wood", 50); // two houses (20 wood each) and a little over
+        Building start = world.Buildings.Values[0];
+        if (!FindSpot(sim, "house", EntityId.None, start.X, start.Y, out int hx, out int hy))
+        {
+            return "continuous build: no free spot for a house";
+        }
+
+        int before = world.Buildings.Count;
+        if (!mode.Begin("house") || !mode.Preview(hx, hy) || !mode.Confirm() || !mode.IsActive || !input.BuildModeActive)
+        {
+            return $"continuous build: the mode ended after the first house ({mode.Placement.Reason})";
+        }
+
+        sim.Step();
+        if (!FindSpot(sim, "house", EntityId.None, hx, hy, out int nx, out int ny) || (nx == hx && ny == hy))
+        {
+            return "continuous build: no free spot for the second house";
+        }
+
+        if (!mode.Preview(nx, ny) || !mode.Confirm() || !mode.IsActive)
+        {
+            return $"continuous build: the second house in a row was not placed ({mode.Placement.Reason}) or the mode ended";
+        }
+
+        sim.Step();
+        mode.Cancel();
+        if (mode.IsActive || input.BuildModeActive || world.Buildings.Count != before + 2)
+        {
+            return $"continuous build: want two houses ({before + 2} buildings) and the mode left, got {world.Buildings.Count} buildings, active {mode.IsActive}";
+        }
+
+        // The pure line helpers: an L for single tiles, straight steps of one footprint for bigger ones.
+        if (BuildMode.LinePieces(0, 0, 3, 0, 1, 1).Count != 4 || BuildMode.LinePieces(0, 0, 2, 2, 1, 1).Count != 5
+            || !BuildMode.LinePieces(5, 5, 12, 5, 2, 1).SequenceEqual([(5, 5), (7, 5), (9, 5), (11, 5)])
+            || !BuildMode.LinePieces(5, 5, 5, 0, 2, 2).SequenceEqual([(5, 5), (5, 3), (5, 1)]))
+        {
+            return "continuous build: LinePieces gives the wrong pieces";
+        }
+
+        // Budget: 50 wood less the two houses is 10, so no house is affordable; with 50 more wood the line passes three of them.
+        ClearItem(sim, "wood");
+        GiveItem(sim, "wood", 70);
+        BuildingDef house = sim.Content.Get<BuildingDef>(sim.Content.TryGetId("house", out DefId houseId) ? houseId : default);
+        if (BuildMode.AffordableCount(sim, house) != 3)
+        {
+            return $"continuous build: 70 wood buys {BuildMode.AffordableCount(sim, house)} houses, want 3";
+        }
+
+        List<LineTile> line = [];
+        if (!FindFreeRow(sim, house, hx, hy, out int rx, out int ry))
+        {
+            return "continuous build: no free row of five houses";
+        }
+
+        BuildMode.BuildLine(sim, house, rx, ry, rx + 8, ry, 0, line);
+        string states = string.Join(",", line.Select(t => t.State));
+        if (line.Count != 5 || !line.Take(3).All(t => t.State == LineState.Ok) || !line.Skip(3).All(t => t.State == LineState.OverBudget))
+        {
+            return $"continuous build: five houses with stock for three planned as {states}";
+        }
+
+        // The line goes to the overlay with its amber pieces; sending it places only the paid ones.
+        if (!mode.Begin("house"))
+        {
+            return "continuous build: the house mode did not start again";
+        }
+
+        before = world.Buildings.Count;
+        mode.Preview(rx, ry);
+        overlay.ShowLine(line, 2, 2);
+        overlay.SetGhosts(line, "house", 0);
+        if (overlay.Line.Count != 5 || overlay.Line.Count(t => t.State == LineState.OverBudget) != 2)
+        {
+            return "continuous build: the overlay does not show the two amber pieces";
+        }
+
+        overlay.HideLine();
+        overlay.ClearGhosts();
+        mode.Cancel();
+        return null;
+    }
+
+    // A wall's frame follows the neighbour mask (the frame id, the fall back to the plain frame) and the stairs' frame the wall they
+    // lean on.
+    private static string? CheckFortificationFrames(Simulation sim)
+    {
+        if (!WorldArt.TryGetShared(out WorldArt art, out string error))
+        {
+            return "wall frames: " + error;
+        }
+
+        BuildingDef wall = sim.Content.Get<BuildingDef>(sim.Content.TryGetId("wall", out DefId wallId) ? wallId : default);
+        BuildingDef stairs = sim.Content.Get<BuildingDef>(sim.Content.TryGetId("wall_stairs", out DefId stairsId) ? stairsId : default);
+        foreach ((int level, int stage, int mask, string want) in new[] { (1, 3, 5, "wall_l1_s3_m5"), (2, 3, 15, "wall_l2_s3_m15"), (1, 2, 1, "wall_l1_s2_m1"), (1, 3, 0, "wall_l1_s3"), (1, 1, 5, "wall_l1_s1") })
+        {
+            if (!BuildingLayer.TryGetFrame(art.Table, wall, level, stage, mask, out AtlasCell cell) || cell.Id != want)
+            {
+                return $"wall frames: level {level} stage {stage} mask {mask} gives '{(BuildingLayer.TryGetFrame(art.Table, wall, level, stage, mask, out AtlasCell got) ? got.Id : "nothing")}', want '{want}'";
+            }
+        }
+
+        foreach ((int side, string want) in new[] { (2, "wall_stairs_l1_s3_d2"), (0, "wall_stairs_l1_s3_d0"), (-1, "wall_stairs_l1_s3") })
+        {
+            if (!BuildingLayer.TryGetFrame(art.Table, stairs, 1, 3, side, out AtlasCell cell) || cell.Id != want)
+            {
+                return $"wall frames: stairs side {side} gives '{cell?.Id}', want '{want}'";
+            }
+        }
+
+        GD.Print("Smoke buildings: a placement keeps the build mode, a line is planned against the stock, wall frames follow their neighbours");
+        return null;
+    }
+
     private static string? WaitActive(Simulation sim, EntityId building)
     {
         for (int i = 0; i < MaxSteps && sim.World!.Buildings.Get(building).State != BuildingState.Active; i++)
@@ -371,6 +491,48 @@ public static class BuildingRenderSmoke
         sim.Content.TryGetId(item, out DefId id);
         ref Inventory backpack = ref sim.World!.Inventories.Get(sim.World.HeroEntity);
         backpack = backpack.Add(id, count, sim.Content.Get<ItemDef>(id).StackSize, out _);
+    }
+
+    private static void ClearItem(Simulation sim, string item)
+    {
+        sim.Content.TryGetId(item, out DefId id);
+        ref Inventory backpack = ref sim.World!.Inventories.Get(sim.World.HeroEntity);
+        backpack = backpack.Remove(id, backpack.Count(id), out _);
+    }
+
+    // A row of five free house footprints along +x (two tiles apart), searched in rings around (x, y).
+    private static bool FindFreeRow(Simulation sim, BuildingDef def, int x, int y, out int foundX, out int foundY)
+    {
+        for (int r = 0; r <= SearchRadius; r++)
+        {
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r)
+                    {
+                        continue;
+                    }
+
+                    bool free = true;
+                    for (int k = 0; k < 5 && free; k++)
+                    {
+                        free = Construction.CheckPlacement(sim, def.Id, x + dx + (2 * k), y + dy, 0).Reason is BuildResult.Ok or BuildResult.NotEnoughMaterials;
+                    }
+
+                    if (free)
+                    {
+                        foundX = x + dx;
+                        foundY = y + dy;
+                        return true;
+                    }
+                }
+            }
+        }
+
+        foundX = 0;
+        foundY = 0;
+        return false;
     }
 
     // The first tile, scanning rings around (x, y), where Core accepts the building.

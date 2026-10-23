@@ -227,7 +227,12 @@ public static partial class BuildingArt
     {
         Geo g = new(b);
         Sketch s = new(new Canvas(g.W, g.H), mode);
-        s.C.FillAndOutline(Diamond(g.Cx, g.Cy, g.Hw, g.Hh), Dirt, Dirt.Scale(70));
+        if (b.Id is not ("wall" or "gate") || mode == Build.Frame)
+        {
+            // Ramparts stand on the bare tile: no patch of earth round them, so joined pieces form one line.
+            s.C.FillAndOutline(Diamond(g.Cx, g.Cy, g.Hw, g.Hh), Dirt, Dirt.Scale(70));
+        }
+
         switch (b.Id)
         {
             case "campfire": Campfire(s.C, g); break;
@@ -245,7 +250,7 @@ public static partial class BuildingArt
             case "wall": Wall1x1(s, g, level); break;
             case "gate": Gate(s, g, level); break;
             case "tower": Tower(s, g, level); break;
-            case "wall_stairs": Stairs(s, g); break;
+            case "wall_stairs": Stairs(s, g, true); break;
             case "outpost": Outpost(s, g); break;
             default: throw new ArgumentException("Unknown building id " + b.Id, nameof(b));
         }

@@ -42,7 +42,7 @@ public static partial class BuildingArt
 
             if (done)
             {
-                Stakes(s, w, OutpostFenceHeight);
+                Stakes(s, w, 0, OutpostFenceHeight);
             }
         }
 
@@ -58,7 +58,7 @@ public static partial class BuildingArt
             }
 
             Slit(s, tower.LeftWall, 7, 16);
-            Gallery(s, tower, OutpostTowerHeight);
+            Gallery(s, new Box(Up(new Pt(tower.Front.X, tower.Front.Y - 3), OutpostTowerHeight), tower.LeftWall.Length - 6, tower.RightWall.Length - 6));
             Pt top = Up(Lerp(tower.Left, tower.Right, 1, 2), OutpostTowerHeight + 3);
             Flag(s.C, new Pt(top.X, top.Y - 18), 10, Banner);
         }
@@ -75,7 +75,7 @@ public static partial class BuildingArt
 
             if (done)
             {
-                Stakes(s, w, OutpostFenceHeight);
+                Stakes(s, w, 0, OutpostFenceHeight);
             }
         }
 

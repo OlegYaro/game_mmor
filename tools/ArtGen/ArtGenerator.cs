@@ -182,42 +182,75 @@ public static class ArtGenerator
         return new ArtOutput(tileAtlas, objectAtlas, buildingAtlas, cells, PngWriter.Encode(tileAtlas), PngWriter.Encode(objectAtlas), PngWriter.Encode(buildingAtlas), BuildJson(tileAtlas, objectAtlas, buildingAtlas, cells), Schema);
     }
 
-    // Frames of variable size, shelf-packed left to right in building, level, stage order.
+    // Frames of variable size, shelf-packed left to right in building, level, stage order. A wall also has a frame per neighbour
+    // mask (stages 2 and 3), wall stairs one per side they lean on (every stage); the plain frame comes first.
     private static Canvas PackBuildings(List<AtlasCell> cells)
     {
-        List<(BuildingSpec Spec, int Level, int Stage, int X, int Y)> placed = [];
+        List<(BuildingSpec Spec, int Level, int Stage, int Variant, int X, int Y)> placed = [];
         int cx = 0;
         int cy = 0;
         int shelfHeight = 0;
         foreach (BuildingSpec b in BuildingArt.All)
         {
+            List<(int Level, int Stage, int Variant)> frames = [];
             for (int level = 1; level <= b.Levels; level++)
             {
                 for (int stage = 0; stage < BuildingArt.Stages; stage++)
                 {
-                    int w = BuildingArt.FrameWidth(b);
-                    if (cx + w > BuildingsAtlasWidth)
-                    {
-                        cx = 0;
-                        cy += shelfHeight;
-                        shelfHeight = 0;
-                    }
-
-                    placed.Add((b, level, stage, cx, cy));
-                    cx += w;
-                    shelfHeight = Math.Max(shelfHeight, BuildingArt.FrameHeight(b));
+                    frames.Add((level, stage, -1));
                 }
+
+                if (b.Id == "wall")
+                {
+                    foreach (int stage in BuildingArt.MaskedStages)
+                    {
+                        for (int mask = 1; mask < BuildingArt.WallMasks; mask++)
+                        {
+                            frames.Add((level, stage, mask));
+                        }
+                    }
+                }
+                else if (b.Id == "wall_stairs")
+                {
+                    for (int stage = 0; stage < BuildingArt.Stages; stage++)
+                    {
+                        for (int side = 0; side < BuildingArt.StairSides; side++)
+                        {
+                            frames.Add((level, stage, side));
+                        }
+                    }
+                }
+            }
+
+            foreach ((int level, int stage, int variant) in frames)
+            {
+                int w = BuildingArt.FrameWidth(b);
+                if (cx + w > BuildingsAtlasWidth)
+                {
+                    cx = 0;
+                    cy += shelfHeight;
+                    shelfHeight = 0;
+                }
+
+                placed.Add((b, level, stage, variant, cx, cy));
+                cx += w;
+                shelfHeight = Math.Max(shelfHeight, BuildingArt.FrameHeight(b));
             }
         }
 
         Canvas atlas = new(BuildingsAtlasWidth, cy + shelfHeight);
-        foreach ((BuildingSpec b, int level, int stage, int x, int y) in placed)
+        foreach ((BuildingSpec b, int level, int stage, int variant, int x, int y) in placed)
         {
-            Canvas frame = BuildingArt.Draw(b, level, stage);
+            Canvas frame = variant < 0 ? BuildingArt.Draw(b, level, stage)
+                : b.Id == "wall" ? BuildingArt.DrawWall(b, level, stage, variant)
+                : BuildingArt.DrawStairs(b, level, stage, variant);
             atlas.Blit(frame, 0, 0, frame.Width, frame.Height, x, y);
             Pt origin = BuildingArt.Origin(b);
-            IReadOnlyList<(string Name, int X, int Y)> anchors = BuildingArt.Anchors(b, level, stage);
-            cells.Add(new AtlasCell(BuildingArt.FrameId(b.Id, level, stage), "buildings", "building", x, y, frame.Width, frame.Height, origin.X, origin.Y, 0, stage, 1, 0,
+            IReadOnlyList<(string Name, int X, int Y)> anchors = variant < 0 ? BuildingArt.Anchors(b, level, stage) : [];
+            string id = variant < 0 ? BuildingArt.FrameId(b.Id, level, stage)
+                : b.Id == "wall" ? BuildingArt.MaskedFrameId(b.Id, level, stage, variant)
+                : BuildingArt.StairsFrameId(level, stage, variant);
+            cells.Add(new AtlasCell(id, "buildings", "building", x, y, frame.Width, frame.Height, origin.X, origin.Y, 0, stage, 1, 0,
                 anchors.Count == 0 ? null : anchors));
         }
 

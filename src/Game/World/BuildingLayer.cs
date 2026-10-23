@@ -198,12 +198,13 @@ public partial class BuildingLayer : Node
             entry.Seen = _pass;
             BuildingDef def = Construction.DefOf(sim.Content, building);
             (int level, int stage) = FrameOf(sim.Content, building);
-            Show(entry.Body, _view.ObjectsRoot, texture, table, art, world, def, level, stage, building.X, building.Y, building.Rotation, ghost: false);
+            Show(entry.Body, _view.ObjectsRoot, texture, table, art, world, def, level, stage, building.X, building.Y, building.Rotation, ghost: false,
+                JoinOf(sim, def, building.X, building.Y));
 
             if (building.State == BuildingState.Moving)
             {
                 entry.Ghost ??= new Slot();
-                Show(entry.Ghost, _view.ObjectsRoot, texture, table, art, world, def, level, 0, building.TargetX, building.TargetY, building.TargetRotation, ghost: true);
+                Show(entry.Ghost, _view.ObjectsRoot, texture, table, art, world, def, level, 0, building.TargetX, building.TargetY, building.TargetRotation, ghost: true, join: -1);
             }
             else if (entry.Ghost is not null)
             {
@@ -508,14 +509,34 @@ public partial class BuildingLayer : Node
         return false;
     }
 
-    private static void Show(Slot slot, Node2D parent, Texture2D texture, AtlasTable table, WorldArt art, GameWorld world, BuildingDef def, int level, int stage, int x, int y, int rotation, bool ghost)
+    /// <summary>
+    /// What joins a fortification piece to its surroundings (ADR 0010, «Стены: автосоединение»): the neighbour mask of a wall tile
+    /// (<see cref="FortificationConnections.MaskAt"/>), the side wall stairs lean on, or -1 for any other building.
+    /// </summary>
+    public static int JoinOf(Simulation sim, BuildingDef def, int x, int y) => def.Levels[0].Defense?.Kind switch
+    {
+        "wall" => FortificationConnections.MaskAt(sim, x, y),
+        "stairs" => FortificationConnections.StairsSide(sim, x, y),
+        _ => -1,
+    };
+
+    /// <summary>The atlas frame of a building piece: the plain frame, or the joined one for a wall (mask) or wall stairs (side).</summary>
+    public static bool TryGetFrame(AtlasTable table, BuildingDef def, int level, int stage, int join, out AtlasCell cell) =>
+        def.Levels[0].Defense?.Kind switch
+        {
+            "wall" => table.TryGetBuildingFrame(def.Id, level, stage, Math.Max(0, join), out cell!),
+            "stairs" => table.TryGetStairsFrame(def.Id, level, stage, join, out cell!),
+            _ => table.TryGetBuildingFrame(def.Id, level, stage, out cell!),
+        };
+
+    private static void Show(Slot slot, Node2D parent, Texture2D texture, AtlasTable table, WorldArt art, GameWorld world, BuildingDef def, int level, int stage, int x, int y, int rotation, bool ghost, int join)
     {
         // A level the art does not have yet falls back to the highest lower level.
         AtlasCell cell = null!;
         bool found = false;
         for (int l = level; l >= 1 && !found; l--)
         {
-            found = table.TryGetBuildingFrame(def.Id, l, stage, out cell!);
+            found = TryGetFrame(table, def, l, stage, join, out cell!);
         }
 
         if (!found)
