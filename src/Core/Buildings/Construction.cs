@@ -42,7 +42,7 @@ public static class Construction
         "requirement_not_met", "not_enough_materials", "not_a_building", "busy", "max_level", "nothing_to_cancel",
         "center_not_removable", "last_storage", "center_in_use", "buildings_outside_territory", "same_place", "no_vein",
         "not_a_workplace", "slots_full", "no_free_resident", "no_assigned_worker", "not_buildable", "not_next_to_wall",
-        "not_in_wall_line", "foreign_territory", "too_far_from_center", "inside_outpost",
+        "not_in_wall_line", "foreign_territory", "too_far_from_center", "inside_outpost", "sapling_in_the_way",
     ];
 
     private static readonly string[] _stateNames = ["constructing", "active", "upgrading", "moving"];
@@ -724,7 +724,9 @@ public static class Construction
                         0 => world.Fog.GetState(tx, ty) == FogState.Unknown ? BuildResult.NotExplored : BuildResult.Ok,
                         1 => world.Map.Terrain.IsWater(tx, ty) || world.Map.Terrain.IsRiver(tx, ty) ? BuildResult.Water : BuildResult.Ok,
                         2 => world.Map.Terrain.GetHeight(tx, ty) != baseHeight ? BuildResult.NotFlat : BuildResult.Ok,
-                        3 => IsInTheWay(world.Tiles.GetEffectiveResource(tx, ty), onVeins) ? BuildResult.ResourceInTheWay : BuildResult.Ok,
+                        // A sapling is a tree to be (P-70): it keeps buildings off like a node; a stump does not.
+                        3 => IsInTheWay(world.Tiles.GetEffectiveResource(tx, ty), onVeins) ? BuildResult.ResourceInTheWay
+                            : world.Tiles.IsSapling(tx, ty) ? BuildResult.SaplingInTheWay : BuildResult.Ok,
                         _ => world.Tiles.GetOccupant(tx, ty) != EntityId.None && world.Tiles.GetOccupant(tx, ty) != moving ? BuildResult.Occupied : BuildResult.Ok,
                     };
                     if (reason != BuildResult.Ok)

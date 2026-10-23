@@ -61,6 +61,8 @@ public sealed class SaveGuardTests
         ["ResidentJob.Storage"] = ["JobEntryDto.storageIndex", "JobEntryDto.storageGeneration"],
         ["ResidentJob.GoalTile"] = ["JobEntryDto.goalTile"],
         ["ResidentJob.IdleLooks"] = ["JobEntryDto.idleLooks"],
+        ["ResidentJob.FelledTrees"] = ["JobEntryDto.felledTrees"],
+        ["ResidentJob.ReplantTile"] = ["JobEntryDto.replantTile"],
         ["ResidentJob.WorkLeft"] = ["JobEntryDto.workLeft"],
         ["ResidentJob.CarryItem"] = ["JobEntryDto.carryItem"],
         ["ResidentJob.CarryCount"] = ["JobEntryDto.carryCount"],

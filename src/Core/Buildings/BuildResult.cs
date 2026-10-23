@@ -135,6 +135,9 @@ public enum BuildResult : byte
 
     /// <summary>An outpost: its middle tile lies on another outpost's territory (P-58).</summary>
     InsideOutpost = 36,
+
+    /// <summary>A footprint tile holds a sapling or a young tree (P-70): it cannot be gathered, wait until it is a tree.</summary>
+    SaplingInTheWay = 37,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>

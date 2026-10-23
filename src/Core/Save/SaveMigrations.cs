@@ -26,7 +26,7 @@ public static class SaveMigrations
     /// <summary>All shipped migrations, one per format step (order does not matter; the chain is resolved by version).</summary>
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
         new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10(),
-        new SaveMigrationV10ToV11()];
+        new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12()];
 }
 
 /// <summary>
@@ -783,6 +783,58 @@ internal sealed class SaveMigrationV10ToV11 : ISaveMigration
             if (_soldiers.Contains((string?)resident["profession"], StringComparer.Ordinal))
             {
                 resident["priorities"] = new JsonArray(new JsonObject { ["job"] = "train", ["priority"] = 1 });
+            }
+        }
+    }
+}
+
+/// <summary>
+/// v11 → v12 (stumps and planting, P-70, 24.10.2026): every job gets <c>felledTrees</c> 0 and <c>replantTile</c> -1
+/// (nobody owes a sapling), and every stump of <c>tiles.flora</c> is stamped with the save's tick: in v11 a stump grew
+/// back after 10 to 30 days, in v12 it disappears a day after its felling tick, so an old stump would vanish at the first
+/// tick after the load; this way it stands one more day from the load. Saplings keep their planting tick (their stage
+/// <c>young</c> is set by the next daily pass). The header is unchanged. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV11ToV12 : ISaveMigration
+{
+    /// <inheritdoc />
+    public int FromVersion => 11;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["components"] is not JsonObject components || components["job"] is not JsonArray jobs
+            || body["tiles"] is not JsonObject tiles || tiles["flora"] is not JsonArray flora
+            || body["tick"] is not JsonValue tickValue || !tickValue.TryGetValue(out long tick))
+        {
+            throw new InvalidOperationException("v11 body has no 'components.job', no 'tiles.flora' or no 'tick'.");
+        }
+
+        if (jobs.OfType<JsonObject>().Any(j => j.ContainsKey("felledTrees") || j.ContainsKey("replantTile")))
+        {
+            throw new InvalidOperationException("v11 body already has v12 members ('felledTrees' or 'replantTile').");
+        }
+
+        foreach (JsonObject job in jobs.OfType<JsonObject>())
+        {
+            job["felledTrees"] = 0;
+            job["replantTile"] = -1;
+        }
+
+        foreach (JsonObject chunk in flora.OfType<JsonObject>())
+        {
+            if (chunk["states"] is not JsonArray states || chunk["ticks"] is not JsonArray ticks || states.Count != ticks.Count)
+            {
+                throw new InvalidOperationException("v11 flora chunk has no 'states' and 'ticks' of the same length.");
+            }
+
+            for (int i = 0; i < states.Count; i++)
+            {
+                if ((string?)states[i] == "stump")
+                {
+                    ticks[i] = tick;
+                }
             }
         }
     }

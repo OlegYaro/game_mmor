@@ -350,6 +350,11 @@ internal static partial class JobRules
         {
             PassabilityGrid plantGrid = world.Pathfinder.Grid;
             bool planted = world.Tiles.Plant(plantGrid.XOf(job.TargetTile), plantGrid.YOf(job.TargetTile));
+            if (planted)
+            {
+                job = job with { FelledTrees = Math.Max(0, job.FelledTrees - sim.Content.Regrowth.TreesPerSapling) };
+            }
+
             End(sim, world, entity, ref job, planted ? "the sapling is planted" : "the tile was taken");
             return;
         }
@@ -380,6 +385,12 @@ internal static partial class JobRules
         int taken = world.Tiles.TakeResource(x, y, Math.Min(JobBoard.ResidentGatherYield(sim, def.YieldPerAction), Math.Max(0, capacity - job.CarryCount)));
         job = job with { CarryItem = ItemId(sim.Content, def.Item), CarryCount = job.CarryCount + taken, WorkLeft = 0 };
         world.Ledger.Add(Economy.LedgerFlow.Gathered, job.CarryItem, taken);
+        if (job.Kind == JobKind.Chop && taken > 0 && world.Tiles.GetFlora(x, y) == Tiles.FloraState.Stump)
+        {
+            // The tree is felled (P-70): one more to replant, near this tile.
+            job = job with { FelledTrees = Math.Min(job.FelledTrees + 1, sim.Content.Regrowth.MaxFelledTrees), ReplantTile = job.TargetTile };
+        }
+
         if (taken > 0 && job.CarryCount < capacity && world.Tiles.GetEffectiveAmount(x, y) > 0)
         {
             job = job with { WorkLeft = GatherWorkLeft(def) };
@@ -524,8 +535,16 @@ internal static partial class JobRules
             return true;
         }
 
+        // Planting is owed work (P-70): only a resident that felled trees plants, and then before the rest of that tier,
+        // so a lumberjack alternates felling and replanting instead of planting only when nothing is left to fell.
+        bool owesSapling = OwesSapling(sim, job);
         for (int tier = 1; tier <= WorkPriorities.Max; tier++)
         {
+            if (owesSapling && resident.Priorities.Get(JobKind.Plant) == tier && TryStartPlant(sim, world, entity, at, ref job, ref checkedTiles))
+            {
+                return true;
+            }
+
             foreach (JobKind kind in JobKinds.TierOrder)
             {
                 if (resident.Priorities.Get(kind) != tier)
@@ -538,9 +557,8 @@ internal static partial class JobRules
                     JobKind.Farm or JobKind.Mine => TryStartCycleWork(sim, world, entity, resident, kind, at, ref job),
                     JobKind.Craft => TryStartCraft(sim, world, entity, resident, at, ref job),
                     JobKind.Chop or JobKind.Quarry or JobKind.Forage => TryStartGather(sim, world, entity, kind, at, ref job, ref checkedTiles),
-                    JobKind.Plant => TryStartPlant(sim, world, entity, at, ref job, ref checkedTiles),
                     JobKind.Train => TryStartTrain(sim, world, entity, at, ref job),
-                    _ => false,
+                    _ => false, // planting was tried above
                 };
                 if (started)
                 {
@@ -586,7 +604,11 @@ internal static partial class JobRules
         return true;
     }
 
-    // Planting (FR-WORLD-04): a free tile next to a stump inside the territory, reserved like a node.
+    // True when the resident owes a sapling: it felled at least TreesPerSapling trees since its last planting.
+    private static bool OwesSapling(Simulation sim, ResidentJob job) =>
+        job.ReplantTile >= 0 && job.FelledTrees >= sim.Content.Regrowth.TreesPerSapling;
+
+    // Planting (FR-WORLD-04, P-70): a free tile near the last felled tree inside the territory, reserved like a node.
     private static bool TryStartPlant(Simulation sim, GameWorld world, EntityId entity, Spot at, ref ResidentJob job, ref int checkedTiles)
     {
         if (WorkTerritory(sim, world, entity) is not { } territory)
@@ -594,7 +616,7 @@ internal static partial class JobRules
             return false;
         }
 
-        int tile = JobSearch.FindPlantTile(sim, world, entity, at.X, at.Y, territory, at.Component, ref checkedTiles);
+        int tile = JobSearch.FindPlantTile(sim, world, entity, job.ReplantTile, territory, at.Component, ref checkedTiles);
         if (tile < 0)
         {
             return false;
@@ -1000,8 +1022,10 @@ internal static partial class JobRules
         };
         bool leavingOk = resident.State != ResidentState.Leaving || (job.Kind == JobKind.None && job.CarryCount == 0);
         bool looksOk = job.IdleLooks >= 0 && job.IdleLooks <= ResidentJob.MaxIdleLooks && (job.Kind == JobKind.None || job.IdleLooks == 0);
+        // Bounded by the most the data may give, not the current cap (like the load): live play clamps it.
+        bool replantOk = job.FelledTrees is >= 0 and <= RegrowthBalanceDef.MaxSavedFelledTrees && job.ReplantTile >= -1 && job.ReplantTile < tiles;
         return Enum.IsDefined(job.Kind) && Enum.IsDefined(job.Phase) && carryOk && storageOk && workOk && goalOk && shapeOk && leavingOk
-            && looksOk && job.NextThinkTick >= 0;
+            && looksOk && replantOk && job.NextThinkTick >= 0;
     }
 
     private static bool IsStorageBuilding(Simulation sim, GameWorld world, EntityId entity) =>

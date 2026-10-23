@@ -329,11 +329,14 @@ public sealed class EconomyContentTests
         RegrowthBalanceDef regrowth = RealCatalog().Regrowth;
 
         Assert.Equal("regrowth", regrowth.Id);
-        Assert.Equal(10, regrowth.StumpRegrowDaysNearTree);
-        Assert.Equal(30, regrowth.StumpRegrowDaysFar);
-        Assert.Equal(2, regrowth.NearTreeRadius);
-        Assert.Equal(10, regrowth.SaplingGrowDays);
+        Assert.Equal(1, regrowth.StumpDays);
+        Assert.Equal(3, regrowth.SaplingGrowDays);
         Assert.Equal(30, regrowth.PlantActionTicks);
+        Assert.Equal(1, regrowth.TreesPerSapling);
+        Assert.Equal(5, regrowth.MaxOwedSaplings);
+        Assert.Equal(5, regrowth.MaxFelledTrees);
+        Assert.Equal(6, regrowth.PlantRadius);
+        Assert.Equal(2, regrowth.PlantMinTreeDistance);
     }
 
     [Fact]
@@ -341,18 +344,21 @@ public sealed class EconomyContentTests
     public void RegrowthRulesAreChecked()
     {
         AssertSingleError(
-            LoadWith("balance/regrowth.json", items => First(items)["stumpRegrowDaysFar"] = 5),
-            ContentErrorKind.Validation, "balance/regrowth.json", "$.items[0].stumpRegrowDaysFar");
+            LoadWith("balance/regrowth.json", items => First(items)["stumpDays"] = 0),
+            ContentErrorKind.Validation, "balance/regrowth.json", "$.items[0].stumpDays");
         AssertSingleError(
-            LoadWith("balance/regrowth.json", items => First(items)["nearTreeRadius"] = 0),
-            ContentErrorKind.Validation, "balance/regrowth.json", "$.items[0].nearTreeRadius");
+            LoadWith("balance/regrowth.json", items => First(items)["plantMinTreeDistance"] = 9),
+            ContentErrorKind.Validation, "balance/regrowth.json", "$.items[0].plantMinTreeDistance");
+        AssertSingleError(
+            LoadWith("balance/regrowth.json", items => { First(items)["treesPerSapling"] = 11; First(items)["maxOwedSaplings"] = 100; }),
+            ContentErrorKind.Validation, "balance/regrowth.json", "$.items[0].maxOwedSaplings");
         AssertSingleError(
             LoadWith("balance/regrowth.json", items => First(items)["saplingGrowDays"] = 0),
             ContentErrorKind.Validation, "balance/regrowth.json", "$.items[0].saplingGrowDays");
         AssertSingleError(
             LoadWith("balance/regrowth.json", items => First(items)["plantActionTicks"] = 0),
             ContentErrorKind.Validation, "balance/regrowth.json", "$.items[0].plantActionTicks");
-        Assert.NotNull(LoadWith("balance/regrowth.json", items => First(items)["stumpRegrowDaysFar"] = 10).Catalog);
+        Assert.NotNull(LoadWith("balance/regrowth.json", items => { First(items)["treesPerSapling"] = 10; First(items)["maxOwedSaplings"] = 100; }).Catalog);
     }
 
     [Fact]

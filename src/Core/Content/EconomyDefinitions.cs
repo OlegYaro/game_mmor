@@ -161,30 +161,41 @@ public sealed record RoadsBalanceDef(
 }
 
 /// <summary>
-/// Tree regrowth and planting (FR-WORLD-04), <c>data/balance/regrowth.json</c>. Timers are measured in game days and
-/// run lazily. All numbers are provisional.
+/// Stumps and planting (FR-WORLD-04; 24.10.2026, P-70), <c>data/balance/regrowth.json</c>. A stump stands
+/// <paramref name="StumpDays"/> and disappears; trees come back only from saplings, which residents plant after felling.
+/// All numbers are provisional.
 /// </summary>
 /// <param name="Id">Definition id.</param>
-/// <param name="StumpRegrowDaysNearTree">Days for a stump to regrow when a living tree is within <paramref name="NearTreeRadius"/>.</param>
-/// <param name="StumpRegrowDaysFar">Days for a stump to regrow otherwise.</param>
-/// <param name="NearTreeRadius">Radius in tiles that counts as near a tree.</param>
-/// <param name="SaplingGrowDays">Days for a planted sapling to become a tree.</param>
+/// <param name="StumpDays">Days a stump stands after its tree was felled; then it disappears and the tile is free land.</param>
+/// <param name="SaplingGrowDays">Days for a planted sapling to become a tree; it shows as a young tree from half of them on.</param>
 /// <param name="PlantActionTicks">Ticks a resident needs to plant a sapling.</param>
+/// <param name="TreesPerSapling">Every this many trees a resident fells, it owes one sapling (1: every felled tree is replanted).</param>
+/// <param name="MaxOwedSaplings">Most saplings a resident owes at once; trees felled beyond that are not replanted.</param>
+/// <param name="PlantRadius">Radius in tiles (Chebyshev) around the last tree the resident felled where its sapling may go.</param>
+/// <param name="PlantMinTreeDistance">Least Chebyshev distance from a sapling to any other tree, sapling or tile reserved for one.</param>
 public sealed record RegrowthBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
-    [property: Range(1, 1000)] [property: Description("Days for a stump to regrow when a living tree is within nearTreeRadius (provisional).")] int StumpRegrowDaysNearTree,
-    [property: Range(1, 1000)] [property: Description("Days for a stump to regrow otherwise; not below the near value (provisional).")] int StumpRegrowDaysFar,
-    [property: Range(1, 16)] [property: Description("Radius in tiles that counts as near a living tree (provisional).")] int NearTreeRadius,
-    [property: Range(1, 1000)] [property: Description("Days for a planted sapling to become a tree (provisional).")] int SaplingGrowDays,
-    [property: Range(1, 100000)] [property: Description("Ticks a resident needs to plant a sapling (provisional).")] int PlantActionTicks) : IContentDef
+    [property: Range(1, 1000)] [property: Description("Days a stump stands after its tree was felled; then it disappears (provisional).")] int StumpDays,
+    [property: Range(1, 1000)] [property: Description("Days for a planted sapling to become a tree; a young tree from half of them on (provisional).")] int SaplingGrowDays,
+    [property: Range(1, 100000)] [property: Description("Ticks a resident needs to plant a sapling (provisional).")] int PlantActionTicks,
+    [property: Range(1, 100)] [property: Description("Every this many trees a resident fells, it owes one sapling (provisional).")] int TreesPerSapling,
+    [property: Range(1, 100)] [property: Description("Most saplings a resident owes at once (provisional).")] int MaxOwedSaplings,
+    [property: Range(1, 32)] [property: Description("Radius in tiles around the last felled tree where its sapling may go (provisional).")] int PlantRadius,
+    [property: Range(1, 8)] [property: Description("Least Chebyshev distance from a sapling to another tree or sapling (provisional).")] int PlantMinTreeDistance) : IContentDef
 {
-    /// <summary>Checks that a far stump is not faster than a near one.</summary>
+    /// <summary>The most felled trees a saved job may count (the bound of <see cref="MaxFelledTrees"/> the data may give).</summary>
+    public const int MaxSavedFelledTrees = 1000;
+
+    /// <summary>Most trees a resident counts as felled and not yet replanted: <see cref="TreesPerSapling"/> × <see cref="MaxOwedSaplings"/>.</summary>
+    public int MaxFelledTrees => TreesPerSapling * MaxOwedSaplings;
+
+    /// <summary>Checks that the owed trees fit the saved bound.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
     public IEnumerable<(string Path, string Message)> CheckConsistency()
     {
-        if (StumpRegrowDaysFar < StumpRegrowDaysNearTree)
+        if (MaxFelledTrees > MaxSavedFelledTrees)
         {
-            yield return ("stumpRegrowDaysFar", "stumpRegrowDaysFar must not be below stumpRegrowDaysNearTree.");
+            yield return ("maxOwedSaplings", $"treesPerSapling × maxOwedSaplings must not exceed {MaxSavedFelledTrees}.");
         }
     }
 }

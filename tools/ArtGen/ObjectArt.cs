@@ -23,7 +23,7 @@ public static class ObjectArt
     private static readonly string[] StillIds =
         ["tree", "rock", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "hero",
          "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
-         "sapling", "stump", "rock_v1", "rock_v2", "poi_chest_open", "poi_ruins_open"];
+         "sapling", "stump", "rock_v1", "rock_v2", "poi_chest_open", "poi_ruins_open", "sapling_young"];
 
     /// <summary>Hero walk frame time.</summary>
     public const int HeroWalkMs = 140;
@@ -228,6 +228,7 @@ public static class ObjectArt
             case "resident_specialist": Specialist(c); break;
             case "resident_unemployed": Unemployed(c); break;
             case "sapling": Sapling(c); break;
+            case "sapling_young": SaplingYoung(c); break;
             case "stump": Stump(c); break;
             default: throw new ArgumentException("Unknown object id " + id, nameof(id));
         }
@@ -418,6 +419,28 @@ public static class ObjectArt
         c.FillAndOutline([new Pt(16, 12), new Pt(21, 6), new Pt(22, 10), new Pt(17, 15)], g2, g2.Scale(50));
         c.FillAndOutline([new Pt(16, 12), new Pt(11, 6), new Pt(10, 10), new Pt(15, 15)], g2, g2.Scale(50));
         c.FillAndOutline([new Pt(14, 9), new Pt(16, 4), new Pt(18, 9), new Pt(16, 12)], g2.Shift(14), g2.Scale(50));
+    }
+
+    // Young tree (the second sapling stage, P-70): a thin trunk with a small round crown in three tones and a soft shadow,
+    // about half the height of a grown tree, on the same soil mound as the sprout.
+    private static void SaplingYoung(Canvas c)
+    {
+        Rgba soil = Rgba.Hex(0x6B4A2B);
+        c.FillEllipse(9, 23, 15, 4, new Rgba(20, 22, 26, 80));
+        c.FillAndOutline([new Pt(11, 24), new Pt(13, 22), new Pt(19, 22), new Pt(21, 24), new Pt(19, 26), new Pt(13, 26)], soil, soil.Scale(55));
+        Rgba bark = DecorArt.Green.Trunk;
+        c.FillRect(15, 13, 3, 11, bark);
+        c.FillRect(15, 13, 1, 11, bark.Shift(18));
+        c.FillRect(17, 13, 1, 11, bark.Scale(70));
+        Rgba dark = DecorArt.Green.Dark;
+        Rgba mid = DecorArt.Green.Mid;
+        Rgba light = DecorArt.Green.Light;
+        c.FillEllipse(9, 5, 15, 11, dark);
+        c.FillEllipse(9, 4, 14, 9, mid);
+        c.FillEllipse(11, 4, 8, 5, light);
+        c.Set(13, 5, DecorArt.Green.Highlight);
+        c.Set(14, 5, DecorArt.Green.Highlight);
+        c.Outline([new Pt(12, 4), new Pt(19, 4), new Pt(23, 8), new Pt(23, 12), new Pt(19, 15), new Pt(12, 15), new Pt(9, 12), new Pt(9, 8)], DecorArt.Green.Outline);
     }
 
     // Stump: a cut trunk with a light top with rings, short roots.

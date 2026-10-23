@@ -22,7 +22,10 @@ public enum JobKind : byte
     /// <summary>Fell a tree and carry the wood to a storage.</summary>
     Chop = 2,
 
-    /// <summary>Plant a sapling on a free tile next to a stump (FR-WORLD-04); it grows into a tree.</summary>
+    /// <summary>
+    /// Plant a sapling on a free tile near the last tree the resident felled (FR-WORLD-04, P-70): taken only when it owes
+    /// one (<see cref="ResidentJob.FelledTrees"/>), then before anything else of the planting's tier; it grows into a tree.
+    /// </summary>
     Plant = 3,
 
     /// <summary>Break stone off a rock and carry it to a storage.</summary>
@@ -105,7 +108,8 @@ public static class JobKinds
     /// <summary>
     /// Order of the job types inside one priority tier (ADR 0009: the type order comes right after the tier): food first
     /// (field, then berries), then the workshops (an order of the player waits), then the raw materials (the mine after
-    /// the nodes), planting, then training (only soldiers have it, and they have nothing else).
+    /// the nodes), planting, then training (only soldiers have it, and they have nothing else). Planting is the
+    /// exception (P-70): it is only taken when owed (<see cref="ResidentJob.FelledTrees"/>), and then first in its tier.
     /// The same list as <see cref="WorkTypes"/>.
     /// </summary>
     public static IReadOnlyList<JobKind> TierOrder => WorkTypes;

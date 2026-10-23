@@ -401,6 +401,7 @@
     { "id": "rock_v2", "atlas": "objects", "kind": "object", "x": 96, "y": 64, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 1, "frameMs": 0 },
     { "id": "poi_chest_open", "atlas": "objects", "kind": "object", "x": 128, "y": 64, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 1, "frameMs": 0 },
     { "id": "poi_ruins_open", "atlas": "objects", "kind": "object", "x": 160, "y": 64, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 1, "frameMs": 0 },
+    { "id": "sapling_young", "atlas": "objects", "kind": "object", "x": 192, "y": 64, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 1, "frameMs": 0 },
     { "id": "hero_walk_se", "atlas": "objects", "kind": "object", "x": 0, "y": 96, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 4, "frameMs": 140 },
     { "id": "hero_walk_sw", "atlas": "objects", "kind": "object", "x": 128, "y": 96, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 4, "frameMs": 140 },
     { "id": "hero_walk_ne", "atlas": "objects", "kind": "object", "x": 0, "y": 128, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 4, "frameMs": 140 },

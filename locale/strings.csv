@@ -331,6 +331,8 @@ build.reason.too_far_from_center,Слишком далеко от центра �
 ui.build.result.too_far_from_center,Аванпост слишком далеко от центра поселения,The outpost is too far from the settlement center
 build.reason.inside_outpost,Здесь уже земля другого аванпоста,This is another outpost's land already
 ui.build.result.inside_outpost,Аванпост нельзя ставить на земле другого аванпоста,An outpost cannot stand on another outpost's land
+build.reason.sapling_in_the_way,Мешает саженец: дождитесь дерева,A sapling is in the way: wait for the tree
+ui.build.result.sapling_in_the_way,Мешает саженец: здесь можно строить только после того как он вырастет и будет срублен,A sapling is in the way: build here once it has grown and been felled
 ui.build.category.defense,Оборона,Defense
 ui.build.category.military,Военное,Military
 ui.build.reason.need_building,Нужно зданий «{0}»: {1} (сейчас {2}),Needs {1} × {0} (now {2})

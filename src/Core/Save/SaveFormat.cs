@@ -39,9 +39,12 @@ public static class SaveFormat
     /// with a natural default to v10 (ADR 0014 е); v10 freezes at the acceptance of M4. v11 (soldiers, villagers fight,
     /// healing, 24.10.2026): adds the <c>garrisonOrder</c> store, the residents' <c>formerProfession</c> and
     /// <c>trainCycles</c>, the alarm's <c>callToArms</c> and the <c>train</c> job; v10 files get none, zeros and false, and
-    /// their guards and archers train instead of working (<see cref="SaveMigrationV10ToV11"/>).
+    /// their guards and archers train instead of working (<see cref="SaveMigrationV10ToV11"/>). v12 (stumps and planting,
+    /// P-70, 24.10.2026): adds the jobs' <c>felledTrees</c> and <c>replantTile</c> and the flora state <c>young</c>; stumps
+    /// disappear a day after the felling instead of growing back. v11 files get 0 and -1, and their stumps count their day
+    /// from the save's tick (<see cref="SaveMigrationV11ToV12"/>).
     /// </remarks>
-    public const int CurrentVersion = 11;
+    public const int CurrentVersion = 12;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

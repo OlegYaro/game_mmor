@@ -18,44 +18,61 @@
             "type": "string",
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
           },
-          "stumpRegrowDaysNearTree": {
+          "stumpDays": {
             "type": "integer",
             "minimum": 1,
             "maximum": 1000,
-            "description": "Days for a stump to regrow when a living tree is within nearTreeRadius (provisional)."
-          },
-          "stumpRegrowDaysFar": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 1000,
-            "description": "Days for a stump to regrow otherwise; not below the near value (provisional)."
-          },
-          "nearTreeRadius": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 16,
-            "description": "Radius in tiles that counts as near a living tree (provisional)."
+            "description": "Days a stump stands after its tree was felled; then it disappears (provisional)."
           },
           "saplingGrowDays": {
             "type": "integer",
             "minimum": 1,
             "maximum": 1000,
-            "description": "Days for a planted sapling to become a tree (provisional)."
+            "description": "Days for a planted sapling to become a tree; a young tree from half of them on (provisional)."
           },
           "plantActionTicks": {
             "type": "integer",
             "minimum": 1,
             "maximum": 100000,
             "description": "Ticks a resident needs to plant a sapling (provisional)."
+          },
+          "treesPerSapling": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Every this many trees a resident fells, it owes one sapling (provisional)."
+          },
+          "maxOwedSaplings": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Most saplings a resident owes at once (provisional)."
+          },
+          "plantRadius": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32,
+            "description": "Radius in tiles around the last felled tree where its sapling may go (provisional)."
+          },
+          "plantMinTreeDistance": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "description": "Least Chebyshev distance from a sapling to another tree or sapling (provisional)."
+          },
+          "maxFelledTrees": {
+            "type": "integer"
           }
         },
         "required": [
           "id",
-          "stumpRegrowDaysNearTree",
-          "stumpRegrowDaysFar",
-          "nearTreeRadius",
+          "stumpDays",
           "saplingGrowDays",
-          "plantActionTicks"
+          "plantActionTicks",
+          "treesPerSapling",
+          "maxOwedSaplings",
+          "plantRadius",
+          "plantMinTreeDistance"
         ],
         "additionalProperties": false
       }

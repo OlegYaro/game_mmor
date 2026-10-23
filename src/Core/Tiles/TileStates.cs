@@ -9,14 +9,26 @@ public enum FloraState : byte
     /// <summary>Nothing beyond the map: the tile shows its generated node (if any, and if its stock is left).</summary>
     None = 0,
 
-    /// <summary>A felled tree: no node; it grows back into a tree (<see cref="TileChanges"/>, regrowth).</summary>
+    /// <summary>
+    /// A felled tree: no node, no obstacle to building; it disappears after the stump days (24.10.2026, format v12; it
+    /// grew back into a tree before).
+    /// </summary>
     Stump = 1,
 
-    /// <summary>A planted sapling: no node yet; it becomes a tree after the sapling days.</summary>
+    /// <summary>
+    /// A planted sapling, its first stage (a sprout): no node yet, passable, but a building may not go on it; it becomes
+    /// <see cref="Young"/> after half the sapling days and a tree after all of them. The tick is the planting tick.
+    /// </summary>
     Sapling = 2,
 
-    /// <summary>A tree that grew on a tile without a generated tree (planted, or regrown from such a tree's stump).</summary>
+    /// <summary>A tree that grew on a tile without a generated tree (planted on free land).</summary>
     Tree = 3,
+
+    /// <summary>
+    /// A sapling in its second stage, a young tree (since format v12): like <see cref="Sapling"/> (the tick is still the
+    /// planting tick), only drawn bigger.
+    /// </summary>
+    Young = 4,
 }
 
 /// <summary>
@@ -39,7 +51,7 @@ public enum RoadClass : byte
 public static class TileStateNames
 {
     /// <summary>Save names of <see cref="FloraState"/>, indexed by value. Append only.</summary>
-    public static IReadOnlyList<string> Flora { get; } = ["none", "stump", "sapling", "tree"];
+    public static IReadOnlyList<string> Flora { get; } = ["none", "stump", "sapling", "tree", "young"];
 
     /// <summary>Save names of <see cref="RoadClass"/>, indexed by value. Append only.</summary>
     public static IReadOnlyList<string> RoadClasses { get; } = ["none", "trail", "road"];

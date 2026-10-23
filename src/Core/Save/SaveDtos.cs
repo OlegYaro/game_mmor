@@ -1,6 +1,6 @@
 namespace Core.Save;
 
-// Save format v11 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
+// Save format v12 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
 // date by ISaveMigration on the JSON tree before they are bound to these types. Property order is the declaration
 // order (constructor parameter order) and is part of the format; every property is always written. There are no
 // dictionaries: collections are arrays in a canonical order, so output is byte-stable.
@@ -14,14 +14,15 @@ namespace Core.Save;
 public sealed record SaveHeader(int FormatVersion, string GameVersion, int WorldGenVersion, ulong Seed, string Codec);
 
 /// <summary>
-/// Save body, format v11 (v1 plus <c>game</c>, <c>fog</c> and the <c>revealer</c> store in v2; plus <c>tiles</c> and the
+/// Save body, format v12 (v1 plus <c>game</c>, <c>fog</c> and the <c>revealer</c> store in v2; plus <c>tiles</c> and the
 /// <c>hero</c>, <c>inventory</c>, <c>mover</c> and <c>building</c> stores in v3; plus <c>settlement</c>, <c>jobs</c> and
 /// the <c>resident</c>, <c>job</c>, <c>workOutput</c> and <c>storageFilter</c> stores in v4; without <c>workOutput</c> in
 /// v5; plus the <c>workshop</c> and <c>workBonus</c> stores in v6; plus the <c>workCrew</c> store in v7; without
 /// <c>workBonus</c> in v8; plus <c>pois</c> and the <c>loot</c> RNG stream in v9; plus <c>factions</c>, <c>combat</c>,
 /// the <c>combatant</c>, <c>combatOrder</c>, <c>partyMember</c>, <c>durability</c> and <c>ladder</c> stores and the
 /// <c>raid</c> RNG stream in v10; plus the <c>garrisonOrder</c> store, the residents' <c>formerProfession</c> and
-/// <c>trainCycles</c> and the alarm's <c>callToArms</c> in v11).
+/// <c>trainCycles</c> and the alarm's <c>callToArms</c> in v11; plus the jobs' <c>felledTrees</c> and <c>replantTile</c>
+/// and the flora state <c>young</c> in v12).
 /// </summary>
 /// <param name="Tick">Last executed tick.</param>
 /// <param name="Rng">One entry per RNG stream, in stream id order.</param>
@@ -239,8 +240,8 @@ public sealed record OccupancyChunkDto(int X, int Y, IReadOnlyList<ulong> Mask, 
 /// <param name="X">Chunk column.</param>
 /// <param name="Y">Chunk row.</param>
 /// <param name="Mask">16 words of the flora mask (same layout as <see cref="ResourceChunkDto.Mask"/>).</param>
-/// <param name="States">State of each tile in mask order: <c>stump</c>, <c>sapling</c> or <c>tree</c>.</param>
-/// <param name="Ticks">Tick each tile was felled, planted or grew, in mask order.</param>
+/// <param name="States">State of each tile in mask order: <c>stump</c>, <c>sapling</c>, <c>young</c> (since v12) or <c>tree</c>.</param>
+/// <param name="Ticks">Tick each tile was felled, planted (a young tree too) or grew, in mask order.</param>
 /// <param name="Stocks">Wood left in each grown tree, 0 for a stump or a sapling, in mask order.</param>
 public sealed record FloraChunkDto(int X, int Y, IReadOnlyList<ulong> Mask, IReadOnlyList<string> States, IReadOnlyList<long> Ticks, IReadOnlyList<int> Stocks);
 
@@ -509,6 +510,8 @@ public sealed record WorkPriorityDto(string Job, int Priority);
 /// <param name="CarryCount">Items carried.</param>
 /// <param name="NextThinkTick">First tick at which an idle resident looks for work again.</param>
 /// <param name="IdleLooks">Looks in a row that found no work (0 with a job); the wait before the next look doubles with each.</param>
+/// <param name="FelledTrees">Trees felled and not replanted for yet (since v12, P-70).</param>
+/// <param name="ReplantTile">Tile of the last tree the resident felled, where its sapling goes near; -1 for none (since v12).</param>
 public sealed record JobEntryDto(
     int Index,
     int Generation,
@@ -524,7 +527,9 @@ public sealed record JobEntryDto(
     string CarryItem,
     int CarryCount,
     long NextThinkTick,
-    int IdleLooks);
+    int IdleLooks,
+    int FelledTrees,
+    int ReplantTile);
 
 /// <summary>The item categories a storage takes in (FR-ECO-01); a storage without an entry takes every category.</summary>
 /// <param name="Index">Owner slot index.</param>

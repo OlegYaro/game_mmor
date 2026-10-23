@@ -8,13 +8,16 @@ using Core.WorldGen;
 namespace Core.Tests.Tiles;
 
 /// <summary>
-/// Stumps, saplings and regrowth in the tile layer (FR-WORLD-04, gdd-issues B4): a felled tree leaves a stump that grows
-/// back after the near or the far days, trees that grew back count for their neighbours, saplings grow into trees with a
-/// stock from the world's range, building clears flora, and the layer saves, loads and hashes canonically.
+/// Stumps and saplings in the tile layer (FR-WORLD-04, gdd-issues B4, P-70): a felled tree leaves a stump that disappears
+/// exactly the stump days later and frees the tile, saplings become young trees and then trees with a stock from the
+/// world's range, building clears flora, and the layer saves, loads and hashes canonically.
 /// </summary>
 public sealed class FloraTests
 {
     private const int TicksPerDay = 9000;
+
+    // Neighbourhood radius of the test map searches (geometry of the tests, not balance).
+    private const int Radius = 2;
 
     private static readonly Lazy<WorldMap> _map = new(() => WorldGenerator.Generate(new WorldGenRequest(0xF10_4A, 128, SimTestData.Real.WorldGen)));
 
@@ -22,17 +25,18 @@ public sealed class FloraTests
 
     private static RegrowthBalanceDef Regrowth => SimTestData.Real.Regrowth;
 
+    private static long StumpTicks => (long)Regrowth.StumpDays * TicksPerDay;
+
     private static TreeParams Trees => SimTestData.Real.WorldGen.Resources.Trees;
 
     private static TileChanges NewTiles() => new(Map, SimTestData.Real.Roads);
 
-    // A map tree whose neighbourhood of the near radius holds `trees` other trees (0: isolated; -1: at least one).
+    // A map tree whose neighbourhood of the radius holds `trees` other trees (0: isolated; -1: at least one).
     private static (int X, int Y) FindTree(int trees, int skip = 0)
     {
-        int radius = Regrowth.NearTreeRadius;
-        for (int y = radius; y < Map.Size - radius; y++)
+        for (int y = Radius; y < Map.Size - Radius; y++)
         {
-            for (int x = radius; x < Map.Size - radius; x++)
+            for (int x = Radius; x < Map.Size - Radius; x++)
             {
                 if (Map.GetResource(x, y) != ResourceKind.Tree)
                 {
@@ -40,9 +44,9 @@ public sealed class FloraTests
                 }
 
                 int around = 0;
-                for (int dy = -radius; dy <= radius; dy++)
+                for (int dy = -Radius; dy <= Radius; dy++)
                 {
-                    for (int dx = -radius; dx <= radius; dx++)
+                    for (int dx = -Radius; dx <= Radius; dx++)
                     {
                         around += (dx != 0 || dy != 0) && Map.GetResource(x + dx, y + dy) == ResourceKind.Tree ? 1 : 0;
                     }
@@ -58,19 +62,18 @@ public sealed class FloraTests
         throw new InvalidOperationException("No such tree on the test map.");
     }
 
-    // A land tile without a node such that the tiles from it to `width` tiles east, and the near radius around them, hold
+    // A land tile without a node such that the tiles from it to `width` tiles east, and the radius around them, hold
     // no node, water or river.
     private static (int X, int Y) FindOpenLand(int width = 0)
     {
-        int radius = Regrowth.NearTreeRadius;
-        for (int y = radius; y < Map.Size - radius; y++)
+        for (int y = Radius; y < Map.Size - Radius; y++)
         {
-            for (int x = radius; x < Map.Size - radius - width; x++)
+            for (int x = Radius; x < Map.Size - Radius - width; x++)
             {
                 bool open = true;
-                for (int dy = -radius; dy <= radius && open; dy++)
+                for (int dy = -Radius; dy <= Radius && open; dy++)
                 {
-                    for (int dx = -radius; dx <= width + radius && open; dx++)
+                    for (int dx = -Radius; dx <= width + Radius && open; dx++)
                     {
                         open = Map.GetResource(x + dx, y + dy) == ResourceKind.None && !Map.Terrain.IsWater(x + dx, y + dy) && !Map.Terrain.IsRiver(x + dx, y + dy);
                     }
@@ -88,14 +91,15 @@ public sealed class FloraTests
 
     private static void Fell(TileChanges tiles, int x, int y) => Assert.True(tiles.TakeResource(x, y, int.MaxValue) > 0);
 
-    // Runs the daily passes from the start of `fromDay` to the start of `toDay` (both included) and returns the day each
-    // watched tile first held a tree, or -1.
+    // Runs the day starts from `fromDay` to `toDay` (both included) like the tile system (old stumps go, then the daily
+    // pass) and returns the day each watched tile first held a tree, or -1.
     private static long[] RunDays(TileChanges tiles, long fromDay, long toDay, params (int X, int Y)[] watched)
     {
         long[] grownOn = [.. watched.Select(_ => -1L)];
         for (long day = fromDay; day <= toDay; day++)
         {
             tiles.AdvanceTo(day * TicksPerDay);
+            tiles.RemoveOldStumps(StumpTicks);
             tiles.GrowFlora(Regrowth, Trees, TicksPerDay);
             for (int i = 0; i < watched.Length; i++)
             {
@@ -113,12 +117,13 @@ public sealed class FloraTests
 
     [Fact]
     [Trait("Req", "FR-WORLD-04")]
-    public void AFelledTreeLeavesAStumpThatGrowsBackNearOtherTrees()
+    public void AFelledTreeLeavesAStumpThatDisappearsExactlyTheStumpDaysLater()
     {
         TileChanges tiles = NewTiles();
         (int x, int y) = FindTree(-1);
         int stock = Map.GetResourceAmount(x, y);
-        tiles.AdvanceTo((2 * TicksPerDay) + 4321); // felled in the middle of day 2
+        long felled = (2 * TicksPerDay) + 4321; // felled in the middle of day 2
+        tiles.AdvanceTo(felled);
 
         Assert.Equal(stock - 1, tiles.TakeResource(x, y, stock - 1));
         Assert.Equal(FloraState.None, tiles.GetFlora(x, y)); // a lowered tree is still a tree
@@ -126,92 +131,66 @@ public sealed class FloraTests
         Fell(tiles, x, y);
 
         Assert.Equal(FloraState.Stump, tiles.GetFlora(x, y));
-        Assert.Equal(tiles.Tick, tiles.GetFloraTick(x, y));
+        Assert.Equal(felled, tiles.GetFloraTick(x, y));
         Assert.Equal(ResourceKind.None, tiles.GetEffectiveResource(x, y));
         Assert.Equal(0, tiles.GetEffectiveAmount(x, y));
         Assert.Equal(0, tiles.TakeResource(x, y, 5));
+        Assert.False(tiles.CanPlant(x, y)); // a stump takes no sapling
         Assert.Equal(1, tiles.FloraTiles);
         Assert.True(tiles.Version > version);
 
-        // Ten full days later, at the first day start after them: the map's own tree is back and the tile is unchanged again.
-        long[] grown = RunDays(tiles, 3, 14, (x, y));
-        Assert.Equal(2 + Regrowth.StumpRegrowDaysNearTree + 1, grown[0]);
+        // The daily pass leaves it alone; one tick short of the stump days it still stands.
+        RunDays(tiles, 3, 3);
+        tiles.AdvanceTo(felled + StumpTicks - 1);
+        Assert.Equal(0, tiles.RemoveOldStumps(StumpTicks));
+        Assert.Equal(FloraState.Stump, tiles.GetFlora(x, y));
+
+        // Exactly the stump days after the felling it is gone: free land, the map's tree stays used up, and the chunk is redrawn.
+        version = tiles.Version;
+        tiles.AdvanceTo(felled + StumpTicks);
+        Assert.Equal(1, tiles.RemoveOldStumps(StumpTicks));
         Assert.Equal(FloraState.None, tiles.GetFlora(x, y));
         Assert.Equal(-1, tiles.GetFloraTick(x, y));
-        Assert.Equal(stock, tiles.GetEffectiveAmount(x, y));
-        Assert.False(tiles.IsResourceChanged(x, y));
-        Assert.Equal(0, tiles.ChangedResourceTiles);
         Assert.Equal(0, tiles.FloraTiles);
-        Assert.Equal(Hash(NewTiles()), Hash(tiles));
+        Assert.True(tiles.Version > version);
+        Assert.True(tiles.IsResourceChanged(x, y));
+        Assert.Equal(ResourceKind.None, tiles.GetEffectiveResource(x, y));
+        Assert.True(tiles.CanPlant(x, y));
+        Assert.Equal(0, tiles.RemoveOldStumps(StumpTicks));
+
+        // No stump ever grows back by itself.
+        Assert.Equal([-1L], RunDays(tiles, 4, 40, (x, y)));
     }
 
     [Fact]
     [Trait("Req", "FR-WORLD-04")]
-    public void AnIsolatedStumpTakesTheFarDays()
+    public void StumpsDisappearInFellingOrderAndAClearedStumpIsSkipped()
     {
-        // Generated trees grow in groves, so the lone tree is a grown one in a clearing.
         TileChanges tiles = NewTiles();
-        (int x, int y) = FindOpenLand();
-        tiles.AdvanceTo(0);
-        Assert.True(tiles.Plant(x, y));
-        RunDays(tiles, 1, Regrowth.SaplingGrowDays);
-        long day = Regrowth.SaplingGrowDays;
-        Fell(tiles, x, y); // right at the start of the day
+        (int ax, int ay) = FindTree(-1);
+        (int bx, int by) = FindTree(-1, skip: 1);
+        (int lx, int ly) = FindOpenLand();
+        var owner = new EntityId(3, 1);
+        tiles.AdvanceTo(100);
+        Fell(tiles, ax, ay);
+        tiles.AdvanceTo(200);
+        Fell(tiles, bx, by);
 
-        long[] grown = RunDays(tiles, day + 1, day + Regrowth.StumpRegrowDaysFar, (x, y));
-
-        Assert.Equal(day + Regrowth.StumpRegrowDaysFar, grown[0]);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-WORLD-04")]
-    public void TreesThatGrewBackCountForTheirNeighbours()
-    {
-        // Two saplings in a clearing, the near radius apart; the second is planted a tick later and grows a day later.
-        TileChanges tiles = NewTiles();
-        int radius = Regrowth.NearTreeRadius;
-        (int lx, int ly) = FindOpenLand(radius);
-        tiles.AdvanceTo(0);
+        // A building clears the first stump and goes; a sapling is planted where it stood.
+        Assert.True(tiles.TryOccupy(ax, ay, owner));
+        Assert.True(tiles.Release(ax, ay, owner));
+        tiles.AdvanceTo(250);
+        Assert.True(tiles.Plant(ax, ay));
         Assert.True(tiles.Plant(lx, ly));
-        tiles.AdvanceTo(1);
-        Assert.True(tiles.Plant(lx + radius, ly));
-        long[] grown = RunDays(tiles, 1, Regrowth.SaplingGrowDays + 1, (lx, ly), (lx + radius, ly));
-        Assert.Equal([Regrowth.SaplingGrowDays, Regrowth.SaplingGrowDays + 1L], grown);
 
-        // Felling the second leaves a stump whose only living neighbour is the first grown tree: that is near enough.
-        long felledDay = Regrowth.SaplingGrowDays + 1L;
-        tiles.AdvanceTo((felledDay * TicksPerDay) + 10);
-        Fell(tiles, lx + radius, ly);
-        Assert.Equal(FloraState.Stump, tiles.GetFlora(lx + radius, ly));
-        long[] regrown = RunDays(tiles, felledDay + 1, felledDay + Regrowth.StumpRegrowDaysNearTree + 1, (lx + radius, ly));
-        Assert.Equal(felledDay + Regrowth.StumpRegrowDaysNearTree + 1, regrown[0]);
-        Assert.Equal(FloraState.Tree, tiles.GetFlora(lx + radius, ly)); // not on a map tree: a grown tree again
-    }
-
-    [Fact]
-    [Trait("Req", "FR-WORLD-04")]
-    public void AFelledGroveGrowsBackFromItsEdgeOneRingADay()
-    {
-        // Two stumps in a row away from a living tree: the first is within the radius of the tree, the second only of the
-        // first. The pass decides against the state before it, so the second grows a day after the first.
-        TileChanges tiles = NewTiles();
-        int radius = Regrowth.NearTreeRadius;
-        (int x, int y) = FindOpenLand(2 * radius);
-        tiles.AdvanceTo(0);
-        Assert.True(tiles.Plant(x, y));
-        Assert.True(tiles.Plant(x + radius, y));
-        Assert.True(tiles.Plant(x + (2 * radius), y));
-        RunDays(tiles, 1, Regrowth.SaplingGrowDays);
-        Assert.Equal(3, Enumerable.Range(0, 3).Count(i => tiles.GetFlora(x + (i * radius), y) == FloraState.Tree));
-
-        long day = Regrowth.SaplingGrowDays + 1L;
-        tiles.AdvanceTo((day * TicksPerDay) + 1);
-        Fell(tiles, x + (2 * radius), y);
-        Fell(tiles, x + radius, y);
-
-        long[] grown = RunDays(tiles, day + 1, day + Regrowth.StumpRegrowDaysNearTree + 2, (x + radius, y), (x + (2 * radius), y));
-
-        Assert.Equal([day + Regrowth.StumpRegrowDaysNearTree + 1, day + Regrowth.StumpRegrowDaysNearTree + 2], grown);
+        tiles.AdvanceTo(100 + StumpTicks);
+        Assert.Equal(0, tiles.RemoveOldStumps(StumpTicks)); // the queued stump is gone already: the sapling stays
+        Assert.Equal(FloraState.Sapling, tiles.GetFlora(ax, ay));
+        Assert.Equal(FloraState.Stump, tiles.GetFlora(bx, by));
+        tiles.AdvanceTo(200 + StumpTicks);
+        Assert.Equal(1, tiles.RemoveOldStumps(StumpTicks));
+        Assert.Equal(FloraState.None, tiles.GetFlora(bx, by));
+        Assert.Equal(2, tiles.FloraTiles);
     }
 
     [Fact]
@@ -227,15 +206,28 @@ public sealed class FloraTests
         Assert.True(tiles.Plant(x, y));
         Assert.True(tiles.Version > version);
         Assert.Equal(FloraState.Sapling, tiles.GetFlora(x, y));
+        Assert.True(tiles.IsSapling(x, y));
         Assert.Equal(123, tiles.GetFloraTick(x, y));
         Assert.Equal(ResourceKind.None, tiles.GetEffectiveResource(x, y));
         Assert.False(tiles.CanPlant(x, y));
         Assert.False(tiles.Plant(x, y));
 
-        // Not yet at day 10 (planted at tick 123 of day 0), a tree at day 11.
-        long[] grown = RunDays(tiles, 1, Regrowth.SaplingGrowDays + 1, (x, y));
+        // A sprout until half of the days have passed at a day start, then a young tree (same planting tick), a tree at
+        // the first day start after all of them (planted at tick 123 of day 0).
+        long half = ((Regrowth.SaplingGrowDays * (long)TicksPerDay) + (2 * 123) + (2 * TicksPerDay) - 1) / (2 * TicksPerDay);
+        Assert.Equal([-1L], RunDays(tiles, 1, half - 1, (x, y)));
+        Assert.Equal(FloraState.Sapling, tiles.GetFlora(x, y));
+        version = tiles.Version;
+        RunDays(tiles, half, half);
+        Assert.Equal(FloraState.Young, tiles.GetFlora(x, y));
+        Assert.True(tiles.IsSapling(x, y));
+        Assert.True(tiles.Version > version);
+        Assert.Equal(123, tiles.GetFloraTick(x, y));
+        Assert.Equal(ResourceKind.None, tiles.GetEffectiveResource(x, y));
+        long[] grown = RunDays(tiles, half + 1, Regrowth.SaplingGrowDays + 1, (x, y));
         Assert.Equal(Regrowth.SaplingGrowDays + 1L, grown[0]);
         Assert.Equal(FloraState.Tree, tiles.GetFlora(x, y));
+        Assert.False(tiles.IsSapling(x, y));
         Assert.Equal(ResourceKind.Tree, tiles.GetEffectiveResource(x, y));
         int stock = tiles.GetEffectiveAmount(x, y);
         Assert.InRange(stock, Trees.StockMin, Trees.StockMax);
@@ -247,12 +239,34 @@ public sealed class FloraTests
         RunDays(other, 6, 6 + Regrowth.SaplingGrowDays);
         Assert.Equal(stock, other.GetEffectiveAmount(x, y));
 
-        // A grown tree gives wood like any other and leaves a stump.
+        // A grown tree gives wood like any other and leaves a stump, which goes like any other.
         Assert.Equal(3, tiles.TakeResource(x, y, 3));
         Assert.Equal(stock - 3, tiles.GetEffectiveAmount(x, y));
         Assert.Equal(stock - 3, tiles.TakeResource(x, y, 1000));
         Assert.Equal(FloraState.Stump, tiles.GetFlora(x, y));
         Assert.Equal(tiles.Tick, tiles.GetFloraTick(x, y));
+        tiles.AdvanceTo(tiles.Tick + StumpTicks);
+        Assert.Equal(1, tiles.RemoveOldStumps(StumpTicks));
+        Assert.Equal(0, tiles.FloraTiles);
+        Assert.Equal(Hash(NewTiles()), Hash(tiles)); // nothing differs from the map any more
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WORLD-04")]
+    public void TreesAndSaplingsAreCountedWithinARadius()
+    {
+        TileChanges tiles = NewTiles();
+        (int x, int y) = FindOpenLand(4);
+        (int tx, int ty) = FindTree(-1);
+        tiles.AdvanceTo(10);
+
+        Assert.False(tiles.HasTreeWithin(x, y, 2));
+        Assert.True(tiles.HasTreeWithin(tx, ty, 2)); // a grove: other map trees around
+        Assert.True(tiles.Plant(x + 2, y));
+        Assert.True(tiles.HasTreeWithin(x, y, 2));
+        Assert.False(tiles.HasTreeWithin(x, y, 1));
+        Assert.False(tiles.HasTreeWithin(x + 2, y, 1)); // the tile itself does not count
+        Assert.Throws<ArgumentOutOfRangeException>(() => tiles.HasTreeWithin(-1, 0, 1));
     }
 
     [Fact]
@@ -295,42 +309,74 @@ public sealed class FloraTests
 
     [Fact]
     [Trait("Req", "FR-WORLD-04")]
+    public void NoSaplingGoesOnAVeinTile()
+    {
+        // The map of the mine tests: one ore vein.
+        WorldMap map = WorldGenerator.Generate(new WorldGenRequest(Jobs.MineJobTests.VeinSeed, 64, SimTestData.Real.WorldGen));
+        var tiles = new TileChanges(map, SimTestData.Real.Roads);
+        (int vx, int vy) = (map.Veins[0].X, map.Veins[0].Y);
+        Assert.True(WorldNames.IsVein(map.GetResource(vx, vy)));
+
+        // Even mined out (the node is gone) a vein tile stays no place for a tree.
+        tiles.TakeResource(vx, vy, int.MaxValue);
+        Assert.Equal(ResourceKind.None, tiles.GetEffectiveResource(vx, vy));
+        Assert.False(tiles.CanPlant(vx, vy));
+        Assert.False(tiles.Plant(vx, vy));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WORLD-04")]
     [Trait("Req", "FR-SAVE-04")]
     public void FloraSavesLoadsAndContinuesLikeTheOriginal()
     {
         TileChanges tiles = NewTiles();
-        int radius = Regrowth.NearTreeRadius;
         (int ax, int ay) = FindTree(-1);
-        (int bx, int by) = FindOpenLand((2 * radius) + 1);
-        (int sx, int sy) = (bx + (2 * radius) + 1, by);
+        (int bx, int by) = FindOpenLand(6);
+        (int sx, int sy) = (bx + 3, by);
+        (int yx, int yy) = (bx + 6, by);
         tiles.AdvanceTo(0);
         Assert.True(tiles.Plant(bx, by));
-        RunDays(tiles, 1, Regrowth.SaplingGrowDays);
+        RunDays(tiles, 1, Regrowth.SaplingGrowDays + 1);
+        Assert.Equal(FloraState.Tree, tiles.GetFlora(bx, by));
 
-        // A stump near a grove, a lone stump and a sapling, all from the same tick.
-        long day = Regrowth.SaplingGrowDays;
+        // A stump of a map tree, a stump of a grown tree, a young tree and a sprout, saved in the middle of the stumps' day.
+        long day = Regrowth.SaplingGrowDays + 1L;
         tiles.AdvanceTo((day * TicksPerDay) + 77);
+        Assert.True(tiles.Plant(yx, yy));
+        RunDays(tiles, day + 1, day + 2);
+        long felled = ((day + 2) * TicksPerDay) + 500;
+        tiles.AdvanceTo(felled);
         Fell(tiles, ax, ay);
         Fell(tiles, bx, by);
         Assert.True(tiles.Plant(sx, sy));
-        RunDays(tiles, day + 1, day + 4);
+        tiles.AdvanceTo(felled + 4000);
+        Assert.Equal(FloraState.Young, tiles.GetFlora(yx, yy));
 
-        // Save in the middle of every timer, load, and run both to the end.
         TileChangesState state = tiles.CaptureState();
-        Assert.Equal(3, state.Flora.Sum(c => c.States.Count));
+        Assert.Equal(4, state.Flora.Sum(c => c.States.Count));
         Assert.All(state.Flora, c => Assert.Equal(TileChanges.MaskWords, c.Mask.Count));
         TileChanges restored = NewTiles();
         restored.AdvanceTo(tiles.Tick);
         restored.Load(state, new EntityRegistry());
         Assert.Equal(Hash(tiles), Hash(restored));
         Assert.Equal(FloraState.Stump, restored.GetFlora(bx, by));
+        Assert.Equal(FloraState.Young, restored.GetFlora(yx, yy));
         Assert.Equal(tiles.GetFloraTick(sx, sy), restored.GetFloraTick(sx, sy));
 
-        long last = day + Regrowth.StumpRegrowDaysFar + 2;
-        long[] original = RunDays(tiles, day + 5, last, (ax, ay), (bx, by), (sx, sy));
-        long[] loaded = RunDays(restored, day + 5, last, (ax, ay), (bx, by), (sx, sy));
+        // Both lose their stumps in the same tick (the queue is rebuilt on load) and grow the same.
+        foreach (TileChanges layer in new[] { tiles, restored })
+        {
+            layer.AdvanceTo(felled + StumpTicks - 1);
+            Assert.Equal(0, layer.RemoveOldStumps(StumpTicks));
+            layer.AdvanceTo(felled + StumpTicks);
+            Assert.Equal(2, layer.RemoveOldStumps(StumpTicks));
+        }
+
+        long last = day + 2 + Regrowth.SaplingGrowDays + 2;
+        long[] original = RunDays(tiles, day + 4, last, (sx, sy), (yx, yy));
+        long[] loaded = RunDays(restored, day + 4, last, (sx, sy), (yx, yy));
         Assert.Equal(original, loaded);
-        Assert.Equal([day + Regrowth.StumpRegrowDaysNearTree + 1, day + Regrowth.StumpRegrowDaysFar + 1, day + Regrowth.SaplingGrowDays + 1], original);
+        Assert.Equal([day + 2 + Regrowth.SaplingGrowDays + 1, day + Regrowth.SaplingGrowDays + 1], original);
         Assert.Equal(Hash(tiles), Hash(restored));
 
         // The same changes in another order give the same hash: the layer is canonical.

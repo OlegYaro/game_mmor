@@ -4,21 +4,20 @@ using Core.WorldGen;
 
 namespace Core.Tiles;
 
-/// <summary>Flora of <see cref="TileChanges"/>: stumps, saplings and grown trees (FR-WORLD-04, gdd-issues B4).</summary>
+/// <summary>Flora of <see cref="TileChanges"/>: stumps, saplings and grown trees (FR-WORLD-04, gdd-issues B4, P-70).</summary>
 /// <remarks>
 /// <para><b>Felling.</b> A tree whose stock runs out leaves a stump stamped with the tick it was felled
-/// (<see cref="TakeResource"/>). <b>Planting.</b> A sapling goes on a free tile (<see cref="CanPlant"/>), stamped with
-/// the tick it was planted.</para>
-/// <para><b>Growing</b> happens once a game day, at its first tick, in one pass over the tiles with flora
-/// (<see cref="GrowFlora"/>), never per tick and never on reading a tile. A sapling becomes a tree once
-/// <see cref="RegrowthBalanceDef.SaplingGrowDays"/> days have passed since it was planted. A stump becomes a tree once
-/// <see cref="RegrowthBalanceDef.StumpRegrowDaysFar"/> days have passed since the felling, or already after
-/// <see cref="RegrowthBalanceDef.StumpRegrowDaysNearTree"/> days when a living tree stands within
-/// <see cref="RegrowthBalanceDef.NearTreeRadius"/> (Chebyshev) at that day's pass. Trees that grew back count as living
-/// trees, so a felled grove grows back from its edge inwards, one ring of the radius a day, and an isolated clearing
-/// after the far days. The pass first decides every tile against the state before the pass and only then applies the
-/// changes, so neither the order of the tiles nor anything read earlier changes the result: the result depends only
-/// on the saved state and the tick, which keeps replays and save/load identical (ADR 0005).</para>
+/// (<see cref="TakeResource"/>). <b>Stumps disappear</b> (24.10.2026, format v12; they grew back into trees before):
+/// exactly <see cref="RegrowthBalanceDef.StumpDays"/> days after the felling the stump is gone and the tile is free land
+/// (<see cref="RemoveOldStumps"/>, called every tick). The stumps wait in a queue in felling order (the tick only grows,
+/// so the queue stays sorted); the queue is not state: it is rebuilt from the flora on load, and an entry whose tile no
+/// longer holds that stump (a building cleared it) is skipped.</para>
+/// <para><b>Planting.</b> A sapling goes on a free tile (<see cref="CanPlant"/>), stamped with the tick it was planted.
+/// <b>Growing</b> happens once a game day, at its first tick, in one pass over the tiles with flora
+/// (<see cref="GrowFlora"/>), never per tick and never on reading a tile: a sapling becomes a young tree
+/// (<see cref="FloraState.Young"/>, the same planting tick) once half of <see cref="RegrowthBalanceDef.SaplingGrowDays"/>
+/// have passed and a tree once all of them have. The pass first decides every tile against the state before the pass
+/// and only then applies the changes, so the result depends only on the saved state and the tick (ADR 0005).</para>
 /// <para><b>Which tree.</b> On a tile whose generated node is a tree, the tree comes back as the map's tree with its
 /// generated stock (the tile is unchanged again). Elsewhere a grown tree is flora with a stock between the world's
 /// <see cref="TreeParams.StockMin"/> and <see cref="TreeParams.StockMax"/> from a hash of the seed and the tile, so it is
@@ -29,14 +28,17 @@ public sealed partial class TileChanges
     // Salt of the grown-tree stock hash, so it differs from the generator's per-tile values.
     private const ulong GrownStockSalt = 0x7EE5_70C4_0000_0004UL;
 
-    /// <summary>Number of tiles with flora (stumps, saplings, grown trees).</summary>
+    // Stumps in felling order (chunk, local index, felling tick): derived from the flora, not saved, not hashed.
+    private readonly Queue<(int Chunk, int Local, long Tick)> _stumps = new();
+
+    /// <summary>Number of tiles with flora (stumps, saplings, young and grown trees).</summary>
     public int FloraTiles => _flora.Count;
 
-    /// <summary>Flora of tile (<paramref name="x"/>, <paramref name="y"/>): a stump, a sapling, a tree grown off the map's trees, or none.</summary>
+    /// <summary>Flora of tile (<paramref name="x"/>, <paramref name="y"/>): a stump, a sapling, a young tree, a tree grown off the map's trees, or none.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map.</exception>
     public FloraState GetFlora(int x, int y) => _flora.StateAt(ChunkIndex(x, y), LocalIndex(x, y));
 
-    /// <summary>Tick the tile took its flora state (felled, planted, grown); -1 without flora.</summary>
+    /// <summary>Tick the tile took its flora state (felled, planted, grown; a young tree keeps its planting tick); -1 without flora.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map.</exception>
     public long GetFloraTick(int x, int y)
     {
@@ -45,14 +47,39 @@ public sealed partial class TileChanges
         return _flora.StateAt(chunkIndex, local) == FloraState.None ? -1 : _flora[chunkIndex]!.Ticks[local];
     }
 
+    /// <summary>True when tile (<paramref name="x"/>, <paramref name="y"/>) holds a sapling in either stage (<see cref="FloraState.Sapling"/>, <see cref="FloraState.Young"/>).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map.</exception>
+    public bool IsSapling(int x, int y) => GetFlora(x, y) is FloraState.Sapling or FloraState.Young;
+
     /// <summary>
     /// True when a sapling may be planted on tile (<paramref name="x"/>, <paramref name="y"/>): land without water or a
-    /// river, no node (<see cref="GetEffectiveResource"/>), no flora and no building.
+    /// river, not a vein tile, no node (<see cref="GetEffectiveResource"/>), no flora (a stump included) and no building.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map.</exception>
     public bool CanPlant(int x, int y) =>
         GetEffectiveResource(x, y) == ResourceKind.None && GetFlora(x, y) == FloraState.None && !IsOccupied(x, y)
-        && !_map.Terrain.IsWater(x, y) && !_map.Terrain.IsRiver(x, y);
+        && !_map.Terrain.IsWater(x, y) && !_map.Terrain.IsRiver(x, y) && !WorldNames.IsVein(_map.GetResource(x, y));
+
+    /// <summary>
+    /// True when a living tree (a map tree with stock left or a grown one) or a sapling in either stage stands within
+    /// <paramref name="radius"/> (Chebyshev) of tile (<paramref name="x"/>, <paramref name="y"/>), the tile itself aside.
+    /// </summary>
+    public bool HasTreeWithin(int x, int y, int radius)
+    {
+        CheckTile(x, y);
+        for (int ny = Math.Max(0, y - radius); ny <= Math.Min(Size - 1, y + radius); ny++)
+        {
+            for (int nx = Math.Max(0, x - radius); nx <= Math.Min(Size - 1, x + radius); nx++)
+            {
+                if ((nx != x || ny != y) && (GetEffectiveResource(nx, ny) == ResourceKind.Tree || IsSapling(nx, ny)))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Adds the index (<c>y * Size + x</c>) of every tile whose flora is <paramref name="state"/> to <paramref name="tiles"/>, in chunk order.</summary>
     internal void CollectFlora(FloraState state, List<int> tiles)
@@ -90,8 +117,31 @@ public sealed partial class TileChanges
     }
 
     /// <summary>
-    /// The daily growth pass (see the remarks): saplings and stumps whose time has come become trees. Called at the first
-    /// tick of a game day; <paramref name="ticksPerDay"/> converts the days of <paramref name="regrowth"/> to ticks.
+    /// Removes every stump felled at least <paramref name="stumpTicks"/> ago (see the remarks); the tiles become free land.
+    /// Called every tick; costs nothing while the oldest stump is younger.
+    /// </summary>
+    /// <returns>How many stumps disappeared.</returns>
+    internal int RemoveOldStumps(long stumpTicks)
+    {
+        int removed = 0;
+        while (_stumps.Count > 0 && Tick - _stumps.Peek().Tick >= stumpTicks)
+        {
+            (int chunkIndex, int local, long tick) = _stumps.Dequeue();
+            if (_flora.StateAt(chunkIndex, local) == FloraState.Stump && _flora[chunkIndex]!.Ticks[local] == tick)
+            {
+                _flora.Remove(chunkIndex, local);
+                Touch(chunkIndex);
+                removed++;
+            }
+        }
+
+        return removed;
+    }
+
+    /// <summary>
+    /// The daily growth pass (see the remarks): saplings past half their days become young trees, young trees and
+    /// saplings past all of them become trees. Called at the first tick of a game day; <paramref name="ticksPerDay"/>
+    /// converts the days of <paramref name="regrowth"/> to ticks.
     /// </summary>
     /// <returns>How many tiles became trees.</returns>
     internal int GrowFlora(RegrowthBalanceDef regrowth, TreeParams trees, int ticksPerDay)
@@ -103,10 +153,9 @@ public sealed partial class TileChanges
             return 0;
         }
 
-        long saplingTicks = (long)regrowth.SaplingGrowDays * ticksPerDay;
-        long nearTicks = (long)regrowth.StumpRegrowDaysNearTree * ticksPerDay;
-        long farTicks = (long)regrowth.StumpRegrowDaysFar * ticksPerDay;
+        long growTicks = (long)regrowth.SaplingGrowDays * ticksPerDay;
         var grown = new List<(int Chunk, int Local)>();
+        var young = new List<(int Chunk, int Local)>();
         for (int chunkIndex = 0; chunkIndex < _flora.ChunkCount; chunkIndex++)
         {
             if (_flora[chunkIndex] is not { } chunk)
@@ -116,23 +165,28 @@ public sealed partial class TileChanges
 
             for (int local = 0; local < TilesPerChunk; local++)
             {
-                if (!IsSet(chunk.Mask, local))
+                var state = (FloraState)chunk.States[local];
+                if (!IsSet(chunk.Mask, local) || state is not (FloraState.Sapling or FloraState.Young))
                 {
                     continue;
                 }
 
                 long age = Tick - chunk.Ticks[local];
-                bool grows = (FloraState)chunk.States[local] switch
-                {
-                    FloraState.Sapling => age >= saplingTicks,
-                    FloraState.Stump => age >= farTicks || (age >= nearTicks && HasTreeNear(chunkIndex, local, regrowth.NearTreeRadius)),
-                    _ => false,
-                };
-                if (grows)
+                if (age >= growTicks)
                 {
                     grown.Add((chunkIndex, local));
                 }
+                else if (state == FloraState.Sapling && 2 * age >= growTicks)
+                {
+                    young.Add((chunkIndex, local));
+                }
             }
+        }
+
+        foreach ((int chunkIndex, int local) in young)
+        {
+            _flora.Set(chunkIndex, local, FloraState.Young, _flora[chunkIndex]!.Ticks[local], 0);
+            Touch(chunkIndex);
         }
 
         foreach ((int chunkIndex, int local) in grown)
@@ -141,6 +195,41 @@ public sealed partial class TileChanges
         }
 
         return grown.Count;
+    }
+
+    // A tree is felled: its tile gets a stump stamped with this tick, queued to disappear.
+    private void SetStump(int chunkIndex, int local)
+    {
+        _flora.Set(chunkIndex, local, FloraState.Stump, Tick, 0);
+        _stumps.Enqueue((chunkIndex, local, Tick));
+    }
+
+    // Rebuilds the stump queue from the flora (after a load): by felling tick, then chunk, then local index.
+    private void RebuildStumpQueue()
+    {
+        _stumps.Clear();
+        var stumps = new List<(int Chunk, int Local, long Tick)>();
+        for (int chunkIndex = 0; chunkIndex < _flora.ChunkCount && _flora.Count > 0; chunkIndex++)
+        {
+            if (_flora[chunkIndex] is not { } chunk)
+            {
+                continue;
+            }
+
+            for (int local = 0; local < TilesPerChunk; local++)
+            {
+                if (IsSet(chunk.Mask, local) && chunk.States[local] == (byte)FloraState.Stump)
+                {
+                    stumps.Add((chunkIndex, local, chunk.Ticks[local]));
+                }
+            }
+        }
+
+        // The list is built in chunk and local order, so a stable sort by tick keeps that order among equal ticks.
+        foreach ((int Chunk, int Local, long Tick) stump in stumps.OrderBy(s => s.Tick))
+        {
+            _stumps.Enqueue(stump);
+        }
     }
 
     // A grown tree gives wood like any other; at 0 it leaves a stump.
@@ -156,7 +245,7 @@ public sealed partial class TileChanges
 
         if (stock == taken)
         {
-            _flora.Set(chunkIndex, local, FloraState.Stump, Tick, 0);
+            SetStump(chunkIndex, local);
         }
         else
         {
@@ -167,25 +256,7 @@ public sealed partial class TileChanges
         return taken;
     }
 
-    // A living tree (a map tree with stock left or a grown one) within `radius` of the tile, the tile itself aside.
-    private bool HasTreeNear(int chunkIndex, int local, int radius)
-    {
-        (int x, int y) = TileOf(chunkIndex, local);
-        for (int ny = Math.Max(0, y - radius); ny <= Math.Min(Size - 1, y + radius); ny++)
-        {
-            for (int nx = Math.Max(0, x - radius); nx <= Math.Min(Size - 1, x + radius); nx++)
-            {
-                if ((nx != x || ny != y) && GetEffectiveResource(nx, ny) == ResourceKind.Tree)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    // The stump or sapling becomes a tree: the map's own tree where the map has one, a grown tree elsewhere.
+    // The sapling becomes a tree: the map's own tree where the map has one, a grown tree elsewhere.
     private void GrowTree(int chunkIndex, int local, TreeParams trees)
     {
         (int x, int y) = TileOf(chunkIndex, local);
@@ -281,9 +352,10 @@ public sealed partial class TileChanges
     }
 
     /// <summary>
-    /// Loads saved flora after the resources and the occupancy: a stump, a sapling or a tree, stamped no later than
-    /// <see cref="Tick"/>, on land that is not occupied and whose map node is absent or used up; a stump or a sapling
-    /// has no stock, a grown tree 1..65535 and only where the map has no tree (there the map's tree grows back).
+    /// Loads saved flora after the resources and the occupancy: a stump, a sapling, a young tree or a tree, stamped no
+    /// later than <see cref="Tick"/>, on land that is not occupied and whose map node is absent or used up; a stump or a
+    /// sapling has no stock, a grown tree 1..65535 and only where the map has no tree (there the map's tree grows back).
+    /// A stump older than the stump days (the data changed) disappears in the next tick. The stump queue is rebuilt.
     /// </summary>
     private void LoadFlora(IReadOnlyList<FloraChunkState> chunks)
     {
@@ -308,7 +380,7 @@ public sealed partial class TileChanges
                 bool stockOk = state == FloraState.Tree ? stock is >= 1 and <= ushort.MaxValue && _map.GetResource(x, y) != ResourceKind.Tree : stock == 0;
                 bool placeOk = !IsOccupied(x, y) && !_map.Terrain.IsWater(x, y) && !_map.Terrain.IsRiver(x, y)
                     && (_map.GetResource(x, y) == ResourceKind.None || MapNodeAmount(x, y) == 0);
-                if (state is not (FloraState.Stump or FloraState.Sapling or FloraState.Tree) || tick < 0 || tick > Tick || !stockOk || !placeOk)
+                if (state is not (FloraState.Stump or FloraState.Sapling or FloraState.Tree or FloraState.Young) || tick < 0 || tick > Tick || !stockOk || !placeOk)
                 {
                     throw new ArgumentException($"Tile {x},{y}: flora {state} from tick {tick} with stock {stock} is not valid there at tick {Tick}.", nameof(chunks));
                 }
@@ -316,5 +388,7 @@ public sealed partial class TileChanges
                 _flora.Set(chunkIndex, local, state, tick, stock);
             });
         }
+
+        RebuildStumpQueue();
     }
 }

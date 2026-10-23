@@ -11,9 +11,9 @@ using Core.WorldGen;
 namespace Core.Tests.Tiles;
 
 /// <summary>
-/// Flora and walks inside a running game (FR-WORLD-04, FR-WORLD-15): the daily tile system grows stumps back, a save in
-/// the middle of a timer continues exactly like the uninterrupted game, walkers trample the tiles they step on, and a
-/// step onto a trail or a road is quicker by the class's permille.
+/// Flora and walks inside a running game (FR-WORLD-04, FR-WORLD-15, P-70): the tile system removes a stump exactly a day
+/// after the felling and grows saplings, a save in the middle of a timer continues exactly like the uninterrupted game,
+/// walkers trample the tiles they step on, and a step onto a trail or a road is quicker by the class's permille.
 /// </summary>
 public sealed class TileSimulationTests
 {
@@ -21,7 +21,7 @@ public sealed class TileSimulationTests
     [Trait("Req", "FR-WORLD-04")]
     [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "NFR-04")]
-    public void TheDailySystemGrowsAStumpBackAndASaveInTheMiddleContinuesIdentically()
+    public void TheTileSystemRemovesAStumpADayLaterAndASaveInTheMiddleContinuesIdentically()
     {
         Simulation sim = HeroTestWorld.NewGame();
         GameWorld world = sim.World!;
@@ -30,30 +30,54 @@ public sealed class TileSimulationTests
         Assert.True(world.Tiles.TakeResource(x, y, int.MaxValue) > 0);
         Assert.Equal(FloraState.Stump, world.Tiles.GetFlora(x, y));
         Assert.Equal(1234, world.Tiles.GetFloraTick(x, y));
-        int ticksPerDay = sim.Calendar.TicksPerDay;
+        long gone = 1234 + ((long)SimTestData.Real.Regrowth.StumpDays * sim.Calendar.TicksPerDay);
 
-        // Three days in, save; load and run both up to the day the tree is back (near or far).
-        Residents.ResidentTestWorld.StepTo(sim, 3L * ticksPerDay + 17);
+        // In the middle of the stump's day, save; load and run both past the tick it goes.
+        Residents.ResidentTestWorld.StepTo(sim, gone - 3000);
         Simulation loaded = SaveGame.Read(SaveGame.ToBytes(sim), SimTestData.Real).Simulation!;
         Assert.Equal(sim.ComputeHashes().Combined, loaded.ComputeHashes().Combined);
         Assert.Equal(FloraState.Stump, loaded.World!.Tiles.GetFlora(x, y));
 
-        long regrown = -1;
-        long last = (SimTestData.Real.Regrowth.StumpRegrowDaysFar + 1L) * ticksPerDay;
-        while (sim.Tick < last && regrown < 0)
+        while (sim.Tick < gone - 1)
         {
             sim.Step();
             loaded.Step();
-            if (world.Tiles.GetEffectiveResource(x, y) == ResourceKind.Tree)
-            {
-                regrown = sim.Tick;
-            }
         }
 
-        Assert.True(regrown > 0, "The stump never grew back.");
-        Assert.Equal(0, regrown % ticksPerDay); // at the start of a day
-        Assert.True(regrown >= 1234 + ((long)SimTestData.Real.Regrowth.StumpRegrowDaysNearTree * ticksPerDay));
-        Assert.Equal(ResourceKind.Tree, loaded.World.Tiles.GetEffectiveResource(x, y));
+        Assert.Equal(FloraState.Stump, world.Tiles.GetFlora(x, y));
+        sim.Step();
+        loaded.Step();
+        Assert.Equal(gone, sim.Tick);
+        Assert.Equal(FloraState.None, world.Tiles.GetFlora(x, y));
+        Assert.Equal(FloraState.None, loaded.World.Tiles.GetFlora(x, y));
+        Assert.Equal(ResourceKind.None, world.Tiles.GetEffectiveResource(x, y));
+        Assert.Equal(sim.ComputeHashes().Combined, loaded.ComputeHashes().Combined);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WORLD-04")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void TheDailySystemGrowsASaplingThroughItsStagesAndASaveContinuesIdentically()
+    {
+        Simulation sim = HeroTestWorld.NewGame();
+        GameWorld world = sim.World!;
+        (int x, int y) = Buildings.BuildingTestWorld.FindTile(sim, (tx, ty) => world.Tiles.CanPlant(tx, ty));
+        sim.Step(10);
+        Assert.True(world.Tiles.Plant(x, y));
+        int ticksPerDay = sim.Calendar.TicksPerDay;
+        Residents.ResidentTestWorld.StepTo(sim, (2L * ticksPerDay) + 5);
+        Assert.Equal(FloraState.Young, world.Tiles.GetFlora(x, y));
+        Simulation loaded = SaveGame.Read(SaveGame.ToBytes(sim), SimTestData.Real).Simulation!;
+
+        long last = (SimTestData.Real.Regrowth.SaplingGrowDays + 1L) * ticksPerDay;
+        while (sim.Tick < last)
+        {
+            sim.Step();
+            loaded.Step();
+        }
+
+        Assert.Equal(ResourceKind.Tree, world.Tiles.GetEffectiveResource(x, y));
+        Assert.Equal(ResourceKind.Tree, loaded.World!.Tiles.GetEffectiveResource(x, y));
         Assert.Equal(sim.ComputeHashes().Combined, loaded.ComputeHashes().Combined);
     }
 

@@ -33,6 +33,7 @@ public sealed class SaveGoldenTests
     private const string V9Sample = "save_v9.sav";
     private const string V10Sample = "save_v10.sav";
     private const string V11Sample = "save_v11.sav";
+    private const string V12Sample = "save_v12.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -877,6 +878,91 @@ public sealed class SaveGoldenTests
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV11Sample()));
+        }
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV11SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV12 = SaveGame.Read(GoldenFiles.ReadBytes(V11Sample), SimTestData.Real, null,
+            [.. SaveMigrations.All.Where(m => m.FromVersion != 11)]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV12.Error!.Kind);
+        Assert.Contains("v11 to v12", withoutV12.Error.Message, StringComparison.Ordinal);
+    }
+
+    // A lumberjack planting the sapling it owes for its first felled tree, its stump, a young tree; planting set to 0 and a
+    // second lumberjack pending (P-70, 24.10.2026).
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-WORLD-04")]
+    public void SaveV12SampleLoads()
+    {
+        CreateV12SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V12Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(12, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V12SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V12Frozen.Tick, sim.Tick);
+        Assert.Equal(V12Frozen.MapHash, ContentHash.Format(world.MapHash));
+        var lumberjack = new EntityId(V12Frozen.Lumberjack, 1);
+        ResidentJob job = world.Jobs.Get(lumberjack);
+        Assert.Equal((JobKind.Plant, JobPhase.Working, V12Frozen.PlantTile, 1, V12Frozen.FelledTile),
+            (job.Kind, job.Phase, job.TargetTile, job.FelledTrees, job.ReplantTile));
+        int size = world.Size;
+        Assert.Equal((FloraState.Stump, V12Frozen.FelledTick), (world.Tiles.GetFlora(V12Frozen.FelledTile % size, V12Frozen.FelledTile / size),
+            world.Tiles.GetFloraTick(V12Frozen.FelledTile % size, V12Frozen.FelledTile / size)));
+        Assert.Equal((FloraState.Young, V12Frozen.SaplingTick), (world.Tiles.GetFlora(V12Frozen.SaplingX, V12Frozen.SaplingY),
+            world.Tiles.GetFloraTick(V12Frozen.SaplingX, V12Frozen.SaplingY)));
+        Assert.Equal(
+            [
+                new PendingCommand(V12Frozen.Tick + 1, V12Frozen.PendingSequence, new SetWorkPriorityCommand(lumberjack, "plant", 0)),
+                new PendingCommand(V12Frozen.Tick + 1, V12Frozen.PendingSequence + 1, new SpawnResidentCommand("lumberjack")),
+            ],
+            sim.PendingCommands);
+
+        // It keeps running: the planting ends unplanted, the debt stays and the lumberjack fells again, the stump goes
+        // exactly a day after its felling, and it saves the same again.
+        sim.Step();
+        Assert.Equal((JobKind.Chop, 1), (world.Jobs.Get(lumberjack).Kind, world.Jobs.Get(lumberjack).FelledTrees));
+        Assert.Equal(FloraState.None, world.Tiles.GetFlora(V12Frozen.PlantTile % size, V12Frozen.PlantTile / size));
+        Residents.ResidentTestWorld.StepTo(sim, V12Frozen.FelledTick + sim.Calendar.TicksPerDay - 1);
+        Assert.Equal(FloraState.Stump, world.Tiles.GetFlora(V12Frozen.FelledTile % size, V12Frozen.FelledTile / size));
+        sim.Step();
+        Assert.Equal(FloraState.None, world.Tiles.GetFlora(V12Frozen.FelledTile % size, V12Frozen.FelledTile / size));
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    // Frozen together with save_v12.sav (values read once from the generated file on 24.10.2026, never from today's code).
+    private static class V12Frozen
+    {
+        public const long Tick = 24513;
+        public const string MapHash = "19dc7525c54893d0";
+        public const long PendingSequence = 5;
+        public const int Lumberjack = 3;        // after the hero, the campfire and the storage
+        public const int FelledTile = 2203;     // (27, 34)
+        public const long FelledTick = 24497;
+        public const int PlantTile = 2140;      // (28, 33)
+        public const int SaplingX = 29;
+        public const int SaplingY = 29;
+        public const long SaplingTick = 201;
+    }
+
+    private static void CreateV12SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V12Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 12)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV12Sample()));
         }
     }
 

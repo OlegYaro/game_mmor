@@ -79,51 +79,76 @@ internal static class JobSearch
     }
 
     /// <summary>
-    /// The nearest tile where <paramref name="holder"/> can plant a sapling (FR-WORLD-04): inside the territory disc, a
-    /// free tile (<see cref="Tiles.TileChanges.CanPlant"/>) that is passable, not reserved, not banned for the holder and
-    /// approachable from the holder's connectivity component; next to a stump, so a lumberjack replants the clearings
-    /// it cut (decision of M3a wave 3: planting "near the forest" anywhere let idle lumberjacks turn hundreds of free tiles
-    /// a day into forest in the bot simulation, while next to stumps it is bounded by the felled trees, which grow back
-    /// themselves); and with no building on the eight tiles around it, so building entrances and plots next to buildings
-    /// stay free. The nearest by Chebyshev distance from (<paramref name="x"/>, <paramref name="y"/>), ties to the lowest
-    /// tile index. -1 when there is none.
+    /// The tile where <paramref name="holder"/> plants the sapling it owes for the tree it felled on tile
+    /// <paramref name="felledTile"/> (FR-WORLD-04, P-70): within <see cref="RegrowthBalanceDef.PlantRadius"/> of it and
+    /// inside the territory disc; on meadow or forest; a free tile (<see cref="Tiles.TileChanges.CanPlant"/>: no node, no
+    /// vein, no flora, a stump included, no building) without a trail or a road; passable, not reserved, not banned for
+    /// the holder and approachable from its connectivity component; with no building on the eight tiles around it (so
+    /// entrances and plots next to buildings stay free); and at least <see cref="RegrowthBalanceDef.PlantMinTreeDistance"/>
+    /// (Chebyshev) from every tree, sapling and reserved tile (another planter's tile or a node being gathered). Rings
+    /// by Chebyshev distance from the felled tile, inside a ring the lowest tile index. -1 when there is none.
     /// </summary>
+    /// <remarks>
+    /// Decision of 24.10.2026 (P-70): planting next to stumps only when nothing was left to fell (M3a wave 3) never
+    /// happened in play, as a lumberjack always had a tree to fell. Planting is now owed per felled tree and goes near it,
+    /// which bounds it by the felling as the stumps did, and keeps the cost of a search to the small disc.
+    /// </remarks>
     /// <param name="checkedTiles">Incremented by every tile looked at.</param>
-    public static int FindPlantTile(Simulation sim, GameWorld world, EntityId holder, int x, int y, Territory territory, int component,
+    public static int FindPlantTile(Simulation sim, GameWorld world, EntityId holder, int felledTile, Territory territory, int component,
         ref int checkedTiles)
     {
-        // Every candidate is next to a stump, so the stumps (few) are walked instead of the territory's rings; the pick is
-        // the same: the nearest ring around (x, y), then the lowest tile index.
-        var stumps = new List<int>();
-        world.Tiles.CollectFlora(FloraState.Stump, stumps);
+        RegrowthBalanceDef regrowth = sim.Content.Regrowth;
         PassabilityGrid grid = world.Pathfinder.Grid;
-        int best = -1;
-        int bestRing = int.MaxValue;
-        foreach (int stump in stumps)
+        int x = grid.XOf(felledTile);
+        int y = grid.YOf(felledTile);
+        int spacing = regrowth.PlantMinTreeDistance - 1;
+        TerrainMap terrain = world.Map.Terrain;
+        for (int ring = 0; ring <= regrowth.PlantRadius; ring++)
         {
-            for (int d = 0; d < PassabilityGrid.DirectionCount; d++)
+            // Row by row, left to right: the first hit of a ring has the lowest index.
+            for (int ty = y - ring; ty <= y + ring; ty++)
             {
-                int tx = grid.XOf(stump) + PassabilityGrid.DirectionX(d);
-                int ty = grid.YOf(stump) + PassabilityGrid.DirectionY(d);
-                checkedTiles++;
-                int ring = AgentMovement.Distance(tx, ty, x, y);
-                int index = grid.Contains(tx, ty) ? grid.Index(tx, ty) : -1;
-                if (index < 0 || ring > bestRing || (ring == bestRing && index >= best))
+                bool edgeRow = ty == y - ring || ty == y + ring;
+                int step = edgeRow || ring == 0 ? 1 : 2 * ring;
+                for (int tx = x - ring; tx <= x + ring; tx += step)
                 {
-                    continue;
-                }
+                    checkedTiles++;
+                    if (!grid.Contains(tx, ty) || !territory.Contains(tx, ty) || terrain.GetBiome(tx, ty) is not (Biome.Meadow or Biome.Forest))
+                    {
+                        continue;
+                    }
 
-                if (territory.Contains(tx, ty) && world.Tiles.CanPlant(tx, ty) && grid.IsPassable(tx, ty)
-                    && !world.Reservations.IsReserved(ReservationTarget.OfTile(index))
-                    && !world.Reservations.IsBanned(holder, ReservationTarget.OfTile(index), sim.Tick)
-                    && CanApproach(world.Pathfinder, component, tx, ty) && !NextToBuilding(world, tx, ty))
-                {
-                    (best, bestRing) = (index, ring);
+                    int index = grid.Index(tx, ty);
+                    if (world.Tiles.CanPlant(tx, ty) && world.Tiles.GetRoadClass(tx, ty) == RoadClass.None && grid.IsPassable(tx, ty)
+                        && !world.Reservations.IsReserved(ReservationTarget.OfTile(index))
+                        && !world.Reservations.IsBanned(holder, ReservationTarget.OfTile(index), sim.Tick)
+                        && !world.Tiles.HasTreeWithin(tx, ty, spacing) && !ReservedWithin(world, tx, ty, spacing)
+                        && CanApproach(world.Pathfinder, component, tx, ty) && !NextToBuilding(world, tx, ty))
+                    {
+                        return index;
+                    }
                 }
             }
         }
 
-        return best;
+        return -1;
+    }
+
+    // A tile within `radius` (Chebyshev) of (x, y), the tile itself aside, is reserved: a planter's tile or a node being gathered.
+    private static bool ReservedWithin(GameWorld world, int x, int y, int radius)
+    {
+        for (int ny = Math.Max(0, y - radius); ny <= Math.Min(world.Size - 1, y + radius); ny++)
+        {
+            for (int nx = Math.Max(0, x - radius); nx <= Math.Min(world.Size - 1, x + radius); nx++)
+            {
+                if ((nx != x || ny != y) && world.Reservations.IsReserved(ReservationTarget.OfTile((ny * world.Size) + nx)))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

@@ -733,11 +733,12 @@ public sealed class ChunkManager
                     continue;
                 }
 
-                // Flora first: a stump or a sapling is no node (a grown tree is a Tree resource below).
+                // Flora first: a stump or a sapling in either stage is no node (a grown tree is a Tree resource below).
                 WorldObject? obj = tiles.FloraTiles == 0 ? null : tiles.GetFlora(x0 + lx, y0 + ly) switch
                 {
                     FloraState.Stump => WorldObject.Stump,
                     FloraState.Sapling => WorldObject.Sapling,
+                    FloraState.Young => WorldObject.SaplingYoung,
                     _ => null,
                 };
                 obj ??= WorldArt.ObjectOf(tiles.GetEffectiveResource(x0 + lx, y0 + ly));

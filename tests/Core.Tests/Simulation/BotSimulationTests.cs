@@ -7,7 +7,7 @@ namespace Core.Tests.Sim;
 /// The bot simulation (docs/research/economy-six-chains.md, FR-ECO-01, FR-ECO-06, FR-ECO-10, FR-NPC-06, NFR-04): the
 /// scenario <c>bot_scenario.json</c> with 5, 12 and 40 residents runs 100 game days without orders, and with 12 residents
 /// once more with the building orders of its <c>build</c> section (<see cref="BotBuildDemand"/>: wood and stone are
-/// spent, so felling, planting, regrowth and roads go on over the whole run), once more with the workshops of its
+/// spent, so felling, planting, saplings growing and roads go on over the whole run), once more with the workshops of its
 /// <c>craft</c> section (<see cref="BotCraftDemand"/>) and once more with the chains of its <c>chains</c> section
 /// (<see cref="BotChainsDemand"/>); the daily metrics must match the golden
 /// CSV (<c>UPDATE_GOLDEN=1</c> rewrites it), a second run in the same process gives the same CSV, and the invariants
@@ -52,11 +52,11 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
         BotScenario scenario = BotScenario.Load();
         BotRun run = RunAndCompare(scenario, residents, scenario.Build);
 
-        // The demand lasts: the last third of the run still spends, fells and plants, and stumps grow back.
+        // The demand lasts: the last third of the run still spends, fells and plants, and saplings grow into trees.
         IReadOnlyList<BotDay> late = [.. run.Days.Skip(run.Days.Count * 2 / 3)];
         Assert.True(late.Sum(d => d.SpentWood) > 0 && late.Sum(d => d.SpentStone) > 0, "Nothing was spent late in the run.");
         Assert.True(late.Sum(d => d.GatheredWood) > 0 && late.Sum(d => d.GatheredStone) > 0, "Nothing was gathered late in the run.");
-        Assert.True(run.Days.Sum(d => d.RegrownStumps) > 0, "No stump grew back.");
+        Assert.True(run.Days.Sum(d => d.GrownSaplings) > 0, "No sapling grew into a tree.");
         Assert.True(late.Max(d => d.Saplings) > 0, "Nothing was planted late in the run.");
     }
 

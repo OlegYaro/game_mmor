@@ -3,11 +3,13 @@
   "items": [
     {
       "id": "regrowth",
-      "stumpRegrowDaysNearTree": 10,
-      "stumpRegrowDaysFar": 30,
-      "nearTreeRadius": 2,
-      "saplingGrowDays": 10,
-      "plantActionTicks": 30
+      "stumpDays": 1,
+      "saplingGrowDays": 3,
+      "plantActionTicks": 30,
+      "treesPerSapling": 1,
+      "maxOwedSaplings": 5,
+      "plantRadius": 6,
+      "plantMinTreeDistance": 2
     }
   ]
 }

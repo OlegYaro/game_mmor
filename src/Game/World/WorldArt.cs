@@ -112,6 +112,9 @@ public enum WorldObject : byte
 
     /// <summary>Ruins the hero has searched (K1).</summary>
     PoiRuinsOpen = 34,
+
+    /// <summary>A sapling in its second stage, a young tree (flora <see cref="FloraState.Young"/>, P-70).</summary>
+    SaplingYoung = 35,
 }
 
 /// <summary>
@@ -153,7 +156,7 @@ public sealed class WorldArt
             "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_flower_v3", "decor_flower_v4",
             "decor_pebbles_v0", "decor_pebbles_v1", "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1", "decor_fern",
             "decor_drygrass_v0", "decor_drygrass_v1", "decor_sand_drift_p0", "decor_sand_drift_p1", "decor_sand_drift_p2",
-            "decor_butterfly_v0", "decor_butterfly_v1", "poi_chest_open", "poi_ruins_open",
+            "decor_butterfly_v0", "decor_butterfly_v1", "poi_chest_open", "poi_ruins_open", "sapling_young",
         ];
 
     // Tree tiles per species (TreeSpecies order) × sway phase copy, and the matching shake and fall cells (sprites).

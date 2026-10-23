@@ -55,9 +55,10 @@ public sealed record TileChangesState(IReadOnlyList<ResourceChunkState> Resource
 /// is reported to the attached <see cref="Pathfinder"/> in the same call.</para>
 /// <para><b>Memory.</b> A changed chunk holds a dense array (2 KiB of stocks, 8 KiB of owners) plus the 128-byte mask;
 /// untouched chunks cost one null reference. Saves and the hash hold only the mask and the changed values.</para>
-/// <para><b>Flora</b> (FR-WORLD-04, B4; <c>TileChanges.Flora.cs</c>): stumps of felled trees, planted saplings and trees
-/// grown where the map has none. Flora decides the tile's node: a stump or a sapling is no node, a grown tree is a tree
-/// with its own stock. Building on a tile clears its flora.</para>
+/// <para><b>Flora</b> (FR-WORLD-04, B4, P-70; <c>TileChanges.Flora.cs</c>): stumps of felled trees (they disappear after
+/// a day), planted saplings in two stages and trees grown where the map has none. Flora decides the tile's node: a stump
+/// or a sapling is no node, a grown tree is a tree with its own stock. Occupying a tile clears its flora (placing a
+/// building on a sapling is refused earlier, by the placement rules).</para>
 /// <para><b>Walks</b> (FR-WORLD-15; <c>TileChanges.Walks.cs</c>, <see cref="WalkLayer"/>): walk counters with lazy fading,
 /// the trail and road classes, and the path costs (this class is also the <see cref="ITileCost"/> of the game's grid).</para>
 /// <para><b>Clock.</b> Fading and the tick stamps of flora read <see cref="Tick"/>, the simulation's last executed tick,
@@ -168,7 +169,7 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
     /// <summary>
     /// Takes up to <paramref name="amount"/> from the node on tile (<paramref name="x"/>, <paramref name="y"/>) and
     /// returns how much was taken (less when the stock is smaller, 0 without a node). At stock 0 the node is gone; a
-    /// tree leaves a stump (stamped with <see cref="Tick"/>) that grows back (FR-WORLD-04).
+    /// tree leaves a stump (stamped with <see cref="Tick"/>) that disappears after the stump days (FR-WORLD-04, P-70).
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The tile is outside the map or the amount is negative.</exception>
     public int TakeResource(int x, int y, int amount)
@@ -200,7 +201,7 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
         chunk.Amounts[local] = (ushort)(stock - taken);
         if (stock == taken && kind == ResourceKind.Tree)
         {
-            _flora.Set(chunkIndex, local, FloraState.Stump, Tick, 0);
+            SetStump(chunkIndex, local);
         }
 
         Touch(chunkIndex);
@@ -388,6 +389,7 @@ public sealed partial class TileChanges : ITileBlocker, ITileCost, IStateHashabl
             Array.Clear(_resources);
             Array.Clear(_occupancy);
             _flora.Clear();
+            _stumps.Clear();
             _walks.Clear();
             ChangedResourceTiles = 0;
             OccupiedTiles = 0;

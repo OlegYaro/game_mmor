@@ -88,8 +88,8 @@ public sealed record WorldState(
 /// <para>Renderer notes: map layers are whole-map spans indexed <c>y * Size + x</c> (<see cref="WorldMap"/>,
 /// <see cref="TerrainMap"/>). The map itself never changes; what changed since generation (gathered and vanished
 /// nodes, occupied tiles) is in <see cref="Tiles"/>: read resources through <see cref="TileChanges.GetEffectiveResource"/>
-/// and <see cref="TileChanges.GetEffectiveAmount"/> (a planted or regrown tree stands where the map has none), stumps and
-/// saplings through <see cref="TileChanges.GetFlora"/>, trails and roads through <see cref="TileChanges.GetRoadClass"/>,
+/// and <see cref="TileChanges.GetEffectiveAmount"/> (a tree grown from a sapling stands where the map has none), stumps
+/// and saplings in both stages through <see cref="TileChanges.GetFlora"/>, trails and roads through <see cref="TileChanges.GetRoadClass"/>,
 /// and redraw chunks whose <see cref="TileChanges.GetChunkVersion"/> grew. Fog: <see cref="FogOfWar"/>.</para>
 /// <para>Hero: <see cref="HeroEntity"/>, its <see cref="Position"/> (fixed point, updated every tick while walking, so
 /// the game interpolates between two ticks), <see cref="Heroes"/>, <see cref="Inventories"/> and <see cref="Movers"/>

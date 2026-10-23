@@ -228,7 +228,7 @@ internal sealed record BotDay(
     int Stumps,
     int Saplings,
     int GrownTrees,
-    int RegrownStumps,
+    int GrownSaplings,
     long MadeLumber,
     long MadeStoneBlocks,
     long HarvestedWheat,
@@ -237,22 +237,25 @@ internal sealed record BotDay(
     long MadeFlour,
     long MadeBread,
     long MadeIngot,
-    long MadeSword)
+    long MadeSword,
+    int TerritoryTrees)
 {
-    // grown_trees counts the trees standing on tiles without a generated tree (flora); a stump on a map tree's tile grows
-    // back into the map's tree and leaves the flora, so regrown_stumps counts the stumps that became trees that day.
+    // saplings counts both stages (sprout and young tree); grown_trees counts the trees standing on tiles without a
+    // generated tree (flora); a sapling on a map tree's tile grows back into the map's tree and leaves the flora, so
+    // grown_saplings counts the saplings that became trees that day (P-70: stumps no longer grow back, they disappear);
+    // territory_trees counts every living tree inside the territory (the forest the residents fell and replant).
     public const string Header =
         "day,population,arrivals,departures,wood,stone,berries,vegetables,gold,food,food_net,idle_permille,zero_food_days,busy,free_field_slots,"
         + "gathered_wood,gathered_stone,gathered_berries,harvested,eaten,lost,spent_wood,spent_stone,trails,roads,stumps,saplings,"
-        + "grown_trees,regrown_stumps,made_lumber,made_stone_block,harvested_wheat,mined_ore,mined_coal,"
-        + "made_flour,made_bread,made_ingot,made_sword";
+        + "grown_trees,grown_saplings,made_lumber,made_stone_block,harvested_wheat,mined_ore,mined_coal,"
+        + "made_flour,made_bread,made_ingot,made_sword,territory_trees";
 
     public string ToCsv() => string.Join(',', new object[]
     {
         Day, Population, Arrivals, Departures, Wood, Stone, Berries, Vegetables, Gold, Food, FoodNet, IdlePermille, ZeroFoodDays, Busy,
         FreeFieldSlots, GatheredWood, GatheredStone, GatheredBerries, Harvested, Eaten, Lost, SpentWood, SpentStone, Trails, Roads,
-        Stumps, Saplings, GrownTrees, RegrownStumps, MadeLumber, MadeStoneBlocks, HarvestedWheat, MinedOre,
-        MinedCoal, MadeFlour, MadeBread, MadeIngot, MadeSword,
+        Stumps, Saplings, GrownTrees, GrownSaplings, MadeLumber, MadeStoneBlocks, HarvestedWheat, MinedOre,
+        MinedCoal, MadeFlour, MadeBread, MadeIngot, MadeSword, TerritoryTrees,
     }.Select(v => Convert.ToString(v, CultureInfo.InvariantCulture)));
 }
 
@@ -299,25 +302,26 @@ internal static class BotSimulation
         int departures = 0;
         long residentTicks = 0;
         long idleTicks = 0;
-        var stumps = new List<int>();
-        int regrownStumps = 0;
+        var saplings = new List<int>();
+        int grownSaplings = 0;
         var built = new List<EntityId>();
         Assert.True(sim.Tick < ticksPerDay, $"The setup took {sim.Tick} ticks, more than the first day.");
         while (sim.Tick < (long)days * ticksPerDay)
         {
-            // Flora grows only in the first tick of a day (TileSystem), before any resident or the hero works: the stumps
-            // standing before that tick that are trees after it grew back.
+            // Flora grows only in the first tick of a day (TileSystem), before any resident or the hero works: the saplings
+            // standing before that tick that are trees after it grew up.
             bool dayStarts = (sim.Tick + 1) % ticksPerDay == 0;
             if (dayStarts)
             {
-                stumps.Clear();
-                world.Tiles.CollectFlora(FloraState.Stump, stumps);
+                saplings.Clear();
+                world.Tiles.CollectFlora(FloraState.Sapling, saplings);
+                world.Tiles.CollectFlora(FloraState.Young, saplings);
             }
 
             sim.Step();
             if (dayStarts)
             {
-                regrownStumps += stumps.Count(t => world.Tiles.GetEffectiveResource(t % world.Size, t / world.Size) == Core.WorldGen.ResourceKind.Tree);
+                grownSaplings += saplings.Count(t => world.Tiles.GetEffectiveResource(t % world.Size, t / world.Size) == Core.WorldGen.ResourceKind.Tree);
             }
 
             TrackRaids(world, sim.Tick, raids);
@@ -383,9 +387,9 @@ internal static class BotSimulation
                 world.Tiles.TrailTiles,
                 world.Tiles.RoadTiles,
                 CountFlora(world, FloraState.Stump),
-                CountFlora(world, FloraState.Sapling),
+                CountFlora(world, FloraState.Sapling) + CountFlora(world, FloraState.Young),
                 CountFlora(world, FloraState.Tree),
-                regrownStumps,
+                grownSaplings,
                 now[8] - ledger[8],
                 now[9] - ledger[9],
                 now[10] - ledger[10],
@@ -394,8 +398,9 @@ internal static class BotSimulation
                 now[13] - ledger[13],
                 now[14] - ledger[14],
                 now[15] - ledger[15],
-                now[16] - ledger[16]));
-            (ledger, food, arrivals, departures, residentTicks, idleTicks, regrownStumps) = (now, stored, 0, 0, 0, 0, 0);
+                now[16] - ledger[16],
+                TerritoryTrees(sim)));
+            (ledger, food, arrivals, departures, residentTicks, idleTicks, grownSaplings) = (now, stored, 0, 0, 0, 0, 0);
             Assert.True(world.Residents.Count > 0, $"Day {sim.Now.Day}: the settlement is empty.");
         }
 
@@ -564,6 +569,27 @@ internal static class BotSimulation
         }
 
         return free;
+    }
+
+    /// <summary>Living trees (map trees with stock left and grown ones) inside the settlement's territory; 0 without one.</summary>
+    public static int TerritoryTrees(Simulation sim)
+    {
+        if (Construction.GetTerritory(sim) is not { } territory)
+        {
+            return 0;
+        }
+
+        GameWorld world = sim.World!;
+        int count = 0;
+        for (int y = Math.Max(0, territory.CenterY - territory.Radius); y <= Math.Min(world.Size - 1, territory.CenterY + territory.Radius); y++)
+        {
+            for (int x = Math.Max(0, territory.CenterX - territory.Radius); x <= Math.Min(world.Size - 1, territory.CenterX + territory.Radius); x++)
+            {
+                count += territory.Contains(x, y) && world.Tiles.GetEffectiveResource(x, y) == Core.WorldGen.ResourceKind.Tree ? 1 : 0;
+            }
+        }
+
+        return count;
     }
 
     private static int CountFlora(GameWorld world, FloraState state)

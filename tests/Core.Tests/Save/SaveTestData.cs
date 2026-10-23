@@ -13,6 +13,36 @@ internal static class SaveTestData
     private static readonly string[] _v10JobTypes = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
 
     /// <summary>
+    /// Takes out of today's save body what format v12 adds (P-70, 24.10.2026): the jobs' <c>felledTrees</c> and
+    /// <c>replantTile</c> (the v11 -> v12 migration writes 0 and -1, so a debt is forgotten) and the flora state
+    /// <c>young</c> (back to <c>sapling</c>: the next daily pass makes it young again). The stumps keep their ticks (the
+    /// migration stamps them with the save's tick, so they stand a day from the load).
+    /// </summary>
+    public static void UndoV12(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        System.Text.Json.Nodes.JsonObject components = body["components"]!.AsObject();
+        foreach (System.Text.Json.Nodes.JsonObject job in (components["job"]?.AsArray() ?? []).Select(j => j!.AsObject()))
+        {
+            Assert.True(job.Remove("felledTrees"));
+            Assert.True(job.Remove("replantTile"));
+        }
+
+        // A synthetic body may have lost its tiles already (the v1 layout of SaveGameTests).
+        foreach (System.Text.Json.Nodes.JsonNode? chunk in body["tiles"]?["flora"]?.AsArray() ?? [])
+        {
+            System.Text.Json.Nodes.JsonArray states = chunk!["states"]!.AsArray();
+            for (int i = 0; i < states.Count; i++)
+            {
+                if ((string?)states[i] == "young")
+                {
+                    states[i] = "sapling";
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// Takes out of today's save body what format v11 adds (24.10.2026): the empty <c>garrisonOrder</c> store, the alarm's
     /// <c>callToArms</c> (false), the residents' <c>formerProfession</c> (empty) and <c>trainCycles</c> (0), and gives the
     /// soldiers (guard, archer) back the priorities of v10 (every job type at 4) for their <c>train</c> 1, which the
@@ -21,6 +51,7 @@ internal static class SaveTestData
     public static void UndoV11(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV12(body);
         System.Text.Json.Nodes.JsonObject components = body["components"]!.AsObject();
         Assert.Empty(components["garrisonOrder"]!.AsArray());
         Assert.True(components.Remove("garrisonOrder"));
@@ -406,6 +437,42 @@ internal static class SaveTestData
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
             j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
         sim.Enqueue(new AssignWorkerCommand(field, 1));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV12Sample"/>; part of the frozen save_v12.sav expectations.</summary>
+    public const ulong V12SampleSeed = 0x5A5E_000C;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v12.sav</c> (stumps and planting, P-70, 24.10.2026): a normal 64² game; wood and stone
+    /// given in tick 1; a campfire and a storage near the hero; a sapling planted straight in the tile layer on the first
+    /// free tile of the ring 3 around the hero; on day 2 (the sapling is a young tree) a lumberjack spawned; the save is taken while it plants the sapling it owes
+    /// for its first felled tree (its stump stands, the early sapling is a young tree by then), with two commands
+    /// pending: planting set to 0 for the lumberjack (its job ends, the debt stays) and a second lumberjack.
+    /// </summary>
+    public static Simulation BuildV12Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V12SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 120));
+        sim.Enqueue(new GiveItemCommand("stone", 40));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        PlaceAndBuild(sim, "storage", 2);
+        GameWorld world = sim.World!;
+        Position hero = sim.Positions.Get(world.HeroEntity);
+        (int sx, int sy) = Enumerable.Range(-3, 7).SelectMany(dy => Enumerable.Range(-3, 7).Select(dx => (X: hero.TileX + dx, Y: hero.TileY + dy)))
+            .First(t => Math.Max(Math.Abs(t.X - hero.TileX), Math.Abs(t.Y - hero.TileY)) == 3 && world.Tiles.CanPlant(t.X, t.Y));
+        Assert.True(world.Tiles.Plant(sx, sy));
+        Residents.ResidentTestWorld.StepTo(sim, 2L * sim.Calendar.TicksPerDay);
+        Assert.Equal(Core.Tiles.FloraState.Young, world.Tiles.GetFlora(sx, sy));
+        sim.Enqueue(new SpawnResidentCommand("lumberjack"));
+        sim.Step();
+        EntityId lumberjack = world.Residents.Entities[^1];
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Jobs.Get(lumberjack) is { Kind: Core.Jobs.JobKind.Plant, Phase: Core.Jobs.JobPhase.Working },
+            limit: 200_000);
+        sim.Step(5);
+        sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "plant", 0));
+        sim.Enqueue(new SpawnResidentCommand("lumberjack"));
         return sim;
     }
 
