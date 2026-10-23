@@ -67,12 +67,12 @@ public sealed class ContentCatalogTests
         Assert.True(catalog.TryGetId("world", out DefId world));
         Assert.Equal(new DefId(21), fog);
         Assert.Equal(catalog.Loot, catalog.Get(loot));
-        Assert.Equal(new DefId(66), stone);
-        Assert.Equal(new DefId(73), time);
-        Assert.Equal(new DefId(92), wood);
-        Assert.Equal(new DefId(93), world);
+        Assert.Equal(new DefId(67), stone);
+        Assert.Equal(new DefId(74), time);
+        Assert.Equal(new DefId(93), wood);
+        Assert.Equal(new DefId(94), world);
         Assert.Equal("wood", catalog.Get(wood).Id);
-        Assert.Equal(93, catalog.Count);
+        Assert.Equal(94, catalog.Count);
         Assert.False(catalog.TryGetId("nope", out _));
         Assert.Throws<KeyNotFoundException>(() => catalog.Get(new DefId(0)));
         Assert.Throws<InvalidCastException>(() => catalog.Get<ItemDef>(time));
