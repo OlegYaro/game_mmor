@@ -19,7 +19,7 @@ namespace Game.Ui;
 /// command mode (<see cref="HeroCommandsChanged"/>, the command mode of slice C5 listens; Tab does the same). Toasts for the
 /// raid's events. Fighters join the party by following the hero (<c>command_follow</c>, up to 12).
 /// </summary>
-public partial class PlayerRaidPanel : Control
+public partial class PlayerRaidPanel : PanelContainer
 {
     /// <summary>Node name of the panel (one per parent).</summary>
     public const string NodeName = "PlayerRaidPanel";
@@ -66,14 +66,17 @@ public partial class PlayerRaidPanel : Control
 
     public override void _Ready()
     {
-        MouseFilter = MouseFilterEnum.Ignore;
-        Position = new Vector2(16, 250);
+        MouseFilter = MouseFilterEnum.Stop;
+        ThemeTypeVariation = UiTheme.HudPanel;
+        SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        box.AddThemeConstantOverride("separation", 4);
         AddChild(box);
-        _title = new Label { MouseFilter = MouseFilterEnum.Ignore };
-        Style(_title, new Color(1f, 0.85f, 0.55f), 20);
+        _title = new Label { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(380, 0), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _title.AddThemeColorOverride("font_color", UiTheme.Selection);
         box.AddChild(_title);
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 4);
         box.AddChild(row);
         _plunder = Small("ui.player_raid.go_plunder", () => Order(FactionNames.AssaultModes[(int)AssaultMode.Plunder]));
         _destroy = Small("ui.player_raid.go_destroy", () => Order(FactionNames.AssaultModes[(int)AssaultMode.Destroy]));
@@ -83,8 +86,7 @@ public partial class PlayerRaidPanel : Control
         row.AddChild(_destroy);
         row.AddChild(_callOff);
         row.AddChild(_heroMode);
-        _status = new Label { MouseFilter = MouseFilterEnum.Ignore };
-        Style(_status, new Color(0.95f, 0.95f, 0.9f), 16);
+        _status = new Label { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.Muted, CustomMinimumSize = new Vector2(380, 0), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         box.AddChild(_status);
     }
 
@@ -288,16 +290,8 @@ public partial class PlayerRaidPanel : Control
     private Button Small(string key, Action onPressed)
     {
         var button = new Button { Text = Tr(key), FocusMode = FocusModeEnum.None };
-        button.AddThemeFontSizeOverride("font_size", 15);
+        button.AddThemeFontSizeOverride("font_size", UiTheme.FontSmall);
         button.Pressed += onPressed;
         return button;
-    }
-
-    private static void Style(Label label, Color color, int size)
-    {
-        label.AddThemeFontSizeOverride("font_size", size);
-        label.AddThemeColorOverride("font_color", color);
-        label.AddThemeColorOverride("font_outline_color", Colors.Black);
-        label.AddThemeConstantOverride("outline_size", 5);
     }
 }

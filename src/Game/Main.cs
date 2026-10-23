@@ -12,7 +12,7 @@ namespace Game;
 /// <summary>
 /// Entry scene. Routes to the smoke test when launched with <c>-- --smoke</c>; otherwise loads the settings and content,
 /// then runs the flow main menu to game and back. <c>-- --autostart</c> (with optional <c>--seed</c>, <c>--size</c>,
-/// <c>--difficulty</c>) skips the menu.
+/// <c>--difficulty</c>) skips the menu; <c>--ui-shots=DIR</c> then saves UI review screenshots (<see cref="UiShots"/>).
 /// </summary>
 public partial class Main : Node2D
 {
@@ -68,6 +68,7 @@ public partial class Main : Node2D
         _game?.QueueFree();
         _game = null;
         _menu = LoadScene<MainMenu>(MenuScenePath, _screens);
+        _menu.Theme = UiTheme.Shared;
         _menu.Bind(_host);
         _menu.NewGameRequested += options => _ = StartNewAsync(options);
         _menu.LoadRequested += OnLoadRequested;
@@ -81,6 +82,12 @@ public partial class Main : Node2D
         _game = LoadScene<GameRoot>(GameScenePath, this);
         _game.Bind(_host);
         _game.ExitToMenuRequested += ShowMenu;
+        if (GameSettings.UiShotsDir is { } shots)
+        {
+            var run = new UiShots { Name = "UiShots" };
+            AddChild(run);
+            run.Start(_game, _host, shots);
+        }
     }
 
     // World generation blocks the main thread; one frame is given to the menu to show "generating" first.

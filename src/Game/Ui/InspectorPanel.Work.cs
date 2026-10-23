@@ -75,14 +75,15 @@ public partial class InspectorPanel
     {
         _work = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _work.AddThemeConstantOverride("separation", 4);
-        _work.AddChild(UiKit.Label("ui.inspector.work", 16));
+        _work.AddChild(new HSeparator());
+        _work.AddChild(UiTheme.Label("ui.inspector.work", UiTheme.Muted));
 
         _workers = Wrapped();
         RemoveWorkerButton = WorkButton("ui.inspector.work.remove", () => SendAssign(-1), 44);
         AddWorkerButton = WorkButton("ui.inspector.work.add", () => SendAssign(1), 44);
         var workersRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _workers.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _workers.CustomMinimumSize = new Vector2(PanelWidth - 120, 0);
+        _workers.CustomMinimumSize = new Vector2(PanelWidth - 140, 0);
         workersRow.AddChild(_workers);
         workersRow.AddChild(RemoveWorkerButton);
         workersRow.AddChild(AddWorkerButton);
@@ -112,6 +113,7 @@ public partial class InspectorPanel
         _buffer = Wrapped(small: true);
         _resource = Wrapped();
         _idle = Wrapped(small: true);
+        _idle.ThemeTypeVariation = UiTheme.WarnText;
         _work.AddChild(_order);
         _work.AddChild(_buffer);
         _work.AddChild(_resource);

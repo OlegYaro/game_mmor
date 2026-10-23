@@ -14,7 +14,8 @@ namespace Game.Ui;
 
 /// <summary>
 /// Window "Residents" (J; FR-UI-04, FR-NPC-05, FR-NPC-06): one row per resident with the name, the profession (a drop-down
-/// of the ordinary professions; specialists are only shown), what the resident is doing, the home, and a priority button
+/// of the ordinary professions; specialists are only shown), what the resident is doing, the home, the health (a bar from
+/// <see cref="GameWorld.Combatants"/>) and the fighting skill (the better of melee and shooting), and a priority button
 /// 0 to 4 for every job type (a click goes to the next value). A summary row shows residents and places, food days and the
 /// daily tax. The window only shows <see cref="GameWorld.Residents"/> and sends <see cref="SetProfessionCommand"/> and
 /// <see cref="SetWorkPriorityCommand"/>; Core decides. Rows are pooled and a row's text is set only when its values change.
@@ -24,7 +25,11 @@ public partial class ResidentsWindow : ToggleWindow
     private const int NameWidth = 120;
     private const int ProfessionWidth = 170;
     private const int StateWidth = 270;
-    private const int HomeWidth = 100;
+    private const int HomeWidth = 124;
+    private const int HealthWidth = 110;
+    private const int CombatWidth = 64;
+    private const int MeleeSkill = 10;
+    private const int ShootingSkill = 11;
     private const int PriorityWidth = 72;
     private const int RowHeight = 36;
     private const int Unset = -1;
@@ -53,9 +58,11 @@ public partial class ResidentsWindow : ToggleWindow
     /// <summary>The summary line under the table.</summary>
     public string SummaryText => _summary.Text;
 
+    protected override string TitleKey => "ui.residents.title";
+
     protected override Key ToggleKey => Key.J;
 
-    protected override Vector2 WindowSize => new(1300, 800);
+    protected override Vector2 WindowSize => new(1580, 760);
 
     /// <summary>Opens the window and highlights the row of <paramref name="resident"/>, scrolling to it.</summary>
     public void Focus(EntityId resident)
@@ -93,12 +100,6 @@ public partial class ResidentsWindow : ToggleWindow
 
     protected override void BuildContent(VBoxContainer column)
     {
-        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        var title = UiKit.Label("ui.residents.title", 26);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        top.AddChild(title);
-        top.AddChild(UiKit.Button("ui.window.close", Close));
-        column.AddChild(top);
 
         var header = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         header.AddThemeConstantOverride("separation", 8);
@@ -106,6 +107,11 @@ public partial class ResidentsWindow : ToggleWindow
         header.AddChild(Cell("ui.residents.col.profession", ProfessionWidth));
         header.AddChild(Cell("ui.residents.col.state", StateWidth));
         header.AddChild(Cell("ui.residents.col.home", HomeWidth));
+        header.AddChild(Cell("ui.residents.col.health", HealthWidth));
+        Label combat = Cell("ui.residents.col.combat", CombatWidth);
+        combat.TooltipText = "ui.residents.col.combat.tooltip";
+        combat.MouseFilter = MouseFilterEnum.Stop;
+        header.AddChild(combat);
         // One column per board job type; delivering the own load is not a priority.
         foreach (JobKind kind in JobKinds.WorkTypes)
         {
@@ -124,6 +130,7 @@ public partial class ResidentsWindow : ToggleWindow
         column.AddChild(_scroll);
         _empty = UiKit.Label("ui.residents.empty");
         column.AddChild(_empty);
+        column.AddChild(new HSeparator());
         _summary = UiKit.Label(string.Empty, 18);
         column.AddChild(_summary);
     }
@@ -186,6 +193,9 @@ public partial class ResidentsWindow : ToggleWindow
             StorageRefusal load = JobBoard.LoadRefusal(sim, owners[i]);
             StorageRefusal idle = load == StorageRefusal.None ? JobBoard.IdleRefusal(sim, owners[i]) : StorageRefusal.None;
             row.Show(this, content, _names, owners[i], residents[i], world.Jobs.Get(owners[i]), load, idle, owners[i] == _focus, _languageDirty);
+            bool fights = world.Combatants.TryGet(owners[i], out Core.Combat.Combatant fighter);
+            int skill = Math.Max(residents[i].Skills.Get(MeleeSkill), residents[i].Skills.Get(ShootingSkill));
+            row.ShowHealth(fights ? fighter.Hp : -1, fights ? Core.Combat.Combatants.MaxHp(sim, owners[i]) : 0, skill);
         }
 
         for (int i = owners.Length; i < _rows.Count; i++)
@@ -234,9 +244,9 @@ public partial class ResidentsWindow : ToggleWindow
 
     private static Label Cell(string key, int width)
     {
-        Label label = UiKit.Label(key, 16);
+        Label label = UiTheme.Label(key, UiTheme.Muted);
         label.CustomMinimumSize = new Vector2(width, 0);
-        label.HorizontalAlignment = width == PriorityWidth ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        label.HorizontalAlignment = width is PriorityWidth or CombatWidth ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         return label;
     }
 
@@ -247,6 +257,11 @@ public partial class ResidentsWindow : ToggleWindow
         private readonly Label _name;
         private readonly Label _state;
         private readonly Label _home;
+        private readonly ProgressBar _health;
+        private readonly Label _combat;
+        private int _hpShown = int.MinValue;
+        private int _maxShown = Unset;
+        private int _skillShown = Unset;
         private int _nameIndex = Unset;
         private int _stateKey = Unset;
         private int _homeKey = Unset;
@@ -280,6 +295,17 @@ public partial class ResidentsWindow : ToggleWindow
             Root.AddChild(Profession);
             Root.AddChild(_state);
             Root.AddChild(_home);
+            _health = new ProgressBar
+            {
+                CustomMinimumSize = new Vector2(HealthWidth, 18),
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                ShowPercentage = false,
+                MouseFilter = MouseFilterEnum.Stop,
+            };
+            Root.AddChild(_health);
+            _combat = Text(CombatWidth);
+            _combat.HorizontalAlignment = HorizontalAlignment.Center;
+            Root.AddChild(_combat);
             Priorities = new Button[JobKinds.WorkTypes.Count];
             for (int i = 0; i < Priorities.Length; i++)
             {
@@ -317,6 +343,34 @@ public partial class ResidentsWindow : ToggleWindow
 
         /// <summary>The home text.</summary>
         public string HomeText => _home.Text;
+
+        /// <summary>The health shown (-1 when the resident is no fighter).</summary>
+        public int HealthShown => _hpShown;
+
+        /// <summary>The fighting skill shown.</summary>
+        public string CombatText => _combat.Text;
+
+        /// <summary>Shows health <paramref name="hp"/> of <paramref name="max"/> (-1: no combat record) and the fighting skill.</summary>
+        internal void ShowHealth(int hp, int max, int skill)
+        {
+            if (hp != _hpShown || max != _maxShown)
+            {
+                _hpShown = hp;
+                _maxShown = max;
+                _health.Visible = hp >= 0;
+                _health.MaxValue = Math.Max(1, max);
+                _health.Value = Math.Max(0, hp);
+                _health.TooltipText = string.Create(CultureInfo.InvariantCulture, $"{Math.Max(0, hp)} / {max}");
+                int permille = max > 0 ? hp * 1000 / max : 1000;
+                _health.ThemeTypeVariation = permille < 350 ? UiTheme.BadBar : permille < 700 ? UiTheme.WarnBar : string.Empty;
+            }
+
+            if (skill != _skillShown)
+            {
+                _skillShown = skill;
+                _combat.Text = skill.ToString(CultureInfo.InvariantCulture);
+            }
+        }
 
         // Displayed priorities: Core's value, or the value just sent while Core has not confirmed it.
         private int[] Shown { get; }
@@ -404,7 +458,7 @@ public partial class ResidentsWindow : ToggleWindow
             if (focused != _focused)
             {
                 _focused = focused;
-                Root.Modulate = focused ? new Color(1f, 0.9f, 0.45f) : Colors.White;
+                Root.Modulate = focused ? UiTheme.Selection.Lightened(0.3f) : Colors.White;
             }
         }
 

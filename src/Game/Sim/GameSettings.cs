@@ -19,12 +19,16 @@ public static class GameSettings
     private const string SeedArgPrefix = "--seed=";
     private const string SizeArgPrefix = "--size=";
     private const string DifficultyArgPrefix = "--difficulty=";
+    private const string UiShotsArgPrefix = "--ui-shots=";
 
     /// <summary>Real filesystem folder for saves (<c>user://saves</c>).</summary>
     public static string SaveDirectory => ProjectSettings.GlobalizePath("user://saves");
 
     /// <summary>True when launched with <c>-- --autostart</c>.</summary>
     public static bool AutoStart => OS.GetCmdlineUserArgs().Contains(AutoStartArg);
+
+    /// <summary>Folder for the UI review screenshots from <c>-- --ui-shots=DIR</c> (with <c>--autostart</c>), or null.</summary>
+    public static string? UiShotsDir => ArgValue(UiShotsArgPrefix) is { Length: > 0 } dir ? dir : null;
 
     /// <summary>Seed from <c>-- --seed=N</c> (a number or any text), else the <c>game/world_seed</c> project setting, else <see cref="DefaultSeed"/>.</summary>
     public static ulong ResolveSeed()

@@ -28,10 +28,10 @@ public partial class StorageWindow : ToggleWindow
     private const ulong PendingMsec = 3000;
 
     private readonly List<StorageRow> _storageRows = [];
-    private static readonly Color _categoryOff = new(0.55f, 0.55f, 0.55f);
-    private static readonly Color _categoryOn = new(0.95f, 0.95f, 0.95f);
-    private static readonly Color _acceptsAll = new(0.8f, 0.9f, 0.8f);
-    private static readonly Color _acceptsSome = new(1f, 0.75f, 0.4f);
+    private static readonly Color _categoryOff = UiTheme.Mute.Darkened(0.15f);
+    private static readonly Color _categoryOn = UiTheme.Ink;
+    private static readonly Color _acceptsAll = UiTheme.Good;
+    private static readonly Color _acceptsSome = UiTheme.Warn;
 
     private readonly List<CheckBox> _categoryButtons = [];
     private readonly List<ItemRow> _itemRows = [];
@@ -40,7 +40,7 @@ public partial class StorageWindow : ToggleWindow
     private Label _storageHeader = null!;
     private Label _noStorages = null!;
     private Label _filterTitle = null!;
-    private HBoxContainer _filterRow = null!;
+    private HFlowContainer _filterRow = null!;
     private Label _accepts = null!;
     private int _acceptsMask = Unset;
     private Label _food = null!;
@@ -69,9 +69,11 @@ public partial class StorageWindow : ToggleWindow
     /// <summary>The food line.</summary>
     public string FoodText => _food.Text;
 
+    protected override string TitleKey => "ui.storage.title";
+
     protected override Key ToggleKey => Key.K;
 
-    protected override Vector2 WindowSize => new(960, 760);
+    protected override Vector2 WindowSize => new(1240, 760);
 
     /// <summary>Chooses the storage whose filter is shown.</summary>
     public void Select(EntityId storage)
@@ -124,25 +126,30 @@ public partial class StorageWindow : ToggleWindow
         }
     }
 
-    protected override void BuildContent(VBoxContainer column)
+    protected override void BuildContent(VBoxContainer window)
     {
-        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        var title = UiKit.Label("ui.storage.title", 26);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        top.AddChild(title);
-        top.AddChild(UiKit.Button("ui.window.close", Close));
-        column.AddChild(top);
+        // Two columns: the stock table on the left, the storages and the chosen one's filter on the right.
+        var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        columns.AddThemeConstantOverride("separation", UiTheme.SpaceL);
+        window.AddChild(columns);
+        var left = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        columns.AddChild(left);
+        columns.AddChild(new VSeparator());
+        var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        columns.AddChild(column);
 
-        column.AddChild(UiKit.Label("ui.storage.totals", 18));
+        left.AddChild(UiTheme.Label("ui.storage.totals", UiTheme.Muted));
+        var totalsScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _totals = new GridContainer { Columns = 3 };
         _totals.AddThemeConstantOverride("h_separation", 12);
         _totals.AddThemeConstantOverride("v_separation", 2);
         AddCell(_totals, "ui.storage.col.item", ItemNameWidth, HorizontalAlignment.Left);
         AddCell(_totals, "ui.storage.col.backpack", NumberWidth, HorizontalAlignment.Right);
         AddCell(_totals, "ui.storage.col.storages", NumberWidth, HorizontalAlignment.Right);
-        column.AddChild(_totals);
+        totalsScroll.AddChild(_totals);
+        left.AddChild(totalsScroll);
 
-        _storageHeader = UiKit.Label("ui.storage.list", 18);
+        _storageHeader = UiTheme.Label("ui.storage.list", UiTheme.Muted);
         column.AddChild(_storageHeader);
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _storageList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -152,10 +159,10 @@ public partial class StorageWindow : ToggleWindow
         _noStorages = UiKit.Label("ui.storage.none");
         column.AddChild(_noStorages);
 
-        _filterTitle = UiKit.Label("ui.storage.filter", 18);
+        _filterTitle = UiTheme.Label("ui.storage.filter", UiTheme.Muted);
         column.AddChild(_filterTitle);
-        _filterRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        _filterRow.AddThemeConstantOverride("separation", 8);
+        _filterRow = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _filterRow.AddThemeConstantOverride("h_separation", 8);
         for (int i = 0; i < ItemCategories.All.Count; i++)
         {
             int bit = ItemCategories.BitOf(ItemCategories.All[i]);
@@ -179,11 +186,13 @@ public partial class StorageWindow : ToggleWindow
 
         column.AddChild(_filterRow);
         _accepts = UiKit.Label(string.Empty, 16);
+        _accepts.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_accepts);
         _deposit = UiKit.Button("ui.storage.deposit", OnDepositPressed);
         _deposit.TooltipText = "ui.storage.deposit.tooltip";
         column.AddChild(_deposit);
         _food = UiKit.Label(string.Empty, 18);
+        _food.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_food);
     }
 

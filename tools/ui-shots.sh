@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# UI review screenshots (not headless: headless does not render). Opens a window, starts a small map, builds a settlement
+# through Core commands and saves PNGs of every panel (HUD, build menu tabs, inspector, windows, command mode, map).
+# Usage: tools/ui-shots.sh /abs/out/dir [WIDTHxHEIGHT]   (default 1920x1080; 1280x720 checks the smallest window)
+# Env: UI_SHOTS_SEED (default 12345), UI_SHOTS_SIZE (map size, default 256), UI_SHOTS_TIMEOUT (seconds, default 180).
+# Log: .tools/logs/ui-shots.log
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+cd "$ROOT"
+
+OUT="${1:?usage: tools/ui-shots.sh /abs/out/dir [WIDTHxHEIGHT]}"
+RES="${2:-1920x1080}"
+LIMIT="${UI_SHOTS_TIMEOUT:-180}"
+LOG_DIR="$ROOT/.tools/logs"
+[ -d "$ROOT/.tools" ] || LOG_DIR="$ROOT/TestResults"
+LOG="$LOG_DIR/ui-shots.log"
+mkdir -p "$LOG_DIR" "$OUT"
+rm -f "$LOG"
+
+run_limited() {
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$LIMIT" "$@"
+    else
+        perl -e 'alarm shift; exec @ARGV' "$LIMIT" "$@"
+    fi
+}
+
+"$ROOT/tools/sync-data.sh"
+echo "ui-shots: dotnet build"
+dotnet build "$ROOT/src/Game/Game.csproj" -c "${CONFIGURATION:-Debug}" --nologo -v q
+run_limited env HOME="$GODOT_HOME" "$GODOT" --headless --path src/Game --import >"$LOG_DIR/import.out" 2>&1 || true
+
+echo "ui-shots: run (window $RES, limit ${LIMIT}s)"
+set +e
+run_limited env HOME="$GODOT_HOME" "$GODOT" --path src/Game --resolution "$RES" --log-file "$LOG" -- \
+    --autostart --seed="${UI_SHOTS_SEED:-12345}" --size="${UI_SHOTS_SIZE:-256}" --ui-shots="$OUT" >"$LOG_DIR/ui-shots.out" 2>&1
+code=$?
+set -e
+
+grep -E "^UI_SHOTS" "$LOG_DIR/ui-shots.out" || true
+if grep -n -E "ERROR:|UNHANDLED_EXCEPTION" "$LOG" "$LOG_DIR/ui-shots.out" 2>/dev/null; then
+    echo "ui-shots: error markers in log" >&2
+    [ "$code" -eq 0 ] && code=1
+fi
+if [ "$code" -ne 0 ]; then
+    echo "ui-shots: FAIL (exit code $code), log: $LOG" >&2
+    exit "$code"
+fi
+echo "ui-shots: OK -> $OUT"

@@ -4,14 +4,19 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// Base of the big information windows (residents, storages; FR-UI-04): a centred panel that stops the mouse, opens and
+/// Base of the big information windows (residents, storages; FR-UI-04): a centred panel with a title bar and a close cross
+/// that takes its size from the screen (at most <see cref="WindowSize"/>, at least a margin away from the edges, and the HUD
+/// rows kept clear), stops the mouse, opens and
 /// closes with one key (read by physical key code, so it works on every keyboard layout), closes with Esc, closes when the
 /// simulation is replaced, and refreshes itself a few times per second while open. Content comes from the derived class.
 /// </summary>
 public abstract partial class ToggleWindow : PanelContainer
 {
     private const int FramesPerRefresh = 6;
-    private const int Margin = 12;
+
+    // Space kept free around the window: the HUD rows at the top, the screen edges elsewhere.
+    private const int TopClear = 124;
+    private const int EdgeClear = 24;
 
     private int _frame;
     private bool _built;
@@ -28,34 +33,54 @@ public abstract partial class ToggleWindow : PanelContainer
     /// <summary>The key that opens and closes the window.</summary>
     protected abstract Key ToggleKey { get; }
 
-    /// <summary>Size of the window in pixels.</summary>
+    /// <summary>Largest size of the window in pixels (smaller screens get less).</summary>
     protected abstract Vector2 WindowSize { get; }
+
+    /// <summary>Translation key of the window title.</summary>
+    protected abstract string TitleKey { get; }
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
         SetAnchorsPreset(LayoutPreset.Center);
-        OffsetLeft = -WindowSize.X / 2;
-        OffsetRight = WindowSize.X / 2;
-        OffsetTop = -WindowSize.Y / 2;
-        OffsetBottom = WindowSize.Y / 2;
         GrowHorizontal = GrowDirection.Both;
         GrowVertical = GrowDirection.Both;
-        CustomMinimumSize = WindowSize;
-
-        var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
-        {
-            margin.AddThemeConstantOverride(side, Margin);
-        }
+        FitToScreen();
+        GetViewport().SizeChanged += FitToScreen;
 
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", 6);
-        margin.AddChild(column);
-        AddChild(margin);
+        column.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        Label title = UiTheme.Label(TitleKey, UiTheme.Title);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        top.AddChild(title);
+        CloseButton = new Button { Text = "×", FocusMode = FocusModeEnum.None, ThemeTypeVariation = UiTheme.FlatButton, TooltipText = "ui.window.close", CustomMinimumSize = new Vector2(40, 36) };
+        CloseButton.Pressed += Close;
+        top.AddChild(CloseButton);
+        column.AddChild(top);
+        column.AddChild(new HSeparator());
+        AddChild(column);
         BuildContent(column);
         _built = true;
+    }
+
+    /// <summary>The close cross in the title bar.</summary>
+    public Button CloseButton { get; private set; } = null!;
+
+    /// <summary>Sizes the window for the current screen: at most <see cref="WindowSize"/>, centred below the HUD rows.</summary>
+    public void FitToScreen()
+    {
+        Vector2 screen = GetViewportRect().Size;
+        float width = Math.Min(WindowSize.X, screen.X - (2 * EdgeClear));
+        float height = Math.Min(WindowSize.Y, screen.Y - TopClear - EdgeClear);
+        // Centred, but pushed down when the centred box would reach into the HUD rows.
+        float shift = Math.Max(0, TopClear - ((screen.Y - height) / 2));
+        OffsetLeft = -width / 2;
+        OffsetRight = width / 2;
+        OffsetTop = (-height / 2) + shift;
+        OffsetBottom = (height / 2) + shift;
+        CustomMinimumSize = new Vector2(width, height);
     }
 
     /// <summary>Connects the window to the host; the window closes when the simulation is replaced.</summary>
@@ -77,6 +102,11 @@ public abstract partial class ToggleWindow : PanelContainer
         if (Host is not null)
         {
             Host.SimulationChanged -= Close;
+        }
+
+        if (GetViewport() is { } viewport)
+        {
+            viewport.SizeChanged -= FitToScreen;
         }
     }
 
