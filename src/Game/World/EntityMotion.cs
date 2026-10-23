@@ -1,3 +1,5 @@
+using Core.Buildings;
+using Core.Entities;
 using Core.Geometry;
 using Core.Siege;
 using Core.Sim;
@@ -40,20 +42,67 @@ public static class EntityMotion
     public const float SortBiasPixels = 9f;
 
     /// <summary>
-    /// Pixels the fortifications lift a creature standing on the tile (ADR 0014, slice C4): <see cref="IsoProjection.HeightStep"/>
-    /// times the raise of the tile (<see cref="SiegeHooks.RaiseAt"/>: 2 on a wall top or tower, 1 on stairs and a ladder foot),
-    /// 0 outside the map.
+    /// The sort bias of a creature on a tower deck: in front of the tower body (sorted <see cref="BuildingLayer.SortLift"/> above
+    /// its bottom corner) from any of its four tiles, behind its front parapet (<see cref="BuildingLayer.TowerFrontSortOffset"/>).
     /// </summary>
-    public static float SiegeRaise(GameWorld world, int x, int y) =>
-        world.Map.Terrain.Contains(x, y) ? IsoProjection.HeightStep * SiegeHooks.RaiseAt(world, x, y) : 0f;
+    public const float TowerSortBiasPixels = 17f;
+
+    /// <summary>Id of the tower building whose finished frames carry the deck height (<see cref="DeckAnchor"/>).</summary>
+    public const string TowerBuildingId = "tower";
+
+    /// <summary>Anchor of a finished tower frame whose y is minus the deck height (ArtGen <c>BuildingArt.DeckAnchor</c>).</summary>
+    public const string DeckAnchor = "deck";
+
+    /// <summary>
+    /// Pixels the fortifications lift a creature standing on the tile (ADR 0014, slice C4): on a tower the height of its deck
+    /// from the art (ADR 0010, «Стены, ворота, башня»: the soldiers stand on top of it, not half way up its side), elsewhere
+    /// <see cref="IsoProjection.HeightStep"/> times the raise of the tile (<see cref="SiegeHooks.RaiseAt"/>: 2 on a wall top,
+    /// 1 on stairs and a ladder foot); 0 outside the map.
+    /// </summary>
+    public static float SiegeRaise(GameWorld world, int x, int y)
+    {
+        if (!world.Map.Terrain.Contains(x, y))
+        {
+            return 0f;
+        }
+
+        WallTile tile = world.Walls.Layer.At((y * world.Size) + x);
+        return tile.Kind == WallTileKind.Tower && TowerDeck(world, tile.Owner) is float deck ? deck : IsoProjection.HeightStep * tile.Raise;
+    }
+
+    /// <summary>The deck height in pixels of the tower <paramref name="tower"/> (the anchor of its finished frame), or null without one.</summary>
+    public static float? TowerDeck(GameWorld world, EntityId tower)
+    {
+        if (!world.Buildings.TryGet(tower, out Building building) || !WorldArt.TryGetShared(out WorldArt art, out _))
+        {
+            return null;
+        }
+
+        int level = building.State == BuildingState.Upgrading ? Math.Max(1, building.Level - 1) : building.Level;
+        for (int l = level; l >= 1; l--)
+        {
+            if (art.Table.TryGetBuildingFrame(TowerBuildingId, l, BuildingLayer.FinishedStage, out AtlasCell cell) && cell.AnchorOf(DeckAnchor) is { } anchor)
+            {
+                return -anchor.Y;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Pixels a creature standing on a raised tile (<paramref name="raise"/> pixels of <see cref="SiegeRaise"/>) is sorted lower
     /// on screen than its ground point, so it is drawn in front of the wall sprite whose bottom corner is half a tile below the
     /// tile centre; its sprite is moved up by the same amount, so the picture does not change. Grows to the full bias over one
-    /// height step.
+    /// height step, then from a wall top (two steps) to a tower deck (four) up to <see cref="TowerSortBiasPixels"/>.
     /// </summary>
-    public static float SortBias(float raise) => Math.Clamp(raise / IsoProjection.HeightStep, 0f, 1f) * SortBiasPixels;
+    public static float SortBias(float raise)
+    {
+        float wallTop = 2 * IsoProjection.HeightStep;
+        return raise <= wallTop
+            ? Math.Clamp(raise / IsoProjection.HeightStep, 0f, 1f) * SortBiasPixels
+            : SortBiasPixels + (Math.Min(1f, (raise - wallTop) / wallTop) * (TowerSortBiasPixels - SortBiasPixels));
+    }
 
     /// <summary>
     /// How many pixels a creature on the tile is lifted above the ground plane: the tile's height steps plus the fortification

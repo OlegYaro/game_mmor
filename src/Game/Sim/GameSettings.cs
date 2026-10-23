@@ -20,6 +20,7 @@ public static class GameSettings
     private const string SizeArgPrefix = "--size=";
     private const string DifficultyArgPrefix = "--difficulty=";
     private const string UiShotsArgPrefix = "--ui-shots=";
+    private const string UiShotsSceneArgPrefix = "--ui-shots-scene=";
 
     /// <summary>Real filesystem folder for saves (<c>user://saves</c>).</summary>
     public static string SaveDirectory => ProjectSettings.GlobalizePath("user://saves");
@@ -29,6 +30,12 @@ public static class GameSettings
 
     /// <summary>Folder for the UI review screenshots from <c>-- --ui-shots=DIR</c> (with <c>--autostart</c>), or null.</summary>
     public static string? UiShotsDir => ArgValue(UiShotsArgPrefix) is { Length: > 0 } dir ? dir : null;
+
+    /// <summary>
+    /// Which set of review screenshots <c>-- --ui-shots-scene=NAME</c> asks for: <c>ui</c> (the default, every panel) or
+    /// <c>forts</c> (walls, gates, towers, stairs, a garrison on a tower, drilling guards; ADR 0010).
+    /// </summary>
+    public static string UiShotsScene => ArgValue(UiShotsSceneArgPrefix) is { Length: > 0 } scene ? scene : "ui";
 
     /// <summary>Seed from <c>-- --seed=N</c> (a number or any text), else the <c>game/world_seed</c> project setting, else <see cref="DefaultSeed"/>.</summary>
     public static ulong ResolveSeed()

@@ -27,7 +27,10 @@ namespace Game.World;
 /// <see cref="JobPhase.Working"/>) plays <c>{set}_work_{dir}</c> facing the target, anyone else shows frame 0 of the walk cell
 /// it faces. The direction comes from the move between the last two sampled positions (the mover's current step when that is
 /// zero). A worker whose set has a cell for its job (<c>{set}_{job}_{dir}</c>, job names of <see cref="JobKinds.Names"/>: chop,
-/// quarry, farm, forage, plant, craft, mine) plays that one instead of the generic work cell. Craft and mine workers are
+/// quarry, farm, forage, plant, craft, mine, train) plays that one instead of the generic work cell. A soldier drilling at its
+/// garrison (<see cref="JobKind.Train"/>) faces away from the building (a guard cuts at the straw dummy of its train cell,
+/// which then stands outside); an archer of a tower's crew stands on the tower's deck (ADR 0010, «Стены, ворота, башня»:
+/// <see cref="TryTowerPost"/>, view only while the Core keeps it on its drill tile next to the tower). Craft and mine workers are
 /// hidden while they work (they are inside the building); a farmer working a field walks between the cells of the field
 /// (<see cref="FieldWalkTicks"/> per move, the cell chosen by a hash of the resident and its work cycle), purely visual. The walk cycle runs at the resident pace (<see cref="CellAnimation.WalkSpeedScale"/>) and turning keeps it going. Each pooled sprite has its own <see cref="AtlasTexture"/> whose region moves; nothing is allocated per frame.
 /// </remarks>
@@ -400,6 +403,28 @@ public partial class ResidentLayer : Node2D
                 slot.CurRaise = raise;
             }
 
+            if (TryTowerPost(_sim, world, entities[i], position, out int postX, out int postY))
+            {
+                // On the deck: the post tile's centre, lifted by the deck (EntityMotion.SiegeRaise of a tower tile).
+                var post = new Core.Entities.Position((postX * Core.Entities.Position.UnitsPerTile) + (Core.Entities.Position.UnitsPerTile / 2),
+                    (postY * Core.Entities.Position.UnitsPerTile) + (Core.Entities.Position.UnitsPerTile / 2));
+                Vector2 deck = EntityMotion.GroundPoint(post);
+                float deckLift = EntityMotion.Lift(world, _art, postX, postY);
+                float deckRaise = EntityMotion.SiegeRaise(world, postX, postY);
+                bool jump = slot.Fresh || slot.PostTile != (postY * world.Size) + postX;
+                slot.Prev = jump ? deck : slot.Prev;
+                slot.PrevLift = jump ? deckLift : slot.PrevLift;
+                slot.PrevRaise = jump ? deckRaise : slot.PrevRaise;
+                slot.Cur = slot.Sampled = deck;
+                slot.CurLift = slot.SampledLift = deckLift;
+                slot.CurRaise = slot.SampledRaise = deckRaise;
+                slot.PostTile = (postY * world.Size) + postX;
+            }
+            else
+            {
+                slot.PostTile = -1;
+            }
+
             slot.Set = _frames.GetValueOrDefault(residents[i].Profession.Value) ?? _unemployed!;
             UpdatePose(_sim, world, _art, slot, position, slot.Fresh);
             UpdateCarry(world, slot);
@@ -491,7 +516,11 @@ public partial class ResidentLayer : Node2D
         else if (world.Jobs.TryGet(entity, out ResidentJob job) && job.Phase == JobPhase.Working)
         {
             int target = job.TargetTile >= 0 ? job.TargetTile : job.GoalTile;
-            if (target >= 0)
+            if (job.Kind == JobKind.Train && TryAwayFrom(sim, world, job.Building, position.TileX, position.TileY, out long awayX, out long awayY))
+            {
+                slot.Facing = CellAnimation.FacingOf(awayX, awayY, slot.Facing);
+            }
+            else if (target >= 0)
             {
                 slot.Facing = CellAnimation.FacingOf((target % world.Size) - position.TileX, (target / world.Size) - position.TileY, slot.Facing);
             }
@@ -517,6 +546,64 @@ public partial class ResidentLayer : Node2D
 
         AtlasCell cell = slot.Player.Cell!;
         slot.Sprite.Offset = -new Vector2(cell.Origin.X, cell.Origin.Y);
+    }
+
+    /// <summary>
+    /// The tower tile a resident is drawn on although the Core keeps it next to the tower (view only, ADR 0010, «Стены, ворота,
+    /// башня»): a member of a tower's crew drilling at its post (<see cref="JobKind.Train"/>, working) on a tile outside the
+    /// footprint stands on the deck instead, the k-th member of the crew on the k-th tile, front tiles first. False for
+    /// anyone else, also once the Core puts the archer on the tower itself.
+    /// </summary>
+    public static bool TryTowerPost(Simulation sim, GameWorld world, EntityId resident, Core.Entities.Position position, out int x, out int y)
+    {
+        x = y = -1;
+        if (!world.Jobs.TryGet(resident, out ResidentJob job) || job.Kind != JobKind.Train || job.Phase != JobPhase.Working
+            || !world.Buildings.TryGet(job.Building, out Building tower) || tower.State is not (BuildingState.Active or BuildingState.Upgrading))
+        {
+            return false;
+        }
+
+        BuildingDef def = Construction.DefOf(sim.Content, tower);
+        if (def.Levels[0].Defense?.Kind != "tower")
+        {
+            return false;
+        }
+
+        (int width, int height) = Construction.FootprintOf(def, tower.Rotation);
+        if (position.TileX >= tower.X && position.TileX < tower.X + width && position.TileY >= tower.Y && position.TileY < tower.Y + height)
+        {
+            return false;
+        }
+
+        IReadOnlyList<EntityId> crew = Core.Jobs.WorkCrews.Of(world, job.Building);
+        int k = 0;
+        while (k < crew.Count && crew[k] != resident)
+        {
+            k++;
+        }
+
+        // Front to back: the bottom corner tile first, then its two neighbours, then the back one (and so on for larger ones).
+        int tiles = width * height;
+        int index = (tiles - 1) - (k % tiles);
+        int[] order = Enumerable.Range(0, tiles).OrderBy(t => ((t % width) + (t / width), t % width)).ToArray();
+        x = tower.X + (order[index] % width);
+        y = tower.Y + (order[index] / width);
+        return true;
+    }
+
+    // The step from the nearest tile of `building`'s footprint to (x, y): a drilling soldier faces away from its building.
+    private static bool TryAwayFrom(Simulation sim, GameWorld world, EntityId building, int x, int y, out long dx, out long dy)
+    {
+        dx = dy = 0;
+        if (!world.Buildings.TryGet(building, out Building b))
+        {
+            return false;
+        }
+
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+        dx = x - Math.Clamp(x, b.X, b.X + width - 1);
+        dy = y - Math.Clamp(y, b.Y, b.Y + height - 1);
+        return dx != 0 || dy != 0;
     }
 
     // The load icon over the head while the resident carries something (ResidentJob.IsCarrying): the item's own icon, else
@@ -679,6 +766,7 @@ public partial class ResidentLayer : Node2D
         public int FarmLeft;
         public long FarmStartTick;
         public bool FarmMoving;
+        public int PostTile = -1;
     }
 
     /// <summary>Ellipse on the ground under the selected resident, drawn before (under) its sprite.</summary>

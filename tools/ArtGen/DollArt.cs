@@ -100,6 +100,7 @@ public static class DollArt
         ("craftsman", new(Rgba.Hex(0x3E7C8C), Rgba.Hex(0x4A3F34), Rgba.Hex(0x5B3A1E), Headband, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x5A3A22))),
         ("builder", new(Rgba.Hex(0xD9A441), Rgba.Hex(0x5E4B33), Rgba.Hex(0x4A3320), BuilderCap, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x8A6A3C), Belt: Rgba.Hex(0x3A2A18))),
         ("hunter", new(Rgba.Hex(0x4E6B3A), Rgba.Hex(0x5A4630), Rgba.Hex(0x3B2A1A), HunterCap, ToolKind.Spear, ToolKind.Spear, Pack: Rgba.Hex(0x7A5230))),
+        ("archer", new(Rgba.Hex(0x2F6B4F), Rgba.Hex(0x4A4030), Rgba.Hex(0x5B3A1E), ArcherHood, ToolKind.Bow, ToolKind.Bow, Pack: Rgba.Hex(0x8A5A2B), Belt: Rgba.Hex(0x3A2A18))),
         ("unemployed", new(Rgba.Hex(0x9C9684), Rgba.Hex(0x6E6A5C), Rgba.Hex(0x8A8A8A), null, ToolKind.Bundle, ToolKind.Bundle)),
     ];
 
@@ -130,9 +131,16 @@ public static class DollArt
         "farmer" => ["farm", "forage"],
         "miner" => ["mine"],
         "craftsman" => ["craft"],
+        "guard" => [TrainJob],
         "unemployed" => Jobs,
         _ => [],
     };
+
+    /// <summary>
+    /// The soldiers' drill (<c>JobKind.Train</c>): a guard cuts at a straw dummy standing in front of it, in its facing
+    /// direction (in the same cell: the game turns the guard away from its barracks, so the dummy stands outside).
+    /// </summary>
+    public const string TrainJob = "train";
 
     // One pose of a job cycle: right hand and tool tip in upper-body coordinates, and how the whole upper body is moved.
     private readonly record struct JobPose(int Hx, int Hy, int Tx, int Ty, int ShiftX, int ShiftY);
@@ -178,6 +186,15 @@ public static class DollArt
         new(22, 13, 0, 0, 0, 1),
     ];
 
+    // A sword cut: raised over the head, swinging, the blade level in the dummy, the follow-through.
+    private static readonly JobPose[] TrainPoses =
+    [
+        new(22, 7, 20, 0, 0, -1),
+        new(24, 9, 29, 4, 1, 0),
+        new(25, 13, 31, 13, 1, 0),
+        new(23, 15, 27, 20, 0, 1),
+    ];
+
     private static readonly JobPose[] PlantPoses =
     [
         new(23, 17, 0, 0, 1, 5),
@@ -200,6 +217,7 @@ public static class DollArt
             "craft" => (CraftPoses, ToolKind.Hammer),
             "forage" => (GatherPoses, ToolKind.None),
             "plant" => (PlantPoses, ToolKind.None),
+            TrainJob => (TrainPoses, ToolKind.Sword),
             _ => throw new ArgumentException("Unknown job animation " + job, nameof(job)),
         };
         JobPose pose = poses[frame];
@@ -207,6 +225,11 @@ public static class DollArt
         if (job == "craft" && back)
         {
             Anvil(c);
+        }
+
+        if (job == TrainJob && back)
+        {
+            Dummy(c, back, frame);
         }
 
         Legs(c, style, 0, 0);
@@ -231,6 +254,11 @@ public static class DollArt
         }
 
         c.Blit(upper, 0, 0, 32, 32, pose.ShiftX, pose.ShiftY);
+        if (job == TrainJob && !back)
+        {
+            Dummy(c, back, frame);
+        }
+
         if (job == "craft" && frame == 2)
         {
             Rgba spark = Rgba.Hex(0xFFD54A);
@@ -240,6 +268,29 @@ public static class DollArt
         }
 
         return mirror ? c.FlippedX() : c;
+    }
+
+    // A straw training dummy on a post at the sword's reach: in front of the guard (lower in the cell) seen from the front,
+    // behind it seen from the back. It rocks and sheds straw on the cut (frame 2).
+    private static void Dummy(Canvas c, bool back, int frame)
+    {
+        Rgba straw = Rgba.Hex(0xD8B45A);
+        Rgba sack = Rgba.Hex(0xC9A86A);
+        int x = back ? 25 : 27;
+        int foot = back ? 20 : 29;
+        int lean = frame == 2 ? 1 : 0;
+        c.FillRect(x, foot - 15, 1, 15, Haft.Scale(80));
+        c.FillRect(x - 1, foot - 1, 3, 1, Haft.Scale(60));
+        c.FillRect(x - 3 + lean, foot - 12, 7, 1, Haft);
+        c.FillAndOutline([new Pt(x - 2 + lean, foot - 13), new Pt(x + 2 + lean, foot - 13), new Pt(x + 2 + lean, foot - 6), new Pt(x - 2 + lean, foot - 6)], straw, straw.Scale(50));
+        c.FillRect(x - 1 + lean, foot - 10, 3, 1, Haft.Scale(70));
+        c.FillAndOutline([new Pt(x - 1 + lean, foot - 17), new Pt(x + 1 + lean, foot - 17), new Pt(x + 1 + lean, foot - 14), new Pt(x - 1 + lean, foot - 14)], sack, sack.Scale(50));
+        if (frame == 2)
+        {
+            c.Set(x + 4, foot - 12, straw);
+            c.Set(x + 3, foot - 15, straw.Shift(20));
+            c.Set(x + 5, foot - 9, straw.Scale(80));
+        }
     }
 
     // A small anvil block in front of the craftsman, at the hammer's reach.
@@ -515,6 +566,18 @@ public static class DollArt
         Rgba cap = Rgba.Hex(0x8A5A2B);
         c.FillAndOutline([new Pt(12, 6), new Pt(12, 3), new Pt(14, 1), new Pt(18, 1), new Pt(20, 3), new Pt(20, 6)], cap, cap.Scale(50));
         c.FillRect(11, 5, 10, 2, cap.Scale(85));
+    }
+
+    // A hood with a feather, a quiver strap across the chest from the front.
+    private static void ArcherHood(Canvas c, bool back)
+    {
+        Rgba hood = Rgba.Hex(0x234F3A);
+        c.FillAndOutline([new Pt(12, 7), new Pt(12, 3), new Pt(15, 1), new Pt(18, 1), new Pt(20, 3), new Pt(20, 7)], hood, hood.Scale(50));
+        c.FillRect(19, 0, 1, 3, Rgba.Hex(0xD7263D));
+        if (!back)
+        {
+            c.Line(12, 11, 20, 17, Rgba.Hex(0x5A3A22));
+        }
     }
 
     private static void HunterCap(Canvas c, bool back)

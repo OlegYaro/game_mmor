@@ -133,6 +133,12 @@ public static class ResidentSmoke
             return error;
         }
 
+        error = CheckSoldiers(host, layer);
+        if (error is not null)
+        {
+            return error;
+        }
+
         // Rebinding to a new simulation empties the layer; the pooled sprites go with it.
         layer.Unbind();
         if (layer.Count != 0 || layer.PoolSize != 0)
@@ -329,6 +335,79 @@ public static class ResidentSmoke
             ? null
             : $"residents: no tax toast ({string.Join('|', toasts)})";
     }
+
+    // ADR 0010, «Стены, ворота, башня»: a guard of a barracks crew drills at its straw dummy (the train cell of its set), an
+    // archer of a tower crew stands on the tower's deck (on a tower tile, lifted by the deck, sorted for the deck). The
+    // barracks and the tower are put straight into the world (no era needed); the residents join through Core commands.
+    private static string? CheckSoldiers(SimulationHost host, ResidentLayer layer)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        var made = new List<EntityId>();
+        if (!BuildingRenderSmoke.TryFreeArea(sim, 9, 5, out int x, out int y))
+        {
+            return "soldiers: no free area for a barracks and a tower";
+        }
+
+        EntityId barracks = BuildingRenderSmoke.PutFinished(sim, "barracks", x + 1, y + 1, 0, made);
+        EntityId tower = BuildingRenderSmoke.PutFinished(sim, "tower", x + 6, y + 1, 0, made);
+        host.Send(new SpawnResidentCommand("farmer"));
+        host.Send(new SpawnResidentCommand("farmer"));
+        sim.Step(2);
+        host.Send(new SetGarrisonCommand(barracks, 1, true));
+        host.Send(new SetGarrisonCommand(tower, 1, true));
+        EntityId guard = EntityId.None;
+        EntityId archer = EntityId.None;
+        for (int i = 0; i < 2000; i++)
+        {
+            sim.Step();
+            guard = Core.Jobs.WorkCrews.Of(world, barracks) is [var g, ..] ? g : EntityId.None;
+            archer = Core.Jobs.WorkCrews.Of(world, tower) is [var a, ..] ? a : EntityId.None;
+            if (IsDrilling(world, guard) && IsDrilling(world, archer))
+            {
+                break;
+            }
+        }
+
+        if (!IsDrilling(world, guard) || !IsDrilling(world, archer))
+        {
+            return $"soldiers: the guard ({guard}) and the archer ({archer}) do not drill at their barracks and tower";
+        }
+
+        layer.Sync();
+        if (layer.CellOf(guard)?.Id is not { } guardCell || !guardCell.StartsWith(ResidentLayer.ArtPrefix + "guard_train_", StringComparison.Ordinal))
+        {
+            return $"soldiers: the drilling guard plays '{layer.CellOf(guard)?.Id}', want 'resident_guard_train_*'";
+        }
+
+        if (layer.ArtIdOf(archer) != ResidentLayer.ArtPrefix + "archer" || layer.NodeOf(archer) is not { } node || layer.SpriteOf(archer) is not { } sprite)
+        {
+            return $"soldiers: the archer has art '{layer.ArtIdOf(archer)}', want 'resident_archer'";
+        }
+
+        int u = Position.UnitsPerTile;
+        bool onDeck = false;
+        for (int ty = y + 1; ty < y + 3; ty++)
+        {
+            for (int tx = x + 6; tx < x + 8; tx++)
+            {
+                Vector2 ground = EntityMotion.GroundPoint(new Position((tx * u) + (u / 2), (ty * u) + (u / 2)));
+                onDeck |= node.Position.DistanceTo(ground + new Vector2(0, EntityMotion.TowerSortBiasPixels)) < 0.5f;
+            }
+        }
+
+        float deck = EntityMotion.TowerDeck(world, tower) ?? 0f;
+        if (!onDeck || deck <= 0f || sprite.Position.Y > -deck)
+        {
+            return $"soldiers: the archer stands at {node.Position} lifted {-sprite.Position.Y} px, not on a tile of the tower's deck ({deck} px)";
+        }
+
+        GD.Print("Smoke residents: a guard drills at its dummy, an archer stands on the tower's deck");
+        return null;
+    }
+
+    private static bool IsDrilling(GameWorld world, EntityId resident) =>
+        resident != EntityId.None && world.Jobs.TryGet(resident, out Core.Jobs.ResidentJob job) && job.Kind == Core.Jobs.JobKind.Train && job.Phase == Core.Jobs.JobPhase.Working;
 
     private static EntityId Place(SimulationHost host, string building)
     {

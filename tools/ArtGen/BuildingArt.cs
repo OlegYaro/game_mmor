@@ -13,10 +13,12 @@ public sealed record BuildingSpec(string Id, int Width, int Height, int Levels, 
 /// medieval half-timbered (Fachwerk) style: cream plaster between dark timber posts, rails and diagonal braces on a stone
 /// footing, pitched tile roofs drawn in courses with a ridge, shuttered windows, doors with a step, stone chimneys.
 /// <para>
-/// Frame size: width <c>16 * (W + H)</c>, height <c>8 * (W + H) + Rise</c> (a tile is 32x16, so the footprint diamond is
+/// Frame size: width <c>32 * max(W, H)</c>, height <c>8 * (W + H) + Rise</c> (a tile is 32x16, so the footprint diamond is
 /// <c>16 * (W + H)</c> wide and <c>8 * (W + H)</c> tall, with the building body standing above it).
 /// Origin: the lowest pixel of the footprint diamond, centred in x, i.e. <c>(Width / 2, Height - 1)</c>. The renderer puts this
-/// pixel on the bottom corner of the footprint diamond.
+/// pixel on the bottom corner of the footprint diamond. The bottom corner of a footprint that is not square (2x1, 3x2) is not
+/// below its centre, so such a frame is as wide as twice the longer side (ADR 0010, «Стены, ворота, башня», 24.10.2026): the
+/// footprint lies off centre in it and a mirrored frame (a quarter turn) still has its bottom corner on the origin.
 /// </para>
 /// <para>
 /// Stages: <c>s0</c> staked-out footprint over a ghost of the building; <c>s1</c> the stone footing and the lower two thirds
@@ -51,8 +53,8 @@ public static partial class BuildingArt
         new("wheat_field", 3, 3, 1, 8),
         new("barracks", 3, 2, 2, 40),
         new("wall", 1, 1, 2, 24),
-        new("gate", 2, 1, 2, 24),
-        new("tower", 2, 2, 2, 46),
+        new("gate", 2, 1, 2, 40),
+        new("tower", 2, 2, 2, 64),
         new("wall_stairs", 1, 1, 1, 14),
         new("outpost", 2, 2, 1, 52),
     ];
@@ -81,7 +83,7 @@ public static partial class BuildingArt
     private static readonly Rgba Lath = Rgba.Hex(0xC79A64);
 
     /// <summary>Frame width in pixels.</summary>
-    public static int FrameWidth(BuildingSpec b) => 16 * (b.Width + b.Height);
+    public static int FrameWidth(BuildingSpec b) => 32 * Math.Max(b.Width, b.Height);
 
     /// <summary>Frame height in pixels.</summary>
     public static int FrameHeight(BuildingSpec b) => (8 * (b.Width + b.Height)) + b.Rise;
@@ -109,6 +111,12 @@ public static partial class BuildingArt
         if (s.Chimney is Pt p)
         {
             anchors.Add(("chimney", p.X - origin.X, p.Y - origin.Y));
+        }
+
+        if (b.Id == "tower")
+        {
+            // The deck height: the soldiers on the tower stand this high (ADR 0010, «Стены, ворота, башня»).
+            anchors.Add((DeckAnchor, 0, -TowerDeckHeight(level)));
         }
 
         if (DustBuildings.Contains(b.Id))
@@ -154,11 +162,13 @@ public static partial class BuildingArt
         };
     }
 
-    // Footprint geometry shared by every stage. Cy is the diamond's centre row, Hw/Hh its half extents.
-    private readonly record struct Geo(int W, int H, int Cx, int Cy, int Hw, int Hh)
+    // Footprint geometry shared by every stage. (Cx, Cy) is the footprint's centre, Hw/Hh the half extents of its bounding
+    // box; Tw x Th is the footprint in tiles. The bottom corner lies (Tw - Th) * 8 pixels right of the centre, on the origin.
+    private readonly record struct Geo(int W, int H, int Cx, int Cy, int Hw, int Hh, int Tw, int Th)
     {
         public Geo(BuildingSpec b)
-            : this(FrameWidth(b), FrameHeight(b), FrameWidth(b) / 2, b.Rise + (4 * (b.Width + b.Height)), FrameWidth(b) / 2, 4 * (b.Width + b.Height))
+            : this(FrameWidth(b), FrameHeight(b), (FrameWidth(b) / 2) - (8 * (b.Width - b.Height)), b.Rise + (4 * (b.Width + b.Height)),
+                8 * (b.Width + b.Height), 4 * (b.Width + b.Height), b.Width, b.Height)
         {
         }
 
@@ -215,6 +225,9 @@ public static partial class BuildingArt
         public static Box Centred(int cx, int cy, int a, int b) => new(new Pt(cx - ((b - a) / 2), cy + ((a + b) / 4)), a, b);
     }
 
+    // The ground outline of the footprint (top, right, bottom, left corner); a diamond for a square footprint.
+    private static Pt[] Foot(Geo g) => [Ground(g, 0, 0), Ground(g, 16 * g.Tw, 0), Ground(g, 16 * g.Tw, 16 * g.Th), Ground(g, 0, 16 * g.Th)];
+
     private static Pt[] Diamond(int cx, int cy, int hw, int hh) => [new Pt(cx, cy - hh), new Pt(cx + hw, cy), new Pt(cx, cy + hh), new Pt(cx - hw, cy)];
 
     private static Pt Lerp(Pt a, Pt b, int num, int den) => new(a.X + ((b.X - a.X) * num / den), a.Y + ((b.Y - a.Y) * num / den));
@@ -230,7 +243,7 @@ public static partial class BuildingArt
         if (b.Id is not ("wall" or "gate") || mode == Build.Frame)
         {
             // Ramparts stand on the bare tile: no patch of earth round them, so joined pieces form one line.
-            s.C.FillAndOutline(Diamond(g.Cx, g.Cy, g.Hw, g.Hh), Dirt, Dirt.Scale(70));
+            s.C.FillAndOutline(Foot(g), Dirt, Dirt.Scale(70));
         }
 
         switch (b.Id)
@@ -1342,9 +1355,10 @@ public static partial class BuildingArt
             }
         }
 
-        c.FillPolygon(Diamond(g.Cx, g.Cy, g.Hw, g.Hh), Dirt with { A = 150 });
+        Pt[] foot = Foot(g);
+        c.FillPolygon(foot, Dirt with { A = 150 });
         Rgba rope = Rgba.Hex(0xE6D8A8);
-        Pt[] ring = [new Pt(g.Cx, g.Cy - g.Hh), new Pt(g.Cx + g.Hw - 1, g.Cy), new Pt(g.Cx, g.Cy + g.Hh - 1), new Pt(g.Cx - g.Hw, g.Cy)];
+        Pt[] ring = [foot[0], foot[1] with { X = foot[1].X - 1 }, foot[2] with { Y = foot[2].Y - 1 }, foot[3]];
         c.Outline(ring, rope);
         Rgba red = Rgba.Hex(0xD7263D);
         foreach (Pt corner in ring)
