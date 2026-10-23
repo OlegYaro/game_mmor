@@ -56,6 +56,7 @@ internal static partial class BuiltInCommands
         console.Register("residents", "residents", "List the residents, the house places and today's odds of a newcomer.", ResidentList);
         RegisterWork(console);
         RegisterPoi(console);
+        RegisterFactions(console);
     }
 
     private static ConsoleResult Usage(DevConsole console, string name) =>

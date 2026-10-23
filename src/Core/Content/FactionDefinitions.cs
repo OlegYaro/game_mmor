@@ -22,7 +22,12 @@ namespace Core.Content;
 /// <param name="MaxModifiersPerPair">Most modifiers a pair of factions keeps; beyond it the two oldest of one reason merge.</param>
 /// <param name="GraceDays">No raid before this day (FR-WAR-05).</param>
 /// <param name="GraceResidents">No raid while the settlement has fewer residents than this.</param>
+/// <param name="LoadGraceDays">
+/// A save from before the factions (format v9 and older, C0 builds) gets its table at load with a grace period of at least
+/// this many days from the load (ADR 0014 е).
+/// </param>
 /// <param name="PlunderRecoveryDays">A plundered faction settlement sends no raid for this many days.</param>
+/// <param name="TreasuryCapDays">A faction settlement's treasury grows up to this many days of its level's income.</param>
 /// <param name="MaterializeTiles">A faction settlement within this many tiles of the hero becomes buildings on the map.</param>
 /// <param name="DematerializeTiles">A materialized settlement farther than this from the hero goes back to the strategic layer...</param>
 /// <param name="DematerializeQuietTicks">...once it has seen no fight for this many ticks.</param>
@@ -40,7 +45,9 @@ public sealed record FactionBalanceDef(
     [property: Range(2, 1024)] int MaxModifiersPerPair,
     [property: Range(0, 10000)] int GraceDays,
     [property: Range(0, 1000)] int GraceResidents,
+    [property: Range(0, 10000)] int LoadGraceDays,
     [property: Range(0, 10000)] int PlunderRecoveryDays,
+    [property: Range(0, 10000)] int TreasuryCapDays,
     [property: Range(1, 4096)] int MaterializeTiles,
     [property: Range(1, 4096)] int DematerializeTiles,
     [property: Range(0, 1000000)] int DematerializeQuietTicks,

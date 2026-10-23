@@ -8,7 +8,10 @@ public enum FactionEventKind : byte
     /// <summary>A relation changed: <see cref="FactionEvent.Reason"/>, <see cref="FactionEvent.Shift"/>, <see cref="FactionEvent.Total"/>.</summary>
     RelationChanged = 0,
 
-    /// <summary>A faction settlement grew a level.</summary>
+    /// <summary>
+    /// A faction settlement grew: <see cref="FactionEvent.Reason"/> is the new level id, <see cref="FactionEvent.Shift"/> the
+    /// levels gained, <see cref="FactionEvent.Total"/> the level number (from 1).
+    /// </summary>
     SettlementGrew = 1,
 
     /// <summary>A raid is coming: <see cref="FactionEvent.Direction"/> and <see cref="FactionEvent.AtTick"/> (arrival).</summary>

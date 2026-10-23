@@ -1,13 +1,28 @@
+using Core.Content;
 using Core.Sim;
 
 namespace Core.Factions;
 
 /// <summary>
-/// Read-only questions about the faction settlements of the table (ADR 0014, interfaces between slices). Slice C1 fills
-/// the table; until then there are none and every lookup finds nothing.
+/// Read-only questions about the faction settlements of the table (ADR 0014, interfaces between slices). The table is
+/// filled at a new game and after loading an old save (<see cref="FactionRules"/>); a game whose map has no sites has none.
 /// </summary>
 public static class StrategicSettlements
 {
+    /// <summary>The level definition <paramref name="settlement"/> stands at (population, most garrison, income).</summary>
+    public static SettlementLevelDef LevelOf(ContentCatalog content, SettlementRecord settlement)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return FactionIds.RaceOf(content, settlement.Faction).SettlementLevels[settlement.Level];
+    }
+
+    /// <summary>Most gold the treasury of <paramref name="settlement"/> holds at its level.</summary>
+    public static long TreasuryCap(ContentCatalog content, SettlementRecord settlement)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return (long)LevelOf(content, settlement).TreasuryPerDay * content.Factions.TreasuryCapDays;
+    }
+
     /// <summary>All faction settlements in number order.</summary>
     public static IReadOnlyList<SettlementRecord> All(GameWorld world)
     {

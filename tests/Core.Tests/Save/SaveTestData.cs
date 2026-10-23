@@ -29,7 +29,21 @@ internal static class SaveTestData
             Assert.True(components.Remove(store));
         }
 
-        Assert.Equal("""{"graceUntilTick":-1,"states":[],"relations":[],"settlements":[],"parties":[],"nextPartyId":1}""", body["factions"]!.ToJsonString());
+        // The migration writes an empty table; the load of a game sets it up as at a new game (M4 C1): fresh states, pairs
+        // without modifiers, settlements from the map's sites, no parties. A simulation without a world keeps it empty.
+        System.Text.Json.Nodes.JsonObject factions = body["factions"]!.AsObject();
+        if ((long)factions["graceUntilTick"]! == -1)
+        {
+            Assert.Equal("""{"graceUntilTick":-1,"states":[],"relations":[],"settlements":[],"parties":[],"nextPartyId":1}""", factions.ToJsonString());
+        }
+
+        Assert.All(factions["states"]!.AsArray(), s => Assert.Equal((0, -1), ((int)s!["anger"]!, (int)s["cycleThreshold"]!)));
+        Assert.All(factions["relations"]!.AsArray(), r => Assert.Empty(r!["modifiers"]!.AsArray()));
+        Assert.Equal("""{"parties":[],"nextPartyId":1}""", new System.Text.Json.Nodes.JsonObject
+        {
+            ["parties"] = factions["parties"]!.DeepClone(),
+            ["nextPartyId"] = factions["nextPartyId"]!.DeepClone(),
+        }.ToJsonString());
         Assert.Equal("""{"alarm":{"on":false,"reason":"none","sinceTick":-1,"quietSinceTick":-1},"projectiles":[],"nextProjectileId":1}""", body["combat"]!.ToJsonString());
         body.Remove("factions");
         body.Remove("combat");

@@ -32,8 +32,10 @@ public sealed class M4FrameworkTests
         Simulation sim = NewGame();
         GameWorld world = sim.World!;
 
-        Assert.False(world.Factions.IsSetUp);
-        Assert.Equal(FactionTable.Empty, world.Factions.CaptureState());
+        // The factions' table is set up (C1): this 64² map has no settlement sites.
+        Assert.True(world.Factions.IsSetUp);
+        FactionTableState factions = world.Factions.CaptureState();
+        Assert.Equal(new FactionTableState(90_000, [FactionState.Fresh(1), FactionState.Fresh(2)], [new RelationPair(0, 1, []), new RelationPair(0, 2, [])], [], [], 1), factions);
         Assert.Equal(CombatState.Empty, world.Combat.CaptureState());
         Assert.Equal([world.HeroEntity], world.Combatants.Entities.ToArray());
         Combatant hero = world.Combatants.Get(world.HeroEntity);
@@ -44,9 +46,9 @@ public sealed class M4FrameworkTests
         Assert.Empty(world.FactionEvents);
         Assert.Empty(world.CombatEvents);
 
-        // A day of the stub systems changes nothing of the war state.
+        // A day of the systems changes nothing of the war state (no settlements to grow, no modifiers to fade).
         sim.Step(9000);
-        Assert.Equal(FactionTable.Empty, world.Factions.CaptureState());
+        Assert.Equal(factions, world.Factions.CaptureState());
         Assert.Equal(CombatState.Empty, world.Combat.CaptureState());
         Assert.Equal(hero, world.Combatants.Get(world.HeroEntity));
     }
@@ -149,8 +151,7 @@ public sealed class M4FrameworkTests
         [
             new CommandMoveCommand(units, 1, 2), new CommandAttackCommand(units, world.HeroEntity), new CommandHoldCommand(units),
             new CommandReleaseCommand(units), new CommandFollowCommand(units), new SetAlarmCommand(true), new HeroShelterCommand(true),
-            new SetRaidModeCommand(2, "plunder"), new DevSpawnUnitCommand("orc_warrior", "orc", 3, 3), new DevRelationCommand("orc", 10),
-            new DevForceRaidCommand("orc", 0),
+            new SetRaidModeCommand(2, "plunder"), new DevSpawnUnitCommand("orc_warrior", "orc", 3, 3), new DevForceRaidCommand("orc", 0),
         ];
         sim.Step();
         foreach (ISimCommand command in commands)

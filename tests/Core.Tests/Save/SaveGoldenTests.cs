@@ -682,7 +682,8 @@ public sealed class SaveGoldenTests
         Assert.Contains("v9 to v10", withoutV10.Error.Message, StringComparison.Ordinal);
     }
 
-    // v9 -> v10 (M4 C0): no war state yet, a fresh raid stream, and the hero gets its combatant at full health on load.
+    // v9 -> v10 (M4 C0): a fresh raid stream, the hero gets its combatant at full health and the factions' table is set up
+    // on load (C1).
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
     [Trait("Req", "FR-SAVE-04")]
@@ -695,7 +696,7 @@ public sealed class SaveGoldenTests
         Simulation sim = result.Simulation!;
         GameWorld world = sim.World!;
         Assert.Equal(new RngStreams(SaveTestData.V9SampleSeed)[RngStreamId.Raid].GetState(), sim.Rng[RngStreamId.Raid].GetState());
-        Assert.Equal(Core.Factions.FactionTable.Empty, world.Factions.CaptureState());
+        Assert.Equal(FactionsSetUpAtLoad(world), world.Factions.CaptureState());
         Assert.Equal(Core.Combat.CombatState.Empty, world.Combat.CaptureState());
         Assert.Equal([world.HeroEntity], world.Combatants.Entities.ToArray());
         Assert.True(SimTestData.Real.TryGetId("unit_hero", out DefId heroUnit));
@@ -743,7 +744,7 @@ public sealed class SaveGoldenTests
         Assert.Equal([world.HeroEntity, .. residents], world.Combatants.Entities.ToArray());
         Assert.Equal([("unit_hero", 100), ("unit_guard", 60), ("unit_archer", 50), ("unit_villager", 40)],
             world.Combatants.Values.ToArray().Select(c => (sim.Content.Get(c.Unit).Id, c.Hp)));
-        Assert.Equal(Core.Factions.FactionTable.Empty, world.Factions.CaptureState());
+        Assert.Equal(FactionsSetUpAtLoad(world), world.Factions.CaptureState());
         Assert.Equal(Core.Combat.CombatState.Empty, world.Combat.CaptureState());
         Assert.Equal(new RngStreams(SaveTestData.V10SampleSeed)[RngStreamId.Raid].GetState(), sim.Rng[RngStreamId.Raid].GetState());
         Assert.Equal(
@@ -772,6 +773,12 @@ public sealed class SaveGoldenTests
         public const int HeroY = 32;
         public static readonly int[] Residents = [3, 4, 5]; // after the hero, the campfire and the house
     }
+
+    // The table an empty one (format v9, C0 builds) gets at load: set up as at a new game early in the game (M4 C1).
+    private static Core.Factions.FactionTableState FactionsSetUpAtLoad(GameWorld world) =>
+        new(90_000, [Core.Factions.FactionState.Fresh(1), Core.Factions.FactionState.Fresh(2)],
+            [new Core.Factions.RelationPair(0, 1, []), new Core.Factions.RelationPair(0, 2, [])],
+            Core.Factions.FactionRules.PlaceSettlements(SimTestData.Real, world.Map.SettlementSites, world.Map.Start, 0), [], 1);
 
     private static void CreateV10SampleIfMissing()
     {
