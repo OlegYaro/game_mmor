@@ -34,6 +34,7 @@ public partial class GameRoot : Node
     private CommandMode? _commandMode;
     private CommandPanel? _commandPanel;
     private CommandOverlay? _commandOverlay;
+    private CommandTip? _commandTip;
     private FootprintOverlay? _overlay;
     private string? _hoveredBuilding;
 
@@ -63,6 +64,9 @@ public partial class GameRoot : Node
 
     /// <summary>The order markers and selection drawing; null before <see cref="_Ready"/>.</summary>
     public CommandOverlay? CommandOverlay => _commandOverlay;
+
+    /// <summary>The first-time tip of command mode above its panel; null before <see cref="_Ready"/>.</summary>
+    public CommandTip? CommandTip => _commandTip;
 
     /// <summary>The minimap, or null when its scene is missing.</summary>
     public MinimapView? Minimap => _minimapView;
@@ -143,6 +147,8 @@ public partial class GameRoot : Node
         GetNode<Node>("Ui").MoveChild(_commandOverlay, 0);
         _commandPanel = new CommandPanel { Name = "CommandPanel" };
         GetNode<Node>("Ui").AddChild(_commandPanel);
+        _commandTip = new CommandTip { Name = "CommandTip" };
+        GetNode<Node>("Ui").AddChild(_commandTip);
         UiTheme.ApplyTo(GetNode<Node>("Ui"));
         _errorPanel = GetNode<Control>("Ui/ErrorPanel");
         _errorPanel.Visible = _worldView is null || _minimapView is null;
@@ -180,6 +186,10 @@ public partial class GameRoot : Node
         {
             _playerInput?.Bind(host, _worldView, InputState);
             _commandMode?.Bind(host, _worldView, InputState, _combat);
+            if (_commandMode is not null)
+            {
+                _commandMode.DrawnFeet = DrawnFeet;
+            }
             if (_entities is not null)
             {
                 _entities.TickSeconds = () => 1.0 / (host.Scheduler.TicksPerSecond * (int)host.Scheduler.Speed);
@@ -209,6 +219,10 @@ public partial class GameRoot : Node
         {
             _commandPanel?.Bind(host, _commandMode);
             _commandOverlay?.Bind(_commandMode);
+            if (_commandPanel is not null)
+            {
+                _commandTip?.Bind(_commandMode, _commandPanel);
+            }
         }
 
         if (_commandPanel is not null)
@@ -406,6 +420,22 @@ public partial class GameRoot : Node
         {
             _combat.Bind(_host.Simulation, art, _entities, _residents);
         }
+    }
+
+    // Where a fighter's feet are drawn now (the layers glide between ticks): the hero, a resident, another fighter; null when hidden.
+    private Vector2? DrawnFeet(Core.Entities.EntityId entity)
+    {
+        if (_host?.Simulation.World is { } world && entity == world.HeroEntity)
+        {
+            return _entities is { HasHero: true } hero ? hero.HeroFollowPoint : null;
+        }
+
+        if (_residents?.NodeOf(entity) is { Visible: true } resident)
+        {
+            return resident.Position + (_residents.SpriteOf(entity)?.Position ?? Vector2.Zero);
+        }
+
+        return _combat?.NodeOf(entity) is { Visible: true } other ? other.Position + (_combat.SpriteOf(entity)?.Position ?? Vector2.Zero) : null;
     }
 
     // The command panel's "no fighters" button: back to the hero, the build menu open on the barracks.

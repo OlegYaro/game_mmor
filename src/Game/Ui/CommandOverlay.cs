@@ -1,41 +1,58 @@
 using Core.Combat;
+using Core.Entities;
 using Game.Gameplay;
 using Godot;
 
 namespace Game.Ui;
 
 /// <summary>
-/// What command mode draws over the map (FR-UI-11): a tinted frame along the screen edges and a banner at the top that say
-/// the mode is on and how to leave it (Tab), a bold ring with a dark rim under every selected fighter (a thinner one under
-/// the others), the selection box, and the "ghosts" of orders, a line and a marker from each fighter to its goal; an order
-/// still waiting in the queue (given on pause) is dimmer. It sits in the UI layer under the panels, ignores the mouse and
-/// redraws every frame while command mode is on.
+/// What command mode draws over the map (FR-UI-11, reworked 24.10.2026): a tinted frame along the screen edges and a banner at
+/// the top that say the mode is on and how to leave it (Tab); a big bright ring under every selected fighter with its name and
+/// health bar above it, a white ring under the fighter at the mouse, a faint ring under the others (yellow under the hero's
+/// followers); a red ring under the enemy at the mouse while fighters are selected; the selection box; the order markers — a
+/// dashed line to a tile marker for a move, to a cross-hair for an attack, a dotted line to the hero for a follower, a shield for
+/// a hold, and "queued" at the goal of an order given on pause; a ring that spreads where the last order was given; and the
+/// hint at the cursor (what a click there does). It sits in the UI layer under the panels, ignores the mouse and redraws every
+/// frame while command mode is on.
 /// </summary>
 public partial class CommandOverlay : Control
 {
     /// <summary>Top of the mode banner (under the HUD rows).</summary>
     public const int BannerTop = 124;
 
+    /// <summary>At most this many selected fighters get a name over them (all of them get a health bar).</summary>
+    public const int MaxNames = 10;
+
     private const float FrameWidth = 5f;
     private const int GlowBands = 10;
 
-    private static readonly Color _selectedColor = new(0.4f, 1f, 0.5f);
-    private static readonly Color _squadColor = new(0.4f, 1f, 0.5f, 0.6f);
+    private static readonly Color _selectedColor = new(0.45f, 1f, 0.55f);
+    private static readonly Color _squadColor = new(0.45f, 1f, 0.55f, 0.45f);
+    private static readonly Color _followerColor = new(UiTheme.Selection, 0.75f);
+    private static readonly Color _hoverColor = new(1f, 1f, 1f, 0.95f);
     private static readonly Color _rimColor = new(0, 0, 0, 0.75f);
     private static readonly Color _frameColor = new(0.88f, 0.67f, 0.26f, 0.9f);
     private static readonly Color _moveColor = new(0.45f, 0.8f, 1f);
     private static readonly Color _attackColor = new(1f, 0.4f, 0.35f);
     private static readonly Color _holdColor = new(1f, 0.85f, 0.4f);
+    private static readonly Color _followColor = new(UiTheme.Selection, 0.9f);
 
     private readonly List<OrderGhost> _ghosts = [];
+    private readonly HashSet<Vector2> _queuedLabels = [];
+    private readonly List<Rect2> _nameRects = [];
     private CommandMode? _mode;
     private PanelContainer _banner = null!;
+    private PanelContainer _hint = null!;
+    private Label _hintText = null!;
 
     /// <summary>Number of order markers drawn last frame (smoke tests read it).</summary>
     public int GhostCount => _ghosts.Count;
 
     /// <summary>True while the mode banner shows.</summary>
     public bool BannerShown => _banner.Visible;
+
+    /// <summary>The hint at the cursor as shown (empty when hidden).</summary>
+    public string HintText => _hint.Visible ? _hintText.Text : string.Empty;
 
     public override void _Ready()
     {
@@ -51,6 +68,13 @@ public partial class CommandOverlay : Control
         text.AddThemeColorOverride("font_color", UiTheme.Warn.Lightened(0.2f));
         _banner.AddChild(text);
         AddChild(_banner);
+
+        // The overlay sits under the panels; the hint must not hide behind the command panel when the mouse is just above it.
+        _hint = new PanelContainer { Visible = false, MouseFilter = MouseFilterEnum.Ignore, ZIndex = 100 };
+        _hint.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0.04f, 0.06f, 0.09f, 0.9f), new Color(UiTheme.AccentLight, 0.7f), 1, 6, 10, 4));
+        _hintText = UiTheme.Label(string.Empty);
+        _hint.AddChild(_hintText);
+        AddChild(_hint);
     }
 
     /// <summary>Connects the overlay to the mode it shows.</summary>
@@ -65,6 +89,7 @@ public partial class CommandOverlay : Control
             QueueRedraw();
         }
 
+        UpdateHint(on);
         if (on || _ghosts.Count > 0)
         {
             if (!on)
@@ -76,6 +101,50 @@ public partial class CommandOverlay : Control
         }
     }
 
+    // The hint follows the mouse while it is over the map; it hides over panels and while a box is dragged.
+    private void UpdateHint(bool on)
+    {
+        string? key = null;
+        Vector2 at = default;
+        if (on && _mode is { DragRect: null, MouseOverWorld: { } mouse } mode)
+        {
+            key = mode.HintAt(mouse);
+            at = mouse;
+            if (key is not null && mode.Paused && mode.Selected.Count > 0)
+            {
+                key = Tr(key) + "\n" + Tr("ui.command.hint.paused");
+            }
+        }
+
+        _hint.Visible = key is not null;
+        if (key is null)
+        {
+            return;
+        }
+
+        string text = Tr(key);
+        if (_hintText.Text != text)
+        {
+            _hintText.Text = text;
+            _hint.ResetSize();
+        }
+
+        // Right and below the cursor; flipped left or up near the screen edges.
+        Vector2 size = _hint.GetCombinedMinimumSize();
+        Vector2 pos = at + new Vector2(20, 22);
+        if (pos.X + size.X > Size.X - 8)
+        {
+            pos.X = at.X - size.X - 12;
+        }
+
+        if (pos.Y + size.Y > Size.Y - 8)
+        {
+            pos.Y = at.Y - size.Y - 12;
+        }
+
+        _hint.Position = pos;
+    }
+
     public override void _Draw()
     {
         if (_mode is not { Mode: InputMode.Command } mode)
@@ -85,59 +154,223 @@ public partial class CommandOverlay : Control
 
         DrawFrame();
         mode.CollectGhosts(_ghosts);
+        float zoom = mode.Zoom;
+        EntityId hovered = mode.MouseOverWorld is { } mouse && mode.DragRect is null && mode.Tool == CommandTool.Select ? mode.PickFighter(mouse) : EntityId.None;
         foreach (SquadMember m in mode.Squad)
         {
-            Vector2 foot = mode.WorldToScreen(mode.BodyOf(m.Position) + new Vector2(0, CommandMode.BodyRise));
+            Vector2 foot = mode.WorldToScreen(mode.FeetOf(m));
             bool selected = mode.Selected.Contains(m.Entity);
-            float radius = selected ? 15f : 12f;
-            float width = selected ? 3f : 2f;
-            // A dark rim under the colour keeps the ring visible on grass, sand and snow alike.
-            DrawRing(foot, radius, _rimColor, width + 3f);
-            DrawRing(foot, radius, selected ? _selectedColor : _squadColor, width);
+            bool follower = m.Role != SquadRole.Hero && m.HasOrder && m.Order.Kind == CombatOrderKind.Follow;
+            if (selected)
+            {
+                float radius = Math.Clamp(10f * zoom, 15f, 42f);
+                DrawRing(foot, radius, _rimColor, 7f);
+                DrawRing(foot, radius, _selectedColor, 3.5f);
+            }
+            else
+            {
+                float radius = Math.Clamp(8f * zoom, 11f, 32f);
+                DrawRing(foot, radius, _rimColor, 4f);
+                DrawRing(foot, radius, follower ? _followerColor : _squadColor, 1.6f);
+            }
+
+            if (m.Entity == hovered)
+            {
+                DrawRing(foot, Math.Clamp(11f * zoom, 17f, 46f), _hoverColor, 2f);
+            }
         }
 
+        DrawGhosts(mode);
+        DrawEnemyHover(mode, zoom);
+        DrawLabels(mode, hovered, zoom);
+        DrawFlash(mode, zoom);
+        if (mode.DragRect is { } box)
+        {
+            DrawRect(box, new Color(0.35f, 1f, 0.45f, 0.12f), filled: true);
+            DrawRect(box, _selectedColor, filled: false, width: 1.5f);
+        }
+    }
+
+    // Lines and markers of the orders; one "queued" word per goal of the orders given on pause.
+    private void DrawGhosts(CommandMode mode)
+    {
+        _queuedLabels.Clear();
+        Font font = GetThemeDefaultFont();
         foreach (OrderGhost g in _ghosts)
         {
             Color color = g.Kind switch
             {
                 CombatOrderKind.Attack => _attackColor,
                 CombatOrderKind.Hold => _holdColor,
+                CombatOrderKind.Follow => _followColor,
                 _ => _moveColor,
             };
-            color.A = g.Pending ? 0.55f : (g.Selected ? 0.95f : 0.5f);
+
+            // Orders of the fighters not selected stay faint, so the selected ones read at a glance.
+            color.A = g.Pending ? 0.8f : (g.Selected ? 0.95f : 0.35f);
             Vector2 from = mode.WorldToScreen(g.From);
             Vector2 to = mode.WorldToScreen(g.To);
-            if (g.Kind == CombatOrderKind.Hold)
+            switch (g.Kind)
             {
-                DrawRect(new Rect2(from + new Vector2(-4, 6), new Vector2(8, 8)), color, filled: false, width: 2f);
+                case CombatOrderKind.Hold:
+                    DrawShield(from + new Vector2(0, 14), color);
+                    break;
+                case CombatOrderKind.Follow:
+                    if (g.Selected || g.Pending)
+                    {
+                        DrawDashedLine(from, to, color, 1.5f, 3f);
+                    }
+
+                    break;
+                case CombatOrderKind.Attack:
+                    DrawDashedLine(from, to, color, 2f, 8f);
+                    DrawCrosshair(to, color);
+                    break;
+                default:
+                    DrawDashedLine(from, to, color, 2f, 8f);
+                    DrawTileMarker(to, color);
+                    break;
+            }
+
+            if (g.Pending && g.Kind != CombatOrderKind.Hold && _queuedLabels.Add(to.Round()))
+            {
+                string queued = Tr("ui.command.queued");
+                Vector2 at = to + new Vector2(-(font.GetStringSize(queued, HorizontalAlignment.Left, -1, UiTheme.FontSmall).X / 2), -28);
+                DrawStringOutline(font, at, queued, HorizontalAlignment.Left, -1, UiTheme.FontSmall, 5, new Color(0, 0, 0, 0.9f));
+                DrawString(font, at, queued, HorizontalAlignment.Left, -1, UiTheme.FontSmall, UiTheme.Warn);
+            }
+        }
+    }
+
+    // The red ring under the enemy at the mouse, when a right click (or the attack button) would attack it.
+    private void DrawEnemyHover(CommandMode mode, float zoom)
+    {
+        if (mode.MouseOverWorld is not { } mouse || mode.DragRect is not null || (mode.Selected.Count == 0 && mode.Tool != CommandTool.Attack))
+        {
+            return;
+        }
+
+        EntityId enemy = mode.PickEnemy(mouse);
+        if (enemy != EntityId.None && mode.TryEnemyFeet(enemy, out Vector2 feet))
+        {
+            Vector2 at = mode.WorldToScreen(feet);
+            float radius = Math.Clamp(10f * zoom, 15f, 42f);
+            DrawRing(at, radius, _rimColor, 6f);
+            DrawRing(at, radius, _attackColor, 3f);
+        }
+    }
+
+    // Health over the selected fighters and the one at the mouse; names over the first few, never on top of another name
+    // (fighters bunch up), and the one at the mouse always gets its name.
+    private void DrawLabels(CommandMode mode, EntityId hovered, float zoom)
+    {
+        Font font = GetThemeDefaultFont();
+        _nameRects.Clear();
+        foreach (SquadMember m in mode.Squad)
+        {
+            bool selected = mode.Selected.Contains(m.Entity);
+            if (!selected && m.Entity != hovered)
+            {
                 continue;
             }
 
-            if (g.Pending)
-            {
-                DrawDashedLine(from, to, color, 1.5f, 6f);
-            }
-            else
-            {
-                DrawLine(from, to, color, 1.5f);
-            }
-
-            if (g.Kind == CombatOrderKind.Attack)
-            {
-                DrawLine(to + new Vector2(-5, -5), to + new Vector2(5, 5), color, 2f);
-                DrawLine(to + new Vector2(-5, 5), to + new Vector2(5, -5), color, 2f);
-            }
-            else
-            {
-                DrawRing(to, 5f, color, 2f);
-            }
+            Vector2 head = HeadOf(mode, m, zoom);
+            const float BarWidth = 44f;
+            float permille = m.MaxHp > 0 ? (float)m.Hp / m.MaxHp : 0f;
+            Color fill = permille < 0.35f ? UiTheme.Bad : permille < 0.7f ? UiTheme.Warn : UiTheme.Good;
+            var bar = new Rect2(head + new Vector2(-BarWidth / 2, -6), new Vector2(BarWidth, 6));
+            DrawRect(bar.Grow(1.5f), new Color(0, 0, 0, 0.8f));
+            DrawRect(new Rect2(bar.Position, new Vector2(BarWidth * Math.Clamp(permille, 0f, 1f), bar.Size.Y)), fill);
         }
 
-        if (mode.DragRect is { } box)
+        // The hovered fighter first, so its name always fits; then the selected ones while names do not overlap.
+        if (mode.TryGetMember(hovered, out SquadMember h))
         {
-            DrawRect(box, new Color(0.35f, 1f, 0.45f, 0.12f), filled: true);
-            DrawRect(box, _selectedColor, filled: false, width: 1.5f);
+            DrawName(mode, font, h, HeadOf(mode, h, zoom), UiTheme.Ink);
         }
+
+        foreach (SquadMember m in mode.Squad)
+        {
+            if (_nameRects.Count >= MaxNames)
+            {
+                break;
+            }
+
+            if (m.Entity != hovered && mode.Selected.Contains(m.Entity))
+            {
+                DrawName(mode, font, m, HeadOf(mode, m, zoom), _selectedColor.Lightened(0.3f));
+            }
+        }
+    }
+
+    private static Vector2 HeadOf(CommandMode mode, SquadMember m, float zoom) =>
+        mode.WorldToScreen(mode.FeetOf(m) + new Vector2(0, -CommandMode.BodyHeight)) + new Vector2(0, -6 - (2 * zoom));
+
+    private void DrawName(CommandMode mode, Font font, SquadMember m, Vector2 head, Color color)
+    {
+        string name = mode.NameOf(m);
+        Vector2 size = font.GetStringSize(name, HorizontalAlignment.Left, -1, UiTheme.FontSmall);
+        var rect = new Rect2(head + new Vector2(-size.X / 2, -12 - size.Y), size).Grow(2);
+        foreach (Rect2 other in _nameRects)
+        {
+            if (other.Intersects(rect))
+            {
+                return;
+            }
+        }
+
+        _nameRects.Add(rect);
+        Vector2 at = head + new Vector2(-size.X / 2, -14);
+        DrawStringOutline(font, at, name, HorizontalAlignment.Left, -1, UiTheme.FontSmall, 5, new Color(0, 0, 0, 0.9f));
+        DrawString(font, at, name, HorizontalAlignment.Left, -1, UiTheme.FontSmall, color);
+    }
+
+    // A ring spreading from the point of the last order for a moment (the click "took").
+    private void DrawFlash(CommandMode mode, float zoom)
+    {
+        (Vector2 world, CombatOrderKind? kind, ulong msec) = mode.LastOrder;
+        ulong age = Time.GetTicksMsec() - msec;
+        if (kind is not { } k || age > CommandMode.FlashMs)
+        {
+            return;
+        }
+
+        float t = age / (float)CommandMode.FlashMs;
+        Color color = k switch
+        {
+            CombatOrderKind.Attack => _attackColor,
+            CombatOrderKind.Follow => _followColor,
+            _ => _moveColor,
+        };
+        color.A = 1f - t;
+        DrawRing(mode.WorldToScreen(world), Mathf.Lerp(6f, 26f, t) * Math.Max(1f, zoom / 2f), color, 3f);
+    }
+
+    // A tile-shaped marker (a flat diamond) with a small flag: where a move leads.
+    private void DrawTileMarker(Vector2 at, Color color)
+    {
+        Vector2[] diamond = [at + new Vector2(0, -9), at + new Vector2(18, 0), at + new Vector2(0, 9), at + new Vector2(-18, 0), at + new Vector2(0, -9)];
+        DrawPolyline(diamond, new Color(0, 0, 0, color.A * 0.8f), 5f);
+        DrawPolyline(diamond, color, 2.5f);
+        DrawLine(at, at + new Vector2(0, -22), color, 2f);
+        DrawColoredPolygon([at + new Vector2(0, -22), at + new Vector2(11, -18), at + new Vector2(0, -14)], color);
+    }
+
+    private void DrawCrosshair(Vector2 at, Color color)
+    {
+        DrawRing(at, 10f, new Color(0, 0, 0, color.A * 0.8f), 5f);
+        DrawRing(at, 10f, color, 2.5f);
+        DrawLine(at + new Vector2(-15, 0), at + new Vector2(-5, 0), color, 2f);
+        DrawLine(at + new Vector2(5, 0), at + new Vector2(15, 0), color, 2f);
+        DrawLine(at + new Vector2(0, -10), at + new Vector2(0, -3), color, 2f);
+        DrawLine(at + new Vector2(0, 3), at + new Vector2(0, 10), color, 2f);
+    }
+
+    private void DrawShield(Vector2 at, Color color)
+    {
+        Vector2[] shield = [at + new Vector2(-6, -6), at + new Vector2(6, -6), at + new Vector2(6, 1), at + new Vector2(0, 7), at + new Vector2(-6, 1), at + new Vector2(-6, -6)];
+        DrawPolyline(shield, new Color(0, 0, 0, color.A * 0.8f), 4f);
+        DrawPolyline(shield, color, 2f);
     }
 
     // The tinted screen frame: a solid edge and a glow fading inwards.
@@ -157,7 +390,7 @@ public partial class CommandOverlay : Control
     // A flattened circle (the ground is seen at an angle: 2:1).
     private void DrawRing(Vector2 center, float radius, Color color, float width)
     {
-        const int Segments = 28;
+        const int Segments = 32;
         var points = new Vector2[Segments + 1];
         for (int i = 0; i <= Segments; i++)
         {

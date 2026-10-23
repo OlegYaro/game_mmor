@@ -260,8 +260,81 @@ public sealed class CommandOrderTests
         sim.Enqueue(new CommandFollowCommand(Units(a)));
         sim.Step();
         CombatEvent[] events = EventsSince(world, seen);
-        Assert.Equal([(CombatEventKind.OrderSkipped, CommandOrders.Dead), (CombatEventKind.CommandRejected, CommandOrders.NoHero)],
+
+        // Since 24.10.2026 a follow with the hero down is no rejection: the guard gathers at the settlement center instead.
+        Assert.Equal([(CombatEventKind.OrderSkipped, CommandOrders.Dead), (CombatEventKind.OrderSkipped, CommandOrders.HeroDown)],
             events.Select(e => (e.Kind, e.Reason)));
+        Assert.Equal(CombatOrderKind.Move, OrderOf(sim, a).Kind);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-02")]
+    [Trait("Req", "FR-WAR-14")]
+    public void FollowLeadsToTheShelterWhenTheHeroIsSheltered()
+    {
+        (Simulation sim, EntityId a, EntityId b, (int X, int Y) goal) = TwoGuards();
+        GameWorld world = sim.World!;
+        EntityId hero = world.HeroEntity;
+
+        // The hero walks away first, then takes shelter at the settlement center (the bell is not needed for that).
+        sim.Enqueue(new MoveHeroCommand(goal.X, goal.Y));
+        StepUntil(sim, () => !world.Movers.Get(hero).IsMoving, 400);
+        sim.Enqueue(new HeroShelterCommand(true));
+        sim.Step();
+        StepUntil(sim, () => world.Heroes.Get(hero).Activity == HeroActivity.Sheltered, 600);
+        Assert.True(Core.Raids.AlarmRules.IsHeroSheltered(world, hero));
+        Assert.False(CommandOrders.IsCommandable(sim, hero));
+
+        // "Follow me" with the hero sheltered is carried out, with a note on the hero instead of a silent refusal.
+        long seen = world.LastCombatEventSequence;
+        sim.Enqueue(new CommandFollowCommand(Units(a, b)));
+        sim.Step();
+        CombatEvent note = Assert.Single(EventsSince(world, seen));
+        Assert.Equal((CombatEventKind.OrderSkipped, hero, CommandFollowCommand.KindName, CommandOrders.HeroSheltered),
+            (note.Kind, note.Subject, note.Name, note.Reason));
+        Assert.All(new[] { a, b }, g => Assert.Equal(CombatOrderKind.Follow, OrderOf(sim, g).Kind));
+
+        // The fighters gather by the sheltered hero, at the center.
+        sim.Step(5);
+        StepUntil(sim, () => !world.Movers.Get(a).IsMoving && !world.Movers.Get(b).IsMoving, 600);
+        int follow = sim.Content.Combat.FollowTiles;
+        Assert.All(new[] { a, b }, g => Assert.InRange(AgentMovementDistance(sim, Tile(sim, TileOf(sim, g)), TileOf(sim, hero)), 0, follow + 1));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-02")]
+    [Trait("Req", "FR-HERO-09")]
+    public void FollowWithTheHeroDownGathersAtTheCenterAndOnlyFailsWithoutOne()
+    {
+        (Simulation sim, EntityId a, EntityId b, _) = TwoGuards();
+        GameWorld world = sim.World!;
+        EntityId hero = world.HeroEntity;
+        sim.Enqueue(new DevKillCommand(hero));
+        sim.Step();
+        Assert.False(CombatRules.IsAlive(sim, hero));
+
+        long seen = world.LastCombatEventSequence;
+        sim.Enqueue(new CommandFollowCommand(Units(a, hero, b)));
+        sim.Step();
+        CombatEvent[] events = EventsSince(world, seen);
+        Assert.Equal([(hero, CommandOrders.HeroDown), (hero, CommandOrders.IsHero)], events.Select(e => (e.Subject, e.Reason)));
+        Assert.All(events, e => Assert.Equal((CombatEventKind.OrderSkipped, CommandFollowCommand.KindName), (e.Kind, e.Name)));
+
+        // Both walk to their own cells around the middle of the center.
+        EntityId center = Core.Buildings.Construction.FindCenter(sim);
+        Core.Buildings.Building building = world.Buildings.Get(center);
+        int[] cells = [OrderOf(sim, a).Tile, OrderOf(sim, b).Tile];
+        Assert.All(new[] { a, b }, g => Assert.Equal(CombatOrderKind.Move, OrderOf(sim, g).Kind));
+        Assert.NotEqual(cells[0], cells[1]);
+        Assert.All(cells, c => Assert.InRange(AgentMovementDistance(sim, c, (building.X, building.Y)), 0, CommandOrders.FormationRadius));
+
+        // Without a center there is nowhere to gather: the order is turned down with a reason.
+        world.Buildings.Remove(center);
+        seen = world.LastCombatEventSequence;
+        sim.Enqueue(new CommandFollowCommand(Units(a)));
+        sim.Step();
+        CombatEvent rejected = Assert.Single(EventsSince(world, seen));
+        Assert.Equal((CombatEventKind.CommandRejected, CommandOrders.NoHero), (rejected.Kind, rejected.Reason));
     }
 
     [Fact]

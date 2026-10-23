@@ -1,9 +1,11 @@
+using Core.Buildings;
 using Core.Content;
 using Core.Entities;
 using Core.Factions;
 using Core.Heroes;
 using Core.Logging;
 using Core.Pathfinding;
+using Core.Raids;
 using Core.Residents;
 using Core.Sim;
 
@@ -118,8 +120,23 @@ public static class CommandOrders
     /// <summary>Rejection of an attack: the target is not an enemy fighter that can be fought.</summary>
     public const string NotAnEnemy = "not_an_enemy";
 
-    /// <summary>Rejection of <c>command_follow</c>: there is no hero standing to follow.</summary>
+    /// <summary>
+    /// Rejection of <c>command_follow</c>: there is no hero to follow (none in the game, or it is down and the settlement has
+    /// no center to gather at).
+    /// </summary>
     public const string NoHero = "no_hero";
+
+    /// <summary>
+    /// Note of <c>command_follow</c> (an <see cref="CombatEventKind.OrderSkipped"/> event about the hero, 24.10.2026): the hero
+    /// sits in a shelter or walks to one, so the fighters gather by it there (at the settlement center). The order is carried out.
+    /// </summary>
+    public const string HeroSheltered = "hero_sheltered";
+
+    /// <summary>
+    /// Note of <c>command_follow</c> (an <see cref="CombatEventKind.OrderSkipped"/> event about the hero, 24.10.2026): the hero
+    /// is down, so the fighters walk to the settlement center instead and hold there (a <see cref="CombatOrderKind.Move"/>).
+    /// </summary>
+    public const string HeroDown = "hero_down";
 
     /// <summary>
     /// How far (in tiles, Euclidean) the cells of a move are looked for around its goal: room for far more than
@@ -205,6 +222,13 @@ public static class CommandOrders
             return 0;
         }
 
+        return Done(sim, Kind, units, MoveTo(sim, world, Kind, units, x, y, EntityId.None));
+    }
+
+    // Every fighter of the selection (but `except`, skipped as the hero) walks to its own free cell around (x, y) and holds
+    // there; returns how many took the order.
+    private static int MoveTo(Simulation sim, GameWorld world, string kind, UnitSelection units, int x, int y, EntityId except)
+    {
         HashSet<int> taken = _taken ??= [];
         taken.Clear();
         ReserveHeldTiles(world, units, taken);
@@ -212,7 +236,13 @@ public static class CommandOrders
         for (int i = 0; i < units.Count; i++)
         {
             EntityId unit = units[i];
-            if (!Check(sim, world, Kind, units, i))
+            if (unit == except && except != EntityId.None)
+            {
+                Skip(sim, world, kind, unit, IsHero);
+                continue;
+            }
+
+            if (!Check(sim, world, kind, units, i))
             {
                 continue;
             }
@@ -220,7 +250,7 @@ public static class CommandOrders
             int cell = FindCell(sim, world, unit, x, y, taken);
             if (cell < 0)
             {
-                Skip(sim, world, Kind, unit, NoCell);
+                Skip(sim, world, kind, unit, NoCell);
                 continue;
             }
 
@@ -232,7 +262,7 @@ public static class CommandOrders
         }
 
         taken.Clear();
-        return Done(sim, Kind, units, given);
+        return given;
     }
 
     /// <summary>Executes <see cref="CommandAttackCommand"/>: every fighter goes for <paramref name="target"/>. Returns how many took the order.</summary>
@@ -327,8 +357,11 @@ public static class CommandOrders
 
     /// <summary>
     /// Executes <see cref="CommandFollowCommand"/>: every fighter keeps near the hero (<see cref="CombatBalanceDef.FollowTiles"/>)
-    /// and fights enemies close to it. Turned down without a hero standing; the hero itself is skipped. Returns how many
-    /// took the order.
+    /// and fights enemies close to it; the hero itself is skipped. It never fails silently because of the hero (24.10.2026,
+    /// the owner's check of command mode): a hero in a shelter (or on its way there) is followed all the same — the fighters
+    /// gather by it at the settlement center — with a <see cref="HeroSheltered"/> note; a hero that is down cannot lead, so the
+    /// fighters walk to the settlement center and hold there (cells as in <see cref="Move"/>) with a <see cref="HeroDown"/>
+    /// note. Turned down only without a hero in the game, or with the hero down and no center. Returns how many took the order.
     /// </summary>
     internal static int Follow(Simulation sim, UnitSelection units)
     {
@@ -339,10 +372,27 @@ public static class CommandOrders
         }
 
         EntityId hero = world.HeroEntity;
-        if (hero == EntityId.None || !CombatRules.IsAlive(sim, hero) || !sim.Positions.Has(hero))
+        if (hero == EntityId.None || !sim.Entities.IsAlive(hero) || !sim.Positions.Has(hero) || !world.Combatants.Has(hero))
         {
             Reject(sim, world, Kind, NoHero);
             return 0;
+        }
+
+        if (!CombatRules.IsAlive(sim, hero))
+        {
+            if (!TryRallyPoint(sim, world, out int rx, out int ry))
+            {
+                Reject(sim, world, Kind, NoHero);
+                return 0;
+            }
+
+            Skip(sim, world, Kind, hero, HeroDown);
+            return Done(sim, Kind, units, MoveTo(sim, world, Kind, units, rx, ry, hero));
+        }
+
+        if (AlarmRules.IsHeroSheltered(world, hero) || (world.Combatants.Get(hero).Flags & CombatantConditions.Sheltered) != 0)
+        {
+            Skip(sim, world, Kind, hero, HeroSheltered);
         }
 
         int given = 0;
@@ -367,6 +417,22 @@ public static class CommandOrders
         }
 
         return Done(sim, Kind, units, given);
+    }
+
+    // The middle tile of the settlement center (the fighters of a follow gather around it while the hero is down).
+    private static bool TryRallyPoint(Simulation sim, GameWorld world, out int x, out int y)
+    {
+        x = y = -1;
+        EntityId center = Construction.FindCenter(sim);
+        if (center == EntityId.None || !world.Buildings.TryGet(center, out Building building))
+        {
+            return false;
+        }
+
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, building), building.Rotation);
+        x = building.X + (width / 2);
+        y = building.Y + (height / 2);
+        return (uint)x < (uint)world.Size && (uint)y < (uint)world.Size;
     }
 
     /// <summary>Why the player cannot order <paramref name="entity"/> now (a skip reason), or null when it can.</summary>

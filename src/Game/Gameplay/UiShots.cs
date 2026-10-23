@@ -14,7 +14,9 @@ namespace Game.Gameplay;
 /// UI review screenshots (<c>-- --autostart --ui-shots=DIR</c>, <c>tools/ui-shots.sh</c>): sets up a small settlement through
 /// Core commands (the same path as the console: reveal, give, build, spawnresident), then opens every panel in turn and saves
 /// the window as PNG files into DIR: the bare HUD, the build menu per tab, the inspector of a house, a field and a mine, the
-/// residents and storage windows, command mode with and without fighters, the alarm and the opened map. Quits when done.
+/// residents and storage windows, command mode without fighters and with them (the first-time tip, a selection with the hint at
+/// the cursor, a move queued on pause and carried out, groups and the hero's squad, an armed order button), the alarm and the
+/// opened map. Quits when done.
 /// Needs a window (headless does not render). Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots : Node
@@ -92,17 +94,7 @@ public partial class UiShots : Node
                 mode.SetMode(InputMode.Command);
                 await Shot("06_command_empty");
                 mode.SetMode(InputMode.Hero);
-                for (int i = 0; i < 4; i++)
-                {
-                    _host.Send(new SpawnResidentCommand("guard"));
-                }
-
-                _host.Simulation.Step(3);
-                mode.SetMode(InputMode.Command);
-                mode._Process(0);
-                mode.SetSelection(mode.Squad.Select(m => m.Entity), add: false);
-                await Shot("07_command_fighters");
-                mode.SetMode(InputMode.Hero);
+                await CommandShots(mode);
             }
 
             _host.Send(new SetAlarmCommand(true));
@@ -145,6 +137,96 @@ public partial class UiShots : Node
         }
 
         GetTree().Quit(0);
+    }
+
+    // Command mode with fighters (24.10.2026): the first-time tip, a selection with names and the hint at the cursor, a move
+    // given on pause ("queued") and carried out, groups and the hero's squad, an armed order button.
+    private async Task CommandShots(CommandMode mode)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            _host.Send(new SpawnResidentCommand("guard"));
+        }
+
+        for (int i = 0; i < 2; i++)
+        {
+            _host.Send(new SpawnResidentCommand("archer"));
+        }
+
+        _host.Simulation.Step(3);
+        mode.SetMode(InputMode.Command);
+        mode._Process(0);
+        CommandTip? tip = _root.CommandTip;
+        if (tip is not null)
+        {
+            tip.Forced = true;
+        }
+
+        await Shot("07_command_tip");
+        if (tip is not null)
+        {
+            tip.Forced = false;
+            tip.HideForSession();
+        }
+
+        mode.SelectFiltered(SquadFilter.Fighters);
+        Vector2 middle = MiddleOfSelection(mode);
+        Vector2 ground = middle + new Vector2(260, 90);
+        Hover(ground);
+        await Shot("07b_command_selected");
+
+        _host.Scheduler.IsPaused = true;
+        mode.OrderAt(ground);
+        Hover(ground + new Vector2(-40, 60));
+        await Shot("07c_command_move_queued");
+        _host.Scheduler.IsPaused = false;
+        _host.Simulation.Step(12);
+        mode._Process(0);
+        await Shot("07d_command_moving");
+
+        var guards = mode.Squad.Where(m => m.Role == Core.Combat.SquadRole.Melee).Select(m => m.Entity).ToList();
+        mode.SetSelection(guards.Take(2), add: false);
+        mode.SaveGroup(1);
+        mode.SetSelection(guards.Skip(2), add: false);
+        mode.SaveGroup(2);
+        mode.SelectFiltered(SquadFilter.Archers);
+        mode.SaveGroup(3);
+        mode.SetSelection(guards.Take(2), add: false);
+        mode.Follow();
+        _host.Simulation.Step(2);
+        mode._Process(0);
+        mode.SelectFiltered(SquadFilter.HeroSquad);
+        await Shot("07e_command_groups_follow");
+
+        mode.SelectFiltered(SquadFilter.Archers);
+        mode.ToggleTool(CommandTool.Move);
+        Hover(MiddleOfSelection(mode) + new Vector2(-220, 70));
+        await Shot("07f_command_tool");
+        mode.SetTool(CommandTool.Select);
+        mode.SetMode(InputMode.Hero);
+    }
+
+    private static Vector2 MiddleOfSelection(CommandMode mode)
+    {
+        Vector2 sum = Vector2.Zero;
+        int n = 0;
+        foreach (Core.Combat.SquadMember m in mode.Squad)
+        {
+            if (mode.Selected.Contains(m.Entity))
+            {
+                sum += mode.ScreenOf(m);
+                n++;
+            }
+        }
+
+        return n > 0 ? sum / n : mode.View?.GetViewportRect().Size / 2 ?? Vector2.Zero;
+    }
+
+    // Moves the (virtual) mouse to a viewport point, so the hint at the cursor shows on the screenshot.
+    private void Hover(Vector2 viewportPoint)
+    {
+        Vector2 window = GetViewport().GetScreenTransform() * viewportPoint;
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = window, GlobalPosition = window });
     }
 
     // A settlement: center, storage, houses, a field, a wheat field, a sawmill and a mine (when a vein is near), residents.
