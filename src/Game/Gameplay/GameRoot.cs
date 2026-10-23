@@ -112,6 +112,7 @@ public partial class GameRoot : Node
             buildings.Attach(_worldView);
             trees.Attach(_worldView);
             overlay.Attach(_worldView, Selection);
+            _worldView.AddChild(new TerritoryOverlay().Attach(_worldView, BuildMode, Selection, overlay));
             AddChild(BuildMode);
             BuildMode.Attach(_worldView, InputState, Selection, overlay, command => _host?.Send(command));
             BuildMode.ResidentInFront = (screen, footY) => _residentPicker?.IsResidentInFront(screen, footY) == true;

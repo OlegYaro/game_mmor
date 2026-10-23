@@ -56,8 +56,9 @@ public sealed class ContentCatalogTests
     {
         ContentCatalog catalog = ContentCatalog.Load(TestPaths.LoadDataSource()).Catalog!;
 
-        // Sorted ordinal over all 92 ids (balance, items, world, eras, races, professions, relation reasons, buildings, recipes;
-        // the loot tables since K1; units, weapons, the combat, faction, raid and siege balances and the camp layouts since M4).
+        // Sorted ordinal over all 93 ids (balance, items, world, eras, races, professions, relation reasons, buildings, recipes;
+        // the loot tables since K1; units, weapons, the combat, faction, raid and siege balances and the camp layouts since M4;
+        // the outpost since P-58).
         Assert.True(catalog.TryGetId("fog", out DefId fog));
         Assert.True(catalog.TryGetId("loot", out DefId loot));
         Assert.True(catalog.TryGetId("stone", out DefId stone));

@@ -556,7 +556,7 @@ internal static partial class JobRules
     {
         // Nothing is gathered that no storage could take: the load would stay with the resident and block it (decision of
         // M3a wave 3, found by the bot simulation).
-        if (Construction.GetTerritory(sim) is not { } territory
+        if (WorkTerritory(sim, world, entity) is not { } territory
             || Storages.FindNearest(sim, at.X, at.Y, ItemId(sim.Content, GatherDefOf(sim, kind).Item), entity, out _) == EntityId.None)
         {
             return false;
@@ -589,7 +589,7 @@ internal static partial class JobRules
     // Planting (FR-WORLD-04): a free tile next to a stump inside the territory, reserved like a node.
     private static bool TryStartPlant(Simulation sim, GameWorld world, EntityId entity, Spot at, ref ResidentJob job, ref int checkedTiles)
     {
-        if (Construction.GetTerritory(sim) is not { } territory)
+        if (WorkTerritory(sim, world, entity) is not { } territory)
         {
             return false;
         }
@@ -741,10 +741,10 @@ internal static partial class JobRules
         return true;
     }
 
-    // An idle resident without work stands on a free tile next to the center (see the class remarks).
+    // An idle resident without work stands on a free tile next to the center, or next to its outpost (P-58; see the class remarks).
     private static void Park(Simulation sim, GameWorld world, EntityId entity)
     {
-        EntityId center = Construction.FindCenter(sim);
+        EntityId center = ParkingBuilding(sim, world, entity);
         if (center == EntityId.None || world.Movers.Get(entity).IsMoving)
         {
             return;

@@ -172,8 +172,8 @@ public sealed class CivilizationContentTests
         // The orc camp's buildings are data only (M4BuildingsAreDataUntilTheirSlice); the barracks came with slice C2, the
         // walls, gates, towers and wall stairs with slice C4.
         Assert.Equal(
-            ["bakery", "barracks", "campfire", "field", "forge", "gate", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage",
-                "tower", "town_hall", "wall", "wall_stairs", "wheat_field"],
+            ["bakery", "barracks", "campfire", "field", "forge", "gate", "house", "mill", "mine", "outpost", "sawmill", "smelter", "stonecutter",
+                "storage", "tower", "town_hall", "wall", "wall_stairs", "wheat_field"],
             catalog.Buildings.Where(b => b.PlayerBuildable).Select(b => b.Id).Order(StringComparer.Ordinal));
         Assert.All(catalog.Buildings, b => Assert.True(b.Provisional));
         BuildingDef campfire = catalog.Buildings.Single(b => b.Id == "campfire");
@@ -523,7 +523,7 @@ public sealed class CivilizationContentTests
             .Where(x => x.Requirements.Any(r => r.Kind == "era" && r.Value == e.Id))
             .Select(x => $"{x.Id} {x.Level}").ToArray());
         Assert.Equal(["storage 1"], unlocks["camp"]);
-        Assert.Equal(["barracks 1", "forge 2", "gate 1", "stonecutter 2", "storage 2", "tower 1", "wall 1", "wall_stairs 1"],
+        Assert.Equal(["barracks 1", "forge 2", "gate 1", "outpost 1", "stonecutter 2", "storage 2", "tower 1", "wall 1", "wall_stairs 1"],
             unlocks["village"].Order(StringComparer.Ordinal));
         Assert.Equal(["barracks 2", "forge 3", "gate 2", "storage 3", "tower 2", "wall 2"], unlocks["town"].Order(StringComparer.Ordinal));
         Assert.Empty(unlocks["fortress"]); // the castle's walls and elite troops come with M4 (open question)

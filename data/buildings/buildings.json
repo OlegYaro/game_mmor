@@ -925,6 +925,47 @@
       ]
     },
     {
+      "id": "outpost",
+      "category": "defense",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "outsideTerritory": true,
+      "maxCenterDistance": 120,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 30
+            },
+            {
+              "item": "stone",
+              "count": 15
+            }
+          ],
+          "buildTicks": 200,
+          "moveTicks": 66,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "storage": 6,
+          "garrison": {
+            "profession": "guard",
+            "slots": 2
+          },
+          "territoryRadius": 14
+        }
+      ]
+    },
+    {
       "id": "orc_hall",
       "category": "defense",
       "footprint": {

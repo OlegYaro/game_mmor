@@ -755,6 +755,7 @@ public sealed class ContentCatalog
         }
 
         CheckCenter(file, index, building, byId, errors);
+        CheckOutpost(file, index, building, errors);
         for (int level = 0; level < building.Levels.Count; level++)
         {
             BuildingLevelDef levelDef = building.Levels[level];
@@ -830,6 +831,41 @@ public sealed class ContentCatalog
                     CheckTarget<ProfessionDef>(file, path, building.Id, requirement.Value, "profession", byId, errors);
                 }
             }
+        }
+    }
+
+    // Outposts (P-58): a territory radius on every level or on none, never shrinking (a building inside must stay inside);
+    // an outpost stands outside the center's territory and names how far from the center it may; a settlement center, whose
+    // territory comes from the era, has no radius of its own; maxCenterDistance belongs to outposts only.
+    private static void CheckOutpost(string file, int index, BuildingDef building, List<ContentError> errors)
+    {
+        if (building.Levels.Count == 0)
+        {
+            return;
+        }
+
+        bool outpost = building.Levels[0].TerritoryRadius > 0;
+        for (int level = 1; level < building.Levels.Count; level++)
+        {
+            int radius = building.Levels[level].TerritoryRadius;
+            if ((radius > 0) != outpost || radius < building.Levels[level - 1].TerritoryRadius)
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[{level}].territoryRadius",
+                    $"Building '{building.Id}' level {level + 1}: territoryRadius must be given on every level or none, and never shrink."));
+            }
+        }
+
+        bool center = string.Equals(building.Category, "settlement_center", StringComparison.Ordinal);
+        if (outpost && (center || !building.OutsideTerritory || building.MaxCenterDistance is null))
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[0].territoryRadius",
+                $"Outpost '{building.Id}' (territoryRadius) must not be a settlement center, must set outsideTerritory and needs maxCenterDistance."));
+        }
+
+        if (!outpost && building.MaxCenterDistance is not null)
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].maxCenterDistance",
+                $"Building '{building.Id}' is not an outpost (no territoryRadius), so it has no maxCenterDistance."));
         }
     }
 

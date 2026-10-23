@@ -82,7 +82,10 @@ public enum BuildResult : byte
     /// <summary>Cancel: the center under construction already has other buildings around it.</summary>
     CenterInUse = 23,
 
-    /// <summary>Move of the center: another building would end up outside the territory around the new place.</summary>
+    /// <summary>
+    /// Move of the center: another building would end up outside the territory around the new place. Also an outpost's
+    /// demolition, cancel or move while a building stands on its territory only (P-58).
+    /// </summary>
     BuildingsOutsideTerritory = 24,
 
     /// <summary>Move: the target is the building's current place and rotation.</summary>
@@ -123,6 +126,15 @@ public enum BuildResult : byte
     /// works and orders only in its own settlement (slice C6).
     /// </summary>
     ForeignTerritory = 34,
+
+    /// <summary>
+    /// An outpost: a footprint tile is farther from the settlement center than <see cref="Content.BuildingDef.MaxCenterDistance"/>
+    /// (P-58).
+    /// </summary>
+    TooFarFromCenter = 35,
+
+    /// <summary>An outpost: its middle tile lies on another outpost's territory (P-58).</summary>
+    InsideOutpost = 36,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>

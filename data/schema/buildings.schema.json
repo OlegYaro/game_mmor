@@ -277,6 +277,13 @@
                   "additionalProperties": false,
                   "default": null,
                   "description": "Soldiers assigned to this level (M4): their profession and the places. Provisional."
+                },
+                "territoryRadius": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 4096,
+                  "description": "Outposts only (P-58): radius in tiles of the territory around the building; other buildings may stand in it. 0 for every other building. Provisional."
                 }
               },
               "required": [
@@ -296,6 +303,16 @@
             "default": null,
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
             "description": "Settlement centers only: id of the center type this one replaces (placed while that center stands finished; the old one is taken down with the demolition refund)."
+          },
+          "maxCenterDistance": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null,
+            "minimum": 1,
+            "maximum": 4096,
+            "description": "Outposts only (a level gives territoryRadius; outsideTerritory must be true): the farthest a footprint tile may stand from the settlement center's tile, in tiles. Provisional."
           },
           "playerBuildable": {
             "type": "boolean",

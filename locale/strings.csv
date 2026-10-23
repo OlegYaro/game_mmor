@@ -322,6 +322,10 @@ build.reason.not_in_wall_line,Ворота ставят в линию стены
 ui.build.result.not_in_wall_line,Ворота ставят в линию стены,A gate must continue a wall line
 build.reason.foreign_territory,Это чужая земля,This is foreign land
 ui.build.result.foreign_territory,Это чужая земля,This is foreign land
+build.reason.too_far_from_center,Слишком далеко от центра поселения,Too far from the settlement center
+ui.build.result.too_far_from_center,Аванпост слишком далеко от центра поселения,The outpost is too far from the settlement center
+build.reason.inside_outpost,Здесь уже земля другого аванпоста,This is another outpost's land already
+ui.build.result.inside_outpost,Аванпост нельзя ставить на земле другого аванпоста,An outpost cannot stand on another outpost's land
 ui.build.category.defense,Оборона,Defense
 ui.build.category.military,Военное,Military
 ui.build.reason.need_building,Нужно зданий «{0}»: {1} (сейчас {2}),Needs {1} × {0} (now {2})
@@ -330,6 +334,8 @@ building.gate.name,Ворота,Gate
 building.tower.name,Башня,Tower
 building.wall_stairs.name,Лестница на стену,Wall stairs
 building.barracks.name,Казарма,Barracks
+building.outpost.name,Аванпост,Outpost
+building.outpost.desc,"Сторожевой пост вдали от центра: вокруг него своя небольшая территория (можно ставить рудник у дальней жилы), маленький склад и гарнизон из двух стражников.","A watch post away from the center: a small territory of its own around it (a mine can stand at a far vein), a small storage and a garrison of two guards."
 building.orc_hall.name,Шатёр вождя,Chieftain's hall
 building.orc_hut.name,Хижина орков,Orc hut
 profession.archer.name,Лучник,Archer

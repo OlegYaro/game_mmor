@@ -24,13 +24,14 @@ namespace Core.Raids;
 /// <para><b>While on</b> (every tick of the <c>raid</c> system, residents in entity order; newcomers and leavers are left
 /// alone): a villager (<see cref="Combatants.IsVillager"/>; since 24.10.2026 villagers fight with a club, but the alarm
 /// still hides them unless everyone is called to arms, <see cref="CallToArmsCommand"/>, which makes them defenders like the
-/// soldiers) leaves its job and walks to its home or the center, whichever is
-/// nearer, and takes shelter there (<see cref="ResidentState.Sheltering"/>, then <see cref="ResidentState.Sheltered"/>
+/// soldiers) leaves its job and walks to its home, the center or a finished outpost (P-58), whichever is
+/// nearest, and takes shelter there (<see cref="ResidentState.Sheltering"/>, then <see cref="ResidentState.Sheltered"/>
 /// with <see cref="CombatantConditions.Sheltered"/>: off the map for the fight; without a way there it shelters where it
 /// stands). A soldier leaves its job (<see cref="ResidentState.Defending"/>) and, while it has no order, gets a
 /// <see cref="CombatOrderKind.Hold"/> order with the <see cref="CombatStance.Defend"/> stance at its post: the posts of
 /// <see cref="Siege.ISiegeHooks.DefenderPosts"/> for the direction of the threat, or without walls the meeting tiles next
-/// to the center nearest to the threat; the k-th soldier takes post k modulo their number. The job board leaves residents
+/// to the center nearest to the threat; the k-th soldier takes post k modulo their number. A soldier of an outpost's garrison
+/// holds a post next to its outpost instead (P-58). The job board leaves residents
 /// in these three states alone.</para>
 /// <para><b>Off.</b> The alarm ends by itself once nothing threatens the settlement for
 /// <see cref="CombatBalanceDef.AlarmQuietTicks"/>: no party against the player is on the map, none that was announced is
@@ -233,8 +234,13 @@ public static partial class AlarmRules
 
             if (!world.CombatOrders.Has(entity) && CombatRules.IsAlive(sim, entity))
             {
-                posts ??= Posts(sim, world);
-                if (posts.Count > 0)
+                // A soldier of an outpost's garrison holds its post at the outpost (P-58).
+                int outpostPost = OutpostPost(sim, world, entity);
+                if (outpostPost >= 0)
+                {
+                    CombatRules.SetOrder(sim, entity, new CombatOrder(CombatOrderKind.Hold, outpostPost, EntityId.None, CombatStance.Defend, sim.Tick));
+                }
+                else if ((posts ??= Posts(sim, world)).Count > 0)
                 {
                     CombatRules.SetOrder(sim, entity, new CombatOrder(CombatOrderKind.Hold, posts[soldier % posts.Count], EntityId.None,
                         CombatStance.Defend, sim.Tick));
@@ -286,24 +292,73 @@ public static partial class AlarmRules
         SetSheltered(world, entity, !mover.IsMoving);
     }
 
-    // The resident's home or the settlement center, whichever is nearer (squared distance to the footprint; ties: the home).
+    // The resident's home, the settlement center or a finished outpost of the player (P-58), whichever is nearest (squared
+    // distance to the footprint; ties: the home, then the center, then the lower outpost).
     private static EntityId ShelterOf(Simulation sim, GameWorld world, EntityId home, int x, int y)
     {
         EntityId center = Construction.FindCenter(sim);
         bool hasHome = home != EntityId.None && world.Buildings.TryGet(home, out _);
-        if (!hasHome)
+        EntityId best = hasHome ? home : center;
+        long bestDistance = best == EntityId.None ? long.MaxValue : Storages.DistanceSquared(sim.Content, world.Buildings.Get(best), x, y);
+        if (hasHome && center != EntityId.None)
         {
-            return center;
+            long toCenter = Storages.DistanceSquared(sim.Content, world.Buildings.Get(center), x, y);
+            if (toCenter < bestDistance)
+            {
+                (best, bestDistance) = (center, toCenter);
+            }
         }
 
-        if (center == EntityId.None)
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
         {
-            return home;
+            Building building = buildings[i];
+            if (building.Settlement != Building.PlayerSettlement || building.State == BuildingState.Constructing
+                || !Outposts.IsOutpost(Construction.DefOf(sim.Content, building)))
+            {
+                continue;
+            }
+
+            long toOutpost = Storages.DistanceSquared(sim.Content, building, x, y);
+            if (toOutpost < bestDistance)
+            {
+                (best, bestDistance) = (owners[i], toOutpost);
+            }
         }
 
-        long toHome = Storages.DistanceSquared(sim.Content, world.Buildings.Get(home), x, y);
-        long toCenter = Storages.DistanceSquared(sim.Content, world.Buildings.Get(center), x, y);
-        return toCenter < toHome ? center : home;
+        return best;
+    }
+
+    // The post of a soldier assigned to an outpost's garrison (P-58): the passable tile around the outpost nearest to the
+    // soldier (squared distance, ties to the lower index); -1 for any other resident or when no tile around it is passable.
+    private static int OutpostPost(Simulation sim, GameWorld world, EntityId entity)
+    {
+        EntityId workplace = WorkCrews.WorkplaceOf(world, entity);
+        if (workplace == EntityId.None || !world.Buildings.TryGet(workplace, out Building building)
+            || !Outposts.IsOutpost(Construction.DefOf(sim.Content, building)) || !sim.Positions.TryGet(entity, out Position p))
+        {
+            return -1;
+        }
+
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, building), building.Rotation);
+        Pathfinding.PassabilityGrid grid = world.Pathfinder.Grid;
+        int best = -1;
+        long bestDistance = long.MaxValue;
+        for (int y = building.Y - 1; y <= building.Y + height; y++)
+        {
+            for (int x = building.X - 1; x <= building.X + width; x++)
+            {
+                bool ring = x == building.X - 1 || x == building.X + width || y == building.Y - 1 || y == building.Y + height;
+                long distance = Squared(x - p.TileX, y - p.TileY);
+                if (ring && grid.Contains(x, y) && grid.IsPassable(x, y) && distance < bestDistance)
+                {
+                    (best, bestDistance) = (grid.Index(x, y), distance);
+                }
+            }
+        }
+
+        return best;
     }
 
     // The posts of the defenders: the siege hooks' for the threat's direction, or the meeting tiles nearest to the threat.
