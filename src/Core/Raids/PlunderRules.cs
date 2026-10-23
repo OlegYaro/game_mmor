@@ -1,0 +1,287 @@
+using Core.Buildings;
+using Core.Combat;
+using Core.Content;
+using Core.Determinism;
+using Core.Economy;
+using Core.Entities;
+using Core.Factions;
+using Core.Heroes;
+using Core.Logging;
+using Core.Pathfinding;
+using Core.Sim;
+using Core.Siege;
+
+namespace Core.Raids;
+
+/// <summary>
+/// What the player's raid does to a faction camp (FR-WAR-10, FR-FAC-04, e2, ADR 0014 ж; slice C6): the plunder and the
+/// destruction. Called by <see cref="PlayerRaidRules"/> in the <c>raid</c> system while the raid is engaged.
+/// </summary>
+/// <remarks>
+/// <para><b>Plunder</b> (aim <c>plunder</c>): in the first tick in which the camp's garrison
+/// (<see cref="SettlementMaterializer.GarrisonOf"/>) has fallen and a member of the raid stands within the layout's
+/// <see cref="SettlementTemplateDef.PlunderRadiusTiles"/> of the center, the plunder starts and ends
+/// <see cref="SettlementTemplateDef.PlunderTicks"/> later (4 game hours,
+/// <see cref="SettlementRecord.PlunderEndTick"/>). With nobody of the raid near, it starts over. At its end the treasury
+/// (gold) and the layout's <see cref="SettlementTemplateDef.PlunderLoot"/> (a uniform count of each in its range, rolled
+/// from the <c>raid</c> stream in layout order) go to the player's storages, what does not fit to the hero's backpack, the
+/// rest is lost; the relation with the faction gets <see cref="FactionBalanceDef.PlunderReason"/> (−50); the treasury is
+/// empty and the camp sends no raid for <see cref="FactionBalanceDef.PlunderRecoveryDays"/> days
+/// (<see cref="SettlementRecord.StateUntilTick"/>; it stays on the map while the hero is near). The raid ends.</para>
+/// <para><b>Destruction</b> (aim <c>destroy</c>): the fighters strike the camp's hall (the building whose level defends as a
+/// <c>hall</c>) like a gate (<see cref="Fortifications.TryStrikeGate"/>). At 0 the camp is destroyed: the relation gets
+/// <see cref="FactionBalanceDef.DestroyReason"/> (−80), its buildings and what is left of its garrison leave the map, the
+/// record is <see cref="SettlementState.Destroyed"/> with no garrison and no treasury (it sends no raid any more), and the
+/// faction plans its retaliation 3–7 days ahead (<see cref="RaidDecision.ScheduleRetaliation"/>, ×1.5). The raid ends.</para>
+/// </remarks>
+public static class PlunderRules
+{
+    /// <summary>Defense kind of a camp's hall.</summary>
+    public const string HallKind = "hall";
+
+    /// <summary>End reason of a raid whose plunder is done.</summary>
+    public const string Plundered = "plundered";
+
+    /// <summary>End reason of a raid that destroyed its camp.</summary>
+    public const string Destroyed = "destroyed";
+
+    /// <summary>The plunder and destruction step of the engaged raid <paramref name="party"/> on settlement index <paramref name="index"/>.</summary>
+    internal static void Update(Simulation sim, GameWorld world, PartyRecord party, int index, List<EntityId> members)
+    {
+        SettlementRecord camp = world.Factions.SettlementsList[index];
+        EntityId hall = HallOf(sim, world, camp.Id);
+        if (hall != EntityId.None && world.Durabilities.TryGet(hall, out Durability durability) && durability.Hp == 0)
+        {
+            Destroy(sim, world, index);
+            PlayerRaidRules.End(sim, world, Destroyed);
+            return;
+        }
+
+        if (camp.AssaultMode != AssaultMode.Plunder || SettlementMaterializer.TemplateOf(sim.Content, camp) is not { } template)
+        {
+            return;
+        }
+
+        bool near = AnyWithin(sim, members, camp, template.PlunderRadiusTiles);
+        if (camp.PlunderEndTick == FactionTable.Never)
+        {
+            if (near && SettlementMaterializer.GarrisonOf(sim, world, camp).Count == 0)
+            {
+                long end = sim.Tick + template.PlunderTicks;
+                world.Factions.SettlementsList[index] = camp with { PlunderEndTick = end };
+                world.AddFactionEvent(sim.Tick, FactionEventKind.PlunderStarted, camp.Faction, camp.Id, string.Empty, 0, 0, CompassDirection.North, end);
+                sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The garrison of settlement {id} has fallen: the plunder ends at tick {end}",
+                    LogField.Of("id", camp.Id), LogField.Of("end", end));
+            }
+
+            return;
+        }
+
+        if (!near)
+        {
+            world.Factions.SettlementsList[index] = camp with { PlunderEndTick = FactionTable.Never };
+            sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "Nobody of the raid is at settlement {id}: the plunder stops", LogField.Of("id", camp.Id));
+            return;
+        }
+
+        if (sim.Tick >= camp.PlunderEndTick)
+        {
+            Plunder(sim, world, index, template);
+            PlayerRaidRules.End(sim, world, Plundered);
+        }
+    }
+
+    /// <summary>The hall of settlement <paramref name="settlement"/> on the map (the first in entity order), or <see cref="EntityId.None"/>.</summary>
+    public static EntityId HallOf(Simulation sim, GameWorld world, int settlement)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (buildings[i].Settlement == settlement && SiegeHooks.WorkingLevel(sim.Content, buildings[i])?.Defense is { Kind: HallKind })
+            {
+                return owners[i];
+            }
+        }
+
+        return EntityId.None;
+    }
+
+    /// <summary>
+    /// The tiles next to building <paramref name="building"/> (its eight-neighbourhood ring) that the player's fighters can
+    /// stand on, nearest to <paramref name="fromTile"/> first (squared distance, then tile index); all by tile index without one.
+    /// </summary>
+    public static IReadOnlyList<int> TilesAround(Simulation sim, GameWorld world, EntityId building, int fromTile)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        Building b = world.Buildings.Get(building);
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+        PassabilityGrid grid = world.PathfinderFor(PathSide.Player).Grid;
+        int size = world.Size;
+        int fx = fromTile >= 0 ? fromTile % size : b.X;
+        int fy = fromTile >= 0 ? fromTile / size : b.Y;
+        var tiles = new List<(long Distance, int Tile)>();
+        for (int y = b.Y - 1; y <= b.Y + height; y++)
+        {
+            for (int x = b.X - 1; x <= b.X + width; x++)
+            {
+                bool ring = x == b.X - 1 || x == b.X + width || y == b.Y - 1 || y == b.Y + height;
+                if (ring && grid.Contains(x, y) && grid.IsPassable(x, y))
+                {
+                    long dx = x - fx;
+                    long dy = y - fy;
+                    tiles.Add((fromTile >= 0 ? (dx * dx) + (dy * dy) : 0, grid.Index(x, y)));
+                }
+            }
+        }
+
+        tiles.Sort();
+        return tiles.ConvertAll(t => t.Tile);
+    }
+
+    /// <summary>
+    /// The whole hall of another side whose building <paramref name="self"/>'s objective order names and next to which it
+    /// stands (Chebyshev 1 from the footprint), or <see cref="EntityId.None"/>: the fighter strikes it like a gate
+    /// (<see cref="Fortifications.TryStrikeGate"/>).
+    /// </summary>
+    internal static EntityId HallInFront(Simulation sim, GameWorld world, EntityId self, PathSide side, int ownTile)
+    {
+        if (!world.CombatOrders.TryGet(self, out CombatOrder order) || order.Kind != CombatOrderKind.Objective || order.Target == EntityId.None
+            || !world.Buildings.TryGet(order.Target, out Building b) || SiegeHooks.SideOfSettlement(b.Settlement) == side
+            || !world.Durabilities.TryGet(order.Target, out Durability d) || d.Hp <= 0
+            || SiegeHooks.WorkingLevel(sim.Content, b)?.Defense is not { Kind: HallKind })
+        {
+            return EntityId.None;
+        }
+
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+        int x = ownTile % world.Size;
+        int y = ownTile / world.Size;
+        bool next = x >= b.X - 1 && x <= b.X + width && y >= b.Y - 1 && y <= b.Y + height;
+        return next ? order.Target : EntityId.None;
+    }
+
+    // The plunder is done: loot to the player, −50, treasury empty, the camp recovers.
+    private static void Plunder(Simulation sim, GameWorld world, int index, SettlementTemplateDef template)
+    {
+        ContentCatalog content = sim.Content;
+        SettlementRecord camp = world.Factions.SettlementsList[index];
+        var lines = new List<(string Item, int Count)>();
+        if (camp.Treasury > 0)
+        {
+            lines.Add((FoodSupply.TaxItem, camp.Treasury));
+        }
+
+        Xoshiro256StarStar rng = sim.Rng[RngStreamId.Raid];
+        foreach (PlunderLootDef loot in template.PlunderLoot)
+        {
+            int count = loot.Min + rng.NextInt(loot.Max - loot.Min + 1);
+            if (count > 0)
+            {
+                lines.Add((loot.Item, count));
+            }
+        }
+
+        int total = 0;
+        foreach ((string itemId, int count) in lines)
+        {
+            total += Deliver(sim, world, itemId, count);
+        }
+
+        if (content.TryGetId(content.Factions.PlunderReason, out DefId reason))
+        {
+            RelationRules.Add(sim, FactionIds.Player, camp.Faction, reason, camp.Id);
+        }
+
+        long recovery = (long)content.Factions.PlunderRecoveryDays * sim.Calendar.TicksPerDay;
+        world.Factions.SettlementsList[index] = camp with
+        {
+            Treasury = 0,
+            StateUntilTick = sim.Tick + recovery,
+            AssaultMode = AssaultMode.None,
+            PlunderEndTick = FactionTable.Never,
+        };
+        world.AddFactionEvent(sim.Tick, FactionEventKind.SettlementPlundered, camp.Faction, camp.Id, string.Empty, total, camp.Treasury,
+            CompassDirection.North, 0);
+        sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Settlement {id} of {faction} is plundered: {items} items, {gold} gold of its treasury",
+            LogField.Of("id", camp.Id), LogField.Of("faction", FactionIds.NameOf(content, camp.Faction)), LogField.Of("items", total),
+            LogField.Of("gold", camp.Treasury));
+    }
+
+    // The hall fell: −80, the camp is gone for good, the retaliation is planned.
+    private static void Destroy(Simulation sim, GameWorld world, int index)
+    {
+        ContentCatalog content = sim.Content;
+        SettlementRecord camp = world.Factions.SettlementsList[index];
+        if (content.TryGetId(content.Factions.DestroyReason, out DefId reason))
+        {
+            RelationRules.Add(sim, FactionIds.Player, camp.Faction, reason, camp.Id);
+        }
+
+        int removed = SettlementMaterializer.RemoveFromMap(sim, world, camp);
+        world.Factions.SettlementsList[index] = camp with
+        {
+            State = SettlementState.Destroyed,
+            Garrison = 0,
+            Treasury = 0,
+            StateUntilTick = FactionTable.Never,
+            AssaultMode = AssaultMode.None,
+            PlunderEndTick = FactionTable.Never,
+        };
+        bool retaliation = RaidDecision.ScheduleRetaliation(sim, camp.Faction, camp.Id);
+        world.AddFactionEvent(sim.Tick, FactionEventKind.SettlementDestroyed, camp.Faction, camp.Id, string.Empty, removed, 0, CompassDirection.North, 0);
+        sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Settlement {id} of {faction} is destroyed ({removed} entities gone); retaliation planned: {planned}",
+            LogField.Of("id", camp.Id), LogField.Of("faction", FactionIds.NameOf(content, camp.Faction)), LogField.Of("removed", removed),
+            LogField.Of("planned", retaliation ? "yes" : "no"));
+    }
+
+    // Storages first, then the hero's backpack; returns what arrived (the rest is lost).
+    private static int Deliver(Simulation sim, GameWorld world, string itemId, int count)
+    {
+        if (!sim.Content.TryGetId(itemId, out DefId item))
+        {
+            return 0;
+        }
+
+        int stored = Storages.DeliverToStorages(sim, item, count);
+        int carried = 0;
+        EntityId hero = world.HeroEntity;
+        if (stored < count && hero != EntityId.None && world.Inventories.Has(hero))
+        {
+            ref Inventory backpack = ref world.Inventories.Get(hero);
+            backpack = backpack.Add(item, count - stored, sim.Content.Get<ItemDef>(item).StackSize, out carried);
+        }
+
+        world.Ledger.Add(LedgerFlow.Found, item, stored + carried);
+        int lost = count - stored - carried;
+        if (lost > 0)
+        {
+            sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Plunder: {lost} {item} found no room and are lost",
+                LogField.Of("lost", lost), LogField.Of("item", itemId));
+        }
+
+        return stored + carried;
+    }
+
+    private static bool AnyWithin(Simulation sim, List<EntityId> members, SettlementRecord camp, int tiles)
+    {
+        long radius = (long)tiles * tiles;
+        foreach (EntityId member in members)
+        {
+            if (CombatRules.IsAlive(sim, member) && sim.Positions.TryGet(member, out Position p))
+            {
+                long dx = p.TileX - camp.X;
+                long dy = p.TileY - camp.Y;
+                if ((dx * dx) + (dy * dy) <= radius)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+}

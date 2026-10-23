@@ -71,14 +71,20 @@ public static class Fortifications
     {
         SiegeHooks hooks = world.Walls;
         WallLayer layer = hooks.Layer;
-        if (layer.GateTiles == 0 || stats.IsRanged)
+        if (stats.IsRanged)
         {
             return false;
         }
 
         Combatant c = values[slot];
         PathSide side = PathSides.Of(c.Faction);
-        EntityId gate = GateInFront(world, layer, self, side, ownTile);
+        EntityId gate = layer.GateTiles == 0 ? EntityId.None : GateInFront(world, layer, self, side, ownTile);
+        if (gate == EntityId.None && world.Durabilities.Count > 0)
+        {
+            // Slice C6: a camp's hall that the fighter's objective names is struck the same way.
+            gate = Raids.PlunderRules.HallInFront(sim, world, self, side, ownTile);
+        }
+
         if (gate == EntityId.None)
         {
             return false;
@@ -138,9 +144,9 @@ public static class Fortifications
                 continue;
             }
 
-            if (d.Hp == 0 && IsStoodOn(sim, world, b))
+            if ((d.Hp == 0 && IsStoodOn(sim, world, b)) || Raids.PlayerRaidRules.IsTargeted(world, b.Settlement))
             {
-                continue;
+                continue; // slice C6: a camp's gate stays broken while the player's raid is at it
             }
 
             values[i] = d with { Hp = defense.Hp };

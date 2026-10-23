@@ -79,7 +79,9 @@ public static class Storages
         Span<Building> buildings = world.Buildings.Values;
         for (int i = 0; i < owners.Length; i++)
         {
-            if (!world.Inventories.Has(owners[i]) || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i])))
+            // Only the player's own storages (slice C6: a faction camp's building is never one to carry to or from).
+            if (buildings[i].Settlement != Building.PlayerSettlement || !world.Inventories.Has(owners[i])
+                || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i])))
             {
                 continue;
             }
@@ -148,7 +150,9 @@ public static class Storages
         Span<Building> buildings = world.Buildings.Values;
         for (int i = 0; i < owners.Length; i++)
         {
-            if (!world.Inventories.Has(owners[i]) || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i])))
+            // Only the player's own storages (slice C6: a faction camp's building is never one to carry to or from).
+            if (buildings[i].Settlement != Building.PlayerSettlement || !world.Inventories.Has(owners[i])
+                || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i])))
             {
                 continue;
             }

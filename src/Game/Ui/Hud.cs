@@ -28,7 +28,7 @@ public partial class Hud : Control
     }
 
     /// <summary>Connects the HUD to the simulation it displays.</summary>
-    public void Bind(SimulationHost host) => _host = host;
+    public void Bind(SimulationHost host) => _host = PlayerRaidPanel.Attach(this, host); // M4 C6: the player's own raid
 
     public override void _Process(double delta)
     {

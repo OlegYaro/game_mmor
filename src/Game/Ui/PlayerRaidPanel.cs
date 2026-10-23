@@ -1,0 +1,303 @@
+using System.Globalization;
+using Core.Combat;
+using Core.Content;
+using Core.Entities;
+using Core.Factions;
+using Core.Raids;
+using Core.Siege;
+using Core.Sim;
+using Game.Sim;
+using Godot;
+
+namespace Game.Ui;
+
+/// <summary>
+/// The player's own raid (M4 slice C6, FR-WAR-09, FR-WAR-10): the nearest explored faction camp that can be raided, the
+/// "march" buttons (<see cref="SetRaidModeCommand"/> with plunder or destroy), and while the raid is out its aim (switch or
+/// call off), the party (the hero and its fighters by unit), the camp's garrison, gate and hall, and the plunder's time
+/// left. The hero's part (A11, variant 3) is a switch of this panel: "fights" keeps the hero mode, "commands" asks for the
+/// command mode (<see cref="HeroCommandsChanged"/>, the command mode of slice C5 listens; Tab does the same). Toasts for the
+/// raid's events. Fighters join the party by following the hero (<c>command_follow</c>, up to 12).
+/// </summary>
+public partial class PlayerRaidPanel : Control
+{
+    /// <summary>Node name of the panel (one per parent).</summary>
+    public const string NodeName = "PlayerRaidPanel";
+
+    private SimulationHost? _host;
+    private Label _title = null!;
+    private Label _status = null!;
+    private Button _plunder = null!;
+    private Button _destroy = null!;
+    private Button _callOff = null!;
+    private Button _heroMode = null!;
+    private Simulation? _seen;
+    private long _lastFaction;
+    private int _target;
+
+    /// <summary>Raised when the player switches the hero's part in the raid: true for "commands", false for "fights".</summary>
+    public static event Action<bool>? HeroCommandsChanged;
+
+    /// <summary>True while the player chose that the hero commands its raid from afar.</summary>
+    public bool HeroCommands { get; private set; }
+
+    /// <summary>The settlement the panel's buttons go for now (0: none).</summary>
+    public int Target => _target;
+
+    /// <summary>The status lines as shown (smoke tests read it).</summary>
+    public string StatusText => _status.Text;
+
+    /// <summary>
+    /// Puts the panel under <paramref name="parent"/> (once) and connects it to <paramref name="host"/>; returns the host, so
+    /// a HUD can hook it in with one line (<c>_host = PlayerRaidPanel.Attach(this, host)</c>).
+    /// </summary>
+    public static SimulationHost Attach(Node parent, SimulationHost host)
+    {
+        ArgumentNullException.ThrowIfNull(parent);
+        if (parent.GetNodeOrNull<PlayerRaidPanel>(NodeName) is not { } panel)
+        {
+            panel = new PlayerRaidPanel { Name = NodeName };
+            parent.AddChild(panel);
+        }
+
+        panel.Bind(host);
+        return host;
+    }
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        Position = new Vector2(16, 250);
+        var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(box);
+        _title = new Label { MouseFilter = MouseFilterEnum.Ignore };
+        Style(_title, new Color(1f, 0.85f, 0.55f), 20);
+        box.AddChild(_title);
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        box.AddChild(row);
+        _plunder = Small("ui.player_raid.go_plunder", () => Order(FactionNames.AssaultModes[(int)AssaultMode.Plunder]));
+        _destroy = Small("ui.player_raid.go_destroy", () => Order(FactionNames.AssaultModes[(int)AssaultMode.Destroy]));
+        _callOff = Small("ui.player_raid.call_off", () => Order(FactionNames.AssaultModes[(int)AssaultMode.None]));
+        _heroMode = Small("ui.player_raid.hero_fights", ToggleHero);
+        row.AddChild(_plunder);
+        row.AddChild(_destroy);
+        row.AddChild(_callOff);
+        row.AddChild(_heroMode);
+        _status = new Label { MouseFilter = MouseFilterEnum.Ignore };
+        Style(_status, new Color(0.95f, 0.95f, 0.9f), 16);
+        box.AddChild(_status);
+    }
+
+    /// <summary>Connects the panel to the simulation it shows.</summary>
+    public void Bind(SimulationHost host)
+    {
+        _host = host;
+        _seen = null;
+    }
+
+    public override void _Process(double delta) => Refresh();
+
+    /// <summary>Presses a march button (smoke tests): <c>plunder</c>, <c>destroy</c> or <c>none</c>.</summary>
+    public void Press(string mode) => Order(mode);
+
+    /// <summary>Updates the target, the buttons, the status and the toasts (every frame; smoke tests call it directly).</summary>
+    public void Refresh()
+    {
+        if (_host is not { IsRunning: true } || _host.Simulation.World is not { } world)
+        {
+            Visible = false;
+            return;
+        }
+
+        Simulation sim = _host.Simulation;
+        bool raiding = PlayerRaidRules.TryGetParty(world, out PartyRecord party);
+        _target = raiding ? party.Target : NearestCamp(sim, world);
+        Collect(sim, world);
+        Visible = _target != 0;
+        if (!Visible || !StrategicSettlements.TryGet(world, _target, out SettlementRecord camp))
+        {
+            return;
+        }
+
+        string faction = Tr("faction." + FactionIds.NameOf(sim.Content, camp.Faction) + ".name");
+        _title.Text = Tr("ui.player_raid.title") + ": " + string.Format(CultureInfo.InvariantCulture, Tr("ui.player_raid.target"), faction,
+            Tr(StateKey(sim, camp)), DistanceFromHero(sim, world, camp));
+        _plunder.Text = Tr("ui.player_raid.go_plunder");
+        _destroy.Text = Tr("ui.player_raid.go_destroy");
+        _callOff.Text = Tr("ui.player_raid.call_off");
+        _plunder.Visible = !raiding || camp.AssaultMode != AssaultMode.Plunder;
+        _destroy.Visible = !raiding || camp.AssaultMode != AssaultMode.Destroy;
+        _callOff.Visible = raiding;
+        _plunder.Disabled = PlayerRaidRules.WhyNot(sim, _target, AssaultMode.Plunder) is not null;
+        _destroy.Disabled = PlayerRaidRules.WhyNot(sim, _target, AssaultMode.Destroy) is not null;
+        _plunder.TooltipText = Why(sim, AssaultMode.Plunder);
+        _destroy.TooltipText = Why(sim, AssaultMode.Destroy);
+        _heroMode.Text = Tr(HeroCommands ? "ui.player_raid.hero_commands" : "ui.player_raid.hero_fights");
+        _status.Text = raiding ? PartyLines(sim, world, party, camp) : Tr("ui.player_raid.hint");
+    }
+
+    // The nearest camp (to the hero) whose center the player has explored and that can be raided; 0 for none.
+    private static int NearestCamp(Simulation sim, GameWorld world)
+    {
+        EntityId hero = world.HeroEntity;
+        if (hero == EntityId.None || !sim.Positions.TryGet(hero, out Position at))
+        {
+            return 0;
+        }
+
+        int best = 0;
+        long bestDistance = long.MaxValue;
+        foreach (SettlementRecord s in world.Factions.Settlements)
+        {
+            if (s.State == SettlementState.Destroyed || SettlementMaterializer.TemplateOf(sim.Content, s) is null
+                || world.Fog.GetState(s.X, s.Y) == Core.Fog.FogState.Unknown)
+            {
+                continue;
+            }
+
+            long dx = s.X - at.TileX;
+            long dy = s.Y - at.TileY;
+            if ((dx * dx) + (dy * dy) < bestDistance)
+            {
+                (best, bestDistance) = (s.Id, (dx * dx) + (dy * dy));
+            }
+        }
+
+        return best;
+    }
+
+    private static string StateKey(Simulation sim, SettlementRecord camp) => camp.State switch
+    {
+        SettlementState.Destroyed => "ui.player_raid.state.destroyed",
+        _ when camp.StateUntilTick != FactionTable.Never && sim.Tick < camp.StateUntilTick => "ui.player_raid.state.plundered",
+        SettlementState.Active => "ui.player_raid.state.active",
+        _ => "ui.player_raid.state.strategic",
+    };
+
+    private static int DistanceFromHero(Simulation sim, GameWorld world, SettlementRecord camp)
+    {
+        if (world.HeroEntity == EntityId.None || !sim.Positions.TryGet(world.HeroEntity, out Position at))
+        {
+            return 0;
+        }
+
+        long dx = camp.X - at.TileX;
+        long dy = camp.Y - at.TileY;
+        return (int)RaidParty.ISqrt((dx * dx) + (dy * dy));
+    }
+
+    // The party, the camp's defence and the plunder's time left.
+    private string PartyLines(Simulation sim, GameWorld world, PartyRecord party, SettlementRecord camp)
+    {
+        var lines = new List<string>
+        {
+            Tr(party.State == PartyState.Engaged ? "ui.player_raid.engaged" : "ui.player_raid.marching")
+                + " — " + Tr("ui.player_raid.mode." + FactionNames.AssaultModes[(int)camp.AssaultMode]),
+        };
+        var units = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (EntityId member in PlayerRaidRules.Members(world))
+        {
+            if (member != world.HeroEntity && world.Combatants.TryGet(member, out Combatant c))
+            {
+                string name = Tr("unit." + sim.Content.Get(c.Unit).Id + ".name");
+                units[name] = units.GetValueOrDefault(name) + 1;
+            }
+        }
+
+        string fighters = units.Count == 0 ? "—" : string.Join(", ", units.Select(u => string.Create(CultureInfo.InvariantCulture, $"{u.Key} ×{u.Value}")));
+        lines.Add(string.Format(CultureInfo.InvariantCulture, Tr("ui.player_raid.party"), units.Values.Sum(), fighters));
+        if (camp.State == SettlementState.Active)
+        {
+            lines.Add(string.Format(CultureInfo.InvariantCulture, Tr("ui.player_raid.garrison"), SettlementMaterializer.GarrisonOf(sim, world, camp).Count));
+            foreach (EntityId building in SettlementMaterializer.BuildingsOf(world, camp.Id))
+            {
+                if (world.Durabilities.TryGet(building, out Durability d))
+                {
+                    string id = sim.Content.Get(world.Buildings.Get(building).Def).Id;
+                    lines.Add(string.Format(CultureInfo.InvariantCulture, Tr("ui.player_raid.durability"), Tr("building." + id + ".name"), d.Hp,
+                        Fortifications.MaxHp(sim, building)));
+                }
+            }
+        }
+
+        if (camp.PlunderEndTick != FactionTable.Never)
+        {
+            long ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
+            long minutes = Math.Max(0, camp.PlunderEndTick - sim.Tick) * 60 / ticksPerHour;
+            lines.Add(string.Format(CultureInfo.InvariantCulture, Tr("ui.player_raid.plunder_left"),
+                string.Create(CultureInfo.InvariantCulture, $"{minutes / 60}:{minutes % 60:D2}")));
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    private string Why(Simulation sim, AssaultMode mode) =>
+        PlayerRaidRules.WhyNot(sim, _target, mode) is { } why ? Tr("ui.player_raid.refused." + why) : string.Empty;
+
+    private void Order(string mode)
+    {
+        if (_host is { IsRunning: true } && _target != 0)
+        {
+            _host.Send(new SetRaidModeCommand(_target, mode));
+        }
+    }
+
+    private void ToggleHero()
+    {
+        HeroCommands = !HeroCommands;
+        HeroCommandsChanged?.Invoke(HeroCommands);
+    }
+
+    // Toasts for the raid's own faction events.
+    private void Collect(Simulation sim, GameWorld world)
+    {
+        if (!ReferenceEquals(sim, _seen))
+        {
+            _seen = sim;
+            _lastFaction = world.LastFactionEventSequence;
+            return;
+        }
+
+        foreach (FactionEvent e in world.FactionEvents)
+        {
+            if (e.Sequence <= _lastFaction)
+            {
+                continue;
+            }
+
+            string faction = Tr("faction." + FactionIds.NameOf(sim.Content, e.Faction) + ".name");
+            string? text = e.Kind switch
+            {
+                FactionEventKind.PlayerRaidStarted => string.Format(CultureInfo.InvariantCulture, Tr("event.faction.player_raid_started"), faction,
+                    Tr("ui.player_raid.mode." + e.Reason), e.Total),
+                FactionEventKind.PlunderStarted => string.Format(CultureInfo.InvariantCulture, Tr("event.faction.plunder_started"), faction),
+                FactionEventKind.PlayerRaidEnded => Tr("event.faction.player_raid_ended." + e.Reason),
+                FactionEventKind.SettlementPlundered => string.Format(CultureInfo.InvariantCulture, Tr("event.faction.settlement_plundered"), faction),
+                FactionEventKind.SettlementDestroyed => string.Format(CultureInfo.InvariantCulture, Tr("event.faction.settlement_destroyed"), faction),
+                _ => null,
+            };
+            if (text is not null)
+            {
+                _host?.ShowToast(text);
+            }
+        }
+
+        _lastFaction = world.LastFactionEventSequence;
+    }
+
+    private Button Small(string key, Action onPressed)
+    {
+        var button = new Button { Text = Tr(key), FocusMode = FocusModeEnum.None };
+        button.AddThemeFontSizeOverride("font_size", 15);
+        button.Pressed += onPressed;
+        return button;
+    }
+
+    private static void Style(Label label, Color color, int size)
+    {
+        label.AddThemeFontSizeOverride("font_size", size);
+        label.AddThemeColorOverride("font_color", color);
+        label.AddThemeColorOverride("font_outline_color", Colors.Black);
+        label.AddThemeConstantOverride("outline_size", 5);
+    }
+}

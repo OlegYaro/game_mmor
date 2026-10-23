@@ -33,6 +33,9 @@ namespace Core.Content;
 /// <param name="DematerializeQuietTicks">...once it has seen no fight for this many ticks.</param>
 /// <param name="FriendOfEvilReason">Relation reason of the good factions' answer to a friendship with an evil one.</param>
 /// <param name="DebugReason">Relation reason of the developer console's changes.</param>
+/// <param name="PlayerRaidFighters">Most fighters (besides the hero) in the player's own raid party (FR-WAR-09, slice C6).</param>
+/// <param name="PlunderReason">Relation reason of a plundered settlement (slice C6).</param>
+/// <param name="DestroyReason">Relation reason of a destroyed settlement (slice C6).</param>
 public sealed record FactionBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -52,7 +55,10 @@ public sealed record FactionBalanceDef(
     [property: Range(1, 4096)] int DematerializeTiles,
     [property: Range(0, 1000000)] int DematerializeQuietTicks,
     [property: RegularExpression(ContentId.Pattern)] string FriendOfEvilReason,
-    [property: RegularExpression(ContentId.Pattern)] string DebugReason) : IContentDef
+    [property: RegularExpression(ContentId.Pattern)] string DebugReason,
+    [property: Range(0, 64)] int PlayerRaidFighters,
+    [property: RegularExpression(ContentId.Pattern)] string PlunderReason,
+    [property: RegularExpression(ContentId.Pattern)] string DestroyReason) : IContentDef
 {
     /// <summary>Lowest relation.</summary>
     public const int RelationMin = -100;
@@ -233,6 +239,9 @@ public sealed record ArmyEntryDef(
 /// <param name="Provisional">True while the layout and numbers are placeholders.</param>
 /// <param name="Race">Race whose settlements use the layout.</param>
 /// <param name="Level">Settlement level id (<see cref="SettlementLevelDef.Id"/> of the race).</param>
+/// <param name="PlunderTicks">Ticks a plunder takes once the garrison has fallen (4 game hours, FR-WAR-10).</param>
+/// <param name="PlunderRadiusTiles">The plunder runs while a fighter of the player's raid stands within this many tiles of the site center.</param>
+/// <param name="AssaultRadiusTiles">The player's raid party turns to the assault once the hero is within this many tiles of the site center.</param>
 /// <param name="Buildings">The buildings.</param>
 /// <param name="Posts">Where the garrison stands.</param>
 /// <param name="PlunderLoot">What a plunder of the camp yields.</param>
@@ -241,6 +250,9 @@ public sealed record SettlementTemplateDef(
     bool Provisional,
     [property: RegularExpression(ContentId.Pattern)] string Race,
     [property: RegularExpression(ContentId.Pattern)] string Level,
+    [property: Range(1, 1000000)] int PlunderTicks,
+    [property: Range(1, 256)] int PlunderRadiusTiles,
+    [property: Range(1, 256)] int AssaultRadiusTiles,
     IReadOnlyList<TemplateBuildingDef> Buildings,
     IReadOnlyList<TemplatePostDef> Posts,
     IReadOnlyList<PlunderLootDef> PlunderLoot) : IContentDef

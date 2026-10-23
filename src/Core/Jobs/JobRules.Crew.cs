@@ -46,6 +46,13 @@ internal static partial class JobRules
         }
 
         BuildingDef def = Construction.DefOf(sim.Content, building);
+        if (building.Settlement != Building.PlayerSettlement)
+        {
+            // Slice C6: residents work only in their own settlement, never in a faction camp's building.
+            ReportAssign(sim, world, BuildResult.ForeignTerritory, entity, def.Id, building.X, building.Y, EntityId.None);
+            return;
+        }
+
         IReadOnlyList<EntityId> crew = WorkCrews.Of(world, entity);
         if (WorkCrews.TryGetGarrison(sim.Content, building, out DefId garrison, out int places))
         {

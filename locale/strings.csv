@@ -319,6 +319,8 @@ build.reason.not_next_to_wall,Лестницу ставят вплотную к 
 ui.build.result.not_next_to_wall,Лестницу ставят вплотную к стене,Stairs must stand next to a wall
 build.reason.not_in_wall_line,Ворота ставят в линию стены,A gate must continue a wall line
 ui.build.result.not_in_wall_line,Ворота ставят в линию стены,A gate must continue a wall line
+build.reason.foreign_territory,Это чужая земля,This is foreign land
+ui.build.result.foreign_territory,Это чужая земля,This is foreign land
 ui.build.category.defense,Оборона,Defense
 ui.build.category.military,Военное,Military
 ui.build.reason.need_building,Нужно зданий «{0}»: {1} (сейчас {2}),Needs {1} × {0} (now {2})
@@ -393,3 +395,38 @@ ui.raid.bell,Колокол,Bell
 ui.raid.alarm,ТРЕВОГА,ALARM
 ui.raid.incoming,"Набег с направления: {0}, через {1}","Raid from the {0} in {1}"
 ui.inspector.garrison.soldiers,Гарнизон {0}/{1},Garrison {0}/{1}
+ui.player_raid.title,Свой набег,Own raid
+ui.player_raid.target,"{0} — {1}, {2} кл.","{0} — {1}, {2} tiles"
+ui.player_raid.state.strategic,вдали,far away
+ui.player_raid.state.active,на карте,on the map
+ui.player_raid.state.plundered,разграблен,plundered
+ui.player_raid.state.destroyed,уничтожен,destroyed
+ui.player_raid.go_plunder,В поход: грабёж,March: plunder
+ui.player_raid.go_destroy,В поход: уничтожить,March: destroy
+ui.player_raid.call_off,Отозвать,Call off
+ui.player_raid.hero_fights,Герой дерётся сам,Hero fights
+ui.player_raid.hero_commands,Герой командует (Tab),Hero commands (Tab)
+ui.player_raid.hint,Бойцы с приказом «за мной» идут в отряд героя (до 12),Fighters ordered to follow join the hero's party (up to 12)
+ui.player_raid.marching,Отряд идёт к лагерю,The party marches to the camp
+ui.player_raid.engaged,Штурм,Assault
+ui.player_raid.mode.plunder,грабёж,plunder
+ui.player_raid.mode.destroy,уничтожение,destroy
+ui.player_raid.mode.none,без цели,no aim
+ui.player_raid.party,"Отряд: герой и {0} бойц.: {1}","Party: the hero and {0} fighters: {1}"
+ui.player_raid.garrison,Гарнизон лагеря: {0},Camp garrison: {0}
+ui.player_raid.durability,"{0}: {1}/{2}","{0}: {1}/{2}"
+ui.player_raid.plunder_left,Грабёж: осталось {0},Plunder: {0} left
+ui.player_raid.refused.no_settlement,Такого поселения нет,No such settlement
+ui.player_raid.refused.not_attackable,На это поселение не сходить в набег,This settlement cannot be raided
+ui.player_raid.refused.unknown_mode,Неизвестная цель похода,Unknown aim
+ui.player_raid.refused.no_hero,Герой не может вести отряд,The hero cannot lead a party
+ui.player_raid.refused.busy,Отряд уже идёт на другое поселение,The party already goes for another settlement
+ui.player_raid.refused.no_raid,Похода на это поселение нет,No raid goes for this settlement
+ui.player_raid.refused.already_plundered,Лагерь ещё не оправился после грабежа,The camp has not recovered from the plunder
+event.faction.player_raid_started,"Поход на {0}: {1}, бойцов: {2}","Raid on the {0}: {1}, fighters: {2}"
+event.faction.plunder_started,"Гарнизон {0} пал, идёт грабёж","The {0} garrison has fallen, the plunder runs"
+event.faction.player_raid_ended.plundered,Грабёж окончен: добыча на складе,The plunder is done: the loot is in the storage
+event.faction.player_raid_ended.destroyed,Лагерь сожжён,The camp is burnt down
+event.faction.player_raid_ended.called_off,Поход отозван,The raid is called off
+event.faction.player_raid_ended.beaten,Отряд разбит,The party is beaten
+event.faction.player_raid_ended.gone,Цели похода больше нет,The raid's target is gone
