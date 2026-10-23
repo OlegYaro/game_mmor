@@ -67,7 +67,7 @@
     "guards": 6,
     "garrisonDescription": "24.10.2026 (P-64, S8): guards are no longer made by hand and do not work. After the setup the bot spawns 'extraResidents' more residents and places 'extraFields' more fields (the guards' share of the work and food), builds the barracks next to the center, hands 'swords' in at the storage and lets the barracks recruit by itself up to 'guards' (each ordinary recruit pays a sword; a fallen guard is replaced while swords last).",
     "barracks": "barracks",
-    "swords": 10,
+    "swords": 9,
     "extraResidents": 8,
     "extraFields": 3,
     "residents": [ 12 ]

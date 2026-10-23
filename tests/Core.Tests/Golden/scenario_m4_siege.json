@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "seed": 79953921,
-  "contentHash": "21578bf778af2508",
-  "endTick": 2178,
+  "contentHash": "c226263a70fc9bbc",
+  "endTick": 2185,
   "mapSize": 64,
   "difficulty": "normal",
   "commands": [
@@ -49,16 +49,18 @@
     {"tick":289,"command":{"kind":"place_building","building":"gate","x":29,"y":36,"rotation":0}},
     {"tick":290,"command":{"kind":"place_building","building":"wall_stairs","x":27,"y":29,"rotation":0}},
     {"tick":291,"command":{"kind":"place_building","building":"tower","x":27,"y":34,"rotation":0}},
-    {"tick":441,"command":{"kind":"assign_worker","index":40,"generation":1,"delta":1}},
-    {"tick":442,"command":{"kind":"assign_worker","index":40,"generation":1,"delta":1}},
-    {"tick":443,"command":{"kind":"dev_spawn_unit","unit":"orc_warrior","faction":"orc","x":29,"y":41}},
-    {"tick":444,"command":{"kind":"dev_spawn_unit","unit":"orc_warrior","faction":"orc","x":30,"y":41}},
-    {"tick":445,"command":{"kind":"dev_spawn_unit","unit":"orc_warrior","faction":"orc","x":28,"y":42}},
-    {"tick":446,"command":{"kind":"dev_spawn_unit","unit":"orc_warrior","faction":"orc","x":31,"y":42}},
-    {"tick":447,"command":{"kind":"dev_spawn_unit","unit":"orc_archer","faction":"orc","x":29,"y":43}},
-    {"tick":448,"command":{"kind":"dev_spawn_unit","unit":"orc_archer","faction":"orc","x":30,"y":43}},
-    {"tick":459,"command":{"kind":"set_profession","index":3,"generation":1,"profession":"guard"}},
-    {"tick":460,"command":{"kind":"set_profession","index":4,"generation":1,"profession":"guard"}},
-    {"tick":461,"command":{"kind":"set_profession","index":5,"generation":1,"profession":"guard"}}
+    {"tick":441,"command":{"kind":"spawn_resident","profession":"archer"}},
+    {"tick":442,"command":{"kind":"spawn_resident","profession":"archer"}},
+    {"tick":443,"command":{"kind":"assign_worker","index":40,"generation":1,"delta":1}},
+    {"tick":444,"command":{"kind":"assign_worker","index":40,"generation":1,"delta":1}},
+    {"tick":445,"command":{"kind":"dev_spawn_unit","unit":"orc_warrior","faction":"orc","x":29,"y":41}},
+    {"tick":446,"command":{"kind":"dev_spawn_unit","unit":"orc_warrior","faction":"orc","x":30,"y":41}},
+    {"tick":447,"command":{"kind":"dev_spawn_unit","unit":"orc_warrior","faction":"orc","x":28,"y":42}},
+    {"tick":448,"command":{"kind":"dev_spawn_unit","unit":"orc_warrior","faction":"orc","x":31,"y":42}},
+    {"tick":449,"command":{"kind":"dev_spawn_unit","unit":"orc_archer","faction":"orc","x":29,"y":43}},
+    {"tick":450,"command":{"kind":"dev_spawn_unit","unit":"orc_archer","faction":"orc","x":30,"y":43}},
+    {"tick":459,"command":{"kind":"spawn_resident","profession":"guard"}},
+    {"tick":460,"command":{"kind":"spawn_resident","profession":"guard"}},
+    {"tick":461,"command":{"kind":"spawn_resident","profession":"guard"}}
   ]
 }

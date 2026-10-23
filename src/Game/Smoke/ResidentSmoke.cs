@@ -1,4 +1,6 @@
 using Core.Buildings;
+using Core.Content;
+using Core.Heroes;
 using Core.Entities;
 using Core.Residents;
 using Core.Sim;
@@ -351,10 +353,45 @@ public static class ResidentSmoke
 
         EntityId barracks = BuildingRenderSmoke.PutFinished(sim, "barracks", x + 1, y + 1, 0, made);
         EntityId tower = BuildingRenderSmoke.PutFinished(sim, "tower", x + 6, y + 1, 0, made);
+        // Since W1 (ADR 0014) a recruit costs a sword from a storage and an archer is only a skilled guard promoted in a
+        // barracks of level II; so: a storage with swords, a level II barracks, one recruit, its skill set, the promotion.
+        EntityId storage = world.Buildings.Entities.ToArray().FirstOrDefault(b =>
+            Core.Economy.Storages.IsAvailableStorage(sim, b) && world.Buildings.Get(b).Settlement == Core.Buildings.Building.PlayerSettlement);
+        if (storage == EntityId.None && BuildingRenderSmoke.TryFreeArea(sim, 3, 3, out int sx, out int sy))
+        {
+            storage = BuildingRenderSmoke.PutFinished(sim, "storage", sx, sy, 0, made);
+        }
+
+        if (storage == EntityId.None || !sim.Content.TryGetId(sim.Content.Combat.SoldierRules.Weapon, out DefId sword))
+        {
+            return "soldiers: no storage for the swords";
+        }
+
+        ref Inventory stock = ref world.Inventories.Get(storage);
+        stock = stock.Add(sword, 4, sim.Content.Get<ItemDef>(sword).StackSize, out _);
+        ref Core.Buildings.Building level = ref world.Buildings.Get(barracks);
+        level = level with { Level = sim.Content.Combat.SoldierRules.ArcherBarracksLevel };
         host.Send(new SpawnResidentCommand("farmer"));
         host.Send(new SpawnResidentCommand("farmer"));
         sim.Step(2);
         host.Send(new SetGarrisonCommand(barracks, 1, true));
+        EntityId recruit = EntityId.None;
+        for (int i = 0; i < 600 && recruit == EntityId.None; i++)
+        {
+            sim.Step();
+            recruit = Core.Jobs.WorkCrews.Of(world, barracks) is [var r, ..] ? r : EntityId.None;
+        }
+
+        if (recruit == EntityId.None)
+        {
+            return "soldiers: no recruit joined the barracks";
+        }
+
+        int melee = Core.Content.SkillNames.All.ToList().IndexOf("melee");
+        ref Resident skilled = ref world.Residents.Get(recruit);
+        skilled = skilled with { Skills = skilled.Skills.With(melee, sim.Content.Combat.SoldierRules.ArcherSkill) };
+        host.Send(new PromoteArcherCommand(barracks, EntityId.None));
+        sim.Step();
         host.Send(new SetGarrisonCommand(tower, 1, true));
         EntityId guard = EntityId.None;
         EntityId archer = EntityId.None;
