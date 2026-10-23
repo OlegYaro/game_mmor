@@ -315,6 +315,10 @@ profession.healer.name,Лекарь,Healer
 profession.armorer.name,Бронник,Armorer
 build.reason.not_buildable,Это здание пока нельзя построить,This building cannot be built yet
 ui.build.result.not_buildable,Это здание пока нельзя построить,This building cannot be built yet
+build.reason.not_next_to_wall,Лестницу ставят вплотную к стене,Stairs must stand next to a wall
+ui.build.result.not_next_to_wall,Лестницу ставят вплотную к стене,Stairs must stand next to a wall
+build.reason.not_in_wall_line,Ворота ставят в линию стены,A gate must continue a wall line
+ui.build.result.not_in_wall_line,Ворота ставят в линию стены,A gate must continue a wall line
 ui.build.category.defense,Оборона,Defense
 ui.build.category.military,Военное,Military
 ui.build.reason.need_building,Нужно зданий «{0}»: {1} (сейчас {2}),Needs {1} × {0} (now {2})

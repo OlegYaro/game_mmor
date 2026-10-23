@@ -59,6 +59,9 @@ public partial class EntityLayer : Node2D
     private Vector2 _curGround;
     private float _prevLift;
     private float _curLift;
+    private float _prevRaise;
+    private float _curRaise;
+    private float _drawnRaise;
     private double _sinceTick;
     private WalkPace _pace;
     private bool _walking;
@@ -180,6 +183,7 @@ public partial class EntityLayer : Node2D
 
         _prevGround = _curGround;
         _prevLift = _curLift;
+        _prevRaise = _curRaise;
         _sinceTick = double.MaxValue;
         Apply(1f);
     }
@@ -194,14 +198,16 @@ public partial class EntityLayer : Node2D
         if (_sim.Tick != _sampledTick)
         {
             // Start from where the sprite is drawn now; a jump (teleport, first sight) starts at the Core position instead.
-            Vector2 drawn = _heroRoot.Position;
-            float drawnLift = -(_sprite?.Position.Y ?? 0f);
+            float drawnBias = EntityMotion.SortBias(_drawnRaise);
+            Vector2 drawn = _heroRoot.Position - new Vector2(0, drawnBias);
+            float drawnLift = -(_sprite?.Position.Y ?? 0f) - drawnBias;
             bool had = _heroRoot.Visible;
             if (Sample())
             {
                 bool snap = !had || drawn.DistanceTo(_curGround) > EntityMotion.SnapDistancePixels;
                 _prevGround = snap ? _curGround : drawn;
                 _prevLift = snap ? _curLift : drawnLift;
+                _prevRaise = snap ? _curRaise : _drawnRaise;
                 Predict();
                 _sinceTick = 0;
             }
@@ -231,6 +237,7 @@ public partial class EntityLayer : Node2D
 
         _curGround = EntityMotion.GroundPoint(next);
         _curLift = EntityMotion.Lift(world, _art, next.TileX, next.TileY);
+        _curRaise = EntityMotion.SiegeRaise(world, next.TileX, next.TileY);
     }
 
     // Reads the hero's position and height at the current tick into the "current" values; false without a hero.
@@ -252,6 +259,7 @@ public partial class EntityLayer : Node2D
 
         _curGround = EntityMotion.GroundPoint(position);
         _curLift = EntityMotion.Lift(world, _art, position.TileX, position.TileY);
+        _curRaise = EntityMotion.SiegeRaise(world, position.TileX, position.TileY);
         UpdateMarker(world, hero);
         UpdatePose(world, hero, position);
         _downed = world.Heroes.TryGet(hero, out Hero current) && current.Activity == HeroActivity.Downed;
@@ -314,8 +322,11 @@ public partial class EntityLayer : Node2D
             return;
         }
 
-        _heroRoot.Position = _prevGround.Lerp(_curGround, alpha);
-        _sprite.Position = new Vector2(0, -Mathf.Lerp(_prevLift, _curLift, alpha));
+        // On a wall top the root sorts lower (in front of the wall sprite) and the sprite is lifted by the same amount back.
+        _drawnRaise = Mathf.Lerp(_prevRaise, _curRaise, alpha);
+        float bias = EntityMotion.SortBias(_drawnRaise);
+        _heroRoot.Position = _prevGround.Lerp(_curGround, alpha) + new Vector2(0, bias);
+        _sprite.Position = new Vector2(0, -Mathf.Lerp(_prevLift, _curLift, alpha) - bias);
         _heroRoot.Visible = true;
 
         // A downed hero (M4) lies on the ground, greyed out, until it rises.

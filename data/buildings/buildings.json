@@ -678,8 +678,7 @@
             "rangeBonus": 0
           }
         }
-      ],
-      "playerBuildable": false
+      ]
     },
     {
       "id": "gate",
@@ -749,8 +748,7 @@
             "rangeBonus": 0
           }
         }
-      ],
-      "playerBuildable": false
+      ]
     },
     {
       "id": "tower",
@@ -824,8 +822,7 @@
             "slots": 3
           }
         }
-      ],
-      "playerBuildable": false
+      ]
     },
     {
       "id": "wall_stairs",
@@ -863,8 +860,7 @@
             "rangeBonus": 0
           }
         }
-      ],
-      "playerBuildable": false
+      ]
     },
     {
       "id": "barracks",

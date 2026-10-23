@@ -174,6 +174,7 @@ public partial class ResidentLayer : Node2D
         {
             slot.Prev = slot.Cur = slot.Sampled;
             slot.PrevLift = slot.CurLift = slot.SampledLift;
+            slot.PrevRaise = slot.CurRaise = slot.SampledRaise;
             Apply(slot, 1f);
         }
 
@@ -378,19 +379,25 @@ public partial class ResidentLayer : Node2D
             slot.SampledLift = lift;
 
             // Start from where the sprite is drawn now (a jump starts at the Core position) and head for the next tick's position.
-            Vector2 drawn = slot.Root.Position;
+            float raise = EntityMotion.SiegeRaise(world, position.TileX, position.TileY);
+            slot.SampledRaise = raise;
+            float drawnBias = EntityMotion.SortBias(slot.DrawnRaise);
+            Vector2 drawn = slot.Root.Position - new Vector2(0, drawnBias);
             bool snap = slot.Fresh || !slot.Root.Visible || drawn.DistanceTo(ground) > EntityMotion.SnapDistancePixels;
             slot.Prev = snap ? ground : drawn;
-            slot.PrevLift = snap ? lift : -slot.Sprite.Position.Y;
+            slot.PrevLift = snap ? lift : -slot.Sprite.Position.Y - drawnBias;
+            slot.PrevRaise = snap ? raise : slot.DrawnRaise;
             if (WalkPreview.TryNextPosition(_sim, entities[i], out Core.Entities.Position next))
             {
                 slot.Cur = EntityMotion.GroundPoint(next);
                 slot.CurLift = EntityMotion.Lift(world, _art, next.TileX, next.TileY);
+                slot.CurRaise = EntityMotion.SiegeRaise(world, next.TileX, next.TileY);
             }
             else
             {
                 slot.Cur = ground;
                 slot.CurLift = lift;
+                slot.CurRaise = raise;
             }
 
             slot.Set = _frames.GetValueOrDefault(residents[i].Profession.Value) ?? _unemployed!;
@@ -532,9 +539,13 @@ public partial class ResidentLayer : Node2D
     private static void Apply(Slot slot, float alpha)
     {
         float lift = Mathf.Lerp(slot.PrevLift, slot.CurLift, alpha);
-        slot.Root.Position = slot.Prev.Lerp(slot.Cur, alpha);
-        slot.Sprite.Position = new Vector2(0, -lift);
-        slot.Carry.Position = new Vector2(0, -lift - CarryRise);
+
+        // On a wall top the root sorts lower (in front of the wall sprite) and the sprites are lifted by the same amount back.
+        slot.DrawnRaise = Mathf.Lerp(slot.PrevRaise, slot.CurRaise, alpha);
+        float bias = EntityMotion.SortBias(slot.DrawnRaise);
+        slot.Root.Position = slot.Prev.Lerp(slot.Cur, alpha) + new Vector2(0, bias);
+        slot.Sprite.Position = new Vector2(0, -lift - bias);
+        slot.Carry.Position = new Vector2(0, -lift - bias - CarryRise);
         slot.Ring.Position = slot.Sprite.Position;
         slot.Root.Visible = !slot.Hidden;
     }
@@ -648,6 +659,10 @@ public partial class ResidentLayer : Node2D
         public EntityId Entity;
         public Vector2 Sampled;
         public float SampledLift;
+        public float SampledRaise;
+        public float PrevRaise;
+        public float CurRaise;
+        public float DrawnRaise;
         public Vector2 Prev;
         public Vector2 Cur;
         public float PrevLift;

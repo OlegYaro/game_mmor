@@ -30,14 +30,15 @@ public sealed class AtlasTests
 
     // Still objects 23 (the opened chest and ruins since K1), hero 20 (walk, chop, quarry, mine, forage), residents 80 (ten professions, walk and work) and 56 job
     // cells (14 profession and job pairs), trees 12, campfire flame 1, decor 21, chimney smoke, dust and flour 3, butterflies 2,
-    // load icons 14 (the bundle and 13 items), enemy fighters 24 (orc warrior, archer and rider: walk and work, four directions).
-    private const int ObjectCellCount = 255;
+    // load icons 14 (the bundle and 13 items), enemy fighters 24 (orc warrior, archer and rider: walk and work, four directions),
+    // assault ladders 4 (one per lean direction).
+    private const int ObjectCellCount = 259;
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "specialist", "unemployed"];
 
     // Every building of data/buildings has at least level 1 (BuildingSpecsMatchTheBuildingData checks the full list).
-    private static readonly string[] _buildingIds = ["campfire", "house", "storage", "field", "sawmill", "stonecutter", "town_hall", "mine", "smelter", "forge", "mill", "bakery", "wheat_field", "barracks"];
+    private static readonly string[] _buildingIds = ["campfire", "house", "storage", "field", "sawmill", "stonecutter", "town_hall", "mine", "smelter", "forge", "mill", "bakery", "wheat_field", "barracks", "wall", "gate", "tower", "wall_stairs"];
 
     [Fact]
     public void GenerationIsDeterministic()
@@ -302,8 +303,8 @@ public sealed class AtlasTests
     {
         using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, "buildings", "buildings.json")));
 
-        // The M4 buildings the player cannot place yet (playerBuildable false: walls, gates, towers, barracks, the orc camp)
-        // get their art with their slice (ADR 0014: C2 barracks, C4 fortifications, C6 the camp).
+        // The M4 buildings the player cannot place yet (playerBuildable false: the orc camp) get their art with their slice
+        // (ADR 0014: C6 the camp); barracks (C2) and walls, gates, towers and stairs (C4) are drawn.
         JsonElement[] items = doc.RootElement.GetProperty("items").EnumerateArray()
             .Where(i => !i.TryGetProperty("playerBuildable", out JsonElement buildable) || buildable.GetBoolean()).ToArray();
 

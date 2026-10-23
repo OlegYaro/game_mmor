@@ -156,7 +156,7 @@ internal static class AgentMovement
         var walk = new StepWalk(mover.StepIndex, mover.StepProgress + rate, mover.StepProgress == 0);
         while (true)
         {
-            switch (NextStep(world, path, mover, stepTicks, ref walk, out int cost))
+            switch (NextStep(world, side, path, mover, stepTicks, ref walk, out int cost))
             {
                 case StepState.Finished:
                     int to = path[walk.Index];
@@ -175,6 +175,12 @@ internal static class AgentMovement
 
                     walk = walk with { Index = 0 };
                     continue;
+                case StepState.Gate:
+                    // A whole gate of the other side is next: stand in front of it (the fight strikes it, slice C4) and keep the way.
+                    int waiting = path[walk.Index];
+                    mover = mover with { Path = path, StepIndex = walk.Index, StepProgress = 0 };
+                    sim.Positions.Get(entity) = Center(grid, waiting);
+                    return WalkOutcome.Walking;
             }
 
             break;
@@ -217,7 +223,8 @@ internal static class AgentMovement
             return false;
         }
 
-        PassabilityGrid grid = world.Pathfinder.Grid;
+        PathSide side = SideOf(world, entity);
+        PassabilityGrid grid = world.PathfinderFor(side).Grid;
         Mover mover = world.Movers.Get(entity);
         IReadOnlyList<int> path = mover.Path;
         var walk = new StepWalk(mover.StepIndex, mover.StepProgress + rate, mover.StepProgress == 0);
@@ -225,7 +232,7 @@ internal static class AgentMovement
         int cost;
         do
         {
-            state = NextStep(world, path, mover, stepTicks, ref walk, out cost);
+            state = NextStep(world, side, path, mover, stepTicks, ref walk, out cost);
         }
         while (state == StepState.Finished);
 
@@ -317,7 +324,8 @@ internal static class AgentMovement
     /// <summary>
     /// Progress units of the step from tile <paramref name="from"/> to its neighbour <paramref name="to"/>:
     /// <see cref="Mover.StepCost"/> times the trail or road permille of <paramref name="to"/> / 1000 (FR-WORLD-15;
-    /// the same tile that sets the path cost), at least 1.
+    /// the same tile that sets the path cost), at least 1; onto the foot of an assault ladder times
+    /// <see cref="SiegeBalanceDef.ClimbStepPermille"/> (climbing is slow, slice C4).
     /// </summary>
     public static int StepCost(GameWorld world, int stepTicks, int from, int to)
     {
@@ -326,7 +334,11 @@ internal static class AgentMovement
         int y = grid.YOf(to);
         int cost = Mover.StepCost(stepTicks, grid.XOf(from) != x && grid.YOf(from) != y);
         int permille = world.Tiles.GetStepPermille(x, y);
-        return permille == Tiles.WalkLayer.PermilleBase ? cost : Math.Max(1, (int)((long)cost * permille / Tiles.WalkLayer.PermilleBase));
+        cost = permille == Tiles.WalkLayer.PermilleBase ? cost : Math.Max(1, (int)((long)cost * permille / Tiles.WalkLayer.PermilleBase));
+        Siege.WallLayer layer = world.Walls.Layer;
+        return layer.LadderTiles != 0 && layer.LadderAt(to) != EntityId.None && world.Walls.ClimbStepPermille is int climb
+            ? (int)Math.Min(int.MaxValue, (long)cost * climb / 1000)
+            : cost;
     }
 
     /// <summary>True when <paramref name="mover"/> is a valid saved walking state on a map of <paramref name="size"/>².</summary>
@@ -358,10 +370,11 @@ internal static class AgentMovement
     }
 
     // One iteration of the walk along `path` (pure: reads the grid and the step costs only). At a step boundary the walker
-    // stops when it is in range of the goal (End), or cannot take the step (Blocked); otherwise the step costs `cost`
+    // stops when it is in range of the goal (End), or cannot take the step (Blocked), or the step enters a whole gate of the
+    // other side (Gate: it waits there, ADR 0014 b); otherwise the step costs `cost`
     // units and is either finished (Finished: the progress pays for it, `walk` moves to the next tile) or still under way
     // (Inside). Past the last tile it is End.
-    private static StepState NextStep(GameWorld world, IReadOnlyList<int> path, in Mover mover, int stepTicks, ref StepWalk walk, out int cost)
+    private static StepState NextStep(GameWorld world, PathSide side, IReadOnlyList<int> path, in Mover mover, int stepTicks, ref StepWalk walk, out int cost)
     {
         PassabilityGrid grid = world.Pathfinder.Grid;
         cost = 0;
@@ -377,6 +390,11 @@ internal static class AgentMovement
         if (walk.StepStarts && !CanStep(grid, from, to))
         {
             return StepState.Blocked;
+        }
+
+        if (walk.StepStarts && !world.SiegeHooks.CanEnter(side, from, to))
+        {
+            return StepState.Gate;
         }
 
         cost = StepCost(world, stepTicks, from, to);
@@ -456,6 +474,7 @@ internal static class AgentMovement
         Inside,
         Blocked,
         End,
+        Gate,
     }
 
     // The walk through one tick: the index of the tile the current step starts from, the progress left to spend on it,

@@ -23,6 +23,20 @@ public sealed class Pathfinder
         _search = new AStarSearch(grid);
     }
 
+    /// <summary>
+    /// A pathfinder over <paramref name="grid"/>, a twin of <paramref name="shared"/>'s grid (same masks, another cost layer:
+    /// the other path side, ADR 0014 b). It shares the connectivity map and the A* node arrays with <paramref name="shared"/>,
+    /// so a raise or a blocked tile told to either is seen by both.
+    /// </summary>
+    internal Pathfinder(PassabilityGrid grid, Pathfinder shared)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        ArgumentNullException.ThrowIfNull(shared);
+        Grid = grid;
+        Connectivity = shared.Connectivity;
+        _search = shared._search;
+    }
+
     /// <summary>The movement rules.</summary>
     public PassabilityGrid Grid { get; }
 
@@ -37,6 +51,32 @@ public sealed class Pathfinder
     /// changed (a building, a wall, a removed one). Cost-only changes (roads) need no call.
     /// </summary>
     public void NotifyTileChanged(int x, int y) => Connectivity.Invalidate(x, y);
+
+    /// <summary>
+    /// Sets the raise of tile (<paramref name="x"/>, <paramref name="y"/>) (<see cref="PassabilityGrid.SetRaise"/>) and,
+    /// when it changed, marks the cells of the tile and its eight neighbours for a connectivity rebuild. False when the
+    /// tile already had that raise.
+    /// </summary>
+    public bool SetRaise(int x, int y, int steps)
+    {
+        if (!Grid.SetRaise(x, y, steps))
+        {
+            return false;
+        }
+
+        for (int ty = y - 1; ty <= y + 1; ty++)
+        {
+            for (int tx = x - 1; tx <= x + 1; tx++)
+            {
+                if (Grid.Contains(tx, ty))
+                {
+                    Connectivity.Invalidate(tx, ty);
+                }
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>True when both tiles are passable and connected.</summary>
     /// <exception cref="ArgumentOutOfRangeException">A tile is outside the map.</exception>
@@ -73,6 +113,7 @@ public sealed class Pathfinder
             return PathResult.Fail(PathStatus.Unreachable);
         }
 
+        _search.Use(Grid);
         return _search.Search(start, goal, PathGoalKind.Tile, nodeLimit, path);
     }
 
@@ -96,6 +137,7 @@ public sealed class Pathfinder
             return PathResult.Fail(PathStatus.Blocked);
         }
 
+        _search.Use(Grid);
         return _search.Search(start, target, PathGoalKind.Adjacent, nodeLimit, path);
     }
 

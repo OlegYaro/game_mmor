@@ -1,4 +1,5 @@
 using Core.Geometry;
+using Core.Siege;
 using Core.Sim;
 using Core.WorldGen;
 using Godot;
@@ -35,13 +36,32 @@ public static class EntityMotion
     /// <summary>Pixels a creature on a river tile sinks below the land surface, so it reads as wading in the water.</summary>
     public const float WadeDepthPixels = 3f;
 
+    /// <summary>The sort bias of a creature fully on a raised tile.</summary>
+    public const float SortBiasPixels = 9f;
+
     /// <summary>
-    /// How many pixels a creature on the tile is lifted above the ground plane: the tile's height steps, minus
-    /// <see cref="WadeDepthPixels"/> on a river tile.
+    /// Pixels the fortifications lift a creature standing on the tile (ADR 0014, slice C4): <see cref="IsoProjection.HeightStep"/>
+    /// times the raise of the tile (<see cref="SiegeHooks.RaiseAt"/>: 2 on a wall top or tower, 1 on stairs and a ladder foot),
+    /// 0 outside the map.
+    /// </summary>
+    public static float SiegeRaise(GameWorld world, int x, int y) =>
+        world.Map.Terrain.Contains(x, y) ? IsoProjection.HeightStep * SiegeHooks.RaiseAt(world, x, y) : 0f;
+
+    /// <summary>
+    /// Pixels a creature standing on a raised tile (<paramref name="raise"/> pixels of <see cref="SiegeRaise"/>) is sorted lower
+    /// on screen than its ground point, so it is drawn in front of the wall sprite whose bottom corner is half a tile below the
+    /// tile centre; its sprite is moved up by the same amount, so the picture does not change. Grows to the full bias over one
+    /// height step.
+    /// </summary>
+    public static float SortBias(float raise) => Math.Clamp(raise / IsoProjection.HeightStep, 0f, 1f) * SortBiasPixels;
+
+    /// <summary>
+    /// How many pixels a creature on the tile is lifted above the ground plane: the tile's height steps plus the fortification
+    /// raise (<see cref="SiegeRaise"/>), minus <see cref="WadeDepthPixels"/> on a river tile.
     /// </summary>
     public static float Lift(GameWorld world, WorldArt art, int x, int y)
     {
-        float lift = IsoProjection.HeightStep * HeightAt(world, art, x, y);
+        float lift = (IsoProjection.HeightStep * HeightAt(world, art, x, y)) + SiegeRaise(world, x, y);
         TerrainMap terrain = world.Map.Terrain;
         return terrain.Contains(x, y) && terrain.IsRiver(x, y) ? lift - WadeDepthPixels : lift;
     }

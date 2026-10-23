@@ -122,8 +122,14 @@ public static class WeaponTiers
             }
         }
 
+        int range = unit.Range;
         if (sim.World is { } world)
         {
+            if (range > 1)
+            {
+                range += world.SiegeHooks.RangeBonus(entity); // a shooter on a tower (slice C4)
+            }
+
             if (world.Heroes.TryGet(entity, out Hero hero))
             {
                 attack += hero.Attack;
@@ -135,7 +141,7 @@ public static class WeaponTiers
             }
         }
 
-        return new FighterStats(attack, defense, min, max, unit.Range, unit.CooldownTicks, unit.SightTiles, flight);
+        return new FighterStats(attack, defense, min, max, range, unit.CooldownTicks, unit.SightTiles, flight);
     }
 
     /// <summary>The fighting skill of <paramref name="resident"/>: shooting for a shooter, melee otherwise.</summary>

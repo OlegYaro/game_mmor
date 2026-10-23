@@ -111,6 +111,12 @@ public enum BuildResult : byte
     /// camp building, or an M4 building whose slice is not in this build yet).
     /// </summary>
     NotBuildable = 31,
+
+    /// <summary>Wall stairs must stand next to a wall or a tower of the settlement (slice C4).</summary>
+    NotNextToWall = 32,
+
+    /// <summary>A gate must continue a wall: a wall or a tower at one of its ends, along its length (slice C4).</summary>
+    NotInWallLine = 33,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>

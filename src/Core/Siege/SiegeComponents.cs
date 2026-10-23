@@ -21,6 +21,9 @@ public enum LadderState : byte
 /// <param name="LastDamageTick">Tick it last took damage; -1 never (a gate is restored a while after it).</param>
 public readonly record struct Durability(int Hp, long LastDamageTick) : IComponent
 {
+    /// <summary>Value of <see cref="LastDamageTick"/> before the first damage.</summary>
+    public const long NeverDamaged = -1;
+
     /// <summary>Writes the health and the last damage tick.</summary>
     public void WriteState(StateWriter writer)
     {

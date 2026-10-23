@@ -193,6 +193,12 @@ public static class ObjectArt
             specs.Add(new Spec(id, CellSize, 1, 0, _ => CarryArt.Draw(id)));
         }
 
+        // Assault ladders (C4), appended last for the same reason: one cell per direction the ladder leans.
+        foreach (string dir in BuildingArt.LadderDirs)
+        {
+            specs.Add(new Spec($"assault_ladder_{dir}", CellSize, 1, 0, _ => BuildingArt.Ladder(dir)));
+        }
+
         return specs;
     }
 

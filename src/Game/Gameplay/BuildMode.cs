@@ -40,6 +40,10 @@ public partial class BuildMode : Node
     private int _anchorX;
     private int _anchorY;
     private (int X, int Y, int Rotation, long Tick) _lastPreview = (-1, -1, -1, -1);
+    private bool _dragging;
+    private int _dragX;
+    private int _dragY;
+    private readonly List<(int X, int Y, bool Ok)> _lineTiles = [];
 
     /// <summary>
     /// Raised when the player presses B. The build menu listens and opens or closes itself. When nobody listens, B starts the
@@ -61,6 +65,15 @@ public partial class BuildMode : Node
 
     /// <summary>Quarter turns of the footprint, 0 to 3.</summary>
     public int Rotation { get; private set; }
+
+    /// <summary>True when the chosen building is dragged out in a line (a wall: level 1 has defense kind <c>wall</c>) and is not being moved.</summary>
+    public bool IsLineBuilding => _def?.Levels[0].Defense?.Kind == "wall" && MovingBuilding == EntityId.None;
+
+    /// <summary>True while the left button is held down on a line building.</summary>
+    public bool IsDragging => _dragging;
+
+    /// <summary>The tiles of the line being dragged, in placement order, with Core's verdict for each.</summary>
+    public IReadOnlyList<(int X, int Y, bool Ok)> LineTiles => _lineTiles;
 
     /// <summary>The building type chosen last (also after the mode ended); null before the first choice.</summary>
     public string? LastBuildingId { get; private set; }
@@ -130,9 +143,12 @@ public partial class BuildMode : Node
         MovingBuilding = EntityId.None;
         Rotation = 0;
         _hasAnchor = false;
+        _dragging = false;
+        _lineTiles.Clear();
         _lastPreview = (-1, -1, -1, -1);
         Placement = default;
         _overlay?.HidePreview();
+        _overlay?.HideLine();
         if (_tooltip is not null)
         {
             _tooltip.Visible = false;
@@ -213,6 +229,116 @@ public partial class BuildMode : Node
         return true;
     }
 
+    /// <summary>
+    /// The 4-connected line of tiles from (<paramref name="x0"/>, <paramref name="y0"/>) to (<paramref name="x1"/>, <paramref name="y1"/>):
+    /// first along the longer axis, then along the other (an L). Both ends are included; a single tile when they are equal.
+    /// </summary>
+    public static List<(int X, int Y)> LineBetween(int x0, int y0, int x1, int y1)
+    {
+        List<(int X, int Y)> tiles = [(x0, y0)];
+        int x = x0;
+        int y = y0;
+        bool horizontalFirst = Math.Abs(x1 - x0) >= Math.Abs(y1 - y0);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool horizontal = (pass == 0) == horizontalFirst;
+            int step = horizontal ? Math.Sign(x1 - x) : Math.Sign(y1 - y);
+            while (horizontal ? x != x1 : y != y1)
+            {
+                x += horizontal ? step : 0;
+                y += horizontal ? 0 : step;
+                tiles.Add((x, y));
+            }
+        }
+
+        return tiles;
+    }
+
+    /// <summary>Starts a wall drag at (x, y): the line grows with the cursor until the button is released.</summary>
+    public void BeginDrag(int x, int y)
+    {
+        if (!IsLineBuilding)
+        {
+            return;
+        }
+
+        _dragging = true;
+        _dragX = x;
+        _dragY = y;
+        UpdateLine(x, y);
+    }
+
+    /// <summary>
+    /// Re-checks every tile of the line from the drag start to (x, y) through Core and shows it. Placement becomes the first
+    /// refusal, or the valid answer when every tile passes (the tooltip shows it).
+    /// </summary>
+    public void UpdateLine(int x, int y)
+    {
+        if (!_dragging || _def is null || _view?.Simulation is not { } sim)
+        {
+            return;
+        }
+
+        _lineTiles.Clear();
+        PlacementResult first = PlacementResult.Valid;
+        foreach ((int tx, int ty) in LineBetween(_dragX, _dragY, x, y))
+        {
+            PlacementResult result = Construction.CheckPlacement(sim, _def.Id, tx, ty, 0, EntityId.None);
+            _lineTiles.Add((tx, ty, result.IsOk));
+            if (first.IsOk && !result.IsOk)
+            {
+                first = result;
+            }
+        }
+
+        _hasAnchor = true;
+        _anchorX = x;
+        _anchorY = y;
+        _lastPreview = (x, y, Rotation, sim.Tick);
+        Placement = first;
+        _overlay?.HidePreview();
+        _overlay?.ShowLine(_lineTiles);
+        ShowTooltip(true);
+    }
+
+    /// <summary>
+    /// Ends a drag at (x, y): one <see cref="PlaceBuildingCommand"/> per tile of the line that Core accepted at the check, in line order
+    /// (Core checks each command again). A held Shift keeps the mode.
+    /// </summary>
+    /// <returns>The number of commands sent.</returns>
+    public int FinishDrag(int x, int y)
+    {
+        if (!_dragging || _def is null || _send is null)
+        {
+            return 0;
+        }
+
+        UpdateLine(x, y);
+        int sent = 0;
+        foreach ((int tx, int ty, bool ok) in _lineTiles)
+        {
+            if (ok)
+            {
+                _send(new PlaceBuildingCommand(_def.Id, tx, ty, 0));
+                sent++;
+            }
+        }
+
+        _dragging = false;
+        _lineTiles.Clear();
+        _overlay?.HideLine();
+        if (Input.IsKeyPressed(Key.Shift))
+        {
+            _lastPreview = (-1, -1, -1, -1);
+        }
+        else
+        {
+            Cancel();
+        }
+
+        return sent;
+    }
+
     public override void _ExitTree()
     {
         Cancel();
@@ -253,7 +379,14 @@ public partial class BuildMode : Node
 
         if (_lastPreview != (x, y, Rotation, sim.Tick))
         {
-            Preview(x, y);
+            if (_dragging)
+            {
+                UpdateLine(x, y);
+            }
+            else
+            {
+                Preview(x, y);
+            }
         }
     }
 
@@ -332,6 +465,19 @@ public partial class BuildMode : Node
     {
         if (!button.Pressed)
         {
+            if (_dragging && button.ButtonIndex == MouseButton.Left)
+            {
+                // The release ends the wall drag where the cursor is (or at the last previewed tile when it left the map).
+                if (_view is not null && WorldPicker.TryPickTile(_view, button.Position, out int rx, out int ry))
+                {
+                    FinishDrag(rx, ry);
+                }
+                else
+                {
+                    FinishDrag(_anchorX, _anchorY);
+                }
+            }
+
             if (_swallowRelease.Remove(button.ButtonIndex))
             {
                 Consume();
@@ -354,8 +500,15 @@ public partial class BuildMode : Node
             }
             else if (WorldPicker.TryPickTile(_view, button.Position, out int x, out int y))
             {
-                Preview(x, y);
-                Confirm();
+                if (IsLineBuilding)
+                {
+                    BeginDrag(x, y);
+                }
+                else
+                {
+                    Preview(x, y);
+                    Confirm();
+                }
             }
 
             _swallowRelease.Add(button.ButtonIndex);

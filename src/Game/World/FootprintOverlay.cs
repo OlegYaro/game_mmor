@@ -39,6 +39,7 @@ public partial class FootprintOverlay : Node2D
     private WorldView? _view;
     private BuildingSelection? _selection;
     private bool _hasPreview;
+    private readonly List<(int X, int Y, bool Ok)> _line = [];
     private int _x;
     private int _y;
     private int _width;
@@ -93,6 +94,32 @@ public partial class FootprintOverlay : Node2D
         _hasPreview = true;
         (_x, _y, _width, _height, _result) = (x, y, width, height, result);
         QueueRedraw();
+    }
+
+    /// <summary>Tiles of the wall line being dragged (one diamond each, green when Core accepts the tile, red otherwise); empty when none.</summary>
+    public IReadOnlyList<(int X, int Y, bool Ok)> Line => _line;
+
+    /// <summary>Shows a dragged line of one-tile placements, replacing the previous one.</summary>
+    public void ShowLine(IReadOnlyList<(int X, int Y, bool Ok)> tiles)
+    {
+        if (_line.SequenceEqual(tiles))
+        {
+            return;
+        }
+
+        _line.Clear();
+        _line.AddRange(tiles);
+        QueueRedraw();
+    }
+
+    /// <summary>Hides the dragged line.</summary>
+    public void HideLine()
+    {
+        if (_line.Count > 0)
+        {
+            _line.Clear();
+            QueueRedraw();
+        }
     }
 
     /// <summary>Turns the vein highlight on or off (on while a mine is chosen).</summary>
@@ -160,6 +187,14 @@ public partial class FootprintOverlay : Node2D
             DrawPreview(art, world);
         }
 
+        foreach ((int lx, int ly, bool lineOk) in _line)
+        {
+            if (BuildingGeometry.InMap(world, lx, ly))
+            {
+                DrawTile(BuildingGeometry.TileTop(art, world, lx, ly), lineOk ? _okFill : _badTileFill, lineOk ? _okLine : _badLine);
+            }
+        }
+
         if (_drawnSelection.Has)
         {
             (int x, int y, int w, int h, _) = _drawnSelection;
@@ -208,6 +243,19 @@ public partial class FootprintOverlay : Node2D
                 DrawPolyline([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]], _veinLine, 1f);
             }
         }
+    }
+
+    private void DrawTile(Vector2 c, Color fill, Color line)
+    {
+        Vector2[] diamond =
+        [
+            c + new Vector2(0, -IsoProjection.HalfHeight),
+            c + new Vector2(IsoProjection.HalfWidth, 0),
+            c + new Vector2(0, IsoProjection.HalfHeight),
+            c + new Vector2(-IsoProjection.HalfWidth, 0),
+        ];
+        DrawColoredPolygon(diamond, fill);
+        DrawPolyline([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]], line, 1f);
     }
 
     private void DrawPreview(WorldArt art, GameWorld world)
