@@ -278,12 +278,13 @@ internal static class BuildingRules
             }
 
             Building building = entry.Value;
-            if (!IsValid(sim, world, building, out BuildingDef? def))
+            if (!IsValid(sim, world, building, out BuildingDef? def)
+                || (building.Settlement != Building.PlayerSettlement && !state.Factions.Settlements.Any(s => s.Id == building.Settlement)))
             {
                 throw new ArgumentException($"Building of {entry.Entity} is invalid: {building}.", nameof(state));
             }
 
-            centers += Construction.IsCenter(def) ? 1 : 0;
+            centers += Construction.IsCenter(def) && building.Settlement == Building.PlayerSettlement ? 1 : 0;
             CheckFootprint(world, entry.Entity, building.X, building.Y, Construction.FootprintOf(def, building.Rotation));
             if (building.State == BuildingState.Moving)
             {
@@ -324,7 +325,8 @@ internal static class BuildingRules
     private static bool IsValid(Simulation sim, GameWorld world, Building b, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out BuildingDef? def)
     {
         def = b.Def.Value >= 1 && b.Def.Value <= sim.Content.Count ? sim.Content.Get(b.Def) as BuildingDef : null;
-        if (def is null || !Enum.IsDefined(b.State) || b.Settlement != Building.PlayerSettlement || b.Level < 1 || b.Level > def.Levels.Count)
+        // A faction camp's building (slice C6) carries its settlement's number; Restore checks it against the table.
+        if (def is null || !Enum.IsDefined(b.State) || b.Settlement < Building.PlayerSettlement || b.Level < 1 || b.Level > def.Levels.Count)
         {
             return false;
         }
@@ -620,6 +622,15 @@ internal static class BuildingRules
         }
 
         def = Construction.DefOf(sim.Content, building);
+        if (building.Settlement != Building.PlayerSettlement)
+        {
+            // Slice C6: a faction camp's buildings take no orders of the player.
+            Report(sim, kind, BuildResult.ForeignTerritory, entity, def.Id, building.X, building.Y);
+            world = null;
+            def = null;
+            return false;
+        }
+
         return true;
     }
 }

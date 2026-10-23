@@ -103,6 +103,19 @@
           "debugReason": {
             "type": "string",
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "playerRaidFighters": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64
+          },
+          "plunderReason": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "destroyReason": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
           }
         },
         "required": [
@@ -124,7 +137,10 @@
           "dematerializeTiles",
           "dematerializeQuietTicks",
           "friendOfEvilReason",
-          "debugReason"
+          "debugReason",
+          "playerRaidFighters",
+          "plunderReason",
+          "destroyReason"
         ],
         "additionalProperties": false
       }

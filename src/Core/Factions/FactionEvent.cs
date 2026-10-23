@@ -34,6 +34,21 @@ public enum FactionEventKind : byte
 
     /// <summary>A retaliation is coming (like <see cref="RaidWarning"/>; its plan is not shown).</summary>
     RetaliationWarning = 8,
+
+    /// <summary>
+    /// The player's own raid set out or changed its aim (slice C6): <see cref="FactionEvent.Reason"/> is the mode
+    /// (<c>plunder</c>, <c>destroy</c>), <see cref="FactionEvent.Total"/> the fighters with the hero.
+    /// </summary>
+    PlayerRaidStarted = 9,
+
+    /// <summary>The garrison has fallen and the plunder runs (slice C6): <see cref="FactionEvent.AtTick"/> is the tick it ends.</summary>
+    PlunderStarted = 10,
+
+    /// <summary>
+    /// The player's own raid ended (slice C6): <see cref="FactionEvent.Reason"/> is why (<c>plundered</c>, <c>destroyed</c>,
+    /// <c>called_off</c>, <c>beaten</c>, <c>gone</c>).
+    /// </summary>
+    PlayerRaidEnded = 11,
 }
 
 /// <summary>

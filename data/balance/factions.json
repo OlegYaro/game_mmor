@@ -20,7 +20,10 @@
       "dematerializeTiles": 128,
       "dematerializeQuietTicks": 375,
       "friendOfEvilReason": "friend_of_evil",
-      "debugReason": "debug"
+      "debugReason": "debug",
+      "playerRaidFighters": 12,
+      "plunderReason": "raid_loot",
+      "destroyReason": "settlement_destroyed"
     }
   ]
 }

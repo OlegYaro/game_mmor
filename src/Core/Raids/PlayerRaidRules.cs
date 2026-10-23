@@ -1,14 +1,488 @@
+using Core.Buildings;
+using Core.Combat;
+using Core.Content;
+using Core.Entities;
+using Core.Factions;
+using Core.Logging;
 using Core.Sim;
+using Core.Siege;
 
 namespace Core.Raids;
 
 /// <summary>
-/// The player's own raid on a faction camp (FR-WAR-09, FR-WAR-10, ADR 0014). Slice C6 carries it out (the party of the
-/// hero and up to 12 fighters, plunder or destroy); in this build the mode command is turned down.
+/// The player's own raid on a faction camp (FR-WAR-09, FR-WAR-10, ADR 0014 ж; slice C6): the party of the hero and up to
+/// <see cref="FactionBalanceDef.PlayerRaidFighters"/> fighters, its aim (plunder or destroy) and its assault on the camp.
+/// The plunder and the destruction themselves are <see cref="PlunderRules"/>; the camp on the map is
+/// <see cref="SettlementMaterializer"/>.
 /// </summary>
+/// <remarks>
+/// <para><b>Setting out.</b> <see cref="SetRaidModeCommand"/> with <c>plunder</c> or <c>destroy</c> starts the raid on a
+/// faction settlement that has a camp layout and is not destroyed (a plundered one can only be destroyed until it recovers):
+/// a <see cref="PartyKind.Player"/> party of faction 0 from settlement 1 to the camp is added to the table, the hero and
+/// every fighter that follows it (<c>command_follow</c>) join it, at most <see cref="FactionBalanceDef.PlayerRaidFighters"/>,
+/// in entity order (a <see cref="PartyMember"/> each), and the camp's <see cref="SettlementRecord.AssaultMode"/> is the aim.
+/// The same command on the same camp changes the aim; <c>none</c> calls the raid off. Only one raid of the player runs at a
+/// time. Fighters that start following the hero later join while there is room.</para>
+/// <para><b>March.</b> The party walks with the hero (<see cref="CombatOrderKind.Follow"/>; a member left without an order
+/// gets it back, so the end of an alarm does not scatter the raid). The camp is on the map from the moment the raid sets
+/// out. Once the hero stands within the layout's <see cref="SettlementTemplateDef.AssaultRadiusTiles"/> of the camp center
+/// the party is <see cref="PartyState.Engaged"/> (its entry tile is where the hero stands): every fighter that follows the
+/// hero turns to the assault.</para>
+/// <para><b>Assault</b> (the same siege system both ways, ADR 0014 h3): a fighter without an order or with an assault order
+/// that no longer fits gets an <see cref="CombatOrderKind.Objective"/> order (aggressive): while a gate of the camp is whole,
+/// the gate that <see cref="ISiegeHooks.PlanAssault"/> names (fighters stopped at it strike it); then a free tile next to the
+/// camp's hall, shared out in member order, with the hall as the target in the <c>destroy</c> aim (fighters next to it
+/// strike it). The objective order fights every enemy within contact range on the way. At most
+/// <see cref="OrdersPerTick"/> orders a tick. A fighter with an order of the player (move, hold, attack, follow) keeps
+/// it; <c>command_release</c> sends it back to the assault. The hero takes no automatic order: the player moves it and it
+/// fights what comes within reach, or commands from afar (A11, variant 3: the game's input mode switches, the Core needs
+/// no flag).</para>
+/// <para><b>End.</b> The raid ends when its aim is reached (<see cref="PlunderRules"/>), when it is called off, when no
+/// member is left on the map, or when its camp is gone: the party record is removed, the members leave the party, and the
+/// fighters follow the hero again (or stand, without one). No random numbers.</para>
+/// </remarks>
 public static class PlayerRaidRules
 {
-    /// <summary>Executes <see cref="SetRaidModeCommand"/> (slice C6).</summary>
-    internal static void SetMode(Simulation sim, int settlement, string mode) =>
-        M4CommandOutcome.NotYet(sim, SetRaidModeCommand.KindName, "C6", $"{settlement} {mode}");
+    /// <summary>Orders of the assault per tick (an engine budget: path searches, not balance).</summary>
+    public const int OrdersPerTick = 4;
+
+    /// <summary>Refusal: there is no such faction settlement.</summary>
+    public const string NoSettlement = "no_settlement";
+
+    /// <summary>Refusal: the settlement cannot be raided (destroyed, or its race has no camp layout).</summary>
+    public const string NotAttackable = "not_attackable";
+
+    /// <summary>Refusal: the mode is not <c>plunder</c>, <c>destroy</c> or <c>none</c>.</summary>
+    public const string UnknownMode = "unknown_mode";
+
+    /// <summary>Refusal: there is no hero standing to lead the raid.</summary>
+    public const string NoHero = "no_hero";
+
+    /// <summary>Refusal: the player's raid goes for another settlement.</summary>
+    public const string Busy = "busy";
+
+    /// <summary>Refusal of <c>none</c>: no raid goes for that settlement.</summary>
+    public const string NoRaid = "no_raid";
+
+    /// <summary>Refusal of <c>plunder</c>: the settlement is still recovering from the last plunder.</summary>
+    public const string AlreadyPlundered = "already_plundered";
+
+    /// <summary>End reason: the player called the raid off.</summary>
+    public const string CalledOff = "called_off";
+
+    /// <summary>End reason: no member of the party is left on the map.</summary>
+    public const string Beaten = "beaten";
+
+    /// <summary>End reason: the camp is gone (destroyed by someone else or missing).</summary>
+    public const string Gone = "gone";
+
+    /// <summary>The player's raid party (the only <see cref="PartyKind.Player"/> record), or false.</summary>
+    public static bool TryGetParty(GameWorld world, out PartyRecord party)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        int index = IndexOfParty(world);
+        party = index >= 0 ? world.Factions.PartiesList[index] : null!;
+        return index >= 0;
+    }
+
+    /// <summary>True while the player's raid goes for settlement <paramref name="settlement"/>.</summary>
+    public static bool IsTargeted(GameWorld world, int settlement)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return TryGetParty(world, out PartyRecord party) && party.Target == settlement;
+    }
+
+    /// <summary>True while the player has a raid out.</summary>
+    public static bool HasParty(GameWorld world) => IndexOfParty(world) >= 0;
+
+    /// <summary>The members of the player's raid on the map (the hero included), in entity order; empty without a raid.</summary>
+    public static List<EntityId> Members(GameWorld world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return TryGetParty(world, out PartyRecord party) ? RaidTactics.MembersOf(world, party.Id) : [];
+    }
+
+    /// <summary>
+    /// Why settlement <paramref name="settlement"/> cannot be raided with <paramref name="mode"/> now (a refusal reason), or
+    /// null when it can. The game asks it to grey out its buttons; the command checks it again.
+    /// </summary>
+    public static string? WhyNot(Simulation sim, int settlement, AssaultMode mode)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return NoSettlement;
+        }
+
+        if (!StrategicSettlements.TryGet(world, settlement, out SettlementRecord record))
+        {
+            return NoSettlement;
+        }
+
+        if (record.State == SettlementState.Destroyed || SettlementMaterializer.TemplateOf(sim.Content, record) is null)
+        {
+            return NotAttackable;
+        }
+
+        if (mode == AssaultMode.Plunder && record.StateUntilTick != FactionTable.Never && sim.Tick < record.StateUntilTick)
+        {
+            return AlreadyPlundered;
+        }
+
+        EntityId hero = world.HeroEntity;
+        if (hero == EntityId.None || !CombatRules.IsAlive(sim, hero) || !sim.Positions.Has(hero))
+        {
+            return NoHero;
+        }
+
+        return TryGetParty(world, out PartyRecord party) && party.Target != settlement ? Busy : null;
+    }
+
+    /// <summary>Executes <see cref="SetRaidModeCommand"/> (see the class remarks).</summary>
+    internal static void SetMode(Simulation sim, int settlement, string mode)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        int value = -1;
+        for (int i = 0; i < FactionNames.AssaultModes.Count; i++)
+        {
+            value = string.Equals(FactionNames.AssaultModes[i], mode, StringComparison.Ordinal) ? i : value;
+        }
+
+        if (sim.World is not { } world || value < 0)
+        {
+            Refuse(sim, value < 0 ? UnknownMode : NoSettlement, settlement, mode);
+            return;
+        }
+
+        var aim = (AssaultMode)value;
+        if (aim == AssaultMode.None)
+        {
+            int index = IndexOfParty(world);
+            if (index < 0 || world.Factions.PartiesList[index].Target != settlement)
+            {
+                Refuse(sim, NoRaid, settlement, mode);
+                return;
+            }
+
+            End(sim, world, CalledOff);
+            return;
+        }
+
+        if (WhyNot(sim, settlement, aim) is { } why)
+        {
+            Refuse(sim, why, settlement, mode);
+            return;
+        }
+
+        if (!TryGetParty(world, out PartyRecord party))
+        {
+            FactionTable table = world.Factions;
+            party = new PartyRecord(table.NextPartyId, FactionIds.Player, PartyKind.Player, Building.PlayerSettlement, settlement, 0, [],
+                PartyState.Marching, sim.Tick, sim.Tick, FactionTable.Never, FactionTable.Never, -1, 0, FactionTable.Never);
+            table.NextPartyId++;
+            table.PartiesList.Add(party);
+            world.PartyMembers.Set(world.HeroEntity, new PartyMember(party.Id, PartyRole.Fighter));
+        }
+
+        Admit(sim, world);
+        int s = IndexOfSettlement(world, settlement);
+        SettlementRecord record = world.Factions.SettlementsList[s];
+        world.Factions.SettlementsList[s] = record with
+        {
+            AssaultMode = aim,
+            PlunderEndTick = aim == AssaultMode.Plunder ? record.PlunderEndTick : FactionTable.Never,
+        };
+        TryGetParty(world, out party);
+        int fighters = RaidTactics.MembersOf(world, party.Id).Count - 1;
+        world.AddFactionEvent(sim.Tick, FactionEventKind.PlayerRaidStarted, record.Faction, settlement, mode, 0, fighters, CompassDirection.North, 0);
+        sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The hero's raid ({id}) goes for settlement {settlement} to {mode} with {fighters} fighters",
+            LogField.Of("id", party.Id), LogField.Of("settlement", settlement), LogField.Of("mode", mode), LogField.Of("fighters", fighters));
+    }
+
+    /// <summary>
+    /// The player's raid's part of the <c>raid</c> system (see the class remarks): new followers join, the march, the
+    /// assault and the plunder or destruction (<see cref="PlunderRules"/>).
+    /// </summary>
+    internal static void Update(Simulation sim, GameWorld world)
+    {
+        int index = IndexOfParty(world);
+        if (index < 0)
+        {
+            return;
+        }
+
+        PartyRecord party = world.Factions.PartiesList[index];
+        int s = IndexOfSettlement(world, party.Target);
+        if (s < 0 || world.Factions.SettlementsList[s].State == SettlementState.Destroyed)
+        {
+            End(sim, world, Gone);
+            return;
+        }
+
+        Admit(sim, world);
+        List<EntityId> members = RaidTactics.MembersOf(world, party.Id);
+        if (members.TrueForAll(m => !CombatRules.IsAlive(sim, m)))
+        {
+            End(sim, world, Beaten);
+            return;
+        }
+
+        SettlementRecord camp = world.Factions.SettlementsList[s];
+        SettlementTemplateDef? template = SettlementMaterializer.TemplateOf(sim.Content, camp);
+        if (template is null || camp.State != SettlementState.Active)
+        {
+            // Not on the map yet (it comes in the next factions tick): keep together.
+            Regroup(sim, world, members);
+            return;
+        }
+
+        if (party.State == PartyState.Marching)
+        {
+            if (!HeroWithin(sim, world, camp, template.AssaultRadiusTiles, out int heroTile))
+            {
+                Regroup(sim, world, members);
+                return;
+            }
+
+            party = party with { State = PartyState.Engaged, ArriveTick = sim.Tick, EntryTile = heroTile, InitialCount = members.Count - 1 };
+            world.Factions.PartiesList[index] = party;
+            foreach (EntityId member in members)
+            {
+                if (world.CombatOrders.TryGet(member, out CombatOrder order) && order.Kind == CombatOrderKind.Follow)
+                {
+                    CombatRules.ClearOrder(sim, member);
+                }
+            }
+
+            sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The hero's raid ({id}) reaches settlement {settlement}: the assault begins",
+                LogField.Of("id", party.Id), LogField.Of("settlement", camp.Id));
+        }
+
+        Assault(sim, world, party, camp, members);
+        PlunderRules.Update(sim, world, party, s, members);
+    }
+
+    /// <summary>
+    /// Ends the player's raid (see the class remarks) for <paramref name="why"/>; nothing without one. The camp keeps
+    /// whatever <see cref="PlunderRules"/> wrote; an unfinished aim is dropped.
+    /// </summary>
+    internal static void End(Simulation sim, GameWorld world, string why)
+    {
+        int index = IndexOfParty(world);
+        if (index < 0)
+        {
+            return;
+        }
+
+        PartyRecord party = world.Factions.PartiesList[index];
+        List<EntityId> members = RaidTactics.MembersOf(world, party.Id);
+        EntityId hero = world.HeroEntity;
+        bool follow = hero != EntityId.None && CombatRules.IsAlive(sim, hero) && sim.Positions.Has(hero);
+        foreach (EntityId member in members)
+        {
+            world.PartyMembers.Remove(member);
+            if (member == hero || !CombatRules.IsAlive(sim, member))
+            {
+                continue;
+            }
+
+            if (follow)
+            {
+                CombatRules.SetOrder(sim, member, new CombatOrder(CombatOrderKind.Follow, -1, EntityId.None, CombatStance.Defend, sim.Tick));
+            }
+            else
+            {
+                CombatRules.ClearOrder(sim, member);
+            }
+        }
+
+        world.Factions.PartiesList.RemoveAt(index);
+        int s = IndexOfSettlement(world, party.Target);
+        byte faction = 0;
+        if (s >= 0)
+        {
+            SettlementRecord camp = world.Factions.SettlementsList[s];
+            faction = camp.Faction;
+            world.Factions.SettlementsList[s] = camp with { AssaultMode = AssaultMode.None, PlunderEndTick = FactionTable.Never };
+        }
+
+        world.AddFactionEvent(sim.Tick, FactionEventKind.PlayerRaidEnded, faction, party.Target, why, 0, members.Count, CompassDirection.North, 0);
+        sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The hero's raid ({id}) on settlement {settlement} ends: {why}",
+            LogField.Of("id", party.Id), LogField.Of("settlement", party.Target), LogField.Of("why", why));
+    }
+
+    /// <summary>
+    /// The objective a fighter of the player's raid on <paramref name="camp"/> heads for now: the gate to break while one is
+    /// whole (its tile and the gate), else the free tiles next to the hall (the hall as the target when the aim is to
+    /// destroy). Empty tiles without a gate and a hall.
+    /// </summary>
+    public static (IReadOnlyList<int> Tiles, EntityId Target) ObjectiveOf(Simulation sim, GameWorld world, PartyRecord party, SettlementRecord camp)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(party);
+        AssaultPlan plan = world.SiegeHooks.PlanAssault(sim, party.Id, party.EntryTile);
+        if (plan.ObjectiveBuilding != EntityId.None && plan.ObjectiveTile >= 0 && world.Walls.IsWhole(plan.ObjectiveBuilding))
+        {
+            return ([plan.ObjectiveTile], plan.ObjectiveBuilding);
+        }
+
+        EntityId hall = PlunderRules.HallOf(sim, world, camp.Id);
+        if (hall == EntityId.None)
+        {
+            return ([], EntityId.None);
+        }
+
+        return (PlunderRules.TilesAround(sim, world, hall, party.EntryTile), camp.AssaultMode == AssaultMode.Destroy ? hall : EntityId.None);
+    }
+
+    // New followers of the hero join while there is room.
+    private static void Admit(Simulation sim, GameWorld world)
+    {
+        int index = IndexOfParty(world);
+        if (index < 0)
+        {
+            return;
+        }
+
+        PartyRecord party = world.Factions.PartiesList[index];
+        int room = sim.Content.Factions.PlayerRaidFighters - (RaidTactics.MembersOf(world, party.Id).Count - 1);
+        if (room <= 0)
+        {
+            return;
+        }
+
+        EntityId hero = world.HeroEntity;
+        var joining = new List<EntityId>();
+        ReadOnlySpan<EntityId> owners = world.CombatOrders.Entities;
+        Span<CombatOrder> orders = world.CombatOrders.Values;
+        for (int i = 0; i < owners.Length && joining.Count < room; i++)
+        {
+            if (orders[i].Kind == CombatOrderKind.Follow && owners[i] != hero && !world.PartyMembers.Has(owners[i])
+                && world.Combatants.TryGet(owners[i], out Combatant c) && c.Faction == FactionIds.Player && CombatRules.IsAlive(sim, owners[i]))
+            {
+                joining.Add(owners[i]);
+            }
+        }
+
+        foreach (EntityId fighter in joining)
+        {
+            world.PartyMembers.Add(fighter, new PartyMember(party.Id, PartyRole.Fighter));
+        }
+    }
+
+    // Members without an order follow the hero again.
+    private static void Regroup(Simulation sim, GameWorld world, List<EntityId> members)
+    {
+        EntityId hero = world.HeroEntity;
+        if (hero == EntityId.None || !CombatRules.IsAlive(sim, hero))
+        {
+            return;
+        }
+
+        foreach (EntityId member in members)
+        {
+            if (member != hero && !world.CombatOrders.Has(member) && CommandOrders.IsCommandable(sim, member))
+            {
+                CombatRules.SetOrder(sim, member, new CombatOrder(CombatOrderKind.Follow, -1, EntityId.None, CombatStance.Defend, sim.Tick));
+            }
+        }
+    }
+
+    // Fighters without an order or with an assault order that no longer fits get the current objective (within the budget).
+    private static void Assault(Simulation sim, GameWorld world, PartyRecord party, SettlementRecord camp, List<EntityId> members)
+    {
+        (IReadOnlyList<int> tiles, EntityId target) = ObjectiveOf(sim, world, party, camp);
+        if (tiles.Count == 0)
+        {
+            return;
+        }
+
+        int budget = OrdersPerTick;
+        int k = 0;
+        foreach (EntityId member in members)
+        {
+            if (member == world.HeroEntity || !CombatRules.IsAlive(sim, member))
+            {
+                continue;
+            }
+
+            int tile = tiles[k++ % tiles.Count];
+            if (world.CombatOrders.TryGet(member, out CombatOrder order)
+                && (order.Kind != CombatOrderKind.Objective || (order.Target == target && Contains(tiles, order.Tile))))
+            {
+                continue;
+            }
+
+            if (budget-- <= 0)
+            {
+                return;
+            }
+
+            CombatRules.SetOrder(sim, member, new CombatOrder(CombatOrderKind.Objective, tile, target, CombatStance.Aggressive, sim.Tick));
+        }
+    }
+
+    private static bool HeroWithin(Simulation sim, GameWorld world, SettlementRecord camp, int tiles, out int heroTile)
+    {
+        heroTile = -1;
+        EntityId hero = world.HeroEntity;
+        if (hero == EntityId.None || !sim.Positions.TryGet(hero, out Position p))
+        {
+            return false;
+        }
+
+        heroTile = (p.TileY * world.Size) + p.TileX;
+        long dx = p.TileX - camp.X;
+        long dy = p.TileY - camp.Y;
+        return (dx * dx) + (dy * dy) <= (long)tiles * tiles;
+    }
+
+    private static bool Contains(IReadOnlyList<int> tiles, int tile)
+    {
+        for (int i = 0; i < tiles.Count; i++)
+        {
+            if (tiles[i] == tile)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static int IndexOfParty(GameWorld world)
+    {
+        List<PartyRecord> parties = world.Factions.PartiesList;
+        for (int i = 0; i < parties.Count; i++)
+        {
+            if (parties[i].Kind == PartyKind.Player)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int IndexOfSettlement(GameWorld world, int id)
+    {
+        List<SettlementRecord> settlements = world.Factions.SettlementsList;
+        for (int i = 0; i < settlements.Count; i++)
+        {
+            if (settlements[i].Id == id)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static void Refuse(Simulation sim, string why, int settlement, string mode)
+    {
+        sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "{kind} ({settlement} {mode}) ignored: {why}",
+            LogField.Of("kind", SetRaidModeCommand.KindName), LogField.Of("settlement", settlement), LogField.Of("mode", mode), LogField.Of("why", why));
+        sim.World?.AddCombatEvent(sim.Tick, CombatEventKind.CommandRejected, EntityId.None, EntityId.None, SetRaidModeCommand.KindName, why, -1, -1);
+    }
 }

@@ -662,6 +662,8 @@ public sealed class ContentCatalog
                 AddConsistency(file, index, factions.CheckConsistency(), errors);
                 CheckTarget<RelationModifierDef>(file, $"$.items[{index}].friendOfEvilReason", factions.Id, factions.FriendOfEvilReason, "relation reason", byId, errors);
                 CheckTarget<RelationModifierDef>(file, $"$.items[{index}].debugReason", factions.Id, factions.DebugReason, "relation reason", byId, errors);
+                CheckTarget<RelationModifierDef>(file, $"$.items[{index}].plunderReason", factions.Id, factions.PlunderReason, "relation reason", byId, errors);
+                CheckTarget<RelationModifierDef>(file, $"$.items[{index}].destroyReason", factions.Id, factions.DestroyReason, "relation reason", byId, errors);
                 break;
             case RaidBalanceDef raids:
                 AddConsistency(file, index, raids.CheckConsistency(), errors);

@@ -6,6 +6,9 @@
       "provisional": true,
       "race": "orc",
       "level": "orc_camp",
+      "plunderTicks": 1500,
+      "plunderRadiusTiles": 16,
+      "assaultRadiusTiles": 24,
       "buildings": [
         {
           "building": "wall",

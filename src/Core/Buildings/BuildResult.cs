@@ -117,6 +117,12 @@ public enum BuildResult : byte
 
     /// <summary>A gate must continue a wall: a wall or a tower at one of its ends, along its length (slice C4).</summary>
     NotInWallLine = 33,
+
+    /// <summary>
+    /// The building would stand on the site of a faction settlement, or the building belongs to one: the player builds,
+    /// works and orders only in its own settlement (slice C6).
+    /// </summary>
+    ForeignTerritory = 34,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>

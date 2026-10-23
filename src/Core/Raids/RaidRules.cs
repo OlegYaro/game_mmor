@@ -26,9 +26,15 @@ public static class RaidRules
         }
 
         bool onMap = RaidTactics.AnyOnMap(world);
-        if (!onMap && !AlarmRules.HasWork(world))
+        bool playerRaid = PlayerRaidRules.HasParty(world);
+        if (!onMap && !playerRaid && !AlarmRules.HasWork(world))
         {
             return;
+        }
+
+        if (playerRaid)
+        {
+            PlayerRaidRules.Update(sim, world); // slice C6: the player's own raid
         }
 
         if (onMap)

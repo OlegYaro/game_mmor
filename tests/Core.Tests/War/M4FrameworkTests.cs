@@ -146,17 +146,18 @@ public sealed class M4FrameworkTests
     [Fact]
     [Trait("Req", "FR-WAR-02")]
     [Trait("Req", "FR-WAR-14")]
-    public void M4CommandsAreTurnedDownWithAnEventUntilTheirSlice()
+    public void ARaidOnASettlementThatIsNotThereIsTurnedDownWithAnEvent()
     {
         Simulation sim = NewGame();
         GameWorld world = sim.World!;
-        // The command_* orders are carried out from slice C5 on (CommandOrderTests).
+        Assert.DoesNotContain(world.Factions.Settlements, s => s.Id == 99);
+
+        // Every M4 command is carried out since slice C6; set_raid_mode refuses a settlement that does not exist.
         ISimCommand[] commands =
         [
-            new SetRaidModeCommand(2, "plunder"),
+            new SetRaidModeCommand(99, "plunder"),
         ];
 
-        // set_alarm, hero_shelter and dev_force_raid are carried out from slice C3 on (RaidTests, AlarmTests).
         sim.Step();
         foreach (ISimCommand command in commands)
         {
@@ -168,7 +169,7 @@ public sealed class M4FrameworkTests
         quiet.Step(2);
 
         Assert.Equal(commands.Select(c => c.Kind), world.CombatEvents.Select(e => e.Name));
-        Assert.All(world.CombatEvents, e => Assert.Equal((CombatEventKind.CommandRejected, CombatEvent.NotImplementedYet), (e.Kind, e.Reason)));
+        Assert.All(world.CombatEvents, e => Assert.Equal((CombatEventKind.CommandRejected, PlayerRaidRules.NoSettlement), (e.Kind, e.Reason)));
         Assert.Equal(quiet.ComputeHashes().Entries.Where(e => e.Name != Simulation.CommandsHashName),
             sim.ComputeHashes().Entries.Where(e => e.Name != Simulation.CommandsHashName));
     }

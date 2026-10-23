@@ -42,7 +42,7 @@ public static class Construction
         "requirement_not_met", "not_enough_materials", "not_a_building", "busy", "max_level", "nothing_to_cancel",
         "center_not_removable", "last_storage", "center_in_use", "buildings_outside_territory", "same_place", "no_vein",
         "not_a_workplace", "slots_full", "no_free_resident", "no_assigned_worker", "not_buildable", "not_next_to_wall",
-        "not_in_wall_line",
+        "not_in_wall_line", "foreign_territory",
     ];
 
     private static readonly string[] _stateNames = ["constructing", "active", "upgrading", "moving"];
@@ -252,6 +252,31 @@ public static class Construction
         bool inside = TerritoryAt(sim, building.Def, building.X, building.Y, building.Rotation).ContainsArea(x, y, width, height);
         return inside && (building.State != BuildingState.Moving
             || TerritoryAt(sim, building.Def, building.TargetX, building.TargetY, building.TargetRotation).ContainsArea(x, y, width, height));
+    }
+
+    /// <summary>
+    /// True when tile (<paramref name="x"/>, <paramref name="y"/>) lies on the site of a faction settlement that is not
+    /// destroyed (the square of <see cref="SettlementTemplateDef.HalfSite"/> around its center): foreign land, where the
+    /// player does not build (slice C6).
+    /// </summary>
+    public static bool IsForeignSite(Simulation sim, int x, int y)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return false;
+        }
+
+        foreach (Factions.SettlementRecord settlement in world.Factions.Settlements)
+        {
+            if (settlement.State != Factions.SettlementState.Destroyed && Math.Abs(x - settlement.X) <= SettlementTemplateDef.HalfSite
+                && Math.Abs(y - settlement.Y) <= SettlementTemplateDef.HalfSite)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>True when <paramref name="building"/> of <paramref name="entity"/> is a storage whose stock can be used (built and active).</summary>
@@ -716,6 +741,18 @@ public static class Construction
 
     private static PlacementResult CheckSettlement(Simulation sim, BuildingDef def, int x, int y, int width, int height, EntityId moving)
     {
+        // Slice C6: nothing of the player's on the site of a faction settlement (its camp may stand there now or later).
+        for (int ty = y; ty < y + height; ty++)
+        {
+            for (int tx = x; tx < x + width; tx++)
+            {
+                if (IsForeignSite(sim, tx, ty))
+                {
+                    return new PlacementResult(BuildResult.ForeignTerritory, tx, ty);
+                }
+            }
+        }
+
         EntityId center = FindCenter(sim);
         if (IsCenter(def))
         {

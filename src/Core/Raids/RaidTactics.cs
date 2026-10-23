@@ -117,9 +117,9 @@ public static class RaidTactics
         for (int i = 0; i < parties.Count; i++)
         {
             PartyRecord party = parties[i];
-            if (party.State is not (PartyState.Engaged or PartyState.Retreating))
+            if (party.State is not (PartyState.Engaged or PartyState.Retreating) || party.Kind == PartyKind.Player)
             {
-                continue;
+                continue; // the player's own raid is PlayerRaidRules' (slice C6)
             }
 
             List<EntityId> members = MembersOf(world, party.Id);

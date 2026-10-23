@@ -41,6 +41,8 @@ public static class FactionRules
         {
             Raids.RaidParty.UpdateStrategic(sim, world);
         }
+
+        SettlementMaterializer.Update(sim, world); // slice C6: camps come onto the map and leave it
     }
 
     /// <summary>
