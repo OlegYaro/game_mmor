@@ -367,7 +367,7 @@ public sealed class CommandOrderTests
         Assert.True(first.HasOrder && first.IsMoving);
         Assert.Equal((CombatOrderKind.Move, first.Order.Tile), (first.Order.Kind, first.Goal));
         Assert.Equal(sim.Positions.Get(a), first.Position);
-        Assert.Equal((20, 60), (squad[2].Hp, squad[2].MaxHp));
+        Assert.Equal((20, UnitHp(sim, "unit_guard")), (squad[2].Hp, squad[2].MaxHp));
         Assert.False(squad[2].HasOrder);
         Assert.Equal(-1, squad[2].Goal);
         Assert.False(CommandOrders.TryGetSquadMember(sim, farmer, out _));

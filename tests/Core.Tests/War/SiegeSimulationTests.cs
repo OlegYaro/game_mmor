@@ -1,43 +1,55 @@
 using Core.Combat;
+using Core.Determinism;
 using Core.Siege;
+using Core.Sim;
 
 namespace Core.Tests.War;
 
 /// <summary>
-/// «Лучше замок» (slice C4, <c>docs/research/siege-walls.md</c>, P-51): the same 300-point raid against 8 guards and 4
-/// archers. Corridors of the research: defenders lost without walls 50–70%, behind a palisade 25–40%, behind stone at most
-/// 15%; the palisade's gate holds at least 60 s (600 ticks) from the first blow, the stone's at least 150 s. Run with
+/// «Лучше замок» (slice C4, <c>docs/research/siege-walls.md</c>, P-51; M4 balance, ADR 0014 "Баланс M4"): the same
+/// 300-point raid against 8 guards and 4 archers with the weapons of a level 2 forge. Corridors of the research: defenders
+/// lost without walls 50–70%, behind a palisade 25–40%, behind stone at most 15%; the palisade's gate holds at least 60 s
+/// (600 ticks) from the first blow, the stone's at least 150 s. The fight of 22 fighters is chaotic, so every corridor holds
+/// for the plain run (seed 0) and for the mean of <see cref="Seeds"/> runs whose combat rolls are shifted. Run with
 /// <c>tools/test.sh --filter Category=Simulation</c>.
 /// </summary>
 public sealed class SiegeSimulationTests(ITestOutputHelper output)
 {
+    /// <summary>Runs per fortification: the plain one and seven with the combat stream shifted.</summary>
+    private const int Seeds = 8;
+
+    /// <summary>Combat draws skipped per seed before the raid starts.</summary>
+    private const int DrawsPerSeed = 7;
+
     [Fact]
     [Trait("Req", "FR-WAR-15")]
     [Trait("Req", "FR-WAR-06")]
     [Trait("Category", "Simulation")]
     public void ABetterCastleLosesFewerDefendersAndHoldsItsGateLonger()
     {
-        AssaultOutcome open = Report(Fortification.None);
-        AssaultOutcome palisade = Report(Fortification.Palisade);
-        AssaultOutcome stone = Report(Fortification.Stone);
+        AssaultOutcome[] open = Report(Fortification.None);
+        AssaultOutcome[] palisade = Report(Fortification.Palisade);
+        AssaultOutcome[] stone = Report(Fortification.Stone);
 
         // The gate's time: the same raid against an undefended gate, striking until it breaks.
-        AssaultOutcome palisadeGate = Report(Fortification.Palisade, retreat: false, defended: false);
-        AssaultOutcome stoneGate = Report(Fortification.Stone, retreat: false, defended: false);
+        AssaultOutcome palisadeGate = Run(Fortification.Palisade, 0, retreat: false, defended: false);
+        AssaultOutcome stoneGate = Run(Fortification.Stone, 0, retreat: false, defended: false);
+        output.WriteLine($"gate without defenders: palisade {palisadeGate.BreachTicks} ticks (>= 600), stone {stoneGate.BreachTicks} (>= 1500)");
 
-        Assert.True(palisade.LaddersUp >= 1, "the orcs set up a ladder");
-        Assert.True(palisade.FirstGateBlowTick >= 0, "the orcs strike the gate");
-        Assert.True(open.DefendersLostPermille >= palisade.DefendersLostPermille);
-        Assert.True(palisade.DefendersLostPermille >= stone.DefendersLostPermille);
-        Assert.InRange(stone.DefendersLostPermille, 0, 150);
+        Assert.True(palisade[0].LaddersUp >= 1, "the orcs set up a ladder");
+        Assert.True(palisade[0].FirstGateBlowTick >= 0, "the orcs strike the gate");
+        Assert.All(open.Concat(palisade).Concat(stone), o => Assert.True(o.AttackersLost * 2 >= 10, "the raid is beaten back (half of it falls)"));
+
+        // The corridors: the plain run and the mean.
+        Assert.InRange(open[0].DefendersLostPermille, 500, 700);
+        Assert.InRange(palisade[0].DefendersLostPermille, 250, 400);
+        Assert.InRange(stone[0].DefendersLostPermille, 0, 150);
+        Assert.InRange(Mean(open), 500, 700);
+        Assert.InRange(Mean(palisade), 250, 400);
+        Assert.InRange(Mean(stone), 0, 150);
+        Assert.True(Mean(open) > Mean(palisade) && Mean(palisade) > Mean(stone), "a better castle loses fewer defenders");
         Assert.InRange(palisadeGate.BreachTicks, 600, 1500);
         Assert.InRange(stoneGate.BreachTicks, 1500, 12_000);
-
-        // Known misses of the placeholder balance (open question R30, docs/open-questions.md): with the weapons of a level 2
-        // forge the defenders lose fewer than the research's corridors without walls (500-700 permille) and behind a
-        // palisade (250-400): the fight's numbers (slice C2) favour the defenders more than the research assumed. Logged.
-        output.WriteLine($"corridors: none {open.DefendersLostPermille} (500-700), palisade {palisade.DefendersLostPermille} (250-400), "
-            + $"stone {stone.DefendersLostPermille} (<=150); gate palisade {palisadeGate.BreachTicks} (>=600), stone {stoneGate.BreachTicks} (>=1500)");
     }
 
     [Fact]
@@ -58,13 +70,33 @@ public sealed class SiegeSimulationTests(ITestOutputHelper output)
         Assert.Contains(first.Sim.World!.CombatEvents, e => e.Kind is CombatEventKind.EnemyKilled or CombatEventKind.ResidentKilled or CombatEventKind.LadderPlaced);
     }
 
-    private AssaultOutcome Report(Fortification fortification, bool retreat = true, bool defended = true)
+    private static int Mean(AssaultOutcome[] outcomes) => (int)outcomes.Average(o => o.DefendersLostPermille);
+
+    private AssaultOutcome[] Report(Fortification fortification)
     {
-        var assault = new SiegeAssault(fortification, defenderScale: defended ? 1 : 0);
-        AssaultOutcome outcome = assault.Run(retreat: retreat);
-        output.WriteLine($"{fortification}{(defended ? string.Empty : " undefended")}: defenders lost {outcome.DefendersLost}/{outcome.Defenders} ({outcome.DefendersLostPermille}‰), raiders lost "
-            + $"{outcome.AttackersLost}/{assault.Raiders.Count}, gate first blow {outcome.FirstGateBlowTick}, breach {outcome.BreachTick} "
-            + $"({outcome.BreachTicks} ticks), ladders up {outcome.LaddersUp}, ended at {outcome.EndTick}");
-        return outcome;
+        var outcomes = new AssaultOutcome[Seeds];
+        for (int seed = 0; seed < Seeds; seed++)
+        {
+            outcomes[seed] = Run(fortification, seed);
+        }
+
+        AssaultOutcome plain = outcomes[0];
+        output.WriteLine($"{fortification}: defenders lost {plain.DefendersLost}/{plain.Defenders} ({plain.DefendersLostPermille}‰), raiders lost {plain.AttackersLost}/10, "
+            + $"gate first blow {plain.FirstGateBlowTick}, breach {plain.BreachTick}, ladders up {plain.LaddersUp}, ended at {plain.EndTick}; "
+            + $"{Seeds} runs: mean {Mean(outcomes)}‰, {string.Join(" ", outcomes.Select(o => o.DefendersLostPermille))}");
+        return outcomes;
+    }
+
+    // The assault of `fortification` with the combat stream shifted by `seed` × DrawsPerSeed draws.
+    private static AssaultOutcome Run(Fortification fortification, int seed, bool retreat = true, bool defended = true)
+    {
+        Simulation sim = SiegeTestWorld.NewSiege();
+        Xoshiro256StarStar combat = sim.Rng[RngStreamId.Combat];
+        for (int i = 0; i < seed * DrawsPerSeed; i++)
+        {
+            combat.NextUInt64();
+        }
+
+        return new SiegeAssault(fortification, defenderScale: defended ? 1 : 0, sim: sim).Run(retreat: retreat);
     }
 }

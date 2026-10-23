@@ -232,7 +232,7 @@ public sealed class CombatTests
         Projectile arrow = world.Combat.Projectiles[0];
         Assert.True(arrow.ImpactTick > sim.Tick + 1);
 
-        Assert.Equal(60, CombatRules.Damage(sim, guard, 1000, EntityId.None));
+        Assert.Equal(UnitHp(sim, "unit_guard"), CombatRules.Damage(sim, guard, 1000, EntityId.None));
         Xoshiro256State before = sim.Rng[RngStreamId.Combat].GetState();
         sim.Step((int)(arrow.ImpactTick - sim.Tick));
         Assert.DoesNotContain(world.Combat.Projectiles, p => p.Id == arrow.Id);
@@ -359,18 +359,19 @@ public sealed class CombatTests
         Core.Tests.Residents.ResidentTestWorld.StepTo(sim, (((sim.Tick / hour) + 1) * hour) + 10);
         Assert.Equal(20, CombatRules.Damage(sim, guard, 20, EntityId.None));
         long hurt = sim.Tick;
-        int perHour = 60 * Balance.HealPermillePerHour / 1000;
+        int max = UnitHp(sim, "unit_guard");
+        int perHour = max * Balance.HealPermillePerHour / 1000;
 
         // The next hour comes before the heal delay is over: no healing yet.
         Core.Tests.Residents.ResidentTestWorld.StepTo(sim, ((hurt / hour) + 1) * hour);
-        Assert.Equal(40, CombatantOf(sim, guard).Hp);
+        Assert.Equal(max - 20, CombatantOf(sim, guard).Hp);
         long first = ((hurt + Balance.HealDelayTicks + hour - 1) / hour) * hour;
         Core.Tests.Residents.ResidentTestWorld.StepTo(sim, first - 1);
-        Assert.Equal(40, CombatantOf(sim, guard).Hp);
+        Assert.Equal(max - 20, CombatantOf(sim, guard).Hp);
         sim.Step();
-        Assert.Equal(40 + perHour, CombatantOf(sim, guard).Hp);
+        Assert.Equal(max - 20 + perHour, CombatantOf(sim, guard).Hp);
         Core.Tests.Residents.ResidentTestWorld.StepTo(sim, first + (hour * 10));
-        Assert.Equal(60, CombatantOf(sim, guard).Hp);
+        Assert.Equal(max, CombatantOf(sim, guard).Hp);
     }
 
     [Fact]
@@ -404,7 +405,8 @@ public sealed class CombatTests
         CombatRules.Damage(sim, hurt, 20, EntityId.None);
         sim.Enqueue(new SetProfessionCommand(hurt, "guard"));
         sim.Step();
-        Assert.Equal((Id(sim, "unit_guard"), 30), (CombatantOf(sim, hurt).Unit, CombatantOf(sim, hurt).Hp));
+        int share = (UnitHp(sim, "unit_villager") - 20) * UnitHp(sim, "unit_guard") / UnitHp(sim, "unit_villager");
+        Assert.Equal((Id(sim, "unit_guard"), share), (CombatantOf(sim, hurt).Unit, CombatantOf(sim, hurt).Hp));
 
         // -1 takes the last one off; it stays a guard. The crew survives a save.
         EntityId last = crew[^1];
@@ -619,6 +621,46 @@ public sealed class CombatTests
         EntityId archer = world.Combatants.Entities[^1];
         Assert.Equal(Orc, CombatantOf(sim, archer).Faction);
         Assert.True(world.Pathfinder.Grid.IsPassable(TileOf(sim, archer).X, TileOf(sim, archer).Y));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-01")]
+    [Trait("Req", "FR-WAR-02")]
+    public void AnArcherAtItsPostShootsBeyondTheLeashWithinItsReach()
+    {
+        // M4 balance: the post's leash (6 tiles) must not shorten the bow (10), command-mode.md "в пределах дальности".
+        Simulation sim = SiegeTestWorld.NewSiege();
+        GameWorld world = sim.World!;
+        (int x, int y) = MeetingTile(sim);
+        EntityId archer = Soldier(sim, "archer", x, y);
+        Assert.True(CombatRules.SetOrder(sim, archer, new CombatOrder(CombatOrderKind.Hold, (y * world.Size) + x, EntityId.None, CombatStance.Defend, sim.Tick)));
+        int distance = Balance.LeashTiles + 2;
+        Assert.InRange(distance, Balance.LeashTiles + 1, sim.Content.Get<UnitDef>(Id(sim, "unit_archer")).Range);
+        (int ox, int oy) = PassableAt(sim, x, y, distance);
+        EntityId orc = Spawn(sim, "orc_warrior", Orc, ox, oy);
+        Assert.True(CombatRules.SetOrder(sim, orc, new CombatOrder(CombatOrderKind.Hold, (oy * world.Size) + ox, EntityId.None, CombatStance.Hold, sim.Tick)));
+
+        StepUntil(sim, () => world.Combat.Projectiles.Any(p => p.Shooter == archer), 30);
+        Assert.Equal((x, y), TileOf(sim, archer));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-01")]
+    [Trait("Req", "FR-WAR-05")]
+    public void ARaiderShooterOnItsWayShootsBeyondTheContactWithinItsReach()
+    {
+        // M4 balance: the objective's contact (4 tiles) must not shorten an orc bow (9): orc archers never shot at a wall.
+        Simulation sim = SiegeTestWorld.NewSiege();
+        GameWorld world = sim.World!;
+        (int x, int y) = MeetingTile(sim);
+        EntityId dummy = SiegeTestWorld.Dummy(sim, x, y);
+        int distance = Balance.ContactTiles + 3;
+        Assert.InRange(distance, Balance.ContactTiles + 1, sim.Content.Get<UnitDef>(Id(sim, "orc_archer")).Range);
+        (int ox, int oy) = PassableAt(sim, x, y, distance);
+        EntityId orc = Spawn(sim, "orc_archer", Orc, ox, oy);
+        Assert.True(CombatRules.SetOrder(sim, orc, new CombatOrder(CombatOrderKind.Objective, (oy * world.Size) + ox, EntityId.None, CombatStance.Aggressive, sim.Tick)));
+
+        StepUntil(sim, () => world.Combat.Projectiles.Any(p => p.Shooter == orc && p.Target == dummy), 30);
     }
 
     // A guard and an orc warrior three tiles apart next to the center.

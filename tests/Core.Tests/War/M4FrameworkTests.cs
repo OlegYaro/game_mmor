@@ -63,10 +63,11 @@ public sealed class M4FrameworkTests
         EntityId farmer = JobTestWorld.Spawn(sim, "farmer");
         GameWorld world = sim.World!;
 
-        Assert.Equal(Combatant.Fresh(Id("unit_guard"), FactionIds.Player, 60), world.Combatants.Get(guard));
-        Assert.Equal(Combatant.Fresh(Id("unit_archer"), FactionIds.Player, 50), world.Combatants.Get(archer));
-        Assert.Equal(Combatant.Fresh(Id("unit_villager"), FactionIds.Player, 40), world.Combatants.Get(farmer));
-        Assert.Equal(60, Combatants.MaxHp(sim, guard));
+        int guardHp = CombatTestWorld.UnitHp(sim, "unit_guard");
+        Assert.Equal(Combatant.Fresh(Id("unit_guard"), FactionIds.Player, guardHp), world.Combatants.Get(guard));
+        Assert.Equal(Combatant.Fresh(Id("unit_archer"), FactionIds.Player, CombatTestWorld.UnitHp(sim, "unit_archer")), world.Combatants.Get(archer));
+        Assert.Equal(Combatant.Fresh(Id("unit_villager"), FactionIds.Player, CombatTestWorld.UnitHp(sim, "unit_villager")), world.Combatants.Get(farmer));
+        Assert.Equal(guardHp, Combatants.MaxHp(sim, guard));
         Assert.Equal(Id("unit_villager"), Combatants.UnitOfProfession(SimTestData.Real, Id("blacksmith")));
 
         // The combatant goes with the entity.

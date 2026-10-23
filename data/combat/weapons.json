@@ -7,8 +7,8 @@
       "ranged": false,
       "projectileTicksPerTile": 0,
       "tiers": [
-        { "damageMin": 2, "damageMax": 4, "attackBonus": 0 },
         { "damageMin": 4, "damageMax": 7, "attackBonus": 0 },
+        { "damageMin": 5, "damageMax": 8, "attackBonus": 0 },
         { "damageMin": 5, "damageMax": 9, "attackBonus": 1 },
         { "damageMin": 6, "damageMax": 11, "attackBonus": 2 }
       ]
@@ -19,7 +19,7 @@
       "ranged": true,
       "projectileTicksPerTile": 1,
       "tiers": [
-        { "damageMin": 2, "damageMax": 4, "attackBonus": 0 },
+        { "damageMin": 3, "damageMax": 5, "attackBonus": 0 },
         { "damageMin": 3, "damageMax": 6, "attackBonus": 0 },
         { "damageMin": 4, "damageMax": 7, "attackBonus": 0 },
         { "damageMin": 5, "damageMax": 8, "attackBonus": 1 }

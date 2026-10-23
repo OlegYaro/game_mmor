@@ -49,7 +49,11 @@ internal static class Stances
         CombatBalanceDef balance = sim.Content.Combat;
         if (world.CombatOrders.TryGet(entity, out CombatOrder order))
         {
-            return OfOrder(sim, world, order, reach, sight, ownTile, balance);
+            Conduct ordered = OfOrder(sim, world, order, reach, sight, ownTile, balance);
+
+            // A shooter shoots whatever stands within its reach (command-mode.md: "в пределах дальности"): the leash of a post
+            // and the contact of an objective only limit where a fighter walks, they must not shorten a bow (M4 balance).
+            return unit.IsRanged && ordered.Engages && ordered.Radius < reach ? ordered with { Radius = reach } : ordered;
         }
 
         if (world.Heroes.Has(entity))

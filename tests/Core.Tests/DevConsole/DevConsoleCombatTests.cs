@@ -40,7 +40,7 @@ public sealed class DevConsoleCombatTests
 
         string[] fighters = [.. console.Execute("fighters").Lines];
         Assert.StartsWith("fighters: weapon tier 0", fighters[0], StringComparison.Ordinal);
-        Assert.Contains(fighters, l => l.Contains("orc_warrior of orc", StringComparison.Ordinal) && l.Contains("hp 70/70", StringComparison.Ordinal));
+        Assert.Contains(fighters, l => l.Contains("orc_warrior of orc", StringComparison.Ordinal) && l.Contains("hp 77/77", StringComparison.Ordinal));
         Assert.Contains(fighters, l => l.Contains("hero (Idle)", StringComparison.Ordinal));
 
         Assert.True(console.Execute($"kill #{enemies[1].Index}v{enemies[1].Generation}").Success);

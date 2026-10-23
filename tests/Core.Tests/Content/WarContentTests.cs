@@ -83,8 +83,8 @@ public sealed class WarContentTests
         Assert.Equal((60, 2, 3, "weapon_sword", "guard"), (Unit("unit_guard").Hp, Unit("unit_guard").Attack, Unit("unit_guard").Defense, Unit("unit_guard").Weapon, Unit("unit_guard").Profession));
         Assert.Equal((50, 10, "weapon_bow", "archer"), (Unit("unit_archer").Hp, Unit("unit_archer").Range, Unit("unit_archer").Weapon, Unit("unit_archer").Profession));
         Assert.Equal((0, "weapon_sword", (int?)1), (Unit("unit_hero").Hp, Unit("unit_hero").Weapon, Unit("unit_hero").WeaponTier));
-        Assert.Equal((70, 4, 3, 5, 9, 30), (Unit("orc_warrior").Hp, Unit("orc_warrior").Attack, Unit("orc_warrior").Defense, Unit("orc_warrior").DamageMin, Unit("orc_warrior").DamageMax, Unit("orc_warrior").Power));
-        Assert.Equal((9, 30), (Unit("orc_archer").Range, Unit("orc_archer").Power));
+        Assert.Equal((77, 4, 3, 5, 9, 30), (Unit("orc_warrior").Hp, Unit("orc_warrior").Attack, Unit("orc_warrior").Defense, Unit("orc_warrior").DamageMin, Unit("orc_warrior").DamageMax, Unit("orc_warrior").Power));
+        Assert.Equal((9, 30, 2, 4, 15), (Unit("orc_archer").Range, Unit("orc_archer").Power, Unit("orc_archer").DamageMin, Unit("orc_archer").DamageMax, Unit("orc_archer").CooldownTicks));
         Assert.Equal((90, 2, 60), (Unit("wolf_rider").Hp, Unit("wolf_rider").StepTicks, Unit("wolf_rider").Power));
         Assert.Equal((400, true, 5000, 120), (Unit("orc_ram").Hp, Unit("orc_ram").StructuresOnly, Unit("orc_ram").StructureDamagePermille, Unit("orc_ram").Power));
         Assert.Equal([25, 25], new[] { Unit("human_militia").Power, Unit("human_archer").Power });
@@ -97,8 +97,8 @@ public sealed class WarContentTests
 
         WeaponDef sword = catalog.Weapons.Single(w => w.Id == "weapon_sword");
         WeaponDef bow = catalog.Weapons.Single(w => w.Id == "weapon_bow");
-        Assert.Equal([(2, 4, 0), (4, 7, 0), (5, 9, 1), (6, 11, 2)], sword.Tiers.Select(t => (t.DamageMin, t.DamageMax, t.AttackBonus)));
-        Assert.Equal([(2, 4, 0), (3, 6, 0), (4, 7, 0), (5, 8, 1)], bow.Tiers.Select(t => (t.DamageMin, t.DamageMax, t.AttackBonus)));
+        Assert.Equal([(4, 7, 0), (5, 8, 0), (5, 9, 1), (6, 11, 2)], sword.Tiers.Select(t => (t.DamageMin, t.DamageMax, t.AttackBonus)));
+        Assert.Equal([(3, 5, 0), (3, 6, 0), (4, 7, 0), (5, 8, 1)], bow.Tiers.Select(t => (t.DamageMin, t.DamageMax, t.AttackBonus)));
         Assert.Equal((false, 0, true, 1), (sword.Ranged, sword.ProjectileTicksPerTile, bow.Ranged, bow.ProjectileTicksPerTile));
     }
 
@@ -125,7 +125,7 @@ public sealed class WarContentTests
         Assert.Equal((2, 200, 1000, 5, 1000, 200), (raids.BaseAngerPerHour, raids.RelationAngerPermille, raids.WealthPerAnger, raids.AngerDecayPerHour, raids.AngerThreshold, raids.ThresholdSpreadPermille));
         Assert.Equal((18_000, 9000), (raids.CooldownTicks, raids.MinArrivalGapTicks));
         Assert.Equal([0, 1000, 1500], new[] { Core.Sim.Difficulty.Peaceful, Core.Sim.Difficulty.Normal, Core.Sim.Difficulty.Hard }.Select(raids.DifficultyPermille));
-        Assert.Equal((10, 15, 60, 100, 20, 1500, 600, 40), (raids.WealthPerPoint, raids.PointsPerResident, raids.MinPoints, raids.CapBase, raids.CapPerDay, raids.CapMax, raids.MaxGarrisonSharePermille, raids.MaxFighters));
+        Assert.Equal((10, 15, 60, 30, 5, 1500, 600, 40), (raids.WealthPerPoint, raids.PointsPerResident, raids.MinPoints, raids.CapBase, raids.CapPerDay, raids.CapMax, raids.MaxGarrisonSharePermille, raids.MaxFighters));
         Assert.Equal((750, 4, 24, 1125), (raids.GatherTicks, raids.StrategicTicksPerTile, raids.EntryMarginTiles, raids.WarningTicks));
         Assert.Equal((500, 2250, 40, 1), (raids.RetreatAtPermille, raids.MaxSiegeTicks, raids.LootRadiusTiles, raids.StacksPerFighter));
         Assert.Equal((3, 7, 1500), (raids.RetaliationMinDays, raids.RetaliationMaxDays, raids.RetaliationPermille));

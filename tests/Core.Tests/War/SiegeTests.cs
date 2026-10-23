@@ -224,7 +224,7 @@ public sealed class SiegeTests
         LadderRules.Damage(sim, other, Siege.LadderHp);
         sim.Step();
         Assert.False(world.Ladders.Has(other));
-        Assert.Equal(hp - (70 * Siege.FallDamagePermille / 1000), CombatantOf(sim, second).Hp);
+        Assert.Equal(hp - (UnitHp(sim, "orc_warrior") * Siege.FallDamagePermille / 1000), CombatantOf(sim, second).Hp);
         Assert.Equal(0, world.Walls.Layer.RaiseAt(x + 10, y + 2));
 
         // A guard on the wall next to the first ladder cannot start pushing while the orc is on it; once it is empty, 20 ticks.
@@ -296,8 +296,8 @@ public sealed class SiegeTests
         EntityId guard = Soldier(sim, "guard", x + 4, y + 3);
         EntityId orc = Spawn(sim, "orc_warrior", Orc, x + 4, y + 2);
         sim.Step(200);
-        Assert.Equal(60, CombatantOf(sim, guard).Hp);
-        Assert.Equal(70, CombatantOf(sim, orc).Hp);
+        Assert.Equal(UnitHp(sim, "unit_guard"), CombatantOf(sim, guard).Hp);
+        Assert.Equal(UnitHp(sim, "orc_warrior"), CombatantOf(sim, orc).Hp);
         Assert.Empty(world.Combat.Projectiles);
     }
 

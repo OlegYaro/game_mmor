@@ -17,6 +17,9 @@ internal static class CombatTestWorld
 
     public static DefId Id(Simulation sim, string id) => sim.Content.TryGetId(id, out DefId def) ? def : throw new KeyNotFoundException(id);
 
+    /// <summary>The full health of <paramref name="unit"/> in the data (the balance changes it, the tests should not).</summary>
+    public static int UnitHp(Simulation sim, string unit) => sim.Content.Get<UnitDef>(Id(sim, unit)).Hp;
+
     /// <summary>A quiet settlement (nobody arrives) with a campfire and a storage.</summary>
     public static Simulation NewSettlement() => JobTestWorld.NewSettlement().Sim;
 

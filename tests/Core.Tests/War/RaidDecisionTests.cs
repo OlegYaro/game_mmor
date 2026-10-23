@@ -45,11 +45,12 @@ public sealed class RaidDecisionTests
 
     [Theory]
     [Trait("Req", "FR-WAR-05")]
-    [InlineData(0, 0, 0, 60)] // the floor
-    [InlineData(1000, 3, 20, 145)] // 100 + 45, under the cap of 500
-    [InlineData(2900, 12, 12, 340)] // 290 + 180 = 470, capped at 100 + 20 × 12
-    [InlineData(6000, 30, 40, 900)] // 600 + 450 = 1050, capped at 100 + 20 × 40
-    [InlineData(100_000, 100, 100, 1500)] // the cap's top
+    [InlineData(0, 0, 10, 60)] // the floor
+    [InlineData(0, 0, 0, 30)] // the floor is never above the day's cap (30 + 5 × 0)
+    [InlineData(1000, 3, 30, 145)] // 100 + 45, under the cap of 30 + 5 × 30 = 180
+    [InlineData(2900, 12, 12, 90)] // 290 + 180 = 470, capped at 30 + 5 × 12
+    [InlineData(6000, 30, 40, 230)] // 600 + 450 = 1050, capped at 30 + 5 × 40
+    [InlineData(100_000, 100, 300, 1500)] // the cap's top
     public void RaidPointsHaveAFloorAndACapGrowingWithTheDay(long wealth, int residents, int day, int points) =>
         Assert.Equal(points, RaidDecision.RaidPoints(Data, wealth, residents, day, Data.Raids.NormalPermille, retaliation: false));
 
@@ -57,9 +58,9 @@ public sealed class RaidDecisionTests
     [Trait("Req", "FR-WAR-05")]
     public void ARetaliationIsHalfAgainAsStrongAndSoIsItsCap()
     {
-        Assert.Equal(340, RaidDecision.RaidPoints(Data, 6000, 30, 12, 1000, retaliation: false));
-        Assert.Equal(510, RaidDecision.RaidPoints(Data, 6000, 30, 12, 1000, retaliation: true));
-        Assert.Equal(1500 * 3 / 2, RaidDecision.RaidPoints(Data, 1_000_000, 100, 100, 1000, retaliation: true));
+        Assert.Equal(90, RaidDecision.RaidPoints(Data, 6000, 30, 12, 1000, retaliation: false));
+        Assert.Equal(135, RaidDecision.RaidPoints(Data, 6000, 30, 12, 1000, retaliation: true));
+        Assert.Equal(1500 * 3 / 2, RaidDecision.RaidPoints(Data, 1_000_000, 100, 300, 1000, retaliation: true));
     }
 
     [Fact]
