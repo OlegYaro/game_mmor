@@ -46,6 +46,13 @@ public partial class UiShots : Node
 
     private async Task RunAsync()
     {
+        if (GameSettings.UiShotsScene == "forts")
+        {
+            await RunFortsAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
         try
         {
             await Frames(10);

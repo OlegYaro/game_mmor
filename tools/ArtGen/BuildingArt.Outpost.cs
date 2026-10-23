@@ -1,7 +1,7 @@
 namespace ArtGen;
 
 // P-58: the outpost, a watch post far from the center. A low palisade of pointed logs (the style of the wooden wall) closes
-// the 2x2 yard, with a gap for the gate in the front right side, and a slim timber watchtower with a roofed gallery and a
+// the 2x2 yard, with a gap for the gate in the front right side, and a slim timber watchtower with an open staked deck and a
 // pennant rises from the middle. Stages as everywhere: s1 the bare frame of the fence and the tower, s2 plank walls under
 // scaffolding, s3 finished.
 public static partial class BuildingArt
@@ -58,9 +58,15 @@ public static partial class BuildingArt
             }
 
             Slit(s, tower.LeftWall, 7, 16);
-            Gallery(s, new Box(Up(new Pt(tower.Front.X, tower.Front.Y - 3), OutpostTowerHeight), tower.LeftWall.Length - 6, tower.RightWall.Length - 6));
-            Pt top = Up(Lerp(tower.Left, tower.Right, 1, 2), OutpostTowerHeight + 3);
-            Flag(s.C, new Pt(top.X, top.Y - 18), 10, Banner);
+
+            // An open deck with a stake parapet and a pennant, like the wall tower (ADR 0010, «Стены, ворота, башня»).
+            const int h = OutpostTowerHeight;
+            DeckPattern(s.C, [Up(tower.Left, h), Up(tower.Front, h), Up(tower.Right, h), Up(Back(tower), h)], 1);
+            Stakes(s, new Wall(tower.Left, tower.B, false), 0, h);
+            Stakes(s, new Wall(Back(tower), tower.A, true), 0, h);
+            Flag(s.C, Up(Back(tower), h), 12, Banner);
+            Stakes(s, tower.LeftWall, 0, h);
+            Stakes(s, tower.RightWall, 0, h);
         }
 
         foreach (Wall w in new[] { yard.LeftWall, yard.RightWall })

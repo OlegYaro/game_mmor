@@ -20,7 +20,9 @@ namespace Game.World;
 /// </summary>
 /// <remarks>
 /// A plain <see cref="Node"/> on purpose: a <see cref="Node2D"/> parent would hide its sprites from the shared y-sort.
-/// Sprites are y-sorted by their position, the lowest pixel of the footprint diamond.
+/// Sprites are y-sorted by their position: the lowest pixel of the footprint diamond for a one-tile building, raised by
+/// <see cref="SortLift"/> for a larger one (ADR 0010, «Стены, ворота, башня: геометрия и порядок отрисовки»), so a wall,
+/// a tree or a creature on a tile next to one of its front faces is drawn over it.
 /// </remarks>
 public partial class BuildingLayer : Node
 {
@@ -164,6 +166,33 @@ public partial class BuildingLayer : Node
 
     public override void _ExitTree() => Clear();
 
+    /// <summary>
+    /// Pixels a building sprite of a <paramref name="width"/>×<paramref name="height"/> footprint is sorted above the bottom
+    /// corner of its footprint (its sprite drawn back down by as much). Sorting a large footprint by its bottom corner draws it
+    /// over the tiles next to the far ends of its front faces (a wall beside the back row of a tower, a tree beside a barracks),
+    /// although they stand in front of it. Its sort point is put just above the centres of the nearest tiles in front of it
+    /// (depth x + y + min(width, height)) and below the bottom corners of the farthest tiles behind it
+    /// (x + y + max(width, height) - 2): 0 for one tile, 7.5 for 2×1 and 2×2, 15.5 for 3×2 and 3×3.
+    /// </summary>
+    public static float SortLift(int width, int height) =>
+        width * height <= 1 ? 0f : (Core.Geometry.IsoProjection.HalfHeight - 0.5f) + (Core.Geometry.IsoProjection.HalfHeight * (Math.Max(width, height) - 2));
+
+    /// <summary>Suffix of the frame drawn over the soldiers on a finished tower's deck (its front parapet): <c>tower_l1_s3_front</c>.</summary>
+    public const string FrontSuffix = "_front";
+
+    /// <summary>
+    /// Pixels the front parapet sprite of a tower is sorted below the footprint's bottom corner on the flat ground (without the
+    /// terrain height, like the creatures): after every creature on its deck (sorted <see cref="EntityMotion.TowerSortBiasPixels"/>
+    /// below its tile centre), so they stand inside the parapet.
+    /// </summary>
+    public const float TowerFrontSortOffset = EntityMotion.TowerSortBiasPixels - (Core.Geometry.IsoProjection.HalfHeight - 1) + 0.5f;
+
+    /// <summary>The front parapet sprite of a finished tower, or null.</summary>
+    public Sprite2D? FrontOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Front?.Sprite : null;
+
+    /// <summary>The bottom corner of the footprint the sprite of <paramref name="building"/> stands on (its frame origin), or null.</summary>
+    public Vector2? BottomOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) && entry.Body.Sprite is not null ? entry.Body.Bottom : null;
+
     /// <summary>Brings the sprites in line with the simulation without moving animations on; public for tests.</summary>
     public void Refresh() => Refresh(0);
 
@@ -212,6 +241,7 @@ public partial class BuildingLayer : Node
                 entry.Ghost = null;
             }
 
+            UpdateFront(entry, _view.ObjectsRoot, texture, table, def, building);
             UpdateFire(entry, art, world, def, building, delta);
             UpdateSmoke(entry, def, building, delta);
         }
@@ -349,6 +379,38 @@ public partial class BuildingLayer : Node
         }
     }
 
+    // The front parapet of a finished tower (frame "{body frame}_front"), drawn over the creatures on its deck.
+    private static void UpdateFront(Entry entry, Node2D parent, Texture2D texture, AtlasTable table, BuildingDef def, Building building)
+    {
+        (int width, int height) = Construction.FootprintOf(def, building.Rotation);
+        (int fx, int fy) = Core.Geometry.IsoProjection.TileCenter(building.X + width - 1, building.Y + height - 1, 0);
+        var flatBottom = new Vector2(fx, fy + Core.Geometry.IsoProjection.HalfHeight - 1);
+        AtlasCell? body = entry.Body.Cell;
+        if (body is null || entry.Body.Sprite is not { Visible: true } bodySprite || !table.TryGet(body.Id + FrontSuffix, out AtlasCell front) || front.Kind != "building")
+        {
+            entry.Front?.Free();
+            entry.Front = null;
+            return;
+        }
+
+        entry.Front ??= new Slot();
+        if (ReferenceEquals(entry.Front.Cell, front) && entry.Front.Bottom == entry.Body.Bottom)
+        {
+            return;
+        }
+
+        // Sorted against the creatures on the deck, whose sort point is their ground point without the terrain height.
+        Sprite2D sprite = entry.Front.Sprite ?? entry.Front.Create(parent, texture, Colors.White);
+        sprite.Name = "TowerFront";
+        sprite.RegionRect = new Rect2(front.Region.Position, front.Region.Size);
+        sprite.Position = flatBottom + new Vector2(0, TowerFrontSortOffset);
+        sprite.Offset = entry.Body.Bottom - sprite.Position - new Vector2(front.Origin.X, front.Origin.Y);
+        sprite.FlipH = bodySprite.FlipH;
+        sprite.Visible = true;
+        entry.Front.Cell = front;
+        entry.Front.Bottom = entry.Body.Bottom;
+    }
+
     // The flame of an active campfire: centred on the footprint's top face, sorted just in front of the building sprite.
     private void UpdateFire(Entry entry, WorldArt art, GameWorld world, BuildingDef def, Building building, double delta)
     {
@@ -434,7 +496,7 @@ public partial class BuildingLayer : Node
             // A flipped sprite draws region pixel px at width - 1 - px, so the anchor pixel moves to the mirrored column.
             AtlasCell frame = entry.Body.Cell!;
             int anchorX = body.FlipH ? frame.Region.Size.X - 1 - (2 * frame.Origin.X) - anchor.Value.X : anchor.Value.X;
-            Vector2 bottom = body.Position;
+            Vector2 bottom = entry.Body.Bottom;
             Vector2 spot = bottom + new Vector2(anchorX, anchor.Value.Y);
             Vector2 position = bottom + new Vector2(0, FireSortNudge);
             entry.Smoke.Sprite.Position = position;
@@ -553,11 +615,13 @@ public partial class BuildingLayer : Node
         (int width, int height) = Construction.FootprintOf(def, rotation);
         Sprite2D sprite = slot.Sprite ?? slot.Create(parent, texture, ghost ? _ghostTint : Colors.White);
         sprite.RegionRect = new Rect2(cell.Region.Position, cell.Region.Size);
-        sprite.Offset = -new Vector2(cell.Origin.X, cell.Origin.Y);
+        float lift = SortLift(width, height);
+        sprite.Offset = new Vector2(-cell.Origin.X, lift - cell.Origin.Y);
 
         // The art is drawn for the unrotated footprint; a quarter turn mirrors it (a 3x2 becomes a 2x3).
         sprite.FlipH = (rotation & 1) == 1;
-        sprite.Position = BuildingGeometry.BottomPixel(art, world, x, y, width, height);
+        slot.Bottom = BuildingGeometry.BottomPixel(art, world, x, y, width, height);
+        sprite.Position = slot.Bottom - new Vector2(0, lift);
         sprite.Visible = true;
         slot.Cell = cell;
         slot.X = x;
@@ -597,6 +661,9 @@ public partial class BuildingLayer : Node
         public int Y { get; set; }
 
         public int Rotation { get; set; }
+
+        // The bottom corner of the footprint (the frame origin); the sprite itself sorts SortLift above it.
+        public Vector2 Bottom { get; set; }
 
         public Sprite2D Create(Node2D parent, Texture2D texture, Color modulate)
         {
@@ -638,6 +705,8 @@ public partial class BuildingLayer : Node
 
         public Slot? Ghost { get; set; }
 
+        public Slot? Front { get; set; }
+
         public Effect? Fire { get; set; }
 
         public Effect? Smoke { get; set; }
@@ -648,6 +717,8 @@ public partial class BuildingLayer : Node
         {
             Body.Free();
             Ghost?.Free();
+            Front?.Free();
+            Front = null;
             Fire?.Free();
             Fire = null;
             Smoke?.Free();

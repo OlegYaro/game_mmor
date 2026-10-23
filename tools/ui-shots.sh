@@ -2,7 +2,7 @@
 # UI review screenshots (not headless: headless does not render). Opens a window, starts a small map, builds a settlement
 # through Core commands and saves PNGs of every panel (HUD, build menu tabs, inspector, windows, command mode, map).
 # Usage: tools/ui-shots.sh /abs/out/dir [WIDTHxHEIGHT]   (default 1920x1080; 1280x720 checks the smallest window)
-# Env: UI_SHOTS_SEED (default 12345), UI_SHOTS_SIZE (map size, default 256), UI_SHOTS_TIMEOUT (seconds, default 180).
+# Env: UI_SHOTS_SCENE (ui, the default, or forts: walls, gates, towers, garrisons; ADR 0010), UI_SHOTS_SEED (default 12345), UI_SHOTS_SIZE (map size, default 256), UI_SHOTS_TIMEOUT (seconds, default 180).
 # Log: .tools/logs/ui-shots.log
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
@@ -33,7 +33,7 @@ run_limited env HOME="$GODOT_HOME" "$GODOT" --headless --path src/Game --import 
 echo "ui-shots: run (window $RES, limit ${LIMIT}s)"
 set +e
 run_limited env HOME="$GODOT_HOME" "$GODOT" --path src/Game --resolution "$RES" --log-file "$LOG" -- \
-    --autostart --seed="${UI_SHOTS_SEED:-12345}" --size="${UI_SHOTS_SIZE:-256}" --ui-shots="$OUT" >"$LOG_DIR/ui-shots.out" 2>&1
+    --autostart --seed="${UI_SHOTS_SEED:-12345}" --size="${UI_SHOTS_SIZE:-256}" --ui-shots="$OUT" --ui-shots-scene="${UI_SHOTS_SCENE:-ui}" >"$LOG_DIR/ui-shots.out" 2>&1
 code=$?
 set -e
 

@@ -182,8 +182,12 @@ public static class ArtGenerator
         return new ArtOutput(tileAtlas, objectAtlas, buildingAtlas, cells, PngWriter.Encode(tileAtlas), PngWriter.Encode(objectAtlas), PngWriter.Encode(buildingAtlas), BuildJson(tileAtlas, objectAtlas, buildingAtlas, cells), Schema);
     }
 
+    // Variant of the front parapet frame of a finished tower (BuildingArt.DrawTowerFront).
+    private const int TowerFrontVariant = 100;
+
     // Frames of variable size, shelf-packed left to right in building, level, stage order. A wall also has a frame per neighbour
-    // mask (stages 2 and 3), wall stairs one per side they lean on (every stage); the plain frame comes first.
+    // mask (stages 2 and 3), wall stairs one per side they lean on (every stage), a finished tower its front parapet; the
+    // plain frame comes first.
     private static Canvas PackBuildings(List<AtlasCell> cells)
     {
         List<(BuildingSpec Spec, int Level, int Stage, int Variant, int X, int Y)> placed = [];
@@ -209,6 +213,10 @@ public static class ArtGenerator
                             frames.Add((level, stage, mask));
                         }
                     }
+                }
+                else if (b.Id == "tower")
+                {
+                    frames.Add((level, BuildingArt.Stages - 1, TowerFrontVariant));
                 }
                 else if (b.Id == "wall_stairs")
                 {
@@ -243,12 +251,14 @@ public static class ArtGenerator
         {
             Canvas frame = variant < 0 ? BuildingArt.Draw(b, level, stage)
                 : b.Id == "wall" ? BuildingArt.DrawWall(b, level, stage, variant)
+                : b.Id == "tower" ? BuildingArt.DrawTowerFront(b, level)
                 : BuildingArt.DrawStairs(b, level, stage, variant);
             atlas.Blit(frame, 0, 0, frame.Width, frame.Height, x, y);
             Pt origin = BuildingArt.Origin(b);
             IReadOnlyList<(string Name, int X, int Y)> anchors = variant < 0 ? BuildingArt.Anchors(b, level, stage) : [];
             string id = variant < 0 ? BuildingArt.FrameId(b.Id, level, stage)
                 : b.Id == "wall" ? BuildingArt.MaskedFrameId(b.Id, level, stage, variant)
+                : b.Id == "tower" ? BuildingArt.FrontFrameId(b.Id, level)
                 : BuildingArt.StairsFrameId(level, stage, variant);
             cells.Add(new AtlasCell(id, "buildings", "building", x, y, frame.Width, frame.Height, origin.X, origin.Y, 0, stage, 1, 0,
                 anchors.Count == 0 ? null : anchors));

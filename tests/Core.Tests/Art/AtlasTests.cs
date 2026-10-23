@@ -32,10 +32,10 @@ public sealed class AtlasTests
     // cells (14 profession and job pairs), trees 12, campfire flame 1, decor 21, chimney smoke, dust and flour 3, butterflies 2,
     // load icons 14 (the bundle and 13 items), enemy fighters 24 (orc warrior, archer and rider: walk and work, four directions),
     // assault ladders 4 (one per lean direction).
-    private const int ObjectCellCount = 260;
+    private const int ObjectCellCount = 272;
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
-    private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "specialist", "unemployed"];
+    private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "archer", "specialist", "unemployed"];
 
     // Every building of data/buildings has at least level 1 (BuildingSpecsMatchTheBuildingData checks the full list).
     private static readonly string[] _buildingIds = ["campfire", "house", "storage", "field", "sawmill", "stonecutter", "town_hall", "mine", "smelter", "forge", "mill", "bakery", "wheat_field", "barracks", "wall", "gate", "tower", "wall_stairs"];
@@ -337,7 +337,8 @@ public sealed class AtlasTests
                     int sum = b.Width + b.Height;
                     Assert.Equal("buildings", cell.Atlas);
                     Assert.Equal("building", cell.Kind);
-                    Assert.Equal(16 * sum, cell.W);
+                    Assert.Equal(32 * Math.Max(b.Width, b.Height), cell.W);
+                    Assert.Equal(BuildingArt.FrameWidth(b), cell.W);
                     Assert.Equal((8 * sum) + b.Rise, cell.H);
                     Assert.Equal((cell.W / 2, cell.H - 1), (cell.OriginX, cell.OriginY));
                     Assert.Equal((0, stage), (cell.Height, cell.Variant));
@@ -360,6 +361,9 @@ public sealed class AtlasTests
         // A wall also has a frame per neighbour mask 1 to 15 at the scaffolding and finished stages, wall stairs one per side and stage.
         expected += 2 * BuildingArt.MaskedStages.Count * (BuildingArt.WallMasks - 1);
         expected += 4 * BuildingArt.StairSides;
+
+        // A finished tower also has its front parapet frame per level.
+        expected += BuildingArt.All.Single(b => b.Id == "tower").Levels;
         Assert.Equal(expected, art.Cells.Count(c => c.Kind == "building"));
     }
 
@@ -438,6 +442,90 @@ public sealed class AtlasTests
     }
 
     [Fact]
+    public void ANonSquareFootprintStandsOnTheOrigin()
+    {
+        // ADR 0010, «Стены, ворота, башня»: the bottom corner of a 2x1 gate is the frame origin, so its strip runs from 30 px left
+        // of the origin (the +y corner of the footprint is 32 px left) to 14 px right of it (the +x corner is 16 px right): the
+        // walls beside it continue its ends. The frame is as wide as twice the longer side, so a mirrored frame fits too.
+        BuildingSpec gate = BuildingArt.All.Single(b => b.Id == "gate");
+        Canvas frame = BuildingArt.Draw(gate, 1, 3);
+        Pt origin = BuildingArt.Origin(gate);
+        Assert.Equal(64, frame.Width);
+        int minX = int.MaxValue;
+        int maxX = int.MinValue;
+        for (int y = 0; y < frame.Height; y++)
+        {
+            for (int x = 0; x < frame.Width; x++)
+            {
+                if (frame.Get(x, y).A != 0)
+                {
+                    minX = Math.Min(minX, x);
+                    maxX = Math.Max(maxX, x);
+                }
+            }
+        }
+
+        Assert.InRange(minX - origin.X, -31, -28);
+        Assert.InRange(maxX - origin.X, 12, 15);
+    }
+
+    [Fact]
+    public void TheTowerFrontFrameIsItsFrontParapet()
+    {
+        // The front parapet frame has the finished tower's size and origin and repeats some of its pixels: the parapet over the
+        // two front faces at deck height, nothing below the deck.
+        ArtOutput art = ArtGenerator.Generate();
+        BuildingSpec tower = BuildingArt.All.Single(b => b.Id == "tower");
+        foreach (int level in new[] { 1, 2 })
+        {
+            AtlasCell body = art.Cells.Single(c => c.Id == $"tower_l{level}_s3");
+            AtlasCell front = art.Cells.Single(c => c.Id == BuildingArt.FrontFrameId("tower", level));
+            Assert.Equal((body.W, body.H, body.OriginX, body.OriginY, 3), (front.W, front.H, front.OriginX, front.OriginY, front.Variant));
+            Canvas whole = BuildingArt.Draw(tower, level, 3);
+            Canvas parapet = BuildingArt.DrawTowerFront(tower, level);
+            int painted = 0;
+            for (int y = 0; y < parapet.Height; y++)
+            {
+                for (int x = 0; x < parapet.Width; x++)
+                {
+                    if (parapet.Get(x, y).A == 0)
+                    {
+                        continue;
+                    }
+
+                    painted++;
+                    Assert.Equal(whole.Get(x, y), parapet.Get(x, y));
+                    Assert.True(y <= body.OriginY + 1 - BuildingArt.TowerDeckHeight(level), $"tower level {level}: parapet pixel ({x}, {y}) below the deck");
+                }
+            }
+
+            Assert.True(painted > 40, $"tower level {level}: the parapet frame is nearly empty ({painted} px)");
+        }
+    }
+
+    [Fact]
+    public void GuardsTrainAtADummyAndArchersHaveTheirOwnSprite()
+    {
+        ArtOutput art = ArtGenerator.Generate();
+        foreach (string dir in new[] { "se", "sw", "ne", "nw" })
+        {
+            AtlasCell train = art.Cells.Single(c => c.Id == $"resident_guard_train_{dir}");
+            Assert.Equal(4, train.Frames);
+            Assert.Contains(art.Cells, c => c.Id == $"resident_archer_walk_{dir}");
+            Assert.Contains(art.Cells, c => c.Id == $"resident_archer_work_{dir}");
+
+            // Every frame of the cut differs (the sword moves, the dummy rocks on the hit).
+            HashSet<string> frames = [];
+            for (int f = 0; f < train.Frames; f++)
+            {
+                frames.Add(Convert.ToBase64String(ObjectArt.Draw(train.Id, f).Pixels));
+            }
+
+            Assert.Equal(train.Frames, frames.Count);
+        }
+    }
+
+    [Fact]
     public void BuildingStagesAndLevelsLookDifferent()
     {
         foreach (BuildingSpec b in BuildingArt.All)
@@ -474,8 +562,16 @@ public sealed class AtlasTests
         {
             bool house = cell.Variant == 3 && _chimneyBuildings.Any(b => cell.Id.StartsWith(b + "_l", StringComparison.Ordinal));
             bool dust = cell.Variant == 3 && BuildingArt.DustBuildings.Any(b => cell.Id.StartsWith(b + "_l", StringComparison.Ordinal));
-            Assert.Equal(house || dust, cell.Anchors is { Count: > 0 });
-            Assert.Equal(house || dust, json[cell.Id].TryGetProperty("anchors", out _));
+            bool deck = cell.Id is "tower_l1_s3" or "tower_l2_s3";
+            Assert.Equal(house || dust || deck, cell.Anchors is { Count: > 0 });
+            Assert.Equal(house || dust || deck, json[cell.Id].TryGetProperty("anchors", out _));
+            if (deck)
+            {
+                // The deck anchor gives the height the garrison stands at: (0, -deck height) from the origin.
+                (string deckName, int deckX, int deckY) = Assert.Single(cell.Anchors!);
+                Assert.Equal((BuildingArt.DeckAnchor, 0, -BuildingArt.TowerDeckHeight(cell.Id == "tower_l1_s3" ? 1 : 2)), (deckName, deckX, deckY));
+            }
+
             if (dust)
             {
                 // The dust anchor lies on the ground in front of the building: an opaque pixel inside the frame.

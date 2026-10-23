@@ -36,7 +36,8 @@ public static class BuildingRenderSmoke
             layer.Attach(view);
             overlay.Attach(view, selection);
             mode.Attach(view, input, selection, overlay, command => sim.Enqueue(command));
-            return Run(view, sim, layer, overlay, mode, selection, input) ?? CheckContinuousBuilding(sim, layer, overlay, mode, input) ?? CheckFortificationFrames(sim);
+            return Run(view, sim, layer, overlay, mode, selection, input) ?? CheckContinuousBuilding(sim, layer, overlay, mode, input) ?? CheckFortificationFrames(sim)
+                ?? CheckTowerDrawing(sim, layer);
         }
         finally
         {
@@ -324,7 +325,7 @@ public static class BuildingRenderSmoke
         }
 
         int anchorX = body.FlipH ? frame.Region.Size.X - 1 - (2 * frame.Origin.X) - anchor.X : anchor.X;
-        Vector2 want = body.Position + new Vector2(anchorX, anchor.Y);
+        Vector2 want = layer.BottomOf(house)!.Value + new Vector2(anchorX, anchor.Y);
         Vector2 origin = smoke.Position + smoke.Offset + new Vector2(cell.Origin.X, cell.Origin.Y);
         if (origin.DistanceTo(want) > 0.01f)
         {
@@ -472,6 +473,171 @@ public static class BuildingRenderSmoke
 
         GD.Print("Smoke buildings: a placement keeps the build mode, a line is planned against the stock, wall frames follow their neighbours");
         return null;
+    }
+
+    // ADR 0010, «Стены, ворота, башня»: a finished tower with a wall beside its back row and a gate, put straight into the world
+    // for the check and taken out again. The wall sorts in front of the tower, the tower has its front parapet sprite, a
+    // creature on the tower's back tile stands on the deck between the two, the gate's sprite stands on its footprint's
+    // bottom corner, and the sort lift of large footprints is as documented.
+    private static string? CheckTowerDrawing(Simulation sim, BuildingLayer layer)
+    {
+        if (BuildingLayer.SortLift(1, 1) != 0f || BuildingLayer.SortLift(2, 2) != 7.5f || BuildingLayer.SortLift(2, 1) != 7.5f || BuildingLayer.SortLift(3, 2) != 15.5f)
+        {
+            return "towers: the sort lift of footprints is not 0 / 7.5 / 7.5 / 15.5 for 1x1, 2x2, 2x1, 3x2";
+        }
+
+        GameWorld world = sim.World!;
+        if (!TryFreeArea(sim, 5, 3, out int x, out int y))
+        {
+            return "towers: no free 5x3 area";
+        }
+
+        var made = new List<EntityId>();
+        try
+        {
+            EntityId tower = PutFinished(sim, "tower", x, y, 0, made);
+            EntityId wall = PutFinished(sim, "wall", x + 2, y, 0, made);
+            EntityId gate = PutFinished(sim, "gate", x + 3, y, 1, made);
+            if (tower == EntityId.None || wall == EntityId.None || gate == EntityId.None)
+            {
+                return "towers: cannot put a tower, a wall and a gate into the world";
+            }
+
+            layer.Refresh();
+            Sprite2D? body = layer.SpriteOf(tower);
+            Sprite2D? beside = layer.SpriteOf(wall);
+            Sprite2D? front = layer.FrontOf(tower);
+            if (body is null || beside is null || layer.FrameIdOf(tower) != "tower_l1_s3")
+            {
+                return $"towers: the tower or the wall has no sprite (tower frame '{layer.FrameIdOf(tower)}')";
+            }
+
+            if (beside.Position.Y <= body.Position.Y)
+            {
+                return $"towers: the wall beside the tower's back row sorts at {beside.Position.Y}, behind the tower at {body.Position.Y}";
+            }
+
+            if (front is null || !front.Visible || front.Position.Y <= body.Position.Y)
+            {
+                return "towers: the finished tower has no front parapet sprite sorted in front of it";
+            }
+
+            float deck = EntityMotion.SiegeRaise(world, x, y);
+            float wallTop = EntityMotion.SiegeRaise(world, x + 2, y);
+            if (deck != 32f || wallTop != 16f)
+            {
+                return $"towers: a creature is lifted {deck} px on the tower and {wallTop} px on the wall, want the deck 32 and the wall top 16";
+            }
+
+            int u = Core.Entities.Position.UnitsPerTile;
+            float root = EntityMotion.GroundPoint(new Core.Entities.Position((x * u) + (u / 2), (y * u) + (u / 2))).Y + EntityMotion.SortBias(deck);
+            if (root <= body.Position.Y || root >= front.Position.Y)
+            {
+                return $"towers: a creature on the tower's back tile sorts at {root}, not between the tower ({body.Position.Y}) and its parapet ({front.Position.Y})";
+            }
+
+            Vector2? bottom = layer.BottomOf(gate);
+            Vector2 want = BuildingGeometry.BottomPixel(WorldArt.TryGetShared(out WorldArt art, out _) ? art : null!, world, x + 3, y, 1, 2);
+            if (bottom != want || layer.SpriteOf(gate) is not { FlipH: true } gateSprite || gateSprite.Position.Y != want.Y - BuildingLayer.SortLift(1, 2))
+            {
+                return $"towers: the turned gate stands on {bottom}, want its footprint's bottom corner {want}, mirrored and sorted 7.5 px above it";
+            }
+
+            GD.Print("Smoke buildings: a wall beside a tower sorts in front of it, the tower's parapet is drawn over the soldiers on its deck");
+            return null;
+        }
+        finally
+        {
+            foreach (EntityId id in made)
+            {
+                if (world.Buildings.TryGet(id, out Building b))
+                {
+                    (int w, int h) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+                    for (int ty = b.Y; ty < b.Y + h; ty++)
+                    {
+                        for (int tx = b.X; tx < b.X + w; tx++)
+                        {
+                            world.Tiles.Release(tx, ty, id);
+                        }
+                    }
+                }
+
+                sim.Entities.Destroy(id);
+            }
+
+            layer.Refresh();
+        }
+    }
+
+    // A finished building put straight into the world (this check only; taken out again by the caller).
+    internal static EntityId PutFinished(Simulation sim, string id, int x, int y, int rotation, List<EntityId> made)
+    {
+        GameWorld world = sim.World!;
+        if (!sim.Content.TryGet(id, out BuildingDef def) || !sim.Content.TryGetId(id, out DefId defId))
+        {
+            return EntityId.None;
+        }
+
+        EntityId entity = sim.Entities.Create();
+        made.Add(entity);
+        (int w, int h) = Construction.FootprintOf(def, rotation);
+        for (int ty = y; ty < y + h; ty++)
+        {
+            for (int tx = x; tx < x + w; tx++)
+            {
+                world.Tiles.TryOccupy(tx, ty, entity);
+            }
+        }
+
+        world.Buildings.Add(entity, new Building(defId, 1, BuildingState.Active, 0, x, y, rotation, Building.NoTarget, Building.NoTarget, Building.NoTarget, Building.PlayerSettlement));
+        return entity;
+    }
+
+    // A free, passable, level area near the hero.
+    internal static bool TryFreeArea(Simulation sim, int width, int height, out int x, out int y)
+    {
+        GameWorld world = sim.World!;
+        Core.Pathfinding.PassabilityGrid grid = world.Pathfinder.Grid;
+        Position hero = sim.Positions.Get(world.HeroEntity);
+        for (int r = 3; r < 60; r++)
+        {
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    (x, y) = (hero.TileX + dx, hero.TileY + dy);
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) == r && IsFreeArea(world, grid, x, y, width, height))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        x = y = 0;
+        return false;
+    }
+
+    private static bool IsFreeArea(GameWorld world, Core.Pathfinding.PassabilityGrid grid, int x, int y, int width, int height)
+    {
+        if (x < 1 || y < 1 || x + width >= world.Size || y + height >= world.Size)
+        {
+            return false;
+        }
+
+        int level = world.Map.Terrain.GetHeight(x, y);
+        for (int ty = y; ty < y + height; ty++)
+        {
+            for (int tx = x; tx < x + width; tx++)
+            {
+                if (!grid.IsPassable(tx, ty) || world.Tiles.IsOccupied(tx, ty) || world.Map.Terrain.GetHeight(tx, ty) != level || world.Map.Terrain.IsRiver(tx, ty))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     private static string? WaitActive(Simulation sim, EntityId building)
