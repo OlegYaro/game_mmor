@@ -108,12 +108,14 @@ public sealed class CommandOrderTests
         sim.Step();
         Assert.DoesNotContain(OrderOf(sim, late).Tile, cells);
 
-        // Everyone arrives, each on its own tile, and holds there.
+        // Everyone arrives, each on its own tile, and holds there as a post of the player (25.10.2026: a melee fighter on
+        // the ground defends it, it fights what comes within the leash and walks back).
         StepUntil(sim, () => guards.Append(late).All(g => !world.Movers.Get(g).IsMoving), 600);
         sim.Step();
         (int, int)[] standing = guards.Append(late).Select(g => TileOf(sim, g)).ToArray();
         Assert.Equal(standing.Length, standing.Distinct().Count());
-        Assert.All(guards.Append(late), g => Assert.Equal((CombatOrderKind.Hold, CombatStance.Hold), (OrderOf(sim, g).Kind, OrderOf(sim, g).Stance)));
+        Assert.All(guards.Append(late), g => Assert.Equal((CombatOrderKind.Hold, sim.World!.Residents.Get(g).Profession == Id(sim, "archer") ? CombatStance.Hold : CombatStance.Defend, true),
+            (OrderOf(sim, g).Kind, OrderOf(sim, g).Stance, OrderOf(sim, g).ByPlayer)));
     }
 
     private static int AgentMovementDistance(Simulation sim, int tile, (int X, int Y) to) =>

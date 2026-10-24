@@ -68,12 +68,20 @@ public static class UiKit
     }
 
     /// <summary>Shows a one-shot confirmation dialog with the translated question; runs <paramref name="onYes"/> when confirmed.</summary>
-    public static void Ask(Node owner, string questionKey, Action onYes)
+    public static void Ask(Node owner, string questionKey, Action onYes) => AskText(owner, owner.Tr(questionKey), onYes);
+
+    /// <summary>
+    /// Shows a one-shot confirmation dialog with <paramref name="question"/> (already translated and formatted); runs
+    /// <paramref name="onYes"/> when confirmed. Returns the dialog (it frees itself when answered).
+    /// </summary>
+    public static ConfirmationDialog AskText(Node owner, string question, Action onYes)
     {
         var dialog = new ConfirmationDialog
         {
             Exclusive = true,
-            DialogText = owner.Tr(questionKey),
+            Title = owner.Tr("ui.confirm.title"),
+            DialogText = question,
+            DialogAutowrap = true,
             OkButtonText = owner.Tr("ui.confirm.yes"),
             CancelButtonText = owner.Tr("ui.confirm.no"),
         };
@@ -81,6 +89,7 @@ public static class UiKit
         dialog.Confirmed += dialog.QueueFree;
         dialog.Canceled += dialog.QueueFree;
         owner.AddChild(dialog);
-        dialog.PopupCentered();
+        dialog.PopupCentered(new Vector2I(520, 0));
+        return dialog;
     }
 }

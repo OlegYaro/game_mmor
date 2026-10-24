@@ -110,7 +110,7 @@ public sealed class SaveRemovedCoalTests
         var migration = new SaveMigrationV12ToV13();
         Assert.Equal(12, migration.FromVersion);
         Assert.Contains(SaveMigrations.All, m => m is SaveMigrationV12ToV13);
-        Assert.Equal(13, SaveFormat.CurrentVersion);
+        Assert.True(SaveFormat.CurrentVersion >= 13);
 
         JsonObject body = Body(SaveGame.ToBytes(SaveCrewTests.BuildAssigned(), new SaveWriteOptions(Indented: true)));
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), body)); // has disabledGather: v13 already

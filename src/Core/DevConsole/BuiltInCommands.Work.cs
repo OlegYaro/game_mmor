@@ -11,7 +11,7 @@ namespace Core.DevConsole;
 
 /// <summary>
 /// Console commands of the job board, the food and the tiles (NFR-07, FR-NPC-06, FR-NPC-07, FR-ECO-10, FR-WORLD-04,
-/// FR-WORLD-15, FR-ECO-02): jobs, setprofession, setpriority, food, tile, order, assign, garrison, promote, gather, recipe.
+/// FR-WORLD-15, FR-ECO-02): jobs, setprofession, setpriority, food, tile, order, assign, garrison, recruit, gather, recipe.
 /// </summary>
 internal static partial class BuiltInCommands
 {
@@ -31,11 +31,11 @@ internal static partial class BuiltInCommands
             "Assign the nearest free resident to a field, mine or workshop (+1), or take the last assigned one off (-1) (runs next tick; see 'jobs' and 'buildings').",
             AssignWorker);
         console.Register("garrison", "garrison <building> <target> [auto|manual]",
-            "Set how many soldiers a barracks or tower should hold (0..places; fewer than now sends the last ones back to their former profession) and whether free residents join by themselves (auto) or only by 'assign' (manual, the default). A guard costs a sword from a storage; no disbanding during the alarm or right after a raid. Runs next tick.",
+            "Set how many soldiers a barracks or tower should hold (0..places, not fewer than now: soldiers are never disbanded) and whether free residents join by themselves (auto: as the garrison's first profession, a guard with a sword) or only by 'recruit' and 'assign' (manual, the default). Runs next tick.",
             Garrison);
-        console.Register("promote", "promote <barracks> [resident]",
-            "Promote a guard of a barracks (level II or higher) whose melee skill is high enough to an archer (default: the most skilled); the archer waits free until 'assign <tower> +1' takes it (runs next tick; see 'buildings').",
-            Promote);
+        console.Register("recruit", "recruit <building> <resident> <profession>",
+            "Recruit a resident into a barracks, outpost or tower as a soldier of that profession (guard: a sword, archer: a bow from a storage; a free soldier of it joins without one). It is for good: soldiers are never disbanded (runs next tick; see 'buildings').",
+            RecruitSoldier);
         console.Register("gather", "gather [<item> on|off]",
             "List the gathered items and whether residents gather them, or switch one on or off (off: nobody chops, quarries, forages, farms or mines it; runs next tick).",
             Gather);
@@ -118,28 +118,29 @@ internal static partial class BuiltInCommands
             $"recipe {args[1]} at {workshop} queued for tick {pending.ExecuteTick} (see 'order' for the result)"));
     }
 
-    private static ConsoleResult Promote(DevConsoleContext context, IReadOnlyList<string> args)
+    private static ConsoleResult RecruitSoldier(DevConsoleContext context, IReadOnlyList<string> args)
     {
-        const string UsageText = "Usage: promote <barracks> [resident]";
-        if (args.Count is not (1 or 2))
+        const string UsageText = "Usage: recruit <building> <resident> <profession>";
+        if (args.Count != 3)
         {
             return ConsoleResult.Fail(UsageText);
         }
 
-        if (!TryGetBuildingArg(context, args[0], out _, out EntityId building, out ConsoleResult failure))
+        if (!TryGetBuildingArg(context, args[0], out _, out EntityId building, out ConsoleResult failure)
+            || !TryGetResidentArg(context, args[1], out EntityId resident, out failure))
         {
             return failure;
         }
 
-        EntityId resident = EntityId.None;
-        if (args.Count == 2 && !TryGetResidentArg(context, args[1], out resident, out failure))
+        Simulation sim = context.Simulation.Current;
+        if (sim.Content.Combat.SoldierRules.WeaponFor(args[2]) is null)
         {
-            return failure;
+            return ConsoleResult.Fail($"'{args[2]}' is no role to recruit for: {string.Join(", ", sim.Content.Combat.SoldierRules.Recruits.Select(r => r.Profession))}.");
         }
 
-        PendingCommand pending = context.Simulation.Current.Enqueue(new PromoteArcherCommand(building, resident));
+        PendingCommand pending = sim.Enqueue(new RecruitSoldierCommand(building, resident, args[2]));
         return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
-            $"promote {(resident == EntityId.None ? "the most skilled guard" : resident.ToString())} at {building} queued for tick {pending.ExecuteTick} (see 'buildings' for the result)"));
+            $"recruit {resident} as {args[2]} at {building} queued for tick {pending.ExecuteTick} (see 'buildings' for the result)"));
     }
 
     private static ConsoleResult Garrison(DevConsoleContext context, IReadOnlyList<string> args)
@@ -335,7 +336,7 @@ internal static partial class BuiltInCommands
 
         if (WorkPriorities.IsSoldier(def))
         {
-            return ConsoleResult.Fail($"'{args[1]}' is a soldier's profession: guards join a garrison with a sword ('assign <barracks> +1'), archers are promoted in a barracks II ('promote').");
+            return ConsoleResult.Fail($"'{args[1]}' is a soldier's profession: soldiers are recruited into a garrison with a sword or a bow ('recruit').");
         }
 
         if (sim.World is { } world && JobRules.ProfessionRefusal(sim, world, resident, profession) is { } refusal)

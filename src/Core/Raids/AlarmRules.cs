@@ -37,8 +37,9 @@ namespace Core.Raids;
 /// <see cref="CombatBalanceDef.AlarmQuietTicks"/>: no party against the player is on the map, none that was announced is
 /// on its way, and no living hostile fighter stands within the territory radius plus
 /// <see cref="RaidBalanceDef.EntryMarginTiles"/> of the center. The bell ends it at once. Then the sheltered and the
-/// defenders become idle, every fighter of the player loses its order (command-mode.md: an order lasts until it is
-/// released or the alarm ends) and the hero leaves the shelter.</para>
+/// defenders become idle, the fighters of the player lose the orders the alarm gave them (their alarm posts) and the hero
+/// leaves the shelter. The player's own orders stay (25.10.2026, owner's decision «пост держится»: a post lasts until the
+/// player releases it, <see cref="CombatOrder.ByPlayer"/>; before, command-mode.md had the alarm's end take every order).</para>
 /// </remarks>
 public static partial class AlarmRules
 {
@@ -69,7 +70,8 @@ public static partial class AlarmRules
 
     /// <summary>
     /// Ends the alarm (<paramref name="why"/> for the event and the log): the sheltered and the defenders become idle, the
-    /// player's fighters lose their orders, the hero leaves the shelter. False when it was off.
+    /// player's fighters lose the orders the alarm gave them (not the player's own, <see cref="CombatOrder.ByPlayer"/>), the
+    /// hero leaves the shelter. False when it was off.
     /// </summary>
     public static bool End(Simulation sim, string why)
     {
@@ -106,9 +108,10 @@ public static partial class AlarmRules
 
         var ordered = new List<EntityId>();
         ReadOnlySpan<EntityId> owners = world.CombatOrders.Entities;
+        Span<CombatOrder> orders = world.CombatOrders.Values;
         for (int i = 0; i < owners.Length; i++)
         {
-            if (world.Combatants.TryGet(owners[i], out Combatant c) && c.Faction == FactionIds.Player)
+            if (!orders[i].ByPlayer && world.Combatants.TryGet(owners[i], out Combatant c) && c.Faction == FactionIds.Player)
             {
                 ordered.Add(owners[i]);
             }

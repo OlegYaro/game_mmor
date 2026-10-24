@@ -670,7 +670,7 @@ public sealed class ContentCatalog
                 }
                 else
                 {
-                    CheckTarget<ItemDef>(file, $"$.items[{index}].soldiers.weapon", combat.Id, combat.Soldiers.Weapon, "item", byId, errors);
+                    CheckRecruits(file, index, combat, byId, errors);
                 }
 
                 break;
@@ -828,7 +828,17 @@ public sealed class ContentCatalog
 
             if (levelDef.Garrison is { } garrison)
             {
-                CheckTarget<ProfessionDef>(file, $"$.items[{index}].levels[{level}].garrison.profession", building.Id, garrison.Profession, "profession", byId, errors);
+                IReadOnlyList<string> professions = garrison.Professions ?? [];
+                if (professions.Count == 0 || professions.Distinct(StringComparer.Ordinal).Count() != professions.Count)
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[{level}].garrison.professions",
+                        $"Building '{building.Id}' level {level + 1}: a garrison takes at least one profession, each once."));
+                }
+
+                for (int p = 0; p < professions.Count; p++)
+                {
+                    CheckTarget<ProfessionDef>(file, $"$.items[{index}].levels[{level}].garrison.professions[{p}]", building.Id, professions[p], "profession", byId, errors);
+                }
             }
 
             if (level > 0 && levelDef.Defense?.Kind != building.Levels[0].Defense?.Kind)
@@ -1024,6 +1034,29 @@ public sealed class ContentCatalog
             : other is not null && string.Equals(first.Job, other.Job, StringComparison.Ordinal) && string.Equals(first.Item, other.Item, StringComparison.Ordinal);
 
     // Reports a Reference error when `target` is missing or is not a definition of type T.
+    // The roles of recruiting (25.10.2026): each names a profession (once) and an item.
+    private static void CheckRecruits(string file, int index, CombatBalanceDef combat, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        IReadOnlyList<RecruitDef> recruits = combat.Soldiers!.Recruits ?? [];
+        if (recruits.Count == 0)
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].soldiers.recruits", $"'{combat.Id}': no role to recruit soldiers for."));
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < recruits.Count; i++)
+        {
+            RecruitDef recruit = recruits[i];
+            string path = $"$.items[{index}].soldiers.recruits[{i}]";
+            CheckTarget<ProfessionDef>(file, path + ".profession", combat.Id, recruit.Profession, "profession", byId, errors);
+            CheckTarget<ItemDef>(file, path + ".weapon", combat.Id, recruit.Weapon, "item", byId, errors);
+            if (!seen.Add(recruit.Profession))
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, path + ".profession", $"'{combat.Id}': a role names a profession twice."));
+            }
+        }
+    }
+
     private static void CheckTarget<T>(string file, string path, string owner, string target, string what, Dictionary<string, IContentDef> byId, List<ContentError> errors)
         where T : IContentDef
     {

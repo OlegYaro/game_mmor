@@ -16,9 +16,9 @@ namespace Core.Tests.War;
 
 /// <summary>
 /// The army (24.10.2026, owner's notes: soldiers "stand and do nothing", archers without a barracks and beside the tower,
-/// guards turned back into workers right after a raid; P-64…P-68): recruiting costs a sword, archers only by promotion in a
-/// barracks II, no disbanding in the alarm or right after a raid, drill and patrol take turns, the archer stands on its
-/// tower, an empty town lures stronger raids, the console's test raid.
+/// guards turned back into workers right after a raid; P-64…P-68): recruiting costs a sword, drill and patrol take turns,
+/// the archer stands on its tower, an empty town lures stronger raids, the console's test raid. Recruiting by choice, no
+/// disbanding at all and the archer of the barracks (25.10.2026) are in <see cref="ArmyTests"/>.
 /// </summary>
 public sealed class MilitaryTests
 {
@@ -33,7 +33,7 @@ public sealed class MilitaryTests
     {
         (Simulation sim, EntityId barracks) = Barracks();
         GameWorld world = sim.World!;
-        string sword = Rules.Weapon;
+        string sword = Rules.WeaponFor("guard")!;
 
         // No sword in the storages: nobody ordinary joins, by hand or by itself, and the check says why.
         Assert.Equal(BuildResult.NoWeapon, JobBoard.RecruitCheck(sim, barracks));
@@ -56,7 +56,6 @@ public sealed class MilitaryTests
         JobTestWorld.StepUntil(sim, () => WorkCrews.Of(world, barracks).Count == 2, 50);
         Assert.Equal(free, WorkCrews.Of(world, barracks)[1]);
         Assert.Equal(0, JobTestWorld.StoredEverywhere(sim, sword));
-        Assert.Equal(BuildResult.Ok, JobBoard.DisbandCheck(sim));
     }
 
     [Fact]
@@ -74,89 +73,12 @@ public sealed class MilitaryTests
         Assert.NotNull(JobRules.ProfessionRefusal(sim, world, farmer, "guard"));
         Assert.Null(JobRules.ProfessionRefusal(sim, world, farmer, "lumberjack"));
 
-        // Disbanding by hand is allowed in peace: a guard becomes a lumberjack.
+        // 25.10.2026: a soldier keeps its profession for good, by hand too.
         EntityId guard = JobTestWorld.Spawn(sim, "guard");
         sim.Enqueue(new SetProfessionCommand(guard, "lumberjack"));
         sim.Step();
-        Assert.Equal(Id(sim, "lumberjack"), world.Residents.Get(guard).Profession);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-NPC-09")]
-    [Trait("Req", "FR-WAR-01")]
-    public void OnlyABarracksTwoPromotesASkilledGuardToAnArcherAndTheTowerTakesOnlyArchers()
-    {
-        (Simulation sim, EntityId barracks) = Barracks();
-        GameWorld world = sim.World!;
-        Arm(sim, 2);
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
-        EntityId[] crew = [.. WorkCrews.Of(world, barracks)];
-        SetMelee(world, crew[0], Rules.ArcherSkill + 2);
-        SetMelee(world, crew[1], Rules.ArcherSkill - 1);
-        EntityId tower = Buildings.BuildingTestWorld.Build(sim, "tower", minDistance: 4);
-        Assert.Equal(BuildResult.NoArcher, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(tower, 1)).Result);
-
-        // A barracks I does not train archers.
-        Assert.Equal(BuildResult.LevelTooLow, Buildings.BuildingTestWorld.Order(sim, new PromoteArcherCommand(barracks, EntityId.None)).Result);
-
-        // At level II: the unskilled guard is refused, the skilled one (picked as the most skilled) becomes an archer.
-        ref Building level = ref world.Buildings.Get(barracks);
-        level = level with { Level = Rules.ArcherBarracksLevel };
-        Assert.Equal(BuildResult.NotSkilled, Buildings.BuildingTestWorld.Order(sim, new PromoteArcherCommand(barracks, crew[1])).Result);
-        Assert.Equal(BuildResult.NoAssignedWorker, Buildings.BuildingTestWorld.Order(sim, new PromoteArcherCommand(barracks, tower)).Result);
-        BuildingEvent promoted = Buildings.BuildingTestWorld.Order(sim, new PromoteArcherCommand(barracks, EntityId.None));
-        Assert.Equal(BuildResult.Ok, promoted.Result);
-        Assert.Equal((Id(sim, "archer"), Id(sim, "farmer")), (world.Residents.Get(crew[0]).Profession, world.Residents.Get(crew[0]).FormerProfession));
-        Assert.Equal([crew[1]], WorkCrews.Of(world, barracks));
-        Assert.Equal(BuildResult.NotAWorkplace, Buildings.BuildingTestWorld.Order(sim, new PromoteArcherCommand(tower, EntityId.None)).Result);
-
-        // "+" on the tower takes the archer, and only an archer.
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(tower, 1)).Result);
-        Assert.Equal([crew[0]], WorkCrews.Of(world, tower));
-        Assert.Equal(BuildResult.NoArcher, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(tower, 1)).Result);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-NPC-09")]
-    [Trait("Req", "FR-WAR-05")]
-    public void GuardsCannotBeDisbandedInTheAlarmNorRightAfterARaidAndTheSwordIsNotReturned()
-    {
-        (Simulation sim, EntityId barracks) = Barracks();
-        GameWorld world = sim.World!;
-        Arm(sim, 2);
-        Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1));
-        Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1));
-        EntityId[] crew = [.. WorkCrews.Of(world, barracks)];
-        Assert.Equal(2, crew.Length);
-
-        // The alarm: no "-", no lower target, no other profession by hand.
-        sim.Enqueue(new SetAlarmCommand(true));
-        sim.Step();
-        Assert.Equal(BuildResult.DisbandForbidden, JobBoard.DisbandCheck(sim));
-        Assert.Equal(BuildResult.DisbandForbidden, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
-        Assert.Equal(BuildResult.DisbandForbidden, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(barracks, 0, false)).Result);
-        sim.Enqueue(new SetProfessionCommand(crew[0], "farmer"));
-        sim.Step();
-        Assert.Equal(crew, WorkCrews.Of(world, barracks));
-        Assert.Equal(Id(sim, "guard"), world.Residents.Get(crew[0]).Profession);
-        sim.Enqueue(new SetAlarmCommand(false));
-        sim.Step();
-        Assert.Equal(BuildResult.Ok, JobBoard.DisbandCheck(sim));
-
-        // A raid has just ended: the truce of the cooldown.
-        int orc = world.Factions.StatesList.FindIndex(s => s.Faction == Orc);
-        Assert.True(orc >= 0);
-        world.Factions.StatesList[orc] = world.Factions.StatesList[orc] with { LastRaidEndTick = sim.Tick };
-        Assert.Equal(BuildResult.DisbandForbidden, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
-        sim.Step(Rules.DisbandCooldownTicks - 2);
-        Assert.Equal(BuildResult.DisbandForbidden, JobBoard.DisbandCheck(sim));
-        sim.Step(2);
-
-        // After it: "-" disbands the last guard, a farmer again; the sword is gone for good.
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
-        Assert.Equal((Id(sim, "farmer"), default(DefId)), (world.Residents.Get(crew[1]).Profession, world.Residents.Get(crew[1]).FormerProfession));
-        Assert.Equal(0, JobTestWorld.StoredEverywhere(sim, Rules.Weapon));
+        Assert.Equal(Id(sim, "guard"), world.Residents.Get(guard).Profession);
+        Assert.NotNull(JobRules.ProfessionRefusal(sim, world, guard, "lumberjack"));
     }
 
     [Fact]
@@ -240,17 +162,12 @@ public sealed class MilitaryTests
         sim.Enqueue(new SetAlarmCommand(false));
         sim.Step(3);
 
-        // "-" takes it down to the foot of the tower: an archer still, free for another tower.
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(tower, -1)).Result);
-        Assert.Equal(0, world.SiegeHooks.RaiseAt(TileIndex(sim, archer)));
-        Assert.True(Ring(TileOf(sim, archer).X, TileOf(sim, archer).Y, t, 2, 2));
-        Assert.Equal(Id(sim, "archer"), world.Residents.Get(archer).Profession);
-        Assert.Equal(range, WeaponTiers.StatsOf(sim, archer, CombatantOf(sim, archer), 0).Range);
-
-        // Back up, then the tower is demolished: it stands on the ground where the tower was, a free archer.
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(tower, 1)).Result);
-        JobTestWorld.StepUntil(sim, () => JobBoard.DutyOf(sim, archer) == SoldierDuty.Post && world.Jobs.Get(archer).Phase == JobPhase.Working, 3000);
+        // "-" is refused (25.10.2026: soldiers are never disbanded): it stays up there.
+        Assert.Equal(BuildResult.NoDisband, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(tower, -1)).Result);
         Assert.Equal(2, world.SiegeHooks.RaiseAt(TileIndex(sim, archer)));
+        Assert.Equal([archer], WorkCrews.Of(world, tower));
+
+        // The tower is demolished: it stands on the ground where the tower was, a free archer.
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new DemolishBuildingCommand(tower)).Result);
         sim.Step(2);
         Assert.False(world.Buildings.Has(tower));

@@ -103,7 +103,7 @@ public static class Combatants
             throw new ArgumentException($"The factions' table is invalid: {factions}.", nameof(state));
         }
 
-        if (CombatState.Check(state.Combat, sim.Tick, content.Combat.MaxProjectiles) is { } combat)
+        if (CombatState.Check(state.Combat, sim.Tick, content.Combat.MaxProjectiles, content.Combat.MaxCommandUnits) is { } combat)
         {
             throw new ArgumentException($"The combat state is invalid: {combat}.", nameof(state));
         }

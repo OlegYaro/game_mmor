@@ -353,8 +353,9 @@ public static class ResidentSmoke
 
         EntityId barracks = BuildingRenderSmoke.PutFinished(sim, "barracks", x + 1, y + 1, 0, made);
         EntityId tower = BuildingRenderSmoke.PutFinished(sim, "tower", x + 6, y + 1, 0, made);
-        // Since W1 (ADR 0014) a recruit costs a sword from a storage and an archer is only a skilled guard promoted in a
-        // barracks of level II; so: a storage with swords, a level II barracks, one recruit, its skill set, the promotion.
+        // Since wave 2 (25.10.2026, ADR 0014) the player recruits by choice: a swordsman costs a sword, an archer a bow, both
+        // serve in the barracks, and "+" on a tower takes the barracks' archer up. So: a storage with a sword and a bow, two
+        // farmers picked from the recruit list as a swordsman and an archer, then "+" on the tower.
         EntityId storage = world.Buildings.Entities.ToArray().FirstOrDefault(b =>
             Core.Economy.Storages.IsAvailableStorage(sim, b) && world.Buildings.Get(b).Settlement == Core.Buildings.Building.PlayerSettlement);
         if (storage == EntityId.None && BuildingRenderSmoke.TryFreeArea(sim, 3, 3, out int sx, out int sy))
@@ -362,37 +363,48 @@ public static class ResidentSmoke
             storage = BuildingRenderSmoke.PutFinished(sim, "storage", sx, sy, 0, made);
         }
 
-        if (storage == EntityId.None || !sim.Content.TryGetId(sim.Content.Combat.SoldierRules.Weapon, out DefId sword))
+        if (storage == EntityId.None || !sim.Content.TryGetId(sim.Content.Combat.SoldierRules.WeaponFor("guard")!, out DefId sword)
+            || !sim.Content.TryGetId(sim.Content.Combat.SoldierRules.WeaponFor("archer")!, out DefId bow))
         {
-            return "soldiers: no storage for the swords";
+            return "soldiers: no storage for the sword and the bow";
         }
 
         ref Inventory stock = ref world.Inventories.Get(storage);
-        stock = stock.Add(sword, 4, sim.Content.Get<ItemDef>(sword).StackSize, out _);
-        ref Core.Buildings.Building level = ref world.Buildings.Get(barracks);
-        level = level with { Level = sim.Content.Combat.SoldierRules.ArcherBarracksLevel };
+        stock = stock.Add(sword, 1, sim.Content.Get<ItemDef>(sword).StackSize, out _);
+        stock = stock.Add(bow, 1, sim.Content.Get<ItemDef>(bow).StackSize, out _);
         host.Send(new SpawnResidentCommand("farmer"));
         host.Send(new SpawnResidentCommand("farmer"));
         sim.Step(2);
-        host.Send(new SetGarrisonCommand(barracks, 1, true));
-        EntityId recruit = EntityId.None;
-        for (int i = 0; i < 600 && recruit == EntityId.None; i++)
+        IReadOnlyList<Core.Jobs.RecruitCandidate> candidates = Core.Jobs.JobBoard.RecruitCandidates(sim, barracks);
+        if (candidates.Count < 2)
+        {
+            return $"soldiers: the recruit list of the barracks has {candidates.Count} residents, want 2 or more";
+        }
+
+        host.Send(new RecruitSoldierCommand(barracks, candidates[0].Resident, "guard"));
+        host.Send(new RecruitSoldierCommand(barracks, candidates[1].Resident, "archer"));
+        sim.Step();
+        if (Core.Jobs.WorkCrews.Of(world, barracks).Count != 2)
+        {
+            return $"soldiers: the barracks holds {Core.Jobs.WorkCrews.Of(world, barracks).Count} recruits, want a swordsman and an archer";
+        }
+
+        // The archer drills at the barracks first, shooting at its target (its own train cell).
+        EntityId bowman = candidates[1].Resident;
+        for (int i = 0; i < 2000 && !IsDrilling(world, bowman); i++)
         {
             sim.Step();
-            recruit = Core.Jobs.WorkCrews.Of(world, barracks) is [var r, ..] ? r : EntityId.None;
         }
 
-        if (recruit == EntityId.None)
+        layer.Sync();
+        if (!IsDrilling(world, bowman) || layer.CellOf(bowman)?.Id is not { } shootCell
+            || !shootCell.StartsWith(ResidentLayer.ArtPrefix + "archer_train_", StringComparison.Ordinal))
         {
-            return "soldiers: no recruit joined the barracks";
+            return $"soldiers: the archer of the barracks plays '{layer.CellOf(bowman)?.Id}' (drilling {IsDrilling(world, bowman)}), want 'resident_archer_train_*'";
         }
 
-        int melee = Core.Content.SkillNames.All.ToList().IndexOf("melee");
-        ref Resident skilled = ref world.Residents.Get(recruit);
-        skilled = skilled with { Skills = skilled.Skills.With(melee, sim.Content.Combat.SoldierRules.ArcherSkill) };
-        host.Send(new PromoteArcherCommand(barracks, EntityId.None));
+        host.Send(new AssignWorkerCommand(tower, 1)); // "+" on the tower: the barracks' archer goes up
         sim.Step();
-        host.Send(new SetGarrisonCommand(tower, 1, true));
         EntityId guard = EntityId.None;
         EntityId archer = EntityId.None;
         for (int i = 0; i < 2000; i++)

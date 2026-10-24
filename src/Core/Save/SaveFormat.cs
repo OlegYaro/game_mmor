@@ -45,9 +45,15 @@ public static class SaveFormat
     /// from the save's tick (<see cref="SaveMigrationV11ToV12"/>). v13 (economy wave A, 24.10.2026): adds the settlement's
     /// <c>disabledGather</c> (the gathering toggles, P-77), and the item coal is gone (P-74); v12 files get no toggles and
     /// lose every coal (stocks, loads, buffers, reservations) in <see cref="SaveMigrationV12ToV13"/>. The new commands
-    /// <c>set_workshop_recipe</c> and <c>set_gather_enabled</c> appear in v13 files only.
+    /// <c>set_workshop_recipe</c> and <c>set_gather_enabled</c> appear in v13 files only. v14 (the army, wave 2, 25.10.2026):
+    /// adds the player's squads (<c>combat.squads</c>) and the orders' <c>byPlayer</c> (a post of the player that the alarm's
+    /// end leaves), and the command <c>promote_archer</c> is gone (archers are recruited with a bow, <c>recruit_soldier</c>);
+    /// v13 files get no squads, <c>byPlayer</c> true for the player's fighters' orders outside an alarm (only the player gives
+    /// them then) and false in an alarm, and lose their waiting <c>promote_archer</c> commands (<see cref="SaveMigrationV13ToV14"/>).
+    /// The new commands <c>recruit_soldier</c>, <c>command_station</c>, <c>set_squad</c> and <c>clear_squad</c> appear in v14
+    /// files only.
     /// </remarks>
-    public const int CurrentVersion = 13;
+    public const int CurrentVersion = 14;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

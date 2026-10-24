@@ -45,6 +45,11 @@ public static class CombatRules
         }
 
         CombatCache cache = CacheOf(sim, world);
+        if (world.Combat.SquadsList.Count > 0)
+        {
+            Squads.Prune(sim, world);
+        }
+
         SyncResidentUnits(sim, world, cache);
         UpdateDowned(sim, world);
         int ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
@@ -510,7 +515,16 @@ public static class CombatRules
             UnitDef unit = sim.Content.Get<UnitDef>(c.Unit);
             FighterStats stats = WeaponTiers.StatsOf(sim, self, c, forge);
             int ownTile = (pos.TileY * size) + pos.TileX;
-            FinishMove(world, self, ownTile);
+            if (FinishMove(sim, world, self, ref ownTile, c, unit))
+            {
+                pos = sim.Positions.Get(self); // put up on its post on a wall or a tower
+            }
+
+            if (world.CombatOrders.TryGet(self, out CombatOrder held) && held is { ByPlayer: true, Kind: CombatOrderKind.Hold })
+            {
+                JobRules.CountPostCycle(sim, world, self, held.IssuedTick);
+            }
+
             Conduct conduct = Stances.Of(sim, world, self, c, unit, stats.Range, stats.SightTiles, ownTile);
             if (!conduct.Engages)
             {
@@ -597,7 +611,7 @@ public static class CombatRules
         }
 
         int interval = sim.Content.Combat.ThinkIntervalTicks;
-        if ((sim.Tick + self.Index) % interval == 0)
+        if (conduct.Searches && (sim.Tick + self.Index) % interval == 0)
         {
             thought = true;
             EntityId nearest = cache.Index.FindNearest(anchorX, anchorY, conduct.Radius, hostile, world.Combatants, out _);
@@ -722,20 +736,44 @@ public static class CombatRules
             return;
         }
 
-        if (AgentMovement.TryPlan(sim, world, self, conduct.ReturnTile, conduct.ReturnRange, sprint: false, out Mover planned))
+        if (AgentMovement.TryPlan(sim, world, self, conduct.ReturnTile, conduct.ReturnRange, sprint: false, out Mover planned)
+            || (conduct.ReturnRange == 0 && world.CombatOrders.TryGet(self, out CombatOrder order) && order.ByPlayer
+                && Posts.TryPlanTo(sim, world, self, conduct.ReturnTile, out planned)))
         {
+            // 25.10.2026: back to a post on a wall or a tower that cannot be walked onto, over its foot.
             world.Movers.Get(self) = planned;
+        }
+        else if (conduct.ReturnRange == 0 && world.CombatOrders.TryGet(self, out CombatOrder post) && post.ByPlayer && post.Tile == conduct.ReturnTile)
+        {
+            Posts.TryClimb(sim, world, self, ownTile, conduct.ReturnTile);
         }
     }
 
-    // A move order ends where the fighter stops: from then on it holds there (command-mode.md).
-    private static void FinishMove(GameWorld world, EntityId self, int ownTile)
+    // A move order ends where the fighter stops: from then on it holds there (command-mode.md). 25.10.2026: a fighter of the
+    // player that stopped next to its post on a wall or a tower is put on it first (true then; `ownTile` is the post); one
+    // that stopped to fight back keeps its move and walks on afterwards; a melee fighter of the player holds its post on the
+    // ground with the stance «defend» (it fights what comes within the leash and walks back), anybody else with «hold».
+    private static bool FinishMove(Simulation sim, GameWorld world, EntityId self, ref int ownTile, in Combatant c, UnitDef unit)
     {
-        if (world.CombatOrders.TryGet(self, out CombatOrder order) && order.Kind == CombatOrderKind.Move
-            && (!world.Movers.TryGet(self, out Mover mover) || !mover.IsMoving))
+        if (!world.CombatOrders.TryGet(self, out CombatOrder order) || order.Kind != CombatOrderKind.Move
+            || (world.Movers.TryGet(self, out Mover mover) && mover.IsMoving))
         {
-            world.CombatOrders.Get(self) = order with { Kind = CombatOrderKind.Hold, Tile = ownTile, Stance = CombatStance.Hold };
+            return false;
         }
+
+        bool climbed = order.ByPlayer && Posts.TryClimb(sim, world, self, ownTile, order.Tile);
+        if (climbed)
+        {
+            ownTile = order.Tile;
+        }
+        else if (ownTile != order.Tile && c.Target != EntityId.None && TargetIndex.CanFight(world.Combatants, c.Target))
+        {
+            return false;
+        }
+
+        bool defends = order.ByPlayer && !unit.IsRanged && world.SiegeHooks.RaiseAt(ownTile) == 0;
+        world.CombatOrders.Get(self) = order with { Kind = CombatOrderKind.Hold, Tile = ownTile, Stance = defends ? CombatStance.Defend : CombatStance.Hold };
+        return climbed;
     }
 
     // Health reached 0: the hero goes down, a resident dies for good, any other fighter is removed (its loot is lost).

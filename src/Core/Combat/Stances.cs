@@ -10,7 +10,7 @@ namespace Core.Combat;
 /// How a fighter behaves right now (<c>docs/research/command-mode.md</c>, ADR 0014 b): where it looks for enemies, how far,
 /// and whether it walks after them or back to a post.
 /// </summary>
-/// <param name="Engages">False: it never picks a target (a villager, a ram, a retreating raider, a fighter on the move).</param>
+/// <param name="Engages">False: it never picks a target (a villager, a ram, a retreating raider).</param>
 /// <param name="AnchorTile">Tile index the search radius is measured from; -1: from the fighter itself.</param>
 /// <param name="Radius">Search radius in tiles (Chebyshev) around the anchor.</param>
 /// <param name="Chases">True when it walks to a target out of reach; false when it fights only what comes in reach.</param>
@@ -18,8 +18,9 @@ namespace Core.Combat;
 /// <param name="ReturnRange">How close to <paramref name="ReturnTile"/> is close enough (0: the tile itself).</param>
 /// <param name="GuardTile">A second place it watches (the barracks of a garrison soldier); -1 for none.</param>
 /// <param name="GuardRadius">Radius in tiles around <paramref name="GuardTile"/>.</param>
+/// <param name="Searches">False: it picks no new target, it only fights back the one that attacked it (a fighter on the move, 25.10.2026).</param>
 internal readonly record struct Conduct(bool Engages, int AnchorTile, int Radius, bool Chases, int ReturnTile, int ReturnRange = 0, int GuardTile = -1,
-    int GuardRadius = 0)
+    int GuardRadius = 0, bool Searches = true)
 {
     /// <summary>Never fights back on its own.</summary>
     public static Conduct Passive { get; } = new(false, -1, 0, false, -1);
@@ -92,6 +93,9 @@ internal static class Stances
         switch (order.Kind)
         {
             case CombatOrderKind.Move:
+                // 25.10.2026: a fighter on the move fights back whoever attacks it within its reach, without looking for
+                // targets or chasing; it walks on to its tile afterwards (CombatRules.FinishMove).
+                return new Conduct(true, -1, reach, false, order.Tile, Searches: false);
             case CombatOrderKind.Retreat:
                 return Conduct.Passive;
             case CombatOrderKind.Objective:

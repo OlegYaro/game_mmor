@@ -786,7 +786,7 @@
             "rangeBonus": 2
           },
           "garrison": {
-            "profession": "archer",
+            "professions": [ "archer" ],
             "slots": 2
           }
         },
@@ -818,7 +818,7 @@
             "rangeBonus": 3
           },
           "garrison": {
-            "profession": "archer",
+            "professions": [ "archer" ],
             "slots": 3
           }
         }
@@ -894,7 +894,7 @@
             }
           ],
           "garrison": {
-            "profession": "guard",
+            "professions": [ "guard", "archer" ],
             "slots": 6
           }
         },
@@ -918,7 +918,7 @@
             }
           ],
           "garrison": {
-            "profession": "guard",
+            "professions": [ "guard", "archer" ],
             "slots": 12
           }
         }
@@ -957,7 +957,7 @@
           ],
           "storage": 6,
           "garrison": {
-            "profession": "guard",
+            "professions": [ "guard" ],
             "slots": 2
           },
           "territoryRadius": 14

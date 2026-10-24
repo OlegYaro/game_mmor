@@ -140,25 +140,47 @@ public enum BuildResult : byte
     SaplingInTheWay = 37,
 
     /// <summary>
-    /// A melee garrison takes an ordinary resident only with a weapon for it in a storage
-    /// (<see cref="Content.SoldierRulesDef.Weapon"/>, 24.10.2026, P-64), and there is none (nor a free guard).
+    /// A swordsman (guard) is recruited out of an ordinary resident only with a sword for it in a storage
+    /// (<see cref="Content.SoldierRulesDef.Recruits"/>, 24.10.2026, P-64), and there is none.
     /// </summary>
     NoWeapon = 38,
 
     /// <summary>
-    /// A guard cannot be disbanded now: the alarm is on, or a raid ended less than
-    /// <see cref="Content.SoldierRulesDef.DisbandCooldownTicks"/> ago (24.10.2026, P-66).
+    /// Retired on 25.10.2026 (owner's decision: soldiers are never disbanded): guards could not be disbanded during the alarm
+    /// or right after a raid (P-66); there is no disbanding any more (<see cref="NoDisband"/>), so this is never returned.
+    /// The value and its name stay (append only).
     /// </summary>
     DisbandForbidden = 39,
 
-    /// <summary>No guard of the barracks has the fighting skill a promotion to an archer needs (<see cref="Content.SoldierRulesDef.ArcherSkill"/>, P-65).</summary>
+    /// <summary>
+    /// Retired on 25.10.2026: a promotion to an archer needed a skilled guard (P-65); archers are now recruited with a bow
+    /// (<see cref="Sim.RecruitSoldierCommand"/>), so this is never returned. The value and its name stay (append only).
+    /// </summary>
     NotSkilled = 40,
 
-    /// <summary>The barracks' level is below the one that promotes guards to archers (<see cref="Content.SoldierRulesDef.ArcherBarracksLevel"/>, P-65).</summary>
+    /// <summary>
+    /// Retired on 25.10.2026: a promotion to an archer needed a barracks II (P-65); never returned now. The value and its
+    /// name stay (append only).
+    /// </summary>
     LevelTooLow = 41,
 
-    /// <summary>A tower takes only free archers, promoted in a barracks, and there is none (P-65).</summary>
+    /// <summary>"+" on a tower: no free archer and no archer in a barracks to take up there (25.10.2026).</summary>
     NoArcher = 42,
+
+    /// <summary>An archer is recruited out of an ordinary resident only with a bow for it in a storage (25.10.2026), and there is none.</summary>
+    NoBow = 43,
+
+    /// <summary>
+    /// <see cref="Sim.RecruitSoldierCommand"/>: the chosen resident cannot be recruited (it is gone, arriving or leaving, a
+    /// specialist, a soldier of another profession, or already in a garrison; 25.10.2026).
+    /// </summary>
+    NotRecruitable = 44,
+
+    /// <summary>
+    /// A soldier is never disbanded (25.10.2026, owner's decision): "−" on a garrison, a lower garrison target than its crew
+    /// and another profession for a soldier are refused.
+    /// </summary>
+    NoDisband = 45,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>

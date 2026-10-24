@@ -20,7 +20,7 @@ public sealed class DevConsoleRaidTests
     [Fact]
     [Trait("Req", "NFR-07")]
     [Trait("Req", "FR-WAR-05")]
-    public void RaidTestQueuesATestRaidAndPromoteQueuesAPromotion()
+    public void RaidTestQueuesATestRaidAndRecruitQueuesARecruit()
     {
         (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 3);
         ConsoleType console = Console(sim);
@@ -40,11 +40,15 @@ public sealed class DevConsoleRaidTests
         Assert.False(console.Execute("raidtest 6 up").Success);
         Assert.False(console.Execute("raidtest 6 w ram more").Success);
 
+        // 25.10.2026: «promote» is gone; «recruit» recruits a chosen resident for a role.
         Core.Entities.EntityId storage = sim.World!.Buildings.Entities[0];
-        ConsoleResult promote = console.Execute($"promote {storage.Index}");
-        Assert.True(promote.Success, promote.Text);
-        Assert.Equal(new PromoteArcherCommand(storage, Core.Entities.EntityId.None), sim.PendingCommands[^1].Command);
-        Assert.False(console.Execute("promote").Success);
+        Core.Entities.EntityId resident = sim.World.Residents.Entities[0];
+        ConsoleResult recruit = console.Execute($"recruit {storage.Index} {resident.Index} archer");
+        Assert.True(recruit.Success, recruit.Text);
+        Assert.Equal(new RecruitSoldierCommand(storage, resident, "archer"), sim.PendingCommands[^1].Command);
+        Assert.False(console.Execute($"recruit {storage.Index} {resident.Index} farmer").Success);
+        Assert.False(console.Execute("recruit").Success);
+        Assert.False(console.Execute("promote 1").Success);
     }
 
     [Fact]

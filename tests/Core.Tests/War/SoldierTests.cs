@@ -140,7 +140,7 @@ public sealed class SoldierTests
     [Fact]
     [Trait("Req", "FR-NPC-09")]
     [Trait("Req", "FR-SAVE-04")]
-    public void AGarrisonRecruitsByItselfUpToItsTargetAndMinusGivesTheFormerProfessionBack()
+    public void AGarrisonRecruitsByItselfUpToItsTargetAndNeverSendsAnybodyBack()
     {
         (Simulation sim, EntityId barracks) = Barracks();
         GameWorld world = sim.World!;
@@ -176,29 +176,18 @@ public sealed class SoldierTests
         Assert.Equal(sim.ComputeHashes().Entries, loaded.ComputeHashes().Entries);
         Assert.Contains(world.CombatEvents, e => e.Kind == CombatEventKind.CommandRejected && e.Name == CallToArmsCommand.KindName);
 
-        // A lower target sends the last ones home with their former profession.
+        // 25.10.2026: soldiers are never disbanded. A lower target and "-" are refused; the crew stays.
         EntityId[] before = [.. WorkCrews.Of(world, barracks)];
-        DefId[] formers = [.. before.Select(s => world.Residents.Get(s).FormerProfession)];
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(barracks, 1, true)).Result);
-        Assert.Equal([before[0]], WorkCrews.Of(world, barracks));
-        for (int i = 1; i < before.Length; i++)
-        {
-            Assert.Equal((formers[i], default(DefId)), (world.Residents.Get(before[i]).Profession, world.Residents.Get(before[i]).FormerProfession));
-        }
+        Assert.Equal(BuildResult.NoDisband, Buildings.BuildingTestWorld.Order(sim, new SetGarrisonCommand(barracks, 1, true)).Result);
+        Assert.Equal(BuildResult.NoDisband, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
+        Assert.Equal(before, WorkCrews.Of(world, barracks));
+        Assert.Equal(new GarrisonOrder(3, true), world.GarrisonOrders.Get(barracks));
 
-        // "-" takes the last one off and lowers the target with it, so nobody is recruited again.
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
-        Assert.Equal(formers[0], world.Residents.Get(before[0]).Profession);
-        Assert.Equal(new GarrisonOrder(0, true), world.GarrisonOrders.Get(barracks));
-        sim.Step(50);
-        Assert.Empty(WorkCrews.Of(world, barracks));
-
-        // A guard from the start has no former profession: it becomes the first automatic one.
+        // A guard from the start joins without a sword by "+"; the target rises with it.
         EntityId born = JobTestWorld.Spawn(sim, "guard");
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
-        Assert.Equal([born], WorkCrews.Of(world, barracks));
-        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
-        Assert.Equal(Id(sim, sim.Content.Economy.AutoAssignPattern[0]), world.Residents.Get(born).Profession);
+        Assert.Equal(born, WorkCrews.Of(world, barracks)[^1]);
+        Assert.Equal(new GarrisonOrder(4, true), world.GarrisonOrders.Get(barracks));
 
         // Only a garrison building takes the order.
         EntityId storage = world.Buildings.Entities.ToArray().First(b => Construction.IsStorage(Construction.DefOf(sim.Content, world.Buildings.Get(b))));

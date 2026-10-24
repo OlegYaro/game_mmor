@@ -31,16 +31,16 @@
       "villagerUnit": "unit_villager",
       "forgeBuilding": "forge",
       "soldiers": {
-        "weapon": "sword",
+        "recruits": [
+          { "profession": "guard", "weapon": "sword" },
+          { "profession": "archer", "weapon": "bow" }
+        ],
         "drillCycles": 4,
         "patrolCycles": 2,
         "patrolStopTicks": 150,
         "patrolStopsPerCycle": 4,
         "patrolInsetTiles": 4,
-        "patrolBorderPoints": 8,
-        "archerSkill": 3,
-        "archerBarracksLevel": 2,
-        "disbandCooldownTicks": 750
+        "patrolBorderPoints": 8
       }
     }
   ]

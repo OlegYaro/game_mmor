@@ -401,6 +401,15 @@ public static class CommandSmoke
             return $"command: group 2 recalled {mode.Selected.Count} fighters, {panel.GroupButtonCount} group buttons";
         }
 
+        // 25.10.2026: the squads live in Core (set_squad), so they are in the save; after a tick Core holds the same two.
+        CoreSimulation sim = mode.Simulation!;
+        sim.Step();
+        mode.SyncGroups(force: true);
+        if (Squads.Of(sim).Count != 2 || Squads.Members(sim, 2) is not [var only] || only != guards[0].Entity || mode.GroupSize(1) != guards.Count - 1)
+        {
+            return $"command: Core holds {Squads.Of(sim).Count} squads after Ctrl+1 and Ctrl+2 ({string.Join(" ", Squads.Of(sim).Select(s => $"{s.Number}:{s.Units.Count}"))})";
+        }
+
         return null;
     }
 
@@ -468,21 +477,28 @@ public static class CommandSmoke
         int pending = sim.PendingCommands.Count;
         two.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true });
         strip.Refresh();
-        if (mode.GroupSize(2) != 0 || strip.BadgeCount != 1 || sim.PendingCommands.Count != pending)
+        if (mode.GroupSize(2) != 0 || strip.BadgeCount != 1 || !OnlySquadCommands(sim, pending, 2))
         {
             return $"command: the right button on badge 2 left {mode.GroupSize(2)} fighters, {strip.BadgeCount} badges";
         }
 
-        // Ctrl+1 with nobody selected disbands squad 1 (no order is sent).
+        // Ctrl+1 with nobody selected disbands squad 1 (only clear_squad is sent, no order).
         mode.ClearSelection();
         Press(mode, Key.Key1, ctrl: true);
         strip.Refresh();
-        if (mode.GroupSize(1) != 0 || strip.Visible || sim.PendingCommands.Count != pending || guards.Any(g => mode.GroupOf(g.Entity) != 0))
+        if (mode.GroupSize(1) != 0 || strip.Visible || !OnlySquadCommands(sim, pending, 1) || guards.Any(g => mode.GroupOf(g.Entity) != 0))
         {
             return $"command: Ctrl+1 with nobody selected left squad 1 with {mode.GroupSize(1)} (strip visible {strip.Visible})";
         }
 
         return null;
+    }
+
+    // True when the commands queued since `pending` are squad commands only, the last one clearing squad `number`.
+    private static bool OnlySquadCommands(CoreSimulation sim, int pending, int number)
+    {
+        List<ISimCommand> sent = [.. sim.PendingCommands.Skip(pending).Select(p => p.Command)];
+        return sent.Count > 0 && sent.All(c => c is ClearSquadCommand or SetSquadCommand) && sent[^1] is ClearSquadCommand clear && clear.Number == number;
     }
 
     // A tower joined by a wall with stairs, and a barracks (24.10.2026): the raised top of the tower and the wall is picked
@@ -524,7 +540,7 @@ public static class CommandSmoke
             return $"command: the raised pick on the wall top gave {wx},{wy}";
         }
 
-        // Three guards, a right click on the tower: three single moves, each onto its own tower tile.
+        // Three guards, a right click on the tower: one station order (25.10.2026, Core), each guard onto its own tower tile.
         mode.Refresh();
         mode.SelectFiltered(SquadFilter.Guards);
         List<EntityId> guards = [.. mode.Selected];
@@ -542,18 +558,29 @@ public static class CommandSmoke
 
         int before = sim.PendingCommands.Count;
         Click(mode, deckScreen, MouseButton.Right, shift: false);
-        var moves = sim.PendingCommands.Skip(before).Select(p => p.Command).OfType<CommandMoveCommand>().ToList();
-        if (moves.Count != guards.Count || moves.Any(m => m.Units.Count != 1 || !deck.Contains((m.X, m.Y))) || moves.Select(m => (m.X, m.Y)).Distinct().Count() != moves.Count)
+        List<CommandStationCommand> stations = [.. sim.PendingCommands.Skip(before).Select(p => p.Command).OfType<CommandStationCommand>()];
+        if (stations is not [var station] || station.Building != towerId || station.Units.Count != guards.Count
+            || sim.PendingCommands.Skip(before).Any(p => p.Command is CommandMoveCommand))
         {
-            return $"command: the right click on the tower queued {moves.Count} moves: " + string.Join(" ", moves.Select(m => $"{m.Units.Count}@{m.X},{m.Y}"));
+            return $"command: the right click on the tower queued {stations.Count} station orders";
         }
 
         sim.Step();
-        StepUntil(sim, () => guards.All(g => !world.Movers.Get(g).IsMoving), 900);
+        StepUntil(sim, () => guards.All(g => !world.Movers.Get(g).IsMoving && world.CombatOrders.TryGet(g, out CombatOrder o) && o.Kind == CombatOrderKind.Hold), 900);
         var stand = guards.Select(g => sim.Positions.Get(g)).Select(p => (p.TileX, p.TileY)).ToList();
         if (stand.Any(t => !deck.Contains(t)) || stand.Distinct().Count() != guards.Count)
         {
             return "command: the guards did not get onto the tower: " + string.Join(" ", stand.Select(t => $"{t.TileX},{t.TileY}"));
+        }
+
+        // The posts outlast the alarm (25.10.2026): the bell on and off, they stand where they stood.
+        sim.Enqueue(new SetAlarmCommand(true));
+        sim.Step(3);
+        sim.Enqueue(new SetAlarmCommand(false));
+        sim.Step(3);
+        if (!guards.Select(g => sim.Positions.Get(g)).Select(p => (p.TileX, p.TileY)).SequenceEqual(stand) || !guards.All(world.CombatOrders.Has))
+        {
+            return "command: the posts on the tower did not outlast the alarm";
         }
 
         // A right click on the barracks: back to duty (the orders are dropped).

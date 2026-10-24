@@ -6,11 +6,12 @@ namespace Core.Sim;
 /// <summary>
 /// Sets how many soldiers a garrison building (barracks, tower) should hold and whether free residents join it by
 /// themselves (24.10.2026, save format v11, <see cref="Jobs.GarrisonOrder"/>). <paramref name="Target"/> is clamped to
-/// 0..the places of the building's level. A target below the crew takes the last assigned soldiers off at once, each
-/// getting its former profession back (<see cref="Residents.Resident.FormerProfession"/>). With
-/// <paramref name="AutoRecruit"/> the job system fills the crew up to the target with free ordinary residents (the order of
-/// <see cref="AssignWorkerCommand"/> +1). The outcome is a <see cref="Buildings.BuildingEvent"/> of this kind; a building
-/// without a garrison is refused with <see cref="Buildings.BuildResult.NotAWorkplace"/>.
+/// 0..the places of the building's level. Soldiers are never disbanded (25.10.2026): a target below the crew is refused with
+/// <see cref="Buildings.BuildResult.NoDisband"/>. With <paramref name="AutoRecruit"/> the job system fills the crew up to the
+/// target with free residents for the garrison's first profession (the order of <see cref="AssignWorkerCommand"/> +1); the
+/// game recruits by choice (<see cref="RecruitSoldierCommand"/>) and leaves this to the console and the bot. The outcome is
+/// a <see cref="Buildings.BuildingEvent"/> of this kind; a building without a garrison is refused with
+/// <see cref="Buildings.BuildResult.NotAWorkplace"/>.
 /// </summary>
 /// <param name="Building">The garrison building.</param>
 /// <param name="Target">How many soldiers it should hold.</param>
@@ -41,20 +42,24 @@ public sealed record SetGarrisonCommand(EntityId Building, int Target, bool Auto
 }
 
 /// <summary>
-/// Promotes a guard of a barracks to an archer (24.10.2026, P-65): archers come only from a barracks of level
-/// <see cref="Content.SoldierRulesDef.ArcherBarracksLevel"/>, out of its crew's guards whose skill (melee) is at least
-/// <see cref="Content.SoldierRulesDef.ArcherSkill"/>. The archer leaves the barracks (an auto-recruiting barracks fills the
-/// place again), keeps its former profession, and waits free until "+" on a tower takes it. The outcome is a
-/// <see cref="Buildings.BuildingEvent"/> of this kind: <see cref="Buildings.BuildResult.LevelTooLow"/>,
-/// <see cref="Buildings.BuildResult.NotSkilled"/>, <see cref="Buildings.BuildResult.NoAssignedWorker"/> (an empty crew, or
-/// <paramref name="Resident"/> is not in it), <see cref="Buildings.BuildResult.NotAWorkplace"/> (no barracks).
+/// Recruits <paramref name="Resident"/>, chosen by the player, into the garrison of <paramref name="Building"/> as a soldier of
+/// <paramref name="Profession"/> (25.10.2026, owner's decision «найм по выбору»: «Мечник» is <c>guard</c> with a sword,
+/// «Лучник» <c>archer</c> with a bow, <see cref="Content.SoldierRulesDef.Recruits"/>). An ordinary resident (no specialist,
+/// no soldier, not arriving or leaving, in no garrison; one assigned to a field, a mine or a workshop leaves that crew) is
+/// given the role's weapon out of the storage nearest to the building, never given back; a free soldier of that profession
+/// (in no garrison) joins without one. It cannot be undone: soldiers are never disbanded. The outcome is a
+/// <see cref="Buildings.BuildingEvent"/> of this kind: <see cref="Buildings.BuildResult.NoWeapon"/> (no sword),
+/// <see cref="Buildings.BuildResult.NoBow"/> (no bow), <see cref="Buildings.BuildResult.SlotsFull"/>,
+/// <see cref="Buildings.BuildResult.NotRecruitable"/> (that resident cannot be recruited),
+/// <see cref="Buildings.BuildResult.NotAWorkplace"/> (no garrison, or it does not take that profession).
 /// </summary>
-/// <param name="Building">The barracks.</param>
-/// <param name="Resident">The guard to promote; <see cref="EntityId.None"/> for the most skilled one of the crew.</param>
-public sealed record PromoteArcherCommand(EntityId Building, EntityId Resident) : ISimCommand
+/// <param name="Building">The garrison building (barracks, outpost, tower).</param>
+/// <param name="Resident">The resident to recruit.</param>
+/// <param name="Profession">The role's profession: <c>guard</c> or <c>archer</c> with today's data.</param>
+public sealed record RecruitSoldierCommand(EntityId Building, EntityId Resident, string Profession) : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "promote_archer";
+    public const string KindName = "recruit_soldier";
 
     /// <inheritdoc />
     public string Kind => KindName;
@@ -63,15 +68,16 @@ public sealed record PromoteArcherCommand(EntityId Building, EntityId Resident) 
     public void Execute(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        Jobs.JobRules.OrderPromoteArcher(sim, Building, Resident);
+        Jobs.JobRules.OrderRecruitSoldier(sim, Building, Resident, Profession);
     }
 
-    /// <summary>Writes the building and the resident.</summary>
+    /// <summary>Writes the building, the resident and the profession.</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
         Building.WriteState(writer);
         Resident.WriteState(writer);
+        writer.WriteString(Profession);
     }
 }
 

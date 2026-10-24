@@ -12,6 +12,8 @@ namespace Core.Save;
 /// To add a command: a sealed record deriving from <see cref="CommandDto"/>, a <see cref="JsonDerivedTypeAttribute"/>
 /// line here with the command's <c>KindName</c>, and an arm in <see cref="FromCommand"/>. A test fails for any
 /// <see cref="ISimCommand"/> in Core without a DTO. Kinds are never renamed; a changed payload is a format change.
+/// A removed command's kind is never used again: <c>promote_archer</c> (format v11 to v13) is gone since v14
+/// (25.10.2026), <see cref="SaveMigrationV13ToV14"/> drops it from the saved queue.
 /// </remarks>
 [JsonPolymorphic(
     TypeDiscriminatorPropertyName = KindProperty,
@@ -50,10 +52,14 @@ namespace Core.Save;
 [JsonDerivedType(typeof(DevKillCommandDto), DevKillCommand.KindName)]
 [JsonDerivedType(typeof(SetGarrisonCommandDto), SetGarrisonCommand.KindName)]
 [JsonDerivedType(typeof(CallToArmsCommandDto), CallToArmsCommand.KindName)]
-[JsonDerivedType(typeof(PromoteArcherCommandDto), PromoteArcherCommand.KindName)]
+
 [JsonDerivedType(typeof(DevTestRaidCommandDto), DevTestRaidCommand.KindName)]
 [JsonDerivedType(typeof(SetWorkshopRecipeCommandDto), SetWorkshopRecipeCommand.KindName)]
 [JsonDerivedType(typeof(SetGatherEnabledCommandDto), SetGatherEnabledCommand.KindName)]
+[JsonDerivedType(typeof(RecruitSoldierCommandDto), RecruitSoldierCommand.KindName)]
+[JsonDerivedType(typeof(CommandStationCommandDto), CommandStationCommand.KindName)]
+[JsonDerivedType(typeof(SetSquadCommandDto), SetSquadCommand.KindName)]
+[JsonDerivedType(typeof(ClearSquadCommandDto), ClearSquadCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -104,10 +110,14 @@ public abstract record CommandDto
             DevKillCommand c => new DevKillCommandDto(c.Entity.Index, c.Entity.Generation),
             SetGarrisonCommand c => new SetGarrisonCommandDto(c.Building.Index, c.Building.Generation, c.Target, c.AutoRecruit),
             CallToArmsCommand c => new CallToArmsCommandDto(c.On),
-            PromoteArcherCommand c => new PromoteArcherCommandDto(c.Building.Index, c.Building.Generation, c.Resident.Index, c.Resident.Generation),
+
             DevTestRaidCommand c => new DevTestRaidCommandDto(c.Count, c.Side, c.Ram),
             SetWorkshopRecipeCommand c => new SetWorkshopRecipeCommandDto(c.Building.Index, c.Building.Generation, c.Recipe),
             SetGatherEnabledCommand c => new SetGatherEnabledCommandDto(c.Item, c.Enabled),
+            RecruitSoldierCommand c => new RecruitSoldierCommandDto(c.Building.Index, c.Building.Generation, c.Resident.Index, c.Resident.Generation, c.Profession),
+            CommandStationCommand c => new CommandStationCommandDto(Indices(c.Units), Generations(c.Units), c.Building.Index, c.Building.Generation),
+            SetSquadCommand c => new SetSquadCommandDto(c.Number, Indices(c.Units), Generations(c.Units)),
+            ClearSquadCommand c => new ClearSquadCommandDto(c.Number),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -451,16 +461,6 @@ public sealed record CallToArmsCommandDto(bool On) : CommandDto
     public override ISimCommand ToCommand() => new CallToArmsCommand(On);
 }
 
-/// <summary>DTO of <see cref="PromoteArcherCommand"/> (format v11, added 24.10.2026 without a bump: older saves never hold it).</summary>
-/// <param name="Index">Barracks slot index.</param>
-/// <param name="Generation">Barracks generation.</param>
-/// <param name="ResidentIndex">Slot index of the guard; 0 with generation 0 (<see cref="EntityId.None"/>) for the most skilled one.</param>
-/// <param name="ResidentGeneration">Generation of the guard.</param>
-public sealed record PromoteArcherCommandDto(int Index, int Generation, int ResidentIndex, int ResidentGeneration) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new PromoteArcherCommand(new EntityId(Index, Generation), new EntityId(ResidentIndex, ResidentGeneration));
-}
 
 /// <summary>DTO of <see cref="DevTestRaidCommand"/> (format v11, added 24.10.2026 without a bump: older saves never hold it).</summary>
 /// <param name="Count">Fighters.</param>
@@ -489,4 +489,46 @@ public sealed record SetGatherEnabledCommandDto(string Item, bool Enabled) : Com
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new SetGatherEnabledCommand(Item, Enabled);
+}
+
+/// <summary>DTO of <see cref="RecruitSoldierCommand"/> (since format v14, 25.10.2026).</summary>
+/// <param name="Index">Garrison building slot index.</param>
+/// <param name="Generation">Garrison building generation.</param>
+/// <param name="ResidentIndex">Slot index of the resident.</param>
+/// <param name="ResidentGeneration">Generation of the resident.</param>
+/// <param name="Profession">The role's profession id.</param>
+public sealed record RecruitSoldierCommandDto(int Index, int Generation, int ResidentIndex, int ResidentGeneration, string Profession) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() =>
+        new RecruitSoldierCommand(new EntityId(Index, Generation), new EntityId(ResidentIndex, ResidentGeneration), Profession);
+}
+
+/// <summary>DTO of <see cref="CommandStationCommand"/> (since format v14, 25.10.2026).</summary>
+/// <param name="UnitIndices">Slot index of each fighter.</param>
+/// <param name="UnitGenerations">Generation of each fighter.</param>
+/// <param name="Index">Tower or wall slot index.</param>
+/// <param name="Generation">Tower or wall generation.</param>
+public sealed record CommandStationCommandDto(IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations, int Index, int Generation) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CommandStationCommand(Units(UnitIndices, UnitGenerations), new EntityId(Index, Generation));
+}
+
+/// <summary>DTO of <see cref="SetSquadCommand"/> (since format v14, 25.10.2026).</summary>
+/// <param name="Number">Squad number, 1 to 9.</param>
+/// <param name="UnitIndices">Slot index of each fighter.</param>
+/// <param name="UnitGenerations">Generation of each fighter.</param>
+public sealed record SetSquadCommandDto(int Number, IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new SetSquadCommand(Number, Units(UnitIndices, UnitGenerations));
+}
+
+/// <summary>DTO of <see cref="ClearSquadCommand"/> (since format v14, 25.10.2026).</summary>
+/// <param name="Number">Squad number, 1 to 9.</param>
+public sealed record ClearSquadCommandDto(int Number) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new ClearSquadCommand(Number);
 }

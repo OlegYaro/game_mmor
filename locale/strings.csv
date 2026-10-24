@@ -60,6 +60,7 @@ ui.slot.save,Сохранить,Save
 ui.slot.delete,Удалить,Delete
 ui.confirm.delete,Удалить это сохранение?,Delete this save?
 ui.confirm.overwrite,Перезаписать это сохранение?,Overwrite this save?
+ui.confirm.title,Подтвердите,Please confirm
 ui.confirm.yes,Да,Yes
 ui.confirm.no,Нет,No
 ui.settings.title,Настройки,Settings
@@ -337,15 +338,33 @@ ui.build.result.inside_outpost,Аванпост нельзя ставить на
 build.reason.sapling_in_the_way,Мешает саженец: дождитесь дерева,A sapling is in the way: wait for the tree
 ui.build.result.sapling_in_the_way,Мешает саженец: здесь можно строить только после того как он вырастет и будет срублен,A sapling is in the way: build here once it has grown and been felled
 build.reason.no_weapon,Нужен меч,A sword is needed
-ui.build.result.no_weapon,"Нужен меч: стражника набирают, только если на складе есть меч","A sword is needed: a guard is recruited only with a sword in a storage"
-build.reason.disband_forbidden,Нельзя распустить во время тревоги и сразу после набега,Cannot disband during the alarm or right after a raid
-ui.build.result.disband_forbidden,Стражников нельзя распустить во время тревоги и сразу после набега,Guards cannot be disbanded during the alarm or right after a raid
-build.reason.not_skilled,Нет стражника с нужным навыком ближнего боя,No guard has the melee skill needed
-ui.build.result.not_skilled,Нет стражника с нужным навыком ближнего боя для повышения в лучники,No guard has the melee skill a promotion to archer needs
-build.reason.level_too_low,Нужен более высокий уровень здания,The building's level is too low
-ui.build.result.level_too_low,Лучников обучает казарма II,Archers are trained in a barracks II
-build.reason.no_archer,Нет свободных лучников,No free archers
-ui.build.result.no_archer,Нет свободных лучников: повысьте стражника в казарме II,No free archers: promote a guard in a barracks II
+ui.build.result.no_weapon,"Нужен меч: мечника нанимают, только если на складе есть меч","A sword is needed: a swordsman is recruited only with a sword in a storage"
+build.reason.no_archer,Нет лучника,No archer
+ui.build.result.no_archer,Нет лучника: наймите лучника в казарме,No archer: recruit an archer in the barracks
+build.reason.no_bow,Нужен лук,A bow is needed
+ui.build.result.no_bow,"Нужен лук: лучника нанимают, только если на складе есть лук (лесопилка)","A bow is needed: an archer is recruited only with a bow in a storage (sawmill)"
+build.reason.not_recruitable,Этого жителя нельзя нанять,This resident cannot be recruited
+ui.build.result.not_recruitable,"Этого жителя нельзя нанять: он уже служит, уходит или мастер","This resident cannot be recruited: already a soldier, leaving or a specialist"
+build.reason.no_disband,Солдат не распускают,Soldiers are not disbanded
+ui.build.result.no_disband,Солдат не распускают: они служат до конца,Soldiers are not disbanded: they serve for good
+ui.recruit.title,Найм солдата,Recruit a soldier
+ui.recruit.ok,Нанять,Recruit
+ui.recruit.hint,"Выберите роль и жителя, затем «Нанять»","Choose a role and a resident, then «Recruit»"
+ui.recruit.empty,"Некого нанять: все жители уже служат, уходят или мастера","Nobody to recruit: every resident serves already, is leaving or is a specialist"
+ui.recruit.warning,"Назад вернуть нельзя: солдат не распускают, оружие со склада не вернётся","There is no way back: soldiers are not disbanded, the weapon does not return to the storage"
+ui.recruit.role.guard,Мечник (мечей: {0}),Swordsman (swords: {0})
+ui.recruit.role.archer,Лучник (луков: {0}),Archer (bows: {0})
+ui.recruit.role_tip.guard,"Мечник: ближний бой, тренируется у казармы и ходит в патруль. Стоит меч со склада","Swordsman: melee, drills at the barracks and patrols. Costs a sword from a storage"
+ui.recruit.role_tip.archer,"Лучник: стреляет, тренируется у казармы, «+» на башне поднимает его наверх. Стоит лук со склада","Archer: shoots, drills at the barracks, «+» on a tower takes it up. Costs a bow from a storage"
+ui.recruit.role_name.guard,мечника,a swordsman
+ui.recruit.role_name.archer,лучника,an archer
+ui.recruit.armed,уже с оружием,armed already
+ui.recruit.works_at,работает: {0},works at: {0}
+ui.recruit.distance,{0} кл.,{0} tiles
+ui.recruit.confirm,"Нанять {0} как {1}? Назад вернуть нельзя: солдат не распускают, оружие не вернётся.","Recruit {0} as {1}? There is no way back: soldiers are not disbanded, the weapon does not come back."
+ui.inspector.garrison.add,"Нанять: выбрать жителя и роль (мечник или лучник)","Recruit: choose a resident and a role (swordsman or archer)"
+ui.inspector.garrison.add_tower,Поднять на башню лучника из казармы,Take an archer of the barracks up the tower
+ui.residents.soldier_for_good,"Солдат служит до конца: профессию не сменить","A soldier serves for good: the profession cannot be changed"
 ui.build.category.defense,Оборона,Defense
 ui.build.category.military,Военное,Military
 ui.build.reason.need_building,Нужно зданий «{0}»: {1} (сейчас {2}),Needs {1} × {0} (now {2})
@@ -593,6 +612,9 @@ ui.command.reason.no_hero,"нет героя и нет ратуши, у кото
 ui.command.reason.not_implemented_yet,ещё не сделано,not made yet
 ui.command.reason.hero_sheltered,герой в укрытии,the hero is in the shelter
 ui.command.reason.hero_down,герой ранен,the hero is down
+ui.command.reason.not_a_station,это не ваша башня или стена,not your tower or wall
+ui.command.reason.station_full,наверху нет места,no room up there
+ui.command.reason.bad_squad,номер отряда — от 1 до 9,the squad number is 1 to 9
 ui.command.queued,в очереди,queued
 ui.command.paused,ПАУЗА: приказы ждут в очереди,PAUSED: orders wait in the queue
 ui.command.pick,Выбрать:,Select:
@@ -650,10 +672,10 @@ ui.command.squad_badge_tip,"Отряд {0} (бойцов: {1}). ЛКМ — вы�
 ui.command.hint.fighter_squad,ЛКМ: весь отряд {0} · Alt+ЛКМ: только этого · Shift+ЛКМ: добавить,LMB: the whole squad {0} · Alt+LMB: only this one · Shift+LMB: add
 ui.command.hint.tower,ПКМ: на башню ({0}/{1}),RMB: onto the tower ({0}/{1})
 ui.command.hint.wall,ПКМ: на стену ({0}/{1}),RMB: onto the wall ({0}/{1})
-ui.command.hint.tower_no_way,"ПКМ: к башне (нет подъёма: нужна лестница у стены, встанут у подножия)","RMB: to the tower (no way up: build stairs by the wall, they stand at its foot)"
-ui.command.hint.wall_no_way,"ПКМ: к стене (нет подъёма: нужна лестница, встанут рядом)","RMB: to the wall (no way up: build stairs, they stand next to it)"
+ui.command.hint.tower_full,"ПКМ: к башне (наверху всё занято, встанут у подножия)","RMB: to the tower (all taken up there, they stand at its foot)"
+ui.command.hint.wall_full,"ПКМ: к стене (наверху всё занято, встанут рядом)","RMB: to the wall (all taken up there, they stand next to it)"
 ui.command.hint.barracks,ПКМ: вернуть на службу,RMB: back to duty
-ui.command.back_to_duty,"Бойцы вернулись на службу: приказы сняты, каждый идёт на свой пост или к казарме","Back to duty: the orders are dropped, each goes to its post or barracks"
-ui.command.tower_no_way,"На башню нет подъёма: постройте лестницу у стены, соединённой с башней. Бойцы встанут у подножия.","No way up the tower: build stairs by a wall joined to it. The fighters stand at its foot."
-ui.command.wall_no_way,"На стену нет подъёма: постройте лестницу. Бойцы встанут рядом.","No way up the wall: build stairs. The fighters stand next to it."
+ui.command.back_to_duty,"Бойцы вернулись на службу: посты сняты, каждый идёт к своей казарме или башне","Back to duty: the posts are dropped, each goes to its barracks or tower"
+ui.command.tower_full,На башне и стенах рядом всё занято: бойцы встанут у подножия.,All is taken on the tower and the walls by it: the fighters stand at its foot.
+ui.command.wall_full,На стене всё занято: бойцы встанут рядом.,All is taken on the wall: the fighters stand next to it.
 ui.command.station_full,"Наверху нет места для всех: {0} встанут рядом","No room up there for everyone: {0} stand nearby"

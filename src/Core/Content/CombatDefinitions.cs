@@ -224,33 +224,54 @@ public sealed record CombatBalanceDef(
 
 /// <summary>
 /// The soldiers' rules (24.10.2026, owner's notes: soldiers "stand and do nothing", archers without a barracks, archers
-/// beside the tower instead of on it, guards disbanded right after a raid), section <c>soldiers</c> of
-/// <c>data/balance/combat.json</c>. All numbers are provisional.
+/// beside the tower instead of on it; 25.10.2026, owner's decisions: recruited by choice as a swordsman or an archer, never
+/// disbanded), section <c>soldiers</c> of <c>data/balance/combat.json</c>. All numbers are provisional.
 /// </summary>
-/// <param name="Weapon">Item an ordinary resident must be given (taken out of a storage, never given back) to join a melee garrison.</param>
+/// <param name="Recruits">
+/// The roles a resident is recruited for (<see cref="Sim.RecruitSoldierCommand"/>): the soldier's profession and the item an
+/// ordinary resident must be given for it (taken out of a storage, never given back): a sword for a guard, a bow for an archer.
+/// </param>
 /// <param name="DrillCycles">A barracks soldier drills this many training cycles of every <c>drillCycles + patrolCycles</c>...</param>
 /// <param name="PatrolCycles">...and patrols the rest of them (the soldiers of a garrison take turns, by their place in the crew).</param>
 /// <param name="PatrolStopTicks">Ticks a patrolling soldier stands at each waypoint.</param>
 /// <param name="PatrolStopsPerCycle">Waypoint stops that count as one training cycle towards the skill (patrol trains more slowly than drill).</param>
 /// <param name="PatrolInsetTiles">The patrol's points on the territory border lie this many tiles inside it.</param>
-/// <param name="PatrolBorderPoints">Points on the territory border the patrol visits (evenly around it), besides the gates, towers and outposts.</param>
-/// <param name="ArcherSkill">A guard needs at least this level of its skill (melee) to be promoted to an archer.</param>
-/// <param name="ArcherBarracksLevel">Promotion needs a barracks (a melee garrison) of at least this level.</param>
-/// <param name="DisbandCooldownTicks">A guard cannot be disbanded during the alarm nor for this many ticks after a raid ended.</param>
+/// <param name="PatrolBorderPoints">
+/// Points on the territory border the patrol visits (evenly around it), besides the gates, towers and outposts; with walls
+/// the patrol walks this many points along the wall tops instead (25.10.2026).
+/// </param>
 public sealed record SoldierRulesDef(
-    [property: RegularExpression(ContentId.Pattern)]
-    [property: Description("Item an ordinary resident is given (taken out of a storage, never given back) to join a melee garrison.")]
-    string Weapon,
+    [property: Description("The roles a resident is recruited for: the soldier's profession and the weapon an ordinary resident is given for it (taken out of a storage, never given back).")]
+    IReadOnlyList<RecruitDef> Recruits,
     [property: Range(1, 1000)] [property: Description("A barracks soldier drills this many cycles of every drillCycles + patrolCycles...")] int DrillCycles,
     [property: Range(0, 1000)] [property: Description("...and patrols the rest (0: no patrol).")] int PatrolCycles,
     [property: Range(1, 100000)] [property: Description("Ticks a patrolling soldier stands at each waypoint.")] int PatrolStopTicks,
     [property: Range(1, 100)] [property: Description("Waypoint stops that count as one training cycle towards the skill.")] int PatrolStopsPerCycle,
     [property: Range(0, 64)] [property: Description("The patrol's border points lie this many tiles inside the territory.")] int PatrolInsetTiles,
-    [property: Range(0, 32)] [property: Description("Points on the territory border the patrol visits, besides the gates, towers and outposts.")] int PatrolBorderPoints,
-    [property: Range(0, 20)] [property: Description("Least skill (melee) of a guard promoted to an archer.")] int ArcherSkill,
-    [property: Range(1, 10)] [property: Description("Least level of the barracks that promotes a guard to an archer.")] int ArcherBarracksLevel,
-    [property: Range(0, 10000000)] [property: Description("No disbanding during the alarm nor for this many ticks after a raid ended.")] int DisbandCooldownTicks)
-    : IContentSection;
+    [property: Range(0, 32)] [property: Description("Points on the territory border (or along the wall tops) the patrol visits, besides the gates, towers and outposts.")] int PatrolBorderPoints)
+    : IContentSection
+{
+    /// <summary>The weapon a resident recruited as <paramref name="profession"/> is given; null when no role has that profession.</summary>
+    public string? WeaponFor(string profession)
+    {
+        foreach (RecruitDef recruit in Recruits ?? [])
+        {
+            if (string.Equals(recruit.Profession, profession, StringComparison.Ordinal))
+            {
+                return recruit.Weapon;
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>A role a resident is recruited for (25.10.2026): «Мечник» (guard, a sword) or «Лучник» (archer, a bow).</summary>
+/// <param name="Profession">The soldier's profession the resident takes.</param>
+/// <param name="Weapon">The item an ordinary resident is given for it.</param>
+public sealed record RecruitDef(
+    [property: RegularExpression(ContentId.Pattern)] string Profession,
+    [property: RegularExpression(ContentId.Pattern)] string Weapon) : IContentSection;
 
 /// <summary>
 /// Assault ladders, height, breach and repair (M4, ADR 0014, <c>docs/research/siege-walls.md</c>),

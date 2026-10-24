@@ -156,10 +156,12 @@ public static class JobBoard
     }
 
     /// <summary>
-    /// Whether "+" on garrison building <paramref name="building"/> would take somebody now: <see cref="Buildings.BuildResult.Ok"/>,
-    /// or why not — <see cref="Buildings.BuildResult.NoWeapon"/> ("a sword is needed"), <see cref="Buildings.BuildResult.NoArcher"/>,
-    /// <see cref="Buildings.BuildResult.NoFreeResident"/>, <see cref="Buildings.BuildResult.SlotsFull"/>, or
-    /// <see cref="Buildings.BuildResult.NotAWorkplace"/> for a building without a garrison. Read-only (24.10.2026, P-64).
+    /// Whether "+" without a choice (<see cref="Sim.AssignWorkerCommand"/> +1: a tower, the console) on garrison building
+    /// <paramref name="building"/> would take somebody now: <see cref="Buildings.BuildResult.Ok"/>, or why not —
+    /// <see cref="Buildings.BuildResult.NoWeapon"/> ("a sword is needed"), <see cref="Buildings.BuildResult.NoArcher"/> (a
+    /// tower: no free archer and none in a barracks), <see cref="Buildings.BuildResult.NoFreeResident"/>,
+    /// <see cref="Buildings.BuildResult.SlotsFull"/>, or <see cref="Buildings.BuildResult.NotAWorkplace"/> for a building
+    /// without a garrison. Read-only (24.10.2026, P-64).
     /// </summary>
     public static Buildings.BuildResult RecruitCheck(Simulation sim, Entities.EntityId building)
     {
@@ -168,14 +170,46 @@ public static class JobBoard
     }
 
     /// <summary>
-    /// Whether guards may be disbanded now ("−" on a barracks): <see cref="Buildings.BuildResult.Ok"/>, or
-    /// <see cref="Buildings.BuildResult.DisbandForbidden"/> during the alarm, while a raid is on the map and for
-    /// <see cref="Content.SoldierRulesDef.DisbandCooldownTicks"/> after one ended. Read-only (24.10.2026, P-66).
+    /// Whether <see cref="Sim.RecruitSoldierCommand"/> would recruit <paramref name="resident"/> as <paramref name="profession"/>
+    /// into <paramref name="building"/> now (<see cref="Entities.EntityId.None"/>: only the building and the role — the
+    /// slots and the weapon): <see cref="Buildings.BuildResult.Ok"/>, or <see cref="Buildings.BuildResult.NoWeapon"/> (no
+    /// sword), <see cref="Buildings.BuildResult.NoBow"/>, <see cref="Buildings.BuildResult.SlotsFull"/>,
+    /// <see cref="Buildings.BuildResult.NotRecruitable"/>, <see cref="Buildings.BuildResult.NotAWorkplace"/> (the garrison
+    /// does not take that profession). Read-only (25.10.2026), for the recruit picker.
     /// </summary>
-    public static Buildings.BuildResult DisbandCheck(Simulation sim)
+    public static Buildings.BuildResult RecruitCheck(Simulation sim, Entities.EntityId building, Entities.EntityId resident, string profession)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return sim.World is { } world ? JobRules.DisbandCheck(sim, world) : Buildings.BuildResult.NoWorld;
+        return sim.World is { } world ? JobRules.RecruitCheck(sim, world, building, resident, profession) : Buildings.BuildResult.NoWorld;
+    }
+
+    /// <summary>
+    /// The residents the player may recruit into garrison <paramref name="building"/> (25.10.2026, the recruit picker of "+"):
+    /// free soldiers of a profession it takes first, then ordinary residents not arriving or leaving and in no garrison (one
+    /// assigned to a field, a mine or a workshop leaves that crew); idle before busy, then the nearest, then the lower id. The
+    /// same rules as <see cref="Sim.RecruitSoldierCommand"/>. Read-only; empty for anything but the player's garrison.
+    /// </summary>
+    public static IReadOnlyList<RecruitCandidate> RecruitCandidates(Simulation sim, Entities.EntityId building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world ? JobRules.RecruitCandidates(sim, world, building) : [];
+    }
+
+    /// <summary>
+    /// The roles a resident may be recruited for into <paramref name="building"/> (25.10.2026): the professions of
+    /// <see cref="Content.SoldierRulesDef.Recruits"/> its garrison takes, in the data's order (a barracks: guard, archer; an
+    /// outpost: guard; a tower: archer). Empty for a building without a garrison.
+    /// </summary>
+    public static IReadOnlyList<Content.RecruitDef> RolesOf(Simulation sim, Entities.EntityId building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !world.Buildings.TryGet(building, out Buildings.Building b)
+            || Buildings.Construction.LevelOf(sim.Content, b).Garrison is not { } garrison)
+        {
+            return [];
+        }
+
+        return [.. sim.Content.Combat.SoldierRules.Recruits.Where(r => garrison.Takes(r.Profession))];
     }
 }
 
@@ -194,7 +228,7 @@ public enum SoldierDuty : byte
     /// <summary>Walking the patrol route around the territory, the gates, the towers and the outposts.</summary>
     Patrol = 3,
 
-    /// <summary>An archer at its post on top of its tower.</summary>
+    /// <summary>An archer at its post on top of its tower, or a soldier at a post the player gave (25.10.2026: it stays there).</summary>
     Post = 4,
 
     /// <summary>At its post or fighting in an alarm.</summary>

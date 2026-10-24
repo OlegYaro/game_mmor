@@ -13,6 +13,34 @@ internal static class SaveTestData
     private static readonly string[] _v10JobTypes = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
 
     /// <summary>
+    /// Takes out of today's save body what format v14 adds (the army, 25.10.2026): the combat's <c>squads</c>, which must be
+    /// empty (the v13 -> v14 migration writes them empty), and the orders' <c>byPlayer</c>, which must be what the migration
+    /// writes back (true exactly for an order of a fighter of the player outside an alarm). No <c>promote_archer</c> is given
+    /// back: a v13 queue without one is the same.
+    /// </summary>
+    public static void UndoV14(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        // A synthetic body may have lost its combat already (the v1 layout of SaveGameTests).
+        if (body["combat"] is System.Text.Json.Nodes.JsonObject combat)
+        {
+            Assert.Empty(combat["squads"]!.AsArray());
+            Assert.True(combat.Remove("squads"));
+            bool alarmOn = (bool?)combat["alarm"]?["on"] ?? false;
+            System.Text.Json.Nodes.JsonObject components = body["components"]!.AsObject();
+            var players = new HashSet<(int, int)>((components["combatant"]?.AsArray() ?? []).Select(c => c!.AsObject())
+                .Where(c => (string?)c["faction"] == "player").Select(c => ((int)c["index"]!, (int)c["generation"]!)));
+            foreach (System.Text.Json.Nodes.JsonObject order in (components["combatOrder"]?.AsArray() ?? []).Select(o => o!.AsObject()))
+            {
+                bool expected = !alarmOn && players.Contains(((int)order["index"]!, (int)order["generation"]!))
+                    && (string?)order["kind"] is "move" or "attack" or "hold" or "follow";
+                Assert.Equal(expected, (bool)order["byPlayer"]!);
+                Assert.True(order.Remove("byPlayer"));
+            }
+        }
+    }
+
+    /// <summary>
     /// Takes out of today's save body what format v13 adds (economy wave A, 24.10.2026): the settlement's
     /// <c>disabledGather</c>, which must be empty (the v12 -> v13 migration writes it empty). Coal is not given back: a v13
     /// body has none, and a v12 body without coal is the same.
@@ -20,6 +48,7 @@ internal static class SaveTestData
     public static void UndoV13(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV14(body);
         // A synthetic body may have lost its settlement already (the v1 layout of SaveGameTests).
         if (body["settlement"] is System.Text.Json.Nodes.JsonObject settlement)
         {
@@ -454,6 +483,45 @@ internal static class SaveTestData
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
             j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
         sim.Enqueue(new AssignWorkerCommand(field, 1));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV14Sample"/>; part of the frozen save_v14.sav expectations.</summary>
+    public const ulong V14SampleSeed = 0x5A5E_000E;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v14.sav</c> (the army, wave 2, 25.10.2026): a normal 64² game; wood, stone, a sword and a
+    /// bow given in tick 1; a campfire and a storage near the hero, the hero puts the sword and the bow into the storage; a
+    /// farmer and a lumberjack spawned and recruited by choice into a barracks put straight into the world (the farmer a
+    /// swordsman, the lumberjack an archer); the archer is sent (command_move) to a tile next to the campfire, a post of the
+    /// player; squad 1 is the swordsman and the archer, squad 3 the archer alone after it (the archer leaves squad 1); the
+    /// save is taken 200 ticks later with two commands pending: squad 1 cleared and the archer released.
+    /// </summary>
+    public static Simulation BuildV14Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V14SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 150));
+        sim.Enqueue(new GiveItemCommand("stone", 60));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        EntityId storage = PlaceAndBuild(sim, "storage", 2);
+        GameWorld world = sim.World!;
+        Jobs.JobTestWorld.Fill(sim, storage, "sword", 1);
+        Jobs.JobTestWorld.Fill(sim, storage, "bow", 1);
+        (int bx, int by) = War.SiegeTestWorld.FlatArea(sim, 5, 4); // no placement check: the sample never reaches the village era
+        EntityId barracks = War.SiegeTestWorld.Fort(sim, "barracks", bx + 1, by + 1);
+        EntityId farmer = Jobs.JobTestWorld.Spawn(sim, "farmer");
+        EntityId lumberjack = Jobs.JobTestWorld.Spawn(sim, "lumberjack");
+        sim.Enqueue(new RecruitSoldierCommand(barracks, farmer, "guard"));
+        sim.Enqueue(new RecruitSoldierCommand(barracks, lumberjack, "archer"));
+        sim.Step();
+        Position hero = sim.Positions.Get(world.HeroEntity);
+        sim.Enqueue(new CommandMoveCommand(new UnitSelection([lumberjack]), hero.TileX, hero.TileY + 2));
+        sim.Enqueue(new SetSquadCommand(1, new UnitSelection([farmer, lumberjack])));
+        sim.Enqueue(new SetSquadCommand(3, new UnitSelection([lumberjack])));
+        sim.Step(200);
+        sim.Enqueue(new ClearSquadCommand(1));
+        sim.Enqueue(new CommandReleaseCommand(new UnitSelection([lumberjack])));
         return sim;
     }
 

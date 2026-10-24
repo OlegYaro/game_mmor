@@ -95,7 +95,9 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
                     raid.TryGetProperty("swords", out JsonElement swords) ? swords.GetInt32() : 0,
                     raid.TryGetProperty("extraResidents", out JsonElement extra) ? extra.GetInt32() : 0,
                     raid.TryGetProperty("extraFields", out JsonElement fields) ? fields.GetInt32() : 0,
-                    raid.TryGetProperty("callToArms", out JsonElement arms) && arms.GetBoolean())
+                    raid.TryGetProperty("callToArms", out JsonElement arms) && arms.GetBoolean(),
+                    raid.TryGetProperty("archers", out JsonElement archers) ? archers.GetInt32() : 0,
+                    raid.TryGetProperty("bows", out JsonElement bows) ? bows.GetInt32() : 0)
                 : null);
     }
 
@@ -166,19 +168,22 @@ internal sealed record BotChainsDemand(ulong Seed, IReadOnlyList<string> Farms, 
 /// <param name="Seed">World seed of this variant.</param>
 /// <param name="MapSize">Side of the map.</param>
 /// <param name="Difficulty">Difficulty of the run.</param>
-/// <param name="Guards">The garrison's target: residents recruited into the barracks after the setup.</param>
+/// <param name="Guards">Swordsmen the bot recruits by choice into the barracks after the setup (and again for the fallen).</param>
 /// <param name="Residents">Settlement sizes of this variant, one run each.</param>
 /// <param name="Barracks">
-/// 24.10.2026 (P-64, S8): the barracks built next to the center after the setup (its cost given); its garrison recruits by
-/// itself up to <paramref name="Guards"/>, each ordinary recruit paying a sword. Null: the old way, the first residents made
-/// guards by hand (refused since 24.10.2026).
+/// 24.10.2026 (P-64, S8): the barracks built next to the center after the setup (its cost given). 25.10.2026 (recruiting by
+/// choice): the bot recruits <paramref name="Guards"/> swordsmen (a sword each) and <paramref name="Archers"/> archers (a bow
+/// each) out of the free residents (<see cref="JobBoard.RecruitCandidates"/>, the first ones), and once an hour replaces the
+/// fallen while the weapons last. Null: the old way, the first residents made guards by hand (refused since 24.10.2026).
 /// </param>
 /// <param name="Swords">Swords given and handed in at the storage for the recruits (and the replacements of the fallen).</param>
 /// <param name="ExtraResidents">Residents spawned on top of the settlement size before the recruiting (the guards' share of the work).</param>
 /// <param name="ExtraFields">Fields placed on top of the scenario's (their cost given): food for the guards, who do not work.</param>
 /// <param name="CallToArms">True: once a raid is on the map the bot calls everyone to the defence (<see cref="CallToArmsCommand"/>).</param>
+/// <param name="Archers">Archers the bot recruits by choice into the barracks (25.10.2026; the barracks holds both).</param>
+/// <param name="Bows">Bows given and handed in at the storage for the archers (and the replacements of the fallen).</param>
 internal sealed record BotRaidDemand(ulong Seed, int MapSize, Difficulty Difficulty, int Guards, IReadOnlyList<int> Residents, string? Barracks = null,
-    int Swords = 0, int ExtraResidents = 0, int ExtraFields = 0, bool CallToArms = false);
+    int Swords = 0, int ExtraResidents = 0, int ExtraFields = 0, bool CallToArms = false, int Archers = 0, int Bows = 0);
 
 /// <summary>One raid of a bot run.</summary>
 /// <param name="Warned">Tick of the warning.</param>
@@ -299,10 +304,7 @@ internal static class BotSimulation
         Simulation sim = Simulation.CreateNewGame(SimTestData.Real, options);
         Setup(sim, scenario, residents);
         IReadOnlyList<EntityId> workshops = craft is not null ? SetupWorkshops(sim, craft) : chains is not null ? SetupChains(sim, chains) : [];
-        if (raid is not null)
-        {
-            SetupGuards(sim, raid);
-        }
+        EntityId barracks = raid is not null ? SetupGuards(sim, raid) : EntityId.None;
 
         var raids = new List<BotRaid>();
         int order = craft?.Order ?? chains?.Order ?? 0;
@@ -340,6 +342,11 @@ internal static class BotSimulation
             }
 
             TrackRaids(sim, sim.Tick, raids);
+            if (raid is not null && barracks != EntityId.None && sim.Tick % (ticksPerDay / 24) == 0)
+            {
+                Recruit(sim, barracks, raid); // the fallen are replaced once an hour while the weapons last
+            }
+
             if (raid is { CallToArms: true } && world.Combat.Alarm is { On: true, CallToArms: false } && world.Factions.Parties.Any(p => p.State == Core.Factions.PartyState.Engaged))
             {
                 sim.Enqueue(new CallToArmsCommand(true)); // everyone to the defence once the raiders are on the map
@@ -433,10 +440,11 @@ internal static class BotSimulation
             raids);
     }
 
-    // The raid variant's garrison (24.10.2026, S8): extra residents and fields (their cost given), then the barracks next to
-    // the center (its cost given), swords handed in at the storage, and the barracks' garrison recruiting by itself up to
-    // `guards`. Without a barracks: the first residents are made guards by hand, as before (refused since 24.10.2026).
-    private static void SetupGuards(Simulation sim, BotRaidDemand raid)
+    // The raid variant's garrison (24.10.2026, S8; recruiting by choice 25.10.2026): extra residents and fields (their cost
+    // given), then the barracks next to the center (its cost given), swords and bows handed in at the storage, and the bot
+    // recruits `guards` swordsmen and `archers` archers. Without a barracks: the first residents are made guards by hand, as
+    // before (refused since 24.10.2026). Returns the barracks (None without one).
+    private static EntityId SetupGuards(Simulation sim, BotRaidDemand raid)
     {
         GameWorld world = sim.World!;
         if (raid.Barracks is not { } barracksId)
@@ -447,7 +455,7 @@ internal static class BotSimulation
             }
 
             sim.Step();
-            return;
+            return EntityId.None;
         }
 
         for (int i = 0; i < raid.ExtraResidents; i++)
@@ -467,9 +475,18 @@ internal static class BotSimulation
         Place(sim, barracksId, (center.X, center.Y), WorkshopDistance);
         EntityId barracks = world.BuildingEvents[^1].Building;
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Buildings.Values.ToArray().All(b => b.State == BuildingState.Active), limit: 3000);
-        if (raid.Swords > 0)
+        if (raid.Swords + raid.Bows > 0)
         {
-            sim.Enqueue(new GiveItemCommand(sim.Content.Combat.SoldierRules.Weapon, raid.Swords));
+            if (raid.Swords > 0)
+            {
+                sim.Enqueue(new GiveItemCommand(sim.Content.Combat.SoldierRules.WeaponFor("guard")!, raid.Swords));
+            }
+
+            if (raid.Bows > 0)
+            {
+                sim.Enqueue(new GiveItemCommand(sim.Content.Combat.SoldierRules.WeaponFor("archer")!, raid.Bows));
+            }
+
             EntityId storage = M3aScenario.Find(sim, "storage");
             sim.Enqueue(M3aScenario.WalkNextTo(sim, storage));
             sim.Step();
@@ -478,8 +495,47 @@ internal static class BotSimulation
             sim.Step();
         }
 
-        sim.Enqueue(new SetGarrisonCommand(barracks, raid.Guards, true));
-        Heroes.HeroTestWorld.StepUntil(sim, () => WorkCrews.Of(world, barracks).Count >= Math.Min(raid.Guards, raid.Swords), limit: 200);
+        Recruit(sim, barracks, raid);
+        sim.Step();
+        Assert.Equal(Math.Min(raid.Guards, raid.Swords) + Math.Min(raid.Archers, raid.Bows), WorkCrews.Of(world, barracks).Count);
+        return barracks;
+    }
+
+    // The bot as the player at the barracks' "+" (25.10.2026): while the barracks holds fewer swordsmen than `guards` (archers
+    // than `archers`) and there is a sword (a bow), the first free resident of the picker is recruited for that role; the
+    // commands run in the next tick.
+    private static void Recruit(Simulation sim, EntityId barracks, BotRaidDemand raid)
+    {
+        GameWorld world = sim.World!;
+        if (!world.Buildings.Has(barracks))
+        {
+            return;
+        }
+
+        IReadOnlyList<EntityId> crew = WorkCrews.Of(world, barracks);
+        int guards = crew.Count(s => sim.Content.Get(world.Residents.Get(s).Profession).Id == "guard");
+        var wanted = new List<string>();
+        wanted.AddRange(Enumerable.Repeat("guard", Math.Max(0, raid.Guards - guards)));
+        wanted.AddRange(Enumerable.Repeat("archer", Math.Max(0, raid.Archers - (crew.Count - guards))));
+        int weaponsLeft(string role) => Jobs.JobTestWorld.StoredEverywhere(sim, sim.Content.Combat.SoldierRules.WeaponFor(role)!);
+        var used = new Dictionary<string, int>();
+        IReadOnlyList<RecruitCandidate> candidates = JobBoard.RecruitCandidates(sim, barracks);
+        int next = 0;
+        foreach (string role in wanted)
+        {
+            used[role] = used.GetValueOrDefault(role) + 1;
+            while (next < candidates.Count && candidates[next].IsSoldier)
+            {
+                next++; // the bot never has free soldiers; skip them all the same
+            }
+
+            if (next >= candidates.Count || used[role] > weaponsLeft(role))
+            {
+                continue;
+            }
+
+            sim.Enqueue(new RecruitSoldierCommand(barracks, candidates[next++].Resident, role));
+        }
     }
 
     // The raid events of this tick: a warning opens a raid, the arrival, the retreat or the defeat fill it in (with the

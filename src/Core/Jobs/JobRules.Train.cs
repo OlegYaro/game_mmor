@@ -60,6 +60,11 @@ internal static partial class JobRules
             return SoldierDuty.None;
         }
 
+        if (world.CombatOrders.TryGet(entity, out Combat.CombatOrder order) && order.ByPlayer)
+        {
+            return SoldierDuty.Post;
+        }
+
         if (resident.State == ResidentState.Defending)
         {
             return SoldierDuty.Defend;
@@ -115,6 +120,14 @@ internal static partial class JobRules
         world.Movers.Get(entity) = Mover.Idle;
         sim.Positions.Get(entity) = Simulation.TileCenter(grid.XOf(foot), grid.YOf(foot));
         Log(sim, LogLevel.Info, $"{entity} comes down from tower {entry.Owner}");
+    }
+
+    /// <summary>True when <paramref name="entity"/> is in the crew of a standing tower and stands on that tower (its own post).</summary>
+    internal static bool IsOnOwnTower(Simulation sim, GameWorld world, EntityId entity)
+    {
+        EntityId garrison = WorkCrews.WorkplaceOf(world, entity);
+        return garrison != EntityId.None && TryGetTrainingGround(sim, world, garrison, out Building tower) && IsTowerPost(sim, tower)
+            && IsOnFootprint(sim, entity, tower);
     }
 
     /// <summary>
@@ -223,7 +236,7 @@ internal static partial class JobRules
             int stops = job.TargetTile + 1;
             if (stops % rules.PatrolStopsPerCycle == 0)
             {
-                CountTrainCycle(sim, world, entity);
+                CountTrainCycle(sim, world, entity, atPost: false);
             }
 
             if (PatrolsNow(sim, building, k)
@@ -244,8 +257,9 @@ internal static partial class JobRules
             return;
         }
 
-        CountTrainCycle(sim, world, entity);
-        if (!IsTowerPost(sim, building) && PatrolsNow(sim, building, k)
+        bool tower = IsTowerPost(sim, building);
+        CountTrainCycle(sim, world, entity, atPost: tower);
+        if (!tower && PatrolsNow(sim, building, k)
             && TryPatrol(sim, world, entity, job.Building, -1, 0, component, k, ref job))
         {
             return;
@@ -254,8 +268,27 @@ internal static partial class JobRules
         job = job with { WorkLeft = balance.TrainCycleTicks * JobBoard.BaseSpeedPermille };
     }
 
-    // One counted cycle: the profession's skill grows every few of them, up to the cap.
-    private static void CountTrainCycle(Simulation sim, GameWorld world, EntityId entity)
+    /// <summary>
+    /// A soldier at a post the player gave (a <see cref="Combat.CombatOrder.ByPlayer"/> hold, 25.10.2026): it does not drill,
+    /// but every <see cref="CombatBalanceDef.TrainCycleTicks"/> since the order count as one cycle at the post's rate
+    /// (<see cref="CombatBalanceDef.PostCyclesPerLevel"/>). Called by the combat system for every such fighter; nothing for
+    /// anybody who is no soldier, on any other tick, or on the tick of the order itself.
+    /// </summary>
+    internal static void CountPostCycle(Simulation sim, GameWorld world, EntityId entity, long issuedTick)
+    {
+        long held = sim.Tick - issuedTick;
+        if (held <= 0 || held % sim.Content.Combat.TrainCycleTicks != 0 || !world.Residents.TryGet(entity, out Resident resident)
+            || !WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)))
+        {
+            return;
+        }
+
+        CountTrainCycle(sim, world, entity, atPost: true);
+    }
+
+    // One counted cycle: the profession's skill grows every few of them (fewer at drill and patrol, more at a post: on a
+    // tower or where the player put it), up to the cap.
+    private static void CountTrainCycle(Simulation sim, GameWorld world, EntityId entity, bool atPost)
     {
         CombatBalanceDef balance = sim.Content.Combat;
         ref Resident resident = ref world.Residents.Get(entity);
@@ -268,7 +301,7 @@ internal static partial class JobRules
         }
 
         int cycles = resident.TrainCycles + 1;
-        int perLevel = TrainsAtPost(sim.Content, profession) ? balance.PostCyclesPerLevel : balance.TrainCyclesPerLevel;
+        int perLevel = atPost ? balance.PostCyclesPerLevel : balance.TrainCyclesPerLevel;
         if (cycles >= perLevel)
         {
             resident = resident with { Skills = resident.Skills.With(skill, level + 1), TrainCycles = 0 };
@@ -280,15 +313,14 @@ internal static partial class JobRules
         }
     }
 
-    // True when the k-th soldier of `building`'s crew patrols now: a barracks (no outpost, no tower) and the patrol part of
-    // its turn on the clock of training cycles.
+    // True when the k-th soldier of `building`'s crew patrols now: a barracks (no outpost, no tower; its guards and its
+    // archers alike, 25.10.2026) and the patrol part of its turn on the clock of training cycles.
     private static bool PatrolsNow(Simulation sim, Building building, int k)
     {
         CombatBalanceDef balance = sim.Content.Combat;
         SoldierRulesDef rules = balance.SoldierRules;
         if (rules.PatrolCycles == 0 || IsTowerPost(sim, building) || Outposts.IsOutpost(Construction.DefOf(sim.Content, building))
-            || !WorkCrews.TryGetGarrison(sim.Content, building, out DefId profession, out _)
-            || sim.Content.UnitOfProfession(sim.Content.Get<ProfessionDef>(profession).Id) is { IsRanged: true })
+            || !WorkCrews.TryGetGarrison(sim.Content, building, out _, out _))
         {
             return false;
         }
@@ -383,6 +415,11 @@ internal static partial class JobRules
         int cx = territory.CenterX;
         int cy = territory.CenterY;
         var points = new List<(long Angle, int Tile)>();
+        if (WallRoute(sim, world, component, cx, cy, rules.PatrolBorderPoints) is { Count: > 0 } walls)
+        {
+            return walls;
+        }
+
         int radius = Math.Max(1, territory.Radius - rules.PatrolInsetTiles);
         List<(int X, int Y)> circle = Circle(radius);
         for (int i = 0; i < rules.PatrolBorderPoints && circle.Count > 0; i++)
@@ -426,6 +463,50 @@ internal static partial class JobRules
         }
 
         return route;
+    }
+
+    // 25.10.2026 (owner's decision «солдаты ходят по стенам»): with wall or tower tops of the player the soldier can walk to
+    // (SiegeHooks.DefenderPosts: up the stairs, in its connectivity component), the patrol walks along them instead of the
+    // ground: `points` tops evenly spaced along them clockwise from the north around the center, plus one top of every tower
+    // (its first clockwise), without repeats, clockwise. Empty without such tops.
+    private static List<int> WallRoute(Simulation sim, GameWorld world, int component, int cx, int cy, int points)
+    {
+        IReadOnlyList<int> tops = world.SiegeHooks.DefenderPosts(sim, Building.PlayerSettlement, Raids.CompassDirection.North);
+        int size = world.Size;
+        var walkable = new List<(long Angle, int Tile)>();
+        foreach (int tile in tops)
+        {
+            if (world.Pathfinder.Connectivity.GetComponent(tile) == component)
+            {
+                walkable.Add((Angle((tile % size) - cx, (tile / size) - cy), tile));
+            }
+        }
+
+        if (walkable.Count == 0)
+        {
+            return [];
+        }
+
+        walkable.Sort((a, b) => a.Angle != b.Angle ? a.Angle.CompareTo(b.Angle) : a.Tile.CompareTo(b.Tile));
+        var chosen = new HashSet<int>();
+        int n = Math.Max(1, Math.Min(points, walkable.Count));
+        for (int i = 0; i < n; i++)
+        {
+            chosen.Add(walkable[(int)((long)i * walkable.Count / n)].Tile);
+        }
+
+        var towers = new HashSet<EntityId>();
+        WallLayer layer = world.Walls.Layer;
+        foreach ((_, int tile) in walkable)
+        {
+            WallTile entry = layer.At(tile);
+            if (entry.Kind == WallTileKind.Tower && towers.Add(entry.Owner))
+            {
+                chosen.Add(tile);
+            }
+        }
+
+        return [.. walkable.Where(w => chosen.Contains(w.Tile)).Select(w => w.Tile)];
     }
 
     // The tiles of the midpoint circle of `radius` around (0, 0), clockwise from the north (ties to the lower offset). A pure
@@ -674,6 +755,4 @@ internal static partial class JobRules
         return tiles[CrewIndex(world, garrison, entity) % tiles.Count];
     }
 
-    // An archer only stands at its post: its profession's unit shoots.
-    private static bool TrainsAtPost(ContentCatalog content, ProfessionDef profession) => content.UnitOfProfession(profession.Id) is { IsRanged: true };
 }

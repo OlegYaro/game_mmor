@@ -35,6 +35,7 @@ public sealed class SaveGoldenTests
     private const string V11Sample = "save_v11.sav";
     private const string V12Sample = "save_v12.sav";
     private const string V13Sample = "save_v13.sav";
+    private const string V14Sample = "save_v14.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -846,9 +847,9 @@ public sealed class SaveGoldenTests
             ],
             sim.PendingCommands);
 
-        // It keeps running: everyone to the defence (the soldiers stop training). Since 24.10.2026 (P-64, P-66) nobody is
-        // disbanded during the alarm, so the lower target is refused and the crew stays, and "+" finds no sword in the
-        // storages for a farmer; it saves the same again.
+        // It keeps running: everyone to the defence (the soldiers stop training). Since 25.10.2026 nobody is ever disbanded,
+        // so the lower target is refused and the crew stays, and "+" finds no sword in the storages for a farmer; it saves
+        // the same again.
         sim.Step(5);
         Assert.Empty(sim.PendingCommands);
         Assert.True(world.Combat.Alarm is { On: true, CallToArms: true });
@@ -856,7 +857,7 @@ public sealed class SaveGoldenTests
         Assert.Equal((guard, farmer, 1), (world.Residents.Get(crew[1]).Profession, world.Residents.Get(crew[1]).FormerProfession, world.Residents.Get(crew[1]).TrainCycles));
         Assert.Equal(new GarrisonOrder(2, true), world.GarrisonOrders.Get(barracks));
         Assert.Equal(1, world.Residents.Get(crew[0]).TrainCycles);
-        Assert.Contains(world.BuildingEvents, e => e.Command == SetGarrisonCommand.KindName && e.Result == BuildResult.DisbandForbidden);
+        Assert.Contains(world.BuildingEvents, e => e.Command == SetGarrisonCommand.KindName && e.Result == BuildResult.NoDisband);
         Assert.Contains(world.BuildingEvents, e => e.Command == AssignWorkerCommand.KindName && e.Result == BuildResult.NoWeapon);
         Assert.All(world.Residents.Entities.ToArray(), r => Assert.NotEqual(JobKind.Train, world.Jobs.Get(r).Kind));
         byte[] again = SaveGame.ToBytes(sim);
@@ -997,6 +998,83 @@ public sealed class SaveGoldenTests
         Jobs.JobTestWorld.StepUntil(sim, () => world.Jobs.Get(lumberjack).Kind == JobKind.Chop, 5000);
         byte[] again = SaveGame.ToBytes(sim);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV13SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV14 = SaveGame.Read(GoldenFiles.ReadBytes(V13Sample), SimTestData.Real, null,
+            [.. SaveMigrations.All.Where(m => m.FromVersion != 13)]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV14.Error!.Kind);
+        Assert.Contains("v13 to v14", withoutV14.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The army of wave 2 (25.10.2026): a swordsman and an archer recruited by choice into a barracks, the archer at a post
+    // of the player, squads 1 and 3; squad 1 cleared and the archer released pending.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-WAR-02")]
+    [Trait("Req", "FR-NPC-09")]
+    public void SaveV14SampleLoads()
+    {
+        CreateV14SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V14Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(14, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V14SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V14Frozen.Tick, sim.Tick);
+        Assert.Equal(V14Frozen.MapHash, ContentHash.Format(world.MapHash));
+        var barracks = new EntityId(V14Frozen.Barracks, 1);
+        var swordsman = new EntityId(V14Frozen.Swordsman, 1);
+        var archer = new EntityId(V14Frozen.Archer, 1);
+        Assert.Equal([swordsman, archer], WorkCrews.Of(world, barracks));
+        Assert.Equal(("guard", "archer"), (sim.Content.Get(world.Residents.Get(swordsman).Profession).Id, sim.Content.Get(world.Residents.Get(archer).Profession).Id));
+        Assert.Equal([new Core.Combat.Squad(1, [swordsman]), new Core.Combat.Squad(3, [archer])], Core.Combat.Squads.Of(sim));
+        Core.Combat.CombatOrder post = world.CombatOrders.Get(archer);
+        Assert.Equal((Core.Combat.CombatOrderKind.Hold, true), (post.Kind, post.ByPlayer));
+        Assert.Equal(
+            [
+                new PendingCommand(V14Frozen.Tick + 1, V14Frozen.PendingSequence, new ClearSquadCommand(1)),
+                new PendingCommand(V14Frozen.Tick + 1, V14Frozen.PendingSequence + 1, new CommandReleaseCommand(new UnitSelection([archer]))),
+            ],
+            sim.PendingCommands);
+
+        // It keeps running: squad 1 is forgotten, the archer drills again; it saves the same again.
+        sim.Step();
+        Assert.Equal([3], Core.Combat.Squads.Of(sim).Select(s => s.Number));
+        Assert.False(world.CombatOrders.Has(archer));
+        Jobs.JobTestWorld.StepUntil(sim, () => world.Jobs.Get(archer).Kind == JobKind.Train, 2000);
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    // Frozen together with save_v14.sav (values read once from the generated file on 25.10.2026, never from today's code).
+    private static class V14Frozen
+    {
+        public const long Tick = 404;
+        public const string MapHash = "559dc626aa74a5e1";
+        public const long PendingSequence = 11;
+        public const int Barracks = 3;           // after the hero, the campfire and the storage
+        public const int Swordsman = 4;
+        public const int Archer = 5;
+    }
+
+    private static void CreateV14SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V14Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 14)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV14Sample()));
+        }
     }
 
     // Frozen together with save_v13.sav (values read once from the generated file on 24.10.2026, never from today's code).

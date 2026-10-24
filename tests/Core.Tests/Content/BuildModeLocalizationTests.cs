@@ -12,14 +12,19 @@ public sealed class BuildModeLocalizationTests
     {
         Dictionary<string, string[]> rows = ReadPart();
 
-        // TooFarFromCenter was retired on 24.10.2026 (P-75): never returned, so it has no strings any more.
-        foreach (BuildResult result in Enum.GetValues<BuildResult>().Where(r => r is not (BuildResult.None or BuildResult.Ok or BuildResult.TooFarFromCenter)))
+        // Retired values are never returned, so they have no strings any more: TooFarFromCenter on 24.10.2026 (P-75), the
+        // disbanding truce and the promotion to an archer on 25.10.2026.
+        BuildResult[] retired = [BuildResult.TooFarFromCenter, BuildResult.DisbandForbidden, BuildResult.NotSkilled, BuildResult.LevelTooLow];
+        foreach (BuildResult result in Enum.GetValues<BuildResult>().Where(r => r is not (BuildResult.None or BuildResult.Ok) && !retired.Contains(r)))
         {
             Assert.Contains("build.reason." + Construction.NameOf(result), rows.Keys);
         }
 
-        Assert.DoesNotContain("build.reason.too_far_from_center", rows.Keys);
-        Assert.DoesNotContain("ui.build.result.too_far_from_center", rows.Keys);
+        foreach (BuildResult result in retired)
+        {
+            Assert.DoesNotContain("build.reason." + Construction.NameOf(result), rows.Keys);
+            Assert.DoesNotContain("ui.build.result." + Construction.NameOf(result), rows.Keys);
+        }
 
         Assert.Contains("build.hint.place", rows.Keys);
         Assert.Contains("build.hint.place_rotate", rows.Keys);
