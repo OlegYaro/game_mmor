@@ -130,11 +130,21 @@ public sealed record PartyDto(int Id, string Faction, string Kind, int Source, i
 /// <param name="Count">Fighters.</param>
 public sealed record UnitCountDto(string Unit, int Count);
 
-/// <summary>The alarm and the projectiles in flight (M4, format v10). Without a world: alarm off, none in flight, next number 1.</summary>
+/// <summary>
+/// The alarm, the projectiles in flight (M4, format v10) and the player's squads (format v14). Without a world: alarm off,
+/// none in flight, next number 1, no squads.
+/// </summary>
 /// <param name="Alarm">The alarm.</param>
 /// <param name="Projectiles">Projectiles in number order.</param>
 /// <param name="NextProjectileId">Number of the next projectile.</param>
-public sealed record CombatDto(AlarmDto Alarm, IReadOnlyList<ProjectileDto> Projectiles, int NextProjectileId);
+/// <param name="Squads">The player's squads by ascending number (since v14, 25.10.2026).</param>
+public sealed record CombatDto(AlarmDto Alarm, IReadOnlyList<ProjectileDto> Projectiles, int NextProjectileId, IReadOnlyList<SquadDto> Squads);
+
+/// <summary>A squad of the player (format v14): its number and its fighters as two parallel arrays, as in <c>workCrew</c>.</summary>
+/// <param name="Number">1 to 9.</param>
+/// <param name="UnitIndices">Slot index of each fighter, in the squad's order.</param>
+/// <param name="UnitGenerations">Generation of each fighter, aligned with <paramref name="UnitIndices"/>.</param>
+public sealed record SquadDto(int Number, IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations);
 
 /// <summary>The settlement's alarm.</summary>
 /// <param name="On">True while on.</param>
@@ -332,7 +342,9 @@ public sealed record CombatantEntryDto(int Index, int Generation, string Unit, s
 /// <param name="TargetGeneration">Target generation; 0 for none.</param>
 /// <param name="Stance"><c>defend</c>, <c>hold</c> or <c>aggressive</c>.</param>
 /// <param name="IssuedTick">Tick it was given.</param>
-public sealed record CombatOrderEntryDto(int Index, int Generation, string Kind, int Tile, int TargetIndex, int TargetGeneration, string Stance, long IssuedTick);
+/// <param name="ByPlayer">True for the player's own order, a post that lasts until released (since v14, 25.10.2026).</param>
+public sealed record CombatOrderEntryDto(int Index, int Generation, string Kind, int Tile, int TargetIndex, int TargetGeneration, string Stance, long IssuedTick,
+    bool ByPlayer);
 
 /// <summary>One party member with its owner.</summary>
 /// <param name="Index">Owner slot index.</param>

@@ -415,24 +415,21 @@ public sealed class CombatTests
         ref Core.Residents.Resident made = ref world.Residents.Get(hurt);
         made = made with { Profession = guard };
         sim.Step();
-        Assert.Equal(10 - slots, JobTestWorld.StoredEverywhere(sim, sim.Content.Combat.SoldierRules.Weapon)); // one sword each, none back
+        Assert.Equal(10 - slots, JobTestWorld.StoredEverywhere(sim, sim.Content.Combat.SoldierRules.WeaponFor("guard")!)); // one sword each, none back
         int share = (UnitHp(sim, "unit_villager") - 20) * UnitHp(sim, "unit_guard") / UnitHp(sim, "unit_villager");
         Assert.Equal((Id(sim, "unit_guard"), share), (CombatantOf(sim, hurt).Unit, CombatantOf(sim, hurt).Hp));
 
-        // Each remembers that it was a farmer (24.10.2026). -1 takes the last one off: a farmer again, no former profession.
-        // The crew survives a save.
+        // Each remembers that it was a farmer (24.10.2026). -1 is refused: soldiers are never disbanded (25.10.2026). The
+        // crew survives a save.
         Assert.All(crew, s => Assert.Equal(Id(sim, "farmer"), world.Residents.Get(s).FormerProfession));
-        EntityId last = crew[^1];
-        Assert.Equal(BuildResult.Ok, Core.Tests.Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
-        Assert.Equal(slots - 1, WorkCrews.Of(world, barracks).Count);
-        Assert.DoesNotContain(last, WorkCrews.Of(world, barracks));
-        Assert.Equal((Id(sim, "farmer"), default(DefId)), (world.Residents.Get(last).Profession, world.Residents.Get(last).FormerProfession));
+        Assert.Equal(BuildResult.NoDisband, Core.Tests.Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, -1)).Result);
+        Assert.Equal(slots, WorkCrews.Of(world, barracks).Count);
         byte[] bytes = SaveGame.ToBytes(sim);
         SaveLoadResult loaded = SaveGame.Read(bytes, sim.Content);
         Assert.True(loaded.Succeeded, loaded.Error?.ToString());
-        Assert.Equal(slots - 1, WorkCrews.Of(loaded.Simulation!.World!, barracks).Count);
+        Assert.Equal(slots, WorkCrews.Of(loaded.Simulation!.World!, barracks).Count);
         sim.Step();
-        Assert.Equal(slots - 1, WorkCrews.Of(world, barracks).Count);
+        Assert.Equal(slots, WorkCrews.Of(world, barracks).Count);
     }
 
     [Fact]

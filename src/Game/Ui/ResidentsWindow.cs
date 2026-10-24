@@ -149,7 +149,8 @@ public partial class ResidentsWindow : ToggleWindow
 
         foreach (ProfessionDef profession in Host!.Content.Professions)
         {
-            if (string.Equals(profession.Kind, OrdinaryKind, StringComparison.Ordinal))
+            // Soldiers are recruited in a garrison (25.10.2026), never chosen here.
+            if (string.Equals(profession.Kind, OrdinaryKind, StringComparison.Ordinal) && !WorkPriorities.IsSoldier(profession))
             {
                 _ordinary.Add(profession.Id);
             }
@@ -514,8 +515,11 @@ public partial class ResidentsWindow : ToggleWindow
 
             _professionShown = shownId;
             Profession.Text = window.Tr("profession." + shownId + ".name");
-            bool ordinary = string.Equals(def.Kind, OrdinaryKind, StringComparison.Ordinal);
+            // A soldier keeps its profession for good (25.10.2026: no disbanding): its drop-down is shut, the tooltip says why.
+            bool soldier = WorkPriorities.IsSoldier(def);
+            bool ordinary = string.Equals(def.Kind, OrdinaryKind, StringComparison.Ordinal) && !soldier;
             Profession.Disabled = !ordinary;
+            Profession.TooltipText = soldier ? "ui.residents.soldier_for_good" : string.Empty;
             popup.Clear();
             if (!ordinary)
             {

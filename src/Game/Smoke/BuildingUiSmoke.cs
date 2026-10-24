@@ -189,11 +189,109 @@ public static class BuildingUiSmoke
             return modes;
         }
 
+        // After the command mode without fighters: the picker recruits one.
+        string? recruit = CheckRecruitPicker(host, inspector, messages);
+        inspector.Hide();
+        if (recruit is not null)
+        {
+            return recruit;
+        }
+
         menu.ToggleVisible();
         menu.ToggleVisible();
         menu.ToggleVisible();
         GD.Print("Smoke building ui: menu, inspector, upgrade and refusal toast OK");
         return inspector.Visible ? "building ui: Hide left the inspector open" : null;
+    }
+
+    // The recruit picker (25.10.2026, owner's decision «найм по выбору»): "+" on a barracks opens the list of residents and the
+    // roles (a swordsman for a sword, an archer for a bow), there is no "-"; «Нанять» asks again (irreversible) and the yes
+    // recruits the chosen resident; without a bow the archer is refused with its toast.
+    private static string? CheckRecruitPicker(SimulationHost host, InspectorPanel inspector, BuildingMessages messages)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        var made = new List<EntityId>();
+        if (!BuildingRenderSmoke.TryFreeArea(sim, 8, 4, out int x, out int y))
+        {
+            return "recruit picker: no free area for a barracks and a storage";
+        }
+
+        EntityId barracks = BuildingRenderSmoke.PutFinished(sim, "barracks", x + 1, y + 1, 0, made);
+        EntityId storage = BuildingRenderSmoke.PutFinished(sim, "storage", x + 5, y + 1, 0, made);
+        if (!sim.Content.TryGetId("sword", out DefId sword))
+        {
+            return "recruit picker: no sword in the data";
+        }
+
+        if (!world.Inventories.Has(storage))
+        {
+            // Put straight into the world, the storage has no stock yet (Core gives it one when a construction finishes).
+            int stacks = Construction.LevelOf(sim.Content, world.Buildings.Get(storage)).Storage;
+            world.Inventories.Add(storage, new Core.Heroes.Inventory(new Core.Heroes.ItemSlot[stacks], []));
+        }
+
+        ref Core.Heroes.Inventory stock = ref world.Inventories.Get(storage);
+        stock = stock.Add(sword, 1, sim.Content.Get<ItemDef>(sword).StackSize, out _);
+        host.Send(new SpawnResidentCommand("farmer"));
+        host.Send(new SpawnResidentCommand("lumberjack"));
+        sim.Step(2);
+
+        inspector.Show(barracks);
+        if (!inspector.WorkVisible || inspector.RemoveWorkerButton.Visible || inspector.AddWorkerButton.Disabled)
+        {
+            return $"recruit picker: the barracks shows work {inspector.WorkVisible}, '-' visible {inspector.RemoveWorkerButton.Visible}, '+' grey {inspector.AddWorkerButton.Disabled}";
+        }
+
+        inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
+        RecruitPicker picker = inspector.Recruit;
+        if (!picker.Visible || picker.Building != barracks || picker.Candidates.Count < 2 || picker.RoleButtons.Count != 2 || picker.Role != "guard")
+        {
+            return $"recruit picker: opened {picker.Visible} with {picker.Candidates.Count} residents, {picker.RoleButtons.Count} roles, role '{picker.Role}'";
+        }
+
+        string noBow = picker.Tr(BuildingText.ResultKey(BuildResult.NoBow));
+        if (picker.RoleButtons[1].TooltipText != noBow)
+        {
+            return $"recruit picker: the archer's button says '{picker.RoleButtons[1].TooltipText}', want the missing bow";
+        }
+
+        // A swordsman: the second question, then the yes.
+        EntityId chosen = picker.Candidates[0].Resident;
+        picker.ChooseResident(0);
+        picker.PressOk();
+        if (picker.LastQuestion is not { } question || picker.Visible)
+        {
+            return "recruit picker: «Нанять» did not ask again before recruiting";
+        }
+
+        question.EmitSignal(AcceptDialog.SignalName.Confirmed);
+        question.Hide();
+        sim.Step();
+        if (Core.Jobs.WorkCrews.Of(world, barracks) is not [var guard] || guard != chosen || sim.Content.Get(world.Residents.Get(guard).Profession).Id != "guard")
+        {
+            return "recruit picker: the chosen resident is not the barracks' swordsman";
+        }
+
+        // An archer without a bow: refused, the toast says why.
+        string toast = string.Empty;
+        host.Toast += key => toast = key;
+        messages.Poll();
+        inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
+        picker.ChooseRole("archer");
+        picker.ChooseResident(0);
+        picker.PressOk();
+        picker.LastQuestion?.EmitSignal(AcceptDialog.SignalName.Confirmed);
+        picker.LastQuestion?.Hide();
+        sim.Step();
+        messages.Poll();
+        if (toast != BuildingText.ResultKey(BuildResult.NoBow) || Core.Jobs.WorkCrews.Of(world, barracks).Count != 1)
+        {
+            return $"recruit picker: an archer without a bow gave the toast '{toast}'";
+        }
+
+        GD.Print("Smoke building ui: recruit picker (list, roles, second question, swordsman, no bow) OK");
+        return null;
     }
 
     // Every building of every tab has a card that fits the panel (the row wraps), the panel clears the minimap and the

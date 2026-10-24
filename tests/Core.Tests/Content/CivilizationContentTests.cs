@@ -231,6 +231,8 @@ public sealed class CivilizationContentTests
         Assert.Equal([(500, 5), (1500, 10)], gate.Levels.Select(l => (l.Defense!.Hp, l.Defense.Defense)));
         Assert.Equal([(2, 2, 500), (3, 3, 650)], tower.Levels.Select(l => (l.Garrison!.Slots, l.Defense!.RangeBonus, l.Defense.CoverPermille)));
         Assert.Equal([("guard", 6), ("guard", 12)], barracks.Levels.Select(l => (l.Garrison!.Profession, l.Garrison.Slots)));
+        Assert.All(barracks.Levels, l => Assert.Equal(["guard", "archer"], l.Garrison!.Professions)); // 25.10.2026: the archer belongs to the barracks
+        Assert.All(tower.Levels, l => Assert.Equal(["archer"], l.Garrison!.Professions));
         Assert.Equal(1, catalog.Buildings.Single(b => b.Id == "wall_stairs").Levels[0].Defense!.Raise);
         Assert.Equal(("hall", 1200), (catalog.Buildings.Single(b => b.Id == "orc_hall").Levels[0].Defense!.Kind, catalog.Buildings.Single(b => b.Id == "orc_hall").Levels[0].Defense!.Hp));
         Assert.All(new[] { wall, gate, tower }, b => Assert.Equal("town", Assert.Single(b.Levels[1].Requirements).Value));
@@ -238,8 +240,10 @@ public sealed class CivilizationContentTests
         // A level keeps the defense kind of the building; a requirement counts buildings exactly when its kind is building.
         AssertSingleError(LoadWith("buildings/buildings.json", items => Item(items, "wall")["levels"]![1]!["defense"]!["kind"] = "tower"),
             ContentErrorKind.Validation, "buildings/buildings.json", "$.items[13].levels[1].defense");
-        AssertSingleError(LoadWith("buildings/buildings.json", items => Item(items, "barracks")["levels"]![0]!["garrison"]!["profession"] = "wood"),
-            ContentErrorKind.Reference, "buildings/buildings.json", "$.items[17].levels[0].garrison.profession");
+        AssertSingleError(LoadWith("buildings/buildings.json", items => Item(items, "barracks")["levels"]![0]!["garrison"]!["professions"]![1] = "wood"),
+            ContentErrorKind.Reference, "buildings/buildings.json", "$.items[17].levels[0].garrison.professions[1]");
+        AssertSingleError(LoadWith("buildings/buildings.json", items => Item(items, "barracks")["levels"]![0]!["garrison"]!["professions"] = new JsonArray()),
+            ContentErrorKind.Validation, "buildings/buildings.json", "$.items[17].levels[0].garrison.professions");
         ContentLoadResult needsWalls = LoadWith("buildings/buildings.json", items =>
             Item(items, "town_hall")["levels"]![1]!["requirements"]!.AsArray().Add(new JsonObject { ["kind"] = "building", ["value"] = "wall", ["count"] = 10 }));
         Assert.Equal(new RequirementDef("building", "wall", 10), needsWalls.Catalog!.Buildings.Single(b => b.Id == "town_hall").Levels[1].Requirements[^1]);

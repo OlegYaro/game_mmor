@@ -72,23 +72,28 @@ public readonly record struct Projectile(int Id, EntityId Shooter, EntityId Targ
     }
 }
 
-/// <summary>Saved form of the <see cref="CombatState"/> (format v10).</summary>
+/// <summary>Saved form of the <see cref="CombatState"/> (format v10; the squads since v14).</summary>
 /// <param name="Alarm">The alarm.</param>
 /// <param name="Projectiles">Projectiles in flight, in number order.</param>
 /// <param name="NextProjectileId">Number of the next projectile.</param>
-public sealed record CombatSnapshot(AlarmState Alarm, IReadOnlyList<Projectile> Projectiles, int NextProjectileId)
+/// <param name="Squads">The player's squads by ascending number (25.10.2026, format v14; empty before).</param>
+public sealed record CombatSnapshot(AlarmState Alarm, IReadOnlyList<Projectile> Projectiles, int NextProjectileId, IReadOnlyList<Squad>? Squads = null)
 {
+    /// <summary>The squads, never null.</summary>
+    internal IReadOnlyList<Squad> SquadList => Squads ?? [];
+
     /// <inheritdoc />
     public bool Equals(CombatSnapshot? other) =>
-        other is not null && Alarm == other.Alarm && NextProjectileId == other.NextProjectileId && Projectiles.SequenceEqual(other.Projectiles);
+        other is not null && Alarm == other.Alarm && NextProjectileId == other.NextProjectileId && Projectiles.SequenceEqual(other.Projectiles)
+        && SquadList.SequenceEqual(other.SquadList);
 
     /// <inheritdoc />
     public override int GetHashCode() => (NextProjectileId * 31) + Projectiles.Count;
 }
 
 /// <summary>
-/// The fight's own state (ADR 0014 a, hash subsystem <see cref="Sim.Simulation.CombatHashName"/>): the alarm and the
-/// projectiles in flight. Saved whole (format v10). <see cref="CombatRules"/> (slice C2) and <see cref="Raids.AlarmRules"/>
+/// The fight's own state (ADR 0014 a, hash subsystem <see cref="Sim.Simulation.CombatHashName"/>): the alarm, the
+/// projectiles in flight and the player's squads (<see cref="Combat.Squads"/>, format v14). Saved whole (format v10). <see cref="CombatRules"/> (slice C2) and <see cref="Raids.AlarmRules"/>
 /// (C3) change it; this class only holds the data.
 /// </summary>
 public sealed class CombatState : IStateHashable
@@ -97,6 +102,8 @@ public sealed class CombatState : IStateHashable
     public const int FirstProjectileId = 1;
 
     internal readonly List<Projectile> ProjectilesList = [];
+
+    internal readonly List<Squad> SquadsList = [];
 
     /// <summary>The state of a new game and of every save from before format v10: alarm off, nothing in flight.</summary>
     public static CombatSnapshot Empty { get; } = new(AlarmState.Off, [], FirstProjectileId);
@@ -110,8 +117,11 @@ public sealed class CombatState : IStateHashable
     /// <summary>Number the next projectile gets.</summary>
     public int NextProjectileId { get; internal set; } = FirstProjectileId;
 
+    /// <summary>The player's squads, by ascending number (<see cref="Combat.Squads"/>).</summary>
+    public IReadOnlyList<Squad> Squads => SquadsList;
+
     /// <summary>Snapshot for saving.</summary>
-    public CombatSnapshot CaptureState() => new(Alarm, ProjectilesList.ToArray(), NextProjectileId);
+    public CombatSnapshot CaptureState() => new(Alarm, ProjectilesList.ToArray(), NextProjectileId, SquadsList.ToArray());
 
     /// <summary>Replaces the whole state with <paramref name="state"/> (checked by the caller).</summary>
     internal void Load(CombatSnapshot state)
@@ -121,9 +131,14 @@ public sealed class CombatState : IStateHashable
         NextProjectileId = state.NextProjectileId;
         ProjectilesList.Clear();
         ProjectilesList.AddRange(state.Projectiles);
+        SquadsList.Clear();
+        SquadsList.AddRange(state.SquadList);
     }
 
-    /// <summary>Writes the alarm, the next projectile number, the number of projectiles, then each.</summary>
+    /// <summary>
+    /// Writes the alarm, the next projectile number, the number of projectiles, then each; then, only when there is a squad
+    /// (format v14), the number of squads and each: without squads the hash is the one of the formats before.
+    /// </summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -134,14 +149,24 @@ public sealed class CombatState : IStateHashable
         {
             projectile.WriteState(writer);
         }
+
+        if (SquadsList.Count > 0)
+        {
+            writer.WriteInt32(SquadsList.Count);
+            foreach (Squad squad in SquadsList)
+            {
+                squad.WriteState(writer);
+            }
+        }
     }
 
     /// <summary>
     /// Checks <paramref name="state"/> at <paramref name="tick"/>: a known alarm reason (none exactly when off), projectiles in
-    /// number order below the next number, at most <paramref name="maxProjectiles"/>, all hitting after the tick. The
-    /// first problem, or null.
+    /// number order below the next number, at most <paramref name="maxProjectiles"/>, all hitting after the tick; squads
+    /// as <see cref="Combat.Squads.Check"/> wants them (at most <paramref name="maxSquadUnits"/> fighters each). The first
+    /// problem, or null.
     /// </summary>
-    internal static string? Check(CombatSnapshot state, long tick, int maxProjectiles)
+    internal static string? Check(CombatSnapshot state, long tick, int maxProjectiles, int maxSquadUnits = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(state);
         AlarmState alarm = state.Alarm;
@@ -167,6 +192,6 @@ public sealed class CombatState : IStateHashable
             previous = p.Id;
         }
 
-        return null;
+        return Combat.Squads.Check(state.SquadList, maxSquadUnits);
     }
 }

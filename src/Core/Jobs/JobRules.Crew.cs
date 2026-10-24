@@ -151,7 +151,7 @@ internal static partial class JobRules
             BuildingDef def = Construction.DefOf(sim.Content, building);
             foreach (EntityId worker in workers)
             {
-                if (!assigned.Add(worker) || !(garrison != default ? IsGarrisonMember(world, worker, garrison) : IsCrewMember(sim, world, worker, def, kind)))
+                if (!assigned.Add(worker) || !(garrison != default ? IsGarrisonMember(sim, world, worker, building) : IsCrewMember(sim, world, worker, def, kind)))
                 {
                     throw new ArgumentException($"{worker} in the crew of {entry.Entity} is assigned twice, or is no resident that may work there.", nameof(state));
                 }
@@ -184,7 +184,7 @@ internal static partial class JobRules
         {
             Building building = world.Buildings.Get(owners[i]);
             JobKind kind = JobKind.None;
-            bool garrisoned = WorkCrews.TryGetGarrison(sim.Content, building, out DefId garrison, out int slots);
+            bool garrisoned = WorkCrews.TryGetGarrison(sim.Content, building, out _, out int slots);
             bool works = garrisoned || WorkCrews.TryGetWork(sim.Content, building, out kind, out slots);
             BuildingDef def = Construction.DefOf(sim.Content, building);
             IReadOnlyList<EntityId> workers = crews[i].Workers;
@@ -192,7 +192,7 @@ internal static partial class JobRules
             for (int w = 0; w < workers.Count; w++)
             {
                 bool stays = works && (keep?.Count ?? w) < slots
-                    && (garrisoned ? IsGarrisonMember(world, workers[w], garrison) : IsCrewMember(sim, world, workers[w], def, kind));
+                    && (garrisoned ? IsGarrisonMember(sim, world, workers[w], building) : IsCrewMember(sim, world, workers[w], def, kind));
                 if (!stays && keep is null)
                 {
                     keep = [.. workers.Take(w)];
@@ -295,7 +295,7 @@ internal static partial class JobRules
         for (int i = 0; i < owners.Length; i++)
         {
             Resident resident = residents[i];
-            // Soldiers are never taken for work (24.10.2026, P-66): they leave the army only by being disbanded.
+            // Soldiers are never taken for work (24.10.2026, P-66) and never leave the army (25.10.2026: no disbanding).
             ProfessionDef own = sim.Content.Get<ProfessionDef>(resident.Profession);
             bool eligible = specialist != default
                 ? resident.Profession == specialist

@@ -26,7 +26,7 @@ public static class SaveMigrations
     /// <summary>All shipped migrations, one per format step (order does not matter; the chain is resolved by version).</summary>
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
         new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10(),
-        new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13()];
+        new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13(), new SaveMigrationV13ToV14()];
 }
 
 /// <summary>
@@ -960,6 +960,66 @@ internal sealed class SaveMigrationV12ToV13 : ISaveMigration
             if (array[i] is JsonObject item && drop(item))
             {
                 array.RemoveAt(i);
+            }
+        }
+    }
+}
+
+/// <summary>
+/// v13 → v14 (the army, wave 2; owner's decisions of 24.10.2026, ADR 0014 «Найм по выбору, без роспуска, пост»): the
+/// player's squads move into the save and a post of the player outlasts the alarm. Rules:
+/// <list type="bullet">
+/// <item><c>combat.squads</c> is added empty: v13 kept the squads in the game only.</item>
+/// <item>Every <c>components.combatOrder</c> entry gets <c>byPlayer</c>: true for an order (<c>move</c>, <c>attack</c>,
+/// <c>hold</c>, <c>follow</c>) of a fighter of the faction <c>player</c> while the alarm is off (only the player gives those
+/// then), false otherwise (the raids' orders, and the alarm's posts, which the alarm's end takes away as in v13).</item>
+/// <item>Waiting <c>promote_archer</c> commands (the kind is gone: archers are recruited with a bow) are dropped from
+/// <c>commands.pending</c>; the queue's next number is kept.</item>
+/// </list>
+/// Guards and archers stay as they are (a promoted archer without a tower is a free archer, which "+" on a tower or a
+/// recruit into a barracks takes). The header is unchanged. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV13ToV14 : ISaveMigration
+{
+    // The command kind of v13 that v14 no longer has, the faction name of the player and the kinds of the player's orders.
+    private const string RemovedCommand = "promote_archer";
+    private const string PlayerFaction = "player";
+    private static readonly HashSet<string> _playerKinds = new(StringComparer.Ordinal) { "move", "attack", "hold", "follow" };
+
+    /// <inheritdoc />
+    public int FromVersion => 13;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["components"] is not JsonObject components || components["combatOrder"] is not JsonArray orders
+            || components["combatant"] is not JsonArray combatants || body["combat"] is not JsonObject combat
+            || combat["alarm"] is not JsonObject alarm || body["commands"] is not JsonObject commands || commands["pending"] is not JsonArray pending)
+        {
+            throw new InvalidOperationException("v13 body has no 'components.combatOrder', 'components.combatant', 'combat.alarm' or 'commands.pending'.");
+        }
+
+        if (combat.ContainsKey("squads") || orders.OfType<JsonObject>().Any(o => o.ContainsKey("byPlayer")))
+        {
+            throw new InvalidOperationException("v13 body already has the v14 members 'combat.squads' or 'byPlayer'.");
+        }
+
+        combat["squads"] = new JsonArray();
+        bool alarmOn = (bool?)alarm["on"] ?? false;
+        var players = new HashSet<(int Index, int Generation)>(combatants.OfType<JsonObject>()
+            .Where(c => (string?)c["faction"] == PlayerFaction).Select(c => ((int?)c["index"] ?? -1, (int?)c["generation"] ?? -1)));
+        foreach (JsonObject order in orders.OfType<JsonObject>())
+        {
+            bool own = players.Contains(((int?)order["index"] ?? -1, (int?)order["generation"] ?? -1));
+            order["byPlayer"] = !alarmOn && own && _playerKinds.Contains((string?)order["kind"] ?? string.Empty);
+        }
+
+        for (int i = pending.Count - 1; i >= 0; i--)
+        {
+            if (pending[i] is JsonObject entry && entry["command"] is JsonObject command && (string?)command[CommandDto.KindProperty] == RemovedCommand)
+            {
+                pending.RemoveAt(i);
             }
         }
     }

@@ -102,12 +102,15 @@ public partial class CommandMode : Node
     private static readonly HashSet<string> _orderKinds =
     [
         CommandMoveCommand.KindName, CommandAttackCommand.KindName, CommandHoldCommand.KindName, CommandReleaseCommand.KindName,
-        CommandFollowCommand.KindName, HeroShelterCommand.KindName,
+        CommandFollowCommand.KindName, HeroShelterCommand.KindName, CommandStationCommand.KindName, SetSquadCommand.KindName, ClearSquadCommand.KindName,
     ];
 
     private readonly List<SquadMember> _squad = [];
     private readonly List<EntityId> _selected = [];
+    // The squads as Core holds them (25.10.2026, format v14: Squads), with the squad commands still waiting in the queue
+    // applied (so Ctrl+digit on the pause shows at once); rebuilt when the tick or the queue changes.
     private readonly Dictionary<int, EntityId[]> _groups = [];
+    private (long Tick, int Pending, int Squads) _groupsSeen = (-1, -1, -1);
     private SimulationHost? _host;
     private WorldView? _view;
     private GameInputState _state = new();
@@ -256,6 +259,7 @@ public partial class CommandMode : Node
         }
 
         CommandOrders.CollectSquad(_host!.Simulation, _squad);
+        SyncGroups();
         bool changed = false;
         for (int i = _selected.Count - 1; i >= 0; i--)
         {
@@ -289,6 +293,9 @@ public partial class CommandMode : Node
     }
 
     private bool InSquad(EntityId entity) => TryGetMember(entity, out _);
+
+    /// <summary>The running simulation, or null.</summary>
+    public CoreSimulation? Simulation => Running ? _host!.Simulation : null;
 
     /// <summary>The hero entity of the running game, or None.</summary>
     public EntityId Hero => Running ? _host!.Simulation.World?.HeroEntity ?? EntityId.None : EntityId.None;
@@ -590,9 +597,10 @@ public partial class CommandMode : Node
     // ---------------------------------------------------------------- groups
 
     /// <summary>
-    /// Ctrl+digit: remembers the selection as squad <paramref name="number"/> (1 to 9). A fighter belongs to one squad only, so
-    /// the selected fighters leave the squads they were in (a squad left without anyone is gone). With nobody selected the
-    /// squad is disbanded (<see cref="DisbandGroup"/>).
+    /// Ctrl+digit: remembers the selection as squad <paramref name="number"/> (1 to 9) — in Core since 25.10.2026
+    /// (<see cref="SetSquadCommand"/>: kept in the save and the replay). A fighter belongs to one squad only, so the selected
+    /// fighters leave the squads they were in (a squad left without anyone is gone). With nobody selected the squad is
+    /// disbanded (<see cref="DisbandGroup"/>).
     /// </summary>
     public void SaveGroup(int number)
     {
@@ -607,22 +615,66 @@ public partial class CommandMode : Node
             return;
         }
 
-        foreach (int other in _groups.Keys.ToList())
-        {
-            EntityId[] left = [.. _groups[other].Where(e => !_selected.Contains(e))];
-            if (left.Length == 0)
-            {
-                _groups.Remove(other);
-            }
-            else
-            {
-                _groups[other] = left;
-            }
-        }
-
-        _groups[number] = [.. _selected];
+        _host?.Send(new SetSquadCommand(number, new UnitSelection(_selected)));
+        SyncGroups(force: true);
         _host?.ShowToast(string.Format(CultureInfo.InvariantCulture, Tr("ui.command.group_saved"), number, _selected.Count));
         SelectionChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Reads the squads from Core (<see cref="Squads.Of"/>) and applies the squad commands still waiting in the queue, as Core
+    /// will (<paramref name="force"/>: even when neither the tick nor the queue changed).
+    /// </summary>
+    public void SyncGroups(bool force = false)
+    {
+        if (!Running)
+        {
+            _groups.Clear();
+            return;
+        }
+
+        CoreSimulation sim = _host!.Simulation;
+        IReadOnlyList<Squad> squads = Squads.Of(sim);
+        (long, int, int) seen = (sim.Tick, sim.PendingCommands.Count, squads.Count);
+        if (!force && seen == _groupsSeen)
+        {
+            return;
+        }
+
+        _groupsSeen = seen;
+        _groups.Clear();
+        foreach (Squad squad in squads)
+        {
+            _groups[squad.Number] = [.. squad.Units];
+        }
+
+        foreach (PendingCommand pending in sim.PendingCommands)
+        {
+            if (pending.Command is ClearSquadCommand clear)
+            {
+                _groups.Remove(clear.Number);
+            }
+            else if (pending.Command is SetSquadCommand set && set.Number is >= 1 and <= GroupCount)
+            {
+                foreach (int other in _groups.Keys.ToList())
+                {
+                    EntityId[] left = [.. _groups[other].Where(e => !set.Units.Contains(e))];
+                    if (left.Length == 0 || other == set.Number)
+                    {
+                        _groups.Remove(other);
+                    }
+                    else
+                    {
+                        _groups[other] = left;
+                    }
+                }
+
+                if (set.Units.Count > 0)
+                {
+                    _groups[set.Number] = [.. set.Units.Distinct()];
+                }
+            }
+        }
     }
 
     /// <summary>The squad (1 to 9) a fighter belongs to, or 0 when it is in none.</summary>
@@ -703,11 +755,13 @@ public partial class CommandMode : Node
         return n;
     }
 
-    /// <summary>Forgets group <paramref name="number"/> without a word (the fighters keep their orders).</summary>
+    /// <summary>Forgets group <paramref name="number"/> without a word (<see cref="ClearSquadCommand"/>; the fighters keep their orders).</summary>
     public void ForgetGroup(int number)
     {
-        if (_groups.Remove(number))
+        if (_groups.ContainsKey(number))
         {
+            _host?.Send(new ClearSquadCommand(number));
+            SyncGroups(force: true);
             SelectionChanged?.Invoke();
         }
     }
@@ -1045,25 +1099,26 @@ public partial class CommandMode : Node
     // ---------------------------------------------------------------- onto a tower or a wall
 
     /// <summary>
-    /// What a right click on the player's tower or wall does (24.10.2026, «поставить лучников на башню»): which selected fighter
-    /// walks to which raised tile — the tower's footprint first, then the wall tops joined to it, nearest first (from a wall:
-    /// the clicked tile, then along the wall) — and who finds no free tile it can reach (no stairs up, the tower is full).
+    /// What a right click on the player's tower or wall does (24.10.2026, «поставить лучников на башню»; planned by Core since
+    /// 25.10.2026, <see cref="CommandOrders.PlanStation"/>): which selected fighter takes which raised tile — the tower's
+    /// footprint first, then the wall tops joined to it, nearest first — and who finds no free tile (the tower is full).
     /// </summary>
     /// <param name="Tower">True for a tower, false for a wall.</param>
     /// <param name="X">The clicked tile.</param>
     /// <param name="Y">The clicked tile.</param>
     /// <param name="Places">Each fighter with its own tile on the tower or wall.</param>
-    /// <param name="Rest">The fighters without one: they are sent to the clicked tile and stand as near as they can.</param>
-    public sealed record StationPlan(bool Tower, int X, int Y, IReadOnlyList<(EntityId Unit, int X, int Y)> Places, IReadOnlyList<EntityId> Rest);
+    /// <param name="Rest">The fighters without one: Core sends them to the foot and they stand as near as they can.</param>
+    /// <param name="Building">The tower or wall the order names.</param>
+    public sealed record StationPlan(bool Tower, int X, int Y, IReadOnlyList<(EntityId Unit, int X, int Y)> Places, IReadOnlyList<EntityId> Rest, EntityId Building);
 
-    /// <summary>Most raised tiles a station plan looks at along the walls.</summary>
-    public const int MaxStationTiles = 96;
+    /// <summary>Most raised tiles a station plan looks at along the walls (Core's bound).</summary>
+    public const int MaxStationTiles = CommandOrders.MaxStationTiles;
 
     /// <summary>
     /// Plans a right click on the player's tower or wall at a viewport position for the selected fighters (see
-    /// <see cref="StationPlan"/>). Tiles where another fighter of the player stands or is sent are left to it. Reachability is
-    /// asked from the player's path grid (a tower stands on its own: the deck is two steps up, only stairs onto a joined wall
-    /// lead there). False when nothing is selected or no tower or wall of the player is drawn there.
+    /// <see cref="StationPlan"/>), read-only from Core: tiles where another fighter of the player stands or is sent are left
+    /// to it; a fighter that cannot walk up there is put up from the foot (no stairs needed, 25.10.2026). False when nothing
+    /// is selected or no tower or wall of the player is drawn there.
     /// </summary>
     public bool TryPlanStation(Vector2 screen, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out StationPlan? plan)
     {
@@ -1074,138 +1129,27 @@ public partial class CommandMode : Node
             return false;
         }
 
-        Core.Siege.WallLayer layer = world.Walls.Layer;
         int size = world.Size;
-        Core.Siege.WallTile clicked = layer.At((ty * size) + tx);
-        if (!IsPlayerTop(clicked))
+        Core.Siege.WallTile clicked = world.Walls.Layer.At((ty * size) + tx);
+        if (!IsPlayerTop(clicked)
+            || !CommandOrders.PlanStation(sim, new UnitSelection(_selected), clicked.Owner, out List<(EntityId Unit, int Tile)> places, out List<EntityId> rest))
         {
             return false;
         }
 
-        bool tower = clicked.Kind == Core.Siege.WallTileKind.Tower;
-        var tiles = new List<int>();
-        var seen = new HashSet<int>();
-        var queue = new Queue<int>();
-        if (tower && world.Buildings.TryGet(clicked.Owner, out Building b))
-        {
-            (int w, int h) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
-            for (int y = b.Y; y < b.Y + h; y++)
-            {
-                for (int x = b.X; x < b.X + w; x++)
-                {
-                    int index = (y * size) + x;
-                    if ((uint)x < (uint)size && (uint)y < (uint)size && IsPlayerTop(layer.At(index)) && seen.Add(index))
-                    {
-                        tiles.Add(index);
-                        queue.Enqueue(index);
-                    }
-                }
-            }
-        }
-
-        int start = (ty * size) + tx;
-        if (seen.Add(start))
-        {
-            tiles.Add(start);
-            queue.Enqueue(start);
-        }
-
-        // Then along the wall tops joined to it, nearest first.
-        while (queue.Count > 0 && tiles.Count < MaxStationTiles)
-        {
-            int at = queue.Dequeue();
-            foreach ((int dx, int dy) in _sides)
-            {
-                int nx = (at % size) + dx;
-                int ny = (at / size) + dy;
-                int next = (ny * size) + nx;
-                if ((uint)nx < (uint)size && (uint)ny < (uint)size && IsPlayerTop(layer.At(next)) && seen.Add(next))
-                {
-                    tiles.Add(next);
-                    queue.Enqueue(next);
-                }
-            }
-        }
-
-        // Tiles another fighter of the player stands on or is sent to stay its own.
-        var taken = new HashSet<int>();
-        foreach (SquadMember m in _squad)
-        {
-            if (_selected.Contains(m.Entity))
-            {
-                continue;
-            }
-
-            taken.Add((m.Position.TileY * size) + m.Position.TileX);
-            if (m.HasOrder && m.Order.Tile >= 0 && m.Order.Kind is CombatOrderKind.Move or CombatOrderKind.Hold)
-            {
-                taken.Add(m.Order.Tile);
-            }
-        }
-
-        Core.Pathfinding.Pathfinder pathfinder = world.Pathfinder;
-        Core.Pathfinding.PassabilityGrid grid = pathfinder.Grid;
-        var places = new List<(EntityId Unit, int X, int Y)>();
-        var rest = new List<EntityId>();
-        foreach (EntityId unit in _selected)
-        {
-            int from = TryGetMember(unit, out SquadMember member) ? StandingTile(grid, member.Position.TileX, member.Position.TileY) : -1;
-            int found = -1;
-            foreach (int tile in tiles)
-            {
-                if (from >= 0 && !taken.Contains(tile) && grid.IsPassable(tile) && pathfinder.IsReachable(from, tile))
-                {
-                    found = tile;
-                    break;
-                }
-            }
-
-            if (found < 0)
-            {
-                rest.Add(unit);
-                continue;
-            }
-
-            taken.Add(found);
-            places.Add((unit, found % size, found / size));
-        }
-
-        plan = new StationPlan(tower, tx, ty, places, rest);
+        plan = new StationPlan(clicked.Kind == Core.Siege.WallTileKind.Tower, tx, ty, [.. places.Select(p => (p.Unit, p.Tile % size, p.Tile / size))], rest,
+            clicked.Owner);
         return true;
     }
-
-    private static readonly (int Dx, int Dy)[] _sides = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
     // A wall top or a tower deck of the player (the tiles fighters stand on up there).
     private static bool IsPlayerTop(Core.Siege.WallTile tile) =>
         tile.Kind is Core.Siege.WallTileKind.Tower or Core.Siege.WallTileKind.Wall && tile.Side == Core.Pathfinding.PathSide.Player;
 
-    // The fighter's tile when passable, else its first passable neighbour (as Core asks it for a move); -1 when none.
-    private static int StandingTile(Core.Pathfinding.PassabilityGrid grid, int x, int y)
-    {
-        if (grid.IsPassable(x, y))
-        {
-            return grid.Index(x, y);
-        }
-
-        for (int dy = -1; dy <= 1; dy++)
-        {
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                if (grid.IsPassable(x + dx, y + dy))
-                {
-                    return grid.Index(x + dx, y + dy);
-                }
-            }
-        }
-
-        return -1;
-    }
-
     /// <summary>
-    /// Gives the orders of a station plan: one <see cref="CommandMoveCommand"/> per fighter with a tile up there (Core takes the
-    /// goal tile itself when it is free and reachable, so each one ends on its own tile), one more for the rest to the clicked
-    /// tile (they stand as near as Core finds room). A toast says when not everyone gets up.
+    /// Gives the order of a station plan: one <see cref="CommandStationCommand"/> for the selection (25.10.2026: Core puts each
+    /// on its tile, up from the foot when there are no stairs, and keeps them there as posts). A toast says when not everyone
+    /// gets a tile up there.
     /// </summary>
     public bool StationAt(StationPlan plan, Vector2 screen)
     {
@@ -1214,16 +1158,11 @@ public partial class CommandMode : Node
             return false;
         }
 
-        foreach ((EntityId unit, int x, int y) in plan.Places)
-        {
-            _host!.Send(new CommandMoveCommand(new UnitSelection([unit]), x, y));
-        }
-
+        _host!.Send(new CommandStationCommand(new UnitSelection(_selected), plan.Building));
         if (plan.Rest.Count > 0)
         {
-            _host!.Send(new CommandMoveCommand(new UnitSelection(plan.Rest), plan.X, plan.Y));
             _host.ShowToast(plan.Places.Count == 0
-                ? (plan.Tower ? "ui.command.tower_no_way" : "ui.command.wall_no_way")
+                ? (plan.Tower ? "ui.command.tower_full" : "ui.command.wall_full")
                 : string.Format(CultureInfo.InvariantCulture, Tr("ui.command.station_full"), plan.Rest.Count));
         }
 
@@ -1282,7 +1221,7 @@ public partial class CommandMode : Node
         {
             _hintArgs = [plan.Places.Count, _selected.Count];
             return plan.Places.Count == 0
-                ? (plan.Tower ? "ui.command.hint.tower_no_way" : "ui.command.hint.wall_no_way")
+                ? (plan.Tower ? "ui.command.hint.tower_full" : "ui.command.hint.wall_full")
                 : (plan.Tower ? "ui.command.hint.tower" : "ui.command.hint.wall");
         }
 
@@ -1468,6 +1407,7 @@ public partial class CommandMode : Node
             _selected.Clear();
             _squad.Clear();
             _groups.Clear();
+            _groupsSeen = (-1, -1, -1);
             _lastEvent = sim?.World?.LastCombatEventSequence ?? 0;
             ModeApplied?.Invoke(InputMode.Hero);
             SelectionChanged?.Invoke();

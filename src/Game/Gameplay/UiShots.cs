@@ -248,6 +248,37 @@ public partial class UiShots : Node
         Hover(deck + new Vector2(0, 160));
         await Shot("07h_command_on_tower");
         view.Camera.SetZoomIndex(2);
+        if (ids.TryGetValue(TowerPost[^1], out EntityId barracks))
+        {
+            mode.SetMode(InputMode.Hero);
+            await RecruitShots(barracks);
+        }
+    }
+
+    // The recruit picker of "+" on the barracks (25.10.2026): the list and the roles, then the second question.
+    private async Task RecruitShots(EntityId barracks)
+    {
+        CoreSimulation sim = _host.Simulation;
+        Give("sword", 3);
+        Give("bow", 2);
+        EntityId storage = sim.World!.Buildings.Entities.ToArray().FirstOrDefault(b => Core.Economy.Storages.IsAvailableStorage(sim, b));
+        if (storage != EntityId.None)
+        {
+            _host.Send(new DepositHeroItemsCommand(storage));
+            sim.Step();
+        }
+
+        _root.Selection.Select(barracks);
+        var inspector = _root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        await Frames(2);
+        inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
+        inspector.Recruit.ChooseRole("archer");
+        inspector.Recruit.ChooseResident(0);
+        await Shot("07i_recruit_picker");
+        inspector.Recruit.PressOk();
+        await Shot("07j_recruit_confirm");
+        inspector.Recruit.LastQuestion?.Hide();
+        _root.Selection.Clear();
     }
 
     private static Vector2 MiddleOfSelection(CommandMode mode)

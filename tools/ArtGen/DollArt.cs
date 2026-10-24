@@ -132,13 +132,15 @@ public static class DollArt
         "miner" => ["mine"],
         "craftsman" => ["craft"],
         "guard" => [TrainJob],
+        "archer" => [TrainJob],
         "unemployed" => Jobs,
         _ => [],
     };
 
     /// <summary>
-    /// The soldiers' drill (<c>JobKind.Train</c>): a guard cuts at a straw dummy standing in front of it, in its facing
-    /// direction (in the same cell: the game turns the guard away from its barracks, so the dummy stands outside).
+    /// The soldiers' drill (<c>JobKind.Train</c>): a guard cuts at a straw dummy standing in front of it, an archer (25.10.2026:
+    /// archers drill at the barracks) shoots at a round straw target, in its facing direction (in the same cell: the game turns
+    /// the soldier away from its barracks, so the dummy or the target stands outside).
     /// </summary>
     public const string TrainJob = "train";
 
@@ -195,6 +197,15 @@ public static class DollArt
         new(23, 15, 27, 20, 0, 1),
     ];
 
+    // A shot: the bow raised, drawn, loosed (the arrow flies to the target), lowered.
+    private static readonly JobPose[] ShootPoses =
+    [
+        new(23, 12, 0, 0, 0, 0),
+        new(24, 11, 0, 0, 0, -1),
+        new(24, 11, 0, 0, 1, -1),
+        new(23, 13, 0, 0, 0, 0),
+    ];
+
     private static readonly JobPose[] PlantPoses =
     [
         new(23, 17, 0, 0, 1, 5),
@@ -217,9 +228,11 @@ public static class DollArt
             "craft" => (CraftPoses, ToolKind.Hammer),
             "forage" => (GatherPoses, ToolKind.None),
             "plant" => (PlantPoses, ToolKind.None),
+            TrainJob when style.WorkTool == ToolKind.Bow => (ShootPoses, ToolKind.Bow),
             TrainJob => (TrainPoses, ToolKind.Sword),
             _ => throw new ArgumentException("Unknown job animation " + job, nameof(job)),
         };
+        bool shoots = job == TrainJob && tool == ToolKind.Bow;
         JobPose pose = poses[frame];
         Canvas c = new(32, 32);
         if (job == "craft" && back)
@@ -229,7 +242,7 @@ public static class DollArt
 
         if (job == TrainJob && back)
         {
-            Dummy(c, back, frame);
+            DrillTarget(c, shoots, back, frame);
         }
 
         Legs(c, style, 0, 0);
@@ -256,7 +269,15 @@ public static class DollArt
         c.Blit(upper, 0, 0, 32, 32, pose.ShiftX, pose.ShiftY);
         if (job == TrainJob && !back)
         {
-            Dummy(c, back, frame);
+            DrillTarget(c, shoots, back, frame);
+        }
+
+        if (shoots && frame == 2)
+        {
+            // The loosed arrow on its way to the target.
+            int y = back ? 13 : 15;
+            c.Line(pose.Hx + 5, y, pose.Hx + 7, y + 1, Haft);
+            c.Set(pose.Hx + 8, y + 1, Steel);
         }
 
         if (job == "craft" && frame == 2)
@@ -268,6 +289,38 @@ public static class DollArt
         }
 
         return mirror ? c.FlippedX() : c;
+    }
+
+    // The dummy of a guard, or the round target of an archer.
+    private static void DrillTarget(Canvas c, bool shoots, bool back, int frame)
+    {
+        if (shoots)
+        {
+            ArcheryTarget(c, back, frame);
+        }
+        else
+        {
+            Dummy(c, back, frame);
+        }
+    }
+
+    // A round straw target on two legs at the cell's edge, rings painted on it; it shakes when the arrow hits (frame 3).
+    private static void ArcheryTarget(Canvas c, bool back, int frame)
+    {
+        Rgba straw = Rgba.Hex(0xD8B45A);
+        int x = back ? 26 : 28;
+        int foot = back ? 19 : 28;
+        int shake = frame == 3 ? 1 : 0;
+        c.Line(x - 2, foot, x - 1, foot - 7, Haft.Scale(80));
+        c.Line(x + 2, foot, x + 1, foot - 7, Haft.Scale(80));
+        int cy = foot - 11;
+        c.FillAndOutline([new Pt(x - 3 + shake, cy - 4), new Pt(x + 3 + shake, cy - 4), new Pt(x + 3 + shake, cy + 4), new Pt(x - 3 + shake, cy + 4)], straw, straw.Scale(50));
+        c.FillRect(x - 2 + shake, cy - 2, 5, 5, Rgba.Hex(0xE9E2CF));
+        c.FillRect(x - 1 + shake, cy - 1, 3, 3, Rgba.Hex(0xC8324B));
+        if (frame == 3)
+        {
+            c.Line(x - 4 + shake, cy, x - 1 + shake, cy, Haft); // the arrow stuck in it
+        }
     }
 
     // A straw training dummy on a post at the sword's reach: in front of the guard (lower in the cell) seen from the front,

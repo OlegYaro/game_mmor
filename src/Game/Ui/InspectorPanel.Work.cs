@@ -16,7 +16,10 @@ namespace Game.Ui;
 /// residents work (farm, mine, workshop) the assigned workers with the buttons "+" and "-", for a workshop the recipe (with a
 /// choice between the recipes of its type, P-76: the sawmill makes boards or bows), the
 /// order and the input buffer, for a mine the vein, for a barracks the garrison (soldiers with the same buttons), and one line with the reason the
-/// building stands idle. Everything shown is read from Core; the buttons only send commands.
+/// building stands idle. Everything shown is read from Core; the buttons only send commands. A garrison (25.10.2026, owner's
+/// decisions): "+" on a barracks or an outpost opens the recruit picker (<see cref="RecruitPicker"/>: whom and as what), "+"
+/// on a tower takes up an archer of the barracks (<see cref="AssignWorkerCommand"/> +1), and there is no "-": soldiers are
+/// never disbanded.
 /// </summary>
 public partial class InspectorPanel
 {
@@ -42,8 +45,11 @@ public partial class InspectorPanel
     /// <summary>The recipe buttons of a workshop with more than one recipe (24.10.2026, P-76: boards or bows), in <see cref="ContentCatalog.RecipesOf"/> order.</summary>
     public IReadOnlyList<Button> RecipeButtons => _recipeButtons.Select(b => b.Button).ToArray();
 
-    /// <summary>The "+" button: assigns one more resident to the building.</summary>
+    /// <summary>The "+" button: assigns one more resident to the building (a barracks or an outpost: opens <see cref="Recruit"/>).</summary>
     public Button AddWorkerButton { get; private set; } = null!;
+
+    /// <summary>The recruit picker "+" opens on a barracks or an outpost.</summary>
+    public RecruitPicker Recruit { get; private set; } = null!;
 
     /// <summary>The "-" button: frees the resident assigned last.</summary>
     public Button RemoveWorkerButton { get; private set; } = null!;
@@ -95,6 +101,8 @@ public partial class InspectorPanel
         workersRow.AddChild(RemoveWorkerButton);
         workersRow.AddChild(AddWorkerButton);
         _work.AddChild(workersRow);
+        Recruit = new RecruitPicker();
+        AddChild(Recruit);
 
         _recipe = Wrapped();
         _work.AddChild(_recipe);
@@ -154,6 +162,8 @@ public partial class InspectorPanel
         IReadOnlyList<EntityId> crew = WorkCrews.Of(world, Selected);
         AddWorkerButton.Disabled = crew.Count >= slots;
         RemoveWorkerButton.Disabled = crew.Count == 0;
+        RemoveWorkerButton.Visible = !garrison; // 25.10.2026: soldiers are never disbanded
+        AddWorkerButton.TooltipText = garrison ? (IsTower(content, building) ? "ui.inspector.garrison.add_tower" : "ui.inspector.garrison.add") : string.Empty;
         ShowWorkers(world, content, crew, slots, garrison ? "ui.inspector.garrison.soldiers" : "ui.inspector.work.workers");
 
         bool craft = kind == JobKind.Craft && world.Workshops.TryGet(Selected, out _);
@@ -411,11 +421,24 @@ public partial class InspectorPanel
 
     private void SendAssign(int delta)
     {
-        if (Selected != EntityId.None)
+        if (Selected == EntityId.None || _host is not { } host)
         {
-            _host?.Send(new AssignWorkerCommand(Selected, delta));
+            return;
         }
+
+        // A barracks or an outpost: the player picks whom to recruit and as what (25.10.2026); a tower takes up an archer.
+        if (delta > 0 && host.IsRunning && host.Simulation.World is { } world && world.Buildings.TryGet(Selected, out Building building)
+            && Construction.LevelOf(host.Simulation.Content, building).Garrison is not null && !IsTower(host.Simulation.Content, building))
+        {
+            Recruit.Open(host, Selected);
+            return;
+        }
+
+        host.Send(new AssignWorkerCommand(Selected, delta));
     }
+
+    // A garrison on a fortification (a tower): its soldiers stand on top, "+" takes them out of a barracks.
+    private static bool IsTower(ContentCatalog content, Building building) => Construction.LevelOf(content, building).Defense is not null;
 
     private void OnOrder()
     {

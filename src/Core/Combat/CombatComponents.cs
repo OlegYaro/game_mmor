@@ -148,9 +148,16 @@ public readonly record struct Combatant(
 /// <param name="Target">Entity of the order (attack, objective), or <see cref="EntityId.None"/>.</param>
 /// <param name="Stance">Stance while carrying it out.</param>
 /// <param name="IssuedTick">Tick it was given.</param>
-public readonly record struct CombatOrder(CombatOrderKind Kind, int Tile, EntityId Target, CombatStance Stance, long IssuedTick) : IComponent
+/// <param name="ByPlayer">
+/// True for an order the player gave in command mode (<c>command_*</c>; 25.10.2026, format v14): a post that lasts until the
+/// player releases it (<see cref="Sim.CommandReleaseCommand"/>), also over the alarm's end, which takes only the alarm's own
+/// orders away; at a post the fighter does not drill, its skill grows at the post's rate. False for the orders of the alarm,
+/// the raids and the player's raid.
+/// </param>
+public readonly record struct CombatOrder(CombatOrderKind Kind, int Tile, EntityId Target, CombatStance Stance, long IssuedTick, bool ByPlayer = false)
+    : IComponent
 {
-    /// <summary>Writes every field in declaration order (enums as one byte).</summary>
+    /// <summary>Writes every field in declaration order (enums and the flag as one byte).</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -159,6 +166,7 @@ public readonly record struct CombatOrder(CombatOrderKind Kind, int Tile, Entity
         Target.WriteState(writer);
         writer.WriteByte((byte)Stance);
         writer.WriteInt64(IssuedTick);
+        writer.WriteBool(ByPlayer);
     }
 }
 

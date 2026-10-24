@@ -105,12 +105,27 @@ public sealed record DefenseDef(
     [property: Range(0, 100)] int Defense,
     [property: Range(0, 16)] int RangeBonus) : IContentSection;
 
-/// <summary>Soldiers of a building level (M4): residents assigned to it (<c>assign_worker</c>) take this profession.</summary>
-/// <param name="Profession">Profession id the assigned residents take (<c>guard</c>, <c>archer</c>).</param>
-/// <param name="Slots">Places.</param>
+/// <summary>
+/// Soldiers of a building level (M4): residents assigned to it (<c>assign_worker</c>, <c>recruit_soldier</c>) are of one of
+/// these professions. A barracks takes guards and archers (25.10.2026, owner's decision: the archer belongs to the barracks
+/// and drills there), a tower archers, an outpost guards.
+/// </summary>
+/// <param name="Professions">
+/// The soldiers' profession ids it takes (<c>guard</c>, <c>archer</c>), at least one; the first is the one <c>assign_worker</c>
+/// +1 and the automatic recruiting make (<see cref="Jobs.GarrisonOrder.AutoRecruit"/>).
+/// </param>
+/// <param name="Slots">Places, shared by all its professions.</param>
 public sealed record GarrisonDef(
-    [property: RegularExpression(ContentId.Pattern)] string Profession,
-    [property: Range(1, 100)] int Slots) : IContentSection;
+    [property: Description("The soldiers' professions it takes (at least one); the first is the one assign_worker +1 and the automatic recruiting make.")]
+    IReadOnlyList<string> Professions,
+    [property: Range(1, 100)] int Slots) : IContentSection
+{
+    /// <summary>The first of <see cref="Professions"/> (empty when the list is, which the content check refuses).</summary>
+    public string Profession => Professions is { Count: > 0 } list ? list[0] : string.Empty;
+
+    /// <summary>True when the garrison takes soldiers of <paramref name="profession"/>.</summary>
+    public bool Takes(string profession) => (Professions ?? []).Contains(profession, StringComparer.Ordinal);
+}
 
 /// <summary>
 /// Resident work at a building level (M3a): <paramref name="Slots"/> residents each repeat a cycle that yields items.

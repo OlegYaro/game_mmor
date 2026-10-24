@@ -161,10 +161,30 @@
               "null"
             ],
             "properties": {
-              "weapon": {
-                "type": "string",
-                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
-                "description": "Item an ordinary resident is given (taken out of a storage, never given back) to join a melee garrison."
+              "recruits": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "profession": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "weapon": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    }
+                  },
+                  "required": [
+                    "profession",
+                    "weapon"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The roles a resident is recruited for: the soldier's profession and the weapon an ordinary resident is given for it (taken out of a storage, never given back)."
               },
               "drillCycles": {
                 "type": "integer",
@@ -200,38 +220,17 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 32,
-                "description": "Points on the territory border the patrol visits, besides the gates, towers and outposts."
-              },
-              "archerSkill": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 20,
-                "description": "Least skill (melee) of a guard promoted to an archer."
-              },
-              "archerBarracksLevel": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 10,
-                "description": "Least level of the barracks that promotes a guard to an archer."
-              },
-              "disbandCooldownTicks": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000000,
-                "description": "No disbanding during the alarm nor for this many ticks after a raid ended."
+                "description": "Points on the territory border (or along the wall tops) the patrol visits, besides the gates, towers and outposts."
               }
             },
             "required": [
-              "weapon",
+              "recruits",
               "drillCycles",
               "patrolCycles",
               "patrolStopTicks",
               "patrolStopsPerCycle",
               "patrolInsetTiles",
-              "patrolBorderPoints",
-              "archerSkill",
-              "archerBarracksLevel",
-              "disbandCooldownTicks"
+              "patrolBorderPoints"
             ],
             "additionalProperties": false,
             "default": null,
@@ -243,10 +242,9 @@
               "null"
             ],
             "properties": {
-              "weapon": {
-                "type": "string",
-                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
-                "description": "Item an ordinary resident is given (taken out of a storage, never given back) to join a melee garrison."
+              "recruits": {
+                "$ref": "#/properties/items/items/properties/soldiers/properties/recruits",
+                "description": "The roles a resident is recruited for: the soldier's profession and the weapon an ordinary resident is given for it (taken out of a storage, never given back)."
               },
               "drillCycles": {
                 "type": "integer",
@@ -282,38 +280,17 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 32,
-                "description": "Points on the territory border the patrol visits, besides the gates, towers and outposts."
-              },
-              "archerSkill": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 20,
-                "description": "Least skill (melee) of a guard promoted to an archer."
-              },
-              "archerBarracksLevel": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 10,
-                "description": "Least level of the barracks that promotes a guard to an archer."
-              },
-              "disbandCooldownTicks": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000000,
-                "description": "No disbanding during the alarm nor for this many ticks after a raid ended."
+                "description": "Points on the territory border (or along the wall tops) the patrol visits, besides the gates, towers and outposts."
               }
             },
             "required": [
-              "weapon",
+              "recruits",
               "drillCycles",
               "patrolCycles",
               "patrolStopTicks",
               "patrolStopsPerCycle",
               "patrolInsetTiles",
-              "patrolBorderPoints",
-              "archerSkill",
-              "archerBarracksLevel",
-              "disbandCooldownTicks"
+              "patrolBorderPoints"
             ],
             "additionalProperties": false
           }

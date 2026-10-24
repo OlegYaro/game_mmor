@@ -43,7 +43,7 @@ public static class Construction
         "center_not_removable", "last_storage", "center_in_use", "buildings_outside_territory", "same_place", "no_vein",
         "not_a_workplace", "slots_full", "no_free_resident", "no_assigned_worker", "not_buildable", "not_next_to_wall",
         "not_in_wall_line", "foreign_territory", "too_far_from_center", "inside_outpost", "sapling_in_the_way", "no_weapon",
-        "disband_forbidden", "not_skilled", "level_too_low", "no_archer",
+        "disband_forbidden", "not_skilled", "level_too_low", "no_archer", "no_bow", "not_recruitable", "no_disband",
     ];
 
     private static readonly string[] _stateNames = ["constructing", "active", "upgrading", "moving"];

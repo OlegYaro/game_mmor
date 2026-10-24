@@ -28,11 +28,11 @@ public sealed class AtlasTests
     private static readonly string[] _shakeIds = ["tree_shake", "tree_shake_b", "tree_fir_shake"];
     private static readonly string[] _fallIds = ["tree_fall", "tree_fall_b", "tree_fir_fall"];
 
-    // Still objects 24 (the opened chest and ruins since K1, the young tree since P-70), hero 20 (walk, chop, quarry, mine, forage), residents 80 (ten professions, walk and work) and 56 job
-    // cells (14 profession and job pairs), trees 12, campfire flame 1, decor 21, chimney smoke, dust and flour 3, butterflies 2,
+    // Still objects 24 (the opened chest and ruins since K1, the young tree since P-70), hero 20 (walk, chop, quarry, mine, forage), residents 80 (ten professions, walk and work) and 60 job
+    // cells (15 profession and job pairs; the archer's drill since 25.10.2026), trees 12, campfire flame 1, decor 21, chimney smoke, dust and flour 3, butterflies 2,
     // load icons 14 (the bundle and 13 items), enemy fighters 24 (orc warrior, archer and rider: walk and work, four directions),
     // assault ladders 4 (one per lean direction).
-    private const int ObjectCellCount = 272;
+    private const int ObjectCellCount = 276;
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "archer", "specialist", "unemployed"];
@@ -522,6 +522,13 @@ public sealed class AtlasTests
             }
 
             Assert.Equal(train.Frames, frames.Count);
+
+            // 25.10.2026: an archer drills at the barracks too, shooting at a target: its own train cell, every frame different.
+            AtlasCell shoot = art.Cells.Single(c => c.Id == $"resident_archer_train_{dir}");
+            Assert.Equal(4, shoot.Frames);
+            HashSet<string> shots = [.. Enumerable.Range(0, shoot.Frames).Select(f => Convert.ToBase64String(ObjectArt.Draw(shoot.Id, f).Pixels))];
+            Assert.Equal(shoot.Frames, shots.Count);
+            Assert.NotEqual(Convert.ToBase64String(ObjectArt.Draw(train.Id, 0).Pixels), Convert.ToBase64String(ObjectArt.Draw(shoot.Id, 0).Pixels));
         }
     }
 

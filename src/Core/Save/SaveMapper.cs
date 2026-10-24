@@ -112,7 +112,8 @@ internal static class SaveMapper
         CombatantEntryDto[] combatants = world is null ? [] : world.Combatants.Select(e => ToDto(e, content)).ToArray();
         CombatOrderEntryDto[] orders = world is null ? [] : world.CombatOrders
             .Select(e => new CombatOrderEntryDto(e.Entity.Index, e.Entity.Generation, NameOf(CombatNames.OrderKinds, (int)e.Value.Kind, "combat order kind"),
-                e.Value.Tile, e.Value.Target.Index, e.Value.Target.Generation, NameOf(CombatNames.Stances, (int)e.Value.Stance, "stance"), e.Value.IssuedTick))
+                e.Value.Tile, e.Value.Target.Index, e.Value.Target.Generation, NameOf(CombatNames.Stances, (int)e.Value.Stance, "stance"), e.Value.IssuedTick,
+                e.Value.ByPlayer))
             .ToArray();
         PartyMemberEntryDto[] members = world is null ? [] : world.PartyMembers
             .Select(e => new PartyMemberEntryDto(e.Entity.Index, e.Entity.Generation, e.Value.Party, NameOf(CombatNames.PartyRoles, (int)e.Value.Role, "party role")))
@@ -176,7 +177,8 @@ internal static class SaveMapper
             combat.Alarm.CallToArms),
         combat.Projectiles.Select(p => new ProjectileDto(p.Id, p.Shooter.Index, p.Shooter.Generation, p.Target.Index, p.Target.Generation, p.FromTile,
             p.ImpactTick, p.Attack, p.DamageMin, p.DamageMax)).ToArray(),
-        combat.NextProjectileId);
+        combat.NextProjectileId,
+        combat.SquadList.Select(s => new SquadDto(s.Number, s.Units.Select(u => u.Index).ToArray(), s.Units.Select(u => u.Generation).ToArray())).ToArray());
 
     private static ResidentEntryDto ToDto(ComponentEntry<Resident> entry, ContentCatalog content)
     {
@@ -402,7 +404,7 @@ internal static class SaveMapper
 
     private static bool IsEmpty(CombatDto combat) =>
         combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1, CallToArms: false } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
-        && combat.Projectiles.Count == 0 && combat.NextProjectileId == CombatState.FirstProjectileId;
+        && combat.Projectiles.Count == 0 && combat.NextProjectileId == CombatState.FirstProjectileId && combat.Squads.Count == 0;
 
     private static ComponentEntry<Combatant> ToCombatant(CombatantEntryDto? dto, ContentCatalog content)
     {
@@ -431,7 +433,7 @@ internal static class SaveMapper
         NotNull(dto, "combat order entry");
         return new ComponentEntry<CombatOrder>(new EntityId(dto.Index, dto.Generation), new CombatOrder(
             (CombatOrderKind)ValueOf(CombatNames.OrderKinds, dto.Kind, "combat order kind"), dto.Tile, new EntityId(dto.TargetIndex, dto.TargetGeneration),
-            (CombatStance)ValueOf(CombatNames.Stances, dto.Stance, "stance"), dto.IssuedTick));
+            (CombatStance)ValueOf(CombatNames.Stances, dto.Stance, "stance"), dto.IssuedTick, dto.ByPlayer));
     }
 
     private static ComponentEntry<PartyMember> ToPartyMember(PartyMemberEntryDto? dto)
@@ -525,7 +527,23 @@ internal static class SaveMapper
 
         var alarm = new AlarmState(dto.Alarm.On, (AlarmReason)ValueOf(CombatNames.AlarmReasons, dto.Alarm.Reason, "alarm reason"), dto.Alarm.SinceTick,
             dto.Alarm.QuietSinceTick, dto.Alarm.CallToArms);
-        return new CombatSnapshot(alarm, projectiles, dto.NextProjectileId);
+        NotNull(dto.Squads, "squads");
+        var squads = new Squad[dto.Squads.Count];
+        for (int i = 0; i < squads.Length; i++)
+        {
+            SquadDto? s = dto.Squads[i];
+            NotNull(s, "squad");
+            NotNull(s.UnitIndices, "squad unit indices");
+            NotNull(s.UnitGenerations, "squad unit generations");
+            if (s.UnitIndices.Count != s.UnitGenerations.Count)
+            {
+                throw new InvalidDataException($"Squad {s.Number} names {s.UnitIndices.Count} unit indices but {s.UnitGenerations.Count} generations.");
+            }
+
+            squads[i] = new Squad(s.Number, s.UnitIndices.Select((index, k) => new EntityId(index, s.UnitGenerations[k])).ToArray());
+        }
+
+        return new CombatSnapshot(alarm, projectiles, dto.NextProjectileId, squads);
     }
 
     private static byte ToFaction(string name, ContentCatalog content) =>

@@ -55,7 +55,16 @@ internal static class CombatTestWorld
         GameWorld world = sim.World!;
         EntityId storage = world.Buildings.Entities.ToArray().First(b =>
             Core.Economy.Storages.IsAvailableStorage(sim, b) && world.Buildings.Get(b).Settlement == Core.Buildings.Building.PlayerSettlement);
-        JobTestWorld.Fill(sim, storage, sim.Content.Combat.SoldierRules.Weapon, count);
+        JobTestWorld.Fill(sim, storage, sim.Content.Combat.SoldierRules.WeaponFor("guard")!, count);
+    }
+
+    /// <summary>Puts <paramref name="count"/> bows (an archer is recruited with one, 25.10.2026) into the first finished storage of the player.</summary>
+    public static void ArmBows(Simulation sim, int count)
+    {
+        GameWorld world = sim.World!;
+        EntityId storage = world.Buildings.Entities.ToArray().First(b =>
+            Core.Economy.Storages.IsAvailableStorage(sim, b) && world.Buildings.Get(b).Settlement == Core.Buildings.Building.PlayerSettlement);
+        JobTestWorld.Fill(sim, storage, sim.Content.Combat.SoldierRules.WeaponFor("archer")!, count);
     }
 
     /// <summary>The passable tile nearest to (<paramref name="x"/>, <paramref name="y"/>), ring by ring, row by row.</summary>

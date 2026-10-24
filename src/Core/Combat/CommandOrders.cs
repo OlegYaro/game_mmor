@@ -114,6 +114,18 @@ public static class CommandOrders
     /// <summary>Rejection: the simulation has no world.</summary>
     public const string NoWorld = "no_world";
 
+    /// <summary>Rejection of <c>command_station</c>: the building is not a standing tower or wall of the player (25.10.2026).</summary>
+    public const string NotAStation = "not_a_station";
+
+    /// <summary>
+    /// Note of <c>command_station</c> (an <see cref="CombatEventKind.OrderSkipped"/> event, 25.10.2026): no tile up there is free
+    /// for the fighter (the tower and the walls joined to it are taken), so it stands as near as it can at the foot.
+    /// </summary>
+    public const string StationFull = "station_full";
+
+    /// <summary>Most tiles of walls and towers a station order looks at (25.10.2026; a search bound, not a balance number).</summary>
+    public const int MaxStationTiles = 96;
+
     /// <summary>Rejection of a move: the goal is off the map.</summary>
     public const string OffMap = "off_map";
 
@@ -255,7 +267,7 @@ public static class CommandOrders
             }
 
             taken.Add(cell);
-            if (CombatRules.SetOrder(sim, unit, new CombatOrder(CombatOrderKind.Move, cell, EntityId.None, CombatStance.Hold, sim.Tick)))
+            if (CombatRules.SetOrder(sim, unit, new CombatOrder(CombatOrderKind.Move, cell, EntityId.None, CombatStance.Hold, sim.Tick, ByPlayer: true)))
             {
                 given++;
             }
@@ -285,7 +297,7 @@ public static class CommandOrders
         for (int i = 0; i < units.Count; i++)
         {
             if (Check(sim, world, Kind, units, i)
-                && CombatRules.SetOrder(sim, units[i], new CombatOrder(CombatOrderKind.Attack, -1, target, CombatStance.Aggressive, sim.Tick)))
+                && CombatRules.SetOrder(sim, units[i], new CombatOrder(CombatOrderKind.Attack, -1, target, CombatStance.Aggressive, sim.Tick, ByPlayer: true)))
             {
                 given++;
             }
@@ -318,7 +330,7 @@ public static class CommandOrders
             Mover halted = world.Movers.Get(unit).Halt();
             Position p = sim.Positions.Get(unit);
             int tile = halted.IsMoving ? halted.Goal : (p.TileY * world.Size) + p.TileX;
-            if (CombatRules.SetOrder(sim, unit, new CombatOrder(CombatOrderKind.Hold, tile, EntityId.None, CombatStance.Hold, sim.Tick)))
+            if (CombatRules.SetOrder(sim, unit, new CombatOrder(CombatOrderKind.Hold, tile, EntityId.None, CombatStance.Hold, sim.Tick, ByPlayer: true)))
             {
                 world.Movers.Get(unit) = halted;
                 given++;
@@ -330,8 +342,9 @@ public static class CommandOrders
 
     /// <summary>
     /// Executes <see cref="CommandReleaseCommand"/>: every fighter loses its order and goes back to its behaviour without one
-    /// (its post, its work); one that walked under the order stops first. A fighter without an order is left as it is.
-    /// Returns how many lost an order.
+    /// (its post, its work); one that walked under the order stops first, a resident standing on a top of the player's walls
+    /// or towers is put down at its foot (it may have been put up there, 25.10.2026), unless it is an archer of that tower's
+    /// crew. A fighter without an order is left as it is. Returns how many lost an order.
     /// </summary>
     internal static int Release(Simulation sim, UnitSelection units)
     {
@@ -348,6 +361,11 @@ public static class CommandOrders
             if (Check(sim, world, Kind, units, i) && CombatRules.ClearOrder(sim, unit))
             {
                 world.Movers.Get(unit) = world.Movers.Get(unit).Halt();
+                if (world.Residents.Has(unit) && !Jobs.JobRules.IsOnOwnTower(sim, world, unit))
+                {
+                    Posts.StepDown(sim, world, unit);
+                }
+
                 given++;
             }
         }
@@ -410,7 +428,7 @@ public static class CommandOrders
                 continue;
             }
 
-            if (CombatRules.SetOrder(sim, unit, new CombatOrder(CombatOrderKind.Follow, -1, EntityId.None, CombatStance.Defend, sim.Tick)))
+            if (CombatRules.SetOrder(sim, unit, new CombatOrder(CombatOrderKind.Follow, -1, EntityId.None, CombatStance.Defend, sim.Tick, ByPlayer: true)))
             {
                 given++;
             }
@@ -418,6 +436,190 @@ public static class CommandOrders
 
         return Done(sim, Kind, units, given);
     }
+
+    /// <summary>
+    /// Executes <see cref="CommandStationCommand"/>: the fighters take the tiles of <see cref="PlanStation"/> on the tower or
+    /// wall <paramref name="building"/> (a <see cref="CombatOrderKind.Move"/> of the player to the tile; one that cannot walk up
+    /// there walks to the tile's foot and is put on it, <see cref="Posts"/>); those left without a tile walk to cells around
+    /// the building's middle as in <see cref="Move"/>, each with a <see cref="StationFull"/> note. Turned down with
+    /// <see cref="NotAStation"/> for anything but a standing tower or wall of the player. Returns how many took the order.
+    /// </summary>
+    internal static int Station(Simulation sim, UnitSelection units, EntityId building)
+    {
+        const string Kind = CommandStationCommand.KindName;
+        if (!TryBegin(sim, Kind, units, out GameWorld world))
+        {
+            return 0;
+        }
+
+        if (!TryStationTiles(sim, world, building, out List<int> tiles, out int mx, out int my))
+        {
+            Reject(sim, world, Kind, NotAStation);
+            return 0;
+        }
+
+        var valid = new List<EntityId>(units.Count);
+        for (int i = 0; i < units.Count; i++)
+        {
+            if (Check(sim, world, Kind, units, i))
+            {
+                valid.Add(units[i]);
+            }
+        }
+
+        List<(EntityId Unit, int Tile)> places = Assign(sim, world, new UnitSelection(valid), tiles, out List<EntityId> rest);
+        int given = 0;
+        foreach ((EntityId unit, int tile) in places)
+        {
+            if (CombatRules.SetOrder(sim, unit, new CombatOrder(CombatOrderKind.Move, tile, EntityId.None, CombatStance.Hold, sim.Tick, ByPlayer: true)))
+            {
+                world.Movers.Get(unit) = Posts.TryPlanTo(sim, world, unit, tile, out Mover planned) ? planned : Mover.Idle;
+                given++;
+            }
+        }
+
+        if (rest.Count > 0)
+        {
+            foreach (EntityId unit in rest)
+            {
+                Skip(sim, world, Kind, unit, StationFull);
+            }
+
+            given += MoveTo(sim, world, Kind, new UnitSelection(rest), mx, my, EntityId.None);
+        }
+
+        return Done(sim, Kind, units, given);
+    }
+
+    /// <summary>
+    /// What <see cref="CommandStationCommand"/> would do now (read-only, for the game's hint and toasts): which of
+    /// <paramref name="units"/> (those the player can order, in order) gets which tile of the tower or wall
+    /// <paramref name="building"/> — the tower's footprint first (row by row), then the tops of the player's walls and towers
+    /// joined to it (4-neighbours, nearest first along the wall, at most <see cref="MaxStationTiles"/>); a wall: its own tiles
+    /// first — and who gets none (the tops are taken: a tile another fighter of the player stands on, holds or is sent to stays
+    /// its own). A tile counts when the fighter can walk there or to its foot. False for anything but a standing tower or wall
+    /// of the player.
+    /// </summary>
+    public static bool PlanStation(Simulation sim, UnitSelection units, EntityId building, out List<(EntityId Unit, int Tile)> places, out List<EntityId> rest)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        places = [];
+        rest = [];
+        if (sim.World is not { } world || !TryStationTiles(sim, world, building, out List<int> tiles, out _, out _))
+        {
+            return false;
+        }
+
+        var valid = new List<EntityId>(units.Count);
+        foreach (EntityId unit in units)
+        {
+            if (WhyNot(sim, world, unit) is null && !valid.Contains(unit))
+            {
+                valid.Add(unit);
+            }
+        }
+
+        places = Assign(sim, world, new UnitSelection(valid), tiles, out rest);
+        return true;
+    }
+
+    // Every fighter of `units` in order takes the first free tile of `tiles` it can get onto; the others are `rest`.
+    private static List<(EntityId Unit, int Tile)> Assign(Simulation sim, GameWorld world, UnitSelection units, List<int> tiles, out List<EntityId> rest)
+    {
+        var taken = new HashSet<int>();
+        ReserveHeldTiles(world, units, taken);
+        ReadOnlySpan<EntityId> owners = world.Combatants.Entities;
+        Span<Combatant> values = world.Combatants.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (values[i].Faction == FactionIds.Player && !Contains(units, owners[i]) && sim.Positions.TryGet(owners[i], out Position at)
+                && (uint)at.TileX < (uint)world.Size && (uint)at.TileY < (uint)world.Size)
+            {
+                taken.Add((at.TileY * world.Size) + at.TileX);
+            }
+        }
+
+        PassabilityGrid grid = world.Pathfinder.Grid;
+        var places = new List<(EntityId Unit, int Tile)>();
+        rest = [];
+        foreach (EntityId unit in units)
+        {
+            Position p = sim.Positions.Get(unit);
+            int from = grid.Contains(p.TileX, p.TileY) ? Posts.StandingTile(grid, p.TileX, p.TileY) : -1;
+            int found = -1;
+            foreach (int tile in tiles)
+            {
+                if (from >= 0 && !taken.Contains(tile) && Posts.CanReach(sim, world, unit, from, tile))
+                {
+                    found = tile;
+                    break;
+                }
+            }
+
+            if (found < 0)
+            {
+                rest.Add(unit);
+                continue;
+            }
+
+            taken.Add(found);
+            places.Add((unit, found));
+        }
+
+        return places;
+    }
+
+    // The tiles a station order on `building` fills, in order, and its middle tile; false for anything but a standing tower
+    // or wall of the player.
+    private static bool TryStationTiles(Simulation sim, GameWorld world, EntityId building, out List<int> tiles, out int mx, out int my)
+    {
+        tiles = [];
+        mx = my = -1;
+        if (!world.Buildings.TryGet(building, out Building b) || b.Settlement != Building.PlayerSettlement
+            || b.State is not (BuildingState.Active or BuildingState.Upgrading)
+            || Siege.SiegeHooks.WorkingLevel(sim.Content, b)?.Defense?.Kind is not ("tower" or "wall"))
+        {
+            return false;
+        }
+
+        int size = world.Size;
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+        (mx, my) = (b.X + (width / 2), b.Y + (height / 2));
+        var seen = new HashSet<int>();
+        var queue = new Queue<int>();
+        for (int y = b.Y; y < b.Y + height; y++)
+        {
+            for (int x = b.X; x < b.X + width; x++)
+            {
+                int index = (y * size) + x;
+                if ((uint)x < (uint)size && (uint)y < (uint)size && Posts.IsPlayerTop(world, index) && seen.Add(index))
+                {
+                    tiles.Add(index);
+                    queue.Enqueue(index);
+                }
+            }
+        }
+
+        while (queue.Count > 0 && tiles.Count < MaxStationTiles)
+        {
+            int at = queue.Dequeue();
+            foreach ((int dx, int dy) in _sides)
+            {
+                int nx = (at % size) + dx;
+                int ny = (at / size) + dy;
+                int next = (ny * size) + nx;
+                if ((uint)nx < (uint)size && (uint)ny < (uint)size && Posts.IsPlayerTop(world, next) && seen.Add(next))
+                {
+                    tiles.Add(next);
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        return tiles.Count > 0;
+    }
+
+    private static readonly (int Dx, int Dy)[] _sides = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
     // The middle tile of the settlement center (the fighters of a follow gather around it while the hero is down).
     private static bool TryRallyPoint(Simulation sim, GameWorld world, out int x, out int y)
