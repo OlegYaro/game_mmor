@@ -35,6 +35,7 @@ public partial class GameRoot : Node
     private CommandPanel? _commandPanel;
     private CommandOverlay? _commandOverlay;
     private CommandTip? _commandTip;
+    private SquadStrip? _squadStrip;
     private FootprintOverlay? _overlay;
     private string? _hoveredBuilding;
 
@@ -67,6 +68,9 @@ public partial class GameRoot : Node
 
     /// <summary>The first-time tip of command mode above its panel; null before <see cref="_Ready"/>.</summary>
     public CommandTip? CommandTip => _commandTip;
+
+    /// <summary>The squad badges above the minimap in command mode; null before <see cref="_Ready"/>.</summary>
+    public SquadStrip? SquadStrip => _squadStrip;
 
     /// <summary>The minimap, or null when its scene is missing.</summary>
     public MinimapView? Minimap => _minimapView;
@@ -149,6 +153,8 @@ public partial class GameRoot : Node
         GetNode<Node>("Ui").AddChild(_commandPanel);
         _commandTip = new CommandTip { Name = "CommandTip" };
         GetNode<Node>("Ui").AddChild(_commandTip);
+        _squadStrip = new SquadStrip { Name = "SquadStrip" };
+        GetNode<Node>("Ui").AddChild(_squadStrip);
         UiTheme.ApplyTo(GetNode<Node>("Ui"));
         _errorPanel = GetNode<Control>("Ui/ErrorPanel");
         _errorPanel.Visible = _worldView is null || _minimapView is null;
@@ -219,6 +225,7 @@ public partial class GameRoot : Node
         {
             _commandPanel?.Bind(host, _commandMode);
             _commandOverlay?.Bind(_commandMode);
+            _squadStrip?.Bind(_commandMode);
             if (_commandPanel is not null)
             {
                 _commandTip?.Bind(_commandMode, _commandPanel);

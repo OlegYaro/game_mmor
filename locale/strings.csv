@@ -595,7 +595,7 @@ ui.command.paused,ПАУЗА: приказы ждут в очереди,PAUSED: 
 ui.command.pick,Выбрать:,Select:
 ui.command.groups,Отряды:,Groups:
 ui.command.save_group,+ Запомнить отряд,+ Save as group
-ui.command.save_group_tip,"Запомнить выбранных как отряд (или Ctrl+1…9). Потом цифра 1…9 выбирает отряд, второе нажатие показывает его на карте.","Save the selected fighters as a group (or Ctrl+1…9). Then the digit 1…9 selects the group, a second press shows it on the map."
+ui.command.save_group_tip,"Запомнить выбранных как отряд (или Ctrl+1…9). Боец бывает только в одном отряде. Потом щелчок по бойцу отряда или цифра 1…9 выбирает отряд, второе нажатие показывает его на карте.","Save the selected fighters as a group (or Ctrl+1…9). A fighter is in one squad only. Then a click on a squad member or the digit 1…9 selects the squad, a second press shows it on the map."
 ui.command.none_hint,"Никто не выбран. Щёлкните по бойцу на карте (Shift — добавить ещё), обведите рамкой или нажмите «Все бойцы».","Nobody is selected. Click a fighter on the map (Shift adds more), drag a box or press All fighters."
 ui.command.guard,Охранять,Guard
 ui.command.follow_hero,За героем,Follow hero
@@ -618,7 +618,7 @@ ui.command.all_fighters,Все бойцы,All fighters
 ui.command.all_guards,Стражники,Guards
 ui.command.all_archers,Лучники,Archers
 ui.command.hero_squad,Отряд героя,Hero's squad
-ui.command.group_tip,Отряд {0}: выбрать (клавиша {0}); второе нажатие показывает его на карте,Group {0}: select (key {0}); a second press shows it on the map
+ui.command.group_tip,Отряд {0}: выбрать (клавиша {0}); второе нажатие показывает его на карте; ПКМ — распустить,Group {0}: select (key {0}); a second press shows it on the map; RMB — disband
 ui.command.order.hero,Герой,Hero
 ui.command.order.fighting,В бою,Fighting
 ui.command.order.none,Без приказа,No order
@@ -629,13 +629,28 @@ ui.command.order.follow,Идёт за героем,Following the hero
 ui.command.order.objective,Штурм,Assault
 ui.command.order.retreat,Отступает,Retreating
 ui.command.order.move,Идёт к точке,Moving
-ui.command.help1,1. ЛКМ по бойцу — выбрать; Shift+ЛКМ — добавить; рамка — несколько; двойной клик — всех таких же на экране.,1. LMB on a fighter selects it; Shift+LMB adds; a box selects several; a double click selects all of that kind on screen.
-ui.command.help2,"2. ПКМ по земле — идти туда; ПКМ по врагу — атаковать. Или кнопка приказа справа, затем ЛКМ по карте.","2. RMB on the ground — go there; RMB on an enemy — attack. Or an order button on the right, then LMB on the map."
-ui.command.help3,"3. G — за героем; Ctrl+1…9 — запомнить отряд, 1…9 — выбрать; F — камера к герою; Пробел — пауза; Esc — снять выбор.","3. G — follow the hero; Ctrl+1…9 — save a group, 1…9 — select it; F — camera to the hero; Space — pause; Esc — clear the selection."
+ui.command.help1,"1. ЛКМ по бойцу — выбрать (боец отряда — весь отряд, Alt+ЛКМ — только его); Shift+ЛКМ — добавить; рамка — несколько.","1. LMB on a fighter selects it (a squad member brings the whole squad, Alt+LMB only that one); Shift+LMB adds; a box selects several."
+ui.command.help2,"2. ПКМ по земле — идти; по врагу — атаковать; по своей башне или стене — встать наверх; по казарме — вернуть на службу.","2. RMB on the ground — go; on an enemy — attack; on your tower or wall — stand on top; on the barracks — back to duty."
+ui.command.help3,"3. Ctrl+1…9 — запомнить отряд (без выбора — распустить); 1…9 или значок у миникарты — выбрать, ПКМ по значку — распустить; G — за героем.","3. Ctrl+1…9 — save a squad (with nobody selected — disband it); 1…9 or its badge by the minimap — select, RMB on the badge — disband; G — follow the hero."
 ui.command.tip_title,Как командовать бойцами,How to command your fighters
 ui.command.tip_step1,1. Выберите бойцов: щёлкните по бойцу ЛКМ или обведите нескольких рамкой (или кнопка «Все бойцы»).,1. Select fighters: left click a fighter or drag a box around several (or press All fighters).
-ui.command.tip_step2,2. ПКМ по земле — бойцы идут туда. ПКМ по врагу — атакуют его.,2. Right click the ground — they go there. Right click an enemy — they attack it.
-ui.command.tip_step3,3. G — бойцы идут за героем. Tab — назад к управлению героем.,3. G — they follow the hero. Tab — back to steering the hero.
+ui.command.tip_step2,"2. ПКМ по земле — бойцы идут туда; по врагу — атакуют; по своей башне или стене — встают наверх, каждый на свою клетку.","2. Right click the ground — they go there; an enemy — they attack; your tower or wall — they stand on top, each on its own tile."
+ui.command.tip_step3,"3. Ctrl+1…9 — запомнить отряд: потом щелчок по любому бойцу отряда или по его значку у миникарты выбирает весь отряд. Tab — назад к герою.","3. Ctrl+1…9 — save a squad: then a click on any of its fighters or on its badge by the minimap selects the whole squad. Tab — back to the hero."
 ui.command.tip_ok,Понятно,Got it
 ui.command.shelter_in,В укрытие,To shelter
 ui.command.shelter_out,Из укрытия,Out of shelter
+ui.command.group_disbanded,"Отряд {0} распущен: бойцы остаются на местах и с прежними приказами","Squad {0} disbanded: the fighters stay where they are, with their orders"
+ui.command.squads,Отряды:,Squads:
+ui.command.squads_tip,"Ваши отряды: ЛКМ — выбрать, двойной щелчок — показать на карте, ПКМ — распустить. Запомнить отряд: выбрать бойцов и Ctrl+1…9.","Your squads: LMB — select, double click — show on the map, RMB — disband. Save a squad: select fighters and press Ctrl+1…9."
+ui.command.squad_badge_count,×{0},×{0}
+ui.command.squad_badge_tip,"Отряд {0} (бойцов: {1}). ЛКМ — выбрать, двойной щелчок — показать на карте, ПКМ — распустить.","Squad {0} ({1} fighters). LMB — select, double click — show on the map, RMB — disband."
+ui.command.hint.fighter_squad,ЛКМ: весь отряд {0} · Alt+ЛКМ: только этого · Shift+ЛКМ: добавить,LMB: the whole squad {0} · Alt+LMB: only this one · Shift+LMB: add
+ui.command.hint.tower,ПКМ: на башню ({0}/{1}),RMB: onto the tower ({0}/{1})
+ui.command.hint.wall,ПКМ: на стену ({0}/{1}),RMB: onto the wall ({0}/{1})
+ui.command.hint.tower_no_way,"ПКМ: к башне (нет подъёма: нужна лестница у стены, встанут у подножия)","RMB: to the tower (no way up: build stairs by the wall, they stand at its foot)"
+ui.command.hint.wall_no_way,"ПКМ: к стене (нет подъёма: нужна лестница, встанут рядом)","RMB: to the wall (no way up: build stairs, they stand next to it)"
+ui.command.hint.barracks,ПКМ: вернуть на службу,RMB: back to duty
+ui.command.back_to_duty,"Бойцы вернулись на службу: приказы сняты, каждый идёт на свой пост или к казарме","Back to duty: the orders are dropped, each goes to its post or barracks"
+ui.command.tower_no_way,"На башню нет подъёма: постройте лестницу у стены, соединённой с башней. Бойцы встанут у подножия.","No way up the tower: build stairs by a wall joined to it. The fighters stand at its foot."
+ui.command.wall_no_way,"На стену нет подъёма: постройте лестницу. Бойцы встанут рядом.","No way up the wall: build stairs. The fighters stand next to it."
+ui.command.station_full,"Наверху нет места для всех: {0} встанут рядом","No room up there for everyone: {0} stand nearby"

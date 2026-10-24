@@ -21,8 +21,17 @@ namespace Game.Gameplay;
 /// </summary>
 public partial class UiShots
 {
-    // One piece of a group: building id, offset from the group's corner, rotation, level.
-    private readonly record struct Piece(string Id, int X, int Y, int Rotation = 0, int Level = 1);
+    /// <summary>One piece of a group: building id, offset from the group's corner, rotation, level (the command smoke uses it too).</summary>
+    internal readonly record struct Piece(string Id, int X, int Y, int Rotation = 0, int Level = 1);
+
+    /// <summary>
+    /// A tower with a wall line and stairs up to it from inside (the stairs are the only way onto the raised tops): the tower
+    /// at (0, 0), walls at (2..4, 0), stairs at (3, 1); a barracks further away at (0, 5). Command mode puts fighters on it.
+    /// </summary>
+    internal static readonly Piece[] TowerPost =
+    [
+        new("tower", 0, 0), new("wall", 2, 0), new("wall", 3, 0), new("wall", 4, 0), new("wall_stairs", 3, 1), new("barracks", 0, 5),
+    ];
 
     // The enclosure: a wooden ring with a tower in the back corner, a stone tower in the front one, a wooden gate in the front
     // side, a stone gate turned along y in the right side (stone walls there), stairs inside.
@@ -256,7 +265,7 @@ public partial class UiShots
     }
 
     // Finds a flat free area for the group (with a margin of two tiles) and puts its pieces there as finished buildings.
-    private static bool TryPutGroup(CoreSimulation sim, Piece[] pieces, List<Rect2I> taken, out Rect2I area, out Dictionary<Piece, EntityId> ids)
+    internal static bool TryPutGroup(CoreSimulation sim, Piece[] pieces, List<Rect2I> taken, out Rect2I area, out Dictionary<Piece, EntityId> ids)
     {
         ids = [];
         area = default;
@@ -335,7 +344,7 @@ public partial class UiShots
     }
 
     // A finished building put straight into the world (the review scene only: no era, no cost, no builders).
-    private static EntityId? PutFinished(CoreSimulation sim, string id, int x, int y, int rotation, int level)
+    internal static EntityId? PutFinished(CoreSimulation sim, string id, int x, int y, int rotation, int level)
     {
         GameWorld world = sim.World!;
         if (!sim.Content.TryGet(id, out BuildingDef def) || !sim.Content.TryGetId(id, out DefId defId))

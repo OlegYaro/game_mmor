@@ -40,6 +40,7 @@ public partial class CommandOverlay : Control
     private readonly List<OrderGhost> _ghosts = [];
     private readonly HashSet<Vector2> _queuedLabels = [];
     private readonly List<Rect2> _nameRects = [];
+    private readonly List<(int Group, Vector2 At)> _badges = [];
     private CommandMode? _mode;
     private PanelContainer _banner = null!;
     private PanelContainer _hint = null!;
@@ -104,25 +105,24 @@ public partial class CommandOverlay : Control
     // The hint follows the mouse while it is over the map; it hides over panels and while a box is dragged.
     private void UpdateHint(bool on)
     {
-        string? key = null;
+        string? text = null;
         Vector2 at = default;
-        if (on && _mode is { DragRect: null, MouseOverWorld: { } mouse } mode)
+        if (on && _mode is { DragRect: null, MouseOverWorld: { } mouse } mode && mode.HintAt(mouse) is { } key)
         {
-            key = mode.HintAt(mouse);
+            text = mode.HintText(key);
             at = mouse;
-            if (key is not null && mode.Paused && mode.Selected.Count > 0)
+            if (mode.Paused && mode.Selected.Count > 0)
             {
-                key = Tr(key) + "\n" + Tr("ui.command.hint.paused");
+                text += "\n" + Tr("ui.command.hint.paused");
             }
         }
 
-        _hint.Visible = key is not null;
-        if (key is null)
+        _hint.Visible = text is not null;
+        if (text is null)
         {
             return;
         }
 
-        string text = Tr(key);
         if (_hintText.Text != text)
         {
             _hintText.Text = text;
@@ -266,6 +266,9 @@ public partial class CommandOverlay : Control
     {
         Font font = GetThemeDefaultFont();
         _nameRects.Clear();
+
+        // The squad badges go first, so the names drawn later stay readable over them.
+        DrawSquadBadges(mode, font, zoom);
         foreach (SquadMember m in mode.Squad)
         {
             bool selected = mode.Selected.Contains(m.Entity);
@@ -300,6 +303,50 @@ public partial class CommandOverlay : Control
             {
                 DrawName(mode, font, m, HeadOf(mode, m, zoom), _selectedColor.Lightened(0.3f));
             }
+        }
+    }
+
+    /// <summary>The colour of squad <paramref name="number"/> (1 to 9): its badges over the fighters and in the strip by the minimap.</summary>
+    public static Color SquadColor(int number) => _squadColors[Math.Clamp(number - 1, 0, _squadColors.Length - 1)];
+
+    private static readonly Color[] _squadColors =
+    [
+        new(1f, 0.8f, 0.3f), new(0.45f, 0.8f, 1f), new(1f, 0.55f, 0.75f), new(0.6f, 1f, 0.5f), new(0.8f, 0.65f, 1f),
+        new(1f, 0.6f, 0.35f), new(0.4f, 1f, 0.9f), new(0.95f, 0.95f, 0.55f), new(0.85f, 0.85f, 0.85f),
+    ];
+
+    /// <summary>Number of squad badges drawn over fighters last frame (smoke tests read it).</summary>
+    public int BadgeCount { get; private set; }
+
+    // A small disc with the squad's number over each member's head, left of its health bar (24.10.2026). Members of one squad
+    // bunched together share one disc, so a crowd does not turn into a pile of digits.
+    private void DrawSquadBadges(CommandMode mode, Font font, float zoom)
+    {
+        BadgeCount = 0;
+        _badges.Clear();
+        foreach (SquadMember m in mode.Squad)
+        {
+            int group = mode.GroupOf(m.Entity);
+            if (group == 0)
+            {
+                continue;
+            }
+
+            Vector2 at = HeadOf(mode, m, zoom) + new Vector2(-35, -3);
+            if (_badges.Any(b => b.Group == group && b.At.DistanceSquaredTo(at) < 18f * 18f))
+            {
+                continue;
+            }
+
+            _badges.Add((group, at));
+            DrawCircle(at, 11.5f, new Color(0, 0, 0, 0.85f));
+            DrawCircle(at, 10f, SquadColor(group));
+            string digit = group.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            float width = font.GetStringSize(digit, HorizontalAlignment.Left, -1, UiTheme.FontSmall).X;
+            // The baseline sits about a third of the ascent under the middle, so the digit's middle is the disc's.
+            float baseline = at.Y + (0.36f * font.GetAscent(UiTheme.FontSmall));
+            DrawString(font, new Vector2(at.X - (width / 2), baseline), digit, HorizontalAlignment.Left, -1, UiTheme.FontSmall, new Color(0.05f, 0.05f, 0.08f));
+            BadgeCount++;
         }
     }
 
