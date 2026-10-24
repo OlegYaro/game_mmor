@@ -3,6 +3,7 @@ using Core.Fog;
 using Core.Geometry;
 using Core.Sim;
 using Core.WorldGen;
+using Game.Sim;
 using Godot;
 
 namespace Game.World;
@@ -22,6 +23,9 @@ public partial class MinimapView : Control
     private const float Padding = 6f;
     private const float DragThreshold = 4f;
     private const float ExploredFactor = 0.55f;
+
+    /// <summary>Zoom from which the names of ruins and chests appear on the big map (settlements, lairs and the start always do).</summary>
+    public const float MinorLabelZoom = 3f;
 
     private static readonly Color _meadow = Color.FromHtml("#7FB069");
     private static readonly Color _forest = Color.FromHtml("#3E7B4F");
@@ -51,6 +55,9 @@ public partial class MinimapView : Control
 
     /// <summary>The bound simulation, or null.</summary>
     public Simulation? Simulation { get; private set; }
+
+    /// <summary>Number of names the last big map draw placed (statistics, tests).</summary>
+    public int LabelsDrawn { get; private set; }
 
     /// <summary>Number of texture uploads since binding (statistics, tests).</summary>
     public int UploadCount { get; private set; }
@@ -349,7 +356,7 @@ public partial class MinimapView : Control
     /// the map's outline, settlement sites, points of interest, the start, raids and the camera frame; with
     /// <paramref name="detailed"/> also the names of the places (the big map).
     /// </summary>
-    public void DrawMapOn(CanvasItem canvas, MapLayout layout, bool detailed)
+    public void DrawMapOn(CanvasItem canvas, MapLayout layout, bool detailed, float zoom = 1f)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         GameWorld? world = Simulation?.World;
@@ -374,57 +381,48 @@ public partial class MinimapView : Control
         canvas.DrawPolyline([top, right, bottom, left, top], _frame, detailed ? 2f : 1f);
 
         float k = detailed ? 2f : 1f;
-        FogOfWar fog = world.Fog;
-        WorldMap map = world.Map;
         Font font = ThemeDB.FallbackFont;
-        foreach (SettlementSite site in map.SettlementSites)
+        List<MapMarker> markers = CollectMarkers(layout, detailed);
+
+        // Markers of the important categories are first in the list, so they are drawn last (on top).
+        for (int i = markers.Count - 1; i >= 0; i--)
         {
-            if (fog.IsExplored(site.X, site.Y))
-            {
-                Vector2 at = layout.ToLocal(TileCenter(site.X, site.Y));
-                DrawMarker(canvas, at, 2.5f * k, SiteColor(site.Faction));
-                if (detailed)
-                {
-                    DrawName(canvas, font, at, canvas.Tr(SiteKey(site.Faction)));
-                }
-            }
+            DrawMarker(canvas, markers[i].At, markers[i].Radius * k, markers[i].Color);
         }
 
-        foreach (PointOfInterest poi in map.PointsOfInterest)
-        {
-            if (fog.IsExplored(poi.X, poi.Y))
-            {
-                Vector2 at = layout.ToLocal(TileCenter(poi.X, poi.Y));
-                DrawMarker(canvas, at, 2f * k, PoiColor(poi.Kind));
-                if (detailed)
-                {
-                    DrawName(canvas, font, at, canvas.Tr(PoiKey(poi.Kind)));
-                }
-            }
-        }
-
-        Vector2 start = layout.ToLocal(TileCenter(map.Start.X, map.Start.Y));
-        DrawMarker(canvas, start, 3.5f * k, _startColor);
+        // Names go in priority order and are skipped where they would cover a name already placed; the minor categories get
+        // names only when zoomed in. Text size never follows the zoom.
+        LabelsDrawn = 0;
         if (detailed)
         {
-            DrawName(canvas, font, start, canvas.Tr(StartKey));
+            var placed = new List<Rect2>();
+            foreach (MapMarker marker in markers)
+            {
+                if ((marker.Major || zoom >= MinorLabelZoom) && DrawName(canvas, font, marker.At, canvas.Tr(marker.LabelKey), placed))
+                {
+                    LabelsDrawn++;
+                }
+            }
         }
 
         // Raids (M4): where an announced raid will enter (a pulsing ring) and the raiders on the map.
         float pulse = (4f + (2f * (float)Math.Abs(Math.Sin(Time.GetTicksMsec() / 250.0)))) * k;
-        RaidMarks(Simulation, (tile, entry) =>
+        if (!detailed || UserSettings.IsMapLayerShown(MapLayer.Raids))
         {
-            Vector2 at = layout.ToLocal(TileCenter(tile % size, tile / size));
-            if (entry)
+            RaidMarks(Simulation, (tile, entry) =>
             {
-                canvas.DrawArc(at, pulse, 0, Mathf.Tau, 16, _raidColor, 2f);
-                DrawMarker(canvas, at, 2.5f * k, _raidColor);
-            }
-            else
-            {
-                canvas.DrawCircle(at, 1.5f * k, _raidColor);
-            }
-        });
+                Vector2 at = layout.ToLocal(TileCenter(tile % size, tile / size));
+                if (entry)
+                {
+                    canvas.DrawArc(at, pulse, 0, Mathf.Tau, 16, _raidColor, 2f);
+                    DrawMarker(canvas, at, 2.5f * k, _raidColor);
+                }
+                else
+                {
+                    canvas.DrawCircle(at, 1.5f * k, _raidColor);
+                }
+            });
+        }
 
         if (ResolveCamera() is WorldCamera camera)
         {
@@ -485,14 +483,103 @@ public partial class MinimapView : Control
         canvas.DrawCircle(at, radius, color);
     }
 
-    private static void DrawName(CanvasItem canvas, Font font, Vector2 at, string text)
+    /// <summary>The world box of the map in world pixels (the limit of the big map's pan).</summary>
+    public Rect2 WorldBounds()
+    {
+        int size = Simulation?.World?.Size ?? 1;
+        (int minX, _, _, _) = IsoProjection.MapBounds(size);
+        return new Rect2(minX, 0, IsoProjection.TileWidth * size, IsoProjection.TileHeight * size);
+    }
+
+    /// <summary>Number of markers of <paramref name="layer"/> the big map shows now (explored and not filtered out).</summary>
+    public int VisibleMarkerCount(MapLayer layer)
+    {
+        int count = 0;
+        foreach (MapMarker marker in CollectMarkers(Layout(), detailed: true))
+        {
+            if (marker.Layer == layer)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    // Explored markers of the layers that are on (the minimap shows all of them), most important first.
+    private List<MapMarker> CollectMarkers(MapLayout layout, bool detailed)
+    {
+        var list = new List<MapMarker>();
+        GameWorld? world = Simulation?.World;
+        if (world is null)
+        {
+            return list;
+        }
+
+        FogOfWar fog = world.Fog;
+        WorldMap map = world.Map;
+        if (!detailed || UserSettings.IsMapLayerShown(MapLayer.Start))
+        {
+            list.Add(new MapMarker(MapLayer.Start, layout.ToLocal(TileCenter(map.Start.X, map.Start.Y)), 3.5f, _startColor, StartKey, true));
+        }
+
+        foreach (MapLayer layer in new[] { MapLayer.HumanSites, MapLayer.OrcSites })
+        {
+            if (detailed && !UserSettings.IsMapLayerShown(layer))
+            {
+                continue;
+            }
+
+            foreach (SettlementSite site in map.SettlementSites)
+            {
+                if ((WorldNames.IsEvil(site.Faction) ? MapLayer.OrcSites : MapLayer.HumanSites) == layer && fog.IsExplored(site.X, site.Y))
+                {
+                    list.Add(new MapMarker(layer, layout.ToLocal(TileCenter(site.X, site.Y)), 2.5f, SiteColor(site.Faction), SiteKey(site.Faction), true));
+                }
+            }
+        }
+
+        foreach ((PoiKind kind, MapLayer layer, bool major) in new[] { (PoiKind.Lair, MapLayer.Lairs, true), (PoiKind.Ruins, MapLayer.Ruins, false), (PoiKind.Chest, MapLayer.Chests, false) })
+        {
+            if (detailed && !UserSettings.IsMapLayerShown(layer))
+            {
+                continue;
+            }
+
+            foreach (PointOfInterest poi in map.PointsOfInterest)
+            {
+                if (poi.Kind == kind && fog.IsExplored(poi.X, poi.Y))
+                {
+                    list.Add(new MapMarker(layer, layout.ToLocal(TileCenter(poi.X, poi.Y)), 2f, PoiColor(kind), PoiKey(kind), major));
+                }
+            }
+        }
+
+        return list;
+    }
+
+    // Draws a name above a marker unless it would overlap one already placed; returns whether it was drawn.
+    private static bool DrawName(CanvasItem canvas, Font font, Vector2 at, string text, List<Rect2> placed)
     {
         const int FontSize = 15;
         Vector2 size = font.GetStringSize(text, HorizontalAlignment.Left, -1, FontSize);
         Vector2 pos = at + new Vector2(-size.X / 2, -9);
+        var box = new Rect2(pos.X, pos.Y - size.Y + 4, size.X, size.Y).Grow(2f);
+        foreach (Rect2 other in placed)
+        {
+            if (other.Intersects(box))
+            {
+                return false;
+            }
+        }
+
+        placed.Add(box);
         canvas.DrawStringOutline(font, pos, text, HorizontalAlignment.Left, -1, FontSize, 4, new Color(0, 0, 0, 0.85f));
         canvas.DrawString(font, pos, text, HorizontalAlignment.Left, -1, FontSize, Colors.White);
+        return true;
     }
+
+    private readonly record struct MapMarker(MapLayer Layer, Vector2 At, float Radius, Color Color, string LabelKey, bool Major);
 
     private static Vector2 TileCenter(int x, int y)
     {

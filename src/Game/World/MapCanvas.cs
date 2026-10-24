@@ -43,6 +43,15 @@ public partial class MapCanvas : Control
                 _dragging = false;
                 AcceptEvent();
                 break;
+            case InputEventMouseMotion pan when (pan.ButtonMask & (MouseButtonMask.Middle | MouseButtonMask.Right)) != 0:
+                // Middle or right button drags the map without any click behaviour.
+                window.PanBy(pan.Relative);
+                AcceptEvent();
+                break;
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Middle or MouseButton.Right }:
+            case InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Middle or MouseButton.Right }:
+                AcceptEvent();
+                break;
             case InputEventMouseMotion motion when _pressed && (motion.ButtonMask & MouseButtonMask.Left) != 0:
                 if (!_dragging && motion.Position.DistanceTo(_pressAt) > DragThreshold)
                 {

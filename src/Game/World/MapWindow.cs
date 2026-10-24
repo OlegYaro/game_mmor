@@ -1,4 +1,5 @@
 using Core.WorldGen;
+using Game.Sim;
 using Game.Ui;
 using Godot;
 
@@ -29,13 +30,11 @@ public partial class MapWindow : Control
     /// <summary>Share of the screen the panel takes.</summary>
     public const float ScreenShare = 0.85f;
 
-    private const float MinZoom = 1f;
-    private const float MaxZoom = 12f;
-    private const float ZoomStep = 1.25f;
-
     private MinimapView _minimap = null!;
+    private MapViewState _view = null!;
     private PanelContainer _panel = null!;
     private MapCanvas _canvas = null!;
+    private readonly Dictionary<MapLayer, CheckBox> _layerBoxes = [];
 
     /// <summary>Creates an unbound window (the engine needs a parameterless constructor).</summary>
     public MapWindow()
@@ -43,13 +42,20 @@ public partial class MapWindow : Control
     }
 
     /// <summary>Creates the window for <paramref name="minimap"/> (added as its child).</summary>
-    public MapWindow(MinimapView minimap) => _minimap = minimap;
+    public MapWindow(MinimapView minimap)
+    {
+        _minimap = minimap;
+        _view = new MapViewState(minimap);
+    }
 
     /// <summary>Zoom factor over the fit-to-panel scale (1 to 12).</summary>
-    public float Zoom { get; private set; } = 1f;
+    public float Zoom => _view.Zoom;
 
     /// <summary>World point at the middle of the map area, or null for the map's middle.</summary>
-    public Vector2? Center { get; private set; }
+    public Vector2? Center => _view.Center;
+
+    /// <summary>The check box of a map layer in the filter panel.</summary>
+    public CheckBox LayerBox(MapLayer layer) => _layerBoxes[layer];
 
     /// <summary>The rectangle of the map area in viewport pixels.</summary>
     public Rect2 MapRect => _canvas.GetGlobalRect();
@@ -77,10 +83,13 @@ public partial class MapWindow : Control
         var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         head.AddThemeConstantOverride("separation", UiTheme.SpaceM);
         head.AddChild(UiTheme.Label("ui.map.title", UiTheme.Title));
-        Label hint = UiTheme.Label("ui.map.hint", UiTheme.Muted);
+        Label hint = UiTheme.Label("ui.map.hint2", UiTheme.Muted);
         hint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         hint.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         head.AddChild(hint);
+        head.AddChild(ZoomButton("−", "ui.map.zoom_out", () => ZoomCentered(-1)));
+        head.AddChild(ZoomButton("+", "ui.map.zoom_in", () => ZoomCentered(1)));
+        head.AddChild(ZoomButton("⌂", "ui.map.zoom_reset", ResetView));
         var close = new Button { Text = "×", FocusMode = FocusModeEnum.None, ThemeTypeVariation = UiTheme.FlatButton, TooltipText = "ui.window.close", CustomMinimumSize = new Vector2(40, 36) };
         close.Pressed += _minimap.ToggleExpanded;
         head.AddChild(close);
@@ -89,6 +98,7 @@ public partial class MapWindow : Control
         _canvas = new MapCanvas { Window = this, SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true, MouseFilter = MouseFilterEnum.Stop };
         column.AddChild(_canvas);
         column.AddChild(Legend());
+        Sync();
     }
 
     public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), new Color(0, 0, 0, 0.62f));
@@ -106,10 +116,30 @@ public partial class MapWindow : Control
     // Esc and M close before anything else sees them (the pause menu must not open under the map).
     public override void _Input(InputEvent @event)
     {
-        if (@event is InputEventKey { Pressed: true, Echo: false } key && (key.Keycode == Key.Escape || key.PhysicalKeycode == Key.M))
+        if (@event is not InputEventKey { Pressed: true } key)
+        {
+            return;
+        }
+
+        if (!key.Echo && (key.Keycode == Key.Escape || key.PhysicalKeycode == Key.M))
         {
             GetViewport().SetInputAsHandled();
             _minimap.ToggleExpanded();
+        }
+        else if (key.Keycode is Key.Equal or Key.Plus or Key.KpAdd)
+        {
+            GetViewport().SetInputAsHandled();
+            ZoomCentered(1);
+        }
+        else if (key.Keycode is Key.Minus or Key.KpSubtract)
+        {
+            GetViewport().SetInputAsHandled();
+            ZoomCentered(-1);
+        }
+        else if (!key.Echo && key.Keycode == Key.Key0)
+        {
+            GetViewport().SetInputAsHandled();
+            ResetView();
         }
     }
 
@@ -119,37 +149,44 @@ public partial class MapWindow : Control
     /// <summary>Zooms by <paramref name="steps"/> wheel steps (negative: out) keeping the world point under <paramref name="local"/> in place.</summary>
     public void ZoomAt(Vector2 local, int steps)
     {
-        Vector2 anchor = CurrentLayout().ToWorld(local);
-        Zoom = Math.Clamp(Zoom * MathF.Pow(ZoomStep, steps), MinZoom, MaxZoom);
-        if (Zoom <= MinZoom)
-        {
-            Center = null;
-        }
-        else
-        {
-            // Move the centre so that the world point under the pointer stays under it.
-            float scale = _minimap.LayoutFor(new Rect2(Vector2.Zero, _canvas.Size), Zoom, null).Scale;
-            Center = anchor - ((local - (_canvas.Size / 2)) / scale);
-        }
+        Sync();
+        _view.ZoomAt(local, steps);
+        Redraw();
+    }
 
+    /// <summary>Zooms around the middle of the map area.</summary>
+    public void ZoomCentered(int steps) => ZoomAt(_canvas.Size / 2, steps);
+
+    /// <summary>Shows the whole map again.</summary>
+    public void ResetView()
+    {
+        _view.Reset();
         Redraw();
     }
 
     /// <summary>Moves the view by <paramref name="delta"/> local pixels.</summary>
     public void PanBy(Vector2 delta)
     {
-        if (Zoom <= MinZoom)
-        {
-            return;
-        }
-
-        MapLayout layout = CurrentLayout();
-        Center = layout.ToWorld((_canvas.Size / 2) - delta);
+        Sync();
+        _view.PanBy(delta);
         Redraw();
     }
 
     /// <summary>The layout the map area draws with now.</summary>
-    public MapLayout CurrentLayout() => _minimap.LayoutFor(new Rect2(Vector2.Zero, _canvas.Size), Zoom, Center);
+    public MapLayout CurrentLayout()
+    {
+        Sync();
+        return _view.Layout;
+    }
+
+    private void Sync() => _view.ViewSize = _canvas.Size;
+
+    private static Button ZoomButton(string text, string tip, Action pressed)
+    {
+        var button = new Button { Text = text, FocusMode = FocusModeEnum.None, TooltipText = tip, CustomMinimumSize = new Vector2(40, 36) };
+        button.Pressed += pressed;
+        return button;
+    }
 
     /// <summary>A click on the map: the camera goes there and the map closes.</summary>
     public void ClickAt(Vector2 local)
@@ -159,19 +196,20 @@ public partial class MapWindow : Control
     }
 
     /// <summary>Draws the map into the area (called from the area's draw).</summary>
-    internal void DrawInto(CanvasItem canvas) => _minimap.DrawMapOn(canvas, CurrentLayout(), detailed: true);
+    internal void DrawInto(CanvasItem canvas) => _minimap.DrawMapOn(canvas, CurrentLayout(), detailed: true, _view.Zoom);
 
-    private HBoxContainer Legend()
+    // The legend doubles as the layer filter: one check box per category with its colour dot; unchecked hides icon and name.
+    private HFlowContainer Legend()
     {
-        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", UiTheme.SpaceL);
-        AddLegend(row, MinimapView.StartColor, MinimapView.StartKey);
-        AddLegend(row, MinimapView.SiteColor(Faction.Human), MinimapView.SiteKey(Faction.Human));
-        AddLegend(row, MinimapView.SiteColor(Faction.Orc), MinimapView.SiteKey(Faction.Orc));
-        AddLegend(row, MinimapView.PoiColor(PoiKind.Chest), MinimapView.PoiKey(PoiKind.Chest));
-        AddLegend(row, MinimapView.PoiColor(PoiKind.Ruins), MinimapView.PoiKey(PoiKind.Ruins));
-        AddLegend(row, MinimapView.PoiColor(PoiKind.Lair), MinimapView.PoiKey(PoiKind.Lair));
-        AddLegend(row, MinimapView.RaidColor, "ui.map.legend.raid");
+        var row = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
+        AddLegend(row, MapLayer.Start, MinimapView.StartColor, MinimapView.StartKey);
+        AddLegend(row, MapLayer.HumanSites, MinimapView.SiteColor(Faction.Human), MinimapView.SiteKey(Faction.Human));
+        AddLegend(row, MapLayer.OrcSites, MinimapView.SiteColor(Faction.Orc), MinimapView.SiteKey(Faction.Orc));
+        AddLegend(row, MapLayer.Chests, MinimapView.PoiColor(PoiKind.Chest), MinimapView.PoiKey(PoiKind.Chest));
+        AddLegend(row, MapLayer.Ruins, MinimapView.PoiColor(PoiKind.Ruins), MinimapView.PoiKey(PoiKind.Ruins));
+        AddLegend(row, MapLayer.Lairs, MinimapView.PoiColor(PoiKind.Lair), MinimapView.PoiKey(PoiKind.Lair));
+        AddLegend(row, MapLayer.Raids, MinimapView.RaidColor, "ui.map.legend.raid");
         var frame = new Panel { CustomMinimumSize = new Vector2(18, 12), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         frame.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0, 0, 0, 0), Colors.White, 1, 0, 0, 0));
         var view = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -182,12 +220,19 @@ public partial class MapWindow : Control
         return row;
     }
 
-    private static void AddLegend(HBoxContainer row, Color color, string key)
+    private void AddLegend(HFlowContainer row, MapLayer layer, Color color, string key)
     {
         var item = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        item.AddThemeConstantOverride("separation", 6);
+        item.AddThemeConstantOverride("separation", 4);
+        var box = new CheckBox { Text = key, ButtonPressed = UserSettings.IsMapLayerShown(layer), FocusMode = FocusModeEnum.None, TooltipText = "ui.map.layer_tip" };
+        box.Toggled += on =>
+        {
+            UserSettings.SetMapLayerShown(layer, on);
+            Redraw();
+        };
+        _layerBoxes[layer] = box;
+        item.AddChild(box);
         item.AddChild(UiTheme.Dot(color, 12));
-        item.AddChild(UiTheme.Label(key, UiTheme.Muted));
         row.AddChild(item);
     }
 }
