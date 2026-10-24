@@ -18,11 +18,15 @@ namespace Game.Smoke;
 /// Command mode of the smoke test (M4, slice C5, FR-WAR-02, FR-WAR-14, FR-UI-11; reworked controls 24.10.2026): three guards
 /// stand in a new game. Tab switches to command mode and back (without an alarm the hero stays out); a box selects the guards,
 /// the panel lists them as cards; a click on a guard (feet or head) selects it, Shift adds and takes out; "all guards" and
-/// "all fighters" take every guard; the "save as group" button and Ctrl+digit store groups, the digits recall them; a right
+/// "all fighters" take every guard; the "save as group" button and Ctrl+digit store groups (a guard saved into squad 2 leaves
+/// squad 1), the digits recall them, a click on a squad member selects its squad and Alt+click only it, the squad badges by the
+/// minimap select and (right button) disband, Ctrl+digit with nobody selected disbands; a right
 /// click on the ground, given while the game is paused, waits in the queue as a marker (the hint at the cursor said "go here")
 /// and sends the guards walking when the game runs; the "move" button plus a left click gives the same order, the right button
 /// drops the armed button; H and R hold and release; G (the panel's button) puts the guards into the hero's squad and they keep
-/// up with the walking hero; ringing the alarm switches to command mode with the hero in the shelter, G still works then and
+/// up with the walking hero; on a tower joined by a wall with stairs the raised deck and wall top are picked where they are
+/// drawn, a right click on the tower sends each guard to its own deck tile and they get there, a right click on a barracks sends
+/// them back to duty; ringing the alarm switches to command mode with the hero in the shelter, G still works then and
 /// says the guards gather at the shelter; ending it switches back. The input goes through the mode's own
 /// <c>_UnhandledInput</c> with synthesized events. Returns null when everything passed, otherwise the reason.
 /// </summary>
@@ -216,7 +220,7 @@ public static class CommandSmoke
 
         // Groups: the panel's button stores the selection as group 1 and shows a button for it; 1 recalls it; Ctrl+2 stores
         // one guard as group 2.
-        string? groups = CheckGroups(mode, panel, guards);
+        string? groups = CheckGroups(mode, panel, guards) ?? CheckSquads(root, mode, sim, guards);
         if (groups is not null)
         {
             return groups;
@@ -298,7 +302,7 @@ public static class CommandSmoke
 
         // The hero's squad: G sends the selected guards after the hero (the hero in the selection is left out); in hero mode
         // the hero walks and they keep close.
-        string? follow = CheckFollow(host, mode, panel, sim, world, start);
+        string? follow = CheckFollow(host, mode, panel, sim, world, start) ?? CheckTower(mode, sim, world, view);
         if (follow is not null)
         {
             return follow;
@@ -375,13 +379,19 @@ public static class CommandSmoke
             return $"command: the save button stored {mode.GroupSize(1)} fighters, {panel.GroupButtonCount} group buttons";
         }
 
+        // Ctrl+2 with one guard: it leaves squad 1 (a fighter is in one squad only).
         mode.SetSelection([guards[0].Entity], add: false);
         Press(mode, Key.Key2, ctrl: true);
+        if (mode.GroupOf(guards[0].Entity) != 2 || mode.GroupSize(1) != guards.Count - 1)
+        {
+            return $"command: Ctrl+2 left the guard in squad {mode.GroupOf(guards[0].Entity)}, squad 1 has {mode.GroupSize(1)}";
+        }
+
         mode.ClearSelection();
         Press(mode, Key.Key1);
-        if (mode.Selected.Count != guards.Count)
+        if (mode.Selected.Count != guards.Count - 1 || mode.Selected.Contains(guards[0].Entity))
         {
-            return $"command: group 1 recalled {mode.Selected.Count} fighters, stored {guards.Count}";
+            return $"command: group 1 recalled {mode.Selected.Count} fighters, expected {guards.Count - 1}";
         }
 
         Press(mode, Key.Key2);
@@ -392,6 +402,192 @@ public static class CommandSmoke
         }
 
         return null;
+    }
+
+    // Squads by clicks (24.10.2026): a click on a member selects its squad, Alt+click only it; the badges by the minimap select
+    // and (right button) disband; Ctrl+digit with nobody selected disbands. Squads 1 (two guards) and 2 (one) exist on entry.
+    private static string? CheckSquads(GameRoot root, CommandMode mode, CoreSimulation sim, List<SquadMember> guards)
+    {
+        if (root.SquadStrip is not { } strip)
+        {
+            return "command: the squad strip is missing";
+        }
+
+        // A guard of squad 1 that the picker returns at its feet (guards may stand on one tile).
+        mode.Refresh();
+        Vector2 feet = default;
+        EntityId member = EntityId.None;
+        foreach (SquadMember g in mode.Squad.Where(m => mode.GroupOf(m.Entity) == 1))
+        {
+            Vector2 at = mode.WorldToScreen(mode.FeetOf(g));
+            if (mode.PickFighter(at) is var picked && mode.GroupOf(picked) == 1)
+            {
+                feet = at;
+                member = picked;
+                break;
+            }
+        }
+
+        if (member == EntityId.None)
+        {
+            return "command: no member of squad 1 can be clicked";
+        }
+
+        mode.ClearSelection();
+        Click(mode, feet, MouseButton.Left, shift: false);
+        if (mode.Selected.Count != mode.GroupSize(1) || mode.Selected.Any(e => mode.GroupOf(e) != 1))
+        {
+            return $"command: a click on a squad member selected {mode.Selected.Count}, squad 1 has {mode.GroupSize(1)}";
+        }
+
+        if (mode.HintAt(feet) != "ui.command.hint.fighter_squad" || !mode.HintText("ui.command.hint.fighter_squad").Contains('1', StringComparison.Ordinal))
+        {
+            return $"command: the hint over a squad member is {mode.HintAt(feet)}";
+        }
+
+        AltClick(mode, feet);
+        if (mode.Selected.Count != 1 || mode.Selected[0] != member)
+        {
+            return $"command: Alt+click on a squad member selected {mode.Selected.Count} fighters";
+        }
+
+        // The strip: one badge per squad; a click selects the squad, the right button disbands it.
+        strip.Refresh();
+        if (!strip.Visible || strip.BadgeCount != 2 || strip.BadgeOf(1) is not { } one || strip.BadgeOf(2) is not { } two)
+        {
+            return $"command: the squad strip shows {strip.BadgeCount} badges (visible {strip.Visible}), expected 2";
+        }
+
+        mode.ClearSelection();
+        one.EmitSignal(BaseButton.SignalName.Pressed);
+        if (mode.Selected.Count != mode.GroupSize(1) || mode.Selected.Count == 0)
+        {
+            return $"command: the badge of squad 1 selected {mode.Selected.Count} fighters";
+        }
+
+        int pending = sim.PendingCommands.Count;
+        two.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true });
+        strip.Refresh();
+        if (mode.GroupSize(2) != 0 || strip.BadgeCount != 1 || sim.PendingCommands.Count != pending)
+        {
+            return $"command: the right button on badge 2 left {mode.GroupSize(2)} fighters, {strip.BadgeCount} badges";
+        }
+
+        // Ctrl+1 with nobody selected disbands squad 1 (no order is sent).
+        mode.ClearSelection();
+        Press(mode, Key.Key1, ctrl: true);
+        strip.Refresh();
+        if (mode.GroupSize(1) != 0 || strip.Visible || sim.PendingCommands.Count != pending || guards.Any(g => mode.GroupOf(g.Entity) != 0))
+        {
+            return $"command: Ctrl+1 with nobody selected left squad 1 with {mode.GroupSize(1)} (strip visible {strip.Visible})";
+        }
+
+        return null;
+    }
+
+    // A tower joined by a wall with stairs, and a barracks (24.10.2026): the raised top of the tower and the wall is picked
+    // where it is drawn; a right click on the tower sends each guard to its own tower tile and they stand on it after walking;
+    // a right click on the barracks sends them back to duty.
+    private static string? CheckTower(CommandMode mode, CoreSimulation sim, GameWorld world, WorldView view)
+    {
+        if (!UiShots.TryPutGroup(sim, UiShots.TowerPost, [], out Rect2I area, out Dictionary<UiShots.Piece, EntityId> ids)
+            || !ids.TryGetValue(UiShots.TowerPost[0], out EntityId towerId) || !ids.TryGetValue(UiShots.TowerPost[^1], out EntityId barracksId)
+            || !world.Buildings.TryGet(towerId, out Building tower) || !world.Buildings.TryGet(barracksId, out Building barracks)
+            || view.Chunks.Art is not { } art)
+        {
+            return "command: no flat place for the tower post";
+        }
+
+        sim.Step();
+        var deck = new HashSet<(int, int)> { (tower.X, tower.Y), (tower.X + 1, tower.Y), (tower.X, tower.Y + 1), (tower.X + 1, tower.Y + 1) };
+        if (world.Walls.Layer.At(((tower.Y + 1) * world.Size) + tower.X + 1).Kind != Core.Siege.WallTileKind.Tower)
+        {
+            return "command: the tower put for the check is not in the wall layer";
+        }
+
+        // The front tile of the deck and a wall top are picked where they are drawn; the flat picker lands further back.
+        view.Camera.CenterOnTile(tower.X + 2, tower.Y + 2);
+        Vector2 deckScreen = TopScreen(view, art, world, tower.X + 1, tower.Y + 1);
+        if (!WorldPicker.TryPickStandTile(view, deckScreen, out int dx, out int dy) || (dx, dy) != (tower.X + 1, tower.Y + 1))
+        {
+            return $"command: the raised pick on the tower deck gave {dx},{dy}, expected {tower.X + 1},{tower.Y + 1}";
+        }
+
+        if (WorldPicker.TryPickTile(view, deckScreen, out int fx, out int fy) && (fx, fy) == (dx, dy))
+        {
+            return "command: the flat picker already hits the deck (the check does not test the raise)";
+        }
+
+        Vector2 wallScreen = TopScreen(view, art, world, area.Position.X + 3, area.Position.Y);
+        if (!WorldPicker.TryPickStandTile(view, wallScreen, out int wx, out int wy) || (wx, wy) != (area.Position.X + 3, area.Position.Y))
+        {
+            return $"command: the raised pick on the wall top gave {wx},{wy}";
+        }
+
+        // Three guards, a right click on the tower: three single moves, each onto its own tower tile.
+        mode.Refresh();
+        mode.SelectFiltered(SquadFilter.Guards);
+        List<EntityId> guards = [.. mode.Selected];
+        string? hint = mode.HintAt(deckScreen);
+        string expected = string.Create(CultureInfo.InvariantCulture, $"{guards.Count}/{guards.Count}");
+        if (hint != "ui.command.hint.tower" || !mode.HintText(hint).Contains(expected, StringComparison.Ordinal))
+        {
+            return $"command: the hint over the tower is {hint} ({(hint is null ? string.Empty : mode.HintText(hint))})";
+        }
+
+        if (mode.HintAt(wallScreen) != "ui.command.hint.wall")
+        {
+            return $"command: the hint over the wall is {mode.HintAt(wallScreen)}";
+        }
+
+        int before = sim.PendingCommands.Count;
+        Click(mode, deckScreen, MouseButton.Right, shift: false);
+        var moves = sim.PendingCommands.Skip(before).Select(p => p.Command).OfType<CommandMoveCommand>().ToList();
+        if (moves.Count != guards.Count || moves.Any(m => m.Units.Count != 1 || !deck.Contains((m.X, m.Y))) || moves.Select(m => (m.X, m.Y)).Distinct().Count() != moves.Count)
+        {
+            return $"command: the right click on the tower queued {moves.Count} moves: " + string.Join(" ", moves.Select(m => $"{m.Units.Count}@{m.X},{m.Y}"));
+        }
+
+        sim.Step();
+        StepUntil(sim, () => guards.All(g => !world.Movers.Get(g).IsMoving), 900);
+        var stand = guards.Select(g => sim.Positions.Get(g)).Select(p => (p.TileX, p.TileY)).ToList();
+        if (stand.Any(t => !deck.Contains(t)) || stand.Distinct().Count() != guards.Count)
+        {
+            return "command: the guards did not get onto the tower: " + string.Join(" ", stand.Select(t => $"{t.TileX},{t.TileY}"));
+        }
+
+        // A right click on the barracks: back to duty (the orders are dropped).
+        mode.Refresh();
+        mode.SetSelection(guards, add: false);
+        Vector2 barracksScreen = TopScreen(view, art, world, barracks.X + 1, barracks.Y + 1);
+        if (mode.HintAt(barracksScreen) != "ui.command.hint.barracks")
+        {
+            return $"command: the hint over the barracks is {mode.HintAt(barracksScreen)}";
+        }
+
+        before = sim.PendingCommands.Count;
+        Click(mode, barracksScreen, MouseButton.Right, shift: false);
+        if (sim.PendingCommands.Skip(before).Select(p => p.Command).OfType<CommandReleaseCommand>().FirstOrDefault() is not { } release
+            || release.Units.Count != guards.Count)
+        {
+            return "command: the right click on the barracks did not send the guards back to duty";
+        }
+
+        sim.Step();
+        if (guards.Any(world.CombatOrders.Has))
+        {
+            return "command: after the right click on the barracks a guard still has an order";
+        }
+
+        GD.Print($"Smoke command: tower post at {tower.X},{tower.Y}, guards on " + string.Join(" ", stand.Select(t => $"{t.TileX},{t.TileY}")));
+        return null;
+    }
+
+    // Viewport point of the drawn top of a tile (its ground height and the fortification raise).
+    private static Vector2 TopScreen(WorldView view, WorldArt art, GameWorld world, int x, int y)
+    {
+        (int px, int py) = Core.Geometry.IsoProjection.TileCenter(x, y);
+        return view.Camera.WorldToScreen(new Vector2(px, py - WorldPicker.StandLift(world, art, x, y)));
     }
 
     private static string? CheckMoveButton(CommandMode mode, CommandPanel panel, CoreSimulation sim, Vector2 ground)
@@ -522,7 +718,7 @@ public static class CommandSmoke
             return "command: the end of the alarm did not close command mode";
         }
 
-        GD.Print("Smoke command: Tab, box, click, Shift toggle, all guards, groups, order on pause, move button, hold, release, hero squad, follow in shelter, alarm OK");
+        GD.Print("Smoke command: Tab, box, click, Shift toggle, all guards, groups, squads by click and badges, disband, order on pause, move button, hold, release, hero squad, tower post, back to duty, follow in shelter, alarm OK");
         return null;
     }
 
@@ -597,6 +793,12 @@ public static class CommandSmoke
 
     private static void Press(CommandMode mode, Key key, bool ctrl = false) =>
         mode._UnhandledInput(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true, CtrlPressed = ctrl });
+
+    private static void AltClick(CommandMode mode, Vector2 at)
+    {
+        mode._UnhandledInput(new InputEventMouseButton { Position = at, ButtonIndex = MouseButton.Left, Pressed = true, AltPressed = true });
+        mode._UnhandledInput(new InputEventMouseButton { Position = at, ButtonIndex = MouseButton.Left, Pressed = false, AltPressed = true });
+    }
 
     private static void Click(CommandMode mode, Vector2 at, MouseButton button, bool shift)
     {

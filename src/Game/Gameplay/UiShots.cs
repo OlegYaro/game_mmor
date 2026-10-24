@@ -210,7 +210,44 @@ public partial class UiShots : Node
         Hover(MiddleOfSelection(mode) + new Vector2(-220, 70));
         await Shot("07f_command_tool");
         mode.SetTool(CommandTool.Select);
+        await TowerShots(mode);
         mode.SetMode(InputMode.Hero);
+    }
+
+    // Squad 3 (the archers) onto a tower joined by a wall with stairs (24.10.2026): the hint over the deck, then the archers on it.
+    private async Task TowerShots(CommandMode mode)
+    {
+        CoreSimulation sim = _host.Simulation;
+        if (mode.View is not { } view || !TryPutGroup(sim, TowerPost, [], out _, out Dictionary<Piece, EntityId> ids)
+            || !ids.TryGetValue(TowerPost[0], out EntityId towerId) || !sim.World!.Buildings.TryGet(towerId, out Building tower)
+            || view.Chunks.Art is not { } art)
+        {
+            GD.PushError("UI_SHOTS: no place for the tower post");
+            return;
+        }
+
+        sim.Step();
+        view.Camera.SetZoomIndex(3);
+        view.Camera.CenterOnTile(tower.X - 2, tower.Y - 2);
+        mode.RecallGroup(3);
+        (int px, int py) = Core.Geometry.IsoProjection.TileCenter(tower.X + 1, tower.Y + 1);
+        Vector2 deck = view.Camera.WorldToScreen(new Vector2(px, py - WorldPicker.StandLift(sim.World, art, tower.X + 1, tower.Y + 1)));
+        Hover(deck);
+        await Shot("07g_command_tower_hint");
+        mode.OrderAt(deck);
+        sim.Step(5);
+        mode._Process(0);
+        for (int i = 0; i < 40 && mode.Squad.Any(m => mode.Selected.Contains(m.Entity) && m.IsMoving); i++)
+        {
+            sim.Step(10);
+            mode._Process(0);
+        }
+
+        sim.Step(2);
+        mode._Process(0);
+        Hover(deck + new Vector2(0, 160));
+        await Shot("07h_command_on_tower");
+        view.Camera.SetZoomIndex(2);
     }
 
     private static Vector2 MiddleOfSelection(CommandMode mode)

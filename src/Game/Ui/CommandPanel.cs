@@ -14,7 +14,8 @@ namespace Game.Ui;
 /// <item>the head: title, what is selected and how many follow the hero, a pause chip ("orders wait in the queue"), the way
 /// out (Tab);</item>
 /// <item>quick selection: all fighters, guards, archers, the hero's squad (with counts), and the groups 1..9 as buttons with
-/// a "save as group" button;</item>
+/// a "save as group" button (the right button on a group disbands it; the same squads are badges by the minimap,
+/// <see cref="SquadStrip"/>);</item>
 /// <item>the selected fighters as cards: name, health bar, current order (a click selects only that one); an empty state that
 /// says what to click;</item>
 /// <item>big order buttons with a picture and their key: Move (Q), Attack (E), Hold (H), Guard (C) — Move, Attack and Guard
@@ -479,6 +480,15 @@ public partial class CommandPanel : PanelContainer
                 Name = "Group" + n,
             };
             button.Pressed += () => _mode?.PressGroup(number);
+            button.GuiInput += e =>
+            {
+                // The right button disbands the squad, as on its badge by the minimap.
+                if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+                {
+                    _mode?.DisbandGroup(number);
+                    button.AcceptEvent();
+                }
+            };
             _groups.AddChild(button);
         }
     }

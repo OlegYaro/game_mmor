@@ -41,6 +41,50 @@ public static class WorldPicker
         return found;
     }
 
+    /// <summary>Most pixels a fortification lifts a tile top above its ground (a tower deck is about four height steps).</summary>
+    public const int MaxFortLiftPixels = 8 * IsoProjection.HeightStep;
+
+    /// <summary>
+    /// Like <see cref="TryPickTile"/>, but a wall top, a tower deck or stairs are picked where they are drawn: the top of a tile
+    /// raised by the fortifications (<see cref="EntityMotion.SiegeRaise"/>) lies higher on screen than its ground diamond, over
+    /// the tile behind it, so a click on a tower's deck lands on the tower and not on the ground further back (command mode,
+    /// 24.10.2026). The block of a tile with lift L covers the ground diamonds swept from L pixels up to the ground; among the
+    /// tiles covering the pixel the one swept furthest (nearest the camera) wins, as <see cref="IsoProjection.PickTile"/> does
+    /// in steps of one height step. Without fortifications on the map it is <see cref="TryPickTile"/>.
+    /// </summary>
+    public static bool TryPickStandTile(WorldView view, Vector2 screen, out int x, out int y)
+    {
+        GameWorld? world = view.Simulation?.World;
+        WorldArt? art = view.Chunks.Art;
+        if (world is null || art is null || world.Walls.Layer.RaisedTiles == 0)
+        {
+            return TryPickTile(view, screen, out x, out y);
+        }
+
+        x = 0;
+        y = 0;
+        Vector2 point = view.Camera.ScreenToWorld(screen);
+        int px = (int)Mathf.Floor(point.X);
+        int py = (int)Mathf.Floor(point.Y);
+        int maxLift = (IsoProjection.HeightStep * TerrainMap.MaxHeight) + MaxFortLiftPixels;
+        for (int d = maxLift; d >= 0; d--)
+        {
+            (int tx, int ty) = IsoProjection.TileAtPixel(px, py + d);
+            if ((uint)tx < (uint)world.Size && (uint)ty < (uint)world.Size && StandLift(world, art, tx, ty) >= d)
+            {
+                x = tx;
+                y = ty;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Pixels the top of a tile is drawn above its ground diamond: its height steps plus the fortification raise.</summary>
+    public static float StandLift(GameWorld world, WorldArt art, int x, int y) =>
+        (IsoProjection.HeightStep * EntityMotion.HeightAt(world, art, x, y)) + EntityMotion.SiegeRaise(world, x, y);
+
     /// <summary>
     /// The visible tree, rock, berry bush or closed chest or ruins (K1) whose sprite covers a viewport position, the one
     /// nearest to the camera (see <see cref="TryPickResource"/>). <paramref name="point"/> tells a chest or ruins from a
