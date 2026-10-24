@@ -12,10 +12,14 @@ public sealed class BuildModeLocalizationTests
     {
         Dictionary<string, string[]> rows = ReadPart();
 
-        foreach (BuildResult result in Enum.GetValues<BuildResult>().Where(r => r is not (BuildResult.None or BuildResult.Ok)))
+        // TooFarFromCenter was retired on 24.10.2026 (P-75): never returned, so it has no strings any more.
+        foreach (BuildResult result in Enum.GetValues<BuildResult>().Where(r => r is not (BuildResult.None or BuildResult.Ok or BuildResult.TooFarFromCenter)))
         {
             Assert.Contains("build.reason." + Construction.NameOf(result), rows.Keys);
         }
+
+        Assert.DoesNotContain("build.reason.too_far_from_center", rows.Keys);
+        Assert.DoesNotContain("ui.build.result.too_far_from_center", rows.Keys);
 
         Assert.Contains("build.hint.place", rows.Keys);
         Assert.Contains("build.hint.place_rotate", rows.Keys);

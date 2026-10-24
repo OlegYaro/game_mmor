@@ -131,6 +131,71 @@ public sealed record SetWorkshopOrderCommand(EntityId Building, int Count) : ISi
 }
 
 /// <summary>
+/// Switches a workshop to another recipe of its type (24.10.2026, P-76, window "Building": the sawmill makes boards or
+/// bows). The order is cleared, the waiting inputs go back to the storages and running craft jobs there end
+/// (<see cref="Economy.WorkshopRules.OrderRecipe"/>). Ignored (logged) for anything but a finished workshop of the
+/// settlement or a recipe that its type does not have.
+/// </summary>
+/// <param name="Building">The workshop building.</param>
+/// <param name="Recipe">Recipe id (<see cref="Content.ContentCatalog.RecipesOf"/> of the building type), e.g. <c>recipe_bow</c>.</param>
+public sealed record SetWorkshopRecipeCommand(EntityId Building, string Recipe) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "set_workshop_recipe";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Economy.WorkshopRules.OrderRecipe(sim, Building, Recipe);
+    }
+
+    /// <summary>Writes the building and the recipe id.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        Building.WriteState(writer);
+        writer.WriteString(Recipe);
+    }
+}
+
+/// <summary>
+/// Turns the settlement's gathering of one resource item on or off (24.10.2026, P-77, the storage's "Gathering"
+/// toggles): with <paramref name="Enabled"/> false no resident chops, quarries, forages, farms or mines that item any more
+/// (a job of it in hand ends at once, the load is delivered) and the residents take other work; true allows it again.
+/// The item must be one the settlement gathers (<see cref="Economy.GatherToggles.Items"/>); anything else is ignored with
+/// a warning. The hero gathers by hand regardless. Saved (format v13) and hashed with the food state.
+/// </summary>
+/// <param name="Item">Item id, e.g. <c>wood</c>.</param>
+/// <param name="Enabled">False to stop gathering it, true to allow it again.</param>
+public sealed record SetGatherEnabledCommand(string Item, bool Enabled) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "set_gather_enabled";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Economy.GatherToggles.OrderSet(sim, Item, Enabled);
+    }
+
+    /// <summary>Writes the item id and the flag.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteString(Item);
+        writer.WriteBool(Enabled);
+    }
+}
+
+/// <summary>
 /// The hero hands its backpack in at a storage (FR-ECO-01): every backpack stack, in slot order, goes in as far as the
 /// storage has room and its filter allows; the rest stays in the backpack. The hero must stand within
 /// <see cref="Content.HeroBalanceDef.InteractionRange"/> of the storage's footprint, and the storage must be available.

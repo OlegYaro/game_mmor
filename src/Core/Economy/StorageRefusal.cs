@@ -26,4 +26,10 @@ public enum StorageRefusal : byte
     /// <see cref="Jobs.JobBoard.LoadRefusal"/> gives it (it is about one resident); <see cref="Storages.RefusalOf"/> never does.
     /// </summary>
     Unreachable = 4,
+
+    /// <summary>
+    /// Not about the storages: the player switched off the gathering of every item of the resident's own work
+    /// (24.10.2026, P-77, <see cref="GatherToggles"/>). Only <see cref="Jobs.JobBoard.IdleRefusal"/> gives it.
+    /// </summary>
+    GatherDisabled = 5,
 }

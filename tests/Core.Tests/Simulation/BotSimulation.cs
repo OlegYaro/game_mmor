@@ -131,11 +131,11 @@ internal sealed record BotCraftDemand(IReadOnlyList<string> Workshops, int Order
 
 /// <summary>
 /// The chains variant of the scenario (section <c>chains</c>, M3b): on the map of <paramref name="Seed"/> (an ore vein
-/// next to the start; no coal vein near it, since generator v5 guarantees none) the bot, after the usual setup, is given
+/// next to the start; the smelter burns wood since coal left on 24.10.2026) the bot, after the usual setup, is given
 /// <paramref name="Give"/>, builds <paramref name="Farms"/>, one <paramref name="Mine"/> on the vein nearest to the
 /// center, one of each of <paramref name="Workshops"/> and one storage per category of <paramref name="Storages"/>
 /// (taking only that category) away from the center, hands <paramref name="Stock"/> (if any) in at the first of those
-/// storages (what the map lacks near the start, e.g. coal), gives
+/// storages (what the map lacks near the start; nothing since coal left), gives
 /// the residents the <paramref name="Roles"/> in order (profession, and priority 0 for every job type not listed), and
 /// orders each workshop to make <paramref name="Order"/> items, again whenever an order is done.
 /// </summary>
@@ -249,7 +249,6 @@ internal sealed record BotDay(
     long MadeStoneBlocks,
     long HarvestedWheat,
     long MinedOre,
-    long MinedCoal,
     long MadeFlour,
     long MadeBread,
     long MadeIngot,
@@ -263,7 +262,7 @@ internal sealed record BotDay(
     public const string Header =
         "day,population,arrivals,departures,wood,stone,berries,vegetables,gold,food,food_net,idle_permille,zero_food_days,busy,free_field_slots,"
         + "gathered_wood,gathered_stone,gathered_berries,harvested,eaten,lost,spent_wood,spent_stone,trails,roads,stumps,saplings,"
-        + "grown_trees,grown_saplings,made_lumber,made_stone_block,harvested_wheat,mined_ore,mined_coal,"
+        + "grown_trees,grown_saplings,made_lumber,made_stone_block,harvested_wheat,mined_ore,"
         + "made_flour,made_bread,made_ingot,made_sword,territory_trees";
 
     public string ToCsv() => string.Join(',', new object[]
@@ -271,7 +270,7 @@ internal sealed record BotDay(
         Day, Population, Arrivals, Departures, Wood, Stone, Berries, Vegetables, Gold, Food, FoodNet, IdlePermille, ZeroFoodDays, Busy,
         FreeFieldSlots, GatheredWood, GatheredStone, GatheredBerries, Harvested, Eaten, Lost, SpentWood, SpentStone, Trails, Roads,
         Stumps, Saplings, GrownTrees, GrownSaplings, MadeLumber, MadeStoneBlocks, HarvestedWheat, MinedOre,
-        MinedCoal, MadeFlour, MadeBread, MadeIngot, MadeSword, TerritoryTrees,
+        MadeFlour, MadeBread, MadeIngot, MadeSword, TerritoryTrees,
     }.Select(v => Convert.ToString(v, CultureInfo.InvariantCulture)));
 }
 
@@ -418,7 +417,6 @@ internal static class BotSimulation
                 now[13] - ledger[13],
                 now[14] - ledger[14],
                 now[15] - ledger[15],
-                now[16] - ledger[16],
                 TerritoryTrees(sim)));
             (ledger, food, arrivals, departures, residentTicks, idleTicks, grownSaplings) = (now, stored, 0, 0, 0, 0, 0);
             Assert.True(world.Residents.Count > 0, $"Day {sim.Now.Day}: the settlement is empty.");
@@ -592,7 +590,7 @@ internal static class BotSimulation
         (LedgerFlow.Gathered, "wood"), (LedgerFlow.Gathered, "stone"), (LedgerFlow.Gathered, "berries"), (LedgerFlow.Harvested, "vegetable"),
         (LedgerFlow.Eaten, string.Empty), (LedgerFlow.Lost, string.Empty), (LedgerFlow.Spent, "wood"), (LedgerFlow.Spent, "stone"),
         (LedgerFlow.Produced, "lumber"), (LedgerFlow.Produced, "stone_block"), (LedgerFlow.Harvested, "wheat"),
-        (LedgerFlow.Gathered, "ore"), (LedgerFlow.Gathered, "coal"), (LedgerFlow.Produced, "flour"), (LedgerFlow.Produced, "bread"),
+        (LedgerFlow.Gathered, "ore"), (LedgerFlow.Produced, "flour"), (LedgerFlow.Produced, "bread"),
         (LedgerFlow.Produced, "ingot"), (LedgerFlow.Produced, "sword"),
     ];
 

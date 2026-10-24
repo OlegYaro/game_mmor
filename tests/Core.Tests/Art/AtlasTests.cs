@@ -22,7 +22,7 @@ public sealed class AtlasTests
          "decor_fern", "decor_drygrass_v0", "decor_drygrass_v1", "decor_sand_drift_p0", "decor_sand_drift_p1", "decor_sand_drift_p2",
          "chimney_smoke", "work_dust", "work_flour", "decor_butterfly_v0", "decor_butterfly_v1",
          "carry_bundle", "carry_wood", "carry_stone", "carry_wheat", "carry_berries", "carry_vegetable", "carry_lumber", "carry_stone_block",
-         "carry_ore", "carry_coal", "carry_ingot", "carry_sword", "carry_flour", "carry_bread"];
+         "carry_ore", "carry_ingot", "carry_sword", "carry_bow", "carry_flour", "carry_bread"];
 
     private static readonly string[] _swayIds = ["tree_sway", "tree_sway_b", "tree_fir_sway"];
     private static readonly string[] _shakeIds = ["tree_shake", "tree_shake_b", "tree_fir_shake"];
@@ -166,7 +166,7 @@ public sealed class AtlasTests
             }
         }
 
-        foreach (string kind in new[] { "trail", "road", "ore_vein", "coal_vein" })
+        foreach (string kind in new[] { "trail", "road", "ore_vein" })
         {
             for (int v = 0; v < 4; v++)
             {

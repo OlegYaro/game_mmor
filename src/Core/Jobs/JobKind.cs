@@ -45,7 +45,7 @@ public enum JobKind : byte
     Craft = 7,
 
     /// <summary>
-    /// Work a slot of a mine (M3b): every cycle takes ore or coal from the vein tiles under the mine
+    /// Work a slot of a mine (M3b): every cycle takes ore from the vein tiles under the mine
     /// (<see cref="Buildings.Mines"/>) into the miner's own load, which it delivers like a farmer. No job while the vein
     /// under the mine is empty.
     /// </summary>

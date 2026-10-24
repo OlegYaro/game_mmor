@@ -79,6 +79,11 @@
             "default": null,
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
             "description": "Optional id of a specialist profession the recipe needs; omitted when any worker may do it."
+          },
+          "alternative": {
+            "type": "boolean",
+            "default": false,
+            "description": "True for a further recipe of its workshop: a workshop starts with its one main recipe (not an alternative) and the player switches between them. Default false."
           }
         },
         "required": [

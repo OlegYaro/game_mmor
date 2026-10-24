@@ -10,9 +10,9 @@
     { "id": "lumber", "stackSize": 100, "weight": 1000, "category": "material" },
     { "id": "stone_block", "stackSize": 50, "weight": 2500, "category": "material" },
     { "id": "ore", "stackSize": 50, "weight": 4000, "category": "resource" },
-    { "id": "coal", "stackSize": 100, "weight": 1500, "category": "resource" },
     { "id": "ingot", "stackSize": 50, "weight": 3000, "category": "material" },
     { "id": "sword", "stackSize": 10, "weight": 2000, "category": "material" },
+    { "id": "bow", "stackSize": 10, "weight": 1000, "category": "material" },
     { "id": "flour", "stackSize": 100, "weight": 100, "category": "material" },
     { "id": "bread", "stackSize": 100, "weight": 200, "category": "food", "foodValue": 1 }
   ]

@@ -466,6 +466,7 @@ public partial class ResidentsWindow : ToggleWindow
         {
             StorageRefusal.Full => "ui.residents.state.idle_full",
             StorageRefusal.Filtered => "ui.residents.state.idle_filtered",
+            StorageRefusal.GatherDisabled => "ui.residents.state.idle_gather_disabled",
             _ => "ui.residents.state.idle_no_storage",
         };
 

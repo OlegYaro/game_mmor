@@ -103,7 +103,7 @@ public sealed class WorldGenContentTests
 
         Assert.Equal(["forest", "meadow"], world.Resources.Trees.Biomes.Select(b => b.Biome));
         Assert.Equal(["mountain"], world.Resources.Veins.Biomes.Select(b => b.Biome));
-        Assert.Equal(["ore", "coal"], world.Resources.Veins.Kinds.Select(k => k.Kind));
+        Assert.Equal(["ore"], world.Resources.Veins.Kinds.Select(k => k.Kind)); // coal left on 24.10.2026 (P-74)
         Assert.Equal(["chest", "ruins", "lair"], world.PointsOfInterest.Kinds.Select(k => k.Kind));
         // Lengths in tiles on the 32x16 grid: twice the 64x32 values (40, 120), areas four times (1600), P-07.
         Assert.Equal(6400, world.PointsOfInterest.TilesPerPoi);
@@ -147,7 +147,8 @@ public sealed class WorldGenContentTests
             veins["minSpacing"] = 8; // two veins of radius 4 could touch
             veins["kinds"]![0]!["stockMin"] = 9000; // above the max 6000
             veins["kinds"]![0]!["stockMax"] = 6000;
-            veins["kinds"]![1]!["stockMin"] = 80; // cannot give each of the 81 tiles of a radius 4 vein a stock
+            // A second ore kind (the only kind since coal left, 24.10.2026) that cannot give each of the 81 tiles of a radius 4 vein a stock.
+            veins["kinds"]!.AsArray().Add(JsonNode.Parse("""{ "kind": "ore", "weight": 1, "stockMin": 80, "stockMax": 4500 }"""));
             veins["kinds"]!.AsArray().Add(JsonNode.Parse("""{ "kind": "ore", "weight": 1, "stockMin": 20, "stockMax": 20 }"""));
         }));
 
@@ -233,6 +234,7 @@ public sealed class WorldGenContentTests
             Edited(d => d["resources"]!.AsObject().Remove("stone")),
             Edited(d => d["resources"]!["coal"] = JsonNode.Parse(d["resources"]!["stone"]!.ToJsonString())), // no ore or coal nodes since v5
             Edited(d => d["resources"]!["veins"]!["kinds"]![0]!["kind"] = "gold"),
+            Edited(d => d["resources"]!["veins"]!["kinds"]![0]!["kind"] = "coal"), // coal veins are gone since v6
             Edited(d => d["resources"]!["veins"]!["biomes"]![0]!["biome"] = "water"),
             Edited(d => d["resources"]!["veins"]!["kinds"]![0]!.AsObject().Remove("stockMin")),
             Edited(d => d["resources"]!["veins"]!["kinds"]![0]!["guaranteed"] = true), // the start guarantee is gone since v5

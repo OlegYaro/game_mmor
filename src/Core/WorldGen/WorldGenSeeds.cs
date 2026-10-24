@@ -32,7 +32,7 @@ public enum WorldGenStep
     /// <summary>8. Faction settlements.</summary>
     Settlements = 8,
 
-    /// <summary>Ore and coal veins (P-21); run between the resources (5) and the points of interest (6).</summary>
+    /// <summary>Ore veins (P-21; coal veins up to v5); run between the resources (5) and the points of interest (6).</summary>
     Veins = 9,
 
     // 10 was the guaranteed veins near the start (generator v4, removed in v5); never reuse it.

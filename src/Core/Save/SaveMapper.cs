@@ -136,7 +136,7 @@ internal static class SaveMapper
             new FogDto(exploredRuns),
             ToDto(world?.Tiles ?? TileChangesState.Empty),
             new SettlementDto(world is null ? string.Empty : content.Get(world.ReachedEra).Id, world?.DaysWithoutFood ?? 0,
-                world?.LastLeaveDay ?? Sim.GameWorld.NoLeaveDay),
+                world?.LastLeaveDay ?? Sim.GameWorld.NoLeaveDay, world is null ? [] : world.DisabledGather.Select(i => content.Get(i).Id).ToArray()),
             new JobsDto(
                 reservations.Reservations.Select(r => new ReservationDto(NameOf(ReservationManager.LayerNames, (int)r.Target.Layer, "reservation layer"),
                     r.Target.Index, r.Target.Generation, r.Holder.Index, r.Holder.Generation, ItemName(content, r.Item), r.Amount)).ToArray(),
@@ -330,7 +330,7 @@ internal static class SaveMapper
                 || components.Job.Count != 0 || components.StorageFilter.Count != 0 || components.Workshop.Count != 0
                 || components.WorkCrew.Count != 0
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
-                || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Pois.Opened.Count != 0
+                || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Settlement.DisabledGather.Count != 0 || body.Pois.Opened.Count != 0
                 || components.Combatant.Count != 0 || components.CombatOrder.Count != 0 || components.PartyMember.Count != 0
                 || components.Durability.Count != 0 || components.Ladder.Count != 0 || components.GarrisonOrder.Count != 0 || !IsEmpty(body.Factions)
                 || !IsEmpty(body.Combat))
@@ -385,7 +385,8 @@ internal static class SaveMapper
             components.Ladder.Select(ToLadder).ToArray(),
             ToFactions(body.Factions, content),
             ToCombat(body.Combat),
-            components.GarrisonOrder.Select(ToGarrisonOrder).ToArray());
+            components.GarrisonOrder.Select(ToGarrisonOrder).ToArray(),
+            body.Settlement.DisabledGather.Select(id => ToItem(id ?? string.Empty, content)).ToArray());
     }
 
     private static ComponentEntry<GarrisonOrder> ToGarrisonOrder(GarrisonOrderEntryDto? dto)

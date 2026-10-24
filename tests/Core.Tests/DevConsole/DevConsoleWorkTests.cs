@@ -222,4 +222,52 @@ public sealed class DevConsoleWorkTests
         Assert.False(console.Execute("assign 999 1").Success);
         Assert.False(console.Execute($"order {sawmill} infinity").Success);
     }
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-ECO-01")]
+    public void GatherListsAndSwitchesTheGatheredItems()
+    {
+        // 24.10.2026, P-77: the console counterpart of the storage's gathering toggles.
+        (Simulation sim, _) = NewSettlement();
+        ConsoleType console = Console(sim);
+        Assert.Equal(["berries on", "ore on", "stone on", "vegetable on", "wheat on", "wood on"], console.Execute("gather").Lines);
+
+        ConsoleResult queued = console.Execute("gather wood off");
+        Assert.True(queued.Success, queued.Text);
+        Assert.Equal($"gather wood off queued for tick {sim.Tick + 1} (see 'gather' for the result)", queued.Text);
+        sim.Step();
+        Assert.Contains("wood off", console.Execute("gather").Lines);
+        console.Execute("gather wood on");
+        sim.Step();
+        Assert.Contains("wood on", console.Execute("gather").Lines);
+
+        Assert.False(console.Execute("gather wood").Success);
+        Assert.False(console.Execute("gather wood maybe").Success);
+        Assert.Contains("is not a gathered item", console.Execute("gather lumber off").Text, StringComparison.Ordinal);
+        Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("gather").Success);
+    }
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-ECO-02")]
+    public void RecipeListsAndSwitchesTheRecipesOfAWorkshop()
+    {
+        // 24.10.2026, P-76: the sawmill makes boards or bows.
+        (Simulation sim, EntityId storage) = NewSettlement();
+        ConsoleType console = Console(sim);
+        EntityId sawmill = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "sawmill");
+        Assert.Equal(["* recipe_lumber: 2 wood -> 1 lumber", "  recipe_bow: 3 lumber -> 1 bow"], console.Execute($"recipe {sawmill}").Lines);
+
+        ConsoleResult queued = console.Execute($"recipe {sawmill} recipe_bow");
+        Assert.True(queued.Success, queued.Text);
+        Assert.Equal($"recipe recipe_bow at {sawmill} queued for tick {sim.Tick + 1} (see 'order' for the result)", queued.Text);
+        sim.Step();
+        Assert.Equal("* recipe_bow: 3 lumber -> 1 bow", console.Execute($"recipe {sawmill}").Lines[1]);
+
+        Assert.False(console.Execute("recipe").Success);
+        Assert.Contains("is not a recipe of this workshop", console.Execute($"recipe {sawmill} recipe_sword").Text, StringComparison.Ordinal);
+        Assert.Contains("is not a finished workshop", console.Execute($"recipe {storage.Index}").Text, StringComparison.Ordinal);
+        Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("recipe 1").Success);
+    }
 }

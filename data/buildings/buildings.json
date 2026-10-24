@@ -932,7 +932,6 @@
         "height": 2
       },
       "outsideTerritory": true,
-      "maxCenterDistance": 120,
       "placement": "flat",
       "rotatable": false,
       "provisional": true,

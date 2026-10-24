@@ -393,7 +393,7 @@ public static class WorldRenderSmoke
         return trees > 20 && species.Count < 2 ? $"trees: {trees} trees around the start all use one tile" : null;
     }
 
-    // Ore and coal veins are streaks in the roads layer of their chunk (no object, no decor); ADR 0010.
+    // Ore veins are streaks in the roads layer of their chunk (no object, no decor); ADR 0010.
     private static string? CheckVeins(WorldView view, GameWorld world)
     {
         WorldArt art = view.Chunks.Art!;

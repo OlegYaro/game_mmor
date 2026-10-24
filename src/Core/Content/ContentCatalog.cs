@@ -152,12 +152,15 @@ public sealed class ContentCatalog
     /// <summary>All workshop recipes, ordered by id (data/recipes/*.json); loaded in M3a, run by workshops from M3b.</summary>
     public IReadOnlyList<RecipeDef> Recipes { get; }
 
-    /// <summary>The recipe of the workshop type <paramref name="buildingId"/> (exactly one per building with craft work), or null.</summary>
+    /// <summary>
+    /// The main recipe of the workshop type <paramref name="buildingId"/> (exactly one per building with craft work: the one
+    /// that is not an <see cref="RecipeDef.Alternative"/>; a new workshop starts with it), or null.
+    /// </summary>
     public RecipeDef? RecipeOf(string buildingId)
     {
         foreach (RecipeDef recipe in Recipes)
         {
-            if (string.Equals(recipe.Building, buildingId, StringComparison.Ordinal))
+            if (!recipe.Alternative && string.Equals(recipe.Building, buildingId, StringComparison.Ordinal))
             {
                 return recipe;
             }
@@ -165,6 +168,13 @@ public sealed class ContentCatalog
 
         return null;
     }
+
+    /// <summary>
+    /// Every recipe of the workshop type <paramref name="buildingId"/>: the main one first, then the alternatives by id
+    /// (24.10.2026, P-76); empty for a building without craft work.
+    /// </summary>
+    public IReadOnlyList<RecipeDef> RecipesOf(string buildingId) =>
+        Recipes.Where(r => string.Equals(r.Building, buildingId, StringComparison.Ordinal)).OrderBy(r => r.Alternative).ToArray();
 
     /// <summary>Number of definitions.</summary>
     public int Count => _defs.Length;
@@ -409,8 +419,8 @@ public sealed class ContentCatalog
     private static void CheckReferences(List<(string File, int Index, IContentDef Def)> loaded, List<ContentError> errors)
     {
         Dictionary<string, IContentDef> byId = loaded.ToDictionary(l => l.Def.Id, l => l.Def, StringComparer.Ordinal);
-        Dictionary<string, int> recipesPerBuilding = loaded.Select(l => l.Def).OfType<RecipeDef>()
-            .GroupBy(r => r.Building, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        Dictionary<string, RecipeDef[]> recipesPerBuilding = loaded.Select(l => l.Def).OfType<RecipeDef>()
+            .GroupBy(r => r.Building, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.Ordinal);
         CheckEras(loaded, errors);
         foreach ((string file, int index, IContentDef def) in loaded)
         {
@@ -755,19 +765,27 @@ public sealed class ContentCatalog
     }
 
     private static void CheckBuilding(string file, int index, BuildingDef building, Dictionary<string, IContentDef> byId,
-        Dictionary<string, int> recipesPerBuilding, List<ContentError> errors)
+        Dictionary<string, RecipeDef[]> recipesPerBuilding, List<ContentError> errors)
     {
         if (building.Levels.Count == 0)
         {
             errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels", $"Building '{building.Id}' needs at least one level."));
         }
 
-        // A workshop runs exactly one recipe in the MVP (the recipe names the building; see CheckRecipe for the other direction).
-        int recipes = recipesPerBuilding.GetValueOrDefault(building.Id);
-        if (building.Levels.Count > 0 && building.Levels[0].Work is { IsCraft: true } && recipes != 1)
+        // A workshop has exactly one main recipe, the one a new workshop starts with; alternatives may follow (P-76). They
+        // share the main one's specialist, so the crew of a workshop never depends on the recipe it runs (WorkCrews.SpecialistOf).
+        RecipeDef[] recipes = recipesPerBuilding.GetValueOrDefault(building.Id) ?? [];
+        int main = recipes.Count(r => !r.Alternative);
+        if (building.Levels.Count > 0 && building.Levels[0].Work is { IsCraft: true } && main != 1)
         {
             errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[0].work",
-                $"Building '{building.Id}' has craft work, so exactly one recipe must name it; {recipes} do."));
+                $"Building '{building.Id}' has craft work, so exactly one main recipe (not an alternative) must name it; {main} do."));
+        }
+        else if (main == 1 && recipes.All(r => r.Specialist is null || (byId.TryGetValue(r.Specialist, out IContentDef? p) && p is ProfessionDef { Kind: "specialist" }))
+            && recipes.Any(r => !string.Equals(r.Specialist, recipes.Single(m => !m.Alternative).Specialist, StringComparison.Ordinal)))
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[0].work",
+                $"Building '{building.Id}': every recipe of a workshop needs the same specialist as its main recipe."));
         }
 
         CheckCenter(file, index, building, byId, errors);
@@ -851,8 +869,8 @@ public sealed class ContentCatalog
     }
 
     // Outposts (P-58): a territory radius on every level or on none, never shrinking (a building inside must stay inside);
-    // an outpost stands outside the center's territory and names how far from the center it may; a settlement center, whose
-    // territory comes from the era, has no radius of its own; maxCenterDistance belongs to outposts only.
+    // an outpost stands outside the center's territory, at any distance from the center (24.10.2026, P-75); a settlement
+    // center, whose territory comes from the era, has no radius of its own.
     private static void CheckOutpost(string file, int index, BuildingDef building, List<ContentError> errors)
     {
         if (building.Levels.Count == 0)
@@ -872,16 +890,10 @@ public sealed class ContentCatalog
         }
 
         bool center = string.Equals(building.Category, "settlement_center", StringComparison.Ordinal);
-        if (outpost && (center || !building.OutsideTerritory || building.MaxCenterDistance is null))
+        if (outpost && (center || !building.OutsideTerritory))
         {
             errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[0].territoryRadius",
-                $"Outpost '{building.Id}' (territoryRadius) must not be a settlement center, must set outsideTerritory and needs maxCenterDistance."));
-        }
-
-        if (!outpost && building.MaxCenterDistance is not null)
-        {
-            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].maxCenterDistance",
-                $"Building '{building.Id}' is not an outpost (no territoryRadius), so it has no maxCenterDistance."));
+                $"Outpost '{building.Id}' (territoryRadius) must not be a settlement center and must set outsideTerritory."));
         }
     }
 

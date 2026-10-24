@@ -86,7 +86,7 @@
           "count": 2
         },
         {
-          "item": "coal",
+          "item": "wood",
           "count": 1
         }
       ],
@@ -118,6 +118,26 @@
       "cycleTicks": 1800,
       "skill": "smithing",
       "provisional": true
+    },
+    {
+      "id": "recipe_bow",
+      "building": "sawmill",
+      "inputs": [
+        {
+          "item": "lumber",
+          "count": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "bow",
+          "count": 1
+        }
+      ],
+      "cycleTicks": 1500,
+      "skill": "crafting",
+      "provisional": true,
+      "alternative": true
     }
   ]
 }

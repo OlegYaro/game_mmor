@@ -833,28 +833,11 @@ public static class Construction
         return PlacementResult.Refuse(BuildResult.OutsideTerritory);
     }
 
-    // A building that may stand outside the territory: an outpost (P-58) at most MaxCenterDistance from the center (now and,
-    // while the center moves, at its target) and not in another outpost's zone; a moved outpost keeps every building that
-    // stands on its territory inside some territory. Any other such building (none in the data) stands anywhere.
+    // A building that may stand outside the territory: an outpost (P-58) anywhere on explored land (no distance from the
+    // center since 24.10.2026, P-75) but not in another outpost's zone; a moved outpost keeps every building that stands on
+    // its territory inside some territory. Any other such building (none in the data) stands anywhere.
     private static PlacementResult CheckOutpostPlace(Simulation sim, BuildingDef def, int x, int y, int width, int height, EntityId moving)
     {
-        if (def.MaxCenterDistance is { } max && GetTerritory(sim) is { } territory)
-        {
-            Territory? target = CenterTargetTerritory(sim);
-            var reach = new Territory(territory.CenterX, territory.CenterY, max);
-            Territory? reachTarget = target is { } t ? new Territory(t.CenterX, t.CenterY, max) : null;
-            for (int ty = y; ty < y + height; ty++)
-            {
-                for (int tx = x; tx < x + width; tx++)
-                {
-                    if (!reach.Contains(tx, ty) || (reachTarget is { } r && !r.Contains(tx, ty)))
-                    {
-                        return new PlacementResult(BuildResult.TooFarFromCenter, tx, ty);
-                    }
-                }
-            }
-        }
-
         if (!Outposts.IsOutpost(def))
         {
             return PlacementResult.Valid;
@@ -884,7 +867,7 @@ public static class Construction
     }
 
     // Moving or replacing the center: every other building (and the target of a building being moved) must stay in the new
-    // territory or on an outpost's (P-58), and every outpost within its distance of the new center.
+    // territory or on an outpost's (P-58); a building that may stand outside the territory (an outpost) is never in the way.
     private static PlacementResult KeepsBuildingsInside(Simulation sim, Territory next, EntityId center)
     {
         GameWorld world = sim.World!;
@@ -895,19 +878,17 @@ public static class Construction
         {
             Building other = buildings[i];
             BuildingDef def = DefOf(sim.Content, other);
-            if (owners[i] == center || other.Settlement != Building.PlayerSettlement || (def.OutsideTerritory && def.MaxCenterDistance is null))
+            if (owners[i] == center || other.Settlement != Building.PlayerSettlement || def.OutsideTerritory)
             {
                 continue;
             }
 
             (int width, int height) = FootprintOf(def, other.Rotation);
-            Territory area = def.MaxCenterDistance is { } max ? new Territory(next.CenterX, next.CenterY, max) : next;
-            List<OutpostZone> others = def.MaxCenterDistance is null ? zones : [];
-            bool inside = Outposts.Covered(area, null, others, other.X, other.Y, width, height);
+            bool inside = Outposts.Covered(next, null, zones, other.X, other.Y, width, height);
             if (inside && other.State == BuildingState.Moving)
             {
                 (int targetWidth, int targetHeight) = FootprintOf(def, other.TargetRotation);
-                inside = Outposts.Covered(area, null, others, other.TargetX, other.TargetY, targetWidth, targetHeight);
+                inside = Outposts.Covered(next, null, zones, other.TargetX, other.TargetY, targetWidth, targetHeight);
             }
 
             if (!inside)

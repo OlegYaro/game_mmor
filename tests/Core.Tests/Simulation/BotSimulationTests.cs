@@ -99,8 +99,8 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
     /// <summary>
     /// The chains variant (M3b, FR-ECO-02; the leather and cloth chains left the MVP on 22.10.2026, P-42): a wheat field, a
     /// mine on the ore vein next to the start and the mill, bakery, smelter and forge, kept busy with orders, make flour,
-    /// bread, ingots and swords (coal is handed in: since generator v5 no vein is guaranteed, and the map has no coal vein near the
-    /// start); every item is accounted for every day.
+    /// bread, ingots and swords (the smelter burns wood since coal left on 24.10.2026, P-74; coal is no longer handed in);
+    /// every item is accounted for every day.
     /// </summary>
     [Theory]
     [Trait("Category", "Simulation")]

@@ -35,6 +35,23 @@ namespace Core.Jobs;
 /// </remarks>
 internal static partial class JobRules
 {
+    /// <summary>
+    /// Ends every craft job at <paramref name="building"/> (its recipe changed, P-76): the workers keep their loads and
+    /// deliver them, and look for work at once.
+    /// </summary>
+    internal static void EndCraftAt(Simulation sim, GameWorld world, EntityId building, string why)
+    {
+        ReadOnlySpan<EntityId> owners = world.Jobs.Entities;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            ref ResidentJob job = ref world.Jobs.Get(owners[i]);
+            if (job.Kind == JobKind.Craft && job.Building == building)
+            {
+                End(sim, world, owners[i], ref job, why);
+            }
+        }
+    }
+
     // `only`: the workshop the resident is assigned to (its crew looks there first), or None for every workshop.
     private static bool TryStartCraft(Simulation sim, GameWorld world, EntityId entity, Resident resident, Spot at, ref ResidentJob job,
         EntityId only = default)

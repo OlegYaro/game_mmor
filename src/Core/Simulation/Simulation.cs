@@ -334,6 +334,7 @@ public sealed class Simulation : IStateHashable
             BuildingRules.Restore(sim, state.World);
             ResidentRules.Restore(sim, state.World);
             Economy.EconomyRules.Restore(sim, state.World);
+            Economy.GatherToggles.Restore(sim, state.World);
             Economy.WorkshopRules.Restore(sim, state.World);
             Jobs.JobRules.Restore(sim, state.World);
             Loot.LootRules.Restore(sim, state.World);
@@ -444,7 +445,8 @@ public sealed class Simulation : IStateHashable
                     World.StorageFilters.GetEntries(), World.Reservations.CaptureState(), World.DaysWithoutFood,
                     World.LastLeaveDay, World.Workshops.GetEntries(), World.Crews.GetEntries(), World.Pois.CopyOpenedTiles(),
                     World.Combatants.GetEntries(), World.CombatOrders.GetEntries(), World.PartyMembers.GetEntries(), World.Durabilities.GetEntries(),
-                    World.Ladders.GetEntries(), World.Factions.CaptureState(), World.Combat.CaptureState(), World.GarrisonOrders.GetEntries()));
+                    World.Ladders.GetEntries(), World.Factions.CaptureState(), World.Combat.CaptureState(), World.GarrisonOrders.GetEntries(),
+                    World.DisabledGather.ToArray()));
     }
 
     /// <summary>Queues a command for tick <c><see cref="Tick"/> + 1</c> (also when called from inside a step).</summary>

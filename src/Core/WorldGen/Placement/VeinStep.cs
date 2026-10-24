@@ -4,7 +4,7 @@ using Core.Determinism;
 namespace Core.WorldGen.Placement;
 
 /// <summary>
-/// Ore and coal veins (P-21), run after the resource nodes (step 5) and before the points of interest (step 6). Like
+/// Ore veins (P-21; coal veins too up to generator v5), run after the resource nodes (step 5) and before the points of interest (step 6). Like
 /// <see cref="PoiStep"/>: one candidate per square cell (a jittered grid point from a per-cell hash) whose tile lies in
 /// the biome mask and wins the biome's chance roll; the candidates are shuffled with the step's seeded stream and
 /// accepted greedily when no accepted vein lies closer than the minimum spacing and the vein's disc holds enough mask

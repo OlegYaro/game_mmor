@@ -15,8 +15,9 @@ namespace Game.Ui;
 /// Window "Storage" (K; FR-UI-04, FR-ECO-01): the stock of every item (hero's backpack | storages), the list of storages
 /// (name, level, stacks used of capacity, state) and, for the chosen storage, a check box for every item category it takes
 /// (<see cref="SetStorageFilterCommand"/>; a category that is off shows a muted label) with an "accepts: …" line under them
-/// spelled out from the filter, the button that puts the hero's backpack into it (<see cref="DepositHeroItemsCommand"/>)
-/// and the food supply in days. The window only shows Core state and sends commands; Core decides what is allowed.
+/// spelled out from the filter, the button that puts the hero's backpack into it (<see cref="DepositHeroItemsCommand"/>),
+/// the food supply in days and the settlement's gathering toggles (<see cref="GatherToggleList"/>, P-77). The window only
+/// shows Core state and sends commands; Core decides what is allowed.
 /// </summary>
 public partial class StorageWindow : ToggleWindow
 {
@@ -44,6 +45,7 @@ public partial class StorageWindow : ToggleWindow
     private Label _accepts = null!;
     private int _acceptsMask = Unset;
     private Label _food = null!;
+    private GatherToggleList _gather = null!;
     private Button _deposit = null!;
     private string _foodShown = string.Empty;
     private bool _languageDirty = true;
@@ -65,6 +67,9 @@ public partial class StorageWindow : ToggleWindow
 
     /// <summary>The "accepts: …" line under the category check boxes.</summary>
     public string AcceptsText => _accepts.Text;
+
+    /// <summary>The gathering toggles (24.10.2026, P-77).</summary>
+    public GatherToggleList GatherList => _gather;
 
     /// <summary>The food line.</summary>
     public string FoodText => _food.Text;
@@ -194,6 +199,9 @@ public partial class StorageWindow : ToggleWindow
         _food = UiKit.Label(string.Empty, 18);
         _food.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_food);
+        column.AddChild(new HSeparator());
+        _gather = GatherToggleList.Create(() => Host);
+        column.AddChild(_gather);
     }
 
     protected override void OnBound()
@@ -230,6 +238,7 @@ public partial class StorageWindow : ToggleWindow
         UpdateStorages(sim, world);
         UpdateFilter(sim, world);
         UpdateFood(sim);
+        _gather.Update(sim);
         _languageDirty = false;
     }
 

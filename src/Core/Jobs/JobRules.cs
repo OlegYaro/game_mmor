@@ -575,9 +575,10 @@ internal static partial class JobRules
     private static bool TryStartGather(Simulation sim, GameWorld world, EntityId entity, JobKind kind, Spot at, ref ResidentJob job, ref int checkedTiles)
     {
         // Nothing is gathered that no storage could take: the load would stay with the resident and block it (decision of
-        // M3a wave 3, found by the bot simulation).
-        if (WorkTerritory(sim, world, entity) is not { } territory
-            || Storages.FindNearest(sim, at.X, at.Y, ItemId(sim.Content, GatherDefOf(sim, kind).Item), entity, out _) == EntityId.None)
+        // M3a wave 3, found by the bot simulation); nor what the player switched off (P-77).
+        DefId item = ItemId(sim.Content, GatherDefOf(sim, kind).Item);
+        if (!GatherToggles.IsEnabled(world, item) || WorkTerritory(sim, world, entity) is not { } territory
+            || Storages.FindNearest(sim, at.X, at.Y, item, entity, out _) == EntityId.None)
         {
             return false;
         }
@@ -604,6 +605,46 @@ internal static partial class JobRules
         world.Movers.Get(entity) = mover;
         job = job with { Kind = kind, Phase = JobPhase.ToTarget, Building = EntityId.None, TargetTile = tile, Storage = EntityId.None, GoalTile = tile, WorkLeft = 0 };
         return true;
+    }
+
+    /// <summary>
+    /// The gathering of <paramref name="item"/> was switched off (P-77): every chop, quarry, forage, farm and mine job of it
+    /// ends now. A worker with a load leaves to deliver it (or keeps it when no storage takes it), one without looks for
+    /// other work at once.
+    /// </summary>
+    internal static void StopGathering(Simulation sim, GameWorld world, DefId item)
+    {
+        ReadOnlySpan<EntityId> owners = world.Jobs.Entities;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            ref ResidentJob job = ref world.Jobs.Get(owners[i]);
+            if (!GathersItem(sim, world, job, item))
+            {
+                continue;
+            }
+
+            if (job.IsCarrying)
+            {
+                LeaveToDeliver(sim, world, owners[i], ref job, "its gathering was switched off and no storage takes the load");
+            }
+            else
+            {
+                End(sim, world, owners[i], ref job, "its gathering was switched off");
+            }
+        }
+    }
+
+    // True for a gathering, field or mine job that yields `item`.
+    private static bool GathersItem(Simulation sim, GameWorld world, ResidentJob job, DefId item)
+    {
+        if (JobKinds.IsGathering(job.Kind))
+        {
+            return ItemId(sim.Content, GatherDefOf(sim, job.Kind).Item) == item;
+        }
+
+        return job.Kind is JobKind.Farm or JobKind.Mine && world.Buildings.TryGet(job.Building, out Building building)
+            && Construction.LevelOf(sim.Content, building).Work is { } work && TryCycleOf(sim, world, building, work, out FieldCycle cycle)
+            && cycle.Item == item;
     }
 
     // True when the resident owes a sapling: it felled at least TreesPerSapling trees since its last planting.
@@ -655,7 +696,7 @@ internal static partial class JobRules
         {
             if ((only != EntityId.None && owners[i] != only)
                 || !TryGetWorkplace(sim, world, owners[i], kind, out Building building, out WorkDef? work)
-                || !TryCycleOf(sim, world, building, work, out FieldCycle cycle))
+                || !TryCycleOf(sim, world, building, work, out FieldCycle cycle) || !GatherToggles.IsEnabled(world, cycle.Item))
             {
                 continue;
             }

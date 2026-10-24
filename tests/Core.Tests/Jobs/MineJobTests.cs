@@ -133,9 +133,9 @@ public sealed class MineJobTests
         Assert.True(Mines.IsMine(sim.Content.Get<BuildingDef>(sim.World!.Buildings.Get(mine).Def)));
         Assert.False(Mines.IsMine(sim.Content.Get<BuildingDef>(sim.World.Buildings.Get(Construction.FindCenter(sim)).Def)));
         Assert.Equal(Item(sim, "ore"), Mines.ItemOf(sim.Content, ResourceKind.OreVein));
-        Assert.Equal(Item(sim, "coal"), Mines.ItemOf(sim.Content, ResourceKind.CoalVein));
+        Assert.False(sim.Content.TryGetId("coal", out _)); // coal left the game on 24.10.2026 (P-74)
         Assert.Throws<ArgumentOutOfRangeException>(() => Mines.ItemOf(sim.Content, ResourceKind.Stone));
-        Assert.True(Mines.IsMineItem(sim.Content, Item(sim, "coal")));
+        Assert.True(Mines.IsMineItem(sim.Content, Item(sim, "ore")));
         Assert.False(Mines.IsMineItem(sim.Content, Item(sim, "stone")));
 
         List<(int X, int Y)> tiles = VeinTiles(sim, mine);
@@ -274,7 +274,7 @@ public sealed class MineJobTests
 
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
-    public void ASavedMineJobMustNameAMineAndCarryOreOrCoal()
+    public void ASavedMineJobMustNameAMineAndCarryOre()
     {
         (Simulation sim, EntityId storage, EntityId mine) = NewMine();
         EntityId miner = SpawnMiner(sim);

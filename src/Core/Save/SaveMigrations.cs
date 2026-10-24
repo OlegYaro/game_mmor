@@ -26,7 +26,7 @@ public static class SaveMigrations
     /// <summary>All shipped migrations, one per format step (order does not matter; the chain is resolved by version).</summary>
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
         new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10(),
-        new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12()];
+        new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13()];
 }
 
 /// <summary>
@@ -835,6 +835,131 @@ internal sealed class SaveMigrationV11ToV12 : ISaveMigration
                 {
                     ticks[i] = tick;
                 }
+            }
+        }
+    }
+}
+
+/// <summary>
+/// v12 → v13 (economy wave A, owner's decision of 24.10.2026, P-74, P-77): coal leaves the game (the smelter burns wood)
+/// and the settlement gets its gathering toggles. Rules:
+/// <list type="bullet">
+/// <item>Coal leaves every inventory (storages, the hero: backpack and equipment) and every workshop buffer; reservations of
+/// coal are dropped.</item>
+/// <item>A job carrying coal loses the load; such a job, a job holding a reservation of coal and a craft job at a workshop
+/// whose recipe took coal (<c>recipe_ingot</c>, whose buffer lost its coal) are cleared like in
+/// <see cref="SaveMigrationV7ToV8"/>: no job, thinking at the save's tick, with all its reservations; a resident shown as
+/// working becomes idle. Any other load is kept.</item>
+/// <item><c>settlement.disabledGather</c> is added empty: everything is gathered, as before.</item>
+/// </list>
+/// Pending commands are kept: a <c>give_item</c> of coal is ignored with a warning when it runs. The header is unchanged
+/// (a v12 save of a world also names world generator v5, which this build rejects at the header, so in practice the
+/// migration runs for saves without a world and in the tests). Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV12ToV13 : ISaveMigration
+{
+    // The item of the v12 data that v13 no longer has, and the v12 recipes that took it.
+    private const string RemovedItem = "coal";
+    private static readonly HashSet<string> _coalRecipes = new(StringComparer.Ordinal) { "recipe_ingot" };
+
+    /// <inheritdoc />
+    public int FromVersion => 12;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["components"] is not JsonObject components || components["job"] is not JsonArray jobs || components["resident"] is not JsonArray residents
+            || body["settlement"] is not JsonObject settlement || body["jobs"] is not JsonObject board || board["reservations"] is not JsonArray reservations
+            || body["tick"] is not JsonValue tickValue || !tickValue.TryGetValue(out long tick))
+        {
+            throw new InvalidOperationException("v12 body has no 'tick', 'settlement', 'jobs.reservations' or 'components.job', 'resident'.");
+        }
+
+        if (settlement.ContainsKey("disabledGather"))
+        {
+            throw new InvalidOperationException("v12 body already has the v13 member 'settlement.disabledGather'.");
+        }
+
+        settlement["disabledGather"] = new JsonArray();
+
+        // The workshops whose buffer loses coal: their craft jobs end.
+        var coalShops = new HashSet<(int Index, int Generation)>();
+        foreach (JsonObject workshop in (components["workshop"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            if (_coalRecipes.Contains((string?)workshop["recipe"] ?? string.Empty))
+            {
+                coalShops.Add(KeyOf(workshop, "index", "generation"));
+            }
+
+            RemoveItems(workshop["buffer"] as JsonArray);
+        }
+
+        var holders = new HashSet<(int Index, int Generation)>(reservations.OfType<JsonObject>()
+            .Where(r => (string?)r["item"] == RemovedItem).Select(r => KeyOf(r, "holderIndex", "holderGeneration")));
+        var cleared = new HashSet<(int Index, int Generation)>();
+        foreach (JsonObject job in jobs.OfType<JsonObject>())
+        {
+            bool coalLoad = (string?)job["carryItem"] == RemovedItem;
+            if (coalLoad)
+            {
+                job["carryItem"] = string.Empty;
+                job["carryCount"] = 0;
+            }
+
+            (int Index, int Generation) key = KeyOf(job, "index", "generation");
+            bool atCoalShop = (string?)job["kind"] == "craft" && coalShops.Contains(KeyOf(job, "buildingIndex", "buildingGeneration"));
+            if ((string?)job["kind"] != "none" && (coalLoad || holders.Contains(key) || atCoalShop))
+            {
+                cleared.Add(key);
+                job["kind"] = "none";
+                job["phase"] = "none";
+                job["buildingIndex"] = 0;
+                job["buildingGeneration"] = 0;
+                job["targetTile"] = -1;
+                job["storageIndex"] = 0;
+                job["storageGeneration"] = 0;
+                job["goalTile"] = -1;
+                job["workLeft"] = 0;
+                job["nextThinkTick"] = tick;
+                job["idleLooks"] = 0;
+            }
+        }
+
+        foreach (JsonObject resident in residents.OfType<JsonObject>())
+        {
+            if (cleared.Contains(KeyOf(resident, "index", "generation")) && (string?)resident["state"] == "working")
+            {
+                resident["state"] = "idle";
+            }
+        }
+
+        RemoveWhere(reservations, r => cleared.Contains(KeyOf(r, "holderIndex", "holderGeneration")) || (string?)r["item"] == RemovedItem);
+        foreach (JsonObject inventory in (components["inventory"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            RemoveItems(inventory["backpack"] as JsonArray);
+            RemoveItems(inventory["equipment"] as JsonArray);
+        }
+    }
+
+    private static (int Index, int Generation) KeyOf(JsonObject entry, string index, string generation) =>
+        ((int?)entry[index] ?? -1, (int?)entry[generation] ?? -1);
+
+    private static void RemoveItems(JsonArray? slots)
+    {
+        if (slots is not null)
+        {
+            RemoveWhere(slots, slot => (string?)slot["item"] == RemovedItem);
+        }
+    }
+
+    private static void RemoveWhere(JsonArray array, Func<JsonObject, bool> drop)
+    {
+        for (int i = array.Count - 1; i >= 0; i--)
+        {
+            if (array[i] is JsonObject item && drop(item))
+            {
+                array.RemoveAt(i);
             }
         }
     }

@@ -392,7 +392,7 @@ public static partial class BuildingArt
     // ---- Smelter --------------------------------------------------------------------------------------------------
 
     // A squat stone furnace with iron bands, an arched fire door glowing on the front, a throat on the flat top and a tall
-    // stone stack; charcoal at the side and ingots stacked by the door.
+    // stone stack; firewood at the side and ingots stacked by the door.
     private static void Smelter(Sketch s, Geo g)
     {
         const int a = 16;
@@ -432,11 +432,10 @@ public static partial class BuildingArt
             return;
         }
 
-        // Charcoal heap on the left, ingot stack on the right.
-        foreach ((int dx, int dy, int r) in new[] { (-13, 9, 3), (-8, 11, 2), (-17, 6, 2) })
+        // Firewood pile on the left (the smelter burns wood since 24.10.2026, P-74), ingot stack on the right.
+        foreach ((int dx, int dy) in new[] { (-17, 8), (-12, 10), (-15, 5) })
         {
-            Disc(s.C, new Pt(g.Cx + dx, g.Cy + dy - r), r, Rgba.Hex(0x2E2C30), Rgba.Hex(0x1A1819));
-            s.C.Set(g.Cx + dx - 1, g.Cy + dy - (2 * r) + 1, Rgba.Hex(0x5A5860));
+            Log(s.C, new Pt(g.Cx + dx + 6, g.Cy + dy - 3), new Pt(g.Cx + dx, g.Cy + dy), 3);
         }
 
         foreach ((int dx, int dy) in new[] { (8, 6), (15, 4), (11, 4) })

@@ -19,8 +19,8 @@ public readonly record struct OutpostZone(EntityId Entity, Territory Now, Territ
 
 /// <summary>
 /// Outposts (P-58, FR-BUILD-10 brought forward from v2 as a proposal): a building whose level gives
-/// <see cref="BuildingLevelDef.TerritoryRadius"/>. It stands outside the center's territory, at most
-/// <see cref="BuildingDef.MaxCenterDistance"/> tiles from the center and not in another outpost's disc, and its own disc
+/// <see cref="BuildingLevelDef.TerritoryRadius"/>. It stands outside the center's territory, on explored land at any
+/// distance from the center (24.10.2026, P-75), and not in another outpost's disc, and its own disc
 /// is territory too: other buildings may stand there (<see cref="Construction.IsInTerritory"/>). Its territory is derived
 /// from the buildings alone (no saved state). An outpost depends only on the center, never on another outpost, so no chain
 /// of outposts can carry the territory away; it cannot be demolished, cancelled or moved while a building would be left

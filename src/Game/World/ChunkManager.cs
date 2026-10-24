@@ -606,7 +606,7 @@ public sealed class ChunkManager
         }
     }
 
-    // Trail, road and ore/coal vein overlays (a road wins a tile shared with a vein). Veins follow the effective resource
+    // Trail, road and ore vein overlays (a road wins a tile shared with a vein). Veins follow the effective resource
     // layer, so a mined-out tile loses its streaks (ADR 0010).
     private void BuildRoads(WorldChunk chunk)
     {

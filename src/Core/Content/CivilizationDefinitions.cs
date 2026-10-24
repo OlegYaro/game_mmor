@@ -212,7 +212,7 @@ public static class JobTypes
     /// <summary>The farm job: a cycle at a field yields the work's item.</summary>
     public const string Farm = "farm";
 
-    /// <summary>The mine job (M3b): a cycle takes ore or coal from the vein tiles under the mine; the vein gives the item.</summary>
+    /// <summary>The mine job (M3b): a cycle takes ore from the vein tiles under the mine; the vein gives the item.</summary>
     public const string Mine = "mine";
 
     /// <summary>

@@ -19,7 +19,7 @@ public static class CarryArt
 
     /// <summary>Items with an icon of their own, in atlas order (every item of data/items a resident can carry; gold is only taxed).</summary>
     public static readonly IReadOnlyList<string> Items =
-        ["wood", "stone", "wheat", "berries", "vegetable", "lumber", "stone_block", "ore", "coal", "ingot", "sword", "flour", "bread"];
+        ["wood", "stone", "wheat", "berries", "vegetable", "lumber", "stone_block", "ore", "ingot", "sword", "bow", "flour", "bread"];
 
     private static readonly Rgba Ink = new(28, 22, 18);
 
@@ -41,9 +41,9 @@ public static class CarryArt
             case "carry_lumber": Planks(icon); break;
             case "carry_stone_block": Block(icon); break;
             case "carry_ore": Stones(icon, Rgba.Hex(0x6E5A4E), Rgba.Hex(0xD9822B)); break;
-            case "carry_coal": Stones(icon, Rgba.Hex(0x3A3A40), Rgba.Hex(0x5C5C66)); break;
             case "carry_ingot": Ingot(icon); break;
             case "carry_sword": Sword(icon); break;
+            case "carry_bow": Bow(icon); break;
             case "carry_flour": Bundle(icon, Rgba.Hex(0xEDE6D6)); break;
             case "carry_bread": Loaf(icon); break;
             default: throw new ArgumentException("Unknown carry id " + id, nameof(id));
@@ -77,7 +77,7 @@ public static class CarryArt
         }
     }
 
-    // Two rocks; `speck` adds the vein colour (ore, coal).
+    // Two rocks; `speck` adds the vein colour (ore).
     private static void Stones(Canvas c, Rgba rock, Rgba? speck)
     {
         c.FillEllipse(0, 4, 8, 8, rock);
@@ -172,6 +172,19 @@ public static class CarryArt
 
         c.Line(1, 6, 6, 11, Rgba.Hex(0xB08A2E));
         c.FillRect(0, 10, 3, 2, Rgba.Hex(0x6B4A2A));
+    }
+
+    // A bow standing up: a curved wooden stave bulging to the right, a light string and a grip wrap in the middle.
+    private static void Bow(Canvas c)
+    {
+        Rgba wood = Rgba.Hex(0x9A6A3A);
+        int[] bulge = [0, 1, 2, 3, 3, 4, 4, 3, 3, 2, 1, 0];
+        for (int y = 0; y < Size; y++)
+        {
+            c.FillRect(3 + bulge[y], y, 2, 1, y is 5 or 6 ? Rgba.Hex(0x5A3A22) : wood.Shift(y < 6 ? 20 : 0));
+        }
+
+        c.Line(3, 0, 3, Size - 1, Rgba.Hex(0xE8E2CF));
     }
 
     // A round loaf with scores.

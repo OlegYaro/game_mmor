@@ -130,10 +130,9 @@ public sealed class HeroGatherTests
         Assert.Equal(HeroOrderResult.OutsideMap, HeroOf(sim).LastOrder);
         Assert.Equal(HeroActivity.Idle, HeroOf(sim).Activity);
 
-        // Veins, ore and coal are mined by buildings, never by the hero.
+        // Veins and ore are mined by buildings, never by the hero (coal and its node kind were retired on 24.10.2026).
         Assert.Null(HeroRules.FindGatherDef(Balance, ResourceKind.OreVein));
         Assert.Null(HeroRules.FindGatherDef(Balance, ResourceKind.Ore));
-        Assert.Null(HeroRules.FindGatherDef(Balance, ResourceKind.Coal));
         Assert.Equal("rock", HeroRules.FindGatherDef(Balance, ResourceKind.Stone)!.Source);
         Assert.Equal("berry_bush", HeroRules.FindGatherDef(Balance, ResourceKind.BerryBush)!.Source);
     }
