@@ -11,7 +11,8 @@ public sealed class WorldNamesTests
     public void NumericValuesAreFixed()
     {
         // Part of the map hash and of future tile diffs: never renumber.
-        Assert.Equal([0, 1, 2, 3, 4, 5, 6, 7], Enum.GetValues<ResourceKind>().Select(k => (int)k));
+        // 5 and 7 (coal) were retired on 24.10.2026 and are never reused.
+        Assert.Equal([0, 1, 2, 3, 4, 6], Enum.GetValues<ResourceKind>().Select(k => (int)k));
         Assert.Equal([0, 1, 2, 3], Enum.GetValues<PoiKind>().Select(k => (int)k));
         Assert.Equal([0, 1, 2], Enum.GetValues<Faction>().Select(k => (int)k));
         Assert.Equal([0, 1, 2, 3], Enum.GetValues<StartRelaxation>().Select(k => (int)k));
@@ -20,7 +21,7 @@ public sealed class WorldNamesTests
     [Fact]
     public void NamesRoundTrip()
     {
-        Assert.Equal(["tree", "stone", "ore", "berry_bush", "coal", "ore_vein", "coal_vein"], WorldNames.Resources.Select(WorldNames.ToName));
+        Assert.Equal(["tree", "stone", "ore", "berry_bush", "ore_vein"], WorldNames.Resources.Select(WorldNames.ToName));
         Assert.Equal(Enum.GetValues<ResourceKind>().Skip(1), WorldNames.Resources);
         Assert.Equal(["chest", "ruins", "lair"], WorldNames.PoiKinds.Select(WorldNames.ToName));
         Assert.Equal(["human", "orc"], WorldNames.Factions.Select(WorldNames.ToName));
@@ -47,12 +48,14 @@ public sealed class WorldNamesTests
 
         Assert.True(WorldNames.TryParseVein("ore", out ResourceKind ore));
         Assert.Equal(ResourceKind.OreVein, ore);
-        Assert.True(WorldNames.TryParseVein("coal", out ResourceKind coal));
-        Assert.Equal(ResourceKind.CoalVein, coal);
+        Assert.False(WorldNames.TryParseVein("coal", out ResourceKind coal)); // coal left the game on 24.10.2026 (P-74)
+        Assert.Equal(ResourceKind.None, coal);
+        Assert.Throws<ArgumentOutOfRangeException>(() => WorldNames.ToName((ResourceKind)5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => WorldNames.ToName((ResourceKind)7));
         Assert.False(WorldNames.TryParseVein("gold", out ResourceKind none));
         Assert.Equal(ResourceKind.None, none);
         Assert.False(WorldNames.TryParseVein(null, out ResourceKind _));
-        Assert.Equal([ResourceKind.OreVein, ResourceKind.CoalVein], Enum.GetValues<ResourceKind>().Where(WorldNames.IsVein));
+        Assert.Equal([ResourceKind.OreVein], Enum.GetValues<ResourceKind>().Where(WorldNames.IsVein));
     }
 
     [Fact]
@@ -89,11 +92,11 @@ public sealed class WorldNamesTests
         ];
 
         Assert.Equal(
-            ["tree", "rock", "ore", "berry_bush", "coal", "ore_vein", "coal_vein", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker"],
+            ["tree", "rock", "ore", "berry_bush", "ore_vein", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker"],
             ids);
 
-        // Ore, coal and their veins have no object art: veins are streaks over the ground (ADR 0010, overlay cells).
-        string[] noObject = ["ore", "coal", "ore_vein", "coal_vein"];
+        // Ore and its veins have no object art: veins are streaks over the ground (ADR 0010, overlay cells).
+        string[] noObject = ["ore", "ore_vein"];
         Assert.All(ids.Where(id => !noObject.Contains(id)), id => Assert.Contains(id, objects));
     }
 

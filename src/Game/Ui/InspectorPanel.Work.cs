@@ -13,7 +13,8 @@ namespace Game.Ui;
 
 /// <summary>
 /// The "Work" block of <see cref="InspectorPanel"/> (FR-NPC-06, FR-ECO-02, ADR 0009, ADR 0010): for a finished building where
-/// residents work (farm, mine, workshop) the assigned workers with the buttons "+" and "-", for a workshop the recipe, the
+/// residents work (farm, mine, workshop) the assigned workers with the buttons "+" and "-", for a workshop the recipe (with a
+/// choice between the recipes of its type, P-76: the sawmill makes boards or bows), the
 /// order and the input buffer, for a mine the vein, for a barracks the garrison (soldiers with the same buttons), and one line with the reason the
 /// building stands idle. Everything shown is read from Core; the buttons only send commands.
 /// </summary>
@@ -34,6 +35,12 @@ public partial class InspectorPanel
     private HBoxContainer _orderRow = null!;
     private HBoxContainer _orderButtons = null!;
     private IReadOnlyList<string> _names = [];
+    private HFlowContainer _recipeChoice = null!;
+    private readonly List<(Button Button, string Recipe)> _recipeButtons = [];
+    private string _recipeChoiceFor = string.Empty;
+
+    /// <summary>The recipe buttons of a workshop with more than one recipe (24.10.2026, P-76: boards or bows), in <see cref="ContentCatalog.RecipesOf"/> order.</summary>
+    public IReadOnlyList<Button> RecipeButtons => _recipeButtons.Select(b => b.Button).ToArray();
 
     /// <summary>The "+" button: assigns one more resident to the building.</summary>
     public Button AddWorkerButton { get; private set; } = null!;
@@ -91,6 +98,9 @@ public partial class InspectorPanel
 
         _recipe = Wrapped();
         _work.AddChild(_recipe);
+        _recipeChoice = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore, TooltipText = "ui.inspector.work.recipe.tooltip" };
+        _recipeChoice.AddThemeConstantOverride("h_separation", 6);
+        _work.AddChild(_recipeChoice);
 
         OrderCount = new SpinBox { MinValue = 1, MaxValue = MaxOrder, Value = DefaultOrder, Rounded = true, CustomMinimumSize = new Vector2(96, WorkRowHeight) };
         OrderButton = WorkButton("ui.inspector.work.order", OnOrder, 0);
@@ -152,11 +162,11 @@ public partial class InspectorPanel
         _orderButtons.Visible = craft;
         _order.Visible = craft;
         _buffer.Visible = craft;
-        Workshop shop = default;
-        RecipeDef? recipe = craft ? content.RecipeOf(def.Id) : null;
+        Workshop shop = craft ? world.Workshops.Get(Selected) : default;
+        RecipeDef? recipe = craft ? content.Get<RecipeDef>(shop.Recipe) : null;
+        ShowRecipeChoice(content, def, craft ? recipe : null);
         if (craft && recipe is not null)
         {
-            shop = world.Workshops.Get(Selected);
             ShowWorkshop(content, recipe, shop);
         }
 
@@ -196,6 +206,61 @@ public partial class InspectorPanel
             {
                 _names = list.Names;
             }
+        }
+    }
+
+    // A workshop with more than one recipe (P-76): one toggle button per recipe, named by its product; the pressed one is
+    // the recipe Core runs. Pressing another sends SetWorkshopRecipeCommand (the order is cleared, the inputs go back).
+    private void ShowRecipeChoice(ContentCatalog content, BuildingDef def, RecipeDef? current)
+    {
+        IReadOnlyList<RecipeDef> recipes = current is null ? [] : content.RecipesOf(def.Id);
+        _recipeChoice.Visible = recipes.Count > 1;
+        if (!_recipeChoice.Visible)
+        {
+            return;
+        }
+
+        if (!string.Equals(_recipeChoiceFor, def.Id, StringComparison.Ordinal))
+        {
+            foreach ((Button button, _) in _recipeButtons)
+            {
+                button.QueueFree();
+            }
+
+            _recipeButtons.Clear();
+            _recipeChoiceFor = def.Id;
+            foreach (RecipeDef recipe in recipes)
+            {
+                string id = recipe.Id;
+                Button button = WorkButton(string.Empty, () => SendRecipe(id), 0);
+                button.ToggleMode = true;
+                button.TooltipText = "ui.inspector.work.recipe.tooltip";
+                _recipeButtons.Add((button, id));
+                _recipeChoice.AddChild(button);
+            }
+        }
+
+        for (int i = 0; i < _recipeButtons.Count; i++)
+        {
+            RecipeDef recipe = recipes[i];
+            SetButtonText(_recipeButtons[i].Button, BuildingText.ItemName(this, content, recipe.Output.Item));
+            _recipeButtons[i].Button.SetPressedNoSignal(string.Equals(recipe.Id, current!.Id, StringComparison.Ordinal));
+        }
+    }
+
+    private static void SetButtonText(Button button, string text)
+    {
+        if (button.Text != text)
+        {
+            button.Text = text;
+        }
+    }
+
+    private void SendRecipe(string recipe)
+    {
+        if (_host is { IsRunning: true } host && Selected != EntityId.None)
+        {
+            host.Send(new SetWorkshopRecipeCommand(Selected, recipe));
         }
     }
 
@@ -292,6 +357,12 @@ public partial class InspectorPanel
         else
         {
             output = Construction.LevelOf(content, building).Work?.Item;
+        }
+
+        // A field or a mine whose item the player switched off in the storage (P-77).
+        if (kind != JobKind.Craft && output is not null && content.TryGetId(output, out DefId gathered) && !GatherToggles.IsEnabled(world, gathered))
+        {
+            return "gather_disabled";
         }
 
         if (crew.Count == 0)

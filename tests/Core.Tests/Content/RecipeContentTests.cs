@@ -79,7 +79,7 @@ public sealed class RecipeContentTests
         ContentCatalog catalog = RealCatalog();
 
         Assert.Equal(
-            ["recipe_bread", "recipe_flour", "recipe_ingot", "recipe_lumber", "recipe_stone_block", "recipe_sword"],
+            ["recipe_bow", "recipe_bread", "recipe_flour", "recipe_ingot", "recipe_lumber", "recipe_stone_block", "recipe_sword"],
             catalog.Recipes.Select(r => r.Id));
         RecipeDef lumber = catalog.Recipes.Single(r => r.Id == "recipe_lumber");
         Assert.Equal("sawmill", lumber.Building);
@@ -99,8 +99,21 @@ public sealed class RecipeContentTests
         // output, cycle in seconds x 10 ticks.
         AssertChain(catalog, "recipe_flour", "mill", [new ItemAmountDef("wheat", 2)], new ItemAmountDef("flour", 1), 45);
         AssertChain(catalog, "recipe_bread", "bakery", [new ItemAmountDef("flour", 1)], new ItemAmountDef("bread", 2), 60);
-        AssertChain(catalog, "recipe_ingot", "smelter", [new ItemAmountDef("ore", 2), new ItemAmountDef("coal", 1)], new ItemAmountDef("ingot", 1), 120);
+        // Coal left the game on 24.10.2026 (P-74): the smelter burns wood.
+        AssertChain(catalog, "recipe_ingot", "smelter", [new ItemAmountDef("ore", 2), new ItemAmountDef("wood", 1)], new ItemAmountDef("ingot", 1), 120);
+        Assert.False(catalog.TryGetId("coal", out _));
         AssertChain(catalog, "recipe_sword", "forge", [new ItemAmountDef("ingot", 2)], new ItemAmountDef("sword", 1), 180);
+
+        // The bow (24.10.2026, P-76): a second recipe of the sawmill, 3 boards in 150 s; the sawmill still starts with boards.
+        RecipeDef bow = catalog.Recipes.Single(r => r.Id == "recipe_bow");
+        Assert.Equal(("sawmill", true, "crafting"), (bow.Building, bow.Alternative, bow.Skill));
+        Assert.Equal([new ItemAmountDef("lumber", 3)], bow.Inputs);
+        Assert.Equal(new ItemAmountDef("bow", 1), bow.Output);
+        Assert.Equal(catalog.Time.TicksPerSecond * 150, bow.CycleTicks);
+        Assert.Same(lumber, catalog.RecipeOf("sawmill"));
+        Assert.Equal([lumber, bow], catalog.RecipesOf("sawmill"));
+        Assert.All(catalog.Recipes.Where(r => r != bow), r => Assert.False(r.Alternative));
+        Assert.Equal("material", catalog.Items.Single(i => i.Id == "bow").Category);
 
         Assert.All(catalog.Recipes, r => Assert.True(r.Provisional));
         Assert.All(catalog.Recipes, r => Assert.Null(r.Specialist));
@@ -154,7 +167,7 @@ public sealed class RecipeContentTests
         Assert.Equal([new RequirementDef("era", "village")], stonecutter2.Requirements);
         Assert.Equal(new WorkDef("craft", 3), stonecutter2.Work);
 
-        // Every recipe names one of these buildings, and each has exactly one recipe.
+        // Every recipe names one of these buildings, and each has exactly one main recipe.
         Assert.All(catalog.Recipes, r => Assert.True(catalog.TryGet(r.Building, out BuildingDef _)));
         Assert.Equal("recipe_lumber", catalog.RecipeOf("sawmill")!.Id);
         Assert.Equal("recipe_stone_block", catalog.RecipeOf("stonecutter")!.Id);
@@ -189,6 +202,21 @@ public sealed class RecipeContentTests
             ],
             twice.Errors.Select(e => (e.Kind, e.File, e.JsonPath)));
         Assert.Contains("2 do", twice.Errors[0].Message, StringComparison.Ordinal);
+
+        // A second recipe as an alternative is fine (the bow, P-76); an alternative only, without a main one, is not; an
+        // alternative must share the main recipe's specialist.
+        Assert.Empty(LoadWith(RecipesPath, items =>
+            {
+                JsonObject copy = JsonNode.Parse(items[1]!.ToJsonString())!.AsObject();
+                copy["id"] = "recipe_block_at_sawmill";
+                copy["building"] = "sawmill";
+                copy["alternative"] = true;
+                items.Add(copy);
+            }).Errors);
+        ContentLoadResult noMain = LoadWith(RecipesPath, items => items.Single(i => (string?)i!["id"] == "recipe_lumber")!["alternative"] = true);
+        Assert.Contains(noMain.Errors, e => (e.File, e.JsonPath) == (BuildingsPath, "$.items[4].levels[0].work") && e.Message.Contains("0 do", StringComparison.Ordinal));
+        ContentLoadResult otherSpecialist = LoadWith(RecipesPath, items => items.Single(i => (string?)i!["id"] == "recipe_bow")!["specialist"] = "blacksmith");
+        Assert.Contains(otherSpecialist.Errors, e => (e.File, e.JsonPath) == (BuildingsPath, "$.items[4].levels[0].work") && e.Message.Contains("same specialist", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -266,8 +294,8 @@ public sealed class RecipeContentTests
         AssertSingleError(EditLumber(r => r["outputs"]![0]!["count"] = carry + 1), ContentErrorKind.Validation, "$.items[0].outputs[0].count");
 
         // A mine needs the item of every vein kind.
-        ContentLoadResult noCoal = LoadWith("items/basic.json", items => items.Remove(items.Single(i => (string?)i!["id"] == "coal")));
-        Assert.Contains(noCoal.Errors, e => (e.Kind, e.File, e.JsonPath) == (ContentErrorKind.Reference, BuildingsPath, $"$.items[{Mine}].levels[0].work.job"));
+        ContentLoadResult noOre = LoadWith("items/basic.json", items => items.Remove(items.Single(i => (string?)i!["id"] == "ore")));
+        Assert.Contains(noOre.Errors, e => (e.Kind, e.File, e.JsonPath) == (ContentErrorKind.Reference, BuildingsPath, $"$.items[{Mine}].levels[0].work.job"));
     }
 
     [Fact]
@@ -284,8 +312,14 @@ public sealed class RecipeContentTests
         AssertSingleError(EditLumber(r => r["specialist"] = "farmer"), ContentErrorKind.Reference, "$.items[0].specialist");
         AssertSingleError(EditLumber(r => r["specialist"] = "wood"), ContentErrorKind.Reference, "$.items[0].specialist");
 
-        // A specialist profession is accepted.
-        ContentLoadResult specialist = EditLumber(r => r["specialist"] = "blacksmith");
+        // A specialist profession is accepted (on every recipe of the sawmill: the bow shares the boards' specialist, P-76).
+        ContentLoadResult specialist = LoadWith(RecipesPath, items =>
+        {
+            foreach (JsonNode? recipe in items.Where(i => (string?)i!["building"] == "sawmill"))
+            {
+                recipe!["specialist"] = "blacksmith";
+            }
+        });
         Assert.Empty(specialist.Errors);
         Assert.Equal("blacksmith", specialist.Catalog!.Recipes.Single(r => r.Id == "recipe_lumber").Specialist);
     }

@@ -95,8 +95,7 @@
             { "biome": "mountain", "chancePermille": 350, "minHeight": 2 }
           ],
           "kinds": [
-            { "kind": "ore", "weight": 60, "stockMin": 2250, "stockMax": 4500 },
-            { "kind": "coal", "weight": 40, "stockMin": 2250, "stockMax": 4500 }
+            { "kind": "ore", "weight": 100, "stockMin": 2250, "stockMax": 4500 }
           ]
         }
       },

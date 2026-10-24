@@ -21,9 +21,10 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
     // the v4 code with version 3, no guarantee and no guaranteed flag in the hash reproduced 52ea6c3f18830de3. Generator
     // v5 (22.10.2026) dropped the lone ore and coal nodes, so no parameters reproduce the former worlds any more: the pin
     // was refreshed to the v5 world of the legacy parameters (full stone discs, no lone stones, no clearings, no ore or
-    // coal nodes; v4 value c7754edc99ff974e). Frozen: if another generator change breaks it on purpose, drop or refresh
+    // coal nodes; v4 value c7754edc99ff974e). Refreshed with the bump to v6 (24.10.2026, coal veins became ore veins in place;
+    // v5 value 3a86982df073ffb2). Frozen: if another generator change breaks it on purpose, drop or refresh
     // this pin.
-    private const string LegacyWorld1Hash = "3a86982df073ffb2";
+    private const string LegacyWorld1Hash = "bbd00420a688c2c3";
 
     private static WorldGenParamsDef P => WorldGenTestData.Params;
 

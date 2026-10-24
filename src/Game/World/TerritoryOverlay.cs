@@ -11,8 +11,8 @@ namespace Game.World;
 /// <summary>
 /// The territories of the outposts (P-58), drawn above the fog while they matter: when an outpost is chosen in the build
 /// mode (or being moved) and when an outpost is selected. Each outpost's disc is shaded and ringed; in the build mode the disc
-/// the new outpost would have follows the preview (green when Core accepts the place, red otherwise), and the ring of the
-/// farthest place from the center (<see cref="BuildingDef.MaxCenterDistance"/>) and the center's own territory are outlined.
+/// the new outpost would have follows the preview (green when Core accepts the place, red otherwise), and the center's own
+/// territory is outlined (an outpost stands at any distance from it since 24.10.2026, P-75).
 /// Everything comes from Core (<see cref="Outposts"/>, <see cref="Construction"/>); it is only redrawn when what it shows
 /// changes. Add it as a child of the <see cref="WorldView"/> with <see cref="Attach"/>.
 /// </summary>
@@ -29,7 +29,6 @@ public partial class TerritoryOverlay : Node2D
     private static readonly Color _okLine = new(0.6f, 1f, 0.65f, 0.95f);
     private static readonly Color _badFill = new(0.95f, 0.25f, 0.2f, 0.12f);
     private static readonly Color _badLine = new(1f, 0.55f, 0.5f, 0.95f);
-    private static readonly Color _reachLine = new(1f, 0.9f, 0.4f, 0.6f);
     private static readonly Color _centerLine = new(1f, 1f, 1f, 0.45f);
 
     private WorldView? _view;
@@ -121,10 +120,6 @@ public partial class TerritoryOverlay : Node2D
         if (Construction.GetTerritory(sim) is { } territory)
         {
             _rings.Add((territory, _centerLine));
-            if (def.MaxCenterDistance is { } reach)
-            {
-                _rings.Add((new Territory(territory.CenterX, territory.CenterY, reach), _reachLine));
-            }
         }
 
         if (_footprint is { HasPreview: true } footprint)

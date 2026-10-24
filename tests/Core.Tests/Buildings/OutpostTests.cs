@@ -16,17 +16,20 @@ using static Core.Tests.Buildings.BuildingTestWorld;
 namespace Core.Tests.Buildings;
 
 /// <summary>
-/// Outposts (P-58, FR-BUILD-10 brought forward as a proposal): a watch post outside the center's territory, at most
-/// maxCenterDistance from the center and not on another outpost's land, whose own small disc is territory (a mine at a far
-/// vein); it is kept while buildings depend on it, its workers park, gather and shelter there and its garrison guards it.
-/// The tests shrink the camp and village territory to 6 tiles so that the vein of <see cref="Jobs.MineJobTests.VeinSeed"/>
-/// (11 tiles from the start) lies outside it, and cap the outpost's distance at 30 tiles.
+/// Outposts (P-58, FR-BUILD-10 brought forward as a proposal): a watch post outside the center's territory, anywhere on
+/// explored land (no distance limit since 24.10.2026, P-75) and not on another outpost's land, whose own small disc is
+/// territory (a mine at a far vein); it is kept while buildings depend on it, its workers park, gather and shelter there
+/// and its garrison guards it. The tests shrink the camp and village territory to 6 tiles so that the vein of
+/// <see cref="Jobs.MineJobTests.VeinSeed"/> (11 tiles from the start) lies outside it.
 /// </summary>
 [Collection(BuildingTestWorld.Collection)]
 public sealed class OutpostTests
 {
     private const int SmallRadius = 6;
-    private const int Reach = 30;
+
+    // Seed and side of the big map of the far outpost test (a 512² map, so that land 300 tiles from the start exists).
+    private const ulong FarSeed = 0xA0B05;
+    private const int FarSize = 512;
 
     private static readonly Lazy<ContentCatalog> _content = new(() => Load(text => text));
 
@@ -35,8 +38,7 @@ public sealed class OutpostTests
 
     private static ContentCatalog Content => _content.Value;
 
-    // The real data with a 6-tile camp and village territory, outposts at most 30 tiles from the center, no arrivals;
-    // `buildings` edits buildings.json further.
+    // The real data with a 6-tile camp and village territory, no arrivals; `buildings` edits buildings.json further.
     private static ContentCatalog Load(Func<string, string> buildings)
     {
         ContentLoadResult result = ContentCatalog.Load(Source(buildings));
@@ -52,7 +54,7 @@ public sealed class OutpostTests
             {
                 "eras/eras.json" => file.Text.Replace("\"territoryRadius\": 48", $"\"territoryRadius\": {SmallRadius}", StringComparison.Ordinal)
                     .Replace("\"territoryRadius\": 80", $"\"territoryRadius\": {SmallRadius}", StringComparison.Ordinal),
-                "buildings/buildings.json" => buildings(file.Text.Replace("\"maxCenterDistance\": 120", $"\"maxCenterDistance\": {Reach}", StringComparison.Ordinal)),
+                "buildings/buildings.json" => buildings(file.Text),
                 "balance/economy.json" => file.Text
                     .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
                     .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
@@ -160,27 +162,68 @@ public sealed class OutpostTests
         Assert.Equal(6, sim.World!.Inventories.Get(outpost).Backpack.Count);
         Assert.True(WorkCrews.TryGetGarrison(sim.Content, built, out DefId guard, out int slots));
         Assert.Equal(("guard", 2), (sim.Content.Get<ProfessionDef>(guard).Id, slots));
-        Assert.Equal(("defense", true, Reach), (def.Category, def.OutsideTerritory, def.MaxCenterDistance ?? 0));
+        Assert.Equal(("defense", true), (def.Category, def.OutsideTerritory));
         Assert.True(SimTestData.Real.TryGet("outpost", out BuildingDef shipped));
-        Assert.Equal((120, 14), (shipped.MaxCenterDistance ?? 0, shipped.Levels[0].TerritoryRadius));
+        Assert.Equal(14, shipped.Levels[0].TerritoryRadius);
     }
 
     [Fact]
     [Trait("Req", "FR-BUILD-10")]
-    public void AnOutpostStandsWithinItsReachOfTheCenterAndNotOnAnotherOutpost()
+    public void AnOutpostStandsAnyDistanceFromTheCenter()
+    {
+        // 24.10.2026 (P-75): no reach. On a 512² map an outpost goes up about 300 tiles from the campfire.
+        Simulation sim = Simulation.CreateNewGame(Content, new NewGameOptions(FarSeed, FarSize, Difficulty.Normal));
+        Build(sim, "campfire");
+        Assert.True(sim.Content.TryGetId("village", out DefId village));
+        sim.World!.ReachedEra = village;
+        Territory territory = Construction.GetTerritory(sim)!.Value;
+        GiveCost(sim, "outpost", 1);
+        GiveCost(sim, "outpost", 1);
+
+        // Unexplored land is still refused; explored land far away is not.
+        (int fx, int fy) = FindTile(sim, (x, y) => Far(territory, x, y) && Construction.CheckPlacement(sim, "outpost", x, y, 0).Reason == BuildResult.NotExplored);
+        sim.Enqueue(new RevealAllCommand());
+        sim.Step();
+        (int x, int y) = FindTile(sim, (x, y) => Far(territory, x, y) && Construction.CheckPlacement(sim, "outpost", x, y, 0).IsOk);
+        Assert.True(Far(territory, fx, fy));
+        EntityId outpost = Place(sim, "outpost", x, y, give: false);
+        Assert.Equal(outpost, Assert.Single(Outposts.Zones(sim)).Entity);
+        Assert.True(Construction.IsInTerritory(sim, x, y, 2, 2));
+
+        // The far outpost never holds the center back: the campfire moves freely.
+        EntityId center = Construction.FindCenter(sim);
+        (int cx, int cy) = FindSpot(sim, "campfire", minDistance: 3, near: (territory.CenterX, territory.CenterY), moving: center);
+        Assert.Equal(BuildResult.Ok, Order(sim, new MoveBuildingCommand(center, cx, cy)).Result);
+
+        static bool Far(Territory t, int x, int y)
+        {
+            long dx = x - t.CenterX;
+            long dy = y - t.CenterY;
+            return (dx * dx) + (dy * dy) >= 290L * 290L;
+        }
+    }
+
+    [Fact]
+    [Trait("Req", "FR-BUILD-10")]
+    public void AnOutpostStandsOnExploredLandAndNotOnAnotherOutpost()
     {
         (Simulation sim, _) = NewSettlement();
         GiveCost(sim, "outpost", 1);
         GiveCost(sim, "outpost", 1);
         Territory territory = Construction.GetTerritory(sim)!.Value;
 
-        // Too far: the far corner of the map is more than 30 tiles from the center.
-        (int fx, int fy) = territory.CenterX < 32 ? (62, 62) : (0, 0);
-        PlacementResult far = Construction.CheckPlacement(sim, "outpost", fx, fy, 0);
-        Assert.Equal(BuildResult.TooFarFromCenter, far.Reason);
-        Assert.Equal("too_far_from_center", Construction.NameOf(far.Reason));
+        // No reach (24.10.2026, P-75): no place of the map is refused for its distance from the center.
+        for (int y = 0; y < sim.World!.Size; y++)
+        {
+            for (int x = 0; x < sim.World.Size; x++)
+            {
+                Assert.NotEqual(BuildResult.TooFarFromCenter, Construction.CheckPlacement(sim, "outpost", x, y, 0).Reason);
+            }
+        }
 
-        // Inside the territory is allowed, and so is a place outside it within reach.
+        Assert.Equal("too_far_from_center", Construction.NameOf(BuildResult.TooFarFromCenter)); // retired, the name stays
+
+        // Inside the territory is allowed, and so is a place outside it.
         Assert.True(Construction.CheckPlacement(sim, "outpost", FindSpot(sim, "outpost", near: (territory.CenterX, territory.CenterY)).X,
             FindSpot(sim, "outpost", near: (territory.CenterX, territory.CenterY)).Y, 0).IsOk);
         EntityId outpost = PlaceOutpost(sim);
@@ -236,7 +279,7 @@ public sealed class OutpostTests
     [Fact]
     [Trait("Req", "FR-BUILD-06")]
     [Trait("Req", "FR-BUILD-10")]
-    public void MovingTheCenterKeepsTheBuildingsOnAnOutpostAndTheOutpostWithinReach()
+    public void MovingTheCenterKeepsTheBuildingsOnAnOutpostAndNeverRefusesForTheOutpost()
     {
         (Simulation sim, _, EntityId outpost, EntityId mine) = NewOutpostMine();
         EntityId center = Construction.FindCenter(sim);
@@ -250,11 +293,17 @@ public sealed class OutpostTests
         Assert.True(Construction.IsInTerritory(sim, m.X, m.Y, 2, 2));
         StepUntilActive(sim, center);
 
-        // A place that leaves the outpost farther than its reach is refused with the outpost's tile.
+        // The outpost itself never keeps the center from a place (no reach since 24.10.2026, P-75): a refusal names
+        // another building that would leave every territory.
         Building o = BuildingOf(sim, outpost);
-        (int farX, int farY) = FindTile(sim, (x, y) => !new Territory(x, y, Reach).ContainsArea(o.X, o.Y, 2, 2)
-            && Construction.CheckPlacement(sim, "campfire", x, y, 0, center).Reason == BuildResult.BuildingsOutsideTerritory);
-        Assert.Equal(new PlacementResult(BuildResult.BuildingsOutsideTerritory, o.X, o.Y), Construction.CheckPlacement(sim, "campfire", farX, farY, 0, center));
+        for (int y = 0; y < sim.World!.Size; y++)
+        {
+            for (int x = 0; x < sim.World.Size; x++)
+            {
+                PlacementResult result = Construction.CheckPlacement(sim, "campfire", x, y, 0, center);
+                Assert.False(result.Reason == BuildResult.BuildingsOutsideTerritory && (result.TileX, result.TileY) == (o.X, o.Y), $"campfire at {x},{y}");
+            }
+        }
     }
 
     [Fact]
@@ -343,13 +392,13 @@ public sealed class OutpostTests
         static IReadOnlyList<ContentError> Errors(Func<string, string> edit) => ContentCatalog.Load(Source(edit)).Errors;
 
         Assert.Empty(Errors(text => text));
-        Assert.Contains(Errors(text => text.Replace($"\"maxCenterDistance\": {Reach},", string.Empty, StringComparison.Ordinal)),
-            e => e.Message.Contains("needs maxCenterDistance", StringComparison.Ordinal));
-        Assert.Contains(Errors(text => text.Replace("\"id\": \"house\",", "\"id\": \"house\", \"maxCenterDistance\": 5,", StringComparison.Ordinal)),
-            e => e.Message.Contains("is not an outpost", StringComparison.Ordinal));
+        Assert.Contains(Errors(text => text.Replace("\"id\": \"outpost\",\n      \"category\": \"defense\",\n      \"footprint\": {\n        \"width\": 2,\n        \"height\": 2\n      },\n      \"outsideTerritory\": true,",
+                "\"id\": \"outpost\",\n      \"category\": \"defense\",\n      \"footprint\": {\n        \"width\": 2,\n        \"height\": 2\n      },\n      \"outsideTerritory\": false,", StringComparison.Ordinal)),
+            e => e.Message.Contains("must set outsideTerritory", StringComparison.Ordinal));
+        Assert.NotEmpty(Errors(text => text.Replace("\"id\": \"outpost\",", "\"id\": \"outpost\", \"maxCenterDistance\": 120,", StringComparison.Ordinal))); // retired field
         Assert.Contains(Errors(text => text.Replace("\"territoryRadius\": 14", "\"territoryRadius\": 14 }, { \"cost\": [], \"buildTicks\": 1, \"moveTicks\": 1, \"requirements\": [], \"storage\": 6, \"territoryRadius\": 10", StringComparison.Ordinal)),
             e => e.Message.Contains("never shrink", StringComparison.Ordinal));
-        Assert.Contains(Errors(text => text.Replace("\"id\": \"campfire\",", "\"id\": \"campfire\", \"maxCenterDistance\": 5,", StringComparison.Ordinal)
+        Assert.Contains(Errors(text => text
                 .Replace("\"era\": \"camp\"\n", "\"era\": \"camp\", \"territoryRadius\": 4\n", StringComparison.Ordinal)),
             e => e.Message.Contains("must not be a settlement center", StringComparison.Ordinal));
     }

@@ -37,7 +37,7 @@ public sealed class WorldMap : IStateHashable
     /// <summary>Stock of the resource node per tile (0 where there is none, otherwise at least 1).</summary>
     public ReadOnlySpan<ushort> ResourceAmounts => ResourceAmountArray;
 
-    /// <summary>Ore and coal veins sorted by (y, x) of their centres; their tiles are in the resource layers.</summary>
+    /// <summary>Ore veins sorted by (y, x) of their centres; their tiles are in the resource layers.</summary>
     public IReadOnlyList<Vein> Veins { get; internal set; } = [];
 
     /// <summary>Points of interest sorted by (y, x).</summary>
@@ -75,7 +75,7 @@ public sealed class WorldMap : IStateHashable
     /// <summary>Number of tiles of each resource kind, indexed by the <see cref="ResourceKind"/> value.</summary>
     public int[] CountResources()
     {
-        int[] counts = new int[WorldNames.Resources.Count + 1];
+        int[] counts = new int[WorldNames.ResourceKindSlots];
         foreach (ResourceKind kind in ResourceKindArray)
         {
             counts[(int)kind]++;

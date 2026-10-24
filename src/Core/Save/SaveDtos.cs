@@ -168,7 +168,11 @@ public sealed record PoisDto(IReadOnlyList<int> Opened);
 /// </param>
 /// <param name="DaysWithoutFood">Days in a row the settlement could not eat its fill; 0 without a shortage.</param>
 /// <param name="LastLeaveDay">Day the last hungry resident left in the current shortage; -1 when none did.</param>
-public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long LastLeaveDay);
+/// <param name="DisabledGather">
+/// Ids of the items whose gathering the player switched off (format v13, 24.10.2026, P-77), ascending; empty without a
+/// world and in older saves.
+/// </param>
+public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long LastLeaveDay, IReadOnlyList<string> DisabledGather);
 
 /// <summary>The job board's reservations and bans (FR-NPC-07, ADR 0009), both in key order.</summary>
 /// <param name="Reservations">Reservations by (layer, target index, target generation, holder index, holder generation).</param>

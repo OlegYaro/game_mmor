@@ -11,8 +11,9 @@ internal static partial class JobRules
 {
     /// <summary>
     /// Why the storages keep the own work of <paramref name="entity"/> from it (read-only, for <see cref="JobBoard.IdleRefusal"/>):
-    /// the refusal every item of that work meets (<see cref="Storages.RefusalOf"/>), the worst first (full, then filtered,
-    /// then no storage), or <see cref="StorageRefusal.None"/> when some item of it has room or its work yields nothing.
+    /// the refusal every item of that work meets (<see cref="Storages.RefusalOf"/>, or <see cref="StorageRefusal.GatherDisabled"/>
+    /// for a gathered item the player switched off), the worst first (switched off, full, then filtered, then no storage), or
+    /// <see cref="StorageRefusal.None"/> when some item of it has room or its work yields nothing.
     /// </summary>
     /// <remarks>
     /// The own work is the work types the resident does first (priority 1, its profession's by default) and the work of
@@ -39,7 +40,7 @@ internal static partial class JobRules
 
             if (JobKinds.IsGathering(kind))
             {
-                if (!Fold(sim, ItemId(sim.Content, GatherDefOf(sim, kind).Item), ref worst))
+                if (!FoldGathered(sim, world, ItemId(sim.Content, GatherDefOf(sim, kind).Item), ref worst))
                 {
                     return StorageRefusal.None;
                 }
@@ -50,7 +51,7 @@ internal static partial class JobRules
                 for (int i = 0; i < owners.Length; i++)
                 {
                     if (TryGetWorkplace(sim, world, owners[i], kind, out Building building, out WorkDef? work)
-                        && TryCycleOf(sim, world, building, work, out FieldCycle cycle) && !Fold(sim, cycle.Item, ref worst))
+                        && TryCycleOf(sim, world, building, work, out FieldCycle cycle) && !FoldGathered(sim, world, cycle.Item, ref worst))
                     {
                         return StorageRefusal.None;
                     }
@@ -74,6 +75,18 @@ internal static partial class JobRules
         return worst;
     }
 
+    // Like Fold for a gathered, farmed or mined item: switched off by the player (P-77) it is refused for that reason first.
+    private static bool FoldGathered(Simulation sim, GameWorld world, DefId item, ref StorageRefusal worst)
+    {
+        if (GatherToggles.IsEnabled(world, item))
+        {
+            return Fold(sim, item, ref worst);
+        }
+
+        worst = Rank(StorageRefusal.GatherDisabled) > Rank(worst) ? StorageRefusal.GatherDisabled : worst;
+        return true;
+    }
+
     // Folds the refusal of `item` into `worst` (full before filtered before no storage); false when a storage has room for it.
     private static bool Fold(Simulation sim, DefId item, ref StorageRefusal worst)
     {
@@ -89,6 +102,7 @@ internal static partial class JobRules
 
     private static int Rank(StorageRefusal refusal) => refusal switch
     {
+        StorageRefusal.GatherDisabled => 4,
         StorageRefusal.Full => 3,
         StorageRefusal.Filtered => 2,
         StorageRefusal.NoStorage => 1,

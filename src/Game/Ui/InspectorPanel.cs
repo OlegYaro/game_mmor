@@ -13,7 +13,8 @@ namespace Game.Ui;
 /// <summary>
 /// Panel of the selected building, right above the minimap (FR-BUILD-09, FR-BUILD-12, FR-BUILD-13): a title bar with the
 /// building's picture, name and a close cross, level, state
-/// with progress, a storage's stock, and the orders upgrade, move, demolish (with a confirmation that shows the refund)
+/// with progress, a storage's stock and the settlement's gathering toggles (<see cref="GatherToggleList"/>, P-77), and the
+/// orders upgrade, move, demolish (with a confirmation that shows the refund)
 /// and cancel, and for a building where residents work the "Work" block (<c>InspectorPanel.Work.cs</c>). Whether an order is possible is answered by Core (<see cref="Construction.CheckUpgrade"/>,
 /// <see cref="Construction.CheckDemolish"/>); this panel only shows the answer and sends the command through
 /// <see cref="SimulationHost.Send"/>. Refusals of the commands themselves come back as toasts (<see cref="BuildingMessages"/>).
@@ -35,6 +36,7 @@ public partial class InspectorPanel : PanelContainer
     private Label _info = null!;
     private Label _progress = null!;
     private Label _stock = null!;
+    private GatherToggleList _gather = null!;
     private Label _upgradeInfo = null!;
     private Label _demolishInfo = null!;
     private Label _cancelInfo = null!;
@@ -60,6 +62,9 @@ public partial class InspectorPanel : PanelContainer
 
     /// <summary>The "Cancel" button (construction, upgrade, move).</summary>
     public Button CancelButton { get; private set; } = null!;
+
+    /// <summary>The gathering toggles shown for a storage (24.10.2026, P-77).</summary>
+    public GatherToggleList GatherList => _gather;
 
     /// <summary>The translated title (building name).</summary>
     public string TitleText => _title.Text;
@@ -107,6 +112,8 @@ public partial class InspectorPanel : PanelContainer
         _stock = Wrapped();
         column.AddChild(_progress);
         column.AddChild(_stock);
+        _gather = GatherToggleList.Create(() => _host, 130);
+        column.AddChild(_gather);
         column.AddChild(BuildWork());
         column.AddChild(new HSeparator());
 
@@ -262,9 +269,15 @@ public partial class InspectorPanel : PanelContainer
     {
         bool isStorage = Construction.IsStorage(def) && world.Inventories.Has(Selected);
         _stock.Visible = isStorage;
+        _gather.Visible = isStorage && building.Settlement == Building.PlayerSettlement;
         if (!isStorage)
         {
             return;
+        }
+
+        if (_gather.Visible && _host is { IsRunning: true } host)
+        {
+            _gather.Update(host.Simulation);
         }
 
         Inventory stock = world.Inventories.Get(Selected);

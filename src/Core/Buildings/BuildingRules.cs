@@ -448,7 +448,7 @@ internal static class BuildingRules
         }
     }
 
-    private static void AddSlots(Simulation sim, List<ItemAmountDef> items, Inventory inventory)
+    internal static void AddSlots(Simulation sim, List<ItemAmountDef> items, Inventory inventory)
     {
         foreach (ItemSlot slot in inventory.Backpack)
         {
@@ -473,7 +473,7 @@ internal static class BuildingRules
 
     // Puts items into the available storages that take them (entity order, filters respected), then the hero's backpack;
     // returns what did not fit (E6), one entry per item in first-appearance order. What does not fit is lost (ledger).
-    private static List<ItemAmountDef> Deliver(Simulation sim, IReadOnlyList<ItemAmountDef> items)
+    internal static List<ItemAmountDef> Deliver(Simulation sim, IReadOnlyList<ItemAmountDef> items)
     {
         GameWorld world = sim.World!;
         EntityId hero = world.HeroEntity;

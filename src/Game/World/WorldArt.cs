@@ -181,8 +181,8 @@ public sealed class WorldArt
     // Road overlay tiles (ground source, one alternative per height step) per class (trail, road) × variant.
     private readonly Vector2I[] _overlays = new Vector2I[2 * OverlayVariants];
 
-    // Vein overlay tiles (ground source, one alternative per height step) per kind (ore, coal) × variant.
-    private readonly Vector2I[] _veinOverlays = new Vector2I[2 * OverlayVariants];
+    // Vein overlay tiles (ground source, one alternative per height step) per variant (ore only since coal left, 24.10.2026).
+    private readonly Vector2I[] _veinOverlays = new Vector2I[OverlayVariants];
 
     /// <summary>Shape variants per edge overlay (kind × mask).</summary>
     public const int EdgeVariants = 2;
@@ -305,19 +305,16 @@ public sealed class WorldArt
             }
         }
 
-        for (int c = 0; c < 2; c++)
+        for (int v = 0; v < OverlayVariants; v++)
         {
-            for (int v = 0; v < OverlayVariants; v++)
+            string id = $"ore_vein_v{v}";
+            if (!table.TryGet(id, out AtlasCell cell) || cell.Kind != "overlay")
             {
-                string id = $"{(c == 0 ? "ore" : "coal")}_vein_v{v}";
-                if (!table.TryGet(id, out AtlasCell cell) || cell.Kind != "overlay")
-                {
-                    error = $"Art table has no overlay cell '{id}'.";
-                    return false;
-                }
-
-                built._veinOverlays[(c * OverlayVariants) + v] = AddTile(ground, cell, groundUnit, heights: Heights);
+                error = $"Art table has no overlay cell '{id}'.";
+                return false;
             }
+
+            built._veinOverlays[v] = AddTile(ground, cell, groundUnit, heights: Heights);
         }
 
         // Edge overlays: a stronger neighbouring kind spills over the shared edge of a tile (ADR 0010).
@@ -394,7 +391,6 @@ public sealed class WorldArt
     public Vector2I? VeinTile(ResourceKind kind, int variant) => kind switch
     {
         ResourceKind.OreVein => _veinOverlays[variant],
-        ResourceKind.CoalVein => _veinOverlays[OverlayVariants + variant],
         _ => null,
     };
 
@@ -484,7 +480,7 @@ public sealed class WorldArt
     }
 
     /// <summary>
-    /// Object drawn for a resource node, or null for none. Ore and coal veins (and the legacy Ore/Coal nodes) have no object:
+    /// Object drawn for a resource node, or null for none. Ore veins (and the legacy Ore node) have no object:
     /// veins are streaks painted over the ground (<see cref="VeinTile"/>), ADR 0010.
     /// </summary>
     public static WorldObject? ObjectOf(ResourceKind kind) => kind switch

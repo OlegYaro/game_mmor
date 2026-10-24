@@ -50,6 +50,7 @@ namespace Core.Sim;
 /// <param name="Factions">The factions' table (<see cref="FactionTable.Empty"/> in saves from before format v10).</param>
 /// <param name="Combat">The alarm and the projectiles in flight (<see cref="CombatState.Empty"/> before format v10).</param>
 /// <param name="GarrisonOrders">Garrison order components in ascending entity index order (empty before format v11).</param>
+/// <param name="DisabledGather">Items whose gathering is switched off, ascending by definition value (<see cref="GameWorld.DisabledGather"/>; empty before format v13).</param>
 public sealed record WorldState(
     int MapSize,
     int GeneratorVersion,
@@ -78,7 +79,8 @@ public sealed record WorldState(
     IReadOnlyList<ComponentEntry<Ladder>> Ladders,
     FactionTableState Factions,
     CombatSnapshot Combat,
-    IReadOnlyList<ComponentEntry<GarrisonOrder>> GarrisonOrders);
+    IReadOnlyList<ComponentEntry<GarrisonOrder>> GarrisonOrders,
+    IReadOnlyList<DefId> DisabledGather);
 
 /// <summary>
 /// The world of a game simulation (<see cref="Simulation.CreateNewGame"/>): the generated map, the tile changes, the
@@ -134,6 +136,9 @@ public sealed class GameWorld
     private readonly List<EconomyEvent> _economyEvents = [];
     private readonly List<FactionEvent> _factionEvents = [];
     private readonly List<CombatEvent> _combatEvents = [];
+
+    // The switched-off gathering, ascending by definition value (DisabledGather).
+    private readonly List<DefId> _disabledGather = [];
 
     // Day of the last "nowhere to put" warning per item (presentation, like the events: not saved, not hashed).
     private readonly Dictionary<DefId, long> _refusalWarningDays = [];
@@ -299,6 +304,30 @@ public sealed class GameWorld
     public const long NoLeaveDay = -1;
 
     /// <summary>
+    /// The items whose gathering the player switched off (24.10.2026, P-77, <see cref="SetGatherEnabledCommand"/>), ascending
+    /// by definition value; empty in a new game. Saved (format v13) and hashed with the food state (subsystem
+    /// <see cref="Simulation.EconomyHashName"/>). Rules: <see cref="Economy.GatherToggles"/>.
+    /// </summary>
+    public IReadOnlyList<DefId> DisabledGather => _disabledGather;
+
+    /// <summary>True when the gathering of <paramref name="item"/> is switched off.</summary>
+    internal bool IsGatherDisabled(DefId item) => _disabledGather.BinarySearch(item, DefIdOrder.Instance) >= 0;
+
+    /// <summary>Switches the gathering of <paramref name="item"/> off (<paramref name="disabled"/>) or on, keeping the order.</summary>
+    internal void SetGatherDisabled(DefId item, bool disabled)
+    {
+        int index = _disabledGather.BinarySearch(item, DefIdOrder.Instance);
+        if (disabled && index < 0)
+        {
+            _disabledGather.Insert(~index, item);
+        }
+        else if (!disabled && index >= 0)
+        {
+            _disabledGather.RemoveAt(index);
+        }
+    }
+
+    /// <summary>
     /// The latest economy events (food warnings and shortages, tax, the hero's deposits), oldest first (at most
     /// <see cref="EconomyEventCapacity"/>). Presentation only: not part of the state, not saved, not hashed.
     /// </summary>
@@ -455,11 +484,24 @@ public sealed class GameWorld
     /// <summary>True when a "nowhere to put" warning for <paramref name="item"/> was given on <paramref name="day"/>.</summary>
     internal bool WasRefusalWarned(DefId item, long day) => _refusalWarningDays.TryGetValue(item, out long last) && last == day;
 
-    /// <summary>Writes the food state: days without food and the last leave day.</summary>
+    /// <summary>Writes the food state (days without food, the last leave day), then the switched-off gathering (count, then each item's definition value).</summary>
     internal void WriteEconomyState(StateWriter writer)
     {
         writer.WriteInt32(DaysWithoutFood);
         writer.WriteInt64(LastLeaveDay);
+        writer.WriteInt32(_disabledGather.Count);
+        foreach (DefId item in _disabledGather)
+        {
+            writer.WriteInt32(item.Value);
+        }
+    }
+
+    // Orders definition ids by value (the gathering toggles' list).
+    private sealed class DefIdOrder : IComparer<DefId>
+    {
+        public static readonly DefIdOrder Instance = new();
+
+        public int Compare(DefId x, DefId y) => x.Value.CompareTo(y.Value);
     }
 
     /// <summary>Writes the residents' settlement state: the reached era, then the resident components.</summary>

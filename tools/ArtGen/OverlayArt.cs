@@ -3,20 +3,20 @@ namespace ArtGen;
 /// <summary>
 /// Road overlays: 32x16 diamonds drawn on top of the ground tile of a map cell (atlas <c>tiles</c>, kind <c>overlay</c>).
 /// <para>
-/// Ids are <c>trail_v0..3</c>, <c>road_v0..3</c>, <c>ore_vein_v0..3</c> and <c>coal_vein_v0..3</c>; the variant is a shape variation (pick it by a coordinate hash).
+/// Ids are <c>trail_v0..3</c>, <c>road_v0..3</c> and <c>ore_vein_v0..3</c> (no coal veins since 24.10.2026); the variant is a shape variation (pick it by a coordinate hash).
 /// Every cell is 32x16 with origin (16, 8), the centre of the top face, and <c>height</c> 0. The renderer puts the origin on
 /// the ground centre of the cell and lifts it exactly like the ground tile: 8 px up per height step (the same alternative
 /// tile / texture-origin shift the ground uses). The art covers only the inside of the diamond and keeps a transparent rim,
 /// so the ground edge and the neighbouring tiles stay visible. A road tile is nearly opaque over its whole top face, so
 /// adjacent road tiles read as one continuous surface; a trail is a half-transparent worn patch that lets the ground show through.
-/// Ore and coal veins are bold ragged streaks (copper-orange for ore, black for coal) that leave most of the ground texture
+/// Ore veins are bold ragged copper-orange streaks that leave most of the ground texture
 /// visible, so they look like seams inside the mountain earth rather than separate objects.
 /// </para>
 /// </summary>
 public static class OverlayArt
 {
     /// <summary>Overlay kinds in atlas order.</summary>
-    public static readonly IReadOnlyList<string> Kinds = ["trail", "road", "ore_vein", "coal_vein"];
+    public static readonly IReadOnlyList<string> Kinds = ["trail", "road", "ore_vein"];
 
     /// <summary>Shape variants per kind.</summary>
     public const int Variants = 4;
@@ -36,9 +36,9 @@ public static class OverlayArt
     /// <summary>Draws one overlay cell.</summary>
     public static Canvas Draw(string kind, int variant)
     {
-        if (kind is "ore_vein" or "coal_vein")
+        if (kind is "ore_vein")
         {
-            return Vein(kind == "ore_vein", variant);
+            return Vein(variant);
         }
 
         int kindIndex = kind switch { "trail" => 0, "road" => 1, _ => throw new ArgumentException("Unknown overlay " + kind, nameof(kind)) };
@@ -62,12 +62,12 @@ public static class OverlayArt
     }
 
     // Seams: a few jagged streaks across the top face with a bright edge pixel, plus scattered flecks near them.
-    private static Canvas Vein(bool ore, int variant)
+    private static Canvas Vein(int variant)
     {
         Canvas c = new(Width, Height);
-        Rgba body = ore ? Rgba.Hex(0xE06A1A) : Rgba.Hex(0x08080B);
-        Rgba edge = ore ? Rgba.Hex(0xFFB45A) : Rgba.Hex(0x5E5E70);
-        uint seed = (uint)((ore ? 31 : 47) + (variant * 7));
+        Rgba body = Rgba.Hex(0xE06A1A);
+        Rgba edge = Rgba.Hex(0xFFB45A);
+        uint seed = (uint)(31 + (variant * 7));
         int streaks = 3 + (variant % 2);
         for (int s = 0; s < streaks; s++)
         {

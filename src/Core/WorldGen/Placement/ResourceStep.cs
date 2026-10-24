@@ -6,7 +6,7 @@ namespace Core.WorldGen.Placement;
 
 /// <summary>
 /// ADR 0006 step 5: resource nodes as a tile layer with a stock (B5). Order: stone, trees, berry bushes; a later kind
-/// never replaces an earlier one. Only open land gets resources: never water, never a river. Ore and coal are no nodes
+/// never replaces an earlier one. Only open land gets resources: never water, never a river. Ore is no node
 /// since generator v5: they exist only as veins (<see cref="VeinStep"/>).
 /// </summary>
 /// <remarks>

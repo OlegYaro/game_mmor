@@ -119,7 +119,8 @@ public static class JobBoard
     /// that work yields (ADR 0009, 23.10.2026). <see cref="StorageRefusal.Full"/>
     /// when the storages that would take it are full (the residents window: "no room in the storages"),
     /// <see cref="StorageRefusal.Filtered"/> or <see cref="StorageRefusal.NoStorage"/> when no filter allows it or there is
-    /// no storage. The own work is the work types it does first (priority 1) and the work of the building it is assigned
+    /// no storage, <see cref="StorageRefusal.GatherDisabled"/> when the player switched off the gathering of what it yields
+    /// (24.10.2026, P-77). The own work is the work types it does first (priority 1) and the work of the building it is assigned
     /// to; a gathering type counts by its item, farm and mine by the items of the active fields and mines, craft by the
     /// products of the ordered workshops it may run. <see cref="StorageRefusal.None"/> while it has a job, carries
     /// something (see <see cref="LoadRefusal"/>), arrives or leaves, when its own work yields nothing now (no field, no

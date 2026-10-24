@@ -42,10 +42,49 @@ internal static class WorkshopRules
         Log(sim, LogLevel.Info, $"{building} makes {amount} x {sim.Content.Get(workshop.Recipe).Id}");
     }
 
+    /// <summary>
+    /// Executes <see cref="SetWorkshopRecipeCommand"/> (24.10.2026, P-76): the workshop runs <paramref name="recipeId"/>, one
+    /// of the recipes of its type (<see cref="ContentCatalog.RecipesOf"/>), from now on. The order is cleared, the inputs
+    /// waiting in the buffer go back to the storages (then the hero's backpack; what fits nowhere is lost, as at a
+    /// demolition), the buffer takes the new recipe's shape, and running craft jobs there end (the workers keep their loads).
+    /// The same recipe again changes nothing. Ignored (logged) for anything but a finished workshop of the settlement or a
+    /// recipe of another type.
+    /// </summary>
+    public static void OrderRecipe(Simulation sim, EntityId building, string recipeId)
+    {
+        if (sim.World is not { } world || !world.Workshops.TryGet(building, out Workshop workshop) || !world.Buildings.TryGet(building, out Building b)
+            || b.Settlement != Building.PlayerSettlement)
+        {
+            Log(sim, LogLevel.Warning, $"{SetWorkshopRecipeCommand.KindName} ignored: {building} is not a workshop of the settlement");
+            return;
+        }
+
+        BuildingDef def = Construction.DefOf(sim.Content, b);
+        RecipeDef? recipe = sim.Content.RecipesOf(def.Id).FirstOrDefault(r => string.Equals(r.Id, recipeId, StringComparison.Ordinal));
+        if (recipe is null || !sim.Content.TryGetId(recipe.Id, out DefId id))
+        {
+            Log(sim, LogLevel.Warning, $"{SetWorkshopRecipeCommand.KindName} ignored: '{recipeId}' is not a recipe of {def.Id}");
+            return;
+        }
+
+        if (id == workshop.Recipe)
+        {
+            return;
+        }
+
+        var returned = new List<ItemAmountDef>();
+        Buildings.BuildingRules.AddSlots(sim, returned, workshop.Buffer);
+        world.Workshops.Get(building) = new Workshop(id, 0, 0, BufferFor(sim.Content, recipe));
+        List<ItemAmountDef> lost = Buildings.BuildingRules.Deliver(sim, returned);
+        Jobs.JobRules.EndCraftAt(sim, world, building, "the workshop's recipe changed");
+        string lostText = lost.Count == 0 ? string.Empty : "; lost " + string.Join(", ", lost.Select(l => $"{l.Count} {l.Item}"));
+        Log(sim, LogLevel.Info, $"{building} now makes {recipe.Id}{lostText}");
+    }
+
     /// <summary>Cycles the order of <paramref name="workshop"/> still asks for: <see cref="int.MaxValue"/> for an unlimited order.</summary>
     public static int CyclesLeft(Workshop workshop) => workshop.IsUnlimited ? int.MaxValue : workshop.Remaining;
 
-    /// <summary>The recipe of the workshop type of <paramref name="def"/>, or null when the type has no craft work.</summary>
+    /// <summary>The main recipe of the workshop type of <paramref name="def"/> (a new workshop starts with it), or null when the type has no craft work.</summary>
     public static RecipeDef? RecipeOf(ContentCatalog content, BuildingDef def) =>
         def.Levels[0].Work is { IsCraft: true } ? content.RecipeOf(def.Id) : null;
 
@@ -173,8 +212,9 @@ internal static class WorkshopRules
         {
             Workshop w = entry.Value;
             if (!world.Buildings.TryGet(entry.Entity, out Building building) || building.State == BuildingState.Constructing
-                || RecipeOf(content, Construction.DefOf(content, building)) is not { } recipe || !content.TryGetId(recipe.Id, out DefId recipeId)
-                || w.Recipe != recipeId || !IsOrderValid(w) || !IsBufferValid(content, recipe, w.Buffer))
+                || RecipeOf(content, Construction.DefOf(content, building)) is null
+                || content.RecipesOf(Construction.DefOf(content, building).Id).FirstOrDefault(r => content.TryGetId(r.Id, out DefId id) && id == w.Recipe) is not { } recipe
+                || !IsOrderValid(w) || !IsBufferValid(content, recipe, w.Buffer))
             {
                 throw new ArgumentException($"Workshop of {entry.Entity} is invalid: {w}.", nameof(state));
             }

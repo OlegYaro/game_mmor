@@ -29,7 +29,7 @@ internal static partial class HeroRules
 
     /// <summary>The gathering source name (<see cref="GatherDef.Source"/>) of a resource kind, or null when the hero cannot gather it.</summary>
     /// <remarks>
-    /// Veins, ore and coal outcrops have no source: they are mined by buildings (M3), and the hero never lowers their
+    /// Veins and ore outcrops have no source: they are mined by buildings (M3), and the hero never lowers their
     /// stock, which keeps the generated <see cref="Vein.Stock"/> sums intact.
     /// </remarks>
     public static string? GatherSourceOf(ResourceKind kind) => kind switch

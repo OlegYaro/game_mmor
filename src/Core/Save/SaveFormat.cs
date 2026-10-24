@@ -42,9 +42,12 @@ public static class SaveFormat
     /// their guards and archers train instead of working (<see cref="SaveMigrationV10ToV11"/>). v12 (stumps and planting,
     /// P-70, 24.10.2026): adds the jobs' <c>felledTrees</c> and <c>replantTile</c> and the flora state <c>young</c>; stumps
     /// disappear a day after the felling instead of growing back. v11 files get 0 and -1, and their stumps count their day
-    /// from the save's tick (<see cref="SaveMigrationV11ToV12"/>).
+    /// from the save's tick (<see cref="SaveMigrationV11ToV12"/>). v13 (economy wave A, 24.10.2026): adds the settlement's
+    /// <c>disabledGather</c> (the gathering toggles, P-77), and the item coal is gone (P-74); v12 files get no toggles and
+    /// lose every coal (stocks, loads, buffers, reservations) in <see cref="SaveMigrationV12ToV13"/>. The new commands
+    /// <c>set_workshop_recipe</c> and <c>set_gather_enabled</c> appear in v13 files only.
     /// </remarks>
-    public const int CurrentVersion = 12;
+    public const int CurrentVersion = 13;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

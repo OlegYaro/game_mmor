@@ -22,7 +22,7 @@ public interface IContentSection
 /// <param name="Climate">Step 2: moisture and temperature.</param>
 /// <param name="Biomes">Step 3: biome table and smoothing.</param>
 /// <param name="Rivers">Step 4: rivers.</param>
-/// <param name="Resources">Step 5: resource nodes (trees, stone, berry bushes) and the ore and coal veins.</param>
+/// <param name="Resources">Step 5: resource nodes (trees, stone, berry bushes) and the ore veins.</param>
 /// <param name="PointsOfInterest">Step 6: points of interest.</param>
 /// <param name="Start">Step 7: the start location (B1).</param>
 /// <param name="Settlements">Step 8: faction settlement sites.</param>
@@ -264,13 +264,14 @@ public sealed record RiverParams(
 /// <summary>
 /// Step 5: resource nodes, one per tile at most, each with a stock (B5). Applied in this order, a later kind never
 /// replacing an earlier one: stone, trees, berry bushes. Nothing is placed on water or river tiles. Animals are not
-/// placed by the generator (they spawn, M4). Ore and coal exist only as veins (the data lists only the
-/// mountains for them; owner's decision of 22.10.2026, generator v5), placed right after, over the nodes.
+/// placed by the generator (they spawn, M4). Ore exists only as veins (the data lists only the mountains for them;
+/// owner's decision of 22.10.2026, generator v5), placed right after, over the nodes; coal left the game on 24.10.2026
+/// (generator v6).
 /// </summary>
 /// <param name="Trees">Forest and grove density by a cellular automaton over smoothed noise.</param>
 /// <param name="Stone">Stone clusters.</param>
 /// <param name="Berries">Berry bushes along the borders between the listed biomes.</param>
-/// <param name="Veins">Ore and coal veins: large deposits for mines (P-21), the only source of ore and coal.</param>
+/// <param name="Veins">Ore veins: large deposits for mines (P-21), the only source of ore.</param>
 public sealed record ResourceParams(
     TreeParams Trees,
     ClusterResourceParams Stone,
@@ -349,7 +350,7 @@ public sealed record ClusterBiomeDef(
     [property: Range(0, 1000)] int ScatterPermille) : IContentSection;
 
 /// <summary>
-/// Veins (P-21): compact deposits of ore or coal for mines, placed after the resource nodes like the points of interest.
+/// Veins (P-21): compact deposits of ore for mines, placed after the resource nodes like the points of interest.
 /// One candidate per square cell (a jittered grid point) whose tile lies in a listed biome at its height and wins the
 /// biome's chance roll; candidates are tried in seeded order and accepted when no accepted vein lies closer than the
 /// minimum spacing. A vein is a disc of tiles of its biome mask with a ragged outer ring; it replaces the nodes there.
@@ -383,7 +384,7 @@ public sealed record VeinBiomeDef(
     [property: Range(0, 3)] int MinHeight) : IContentSection;
 
 /// <summary>A vein kind: the resource it holds, its weight and the range of its whole stock.</summary>
-/// <param name="Kind">Resource of the vein: <c>ore</c> or <c>coal</c>.</param>
+/// <param name="Kind">Resource of the vein: <c>ore</c> (coal was retired on 24.10.2026).</param>
 /// <param name="Weight">Relative weight.</param>
 /// <param name="StockMin">
 /// Smallest stock of a whole vein (MVP f1: 5–10 times an ordinary node; 2250–4500 is 5–10 times the former ore node's

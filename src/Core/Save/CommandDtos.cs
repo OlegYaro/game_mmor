@@ -52,6 +52,8 @@ namespace Core.Save;
 [JsonDerivedType(typeof(CallToArmsCommandDto), CallToArmsCommand.KindName)]
 [JsonDerivedType(typeof(PromoteArcherCommandDto), PromoteArcherCommand.KindName)]
 [JsonDerivedType(typeof(DevTestRaidCommandDto), DevTestRaidCommand.KindName)]
+[JsonDerivedType(typeof(SetWorkshopRecipeCommandDto), SetWorkshopRecipeCommand.KindName)]
+[JsonDerivedType(typeof(SetGatherEnabledCommandDto), SetGatherEnabledCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -104,6 +106,8 @@ public abstract record CommandDto
             CallToArmsCommand c => new CallToArmsCommandDto(c.On),
             PromoteArcherCommand c => new PromoteArcherCommandDto(c.Building.Index, c.Building.Generation, c.Resident.Index, c.Resident.Generation),
             DevTestRaidCommand c => new DevTestRaidCommandDto(c.Count, c.Side, c.Ram),
+            SetWorkshopRecipeCommand c => new SetWorkshopRecipeCommandDto(c.Building.Index, c.Building.Generation, c.Recipe),
+            SetGatherEnabledCommand c => new SetGatherEnabledCommandDto(c.Item, c.Enabled),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -466,4 +470,23 @@ public sealed record DevTestRaidCommandDto(int Count, string Side, bool Ram) : C
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new DevTestRaidCommand(Count, Side, Ram);
+}
+
+/// <summary>DTO of <see cref="SetWorkshopRecipeCommand"/> (since format v13, 24.10.2026).</summary>
+/// <param name="Index">Workshop slot index.</param>
+/// <param name="Generation">Workshop generation.</param>
+/// <param name="Recipe">Recipe id.</param>
+public sealed record SetWorkshopRecipeCommandDto(int Index, int Generation, string Recipe) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new SetWorkshopRecipeCommand(new EntityId(Index, Generation), Recipe);
+}
+
+/// <summary>DTO of <see cref="SetGatherEnabledCommand"/> (since format v13, 24.10.2026).</summary>
+/// <param name="Item">Item id.</param>
+/// <param name="Enabled">False to stop gathering it, true to allow it again.</param>
+public sealed record SetGatherEnabledCommandDto(string Item, bool Enabled) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new SetGatherEnabledCommand(Item, Enabled);
 }

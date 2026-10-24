@@ -34,6 +34,7 @@ public sealed class SaveGoldenTests
     private const string V10Sample = "save_v10.sav";
     private const string V11Sample = "save_v11.sav";
     private const string V12Sample = "save_v12.sav";
+    private const string V13Sample = "save_v13.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -108,7 +109,7 @@ public sealed class SaveGoldenTests
 
         Assert.True(result.Succeeded, result.Error?.Message);
         Assert.Equal(2, result.SourceFormatVersion);
-        Assert.Equal(5, result.Header!.WorldGenVersion);
+        Assert.Equal(6, result.Header!.WorldGenVersion);
         Assert.Equal(SaveTestData.V2SampleSeed, result.Header.Seed);
 
         Simulation sim = result.Simulation!;
@@ -866,7 +867,7 @@ public sealed class SaveGoldenTests
     private static class V11Frozen
     {
         public const long Tick = 1270;
-        public const string MapHash = "f49235245d30da35";
+        public const string MapHash = "86619f32ca175d84";
         public const long PendingSequence = 10;
         public const int Barracks = 6;                       // the town hall took the campfire's slot (#1v2)
         public static readonly int[] Crew = [4, 5];          // two of the four farmers (#2..#5), in the order they joined
@@ -943,11 +944,86 @@ public sealed class SaveGoldenTests
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
     }
 
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV12SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV13 = SaveGame.Read(GoldenFiles.ReadBytes(V12Sample), SimTestData.Real, null,
+            [.. SaveMigrations.All.Where(m => m.FromVersion != 12)]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV13.Error!.Kind);
+        Assert.Contains("v12 to v13", withoutV13.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The gathering toggles (wood and berries off) and a sawmill making bows, wood on again and boards again pending
+    // (economy wave A, 24.10.2026, P-76, P-77).
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-ECO-01")]
+    [Trait("Req", "FR-ECO-02")]
+    public void SaveV13SampleLoads()
+    {
+        CreateV13SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V13Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(13, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V13SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V13Frozen.Tick, sim.Tick);
+        Assert.Equal(V13Frozen.MapHash, ContentHash.Format(world.MapHash));
+        Assert.Equal(["berries", "wood"], world.DisabledGather.Select(d => sim.Content.Get(d).Id));
+        var sawmill = new EntityId(V13Frozen.Sawmill, 1);
+        Workshop shop = world.Workshops.Get(sawmill);
+        Assert.Equal(("recipe_bow", 2, 2), (sim.Content.Get(shop.Recipe).Id, shop.Ordered, shop.Remaining));
+        var lumberjack = new EntityId(V13Frozen.Lumberjack, 1);
+        Assert.Equal(JobKind.Quarry, world.Jobs.Get(lumberjack).Kind); // no wood to chop: its fallback work
+        Assert.Equal(StorageRefusal.None, JobBoard.IdleRefusal(sim, lumberjack));
+        Assert.Equal(
+            [
+                new PendingCommand(V13Frozen.Tick + 1, V13Frozen.PendingSequence, new SetGatherEnabledCommand("wood", true)),
+                new PendingCommand(V13Frozen.Tick + 1, V13Frozen.PendingSequence + 1, new SetWorkshopRecipeCommand(sawmill, "recipe_lumber")),
+            ],
+            sim.PendingCommands);
+
+        // It keeps running: wood is on again, the sawmill makes boards, the lumberjack chops again; it saves the same again.
+        sim.Step();
+        Assert.Equal(["berries"], world.DisabledGather.Select(d => sim.Content.Get(d).Id));
+        Assert.Equal(("recipe_lumber", 0), (sim.Content.Get(world.Workshops.Get(sawmill).Recipe).Id, world.Workshops.Get(sawmill).Ordered));
+        Jobs.JobTestWorld.StepUntil(sim, () => world.Jobs.Get(lumberjack).Kind == JobKind.Chop, 5000);
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    // Frozen together with save_v13.sav (values read once from the generated file on 24.10.2026, never from today's code).
+    private static class V13Frozen
+    {
+        public const long Tick = 501;
+        public const string MapHash = "b5b43aed39f10610";
+        public const long PendingSequence = 10;
+        public const int Sawmill = 3;           // after the hero, the campfire and the storage
+        public const int Lumberjack = 4;
+    }
+
+    private static void CreateV13SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V13Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 13)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV13Sample()));
+        }
+    }
+
     // Frozen together with save_v12.sav (values read once from the generated file on 24.10.2026, never from today's code).
     private static class V12Frozen
     {
         public const long Tick = 24513;
-        public const string MapHash = "19dc7525c54893d0";
+        public const string MapHash = "5717908d8652a462";
         public const long PendingSequence = 5;
         public const int Lumberjack = 3;        // after the hero, the campfire and the storage
         public const int FelledTile = 2203;     // (27, 34)
@@ -972,7 +1048,7 @@ public sealed class SaveGoldenTests
     private static class V10Frozen
     {
         public const long Tick = 221;
-        public const string MapHash = "c82fcf1641e80f73";
+        public const string MapHash = "ab3f76e96a9fd32e";
         public const long PendingSequence = 6;
         public const int HeroX = 32;            // the hero's tile when the save was taken
         public const int HeroY = 32;
@@ -999,7 +1075,7 @@ public sealed class SaveGoldenTests
     private static class V9Frozen
     {
         public const long Tick = 82;
-        public const string MapHash = "d788ac779d1588a3";
+        public const string MapHash = "86dcbc666727dd0f";
         public const long PendingSequence = 3;
         public const int ChestGold = 46;           // the chest's gold (the start backpack is empty)
         public const ulong Loot0 = 0x98DE30A0A1BF397AUL;
@@ -1022,7 +1098,7 @@ public sealed class SaveGoldenTests
     private static class V8Frozen
     {
         public const long Tick = 5374;
-        public const string MapHash = "ad331de77919ba62";
+        public const string MapHash = "c0c60274e71992d4";
         public const long PendingSequence = 15;
         public const int Miller = 1;               // index among the residents: the first lumberjack became the craftsman
         public const int BufferWheat = 2;          // one set of 2 wheat for the second cycle
@@ -1047,7 +1123,7 @@ public sealed class SaveGoldenTests
     private static class V7Frozen
     {
         public const long Tick = 6246;
-        public const string MapHash = "e769871299d72255";
+        public const string MapHash = "1f3159ced0993702";
         public const long PendingSequence = 15;
         public const int Craftsman = 0;            // index among the residents: the first lumberjack, the nearest to the sawmill
         public const int BufferWood = 2;           // one set of 2 wood for the second cycle
@@ -1077,10 +1153,14 @@ public sealed class SaveGoldenTests
     // Format v8 (22.10.2026, P-42): the file stays as it is; the v7 -> v8 migration drops its pasture. The pasture's values
     // below (the farmer's goal, work left, wool and thought, the cycles counted) are no longer asserted: they describe
     // what the file holds before the migration.
+    // World generator v6 (24.10.2026, P-74, coal veins became ore veins in place): in this and every other sample with a
+    // world (save_v2 … save_v12) the header's worldGenVersion (5 -> 6) and the body's mapHash were rewritten to the
+    // regenerated map, nothing else. The veins kept their places, sizes and stocks and no sample mines, so their state stays
+    // valid; only the MapHash constants changed.
     private static class V6Frozen
     {
         public const long Tick = 2814;
-        public const string MapHash = "75a82dc775117ebc";
+        public const string MapHash = "3e709ec7248bc995";
         public const long PendingSequence = 12;
         public const int BufferWood = 2;           // one set of 2 wood for the second cycle
         public const int CraftsmanGoal = 2146;     // tile (34, 33), the sawmill's nearest tile
@@ -1108,7 +1188,7 @@ public sealed class SaveGoldenTests
     private static class V5Frozen
     {
         public const long Tick = 2022;
-        public const string MapHash = "b6bd345895151af5";
+        public const string MapHash = "d5a89f4a9cd05554";
         public const long PendingSequence = 9;
         public const int Farmer = 0;               // index among the residents
         public const int FarmerGoal = 2082;        // tile (34, 32), the field's nearest tile
@@ -1144,7 +1224,7 @@ public sealed class SaveGoldenTests
     private static class V4Frozen
     {
         public const long Tick = 2253;             // day 0, 06:00 + 3 ticks: the first morning brought the newcomer
-        public const string MapHash = "5aeafdc778f7f862";
+        public const string MapHash = "3ff3550b961e2a4c";
         public const long PendingSequence = 17;
         public const int CampfireX = 30;
         public const int CampfireY = 30;
@@ -1183,7 +1263,7 @@ public sealed class SaveGoldenTests
     private static class V3Frozen
     {
         public const long Tick = 103;
-        public const string MapHash = "e254808c683747d9";
+        public const string MapHash = "2399a981db57b81c";
         public const int Stamina = 98;   // one sprinting tick
         public const int Goal = 1698;    // tile (34, 26)
         public const int Gathered = 5;   // one tree action
@@ -1215,7 +1295,7 @@ public sealed class SaveGoldenTests
         // generator v3 (ragged clusters, lone stones, clearings; made the same way as save_v3.sav, from
         // SaveTestData.BuildV2Sample without what the v2 -> v3 and v3 -> v4 migrations add): only the map hash and the
         // header's worldGenVersion changed; the start and the fog counts stayed the same.
-        public const string MapHash = "896f0dcb9c32b713";
+        public const string MapHash = "6491e7a1f797b8b1";
         public const int StartX = 32;
         public const int StartY = 32;
 

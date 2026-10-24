@@ -13,6 +13,22 @@ internal static class SaveTestData
     private static readonly string[] _v10JobTypes = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
 
     /// <summary>
+    /// Takes out of today's save body what format v13 adds (economy wave A, 24.10.2026): the settlement's
+    /// <c>disabledGather</c>, which must be empty (the v12 -> v13 migration writes it empty). Coal is not given back: a v13
+    /// body has none, and a v12 body without coal is the same.
+    /// </summary>
+    public static void UndoV13(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        // A synthetic body may have lost its settlement already (the v1 layout of SaveGameTests).
+        if (body["settlement"] is System.Text.Json.Nodes.JsonObject settlement)
+        {
+            Assert.Empty(settlement["disabledGather"]!.AsArray());
+            Assert.True(settlement.Remove("disabledGather"));
+        }
+    }
+
+    /// <summary>
     /// Takes out of today's save body what format v12 adds (P-70, 24.10.2026): the jobs' <c>felledTrees</c> and
     /// <c>replantTile</c> (the v11 -> v12 migration writes 0 and -1, so a debt is forgotten) and the flora state
     /// <c>young</c> (back to <c>sapling</c>: the next daily pass makes it young again). The stumps keep their ticks (the
@@ -21,6 +37,7 @@ internal static class SaveTestData
     public static void UndoV12(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV13(body);
         System.Text.Json.Nodes.JsonObject components = body["components"]!.AsObject();
         foreach (System.Text.Json.Nodes.JsonObject job in (components["job"]?.AsArray() ?? []).Select(j => j!.AsObject()))
         {
@@ -437,6 +454,35 @@ internal static class SaveTestData
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
             j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
         sim.Enqueue(new AssignWorkerCommand(field, 1));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV13Sample"/>; part of the frozen save_v13.sav expectations.</summary>
+    public const ulong V13SampleSeed = 0x5A5E_000D;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v13.sav</c> (economy wave A, 24.10.2026): a normal 64² game; wood and stone given in tick 1; a
+    /// campfire, a storage and a sawmill near the hero; the sawmill switched to bows (P-76) and ordered to make 2; wood and
+    /// berries switched off (P-77); a lumberjack spawned, which quarries instead (its fallback work); the save is taken 200
+    /// ticks later with two commands pending: wood on again and the sawmill back to boards.
+    /// </summary>
+    public static Simulation BuildV13Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V13SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 150));
+        sim.Enqueue(new GiveItemCommand("stone", 60));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        PlaceAndBuild(sim, "storage", 2);
+        EntityId sawmill = PlaceAndBuild(sim, "sawmill", 2);
+        sim.Enqueue(new SetWorkshopRecipeCommand(sawmill, "recipe_bow"));
+        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 2));
+        sim.Enqueue(new SetGatherEnabledCommand("wood", false));
+        sim.Enqueue(new SetGatherEnabledCommand("berries", false));
+        sim.Enqueue(new SpawnResidentCommand("lumberjack"));
+        sim.Step(200);
+        sim.Enqueue(new SetGatherEnabledCommand("wood", true));
+        sim.Enqueue(new SetWorkshopRecipeCommand(sawmill, "recipe_lumber"));
         return sim;
     }
 

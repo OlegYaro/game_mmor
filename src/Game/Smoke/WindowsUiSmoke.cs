@@ -390,6 +390,11 @@ public static class WindowsUiSmoke
             return "windows ui: the second press did not restore the filter and the accepts line";
         }
 
+        if (CheckGatherToggles(sim, storage) is { } gatherError)
+        {
+            return gatherError;
+        }
+
         int before = BackpackCount(sim, "wood");
         storage.DepositButton.EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step(2);
@@ -397,6 +402,38 @@ public static class WindowsUiSmoke
         storage.Close();
         GD.Print($"Smoke storage window: {storage.ShownStorages} storages, filter toggled, backpack wood {before} -> {after} OK");
         return after < before ? null : "windows ui: the deposit button did not empty the backpack";
+    }
+
+    // The gathering toggles of the storage window (P-77): one checked box per gathered item; a press switches wood off in
+    // Core, a second press on again.
+    private static string? CheckGatherToggles(CoreSimulation sim, StorageWindow storage)
+    {
+        GatherToggleList list = storage.GatherList;
+        if (!list.Items.SequenceEqual(GatherToggles.Items(sim.Content)) || list.Boxes.Any(b => !b.ButtonPressed))
+        {
+            return $"windows ui: the gathering toggles show [{string.Join(", ", list.Items)}], not every gathered item switched on";
+        }
+
+        Button wood = list.Boxes[list.Items.ToList().IndexOf("wood")];
+        sim.Content.TryGetId("wood", out DefId woodId);
+        wood.EmitSignal(BaseButton.SignalName.Pressed);
+        sim.Step(2);
+        storage.Refresh();
+        if (GatherToggles.IsEnabled(sim.World!, woodId) || wood.ButtonPressed)
+        {
+            return "windows ui: the wood toggle did not switch the gathering of wood off";
+        }
+
+        wood.EmitSignal(BaseButton.SignalName.Pressed);
+        sim.Step(2);
+        storage.Refresh();
+        if (!GatherToggles.IsEnabled(sim.World!, woodId) || !wood.ButtonPressed)
+        {
+            return "windows ui: the second press did not switch the gathering of wood on again";
+        }
+
+        GD.Print($"Smoke gathering toggles: {list.Boxes.Count} items, wood off and on again OK");
+        return null;
     }
 
     private static int BackpackCount(CoreSimulation sim, string item)

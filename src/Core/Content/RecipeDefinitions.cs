@@ -17,6 +17,11 @@ namespace Core.Content;
 /// <param name="Skill">The skill that speeds the work up, one of <see cref="SkillNames"/>.</param>
 /// <param name="Provisional">True while the numbers are placeholders to be tuned by the bot simulation.</param>
 /// <param name="Specialist">Optional id of a specialist profession the recipe needs; null when any worker may do it.</param>
+/// <param name="Alternative">
+/// True for a further recipe of its workshop (24.10.2026, P-76: the bow at the sawmill). Every workshop type has exactly
+/// one recipe that is not an alternative, its main one: a new workshop starts with it, and the player switches between the
+/// recipes of the type (<see cref="Sim.SetWorkshopRecipeCommand"/>). Default false.
+/// </param>
 public sealed record RecipeDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression(ContentId.Pattern)]
@@ -36,7 +41,9 @@ public sealed record RecipeDef(
     bool Provisional,
     [property: RegularExpression(ContentId.Pattern)]
     [property: Description("Optional id of a specialist profession the recipe needs; omitted when any worker may do it.")]
-    string? Specialist = null) : IContentDef
+    string? Specialist = null,
+    [property: Description("True for a further recipe of its workshop: a workshop starts with its one main recipe (not an alternative) and the player switches between them. Default false.")]
+    bool Alternative = false) : IContentDef
 {
     /// <summary>The one output of the recipe (the content check keeps it at exactly one entry).</summary>
     [JsonIgnore]

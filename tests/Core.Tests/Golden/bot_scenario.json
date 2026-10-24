@@ -36,7 +36,7 @@
     "residents": [ 12 ]
   },
   "chains": {
-    "description": "Chains variant (golden bot_chains_<residents>.csv, M3b; four chains since 22.10.2026, P-42: no pasture, tannery or weaver, and their costs are no longer given): on the map of 'seed' (an ore vein 11 tiles from the start, no coal vein near it: generator v5 places ore and coal only as veins in the mountains and guarantees none at the start; no 256² seed of 1000–4999 has both kinds within 40 tiles) the bot is given the materials, builds the farms, the mine on the vein, one of each workshop and one storage per category of 'storages' (taking only it) away from the center, hands 'stock' in at the first of them (coal, which the map lacks near the start), gives the residents their roles in order (profession; every job type not listed gets priority 0) and orders each workshop to make 'order' items, ordering again whenever an order is done.",
+    "description": "Chains variant (golden bot_chains_<residents>.csv, M3b; four chains since 22.10.2026, P-42: no pasture, tannery or weaver, and their costs are no longer given): on the map of 'seed' (an ore vein 11 tiles from the start: generator v5 places ore only as veins in the mountains and guarantees none at the start; coal left the game on 24.10.2026, P-74) the bot is given the materials, builds the farms, the mine on the vein, one of each workshop and one storage per category of 'storages' (taking only it) away from the center, hands 'stock' in at the first of them (firewood for the smelter, 24.10.2026: nobody of the roles chops; it was 500 coal before), gives the residents their roles in order (profession; every job type not listed gets priority 0) and orders each workshop to make 'order' items, ordering again whenever an order is done.",
     "seed": 1029,
     "farms": [ "wheat_field" ],
     "mine": "mine",
@@ -55,7 +55,7 @@
       { "item": "stone", "count": 70 }
     ],
     "stock": [
-      { "item": "coal", "count": 500 }
+      { "item": "wood", "count": 500 }
     ],
     "residents": [ 12 ]
   },

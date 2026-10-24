@@ -128,8 +128,8 @@ public enum BuildResult : byte
     ForeignTerritory = 34,
 
     /// <summary>
-    /// An outpost: a footprint tile is farther from the settlement center than <see cref="Content.BuildingDef.MaxCenterDistance"/>
-    /// (P-58).
+    /// Retired on 24.10.2026 (P-75): an outpost had a farthest distance from the settlement center (P-58); it now stands
+    /// at any distance, so this is never returned. The value and its name stay (append only).
     /// </summary>
     TooFarFromCenter = 35,
 

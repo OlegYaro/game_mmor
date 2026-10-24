@@ -11,7 +11,7 @@ namespace Core.DevConsole;
 
 /// <summary>
 /// Console commands of the job board, the food and the tiles (NFR-07, FR-NPC-06, FR-NPC-07, FR-ECO-10, FR-WORLD-04,
-/// FR-WORLD-15, FR-ECO-02): jobs, setprofession, setpriority, food, tile, order, assign.
+/// FR-WORLD-15, FR-ECO-02): jobs, setprofession, setpriority, food, tile, order, assign, garrison, promote, gather, recipe.
 /// </summary>
 internal static partial class BuiltInCommands
 {
@@ -36,6 +36,86 @@ internal static partial class BuiltInCommands
         console.Register("promote", "promote <barracks> [resident]",
             "Promote a guard of a barracks (level II or higher) whose melee skill is high enough to an archer (default: the most skilled); the archer waits free until 'assign <tower> +1' takes it (runs next tick; see 'buildings').",
             Promote);
+        console.Register("gather", "gather [<item> on|off]",
+            "List the gathered items and whether residents gather them, or switch one on or off (off: nobody chops, quarries, forages, farms or mines it; runs next tick).",
+            Gather);
+        console.Register("recipe", "recipe <workshop> [recipe]",
+            "List the recipes of a workshop, or switch it to another one (the order is cleared and the waiting inputs go back to the storages; runs next tick; see 'order').",
+            Recipe);
+    }
+
+    private static ConsoleResult Gather(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        const string UsageText = "Usage: gather [<item> on|off]";
+        if (args.Count is not (0 or 2) || (args.Count == 2 && args[1] is not ("on" or "off")))
+        {
+            return ConsoleResult.Fail(UsageText);
+        }
+
+        if (!TryGetWorld(context, out GameWorld? world))
+        {
+            return NoWorld();
+        }
+
+        Simulation sim = context.Simulation.Current;
+        IReadOnlyList<string> items = GatherToggles.Items(sim.Content);
+        if (args.Count == 0)
+        {
+            return ConsoleResult.Ok(items.Select(id =>
+                $"{id} {(sim.Content.TryGetId(id, out DefId item) && GatherToggles.IsEnabled(world, item) ? "on" : "off")}").ToArray());
+        }
+
+        if (!items.Contains(args[0], StringComparer.Ordinal))
+        {
+            return ConsoleResult.Fail($"'{args[0]}' is not a gathered item: {string.Join(", ", items)}.");
+        }
+
+        PendingCommand pending = sim.Enqueue(new SetGatherEnabledCommand(args[0], args[1] == "on"));
+        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
+            $"gather {args[0]} {args[1]} queued for tick {pending.ExecuteTick} (see 'gather' for the result)"));
+    }
+
+    private static ConsoleResult Recipe(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        const string UsageText = "Usage: recipe <workshop> [recipe]";
+        if (args.Count is not (1 or 2))
+        {
+            return ConsoleResult.Fail(UsageText);
+        }
+
+        if (!TryGetWorld(context, out GameWorld? world))
+        {
+            return NoWorld();
+        }
+
+        if (!TryGetBuildingArg(context, args[0], out _, out EntityId workshop, out ConsoleResult failure))
+        {
+            return failure;
+        }
+
+        Simulation sim = context.Simulation.Current;
+        if (!world.Workshops.TryGet(workshop, out Workshop shop))
+        {
+            return ConsoleResult.Fail($"'{args[0]}' is not a finished workshop. Type 'order' for a list.");
+        }
+
+        IReadOnlyList<RecipeDef> recipes = sim.Content.RecipesOf(sim.Content.Get(world.Buildings.Get(workshop).Def).Id);
+        if (args.Count == 1)
+        {
+            string current = sim.Content.Get(shop.Recipe).Id;
+            return ConsoleResult.Ok(recipes.Select(r => $"{(r.Id == current ? "* " : "  ")}{r.Id}: "
+                + string.Join(" + ", r.Inputs.Select(i => string.Create(CultureInfo.InvariantCulture, $"{i.Count} {i.Item}")))
+                + string.Create(CultureInfo.InvariantCulture, $" -> {r.Output.Count} {r.Output.Item}")).ToArray());
+        }
+
+        if (!recipes.Any(r => r.Id == args[1]))
+        {
+            return ConsoleResult.Fail($"'{args[1]}' is not a recipe of this workshop: {string.Join(", ", recipes.Select(r => r.Id))}.");
+        }
+
+        PendingCommand pending = sim.Enqueue(new SetWorkshopRecipeCommand(workshop, args[1]));
+        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
+            $"recipe {args[1]} at {workshop} queued for tick {pending.ExecuteTick} (see 'order' for the result)"));
     }
 
     private static ConsoleResult Promote(DevConsoleContext context, IReadOnlyList<string> args)
@@ -229,6 +309,7 @@ internal static partial class BuiltInCommands
         StorageRefusal.Full => ", no room in the storages for its work",
         StorageRefusal.Filtered => ", no storage filter allows what its work yields",
         StorageRefusal.NoStorage => ", there is no storage for what its work yields",
+        StorageRefusal.GatherDisabled => ", the gathering of what its work yields is switched off",
         _ => string.Empty,
     };
 

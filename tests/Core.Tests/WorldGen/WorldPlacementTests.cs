@@ -76,7 +76,7 @@ public sealed class WorldPlacementTests
         IReadOnlyList<Vein> veins = world.Veins;
         var vein = new Vein(ResourceKind.OreVein, 1, 1, 2, 9, 2250);
         Mutate(() => world.Veins = [.. veins, vein], () => world.Veins = veins);
-        Mutate(() => world.Veins = [.. veins, vein with { Kind = ResourceKind.CoalVein }], () => world.Veins = veins);
+        Mutate(() => world.Veins = [.. veins, vein with { Radius = 3 }], () => world.Veins = veins);
         Mutate(() => world.Veins = [.. veins, vein with { Stock = 2251 }], () => world.Veins = veins);
         Mutate(() => world.Terrain.HeightArray[0] ^= 1, () => world.Terrain.HeightArray[0] ^= 1);
 
@@ -142,13 +142,13 @@ public sealed class WorldPlacementTests
         int[] counts = world.CountResources();
         Assert.Equal(world.TileCount, counts.Sum());
 
-        // A 512² map has only one or two veins, so a single golden map may lack a vein kind; the three maps together hold
-        // both. Trees, stone and bushes are on every map. Ore and coal exist only as veins since generator v5 (owner,
-        // 22.10.2026): no map has a lone ore or coal node.
+        // A 512² map has only one or two veins, so a single golden map may lack one; the three maps together hold
+        // some. Trees, stone and bushes are on every map. Ore exists only as veins since generator v5 (owner,
+        // 22.10.2026), and coal not at all since v6 (24.10.2026): no map has a lone ore node.
         Assert.All([ResourceKind.Tree, ResourceKind.Stone, ResourceKind.BerryBush], kind => Assert.True(counts[(int)kind] > 0, $"No {kind} on the map."));
-        Assert.All([ResourceKind.OreVein, ResourceKind.CoalVein], kind => Assert.Contains(WorldGenTestData.AllGoldenWorlds, w => w.CountResources()[(int)kind] > 0));
-        Assert.Equal((0, 0), (counts[(int)ResourceKind.Ore], counts[(int)ResourceKind.Coal]));
-        Assert.True(counts[(int)ResourceKind.OreVein] + counts[(int)ResourceKind.CoalVein] < counts[(int)ResourceKind.Stone], "Veins must be rarer than stone.");
+        Assert.Contains(WorldGenTestData.AllGoldenWorlds, w => w.CountResources()[(int)ResourceKind.OreVein] > 0);
+        Assert.Equal(0, counts[(int)ResourceKind.Ore]);
+        Assert.True(counts[(int)ResourceKind.OreVein] < counts[(int)ResourceKind.Stone], "Veins must be rarer than stone.");
 
         long[] trees = new long[BiomeNames.Generated.Count + 1];
         long[] tiles = new long[BiomeNames.Generated.Count + 1];
@@ -158,8 +158,8 @@ public sealed class WorldPlacementTests
             tiles[(int)biome]++;
             trees[(int)biome] += world.ResourceKinds[i] == ResourceKind.Tree ? 1 : 0;
 
-            // With the real data the veins (the only ore and coal) are mountain resources only.
-            Assert.True(world.ResourceKinds[i] is not (ResourceKind.OreVein or ResourceKind.CoalVein) || biome == Biome.Mountain,
+            // With the real data the veins (the only ore) are mountain resources only.
+            Assert.True(world.ResourceKinds[i] is not ResourceKind.OreVein || biome == Biome.Mountain,
                 $"{world.ResourceKinds[i]} outside the mountains on tile {i}.");
         }
 
@@ -329,7 +329,7 @@ public sealed class WorldPlacementTests
         int[] counts = world.CountResources();
 
         Assert.Equal(0, counts[(int)ResourceKind.Stone]);
-        Assert.Equal(0, counts[(int)ResourceKind.OreVein] + counts[(int)ResourceKind.CoalVein]);
+        Assert.Equal(0, counts[(int)ResourceKind.OreVein]);
         Assert.Empty(world.Veins);
         Assert.Equal(0, counts[(int)ResourceKind.BerryBush]); // a lone listed biome has no border with another listed one
         Assert.True(counts[(int)ResourceKind.Tree] > 0);

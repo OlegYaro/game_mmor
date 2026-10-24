@@ -548,7 +548,7 @@
                       "properties": {
                         "kind": {
                           "type": "string",
-                          "pattern": "^(ore|coal)$"
+                          "pattern": "^(ore)$"
                         },
                         "weight": {
                           "type": "integer",

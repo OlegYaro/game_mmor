@@ -82,8 +82,11 @@ public static class WorldGenerator
     /// maps), the guaranteed veins near the start and their flag in the hash are gone (some maps have no ore or coal near
     /// the start), and a vein's stock is rolled from its kind's own range. A save of a v4 world is rejected at the header
     /// the same way.</para>
+    /// <para>v6 (owner's decision of 24.10.2026, P-74): no coal. Every vein is an ore vein: the veins keep their places,
+    /// sizes and stock ranges (the kind roll no longer picks coal), so only the kind of the former coal veins changes, and
+    /// with it the map hash. A save of a v5 world is rejected at the header the same way.</para>
     /// </remarks>
-    public const int Version = 5;
+    public const int Version = 6;
 
     /// <summary>True when this build can reproduce worlds of generator <paramref name="version"/>.</summary>
     public static bool IsSupportedVersion(int version) => version == Version;

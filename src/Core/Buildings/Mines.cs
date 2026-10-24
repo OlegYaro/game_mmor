@@ -5,7 +5,7 @@ using Core.WorldGen;
 namespace Core.Buildings;
 
 /// <summary>
-/// Mines on ore and coal veins (M3b, P-21, ADR 0009): read-only rules for the placement check, the mine job
+/// Mines on ore veins (M3b, P-21, ADR 0009): read-only rules for the placement check, the mine job
 /// (<see cref="Jobs.JobKind.Mine"/>), the console and the game. A mine is a building whose work is the <c>mine</c> job.
 /// </summary>
 /// <remarks>
@@ -17,7 +17,7 @@ namespace Core.Buildings;
 /// row-major order, then from the next ones of the same kind, so the stock goes down tile by tile. The stocks live in
 /// the tile changes (<see cref="Tiles.TileChanges.TakeResource"/>), which the save already holds, like a gathered node.
 /// A tile at 0 is no vein tile any more; a mine without stock gets no workers.</para>
-/// <para>Item: the vein kind's name (<see cref="WorldNames.VeinName"/>), i.e. <c>ore</c> or <c>coal</c>. Veins lie
+/// <para>Item: the vein kind's name (<see cref="WorldNames.VeinName"/>), i.e. <c>ore</c> (coal left the game on 24.10.2026). Veins lie
 /// far apart (<c>minSpacing</c>, much more than two vein radii plus a mine), so a footprint holds one kind; if it held
 /// two, the first kind in row-major order would be mined out first.</para>
 /// </remarks>
@@ -30,7 +30,7 @@ public static class Mines
         return def.Levels.Count > 0 && def.Levels[0].Work is { IsMine: true };
     }
 
-    /// <summary>The item a mine takes from a vein of <paramref name="vein"/> (<c>ore</c> or <c>coal</c>).</summary>
+    /// <summary>The item a mine takes from a vein of <paramref name="vein"/> (<c>ore</c>).</summary>
     /// <exception cref="ArgumentOutOfRangeException">Not a vein kind.</exception>
     /// <exception cref="InvalidOperationException">The item is not in the content (the content check makes sure it is).</exception>
     public static DefId ItemOf(ContentCatalog content, ResourceKind vein)

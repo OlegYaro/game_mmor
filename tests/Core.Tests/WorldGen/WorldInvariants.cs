@@ -88,8 +88,8 @@ internal static class WorldInvariants
                 ResourceKind.Tree => (p.Trees.StockMin, p.Trees.StockMax),
                 ResourceKind.Stone => (p.Stone.StockMin, p.Stone.StockMax),
                 ResourceKind.BerryBush => (p.Berries.StockMin, p.Berries.StockMax),
-                ResourceKind.OreVein or ResourceKind.CoalVein => (1, ushort.MaxValue), // a share of the vein (VeinsAreValid)
-                // Ore and coal are veins only since generator v5: a lone ore or coal node is a bug.
+                ResourceKind.OreVein => (1, ushort.MaxValue), // a share of the vein (VeinsAreValid)
+                // Ore is veins only since generator v5 and coal is gone since v6: a lone ore node or a coal tile is a bug.
                 _ => throw new InvalidOperationException($"Tile {i}: resource kind {kind} is never generated."),
             };
             Assert.InRange(amount, min, max);
@@ -97,7 +97,7 @@ internal static class WorldInvariants
     }
 
     /// <summary>
-    /// Every resource lies in a biome its data lists; vein tiles (the only ore and coal, owner's decision of 22.10.2026)
+    /// Every resource lies in a biome its data lists; vein tiles (the only ore, owner's decision of 22.10.2026)
     /// lie in a vein biome at its height, which with the real data means the mountains at height 2+.
     /// </summary>
     public static void ResourcesRespectTheirBiomes(WorldMap world, ResourceParams p)
@@ -122,11 +122,9 @@ internal static class WorldInvariants
                     Assert.Contains(biome, berryBiomes);
                     break;
                 case ResourceKind.Ore:
-                case ResourceKind.Coal:
-                    Assert.Fail($"A lone {world.ResourceKinds[i]} node on tile {i}: ore and coal are veins only.");
+                    Assert.Fail($"A lone {world.ResourceKinds[i]} node on tile {i}: ore is veins only.");
                     break;
                 case ResourceKind.OreVein:
-                case ResourceKind.CoalVein:
                     VeinBiomeDef? veinBiome = p.Veins.Biomes.SingleOrDefault(b => b.Biome == biome);
                     Assert.True(veinBiome is not null && height >= veinBiome.MinHeight, $"Vein tile {i} in {biome} at height {height}.");
                     break;
@@ -187,7 +185,7 @@ internal static class WorldInvariants
         }
 
         int[] counts = world.CountResources();
-        Assert.Equal(listedTiles, counts[(int)ResourceKind.OreVein] + counts[(int)ResourceKind.CoalVein]);
+        Assert.Equal(listedTiles, counts[(int)ResourceKind.OreVein]);
     }
 
     public static void PointsOfInterestAreValid(WorldMap world, PoiParams p)

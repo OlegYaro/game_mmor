@@ -8,7 +8,7 @@ item.gold.name,Золото,Gold
 item.lumber.name,Доски,Lumber
 item.stone_block.name,Каменные блоки,Stone block
 item.ore.name,Руда,Ore
-item.coal.name,Уголь,Coal
+item.bow.name,Лук,Bow
 item.ingot.name,Слиток,Ingot
 item.sword.name,Меч,Sword
 item.flour.name,Мука,Flour
@@ -111,7 +111,7 @@ build.reason.last_storage,Последний склад нельзя снест�
 build.reason.center_in_use,Вокруг костра уже есть здания,Other buildings stand around the campfire
 build.reason.buildings_outside_territory,Здания окажутся вне территории,Buildings would end up outside the territory
 build.reason.same_place,То же место,Same place
-build.reason.no_vein,Рудник ставят на жилу: хотя бы одна клетка на руде или угле,A mine must stand on a vein: at least one tile on ore or coal
+build.reason.no_vein,Рудник ставят на жилу: хотя бы одна клетка на руде,A mine must stand on a vein: at least one tile on ore
 build.reason.not_a_workplace,Здесь жители не работают,Residents do not work here
 build.reason.slots_full,Все рабочие места заняты,Every work slot is taken
 build.reason.no_free_resident,Нет свободных жителей,No free resident
@@ -145,7 +145,7 @@ ui.build.category.storage,Хранение,Storage
 ui.build.category.food,Еда,Food
 ui.build.category.extraction,Добыча,Extraction
 ui.build.category.crafting,Ремесло,Crafting
-ui.build.hint.vein,Ставится на жилу руды или угля,Stands on an ore or coal vein
+ui.build.hint.vein,Ставится на жилу руды,Stands on an ore vein
 ui.build.reason.center_exists,Центр поселения уже есть,The settlement already has a center
 ui.build.reason.no_center,Сначала постройте центр (костёр),Build the center (campfire) first
 ui.build.reason.requirement,Не выполнено требование уровня,A requirement is not met
@@ -185,6 +185,7 @@ ui.inspector.work.workers,Работники {0}/{1},Workers {0}/{1}
 ui.inspector.work.add,+,+
 ui.inspector.work.remove,−,−
 ui.inspector.work.recipe,Рецепт,Recipe
+ui.inspector.work.recipe.tooltip,"Что делает мастерская. Смена рецепта снимает заказ, сырьё уходит на склад","What the workshop makes. Changing the recipe clears the order and sends the inputs back to the storage"
 ui.inspector.work.order,Заказать,Order
 ui.inspector.work.unlimited,∞,∞
 ui.inspector.work.stop,Стоп,Stop
@@ -198,6 +199,7 @@ ui.inspector.work.idle.no_workers,Нет работников,No workers
 ui.inspector.work.idle.no_inputs,Нет сырья на складах,No inputs in the storages
 ui.inspector.work.idle.storage_full,Склады полны — некуда деть изделие,Storages are full: nowhere to put the product
 ui.inspector.work.idle.vein_empty,Жила пуста,The vein is empty
+ui.inspector.work.idle.gather_disabled,Добыча выключена на складе,Gathering is switched off at the storage
 ui.build.result.no_world,Нет мира,There is no world
 ui.build.result.unknown_building,Неизвестное здание,Unknown building
 ui.build.result.invalid_rotation,Недопустимый поворот,Invalid rotation
@@ -222,7 +224,7 @@ ui.build.result.last_storage,Последний склад нельзя снес
 ui.build.result.center_in_use,Вокруг центра уже есть здания,Other buildings stand around the center
 ui.build.result.buildings_outside_territory,Часть зданий окажется вне территории,Some buildings would end up outside the territory
 ui.build.result.same_place,Это то же самое место,This is the same place
-ui.build.result.no_vein,Рудник ставят на жилу: хотя бы одна клетка на руде или угле,A mine must stand on a vein: at least one tile on ore or coal
+ui.build.result.no_vein,Рудник ставят на жилу: хотя бы одна клетка на руде,A mine must stand on a vein: at least one tile on ore
 ui.build.result.not_a_workplace,"Здесь жители не работают: назначать можно на поле, рудник или мастерскую","Residents do not work here: assign them to a field, a mine or a workshop"
 ui.build.result.slots_full,Все рабочие места здания заняты,Every work slot of the building is taken
 ui.build.result.no_free_resident,Нет свободных жителей: все закреплены за другими зданиями или это специалисты,No free resident: everyone is assigned to another building or is a specialist
@@ -270,6 +272,7 @@ ui.residents.state.load_unreachable,Некуда деть {0}: не дойти �
 ui.residents.state.idle_full,Нет места на складе,No room in the storages
 ui.residents.state.idle_filtered,Склады не принимают добычу,No storage takes the yield
 ui.residents.state.idle_no_storage,Нет склада,There is no storage
+ui.residents.state.idle_gather_disabled,Добыча выключена,Gathering disabled
 ui.residents.work.deliver,Несёт груз,Delivering
 ui.residents.work.chop,Рубит деревья,Chopping trees
 ui.residents.work.plant,Сажает деревья,Planting trees
@@ -308,6 +311,8 @@ ui.storage.deposit,Сдать рюкзак героя,Deposit hero backpack
 ui.storage.deposit.tooltip,Герой должен стоять рядом со складом,The hero must stand next to the storage
 ui.storage.food,Еды на {0} дн. (запас {1}; нужно {2} в день),Food for {0} days (stock {1}; {2} needed per day)
 ui.storage.food_none,Еда: некому есть,Food: nobody to feed
+ui.storage.gather,Добыча,Gathering
+ui.storage.gather.tooltip,"Снятая галочка: жители не добывают этот ресурс (лесорубы, каменотёсы, сборщики, поля, рудники)","Unchecked: residents do not gather this resource (lumberjacks, stonemasons, foragers, fields, mines)"
 profession.builder.name,Строитель,Builder
 profession.lumberjack.name,Лесоруб,Lumberjack
 profession.stonemason.name,Каменотёс,Stonemason
@@ -327,8 +332,6 @@ build.reason.not_in_wall_line,Ворота ставят в линию стены
 ui.build.result.not_in_wall_line,Ворота ставят в линию стены,A gate must continue a wall line
 build.reason.foreign_territory,Это чужая земля,This is foreign land
 ui.build.result.foreign_territory,Это чужая земля,This is foreign land
-build.reason.too_far_from_center,Слишком далеко от центра поселения,Too far from the settlement center
-ui.build.result.too_far_from_center,Аванпост слишком далеко от центра поселения,The outpost is too far from the settlement center
 build.reason.inside_outpost,Здесь уже земля другого аванпоста,This is another outpost's land already
 ui.build.result.inside_outpost,Аванпост нельзя ставить на земле другого аванпоста,An outpost cannot stand on another outpost's land
 build.reason.sapling_in_the_way,Мешает саженец: дождитесь дерева,A sapling is in the way: wait for the tree
@@ -502,7 +505,7 @@ ui.build.req.building,«{0}» × {1},{0} × {1}
 ui.build.gives.housing,Жильё на {0} чел.,Homes for {0}
 ui.build.gives.storage,Склад на {0} ячеек,Storage for {0} stacks
 ui.build.gives.work,Работа для {0} чел.: {1},Work for {0}: {1}
-ui.build.gives.vein,руда или уголь из жилы,ore or coal from the vein
+ui.build.gives.vein,руда из жилы,ore from the vein
 ui.build.gives.defense,"Прочность {0}, защита {1}","Durability {0}, defence {1}"
 ui.build.gives.garrison,Гарнизон: {0} ({1}),Garrison: {0} ({1})
 ui.build.gives.era,Открывает эпоху «{0}»,Opens the {0} era
@@ -528,11 +531,11 @@ building.house.desc,"Дом для жителей. Бездомные работ
 building.storage.desc,"Склад: сюда жители относят добычу и изделия, отсюда берут материалы для стройки и сырьё для мастерских. Фильтр выбирает, что он принимает.","A storage: residents bring their yield and goods here and take building materials and workshop inputs from it. Its filter chooses what it accepts."
 building.field.desc,"Огород. Фермеры выращивают на нём овощи — основную еду поселения.","A vegetable plot. Farmers grow vegetables on it, the settlement's staple food."
 building.wheat_field.desc,"Поле пшеницы. Зерно идёт на мельницу, мука — в пекарню.","A wheat field. The grain goes to the mill, the flour to the bakery."
-building.sawmill.desc,"Лесопилка распиливает брёвна на доски для зданий получше.","The sawmill saws logs into lumber for better buildings."
+building.sawmill.desc,"Лесопилка распиливает брёвна на доски для зданий получше, а из досок делает луки.","The sawmill saws logs into lumber for better buildings and makes bows from lumber."
 building.stonecutter.desc,"Каменотёсная обтёсывает камень в блоки для прочных построек.","The stonecutter dresses stone into blocks for sturdy buildings."
 building.town_hall.desc,"Ратуша заменяет костёр, когда в поселении достаточно жителей. Расширяет территорию и открывает следующую эпоху.","The town hall replaces the campfire once enough residents live here. It widens the territory and opens the next era."
-building.mine.desc,"Рудник ставят на жилу руды или угля: шахтёры добывают из неё, пока жила не иссякнет.","A mine stands on an ore or coal vein: miners dig from it until the vein runs dry."
-building.smelter.desc,"Плавильня выплавляет из руды и угля слитки металла.","The smelter turns ore and coal into metal ingots."
+building.mine.desc,"Рудник ставят на жилу руды: шахтёры добывают из неё, пока жила не иссякнет.","A mine stands on an ore vein: miners dig from it until the vein runs dry."
+building.smelter.desc,"Плавильня выплавляет слитки металла из руды и дерева.","The smelter turns ore and wood into metal ingots."
 building.forge.desc,"Кузница куёт из слитков оружие для стражников.","The forge makes weapons for the guards out of ingots."
 building.mill.desc,"Мельница мелет пшеницу в муку.","The mill grinds wheat into flour."
 building.bakery.desc,"Пекарня печёт из муки хлеб — сытную еду для жителей.","The bakery bakes bread from flour, a filling food for the residents."

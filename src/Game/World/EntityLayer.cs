@@ -39,7 +39,7 @@ public partial class EntityLayer : Node2D
     /// <summary>Art id prefix of the quarrying cells (a stone node: hammer).</summary>
     public const string QuarryPrefix = "hero_quarry";
 
-    /// <summary>Art id prefix of the mining cells (an ore or coal node: pickaxe).</summary>
+    /// <summary>Art id prefix of the mining cells (an ore node or vein: pickaxe).</summary>
     public const string MinePrefix = "hero_mine";
 
     /// <summary>Art id prefix of the foraging cells (a berry bush: bending to pick).</summary>
@@ -298,7 +298,7 @@ public partial class EntityLayer : Node2D
             AtlasCell[] gather = world.Tiles.GetEffectiveResource(state.TargetX, state.TargetY) switch
             {
                 ResourceKind.Stone => _quarry,
-                ResourceKind.Ore or ResourceKind.Coal or ResourceKind.OreVein or ResourceKind.CoalVein => _mine,
+                ResourceKind.Ore or ResourceKind.OreVein => _mine,
                 ResourceKind.BerryBush => _forage,
                 _ => _chop,
             };

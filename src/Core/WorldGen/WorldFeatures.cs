@@ -3,7 +3,8 @@ namespace Core.WorldGen;
 /// <summary>
 /// Kind of the resource node on a tile (B5: trees, stone, ore and bushes are a tile layer with a stock, not entities).
 /// Stored as one byte per tile; values are part of the map hash and of future tile diffs: never renumber or reuse
-/// them, only append.
+/// them, only append. Values 5 (a coal outcrop) and 7 (a tile of a coal vein) were retired with coal on 24.10.2026
+/// (generator v6, P-74) and are never reused.
 /// </summary>
 public enum ResourceKind : byte
 {
@@ -22,14 +23,12 @@ public enum ResourceKind : byte
     /// <summary>A berry bush.</summary>
     BerryBush = 4,
 
-    /// <summary>A coal outcrop; never regrows.</summary>
-    Coal = 5,
+    // 5 was Coal (a coal outcrop, up to generator v4); retired, never reuse.
 
     /// <summary>A tile of an ore vein (<see cref="Vein"/>), a large deposit for a mine (P-21); never regrows.</summary>
     OreVein = 6,
 
-    /// <summary>A tile of a coal vein (<see cref="Vein"/>), a large deposit for a mine (P-21); never regrows.</summary>
-    CoalVein = 7,
+    // 7 was CoalVein (a tile of a coal vein, up to generator v5); retired with coal on 24.10.2026 (P-74), never reuse.
 }
 
 /// <summary>Kind of a point of interest (FR-WORLD-07, B7: the three MVP kinds from GDD §12). Values are part of the map hash.</summary>
@@ -89,10 +88,10 @@ public enum StartRelaxation : byte
 public readonly record struct PointOfInterest(PoiKind Kind, int X, int Y);
 
 /// <summary>
-/// An ore or coal vein (P-21): a compact group of tiles of <see cref="Kind"/> around a centre tile, within
+/// An ore vein (P-21): a compact group of tiles of <see cref="Kind"/> around a centre tile, within
 /// <see cref="Radius"/> of it. Its <see cref="Stock"/> is split over its tiles in the resource layer.
 /// </summary>
-/// <param name="Kind"><see cref="ResourceKind.OreVein"/> or <see cref="ResourceKind.CoalVein"/>.</param>
+/// <param name="Kind">A vein tile kind (<see cref="WorldNames.VeinKinds"/>): <see cref="ResourceKind.OreVein"/>.</param>
 /// <param name="X">Centre tile column.</param>
 /// <param name="Y">Centre tile row.</param>
 /// <param name="Radius">Disc radius in tiles; every tile of the vein lies within it.</param>
@@ -121,7 +120,7 @@ public static class WorldNames
     public const string PoiKindPattern = "^(chest|ruins|lair)$";
 
     /// <summary>Pattern of vein kind names: the resource a vein holds (also emitted into the JSON schema).</summary>
-    public const string VeinKindPattern = "^(ore|coal)$";
+    public const string VeinKindPattern = "^(ore)$";
 
     /// <summary>Pattern of faction names (also emitted into the JSON schema).</summary>
     public const string FactionPattern = "^(human|orc)$";
@@ -132,14 +131,18 @@ public static class WorldNames
     /// <summary>Art id of the start marker.</summary>
     public const string StartMarkerArtId = "start_marker";
 
-    private static readonly string[] _resourceNames = ["none", "tree", "stone", "ore", "berry_bush", "coal", "ore_vein", "coal_vein"];
-    private static readonly string[] _resourceArtIds = ["", "tree", "rock", "ore", "berry_bush", "coal", "ore_vein", "coal_vein"];
+    // Indexed by the ResourceKind value; null for the retired values (5 and 7, coal).
+    private static readonly string?[] _resourceNames = ["none", "tree", "stone", "ore", "berry_bush", null, "ore_vein"];
+    private static readonly string?[] _resourceArtIds = ["", "tree", "rock", "ore", "berry_bush", null, "ore_vein"];
     private static readonly string[] _poiNames = ["none", "chest", "ruins", "lair"];
     private static readonly string[] _factionNames = ["none", "human", "orc"];
 
     /// <summary>Resource kinds that can appear on a generated map, in numeric order.</summary>
     public static IReadOnlyList<ResourceKind> Resources { get; } =
-        [ResourceKind.Tree, ResourceKind.Stone, ResourceKind.Ore, ResourceKind.BerryBush, ResourceKind.Coal, ResourceKind.OreVein, ResourceKind.CoalVein];
+        [ResourceKind.Tree, ResourceKind.Stone, ResourceKind.Ore, ResourceKind.BerryBush, ResourceKind.OreVein];
+
+    /// <summary>Length of an array indexed by the <see cref="ResourceKind"/> value (the largest value plus one).</summary>
+    public const int ResourceKindSlots = (int)ResourceKind.OreVein + 1;
 
     /// <summary>Point of interest kinds that can appear on a generated map, in numeric order.</summary>
     public static IReadOnlyList<PoiKind> PoiKinds { get; } = [PoiKind.Chest, PoiKind.Ruins, PoiKind.Lair];
@@ -169,31 +172,29 @@ public static class WorldNames
     public static string ArtId(PoiKind kind) =>
         kind == PoiKind.None ? throw new ArgumentOutOfRangeException(nameof(kind), kind, "No art for an unassigned point.") : "poi_" + ToName(kind);
 
-    /// <summary>True for the tiles of a vein (<see cref="ResourceKind.OreVein"/>, <see cref="ResourceKind.CoalVein"/>).</summary>
-    public static bool IsVein(ResourceKind kind) => kind is ResourceKind.OreVein or ResourceKind.CoalVein;
+    /// <summary>True for the tiles of a vein (<see cref="ResourceKind.OreVein"/>; coal veins were retired on 24.10.2026).</summary>
+    public static bool IsVein(ResourceKind kind) => kind is ResourceKind.OreVein;
 
     /// <summary>The vein tile kinds, in numeric order.</summary>
-    public static IReadOnlyList<ResourceKind> VeinKinds { get; } = [ResourceKind.OreVein, ResourceKind.CoalVein];
+    public static IReadOnlyList<ResourceKind> VeinKinds { get; } = [ResourceKind.OreVein];
 
     /// <summary>
-    /// Data name of a vein tile kind (<c>ore</c> or <c>coal</c>, as in <c>data/worldgen</c>); it is also the id of the item
-    /// a mine takes from such a vein (the content check makes sure the item exists).
+    /// Data name of a vein tile kind (<c>ore</c>, as in <c>data/worldgen</c>); it is also the id of the item a mine takes
+    /// from such a vein (the content check makes sure the item exists).
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Not a vein kind.</exception>
     public static string VeinName(ResourceKind kind) => kind switch
     {
         ResourceKind.OreVein => "ore",
-        ResourceKind.CoalVein => "coal",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a vein kind."),
     };
 
-    /// <summary>Parses a vein kind name (<c>ore</c> or <c>coal</c>) into the vein tile kind; false for unknown names.</summary>
+    /// <summary>Parses a vein kind name (<c>ore</c>) into the vein tile kind; false for unknown names (<c>coal</c> is gone).</summary>
     public static bool TryParseVein(string? name, out ResourceKind kind)
     {
         kind = name switch
         {
             "ore" => ResourceKind.OreVein,
-            "coal" => ResourceKind.CoalVein,
             _ => ResourceKind.None,
         };
         return kind != ResourceKind.None;
@@ -218,6 +219,6 @@ public static class WorldNames
         return index > 0;
     }
 
-    private static string Lookup<T>(string[] names, int index, T value) =>
-        (uint)index < (uint)names.Length ? names[index] : throw new ArgumentOutOfRangeException(nameof(value), value, $"Unknown {typeof(T).Name}.");
+    private static string Lookup<T>(string?[] names, int index, T value) =>
+        (uint)index < (uint)names.Length && names[index] is { } name ? name : throw new ArgumentOutOfRangeException(nameof(value), value, $"Unknown {typeof(T).Name}.");
 }

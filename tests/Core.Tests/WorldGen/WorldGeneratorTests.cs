@@ -102,7 +102,8 @@ public sealed class WorldGeneratorTests
     [InlineData(2)] // v2 had full cluster discs and no forest clearings (FR-WORLD-04)
     [InlineData(3)] // v3 had no guaranteed veins near the start (M3)
     [InlineData(4)] // v4 had lone ore and coal nodes and guaranteed veins near the start (dropped 22.10.2026)
-    [InlineData(6)]
+    [InlineData(5)] // v5 had coal veins (dropped 24.10.2026, P-74)
+    [InlineData(7)]
     public void OtherGeneratorVersionsAreNotSupported(int version)
     {
         Assert.False(WorldGenerator.IsSupportedVersion(version));

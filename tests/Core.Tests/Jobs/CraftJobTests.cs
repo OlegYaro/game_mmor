@@ -478,4 +478,56 @@ public sealed class CraftJobTests
         Assert.True(a.World!.Ledger.Get(LedgerFlow.Produced, Item(a, "lumber")) > 0);
         Assert.True(a.World.Ledger.Get(LedgerFlow.Produced, Item(a, "stone_block")) > 0);
     }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-02")]
+    public void TheSawmillSwitchesToBowsAndMakesThemFromBoards()
+    {
+        // 24.10.2026 (P-76): the bow is the sawmill's second recipe, 3 boards each.
+        (Simulation sim, EntityId storage, EntityId sawmill) = NewWorkshop(wood: 40);
+        long[] drift = Drift(sim);
+        EntityId crafter = SpawnCrafter(sim);
+        OrderMake(sim, sawmill, 3);
+        StepUntil(sim, () => !ShopOf(sim, sawmill).Buffer.Backpack.All(s => s.IsEmpty));
+
+        // The switch clears the order, sends the waiting wood back to the storage and ends the job there.
+        int waiting = ShopOf(sim, sawmill).Buffer.Count(Item(sim, "wood"));
+        int stored = Stored(sim, storage, "wood");
+        sim.Enqueue(new SetWorkshopRecipeCommand(sawmill, "recipe_bow"));
+        sim.Step();
+        Workshop shop = ShopOf(sim, sawmill);
+        RecipeDef bow = sim.Content.RecipesOf("sawmill").Single(r => r.Id == "recipe_bow");
+        Assert.Equal(("recipe_bow", 0, 0), (sim.Content.Get(shop.Recipe).Id, shop.Ordered, shop.Remaining));
+        Assert.Equal(WorkshopRules.BufferFor(sim.Content, bow), shop.Buffer);
+        Assert.True(Stored(sim, storage, "wood") >= stored + waiting - JobOf(sim, crafter).CarryCount);
+        Assert.NotEqual(JobKind.Craft, JobOf(sim, crafter).Kind);
+        AssertBalanced(sim, drift);
+
+        // A recipe of another workshop, an unknown one and the same one again change nothing.
+        foreach (string other in new[] { "recipe_stone_block", "recipe_nothing", "recipe_bow" })
+        {
+            sim.Enqueue(new SetWorkshopRecipeCommand(sawmill, other));
+            sim.Step();
+            Assert.Equal("recipe_bow", sim.Content.Get(ShopOf(sim, sawmill).Recipe).Id);
+        }
+
+        sim.Enqueue(new SetWorkshopRecipeCommand(storage, "recipe_bow")); // not a workshop: ignored
+        sim.Step();
+
+        // Boards in the storage, two bows ordered: they are made and stored.
+        Fill(sim, storage, "lumber", 6);
+        drift = Drift(sim);
+        OrderMake(sim, sawmill, 2);
+        StepUntil(sim, () => Stored(sim, storage, "bow") == 2, 20_000);
+        Assert.Equal(0, Stored(sim, storage, "lumber"));
+        Assert.Equal(2L, sim.World!.Ledger.Get(LedgerFlow.Produced, Item(sim, "bow")));
+        AssertBalanced(sim, drift);
+
+        // The choice is saved with the workshop, and back to boards works the same way.
+        Simulation copy = Core.Save.SaveGame.Read(Core.Save.SaveGame.ToBytes(sim), sim.Content).Simulation!;
+        Assert.Equal(ShopOf(sim, sawmill), ShopOf(copy, sawmill));
+        copy.Enqueue(new SetWorkshopRecipeCommand(sawmill, "recipe_lumber"));
+        copy.Step();
+        Assert.Equal("recipe_lumber", copy.Content.Get(ShopOf(copy, sawmill).Recipe).Id);
+    }
 }

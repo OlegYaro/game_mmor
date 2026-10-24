@@ -21,11 +21,6 @@ namespace Core.Content;
 /// while the settlement's center is of that type and finished; the old center is then taken down with the demolition
 /// refund and the new one is built where the player puts it (<see cref="Buildings.Construction.ReplacedCenter"/>).
 /// </param>
-/// <param name="MaxCenterDistance">
-/// Outposts only (buildings with <see cref="BuildingLevelDef.TerritoryRadius"/>, which must also set
-/// <paramref name="OutsideTerritory"/>): the farthest a footprint tile may be from the settlement center's tile, in tiles
-/// (Euclidean, like the territory). Null for every other building.
-/// </param>
 /// <param name="PlayerBuildable">
 /// False for buildings the player cannot place (faction camp buildings; the M4 walls, gates, towers and barracks until
 /// their slice brings rules and art): the build menu hides them and a placement order is refused
@@ -44,9 +39,6 @@ public sealed record BuildingDef(
     [property: RegularExpression(ContentId.Pattern)]
     [property: Description("Settlement centers only: id of the center type this one replaces (placed while that center stands finished; the old one is taken down with the demolition refund).")]
     string? Replaces = null,
-    [property: Range(1, 4096)]
-    [property: Description("Outposts only (a level gives territoryRadius; outsideTerritory must be true): the farthest a footprint tile may stand from the settlement center's tile, in tiles. Provisional.")]
-    int? MaxCenterDistance = null,
     [property: Description("False for buildings the player cannot place (faction camp buildings, M4 buildings before their slice): hidden in the build menu, placement refused. Default true.")]
     bool PlayerBuildable = true) : IContentDef;
 
@@ -124,7 +116,7 @@ public sealed record GarrisonDef(
 /// Resident work at a building level (M3a): <paramref name="Slots"/> residents each repeat a cycle that yields items.
 /// The <c>craft</c> job (M3b) takes its cycle, inputs and output from the building's recipe
 /// (<see cref="RecipeDef"/>), so a workshop gives only the job and the slots. The <c>mine</c> job (M3b) gives the cycle
-/// and the yield; its item is the one its vein holds (the item named like the vein kind, <c>ore</c> or <c>coal</c>).
+/// and the yield; its item is the one its vein holds (the item named like the vein kind, <c>ore</c>).
 /// Every other job gives the cycle, the item and the yield. All numbers are provisional.
 /// </summary>
 /// <param name="Job">Job type, one of the values of <see cref="JobTypes"/>.</param>

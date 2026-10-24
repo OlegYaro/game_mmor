@@ -4,13 +4,13 @@ using Core.WorldGen;
 namespace Core.Tests.WorldGen;
 
 /// <summary>
-/// Ore and coal veins (P-21, research #10) and the start zone after the density cut, on the real data. The general vein
+/// Ore veins (P-21, research #10; coal veins too until 24.10.2026) and the start zone after the density cut, on the real data. The general vein
 /// invariants (spacing, size, even split, stock range of the data) run on every world in <see cref="WorldInvariants"/>.
 /// </summary>
 public sealed class VeinTests
 {
     // Owner decision (MVP f1): a vein as a whole holds 5 to 10 times the average stock of a normal node of its resource.
-    // Since generator v5 there are no ore or coal nodes; the data keeps the ranges of the last ones (300–600, average 450).
+    // Since generator v5 there are no ore nodes (coal left on 24.10.2026); the data keeps the ranges of the last ones (300–600, average 450).
     private const int MinTimesNode = 5;
     private const int MaxTimesNode = 10;
     private const int FormerNodeAverage = 450;
@@ -27,10 +27,10 @@ public sealed class VeinTests
     {
         VeinParams v = P.Resources.Veins;
 
-        // Ore and coal only as veins, only in the mountains at height 2+ (owner, 22.10.2026), 5–10 times an average node
+        // Ore only as veins, only in the mountains at height 2+ (owner, 22.10.2026), 5–10 times an average node
         // in whole.
         Assert.Equal([("mountain", 2)], v.Biomes.Select(b => (b.Biome, b.MinHeight)));
-        Assert.Equal(["ore", "coal"], v.Kinds.Select(k => k.Kind));
+        Assert.Equal(["ore"], v.Kinds.Select(k => k.Kind)); // no coal since 24.10.2026 (P-74)
         Assert.All(v.Kinds, k => Assert.Equal((MinTimesNode * FormerNodeAverage, MaxTimesNode * FormerNodeAverage), (k.StockMin, k.StockMax)));
 
         // Start thresholds raised with the density cut (research #10, section 6).
@@ -51,10 +51,10 @@ public sealed class VeinTests
         }
 
         // Every vein tile belongs to a listed vein (WorldInvariants.VeinsAreValid) and lies in the mountains at height 2+;
-        // there are no lone ore or coal nodes.
+        // there are no lone ore nodes.
         for (int i = 0; i < world.TileCount; i++)
         {
-            Assert.True(world.ResourceKinds[i] is not (ResourceKind.Ore or ResourceKind.Coal), $"A lone {world.ResourceKinds[i]} node on tile {i}.");
+            Assert.True(world.ResourceKinds[i] is not ResourceKind.Ore and not (ResourceKind)5 and not (ResourceKind)7, $"A lone or retired {world.ResourceKinds[i]} on tile {i}.");
             if (WorldNames.IsVein(world.ResourceKinds[i]))
             {
                 Assert.InRange(world.ResourceAmounts[i], 1, ushort.MaxValue);
@@ -85,7 +85,7 @@ public sealed class VeinTests
         List<Vein> veins = [.. Enumerable.Range(1, WorldGenTestData.InvariantSeedCount).SelectMany(s => WorldGenTestData.InvariantWorld(s).Veins)];
         Assert.True(veins.Count >= WorldGenTestData.InvariantSeedCount / 2, $"Only {veins.Count} veins on {WorldGenTestData.InvariantSeedCount} maps.");
         Assert.Contains(veins, v => v.Kind == ResourceKind.OreVein);
-        Assert.Contains(veins, v => v.Kind == ResourceKind.CoalVein);
+        Assert.All(veins, v => Assert.Equal(ResourceKind.OreVein, v.Kind));
         Assert.All(WorldGenTestData.GoldenSeeds, seed => Assert.NotEmpty(WorldGenTestData.LargeWorld((int)seed).Veins));
     }
 

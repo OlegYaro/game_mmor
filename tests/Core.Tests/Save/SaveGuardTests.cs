@@ -205,6 +205,7 @@ public sealed class SaveGuardTests
         ["ReservationTarget.Generation"] = ["ReservationDto.generation", "JobBanDto.generation"],
         ["WorldState.DaysWithoutFood"] = ["SettlementDto.daysWithoutFood"],
         ["WorldState.LastLeaveDay"] = ["SettlementDto.lastLeaveDay"],
+        ["WorldState.DisabledGather"] = ["SettlementDto.disabledGather"],
         ["ComponentEntry<Building>.Entity"] = ["BuildingEntryDto"],
         ["ComponentEntry<Building>.Value"] = ["BuildingEntryDto"],
         ["Building.Def"] = ["BuildingEntryDto.building"],
@@ -297,6 +298,7 @@ public sealed class SaveGuardTests
             "ProjectileDto.shooterIndex", "ProjectileDto.targetIndex", "CommandAttackCommandDto.targetIndex", "CommandMoveCommandDto.unitIndices",
             "CommandAttackCommandDto.unitIndices", "CommandHoldCommandDto.unitIndices", "CommandReleaseCommandDto.unitIndices", "CommandFollowCommandDto.unitIndices",
             "GarrisonOrderEntryDto.index", "SetGarrisonCommandDto.index", "PromoteArcherCommandDto.index", "PromoteArcherCommandDto.residentIndex",
+            "SetWorkshopRecipeCommandDto.index",
         ],
         ["EntityId.Generation"] =
         [
@@ -314,7 +316,7 @@ public sealed class SaveGuardTests
             "CommandAttackCommandDto.targetGeneration", "CommandMoveCommandDto.unitGenerations", "CommandAttackCommandDto.unitGenerations",
             "CommandHoldCommandDto.unitGenerations", "CommandReleaseCommandDto.unitGenerations", "CommandFollowCommandDto.unitGenerations",
             "GarrisonOrderEntryDto.generation", "SetGarrisonCommandDto.generation", "PromoteArcherCommandDto.generation",
-            "PromoteArcherCommandDto.residentGeneration",
+            "PromoteArcherCommandDto.residentGeneration", "SetWorkshopRecipeCommandDto.generation",
         ],
         ["Position.X"] = ["PositionEntryDto.x", "SpawnMarkerCommandDto.x"],
         ["Position.Y"] = ["PositionEntryDto.y", "SpawnMarkerCommandDto.y"],
@@ -429,6 +431,12 @@ public sealed class SaveGuardTests
         ["DevTestRaidCommand.Count"] = ["DevTestRaidCommandDto.count"],
         ["DevTestRaidCommand.Side"] = ["DevTestRaidCommandDto.side"],
         ["DevTestRaidCommand.Ram"] = ["DevTestRaidCommandDto.ram"],
+        ["SetWorkshopRecipeCommand.Kind"] = ["CommandDto.kind"],
+        ["SetWorkshopRecipeCommand.Building"] = ["SetWorkshopRecipeCommandDto.index", "SetWorkshopRecipeCommandDto.generation"],
+        ["SetWorkshopRecipeCommand.Recipe"] = ["SetWorkshopRecipeCommandDto.recipe"],
+        ["SetGatherEnabledCommand.Kind"] = ["CommandDto.kind"],
+        ["SetGatherEnabledCommand.Item"] = ["SetGatherEnabledCommandDto.item"],
+        ["SetGatherEnabledCommand.Enabled"] = ["SetGatherEnabledCommandDto.enabled"],
     };
 
     // State members deliberately not saved.
@@ -575,6 +583,9 @@ public sealed class SaveGuardTests
             new PromoteArcherCommand(new Core.Entities.EntityId(15, 2), Core.Entities.EntityId.None),
             new DevTestRaidCommand(6, "auto", false),
             new DevTestRaidCommand(8, "w", true),
+            new SetWorkshopRecipeCommand(new Core.Entities.EntityId(13, 2), "recipe_bow"),
+            new SetGatherEnabledCommand("wood", false),
+            new SetGatherEnabledCommand("ore", true),
         ];
 
         foreach (ISimCommand command in commands)
