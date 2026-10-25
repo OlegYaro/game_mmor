@@ -122,7 +122,7 @@ public sealed class CombatTests
 
     [Fact]
     [Trait("Req", "FR-NPC-09")]
-    public void TheFightingSkillAddsAFifthToTheAttack()
+    public void TheFightingSkillAddsToTheAttackByItsDivisor()
     {
         Simulation sim = NewSettlement();
         GameWorld world = sim.World!;
@@ -134,8 +134,9 @@ public sealed class CombatTests
         world.Residents.Get(guard) = world.Residents.Get(guard) with { Skills = SkillSet.From(skills) };
         world.Residents.Get(archer) = world.Residents.Get(archer) with { Skills = SkillSet.From(skills) };
 
-        Assert.Equal(2 + 0 + (14 / 5), WeaponTiers.StatsOf(sim, guard, CombatantOf(sim, guard), 0).Attack);
-        Assert.Equal(2 + 0 + (9 / 5), WeaponTiers.StatsOf(sim, archer, CombatantOf(sim, archer), 0).Attack);
+        int divisor = sim.Content.Combat.SkillDivisor; // 25.10.2026: 1, a point of skill is a point of Attack
+        Assert.Equal(UnitAttack(sim, "unit_guard") + 0 + (14 / divisor), WeaponTiers.StatsOf(sim, guard, CombatantOf(sim, guard), 0).Attack);
+        Assert.Equal(UnitAttack(sim, "unit_archer") + 0 + (9 / divisor), WeaponTiers.StatsOf(sim, archer, CombatantOf(sim, archer), 0).Attack);
         Assert.Equal(10, WeaponTiers.StatsOf(sim, archer, CombatantOf(sim, archer), 0).Range);
     }
 
@@ -457,7 +458,7 @@ public sealed class CombatTests
         StepUntil(sim, () =>
         {
             // 24.10.2026: a villager strikes with its club what stands next to it, it never goes after an enemy.
-            foreach (EntityId v in villagers.Where(v => world.Combatants.Has(v) && CombatantOf(sim, v).Target != EntityId.None))
+            foreach (EntityId v in villagers.Where(v => world.Combatants.Has(v) && sim.Positions.Has(CombatantOf(sim, v).Target)))
             {
                 (int vx, int vy) = TileOf(sim, v);
                 (int tx, int ty) = TileOf(sim, CombatantOf(sim, v).Target);

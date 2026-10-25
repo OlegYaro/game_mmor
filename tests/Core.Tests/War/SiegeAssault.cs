@@ -56,8 +56,10 @@ internal sealed class SiegeAssault
     private readonly int _center;
     private readonly EntityId _gate;
 
-    public SiegeAssault(Fortification fortification, int raidScale = 1, int defenderScale = 1, Simulation? sim = null, int maxLadders = 6)
+    public SiegeAssault(Fortification fortification, int raidScale = 1, int defenderScale = 1, Simulation? sim = null, int maxLadders = 6,
+        int warriors = DefaultWarriors, int archers = DefaultArchers, int forge = 2)
     {
+        int group = warriors + archers;
         Sim = sim ?? NewSiege();
         Fortification = fortification;
         GameWorld world = Sim.World!;
@@ -96,8 +98,8 @@ internal sealed class SiegeAssault
             Fort(Sim, "wall_stairs", x0 + 1, y1 - 1);
         }
 
-        // The settlement's forge is at level 2: the defenders' weapons of the research's example (siege-walls.md).
-        Fort(Sim, "forge", x0 + 4, y0 + 2, level: 2);
+        // The settlement's forge is at level 2 by default: the defenders' weapons of the research's example (siege-walls.md).
+        Fort(Sim, "forge", x0 + 4, y0 + 2, level: forge);
 
         // Defenders: archers on the towers and the south wall, guards behind the gate (holding: no sally through the gate).
         (int X, int Y)[] archerPosts = [(gateX - 2, y1), (gateX + 3, y1), (x0 + 1, y1), (x1 - 1, y1)];
@@ -115,21 +117,21 @@ internal sealed class SiegeAssault
             }
         }
 
-        // The raid: 300 points (orc warriors and archers, 30 each) come from 12 tiles south of the gate.
+        // The raid: groups of orc warriors and archers (30 points each) come from 12 tiles south of the gate.
         int entry = Tile(Sim, gateX, Math.Min(world.Size - 2, y1 + 12));
         for (int s = 0; s < raidScale; s++)
         {
-            for (int i = 0; i < 10; i++)
+            for (int i = 0; i < group; i++)
             {
-                (int rx, int ry) = PassableNear(Sim, gateX - 2 + (i % 5) + (((s % 3) - 1) * 6), Math.Min(world.Size - 2, y1 + 11 + (i / 5) + (2 * (s / 3))));
-                _raiders.Add(Spawn(Sim, i < 6 ? "orc_warrior" : "orc_archer", Orc, rx, ry));
+                (int rx, int ry) = PassableNear(Sim, gateX - 2 + (i % 5) + (((s % 3) - 1) * 6), Math.Min(world.Size - 2, y1 + 11 + (i / 5) + ((group + 4) / 5 * (s / 3))));
+                _raiders.Add(Spawn(Sim, i < warriors ? "orc_warrior" : "orc_archer", Orc, rx, ry));
             }
         }
 
         if (fortification != Fortification.None)
         {
-            world.Factions.PartiesList.Add(new PartyRecord(FactionTable.FirstPartyId, Orc, PartyKind.Raid, 2, 1, 300 * raidScale,
-                [new PartyUnitCount(Id(Sim, "orc_warrior"), 6 * raidScale), new PartyUnitCount(Id(Sim, "orc_archer"), 4 * raidScale)], PartyState.Engaged, 0, 0, 0, 0,
+            world.Factions.PartiesList.Add(new PartyRecord(FactionTable.FirstPartyId, Orc, PartyKind.Raid, 2, 1, 30 * group * raidScale,
+                [new PartyUnitCount(Id(Sim, "orc_warrior"), warriors * raidScale), new PartyUnitCount(Id(Sim, "orc_archer"), archers * raidScale)], PartyState.Engaged, 0, 0, 0, 0,
                 entry, _raiders.Count, -1));
             AssaultPlan plan = world.SiegeHooks.PlanAssault(Sim, FactionTable.FirstPartyId, entry);
             world.Factions.PartiesList.Clear();
@@ -137,7 +139,7 @@ internal sealed class SiegeAssault
             for (int k = 0; k < Math.Min(maxLadders, plan.LadderWallTiles.Count); k++)
             {
                 int wall = plan.LadderWallTiles[k];
-                _carriers.Add(new Carrier { Unit = _raiders[k * 10], Wall = wall, Foot = LadderRules.FootTileOf(Sim, wall) });
+                _carriers.Add(new Carrier { Unit = _raiders[k * group % _raiders.Count], Wall = wall, Foot = LadderRules.FootTileOf(Sim, wall) });
             }
         }
 
@@ -145,7 +147,7 @@ internal sealed class SiegeAssault
         int gateTile = _gate != EntityId.None ? Tile(Sim, gateX, y1) : _center;
         for (int i = 0; i < _raiders.Count; i++)
         {
-            bool archer = i % 10 >= 6;
+            bool archer = i % group >= warriors;
             int objective = archer ? Tile(Sim, gateX, Math.Min(size - 2, y1 + 6)) : gateTile;
             Carrier? carrier = _carriers.Find(c => c.Unit == _raiders[i]);
             objective = carrier?.Foot ?? objective;
@@ -155,6 +157,12 @@ internal sealed class SiegeAssault
             Assert.True(CombatRules.SetOrder(Sim, _raiders[i], new CombatOrder(kind, objective, EntityId.None, CombatStance.Aggressive, Sim.Tick)));
         }
     }
+
+    /// <summary>Orc warriors in a group of the raid by default (the research's 300 points: 6 warriors, 4 archers).</summary>
+    public const int DefaultWarriors = 6;
+
+    /// <summary>Orc archers in a group of the raid by default.</summary>
+    public const int DefaultArchers = 4;
 
     public Simulation Sim { get; }
 

@@ -236,8 +236,8 @@ public sealed record RaidGarrisonDef(
 
 /// <summary>
 /// The console's test raid (<c>raidtest [n] [side] [ram]</c>, 24.10.2026, P-68): <see cref="Count"/> fighters by default,
-/// <see cref="ArcherPermille"/> of them archers, appear <see cref="DistanceTiles"/> from the settlement center and storm it at
-/// once (the alarm goes on; no gathering, march or warning time).
+/// <see cref="ArcherPermille"/> of them archers, appear <see cref="DistanceTiles"/> from the settlement center
+/// <see cref="WarningTicks"/> after the warning and the alarm (25.10.2026, P-91; no gathering or march) and storm it.
 /// </summary>
 /// <param name="Count">Fighters when the console names no number.</param>
 /// <param name="DistanceTiles">Distance of the entry tile from the settlement center.</param>
@@ -245,13 +245,15 @@ public sealed record RaidGarrisonDef(
 /// <param name="Warrior">Unit of the melee fighters.</param>
 /// <param name="Archer">Unit of the archers.</param>
 /// <param name="Ram">Unit added by the console's <c>ram</c>.</param>
+/// <param name="WarningTicks">Ticks from the warning (and the alarm) to the fighters' appearing; 0: at once.</param>
 public sealed record TestRaidDef(
     [property: Range(1, 100)] [property: Description("Fighters of a test raid when the console names no number.")] int Count,
     [property: Range(1, 1024)] [property: Description("Distance of the test raid's entry tile from the settlement center.")] int DistanceTiles,
     [property: Range(0, 1000)] [property: Description("Share of archers among the fighters, in thousandths.")] int ArcherPermille,
     [property: RegularExpression(ContentId.Pattern)] string Warrior,
     [property: RegularExpression(ContentId.Pattern)] string Archer,
-    [property: RegularExpression(ContentId.Pattern)] string Ram) : IContentSection;
+    [property: RegularExpression(ContentId.Pattern)] string Ram,
+    [property: Range(0, 9000)] [property: Description("Ticks from the warning and the alarm to the test raid's appearing (0: at once).")] int WarningTicks) : IContentSection;
 
 /// <summary>Wealth points per item of each item category (<see cref="ItemCategories"/>); an item without a category counts 1.</summary>
 /// <param name="Resource">Per resource item.</param>

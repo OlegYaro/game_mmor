@@ -25,9 +25,9 @@
     {
       "id": "unit_guard",
       "provisional": true,
-      "hp": 60,
+      "hp": 70,
       "attack": 2,
-      "defense": 3,
+      "defense": 5,
       "damageMin": 1,
       "damageMax": 3,
       "cooldownTicks": 10,

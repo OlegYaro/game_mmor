@@ -20,6 +20,9 @@ internal static class CombatTestWorld
     /// <summary>The full health of <paramref name="unit"/> in the data (the balance changes it, the tests should not).</summary>
     public static int UnitHp(Simulation sim, string unit) => sim.Content.Get<UnitDef>(Id(sim, unit)).Hp;
 
+    /// <summary>The Attack of <paramref name="unit"/> in the data, without weapon or skill.</summary>
+    public static int UnitAttack(Simulation sim, string unit) => sim.Content.Get<UnitDef>(Id(sim, unit)).Attack;
+
     /// <summary>A quiet settlement (nobody arrives) with a campfire and a storage.</summary>
     public static Simulation NewSettlement() => JobTestWorld.NewSettlement().Sim;
 

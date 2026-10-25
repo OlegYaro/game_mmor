@@ -25,8 +25,9 @@ public sealed class M4BalanceTests(ITestOutputHelper output)
 
     /// <summary>
     /// Damage per second and seconds to kill both ways, for the player's fighters at forge levels 0..3 (skill 0). R27: a guard
-    /// without a forge is no longer hopeless against an orc warrior (it held a quarter of a duel); with the forge II it is
-    /// still a little weaker than the warrior (the corridor without walls needs the orcs a bit stronger); every tier helps.
+    /// without a forge is no longer hopeless against an orc warrior (it held a quarter of a duel); since the guard balance of
+    /// 25.10.2026 (ADR 0014 «Баланс боя 25.10.2026», <see cref="GuardBalanceTests"/> for skill) a recruit without a forge is
+    /// about two thirds of a warrior and one with the forge II its equal; every tier helps.
     /// </summary>
     [Fact]
     [Trait("Req", "FR-WAR-01")]
@@ -60,8 +61,8 @@ public sealed class M4BalanceTests(ITestOutputHelper output)
         }
 
         output.WriteLine(text.ToString());
-        Assert.InRange(ratios[("unit_guardorc_warrior", 0)], 0.4, 0.6);
-        Assert.InRange(ratios[("unit_guardorc_warrior", 2)], 0.6, 1.0);
+        Assert.InRange(ratios[("unit_guardorc_warrior", 0)], 0.6, 0.8);
+        Assert.InRange(ratios[("unit_guardorc_warrior", 2)], 0.95, 1.25);
     }
 
     /// <summary>
