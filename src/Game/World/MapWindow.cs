@@ -64,9 +64,9 @@ public partial class MapWindow : Control
     {
         TopLevel = true;
         MouseFilter = MouseFilterEnum.Stop;
+        // Full-rect anchors already cover the viewport (a top-level control): setting Size here only drew Godot's
+        // "non-equal opposite anchors" warning.
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        Position = Vector2.Zero;
-        Size = GetViewportRect().Size;
         ZIndex = 50;
 
         float margin = (1f - ScreenShare) / 2f;

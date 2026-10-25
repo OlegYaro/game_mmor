@@ -155,4 +155,33 @@ public sealed class LocalizationTests
         Assert.All(catalog.Buildings.SelectMany(b => b.Levels).SelectMany(l => l.Requirements).Where(r => r.Kind == "specialist"),
             r => Assert.Contains("profession." + r.Value + ".name", rows.Keys));
     }
+
+    /// <summary>
+    /// Keys the game builds from Core's names (src/Game/Ui/ResidentsWindow.cs, BuildingText.ResultKey, BuildMode): the
+    /// Residents window names every job kind a resident walks to or works at (a craftsman in a workshop, a miner, a
+    /// drilling soldier included), its phase and its state; every result Core still gives has a message and a reason.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-UI-09")]
+    public void EveryJobKindPhaseStateAndResultTheGameNamesHasAKey()
+    {
+        Dictionary<string, string[]> rows = ReadCsv(out _);
+
+        Assert.All(Core.Jobs.JobKinds.Names.Skip(1), name => Assert.Contains("ui.residents.work." + name, rows.Keys));
+        Assert.All(Core.Jobs.JobKinds.PhaseNames, name => Assert.Contains("ui.residents.phase." + name, rows.Keys));
+        Assert.All(Enum.GetNames<Core.Residents.ResidentState>(), name => Assert.Contains("ui.residents.state." + name.ToLowerInvariant(), rows.Keys));
+        Assert.All(Core.Jobs.JobKinds.WorkTypes, kind => Assert.Contains("ui.residents.job." + Core.Jobs.JobKinds.NameOf(kind), rows.Keys));
+
+        // None and Ok are no messages; the rest are results Core no longer gives (P-75, wave 2 of the army).
+        string[] notShown = ["none", "ok", "too_far_from_center", "disband_forbidden", "not_skilled", "level_too_low"];
+        foreach (Core.Buildings.BuildResult result in Enum.GetValues<Core.Buildings.BuildResult>())
+        {
+            string name = Core.Buildings.Construction.NameOf(result);
+            if (!notShown.Contains(name))
+            {
+                Assert.Contains("ui.build.result." + name, rows.Keys);
+                Assert.Contains("build.reason." + name, rows.Keys);
+            }
+        }
+    }
 }

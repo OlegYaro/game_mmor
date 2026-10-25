@@ -285,6 +285,9 @@ ui.residents.work.plant,Сажает деревья,Planting trees
 ui.residents.work.quarry,Добывает камень,Quarrying stone
 ui.residents.work.forage,Собирает ягоды,Foraging
 ui.residents.work.farm,Работает в поле,Farming
+ui.residents.work.craft,Работает в мастерской,Working in a workshop
+ui.residents.work.mine,Работает в руднике,Working in a mine
+ui.residents.work.train,Учится,Drilling
 ui.residents.work_format,{0} - {1},{0} - {1}
 ui.residents.phase.none,ждёт,waiting
 ui.residents.phase.to_target,идёт к цели,going to the target
