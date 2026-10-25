@@ -128,6 +128,17 @@ public partial class UiShots : Node
                 }
 
                 await Shot("09_map_zoomed");
+                if (zoomed.Window is { } filtered)
+                {
+                    // Chests and ruins off (the check boxes of the legend), then back on.
+                    filtered.LayerBox(Game.Sim.MapLayer.Chests).ButtonPressed = false;
+                    filtered.LayerBox(Game.Sim.MapLayer.Ruins).ButtonPressed = false;
+                    filtered.ResetView();
+                    await Shot("09_map_filtered");
+                    filtered.LayerBox(Game.Sim.MapLayer.Chests).ButtonPressed = true;
+                    filtered.LayerBox(Game.Sim.MapLayer.Ruins).ButtonPressed = true;
+                }
+
                 zoomed.ToggleExpanded();
             }
 

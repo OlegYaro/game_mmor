@@ -384,6 +384,67 @@ public static class BuildingUiSmoke
         return null;
     }
 
+    // Big map zoom keeps the point under the pointer and the click conversion exact, pan and zoom stay inside the map, and
+    // switching a layer off removes its markers (the setting is restored afterwards).
+    private static string? CheckMapZoomAndLayers(MinimapView minimap)
+    {
+        var view = new MapViewState(minimap) { ViewSize = new Vector2(1000, 700) };
+        var pointer = new Vector2(300, 200);
+        Vector2 anchor = view.Layout.ToWorld(pointer);
+        view.ZoomAt(pointer, 4);
+        if (view.Zoom <= MapViewState.MinZoom || view.Layout.ToLocal(anchor).DistanceTo(pointer) > 2f)
+        {
+            return $"building ui: map zoom lost the point under the pointer (zoom {view.Zoom}, drift {view.Layout.ToLocal(anchor).DistanceTo(pointer)})";
+        }
+
+        var click = new Vector2(640, 410);
+        if (view.Layout.ToLocal(view.Layout.ToWorld(click)).DistanceTo(click) > 0.01f)
+        {
+            return "building ui: the click on the zoomed map does not convert back to the same point";
+        }
+
+        for (int i = 0; i < 30; i++)
+        {
+            view.PanBy(new Vector2(-4000, 4000));
+        }
+
+        Rect2 bounds = minimap.WorldBounds();
+        Vector2 center = view.Center ?? bounds.GetCenter();
+        if (!bounds.Grow(0.5f).HasPoint(center))
+        {
+            return $"building ui: the map view left the map bounds ({center})";
+        }
+
+        view.ZoomAt(pointer, -100);
+        if (view.Zoom != MapViewState.MinZoom || view.Center is not null)
+        {
+            return "building ui: zooming all the way out must show the whole map";
+        }
+
+        view.ZoomAt(pointer, 100);
+        view.Reset();
+        if (view.Zoom != MapViewState.MinZoom || view.Center is not null)
+        {
+            return "building ui: the reset must show the whole map";
+        }
+
+        foreach (MapLayer layer in new[] { MapLayer.Start, MapLayer.Chests })
+        {
+            bool before = UserSettings.IsMapLayerShown(layer);
+            UserSettings.SetMapLayerShown(layer, true);
+            int shown = minimap.VisibleMarkerCount(layer);
+            UserSettings.SetMapLayerShown(layer, false);
+            int hidden = minimap.VisibleMarkerCount(layer);
+            UserSettings.SetMapLayerShown(layer, before);
+            if (hidden != 0 || (layer == MapLayer.Start && shown != 1))
+            {
+                return $"building ui: map layer {layer}: shown {shown}, hidden {hidden}";
+            }
+        }
+
+        return null;
+    }
+
     // The big map opens and closes; command mode without fighters closes the build menu, shows the banner and the "no
     // fighters" state, and its button opens the build menu on the barracks again.
     private static string? CheckMapAndCommandMode(GameRoot root, BuildMenu menu)
@@ -403,6 +464,12 @@ public static class BuildingUiSmoke
         if (minimap.IsExpanded)
         {
             return "building ui: the big map did not close";
+        }
+
+        string? view = CheckMapZoomAndLayers(minimap);
+        if (view is not null)
+        {
+            return view;
         }
 
         if (!menu.IsOpen)

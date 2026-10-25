@@ -684,3 +684,8 @@ ui.command.back_to_duty,"Бойцы вернулись на службу: пос
 ui.command.tower_full,На башне и стенах рядом всё занято: бойцы встанут у подножия.,All is taken on the tower and the walls by it: the fighters stand at its foot.
 ui.command.wall_full,На стене всё занято: бойцы встанут рядом.,All is taken on the wall: the fighters stand next to it.
 ui.command.station_full,"Наверху нет места для всех: {0} встанут рядом","No room up there for everyone: {0} stand nearby"
+ui.map.hint2,"Колесо или +/− — масштаб · перетаскивание — сдвиг · клик — перейти туда · Esc или M — закрыть","Wheel or +/- zoom · drag pans · click goes there · Esc or M closes"
+ui.map.zoom_out,Отдалить (−),Zoom out (-)
+ui.map.zoom_in,Приблизить (+),Zoom in (+)
+ui.map.zoom_reset,Вся карта (0),Whole map (0)
+ui.map.layer_tip,Показать или скрыть на карте,Show or hide on the map
