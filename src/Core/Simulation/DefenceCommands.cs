@@ -86,8 +86,8 @@ public sealed record RecruitSoldierCommand(EntityId Building, EntityId Resident,
 /// <paramref name="Count"/> fighters (warriors and archers by <see cref="Content.TestRaidDef.ArcherPermille"/>, a ram with
 /// <paramref name="Ram"/>) that appear <see cref="Content.TestRaidDef.DistanceTiles"/> from the settlement center on
 /// <paramref name="Side"/> (<c>n</c>, <c>e</c>, <c>s</c>, <c>w</c>, or <c>auto</c>: towards the faction's nearest
-/// settlement, north without one) and storm it at once like a raid that arrived (<see cref="Raids.RaidTactics"/>): the alarm
-/// goes on, there is no gathering, march or warning time. The faction's garrison is not touched; past the grace period,
+/// settlement, north without one) and storm it like a raid that arrived (<see cref="Raids.RaidTactics"/>): the warning and the alarm
+/// come at once, the fighters <see cref="Content.TestRaidDef.WarningTicks"/> later (25.10.2026, P-91; no gathering or march). The faction's garrison is not touched; past the grace period,
 /// the anger and "one raid at a time". A debug command; refusals are <see cref="Combat.CombatEventKind.CommandRejected"/>.
 /// </summary>
 /// <param name="Count">Fighters, 1 or more (the ram not counted).</param>

@@ -20,7 +20,7 @@ internal static partial class BuiltInCommands
             Alarm);
         console.Register("raids", "raids", "List the raid state: alarm, anger and threshold per faction, wealth, parties with their state, strength and timeline.", RaidList);
         console.Register("raidtest", "raidtest [n] [n|e|s|w|auto] [ram]",
-            "A test raid: n orcs (default from data, warriors and archers) appear about 40 tiles from the center on that side (auto: towards the orc camp) and storm at once; the alarm goes on, no warning time. 'ram' adds a ram. Runs next tick, recorded in replays.",
+            "A test raid: n orcs (default from data, warriors and archers) are announced at once (the warning and the alarm) and appear about 40 tiles from the center on that side (auto: towards the orc camp) after the warning time of the data (30 s), then storm. 'ram' adds a ram. Runs next tick, recorded in replays.",
             TestRaid);
     }
 

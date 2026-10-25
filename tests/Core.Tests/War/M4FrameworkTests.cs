@@ -291,7 +291,7 @@ public sealed class M4FrameworkTests
         Combatant guardFighter = w.Combatants.Single(c => c.Entity == guard).Value;
         SimulationState[] bad =
         [
-            good with { World = w with { Combatants = Replace(w.Combatants, guard, guardFighter with { Hp = 61 }) } },
+            good with { World = w with { Combatants = Replace(w.Combatants, guard, guardFighter with { Hp = CombatTestWorld.UnitHp(sim, "unit_guard") + 1 }) } },
             good with { World = w with { Combatants = Replace(w.Combatants, guard, guardFighter with { Faction = 2 }) } },
             good with { World = w with { Combatants = Replace(w.Combatants, guard, guardFighter with { Unit = Id("wood") }) } },
             good with { World = w with { Combatants = Replace(w.Combatants, guard, guardFighter with { Flags = (CombatantConditions)16 }) } },

@@ -81,7 +81,7 @@ public sealed class WarContentTests
         UnitDef Unit(string id) => catalog.Units.Single(u => u.Id == id);
         Assert.Equal((40, 0, 0, 1, 2), (Unit("unit_villager").Hp, Unit("unit_villager").Attack, Unit("unit_villager").Defense, Unit("unit_villager").DamageMin, Unit("unit_villager").DamageMax));
         Assert.Equal((false, "weapon_club", (int?)0), (Unit("unit_villager").Flees, Unit("unit_villager").Weapon, Unit("unit_villager").WeaponTier)); // 24.10.2026
-        Assert.Equal((60, 2, 3, "weapon_sword", "guard"), (Unit("unit_guard").Hp, Unit("unit_guard").Attack, Unit("unit_guard").Defense, Unit("unit_guard").Weapon, Unit("unit_guard").Profession));
+        Assert.Equal((70, 2, 5, "weapon_sword", "guard"), (Unit("unit_guard").Hp, Unit("unit_guard").Attack, Unit("unit_guard").Defense, Unit("unit_guard").Weapon, Unit("unit_guard").Profession));
         Assert.Equal((50, 10, "weapon_bow", "archer"), (Unit("unit_archer").Hp, Unit("unit_archer").Range, Unit("unit_archer").Weapon, Unit("unit_archer").Profession));
         Assert.Equal((0, "weapon_sword", (int?)1), (Unit("unit_hero").Hp, Unit("unit_hero").Weapon, Unit("unit_hero").WeaponTier));
         Assert.Equal((77, 4, 3, 5, 9, 30), (Unit("orc_warrior").Hp, Unit("orc_warrior").Attack, Unit("orc_warrior").Defense, Unit("orc_warrior").DamageMin, Unit("orc_warrior").DamageMax, Unit("orc_warrior").Power));
@@ -117,7 +117,7 @@ public sealed class WarContentTests
 
         CombatBalanceDef combat = catalog.Combat;
         Assert.Equal((50, 300, 3000, 5, 8, 256), (combat.AttackSlopePermille, combat.MinMultiplierPermille, combat.MaxMultiplierPermille, combat.ThinkIntervalTicks, combat.BucketTiles, combat.MaxProjectiles));
-        Assert.Equal((125, 250, 2250, 500, 5), (combat.HealDelayTicks, combat.HealPermillePerHour, combat.HeroDownedTicks, combat.HeroLossPermille, combat.SkillDivisor));
+        Assert.Equal((125, 250, 2250, 500, 1), (combat.HealDelayTicks, combat.HealPermillePerHour, combat.HeroDownedTicks, combat.HeroLossPermille, combat.SkillDivisor)); // 25.10.2026: skill 1:1
         Assert.Equal((2000, 2), (combat.RestHealPermille, combat.RestRadiusTiles)); // 24.10.2026: healing that shows
         Assert.Equal((600, 5, 10, 10), (combat.TrainCycleTicks, combat.TrainCyclesPerLevel, combat.PostCyclesPerLevel, combat.TrainSkillCap));
         Assert.Equal((6, 3, 4, 750, 64), (combat.LeashTiles, combat.FollowTiles, combat.ContactTiles, combat.AlarmQuietTicks, combat.MaxCommandUnits));

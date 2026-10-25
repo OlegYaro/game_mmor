@@ -29,6 +29,8 @@ public sealed class DevConsoleRaidTests
         Assert.True(plain.Success, plain.Text);
         Assert.Equal(new DevTestRaidCommand(sim.Content.Raids.TestRaidRules.Count, "auto", false), Assert.Single(sim.PendingCommands).Command);
         sim.Step();
+        Assert.Equal(PartyState.Marching, RaidTestWorld.Party(sim).State); // announced; on the map after testRaid.warningTicks
+        sim.Step(sim.Content.Raids.TestRaidRules.WarningTicks);
         Assert.Equal(PartyState.Engaged, RaidTestWorld.Party(sim).State);
 
         Assert.True(console.Execute("raidtest 8 w ram").Success);

@@ -212,7 +212,7 @@ public sealed class MilitaryTests
     [InlineData("w", false)]
     [InlineData("e", true)]
     [InlineData("auto", false)]
-    public void ATestRaidComesFromItsSideAtOnceAndStorms(string side, bool ram)
+    public void ATestRaidComesFromItsSideAfterItsWarningAndStorms(string side, bool ram)
     {
         (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 3);
         GameWorld world = sim.World!;
@@ -221,15 +221,23 @@ public sealed class MilitaryTests
         sim.Enqueue(new DevTestRaidCommand(6, side, ram));
         sim.Step();
 
+        // 25.10.2026 (P-91): announced at once with the alarm, on the map after its warning time.
         PartyRecord party = RaidTestWorld.Party(sim);
+        Assert.True(test.WarningTicks > 0);
+        Assert.Equal((PartyState.Marching, sim.Tick, sim.Tick + test.WarningTicks), (party.State, party.WarnTick, party.ArriveTick));
+        Assert.True(world.Combat.Alarm.On);
+        Assert.Contains(world.FactionEvents, e => e.Kind == FactionEventKind.RaidWarning && e.Shift == party.Id);
+        Assert.Empty(RaidTestWorld.Members(sim, party));
+        sim.Step(test.WarningTicks);
+
+        party = RaidTestWorld.Party(sim);
         Assert.Equal(PartyState.Engaged, party.State);
         List<EntityId> members = RaidTestWorld.Members(sim, party);
         Assert.Equal(6 + (ram ? 1 : 0), members.Count);
         int archers = 6 * test.ArcherPermille / 1000;
         Assert.Equal(archers, members.Count(m => CombatantOf(sim, m).Unit == Id(sim, test.Archer)));
         Assert.Equal(ram ? 1 : 0, members.Count(m => CombatantOf(sim, m).Unit == Id(sim, test.Ram)));
-        Assert.True(world.Combat.Alarm.On);
-        Assert.Contains(world.FactionEvents, e => e.Kind == FactionEventKind.RaidWarning && e.Shift == party.Id);
+        Assert.Single(world.FactionEvents, e => e.Kind == FactionEventKind.RaidWarning && e.Shift == party.Id);
 
         // From the side asked for (auto: towards the orc camp in the far corner).
         int ex = party.EntryTile % world.Size;

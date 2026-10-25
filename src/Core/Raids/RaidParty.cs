@@ -64,9 +64,11 @@ public static class RaidParty
 
     /// <summary>
     /// The console's test raid (<see cref="DevTestRaidCommand"/>, 24.10.2026, P-68): a raid party of <paramref name="faction"/>
-    /// with <paramref name="composition"/> enters the map now <see cref="TestRaidDef.DistanceTiles"/> from the settlement
+    /// with <paramref name="composition"/> enters the map <see cref="TestRaidDef.DistanceTiles"/> from the settlement
     /// center towards <paramref name="side"/> (null: towards the faction's nearest settlement that is not destroyed, the
-    /// north without one), with the warning event and the alarm in the same tick, and storms like any raid that arrived. Its
+    /// north without one) <see cref="TestRaidDef.WarningTicks"/> after the warning event and the alarm of this tick (25.10.2026,
+    /// P-91: soldiers out on patrol reach their posts first, as before a real raid; 0: it enters at once), and storms like
+    /// any raid that arrived. Its
     /// source is that nearest settlement (0 without one): the survivors walk home there, but its garrison pays nothing. False
     /// with the reason (nothing changes) without a settlement center or an entry tile.
     /// </summary>
@@ -111,10 +113,17 @@ public static class RaidParty
         FactionTable table = world.Factions;
         int id = table.NextPartyId++;
         long now = sim.Tick;
+        long arrive = now + Math.Max(0, sim.Content.Raids.TestRaidRules.WarningTicks);
         party = new PartyRecord(id, faction, PartyKind.Raid, source, Building.PlayerSettlement, PointsOf(sim.Content, composition), [.. composition],
-            PartyState.Marching, now, now, now, now, entry, 0, FactionTable.Never);
-        Warn(sim, world, party);
-        party = Materialize(sim, world, party);
+            PartyState.Marching, now, now, arrive, now, entry, 0, FactionTable.Never);
+        if (arrive == now)
+        {
+            Warn(sim, world, party);
+            party = Materialize(sim, world, party);
+        }
+
+        // 25.10.2026 (P-91): with a warning time the party marches like a real raid: the factions system of this very tick
+        // (after the commands) warns and raises the alarm, and the fighters appear at the arrival tick.
         table.PartiesList.Add(party);
         reason = null;
         return true;

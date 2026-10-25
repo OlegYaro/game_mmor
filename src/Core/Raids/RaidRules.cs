@@ -107,7 +107,7 @@ public static class RaidRules
     /// <summary>
     /// Executes <see cref="DevTestRaidCommand"/> (see there): the first faction whose race raids sends <paramref name="count"/>
     /// fighters (archers by <see cref="TestRaidDef.ArcherPermille"/>, rounded down, the rest warriors; a ram with
-    /// <paramref name="ram"/>) from <paramref name="side"/> at once (<see cref="RaidParty.TryLaunchTest"/>).
+    /// <paramref name="ram"/>) from <paramref name="side"/>, announced now and on the map after its warning time (<see cref="RaidParty.TryLaunchTest"/>).
     /// </summary>
     internal static void DevTestRaid(Simulation sim, int count, string side, bool ram)
     {

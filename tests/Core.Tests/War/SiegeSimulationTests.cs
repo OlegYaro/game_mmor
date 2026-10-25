@@ -6,8 +6,10 @@ using Core.Sim;
 namespace Core.Tests.War;
 
 /// <summary>
-/// «Лучше замок» (slice C4, <c>docs/research/siege-walls.md</c>, P-51; M4 balance, ADR 0014 "Баланс M4"): the same
-/// 300-point raid against 8 guards and 4 archers with the weapons of a level 2 forge. Corridors of the research: defenders
+/// «Лучше замок» (slice C4, <c>docs/research/siege-walls.md</c>, P-51; M4 balance, ADR 0014 "Баланс M4"): the same raid
+/// against 8 guards and 4 archers with the weapons of a level 2 forge. Since the guard balance of 25.10.2026 (ADR 0014
+/// «Баланс боя 25.10.2026») the raid is 360 points (<see cref="Warriors"/> warriors, <see cref="Archers"/> archers) instead of
+/// the research's 300: the guards got stronger, and the corridors are about a raid that the open field cannot hold. Corridors of the research: defenders
 /// lost without walls 50–70%, behind a palisade 25–40%, behind stone at most 15%; the palisade's gate holds at least 60 s
 /// (600 ticks) from the first blow, the stone's at least 150 s. The fight of 22 fighters is chaotic, so every corridor holds
 /// for the plain run (seed 0) and for the mean of <see cref="Seeds"/> runs whose combat rolls are shifted. Run with
@@ -21,6 +23,12 @@ public sealed class SiegeSimulationTests(ITestOutputHelper output)
     /// <summary>Combat draws skipped per seed before the raid starts.</summary>
     private const int DrawsPerSeed = 7;
 
+    /// <summary>Orc warriors of the corridors' raid (25.10.2026: 8 instead of 6).</summary>
+    private const int Warriors = 8;
+
+    /// <summary>Orc archers of the corridors' raid.</summary>
+    private const int Archers = 4;
+
     [Fact]
     [Trait("Req", "FR-WAR-15")]
     [Trait("Req", "FR-WAR-06")]
@@ -32,13 +40,16 @@ public sealed class SiegeSimulationTests(ITestOutputHelper output)
         AssaultOutcome[] stone = Report(Fortification.Stone);
 
         // The gate's time: the same raid against an undefended gate, striking until it breaks.
-        AssaultOutcome palisadeGate = Run(Fortification.Palisade, 0, retreat: false, defended: false);
-        AssaultOutcome stoneGate = Run(Fortification.Stone, 0, retreat: false, defended: false);
+        AssaultOutcome palisadeGate = Run(Fortification.Palisade, 0, retreat: false, defended: false, research: true);
+        AssaultOutcome stoneGate = Run(Fortification.Stone, 0, retreat: false, defended: false, research: true);
         output.WriteLine($"gate without defenders: palisade {palisadeGate.BreachTicks} ticks (>= 600), stone {stoneGate.BreachTicks} (>= 1500)");
 
         Assert.True(palisade[0].LaddersUp >= 1, "the orcs set up a ladder");
         Assert.True(palisade[0].FirstGateBlowTick >= 0, "the orcs strike the gate");
-        Assert.All(open.Concat(palisade).Concat(stone), o => Assert.True(o.AttackersLost * 2 >= 10, "the raid is beaten back (half of it falls)"));
+        Assert.All(palisade.Concat(stone), o => Assert.True(o.AttackersLost * 2 >= Warriors + Archers, "behind walls the raid is beaten back (half of it falls)"));
+
+        // In the open the raid of 25.10.2026 (stronger than the garrison there) may win now and then (one run in eight).
+        Assert.True(open.Count(o => o.AttackersLost * 2 >= Warriors + Archers) >= Seeds - 1, "in the open the raid is beaten back in most runs");
 
         // The corridors: the plain run and the mean.
         Assert.InRange(open[0].DefendersLostPermille, 500, 700);
@@ -81,14 +92,15 @@ public sealed class SiegeSimulationTests(ITestOutputHelper output)
         }
 
         AssaultOutcome plain = outcomes[0];
-        output.WriteLine($"{fortification}: defenders lost {plain.DefendersLost}/{plain.Defenders} ({plain.DefendersLostPermille}‰), raiders lost {plain.AttackersLost}/10, "
+        output.WriteLine($"{fortification}: defenders lost {plain.DefendersLost}/{plain.Defenders} ({plain.DefendersLostPermille}‰), raiders lost {plain.AttackersLost}/{Warriors + Archers}, "
             + $"gate first blow {plain.FirstGateBlowTick}, breach {plain.BreachTick}, ladders up {plain.LaddersUp}, ended at {plain.EndTick}; "
             + $"{Seeds} runs: mean {Mean(outcomes)}‰, {string.Join(" ", outcomes.Select(o => o.DefendersLostPermille))}");
         return outcomes;
     }
 
     // The assault of `fortification` with the combat stream shifted by `seed` × DrawsPerSeed draws.
-    private static AssaultOutcome Run(Fortification fortification, int seed, bool retreat = true, bool defended = true)
+    // `research`: the research's 300-point raid (6 warriors, 4 archers), which the gate corridors are about.
+    private static AssaultOutcome Run(Fortification fortification, int seed, bool retreat = true, bool defended = true, bool research = false)
     {
         Simulation sim = SiegeTestWorld.NewSiege();
         Xoshiro256StarStar combat = sim.Rng[RngStreamId.Combat];
@@ -97,6 +109,7 @@ public sealed class SiegeSimulationTests(ITestOutputHelper output)
             combat.NextUInt64();
         }
 
-        return new SiegeAssault(fortification, defenderScale: defended ? 1 : 0, sim: sim).Run(retreat: retreat);
+        return new SiegeAssault(fortification, defenderScale: defended ? 1 : 0, sim: sim, warriors: research ? SiegeAssault.DefaultWarriors : Warriors,
+            archers: research ? SiegeAssault.DefaultArchers : Archers).Run(retreat: retreat);
     }
 }

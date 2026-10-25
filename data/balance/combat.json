@@ -16,7 +16,7 @@
       "restRadiusTiles": 2,
       "heroDownedTicks": 2250,
       "heroLossPermille": 500,
-      "skillDivisor": 5,
+      "skillDivisor": 1,
       "leashTiles": 6,
       "followTiles": 3,
       "contactTiles": 4,
