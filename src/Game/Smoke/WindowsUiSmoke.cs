@@ -164,6 +164,12 @@ public static class WindowsUiSmoke
             return $"windows ui: '+' did not assign a worker (workers '{inspector.WorkersText}')";
         }
 
+        // 25.10.2026: one worker per workshop, and the work block shows the level's speed.
+        if (!inspector.AddWorkerButton.Disabled || inspector.SpeedText.Length == 0 || !inspector.SpeedText.Contains("100", StringComparison.Ordinal))
+        {
+            return $"windows ui: a sawmill with its one worker must shut '+' and show its speed ('{inspector.SpeedText}')";
+        }
+
         inspector.UnlimitedButton.EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step(2);
         inspector.Refresh();
@@ -218,7 +224,10 @@ public static class WindowsUiSmoke
             return $"windows ui: the residents window shows {residents.ShownRows} rows (open {residents.IsOpen})";
         }
 
-        EntityId first = sim.World!.Residents.Entities[0];
+        // The first resident that may chop (25.10.2026: a craftsman crafts only, its other buttons are shut).
+        GameWorld world = sim.World!;
+        EntityId first = world.Residents.Entities.ToArray()
+            .First(r => WorkPriorities.Allows(sim.Content.Get<ProfessionDef>(world.Residents.Get(r).Profession), JobKind.Chop));
         ResidentsWindow.Row? row = residents.RowOf(first);
         if (row is null || row.NameText.Length == 0 || row.StateText.Length == 0 || row.HomeText.Length == 0 || row.Profession.Text.Length == 0
             || row.Priorities.Length != JobKinds.WorkTypes.Count || residents.SummaryText.Length == 0)
@@ -227,11 +236,22 @@ public static class WindowsUiSmoke
         }
 
         int chop = JobKinds.WorkTypes.ToList().IndexOf(JobKind.Chop);
-        int before = sim.World.Residents.Get(first).Priorities.Get(JobKind.Chop);
+        int craft = JobKinds.WorkTypes.ToList().IndexOf(JobKind.Craft);
+
+        // The craftsman the work block made (it stays one after "-"): only its craft button is open.
+        EntityId craftsman = world.Residents.Entities.ToArray()
+            .FirstOrDefault(r => WorkPriorities.IsCraftsman(sim.Content.Get<ProfessionDef>(world.Residents.Get(r).Profession)), EntityId.None);
+        if (craftsman == EntityId.None || residents.RowOf(craftsman) is not { } craftRow || !craftRow.Priorities[chop].Disabled || craftRow.Priorities[craft].Disabled
+            || row.Priorities[chop].Disabled)
+        {
+            return "windows ui: a craftsman's gathering buttons must be shut and its craft button open, and other residents' open";
+        }
+
+        int before = world.Residents.Get(first).Priorities.Get(JobKind.Chop);
         row.Priorities[chop].EmitSignal(BaseButton.SignalName.Pressed);
         sim.Step(2);
         int expected = (before + 1) % (WorkPriorities.Max + 1);
-        int after = sim.World.Residents.Get(first).Priorities.Get(JobKind.Chop);
+        int after = world.Residents.Get(first).Priorities.Get(JobKind.Chop);
         residents.Refresh();
         if (after != expected || row.Priorities[chop].Text != (expected == 0 ? "-" : expected.ToString(System.Globalization.CultureInfo.InvariantCulture)))
         {
@@ -241,13 +261,13 @@ public static class WindowsUiSmoke
         // The profession drop-down: an ordinary profession other than the current one.
         // 25.10.2026: the list holds no soldier's profession (soldiers are recruited), so its items are the working ones.
         List<ProfessionDef> ordinary = sim.Content.Professions.Where(p => p.Kind == "ordinary" && !WorkPriorities.IsSoldier(p)).ToList();
-        DefId current = sim.World.Residents.Get(first).Profession;
+        DefId current = world.Residents.Get(first).Profession;
         int pick = ordinary.FindIndex(p => sim.Content.TryGetId(p.Id, out DefId id) && id != current);
         row.Profession.EmitSignal(MenuButton.SignalName.AboutToPopup);
         row.Profession.GetPopup().EmitSignal(PopupMenu.SignalName.IdPressed, (long)pick);
         sim.Step(2);
         residents.Refresh();
-        DefId chosen = sim.World.Residents.Get(first).Profession;
+        DefId chosen = world.Residents.Get(first).Profession;
         if (!sim.Content.TryGetId(ordinary[pick].Id, out DefId expectedProfession) || chosen != expectedProfession)
         {
             return "windows ui: the profession drop-down did not change the profession";

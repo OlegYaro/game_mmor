@@ -35,28 +35,25 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     /// resident takes foreign work only in a look that found none of its own.
     /// </summary>
     /// <remarks>
-    /// Soldiers (24.10.2026): a profession that lists <see cref="JobKind.Train"/> (<see cref="IsSoldier"/>) takes no other
-    /// work at all, every other job type is 0. Nobody trains as foreign work: <see cref="JobKind.Train"/> gets no
-    /// <see cref="OtherWorkDefault"/>.
+    /// Only the job types the profession may take at all (<see cref="Allows"/>) get a priority; the others are 0. Soldiers
+    /// (24.10.2026) train and do nothing else; nobody else trains. Craftsmen (25.10.2026, owner's decision) only craft: when
+    /// their own workshop has nothing to do they go to another workshop, never to gathering, farming or mining.
     /// </remarks>
     public static WorkPriorities ForProfession(ProfessionDef profession)
     {
         ArgumentNullException.ThrowIfNull(profession);
         var priorities = default(WorkPriorities);
-        if (!IsSoldier(profession))
+        foreach (JobKind kind in JobKinds.WorkTypes)
         {
-            foreach (JobKind kind in JobKinds.WorkTypes)
+            if (Allows(profession, kind))
             {
-                if (kind != JobKind.Train)
-                {
-                    priorities = priorities.With(kind, OtherWorkDefault);
-                }
+                priorities = priorities.With(kind, OtherWorkDefault);
             }
         }
 
         foreach (string job in profession.JobTypes)
         {
-            if (JobKinds.TryParseWorkType(job, out JobKind kind))
+            if (JobKinds.TryParseWorkType(job, out JobKind kind) && Allows(profession, kind))
             {
                 priorities = priorities.With(kind, ProfessionDefault);
             }
@@ -65,20 +62,29 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
         return priorities;
     }
 
-    /// <summary>True for a soldier's profession: it lists the job <c>train</c> (<see cref="Content.JobTypes.Train"/>).</summary>
-    public static bool IsSoldier(ProfessionDef profession)
+    /// <summary>
+    /// True when a resident of <paramref name="profession"/> may take jobs of <paramref name="kind"/> at all, whatever its
+    /// priorities: a soldier (<see cref="IsSoldier"/>) only <see cref="JobKind.Train"/>, a craftsman (<see cref="IsCraftsman"/>)
+    /// only <see cref="JobKind.Craft"/> (at any workshop), everybody else every job type but <see cref="JobKind.Train"/>.
+    /// The job board never gives a job type that is not allowed, and <see cref="SetWorkPriorityCommand"/> refuses a priority
+    /// above 0 for it. Delivering the own load (<see cref="JobKind.Deliver"/>) is no job type of the board: everybody does it.
+    /// </summary>
+    public static bool Allows(ProfessionDef profession, JobKind kind)
     {
         ArgumentNullException.ThrowIfNull(profession);
-        foreach (string job in profession.JobTypes)
-        {
-            if (string.Equals(job, Content.JobTypes.Train, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return IsSoldier(profession) ? kind == JobKind.Train
+            : IsCraftsman(profession) ? kind == JobKind.Craft
+            : kind != JobKind.Train;
     }
+
+    /// <summary>True for a soldier's profession: it lists the job <c>train</c> (<see cref="Content.JobTypes.Train"/>).</summary>
+    public static bool IsSoldier(ProfessionDef profession) => Lists(profession, Content.JobTypes.Train);
+
+    /// <summary>
+    /// True for a craftsman's profession (25.10.2026): it lists the job <c>craft</c> (<see cref="Content.JobTypes.Craft"/>)
+    /// and is no soldier's. Such a resident works in workshops only (<see cref="Allows"/>).
+    /// </summary>
+    public static bool IsCraftsman(ProfessionDef profession) => !IsSoldier(profession) && Lists(profession, Content.JobTypes.Craft);
 
     /// <summary>The priority of <paramref name="kind"/>, 0 to <see cref="Max"/> (always 0 for <see cref="JobKind.Deliver"/>).</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is <see cref="JobKind.None"/> or unknown.</exception>
@@ -125,6 +131,20 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     {
         ArgumentNullException.ThrowIfNull(writer);
         writer.WriteInt32(Bits);
+    }
+
+    private static bool Lists(ProfessionDef profession, string job)
+    {
+        ArgumentNullException.ThrowIfNull(profession);
+        foreach (string listed in profession.JobTypes)
+        {
+            if (string.Equals(listed, job, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static int Shift(JobKind kind)

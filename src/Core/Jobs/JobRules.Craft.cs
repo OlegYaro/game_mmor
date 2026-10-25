@@ -79,7 +79,7 @@ internal static partial class JobRules
 
             int goal = JobSearch.ApproachTile(sim.Content, world, building, at.X, at.Y, at.Component);
             long weight = goal < 0 ? long.MaxValue
-                : JobBoard.Weight(sim, JobBoard.SkillSpeedPermille(sim, resident, SkillIndex(recipe.Skill)), at.DistanceTo(world, goal), recipe.CycleTicks);
+                : JobBoard.Weight(sim, CraftSpeedPermille(sim, resident, building, recipe), at.DistanceTo(world, goal), recipe.CycleTicks);
             if (weight >= bestWeight || NextCraftStep(sim, world, entity, shops[i], building, shop, recipe, at) is not { } next)
             {
                 continue;
@@ -289,9 +289,13 @@ internal static partial class JobRules
     private static bool MayCraft(Simulation sim, Resident resident, RecipeDef recipe) =>
         recipe.Specialist is not { } specialist || (sim.Content.TryGetId(specialist, out DefId profession) && resident.Profession == profession);
 
-    // Work speed of a cycle at `workshop`: the recipe's skill.
+    // Work speed of a cycle at `workshop`: the recipe's skill, times the craft speed of the workshop's level (25.10.2026:
+    // an upgrade makes the same recipes faster). Read every tick, so a cycle runs at the level the workshop has.
     private static int CraftSpeedPermille(Simulation sim, GameWorld world, Resident resident, EntityId workshop) =>
-        JobBoard.SkillSpeedPermille(sim, resident, SkillIndex(RecipeAt(sim, world, workshop).Skill));
+        CraftSpeedPermille(sim, resident, world.Buildings.Get(workshop), RecipeAt(sim, world, workshop));
+
+    private static int CraftSpeedPermille(Simulation sim, Resident resident, Building workshop, RecipeDef recipe) =>
+        WorkshopRules.SpeedPermille(JobBoard.SkillSpeedPermille(sim, resident, SkillIndex(recipe.Skill)), WorkshopRules.SpeedPercentOf(sim.Content, workshop));
 
     private static int SkillIndex(string skill)
     {

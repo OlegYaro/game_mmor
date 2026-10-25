@@ -104,11 +104,14 @@ internal static partial class JobRules
         }
 
         ref Resident resident = ref world.Residents.Get(entity);
-        bool soldier = WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession));
-        if (priority > 0 && soldier != (kind == JobKind.Train))
+        ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
+        if (priority > 0 && !WorkPriorities.Allows(profession, kind))
         {
-            // 24.10.2026: a soldier trains and does nothing else; nobody else trains.
-            Log(sim, LogLevel.Warning, $"{SetWorkPriorityCommand.KindName} ignored: {(soldier ? "a soldier takes no work but train" : "only soldiers train")}");
+            // 24.10.2026: a soldier trains and does nothing else; nobody else trains. 25.10.2026: a craftsman only crafts.
+            string why = WorkPriorities.IsSoldier(profession) ? "a soldier takes no work but train"
+                : WorkPriorities.IsCraftsman(profession) ? "a craftsman takes no work but craft"
+                : "only soldiers train";
+            Log(sim, LogLevel.Warning, $"{SetWorkPriorityCommand.KindName} ignored: {why}");
             return;
         }
 
@@ -539,7 +542,10 @@ internal static partial class JobRules
 
         // Planting is owed work (P-70): only a resident that felled trees plants, and then before the rest of that tier,
         // so a lumberjack alternates felling and replanting instead of planting only when nothing is left to fell.
-        bool owesSapling = OwesSapling(sim, job);
+        // A job type the profession may not take is never given, whatever the priorities say (soldiers, craftsmen:
+        // WorkPriorities.Allows).
+        ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
+        bool owesSapling = OwesSapling(sim, job) && WorkPriorities.Allows(profession, JobKind.Plant);
         for (int tier = 1; tier <= WorkPriorities.Max; tier++)
         {
             if (owesSapling && resident.Priorities.Get(JobKind.Plant) == tier && TryStartPlant(sim, world, entity, at, ref job, ref checkedTiles))
@@ -549,7 +555,7 @@ internal static partial class JobRules
 
             foreach (JobKind kind in JobKinds.TierOrder)
             {
-                if (resident.Priorities.Get(kind) != tier)
+                if (resident.Priorities.Get(kind) != tier || !WorkPriorities.Allows(profession, kind))
                 {
                     continue;
                 }

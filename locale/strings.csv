@@ -179,6 +179,7 @@ ui.inspector.stock,Содержимое,Contents
 ui.inspector.stock_empty,пусто,empty
 ui.inspector.stacks,Ячеек занято: {0} из {1},Stacks used: {0} of {1}
 ui.inspector.upgrade_cost,Доплата: {0} ({1} с),Extra cost: {0} ({1} s)
+ui.inspector.upgrade_speed,После улучшения работает быстрее: {0}%,After the upgrade it works faster: {0}%
 ui.inspector.refund,Вернётся: {0},Refund: {0}
 ui.inspector.demolish_confirm,Снести «{0}»? Вернётся: {1},Demolish {0}? Refund: {1}
 ui.inspector.work,Работа,Work
@@ -187,6 +188,7 @@ ui.inspector.work.add,+,+
 ui.inspector.work.remove,−,−
 ui.inspector.work.recipe,Рецепт,Recipe
 ui.inspector.work.recipe.tooltip,"Что делает мастерская. Смена рецепта снимает заказ, сырьё уходит на склад","What the workshop makes. Changing the recipe clears the order and sends the inputs back to the storage"
+ui.inspector.work.speed,Скорость работы: {0}%,Work speed: {0}%
 ui.inspector.work.order,Заказать,Order
 ui.inspector.work.unlimited,∞,∞
 ui.inspector.work.stop,Стоп,Stop
@@ -260,6 +262,9 @@ ui.residents.job.craft,Ремесло,Craft
 ui.residents.job.mine,Рудник,Mine
 ui.residents.job.train,Учения,Training
 ui.residents.priority.tooltip,Приоритет работы: 1 - в первую очередь и далее до 4; 0 - не выполнять. Нажатие переключает на следующее значение,Work priority: 1 is done first up to 4; 0 means never. A click switches to the next value
+ui.residents.priority.craftsman_only,"Ремесленник работает только в мастерских: на сбор, поле и рудник не отлучается","A craftsman works in workshops only: never off to gathering, fields or mines"
+ui.residents.priority.soldier_only,"Солдат только учится, другой работы не берёт","A soldier only drills and takes no other work"
+ui.residents.priority.no_training,Учатся только солдаты,Only soldiers drill
 ui.residents.profession.tooltip,Сменить профессию (специалистов сменить нельзя),Change the profession (specialists cannot be changed)
 ui.residents.state.arriving,Идёт в поселение,Arriving
 ui.residents.state.idle,Ждёт работы,Waiting for work

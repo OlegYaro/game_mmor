@@ -28,6 +28,8 @@ public sealed class WorkCrewTests
 
     private static BuildingDef SawmillDef(Simulation sim) => sim.Content.TryGet("sawmill", out BuildingDef def) ? def : throw new InvalidOperationException();
 
+    private static BuildingDef FieldDef(Simulation sim) => sim.Content.TryGet("field", out BuildingDef def) ? def : throw new InvalidOperationException();
+
     private static string ProfessionOf(Simulation sim, EntityId resident) => sim.Content.Get(sim.World!.Residents.Get(resident).Profession).Id;
 
     // Runs until no resident walks (the spawned ones have parked next to the center).
@@ -114,27 +116,28 @@ public sealed class WorkCrewTests
     [Trait("Req", "FR-NPC-06")]
     public void OneWhoseProfessionDoesTheWorkComesFirstAndTiesGoToTheLowerId()
     {
+        // A field: two slots (a workshop has one worker since 25.10.2026).
         (Simulation sim, _) = NewSettlement();
-        EntityId sawmill = Build(sim, "sawmill");
+        EntityId field = Build(sim, "field");
         EntityId first = SpawnIdle(sim, "lumberjack");
-        EntityId second = SpawnIdle(sim, "farmer");
-        EntityId craftsman = SpawnIdle(sim, "craftsman");
+        EntityId second = SpawnIdle(sim, "stonemason");
+        EntityId farmer = SpawnIdle(sim, "farmer");
         Settle(sim);
-        PutAt(sim, second, sawmill, 1);
-        PutAt(sim, first, sawmill, 1);
-        PutAt(sim, craftsman, sawmill, 7);
+        PutAt(sim, second, field, 1);
+        PutAt(sim, first, field, 1);
+        PutAt(sim, farmer, field, 7);
 
-        Assign(sim, sawmill);
+        Assign(sim, field);
 
-        // The far craftsman keeps its profession; its priority for the work (0: it was told to do nothing) becomes 1.
-        Assert.Equal([craftsman], CrewOf(sim, sawmill));
-        Assert.Equal(1, sim.World!.Residents.Get(craftsman).Priorities.Get(JobKind.Craft));
-        Assert.Equal(0, sim.World.Residents.Get(craftsman).Priorities.Get(JobKind.Chop));
+        // The far farmer keeps its profession; its priority for the work (0: it was told to do nothing) becomes 1.
+        Assert.Equal([farmer], CrewOf(sim, field));
+        Assert.Equal(1, sim.World!.Residents.Get(farmer).Priorities.Get(JobKind.Farm));
+        Assert.Equal(0, sim.World.Residents.Get(farmer).Priorities.Get(JobKind.Chop));
 
-        Assign(sim, sawmill);
+        Assign(sim, field);
 
-        Assert.Equal([craftsman, first], CrewOf(sim, sawmill)); // the same distance: the lower id
-        Assert.Equal(("craftsman", "farmer"), (ProfessionOf(sim, first), ProfessionOf(sim, second)));
+        Assert.Equal([farmer, first], CrewOf(sim, field)); // the same distance: the lower id
+        Assert.Equal(("farmer", "stonemason"), (ProfessionOf(sim, first), ProfessionOf(sim, second)));
     }
 
     [Fact]
@@ -142,26 +145,33 @@ public sealed class WorkCrewTests
     public void TheCrewIsAtMostTheSlotsAndMinusTakesTheLastAssignedOff()
     {
         (Simulation sim, _) = NewSettlement();
+        EntityId field = Build(sim, "field");
         EntityId sawmill = Build(sim, "sawmill");
         EntityId a = SpawnIdle(sim, "lumberjack");
         EntityId b = SpawnIdle(sim, "lumberjack");
         EntityId c = SpawnIdle(sim, "lumberjack");
-        Assert.Equal(2, SawmillDef(sim).Levels[0].Work!.Slots);
+        EntityId d = SpawnIdle(sim, "lumberjack");
+        Assert.Equal(2, FieldDef(sim).Levels[0].Work!.Slots);
 
-        Assert.Equal(BuildResult.Ok, Assign(sim, sawmill).Result);
+        Assert.Equal(BuildResult.Ok, Assign(sim, field).Result);
+        Assert.Equal(BuildResult.Ok, Assign(sim, field).Result);
+        Assert.Equal(BuildResult.SlotsFull, Assign(sim, field).Result);
+        EntityId[] crew = [.. CrewOf(sim, field)];
+        Assert.Equal(2, crew.Length);
+
+        // A workshop takes one worker (25.10.2026).
+        Assert.Equal(1, SawmillDef(sim).Levels[0].Work!.Slots);
         Assert.Equal(BuildResult.Ok, Assign(sim, sawmill).Result);
         Assert.Equal(BuildResult.SlotsFull, Assign(sim, sawmill).Result);
-        EntityId[] crew = [.. CrewOf(sim, sawmill)];
-        Assert.Equal(2, crew.Length);
-        EntityId free = new[] { a, b, c }.Single(r => !crew.Contains(r));
+        EntityId free = new[] { a, b, c, d }.Single(r => !crew.Contains(r) && !CrewOf(sim, sawmill).Contains(r));
         Assert.Equal("lumberjack", ProfessionOf(sim, free));
 
-        Assert.Equal(BuildResult.Ok, Assign(sim, sawmill, -1).Result);
-        Assert.Equal([crew[0]], CrewOf(sim, sawmill));
-        Assert.Equal("craftsman", ProfessionOf(sim, crew[1])); // the profession stays
-        Assert.Equal(BuildResult.Ok, Assign(sim, sawmill, -1).Result);
-        Assert.False(sim.World!.Crews.Has(sawmill));
-        Assert.Equal(BuildResult.NoAssignedWorker, Assign(sim, sawmill, -1).Result);
+        Assert.Equal(BuildResult.Ok, Assign(sim, field, -1).Result);
+        Assert.Equal([crew[0]], CrewOf(sim, field));
+        Assert.Equal("farmer", ProfessionOf(sim, crew[1])); // the profession stays
+        Assert.Equal(BuildResult.Ok, Assign(sim, field, -1).Result);
+        Assert.False(sim.World!.Crews.Has(field));
+        Assert.Equal(BuildResult.NoAssignedWorker, Assign(sim, field, -1).Result);
     }
 
     [Fact]
@@ -169,32 +179,32 @@ public sealed class WorkCrewTests
     public void RefusalsNameTheirReasonAndBadOrdersAreIgnored()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
-        EntityId sawmill = Build(sim, "sawmill");
+        EntityId field = Build(sim, "field");
 
         Assert.Equal(BuildResult.NotAWorkplace, Assign(sim, storage).Result);
         Assert.Equal(BuildResult.NotAWorkplace, Assign(sim, Construction.FindCenter(sim), -1).Result);
-        Assert.Equal(BuildResult.NoFreeResident, Assign(sim, sawmill).Result); // nobody lives here
+        Assert.Equal(BuildResult.NoFreeResident, Assign(sim, field).Result); // nobody lives here
         EntityId smith = SpawnIdle(sim, "blacksmith");
-        Assert.Equal(BuildResult.NoFreeResident, Assign(sim, sawmill).Result); // a specialist does not count
+        Assert.Equal(BuildResult.NoFreeResident, Assign(sim, field).Result); // a specialist does not count
         BuildingEvent stranger = Assign(sim, smith);
         Assert.Equal((BuildResult.NotABuilding, smith, string.Empty, -1, -1), (stranger.Result, stranger.Building, stranger.BuildingId, stranger.X, stranger.Y));
 
         EntityId lumberjack = SpawnIdle(sim, "lumberjack");
-        Assert.Equal(BuildResult.Ok, Assign(sim, sawmill).Result);
-        Assert.Equal(BuildResult.NoFreeResident, Assign(sim, sawmill).Result); // the only one is assigned already
+        Assert.Equal(BuildResult.Ok, Assign(sim, field).Result);
+        Assert.Equal(BuildResult.NoFreeResident, Assign(sim, field).Result); // the only one is assigned already
 
         long events = sim.World!.LastBuildingEventSequence;
         foreach (int delta in new[] { 0, 2, -2, int.MinValue })
         {
-            sim.Enqueue(new AssignWorkerCommand(sawmill, delta));
+            sim.Enqueue(new AssignWorkerCommand(field, delta));
             sim.Step();
         }
 
         Assert.Equal(events, sim.World.LastBuildingEventSequence);
-        Assert.Equal([lumberjack], CrewOf(sim, sawmill));
+        Assert.Equal([lumberjack], CrewOf(sim, field));
 
         var core = new Simulation(1, sim.Content);
-        core.Enqueue(new AssignWorkerCommand(sawmill, 1));
+        core.Enqueue(new AssignWorkerCommand(field, 1));
         core.Step(); // no world: ignored
     }
 
@@ -230,7 +240,7 @@ public sealed class WorkCrewTests
 
     [Fact]
     [Trait("Req", "FR-NPC-06")]
-    public void AnAssignedWorkerDoesOtherWorkWhileItsBuildingHasNoneAndComesBack()
+    public void AnAssignedCraftsmanWaitsWithoutGatheringWhileItsWorkshopHasNoneAndComesBack()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId sawmill = Build(sim, "sawmill");
@@ -238,8 +248,13 @@ public sealed class WorkCrewTests
         Assert.Equal(BuildResult.Ok, Assign(sim, sawmill).Result);
         Assert.Equal("craftsman", ProfessionOf(sim, worker));
 
-        // No order: it does not stand idle but gathers at the craftsman's fallback priority.
-        StepUntil(sim, () => JobOf(sim, worker).Kind is not (JobKind.None or JobKind.Craft));
+        // No order and no other workshop: a craftsman takes no other work (25.10.2026), it waits, still assigned.
+        for (int i = 0; i < 1000; i++)
+        {
+            sim.Step();
+            Assert.Equal(JobKind.None, JobOf(sim, worker).Kind);
+        }
+
         Assert.Equal([worker], CrewOf(sim, sawmill));
 
         Fill(sim, storage, "wood", 10);
@@ -253,21 +268,13 @@ public sealed class WorkCrewTests
     [Trait("Req", "FR-NPC-06")]
     public void OtherResidentsLeaveTheSlotsOfTheCrew()
     {
+        // A field: two slots (a workshop has one worker since 25.10.2026).
         (Simulation sim, EntityId storage) = NewSettlement();
-        EntityId sawmill = Build(sim, "sawmill");
-        Fill(sim, storage, "wood", 40);
-        EntityId a = SpawnIdle(sim, "craftsman");
-        EntityId b = SpawnIdle(sim, "craftsman");
-        Assign(sim, sawmill);
-        Assign(sim, sawmill);
-        Assert.Equal(2, CrewOf(sim, sawmill).Count);
-        Assert.Contains(a, CrewOf(sim, sawmill));
-        Assert.Contains(b, CrewOf(sim, sawmill));
-        EntityId outsider = SpawnIdle(sim, "craftsman");
-        sim.Enqueue(new SetWorkPriorityCommand(outsider, "craft", 1));
-        sim.Step();
+        EntityId field = Build(sim, "field");
+        EntityId a = SpawnIdle(sim, "farmer");
+        EntityId b = SpawnIdle(sim, "farmer");
 
-        // Both members hold a load no storage takes, so they hold no slot: the sawmill's two slots still wait for them.
+        // Both members hold a load no storage takes, so they hold no slot: the field's two slots still wait for them.
         GameWorld world = sim.World!;
         foreach (EntityId member in new[] { a, b })
         {
@@ -276,52 +283,60 @@ public sealed class WorkCrewTests
         }
 
         sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.AllMask & ~ItemCategories.BitOf("resource")));
-        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 5));
+        sim.Step();
+        Assign(sim, field);
+        Assign(sim, field);
+        Assert.Equal(2, CrewOf(sim, field).Count);
+        Assert.Contains(a, CrewOf(sim, field));
+        Assert.Contains(b, CrewOf(sim, field));
+        EntityId outsider = SpawnIdle(sim, "farmer");
+        sim.Enqueue(new SetWorkPriorityCommand(outsider, "farm", 1));
         world.Jobs.Get(outsider) = JobOf(sim, outsider) with { NextThinkTick = sim.Tick + 1 };
         sim.Step(50);
         Assert.Equal(JobKind.None, JobOf(sim, outsider).Kind);
         Assert.Equal((5, 5), (JobOf(sim, a).CarryCount, JobOf(sim, b).CarryCount));
 
         // With one member left, one slot is free for anybody.
-        Assign(sim, sawmill, -1);
+        Assign(sim, field, -1);
         world.Jobs.Get(outsider) = JobOf(sim, outsider) with { NextThinkTick = sim.Tick + 1 };
         sim.Step();
-        Assert.Equal((JobKind.Craft, sawmill), (JobOf(sim, outsider).Kind, JobOf(sim, outsider).Building));
+        Assert.Equal((JobKind.Farm, field), (JobOf(sim, outsider).Kind, JobOf(sim, outsider).Building));
     }
 
     [Fact]
     [Trait("Req", "FR-NPC-06")]
     public void DemolitionCancellingAndDepartureEndTheAssignmentAndAMoveKeepsIt()
     {
+        // A field: two slots (a workshop has one worker since 25.10.2026).
         (Simulation sim, _) = NewSettlement();
-        EntityId sawmill = Build(sim, "sawmill");
+        EntityId field = Build(sim, "field");
         for (int i = 0; i < 3; i++)
         {
             SpawnIdle(sim, "lumberjack");
         }
 
-        Assign(sim, sawmill);
-        Assign(sim, sawmill);
-        EntityId[] crew = [.. CrewOf(sim, sawmill)];
+        Assign(sim, field);
+        Assign(sim, field);
+        EntityId[] crew = [.. CrewOf(sim, field)];
 
         // A move keeps the entity and the crew, during the move and after it.
-        Building before = BuildingOf(sim, sawmill);
-        (int x, int y) = FindSpot(sim, "sawmill", minDistance: 4, moving: sawmill);
-        Assert.Equal(BuildResult.Ok, Order(sim, new MoveBuildingCommand(sawmill, x, y, 0)).Result);
-        Assert.Equal(crew, CrewOf(sim, sawmill));
-        StepUntilActive(sim, sawmill);
-        Assert.NotEqual((before.X, before.Y), (BuildingOf(sim, sawmill).X, BuildingOf(sim, sawmill).Y));
-        Assert.Equal(crew, CrewOf(sim, sawmill));
+        Building before = BuildingOf(sim, field);
+        (int x, int y) = FindSpot(sim, "field", minDistance: 4, moving: field);
+        Assert.Equal(BuildResult.Ok, Order(sim, new MoveBuildingCommand(field, x, y, 0)).Result);
+        Assert.Equal(crew, CrewOf(sim, field));
+        StepUntilActive(sim, field);
+        Assert.NotEqual((before.X, before.Y), (BuildingOf(sim, field).X, BuildingOf(sim, field).Y));
+        Assert.Equal(crew, CrewOf(sim, field));
 
         // A resident who leaves the settlement leaves the crew at once.
         ResidentRules.Leave(sim, crew[0]);
-        Assert.Equal([crew[1]], CrewOf(sim, sawmill));
+        Assert.Equal([crew[1]], CrewOf(sim, field));
 
         // The demolished building takes its crew with it; the resident keeps its profession.
-        Assert.Equal(BuildResult.Ok, Order(sim, new DemolishBuildingCommand(sawmill)).Result);
+        Assert.Equal(BuildResult.Ok, Order(sim, new DemolishBuildingCommand(field)).Result);
         Assert.Equal(0, sim.World!.Crews.Count);
         Assert.Equal(EntityId.None, WorkCrews.WorkplaceOf(sim.World, crew[1]));
-        Assert.Equal("craftsman", ProfessionOf(sim, crew[1]));
+        Assert.Equal("farmer", ProfessionOf(sim, crew[1]));
 
         // A building under construction takes a crew; cancelling it ends the crew too.
         GiveCost(sim, "sawmill", 1);
@@ -464,24 +479,29 @@ public sealed class WorkCrewTests
         {
             (Simulation sim, EntityId storage) = NewSettlement();
             EntityId sawmill = Build(sim, "sawmill");
+            EntityId field = Build(sim, "field");
             Fill(sim, storage, "wood", 30);
             Spawn(sim, "lumberjack");
             Spawn(sim, "farmer");
             Spawn(sim, "lumberjack");
             sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
-            sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
+            sim.Enqueue(new AssignWorkerCommand(sawmill, 1)); // refused: one worker per workshop
+            sim.Enqueue(new AssignWorkerCommand(field, 1));
+            sim.Enqueue(new AssignWorkerCommand(field, 1));
             sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));
             return sim;
         }
 
         Simulation a = Run();
         Simulation b = Run();
+        EntityId field = a.World!.Buildings.Entities.ToArray().Single(e => a.Content.Get(a.World.Buildings.Get(e).Def).Id == "field");
         for (int tick = 0; tick < 3000; tick++)
         {
             if (tick == 1500)
             {
-                a.Enqueue(new AssignWorkerCommand(a.World!.Crews.Entities[0], -1));
-                b.Enqueue(new AssignWorkerCommand(b.World!.Crews.Entities[0], -1));
+                Assert.Equal(2, WorkCrews.Of(a.World, field).Count);
+                a.Enqueue(new AssignWorkerCommand(field, -1));
+                b.Enqueue(new AssignWorkerCommand(field, -1));
             }
 
             a.Step();
@@ -489,7 +509,7 @@ public sealed class WorkCrewTests
             Assert.Null(a.ComputeHashes().FindFirstMismatch(b.ComputeHashes()));
         }
 
-        Assert.Single(a.World!.Crews.Values[0].Workers);
+        Assert.Single(WorkCrews.Of(a.World, field));
         Assert.True(a.World.Ledger.Get(LedgerFlow.Produced, Item(a, "lumber")) > 0);
     }
     [Fact]
@@ -520,11 +540,14 @@ public sealed class WorkCrewTests
 
         sim.Step();
         recorder.Enqueue(new AssignWorkerCommand(sawmill, 1));
-        recorder.Enqueue(new AssignWorkerCommand(sawmill, 1));
+        recorder.Enqueue(new AssignWorkerCommand(sawmill, 1)); // refused (one worker per workshop), replayed all the same
         recorder.Enqueue(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));
         sim.Step(2500);
         recorder.Enqueue(new AssignWorkerCommand(sawmill, -1));
-        sim.Step(500);
+        sim.Step(250);
+        Assert.Empty(WorkCrews.Of(sim.World!, sawmill));
+        recorder.Enqueue(new AssignWorkerCommand(sawmill, 1));
+        sim.Step(250);
         Assert.Single(WorkCrews.Of(sim.World!, sawmill));
 
         ReplayFile replay = ReplayFile.Parse(recorder.ToReplay().ToJson());

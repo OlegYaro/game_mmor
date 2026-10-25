@@ -486,6 +486,45 @@ internal static class SaveTestData
         return sim;
     }
 
+    /// <summary>Seed of <see cref="BuildV15Sample"/>; part of the frozen save_v15.sav expectations.</summary>
+    public const ulong V15SampleSeed = 0x5A5E_000F;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v15.sav</c> (workshops and craftsmen, 25.10.2026): a normal 64² game; wood, stone and boards
+    /// given in tick 1; a campfire, a storage and a sawmill near the hero; the village era set straight into the world (the
+    /// sample has no town hall) and the sawmill upgraded to level 2 (it works one and a half times as fast); 20 wood put
+    /// into the storage; a craftsman and a lumberjack spawned, the craftsman assigned to the sawmill with an unlimited order;
+    /// the save is taken while it runs a cycle, with two commands pending: a second worker for the sawmill (refused: one
+    /// worker per workshop) and the craftsman's priority for chopping (refused: a craftsman crafts only).
+    /// </summary>
+    public static Simulation BuildV15Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V15SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 150));
+        sim.Enqueue(new GiveItemCommand("stone", 60));
+        sim.Enqueue(new GiveItemCommand("lumber", 15));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        EntityId storage = PlaceAndBuild(sim, "storage", 2);
+        EntityId sawmill = PlaceAndBuild(sim, "sawmill", 2);
+        GameWorld world = sim.World!;
+        Assert.True(sim.Content.TryGetId("village", out Core.Content.DefId village));
+        world.ReachedEra = village;
+        sim.Enqueue(new UpgradeBuildingCommand(sawmill));
+        sim.Step();
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Buildings.Get(sawmill) is { Level: 2, State: Core.Buildings.BuildingState.Active });
+        Jobs.JobTestWorld.Fill(sim, storage, "wood", 20);
+        EntityId craftsman = Jobs.JobTestWorld.Spawn(sim, "craftsman");
+        Jobs.JobTestWorld.Spawn(sim, "lumberjack");
+        sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
+        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Core.Economy.Workshop.Unlimited));
+        sim.Step();
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Jobs.Get(craftsman) is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working }, limit: 20_000);
+        sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
+        sim.Enqueue(new SetWorkPriorityCommand(craftsman, "chop", 1));
+        return sim;
+    }
+
     /// <summary>Seed of <see cref="BuildV14Sample"/>; part of the frozen save_v14.sav expectations.</summary>
     public const ulong V14SampleSeed = 0x5A5E_000E;
 
