@@ -206,12 +206,20 @@ public partial class BuildMode : Node
         Placement = Construction.CheckPlacement(sim, _def.Id, x, y, Rotation, MovingBuilding);
         (int width, int height) = Construction.FootprintOf(_def, Rotation);
         _overlay?.ShowPreview(x, y, width, height, Placement);
+        // The footprint shows the building as it will look and stand, turned with the footprint (ADR 0010, «Поворот зданий:
+        // картинка»): a wall already joined to the walls beside it; any other building (or a moved one, at its own level) also
+        // over a red footprint.
+        List<LineTile> single = [];
         if (IsLineBuilding)
         {
-            // The footprint shows the piece as it will look: a wall already joined to the walls beside it.
-            List<LineTile> single = [];
             BuildLine(sim, _def, x, y, x, y, Rotation, single);
             _overlay?.SetGhosts(single, _def.Id, Rotation);
+        }
+        else
+        {
+            single.Add(new LineTile(x, y, Placement.IsOk ? LineState.Ok : LineState.Refused, Placement.Reason, -1));
+            int level = sim.World is { } world && world.Buildings.TryGet(MovingBuilding, out Building moving) ? moving.Level : 1;
+            _overlay?.SetGhosts(single, _def.Id, Rotation, level, showRefused: true);
         }
 
         ShowTooltip(true);

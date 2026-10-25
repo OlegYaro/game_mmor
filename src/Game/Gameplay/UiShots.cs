@@ -53,6 +53,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "rotation")
+        {
+            await RunRotationAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
         try
         {
             await Frames(10);

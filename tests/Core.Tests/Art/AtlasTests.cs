@@ -470,6 +470,64 @@ public sealed class AtlasTests
     }
 
     [Fact]
+    [Trait("Req", "FR-BUILD-01")]
+    public void AQuarterTurnMirrorsEveryFrameOntoTheTurnedFootprint()
+    {
+        // ADR 0010, «Поворот зданий: картинка»: the game draws an odd rotation as the frame mirrored inside its own rectangle
+        // (pixel x at width - 1 - x). The origin is the right pixel of the footprint's 2 px flat bottom at width / 2, so the
+        // mirror maps that pair onto itself and the bottom corner stays on the origin; the mirrored picture then lies on the
+        // turned footprint. A W x H footprint reaches 16 * W px left of its bottom corner and 16 * H px right of it, so the turned
+        // one (H x W) 16 * H left and 16 * W right: a 3x2 storage turned to 2x3 spans -32..+48 instead of -48..+32.
+        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, "buildings", "buildings.json")));
+        string[] rotatable = [.. doc.RootElement.GetProperty("items").EnumerateArray()
+            .Where(i => i.TryGetProperty("rotatable", out JsonElement r) && r.GetBoolean() && (!i.TryGetProperty("playerBuildable", out JsonElement b) || b.GetBoolean()))
+            .Select(i => i.GetProperty("id").GetString()!)];
+        Assert.Contains("storage", rotatable);
+        Assert.Contains("barracks", rotatable);
+        Assert.Contains("gate", rotatable);
+
+        ArtOutput art = ArtGenerator.Generate();
+        foreach (string id in rotatable)
+        {
+            BuildingSpec spec = BuildingArt.All.Single(b => b.Id == id);
+            for (int level = 1; level <= spec.Levels; level++)
+            {
+                for (int stage = 0; stage < BuildingArt.Stages; stage++)
+                {
+                    AtlasCell cell = art.Cells.Single(c => c.Id == BuildingArt.FrameId(id, level, stage));
+                    Assert.True(cell.W % 2 == 0 && cell.OriginX == cell.W / 2, $"{cell.Id}: origin {cell.OriginX} is not the middle of {cell.W} px");
+
+                    Canvas turned = BuildingArt.Draw(spec, level, stage).FlippedX();
+                    int minX = int.MaxValue;
+                    int maxX = int.MinValue;
+                    for (int y = 0; y < turned.Height; y++)
+                    {
+                        for (int x = 0; x < turned.Width; x++)
+                        {
+                            if (turned.Get(x, y).A != 0)
+                            {
+                                minX = Math.Min(minX, x);
+                                maxX = Math.Max(maxX, x);
+                            }
+                        }
+                    }
+
+                    // A few pixels of slack for the plank piles and scaffolding poles of the construction stages.
+                    const int Slack = 4;
+                    Assert.True(minX - cell.OriginX >= (-16 * spec.Height) - Slack && maxX - cell.OriginX <= (16 * spec.Width) + Slack,
+                        $"{cell.Id} mirrored spans {minX - cell.OriginX}..{maxX - cell.OriginX} px from the origin, beyond the turned footprint {-16 * spec.Height}..{16 * spec.Width}");
+
+                    // The ground patch of a building on earth still reaches down to the origin (walls and gates stand in a strip).
+                    if (id != "gate")
+                    {
+                        Assert.NotEqual(0, turned.Get(cell.OriginX, cell.OriginY).A | turned.Get(cell.OriginX - 1, cell.OriginY).A);
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void TheTowerFrontFrameIsItsFrontParapet()
     {
         // The front parapet frame has the finished tower's size and origin and repeats some of its pixels: the parapet over the

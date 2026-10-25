@@ -34,6 +34,7 @@ public partial class FootprintOverlay : Node2D
     private static readonly Color _overFill = new(1f, 0.7f, 0.15f, 0.55f);
     private static readonly Color _overLine = new(1f, 0.85f, 0.4f, 0.95f);
     private static readonly Color _ghostTint = new(1f, 1f, 1f, 0.7f);
+    private static readonly Color _refusedGhostTint = new(1f, 0.55f, 0.5f, 0.55f);
     private static readonly Color _okLine = new(0.6f, 1f, 0.65f, 0.95f);
     private static readonly Color _badLine = new(1f, 0.55f, 0.5f, 0.95f);
     private static readonly Color _veinFill = new(1f, 0.85f, 0.2f, 0.3f);
@@ -49,6 +50,8 @@ public partial class FootprintOverlay : Node2D
     private readonly List<LineTile> _ghosts = [];
     private string _ghostBuilding = "";
     private int _ghostRotation;
+    private int _ghostLevel = 1;
+    private bool _ghostRefused;
     private Texture2D? _ghostAtlas;
     private int _x;
     private int _y;
@@ -112,6 +115,12 @@ public partial class FootprintOverlay : Node2D
     /// <summary>Planned pieces drawn as see-through building sprites; empty when none.</summary>
     public IReadOnlyList<LineTile> Ghosts => _ghosts;
 
+    /// <summary>Quarter turns of the planned sprites; an odd one mirrors the picture (ADR 0010, «Поворот зданий: картинка»).</summary>
+    public int GhostRotation => _ghostRotation;
+
+    /// <summary>True when the planned sprites are drawn mirrored (a quarter turn).</summary>
+    public bool GhostFlipped => (_ghostRotation & 1) == 1;
+
     /// <summary>Shows a dragged line of <paramref name="width"/> by <paramref name="height"/> footprints, replacing the previous one.</summary>
     public void ShowLine(IReadOnlyList<LineTile> tiles, int width, int height)
     {
@@ -138,20 +147,36 @@ public partial class FootprintOverlay : Node2D
 
     /// <summary>
     /// Shows the pieces of <paramref name="tiles"/> that are placed (<see cref="LineState.Ok"/>) as see-through sprites of
-    /// <paramref name="buildingId"/> at its finished look, a wall in the frame for its neighbour mask (<see cref="LineTile.Join"/>,
-    /// counting the other planned pieces), so the player sees the fence as it will stand.
+    /// <paramref name="buildingId"/> at its finished look of <paramref name="level"/>, a wall in the frame for its neighbour mask
+    /// (<see cref="LineTile.Join"/>, counting the other planned pieces), so the player sees the fence as it will stand. With
+    /// <paramref name="showRefused"/> a refused piece is drawn too, tinted red (the single preview of a building: its picture
+    /// follows the cursor and the rotation whether the place is good or not). A quarter turn mirrors the picture like the
+    /// placed building's sprite.
     /// </summary>
-    public void SetGhosts(IReadOnlyList<LineTile> tiles, string buildingId, int rotation)
+    public void SetGhosts(IReadOnlyList<LineTile> tiles, string buildingId, int rotation, int level = 1, bool showRefused = false)
     {
-        if (_ghostBuilding == buildingId && _ghostRotation == rotation && _ghosts.SequenceEqual(tiles))
+        if (_ghostBuilding == buildingId && _ghostRotation == rotation && _ghostLevel == level && _ghostRefused == showRefused && _ghosts.SequenceEqual(tiles))
         {
             return;
         }
 
         _ghosts.Clear();
         _ghosts.AddRange(tiles);
-        (_ghostBuilding, _ghostRotation) = (buildingId, rotation);
+        (_ghostBuilding, _ghostRotation, _ghostLevel, _ghostRefused) = (buildingId, rotation, level, showRefused);
         QueueRedraw();
+    }
+
+    /// <summary>
+    /// The rectangle a building frame is drawn into so that its origin pixel stands on <paramref name="bottom"/> (the footprint's
+    /// bottom corner), for <see cref="CanvasItem.DrawTextureRectRegion"/>: a negative width mirrors the frame inside the same
+    /// rectangle, the same pixels a flipped <see cref="Sprite2D"/> covers (region pixel px drawn at width - 1 - px).
+    /// </summary>
+    public static Rect2 GhostTarget(AtlasCell cell, Vector2 bottom, int rotation)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        var size = new Vector2(cell.Region.Size.X, cell.Region.Size.Y);
+        Vector2 topLeft = bottom - new Vector2(cell.Origin.X, cell.Origin.Y);
+        return (rotation & 1) == 1 ? new Rect2(topLeft, new Vector2(-size.X, size.Y)) : new Rect2(topLeft, size);
     }
 
     /// <summary>Removes the planned sprites.</summary>
@@ -304,7 +329,8 @@ public partial class FootprintOverlay : Node2D
         }
     }
 
-    // The planned sprites, back to front (the sprite is drawn like BuildingLayer does: its origin pixel on the footprint's bottom corner).
+    // The planned sprites, back to front (the sprite is drawn like BuildingLayer does: its origin pixel on the footprint's bottom
+    // corner, mirrored for a quarter turn).
     private void DrawGhosts(WorldArt art, GameWorld world)
     {
         if (_view?.Simulation is not { } sim || !sim.Content.TryGet(_ghostBuilding, out BuildingDef def))
@@ -313,9 +339,9 @@ public partial class FootprintOverlay : Node2D
         }
 
         (int width, int height) = Construction.FootprintOf(def, _ghostRotation);
-        foreach (LineTile piece in _ghosts.Where(g => g.Ok).OrderBy(g => g.X + g.Y).ThenBy(g => g.X))
+        foreach (LineTile piece in _ghosts.Where(g => g.Ok || _ghostRefused).OrderBy(g => g.X + g.Y).ThenBy(g => g.X))
         {
-            if (!BuildingLayer.TryGetFrame(art.Table, def, 1, BuildingLayer.FinishedStage, piece.Join, out AtlasCell cell) || !BuildingGeometry.InMap(world, piece.X, piece.Y))
+            if (!TryGetGhostFrame(art.Table, def, _ghostLevel, piece.Join, out AtlasCell cell) || !BuildingGeometry.InMap(world, piece.X, piece.Y))
             {
                 continue;
             }
@@ -327,13 +353,23 @@ public partial class FootprintOverlay : Node2D
             }
 
             Vector2 bottom = BuildingGeometry.BottomPixel(art, world, piece.X, piece.Y, width, height);
-            var size = new Vector2(cell.Region.Size.X, cell.Region.Size.Y);
-            Vector2 topLeft = bottom - new Vector2(cell.Origin.X, cell.Origin.Y);
-
-            // A quarter turn mirrors the art (a negative width flips it inside the same rectangle).
-            Rect2 target = (_ghostRotation & 1) == 1 ? new Rect2(topLeft + new Vector2(size.X, 0), new Vector2(-size.X, size.Y)) : new Rect2(topLeft, size);
-            DrawTextureRectRegion(_ghostAtlas, target, new Rect2(cell.Region.Position, cell.Region.Size), _ghostTint);
+            DrawTextureRectRegion(_ghostAtlas, GhostTarget(cell, bottom, _ghostRotation), new Rect2(cell.Region.Position, cell.Region.Size), piece.Ok ? _ghostTint : _refusedGhostTint);
         }
+    }
+
+    // The finished frame of the level, falling back to the highest lower level the art has.
+    private static bool TryGetGhostFrame(AtlasTable table, BuildingDef def, int level, int join, out AtlasCell cell)
+    {
+        for (int l = Math.Max(1, level); l >= 1; l--)
+        {
+            if (BuildingLayer.TryGetFrame(table, def, l, BuildingLayer.FinishedStage, join, out cell))
+            {
+                return true;
+            }
+        }
+
+        cell = null!;
+        return false;
     }
 
     private void DrawTile(Vector2 c, Color fill, Color line)

@@ -217,6 +217,7 @@ public partial class InspectorPanel : PanelContainer
         SetText(_info, BuildingText.Format(this, "ui.inspector.level", building.Level, def.Levels.Count) + "  ·  "
             + Tr(BuildingText.StateKey(building.State)));
         BuildingArt.SetIcon(_icon, def.Id, building.Level);
+        _icon.FlipH = (building.Rotation & 1) == 1;
         ShowProgress(content, building);
         ShowStock(world, content, def, building);
         ShowWork(sim, world, def, building);

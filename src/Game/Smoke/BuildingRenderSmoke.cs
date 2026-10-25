@@ -37,7 +37,7 @@ public static class BuildingRenderSmoke
             overlay.Attach(view, selection);
             mode.Attach(view, input, selection, overlay, command => sim.Enqueue(command));
             return Run(view, sim, layer, overlay, mode, selection, input) ?? CheckContinuousBuilding(sim, layer, overlay, mode, input) ?? CheckFortificationFrames(sim)
-                ?? CheckTowerDrawing(sim, layer);
+                ?? CheckTowerDrawing(sim, layer) ?? CheckTurnedBuilding(sim, layer);
         }
         finally
         {
@@ -99,10 +99,21 @@ public static class BuildingRenderSmoke
             return $"buildings: storage preview {overlay.PreviewRect}, want ({cx}, {cy}, 3, 2)";
         }
 
+        // The preview carries the building's picture, mirrored with a quarter turn (ADR 0010, «Поворот зданий: картинка»).
+        if (overlay.Ghosts.Count != 1 || overlay.Ghosts[0].X != cx || overlay.Ghosts[0].Y != cy || overlay.GhostFlipped)
+        {
+            return $"buildings: the storage preview shows {overlay.Ghosts.Count} pictures (flipped {overlay.GhostFlipped}), want one unturned at {cx},{cy}";
+        }
+
         mode.RotateStep();
         if (mode.Rotation != 1 || overlay.PreviewRect != (cx, cy, 2, 3))
         {
             return $"buildings: rotated storage preview {overlay.PreviewRect} rotation {mode.Rotation}, want ({cx}, {cy}, 2, 3) rotation 1";
+        }
+
+        if (overlay.Ghosts.Count != 1 || !overlay.GhostFlipped || overlay.GhostRotation != 1)
+        {
+            return $"buildings: the rotated storage preview shows {overlay.Ghosts.Count} pictures (flipped {overlay.GhostFlipped}), want one mirrored";
         }
 
         mode.Cancel();
@@ -138,6 +149,11 @@ public static class BuildingRenderSmoke
         if (!mode.Begin("house") || mode.Preview(cx, cy) || mode.Placement.Reason == BuildResult.Ok || overlay.PreviewIsOk)
         {
             return $"buildings: a house over the campfire is not red ({mode.Placement.Reason})";
+        }
+
+        if (overlay.Ghosts.Count != 1 || overlay.Ghosts[0].State != LineState.Refused)
+        {
+            return "buildings: a red house preview does not keep its (red) picture";
         }
 
         mode.Cancel();
@@ -556,6 +572,79 @@ public static class BuildingRenderSmoke
                     for (int ty = b.Y; ty < b.Y + h; ty++)
                     {
                         for (int tx = b.X; tx < b.X + w; tx++)
+                        {
+                            world.Tiles.Release(tx, ty, id);
+                        }
+                    }
+                }
+
+                sim.Entities.Destroy(id);
+            }
+
+            layer.Refresh();
+        }
+    }
+
+    // ADR 0010, «Поворот зданий: картинка»: a storage turned a quarter (2x3) put straight into the world, finished and then under
+    // construction. Its sprite is mirrored, stands on the bottom corner of the turned footprint (the mirrored origin pixel on it)
+    // and its frame spans that footprint; the build preview's picture rectangle puts the origin on the same pixel.
+    private static string? CheckTurnedBuilding(Simulation sim, BuildingLayer layer)
+    {
+        GameWorld world = sim.World!;
+        if (!TryFreeArea(sim, 2, 3, out int x, out int y) || !WorldArt.TryGetShared(out WorldArt art, out _))
+        {
+            return "turned building: no free 2x3 area or no art";
+        }
+
+        var made = new List<EntityId>();
+        try
+        {
+            EntityId storage = PutFinished(sim, "storage", x, y, 1, made);
+            Vector2 bottom = BuildingGeometry.BottomPixel(art, world, x, y, 2, 3);
+            foreach (string want in new[] { "storage_l1_s3", "storage_l1_s1" })
+            {
+                layer.Refresh();
+                Sprite2D? sprite = layer.SpriteOf(storage);
+                if (sprite is null || layer.FrameIdOf(storage) != want || !sprite.FlipH || layer.BottomOf(storage) != bottom || !art.Table.TryGet(want, out AtlasCell cell))
+                {
+                    return $"turned building: frame '{layer.FrameIdOf(storage)}' flipped {sprite?.FlipH} on {layer.BottomOf(storage)}, want '{want}' mirrored on {bottom}";
+                }
+
+                // A flipped sprite draws region pixel px at width - 1 - px from its left edge.
+                float left = sprite.Position.X + sprite.Offset.X;
+                float top = sprite.Position.Y + sprite.Offset.Y;
+                float width = sprite.RegionRect.Size.X;
+                float origin = left + width - 1 - cell.Origin.X;
+                if (origin < bottom.X - 1 || origin > bottom.X || left > bottom.X - (16 * 3) || left + width < bottom.X + (16 * 2))
+                {
+                    return $"turned building: '{want}' mirrored origin at x {origin}, frame {left}..{left + width}, want the origin on {bottom.X} and the 2x3 footprint {bottom.X - 48}..{bottom.X + 32} inside";
+                }
+
+                Rect2 ghost = FootprintOverlay.GhostTarget(cell, bottom, 1);
+                if (ghost.Position != new Vector2(left, top) || ghost.Size.X != -width)
+                {
+                    return $"turned building: the preview picture rectangle {ghost} does not cover the sprite ({left}, {top}) mirrored";
+                }
+
+                // Then the same storage under construction (about a third done: stage 1).
+                ref Building b = ref world.Buildings.Get(storage);
+                Building constructing = b with { State = BuildingState.Constructing };
+                int total = Construction.TotalTicks(sim.Content, constructing);
+                b = constructing with { TicksLeft = total - (total * 350 / 1000) };
+            }
+
+            GD.Print("Smoke buildings: a quarter-turned storage is drawn mirrored on its 2x3 footprint, finished and under construction");
+            return null;
+        }
+        finally
+        {
+            foreach (EntityId id in made)
+            {
+                if (world.Buildings.TryGet(id, out Building b))
+                {
+                    for (int ty = b.Y; ty < b.Y + 3; ty++)
+                    {
+                        for (int tx = b.X; tx < b.X + 2; tx++)
                         {
                             world.Tiles.Release(tx, ty, id);
                         }

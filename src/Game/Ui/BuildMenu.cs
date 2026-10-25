@@ -85,6 +85,9 @@ public partial class BuildMenu : PanelContainer
     /// <summary>The description text in the details column (smoke tests read it).</summary>
     public string DetailsText => _details.Description.Text;
 
+    /// <summary>True while the big picture in the details column is mirrored (an odd <see cref="PendingRotation"/>).</summary>
+    public bool DetailsPictureFlipped => _details.PictureFlipped;
+
     /// <summary>Quarter turns asked with the Rotate button for the next placement (0..3); the owner applies and clears it.</summary>
     public int PendingRotation { get; set; }
 
@@ -586,6 +589,8 @@ public partial class BuildMenu : PanelContainer
 
         internal Label Description { get; }
 
+        internal bool PictureFlipped => _picture.FlipH;
+
         // A muted key of the details grid, aligned to the top of its (possibly multi-line) value.
         private static Label GridKey(string key)
         {
@@ -600,6 +605,7 @@ public partial class BuildMenu : PanelContainer
             {
                 _key = string.Empty;
                 _picture.Texture = null;
+                _picture.FlipH = false;
                 _name.Text = string.Empty;
                 _meta.Text = string.Empty;
                 _status.Text = string.Empty;
@@ -619,6 +625,9 @@ public partial class BuildMenu : PanelContainer
             (int w, int h) = _menu.PendingRotation % 2 == 1 ? (def.Footprint.Height, def.Footprint.Width) : (def.Footprint.Width, def.Footprint.Height);
             _place.Disabled = entry.Card.Disabled;
             _rotate.Disabled = !def.Rotatable;
+
+            // The picture turns with the footprint: a quarter turn mirrors it, as on the map (ADR 0010, «Поворот зданий: картинка»).
+            _picture.FlipH = def.Rotatable && _menu.PendingRotation % 2 == 1;
             CostText.Fill(_cost, _menu, sim, first.Cost);
             ShowRequirements(sim, first);
             string key = string.Join('|', def.Id, reason, w, h, TranslationServer.GetLocale());
