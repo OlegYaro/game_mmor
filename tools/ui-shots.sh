@@ -2,7 +2,7 @@
 # UI review screenshots (not headless: headless does not render). Opens a window, starts a small map, builds a settlement
 # through Core commands and saves PNGs of every panel (HUD, build menu tabs, inspector, windows, command mode, map).
 # Usage: tools/ui-shots.sh /abs/out/dir [WIDTHxHEIGHT]   (default 1920x1080; 1280x720 checks the smallest window)
-# Env: UI_SHOTS_SCENE (ui, the default, or forts: walls, gates, towers, garrisons; ADR 0010), UI_SHOTS_SEED (default 12345), UI_SHOTS_SIZE (map size, default 256), UI_SHOTS_TIMEOUT (seconds, default 180).
+# Env: UI_SHOTS_SCENE (ui, the default, forts: walls, gates, towers, garrisons; or rotation: rotated buildings, build preview, menu; ADR 0010), UI_SHOTS_SEED (default 12345), UI_SHOTS_SIZE (map size, default 256), UI_SHOTS_TIMEOUT (seconds, default 180).
 # Log: .tools/logs/ui-shots.log
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"

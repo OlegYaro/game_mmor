@@ -96,6 +96,41 @@ public sealed class SaveBuildingTests
         Assert.Equal(SaveGame.ToBytes(sim), SaveGame.ToBytes(restored));
     }
 
+    [Theory]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-BUILD-01")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AQuarterTurnedBuildingKeepsItsRotationAndTurnedFootprintThroughASave(bool finished)
+    {
+        // ADR 0010, «Поворот зданий: картинка»: the game mirrors the picture of an odd rotation, so the rotation must survive a
+        // save both under construction and finished, with the 2x3 footprint of the turned 3x2 storage.
+        Simulation sim = NewGame();
+        Build(sim, "campfire");
+        GiveCost(sim, "storage", 1);
+        (int sx, int sy) = FindSpot(sim, "storage", rotation: 1);
+        EntityId storage = Place(sim, "storage", sx, sy, rotation: 1, give: false);
+        if (finished)
+        {
+            StepUntilActive(sim, storage);
+        }
+
+        Building before = BuildingOf(sim, storage);
+        Assert.Equal(1, before.Rotation);
+        Assert.Equal(finished ? BuildingState.Active : BuildingState.Constructing, before.State);
+
+        SaveLoadResult loaded = Load(SaveGame.ToBytes(sim));
+
+        Assert.True(loaded.Succeeded, loaded.Error?.Message);
+        Building after = BuildingOf(loaded.Simulation!, storage);
+        Assert.Equal(before, after);
+        Assert.Equal((2, 3), Construction.FootprintOf(Construction.DefOf(sim.Content, after), after.Rotation));
+        foreach ((int x, int y) in FootprintTiles(after.X, after.Y, 2, 3))
+        {
+            Assert.True(loaded.Simulation!.World!.Tiles.IsOccupied(x, y), $"tile {x},{y} of the turned storage is free after loading");
+        }
+    }
+
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
     [Trait("Req", "FR-BUILD-02")]
