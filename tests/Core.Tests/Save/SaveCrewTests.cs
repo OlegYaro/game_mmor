@@ -21,8 +21,8 @@ public sealed class SaveCrewTests
     private static readonly Lazy<byte[]> _assigned = new(() => SaveGame.ToBytes(BuildAssigned(), new SaveWriteOptions(Indented: true)));
 
     /// <summary>
-    /// A sawmill with an unlimited order and two assigned craftsmen, a field with an assigned farmer and a lumberjack
-    /// nobody assigned; run until a craftsman runs a cycle and the farmer works the field.
+    /// A sawmill with an unlimited order and one assigned craftsman (a workshop has one worker, 25.10.2026), a field with two
+    /// assigned farmers and a lumberjack nobody assigned; run until the craftsman runs a cycle and a farmer works the field.
     /// </summary>
     internal static Simulation BuildAssigned()
     {
@@ -30,9 +30,9 @@ public sealed class SaveCrewTests
         EntityId sawmill = Build(sim, "sawmill");
         EntityId field = Build(sim, "field");
         Fill(sim, storage, "wood", 30);
-        EntityId[] residents = [Spawn(sim, "lumberjack"), Spawn(sim, "lumberjack"), Spawn(sim, "farmer"), Spawn(sim, "lumberjack")];
+        EntityId[] residents = [Spawn(sim, "lumberjack"), Spawn(sim, "farmer"), Spawn(sim, "farmer"), Spawn(sim, "lumberjack")];
         sim.Enqueue(new AssignWorkerCommand(field, 1));
-        sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
+        sim.Enqueue(new AssignWorkerCommand(field, 1));
         sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
         sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));
         sim.Step();
@@ -50,11 +50,12 @@ public sealed class SaveCrewTests
     {
         Simulation sim = BuildAssigned();
         EntityId sawmill = sim.World!.Workshops.Entities[0];
+        EntityId field = sim.World.Crews.Entities.ToArray().Single(e => e != sawmill);
         for (int round = 0; round < 10; round++)
         {
             if (round == 5)
             {
-                sim.Enqueue(new AssignWorkerCommand(sawmill, -1)); // pending in the next save
+                sim.Enqueue(new AssignWorkerCommand(field, -1)); // pending in the next save
             }
 
             byte[] bytes = SaveGame.ToBytes(sim);
@@ -73,6 +74,7 @@ public sealed class SaveCrewTests
             }
         }
 
+        Assert.Single(WorkCrews.Of(sim.World, field));
         Assert.Single(WorkCrews.Of(sim.World, sawmill));
         Assert.True(sim.World.Ledger.Get(LedgerFlow.Produced, Item(sim, "lumber")) > 0);
     }
@@ -228,8 +230,8 @@ public sealed class SaveCrewTests
                 generations.Add(free["generation"]!.DeepClone());
                 break;
             case "member twice":
-                indices[1] = indices[0]!.DeepClone();
-                generations[1] = generations[0]!.DeepClone();
+                fieldCrew["workerIndices"]![1] = fieldCrew["workerIndices"]![0]!.DeepClone();
+                fieldCrew["workerGenerations"]![1] = fieldCrew["workerGenerations"]![0]!.DeepClone();
                 break;
             case "member of two crews":
                 fieldCrew["workerIndices"]![0] = indices[0]!.DeepClone();
@@ -248,7 +250,7 @@ public sealed class SaveCrewTests
                 JsonArray priorities = residents.Single(r => (int)r!["index"]! == (int)indices[0]!)!["priorities"]!.AsArray();
                 priorities.Remove(priorities.Single(p => (string?)p!["job"] == "craft"));
                 break;
-            case "worker arrays of different lengths": generations.RemoveAt(1); break;
+            case "worker arrays of different lengths": fieldCrew["workerGenerations"]!.AsArray().RemoveAt(1); break;
             case "unlimited order with cycles left": workshop["remaining"] = 3; break;
             case "cycles left of an unlimited order without one": workshop["ordered"] = 5; break;
             default: throw new ArgumentOutOfRangeException(nameof(damage));

@@ -42,14 +42,14 @@ public static partial class BuildingArt
         new("house", 2, 2, 3, 32),
         new("storage", 3, 2, 3, 26),
         new("field", 3, 3, 1, 8),
-        new("sawmill", 3, 2, 1, 22),
-        new("stonecutter", 2, 2, 2, 22),
+        new("sawmill", 3, 2, 3, 22),
+        new("stonecutter", 2, 2, 3, 22),
         new("town_hall", 3, 3, 3, 56),
         new("mine", 2, 2, 1, 30),
-        new("smelter", 2, 2, 1, 36),
+        new("smelter", 2, 2, 3, 36),
         new("forge", 2, 2, 3, 40),
-        new("mill", 2, 2, 1, 50),
-        new("bakery", 2, 2, 1, 32),
+        new("mill", 2, 2, 3, 50),
+        new("bakery", 2, 2, 3, 32),
         new("wheat_field", 3, 3, 1, 8),
         new("barracks", 3, 2, 2, 40),
         new("wall", 1, 1, 2, 24),
@@ -268,7 +268,26 @@ public static partial class BuildingArt
             default: throw new ArgumentException("Unknown building id " + b.Id, nameof(b));
         }
 
+        if (mode == Build.Done && level >= 2 && b.Id is "sawmill" or "stonecutter" or "smelter" or "mill" or "bakery")
+        {
+            WorkshopLevelMarks(s.C, g, level);
+        }
+
         return s;
+    }
+
+    // An upgraded workshop (25.10.2026: levels II and III work faster): stacked crates of goods by the front-left edge,
+    // and at level III a third crate and a pennant by the front-right edge.
+    private static void WorkshopLevelMarks(Canvas c, Geo g, int level)
+    {
+        Pt left = new(g.Cx - (g.Hw / 2), g.Cy + (g.Hh / 2) - 1);
+        Crate(c, left.X, left.Y, 6);
+        Crate(c, left.X + 5, left.Y - 2, 5);
+        if (level >= 3)
+        {
+            Crate(c, left.X + 2, left.Y - 6, 5);
+            Flag(c, new Pt(g.Cx + (g.Hw / 2), g.Cy + (g.Hh / 2) - 1), 12, Banner);
+        }
     }
 
     // ---- Half-timbered toolkit ------------------------------------------------------------------------------------

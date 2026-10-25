@@ -816,6 +816,7 @@ public sealed class ContentCatalog
             if (levelDef.Work is { } work)
             {
                 CheckWork(file, index, level, building.Id, work, byId, errors);
+                CheckWorkshopLevel(file, index, level, building, work, errors);
             }
 
             if (level > 0 && !IsSameWork(building.Levels[0].Work, levelDef.Work))
@@ -988,6 +989,28 @@ public sealed class ContentCatalog
                 // A mine yields the item named like its vein's kind (Buildings.Mines.ItemOf).
                 CheckTarget<ItemDef>(file, $"{path}.job", building, Core.WorldGen.WorldNames.VeinName(vein), "item", byId, errors);
             }
+        }
+    }
+
+    // A workshop (25.10.2026, owner's decision): one worker at every level, and an upgrade never makes it slower.
+    private static void CheckWorkshopLevel(string file, int index, int level, BuildingDef building, WorkDef work, List<ContentError> errors)
+    {
+        if (!work.IsCraft)
+        {
+            return;
+        }
+
+        string path = $"$.items[{index}].levels[{level}].work";
+        if (work.Slots != 1)
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{path}.slots",
+                $"Building '{building.Id}' level {level + 1}: a workshop has exactly one worker at every level, not {work.Slots}."));
+        }
+
+        if (level > 0 && building.Levels[level - 1].Work is { IsCraft: true, CraftSpeedPercent: { } before } && work.CraftSpeedPercent < before)
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{path}.craftSpeedPercent",
+                $"Building '{building.Id}' level {level + 1} works slower ({work.CraftSpeedPercent}%) than level {level} ({before}%); an upgrade never slows a workshop."));
         }
     }
 

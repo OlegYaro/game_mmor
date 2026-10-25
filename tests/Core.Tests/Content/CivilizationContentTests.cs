@@ -512,11 +512,13 @@ public sealed class CivilizationContentTests
         Assert.Equal(["village", "town", "fortress"], townHall.Levels.Select(l => Assert.Single(l.Requirements, r => r.Kind == "population").Value));
         Assert.All(catalog.Buildings.Where(b => b.Category != "settlement_center").SelectMany(b => b.Levels), l => Assert.Null(l.Era));
 
-        // Boards and blocks are paid only for the town hall II and III, the stonecutter II, the storage III, the barracks II,
-        // the forge II and III (slice C2: weapon tiers) and the town's fortifications: stone wall, banded gate, stone tower
-        // (slice C4; the orc camp's buildings are left out: M4BuildingsAreDataUntilTheirSlice).
+        // Boards and blocks are paid only for the town hall II and III, the workshops II and III (25.10.2026: every workshop
+        // has an upgrade that makes it faster), the storage III, the barracks II, the forge II and III (slice C2: weapon
+        // tiers) and the town's fortifications: stone wall, banded gate, stone tower (slice C4; the orc camp's buildings are
+        // left out: M4BuildingsAreDataUntilTheirSlice).
         Assert.Equal(
-            ["barracks 2", "forge 2", "forge 3", "gate 2", "stonecutter 2", "storage 3", "tower 2", "town_hall 2", "town_hall 3", "wall 2"],
+            ["bakery 2", "bakery 3", "barracks 2", "forge 2", "forge 3", "gate 2", "mill 2", "mill 3", "sawmill 2", "sawmill 3", "smelter 2", "smelter 3",
+                "stonecutter 2", "stonecutter 3", "storage 3", "tower 2", "town_hall 2", "town_hall 3", "wall 2"],
             catalog.Buildings.Where(b => b.PlayerBuildable).SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
                 .Where(x => x.Cost.Any(c => c.Item is "lumber" or "stone_block")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal));
 
@@ -527,9 +529,11 @@ public sealed class CivilizationContentTests
             .Where(x => x.Requirements.Any(r => r.Kind == "era" && r.Value == e.Id))
             .Select(x => $"{x.Id} {x.Level}").ToArray());
         Assert.Equal(["storage 1"], unlocks["camp"]);
-        Assert.Equal(["barracks 1", "forge 2", "gate 1", "outpost 1", "stonecutter 2", "storage 2", "tower 1", "wall 1", "wall_stairs 1"],
+        Assert.Equal(["bakery 2", "barracks 1", "forge 2", "gate 1", "mill 2", "outpost 1", "sawmill 2", "smelter 2", "stonecutter 2", "storage 2", "tower 1", "wall 1",
+                "wall_stairs 1"],
             unlocks["village"].Order(StringComparer.Ordinal));
-        Assert.Equal(["barracks 2", "forge 3", "gate 2", "storage 3", "tower 2", "wall 2"], unlocks["town"].Order(StringComparer.Ordinal));
+        Assert.Equal(["bakery 3", "barracks 2", "forge 3", "gate 2", "mill 3", "sawmill 3", "smelter 3", "stonecutter 3", "storage 3", "tower 2", "wall 2"],
+            unlocks["town"].Order(StringComparer.Ordinal));
         Assert.Empty(unlocks["fortress"]); // the castle's walls and elite troops come with M4 (open question)
     }
 

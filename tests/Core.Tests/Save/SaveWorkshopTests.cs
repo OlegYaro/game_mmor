@@ -21,16 +21,20 @@ public sealed class SaveWorkshopTests
     private static readonly Lazy<byte[]> _crafting = new(() => SaveGame.ToBytes(BuildCrafting(), new SaveWriteOptions(Indented: true)));
 
     /// <summary>
-    /// A sawmill with an order of 6 boards and two craftsmen; run until one craftsman runs a cycle while the other walks
-    /// to the storage to fetch wood (its stock reserved).
+    /// A sawmill with an order of 6 boards, a stonecutter with an order of 6 blocks and two craftsmen (one worker per
+    /// workshop, 25.10.2026); run until one craftsman runs a cycle while the other walks to the storage to fetch an input
+    /// (its stock reserved).
     /// </summary>
     internal static Simulation BuildCrafting()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId sawmill = Build(sim, "sawmill");
+        EntityId stonecutter = Build(sim, "stonecutter");
         Fill(sim, storage, "wood", 20);
+        Fill(sim, storage, "stone", 20);
         EntityId[] crafters = [Spawn(sim, "craftsman"), Spawn(sim, "craftsman")];
         sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 6));
+        sim.Enqueue(new SetWorkshopOrderCommand(stonecutter, 6));
         StepUntil(sim, () => crafters.Any(c => JobOf(sim, c) is { Kind: JobKind.Craft, Phase: JobPhase.Working })
             && crafters.Any(c => JobOf(sim, c).Phase == JobPhase.ToSource), limit: 100_000);
         return sim;
@@ -74,10 +78,13 @@ public sealed class SaveWorkshopTests
         JsonObject body = Body(_crafting.Value);
         JsonObject components = body["components"]!.AsObject();
 
-        JsonObject workshop = components["workshop"]!.AsArray().Single()!.AsObject();
+        JsonArray workshops = components["workshop"]!.AsArray();
+        Assert.Equal(2, workshops.Count);
+        JsonObject workshop = workshops[0]!.AsObject();
         Assert.Equal(["index", "generation", "recipe", "ordered", "remaining", "buffer"], workshop.Select(p => p.Key));
         Assert.Equal(("recipe_lumber", 6), ((string?)workshop["recipe"], (int)workshop["ordered"]!));
-        Assert.Equal("wood", (string?)workshop["buffer"]![0]!["item"]);
+        Assert.Equal(("recipe_stone_block", 6), ((string?)workshops[1]!["recipe"], (int)workshops[1]!["ordered"]!));
+        Assert.Contains(workshops, w => w!["buffer"]!.AsArray().Any(slot => (string?)slot!["item"] is "wood" or "stone"));
         JsonArray jobs = components["job"]!.AsArray();
         Assert.Contains(jobs, j => (string?)j!["kind"] == "craft" && (string?)j["phase"] == "working");
         Assert.Contains(jobs, j => (string?)j!["kind"] == "craft" && (string?)j["phase"] == "to_source");
@@ -224,10 +231,11 @@ public sealed class SaveWorkshopTests
     {
         JsonObject components = body["components"]!.AsObject();
         JsonArray workshops = components["workshop"]!.AsArray();
-        JsonObject workshop = workshops[0]!.AsObject();
         JsonArray jobs = components["job"]!.AsArray();
         JsonObject working = jobs.First(j => (string?)j!["kind"] == "craft" && (string?)j["phase"] == "working")!.AsObject();
         JsonObject fetching = jobs.First(j => (string?)j!["kind"] == "craft" && (string?)j["phase"] == "to_source")!.AsObject();
+        // The workshop where the cycle runs (a sawmill or a stonecutter).
+        JsonObject workshop = workshops.Single(w => (int)w!["index"]! == (int)working["buildingIndex"]!)!.AsObject();
         JsonArray buildings = components["building"]!.AsArray();
         JsonObject campfire = buildings.Single(b => (string?)b!["building"] == "campfire")!.AsObject();
         JsonObject sawmill = buildings.Single(b => (string?)b!["building"] == "sawmill")!.AsObject();
@@ -244,11 +252,11 @@ public sealed class SaveWorkshopTests
                 sawmill["state"] = "constructing";
                 sawmill["ticksLeft"] = 5;
                 break;
-            case "remaining above the order": workshop["remaining"] = 7; break;
+            case "remaining above the order": workshop["remaining"] = (int)workshop["ordered"]! + 1; break;
             case "negative order": workshop["ordered"] = -1; break;
-            case "recipe of another workshop": workshop["recipe"] = "recipe_stone_block"; break;
+            case "recipe of another workshop": workshop["recipe"] = (string?)workshop["recipe"] == "recipe_lumber" ? "recipe_stone_block" : "recipe_lumber"; break;
             case "unknown recipe": workshop["recipe"] = "recipe_gold"; break;
-            case "foreign item in the buffer": workshop["buffer"]![0]!["item"] = "stone"; break;
+            case "foreign item in the buffer": workshop["buffer"]![0]!["item"] = "bread"; break;
             case "buffer slot out of range": workshop["buffer"]![0]!["slot"] = 1; break;
             case "cycle without its inputs": workshop["buffer"] = new JsonArray(); break;
             case "fetch with a load":

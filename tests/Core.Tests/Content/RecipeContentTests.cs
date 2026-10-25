@@ -145,27 +145,28 @@ public sealed class RecipeContentTests
 
         Assert.True(catalog.TryGet("sawmill", out BuildingDef sawmill));
         Assert.Equal(("extraction", 3, 2, true, false, true), (sawmill.Category, sawmill.Footprint.Width, sawmill.Footprint.Height, sawmill.Rotatable, sawmill.OutsideTerritory, sawmill.Provisional));
-        BuildingLevelDef sawmillLevel = Assert.Single(sawmill.Levels);
+        Assert.Equal(3, sawmill.Levels.Count);
+        BuildingLevelDef sawmillLevel = sawmill.Levels[0];
         Assert.Equal([new ItemAmountDef("wood", 25), new ItemAmountDef("stone", 5)], sawmillLevel.Cost);
         Assert.Equal((100, 33, 0, 0), (sawmillLevel.BuildTicks, sawmillLevel.MoveTicks, sawmillLevel.Capacity, sawmillLevel.Storage));
         Assert.Empty(sawmillLevel.Requirements);
-        Assert.Equal(new WorkDef("craft", 2), sawmillLevel.Work); // the recipe gives the cycle, the inputs and the output
+        Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100), sawmillLevel.Work); // the recipe gives the cycle, the inputs and the output
         Assert.True(sawmillLevel.Work!.IsCraft);
 
         Assert.True(catalog.TryGet("stonecutter", out BuildingDef stonecutter));
         Assert.Equal(("extraction", 2, 2, true, false, true), (stonecutter.Category, stonecutter.Footprint.Width, stonecutter.Footprint.Height, stonecutter.Rotatable, stonecutter.OutsideTerritory, stonecutter.Provisional));
-        Assert.Equal(2, stonecutter.Levels.Count);
+        Assert.Equal(3, stonecutter.Levels.Count);
         BuildingLevelDef stonecutterLevel = stonecutter.Levels[0];
         Assert.Equal([new ItemAmountDef("wood", 20), new ItemAmountDef("stone", 10)], stonecutterLevel.Cost);
         Assert.Equal((100, 33, 0, 0), (stonecutterLevel.BuildTicks, stonecutterLevel.MoveTicks, stonecutterLevel.Capacity, stonecutterLevel.Storage));
         Assert.Empty(stonecutterLevel.Requirements);
-        Assert.Equal(new WorkDef("craft", 2), stonecutterLevel.Work);
+        Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100), stonecutterLevel.Work);
 
-        // Level 2 (village era, 23.10.2026): paid in boards, a third worker at the same recipe.
+        // Level 2 (village era, 23.10.2026): paid in boards; since 25.10.2026 still one worker, but half as fast again.
         BuildingLevelDef stonecutter2 = stonecutter.Levels[1];
         Assert.Equal([new ItemAmountDef("lumber", 20), new ItemAmountDef("stone", 20)], stonecutter2.Cost);
         Assert.Equal([new RequirementDef("era", "village")], stonecutter2.Requirements);
-        Assert.Equal(new WorkDef("craft", 3), stonecutter2.Work);
+        Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 150), stonecutter2.Work);
 
         // Every recipe names one of these buildings, and each has exactly one main recipe.
         Assert.All(catalog.Recipes, r => Assert.True(catalog.TryGet(r.Building, out BuildingDef _)));
@@ -173,6 +174,57 @@ public sealed class RecipeContentTests
         Assert.Equal("recipe_stone_block", catalog.RecipeOf("stonecutter")!.Id);
         Assert.Null(catalog.RecipeOf("field"));
         Assert.Equal(new ItemAmountDef("lumber", 1), catalog.RecipeOf("sawmill")!.Output);
+    }
+
+    /// <summary>
+    /// 25.10.2026 (owner's decision): every workshop has 2 to 3 levels (MVP), exactly one worker at every level, and every
+    /// upgrade makes the same recipes faster; the levels above the first need an era and cost more.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-ECO-02")]
+    [Trait("Req", "FR-BUILD-09")]
+    public void EveryWorkshopHasOneWorkerAndGetsFasterWithEveryLevel()
+    {
+        ContentCatalog catalog = RealCatalog();
+        BuildingDef[] workshops = [.. catalog.Buildings.Where(b => b.Levels[0].Work is { IsCraft: true })];
+
+        Assert.Equal(["bakery", "forge", "mill", "sawmill", "smelter", "stonecutter"], workshops.Select(b => b.Id).Order(StringComparer.Ordinal));
+        foreach (BuildingDef workshop in workshops)
+        {
+            Assert.InRange(workshop.Levels.Count, 2, 3);
+            int[] speeds = [.. workshop.Levels.Select(l => l.Work!.CraftSpeedPercent!.Value)];
+            Assert.All(workshop.Levels, l => Assert.Equal(1, l.Work!.Slots));
+            Assert.Equal(100, speeds[0]);
+            for (int level = 1; level < speeds.Length; level++)
+            {
+                Assert.True(speeds[level] > speeds[level - 1], $"{workshop.Id} level {level + 1} is not faster than level {level}");
+                Assert.Contains(workshop.Levels[level].Requirements, r => r.Kind == "era");
+                Assert.NotEmpty(workshop.Levels[level].Cost);
+            }
+        }
+
+        // No other work has a craft speed.
+        Assert.All(catalog.Buildings.SelectMany(b => b.Levels).Select(l => l.Work).Where(w => w is { IsCraft: false }), w => Assert.Null(w!.CraftSpeedPercent));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-02")]
+    public void TheContentCheckRefusesASecondWorkerASlowerUpgradeAndAMisplacedSpeed()
+    {
+        const int Sawmill = 4;
+        JsonObject WorkOf(JsonArray items, string id, int level = 0) => Building(items, id)["levels"]![level]!["work"]!.AsObject();
+
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "sawmill", 1)["slots"] = 2),
+            ContentErrorKind.Validation, $"$.items[{Sawmill}].levels[1].work.slots", BuildingsPath);
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "sawmill", 2)["craftSpeedPercent"] = 120),
+            ContentErrorKind.Validation, $"$.items[{Sawmill}].levels[2].work.craftSpeedPercent", BuildingsPath);
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "sawmill").Remove("craftSpeedPercent")),
+            ContentErrorKind.Validation, $"$.items[{Sawmill}].levels[0].work.craftSpeedPercent", BuildingsPath);
+        AssertSingleError(LoadWith(BuildingsPath, items => WorkOf(items, "field")["craftSpeedPercent"] = 100),
+            ContentErrorKind.Validation, "$.items[3].levels[0].work.craftSpeedPercent", BuildingsPath);
+
+        // The same speed again is allowed (an upgrade that only costs), as is a faster one.
+        Assert.Empty(LoadWith(BuildingsPath, items => WorkOf(items, "sawmill", 2)["craftSpeedPercent"] = 150).Errors);
     }
 
     [Fact]
@@ -185,7 +237,11 @@ public sealed class RecipeContentTests
         AssertSingleError(LoadWith(BuildingsPath, items =>
             {
                 JsonArray levels = Building(items, "stonecutter")["levels"]!.AsArray();
-                levels.RemoveAt(1); // level 2 would also differ in its work
+                while (levels.Count > 1)
+                {
+                    levels.RemoveAt(1); // levels 2 and 3 would also differ in their work
+                }
+
                 levels[0]!["work"]!["item"] = "stone_block";
             }),
             ContentErrorKind.Validation, "$.items[5].levels[0].work.item", BuildingsPath);
@@ -233,7 +289,7 @@ public sealed class RecipeContentTests
         Assert.Equal(new WorkDef("farm", 2, 900, "wheat", 4), wheat.Levels[0].Work);
         foreach (string id in (string[])["smelter", "forge", "mill", "bakery"])
         {
-            Assert.Equal(new WorkDef("craft", 1), catalog.Buildings.Single(b => b.Id == id).Levels[0].Work);
+            Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100), catalog.Buildings.Single(b => b.Id == id).Levels[0].Work);
         }
         Assert.Equal(["mine"], catalog.Professions.Single(p => p.Id == "miner").JobTypes);
     }

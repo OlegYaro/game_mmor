@@ -26,7 +26,7 @@ public static class SaveMigrations
     /// <summary>All shipped migrations, one per format step (order does not matter; the chain is resolved by version).</summary>
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
         new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10(),
-        new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13(), new SaveMigrationV13ToV14()];
+        new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13(), new SaveMigrationV13ToV14(), new SaveMigrationV14ToV15()];
 }
 
 /// <summary>
@@ -1023,6 +1023,146 @@ internal sealed class SaveMigrationV13ToV14 : ISaveMigration
             }
         }
     }
+}
+
+/// <summary>
+/// v14 → v15 (workshops and craftsmen, owner's decision of 25.10.2026, ADR 0009 «Мастерские: один работник, улучшение
+/// ускоряет»): every workshop has exactly one worker at every level (an upgrade makes it faster instead), and a craftsman
+/// works in workshops only. The format of the body does not change; what a v14 save holds that v15 no longer allows is
+/// brought into line:
+/// <list type="bullet">
+/// <item>The crew of every workshop (a building with a <c>components.workshop</c> entry) keeps its first assigned worker
+/// only.</item>
+/// <item>At every workshop at most one craft job stays: the job of its first crew member when that one has a craft job
+/// there, otherwise the first such job in entity order. The others are cleared like in <see cref="SaveMigrationV12ToV13"/>:
+/// no job, thinking at the save's tick, without any of its holder's reservations, a resident shown as working becomes
+/// idle; a load stays with the resident (it delivers it). A cancelled cycle loses nothing: its inputs stay in the buffer.</item>
+/// <item>A resident of the v14 profession <c>craftsman</c> (written out here like the soldiers of
+/// <see cref="SaveMigrationV10ToV11"/>) keeps only its <c>craft</c> priority, and a job of another type that it holds is
+/// cleared the same way (a delivery of its load goes on).</item>
+/// </list>
+/// The header is unchanged. A v15 body passes unchanged (every rule holds already). Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV14ToV15 : ISaveMigration
+{
+    // The craftsman's profession and its one job type in the v14 data; the job kinds a craftsman may still hold.
+    private const string Craftsman = "craftsman";
+    private const string Craft = "craft";
+    private static readonly HashSet<string> _keptKinds = new(StringComparer.Ordinal) { "none", "deliver", Craft };
+
+    /// <inheritdoc />
+    public int FromVersion => 14;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["components"] is not JsonObject components || components["job"] is not JsonArray jobs || components["resident"] is not JsonArray residents
+            || components["workshop"] is not JsonArray workshops || components["workCrew"] is not JsonArray crews
+            || body["jobs"] is not JsonObject board || board["reservations"] is not JsonArray reservations
+            || body["tick"] is not JsonValue tickValue || !tickValue.TryGetValue(out long tick))
+        {
+            throw new InvalidOperationException("v14 body has no 'tick', 'jobs.reservations' or 'components.job', 'resident', 'workshop', 'workCrew'.");
+        }
+
+        var shops = new HashSet<(int Index, int Generation)>(workshops.OfType<JsonObject>().Select(w => KeyOf(w, "index", "generation")));
+
+        // One worker per workshop: the first assigned stays.
+        var firstOfCrew = new Dictionary<(int Index, int Generation), (int Index, int Generation)>();
+        foreach (JsonObject crew in crews.OfType<JsonObject>())
+        {
+            (int Index, int Generation) building = KeyOf(crew, "index", "generation");
+            if (!shops.Contains(building) || crew["workerIndices"] is not JsonArray indices || crew["workerGenerations"] is not JsonArray generations
+                || indices.Count == 0 || indices.Count != generations.Count)
+            {
+                continue;
+            }
+
+            firstOfCrew[building] = ((int?)indices[0] ?? -1, (int?)generations[0] ?? -1);
+            while (indices.Count > 1)
+            {
+                indices.RemoveAt(indices.Count - 1);
+                generations.RemoveAt(generations.Count - 1);
+            }
+        }
+
+        // The craft job that stays at each workshop.
+        var keptAt = new Dictionary<(int Index, int Generation), (int Index, int Generation)>();
+        foreach (JsonObject job in jobs.OfType<JsonObject>().Where(j => (string?)j["kind"] == Craft))
+        {
+            (int Index, int Generation) building = KeyOf(job, "buildingIndex", "buildingGeneration");
+            (int Index, int Generation) holder = KeyOf(job, "index", "generation");
+            if (firstOfCrew.TryGetValue(building, out (int Index, int Generation) first) && first == holder)
+            {
+                keptAt[building] = holder;
+            }
+        }
+
+        foreach (JsonObject job in jobs.OfType<JsonObject>().Where(j => (string?)j["kind"] == Craft))
+        {
+            keptAt.TryAdd(KeyOf(job, "buildingIndex", "buildingGeneration"), KeyOf(job, "index", "generation"));
+        }
+
+        // Craftsmen: the craft priority alone.
+        var craftsmen = new HashSet<(int Index, int Generation)>();
+        foreach (JsonObject resident in residents.OfType<JsonObject>().Where(r => (string?)r["profession"] == Craftsman))
+        {
+            craftsmen.Add(KeyOf(resident, "index", "generation"));
+            if (resident["priorities"] is JsonArray priorities)
+            {
+                for (int i = priorities.Count - 1; i >= 0; i--)
+                {
+                    if (priorities[i] is JsonObject entry && (string?)entry["job"] != Craft)
+                    {
+                        priorities.RemoveAt(i);
+                    }
+                }
+            }
+        }
+
+        var cleared = new HashSet<(int Index, int Generation)>();
+        foreach (JsonObject job in jobs.OfType<JsonObject>())
+        {
+            string kind = (string?)job["kind"] ?? string.Empty;
+            (int Index, int Generation) holder = KeyOf(job, "index", "generation");
+            bool extraCraft = kind == Craft && keptAt.TryGetValue(KeyOf(job, "buildingIndex", "buildingGeneration"), out (int Index, int Generation) kept) && kept != holder;
+            bool foreignWork = craftsmen.Contains(holder) && !_keptKinds.Contains(kind) && (string?)job["phase"] != "to_storage";
+            if (extraCraft || foreignWork)
+            {
+                cleared.Add(holder);
+                job["kind"] = "none";
+                job["phase"] = "none";
+                job["buildingIndex"] = 0;
+                job["buildingGeneration"] = 0;
+                job["targetTile"] = -1;
+                job["storageIndex"] = 0;
+                job["storageGeneration"] = 0;
+                job["goalTile"] = -1;
+                job["workLeft"] = 0;
+                job["nextThinkTick"] = tick;
+                job["idleLooks"] = 0;
+            }
+        }
+
+        foreach (JsonObject resident in residents.OfType<JsonObject>())
+        {
+            if (cleared.Contains(KeyOf(resident, "index", "generation")) && (string?)resident["state"] == "working")
+            {
+                resident["state"] = "idle";
+            }
+        }
+
+        for (int i = reservations.Count - 1; i >= 0; i--)
+        {
+            if (reservations[i] is JsonObject reservation && cleared.Contains(KeyOf(reservation, "holderIndex", "holderGeneration")))
+            {
+                reservations.RemoveAt(i);
+            }
+        }
+    }
+
+    private static (int Index, int Generation) KeyOf(JsonObject entry, string index, string generation) =>
+        ((int?)entry[index] ?? -1, (int?)entry[generation] ?? -1);
 }
 
 /// <summary>A missing link in the migration chain.</summary>

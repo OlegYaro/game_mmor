@@ -274,9 +274,12 @@ public sealed class CraftJobTests
     [Trait("Req", "FR-NPC-07")]
     public void TwoCraftsmenNeverPlanOnTheSameStockAndTheBufferNeverOverfills()
     {
+        // Two sawmills (one worker each, 25.10.2026) take their wood from the same storage.
         (Simulation sim, EntityId storage, EntityId sawmill) = NewWorkshop(wood: 9);
+        EntityId other = Build(sim, "sawmill");
         EntityId[] crafters = [SpawnCrafter(sim), SpawnCrafter(sim), SpawnCrafter(sim)];
-        OrderMake(sim, sawmill, 4);
+        OrderMake(sim, sawmill, 2);
+        OrderMake(sim, other, 2);
         DefId wood = Item(sim, "wood");
         ReservationTarget stock = ReservationTarget.OfBuilding(ReservationLayer.Stock, storage);
         bool bothWorked = false;
@@ -286,10 +289,15 @@ public sealed class CraftJobTests
             sim.Step();
             GameWorld world = sim.World!;
             Assert.InRange(world.Reservations.AmountReserved(stock, wood), 0, Stored(sim, storage, "wood"));
-            Assert.InRange(world.Reservations.HolderCount(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, sawmill)), 0, 2); // two slots
-            int inFlight = crafters.Sum(c => JobOf(sim, c) is { Kind: JobKind.Craft, Phase: JobPhase.ToTarget } j && j.CarryItem == wood ? j.CarryCount : 0)
-                + world.Reservations.AmountReserved(stock, wood);
-            Assert.InRange(ShopOf(sim, sawmill).Buffer.Count(wood) + inFlight, 0, WorkshopRules.BufferSets * 2);
+            foreach (EntityId shop in new[] { sawmill, other })
+            {
+                Assert.InRange(world.Reservations.HolderCount(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, shop)), 0, 1); // one slot
+                int inFlight = crafters.Sum(c => JobOf(sim, c) is { Kind: JobKind.Craft, Phase: JobPhase.ToTarget } j && j.Building == shop && j.CarryItem == wood ? j.CarryCount : 0)
+                    + crafters.Sum(c => JobOf(sim, c) is { Kind: JobKind.Craft, Phase: JobPhase.ToSource } j && j.Building == shop
+                        && world.Reservations.TryGet(c, stock, out Reservation r) ? r.Amount : 0);
+                Assert.InRange(ShopOf(sim, shop).Buffer.Count(wood) + inFlight, 0, WorkshopRules.BufferSets * 2);
+            }
+
             bothWorked |= crafters.Count(c => JobOf(sim, c).Phase == JobPhase.Working) == 2;
             AssertBalanced(sim, drift);
             Assert.True(sim.Tick < 40_000, "the order is not done");

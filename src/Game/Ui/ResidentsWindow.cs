@@ -433,6 +433,22 @@ public partial class ResidentsWindow : ToggleWindow
                 _home.Text = window.Tr(homeKey == 1 ? "ui.residents.home.yes" : "ui.residents.home.no");
             }
 
+            // A job type the profession may not take is shut (soldiers train only; 25.10.2026: craftsmen craft only); Core
+            // refuses a priority for it anyway.
+            var profession = content.Get<ProfessionDef>(resident.Profession);
+            for (int i = 0; i < Priorities.Length; i++)
+            {
+                bool allowed = WorkPriorities.Allows(profession, JobKinds.WorkTypes[i]);
+                if (Priorities[i].Disabled == allowed)
+                {
+                    Priorities[i].Disabled = !allowed;
+                    Priorities[i].TooltipText = allowed ? string.Empty
+                        : WorkPriorities.IsSoldier(profession) ? "ui.residents.priority.soldier_only"
+                        : WorkPriorities.IsCraftsman(profession) ? "ui.residents.priority.craftsman_only"
+                        : "ui.residents.priority.no_training";
+                }
+            }
+
             for (int i = 0; i < Priorities.Length; i++)
             {
                 int priority = resident.Priorities.Get(JobKinds.WorkTypes[i]);

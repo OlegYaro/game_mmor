@@ -188,6 +188,16 @@
                       "minimum": 1,
                       "maximum": 100000,
                       "description": "Items produced per cycle. Required unless the job is craft (the recipe gives it)."
+                    },
+                    "craftSpeedPercent": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null,
+                      "minimum": 1,
+                      "maximum": 1000,
+                      "description": "Craft only (required there): work speed at this level in percent of the worker's own (100 normal, 150 one and a half times as fast); an upgrade never lowers it. Provisional."
                     }
                   },
                   "required": [

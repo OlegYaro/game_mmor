@@ -134,11 +134,20 @@ public sealed record GarrisonDef(
 /// and the yield; its item is the one its vein holds (the item named like the vein kind, <c>ore</c>).
 /// Every other job gives the cycle, the item and the yield. All numbers are provisional.
 /// </summary>
+/// <remarks>
+/// A workshop (25.10.2026, owner's decision) has exactly one worker at every level (<paramref name="Slots"/> 1, checked by
+/// the content check); an upgrade makes it faster at the same recipes (<paramref name="CraftSpeedPercent"/>, never lower
+/// than the level before).
+/// </remarks>
 /// <param name="Job">Job type, one of the values of <see cref="JobTypes"/>.</param>
-/// <param name="Slots">Residents that can work here at once.</param>
+/// <param name="Slots">Residents that can work here at once (1 for <c>craft</c>).</param>
 /// <param name="CycleTicks">Ticks of one work cycle at base speed; omitted for <c>craft</c>.</param>
 /// <param name="Item">Item produced per cycle (item definition id); omitted for <c>craft</c> and <c>mine</c>.</param>
 /// <param name="Yield">Items produced per cycle; omitted for <c>craft</c>.</param>
+/// <param name="CraftSpeedPercent">
+/// <c>craft</c> only (required there): the work speed at this level in percent of the worker's own (100: a cycle takes the
+/// recipe's ticks at the worker's skill speed, 150: one and a half times as fast; <see cref="Economy.WorkshopRules.SpeedPermille"/>).
+/// </param>
 public sealed record WorkDef(
     [property: RegularExpression(JobTypes.Pattern)] string Job,
     [property: Range(1, 100)] int Slots,
@@ -150,7 +159,10 @@ public sealed record WorkDef(
     string? Item = null,
     [property: Range(1, 100000)]
     [property: Description("Items produced per cycle. Required unless the job is craft (the recipe gives it).")]
-    int? Yield = null) : IContentSection
+    int? Yield = null,
+    [property: Range(1, 1000)]
+    [property: Description("Craft only (required there): work speed at this level in percent of the worker's own (100 normal, 150 one and a half times as fast); an upgrade never lowers it. Provisional.")]
+    int? CraftSpeedPercent = null) : IContentSection
 {
     /// <summary>True for the workshop job: the recipe, not this section, gives the cycle, the inputs and the output.</summary>
     [JsonIgnore]
@@ -161,12 +173,21 @@ public sealed record WorkDef(
     public bool IsMine => string.Equals(Job, JobTypes.Mine, StringComparison.Ordinal);
 
     /// <summary>
-    /// Checks that the cycle and the yield are given exactly when the job is not <c>craft</c>, and the item exactly when it
-    /// is neither <c>craft</c> nor <c>mine</c>.
+    /// Checks that the cycle and the yield are given exactly when the job is not <c>craft</c>, the item exactly when it
+    /// is neither <c>craft</c> nor <c>mine</c>, and the craft speed exactly when it is <c>craft</c>.
     /// </summary>
     /// <returns>(JSON path below the section, message) per problem.</returns>
     public IEnumerable<(string Path, string Message)> CheckConsistency()
     {
+        if (CraftSpeedPercent is null && IsCraft)
+        {
+            yield return ("craftSpeedPercent", $"Work of job '{Job}' needs craftSpeedPercent.");
+        }
+        else if (CraftSpeedPercent is not null && !IsCraft)
+        {
+            yield return ("craftSpeedPercent", $"Work of job '{Job}' has no craft speed (only craft work has); remove craftSpeedPercent.");
+        }
+
         foreach ((string name, bool given, bool wanted, string source) in new[]
         {
             ("cycleTicks", CycleTicks is not null, !IsCraft, "recipe"),

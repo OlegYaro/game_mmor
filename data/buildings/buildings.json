@@ -223,7 +223,58 @@
           "requirements": [],
           "work": {
             "job": "craft",
-            "slots": 2
+            "slots": 1,
+            "craftSpeedPercent": 100
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 15
+            },
+            {
+              "item": "stone",
+              "count": 15
+            }
+          ],
+          "buildTicks": 120,
+          "moveTicks": 40,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "work": {
+            "job": "craft",
+            "slots": 1,
+            "craftSpeedPercent": 150
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 30
+            },
+            {
+              "item": "stone_block",
+              "count": 15
+            }
+          ],
+          "buildTicks": 150,
+          "moveTicks": 50,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "work": {
+            "job": "craft",
+            "slots": 1,
+            "craftSpeedPercent": 200
           }
         }
       ]
@@ -256,7 +307,8 @@
           "requirements": [],
           "work": {
             "job": "craft",
-            "slots": 2
+            "slots": 1,
+            "craftSpeedPercent": 100
           }
         },
         {
@@ -280,7 +332,33 @@
           ],
           "work": {
             "job": "craft",
-            "slots": 3
+            "slots": 1,
+            "craftSpeedPercent": 150
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 20
+            },
+            {
+              "item": "stone_block",
+              "count": 20
+            }
+          ],
+          "buildTicks": 150,
+          "moveTicks": 50,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "work": {
+            "job": "craft",
+            "slots": 1,
+            "craftSpeedPercent": 200
           }
         }
       ]
@@ -426,7 +504,58 @@
           "requirements": [],
           "work": {
             "job": "craft",
-            "slots": 1
+            "slots": 1,
+            "craftSpeedPercent": 100
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 10
+            },
+            {
+              "item": "stone",
+              "count": 25
+            }
+          ],
+          "buildTicks": 120,
+          "moveTicks": 40,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "work": {
+            "job": "craft",
+            "slots": 1,
+            "craftSpeedPercent": 150
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "stone_block",
+              "count": 20
+            },
+            {
+              "item": "ingot",
+              "count": 5
+            }
+          ],
+          "buildTicks": 150,
+          "moveTicks": 50,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "work": {
+            "job": "craft",
+            "slots": 1,
+            "craftSpeedPercent": 200
           }
         }
       ]
@@ -459,7 +588,8 @@
           "requirements": [],
           "work": {
             "job": "craft",
-            "slots": 1
+            "slots": 1,
+            "craftSpeedPercent": 100
           }
         },
         {
@@ -487,7 +617,8 @@
           ],
           "work": {
             "job": "craft",
-            "slots": 1
+            "slots": 1,
+            "craftSpeedPercent": 150
           }
         },
         {
@@ -515,7 +646,8 @@
           ],
           "work": {
             "job": "craft",
-            "slots": 1
+            "slots": 1,
+            "craftSpeedPercent": 200
           }
         }
       ]
@@ -548,7 +680,58 @@
           "requirements": [],
           "work": {
             "job": "craft",
-            "slots": 1
+            "slots": 1,
+            "craftSpeedPercent": 100
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 15
+            },
+            {
+              "item": "stone",
+              "count": 10
+            }
+          ],
+          "buildTicks": 120,
+          "moveTicks": 40,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "work": {
+            "job": "craft",
+            "slots": 1,
+            "craftSpeedPercent": 150
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 20
+            },
+            {
+              "item": "stone_block",
+              "count": 15
+            }
+          ],
+          "buildTicks": 150,
+          "moveTicks": 50,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "work": {
+            "job": "craft",
+            "slots": 1,
+            "craftSpeedPercent": 200
           }
         }
       ]
@@ -581,7 +764,58 @@
           "requirements": [],
           "work": {
             "job": "craft",
-            "slots": 1
+            "slots": 1,
+            "craftSpeedPercent": 100
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 15
+            },
+            {
+              "item": "stone",
+              "count": 10
+            }
+          ],
+          "buildTicks": 120,
+          "moveTicks": 40,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "work": {
+            "job": "craft",
+            "slots": 1,
+            "craftSpeedPercent": 150
+          }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 20
+            },
+            {
+              "item": "stone_block",
+              "count": 15
+            }
+          ],
+          "buildTicks": 150,
+          "moveTicks": 50,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "work": {
+            "job": "craft",
+            "slots": 1,
+            "craftSpeedPercent": 200
           }
         }
       ]

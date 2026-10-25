@@ -31,6 +31,7 @@ public partial class InspectorPanel
     private VBoxContainer _work = null!;
     private Label _workers = null!;
     private Label _recipe = null!;
+    private Label _speed = null!;
     private Label _order = null!;
     private Label _buffer = null!;
     private Label _resource = null!;
@@ -75,6 +76,9 @@ public partial class InspectorPanel
     /// <summary>The order status of a workshop.</summary>
     public string OrderText => _order.Text;
 
+    /// <summary>The work speed of a workshop's level (25.10.2026: an upgrade makes it faster); empty for other buildings.</summary>
+    public string SpeedText => _speed.Visible ? _speed.Text : string.Empty;
+
     /// <summary>The inputs waiting at a workshop.</summary>
     public string BufferText => _buffer.Text;
 
@@ -106,6 +110,8 @@ public partial class InspectorPanel
 
         _recipe = Wrapped();
         _work.AddChild(_recipe);
+        _speed = Wrapped(small: true);
+        _work.AddChild(_speed);
         _recipeChoice = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore, TooltipText = "ui.inspector.work.recipe.tooltip" };
         _recipeChoice.AddThemeConstantOverride("h_separation", 6);
         _work.AddChild(_recipeChoice);
@@ -168,6 +174,12 @@ public partial class InspectorPanel
 
         bool craft = kind == JobKind.Craft && world.Workshops.TryGet(Selected, out _);
         _recipe.Visible = craft;
+        _speed.Visible = craft && Construction.LevelOf(content, building).Work?.CraftSpeedPercent is not null;
+        if (_speed.Visible)
+        {
+            SetText(_speed, BuildingText.Format(this, "ui.inspector.work.speed", Construction.LevelOf(content, building).Work!.CraftSpeedPercent!.Value));
+        }
+
         _orderRow.Visible = craft;
         _orderButtons.Visible = craft;
         _order.Visible = craft;

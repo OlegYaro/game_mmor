@@ -316,6 +316,12 @@ public partial class InspectorPanel : PanelContainer
         BuildResult check = Construction.CheckUpgrade(sim, Selected);
         UpgradeButton.Disabled = check != BuildResult.Ok;
         string cost = BuildingText.Format(this, "ui.inspector.upgrade_cost", BuildingText.FormatItems(this, sim.Content, next.Cost), BuildingText.Seconds(sim.Content, next.BuildTicks));
+        if (next.Work?.CraftSpeedPercent is int speed && def.Levels[building.Level - 1].Work?.CraftSpeedPercent != speed)
+        {
+            // A workshop's upgrade makes the same recipes faster (25.10.2026): say how fast it will work.
+            cost += "\n" + BuildingText.Format(this, "ui.inspector.upgrade_speed", speed);
+        }
+
         string reason = check == BuildResult.RequirementNotMet && Construction.FirstUnmetRequirement(sim, next) is { } requirement
             ? BuildingText.RequirementText(this, sim, requirement)
             : ReasonText(sim, check, next.Cost);

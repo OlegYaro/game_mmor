@@ -36,6 +36,7 @@ public sealed class SaveGoldenTests
     private const string V12Sample = "save_v12.sav";
     private const string V13Sample = "save_v13.sav";
     private const string V14Sample = "save_v14.sav";
+    private const string V15Sample = "save_v15.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -549,10 +550,11 @@ public sealed class SaveGoldenTests
         Assert.Equal((JobKind.Farm, field), (world.Jobs.Get(residents[1]).Kind, world.Jobs.Get(residents[1]).Building));
         Assert.Equal([new PendingCommand(V7Frozen.Tick + 1, V7Frozen.PendingSequence, new AssignWorkerCommand(sawmill, 1))], sim.PendingCommands);
 
-        // It keeps running: the second worker joins the sawmill, which goes on making boards from the wood brought in.
+        // It keeps running: since 25.10.2026 a workshop has one worker, so the second assignment is refused (slots_full);
+        // the sawmill goes on making boards from the wood brought in.
         sim.Step();
-        Assert.Equal(2, WorkCrews.Of(world, sawmill).Count);
-        Assert.Equal("craftsman", sim.Content.Get(world.Residents.Get(WorkCrews.Of(world, sawmill)[1]).Profession).Id);
+        Assert.Equal([residents[V7Frozen.Craftsman]], WorkCrews.Of(world, sawmill));
+        Assert.Equal(BuildResult.SlotsFull, world.BuildingEvents[^1].Result);
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(lumber) >= 4, limit: 100_000);
         Assert.Equal(Workshop.Unlimited, world.Workshops.Get(sawmill).Remaining);
     }
@@ -1054,6 +1056,83 @@ public sealed class SaveGoldenTests
         Jobs.JobTestWorld.StepUntil(sim, () => world.Jobs.Get(archer).Kind == JobKind.Train, 2000);
         byte[] again = SaveGame.ToBytes(sim);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV14SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV15 = SaveGame.Read(GoldenFiles.ReadBytes(V14Sample), SimTestData.Real, null,
+            [.. SaveMigrations.All.Where(m => m.FromVersion != 14)]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV15.Error!.Kind);
+        Assert.Contains("v14 to v15", withoutV15.Error.Message, StringComparison.Ordinal);
+    }
+
+    // Workshops and craftsmen (25.10.2026): a sawmill upgraded to level 2 with its one craftsman running a cycle; a second
+    // worker and the craftsman's chopping pending (both refused).
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-ECO-02")]
+    [Trait("Req", "FR-NPC-07")]
+    public void SaveV15SampleLoads()
+    {
+        CreateV15SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V15Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(15, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V15SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V15Frozen.Tick, sim.Tick);
+        Assert.Equal(V15Frozen.MapHash, ContentHash.Format(world.MapHash));
+        var sawmill = new EntityId(V15Frozen.Sawmill, 1);
+        var craftsman = new EntityId(V15Frozen.Craftsman, 1);
+        Assert.Equal((2, BuildingState.Active), (world.Buildings.Get(sawmill).Level, world.Buildings.Get(sawmill).State));
+        Assert.Equal([craftsman], WorkCrews.Of(world, sawmill));
+        Assert.Equal(default(WorkPriorities).With(JobKind.Craft, 1), world.Residents.Get(craftsman).Priorities);
+        Assert.Equal((JobKind.Craft, JobPhase.Working, sawmill), (world.Jobs.Get(craftsman).Kind, world.Jobs.Get(craftsman).Phase, world.Jobs.Get(craftsman).Building));
+        Assert.Equal(
+            [
+                new PendingCommand(V15Frozen.Tick + 1, V15Frozen.PendingSequence, new AssignWorkerCommand(sawmill, 1)),
+                new PendingCommand(V15Frozen.Tick + 1, V15Frozen.PendingSequence + 1, new SetWorkPriorityCommand(craftsman, "chop", 1)),
+            ],
+            sim.PendingCommands);
+
+        // It keeps running: both commands are refused, the cycle runs at level 2's speed; it saves the same again.
+        int before = world.Jobs.Get(craftsman).WorkLeft;
+        sim.Step();
+        Assert.Equal([craftsman], WorkCrews.Of(world, sawmill));
+        Assert.Equal(0, world.Residents.Get(craftsman).Priorities.Get(JobKind.Chop));
+        int crafting = Array.IndexOf([.. SkillNames.All], "crafting");
+        Assert.Equal(WorkshopRules.SpeedPermille(JobBoard.SkillSpeedPermille(sim, world.Residents.Get(craftsman), crafting), 150),
+            before - world.Jobs.Get(craftsman).WorkLeft);
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    // Frozen together with save_v15.sav (values read once from the generated file on 25.10.2026, never from today's code).
+    private static class V15Frozen
+    {
+        public const long Tick = 442;
+        public const string MapHash = "4ebfcfa022a146bd";
+        public const long PendingSequence = 11;
+        public const int Sawmill = 3;           // after the hero, the campfire and the storage
+        public const int Craftsman = 4;
+    }
+
+    private static void CreateV15SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V15Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 15)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV15Sample()));
+        }
     }
 
     // Frozen together with save_v14.sav (values read once from the generated file on 25.10.2026, never from today's code).

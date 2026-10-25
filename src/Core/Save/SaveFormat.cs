@@ -51,9 +51,11 @@ public static class SaveFormat
     /// v13 files get no squads, <c>byPlayer</c> true for the player's fighters' orders outside an alarm (only the player gives
     /// them then) and false in an alarm, and lose their waiting <c>promote_archer</c> commands (<see cref="SaveMigrationV13ToV14"/>).
     /// The new commands <c>recruit_soldier</c>, <c>command_station</c>, <c>set_squad</c> and <c>clear_squad</c> appear in v14
-    /// files only.
+    /// files only. v15 (workshops and craftsmen, 25.10.2026): the body keeps its shape, but a workshop has one worker and a
+    /// craftsman crafts only; v14 files keep the first worker of each workshop's crew and one craft job per workshop, and
+    /// their craftsmen keep the craft priority alone (<see cref="SaveMigrationV14ToV15"/>).
     /// </remarks>
-    public const int CurrentVersion = 14;
+    public const int CurrentVersion = 15;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

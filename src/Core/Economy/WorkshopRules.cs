@@ -18,6 +18,9 @@ internal static class WorkshopRules
     /// <summary>Input sets the buffer holds at most: one being worked, one fetched meanwhile.</summary>
     public const int BufferSets = 2;
 
+    // A craft speed of 100 percent is the worker's own speed (a unit, not balance).
+    private const int PercentOfBase = 100;
+
     /// <summary>
     /// Executes <see cref="SetWorkshopOrderCommand"/>: "make <paramref name="count"/>"; 0 removes the order,
     /// <see cref="Workshop.Unlimited"/> makes it unlimited. The idle workers assigned to the workshop look for work at once.
@@ -80,6 +83,21 @@ internal static class WorkshopRules
         string lostText = lost.Count == 0 ? string.Empty : "; lost " + string.Join(", ", lost.Select(l => $"{l.Count} {l.Item}"));
         Log(sim, LogLevel.Info, $"{building} now makes {recipe.Id}{lostText}");
     }
+
+    /// <summary>The craft speed of the current level of <paramref name="building"/> (<see cref="WorkDef.CraftSpeedPercent"/>, 25.10.2026).</summary>
+    /// <exception cref="InvalidOperationException">The level has no craft work (the content check makes sure every craft level has a speed).</exception>
+    public static int SpeedPercentOf(ContentCatalog content, Building building) =>
+        Construction.LevelOf(content, building).Work is { IsCraft: true, CraftSpeedPercent: { } percent }
+            ? percent
+            : throw new InvalidOperationException($"Building {building.Def} has no craft work at level {building.Level}.");
+
+    /// <summary>
+    /// A worker's speed (thousandths, its skill speed for the recipe) at a workshop level of <paramref name="percent"/>
+    /// craft speed: <c>speed × percent / 100</c>, rounded down, at least 1. Integers only, so a cycle at level 2 (150) of a
+    /// worker at 1000 runs 1500 a tick and takes two thirds of the ticks.
+    /// </summary>
+    public static int SpeedPermille(int workerSpeedPermille, int percent) =>
+        (int)Math.Clamp((long)workerSpeedPermille * percent / PercentOfBase, 1, int.MaxValue);
 
     /// <summary>Cycles the order of <paramref name="workshop"/> still asks for: <see cref="int.MaxValue"/> for an unlimited order.</summary>
     public static int CyclesLeft(Workshop workshop) => workshop.IsUnlimited ? int.MaxValue : workshop.Remaining;
