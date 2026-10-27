@@ -105,12 +105,12 @@ public static partial class BuildingArt
             return [];
         }
 
-        Sketch s = Final(b, level, Build.Done);
+        Sketch s = Final(NeedsMirror(b) ? Design(b) : b, level, Build.Done);
         Pt origin = Origin(b);
         List<(string Name, int X, int Y)> anchors = [];
         if (s.Chimney is Pt p)
         {
-            anchors.Add(("chimney", p.X - origin.X, p.Y - origin.Y));
+            anchors.Add(("chimney", (NeedsMirror(b) ? origin.X - p.X : p.X - origin.X), p.Y - origin.Y));
         }
 
         if (b.Id == "tower")
@@ -129,8 +129,37 @@ public static partial class BuildingArt
         return anchors;
     }
 
+    // Buildings whose footprint is longer along x (3x2) than along y. The toolkit below lays a body with its long wall
+    // on the right (rising up-right), i.e. along a footprint that is longer along y (2x3). So such a building is drawn
+    // for the turned footprint (Design) and the finished picture is mirrored about the origin column.
+    private static bool NeedsMirror(BuildingSpec b) => b.Id is "storage" or "sawmill" or "barracks" && b.Width > b.Height;
+
+    // The same building with the footprint turned a quarter (width and height swapped): what is actually drawn.
+    private static BuildingSpec Design(BuildingSpec b) => b with { Width = b.Height, Height = b.Width };
+
+    // True for a design-space spec of a mirrored building: lighting is swapped so that after the mirror the left wall is the dark one.
+    private static bool IsDesign(BuildingSpec b) => b.Id is "storage" or "sawmill" or "barracks" && b.Width < b.Height;
+
+    // Mirrors a frame about its origin column (pixel x goes to Width - x), so the bottom corner of the footprint stays put.
+    private static Canvas MirrorAboutOrigin(Canvas c)
+    {
+        Canvas r = new(c.Width, c.Height);
+        for (int y = 0; y < c.Height; y++)
+        {
+            for (int x = 1; x < c.Width; x++)
+            {
+                r.Set(c.Width - x, y, c.Get(x, y));
+            }
+        }
+
+        return r;
+    }
+
     /// <summary>Draws one frame.</summary>
-    public static Canvas Draw(BuildingSpec b, int level, int stage)
+    public static Canvas Draw(BuildingSpec b, int level, int stage) =>
+        NeedsMirror(b) ? MirrorAboutOrigin(Draw(Design(b), level, stage)) : DrawAs(b, level, stage);
+
+    private static Canvas DrawAs(BuildingSpec b, int level, int stage)
     {
         Geo g = new(b);
         if (IsPlot(b.Id))
@@ -195,6 +224,9 @@ public static partial class BuildingArt
         public int WallH { get; set; }
 
         public Pt? Chimney { get; set; }
+
+        // Drawn for a footprint that is mirrored afterwards: the shading of the two walls is swapped.
+        public bool Flipped { get; init; }
     }
 
     /// <summary>
@@ -239,7 +271,7 @@ public static partial class BuildingArt
     private static Sketch Final(BuildingSpec b, int level, Build mode)
     {
         Geo g = new(b);
-        Sketch s = new(new Canvas(g.W, g.H), mode);
+        Sketch s = new(new Canvas(g.W, g.H), mode) { Flipped = IsDesign(b) };
         if (b.Id is not ("wall" or "gate") || mode == Build.Frame)
         {
             // Ramparts stand on the bare tile: no patch of earth round them, so joined pieces form one line.
@@ -307,7 +339,7 @@ public static partial class BuildingArt
     // One storey band [V0, V1) of a wall with its openings.
     private sealed record Storey(int V0, int V1, Opening[] Openings);
 
-    private static void Put(Sketch s, Wall w, int u, int v, Rgba c) => s.C.Set(w.At(u, v).X, w.At(u, v).Y, w.Left ? c.Scale(80) : c);
+    private static void Put(Sketch s, Wall w, int u, int v, Rgba c) => s.C.Set(w.At(u, v).X, w.At(u, v).Y, w.Left != s.Flipped ? c.Scale(80) : c);
 
     private static Rgba PlasterAt(Wall w, int u, int v) => Plaster.Shift((int)(TileArt.Hash(300, (uint)(u + (w.Left ? 100 : 0)), (uint)v) % 5) - 2);
 
@@ -714,7 +746,7 @@ public static partial class BuildingArt
         Pt eave0 = Add(r.Ft, FrontEave.X + GableOut.X, FrontEave.Y + GableOut.Y);
         Pt[] poly = [eave0, Add(r.Rt, FrontEave.X - GableOut.X, FrontEave.Y - GableOut.Y),
             Add(r.RidgeEnd, -GableOut.X, -GableOut.Y + 1), Add(r.RidgeStart, GableOut.X, GableOut.Y + 1)];
-        TiledPlane(s, poly, Add(r.Ft, FrontEave.X, FrontEave.Y), new Pt(2, -1), r.D, tile, 100);
+        TiledPlane(s, poly, Add(r.Ft, FrontEave.X, FrontEave.Y), new Pt(2, -1), r.D, tile, s.Flipped ? 86 : 100);
 
         Pt top = Add(r.RidgeStart, GableOut.X, GableOut.Y);
         Pt backFoot = Add(r.Lt, BackEave.X + GableOut.X, BackEave.Y + GableOut.Y);
@@ -756,7 +788,7 @@ public static partial class BuildingArt
             for (int y = top; y <= bottom; y++)
             {
                 Rgba c = (y - top) % 3 == 2 ? stone.Shift(-18) : stone;
-                s.C.Set(x, y, left ? c.Scale(82) : c);
+                s.C.Set(x, y, left != s.Flipped ? c.Scale(82) : c);
             }
         }
 
