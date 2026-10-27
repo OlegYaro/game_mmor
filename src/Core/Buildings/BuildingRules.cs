@@ -9,7 +9,7 @@ namespace Core.Buildings;
 
 /// <summary>
 /// The building orders and the construction system (FR-BUILD-02, 06, 09, 12, 13, ADR 0012): placing, cancelling,
-/// upgrading, moving and demolishing, the countdown of construction, upgrade and move, and loading saved buildings.
+/// upgrading (one building or a wall line), moving and demolishing, the countdown of construction, upgrade and move, and loading saved buildings.
 /// Stateless: everything lives in the components, the tile layer and the content. The read-only rules (placement
 /// check, territory, materials, refunds) are in <see cref="Construction"/>.
 /// </summary>
@@ -86,15 +86,60 @@ internal static class BuildingRules
         }
 
         BuildResult result = Construction.CheckUpgrade(sim, entity);
-        BuildingLevelDef? next = building.Level < def.Levels.Count ? def.Levels[building.Level] : null;
-
         if (result == BuildResult.Ok)
         {
-            Spend(sim, next!.Cost);
-            world.Buildings.Get(entity) = building with { Level = building.Level + 1, State = BuildingState.Upgrading, TicksLeft = next.BuildTicks };
+            StartUpgrade(sim, world, entity);
         }
 
         Report(sim, UpgradeBuildingCommand.KindName, result, entity, def.Id, building.X, building.Y);
+    }
+
+    /// <summary>
+    /// Executes <see cref="UpgradeWallLineCommand"/>: the segments of <see cref="WallLines.Plan"/> in its order, each one
+    /// through the single upgrade's check and payment (<see cref="Construction.CheckUpgrade"/>), so every segment is either
+    /// upgraded and paid in full or left as it was. When the materials run out the rest stays at its level. One event for the
+    /// whole order: the chosen segment's result with the numbers of upgraded and missing segments.
+    /// </summary>
+    public static void OrderUpgradeWallLine(Simulation sim, EntityId entity)
+    {
+        if (!TryGetBuilding(sim, UpgradeWallLineCommand.KindName, entity, out GameWorld? world, out Building building, out BuildingDef? def))
+        {
+            return;
+        }
+
+        WallLinePlan plan = WallLines.Plan(sim, entity);
+        int upgraded = 0;
+        if (plan.Result == BuildResult.Ok)
+        {
+            foreach (EntityId segment in plan.Segments)
+            {
+                // All segments cost the same, so a refusal here is the materials running out; the check is still the
+                // single upgrade's, and the rest is only counted.
+                if (Construction.CheckUpgrade(sim, segment) == BuildResult.Ok)
+                {
+                    StartUpgrade(sim, world, segment);
+                    upgraded++;
+                }
+            }
+        }
+
+        int missing = plan.Result is BuildResult.Ok or BuildResult.NotEnoughMaterials ? plan.Count - upgraded : 0;
+        if (upgraded > 0 || missing > 0)
+        {
+            sim.Log.Write(sim.Tick, missing > 0 ? LogLevel.Warning : LogLevel.Info, LogCategory, "{building} wall line: {upgraded} upgraded, {missing} missing materials",
+                LogField.Of("building", entity.ToString()), LogField.Of("upgraded", upgraded), LogField.Of("missing", missing));
+        }
+
+        Report(sim, UpgradeWallLineCommand.KindName, plan.Result, entity, def.Id, building.X, building.Y, upgraded: upgraded, missing: missing);
+    }
+
+    // Starts the upgrade of a building that Construction.CheckUpgrade accepted: pays the next level and sets it upgrading.
+    private static void StartUpgrade(Simulation sim, GameWorld world, EntityId entity)
+    {
+        Building building = world.Buildings.Get(entity);
+        BuildingLevelDef next = Construction.DefOf(sim.Content, building).Levels[building.Level];
+        Spend(sim, next.Cost);
+        world.Buildings.Get(entity) = building with { Level = building.Level + 1, State = BuildingState.Upgrading, TicksLeft = next.BuildTicks };
     }
 
     /// <summary>Executes <see cref="MoveBuildingCommand"/>.</summary>
@@ -585,10 +630,10 @@ internal static class BuildingRules
     }
 
     private static void Report(Simulation sim, string command, BuildResult result, EntityId entity, string? buildingId, int x, int y,
-        IReadOnlyList<ItemAmountDef>? lost = null)
+        IReadOnlyList<ItemAmountDef>? lost = null, int upgraded = 0, int missing = 0)
     {
         lost ??= [];
-        sim.World!.AddBuildingEvent(sim.Tick, command, result, entity, buildingId ?? string.Empty, x, y, lost);
+        sim.World!.AddBuildingEvent(sim.Tick, command, result, entity, buildingId ?? string.Empty, x, y, lost, upgraded, missing);
         int lostCount = lost.Sum(l => l.Count);
         sim.Log.Write(sim.Tick, lostCount > 0 ? LogLevel.Warning : LogLevel.Info, LogCategory,
             "{command} {id} at {x},{y} ({building}): {result}{lost}",

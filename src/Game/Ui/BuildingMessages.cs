@@ -16,6 +16,9 @@ public partial class BuildingMessages : Node
     /// <summary>Key shown when a demolition or cancel could not return everything because the storages were full.</summary>
     public const string ItemsLostKey = "ui.build.result.items_lost";
 
+    /// <summary>Key shown when a wall line was upgraded only in part because the materials ran out.</summary>
+    public const string WallLineShortKey = "ui.build.result.wall_line_short";
+
     private SimulationHost? _host;
     private Simulation? _seen;
     private long _lastSequence;
@@ -65,6 +68,10 @@ public partial class BuildingMessages : Node
             else if (entry.Lost.Count > 0)
             {
                 key = ItemsLostKey;
+            }
+            else if (entry.Missing > 0)
+            {
+                key = WallLineShortKey;
             }
         }
 

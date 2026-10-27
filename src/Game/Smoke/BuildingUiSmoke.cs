@@ -197,6 +197,13 @@ public static class BuildingUiSmoke
             return recruit;
         }
 
+        string? wallLine = CheckWallLine(host, inspector, messages);
+        inspector.Hide();
+        if (wallLine is not null)
+        {
+            return wallLine;
+        }
+
         menu.ToggleVisible();
         menu.ToggleVisible();
         menu.ToggleVisible();
@@ -291,6 +298,53 @@ public static class BuildingUiSmoke
         }
 
         GD.Print("Smoke building ui: recruit picker (list, roles, second question, swordsman, no bow) OK");
+        return null;
+    }
+
+    // "Upgrade the line" of a wall: a lone wall has no line button; a line of three shows it with the number of segments and
+    // the whole line's cost, grey while stone walls need the town era (the smoke settlement is younger), and an order sent
+    // anyway is refused by Core with the requirement toast and changes nothing. The upgrade itself is covered by Core's tests.
+    private static string? CheckWallLine(SimulationHost host, InspectorPanel inspector, BuildingMessages messages)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        var made = new List<EntityId>();
+        if (!BuildingRenderSmoke.TryFreeArea(sim, 7, 1, out int x, out int y))
+        {
+            return "wall line: no free area for the walls";
+        }
+
+        for (int wx = x; wx < x + 3; wx++)
+        {
+            BuildingRenderSmoke.PutFinished(sim, "wall", wx, y, 0, made);
+        }
+
+        EntityId lone = BuildingRenderSmoke.PutFinished(sim, "wall", x + 5, y, 0, made);
+        inspector.Show(lone);
+        if (inspector.UpgradeLineButton.Visible)
+        {
+            return "wall line: a lone wall must not offer the line upgrade";
+        }
+
+        messages.Poll();
+        inspector.Show(made[0]);
+        if (!inspector.UpgradeLineButton.Visible || !inspector.UpgradeLineButton.Disabled || !inspector.UpgradeLineButton.Text.Contains('3', StringComparison.Ordinal)
+            || inspector.UpgradeLineInfoText.Length == 0)
+        {
+            return $"wall line: the button shows '{inspector.UpgradeLineButton.Text}' (visible {inspector.UpgradeLineButton.Visible}, grey {inspector.UpgradeLineButton.Disabled}), info '{inspector.UpgradeLineInfoText}'";
+        }
+
+        string toast = string.Empty;
+        host.Toast += key => toast = key;
+        inspector.UpgradeLineButton.EmitSignal(BaseButton.SignalName.Pressed);
+        sim.Step();
+        messages.Poll();
+        if (toast != BuildingText.ResultKey(BuildResult.RequirementNotMet) || made.Any(w => world.Buildings.Get(w).Level != 1))
+        {
+            return $"wall line: the order without the town era gave the toast '{toast}' or changed a wall";
+        }
+
+        GD.Print("Smoke building ui: wall line button (segments, cost line, refusal toast) OK");
         return null;
     }
 

@@ -6,9 +6,9 @@ using Core.Sim;
 namespace Core.Siege;
 
 /// <summary>
-/// Which neighbours a rampart piece joins (ADR 0010, «Стены: автосоединение»). Pure presentation help: nothing in the simulation
-/// depends on it, the view picks the wall sprite with it (a post with sleeves towards the joined sides) and turns wall stairs
-/// towards their wall. Connectors are walls, towers and gates; a gate joins only through its two ends along its length;
+/// Which neighbours a rampart piece joins (ADR 0010, «Стены: автосоединение»). The view picks the wall sprite with it (a post
+/// with sleeves towards the joined sides) and turns wall stairs towards their wall; the only simulation use is the order
+/// "upgrade the wall line" (<see cref="Buildings.WallLines"/>), which walks a line the way it is drawn joined. Connectors are walls, towers and gates; a gate joins only through its two ends along its length;
 /// stairs never connect.
 /// </summary>
 public static class FortificationConnections
@@ -94,8 +94,9 @@ public static class FortificationConnections
     }
 
     // True when the tile (x, y), one step in direction `side` from the asking tile, belongs to a wall or tower, or to a gate
-    // reached along its length (the step is along the gate's long axis, so the asker meets one of its two ends).
-    private static bool IsConnector(Simulation sim, GameWorld world, int x, int y, int side, int settlement)
+    // reached along its length (the step is along the gate's long axis, so the asker meets one of its two ends). Also used
+    // by WallLines to walk a line the way the view draws it joined.
+    internal static bool IsConnector(Simulation sim, GameWorld world, int x, int y, int side, int settlement)
     {
         if ((uint)x >= (uint)world.Size || (uint)y >= (uint)world.Size)
         {

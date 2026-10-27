@@ -49,6 +49,7 @@ internal static partial class BuiltInCommands
         console.Register("build", "build <id> <x> <y> [rot]", "Place a building with its top-left tile at x,y (runs next tick; see 'buildings').", Build);
         console.Register("check", "check <id> <x> <y> [rot]", "Show whether a building can be placed at x,y now, and why not.", Check);
         console.Register("upgrade", "upgrade <entity>", "Upgrade a building to its next level (runs next tick; see 'buildings').", (c, a) => EntityOrder(c, a, "upgrade", e => new UpgradeBuildingCommand(e)));
+        console.Register("upgradeline", "upgradeline <entity>", "Upgrade the wall line of a wall segment as far as the materials go (runs next tick; see 'buildings').", (c, a) => EntityOrder(c, a, "upgradeline", e => new UpgradeWallLineCommand(e)));
         console.Register("movebuilding", "movebuilding <entity> <x> <y> [rot]", "Move a building to a new top-left tile (runs next tick; see 'buildings').", MoveBuilding);
         console.Register("demolish", "demolish <entity>", "Demolish a building for a partial refund (runs next tick; see 'buildings').", (c, a) => EntityOrder(c, a, "demolish", e => new DemolishBuildingCommand(e)));
         console.Register("cancelbuilding", "cancelbuilding <entity>", "Cancel a building's construction, upgrade or move (runs next tick; see 'buildings').", (c, a) => EntityOrder(c, a, "cancelbuilding", e => new CancelBuildingCommand(e)));
@@ -517,7 +518,8 @@ internal static partial class BuiltInCommands
         {
             BuildingEvent last = world.BuildingEvents[^1];
             string lost = last.Lost.Count == 0 ? string.Empty : "; lost " + string.Join(", ", last.Lost.Select(l => string.Create(inv, $"{l.Count} {l.Item}")));
-            lines.Add(string.Create(inv, $"last order (tick {last.Tick}): {last.Command} {last.BuildingId} {last.Building} at {last.X},{last.Y}: {Construction.NameOf(last.Result)}{lost}"));
+            string line = last.Upgraded > 0 || last.Missing > 0 ? string.Create(inv, $"; {last.Upgraded} upgraded, {last.Missing} missing materials") : string.Empty;
+            lines.Add(string.Create(inv, $"last order (tick {last.Tick}): {last.Command} {last.BuildingId} {last.Building} at {last.X},{last.Y}: {Construction.NameOf(last.Result)}{lost}{line}"));
         }
 
         return ConsoleResult.Ok(lines);

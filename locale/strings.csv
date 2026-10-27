@@ -180,6 +180,10 @@ ui.inspector.stock_empty,пусто,empty
 ui.inspector.stacks,Ячеек занято: {0} из {1},Stacks used: {0} of {1}
 ui.inspector.upgrade_cost,Доплата: {0} ({1} с),Extra cost: {0} ({1} s)
 ui.inspector.upgrade_speed,После улучшения работает быстрее: {0}%,After the upgrade it works faster: {0}%
+ui.inspector.upgrade_line,Улучшить линию ({0} сегм.),Upgrade the line ({0} segm.)
+ui.inspector.upgrade_line_cost,Вся линия: {0} ({1} с),Whole line: {0} ({1} s)
+ui.inspector.upgrade_line_short,Материалов хватит на {0} из {1},Materials are enough for {0} of {1}
+ui.build.result.wall_line_short,Линия улучшена не вся: не хватило материалов,Only part of the line was upgraded: not enough materials
 ui.inspector.refund,Вернётся: {0},Refund: {0}
 ui.inspector.demolish_confirm,Снести «{0}»? Вернётся: {1},Demolish {0}? Refund: {1}
 ui.inspector.work,Работа,Work
@@ -357,6 +361,8 @@ build.reason.not_recruitable,Этого жителя нельзя нанять,T
 ui.build.result.not_recruitable,"Этого жителя нельзя нанять: он уже служит, уходит или мастер","This resident cannot be recruited: already a soldier, leaving or a specialist"
 build.reason.no_disband,Солдат не распускают,Soldiers are not disbanded
 ui.build.result.no_disband,Солдат не распускают: они служат до конца,Soldiers are not disbanded: they serve for good
+build.reason.not_a_wall,Это не стена,This is not a wall
+ui.build.result.not_a_wall,Линией улучшаются только стены: башню и ворота улучшайте отдельно,Only walls are upgraded as a line: upgrade towers and gates on their own
 ui.recruit.title,Найм солдата,Recruit a soldier
 ui.recruit.ok,Нанять,Recruit
 ui.recruit.hint,"Выберите роль и жителя, затем «Нанять»","Choose a role and a resident, then «Recruit»"

@@ -90,6 +90,34 @@ public sealed record UpgradeBuildingCommand(EntityId Building) : ISimCommand
 }
 
 /// <summary>
+/// Upgrades the wall line of the wall segment <paramref name="Building"/> at once (FR-BUILD-09): the joined active walls of
+/// the same type and level, the chosen one first and the nearest next, up to
+/// <see cref="Content.ConstructionBalanceDef.WallLineMaxSegments"/> (<see cref="WallLines"/>). Every segment is upgraded
+/// like <see cref="UpgradeBuildingCommand"/> (same check, same payment); when the materials run out the rest stays. Towers
+/// and gates carry the line on but are not upgraded. One <see cref="GameWorld.BuildingEvents"/> entry tells how many were
+/// upgraded and how many were missing materials.
+/// </summary>
+/// <param name="Building">The chosen wall segment.</param>
+public sealed record UpgradeWallLineCommand(EntityId Building) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "upgrade_wall_line";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        BuildingRules.OrderUpgradeWallLine(sim, Building);
+    }
+
+    /// <summary>Writes the entity id.</summary>
+    public void WriteState(StateWriter writer) => Building.WriteState(writer);
+}
+
+/// <summary>
 /// Moves an active <paramref name="Building"/> so its footprint's top-left tile is (<paramref name="X"/>,
 /// <paramref name="Y"/>) (FR-BUILD-13): the same entity, level and stock; it takes the level's move ticks, during which
 /// both places stay occupied and the building does not work (E2, E3).

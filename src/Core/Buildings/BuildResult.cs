@@ -181,6 +181,12 @@ public enum BuildResult : byte
     /// and another profession for a soldier are refused.
     /// </summary>
     NoDisband = 45,
+
+    /// <summary>
+    /// <see cref="Sim.UpgradeWallLineCommand"/>: the chosen building is not a wall segment (a tower, a gate, stairs or any
+    /// other building is upgraded on its own).
+    /// </summary>
+    NotAWall = 46,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>
@@ -213,6 +219,13 @@ public readonly record struct PlacementResult(BuildResult Reason, int TileX, int
 /// <param name="X">Tile column of the order (placement or move target); -1 when the order has none.</param>
 /// <param name="Y">Tile row of the order; -1 when the order has none.</param>
 /// <param name="Lost">Items that found no room after a demolition or cancel (storages and backpack full); empty otherwise.</param>
+/// <param name="Upgraded">
+/// <see cref="Sim.UpgradeWallLineCommand"/>: segments of the line that started their upgrade; 0 for the other orders.
+/// </param>
+/// <param name="Missing">
+/// <see cref="Sim.UpgradeWallLineCommand"/>: segments of the line left at their level because the materials ran out; 0 for
+/// the other orders.
+/// </param>
 public sealed record BuildingEvent(
     long Sequence,
     long Tick,
@@ -222,4 +235,6 @@ public sealed record BuildingEvent(
     string BuildingId,
     int X,
     int Y,
-    IReadOnlyList<ItemAmountDef> Lost);
+    IReadOnlyList<ItemAmountDef> Lost,
+    int Upgraded = 0,
+    int Missing = 0);

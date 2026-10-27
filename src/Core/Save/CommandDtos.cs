@@ -28,6 +28,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(PlaceBuildingCommandDto), PlaceBuildingCommand.KindName)]
 [JsonDerivedType(typeof(CancelBuildingCommandDto), CancelBuildingCommand.KindName)]
 [JsonDerivedType(typeof(UpgradeBuildingCommandDto), UpgradeBuildingCommand.KindName)]
+[JsonDerivedType(typeof(UpgradeWallLineCommandDto), UpgradeWallLineCommand.KindName)]
 [JsonDerivedType(typeof(MoveBuildingCommandDto), MoveBuildingCommand.KindName)]
 [JsonDerivedType(typeof(DemolishBuildingCommandDto), DemolishBuildingCommand.KindName)]
 [JsonDerivedType(typeof(SpawnResidentCommandDto), SpawnResidentCommand.KindName)]
@@ -86,6 +87,7 @@ public abstract record CommandDto
             PlaceBuildingCommand c => new PlaceBuildingCommandDto(c.BuildingId, c.X, c.Y, c.Rotation),
             CancelBuildingCommand c => new CancelBuildingCommandDto(c.Building.Index, c.Building.Generation),
             UpgradeBuildingCommand c => new UpgradeBuildingCommandDto(c.Building.Index, c.Building.Generation),
+            UpgradeWallLineCommand c => new UpgradeWallLineCommandDto(c.Building.Index, c.Building.Generation),
             MoveBuildingCommand c => new MoveBuildingCommandDto(c.Building.Index, c.Building.Generation, c.X, c.Y, c.Rotation),
             DemolishBuildingCommand c => new DemolishBuildingCommandDto(c.Building.Index, c.Building.Generation),
             SpawnResidentCommand c => new SpawnResidentCommandDto(c.Profession),
@@ -342,6 +344,15 @@ public sealed record UpgradeBuildingCommandDto(int Index, int Generation) : Comm
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new UpgradeBuildingCommand(new EntityId(Index, Generation));
+}
+
+/// <summary>DTO of <see cref="UpgradeWallLineCommand"/>.</summary>
+/// <param name="Index">Entity slot index of the chosen wall segment.</param>
+/// <param name="Generation">Entity generation of the chosen wall segment.</param>
+public sealed record UpgradeWallLineCommandDto(int Index, int Generation) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new UpgradeWallLineCommand(new EntityId(Index, Generation));
 }
 
 /// <summary>DTO of <see cref="MoveBuildingCommand"/>.</summary>

@@ -149,6 +149,7 @@ public sealed class DevConsoleBuildingTests
     [InlineData("build campfire 1 1")]
     [InlineData("check campfire 1 1")]
     [InlineData("upgrade 0")]
+    [InlineData("upgradeline 0")]
     [InlineData("movebuilding 0 1 1")]
     [InlineData("buildings")]
     public void BuildingCommandsExplainWhenThereIsNoWorld(string line)
@@ -157,5 +158,28 @@ public sealed class DevConsoleBuildingTests
 
         Assert.False(result.Success);
         Assert.Contains("no world", result.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-BUILD-09")]
+    public void UpgradeLineQueuesTheWallLineOrderAndBuildingsShowsTheCounts()
+    {
+        Simulation sim = Core.Tests.War.SiegeTestWorld.NewSiege();
+        Assert.True(sim.Content.TryGetId("town", out Core.Content.DefId town));
+        sim.World!.ReachedEra = town;
+        (int x, int y) = Core.Tests.War.SiegeTestWorld.FlatArea(sim, 6, 3);
+        EntityId first = Core.Tests.War.SiegeTestWorld.Fort(sim, "wall", x + 1, y + 1);
+        for (int wx = x + 2; wx <= x + 4; wx++)
+        {
+            Core.Tests.War.SiegeTestWorld.Fort(sim, "wall", wx, y + 1);
+        }
+
+        Give(sim, "stone_block", 6);
+        ConsoleType console = Console(sim);
+        Assert.Equal($"upgradeline {first} queued for tick {sim.Tick + 1} (see 'buildings' for the result)", console.Execute($"upgradeline {first}").Text);
+        Assert.Equal(new UpgradeWallLineCommand(first), Assert.Single(sim.PendingCommands).Command);
+        sim.Step();
+        Assert.EndsWith($"upgrade_wall_line wall {first} at {x + 1},{y + 1}: ok; 2 upgraded, 2 missing materials", console.Execute("buildings").Lines[^1], StringComparison.Ordinal);
     }
 }

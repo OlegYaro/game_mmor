@@ -14,7 +14,7 @@ namespace Game.Ui;
 /// Panel of the selected building, right above the minimap (FR-BUILD-09, FR-BUILD-12, FR-BUILD-13): a title bar with the
 /// building's picture, name and a close cross, level, state
 /// with progress, a storage's stock and the settlement's gathering toggles (<see cref="GatherToggleList"/>, P-77), and the
-/// orders upgrade, move, demolish (with a confirmation that shows the refund)
+/// orders upgrade (for a wall segment also "upgrade the line", <see cref="WallLines.Plan"/>), move, demolish (with a confirmation that shows the refund)
 /// and cancel, and for a building where residents work the "Work" block (<c>InspectorPanel.Work.cs</c>). Whether an order is possible is answered by Core (<see cref="Construction.CheckUpgrade"/>,
 /// <see cref="Construction.CheckDemolish"/>); this panel only shows the answer and sends the command through
 /// <see cref="SimulationHost.Send"/>. Refusals of the commands themselves come back as toasts (<see cref="BuildingMessages"/>).
@@ -38,6 +38,7 @@ public partial class InspectorPanel : PanelContainer
     private Label _stock = null!;
     private GatherToggleList _gather = null!;
     private Label _upgradeInfo = null!;
+    private Label _upgradeLineInfo = null!;
     private Label _demolishInfo = null!;
     private Label _cancelInfo = null!;
     private int _frame;
@@ -53,6 +54,12 @@ public partial class InspectorPanel : PanelContainer
 
     /// <summary>The "Upgrade" button.</summary>
     public Button UpgradeButton { get; private set; } = null!;
+
+    /// <summary>The "Upgrade the line" button of a wall segment (<see cref="UpgradeWallLineCommand"/>).</summary>
+    public Button UpgradeLineButton { get; private set; } = null!;
+
+    /// <summary>The line under the upgrade-the-line button: the whole line's cost and how far the materials go.</summary>
+    public string UpgradeLineInfoText => _upgradeLineInfo.Text;
 
     /// <summary>The "Move" button.</summary>
     public Button MoveButton { get; private set; } = null!;
@@ -120,6 +127,8 @@ public partial class InspectorPanel : PanelContainer
         UpgradeButton = UiKit.Button("ui.inspector.upgrade", OnUpgrade);
         UpgradeButton.ThemeTypeVariation = UiTheme.AccentButton;
         _upgradeInfo = Wrapped(small: true);
+        UpgradeLineButton = UiKit.Button("ui.inspector.upgrade_line", OnUpgradeLine);
+        _upgradeLineInfo = Wrapped(small: true);
         MoveButton = UiKit.Button("ui.inspector.move", () => MoveRequested?.Invoke(Selected));
         MoveButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         DemolishButton = UiKit.Button("ui.inspector.demolish", OnDemolish);
@@ -131,6 +140,8 @@ public partial class InspectorPanel : PanelContainer
         _cancelInfo = Wrapped(small: true);
         column.AddChild(UpgradeButton);
         column.AddChild(_upgradeInfo);
+        column.AddChild(UpgradeLineButton);
+        column.AddChild(_upgradeLineInfo);
         var orders = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         orders.AddChild(MoveButton);
         orders.AddChild(DemolishButton);
@@ -225,6 +236,7 @@ public partial class InspectorPanel : PanelContainer
         bool constructing = building.State == BuildingState.Constructing;
         bool active = building.State == BuildingState.Active;
         ShowUpgrade(sim, def, building, constructing);
+        ShowUpgradeLine(sim, def);
         MoveButton.Visible = !constructing;
         MoveButton.Disabled = !active;
         ShowDemolish(sim, def, building, constructing);
@@ -329,6 +341,40 @@ public partial class InspectorPanel : PanelContainer
         SetText(_upgradeInfo, check == BuildResult.Ok ? cost : cost + "\n" + reason);
     }
 
+    // A wall segment that has a line of two or more segments to upgrade (Core's plan): the button names the number of
+    // segments, the line below the whole line's cost and, when the materials do not reach, how many they pay for.
+    private void ShowUpgradeLine(Simulation sim, BuildingDef def)
+    {
+        WallLinePlan? plan = WallLines.IsWall(def) ? WallLines.Plan(sim, Selected) : null;
+        bool shown = plan is { Count: >= 2 };
+        UpgradeLineButton.Visible = shown;
+        _upgradeLineInfo.Visible = shown;
+        if (!shown)
+        {
+            return;
+        }
+
+        UpgradeLineButton.Disabled = plan!.Upgradable == 0;
+        string text = BuildingText.Format(this, "ui.inspector.upgrade_line", plan.Count);
+        if (UpgradeLineButton.Text != text)
+        {
+            UpgradeLineButton.Text = text;
+        }
+
+        string info = BuildingText.Format(this, "ui.inspector.upgrade_line_cost", BuildingText.FormatItems(this, sim.Content, plan.TotalCost),
+            BuildingText.Seconds(sim.Content, plan.SegmentTicks));
+        if (plan.Result is not (BuildResult.Ok or BuildResult.NotEnoughMaterials))
+        {
+            info += "\n" + Tr(BuildingText.ResultKey(plan.Result));
+        }
+        else if (plan.Missing > 0)
+        {
+            info += "\n" + BuildingText.Format(this, "ui.inspector.upgrade_line_short", plan.Upgradable, plan.Count);
+        }
+
+        SetText(_upgradeLineInfo, info);
+    }
+
     private void ShowDemolish(Simulation sim, BuildingDef def, Building building, bool constructing)
     {
         DemolishButton.Visible = !constructing;
@@ -395,6 +441,14 @@ public partial class InspectorPanel : PanelContainer
         if (Selected != EntityId.None)
         {
             _host?.Send(new UpgradeBuildingCommand(Selected));
+        }
+    }
+
+    private void OnUpgradeLine()
+    {
+        if (Selected != EntityId.None)
+        {
+            _host?.Send(new UpgradeWallLineCommand(Selected));
         }
     }
 

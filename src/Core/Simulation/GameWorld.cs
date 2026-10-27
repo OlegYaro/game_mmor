@@ -428,9 +428,9 @@ public sealed class GameWorld
 
     /// <summary>Appends a building event (dropping the oldest beyond <see cref="BuildingEventCapacity"/>) and returns it.</summary>
     internal BuildingEvent AddBuildingEvent(long tick, string command, BuildResult result, EntityId building, string buildingId, int x, int y,
-        IReadOnlyList<ItemAmountDef> lost)
+        IReadOnlyList<ItemAmountDef> lost, int upgraded = 0, int missing = 0)
     {
-        var added = new BuildingEvent(++LastBuildingEventSequence, tick, command, result, building, buildingId, x, y, lost);
+        var added = new BuildingEvent(++LastBuildingEventSequence, tick, command, result, building, buildingId, x, y, lost, upgraded, missing);
         if (_buildingEvents.Count == BuildingEventCapacity)
         {
             _buildingEvents.RemoveAt(0);

@@ -94,11 +94,16 @@ public sealed record GatherDef(
 /// <param name="Provisional">True while the numbers are placeholders.</param>
 /// <param name="DemolishRefundPermille">Share returned when a finished building is demolished.</param>
 /// <param name="CancelRefundPermille">Share returned when a placement that has not started is cancelled.</param>
+/// <param name="WallLineMaxSegments">
+/// Most wall segments one "upgrade the wall line" order takes (<see cref="Sim.UpgradeWallLineCommand"/>), the chosen one
+/// included; the nearest ones along the line come first.
+/// </param>
 public sealed record ConstructionBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
     [property: Range(0, 1000)] int DemolishRefundPermille,
-    [property: Range(0, 1000)] int CancelRefundPermille) : IContentDef;
+    [property: Range(0, 1000)] int CancelRefundPermille,
+    [property: Range(1, 4096)] int WallLineMaxSegments) : IContentDef;
 
 /// <summary>File envelope for <c>data/balance/hero.json</c>.</summary>
 /// <param name="Items">Definitions in the file.</param>
