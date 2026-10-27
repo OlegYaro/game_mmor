@@ -53,9 +53,14 @@ public static class SaveFormat
     /// The new commands <c>recruit_soldier</c>, <c>command_station</c>, <c>set_squad</c> and <c>clear_squad</c> appear in v14
     /// files only. v15 (workshops and craftsmen, 25.10.2026): the body keeps its shape, but a workshop has one worker and a
     /// craftsman crafts only; v14 files keep the first worker of each workshop's crew and one craft job per workshop, and
-    /// their craftsmen keep the craft priority alone (<see cref="SaveMigrationV14ToV15"/>).
+    /// their craftsmen keep the craft priority alone (<see cref="SaveMigrationV14ToV15"/>). v16 (the barracks keeps a place,
+    /// the outpost's haul, 27.10.2026): every resident gets <c>homeBarracksIndex/Generation</c> (the barracks it was recruited
+    /// into, kept while it stands on a tower or at an outpost) and <c>haulForIndex/Generation</c> (the outpost it was sent
+    /// to haul for); the job <c>haul</c> and the command <c>send_haulers</c> appear in v16 files only. v15 files give every
+    /// soldier of a barracks' crew that barracks as its home, every soldier on a tower or at an outpost the first barracks
+    /// with a free place, and nobody a haul (<see cref="SaveMigrationV15ToV16"/>).
     /// </remarks>
-    public const int CurrentVersion = 15;
+    public const int CurrentVersion = 16;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

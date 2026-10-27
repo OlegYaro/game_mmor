@@ -60,6 +60,17 @@ public enum JobKind : byte
     /// no load.
     /// </summary>
     Train = 9,
+
+    /// <summary>
+    /// A soldier's haul (27.10.2026, save format v16, ADR 0014 «Аванпост: вывоз»): a soldier of an outpost's garrison, or a
+    /// barracks soldier sent to the outpost (<see cref="Residents.Resident.HaulFor"/>), walks to the outpost
+    /// (<see cref="JobPhase.ToSource"/>, holding a <see cref="ReservationLayer.Stock"/> reservation on it and a
+    /// <see cref="ReservationLayer.Storage"/> one on the main storage), takes a load of its stock and carries it to the nearest
+    /// main storage with room (<see cref="JobPhase.ToStorage"/>); then it looks again. Not a board job (no priority): a
+    /// soldier takes it before drilling, and the alarm takes it away like any job. Saved as <c>haul</c> (the name of v4's
+    /// <c>deliver</c>, which no save after v4 holds).
+    /// </summary>
+    Haul = 10,
 }
 
 /// <summary>Where a resident is in its job (ADR 0009: the linear job body). Values are hashed; save names are <see cref="JobKinds.PhaseNames"/>. Append only.</summary>
@@ -84,23 +95,24 @@ public enum JobPhase : byte
 /// <summary>Names, order and data links of the job types.</summary>
 public static class JobKinds
 {
-    /// <summary>Number of job kinds (every <see cref="JobKind"/> but <see cref="JobKind.None"/>, <see cref="JobKind.Deliver"/> included).</summary>
-    public const int Count = 9;
+    /// <summary>Number of job kinds (every <see cref="JobKind"/> but <see cref="JobKind.None"/>, <see cref="JobKind.Deliver"/> and <see cref="JobKind.Haul"/> included).</summary>
+    public const int Count = 10;
 
     /// <summary>
     /// Stable names indexed by <see cref="JobKind"/> value (index 0 is <see cref="JobKind.None"/>); the job type names of
-    /// the data and the saves. Append only; index 1 was <c>haul</c> up to save format v4.
+    /// the data and the saves. Append only; index 1 was <c>haul</c> up to save format v4 (the v4 → v5 migration renames
+    /// it, so the name is free for the soldiers' haul of v16 at index 10).
     /// </summary>
-    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train"];
+    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train", "haul"];
 
     /// <summary>Stable save names of <see cref="JobPhase"/>, indexed by value. Append only.</summary>
     public static IReadOnlyList<string> PhaseNames { get; } = ["none", "to_target", "working", "to_storage", "to_source"];
 
     /// <summary>
     /// The job types of the job board, the ones with a work priority (<see cref="WorkPriorities"/>), professions'
-    /// <see cref="ProfessionDef.JobTypes"/> and building work: every kind but <see cref="JobKind.None"/> and
-    /// <see cref="JobKind.Deliver"/>. Listed in <see cref="TierOrder"/>. No building work is <see cref="JobKind.Train"/>
-    /// (soldiers train at a garrison).
+    /// <see cref="ProfessionDef.JobTypes"/> and building work: every kind but <see cref="JobKind.None"/>,
+    /// <see cref="JobKind.Deliver"/> and <see cref="JobKind.Haul"/>. Listed in <see cref="TierOrder"/>. No building work is
+    /// <see cref="JobKind.Train"/> (soldiers train at a garrison).
     /// </summary>
     public static IReadOnlyList<JobKind> WorkTypes { get; } =
         [JobKind.Farm, JobKind.Craft, JobKind.Forage, JobKind.Chop, JobKind.Quarry, JobKind.Mine, JobKind.Plant, JobKind.Train];
@@ -118,10 +130,10 @@ public static class JobKinds
     public static string NameOf(JobKind kind) =>
         (int)kind < Names.Count ? Names[(int)kind] : throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown job kind.");
 
-    /// <summary>True for a job type of the board (<see cref="WorkTypes"/>): not <see cref="JobKind.None"/> or <see cref="JobKind.Deliver"/>.</summary>
+    /// <summary>True for a job type of the board (<see cref="WorkTypes"/>): not <see cref="JobKind.None"/>, <see cref="JobKind.Deliver"/> or <see cref="JobKind.Haul"/>.</summary>
     public static bool IsWorkType(JobKind kind) => kind is >= JobKind.Chop and <= JobKind.Train;
 
-    /// <summary>The board job type (<see cref="WorkTypes"/>) named <paramref name="name"/>; false for anything else, <c>deliver</c> included.</summary>
+    /// <summary>The board job type (<see cref="WorkTypes"/>) named <paramref name="name"/>; false for anything else, <c>deliver</c> and <c>haul</c> included.</summary>
     public static bool TryParseWorkType(string? name, out JobKind kind)
     {
         if (TryParse(name, out kind) && IsWorkType(kind))
@@ -133,7 +145,7 @@ public static class JobKinds
         return false;
     }
 
-    /// <summary>The job kind named <paramref name="name"/> (not <c>none</c>, <c>deliver</c> included); false for anything else.</summary>
+    /// <summary>The job kind named <paramref name="name"/> (not <c>none</c>; <c>deliver</c> and <c>haul</c> included); false for anything else.</summary>
     public static bool TryParse(string? name, out JobKind kind)
     {
         for (int i = 1; i < Names.Count; i++)

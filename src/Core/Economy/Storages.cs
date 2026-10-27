@@ -64,7 +64,14 @@ public static class Storages
     /// (<see cref="RoomFor"/>), skipping storages <paramref name="holder"/> is banned from; <see cref="EntityId.None"/>
     /// when there is none. <paramref name="room"/> is that storage's room.
     /// </summary>
-    public static EntityId FindNearest(Simulation sim, int x, int y, DefId item, EntityId holder, out int room)
+    public static EntityId FindNearest(Simulation sim, int x, int y, DefId item, EntityId holder, out int room) =>
+        FindNearest(sim, x, y, item, holder, StorageScope.Any, out room);
+
+    /// <summary>
+    /// <see cref="FindNearest(Simulation, int, int, DefId, EntityId, out int)"/> among the storages of <paramref name="scope"/>
+    /// only (27.10.2026: an outpost's residents deliver on the outpost's land, soldiers haul to the main storages).
+    /// </summary>
+    public static EntityId FindNearest(Simulation sim, int x, int y, DefId item, EntityId holder, StorageScope scope, out int room)
     {
         ArgumentNullException.ThrowIfNull(sim);
         room = 0;
@@ -81,7 +88,7 @@ public static class Storages
         {
             // Only the player's own storages (slice C6: a faction camp's building is never one to carry to or from).
             if (buildings[i].Settlement != Building.PlayerSettlement || !world.Inventories.Has(owners[i])
-                || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i])))
+                || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i])) || !scope.Covers(sim.Content, buildings[i]))
             {
                 continue;
             }
@@ -181,7 +188,10 @@ public static class Storages
     /// when some available storage has room for at least one (<see cref="RoomFor"/>). Unlike <see cref="FindNearest"/> it
     /// ignores bans: it answers what the player can change (filters, room, storages), not what one walker can reach.
     /// </summary>
-    public static StorageRefusal RefusalOf(Simulation sim, DefId item)
+    public static StorageRefusal RefusalOf(Simulation sim, DefId item) => RefusalOf(sim, item, StorageScope.Any);
+
+    /// <summary><see cref="RefusalOf(Simulation, DefId)"/> among the storages of <paramref name="scope"/> only.</summary>
+    public static StorageRefusal RefusalOf(Simulation sim, DefId item, StorageScope scope)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (sim.World is not { } world)
@@ -195,7 +205,8 @@ public static class Storages
         Span<Building> buildings = world.Buildings.Values;
         for (int i = 0; i < owners.Length; i++)
         {
-            if (!Construction.IsAvailableStorage(world, owners[i], buildings[i]) || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i])))
+            if (!Construction.IsAvailableStorage(world, owners[i], buildings[i]) || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i]))
+                || !scope.Covers(sim.Content, buildings[i]))
             {
                 continue;
             }
@@ -271,6 +282,34 @@ public static class Storages
     }
 
     /// <summary>
+    /// True when every stack of storage <paramref name="storage"/> holds something (an outpost whose stock is full,
+    /// 27.10.2026); false for anything without an inventory.
+    /// </summary>
+    public static bool IsEveryStackUsed(GameWorld world, EntityId storage)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return world.Inventories.TryGet(storage, out Inventory stock) && stock.Backpack.Count > 0 && stock.UsedStacks == stock.Backpack.Count;
+    }
+
+    /// <summary>Items of every kind <paramref name="storage"/> holds; 0 without an inventory.</summary>
+    public static int TotalStored(GameWorld world, EntityId storage)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (!world.Inventories.TryGet(storage, out Inventory stock))
+        {
+            return 0;
+        }
+
+        int total = 0;
+        foreach (ItemSlot slot in stock.Backpack)
+        {
+            total += slot.Count;
+        }
+
+        return total;
+    }
+
+    /// <summary>
     /// Puts up to <paramref name="count"/> <paramref name="item"/> into the storages that accept it, in entity order;
     /// returns how many went in (the rest is the caller's to report).
     /// </summary>
@@ -285,5 +324,48 @@ public static class Storages
         }
 
         return count - left;
+    }
+}
+
+/// <summary>
+/// Which storages a search covers (27.10.2026, ADR 0014 «Аванпост: вывоз»): every storage of the player
+/// (<see cref="Any"/>), the main storages only (<see cref="Main"/>: never an outpost's stock; the soldiers' haul), or the
+/// storages whose middle tile lies on one outpost's land and outside the center's territory (<see cref="In"/>: the outpost's
+/// residents deliver there and wait when they are full instead of walking to the far storages; a storage the two discs
+/// share counts as the center's).
+/// </summary>
+/// <param name="Within">The disc the storage must stand in, or null for anywhere.</param>
+/// <param name="Except">The disc the storage must not stand in (the center's territory), or null.</param>
+/// <param name="MainOnly">True to skip outposts.</param>
+public readonly record struct StorageScope(Territory? Within, Territory? Except, bool MainOnly)
+{
+    /// <summary>Every storage.</summary>
+    public static StorageScope Any => default;
+
+    /// <summary>The main storages (no outpost's stock).</summary>
+    public static StorageScope Main => new(null, null, true);
+
+    /// <summary>The storages on the land of one outpost (<paramref name="disc"/>) outside the center's territory (<paramref name="center"/>), the outpost's own stock among them.</summary>
+    public static StorageScope In(Territory disc, Territory? center) => new(disc, center, false);
+
+    /// <summary>True when <paramref name="building"/> (a storage of the player) is in the scope.</summary>
+    public bool Covers(ContentCatalog content, Building building)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        BuildingDef def = Construction.DefOf(content, building);
+        if (MainOnly && Outposts.IsOutpost(def))
+        {
+            return false;
+        }
+
+        if (Within is not { } disc)
+        {
+            return true;
+        }
+
+        (int width, int height) = Construction.FootprintOf(def, building.Rotation);
+        int x = building.X + ((width - 1) / 2);
+        int y = building.Y + ((height - 1) / 2);
+        return disc.Contains(x, y) && (Except is not { } center || !center.Contains(x, y) || Outposts.IsOutpost(def));
     }
 }

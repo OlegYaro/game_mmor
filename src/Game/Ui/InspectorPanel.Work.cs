@@ -179,11 +179,17 @@ public partial class InspectorPanel
         }
 
         IReadOnlyList<EntityId> crew = WorkCrews.Of(world, Selected);
-        AddWorkerButton.Disabled = crew.Count >= slots;
+        // A barracks counts its soldiers away on a post against its places (27.10.2026); a post (a tower, an outpost) has a
+        // "−" that sends the last soldier home. A barracks has none: soldiers are never disbanded (25.10.2026).
+        bool post = garrison && JobBoard.IsPostGarrison(sim, Selected);
+        int count = garrison ? JobBoard.GarrisonCount(sim, Selected) : crew.Count;
+        AddWorkerButton.Disabled = count >= slots;
         RemoveWorkerButton.Disabled = crew.Count == 0;
-        RemoveWorkerButton.Visible = !garrison; // 25.10.2026: soldiers are never disbanded
-        AddWorkerButton.TooltipText = garrison ? (IsTower(content, building) ? "ui.inspector.garrison.add_tower" : "ui.inspector.garrison.add") : string.Empty;
-        ShowWorkers(world, content, crew, slots, garrison ? "ui.inspector.garrison.soldiers" : "ui.inspector.work.workers");
+        RemoveWorkerButton.Visible = !garrison || post;
+        RemoveWorkerButton.TooltipText = post ? "ui.inspector.garrison.remove_post" : string.Empty;
+        AddWorkerButton.TooltipText = garrison ? (IsTower(content, building) ? "ui.inspector.garrison.add_tower" : post ? "ui.inspector.garrison.add_post" : "ui.inspector.garrison.add") : string.Empty;
+        ShowWorkers(world, content, crew, slots, garrison ? "ui.inspector.garrison.soldiers" : "ui.inspector.work.workers",
+            garrison && !post ? JobBoard.SoldiersAway(sim, Selected) : []);
 
         bool craft = kind == JobKind.Craft && world.Workshops.TryGet(Selected, out _);
         _recipe.Visible = craft;
@@ -223,10 +229,16 @@ public partial class InspectorPanel
         }
     }
 
-    private void ShowWorkers(GameWorld world, ContentCatalog content, IReadOnlyList<EntityId> crew, int slots, string key)
+    // "Garrison 3/6 (on a post: 1)" and the names: the crew, then the soldiers away on a post in brackets.
+    private void ShowWorkers(GameWorld world, ContentCatalog content, IReadOnlyList<EntityId> crew, int slots, string key, IReadOnlyList<EntityId> away)
     {
         _text.Clear();
-        _text.Append(BuildingText.Format(this, key, crew.Count, slots));
+        _text.Append(BuildingText.Format(this, key, crew.Count + away.Count, slots));
+        if (away.Count > 0)
+        {
+            _text.Append(" (").Append(BuildingText.Format(this, "ui.inspector.garrison.away", away.Count)).Append(')');
+        }
+
         if (_names.Count == 0)
         {
             LoadNames(content);
@@ -235,11 +247,19 @@ public partial class InspectorPanel
         for (int i = 0; i < crew.Count; i++)
         {
             _text.Append(i == 0 ? "\n" : ", ");
-            _text.Append(world.Residents.TryGet(crew[i], out Resident resident) && (uint)resident.Name < (uint)_names.Count ? _names[resident.Name] : "?");
+            _text.Append(NameOf(world, crew[i]));
+        }
+
+        for (int i = 0; i < away.Count; i++)
+        {
+            _text.Append(i == 0 ? (crew.Count == 0 ? "\n" : ", ") : ", ").Append('(').Append(NameOf(world, away[i])).Append(')');
         }
 
         SetText(_workers, _text.ToString());
     }
+
+    private string NameOf(GameWorld world, EntityId resident) =>
+        world.Residents.TryGet(resident, out Resident r) && (uint)r.Name < (uint)_names.Count ? _names[r.Name] : "?";
 
     // The list residents draw their names from (the same id Core uses, as in the residents window).
     private void LoadNames(ContentCatalog content)

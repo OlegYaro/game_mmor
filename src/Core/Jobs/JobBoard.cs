@@ -102,14 +102,16 @@ public static class JobBoard
             return StorageRefusal.None;
         }
 
-        StorageRefusal refusal = Storages.RefusalOf(sim, job.CarryItem);
+        // An outpost's resident counts the storages on the outpost's land only (27.10.2026): full ones mean it waits for the haulers.
+        StorageScope scope = JobRules.DeliveryScope(sim, world, resident, world.Residents.Get(resident));
+        StorageRefusal refusal = Storages.RefusalOf(sim, job.CarryItem, scope);
         if (refusal != StorageRefusal.None)
         {
-            return refusal;
+            return scope.Within is not null && refusal == StorageRefusal.Full ? StorageRefusal.OutpostFull : refusal;
         }
 
         Entities.Position at = sim.Positions.Get(resident);
-        return Storages.FindNearest(sim, at.TileX, at.TileY, job.CarryItem, resident, out _) == Entities.EntityId.None
+        return Storages.FindNearest(sim, at.TileX, at.TileY, job.CarryItem, resident, scope, out _) == Entities.EntityId.None
             ? StorageRefusal.Unreachable
             : StorageRefusal.None;
     }
@@ -196,9 +198,57 @@ public static class JobBoard
     }
 
     /// <summary>
+    /// True for a post (27.10.2026, «казарма держит место»): a garrison building whose soldiers come out of a barracks and keep
+    /// their place there, an outpost or a tower. Its picker lists soldiers, not residents; "−" sends the last one home.
+    /// </summary>
+    public static bool IsPostGarrison(Simulation sim, Entities.EntityId building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && world.Buildings.TryGet(building, out Buildings.Building b) && JobRules.IsPostGarrison(sim, b);
+    }
+
+    /// <summary>
+    /// The soldiers garrison <paramref name="building"/> counts against its places (27.10.2026): a barracks its crew and its
+    /// soldiers away on a post (<see cref="SoldiersAway"/>), a post its crew. 0 for anything else.
+    /// </summary>
+    public static int GarrisonCount(Simulation sim, Entities.EntityId building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && world.Buildings.TryGet(building, out Buildings.Building b) && b.Settlement == Buildings.Building.PlayerSettlement
+            && Buildings.Construction.LevelOf(sim.Content, b).Garrison is not null
+            ? JobRules.GarrisonCount(sim, world, building, b)
+            : 0;
+    }
+
+    /// <summary>The soldiers of barracks <paramref name="barracks"/> that stand on a tower or at an outpost (its roster less its crew), in entity order.</summary>
+    public static IReadOnlyList<Entities.EntityId> SoldiersAway(Simulation sim, Entities.EntityId barracks)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world ? JobRules.SoldiersAway(world, barracks) : [];
+    }
+
+    /// <summary>
+    /// How many soldiers <see cref="Sim.SendHaulersCommand"/> could send to outpost <paramref name="outpost"/> now: the
+    /// soldiers of its first profession in the barracks' crews that are not sent already (27.10.2026, for the "outpost full"
+    /// window). 0 for anything but an outpost of the player.
+    /// </summary>
+    public static int HaulerCandidateCount(Simulation sim, Entities.EntityId outpost)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !world.Buildings.TryGet(outpost, out Buildings.Building b) || b.Settlement != Buildings.Building.PlayerSettlement
+            || !Buildings.Outposts.IsOutpost(Buildings.Construction.DefOf(sim.Content, b))
+            || !Jobs.WorkCrews.TryGetGarrison(sim.Content, b, out Content.DefId profession, out _))
+        {
+            return 0;
+        }
+
+        return JobRules.HaulerCandidates(sim, world, b, profession).Count;
+    }
+
+    /// <summary>
     /// The roles a resident may be recruited for into <paramref name="building"/> (25.10.2026): the professions of
-    /// <see cref="Content.SoldierRulesDef.Recruits"/> its garrison takes, in the data's order (a barracks: guard, archer; an
-    /// outpost: guard; a tower: archer). Empty for a building without a garrison.
+    /// <see cref="Content.SoldierRulesDef.Recruits"/> its garrison takes, in the data's order (a barracks and an outpost: guard,
+    /// archer; a tower: archer). Empty for a building without a garrison.
     /// </summary>
     public static IReadOnlyList<Content.RecruitDef> RolesOf(Simulation sim, Entities.EntityId building)
     {
@@ -233,4 +283,7 @@ public enum SoldierDuty : byte
 
     /// <summary>At its post or fighting in an alarm.</summary>
     Defend = 5,
+
+    /// <summary>Carrying an outpost's stock to the main storages (<see cref="JobKind.Haul"/>, 27.10.2026).</summary>
+    Haul = 6,
 }

@@ -694,3 +694,24 @@ ui.map.zoom_out,Отдалить (−),Zoom out (-)
 ui.map.zoom_in,Приблизить (+),Zoom in (+)
 ui.map.zoom_reset,Вся карта (0),Whole map (0)
 ui.map.layer_tip,Показать или скрыть на карте,Show or hide on the map
+build.reason.no_soldier,Нет свободного солдата,No free soldier
+ui.build.result.no_soldier,"Нет свободного солдата: наймите его в казарме, пост берёт солдат только оттуда","No free soldier: recruit one in the barracks, a post takes soldiers only from there"
+ui.residents.work.haul,Везёт груз с аванпоста,Hauling from an outpost
+ui.residents.state.load_outpost_full,Ждёт вывоза: склад аванпоста полон ({0}),Waiting for pickup: the outpost's stock is full ({0})
+ui.residents.state.idle_outpost_full,Ждёт вывоза: склад аванпоста полон,Waiting for pickup: the outpost's stock is full
+ui.inspector.garrison.away,на посту: {0},on a post: {0}
+ui.inspector.garrison.add_post,Поставить солдата из казармы (слот в казарме остаётся за ним),Station a soldier of the barracks (its place in the barracks stays)
+ui.inspector.garrison.remove_post,Вернуть последнего солдата в его казарму,Send the last soldier back to its barracks
+ui.recruit.title_post,Поставить солдата,Station a soldier
+ui.recruit.hint_post,"Выберите роль и солдата из казармы; его место в казарме остаётся за ним","Choose a role and a soldier of the barracks; its place in the barracks stays"
+ui.recruit.empty_post,"Некого поставить: нет свободных солдат этой роли в казармах","Nobody to station: no free soldier of this role in the barracks"
+ui.recruit.post_note,"«−» на здании вернёт солдата в казарму","«−» on the building sends the soldier back to its barracks"
+ui.recruit.from_barracks,из казармы,from the barracks
+ui.recruit.confirm_post,Поставить {0} сюда как {1}?,Station {0} here as {1}?
+ui.outpost.full.title,Аванпост полон,Outpost full
+ui.outpost.full.text,"Склад аванпоста полон ({0} стопок): шахтёры ждут вывоза. Гарнизон носит руду на главный склад; отправьте стражников из казармы в помощь — они вернутся, когда склад опустеет.","The outpost's stock is full ({0} stacks): its miners wait for pickup. The garrison carries the ore to the main storage; send guards from the barracks to help — they return when the stock is empty."
+ui.outpost.full.count,Стражников:,Guards:
+ui.outpost.full.send,Отправить {0} стражников,Send {0} guards
+ui.outpost.full.none,Нет свободных стражников в казармах,No free guards in the barracks
+ui.outpost.full.later,Позже,Later
+ui.outpost.full.toast,"Аванпост полон: шахтёры ждут вывоза","Outpost full: the miners wait for pickup"

@@ -151,7 +151,7 @@ internal static partial class JobRules
             BuildingDef def = Construction.DefOf(sim.Content, building);
             foreach (EntityId worker in workers)
             {
-                if (!assigned.Add(worker) || !(garrison != default ? IsGarrisonMember(sim, world, worker, building) : IsCrewMember(sim, world, worker, def, kind)))
+                if (!assigned.Add(worker) || !(garrison != default ? IsGarrisonMember(sim, world, worker, entry.Entity, building) : IsCrewMember(sim, world, worker, def, kind)))
                 {
                     throw new ArgumentException($"{worker} in the crew of {entry.Entity} is assigned twice, or is no resident that may work there.", nameof(state));
                 }
@@ -192,7 +192,7 @@ internal static partial class JobRules
             for (int w = 0; w < workers.Count; w++)
             {
                 bool stays = works && (keep?.Count ?? w) < slots
-                    && (garrisoned ? IsGarrisonMember(sim, world, workers[w], building) : IsCrewMember(sim, world, workers[w], def, kind));
+                    && (garrisoned ? IsGarrisonMember(sim, world, workers[w], owners[i], building) : IsCrewMember(sim, world, workers[w], def, kind));
                 if (!stays && keep is null)
                 {
                     keep = [.. workers.Take(w)];

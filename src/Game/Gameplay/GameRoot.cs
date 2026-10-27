@@ -30,6 +30,7 @@ public partial class GameRoot : Node
     private CombatLayer? _combat;
     private ResidentPicker? _residentPicker;
     private ResidentMessages? _residentMessages;
+    private OutpostFullPanel? _outpostFull;
     private RaidPanel? _raidPanel;
     private CommandMode? _commandMode;
     private CommandPanel? _commandPanel;
@@ -56,6 +57,9 @@ public partial class GameRoot : Node
 
     /// <summary>The raid part of the HUD (alarm, bell, announced raid); null before <see cref="_Ready"/>.</summary>
     public RaidPanel? RaidPanel => _raidPanel;
+
+    /// <summary>The "outpost full" window (27.10.2026); smoke tests read it.</summary>
+    public OutpostFullPanel? OutpostFull => _outpostFull;
 
     /// <summary>Command mode (selection, orders, groups, alarm switching); null when the world view is missing.</summary>
     public CommandMode? CommandMode => _commandMode;
@@ -143,6 +147,8 @@ public partial class GameRoot : Node
 
         _residentMessages = new ResidentMessages { Name = "ResidentMessages" };
         GetNode<Node>("Ui").AddChild(_residentMessages);
+        _outpostFull = new OutpostFullPanel { Name = "OutpostFullPanel" };
+        GetNode<Node>("Ui").AddChild(_outpostFull);
         _raidPanel = new RaidPanel { Name = "RaidPanel" };
         // The raid block stacks under the HUD strip (the player's own raid follows it, added by the HUD's Bind).
         GetNode<Hud>("Ui/Hud").AlertColumn.AddChild(_raidPanel);
@@ -220,6 +226,7 @@ public partial class GameRoot : Node
         GetNode<InspectorPanel>("Ui/InspectorPanel").Bind(host);
         GetNode<BuildingMessages>("Ui/BuildingMessages").Bind(host);
         _residentMessages?.Bind(host);
+        _outpostFull?.Bind(host);
         _raidPanel?.Bind(host);
         if (_commandMode is not null)
         {

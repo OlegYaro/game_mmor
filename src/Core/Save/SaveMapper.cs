@@ -196,7 +196,8 @@ internal static class SaveMapper
 
         return new ResidentEntryDto(entry.Entity.Index, entry.Entity.Generation, ResidentRules.NameOf(content, r), content.Get(r.Profession).Id,
             r.Skills.ToArray(), r.Home.Index, r.Home.Generation, NameOf(ResidentStateNames, (int)r.State, "resident state"), priorities,
-            r.FormerProfession == default ? string.Empty : content.Get(r.FormerProfession).Id, r.TrainCycles);
+            r.FormerProfession == default ? string.Empty : content.Get(r.FormerProfession).Id, r.TrainCycles,
+            r.HomeBarracks.Index, r.HomeBarracks.Generation, r.HaulFor.Index, r.HaulFor.Generation);
     }
 
     private static JobEntryDto ToDto(ComponentEntry<ResidentJob> entry, ContentCatalog content)
@@ -702,6 +703,8 @@ internal static class SaveMapper
         {
             FormerProfession = former,
             TrainCycles = dto.TrainCycles,
+            HomeBarracks = new EntityId(dto.HomeBarracksIndex, dto.HomeBarracksGeneration),
+            HaulFor = new EntityId(dto.HaulForIndex, dto.HaulForGeneration),
         });
     }
 

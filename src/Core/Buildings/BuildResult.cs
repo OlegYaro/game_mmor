@@ -181,6 +181,12 @@ public enum BuildResult : byte
     /// and another profession for a soldier are refused.
     /// </summary>
     NoDisband = 45,
+
+    /// <summary>
+    /// A post (an outpost, a tower) takes soldiers out of a barracks only (27.10.2026, «казарма держит место»): no free
+    /// soldier of the garrison's profession and none in a barracks. A tower's refusal is <see cref="NoArcher"/>.
+    /// </summary>
+    NoSoldier = 46,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>

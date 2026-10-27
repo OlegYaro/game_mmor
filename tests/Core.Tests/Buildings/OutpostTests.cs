@@ -36,7 +36,7 @@ public sealed class OutpostTests
     private static readonly Lazy<WorldMap> _map = new(() =>
         WorldGenerator.Generate(new WorldGenRequest(Jobs.MineJobTests.VeinSeed, 64, SimTestData.Real.WorldGen)));
 
-    private static ContentCatalog Content => _content.Value;
+    internal static ContentCatalog Content => _content.Value;
 
     // The real data with a 6-tile camp and village territory, no arrivals; `buildings` edits buildings.json further.
     private static ContentCatalog Load(Func<string, string> buildings)
@@ -71,7 +71,7 @@ public sealed class OutpostTests
     private static Vein TheVein => Assert.Single(_map.Value.Veins);
 
     // A settlement of the vein seed (all explored) with a campfire and a storage near the hero, in the village era.
-    private static (Simulation Sim, EntityId Storage) NewSettlement()
+    internal static (Simulation Sim, EntityId Storage) NewSettlement()
     {
         Simulation sim = Simulation.CreateNewGame(Content, new NewGameOptions(Jobs.MineJobTests.VeinSeed, 64, Difficulty.Normal), null, _map.Value);
         sim.Enqueue(new RevealAllCommand());
@@ -85,7 +85,7 @@ public sealed class OutpostTests
     }
 
     // The valid outpost place nearest to the vein's centre, at least 3 tiles from it (the vein's own tiles are in the way).
-    private static EntityId PlaceOutpost(Simulation sim)
+    internal static EntityId PlaceOutpost(Simulation sim)
     {
         GiveCost(sim, "outpost", 1);
         (int x, int y) = FindSpot(sim, "outpost", minDistance: 0, near: (TheVein.X, TheVein.Y));
@@ -100,7 +100,7 @@ public sealed class OutpostTests
     }
 
     // A settlement with a built outpost and a built mine on the vein.
-    private static (Simulation Sim, EntityId Storage, EntityId Outpost, EntityId Mine) NewOutpostMine()
+    internal static (Simulation Sim, EntityId Storage, EntityId Outpost, EntityId Mine) NewOutpostMine()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId outpost = PlaceOutpost(sim);
@@ -110,7 +110,7 @@ public sealed class OutpostTests
         return (sim, storage, outpost, mine);
     }
 
-    private static int DistanceToFootprint(Simulation sim, EntityId building, EntityId resident)
+    internal static int DistanceToFootprint(Simulation sim, EntityId building, EntityId resident)
     {
         Position at = sim.Positions.Get(resident);
         (int nx, int ny) = Storages.NearestTile(sim.Content, sim.World!.Buildings.Get(building), at.TileX, at.TileY);
@@ -155,13 +155,16 @@ public sealed class OutpostTests
         StepUntilActive(sim, mine);
         StepUntilActive(sim, outpost);
 
-        // An outpost is a storage of 6 stacks with a garrison of two guards.
+        // An outpost is a storage of 10 stacks (27.10.2026; 6 before) with a garrison of three guards or archers (two guards before).
         Building built = BuildingOf(sim, outpost);
         BuildingDef def = Construction.DefOf(sim.Content, built);
         Assert.True(Construction.IsStorage(def));
-        Assert.Equal(6, sim.World!.Inventories.Get(outpost).Backpack.Count);
+        Assert.Equal(10, sim.World!.Inventories.Get(outpost).Backpack.Count);
         Assert.True(WorkCrews.TryGetGarrison(sim.Content, built, out DefId guard, out int slots));
-        Assert.Equal(("guard", 2), (sim.Content.Get<ProfessionDef>(guard).Id, slots));
+        Assert.Equal(("guard", 3), (sim.Content.Get<ProfessionDef>(guard).Id, slots));
+        Assert.Equal(["guard", "archer"], Construction.LevelOf(sim.Content, built).Garrison!.Professions);
+        Assert.Equal(["guard", "archer"], JobBoard.RolesOf(sim, outpost).Select(r => r.Profession));
+        Assert.True(JobBoard.IsPostGarrison(sim, outpost));
         Assert.Equal(("defense", true), (def.Category, def.OutsideTerritory));
         Assert.True(SimTestData.Real.TryGet("outpost", out BuildingDef shipped));
         Assert.Equal(14, shipped.Levels[0].TerritoryRadius);
@@ -348,10 +351,17 @@ public sealed class OutpostTests
         EntityId farmer = Jobs.JobTestWorld.SpawnIdle(sim, "farmer");
         Assert.Equal(EntityId.None, Outposts.HomeOf(sim, world, farmer, out _));
 
-        Assert.Equal(BuildResult.NoWeapon, Order(sim, new AssignWorkerCommand(outpost, 1)).Result); // a guard needs a sword (24.10.2026)
+        // 27.10.2026: an outpost is a post, it takes no resident, only a soldier of a barracks (or a free one); the soldier
+        // keeps its place in the barracks.
+        Assert.Equal(BuildResult.NoSoldier, Order(sim, new AssignWorkerCommand(outpost, 1)).Result);
+        Assert.Equal(BuildResult.NotRecruitable, Order(sim, new RecruitSoldierCommand(outpost, farmer, "guard")).Result);
+        EntityId barracks = Build(sim, "barracks");
         War.CombatTestWorld.Arm(sim, 1);
+        Assert.Equal(BuildResult.Ok, Order(sim, new RecruitSoldierCommand(barracks, farmer, "guard")).Result);
         Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(outpost, 1)).Result);
         Assert.Equal([farmer], WorkCrews.Of(world, outpost));
+        Assert.Empty(WorkCrews.Of(world, barracks));
+        Assert.Equal((barracks, 1), (world.Residents.Get(farmer).HomeBarracks, JobBoard.GarrisonCount(sim, barracks)));
         Assert.Equal("guard", sim.Content.Get<ProfessionDef>(world.Residents.Get(farmer).Profession).Id);
         Assert.Equal(outpost, Outposts.HomeOf(sim, world, farmer, out _));
 

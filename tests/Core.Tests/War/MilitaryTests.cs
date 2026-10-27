@@ -162,10 +162,16 @@ public sealed class MilitaryTests
         sim.Enqueue(new SetAlarmCommand(false));
         sim.Step(3);
 
-        // "-" is refused (25.10.2026: soldiers are never disbanded): it stays up there.
-        Assert.Equal(BuildResult.NoDisband, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(tower, -1)).Result);
-        Assert.Equal(2, world.SiegeHooks.RaiseAt(TileIndex(sim, archer)));
+        // "-" on a tower takes it off (27.10.2026: a post is left again, soldiers are only never disbanded): it comes down
+        // and, having no barracks (it was spawned), waits as a free archer; "+" takes it up again.
+        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(tower, -1)).Result);
+        Assert.Equal(0, world.SiegeHooks.RaiseAt(TileIndex(sim, archer)));
+        Assert.Empty(WorkCrews.Of(world, tower));
+        Assert.Equal(EntityId.None, world.Residents.Get(archer).HomeBarracks);
+        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(tower, 1)).Result);
         Assert.Equal([archer], WorkCrews.Of(world, tower));
+        JobTestWorld.StepUntil(sim, () => JobBoard.DutyOf(sim, archer) == SoldierDuty.Post && world.Jobs.Get(archer).Phase == JobPhase.Working, 3000);
+        Assert.Equal(2, world.SiegeHooks.RaiseAt(TileIndex(sim, archer)));
 
         // The tower is demolished: it stands on the ground where the tower was, a free archer.
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new DemolishBuildingCommand(tower)).Result);

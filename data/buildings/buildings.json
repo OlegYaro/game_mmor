@@ -1189,10 +1189,10 @@
               "value": "village"
             }
           ],
-          "storage": 6,
+          "storage": 10,
           "garrison": {
-            "professions": [ "guard" ],
-            "slots": 2
+            "professions": [ "guard", "archer" ],
+            "slots": 3
           },
           "territoryRadius": 14
         }

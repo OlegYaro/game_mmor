@@ -492,6 +492,10 @@ public sealed record BuildingEntryDto(
 /// <param name="Priorities">The job types with a priority above 0, in job type order (chop, plant, quarry, forage, farm, craft, mine, train); never <c>deliver</c>.</param>
 /// <param name="FormerProfession">Profession id a garrison took away (since v11); empty when none.</param>
 /// <param name="TrainCycles">Training cycles since its skill last grew (since v11).</param>
+/// <param name="HomeBarracksIndex">Slot index of the barracks a soldier belongs to (since v16); 0 with generation 0 when none.</param>
+/// <param name="HomeBarracksGeneration">Generation of that barracks; 0 when none.</param>
+/// <param name="HaulForIndex">Slot index of the outpost a barracks soldier was sent to haul for (since v16); 0 with generation 0 when none.</param>
+/// <param name="HaulForGeneration">Generation of that outpost; 0 when none.</param>
 public sealed record ResidentEntryDto(
     int Index,
     int Generation,
@@ -503,7 +507,11 @@ public sealed record ResidentEntryDto(
     string State,
     IReadOnlyList<WorkPriorityDto> Priorities,
     string FormerProfession,
-    int TrainCycles);
+    int TrainCycles,
+    int HomeBarracksIndex,
+    int HomeBarracksGeneration,
+    int HaulForIndex,
+    int HaulForGeneration);
 
 /// <summary>A resident's priority for one job type.</summary>
 /// <param name="Job">Job type name.</param>
