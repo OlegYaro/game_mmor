@@ -97,6 +97,18 @@
             "minimum": 1,
             "maximum": 64
           },
+          "followSpeedPermille": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 4000,
+            "description": "Pace of a fighter told to follow, in thousandths of the hero's sprint (its own pace when faster)."
+          },
+          "followRepathTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "A follower picks its cell around the hero anew once the hero is more than this many tiles from where it was picked."
+          },
           "contactTiles": {
             "type": "integer",
             "minimum": 1,
@@ -313,6 +325,8 @@
           "skillDivisor",
           "leashTiles",
           "followTiles",
+          "followSpeedPermille",
+          "followRepathTiles",
           "contactTiles",
           "approachRepathTicks",
           "alarmQuietTicks",

@@ -725,7 +725,18 @@ public static class CombatRules
     // Without a target: walk back to the post (or the objective, or the hero) when standing elsewhere.
     private static void GoBack(Simulation sim, GameWorld world, EntityId self, in Conduct conduct, int ownTile)
     {
-        if (conduct.ReturnTile < 0 || !world.Movers.TryGet(self, out Mover mover) || mover.IsMoving || world.Heroes.Has(self))
+        if (conduct.ReturnTile < 0 || !world.Movers.TryGet(self, out Mover mover) || world.Heroes.Has(self))
+        {
+            return;
+        }
+
+        if (world.CombatOrders.TryGet(self, out CombatOrder follow) && follow.Kind == CombatOrderKind.Follow)
+        {
+            FollowHero(sim, world, self, follow, mover, conduct, ownTile);
+            return;
+        }
+
+        if (mover.IsMoving)
         {
             return;
         }
@@ -746,6 +757,49 @@ public static class CombatRules
         else if (conduct.ReturnRange == 0 && world.CombatOrders.TryGet(self, out CombatOrder post) && post.ByPlayer && post.Tile == conduct.ReturnTile)
         {
             Posts.TryClimb(sim, world, self, ownTile, conduct.ReturnTile);
+        }
+    }
+
+    // 27.10.2026: a follower without a target walks to its own cell around the hero (CommandOrders.FollowCell; the conduct's
+    // return tile is the hero's) and picks it anew when the hero is more than FollowRepathTiles from the tile the cell was
+    // picked around (kept as the order's tile), when it stands still and the hero has moved, and once in ApproachRepathTicks
+    // (offset by the entity index) otherwise, which brings it back after a chase. Without a cell it walks to within
+    // FollowTiles of the hero, as before.
+    private static void FollowHero(Simulation sim, GameWorld world, EntityId self, CombatOrder order, Mover mover, in Conduct conduct, int ownTile)
+    {
+        CombatBalanceDef balance = sim.Content.Combat;
+        int size = world.Size;
+        int hero = conduct.ReturnTile;
+        int anchor = order.Tile;
+        bool due = anchor < 0
+            || AgentMovement.Distance(anchor % size, anchor / size, hero % size, hero / size) > balance.FollowRepathTiles
+            || (!mover.IsMoving && anchor != hero)
+            || (sim.Tick + self.Index) % balance.ApproachRepathTicks == 0;
+        if (!due)
+        {
+            return;
+        }
+
+        if (anchor != hero)
+        {
+            world.CombatOrders.Get(self) = order with { Tile = hero };
+        }
+
+        int cell = CommandOrders.FollowCell(sim, world, self, hero);
+        if (cell >= 0 && (mover.IsMoving ? mover.Goal == cell : ownTile == cell))
+        {
+            return;
+        }
+
+        Mover planned;
+        if (cell >= 0 && AgentMovement.TryPlan(sim, world, self, cell, 0, sprint: false, out planned))
+        {
+            world.Movers.Get(self) = planned;
+        }
+        else if (AgentMovement.Distance(ownTile % size, ownTile / size, hero % size, hero / size) > conduct.ReturnRange
+            && AgentMovement.TryPlan(sim, world, self, hero, conduct.ReturnRange, sprint: false, out planned))
+        {
+            world.Movers.Get(self) = planned;
         }
     }
 

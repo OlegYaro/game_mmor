@@ -156,6 +156,14 @@ public sealed record WeaponTierDef(
 /// <param name="SkillDivisor">A resident's fighting skill (melee or shooting) divided by this is added to its Attack.</param>
 /// <param name="LeashTiles">A defender in the Defend stance fights within this many tiles of its post.</param>
 /// <param name="FollowTiles">Distance to the hero kept by fighters told to follow.</param>
+/// <param name="FollowSpeedPermille">
+/// Pace of a fighter told to follow, in thousandths of the hero's sprint (27.10.2026): it walks at least that fast (its own
+/// pace when that is faster), so it keeps up with a sprinting hero.
+/// </param>
+/// <param name="FollowRepathTiles">
+/// A follower picks its cell around the hero anew once the hero is more than this many tiles (Chebyshev) from where the cell
+/// was picked (27.10.2026).
+/// </param>
 /// <param name="ContactTiles">Raiders fight whatever comes within this many tiles.</param>
 /// <param name="ApproachRepathTicks">A melee fighter re-plans its way to a moving target at most once in this many ticks.</param>
 /// <param name="AlarmQuietTicks">The alarm ends after this many ticks without a living enemy in the settlement.</param>
@@ -191,6 +199,12 @@ public sealed record CombatBalanceDef(
     [property: Range(1, 100)] int SkillDivisor,
     [property: Range(1, 64)] int LeashTiles,
     [property: Range(1, 64)] int FollowTiles,
+    [property: Range(1000, 4000)]
+    [property: Description("Pace of a fighter told to follow, in thousandths of the hero's sprint (its own pace when faster).")]
+    int FollowSpeedPermille,
+    [property: Range(1, 64)]
+    [property: Description("A follower picks its cell around the hero anew once the hero is more than this many tiles from where it was picked.")]
+    int FollowRepathTiles,
     [property: Range(1, 64)] int ContactTiles,
     [property: Range(1, 1000)] int ApproachRepathTicks,
     [property: Range(1, 1000000)] int AlarmQuietTicks,

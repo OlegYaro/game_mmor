@@ -379,7 +379,9 @@ public static class CommandOrders
     /// the owner's check of command mode): a hero in a shelter (or on its way there) is followed all the same — the fighters
     /// gather by it at the settlement center — with a <see cref="HeroSheltered"/> note; a hero that is down cannot lead, so the
     /// fighters walk to the settlement center and hold there (cells as in <see cref="Move"/>) with a <see cref="HeroDown"/>
-    /// note. Turned down only without a hero in the game, or with the hero down and no center. Returns how many took the order.
+    /// note. Turned down only without a hero in the game, or with the hero down and no center. Each follower keeps its own cell
+    /// around the hero (<see cref="FollowCell"/>, 27.10.2026) and walks at least at the hero's sprint
+    /// (<see cref="AgentMovement.ApplyFollowPace"/>). Returns how many took the order.
     /// </summary>
     internal static int Follow(Simulation sim, UnitSelection units)
     {
@@ -817,6 +819,76 @@ public static class CommandOrders
         }
 
         return -1;
+    }
+
+    /// <summary>
+    /// The cell around the hero's tile <paramref name="heroTile"/> that <paramref name="unit"/> keeps while it follows the hero
+    /// (27.10.2026): the followers of its faction that can fight, ranked by entity index, the n-th takes the n-th of the
+    /// passable tiles around the hero that can be reached from where the hero stands (<see cref="FormationOffsets"/>, nearest
+    /// first, the hero's own tile left out). So followers counted around the same hero tile get different cells, and a
+    /// follower keeps its place in the formation while the others do. -1 when there is none.
+    /// </summary>
+    internal static int FollowCell(Simulation sim, GameWorld world, EntityId unit, int heroTile)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        Pathfinder pathfinder = world.PathfinderFor(AgentMovement.SideOf(world, unit));
+        PassabilityGrid grid = pathfinder.Grid;
+        int hx = heroTile % world.Size;
+        int hy = heroTile / world.Size;
+        if (heroTile < 0 || !grid.Contains(hx, hy))
+        {
+            return -1;
+        }
+
+        int from = StandingTile(grid, hx, hy);
+        if (from < 0)
+        {
+            return -1;
+        }
+
+        int rank = FollowRank(world, unit);
+        IReadOnlyList<(int Dx, int Dy)> offsets = FormationOffsets;
+        for (int k = 0; k < offsets.Count; k++)
+        {
+            (int dx, int dy) = offsets[k];
+            int tx = hx + dx;
+            int ty = hy + dy;
+            if ((dx == 0 && dy == 0) || !grid.Contains(tx, ty) || !grid.IsPassable(tx, ty))
+            {
+                continue;
+            }
+
+            int cell = grid.Index(tx, ty);
+            if (pathfinder.IsReachable(from, cell) && rank-- == 0)
+            {
+                return cell;
+            }
+        }
+
+        return -1;
+    }
+
+    // How many followers of the hero of `unit`'s faction that can fight come before it in entity index order.
+    private static int FollowRank(GameWorld world, EntityId unit)
+    {
+        byte faction = world.Combatants.TryGet(unit, out Combatant own) ? own.Faction : FactionIds.Player;
+        EntityId hero = world.HeroEntity;
+        int rank = 0;
+        ReadOnlySpan<EntityId> owners = world.CombatOrders.Entities;
+        Span<CombatOrder> orders = world.CombatOrders.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            EntityId other = owners[i];
+            if (orders[i].Kind == CombatOrderKind.Follow && other.Index < unit.Index && other != hero
+                && world.Combatants.TryGet(other, out Combatant c) && c.Faction == faction && c.Hp > 0
+                && (c.Flags & (CombatantConditions.Downed | CombatantConditions.Sheltered)) == 0)
+            {
+                rank++;
+            }
+        }
+
+        return rank;
     }
 
     // The fighter's tile when passable, else the first passable neighbour (one standing in a doorway); -1 when none.

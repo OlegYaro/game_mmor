@@ -57,7 +57,10 @@ internal static class ResidentRules
             return;
         }
 
-        WalkOutcome outcome = AgentMovement.Advance(sim, world, entity, ref mover, sim.Content.Economy.ResidentStepTicks, Mover.ProgressPerTick, LogCategory);
+        int stepTicks = sim.Content.Economy.ResidentStepTicks;
+        int rate = Mover.ProgressPerTick;
+        AgentMovement.ApplyFollowPace(sim, world, entity, ref stepTicks, ref rate);
+        WalkOutcome outcome = AgentMovement.Advance(sim, world, entity, ref mover, stepTicks, rate, LogCategory);
         ref Resident resident = ref world.Residents.Get(entity);
         if (outcome != WalkOutcome.Walking && resident.State == ResidentState.Leaving)
         {

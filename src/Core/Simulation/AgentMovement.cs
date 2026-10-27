@@ -74,7 +74,10 @@ internal static class AgentMovement
             }
             else if (movers[i].IsMoving && sim.Positions.Has(entity))
             {
-                Advance(sim, world, entity, ref movers[i], StepTicksOf(sim, world, entity, heroBalance.StepTicks), Mover.ProgressPerTick, HeroRules.LogCategory);
+                int stepTicks = StepTicksOf(sim, world, entity, heroBalance.StepTicks);
+                int rate = Mover.ProgressPerTick;
+                ApplyFollowPace(sim, world, entity, ref stepTicks, ref rate);
+                Advance(sim, world, entity, ref movers[i], stepTicks, rate, HeroRules.LogCategory);
             }
         }
     }
@@ -245,7 +248,8 @@ internal static class AgentMovement
     /// <summary>
     /// The walking pace the movement system gives <paramref name="entity"/> on its next tick: the step ticks of a straight
     /// step and the progress units per tick (the hero sprints while ordered to and it has stamina; residents walk at
-    /// <see cref="EconomyBalanceDef.ResidentStepTicks"/>; any other walker at the hero's step pace). False when it is not walking.
+    /// <see cref="EconomyBalanceDef.ResidentStepTicks"/>; any other walker at its unit's or the hero's step pace; a fighter told to
+    /// follow the hero at least at <see cref="ApplyFollowPace"/>). False when it is not walking.
     /// </summary>
     public static bool TryGetPace(Simulation sim, GameWorld world, EntityId entity, out int stepTicks, out int rate)
     {
@@ -261,16 +265,38 @@ internal static class AgentMovement
         {
             rate = HeroRules.WalkRate(heroBalance, hero, mover);
         }
-        else if (world.Residents.Has(entity))
-        {
-            stepTicks = sim.Content.Economy.ResidentStepTicks;
-        }
         else
         {
-            stepTicks = StepTicksOf(sim, world, entity, stepTicks);
+            stepTicks = world.Residents.Has(entity) ? sim.Content.Economy.ResidentStepTicks : StepTicksOf(sim, world, entity, stepTicks);
+            ApplyFollowPace(sim, world, entity, ref stepTicks, ref rate);
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// The pace of a fighter told to follow the hero (<see cref="Combat.CombatOrderKind.Follow"/>, 27.10.2026): at least the
+    /// hero's sprint (<see cref="HeroBalanceDef.StepTicks"/> at <see cref="HeroBalanceDef.SprintPermille"/>) times
+    /// <see cref="CombatBalanceDef.FollowSpeedPermille"/>, so the squad keeps up with a sprinting hero; a fighter whose own
+    /// pace (<paramref name="stepTicks"/>, <paramref name="rate"/>) is faster keeps it. Anyone else is left as it is.
+    /// </summary>
+    public static void ApplyFollowPace(Simulation sim, GameWorld world, EntityId entity, ref int stepTicks, ref int rate)
+    {
+        if (!world.CombatOrders.TryGet(entity, out Combat.CombatOrder order) || order.Kind != Combat.CombatOrderKind.Follow || world.Heroes.Has(entity))
+        {
+            return;
+        }
+
+        HeroBalanceDef hero = sim.Content.Hero;
+        int heroRate = Math.Max(Mover.ProgressPerTick, hero.SprintPermille);
+        int followRate = (int)((long)heroRate * sim.Content.Combat.FollowSpeedPermille / 1000);
+
+        // Speed is rate / stepTicks: compare the two crosswise in integers.
+        if ((long)followRate * stepTicks > (long)rate * hero.StepTicks)
+        {
+            stepTicks = hero.StepTicks;
+            rate = followRate;
+        }
     }
 
     /// <summary>
