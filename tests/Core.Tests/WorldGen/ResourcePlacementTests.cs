@@ -24,9 +24,10 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
     // coal nodes; v4 value c7754edc99ff974e). Refreshed with the bump to v6 (24.10.2026, coal veins became ore veins in place;
     // v5 value 3a86982df073ffb2). The bump to v7 (P-93, a vein in every large mountain region, which the legacy
     // parameters switch off) changes it only through the version in the hash: the v7 code with version 6 and the
-    // guarantee off reproduced bbd00420a688c2c3. Frozen: if another generator change breaks it on purpose, drop or
+    // guarantee off reproduced bbd00420a688c2c3 (checked again on 27.10.2026 together with every terrain, world and save
+    // golden of v6), so the pin moved to the v7 value. Frozen: if another generator change breaks it on purpose, drop or
     // refresh this pin.
-    private const string LegacyWorld1Hash = "bbd00420a688c2c3";
+    private const string LegacyWorld1Hash = "9bd4b111c3529bd2";
 
     private static WorldGenParamsDef P => WorldGenTestData.Params;
 

@@ -102,7 +102,7 @@ public sealed class SaveWorkshopTests
     [InlineData("workshop of a building under construction")]
     [InlineData("remaining above the order")]
     [InlineData("negative order")]
-    [InlineData("recipe of another workshop")]
+    [InlineData("recipe of another workshop with the buffer of its own")]
     [InlineData("unknown recipe")]
     [InlineData("foreign item in the buffer")]
     [InlineData("buffer slot out of range")]
@@ -129,6 +129,51 @@ public sealed class SaveWorkshopTests
     public void TheUndamagedCraftSaveLoads()
     {
         Assert.True(SaveGame.Read(_crafting.Value, Quiet).Succeeded);
+    }
+
+    /// <summary>
+    /// The data moved the bow from the sawmill to the forge (27.10.2026, ADR 0007): a save whose sawmill runs a bow cycle
+    /// (an order of 2, three boards in the buffer, its craftsman working) loads; the sawmill makes boards again without an
+    /// order, the boards go back to the storage, the craftsman's job and reservations end; it saves stably and works.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-ECO-02")]
+    public void ASawmillMakingBowsSwitchesToBoardsOnLoadAndReturnsItsBuffer()
+    {
+        (Simulation sim, EntityId storage) = NewSettlement();
+        EntityId sawmill = Build(sim, "sawmill");
+        Fill(sim, storage, "wood", 10);
+        EntityId craftsman = Spawn(sim, "craftsman");
+        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 1));
+        StepUntil(sim, () => JobOf(sim, craftsman) is { Kind: JobKind.Craft, Phase: JobPhase.Working, CarryCount: 0 });
+        int storedLumber = Stored(sim, storage, "lumber");
+        int storedWood = Stored(sim, storage, "wood");
+        byte[] bytes = Edit(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true)), body =>
+        {
+            JsonObject shop = body["components"]!["workshop"]!.AsArray().Single(w => (int)w!["index"]! == sawmill.Index)!.AsObject();
+            shop["recipe"] = "recipe_bow";
+            shop["ordered"] = 2;
+            shop["remaining"] = 2;
+            shop["buffer"] = JsonNode.Parse("""[{"slot":0,"item":"lumber","count":3}]""");
+        });
+
+        SaveLoadResult loaded = SaveGame.Read(bytes, Quiet);
+
+        Assert.True(loaded.Succeeded, loaded.Error?.Message);
+        Simulation copy = loaded.Simulation!;
+        Workshop workshop = copy.World!.Workshops.Get(sawmill);
+        Assert.Equal(("recipe_lumber", 0, 0), (copy.Content.Get(workshop.Recipe).Id, workshop.Ordered, workshop.Remaining));
+        Assert.All(workshop.Buffer.Backpack, slot => Assert.True(slot.IsEmpty));
+        Assert.Equal(storedLumber + 3, Stored(copy, storage, "lumber"));
+        Assert.Equal(storedWood, Stored(copy, storage, "wood")); // the cycle's wood was replaced by the boards in the edit
+        Assert.Equal(JobKind.None, JobOf(copy, craftsman).Kind);
+        Assert.Empty(copy.World.Reservations.HeldBy(craftsman));
+        byte[] again = SaveGame.ToBytes(copy);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, Quiet).Simulation!));
+
+        copy.Enqueue(new SetWorkshopOrderCommand(sawmill, 1));
+        StepUntil(copy, () => Stored(copy, storage, "lumber") == storedLumber + 4);
     }
 
     /// <summary>
@@ -254,7 +299,7 @@ public sealed class SaveWorkshopTests
                 break;
             case "remaining above the order": workshop["remaining"] = (int)workshop["ordered"]! + 1; break;
             case "negative order": workshop["ordered"] = -1; break;
-            case "recipe of another workshop": workshop["recipe"] = (string?)workshop["recipe"] == "recipe_lumber" ? "recipe_stone_block" : "recipe_lumber"; break;
+            case "recipe of another workshop with the buffer of its own": workshop["recipe"] = (string?)workshop["recipe"] == "recipe_lumber" ? "recipe_stone_block" : "recipe_lumber"; break;
             case "unknown recipe": workshop["recipe"] = "recipe_gold"; break;
             case "foreign item in the buffer": workshop["buffer"]![0]!["item"] = "bread"; break;
             case "buffer slot out of range": workshop["buffer"]![0]!["slot"] = 1; break;

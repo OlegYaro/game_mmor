@@ -339,6 +339,7 @@ public sealed class Simulation : IStateHashable
             Jobs.JobRules.Restore(sim, state.World);
             Loot.LootRules.Restore(sim, state.World);
             Combat.Combatants.Restore(sim, state.World);
+            Economy.WorkshopRules.AfterLoad(sim);
             Factions.FactionRules.AfterLoad(sim);
         }
 

@@ -1,3 +1,3 @@
 # Generator version, seed, size, terrain hash, full map hash, tiles per biome (Biome order).
 # Regenerate deliberately with UPDATE_GOLDEN=1 tools/test.sh.
-6 1 1024 63cea59661808a41 2be259b1422a9b34 water=314677 meadow=173778 forest=220310 mountain=131906 wasteland=207905
+7 1 1024 2f26787a0ee46d1c 009700e519df0d1e water=314677 meadow=173778 forest=220310 mountain=131906 wasteland=207905

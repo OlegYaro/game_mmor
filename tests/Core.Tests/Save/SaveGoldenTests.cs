@@ -111,7 +111,7 @@ public sealed class SaveGoldenTests
 
         Assert.True(result.Succeeded, result.Error?.Message);
         Assert.Equal(2, result.SourceFormatVersion);
-        Assert.Equal(6, result.Header!.WorldGenVersion);
+        Assert.Equal(7, result.Header!.WorldGenVersion);
         Assert.Equal(SaveTestData.V2SampleSeed, result.Header.Seed);
 
         Simulation sim = result.Simulation!;
@@ -870,7 +870,7 @@ public sealed class SaveGoldenTests
     private static class V11Frozen
     {
         public const long Tick = 1270;
-        public const string MapHash = "86619f32ca175d84";
+        public const string MapHash = "72b8fac241e46726";
         public const long PendingSequence = 10;
         public const int Barracks = 6;                       // the town hall took the campfire's slot (#1v2)
         public static readonly int[] Crew = [4, 5];          // two of the four farmers (#2..#5), in the order they joined
@@ -982,7 +982,8 @@ public sealed class SaveGoldenTests
         Assert.Equal(["berries", "wood"], world.DisabledGather.Select(d => sim.Content.Get(d).Id));
         var sawmill = new EntityId(V13Frozen.Sawmill, 1);
         Workshop shop = world.Workshops.Get(sawmill);
-        Assert.Equal(("recipe_bow", 2, 2), (sim.Content.Get(shop.Recipe).Id, shop.Ordered, shop.Remaining));
+        // The bow moved to the forge (27.10.2026): the sawmill makes boards again from the load, without an order.
+        Assert.Equal(("recipe_lumber", 0, 0), (sim.Content.Get(shop.Recipe).Id, shop.Ordered, shop.Remaining));
         var lumberjack = new EntityId(V13Frozen.Lumberjack, 1);
         Assert.Equal(JobKind.Quarry, world.Jobs.Get(lumberjack).Kind); // no wood to chop: its fallback work
         Assert.Equal(StorageRefusal.None, JobBoard.IdleRefusal(sim, lumberjack));
@@ -1119,7 +1120,7 @@ public sealed class SaveGoldenTests
     private static class V15Frozen
     {
         public const long Tick = 442;
-        public const string MapHash = "4ebfcfa022a146bd";
+        public const string MapHash = "127709d1fb43b92a";
         public const long PendingSequence = 11;
         public const int Sawmill = 3;           // after the hero, the campfire and the storage
         public const int Craftsman = 4;
@@ -1139,7 +1140,7 @@ public sealed class SaveGoldenTests
     private static class V14Frozen
     {
         public const long Tick = 404;
-        public const string MapHash = "559dc626aa74a5e1";
+        public const string MapHash = "901be4762d250f21";
         public const long PendingSequence = 11;
         public const int Barracks = 3;           // after the hero, the campfire and the storage
         public const int Swordsman = 4;
@@ -1160,7 +1161,7 @@ public sealed class SaveGoldenTests
     private static class V13Frozen
     {
         public const long Tick = 501;
-        public const string MapHash = "b5b43aed39f10610";
+        public const string MapHash = "fc716fbf26f7e20c";
         public const long PendingSequence = 10;
         public const int Sawmill = 3;           // after the hero, the campfire and the storage
         public const int Lumberjack = 4;
@@ -1180,7 +1181,7 @@ public sealed class SaveGoldenTests
     private static class V12Frozen
     {
         public const long Tick = 24513;
-        public const string MapHash = "5717908d8652a462";
+        public const string MapHash = "b76c7b0a88324694";
         public const long PendingSequence = 5;
         public const int Lumberjack = 3;        // after the hero, the campfire and the storage
         public const int FelledTile = 2203;     // (27, 34)
@@ -1205,7 +1206,7 @@ public sealed class SaveGoldenTests
     private static class V10Frozen
     {
         public const long Tick = 221;
-        public const string MapHash = "ab3f76e96a9fd32e";
+        public const string MapHash = "56df45bb221a56ce";
         public const long PendingSequence = 6;
         public const int HeroX = 32;            // the hero's tile when the save was taken
         public const int HeroY = 32;
@@ -1232,7 +1233,7 @@ public sealed class SaveGoldenTests
     private static class V9Frozen
     {
         public const long Tick = 82;
-        public const string MapHash = "86dcbc666727dd0f";
+        public const string MapHash = "4dc8121222dd509c";
         public const long PendingSequence = 3;
         public const int ChestGold = 46;           // the chest's gold (the start backpack is empty)
         public const ulong Loot0 = 0x98DE30A0A1BF397AUL;
@@ -1255,7 +1256,7 @@ public sealed class SaveGoldenTests
     private static class V8Frozen
     {
         public const long Tick = 5374;
-        public const string MapHash = "c0c60274e71992d4";
+        public const string MapHash = "e58e63a0309be199";
         public const long PendingSequence = 15;
         public const int Miller = 1;               // index among the residents: the first lumberjack became the craftsman
         public const int BufferWheat = 2;          // one set of 2 wheat for the second cycle
@@ -1280,7 +1281,7 @@ public sealed class SaveGoldenTests
     private static class V7Frozen
     {
         public const long Tick = 6246;
-        public const string MapHash = "1f3159ced0993702";
+        public const string MapHash = "125d7ccab13e5417";
         public const long PendingSequence = 15;
         public const int Craftsman = 0;            // index among the residents: the first lumberjack, the nearest to the sawmill
         public const int BufferWood = 2;           // one set of 2 wood for the second cycle
@@ -1314,10 +1315,14 @@ public sealed class SaveGoldenTests
     // world (save_v2 … save_v12) the header's worldGenVersion (5 -> 6) and the body's mapHash were rewritten to the
     // regenerated map, nothing else. The veins kept their places, sizes and stocks and no sample mines, so their state stays
     // valid; only the MapHash constants changed.
+    // World generator v7 (27.10.2026, P-93, a vein in every large mountain region): in every sample with a world
+    // (save_v2 … save_v15) the header's worldGenVersion (6 -> 7) and the body's mapHash were rewritten, nothing else. No
+    // sample map has a mountain region that large (the guarantee off gives the same tiles), so only the version in the map
+    // hash changed and only the MapHash constants changed.
     private static class V6Frozen
     {
         public const long Tick = 2814;
-        public const string MapHash = "3e709ec7248bc995";
+        public const string MapHash = "413f2a3524d6f374";
         public const long PendingSequence = 12;
         public const int BufferWood = 2;           // one set of 2 wood for the second cycle
         public const int CraftsmanGoal = 2146;     // tile (34, 33), the sawmill's nearest tile
@@ -1345,7 +1350,7 @@ public sealed class SaveGoldenTests
     private static class V5Frozen
     {
         public const long Tick = 2022;
-        public const string MapHash = "d5a89f4a9cd05554";
+        public const string MapHash = "412c3ba6598dd665";
         public const long PendingSequence = 9;
         public const int Farmer = 0;               // index among the residents
         public const int FarmerGoal = 2082;        // tile (34, 32), the field's nearest tile
@@ -1381,7 +1386,7 @@ public sealed class SaveGoldenTests
     private static class V4Frozen
     {
         public const long Tick = 2253;             // day 0, 06:00 + 3 ticks: the first morning brought the newcomer
-        public const string MapHash = "3ff3550b961e2a4c";
+        public const string MapHash = "36fbc564549e1832";
         public const long PendingSequence = 17;
         public const int CampfireX = 30;
         public const int CampfireY = 30;
@@ -1420,7 +1425,7 @@ public sealed class SaveGoldenTests
     private static class V3Frozen
     {
         public const long Tick = 103;
-        public const string MapHash = "2399a981db57b81c";
+        public const string MapHash = "5508812655f40bad";
         public const int Stamina = 98;   // one sprinting tick
         public const int Goal = 1698;    // tile (34, 26)
         public const int Gathered = 5;   // one tree action
@@ -1452,7 +1457,7 @@ public sealed class SaveGoldenTests
         // generator v3 (ragged clusters, lone stones, clearings; made the same way as save_v3.sav, from
         // SaveTestData.BuildV2Sample without what the v2 -> v3 and v3 -> v4 migrations add): only the map hash and the
         // header's worldGenVersion changed; the start and the fog counts stayed the same.
-        public const string MapHash = "6491e7a1f797b8b1";
+        public const string MapHash = "be102e269029f6a8";
         public const int StartX = 32;
         public const int StartY = 32;
 

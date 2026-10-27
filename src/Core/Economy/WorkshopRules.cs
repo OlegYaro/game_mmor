@@ -75,14 +75,53 @@ internal static class WorkshopRules
             return;
         }
 
+        string lostText = SwitchRecipe(sim, world, building, workshop, recipe, id, "the workshop's recipe changed");
+        Log(sim, LogLevel.Info, $"{building} now makes {recipe.Id}{lostText}");
+    }
+
+    /// <summary>
+    /// After a load (27.10.2026, ADR 0007 «Рецепт, который данные перенесли в другое здание»): a workshop whose saved recipe
+    /// belongs to another building type now (the data moved it, like the bow from the sawmill to the forge) switches to
+    /// the main recipe of its type exactly like <see cref="OrderRecipe"/>: the order is cleared, the buffered inputs go
+    /// back to the storages (then the hero's backpack; what fits nowhere is lost), the craft jobs there end. Called once
+    /// every component is loaded (<see cref="Restore"/> accepts such a recipe and the jobs are checked against it).
+    /// </summary>
+    public static void AfterLoad(Simulation sim)
+    {
+        GameWorld world = sim.World!;
+        ContentCatalog content = sim.Content;
+        EntityId[] shops = world.Workshops.Entities.ToArray();
+        foreach (EntityId building in shops)
+        {
+            Workshop workshop = world.Workshops.Get(building);
+            BuildingDef def = Construction.DefOf(content, world.Buildings.Get(building));
+            if (OwnRecipe(content, def, workshop.Recipe) is not null)
+            {
+                continue;
+            }
+
+            RecipeDef main = RecipeOf(content, def)!;
+            string old = content.Get(workshop.Recipe).Id;
+            string lostText = SwitchRecipe(sim, world, building, workshop, main, ItemId(content, main.Id), $"{old} is no recipe of {def.Id} any more");
+            Log(sim, LogLevel.Warning, $"{building} made {old}, which {def.Id} no longer makes: now makes {main.Id}{lostText}");
+        }
+    }
+
+    // The workshop runs `recipe` with no order and an empty buffer; the old buffer goes to the storages, the craft jobs end.
+    // Returns "; lost …" for what fit nowhere, or an empty string.
+    private static string SwitchRecipe(Simulation sim, GameWorld world, EntityId building, Workshop workshop, RecipeDef recipe, DefId id, string why)
+    {
         var returned = new List<ItemAmountDef>();
         Buildings.BuildingRules.AddSlots(sim, returned, workshop.Buffer);
         world.Workshops.Get(building) = new Workshop(id, 0, 0, BufferFor(sim.Content, recipe));
         List<ItemAmountDef> lost = Buildings.BuildingRules.Deliver(sim, returned);
-        Jobs.JobRules.EndCraftAt(sim, world, building, "the workshop's recipe changed");
-        string lostText = lost.Count == 0 ? string.Empty : "; lost " + string.Join(", ", lost.Select(l => $"{l.Count} {l.Item}"));
-        Log(sim, LogLevel.Info, $"{building} now makes {recipe.Id}{lostText}");
+        Jobs.JobRules.EndCraftAt(sim, world, building, why);
+        return lost.Count == 0 ? string.Empty : "; lost " + string.Join(", ", lost.Select(l => $"{l.Count} {l.Item}"));
     }
+
+    // The recipe of the type of `def` with the id `recipe`, or null when the type has no such recipe.
+    private static RecipeDef? OwnRecipe(ContentCatalog content, BuildingDef def, DefId recipe) =>
+        content.RecipesOf(def.Id).FirstOrDefault(r => content.TryGetId(r.Id, out DefId id) && id == recipe);
 
     /// <summary>The craft speed of the current level of <paramref name="building"/> (<see cref="WorkDef.CraftSpeedPercent"/>, 25.10.2026).</summary>
     /// <exception cref="InvalidOperationException">The level has no craft work (the content check makes sure every craft level has a speed).</exception>
@@ -220,7 +259,11 @@ internal static class WorkshopRules
         sim.Buffer.Add(entity, new Workshop(ItemId(sim.Content, recipe.Id), 0, 0, BufferFor(sim.Content, recipe)));
     }
 
-    /// <summary>Loads the saved workshops after the buildings, validating them against the content and the buildings.</summary>
+    /// <summary>
+    /// Loads the saved workshops after the buildings, validating them against the content and the buildings. A recipe of
+    /// another building type (the data moved it there since the save) is accepted as saved; <see cref="AfterLoad"/>
+    /// switches it to the main recipe once the jobs are loaded.
+    /// </summary>
     /// <exception cref="ArgumentException">A workshop is inconsistent, or a finished workshop building has none.</exception>
     public static void Restore(Simulation sim, WorldState state)
     {
@@ -231,7 +274,8 @@ internal static class WorkshopRules
             Workshop w = entry.Value;
             if (!world.Buildings.TryGet(entry.Entity, out Building building) || building.State == BuildingState.Constructing
                 || RecipeOf(content, Construction.DefOf(content, building)) is null
-                || content.RecipesOf(Construction.DefOf(content, building).Id).FirstOrDefault(r => content.TryGetId(r.Id, out DefId id) && id == w.Recipe) is not { } recipe
+                || (OwnRecipe(content, Construction.DefOf(content, building), w.Recipe)
+                    ?? content.Recipes.FirstOrDefault(r => content.TryGetId(r.Id, out DefId id) && id == w.Recipe)) is not { } recipe
                 || !IsOrderValid(w) || !IsBufferValid(content, recipe, w.Buffer))
             {
                 throw new ArgumentException($"Workshop of {entry.Entity} is invalid: {w}.", nameof(state));
