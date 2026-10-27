@@ -294,7 +294,7 @@ internal static partial class JobRules
     private static int CraftSpeedPermille(Simulation sim, GameWorld world, Resident resident, EntityId workshop) =>
         CraftSpeedPermille(sim, resident, world.Buildings.Get(workshop), RecipeAt(sim, world, workshop));
 
-    private static int CraftSpeedPermille(Simulation sim, Resident resident, Building workshop, RecipeDef recipe) =>
+    internal static int CraftSpeedPermille(Simulation sim, Resident resident, Building workshop, RecipeDef recipe) =>
         WorkshopRules.SpeedPermille(JobBoard.SkillSpeedPermille(sim, resident, SkillIndex(recipe.Skill)), WorkshopRules.SpeedPercentOf(sim.Content, workshop));
 
     private static int SkillIndex(string skill)

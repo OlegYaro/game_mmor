@@ -1,3 +1,4 @@
+using Core.Buildings;
 using Core.DevConsole;
 using Core.Fog;
 using Core.Geometry;
@@ -520,7 +521,9 @@ public partial class MinimapView : Control
         WorldMap map = world.Map;
         if (!detailed || UserSettings.IsMapLayerShown(MapLayer.Start))
         {
-            list.Add(new MapMarker(MapLayer.Start, layout.ToLocal(TileCenter(map.Start.X, map.Start.Y)), 3.5f, _startColor, StartKey, true));
+            // The settlement marker stands at the center (campfire, then town hall); at the start point while there is none.
+            (int X, int Y) settlement = Construction.CenterTile(Simulation!) ?? (map.Start.X, map.Start.Y);
+            list.Add(new MapMarker(MapLayer.Start, layout.ToLocal(TileCenter(settlement.X, settlement.Y)), 3.5f, _startColor, StartKey, true));
         }
 
         foreach (MapLayer layer in new[] { MapLayer.HumanSites, MapLayer.OrcSites })

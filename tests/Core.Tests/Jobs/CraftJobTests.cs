@@ -71,6 +71,35 @@ public sealed class CraftJobTests
 
     [Fact]
     [Trait("Req", "FR-ECO-02")]
+    public void CycleProgressIsNullWithoutAWorkerAndGrowsWhileACycleRuns()
+    {
+        (Simulation sim, _, EntityId sawmill) = NewWorkshop();
+        RecipeDef lumber = RecipeOf(sim, "sawmill");
+        Assert.Null(WorkshopProgress.Of(sim, sawmill));
+        Assert.Null(WorkshopProgress.Of(sim, EntityId.None));
+
+        EntityId craftsman = SpawnCrafter(sim);
+        OrderMake(sim, sawmill, 3);
+        Assert.Null(WorkshopProgress.Of(sim, sawmill)); // fetching the input, not working yet
+
+        StepUntil(sim, () => JobOf(sim, craftsman).Phase == JobPhase.Working);
+        CycleProgress start = WorkshopProgress.Of(sim, sawmill)!.Value;
+        Assert.InRange(start.Permille, 0, 1000 / lumber.CycleTicks + 1);
+        Assert.InRange(start.TicksLeft, 1, lumber.CycleTicks);
+
+        for (int i = 0; i < lumber.CycleTicks / 2; i++)
+        {
+            sim.Step();
+        }
+
+        CycleProgress half = WorkshopProgress.Of(sim, sawmill)!.Value;
+        Assert.True(half.Permille > start.Permille);
+        Assert.True(half.TicksLeft < start.TicksLeft);
+        Assert.InRange(half.Permille, 300, 700);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-02")]
     public void AFinishedWorkshopGetsAnEmptyBufferForTwoInputSetsAndNoOrder()
     {
         (Simulation sim, _, EntityId sawmill) = NewWorkshop();

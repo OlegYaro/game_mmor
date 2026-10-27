@@ -195,6 +195,7 @@ ui.inspector.work.stop,Стоп,Stop
 ui.inspector.work.order_left,Заказ: осталось {0} из {1},Order: {0} of {1} left
 ui.inspector.work.order_unlimited,Заказ: бесконечно,Order: unlimited
 ui.inspector.work.order_none,Заказа нет,No order
+ui.inspector.work.cycle,Единица: осталось {0} с,One unit: {0} s left
 ui.inspector.work.buffer,В мастерской,At the workshop
 ui.inspector.work.vein,"Жила: {0}, запас {1}","Vein: {0}, {1} left"
 ui.inspector.work.idle.no_order,Нет заказа,No order

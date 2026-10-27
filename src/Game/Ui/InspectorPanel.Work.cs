@@ -34,6 +34,8 @@ public partial class InspectorPanel
     private Label _speed = null!;
     private Label _order = null!;
     private Label _buffer = null!;
+    private Label _cycle = null!;
+    private ProgressBar _cycleBar = null!;
     private Label _resource = null!;
     private Label _idle = null!;
     private HBoxContainer _orderRow = null!;
@@ -81,6 +83,12 @@ public partial class InspectorPanel
 
     /// <summary>The inputs waiting at a workshop.</summary>
     public string BufferText => _buffer.Text;
+
+    /// <summary>The running cycle of a workshop ("one unit: N s left"); empty while nobody makes anything.</summary>
+    public string CycleText => _cycle.Visible ? _cycle.Text : string.Empty;
+
+    /// <summary>Progress of the running cycle in thousandths; 0 while the bar is hidden.</summary>
+    public int CyclePermille => _cycleBar.Visible ? (int)_cycleBar.Value : 0;
 
     /// <summary>The vein of a mine; empty when the block has no such line.</summary>
     public string ResourceText => _resource.Visible ? _resource.Text : string.Empty;
@@ -138,6 +146,11 @@ public partial class InspectorPanel
         _resource = Wrapped();
         _idle = Wrapped(small: true);
         _idle.ThemeTypeVariation = UiTheme.WarnText;
+        _cycle = Wrapped(small: true);
+        _cycleBar = new ProgressBar { CustomMinimumSize = new Vector2(0, 10), ShowPercentage = false, MaxValue = PermilleOfWhole, MouseFilter = MouseFilterEnum.Ignore };
+        _cycleBar.AddThemeStyleboxOverride("fill", UiTheme.Box(UiTheme.AccentLight, UiTheme.AccentLight, 0, 4, 0, 0));
+        _work.AddChild(_cycleBar);
+        _work.AddChild(_cycle);
         _work.AddChild(_order);
         _work.AddChild(_buffer);
         _work.AddChild(_resource);
@@ -184,6 +197,15 @@ public partial class InspectorPanel
         _orderButtons.Visible = craft;
         _order.Visible = craft;
         _buffer.Visible = craft;
+        CycleProgress? cycle = craft ? WorkshopProgress.Of(sim, Selected) : null;
+        _cycleBar.Visible = cycle is not null;
+        _cycle.Visible = cycle is not null;
+        if (cycle is { } running)
+        {
+            _cycleBar.Value = running.Permille;
+            SetText(_cycle, BuildingText.Format(this, "ui.inspector.work.cycle", BuildingText.Seconds(content, running.TicksLeft)));
+        }
+
         Workshop shop = craft ? world.Workshops.Get(Selected) : default;
         RecipeDef? recipe = craft ? content.Get<RecipeDef>(shop.Recipe) : null;
         ShowRecipeChoice(content, def, craft ? recipe : null);

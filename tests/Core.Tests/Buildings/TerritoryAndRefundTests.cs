@@ -79,6 +79,19 @@ public sealed class TerritoryAndRefundTests
 
     [Fact]
     [Trait("Req", "FR-BUILD-06")]
+    public void CenterTileIsNullWithoutACenterAndTheMiddleOfTheCenterFootprintWithOne()
+    {
+        Simulation sim = NewGame();
+        Assert.Null(Construction.CenterTile(sim));
+
+        EntityId campfire = Build(sim, "campfire");
+        Building center = BuildingOf(sim, campfire);
+        (int width, int height) = Construction.FootprintOf(sim.Content.Get<BuildingDef>(center.Def), center.Rotation);
+        Assert.Equal((center.X + (width / 2), center.Y + (height / 2)), Construction.CenterTile(sim));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-BUILD-06")]
     public void TheCenterTileIsTheMiddleOfTheFootprint()
     {
         Simulation sim = NewGame();

@@ -138,7 +138,7 @@ public partial class WorldView : Node2D
             return;
         }
 
-        _chunks!.Bind(world, art);
+        _chunks!.Bind(world, art, simulation);
         Fog.Bind(world, art);
         Camera.SetMap(world.Size, new Vector2I(world.Map.Start.X, world.Map.Start.Y));
         Camera.MakeCurrent();
