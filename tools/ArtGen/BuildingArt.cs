@@ -26,6 +26,12 @@ public sealed record BuildingSpec(string Id, int Width, int Height, int Levels, 
 /// around; <c>s3</c> the finished building. The campfire keeps the cropped stages (lower third, two thirds).
 /// </para>
 /// <para>
+/// Levels: every building with more than one level is drawn per level. The workshops (sawmill, stonecutter, smelter, forge,
+/// mill, bakery) grow the same way: level II puts the body on a tall stone base (dressed quoins, stone lintels) and adds an
+/// annex or a lean-to and more equipment; level III builds the body in dressed stone or brick, often under slate, with
+/// brick chimneys, an extra shed and a yard store.
+/// </para>
+/// <para>
 /// Anchors: a house's finished frame (<c>s3</c>) records the pixel just above its chimney opening as the anchor
 /// <c>chimney</c>, an offset from the frame origin (y is negative, upwards); the game puts the <c>chimney_smoke</c> origin there.
 /// </para>
@@ -81,6 +87,8 @@ public static partial class BuildingArt
     private static readonly Rgba DoorWood = Rgba.Hex(0x6A4428);
     private static readonly Rgba Attic = Rgba.Hex(0x3E2C22);
     private static readonly Rgba Lath = Rgba.Hex(0xC79A64);
+    private static readonly Rgba RedBrick = Rgba.Hex(0x9E5236);
+    private static readonly Rgba Mortar = Rgba.Hex(0x8C7766);
 
     /// <summary>Frame width in pixels.</summary>
     public static int FrameWidth(BuildingSpec b) => 32 * Math.Max(b.Width, b.Height);
@@ -283,15 +291,15 @@ public static partial class BuildingArt
             case "campfire": Campfire(s.C, g); break;
             case "house": House(s, g, level); break;
             case "storage": Storage(s, g, level); break;
-            case "sawmill": Sawmill(s, g); break;
+            case "sawmill": Sawmill(s, g, level); break;
             case "stonecutter": Stonecutter(s, g, level); break;
             case "town_hall": TownHall(s, g, level); break;
             case "mine": Mine(s, g); break;
-            case "smelter": Smelter(s, g); break;
+            case "smelter": Smelter(s, g, level); break;
             case "forge": Forge(s, g, level); break;
             case "barracks": Barracks(s, g, level); break;
-            case "mill": Mill(s, g); break;
-            case "bakery": Bakery(s, g); break;
+            case "mill": Mill(s, g, level); break;
+            case "bakery": Bakery(s, g, level); break;
             case "wall": Wall1x1(s, g, level); break;
             case "gate": Gate(s, g, level); break;
             case "tower": Tower(s, g, level); break;
@@ -300,26 +308,7 @@ public static partial class BuildingArt
             default: throw new ArgumentException("Unknown building id " + b.Id, nameof(b));
         }
 
-        if (mode == Build.Done && level >= 2 && b.Id is "sawmill" or "stonecutter" or "smelter" or "mill" or "bakery")
-        {
-            WorkshopLevelMarks(s.C, g, level);
-        }
-
         return s;
-    }
-
-    // An upgraded workshop (25.10.2026: levels II and III work faster): stacked crates of goods by the front-left edge,
-    // and at level III a third crate and a pennant by the front-right edge.
-    private static void WorkshopLevelMarks(Canvas c, Geo g, int level)
-    {
-        Pt left = new(g.Cx - (g.Hw / 2), g.Cy + (g.Hh / 2) - 1);
-        Crate(c, left.X, left.Y, 6);
-        Crate(c, left.X + 5, left.Y - 2, 5);
-        if (level >= 3)
-        {
-            Crate(c, left.X + 2, left.Y - 6, 5);
-            Flag(c, new Pt(g.Cx + (g.Hw / 2), g.Cy + (g.Hh / 2) - 1), 12, Banner);
-        }
     }
 
     // ---- Half-timbered toolkit ------------------------------------------------------------------------------------
@@ -345,8 +334,10 @@ public static partial class BuildingArt
 
     // A wall: stone footing, then per storey plaster between a sill beam, a top plate, posts (corners, beside every
     // opening, at most 8 px apart), rails at window sill and lintel height and a diagonal brace in each blank panel;
-    // then the openings. A bare frame (s1) leaves the plaster out.
-    private static void Facade(Sketch s, Wall w, int footing, IReadOnlyList<Storey> storeys)
+    // then the openings. A bare frame (s1) leaves the plaster out. A footing of 6 px or more is a masonry ground floor
+    // (an upgraded workshop): dressed quoins at the corners and stone lintels over its openings; `brick` lays it in brick.
+    // A footing as tall as the wall makes the whole wall masonry, with no timbering.
+    private static void Facade(Sketch s, Wall w, int footing, IReadOnlyList<Storey> storeys, bool brick = false)
     {
         int top = storeys[^1].V1;
         for (int u = 0; u < w.Length; u++)
@@ -355,7 +346,7 @@ public static partial class BuildingArt
             {
                 if (v < footing)
                 {
-                    Put(s, w, u, v, FootingAt(u, v, footing));
+                    Put(s, w, u, v, brick ? RedBrickAt(u, v, footing) : FootingAt(u, v, footing));
                 }
                 else if (s.Mode != Build.Frame)
                 {
@@ -364,7 +355,13 @@ public static partial class BuildingArt
             }
         }
 
-        foreach (Storey st in storeys)
+        bool masonry = footing >= 6;
+        if (masonry)
+        {
+            Quoins(s, w, Math.Min(footing, top));
+        }
+
+        foreach (Storey st in storeys.Where(st => st.V1 > footing))
         {
             Timbering(s, w, st, footing);
         }
@@ -379,6 +376,42 @@ public static partial class BuildingArt
             foreach (Opening o in st.Openings)
             {
                 DrawOpening(s, w, o);
+                if (masonry && o.Kind is Hole.Window or Hole.Door && o.V + o.H < footing)
+                {
+                    for (int u = o.U - 1; u <= o.U + o.W; u++)
+                    {
+                        Put(s, w, u, o.V + o.H, u == o.U - 1 || u == o.U + o.W ? CutStone.Scale(76) : CutStone.Shift(-6));
+                    }
+                }
+            }
+        }
+    }
+
+    // Brick courses: 2 px of brick over 1 px of mortar, joints every 6 px staggered by half a brick; a lit top row.
+    private static Rgba RedBrickAt(int u, int v, int top)
+    {
+        int course = v / 3;
+        int stagger = (course % 2) * 3;
+        if (v % 3 == 2 || (u + stagger) % 6 == 0)
+        {
+            return Mortar.Shift((int)(TileArt.Hash(304, (uint)u, (uint)v) % 5) - 2);
+        }
+
+        Rgba c = RedBrick.Shift((int)(TileArt.Hash(305, (uint)((u + stagger) / 6), (uint)course) % 17) - 8);
+        return v == top - 1 ? c.Shift(14) : v % 3 == 1 ? c.Scale(90) : c;
+    }
+
+    // Dressed corner stones up a masonry wall: blocks 3 px tall, alternately 3 and 2 px wide, with a dark bed joint.
+    private static void Quoins(Sketch s, Wall w, int top)
+    {
+        for (int v = 0; v < top; v++)
+        {
+            int width = (v / 3) % 2 == 0 ? 3 : 2;
+            Rgba c = v % 3 == 0 ? CutStone.Scale(66) : v == top - 1 ? CutStone.Shift(-4) : CutStone.Shift(-22);
+            for (int k = 0; k < width; k++)
+            {
+                Put(s, w, k, v, c);
+                Put(s, w, w.Length - 1 - k, v, c);
             }
         }
     }
@@ -772,7 +805,8 @@ public static partial class BuildingArt
 
     // A square stone stack 6 px wide whose base centre is `p`, `rise` pixels tall; on a ridge its foot follows the two
     // slopes, otherwise it stands on a flat base. Skipped on a bare frame; records the chimney anchor above its cap.
-    private static void StoneStack(Sketch s, Pt p, int rise, bool ridge)
+    // A brick stack (an upgraded workshop) is laid in red brick under the same stone cap.
+    private static void StoneStack(Sketch s, Pt p, int rise, bool ridge, bool brick = false)
     {
         if (s.Mode == Build.Frame)
         {
@@ -787,7 +821,7 @@ public static partial class BuildingArt
             int bottom = !ridge ? p.Y + 2 : left ? p.Y + 2 + ((x - (p.X - 3)) / 2) : p.Y + 3 - ((x - p.X) / 2);
             for (int y = top; y <= bottom; y++)
             {
-                Rgba c = (y - top) % 3 == 2 ? stone.Shift(-18) : stone;
+                Rgba c = brick ? RedBrickAt(x - p.X + 3 + (left ? 0 : 1), bottom - y, -1) : (y - top) % 3 == 2 ? stone.Shift(-18) : stone;
                 s.C.Set(x, y, left != s.Flipped ? c.Scale(82) : c);
             }
         }
@@ -997,20 +1031,24 @@ public static partial class BuildingArt
 
     // An open timber shed at the back of the yard (a half-timbered back wall seen from inside, a stack of logs under a
     // tiled roof on posts); in front a saw bench with a circular blade cutting a log, a log pile on the left and sawn
-    // boards stacked on the right.
-    private static void Sawmill(Sketch s, Geo g)
+    // boards stacked on the right. Level II closes the gable end into a half-timbered saw room on a stone footing and adds
+    // a sawhorse with a log and a second board stack; level III builds the back wall and the saw room in dressed stone
+    // under a slate roof and puts a tiled shed over the board stacks.
+    private static void Sawmill(Sketch s, Geo g, int level)
     {
         const int a = 16;
         const int b = 28;
         const int h = 14;
         const int roofH = 10;
+        Rgba tile = level == 3 ? Slate : RoofTile;
         Box box = Box.Centred(g.Cx - 2, g.Cy - 7, a, b);
         Roof roof = Roof.Of(box, h, roofH);
         s.Body = box;
         s.WallH = h;
-        BackSlope(s, roof, RoofTile);
+
+        BackSlope(s, roof, tile);
         Wall back = new(box.Left, b, false);
-        Facade(s, back, 2, [new Storey(0, h, [])]);
+        Facade(s, back, level switch { 1 => 2, 2 => 5, _ => h }, [new Storey(0, h, [])]);
         if (s.Mode != Build.Frame)
         {
             // Seasoning logs stacked against the back wall.
@@ -1025,6 +1063,12 @@ public static partial class BuildingArt
             Post(s.C, foot, h);
         }
 
+        if (level >= 2)
+        {
+            // The gable end closed into a saw room with a door and a window: half-timbered on stone (II), dressed stone (III).
+            Facade(s, box.LeftWall, level == 2 ? 5 : h, [new Storey(0, h, [new Opening(Hole.Door, 3, 0, 4, 8), new Opening(Hole.Window, 10, 5, 3, 4)])]);
+        }
+
         for (int u = 0; u < b; u++)
         {
             Put(s, box.RightWall, u, h - 1, Timber);
@@ -1035,11 +1079,13 @@ public static partial class BuildingArt
             Put(s, box.LeftWall, u, h - 1, Timber);
         }
 
-        Gable(s, box.LeftWall, h, roofH, null);
-        FrontSlope(s, roof, RoofTile);
+        Gable(s, box.LeftWall, h, roofH, level >= 2 ? new Opening(Hole.Loft, 7, h + 3, 2, 3) : null);
+        FrontSlope(s, roof, tile);
 
-        // Log pile by the gable end: three logs below, two on top, cut ends towards the viewer.
-        foreach ((int dx, int dy) in new[] { (-29, 6), (-24, 8), (-19, 10), (-27, 2), (-22, 4) })
+        // Log pile by the gable end: three logs below, two on top, cut ends towards the viewer. The saw room of an upgraded
+        // mill has its door there, so the pile moves out towards the yard's left corner and keeps only the bottom row.
+        (int, int)[] pile = level == 1 ? [(-29, 6), (-24, 8), (-19, 10), (-27, 2), (-22, 4)] : [(-31, 8), (-26, 10), (-21, 12)];
+        foreach ((int dx, int dy) in pile)
         {
             Log(s.C, new Pt(g.Cx + dx + 12, g.Cy + dy - 6), new Pt(g.Cx + dx, g.Cy + dy), 4);
         }
@@ -1047,6 +1093,19 @@ public static partial class BuildingArt
         if (s.Mode == Build.Frame)
         {
             return;
+        }
+
+        if (level >= 2 && s.Mode == Build.Done)
+        {
+            // A sawhorse in front of the log pile with a log across it, ready for the cross-cut saw.
+            Pt horse = new(g.Cx - 13, g.Cy + 15);
+            foreach (int dx in new[] { 0, 7 })
+            {
+                s.C.Line(horse.X + dx - 2, horse.Y, horse.X + dx + 2, horse.Y - 5, Wood.Scale(80));
+                s.C.Line(horse.X + dx + 2, horse.Y, horse.X + dx - 2, horse.Y - 5, Wood);
+            }
+
+            Log(s.C, Add(horse, 11, -6), Add(horse, -3, -2), 3);
         }
 
         // Saw bench in the open yard, parallel to the shed: a plank top on two legs, a log on it, the blade through the top.
@@ -1067,19 +1126,59 @@ public static partial class BuildingArt
         s.C.FillRect(g.Cx + 2, g.Cy + 10, 4, 1, CutWood.Shift(14));
         s.C.FillRect(g.Cx + 1, g.Cy + 11, 6, 1, CutWood.Scale(90));
 
-        // Finished boards stacked by the front right.
-        for (int layer = 0; layer < 4; layer++)
+        // Finished boards stacked by the front right: higher in an upgraded mill, under a tiled shed at level III.
+        if (level == 1)
+        {
+            BoardStack(s.C, new Pt(g.Cx + 19, g.Cy + 9), 4);
+        }
+        else
+        {
+            BoardStack(s.C, new Pt(g.Cx + 19, g.Cy + 5), 6);
+            BoardStack(s.C, new Pt(g.Cx + 25, g.Cy + 3), 3);
+        }
+
+        if (level == 3)
+        {
+            Canopy(s, Box.Centred(g.Cx + 26, g.Cy, 8, 14), 14, RoofTile);
+        }
+    }
+
+    // Sawn boards stacked `layers` high, running up-right from the front end at `front`.
+    private static void BoardStack(Canvas c, Pt front, int layers)
+    {
+        for (int layer = 0; layer < layers; layer++)
         {
             Rgba board = layer % 2 == 0 ? CutWood : CutWood.Shift(-18);
-            Pt backEnd = new(g.Cx + 30, g.Cy + 3 - (2 * layer));
-            Pt frontEnd = new(g.Cx + 19, g.Cy + 9 - (2 * layer));
-            s.C.Line(backEnd.X, backEnd.Y, frontEnd.X, frontEnd.Y, board);
-            s.C.Line(backEnd.X, backEnd.Y + 1, frontEnd.X, frontEnd.Y + 1, board.Scale(70));
+            Pt backEnd = new(front.X + 11, front.Y - 6 - (2 * layer));
+            Pt frontEnd = new(front.X, front.Y - (2 * layer));
+            c.Line(backEnd.X, backEnd.Y, frontEnd.X, frontEnd.Y, board);
+            c.Line(backEnd.X, backEnd.Y + 1, frontEnd.X, frontEnd.Y + 1, board.Scale(70));
+        }
+    }
+
+    // A free-standing open shed over the ground rectangle `ground`: a tiled mono-pitch roof `h` px up at the front edge
+    // and 3 px higher at the back, on three posts (the back one is hidden). Draw what stands under it first.
+    private static void Canopy(Sketch s, Box ground, int h, Rgba tile)
+    {
+        Pt back = new(ground.Left.X + ground.B, ground.Left.Y - (ground.B / 2));
+        Pt front = Up(ground.Front, h);
+        Pt[] poly = [Add(Up(ground.Left, h + 3), -1, 0), Add(front, 0, 1), Add(Up(ground.Right, h), 1, 0), Up(back, h + 3)];
+        TiledPlane(s, poly, front, new Pt(2, -1), new Pt(ground.Left.X - ground.Front.X, ground.Left.Y - ground.Front.Y - 3), tile, s.Flipped ? 86 : 100);
+        Pt right = Up(ground.Right, h);
+        Pt left = Up(ground.Left, h + 3);
+        s.C.Line(front.X, front.Y + 1, right.X + 1, right.Y + 1, Timber.Shift(10));
+        s.C.Line(front.X, front.Y + 2, right.X + 1, right.Y + 2, Timber.Scale(70));
+        s.C.Line(left.X - 1, left.Y, front.X, front.Y + 1, Timber.Shift(10));
+        foreach (Pt foot in new[] { ground.Left, ground.Front, ground.Right })
+        {
+            Post(s.C, foot, foot == ground.Left ? h + 2 : h);
         }
     }
 
     // A stone yard: a lean-to (a half-timbered back wall with a mono-pitch tiled roof on posts) over a workbench with a
-    // half-cut block; cut blocks stacked in a pyramid on the left, rough stones on the right.
+    // half-cut block; cut blocks stacked in a pyramid on the left, rough stones on the right. Level II puts the walls on a
+    // tall stone base, adds a second bench and a timber derrick lifting a block; level III builds the walls in dressed
+    // stone under a slate roof and adds a hand cart loaded with blocks.
     private static void Stonecutter(Sketch s, Geo g, int level)
     {
         const int a = 12;
@@ -1090,7 +1189,8 @@ public static partial class BuildingArt
         s.Body = box;
         s.WallH = high;
         Wall back = new(box.Left, b, false);
-        Facade(s, back, 2, [new Storey(0, high, [new Opening(Hole.Window, 12, 8, 4, 4)])]);
+        int footing = level switch { 1 => 2, 2 => 7, _ => high };
+        Facade(s, back, footing, [new Storey(0, high, [new Opening(Hole.Window, 12, 8, 4, 4)])]);
 
         // Side wall at the left end, its top sloping from the back wall down to the front post.
         Wall side = box.LeftWall;
@@ -1100,7 +1200,12 @@ public static partial class BuildingArt
             for (int v = 0; v < top; v++)
             {
                 bool beam = v < 2 || v == top - 1 || u == 0 || u == a - 1 || v == low / 2;
-                if (v < 2)
+                if (level >= 2 && v < Math.Min(footing, top))
+                {
+                    bool quoin = u < ((v / 3) % 2 == 0 ? 3 : 2) || u == a - 1 || (u == a - 2 && (v / 3) % 2 == 0);
+                    Put(s, side, u, v, quoin ? (v % 3 == 0 ? CutStone.Scale(70) : CutStone.Shift(-10)) : FootingAt(u, v, footing));
+                }
+                else if (v < 2)
                 {
                     Put(s, side, u, v, FootingAt(u, v, 2));
                 }
@@ -1140,7 +1245,7 @@ public static partial class BuildingArt
         Pt ft = Up(box.Front, low);
         Pt d = new(lt.X - ft.X, lt.Y - ft.Y);
         Pt[] poly = [Add(ft, -1, 2), Add(box.Right, 3, -low + 1), Add(lt, b + 3, -(b / 2) - 1), Add(lt, -1, 0)];
-        TiledPlane(s, poly, Add(ft, 0, 1), new Pt(2, -1), d, RoofTile, 100);
+        TiledPlane(s, poly, Add(ft, 0, 1), new Pt(2, -1), d, level == 3 ? Slate : RoofTile, 100);
         s.C.Line(ft.X - 1, ft.Y + 1, box.Right.X + 2, box.Right.Y - low, Timber.Shift(10));
         s.C.Line(ft.X - 1, ft.Y + 2, box.Right.X + 2, box.Right.Y - low + 1, Timber.Scale(70));
         s.C.Line(lt.X - 1, lt.Y, ft.X - 1, ft.Y + 1, Timber.Shift(10));
@@ -1157,11 +1262,46 @@ public static partial class BuildingArt
             s.C.Set(g.Cx + dx - 1, g.Cy + dy - (2 * r) + 1, Stone.Shift(26));
         }
 
+        if (level >= 2 && s.Mode == Build.Done)
+        {
+            Derrick(s.C, new Pt(g.Cx + 21, g.Cy + 2), new Pt(g.Cx + 11, g.Cy - 16));
+        }
+
         // Cut blocks: three, two and one, back to front within each row.
         foreach ((int dx, int dy) in new[] { (-22, 7), (-18, 9), (-14, 11), (-20, 2), (-16, 4), (-18, -3) })
         {
             Cube(s.C, g.Cx + dx, g.Cy + dy, 8, CutStone, 62);
         }
+
+        if (level == 3 && s.Mode == Build.Done)
+        {
+            // A two-wheeled hand cart in the front yard with two dressed blocks on its bed.
+            Pt cart = new(g.Cx + 4, g.Cy + 12);
+            s.C.Line(cart.X - 10, cart.Y - 1, cart.X - 4, cart.Y - 4, Wood.Scale(80));
+            Cube(s.C, cart.X, cart.Y, 10, Wood.Shift(10), 50);
+            Cube(s.C, cart.X - 1, cart.Y - 6, 5, CutStone, 62);
+            Cube(s.C, cart.X + 3, cart.Y - 8, 4, CutStone, 62);
+            Disc(s.C, new Pt(cart.X + 3, cart.Y - 1), 2, Wood.Scale(70), Timber);
+        }
+    }
+
+    // A timber derrick: a mast standing on `foot` and a boom from its foot up to `tip`, with a stay rope from the mast top,
+    // a hoist rope from the tip and a dressed block hanging on it.
+    private static void Derrick(Canvas c, Pt foot, Pt tip)
+    {
+        Pt top = Up(foot, 22);
+        c.FillRect(foot.X - 1, top.Y, 1, 23, Wood.Shift(14));
+        c.FillRect(foot.X, top.Y, 1, 23, Wood.Scale(80));
+        c.Line(foot.X - 2, foot.Y, foot.X - 5, foot.Y + 2, Wood.Scale(70));
+        c.Line(foot.X + 1, foot.Y, foot.X + 4, foot.Y + 2, Wood.Scale(70));
+        Beam(c, Up(foot, 4), tip, 0, Wood);
+        Beam(c, Up(foot, 5), Up(tip, 1), 0, Wood.Shift(16));
+        c.Line(top.X, top.Y, tip.X, tip.Y - 1, CutWood.Scale(70));
+        c.Set(top.X, top.Y - 1, Timber);
+        Disc(c, Add(top, 0, 3), 1, Steel.Scale(70), Steel.Scale(45));
+        int hang = tip.Y + 12;
+        c.Line(tip.X, tip.Y + 1, tip.X, hang - 5, CutWood.Scale(70));
+        Cube(c, tip.X, hang, 6, CutStone, 62);
     }
 
     private static void Post(Canvas c, Pt foot, int height)

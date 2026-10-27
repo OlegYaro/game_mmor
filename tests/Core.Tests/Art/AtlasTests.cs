@@ -614,6 +614,49 @@ public sealed class AtlasTests
         }
     }
 
+    // An upgraded workshop must read as upgraded at a glance (27.10.2026): its finished frame differs from the previous
+    // level's in a good share of the building's pixels, not only in a crate or a pennant.
+    [Theory]
+    [InlineData("sawmill")]
+    [InlineData("stonecutter")]
+    [InlineData("smelter")]
+    [InlineData("forge")]
+    [InlineData("mill")]
+    [InlineData("bakery")]
+    public void WorkshopLevelsDifferInAGoodShareOfThePicture(string id)
+    {
+        BuildingSpec b = BuildingArt.All.Single(s => s.Id == id);
+        Assert.Equal(3, b.Levels);
+        List<string> weak = [];
+        for (int level = 2; level <= b.Levels; level++)
+        {
+            byte[] before = BuildingArt.Draw(b, level - 1, 3).Pixels;
+            byte[] after = BuildingArt.Draw(b, level, 3).Pixels;
+            int opaque = 0;
+            int changed = 0;
+            for (int i = 0; i < before.Length; i += 4)
+            {
+                if (before[i + 3] == 0 && after[i + 3] == 0)
+                {
+                    continue;
+                }
+
+                opaque++;
+                if (!before.AsSpan(i, 4).SequenceEqual(after.AsSpan(i, 4)))
+                {
+                    changed++;
+                }
+            }
+
+            if (changed * 100 < opaque * 8)
+            {
+                weak.Add($"levels {level - 1} and {level}: only {changed * 100 / opaque}% of the pixels differ");
+            }
+        }
+
+        Assert.True(weak.Count == 0, id + ": " + string.Join("; ", weak));
+    }
+
     // Finished frames (s3) of these buildings have a chimney anchor, all other frames none.
     private static readonly string[] _chimneyBuildings = ["house", "town_hall", "smelter", "forge", "bakery", "barracks"];
 
