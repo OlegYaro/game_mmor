@@ -54,6 +54,76 @@ public sealed class RaidDecisionTests
     public void RaidPointsHaveAFloorAndACapGrowingWithTheDay(long wealth, int residents, int day, int points) =>
         Assert.Equal(points, RaidDecision.RaidPoints(Data, wealth, residents, day, Data.Raids.NormalPermille, retaliation: false));
 
+    // 27.10.2026: a raid keeps up with the player: at least strength × 800‰ (the difficulty applied), never above capMax.
+    [Theory]
+    [Trait("Req", "FR-WAR-05")]
+    [InlineData(0, 1000, false, 60)] // the floor
+    [InlineData(70, 1000, false, 60)] // 56 < the floor
+    [InlineData(100, 1000, false, 80)] // above the day's cap of 30 + 5 × 10 = 80 only by the strength's share
+    [InlineData(500, 1000, false, 400)]
+    [InlineData(500, 1500, false, 600)] // hard
+    [InlineData(500, 0, false, 60)] // peaceful: nothing from the strength, the formula's floor stays
+    [InlineData(10_000, 1000, false, 1500)] // capMax
+    [InlineData(500, 1000, true, 600)] // a retaliation: ×1.5
+    [InlineData(10_000, 1000, true, 2250)]
+    public void RaidPointsKeepUpWithThePlayerStrengthButNotAboveTheCapsTop(int strength, int difficulty, bool retaliation, int points)
+    {
+        Assert.Equal(800, Data.Raids.ScalingRules.RaidPermille);
+        Assert.Equal(points, RaidDecision.RaidPoints(Data, 0, 0, 10, difficulty, retaliation, 1000, strength));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-05")]
+    public void TheStrengthsShareNeverLowersTheFormulasPoints()
+    {
+        int formula = RaidDecision.RaidPoints(Data, 6000, 30, 40, 1000, retaliation: false, 1300);
+        Assert.Equal(formula, RaidDecision.RaidPoints(Data, 6000, 30, 40, 1000, retaliation: false, 1300, 0));
+        Assert.Equal(formula, RaidDecision.RaidPoints(Data, 6000, 30, 40, 1000, retaliation: false, 1300, formula));
+        Assert.Equal(formula + 1, RaidDecision.RaidPoints(Data, 6000, 30, 40, 1000, retaliation: false, 1300, (formula + 1) * 1000 / 800 + 1));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-05")]
+    public void AStrongTownDrawsARaidALittleWeakerThanItself()
+    {
+        (Simulation sim, _) = NewTown(villagers: 3, guards: 12, garrison: 900);
+        GameWorld world = sim.World!;
+        int melee = SkillNames.All.ToList().IndexOf("melee");
+        foreach (EntityId entity in world.Residents.Entities.ToArray())
+        {
+            ref Resident r = ref world.Residents.Get(entity);
+            r = r with { Skills = r.Skills.With(melee, 20) };
+        }
+
+        int strength = PlayerStrength.Compute(sim);
+        int target = strength * Data.Raids.ScalingRules.RaidPermille / 1000;
+        int formula = RaidDecision.RaidPoints(Data, RaidDecision.Wealth(sim), world.Residents.Count, sim.Now.Day, 1000, retaliation: false, RaidDecision.GarrisonPermille(sim));
+        Assert.True(target > formula + 60, $"strength {strength}, target {target}, formula {formula}");
+        Assert.True(target <= 900 * Data.Raids.MaxGarrisonSharePermille / 1000, $"target {target} does not fit the camp");
+
+        PartyRecord party = ForceRaid(sim);
+        Assert.InRange(party.Points, target - 30, target); // the cheapest unit of the camp is 30 points
+        Assert.True(party.Points < strength);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-05")]
+    public void ASourceSendsNoRaidBelowHalfItsLevelsGarrison()
+    {
+        (Simulation sim, _) = NewTown(villagers: 3, garrison: 240);
+        SettlementRecord camp = sim.World!.Factions.Settlements[0];
+        Assert.Equal(500, Data.Raids.ScalingRules.MinSourceGarrisonPermille);
+        Assert.Equal(120, RaidDecision.MinSourceGarrison(Data, camp));
+        Assert.Equal(450, RaidDecision.MinSourceGarrison(Data, camp with { Level = 2 }));
+        Assert.Equal(60, Data.Raids.MinSourceGarrison); // the absolute floor; half the level's garrison binds at every level
+
+        sim.World.Factions.SettlementsList[0] = camp with { Garrison = 119 };
+        Assert.False(RaidParty.TryLaunch(sim, sim.World, Orc, PartyKind.Raid, 0, 0, out _, out string? reason));
+        Assert.Contains("garrison", reason, StringComparison.Ordinal);
+        sim.World.Factions.SettlementsList[0] = camp with { Garrison = 120 };
+        Assert.True(RaidParty.TryLaunch(sim, sim.World, Orc, PartyKind.Raid, 0, 0, out _, out _));
+    }
+
     [Fact]
     [Trait("Req", "FR-WAR-05")]
     public void ARetaliationIsHalfAgainAsStrongAndSoIsItsCap()
@@ -215,10 +285,12 @@ public sealed class RaidDecisionTests
 
     [Fact]
     [Trait("Req", "FR-WAR-05")]
-    public void AfterARaidTheFactionCoolsDownForTwoDays()
+    public void AfterARaidTheFactionCoolsDownForThreeDays()
     {
         (Simulation sim, _) = NewTown(villagers: 3);
         EndGrace(sim);
+        Assert.Equal(3L * sim.Calendar.TicksPerDay, Data.Raids.CooldownTicks); // 27.10.2026: raids not every half hour
+        Assert.Equal(2L * sim.Calendar.TicksPerDay, Data.Raids.MinArrivalGapTicks);
         PartyRecord party = ForceRaid(sim, 30);
         StepUntil(sim, PartyState.Engaged);
         foreach (EntityId member in Members(sim, party))

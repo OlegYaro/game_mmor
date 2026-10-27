@@ -430,7 +430,7 @@ public static class RaidParty
             }
         }
         else if (!StrategicSettlements.TryGetNearest(world, faction, territory.CenterX, territory.CenterY, out origin,
-            s => s.State == SettlementState.Strategic && s.Garrison >= raids.MinSourceGarrison))
+            s => s.State == SettlementState.Strategic && s.Garrison >= RaidDecision.MinSourceGarrison(content, s)))
         {
             reason = "the faction has no settlement with a garrison to send";
             return false;
@@ -447,7 +447,7 @@ public static class RaidParty
         if (points <= 0)
         {
             points = RaidDecision.RaidPoints(content, RaidDecision.Wealth(sim), world.Residents.Count, sim.Now.Day, difficulty, retaliation,
-                RaidDecision.GarrisonPermille(sim));
+                RaidDecision.GarrisonPermille(sim), PlayerStrength.Compute(sim));
             if (!retaliation)
             {
                 points = (int)Math.Min(points, (long)origin.Garrison * raids.MaxGarrisonSharePermille / Permille);

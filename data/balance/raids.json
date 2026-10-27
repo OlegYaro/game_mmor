@@ -10,8 +10,8 @@
       "angerDecayPerHour": 5,
       "angerThreshold": 1000,
       "thresholdSpreadPermille": 200,
-      "cooldownTicks": 18000,
-      "minArrivalGapTicks": 9000,
+      "cooldownTicks": 27000,
+      "minArrivalGapTicks": 18000,
       "peacefulPermille": 0,
       "normalPermille": 1000,
       "hardPermille": 1500,
@@ -38,7 +38,14 @@
       "wealthPerResident": 50,
       "wealthWeights": { "resource": 1, "food": 1, "material": 3, "currency": 1 },
       "garrison": { "emptyPermille": 1300, "soldierPermille": 50, "skillPermille": 5, "minPermille": 700 },
-      "testRaid": { "count": 6, "distanceTiles": 40, "archerPermille": 340, "warrior": "orc_warrior", "archer": "orc_archer", "ram": "orc_ram", "warningTicks": 300 }
+      "testRaid": { "count": 6, "distanceTiles": 40, "archerPermille": 340, "warrior": "orc_warrior", "archer": "orc_archer", "ram": "orc_ram", "warningTicks": 300 },
+      "scaling": {
+        "pointsPerSoldier": 20, "skillPermille": 70, "weaponTierPermille": 150,
+        "wallPoints": 1, "gatePoints": 10, "towerPoints": 30,
+        "wealthPerPoint": 500, "pointsPerResident": 2, "eraPermille": 100,
+        "raidPermille": 800, "settlementPermille": 800,
+        "minSourceGarrisonPermille": 500, "garrisonRegenDepletedPermille": 1000
+      }
     }
   ]
 }

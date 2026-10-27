@@ -201,6 +201,43 @@ public static class RaidDecision
     }
 
     /// <summary>
+    /// <see cref="RaidPoints(ContentCatalog, long, int, long, int, bool, int)"/> that keeps up with the player (27.10.2026,
+    /// <see cref="EnemyScalingDef"/>): at least <c>playerStrength × raidPermille × difficulty / 1 000 000</c> (a
+    /// retaliation's times <see cref="RaidBalanceDef.RetaliationPermille"/>), never above the cap's top
+    /// (<see cref="RaidBalanceDef.CapMax"/>, a retaliation's times its share). The day's cap and the garrison's weight still
+    /// rule a town weaker than its days; a town that outgrew them draws a raid a little weaker than itself.
+    /// </summary>
+    public static int RaidPoints(ContentCatalog content, long wealth, int residents, long day, int difficultyPermille, bool retaliation, int garrisonPermille,
+        int playerStrength)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        RaidBalanceDef raids = content.Raids;
+        long points = RaidPoints(content, wealth, residents, day, difficultyPermille, retaliation, garrisonPermille);
+        long most = raids.CapMax;
+        long byStrength = (long)Math.Max(0, playerStrength) * raids.ScalingRules.RaidPermille * difficultyPermille / ((long)Permille * Permille);
+        if (retaliation)
+        {
+            most = most * raids.RetaliationPermille / Permille;
+            byStrength = byStrength * raids.RetaliationPermille / Permille;
+        }
+
+        return (int)Math.Max(points, Math.Min(byStrength, most));
+    }
+
+    /// <summary>
+    /// The least garrison a settlement sends a raid with: <see cref="RaidBalanceDef.MinSourceGarrison"/> or
+    /// <see cref="EnemyScalingDef.MinSourceGarrisonPermille"/> of its level's garrison, whichever is more (27.10.2026: a
+    /// settlement that just sent a raid rests until its garrison regrows).
+    /// </summary>
+    public static int MinSourceGarrison(ContentCatalog content, SettlementRecord settlement)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        RaidBalanceDef raids = content.Raids;
+        long byLevel = (long)StrategicSettlements.LevelOf(content, settlement).Garrison * raids.ScalingRules.MinSourceGarrisonPermille / Permille;
+        return (int)Math.Max(raids.MinSourceGarrison, byLevel);
+    }
+
+    /// <summary>
     /// The garrison's weight in a raid's strength, in thousandths (24.10.2026, P-67, <see cref="RaidGarrisonDef"/>):
     /// <c>clamp(emptyPermille − soldierPermille × soldiers − skillPermille × Σ skill, minPermille, emptyPermille)</c>, where the
     /// soldiers are the residents of a soldier's profession that are not leaving and the skill is their profession's. A town

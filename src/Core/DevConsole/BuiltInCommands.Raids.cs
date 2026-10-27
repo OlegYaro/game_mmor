@@ -151,6 +151,7 @@ internal static partial class BuiltInCommands
         [
             string.Create(inv, $"alarm: {(alarm.On ? $"on ({CombatNames.AlarmReasons[(int)alarm.Reason]}) since tick {alarm.SinceTick}, quiet since {alarm.QuietSinceTick}{(alarm.CallToArms ? ", everyone to the defence" : string.Empty)}" : "off")}"),
             string.Create(inv, $"wealth {RaidDecision.Wealth(sim)}, grace {(RaidDecision.IsInGrace(sim, world) ? "yes" : "no")} (until tick {world.Factions.GraceUntilTick}), difficulty {DifficultyNames.ToName(sim.Difficulty)}"),
+            StrengthLine(sim, inv),
         ];
         foreach (FactionState state in world.Factions.States)
         {
@@ -173,5 +174,14 @@ internal static partial class BuiltInCommands
         }
 
         return ConsoleResult.Ok(lines);
+    }
+
+    // The player's strength and what the enemies take from it (27.10.2026).
+    private static string StrengthLine(Simulation sim, CultureInfo inv)
+    {
+        PlayerStrengthReport strength = PlayerStrength.Report(sim);
+        EnemyScalingDef scaling = sim.Content.Raids.ScalingRules;
+        return string.Create(inv,
+            $"player strength {strength.Total} (soldiers {strength.Soldiers}, fortifications {strength.Fortifications}, economy {strength.Economy}, era {strength.EraPermille} permille): raids of at least {(long)strength.Total * scaling.RaidPermille / 1000}, settlements grow to {(long)strength.Total * scaling.SettlementPermille / 1000}");
     }
 }
