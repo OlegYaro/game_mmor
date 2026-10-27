@@ -143,6 +143,9 @@ public sealed class GameWorld
     // Day of the last "nowhere to put" warning per item (presentation, like the events: not saved, not hashed).
     private readonly Dictionary<DefId, long> _refusalWarningDays = [];
 
+    // The outposts whose "full" event was given and not re-armed yet (presentation, like the events: not saved, not hashed).
+    private readonly HashSet<EntityId> _fullOutposts = [];
+
     internal GameWorld(WorldMap map, ulong mapHash, EntityWorld entities, DefId firstEra, RoadsBalanceDef roads, int contentCount)
     {
         Map = map;
@@ -454,9 +457,9 @@ public sealed class GameWorld
     }
 
     /// <summary>Appends an economy event (dropping the oldest beyond <see cref="EconomyEventCapacity"/>) and returns it.</summary>
-    internal EconomyEvent AddEconomyEvent(long tick, EconomyEventKind kind, string item, int amount, int lost, int daysLeft)
+    internal EconomyEvent AddEconomyEvent(long tick, EconomyEventKind kind, string item, int amount, int lost, int daysLeft, EntityId building = default)
     {
-        var added = new EconomyEvent(++LastEconomyEventSequence, tick, kind, item, amount, lost, daysLeft);
+        var added = new EconomyEvent(++LastEconomyEventSequence, tick, kind, item, amount, lost, daysLeft, building);
         if (_economyEvents.Count == EconomyEventCapacity)
         {
             _economyEvents.RemoveAt(0);
@@ -483,6 +486,29 @@ public sealed class GameWorld
 
     /// <summary>True when a "nowhere to put" warning for <paramref name="item"/> was given on <paramref name="day"/>.</summary>
     internal bool WasRefusalWarned(DefId item, long day) => _refusalWarningDays.TryGetValue(item, out long last) && last == day;
+
+    /// <summary>
+    /// Remembers whether the "outpost full" event of <paramref name="outpost"/> is armed: true (and remembered) when
+    /// <paramref name="full"/> and no event was given since it was last emptied; an empty outpost arms it again.
+    /// Presentation only, like the events: a loaded game starts afresh (a full outpost reports once more after a load).
+    /// </summary>
+    internal bool TryMarkOutpostFull(EntityId outpost, bool full, bool emptied)
+    {
+        if (full)
+        {
+            return _fullOutposts.Add(outpost);
+        }
+
+        if (emptied)
+        {
+            _fullOutposts.Remove(outpost);
+        }
+
+        return false;
+    }
+
+    /// <summary>True while the "outpost full" event of <paramref name="outpost"/> was given and the outpost has not been emptied since.</summary>
+    public bool IsOutpostReportedFull(EntityId outpost) => _fullOutposts.Contains(outpost);
 
     /// <summary>Writes the food state (days without food, the last leave day), then the switched-off gathering (count, then each item's definition value).</summary>
     internal void WriteEconomyState(StateWriter writer)

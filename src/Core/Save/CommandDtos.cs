@@ -61,6 +61,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(CommandStationCommandDto), CommandStationCommand.KindName)]
 [JsonDerivedType(typeof(SetSquadCommandDto), SetSquadCommand.KindName)]
 [JsonDerivedType(typeof(ClearSquadCommandDto), ClearSquadCommand.KindName)]
+[JsonDerivedType(typeof(SendHaulersCommandDto), SendHaulersCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -120,6 +121,7 @@ public abstract record CommandDto
             CommandStationCommand c => new CommandStationCommandDto(Indices(c.Units), Generations(c.Units), c.Building.Index, c.Building.Generation),
             SetSquadCommand c => new SetSquadCommandDto(c.Number, Indices(c.Units), Generations(c.Units)),
             ClearSquadCommand c => new ClearSquadCommandDto(c.Number),
+            SendHaulersCommand c => new SendHaulersCommandDto(c.Building.Index, c.Building.Generation, c.Count),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -542,4 +544,14 @@ public sealed record ClearSquadCommandDto(int Number) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new ClearSquadCommand(Number);
+}
+
+/// <summary>DTO of <see cref="SendHaulersCommand"/> (since format v16, 27.10.2026).</summary>
+/// <param name="Index">Outpost slot index.</param>
+/// <param name="Generation">Outpost generation.</param>
+/// <param name="Count">How many soldiers to send.</param>
+public sealed record SendHaulersCommandDto(int Index, int Generation, int Count) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new SendHaulersCommand(new EntityId(Index, Generation), Count);
 }

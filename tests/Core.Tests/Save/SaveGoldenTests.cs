@@ -37,6 +37,7 @@ public sealed class SaveGoldenTests
     private const string V13Sample = "save_v13.sav";
     private const string V14Sample = "save_v14.sav";
     private const string V15Sample = "save_v15.sav";
+    private const string V16Sample = "save_v16.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -1114,6 +1115,94 @@ public sealed class SaveGoldenTests
             before - world.Jobs.Get(craftsman).WorkLeft);
         byte[] again = SaveGame.ToBytes(sim);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV15SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV16 = SaveGame.Read(GoldenFiles.ReadBytes(V15Sample), SimTestData.Real, null,
+            [.. SaveMigrations.All.Where(m => m.FromVersion != 15)]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV16.Error!.Kind);
+        Assert.Contains("v15 to v16", withoutV16.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The barracks keeps a place and the outpost's haul (27.10.2026): a swordsman of the barracks sent to haul the outpost's
+    // ore (walking to it), its archer up the tower (its place in the barracks kept); "−" on the tower and one more hauler pending.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-NPC-09")]
+    [Trait("Req", "FR-BUILD-10")]
+    public void SaveV16SampleLoads()
+    {
+        CreateV16SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V16Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(16, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V16SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V16Frozen.Tick, sim.Tick);
+        Assert.Equal(V16Frozen.MapHash, ContentHash.Format(world.MapHash));
+        var barracks = new EntityId(V16Frozen.Barracks, 1);
+        var tower = new EntityId(V16Frozen.Tower, 1);
+        var outpost = new EntityId(V16Frozen.Outpost, 1);
+        var swordsman = new EntityId(V16Frozen.Swordsman, 1);
+        var archer = new EntityId(V16Frozen.Archer, 1);
+        Assert.Equal([swordsman], WorkCrews.Of(world, barracks));
+        Assert.Equal([archer], WorkCrews.Of(world, tower));
+        Assert.Equal((barracks, barracks), (world.Residents.Get(swordsman).HomeBarracks, world.Residents.Get(archer).HomeBarracks));
+        Assert.Equal((2, 1), (JobBoard.GarrisonCount(sim, barracks), JobBoard.GarrisonCount(sim, tower)));
+        Assert.Equal((outpost, EntityId.None), (world.Residents.Get(swordsman).HaulFor, world.Residents.Get(archer).HaulFor));
+        ResidentJob haul = world.Jobs.Get(swordsman);
+        Assert.Equal((JobKind.Haul, JobPhase.ToSource, outpost, 0), (haul.Kind, haul.Phase, haul.Building, haul.CarryCount));
+        Assert.True(Storages.IsAvailableStorage(sim, haul.Storage));
+        Assert.Equal(25, Jobs.JobTestWorld.Stored(sim, outpost, "ore"));
+        Assert.Equal(
+            [
+                new PendingCommand(V16Frozen.Tick + 1, V16Frozen.PendingSequence, new AssignWorkerCommand(tower, -1)),
+                new PendingCommand(V16Frozen.Tick + 1, V16Frozen.PendingSequence + 1, new SendHaulersCommand(outpost, 1)),
+            ],
+            sim.PendingCommands);
+
+        // It keeps running: the archer goes home to the barracks, nobody else can be sent, the ore reaches the storage; it
+        // saves the same again.
+        sim.Step();
+        Assert.Equal([swordsman, archer], WorkCrews.Of(world, barracks));
+        Assert.Empty(WorkCrews.Of(world, tower));
+        Assert.Equal(BuildResult.NoSoldier, world.BuildingEvents[^1].Result);
+        Jobs.JobTestWorld.StepUntil(sim, () => Jobs.JobTestWorld.Stored(sim, outpost, "ore") == 0 && world.Residents.Get(swordsman).HaulFor == EntityId.None, 6000);
+        Assert.Equal(25, Jobs.JobTestWorld.StoredEverywhere(sim, "ore"));
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    // Frozen together with save_v16.sav (values read once from the generated file on 27.10.2026, never from today's code).
+    private static class V16Frozen
+    {
+        public const long Tick = 206;
+        public const string MapHash = "a29140170f1a414f";
+        public const long PendingSequence = 10;
+        public const int Barracks = 3;           // after the hero, the campfire and the storage
+        public const int Tower = 4;
+        public const int Outpost = 5;
+        public const int Swordsman = 6;
+        public const int Archer = 7;
+    }
+
+    private static void CreateV16SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V16Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 16)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV16Sample()));
+        }
     }
 
     // Frozen together with save_v15.sav (values read once from the generated file on 25.10.2026, never from today's code).

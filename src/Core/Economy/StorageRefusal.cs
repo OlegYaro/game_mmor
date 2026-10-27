@@ -32,4 +32,12 @@ public enum StorageRefusal : byte
     /// (24.10.2026, P-77, <see cref="GatherToggles"/>). Only <see cref="Jobs.JobBoard.IdleRefusal"/> gives it.
     /// </summary>
     GatherDisabled = 5,
+
+    /// <summary>
+    /// The resident belongs to an outpost (<see cref="Buildings.Outposts.HomeOf"/>, 27.10.2026) and every storage on the
+    /// outpost's land is full: it waits for the garrison or the haulers the player sends (<see cref="Sim.SendHaulersCommand"/>)
+    /// to carry the stock away instead of walking it to the far storages itself. Only <see cref="Jobs.JobBoard.LoadRefusal"/>
+    /// and <see cref="Jobs.JobBoard.IdleRefusal"/> give it.
+    /// </summary>
+    OutpostFull = 6,
 }

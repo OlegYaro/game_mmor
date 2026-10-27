@@ -483,6 +483,7 @@ public partial class ResidentsWindow : ToggleWindow
         internal static string IdleRefusalKey(StorageRefusal idle) => idle switch
         {
             StorageRefusal.Full => "ui.residents.state.idle_full",
+            StorageRefusal.OutpostFull => "ui.residents.state.idle_outpost_full",
             StorageRefusal.Filtered => "ui.residents.state.idle_filtered",
             StorageRefusal.GatherDisabled => "ui.residents.state.idle_gather_disabled",
             _ => "ui.residents.state.idle_no_storage",
@@ -494,6 +495,7 @@ public partial class ResidentsWindow : ToggleWindow
             {
                 StorageRefusal.Filtered => "ui.residents.state.load_filtered",
                 StorageRefusal.Full => "ui.residents.state.load_full",
+                StorageRefusal.OutpostFull => "ui.residents.state.load_outpost_full",
                 StorageRefusal.Unreachable => "ui.residents.state.load_unreachable",
                 _ => "ui.residents.state.load_no_storage",
             };

@@ -128,7 +128,7 @@ public sealed class SaveWorkshopCrewTests
         var migration = new SaveMigrationV14ToV15();
         Assert.Equal(14, migration.FromVersion);
         Assert.Contains(SaveMigrations.All, m => m is SaveMigrationV14ToV15);
-        Assert.Equal(15, SaveFormat.CurrentVersion);
+        Assert.Equal(16, SaveFormat.CurrentVersion); // v16 (27.10.2026) added the barracks' places and the haul on top of v15
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), new JsonObject { ["components"] = new JsonObject() }));
     }
 
@@ -145,13 +145,14 @@ public sealed class SaveWorkshopCrewTests
     private static JsonObject Find(JsonArray store, EntityId entity) =>
         store.Single(e => (int)e!["index"]! == entity.Index && (int)e["generation"]! == entity.Generation)!.AsObject();
 
-    // Today's save turned into format v14 (the header's version and the edits of the caller; the body's shape is the same).
+    // Today's save turned into format v14 (the header's version, the v16 members out and the edits of the caller; v15 had the shape of v14).
     private static byte[] AsV14(byte[] indented, Action<JsonObject> edit)
     {
         int newline = Array.IndexOf(indented, (byte)'\n');
         JsonObject header = JsonNode.Parse(Encoding.UTF8.GetString(indented, 0, newline))!.AsObject();
         header["formatVersion"] = 14;
         JsonObject body = JsonNode.Parse(Encoding.UTF8.GetString(indented, newline + 1, indented.Length - newline - 1))!.AsObject();
+        SaveTestData.UndoV15(body);
         edit(body);
         return [.. Encoding.UTF8.GetBytes(header.ToJsonString() + "\n"), .. Encoding.UTF8.GetBytes(body.ToJsonString())];
     }

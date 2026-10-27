@@ -83,7 +83,8 @@ public sealed class SaveResidentTests
         Assert.Equal("camp", (string?)body["settlement"]!["reachedEra"]); // five residents, but a campfire caps the era (FR-TECH-03)
         Assert.Equal(5, residents.Count);
         Assert.Equal(
-            ["index", "generation", "name", "profession", "skills", "homeIndex", "homeGeneration", "state", "priorities", "formerProfession", "trainCycles"],
+            ["index", "generation", "name", "profession", "skills", "homeIndex", "homeGeneration", "state", "priorities", "formerProfession", "trainCycles",
+                "homeBarracksIndex", "homeBarracksGeneration", "haulForIndex", "haulForGeneration"],
             residents[0]!.AsObject().Select(p => p.Key));
         Assert.Equal(["lumberjack", "blacksmith", "stonemason", "lumberjack", "farmer"], residents.Select(r => (string?)r!["profession"]));
         Assert.Equal("arriving", (string?)residents[3]!["state"]);
@@ -99,9 +100,10 @@ public sealed class SaveResidentTests
             Assert.Equal((resident.Home.Index, resident.Home.Generation), ((int)saved["homeIndex"]!, (int)saved["homeGeneration"]!));
             ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
             // every work type (not deliver, not the soldiers' train, the field only for a farmer), in type order
-            Assert.Equal(JobKinds.Names.Skip(2).Where(j => j != "train" && (j != "farm" || profession.Id == "farmer")),
+            Assert.Equal(JobKinds.Names.Skip(2).Where(j => j != "train" && j != "haul" && (j != "farm" || profession.Id == "farmer")),
                 saved["priorities"]!.AsArray().Select(p => (string)p!["job"]!));
             Assert.Equal((string.Empty, 0), ((string)saved["formerProfession"]!, (int)saved["trainCycles"]!));
+            Assert.Equal((0, 0, 0, 0), ((int)saved["homeBarracksIndex"]!, (int)saved["homeBarracksGeneration"]!, (int)saved["haulForIndex"]!, (int)saved["haulForGeneration"]!)); // v16: no soldiers here
             Assert.All(saved["priorities"]!.AsArray(), p => Assert.Equal(
                 profession.JobTypes.Contains((string)p!["job"]!) ? WorkPriorities.ProfessionDefault : WorkPriorities.OtherWorkDefault, (int)p["priority"]!));
         }

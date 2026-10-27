@@ -54,7 +54,9 @@ internal static partial class JobRules
 
         world.Reservations.Prune(sim.Tick, sim.Entities.Registry);
         PruneCrews(sim, world);
+        ReconcileGarrisons(sim, world);
         RecruitGarrisons(sim, world);
+        WatchOutposts(sim, world);
         int checkedTiles = 0;
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
         for (int i = 0; i < owners.Length; i++)
@@ -247,6 +249,7 @@ internal static partial class JobRules
 
         CheckRunningCycles(sim, world, state);
         RestoreCrews(sim, state);
+        RestoreHomes(sim, state);
         RestoreGarrisonOrders(sim, state);
     }
 
@@ -262,6 +265,19 @@ internal static partial class JobRules
         if (job.Kind == JobKind.Train && !IsTrainingValid(sim, world, entity, job))
         {
             End(sim, world, entity, ref job, "it is no longer a soldier of that garrison");
+            return;
+        }
+
+        if (job.Kind == JobKind.Train && HasHaulWork(sim, world, entity, resident))
+        {
+            // A soldier of an outpost's garrison (or one sent there) leaves the drill for the stock that waits (27.10.2026).
+            End(sim, world, entity, ref job, "its outpost holds a load to haul");
+            return;
+        }
+
+        if (job.Kind == JobKind.Haul && !IsHaulValid(sim, world, entity, job))
+        {
+            End(sim, world, entity, ref job, "it no longer hauls for that outpost");
             return;
         }
 
@@ -294,13 +310,17 @@ internal static partial class JobRules
 
                 break;
             case JobPhase.ToSource when !walking:
-                if (IsNear(sim, world, entity, job.GoalTile))
+                if (!IsNear(sim, world, entity, job.GoalTile))
                 {
-                    TakeInput(sim, world, entity, ref job);
+                    Fail(sim, world, entity, ref job, ReservationTarget.OfBuilding(ReservationLayer.Stock, job.Kind == JobKind.Haul ? job.Building : job.Storage));
+                }
+                else if (job.Kind == JobKind.Haul)
+                {
+                    TakeHaulLoad(sim, world, entity, ref job);
                 }
                 else
                 {
-                    Fail(sim, world, entity, ref job, ReservationTarget.OfBuilding(ReservationLayer.Stock, job.Storage));
+                    TakeInput(sim, world, entity, ref job);
                 }
 
                 break;
@@ -542,11 +562,26 @@ internal static partial class JobRules
             return true;
         }
 
+        // A soldier hauls an outpost's stock before it drills (27.10.2026): the garrison of the outpost, or one sent there,
+        // whose assignment ends when the outpost holds nothing left to haul.
+        ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
+        if (WorkPriorities.IsSoldier(profession))
+        {
+            if (TryStartHaul(sim, world, entity, resident, ref job))
+            {
+                return true;
+            }
+
+            if (resident.HaulFor != EntityId.None)
+            {
+                EndHaulAssignment(sim, world, entity);
+            }
+        }
+
         // Planting is owed work (P-70): only a resident that felled trees plants, and then before the rest of that tier,
         // so a lumberjack alternates felling and replanting instead of planting only when nothing is left to fell.
         // A job type the profession may not take is never given, whatever the priorities say (soldiers, craftsmen:
         // WorkPriorities.Allows).
-        ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
         bool owesSapling = OwesSapling(sim, job) && WorkPriorities.Allows(profession, JobKind.Plant);
         for (int tier = 1; tier <= WorkPriorities.Max; tier++)
         {
@@ -583,10 +618,11 @@ internal static partial class JobRules
     private static bool TryStartGather(Simulation sim, GameWorld world, EntityId entity, JobKind kind, Spot at, ref ResidentJob job, ref int checkedTiles)
     {
         // Nothing is gathered that no storage could take: the load would stay with the resident and block it (decision of
-        // M3a wave 3, found by the bot simulation); nor what the player switched off (P-77).
+        // M3a wave 3, found by the bot simulation); nor what the player switched off (P-77). An outpost's resident counts
+        // the storages on the outpost's land only (27.10.2026).
         DefId item = ItemId(sim.Content, GatherDefOf(sim, kind).Item);
         if (!GatherToggles.IsEnabled(world, item) || WorkTerritory(sim, world, entity) is not { } territory
-            || Storages.FindNearest(sim, at.X, at.Y, item, entity, out _) == EntityId.None)
+            || Storages.FindNearest(sim, at.X, at.Y, item, entity, DeliveryScope(sim, world, entity, world.Residents.Get(entity)), out _) == EntityId.None)
         {
             return false;
         }
@@ -699,6 +735,7 @@ internal static partial class JobRules
         int bestGoal = -1;
         long bestWeight = long.MaxValue;
         int slots = 0;
+        StorageScope scope = DeliveryScope(sim, world, entity, resident);
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         for (int i = 0; i < owners.Length; i++)
         {
@@ -723,7 +760,7 @@ internal static partial class JobRules
 
             // Like gathering: nothing is harvested or mined that no storage could take (the load would only block the
             // worker); a field whose item has no room does not keep the worker from another field's.
-            if (weight < bestWeight && Storages.FindNearest(sim, at.X, at.Y, cycle.Item, entity, out _) != EntityId.None)
+            if (weight < bestWeight && Storages.FindNearest(sim, at.X, at.Y, cycle.Item, entity, scope, out _) != EntityId.None)
             {
                 (best, bestGoal, bestWeight, slots) = (owners[i], goal, weight, work.Slots);
             }
@@ -762,12 +799,13 @@ internal static partial class JobRules
         return true;
     }
 
-    // The load goes to the nearest storage with room: reserve the room, walk there. False (nothing changed but a ban of
-    // an unreachable storage) when no storage takes it.
+    // The load goes to the nearest storage with room (among the storages the resident delivers to, DeliveryScope): reserve
+    // the room, walk there. False (nothing changed but a ban of an unreachable storage) when no storage takes it.
     private static bool TryHeadToStorage(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
     {
         Position position = sim.Positions.Get(entity);
-        EntityId storage = Storages.FindNearest(sim, position.TileX, position.TileY, job.CarryItem, entity, out int room);
+        StorageScope scope = DeliveryScope(sim, world, entity, world.Residents.Get(entity));
+        EntityId storage = Storages.FindNearest(sim, position.TileX, position.TileY, job.CarryItem, entity, scope, out int room);
         if (storage == EntityId.None)
         {
             return false;
@@ -968,6 +1006,12 @@ internal static partial class JobRules
             return TryGetTrainingGround(sim, world, job.Building, out _);
         }
 
+        if (job.Kind == JobKind.Haul)
+        {
+            // On the way to the outpost (ToSource): it still holds stock and the main storage still stands.
+            return Storages.IsAvailableStorage(sim, job.Building) && IsStorageBuilding(sim, world, job.Storage);
+        }
+
         return job.Kind == JobKind.Farm && TryGetWorkplace(sim, world, job.Building, JobKind.Farm, out _, out _);
     }
 
@@ -1010,9 +1054,15 @@ internal static partial class JobRules
             yield return ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, job.Building);
         }
 
-        // The room for a load on its way, or the stock a craft worker goes to take.
+        // The room for a load on its way, or the stock a craft worker goes to take; a hauler on its way to the outpost holds
+        // both the outpost's stock and the room at the main storage.
         if (job.Phase == JobPhase.ToStorage)
         {
+            yield return ReservationTarget.OfBuilding(ReservationLayer.Storage, job.Storage);
+        }
+        else if (job.Phase == JobPhase.ToSource && job.Kind == JobKind.Haul)
+        {
+            yield return ReservationTarget.OfBuilding(ReservationLayer.Stock, job.Building);
             yield return ReservationTarget.OfBuilding(ReservationLayer.Storage, job.Storage);
         }
         else if (job.Phase == JobPhase.ToSource)
@@ -1068,6 +1118,7 @@ internal static partial class JobRules
                 && (job.CarryCount == 0 || Mines.IsMineItem(sim.Content, job.CarryItem)),
             JobKind.Deliver => job.Phase == JobPhase.ToStorage && job.Building == EntityId.None && job.TargetTile == -1,
             JobKind.Train => IsTrainShapeValid(sim, world, job, resident),
+            JobKind.Haul => IsHaulShapeValid(sim, world, job, resident),
             _ => false,
         };
         bool leavingOk = resident.State != ResidentState.Leaving || (job.Kind == JobKind.None && job.CarryCount == 0);

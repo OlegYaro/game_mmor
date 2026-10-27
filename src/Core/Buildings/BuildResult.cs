@@ -187,6 +187,11 @@ public enum BuildResult : byte
     /// other building is upgraded on its own).
     /// </summary>
     NotAWall = 46,
+    /// <summary>
+    /// A post (an outpost, a tower) takes soldiers out of a barracks only (27.10.2026, «казарма держит место»): no free
+    /// soldier of the garrison's profession and none in a barracks. A tower's refusal is <see cref="NoArcher"/>.
+    /// </summary>
+    NoSoldier = 47,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>

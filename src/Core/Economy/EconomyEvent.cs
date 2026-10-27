@@ -44,6 +44,13 @@ public enum EconomyEventKind : byte
     /// <see cref="EconomyEvent.Lost"/> of them fit neither the backpack nor the storages and were lost. One event per loot line.
     /// </summary>
     Found = 6,
+
+    /// <summary>
+    /// An outpost's stock is full (27.10.2026): every stack of <see cref="EconomyEvent.Building"/> holds something, its miners
+    /// wait for the stock to be carried away; <see cref="EconomyEvent.Amount"/> is the stacks it holds. Once when it fills
+    /// up, and again only after it has been emptied below one load (<see cref="Content.EconomyBalanceDef.CarryCapacity"/>).
+    /// </summary>
+    OutpostFull = 7,
 }
 
 /// <summary>
@@ -58,4 +65,6 @@ public enum EconomyEventKind : byte
 /// <param name="Amount">See <see cref="EconomyEventKind"/>.</param>
 /// <param name="Lost">See <see cref="EconomyEventKind"/>.</param>
 /// <param name="DaysLeft">See <see cref="EconomyEventKind"/>; 0 where it has no meaning.</param>
-public sealed record EconomyEvent(long Sequence, long Tick, EconomyEventKind Kind, string Item, int Amount, int Lost, int DaysLeft);
+/// <param name="Building">The building the event is about (an outpost that is full); <see cref="Entities.EntityId.None"/> otherwise.</param>
+public sealed record EconomyEvent(long Sequence, long Tick, EconomyEventKind Kind, string Item, int Amount, int Lost, int DaysLeft,
+    Entities.EntityId Building = default);

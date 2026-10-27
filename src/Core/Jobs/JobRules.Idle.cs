@@ -30,6 +30,8 @@ internal static partial class JobRules
             WorkCrews.TryGetWork(sim.Content, at, out assigned, out _);
         }
 
+        // An outpost's resident counts the storages on the outpost's land only (27.10.2026): full ones mean it waits for the haulers.
+        StorageScope scope = DeliveryScope(sim, world, entity, resident);
         StorageRefusal worst = StorageRefusal.None;
         foreach (JobKind kind in JobKinds.WorkTypes)
         {
@@ -40,7 +42,7 @@ internal static partial class JobRules
 
             if (JobKinds.IsGathering(kind))
             {
-                if (!FoldGathered(sim, world, ItemId(sim.Content, GatherDefOf(sim, kind).Item), ref worst))
+                if (!FoldGathered(sim, world, ItemId(sim.Content, GatherDefOf(sim, kind).Item), scope, ref worst))
                 {
                     return StorageRefusal.None;
                 }
@@ -51,7 +53,7 @@ internal static partial class JobRules
                 for (int i = 0; i < owners.Length; i++)
                 {
                     if (TryGetWorkplace(sim, world, owners[i], kind, out Building building, out WorkDef? work)
-                        && TryCycleOf(sim, world, building, work, out FieldCycle cycle) && !FoldGathered(sim, world, cycle.Item, ref worst))
+                        && TryCycleOf(sim, world, building, work, out FieldCycle cycle) && !FoldGathered(sim, world, cycle.Item, scope, ref worst))
                     {
                         return StorageRefusal.None;
                     }
@@ -64,7 +66,7 @@ internal static partial class JobRules
                 {
                     if (TryGetWorkshop(sim, world, shops[i], out _, out _, out Workshop shop, out RecipeDef? recipe)
                         && WorkshopRules.CyclesLeft(shop) > 0 && MayCraft(sim, resident, recipe)
-                        && !Fold(sim, WorkshopRules.OutputOf(sim.Content, recipe), ref worst))
+                        && !Fold(sim, WorkshopRules.OutputOf(sim.Content, recipe), scope, ref worst))
                     {
                         return StorageRefusal.None;
                     }
@@ -76,24 +78,30 @@ internal static partial class JobRules
     }
 
     // Like Fold for a gathered, farmed or mined item: switched off by the player (P-77) it is refused for that reason first.
-    private static bool FoldGathered(Simulation sim, GameWorld world, DefId item, ref StorageRefusal worst)
+    private static bool FoldGathered(Simulation sim, GameWorld world, DefId item, StorageScope scope, ref StorageRefusal worst)
     {
         if (GatherToggles.IsEnabled(world, item))
         {
-            return Fold(sim, item, ref worst);
+            return Fold(sim, item, scope, ref worst);
         }
 
         worst = Rank(StorageRefusal.GatherDisabled) > Rank(worst) ? StorageRefusal.GatherDisabled : worst;
         return true;
     }
 
-    // Folds the refusal of `item` into `worst` (full before filtered before no storage); false when a storage has room for it.
-    private static bool Fold(Simulation sim, DefId item, ref StorageRefusal worst)
+    // Folds the refusal of `item` into `worst` (full before filtered before no storage); false when a storage has room for
+    // it. On an outpost's land a full storage is "the outpost is full".
+    private static bool Fold(Simulation sim, DefId item, StorageScope scope, ref StorageRefusal worst)
     {
-        StorageRefusal refusal = Storages.RefusalOf(sim, item);
+        StorageRefusal refusal = Storages.RefusalOf(sim, item, scope);
         if (refusal == StorageRefusal.None)
         {
             return false;
+        }
+
+        if (scope.Within is not null && refusal == StorageRefusal.Full)
+        {
+            refusal = StorageRefusal.OutpostFull;
         }
 
         worst = Rank(refusal) > Rank(worst) ? refusal : worst;
@@ -103,7 +111,7 @@ internal static partial class JobRules
     private static int Rank(StorageRefusal refusal) => refusal switch
     {
         StorageRefusal.GatherDisabled => 4,
-        StorageRefusal.Full => 3,
+        StorageRefusal.Full or StorageRefusal.OutpostFull => 3,
         StorageRefusal.Filtered => 2,
         StorageRefusal.NoStorage => 1,
         _ => 0,

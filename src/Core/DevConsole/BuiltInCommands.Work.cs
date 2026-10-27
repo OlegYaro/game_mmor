@@ -36,6 +36,9 @@ internal static partial class BuiltInCommands
         console.Register("recruit", "recruit <building> <resident> <profession>",
             "Recruit a resident into a barracks, outpost or tower as a soldier of that profession (guard: a sword, archer: a bow from a storage; a free soldier of it joins without one). It is for good: soldiers are never disbanded (runs next tick; see 'buildings').",
             RecruitSoldier);
+        console.Register("sendhaulers", "sendhaulers <outpost> <count>",
+            "Send up to count soldiers of the barracks' crews to an outpost: they carry its stock to the main storages until it is empty, then drill again (runs next tick; see 'buildings' and 'jobs').",
+            SendHaulers);
         console.Register("gather", "gather [<item> on|off]",
             "List the gathered items and whether residents gather them, or switch one on or off (off: nobody chops, quarries, forages, farms or mines it; runs next tick).",
             Gather);
@@ -165,6 +168,29 @@ internal static partial class BuiltInCommands
         PendingCommand pending = context.Simulation.Current.Enqueue(new SetGarrisonCommand(building, target, auto));
         return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
             $"garrison {target} {(auto ? "auto" : "manual")} at {building} queued for tick {pending.ExecuteTick} (see 'buildings' for the result)"));
+    }
+
+    private static ConsoleResult SendHaulers(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        const string UsageText = "Usage: sendhaulers <outpost> <count>";
+        if (args.Count != 2)
+        {
+            return ConsoleResult.Fail(UsageText);
+        }
+
+        if (!TryGetBuildingArg(context, args[0], out _, out EntityId outpost, out ConsoleResult failure))
+        {
+            return failure;
+        }
+
+        if (!TryParseInt(args[1], out int count) || count < 1)
+        {
+            return ConsoleResult.Fail($"The count must be a whole number, 1 or more. {UsageText}");
+        }
+
+        PendingCommand pending = context.Simulation.Current.Enqueue(new SendHaulersCommand(outpost, count));
+        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
+            $"sendhaulers {count} to {outpost} queued for tick {pending.ExecuteTick} (see 'buildings' for the result)"));
     }
 
     private static ConsoleResult AssignWorker(DevConsoleContext context, IReadOnlyList<string> args)

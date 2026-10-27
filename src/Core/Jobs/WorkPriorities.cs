@@ -119,17 +119,18 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
         return new WorkPriorities((Bits & ~(KindMask << shift)) | (priority << shift));
     }
 
-    /// <summary>True when every priority is 0..<see cref="Max"/> and the unused bits (<see cref="JobKind.Deliver"/>'s included) are 0.</summary>
+    /// <summary>True when every priority is 0..<see cref="Max"/> and the unused bits (<see cref="JobKind.Deliver"/>'s and <see cref="JobKind.Haul"/>'s included) are 0.</summary>
     public bool IsValid()
     {
-        if (Bits < 0 || Bits >> (JobKinds.Count * BitsPerKind) != 0 || Get(JobKind.Deliver) != 0)
+        if (Bits < 0 || Bits >> (JobKinds.Count * BitsPerKind) != 0)
         {
             return false;
         }
 
         for (int k = 1; k <= JobKinds.Count; k++)
         {
-            if (Get((JobKind)k) > Max)
+            int priority = Get((JobKind)k);
+            if (priority > Max || (priority != 0 && !JobKinds.IsWorkType((JobKind)k)))
             {
                 return false;
             }

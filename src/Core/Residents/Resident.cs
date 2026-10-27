@@ -161,7 +161,23 @@ public readonly record struct Resident(int Name, DefId Profession, SkillSet Skil
     /// </summary>
     public int TrainCycles { get; init; }
 
-    /// <summary>Writes the name index, profession, skills, home, state (one byte), priorities, former profession and training cycles.</summary>
+    /// <summary>
+    /// The barracks a soldier belongs to (27.10.2026, format v16, ADR 0014 «Казарма держит место»): the garrison building that
+    /// recruited it, which keeps a place for it while it stands on a tower or at an outpost (<see cref="Jobs.JobRules"/>: the
+    /// barracks counts its crew and its soldiers away on a post against its slots). <see cref="EntityId.None"/> for anybody
+    /// who is no soldier, a soldier spawned without a barracks, and a soldier whose barracks is gone (a free soldier: it
+    /// waits at the center and a barracks takes it in again without a weapon).
+    /// </summary>
+    public EntityId HomeBarracks { get; init; }
+
+    /// <summary>
+    /// The outpost a barracks soldier was sent to haul for (<see cref="Sim.SendHaulersCommand"/>, format v16): it carries the
+    /// outpost's stock to the main storages (<see cref="JobKind.Haul"/>) until the outpost holds nothing, then it is cleared and
+    /// the soldier drills at its barracks again. <see cref="EntityId.None"/> otherwise.
+    /// </summary>
+    public EntityId HaulFor { get; init; }
+
+    /// <summary>Writes the name index, profession, skills, home, state (one byte), priorities, former profession, training cycles, home barracks and haul outpost.</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -173,5 +189,7 @@ public readonly record struct Resident(int Name, DefId Profession, SkillSet Skil
         Priorities.WriteState(writer);
         writer.WriteInt32(FormerProfession.Value);
         writer.WriteInt32(TrainCycles);
+        HomeBarracks.WriteState(writer);
+        HaulFor.WriteState(writer);
     }
 }

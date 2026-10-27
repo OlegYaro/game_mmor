@@ -26,7 +26,8 @@ public static class SaveMigrations
     /// <summary>All shipped migrations, one per format step (order does not matter; the chain is resolved by version).</summary>
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
         new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10(),
-        new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13(), new SaveMigrationV13ToV14(), new SaveMigrationV14ToV15()];
+        new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13(), new SaveMigrationV13ToV14(), new SaveMigrationV14ToV15(),
+        new SaveMigrationV15ToV16()];
 }
 
 /// <summary>
@@ -1158,6 +1159,121 @@ internal sealed class SaveMigrationV14ToV15 : ISaveMigration
             {
                 reservations.RemoveAt(i);
             }
+        }
+    }
+
+    private static (int Index, int Generation) KeyOf(JsonObject entry, string index, string generation) =>
+        ((int?)entry[index] ?? -1, (int?)entry[generation] ?? -1);
+}
+
+/// <summary>
+/// v15 → v16 (the barracks keeps a place, the outpost's haul; owner's decisions of 27.10.2026, ADR 0014 «Казарма держит
+/// место», «Аванпост: вывоз»): every resident gets a home barracks and a haul outpost. Rules:
+/// <list type="bullet">
+/// <item>Every resident gets <c>haulForIndex</c>/<c>haulForGeneration</c> 0/0: nobody was sent to haul in v15.</item>
+/// <item>A soldier (the v15 soldiers' professions <c>guard</c> and <c>archer</c>, written out like in
+/// <see cref="SaveMigrationV10ToV11"/>) in the crew of a barracks (a building of the v15 type <c>barracks</c>) gets that
+/// barracks as its home: in v16 a barracks' crew member always belongs to it.</item>
+/// <item>A soldier in the crew of any other garrison (a tower, an outpost) gets the first barracks (in the order of
+/// <c>components.building</c>) that still has a free place after the crews and the soldiers given a home before it: in v15
+/// such a soldier belonged to no barracks, and the first barracks with room is what recruiting it anew would give; the
+/// barracks' places are the v15 data's (level 1: 6, level 2: 12, written out here). Without such a barracks it gets none
+/// (a free soldier, which a barracks takes in again without a weapon).</item>
+/// <item>A soldier in no crew, and everybody else, gets none (0/0).</item>
+/// </list>
+/// The header is unchanged. A v15 body that already has a home or a haul member is refused. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV15ToV16 : ISaveMigration
+{
+    // The soldiers' professions, the barracks type and its places per level of the v15 data.
+    private static readonly string[] _soldiers = ["guard", "archer"];
+    private const string Barracks = "barracks";
+    private static readonly int[] _barracksSlots = [6, 12];
+
+    /// <inheritdoc />
+    public int FromVersion => 15;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["components"] is not JsonObject components || components["resident"] is not JsonArray residents
+            || components["building"] is not JsonArray buildings || components["workCrew"] is not JsonArray crews)
+        {
+            throw new InvalidOperationException("v15 body has no 'components.resident', 'components.building' or 'components.workCrew'.");
+        }
+
+        if (residents.OfType<JsonObject>().Any(r => r.ContainsKey("homeBarracksIndex") || r.ContainsKey("haulForIndex")))
+        {
+            throw new InvalidOperationException("v15 body already has v16 members ('homeBarracksIndex' or 'haulForIndex').");
+        }
+
+        // The barracks in entity order with their places, and the crew of every building.
+        var barracks = new List<((int Index, int Generation) Key, int Slots, int Taken)>();
+        foreach (JsonObject building in buildings.OfType<JsonObject>())
+        {
+            if ((string?)building["building"] == Barracks)
+            {
+                int level = Math.Clamp((int?)building["level"] ?? 1, 1, _barracksSlots.Length);
+                barracks.Add((KeyOf(building, "index", "generation"), _barracksSlots[level - 1], 0));
+            }
+        }
+
+        var crewOf = new Dictionary<(int Index, int Generation), (int Index, int Generation)>();
+        foreach (JsonObject crew in crews.OfType<JsonObject>())
+        {
+            if (crew["workerIndices"] is not JsonArray indices || crew["workerGenerations"] is not JsonArray generations || indices.Count != generations.Count)
+            {
+                throw new InvalidOperationException("A v15 work crew has no 'workerIndices' and 'workerGenerations' of the same length.");
+            }
+
+            (int Index, int Generation) building = KeyOf(crew, "index", "generation");
+            for (int i = 0; i < indices.Count; i++)
+            {
+                crewOf[((int?)indices[i] ?? -1, (int?)generations[i] ?? -1)] = building;
+            }
+        }
+
+        // The barracks' own crews first: they hold their places whatever the order of the residents.
+        var home = new Dictionary<(int Index, int Generation), (int Index, int Generation)>();
+        var posted = new List<(int Index, int Generation)>();
+        foreach (JsonObject resident in residents.OfType<JsonObject>())
+        {
+            (int Index, int Generation) key = KeyOf(resident, "index", "generation");
+            if (!_soldiers.Contains((string?)resident["profession"], StringComparer.Ordinal) || !crewOf.TryGetValue(key, out (int Index, int Generation) crew))
+            {
+                continue;
+            }
+
+            int at = barracks.FindIndex(b => b.Key == crew);
+            if (at >= 0)
+            {
+                home[key] = crew;
+                barracks[at] = barracks[at] with { Taken = barracks[at].Taken + 1 };
+            }
+            else
+            {
+                posted.Add(key);
+            }
+        }
+
+        foreach ((int Index, int Generation) key in posted)
+        {
+            int at = barracks.FindIndex(b => b.Taken < b.Slots);
+            if (at >= 0)
+            {
+                home[key] = barracks[at].Key;
+                barracks[at] = barracks[at] with { Taken = barracks[at].Taken + 1 };
+            }
+        }
+
+        foreach (JsonObject resident in residents.OfType<JsonObject>())
+        {
+            (int Index, int Generation) given = home.GetValueOrDefault(KeyOf(resident, "index", "generation"), (0, 0));
+            resident["homeBarracksIndex"] = given.Index;
+            resident["homeBarracksGeneration"] = given.Generation;
+            resident["haulForIndex"] = 0;
+            resident["haulForGeneration"] = 0;
         }
     }
 

@@ -48,6 +48,12 @@ public partial class RecruitPicker : ConfirmationDialog
     /// <summary>The last "irreversible" question asked (null before any); the smoke answers it.</summary>
     public ConfirmationDialog? LastQuestion { get; private set; }
 
+    /// <summary>
+    /// True while the picker stations soldiers at a post (an outpost, a tower; 27.10.2026, «казарма держит место»): it lists
+    /// soldiers of the barracks' crews and free ones, not residents, and asks no irreversible question ("−" sends them home).
+    /// </summary>
+    public bool IsPost { get; private set; }
+
     public override void _Ready()
     {
         Exclusive = false; // the second question is the exclusive one
@@ -87,6 +93,10 @@ public partial class RecruitPicker : ConfirmationDialog
             _names = sim.Content.Names.FirstOrDefault(n => string.Equals(n.Id, NameListId, StringComparison.Ordinal))?.Names ?? [];
         }
 
+        IsPost = JobBoard.IsPostGarrison(sim, building);
+        Title = Tr(IsPost ? "ui.recruit.title_post" : "ui.recruit.title");
+        _warning.Text = Tr(IsPost ? "ui.recruit.post_note" : "ui.recruit.warning");
+        _warning.ThemeTypeVariation = IsPost ? UiTheme.Muted : UiTheme.WarnText;
         BuildRoles(sim);
         Fill(sim);
         PopupCentered(new Vector2I(620, 520)); // a fixed size: the list scrolls, the buttons stay on screen
@@ -170,7 +180,7 @@ public partial class RecruitPicker : ConfirmationDialog
             _list.AddItem(Line(sim, candidate));
         }
 
-        _hint.Text = _candidates.Count == 0 ? Tr("ui.recruit.empty") : Tr("ui.recruit.hint");
+        _hint.Text = _candidates.Count == 0 ? Tr(IsPost ? "ui.recruit.empty_post" : "ui.recruit.empty") : Tr(IsPost ? "ui.recruit.hint_post" : "ui.recruit.hint");
         UpdateOk();
     }
 
@@ -185,7 +195,7 @@ public partial class RecruitPicker : ConfirmationDialog
         string text = NameOf(sim, candidate.Resident) + " — " + Tr("profession." + sim.Content.Get(candidate.Profession).Id + ".name");
         if (candidate.IsSoldier)
         {
-            text += " · " + Tr("ui.recruit.armed");
+            text += " · " + Tr(IsPost && candidate.Workplace != EntityId.None ? "ui.recruit.from_barracks" : "ui.recruit.armed");
         }
         else if (candidate.Workplace != EntityId.None && world.Buildings.TryGet(candidate.Workplace, out Building at))
         {
@@ -210,6 +220,13 @@ public partial class RecruitPicker : ConfirmationDialog
         RecruitCandidate candidate = _candidates[selected[0]];
         string role = _role;
         EntityId building = Building;
+        if (IsPost)
+        {
+            // A post is left again with "−": nothing to warn about, the soldier goes at once.
+            host.Send(new RecruitSoldierCommand(building, candidate.Resident, role));
+            return;
+        }
+
         string text = string.Format(CultureInfo.InvariantCulture, Tr("ui.recruit.confirm"), NameOf(host.Simulation, candidate.Resident), Tr("ui.recruit.role_name." + role));
         LastQuestion = UiKit.AskText(this.GetParent() ?? this, text, () => host.Send(new RecruitSoldierCommand(building, candidate.Resident, role)));
     }

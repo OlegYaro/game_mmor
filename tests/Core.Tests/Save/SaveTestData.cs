@@ -13,14 +13,53 @@ internal static class SaveTestData
     private static readonly string[] _v10JobTypes = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
 
     /// <summary>
+    /// Takes out of today's save body what format v16 adds (the barracks keeps a place, the outpost's haul; 27.10.2026): the
+    /// residents' <c>homeBarracksIndex/Generation</c>, which must be what the v15 -> v16 migration writes back (the barracks of
+    /// a barracks' crew member; a posted soldier gets the first barracks with room, so a body with one is not turned back),
+    /// and <c>haulForIndex/Generation</c>, which must be 0/0 (nobody hauled in v15). A <c>haul</c> job or a <c>send_haulers</c>
+    /// command cannot be in a v15 body.
+    /// </summary>
+    public static void UndoV15(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        System.Text.Json.Nodes.JsonObject components = body["components"]!.AsObject();
+        var barracks = new HashSet<(int, int)>((components["building"]?.AsArray() ?? []).Select(b => b!.AsObject())
+            .Where(b => (string?)b["building"] == "barracks").Select(b => ((int)b["index"]!, (int)b["generation"]!)));
+        var crewOf = new Dictionary<(int, int), (int, int)>();
+        foreach (System.Text.Json.Nodes.JsonObject crew in (components["workCrew"]?.AsArray() ?? []).Select(c => c!.AsObject()))
+        {
+            System.Text.Json.Nodes.JsonArray indices = crew["workerIndices"]!.AsArray();
+            System.Text.Json.Nodes.JsonArray generations = crew["workerGenerations"]!.AsArray();
+            for (int i = 0; i < indices.Count; i++)
+            {
+                crewOf[((int)indices[i]!, (int)generations[i]!)] = ((int)crew["index"]!, (int)crew["generation"]!);
+            }
+        }
+
+        Assert.DoesNotContain(components["job"]!.AsArray(), j => (string?)j!["kind"] == "haul");
+        foreach (System.Text.Json.Nodes.JsonObject resident in components["resident"]!.AsArray().Select(r => r!.AsObject()))
+        {
+            (int, int) home = ((int)resident["homeBarracksIndex"]!, (int)resident["homeBarracksGeneration"]!);
+            bool inBarracks = crewOf.TryGetValue(((int)resident["index"]!, (int)resident["generation"]!), out (int, int) crew) && barracks.Contains(crew);
+            Assert.Equal(inBarracks ? crew : (0, 0), home);
+            Assert.Equal((0, 0), ((int)resident["haulForIndex"]!, (int)resident["haulForGeneration"]!));
+            Assert.True(resident.Remove("homeBarracksIndex"));
+            Assert.True(resident.Remove("homeBarracksGeneration"));
+            Assert.True(resident.Remove("haulForIndex"));
+            Assert.True(resident.Remove("haulForGeneration"));
+        }
+    }
+
+    /// <summary>
     /// Takes out of today's save body what format v14 adds (the army, 25.10.2026): the combat's <c>squads</c>, which must be
     /// empty (the v13 -> v14 migration writes them empty), and the orders' <c>byPlayer</c>, which must be what the migration
     /// writes back (true exactly for an order of a fighter of the player outside an alarm). No <c>promote_archer</c> is given
-    /// back: a v13 queue without one is the same.
+    /// back: a v13 queue without one is the same. Format v15 added nothing to the body, so there is no step for it.
     /// </summary>
     public static void UndoV14(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV15(body);
         // A synthetic body may have lost its combat already (the v1 layout of SaveGameTests).
         if (body["combat"] is System.Text.Json.Nodes.JsonObject combat)
         {
@@ -483,6 +522,50 @@ internal static class SaveTestData
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
             j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
         sim.Enqueue(new AssignWorkerCommand(field, 1));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV16Sample"/>; part of the frozen save_v16.sav expectations.</summary>
+    public const ulong V16SampleSeed = 0x5A5E_0010;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v16.sav</c> (the barracks keeps a place, the outpost's haul; 27.10.2026): a normal 64² game;
+    /// wood and stone given in tick 1; a campfire and a storage near the hero, a sword and a bow put into the storage; a
+    /// barracks, a tower and an outpost put straight into the world (no era needed); a farmer recruited by choice as a
+    /// swordsman and a lumberjack as an archer, both of the barracks; "+" on the tower takes the archer up (it keeps its
+    /// place in the barracks); 25 ore put into the outpost's stock and the swordsman sent to haul it; the save is taken
+    /// while it walks to the outpost for its first load, with two commands pending: "−" on the tower (the archer goes home)
+    /// and one more hauler (refused: nobody is left in the barracks).
+    /// </summary>
+    public static Simulation BuildV16Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V16SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 150));
+        sim.Enqueue(new GiveItemCommand("stone", 60));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        EntityId storage = PlaceAndBuild(sim, "storage", 2);
+        GameWorld world = sim.World!;
+        Jobs.JobTestWorld.Fill(sim, storage, "sword", 1);
+        Jobs.JobTestWorld.Fill(sim, storage, "bow", 1);
+        (int bx, int by) = War.SiegeTestWorld.FlatArea(sim, 12, 4);
+        EntityId barracks = War.SiegeTestWorld.Fort(sim, "barracks", bx + 1, by + 1);
+        EntityId tower = War.SiegeTestWorld.Fort(sim, "tower", bx + 5, by + 1);
+        EntityId outpost = War.SiegeTestWorld.Fort(sim, "outpost", bx + 9, by + 1);
+        world.Inventories.Add(outpost, Core.Heroes.Inventory.Create(Core.Buildings.Construction.LevelOf(sim.Content, world.Buildings.Get(outpost)).Storage, 0)); // its stock, as a build gives it
+        EntityId farmer = Jobs.JobTestWorld.Spawn(sim, "farmer");
+        EntityId lumberjack = Jobs.JobTestWorld.Spawn(sim, "lumberjack");
+        sim.Enqueue(new RecruitSoldierCommand(barracks, farmer, "guard"));
+        sim.Enqueue(new RecruitSoldierCommand(barracks, lumberjack, "archer"));
+        sim.Step();
+        sim.Enqueue(new AssignWorkerCommand(tower, 1));
+        sim.Step();
+        Jobs.JobTestWorld.Fill(sim, outpost, "ore", 25);
+        sim.Enqueue(new SendHaulersCommand(outpost, 1));
+        sim.Step();
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Jobs.Get(farmer) is { Kind: Core.Jobs.JobKind.Haul, Phase: Core.Jobs.JobPhase.ToSource }, limit: 2000);
+        sim.Enqueue(new AssignWorkerCommand(tower, -1));
+        sim.Enqueue(new SendHaulersCommand(outpost, 1));
         return sim;
     }
 
