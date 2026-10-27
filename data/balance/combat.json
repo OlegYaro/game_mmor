@@ -19,6 +19,8 @@
       "skillDivisor": 1,
       "leashTiles": 6,
       "followTiles": 3,
+      "followSpeedPermille": 1100,
+      "followRepathTiles": 2,
       "contactTiles": 4,
       "approachRepathTicks": 10,
       "alarmQuietTicks": 750,

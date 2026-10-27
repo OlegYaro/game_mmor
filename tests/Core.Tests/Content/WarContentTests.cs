@@ -121,6 +121,7 @@ public sealed class WarContentTests
         Assert.Equal((2000, 2), (combat.RestHealPermille, combat.RestRadiusTiles)); // 24.10.2026: healing that shows
         Assert.Equal((600, 5, 10, 10), (combat.TrainCycleTicks, combat.TrainCyclesPerLevel, combat.PostCyclesPerLevel, combat.TrainSkillCap));
         Assert.Equal((6, 3, 4, 750, 64), (combat.LeashTiles, combat.FollowTiles, combat.ContactTiles, combat.AlarmQuietTicks, combat.MaxCommandUnits));
+        Assert.Equal((1100, 2), (combat.FollowSpeedPermille, combat.FollowRepathTiles)); // 27.10.2026: the squad keeps up with the hero
         Assert.Equal(("unit_hero", "unit_villager"), (combat.HeroUnit, combat.VillagerUnit));
 
         FactionBalanceDef factions = catalog.Factions;

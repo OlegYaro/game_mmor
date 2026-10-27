@@ -144,7 +144,10 @@ public readonly record struct Combatant(
 /// (<c>docs/research/command-mode.md</c>). Store <see cref="Sim.Simulation.CombatOrderStoreName"/>.
 /// </summary>
 /// <param name="Kind">What to do.</param>
-/// <param name="Tile">Tile index of the order (move, objective, retreat; the post of hold); -1 without one.</param>
+/// <param name="Tile">
+/// Tile index of the order (move, objective, retreat; the post of hold; for follow the hero's tile the follower's cell was
+/// last picked around, 27.10.2026); -1 without one.
+/// </param>
 /// <param name="Target">Entity of the order (attack, objective), or <see cref="EntityId.None"/>.</param>
 /// <param name="Stance">Stance while carrying it out.</param>
 /// <param name="IssuedTick">Tick it was given.</param>
