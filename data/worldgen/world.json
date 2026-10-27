@@ -91,6 +91,8 @@
           "radiusMax": 4,
           "minTiles": 9,
           "edgeJitterPermille": 250,
+          "minGuaranteedRegionTiles": 16000,
+          "guaranteedMinSpacing": 48,
           "biomes": [
             { "biome": "mountain", "chancePermille": 350, "minHeight": 2 }
           ],
