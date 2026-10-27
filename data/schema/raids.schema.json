@@ -310,6 +310,110 @@
             "default": null,
             "description": "The console's test raid, raidtest (24.10.2026)."
           },
+          "scaling": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "pointsPerSoldier": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Raid points of a soldier without skill and forge."
+              },
+              "skillPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Added to a soldier's points per level of its fighting skill, in thousandths."
+              },
+              "weaponTierPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Added to a soldier's points per level of the best forge, in thousandths."
+              },
+              "wallPoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Points of a finished wall tile per level."
+              },
+              "gatePoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Points of a finished gate per level."
+              },
+              "towerPoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Points of a finished tower per level."
+              },
+              "wealthPerPoint": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000000,
+                "description": "Wealth points that give one point of strength."
+              },
+              "pointsPerResident": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Points of strength per resident."
+              },
+              "eraPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "The strength grows by this share per era above the first, in thousandths."
+              },
+              "raidPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A raid carries at least this share of the player's strength, in thousandths."
+              },
+              "settlementPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A faction settlement grows to fit this share of the player's strength as its garrison, in thousandths."
+              },
+              "minSourceGarrisonPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A settlement sends no raid while its garrison is below this share of its level's, in thousandths."
+              },
+              "garrisonRegenDepletedPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "The daily garrison regrowth is multiplied by 1 + this × missing share / 1000."
+              }
+            },
+            "required": [
+              "pointsPerSoldier",
+              "skillPermille",
+              "weaponTierPermille",
+              "wallPoints",
+              "gatePoints",
+              "towerPoints",
+              "wealthPerPoint",
+              "pointsPerResident",
+              "eraPermille",
+              "raidPermille",
+              "settlementPermille",
+              "minSourceGarrisonPermille",
+              "garrisonRegenDepletedPermille"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "How the enemies grow with the player's strength: the player's strength in raid points, the share of it the enemies stay behind, the source's rest and the regrowth of a beaten garrison (27.10.2026)."
+          },
           "garrisonWeight": {
             "type": [
               "object",
@@ -400,6 +504,108 @@
               "archer",
               "ram",
               "warningTicks"
+            ],
+            "additionalProperties": false
+          },
+          "scalingRules": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "pointsPerSoldier": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Raid points of a soldier without skill and forge."
+              },
+              "skillPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Added to a soldier's points per level of its fighting skill, in thousandths."
+              },
+              "weaponTierPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Added to a soldier's points per level of the best forge, in thousandths."
+              },
+              "wallPoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Points of a finished wall tile per level."
+              },
+              "gatePoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Points of a finished gate per level."
+              },
+              "towerPoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Points of a finished tower per level."
+              },
+              "wealthPerPoint": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000000,
+                "description": "Wealth points that give one point of strength."
+              },
+              "pointsPerResident": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Points of strength per resident."
+              },
+              "eraPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "The strength grows by this share per era above the first, in thousandths."
+              },
+              "raidPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A raid carries at least this share of the player's strength, in thousandths."
+              },
+              "settlementPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A faction settlement grows to fit this share of the player's strength as its garrison, in thousandths."
+              },
+              "minSourceGarrisonPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A settlement sends no raid while its garrison is below this share of its level's, in thousandths."
+              },
+              "garrisonRegenDepletedPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "The daily garrison regrowth is multiplied by 1 + this × missing share / 1000."
+              }
+            },
+            "required": [
+              "pointsPerSoldier",
+              "skillPermille",
+              "weaponTierPermille",
+              "wallPoints",
+              "gatePoints",
+              "towerPoints",
+              "wealthPerPoint",
+              "pointsPerResident",
+              "eraPermille",
+              "raidPermille",
+              "settlementPermille",
+              "minSourceGarrisonPermille",
+              "garrisonRegenDepletedPermille"
             ],
             "additionalProperties": false
           }

@@ -126,6 +126,7 @@ public sealed record FactionBalanceDef(
 /// <param name="WealthWeights">Wealth points per item of each category, for the stored items and the paid building costs.</param>
 /// <param name="Garrison">How the player's soldiers change a raid's strength (24.10.2026, P-67): an empty town lures stronger raids.</param>
 /// <param name="TestRaid">The console's test raid (<c>raidtest</c>, 24.10.2026, P-68).</param>
+/// <param name="Scaling">How the enemies grow with the player's strength (27.10.2026, <see cref="EnemyScalingDef"/>).</param>
 public sealed record RaidBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -165,7 +166,9 @@ public sealed record RaidBalanceDef(
     [property: Description("How the player's soldiers change a raid's strength: an empty town lures stronger raids (24.10.2026).")]
     RaidGarrisonDef? Garrison = null,
     [property: Description("The console's test raid, raidtest (24.10.2026).")]
-    TestRaidDef? TestRaid = null) : IContentDef
+    TestRaidDef? TestRaid = null,
+    [property: Description("How the enemies grow with the player's strength: the player's strength in raid points, the share of it the enemies stay behind, the source's rest and the regrowth of a beaten garrison (27.10.2026).")]
+    EnemyScalingDef? Scaling = null) : IContentDef
 {
     /// <summary>The garrison's weight in a raid's strength (<see cref="Garrison"/>); the content check makes sure the data gives it.</summary>
     /// <exception cref="InvalidOperationException">The definition has no garrison section (only one built in code can lack it).</exception>
@@ -174,6 +177,10 @@ public sealed record RaidBalanceDef(
     /// <summary>The test raid's numbers (<see cref="TestRaid"/>); the content check makes sure the data gives them.</summary>
     /// <exception cref="InvalidOperationException">The definition has no test raid section (only one built in code can lack it).</exception>
     public TestRaidDef TestRaidRules => TestRaid ?? throw new InvalidOperationException($"Raid balance '{Id}' has no 'testRaid' section.");
+
+    /// <summary>The enemies' growth with the player (<see cref="Scaling"/>); the content check makes sure the data gives it.</summary>
+    /// <exception cref="InvalidOperationException">The definition has no scaling section (only one built in code can lack it).</exception>
+    public EnemyScalingDef ScalingRules => Scaling ?? throw new InvalidOperationException($"Raid balance '{Id}' has no 'scaling' section.");
 
     /// <summary>The anger and strength multiplier of <paramref name="difficulty"/>, in thousandths.</summary>
     public int DifficultyPermille(Sim.Difficulty difficulty) => difficulty switch
@@ -214,6 +221,73 @@ public sealed record RaidBalanceDef(
         if (TestRaid is null)
         {
             yield return ("testRaid", "The raid balance needs a 'testRaid' section.");
+        }
+
+        if (Scaling is null)
+        {
+            yield return ("scaling", "The raid balance needs a 'scaling' section.");
+        }
+        else
+        {
+            foreach ((string path, string message) in Scaling.CheckConsistency())
+            {
+                yield return ($"scaling.{path}", message);
+            }
+        }
+    }
+}
+
+/// <summary>
+/// How the enemies grow with the player (27.10.2026, owner's decision "enemies develop too, but stay a little behind the
+/// player"; <c>docs/gdd-change-proposals.md</c>). The player's strength is counted in raid points once per game hour
+/// (<see cref="Raids.PlayerStrength"/>): <c>(soldiers + fortifications + economy) × (1000 + eraPermille × (era order − 1)) / 1000</c>,
+/// where a soldier is worth <c>pointsPerSoldier × (1000 + skillPermille × skill + weaponTierPermille × forge level) / 1000</c>,
+/// a finished wall tile, gate or tower <c>wallPoints</c>, <c>gatePoints</c> or <c>towerPoints</c> per level, and the economy
+/// <c>wealth / wealthPerPoint + pointsPerResident × residents</c>. A raid carries at least
+/// <c>strength × raidPermille / 1000</c> points (the difficulty applied, never above the cap's top); a faction settlement
+/// grows to the level whose garrison fits <c>strength × settlementPermille / 1000</c> and regrows its garrison up to that
+/// (never above its top level's garrison, the level never falls). All numbers are provisional.
+/// </summary>
+/// <param name="PointsPerSoldier">Raid points of a soldier (guard, archer) without skill and forge.</param>
+/// <param name="SkillPermille">Added to a soldier's points per level of its fighting skill, in thousandths.</param>
+/// <param name="WeaponTierPermille">Added to a soldier's points per level of the best forge, in thousandths.</param>
+/// <param name="WallPoints">Points of a finished wall tile per level.</param>
+/// <param name="GatePoints">Points of a finished gate per level.</param>
+/// <param name="TowerPoints">Points of a finished tower per level.</param>
+/// <param name="WealthPerPoint">Wealth points (<see cref="Raids.RaidDecision.Wealth"/>) that give one point of strength.</param>
+/// <param name="PointsPerResident">Points of strength per resident.</param>
+/// <param name="EraPermille">The strength grows by this share per era above the first, in thousandths.</param>
+/// <param name="RaidPermille">A raid carries at least this share of the player's strength, in thousandths (below 1000: a little weaker than the player).</param>
+/// <param name="SettlementPermille">A faction settlement grows to fit this share of the player's strength as its garrison, in thousandths.</param>
+/// <param name="MinSourceGarrisonPermille">A settlement sends no raid while its garrison is below this share of its level's, in thousandths (its rest after a raid).</param>
+/// <param name="GarrisonRegenDepletedPermille">A garrison regrows faster the emptier it is: the daily regrowth is multiplied by <c>1 + this × missing share / 1000</c>.</param>
+public sealed record EnemyScalingDef(
+    [property: Range(0, 100000)] [property: Description("Raid points of a soldier without skill and forge.")] int PointsPerSoldier,
+    [property: Range(0, 10000)] [property: Description("Added to a soldier's points per level of its fighting skill, in thousandths.")] int SkillPermille,
+    [property: Range(0, 10000)] [property: Description("Added to a soldier's points per level of the best forge, in thousandths.")] int WeaponTierPermille,
+    [property: Range(0, 100000)] [property: Description("Points of a finished wall tile per level.")] int WallPoints,
+    [property: Range(0, 100000)] [property: Description("Points of a finished gate per level.")] int GatePoints,
+    [property: Range(0, 100000)] [property: Description("Points of a finished tower per level.")] int TowerPoints,
+    [property: Range(1, 10000000)] [property: Description("Wealth points that give one point of strength.")] int WealthPerPoint,
+    [property: Range(0, 10000)] [property: Description("Points of strength per resident.")] int PointsPerResident,
+    [property: Range(0, 10000)] [property: Description("The strength grows by this share per era above the first, in thousandths.")] int EraPermille,
+    [property: Range(0, 1000)] [property: Description("A raid carries at least this share of the player's strength, in thousandths.")] int RaidPermille,
+    [property: Range(0, 1000)] [property: Description("A faction settlement grows to fit this share of the player's strength as its garrison, in thousandths.")] int SettlementPermille,
+    [property: Range(0, 1000)] [property: Description("A settlement sends no raid while its garrison is below this share of its level's, in thousandths.")] int MinSourceGarrisonPermille,
+    [property: Range(0, 10000)] [property: Description("The daily garrison regrowth is multiplied by 1 + this × missing share / 1000.")] int GarrisonRegenDepletedPermille) : IContentSection
+{
+    /// <summary>Checks that the enemies stay behind the player (both shares below 1000).</summary>
+    /// <returns>(JSON path below the section, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        if (RaidPermille >= 1000)
+        {
+            yield return ("raidPermille", "raidPermille must be below 1000: a raid stays a little weaker than the player.");
+        }
+
+        if (SettlementPermille >= 1000)
+        {
+            yield return ("settlementPermille", "settlementPermille must be below 1000: a settlement stays a little behind the player.");
         }
     }
 }

@@ -130,7 +130,8 @@ public sealed class WarContentTests
 
         RaidBalanceDef raids = catalog.Raids;
         Assert.Equal((2, 200, 1000, 5, 1000, 200), (raids.BaseAngerPerHour, raids.RelationAngerPermille, raids.WealthPerAnger, raids.AngerDecayPerHour, raids.AngerThreshold, raids.ThresholdSpreadPermille));
-        Assert.Equal((18_000, 9000), (raids.CooldownTicks, raids.MinArrivalGapTicks));
+        Assert.Equal((27_000, 18_000), (raids.CooldownTicks, raids.MinArrivalGapTicks)); // 27.10.2026: three days and two days
+        Assert.Equal(new EnemyScalingDef(20, 70, 150, 1, 10, 30, 500, 2, 100, 800, 800, 500, 1000), raids.ScalingRules); // 27.10.2026: enemies a little behind the player
         Assert.Equal([0, 1000, 1500], new[] { Core.Sim.Difficulty.Peaceful, Core.Sim.Difficulty.Normal, Core.Sim.Difficulty.Hard }.Select(raids.DifficultyPermille));
         Assert.Equal((10, 15, 60, 30, 5, 1500, 600, 40), (raids.WealthPerPoint, raids.PointsPerResident, raids.MinPoints, raids.CapBase, raids.CapPerDay, raids.CapMax, raids.MaxGarrisonSharePermille, raids.MaxFighters));
         Assert.Equal((750, 4, 24, 1125), (raids.GatherTicks, raids.StrategicTicksPerTile, raids.EntryMarginTiles, raids.WarningTicks));

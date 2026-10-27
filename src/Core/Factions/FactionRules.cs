@@ -143,6 +143,58 @@ public static class FactionRules
     }
 
     /// <summary>
+    /// Index of the last level of <paramref name="race"/> whose garrison is at most <paramref name="targetGarrison"/>
+    /// (27.10.2026, <see cref="EnemyScalingDef"/>): the level the player's strength calls for; 0 when none fits.
+    /// </summary>
+    public static int LevelOfStrength(RaceDef race, long targetGarrison)
+    {
+        ArgumentNullException.ThrowIfNull(race);
+        int level = 0;
+        for (int i = 1; i < race.SettlementLevels.Count; i++)
+        {
+            if (race.SettlementLevels[i].Garrison <= targetGarrison)
+            {
+                level = i;
+            }
+        }
+
+        return level;
+    }
+
+    /// <summary>
+    /// The garrison a settlement of <paramref name="race"/> at <paramref name="level"/> regrows to (27.10.2026): its level's
+    /// garrison, or <paramref name="targetGarrison"/> (the player's strength's share) when that is more, never above the
+    /// largest garrison of the race's levels.
+    /// </summary>
+    public static int GarrisonCap(RaceDef race, int level, long targetGarrison)
+    {
+        ArgumentNullException.ThrowIfNull(race);
+        int most = 0;
+        foreach (SettlementLevelDef def in race.SettlementLevels)
+        {
+            most = Math.Max(most, def.Garrison);
+        }
+
+        return (int)Math.Clamp(targetGarrison, race.SettlementLevels[level].Garrison, most);
+    }
+
+    /// <summary>
+    /// The garrison's regrowth per day in thousandths of a point: <c>cap × regenPermille × (1000 + depletedPermille ×
+    /// (cap − garrison) / cap) / 1000</c> (27.10.2026: a beaten garrison regrows faster the emptier it is). 0 at a cap of 0.
+    /// </summary>
+    public static long GarrisonRegenPerDayPermille(int cap, int garrison, int regenPermillePerDay, int depletedPermille)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(cap);
+        if (cap == 0)
+        {
+            return 0;
+        }
+
+        long missing = Math.Clamp(cap - (long)garrison, 0, cap);
+        return (long)cap * regenPermillePerDay * (Permille + ((long)depletedPermille * missing / cap)) / Permille;
+    }
+
+    /// <summary>
     /// What a daily amount of <paramref name="perDayPermille"/> thousandths credits in the hour that ends after
     /// <paramref name="hours"/> game hours (from 1): the whole amounts of the running total, so 24 hours credit exactly the
     /// daily amount when it is whole and nothing is lost to rounding.
@@ -195,6 +247,8 @@ public static class FactionRules
 
         long hours = (now.Day * Calendar.HoursPerDay) + now.Hour;
         int capDays = sim.Content.Factions.TreasuryCapDays;
+        EnemyScalingDef scaling = sim.Content.Raids.ScalingRules;
+        long target = -1; // the player's strength's share, counted once and only when a settlement needs it
         List<SettlementRecord> settlements = table.SettlementsList;
         for (int i = 0; i < settlements.Count; i++)
         {
@@ -204,14 +258,22 @@ public static class FactionRules
                 continue;
             }
 
-            RaceDef race = FactionIds.RaceOf(sim.Content, s.Faction);
-            int level = Math.Max(s.Level, LevelOfDay(race, now.Day));
-            SettlementLevelDef def = race.SettlementLevels[level];
-            int garrison = s.Garrison;
-            if (s.State != SettlementState.Active && garrison < def.Garrison)
+            if (target < 0)
             {
-                long credit = HourlyCredit((long)def.Garrison * def.GarrisonRegenPermillePerDay, hours);
-                garrison = (int)Math.Min(def.Garrison, garrison + credit);
+                target = (long)Raids.PlayerStrength.Compute(sim) * scaling.SettlementPermille / Permille;
+            }
+
+            // The level follows the days and the player's strength and never falls (27.10.2026); the cap above the level's
+            // garrison follows the strength and may fall, but a garrison already gathered is not cut.
+            RaceDef race = FactionIds.RaceOf(sim.Content, s.Faction);
+            int level = Math.Max(s.Level, Math.Max(LevelOfDay(race, now.Day), LevelOfStrength(race, target)));
+            SettlementLevelDef def = race.SettlementLevels[level];
+            int cap = GarrisonCap(race, level, target);
+            int garrison = s.Garrison;
+            if (s.State != SettlementState.Active && garrison < cap)
+            {
+                long credit = HourlyCredit(GarrisonRegenPerDayPermille(cap, garrison, def.GarrisonRegenPermillePerDay, scaling.GarrisonRegenDepletedPermille), hours);
+                garrison = (int)Math.Min(cap, garrison + credit);
             }
 
             long treasuryCap = (long)def.TreasuryPerDay * capDays;
