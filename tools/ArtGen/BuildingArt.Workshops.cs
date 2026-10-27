@@ -20,15 +20,16 @@ public static partial class BuildingArt
     // ---- Shared pieces --------------------------------------------------------------------------------------------
 
     // A half-timbered cottage body: back slope, both facades, the gable and the front slope; reports body and wall height.
-    private static Roof Cottage(Sketch s, Box box, int h, int roofH, Rgba tile, int footing, Storey[] left, Opening? gable, Storey[] right)
+    // `brick` lays the footing (a masonry ground floor when it is 6 px or more) in brick.
+    private static Roof Cottage(Sketch s, Box box, int h, int roofH, Rgba tile, int footing, Storey[] left, Opening? gable, Storey[] right, bool brick = false)
     {
         Roof roof = Roof.Of(box, h, roofH);
         s.Body = box;
         s.WallH = h;
         BackSlope(s, roof, tile);
-        Facade(s, box.LeftWall, footing, left);
+        Facade(s, box.LeftWall, footing, left, brick);
         Gable(s, box.LeftWall, h, roofH, gable);
-        Facade(s, box.RightWall, footing, right);
+        Facade(s, box.RightWall, footing, right, brick);
         FrontSlope(s, roof, tile);
         return roof;
     }
@@ -392,17 +393,29 @@ public static partial class BuildingArt
     // ---- Smelter --------------------------------------------------------------------------------------------------
 
     // A squat stone furnace with iron bands, an arched fire door glowing on the front, a throat on the flat top and a tall
-    // stone stack; firewood at the side and ingots stacked by the door.
-    private static void Smelter(Sketch s, Geo g)
+    // stone stack; firewood at the side and ingots stacked by the door. Level II adds a tiled lean-to against the left side
+    // over the firewood with a big leather bellows feeding the furnace, a third iron band and a longer ingot row; level III
+    // rebuilds the furnace and its stack in brick with stone quoins, adds a second, smaller stack and a store of ingot
+    // crates and charcoal sacks in front.
+    private static void Smelter(Sketch s, Geo g, int level)
     {
         const int a = 16;
         const int b = 20;
-        const int h = 16;
+        int h = level == 3 ? 18 : 16;
         Box box = Box.Centred(g.Cx, g.Cy - 3, a, b);
         s.Body = box;
         s.WallH = h;
-        Masonry(s, box.LeftWall, h);
-        Masonry(s, box.RightWall, h);
+        if (level == 3 && s.Mode != Build.Frame)
+        {
+            Facade(s, box.LeftWall, h, [new Storey(0, h, [])], true);
+            Facade(s, box.RightWall, h, [new Storey(0, h, [])], true);
+        }
+        else
+        {
+            Masonry(s, box.LeftWall, h);
+            Masonry(s, box.RightWall, h);
+        }
+
         if (s.Mode == Build.Frame)
         {
             return;
@@ -414,6 +427,10 @@ public static partial class BuildingArt
             {
                 Put(s, w, u, h - 4, Steel.Scale(50));
                 Put(s, w, u, 3, Steel.Scale(50));
+                if (level >= 2 && w.Left)
+                {
+                    Put(s, w, u, h - 9, Steel.Scale(50));
+                }
             }
         }
 
@@ -426,7 +443,12 @@ public static partial class BuildingArt
             Put(s, box.RightWall, u, 9, Steel.Scale(70));
         }
 
-        StoneStack(s, Lerp(Up(box.Front, h), Up(BackOf(box), h), 3, 4), 20, false);
+        if (level == 3)
+        {
+            StoneStack(s, Lerp(Up(box.Left, h), Up(BackOf(box), h), 1, 2), 8, false, true);
+        }
+
+        StoneStack(s, Lerp(Up(box.Front, h), Up(BackOf(box), h), 3, 4), level == 3 ? 18 : 20, false, level == 3);
         if (s.Mode != Build.Done)
         {
             return;
@@ -438,42 +460,91 @@ public static partial class BuildingArt
             Log(s.C, new Pt(g.Cx + dx + 6, g.Cy + dy - 3), new Pt(g.Cx + dx, g.Cy + dy), 3);
         }
 
-        foreach ((int dx, int dy) in new[] { (8, 6), (15, 4), (11, 4) })
+        if (level >= 2)
+        {
+            LeanTo(s, box.LeftWall, 1, 14, 9, 12, 8, level == 3 ? Slate : RoofTile);
+
+            // The bellows under it: a dark leather wedge with boards top and bottom, its nozzle in the furnace side.
+            Pt nozzle = box.LeftWall.At(12, 4);
+            Pt bellows = box.LeftWall.Out(nozzle, 6);
+            s.C.FillPolygon([Add(bellows, -5, -1), Add(nozzle, 0, -1), Add(nozzle, 0, 1), Add(bellows, -5, 4)], Rgba.Hex(0x5A3A26));
+            s.C.Line(bellows.X - 6, bellows.Y - 2, nozzle.X, nozzle.Y - 1, Wood.Shift(14));
+            s.C.Line(bellows.X - 6, bellows.Y + 4, nozzle.X, nozzle.Y + 1, Wood.Scale(80));
+            s.C.Line(bellows.X - 8, bellows.Y - 5, bellows.X - 5, bellows.Y - 2, Wood);
+        }
+
+        int ingots = level == 1 ? 3 : 5;
+        foreach ((int dx, int dy) in new (int, int)[] { (8, 6), (15, 4), (11, 4), (22, 1), (18, 1) }.Take(ingots))
         {
             int x = g.Cx + dx;
-            int y = g.Cy + dy - (dx == 11 ? 2 : 0);
+            int y = g.Cy + dy - (dx is 11 or 18 ? 2 : 0);
             s.C.FillRect(x, y, 6, 2, Steel);
             s.C.FillRect(x, y, 6, 1, Steel.Shift(26));
             s.C.FillRect(x, y + 1, 6, 1, Steel.Scale(60));
         }
+
+        if (level == 3)
+        {
+            Crate(s.C, g.Cx - 2, g.Cy + 14, 6);
+            Crate(s.C, g.Cx + 4, g.Cy + 13, 6);
+            Crate(s.C, g.Cx + 1, g.Cy + 9, 5);
+
+            // A heap of charcoal by the right corner of the furnace.
+            s.C.FillEllipse(g.Cx + 17, g.Cy - 4, 10, 6, Soot.Shift(30));
+            s.C.FillEllipse(g.Cx + 19, g.Cy - 6, 6, 4, Soot.Shift(44));
+            s.C.Set(g.Cx + 20, g.Cy - 5, Soot.Shift(70));
+            s.C.Set(g.Cx + 23, g.Cy - 3, Soot.Shift(64));
+        }
+    }
+
+    // An open lean-to against wall columns [u0, u0 + len] of `w`: a tiled mono-pitch roof from `high` on the wall down to
+    // `low` on two posts `depth` px out from the wall. Draw what stands under it first.
+    private static void LeanTo(Sketch s, Wall w, int u0, int len, int depth, int high, int low, Rgba tile)
+    {
+        Pt inA = w.At(u0, 0);
+        Pt inB = w.At(u0 + len, 0);
+        Pt outA = w.Out(inA, depth);
+        Pt outB = w.Out(inB, depth);
+        Pt eave = Up(outA, low);
+        Pt eaveB = Up(outB, low);
+        Pt[] poly = [Up(inA, high), Up(inB, high), Add(eaveB, 0, 1), Add(eave, 0, 1)];
+        Pt along = w.Left ? new Pt(2, 1) : new Pt(2, -1);
+        TiledPlane(s, poly, eave, along, new Pt(inA.X - outA.X, inA.Y - high - outA.Y + low), tile, w.Left != s.Flipped ? 84 : 100);
+        s.C.Line(eave.X, eave.Y + 1, eaveB.X, eaveB.Y + 1, Timber.Shift(10));
+        s.C.Line(eave.X, eave.Y + 2, eaveB.X, eaveB.Y + 2, Timber.Scale(70));
+        Post(s.C, outA, low);
+        Post(s.C, outB, low);
     }
 
     // ---- Forge ----------------------------------------------------------------------------------------------------
 
     // A half-timbered smithy under a slate roof with a wide open hearth in the front wall and a big chimney; an anvil on a
-    // stump, a quench barrel and a stack of ingots in the yard.
+    // stump, a quench barrel and a stack of ingots in the yard. Level II stands on a tall stone base with quoins under a
+    // blue tile roof, has a second chimney, a tiled lean-to over the quench barrel and a second anvil; level III is built
+    // of dressed stone, taller, with brick chimneys, a pennant and a rack of finished tools by the door.
     private static void Forge(Sketch s, Geo g, int level)
     {
         Rgba tile = level switch { 1 => Slate, 2 => BlueTile, _ => RoofTile };
-        int footing = level + 2;
+        int h = level == 3 ? 13 : 11;
+        int footing = level switch { 1 => 3, 2 => 6, _ => h };
         Storey[] left = level == 1
-            ? [new Storey(0, 11, [new Opening(Hole.Window, 6, 4, 4, 4)])]
-            : [new Storey(0, 11, [new Opening(Hole.Window, 3, 4, 3, 4), new Opening(Hole.Window, 10, 4, 3, 4)])];
+            ? [new Storey(0, h, [new Opening(Hole.Window, 6, 4, 4, 4)])]
+            : [new Storey(0, h, [new Opening(Hole.Window, 10, 4, 3, 4)])];
         Box box = Box.Centred(g.Cx + 2, g.Cy - 4, 16, 22);
         Roof roof = Cottage(
             s,
             box,
-            11,
-            9,
+            h,
+            level == 3 ? 10 : 9,
             tile,
             footing,
             left,
-            new Opening(Hole.Loft, 7, 14, 2, 2),
-            [new Storey(0, 11, [new Opening(Hole.Hearth, 3, 0, 9, 8), new Opening(Hole.Door, 16, 0, 4, 8)])]);
-        Chimney(s, roof, box.B * 3 / 5, 10);
+            new Opening(Hole.Loft, 7, h + 3, 2, 2),
+            [new Storey(0, h, [new Opening(Hole.Hearth, 3, 0, 9, 8), new Opening(Hole.Door, 16, 0, 4, 8)])]);
+        StoneStack(s, roof.RidgeAt(box.B * 3 / 5), 10, true, level == 3);
         if (level >= 2)
         {
-            Chimney(s, roof, box.B * 1 / 5, 7);
+            StoneStack(s, roof.RidgeAt(box.B * 1 / 5), 7, true, level == 3);
         }
 
         if (s.Mode != Build.Done)
@@ -481,9 +552,33 @@ public static partial class BuildingArt
             return;
         }
 
+        if (level >= 2)
+        {
+            Barrel(s.C, g.Cx - 24, g.Cy + 6);
+            s.C.FillRect(g.Cx - 24, g.Cy - 3, 6, 1, Rgba.Hex(0x4F86A8));
+            LeanTo(s, box.LeftWall, 0, 8, 9, 9, 6, level == 3 ? Slate : tile);
+        }
+
         Anvil(s.C, g.Cx - 12, g.Cy + 10);
-        Barrel(s.C, g.Cx - 24, g.Cy + 6);
-        s.C.FillRect(g.Cx - 24, g.Cy - 3, 6, 1, Rgba.Hex(0x4F86A8));
+        if (level == 1)
+        {
+            Barrel(s.C, g.Cx - 24, g.Cy + 6);
+            s.C.FillRect(g.Cx - 24, g.Cy - 3, 6, 1, Rgba.Hex(0x4F86A8));
+        }
+
+        if (level == 3)
+        {
+            // A rack of finished tools against the front wall right of the door: a rail on two posts, hanging blades.
+            Pt rack = box.RightWall.Out(box.RightWall.At(21, 0), 2);
+            s.C.FillRect(rack.X - 3, rack.Y - 9, 1, 10, Timber);
+            s.C.FillRect(rack.X + 4, rack.Y - 12, 1, 10, Timber);
+            s.C.Line(rack.X - 3, rack.Y - 9, rack.X + 4, rack.Y - 12, Timber.Shift(16));
+            for (int k = 0; k < 3; k++)
+            {
+                s.C.FillRect(rack.X - 1 + (k * 2), rack.Y - 9 - k, 1, 5, Steel.Shift(k == 1 ? 20 : 0));
+            }
+        }
+
         int stack = level == 1 ? 3 : 5;
         for (int k = 0; k < stack; k++)
         {
@@ -558,12 +653,21 @@ public static partial class BuildingArt
     private static Pt Bilerp(Pt a, Pt b, Pt a2, Pt b2, int sn, int tn, int den) => Lerp(Lerp(a, b, sn, den), Lerp(a2, b2, sn, den), tn, den);
 
     // A tapering tower of whitewashed stone under a conical tiled cap, four lattice sails on the front, a door, a window; flour
-    // sacks and a millstone in the yard.
-    private static void Mill(Sketch s, Geo g)
+    // sacks and a millstone in the yard. Level II raises the stone plinth to a third of the tower, rings it with a timber
+    // gallery and adds a sack store; level III builds the whole tower in dressed stone under a slate cap with longer sails
+    // and puts a half-timbered granary against its back.
+    private static void Mill(Sketch s, Geo g, int level)
     {
         const int half = 12;
         const int height = 30;
         const int topHalf = 8;
+        if (level == 3)
+        {
+            // The granary behind the tower's left side: drawn first, the tower stands in front of it.
+            Cottage(s, Box.Centred(g.Cx - 14, g.Cy - 5, 10, 14), 9, 6, BrownTile, 3, [new Storey(0, 9, [])], null,
+                [new Storey(0, 9, [new Opening(Hole.BarnDoor, 3, 0, 6, 7)])]);
+        }
+
         Box box = new(new Pt(g.Cx, g.Cy + (half / 2) - 2), half, half);
         s.Body = box;
         s.WallH = height;
@@ -596,7 +700,7 @@ public static partial class BuildingArt
             return;
         }
 
-        Rgba wall = Plaster;
+        Rgba wall = level == 3 ? Footing.Shift(14) : Plaster;
         s.C.FillAndOutline([left, front, front2, left2], wall.Scale(78), edge);
         s.C.FillAndOutline([front, right, right2, front2], wall, edge);
         const int courses = height / 3;
@@ -607,22 +711,45 @@ public static partial class BuildingArt
             Pt c = Lerp(right, right2, k, courses);
             s.C.Line(a.X + 1, a.Y, b.X - 1, b.Y, wall.Scale(k % 2 == 0 ? 68 : 74));
             s.C.Line(b.X + 1, b.Y, c.X - 1, c.Y, wall.Scale(k % 2 == 0 ? 86 : 92));
+            if (level == 3)
+            {
+                // Dressed stone: staggered vertical joints between the courses.
+                Pt a2 = Lerp(left, left2, k + 1, courses);
+                Pt b2 = Lerp(front, front2, k + 1, courses);
+                Pt c2 = Lerp(right, right2, k + 1, courses);
+                for (int j = 1 + (k % 2); j < 6; j += 2)
+                {
+                    Pt pl = Lerp(a, b, j, 6);
+                    Pt pr = Lerp(b, c, j, 6);
+                    Pt ql = Lerp(a2, b2, j, 6);
+                    Pt qr = Lerp(b2, c2, j, 6);
+                    s.C.Line(pl.X, pl.Y - 1, ql.X, ql.Y + 1, wall.Scale(66));
+                    s.C.Line(pr.X, pr.Y - 1, qr.X, qr.Y + 1, wall.Scale(82));
+                }
+            }
         }
 
-        // Stone plinth: the lowest courses.
-        Pt plinthL = Lerp(left, left2, 6, height);
-        Pt plinthF = Lerp(front, front2, 6, height);
-        Pt plinthR = Lerp(right, right2, 6, height);
+        // Stone plinth: the lowest courses (a third of the tower from level II).
+        int plinth = level == 1 ? 6 : 10;
+        Pt plinthL = Lerp(left, left2, plinth, height);
+        Pt plinthF = Lerp(front, front2, plinth, height);
+        Pt plinthR = Lerp(right, right2, plinth, height);
         s.C.FillAndOutline([left, front, plinthF, plinthL], Footing.Scale(80), edge);
         s.C.FillAndOutline([front, right, plinthR, plinthF], Footing, edge);
-        s.C.Line(front.X, front.Y, front2.X, front2.Y, Timber);
+        if (level >= 2)
+        {
+            s.C.Line(plinthL.X + 1, plinthL.Y + 3, plinthF.X - 1, plinthF.Y + 3, Footing.Scale(60));
+            s.C.Line(plinthF.X + 1, plinthF.Y + 3, plinthR.X - 1, plinthR.Y + 3, Footing.Scale(72));
+        }
+
+        s.C.Line(front.X, front.Y, front2.X, front2.Y, level == 3 ? CutStone.Scale(80) : Timber);
 
         // Conical cap: two shingled faces, a ring of rafters, a ridge point.
         Pt apex = new(g.Cx, ty - 14);
         Pt eaveL = new(g.Cx - topHalf - 3, ty + 1);
         Pt eaveF = new(g.Cx, ty + (topHalf / 2) + 3);
         Pt eaveR = new(g.Cx + topHalf + 3, ty + 1);
-        Rgba cap = s.Mode == Build.Shell ? Lath : RoofTile;
+        Rgba cap = s.Mode == Build.Shell ? Lath : level == 3 ? Slate : RoofTile;
         s.C.FillAndOutline([eaveL, eaveF, apex], cap.Scale(76), cap.Scale(50));
         s.C.FillAndOutline([eaveF, eaveR, apex], cap, cap.Scale(50));
         for (int k = 1; k <= 4; k++)
@@ -652,12 +779,19 @@ public static partial class BuildingArt
         Pt winR = Bilerp(front, right, front2, right2, 12, 36, den);
         s.C.FillRect(winR.X, winR.Y, 2, 4, Glass);
 
+        if (level >= 2)
+        {
+            // Sacks waiting by the door, then the timber gallery round the tower at the top of the plinth.
+            Cube(s.C, g.Cx - 9, g.Cy + 11, 5, Sack, 55);
+            Gallery(s.C, Lerp(left, left2, plinth, height), Lerp(front, front2, plinth, height), Lerp(right, right2, plinth, height));
+        }
+
         // Four sails on a shaft out of the front face; arms and lattice drawn in the plane of the front wall.
         Pt hub = Bilerp(front, right, front2, right2, 32, 52, den);
         hub = new Pt(hub.X + 3, hub.Y + 2);
         Pt P(int du, int dv) => new(hub.X + du, hub.Y - (int)FloorDiv(du, 2) - dv);
-        const int arm = 12;
-        const int blade = 4;
+        int arm = level == 3 ? 14 : 12;
+        int blade = level == 3 ? 5 : 4;
         foreach ((int sx, int sy) in new[] { (1, 1), (-1, 1), (-1, -1), (1, -1) })
         {
             int px = -sy;
@@ -680,38 +814,95 @@ public static partial class BuildingArt
         Disc(s.C, hub, 2, Wood.Shift(16), Timber);
         s.C.Set(hub.X, hub.Y, Gold);
 
-        // Yard: flour sacks by the door and a millstone leaning on the left.
+        // Yard: flour sacks by the door and a millstone leaning on the left; an upgraded mill keeps a sack store under a
+        // lean-to roof on the right.
+        if (level >= 2)
+        {
+            foreach ((int dx, int dy, int size) in new[] { (18, 1, 5), (23, 0, 5), (21, -3, 4) })
+            {
+                Cube(s.C, g.Cx + dx, g.Cy + dy, size, Sack, 55);
+            }
+        }
+
         Cube(s.C, g.Cx + 14, g.Cy + 8, 6, Sack, 55);
         Cube(s.C, g.Cx + 20, g.Cy + 5, 6, Sack, 55);
         Cube(s.C, g.Cx + 17, g.Cy + 4, 5, Sack, 55);
+        if (level >= 2)
+        {
+            Canopy(s, Box.Centred(g.Cx + 17, g.Cy + 2, 10, 12), 10, level == 3 ? Slate : RoofTile);
+        }
+
         s.C.FillEllipse(g.Cx - 22, g.Cy + 2, 12, 7, CutStone);
         s.C.FillEllipse(g.Cx - 22, g.Cy + 3, 12, 7, Stone.Scale(70));
         s.C.FillEllipse(g.Cx - 22, g.Cy + 2, 12, 6, CutStone);
         s.C.FillEllipse(g.Cx - 18, g.Cy + 4, 4, 2, Soot);
     }
 
+    // A timber gallery round a mill tower at the ring left-front-right: a plank deck 3 px out from the walls on the visible
+    // sides, a dark edge under it, a railing on posts.
+    private static void Gallery(Canvas c, Pt left, Pt front, Pt right)
+    {
+        Pt l2 = Add(left, -4, 1);
+        Pt f2 = Add(front, 0, 3);
+        Pt r2 = Add(right, 4, 1);
+        c.FillPolygon([left, front, f2, l2], Wood.Shift(6));
+        c.FillPolygon([front, right, r2, f2], Wood.Shift(20));
+        c.Line(l2.X, l2.Y + 1, f2.X, f2.Y + 1, Timber);
+        c.Line(f2.X, f2.Y + 1, r2.X, r2.Y + 1, Timber.Scale(80));
+        for (int k = 0; k <= 6; k++)
+        {
+            foreach ((Pt a, Pt b) in new[] { (l2, f2), (f2, r2) })
+            {
+                Pt p = Lerp(a, b, k, 6);
+                c.FillRect(p.X, p.Y - 3, 1, 3, Timber.Shift(12));
+            }
+        }
+
+        c.Line(l2.X, l2.Y - 3, f2.X, f2.Y - 3, Wood.Shift(24));
+        c.Line(f2.X, f2.Y - 3, r2.X, r2.Y - 3, Wood.Shift(30));
+    }
+
     // ---- Bakery ---------------------------------------------------------------------------------------------------
 
     // A half-timbered shop with a striped awning over the counter window and a large chimney; a stone bread oven with a
-    // glowing mouth built onto the gable end, a plank table of loaves and flour sacks at the door.
-    private static void Bakery(Sketch s, Geo g)
+    // glowing mouth built onto the gable end, a plank table of loaves and flour sacks at the door. Level II stands on a tall
+    // stone base, gets a dormer, a woodpile for the oven and a second table; level III has a brick ground floor under a
+    // taller half-timbered top, a tiled bake house roof over the oven, brick chimneys and a store of sacks and barrels.
+    private static void Bakery(Sketch s, Geo g, int level)
     {
         Box box = Box.Centred(g.Cx + 4, g.Cy - 4, 18, 22);
+        int h = level == 3 ? 14 : 11;
+        int footing = level switch { 1 => 2, 2 => 6, _ => 9 };
         Roof roof = Cottage(
             s,
             box,
-            11,
+            h,
             9,
             RoofTile,
-            2,
-            [new Storey(0, 11, [])],
-            new Opening(Hole.Loft, 8, 14, 2, 2),
-            [new Storey(0, 11, [new Opening(Hole.Door, 3, 0, 4, 7), new Opening(Hole.Window, 12, 4, 5, 4)])]);
+            footing,
+            [new Storey(0, h, level == 3 ? [new Opening(Hole.Window, 7, 10, 3, 3)] : [])],
+            new Opening(Hole.Loft, 8, h + 3, 2, 2),
+            [new Storey(0, h, [new Opening(Hole.Door, 3, 0, 4, 7), new Opening(Hole.Window, 12, 4, 5, 4)])],
+            level == 3);
         Awning(s, box.RightWall, 10, 19, 8, 3, Banner, Sack);
-        Chimney(s, roof, box.B * 2 / 3, 9);
+        if (level == 2)
+        {
+            Dormer(s, roof, 6, 36);
+        }
+
+        StoneStack(s, roof.RidgeAt(box.B * 2 / 3), 9, true, level == 3);
         if (s.Mode != Build.Done)
         {
             return;
+        }
+
+        if (level >= 2)
+        {
+            // Firewood for the oven stacked against the gable end behind it.
+            foreach ((int dx, int dy) in new[] { (-21, 1), (-17, 3), (-19, -2) })
+            {
+                Log(s.C, new Pt(g.Cx + dx + 6, g.Cy + dy - 3), new Pt(g.Cx + dx, g.Cy + dy), 3);
+            }
         }
 
         // Oven dome against the gable end.
@@ -726,23 +917,42 @@ public static partial class BuildingArt
         s.C.FillRect(ox + 1, oy - 8, 5, 5, Soot);
         s.C.FillRect(ox + 2, oy - 5, 3, 2, Ember);
         s.C.FillRect(ox + 3, oy - 5, 1, 1, Flame);
+        if (level == 3)
+        {
+            // The bake house: a tiled lean-to over the oven against the gable end.
+            LeanTo(s, box.LeftWall, 2, 15, 10, 15, 13, RoofTile);
+            Barrel(s.C, g.Cx + 18, g.Cy - 1);
+        }
 
         // Table of loaves on two legs, flour sacks beside the door.
-        int tx = g.Cx + 8;
-        int ty = g.Cy + 10;
-        s.C.FillRect(tx, ty - 3, 1, 4, Wood.Scale(70));
-        s.C.FillRect(tx + 11, ty - 3, 1, 4, Wood.Scale(70));
-        s.C.FillRect(tx - 1, ty - 4, 14, 2, CutWood);
-        s.C.FillRect(tx - 1, ty - 3, 14, 1, CutWood.Scale(70));
-        Rgba crust = Rgba.Hex(0xC8893A);
-        for (int i = 0; i < 3; i++)
+        Loaves(s.C, g.Cx + 8, g.Cy + 10, 3);
+        if (level >= 2)
         {
-            s.C.FillEllipse(tx + 1 + (i * 4), ty - 7, 4, 3, crust);
-            s.C.Set(tx + 2 + (i * 4), ty - 7, crust.Shift(30));
+            Loaves(s.C, g.Cx + 18, g.Cy + 5, 2);
         }
 
         Cube(s.C, g.Cx - 2, g.Cy + 12, 6, Sack, 55);
         Cube(s.C, g.Cx + 24, g.Cy + 5, 6, Sack, 55);
+        if (level == 3)
+        {
+            Cube(s.C, g.Cx + 3, g.Cy + 14, 5, Sack, 55);
+        }
+    }
+
+    // A plank table on two legs (left leg at x, ground y) with `loaves` loaves on it.
+    private static void Loaves(Canvas c, int tx, int ty, int loaves)
+    {
+        int width = (loaves * 4) + 2;
+        c.FillRect(tx, ty - 3, 1, 4, Wood.Scale(70));
+        c.FillRect(tx + width - 3, ty - 3, 1, 4, Wood.Scale(70));
+        c.FillRect(tx - 1, ty - 4, width, 2, CutWood);
+        c.FillRect(tx - 1, ty - 3, width, 1, CutWood.Scale(70));
+        Rgba crust = Rgba.Hex(0xC8893A);
+        for (int i = 0; i < loaves; i++)
+        {
+            c.FillEllipse(tx + 1 + (i * 4), ty - 7, 4, 3, crust);
+            c.Set(tx + 2 + (i * 4), ty - 7, crust.Shift(30));
+        }
     }
 
     // ---- Fields --------------------------------------------------------------------------------------
