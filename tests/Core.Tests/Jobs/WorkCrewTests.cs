@@ -412,7 +412,7 @@ public sealed class WorkCrewTests
         foreach (ContentFile file in Content.TestPaths.LoadDataSource().GetFiles())
         {
             source.Add(file.Path, file.Path == "recipes/recipes.json"
-                ? file.Text.Replace("\"skill\": \"crafting\",", "\"skill\": \"crafting\", \"specialist\": \"blacksmith\",", StringComparison.Ordinal)
+                ? file.Text.Replace("\"id\": \"recipe_lumber\",", "\"id\": \"recipe_lumber\", \"specialist\": \"blacksmith\",", StringComparison.Ordinal)
                 : file.Text);
         }
 

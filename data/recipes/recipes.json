@@ -121,7 +121,7 @@
     },
     {
       "id": "recipe_bow",
-      "building": "sawmill",
+      "building": "forge",
       "inputs": [
         {
           "item": "lumber",

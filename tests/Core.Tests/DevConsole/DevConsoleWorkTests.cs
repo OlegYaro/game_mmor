@@ -253,20 +253,20 @@ public sealed class DevConsoleWorkTests
     [Trait("Req", "FR-ECO-02")]
     public void RecipeListsAndSwitchesTheRecipesOfAWorkshop()
     {
-        // 24.10.2026, P-76: the sawmill makes boards or bows.
+        // 24.10.2026, P-76: the forge makes swords or bows (the bow moved from the sawmill to the forge).
         (Simulation sim, EntityId storage) = NewSettlement();
         ConsoleType console = Console(sim);
-        EntityId sawmill = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "sawmill");
-        Assert.Equal(["* recipe_lumber: 2 wood -> 1 lumber", "  recipe_bow: 3 lumber -> 1 bow"], console.Execute($"recipe {sawmill}").Lines);
+        EntityId forge = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "forge");
+        Assert.Equal(["* recipe_sword: 2 ingot -> 1 sword", "  recipe_bow: 3 lumber -> 1 bow"], console.Execute($"recipe {forge}").Lines);
 
-        ConsoleResult queued = console.Execute($"recipe {sawmill} recipe_bow");
+        ConsoleResult queued = console.Execute($"recipe {forge} recipe_bow");
         Assert.True(queued.Success, queued.Text);
-        Assert.Equal($"recipe recipe_bow at {sawmill} queued for tick {sim.Tick + 1} (see 'order' for the result)", queued.Text);
+        Assert.Equal($"recipe recipe_bow at {forge} queued for tick {sim.Tick + 1} (see 'order' for the result)", queued.Text);
         sim.Step();
-        Assert.Equal("* recipe_bow: 3 lumber -> 1 bow", console.Execute($"recipe {sawmill}").Lines[1]);
+        Assert.Equal("* recipe_bow: 3 lumber -> 1 bow", console.Execute($"recipe {forge}").Lines[1]);
 
         Assert.False(console.Execute("recipe").Success);
-        Assert.Contains("is not a recipe of this workshop", console.Execute($"recipe {sawmill} recipe_sword").Text, StringComparison.Ordinal);
+        Assert.Contains("is not a recipe of this workshop", console.Execute($"recipe {forge} recipe_lumber").Text, StringComparison.Ordinal);
         Assert.Contains("is not a finished workshop", console.Execute($"recipe {storage.Index}").Text, StringComparison.Ordinal);
         Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("recipe 1").Success);
     }

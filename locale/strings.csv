@@ -350,7 +350,7 @@ ui.build.result.no_weapon,"Нужен меч: мечника нанимают, �
 build.reason.no_archer,Нет лучника,No archer
 ui.build.result.no_archer,Нет лучника: наймите лучника в казарме,No archer: recruit an archer in the barracks
 build.reason.no_bow,Нужен лук,A bow is needed
-ui.build.result.no_bow,"Нужен лук: лучника нанимают, только если на складе есть лук (лесопилка)","A bow is needed: an archer is recruited only with a bow in a storage (sawmill)"
+ui.build.result.no_bow,"Нужен лук: лучника нанимают, только если на складе есть лук (кузница)","A bow is needed: an archer is recruited only with a bow in a storage (forge)"
 build.reason.not_recruitable,Этого жителя нельзя нанять,This resident cannot be recruited
 ui.build.result.not_recruitable,"Этого жителя нельзя нанять: он уже служит, уходит или мастер","This resident cannot be recruited: already a soldier, leaving or a specialist"
 build.reason.no_disband,Солдат не распускают,Soldiers are not disbanded
@@ -558,12 +558,12 @@ building.house.desc,"Дом для жителей. Бездомные работ
 building.storage.desc,"Склад: сюда жители относят добычу и изделия, отсюда берут материалы для стройки и сырьё для мастерских. Фильтр выбирает, что он принимает.","A storage: residents bring their yield and goods here and take building materials and workshop inputs from it. Its filter chooses what it accepts."
 building.field.desc,"Огород. Фермеры выращивают на нём овощи — основную еду поселения.","A vegetable plot. Farmers grow vegetables on it, the settlement's staple food."
 building.wheat_field.desc,"Поле пшеницы. Зерно идёт на мельницу, мука — в пекарню.","A wheat field. The grain goes to the mill, the flour to the bakery."
-building.sawmill.desc,"Лесопилка распиливает брёвна на доски для зданий получше, а из досок делает луки.","The sawmill saws logs into lumber for better buildings and makes bows from lumber."
+building.sawmill.desc,"Лесопилка распиливает брёвна на доски для зданий получше.","The sawmill saws logs into lumber for better buildings."
 building.stonecutter.desc,"Каменотёсная обтёсывает камень в блоки для прочных построек.","The stonecutter dresses stone into blocks for sturdy buildings."
 building.town_hall.desc,"Ратуша заменяет костёр, когда в поселении достаточно жителей. Расширяет территорию и открывает следующую эпоху.","The town hall replaces the campfire once enough residents live here. It widens the territory and opens the next era."
 building.mine.desc,"Рудник ставят на жилу руды: шахтёры добывают из неё, пока жила не иссякнет.","A mine stands on an ore vein: miners dig from it until the vein runs dry."
 building.smelter.desc,"Плавильня выплавляет слитки металла из руды и дерева.","The smelter turns ore and wood into metal ingots."
-building.forge.desc,"Кузница куёт из слитков оружие для стражников.","The forge makes weapons for the guards out of ingots."
+building.forge.desc,"Кузница куёт из слитков оружие для стражников, а из досок делает луки.","The forge makes weapons for the guards out of ingots and bows out of lumber."
 building.mill.desc,"Мельница мелет пшеницу в муку.","The mill grinds wheat into flour."
 building.bakery.desc,"Пекарня печёт из муки хлеб — сытную еду для жителей.","The bakery bakes bread from flour, a filling food for the residents."
 building.wall.desc,"Участок стены. Тянется линией: зажмите мышь и проведите. По стене ходят защитники, враги ломают её тараном.","A wall section. Drag with the mouse to build a line. Defenders walk on top; enemies break it with a ram."

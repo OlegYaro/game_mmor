@@ -24,7 +24,7 @@ namespace Core.Tests.Sim;
 /// <summary>
 /// End-to-end checks of the owner's requests of 24–25.10.2026 after the merge of six branches, on the real 512² map and the
 /// real data, driven by the console and the commands the game sends: the economy without coal (ingots from ore and wood,
-/// a far outpost with a mine, bows at the sawmill, one worker per workshop and faster upgrades, the gathering toggles
+/// a far outpost with a mine, bows at the forge, one worker per workshop and faster upgrades, the gathering toggles
 /// through a save and a replay) and the army (recruiting by choice for a sword or a bow, no path disbands, soldiers and
 /// craftsmen never take other work for two days, "+" on a tower, posts after the alarm, the station order, squads in the
 /// save, a test raid against six trained guards).
@@ -119,13 +119,16 @@ public sealed class OwnerRequestsEndToEndTests
         Assert.Equal(4, Flow(sim, LedgerFlow.Consumed, "ore") - oreUsed);
         Assert.Equal(2, Flow(sim, LedgerFlow.Consumed, "wood") - woodUsed);
 
-        // The sawmill switched to bows by the console makes bows of boards.
+        // The forge switched to bows by the console makes bows of boards.
         EntityId sawmill = Build(sim, "sawmill");
         Run(console, sim, $"assign {sawmill.Index} +1");
-        Assert.Contains(console.Execute($"recipe {sawmill.Index}").Lines, l => l.Contains("recipe_bow: 3 lumber -> 1 bow", StringComparison.Ordinal));
-        Run(console, sim, $"recipe {sawmill.Index} recipe_bow");
+        EntityId forge = Build(sim, "forge");
+        Spawn(sim, "craftsman");
+        Run(console, sim, $"assign {forge.Index} +1");
+        Assert.Contains(console.Execute($"recipe {forge.Index}").Lines, l => l.Contains("recipe_bow: 3 lumber -> 1 bow", StringComparison.Ordinal));
+        Run(console, sim, $"recipe {forge.Index} recipe_bow");
         Fill(sim, storage, "lumber", 6);
-        Run(console, sim, $"order {sawmill.Index} 2");
+        Run(console, sim, $"order {forge.Index} 2");
         StepUntil(sim, () => StoredEverywhere(sim, "bow") >= 2, 10_000);
         Assert.Equal(2, Flow(sim, LedgerFlow.Produced, "bow"));
 
@@ -137,7 +140,6 @@ public sealed class OwnerRequestsEndToEndTests
             Assert.True(def.Levels.Zip(def.Levels.Skip(1)).All(p => p.Second.Work!.CraftSpeedPercent > p.First.Work!.CraftSpeedPercent), def.Id);
         }
 
-        Run(console, sim, $"recipe {sawmill.Index} recipe_lumber");
         Fill(sim, storage, "wood", 40);
         int slow = TicksForBoards(sim, console, sawmill, 4);
         Assert.Equal(100, WorkshopRules.SpeedPercentOf(sim.Content, world.Buildings.Get(sawmill)));
