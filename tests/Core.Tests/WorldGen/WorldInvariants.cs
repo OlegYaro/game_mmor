@@ -175,12 +175,23 @@ internal static class WorldInvariants
             listedTiles += tiles;
         }
 
+        // Veins of the main pass keep MinSpacing; a guaranteed vein (P-93), the only vein of a large region, may come as
+        // close as GuaranteedMinSpacing.
         long spacing2 = (long)v.MinSpacing * v.MinSpacing;
+        long guaranteed2 = (long)Math.Min(v.MinSpacing, v.GuaranteedMinSpacing) * Math.Min(v.MinSpacing, v.GuaranteedMinSpacing);
+        VeinRegions? regions = null;
         for (int a = 0; a < veins.Count; a++)
         {
             for (int b = a + 1; b < veins.Count; b++)
             {
-                Assert.True(Distance2(veins[a].X, veins[a].Y, veins[b].X, veins[b].Y) >= spacing2, $"{veins[a]} and {veins[b]} are too close.");
+                long d2 = Distance2(veins[a].X, veins[a].Y, veins[b].X, veins[b].Y);
+                Assert.True(d2 >= guaranteed2, $"{veins[a]} and {veins[b]} are too close.");
+                if (d2 < spacing2)
+                {
+                    regions ??= new VeinRegions(world, v);
+                    Assert.True(regions.IsGuaranteedCandidate(veins[a]) || regions.IsGuaranteedCandidate(veins[b]),
+                        $"{veins[a]} and {veins[b]} are closer than {v.MinSpacing}, and neither is the only vein of a region of {v.MinGuaranteedRegionTiles}+ tiles.");
+                }
             }
         }
 

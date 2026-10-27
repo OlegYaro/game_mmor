@@ -118,6 +118,11 @@ public sealed record WorldGenParamsDef(
             yield return ("resources.veins.minSpacing", "Must exceed 2 * radiusMax, so two veins never touch.");
         }
 
+        if (veins.GuaranteedMinSpacing <= 2 * veins.RadiusMax || veins.GuaranteedMinSpacing > veins.MinSpacing)
+        {
+            yield return ("resources.veins.guaranteedMinSpacing", "Must exceed 2 * radiusMax (no two veins touch) and not exceed minSpacing.");
+        }
+
         // A vein has at most this many tiles (its bounding square), each of which needs a stock of at least 1.
         int side = (2 * veins.RadiusMax) + 1;
         for (int i = 0; i < veins.Kinds.Count; i++)
@@ -354,7 +359,9 @@ public sealed record ClusterBiomeDef(
 /// One candidate per square cell (a jittered grid point) whose tile lies in a listed biome at its height and wins the
 /// biome's chance roll; candidates are tried in seeded order and accepted when no accepted vein lies closer than the
 /// minimum spacing. A vein is a disc of tiles of its biome mask with a ragged outer ring; it replaces the nodes there.
-/// Its whole stock is rolled per vein from its kind's range, split evenly over its tiles.
+/// Its whole stock is rolled per vein from its kind's range, split evenly over its tiles. After that pass every
+/// 4-connected region of the biome mask with at least <c>minGuaranteedRegionTiles</c> tiles and no vein centre gets one
+/// vein (P-93): small ranges may stay without ore, large ones never do.
 /// </summary>
 /// <param name="CellSize">Side of a grid cell in tiles: at most one candidate per cell.</param>
 /// <param name="MinSpacing">Smallest distance in tiles between the centres of two veins (more than 2 * radiusMax).</param>
@@ -362,6 +369,8 @@ public sealed record ClusterBiomeDef(
 /// <param name="RadiusMax">Largest disc radius of a vein in tiles.</param>
 /// <param name="MinTiles">A candidate whose disc holds fewer tiles of the biome mask is skipped.</param>
 /// <param name="EdgeJitterPermille">Chance that a tile of the outer ring of the disc is left out (ragged edge), permille.</param>
+/// <param name="MinGuaranteedRegionTiles">A region of the biome mask with at least this many tiles always holds a vein; 0 turns the guarantee off.</param>
+/// <param name="GuaranteedMinSpacing">Smallest distance from a guaranteed vein to any other vein when <paramref name="MinSpacing"/> leaves no room (more than 2 * radiusMax, at most minSpacing).</param>
 /// <param name="Biomes">Biomes that hold veins, with the chance per candidate and the lowest height step.</param>
 /// <param name="Kinds">Vein kinds with their weights and stock ranges; an empty list places no veins.</param>
 public sealed record VeinParams(
@@ -371,6 +380,8 @@ public sealed record VeinParams(
     [property: Range(1, 8)] int RadiusMax,
     [property: Range(1, 289)] int MinTiles,
     [property: Range(0, 1000)] int EdgeJitterPermille,
+    [property: Range(0, 4194304)] int MinGuaranteedRegionTiles,
+    [property: Range(1, 512)] int GuaranteedMinSpacing,
     IReadOnlyList<VeinBiomeDef> Biomes,
     IReadOnlyList<VeinKindDef> Kinds) : IContentSection;
 

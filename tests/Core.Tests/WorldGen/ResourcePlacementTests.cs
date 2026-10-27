@@ -22,8 +22,10 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
     // v5 (22.10.2026) dropped the lone ore and coal nodes, so no parameters reproduce the former worlds any more: the pin
     // was refreshed to the v5 world of the legacy parameters (full stone discs, no lone stones, no clearings, no ore or
     // coal nodes; v4 value c7754edc99ff974e). Refreshed with the bump to v6 (24.10.2026, coal veins became ore veins in place;
-    // v5 value 3a86982df073ffb2). Frozen: if another generator change breaks it on purpose, drop or refresh
-    // this pin.
+    // v5 value 3a86982df073ffb2). The bump to v7 (P-93, a vein in every large mountain region, which the legacy
+    // parameters switch off) changes it only through the version in the hash: the v7 code with version 6 and the
+    // guarantee off reproduced bbd00420a688c2c3. Frozen: if another generator change breaks it on purpose, drop or
+    // refresh this pin.
     private const string LegacyWorld1Hash = "bbd00420a688c2c3";
 
     private static WorldGenParamsDef P => WorldGenTestData.Params;
@@ -137,6 +139,7 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
             {
                 Stone = Full(p.Resources.Stone),
                 Trees = p.Resources.Trees with { ClearingPermille = 0 },
+                Veins = p.Resources.Veins with { MinGuaranteedRegionTiles = 0 }, // no region guarantee (P-93, v7)
             },
         };
     }

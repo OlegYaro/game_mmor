@@ -8,7 +8,8 @@ namespace Core.WorldGen.Placement;
 /// <see cref="PoiStep"/>: one candidate per square cell (a jittered grid point from a per-cell hash) whose tile lies in
 /// the biome mask and wins the biome's chance roll; the candidates are shuffled with the step's seeded stream and
 /// accepted greedily when no accepted vein lies closer than the minimum spacing and the vein's disc holds enough mask
-/// tiles. A vein replaces the resource nodes on its tiles.
+/// tiles. A vein replaces the resource nodes on its tiles. Then every large region of the mask that got no vein gets one
+/// (the guarantee, P-93), closer to the other veins if it must; the veins of the main pass never change for it.
 /// </summary>
 /// <remarks>
 /// Everything about a vein except whether it is accepted (kind, radius, stock, ragged edge) comes from hashes of its cell
@@ -23,6 +24,8 @@ internal static class VeinStep
     private const int CellLayer = 0;
     private const int VeinLayer = 1;
     private const int EdgeLayer = 2;
+    private const int GuaranteedVeinLayer = 3;
+    private const int GuaranteedPickLayer = 4;
 
     public static void Run(WorldMap world, ResourceParams p)
     {
@@ -85,16 +88,141 @@ internal static class VeinStep
             placed.Add(Fill(world, kind, vh, cx, cy, radius, tiles));
         }
 
+        if (v.MinGuaranteedRegionTiles > 0)
+        {
+            PlaceGuaranteed();
+        }
+
         placed.Sort((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X));
         world.Veins = placed;
 
         // Open land of a listed biome at its height that is not already part of a vein.
-        bool InMask(int i)
+        bool InMask(int i) => InLand(i) && !WorldNames.IsVein(world.ResourceKindArray[i]);
+
+        // Land of a listed biome at its height, without water or a river: the regions of the guarantee.
+        bool InLand(int i)
         {
             int b = (int)map.BiomeArray[i];
             return (map.FeatureArray[i] & (TileFeatures.Water | TileFeatures.River)) == 0
-                && minHeight[b] >= 0 && map.HeightArray[i] >= minHeight[b]
-                && !WorldNames.IsVein(world.ResourceKindArray[i]);
+                && minHeight[b] >= 0 && map.HeightArray[i] >= minHeight[b];
+        }
+
+        // The guarantee (P-93): every 4-connected region of the land with at least MinGuaranteedRegionTiles tiles and no
+        // vein centre gets one vein, after the main pass, so the veins of that pass stay as they are. Regions go in
+        // row-major order of their first tile; the vein's kind, radius and stock come from a hash of that tile, its centre
+        // is the open tile of the region that ranks first by (keeps MinSpacing, else GuaranteedMinSpacing; most open
+        // tiles in its disc; per-tile hash; tile index) and gives a disc of at least MinTiles. A region without such a
+        // tile stays without a vein.
+        void PlaceGuaranteed()
+        {
+            ulong regionSalt = WorldGenSeeds.Derive(map.Seed, WorldGenStep.Veins, GuaranteedVeinLayer, SaltRow);
+            ulong pickSalt = WorldGenSeeds.Derive(map.Seed, WorldGenStep.Veins, GuaranteedPickLayer, SaltRow);
+            bool[] land = new bool[map.TileCount];
+            for (int i = 0; i < land.Length; i++)
+            {
+                land[i] = InLand(i);
+            }
+
+            var regions = new MaskRegions(land, size);
+            bool[] served = new bool[regions.Count];
+            foreach (Vein q in placed)
+            {
+                served[regions.Labels[(q.Y * size) + q.X]] = true;
+            }
+
+            List<int> owed = [.. Enumerable.Range(0, regions.Count).Where(r => !served[r] && regions.Size(r) >= v.MinGuaranteedRegionTiles)];
+            if (owed.Count == 0)
+            {
+                return;
+            }
+
+            // The land minus the veins of the main pass, counted once for all regions: a guaranteed vein keeps more than
+            // 2 * radiusMax from the others, so its tiles never fall in a later disc.
+            for (int i = 0; i < land.Length; i++)
+            {
+                land[i] = land[i] && !WorldNames.IsVein(world.ResourceKindArray[i]);
+            }
+
+            var open = new DiscCounter(land, size);
+            List<Pick> ranked = [];
+            foreach (int r in owed)
+            {
+                int start = regions.Start(r);
+                ulong vh = PlacementOps.Hash(regionSalt, regions.Tiles[start]);
+                int radius = PlacementOps.InRange(vh >> 16, v.RadiusMin, v.RadiusMax);
+                int[] halfWidths = PlacementOps.DiscHalfWidths(radius);
+                int area = open.Area(size / 2, size / 2, halfWidths);
+
+                // The best centre in one linear scan. Only when the ragged edge leaves its disc short of MinTiles are the
+                // other candidates ranked (a second scan and a sort) and tried in order.
+                Pick best = Scan(start, regions.Size(r), area, halfWidths, null);
+                if (best.Tier == int.MaxValue || TryPlace(best.Tile, vh, radius))
+                {
+                    continue;
+                }
+
+                ranked.Clear();
+                Scan(start, regions.Size(r), area, halfWidths, ranked);
+                ranked.Sort();
+                foreach (Pick pick in ranked)
+                {
+                    if (pick.Tile != best.Tile && TryPlace(pick.Tile, vh, radius))
+                    {
+                        break;
+                    }
+                }
+            }
+
+            // Candidate centres of a region: open tiles whose disc holds MinTiles open tiles and that keep MinSpacing
+            // (tier 0) or at least GuaranteedMinSpacing (tier 1) from every vein. Returns the first by Pick order and
+            // adds them all to `into` when given.
+            Pick Scan(int start, int count, int area, int[] halfWidths, List<Pick>? into)
+            {
+                Pick best = new(int.MaxValue, 0, 0, 0);
+                for (int k = start; k < start + count; k++)
+                {
+                    int t = regions.Tiles[k];
+                    int x = t % size;
+                    int y = t / size;
+                    int openTiles = open.Count(x, y, halfWidths);
+                    if (openTiles < v.MinTiles || !InMask(t))
+                    {
+                        continue;
+                    }
+
+                    int tier = grid.IsFar(x, y, v.MinSpacing) ? 0 : grid.IsFar(x, y, v.GuaranteedMinSpacing) ? 1 : -1;
+                    if (tier < 0)
+                    {
+                        continue;
+                    }
+
+                    var pick = new Pick(tier, area - openTiles, PlacementOps.Hash(pickSalt, t), t);
+                    into?.Add(pick);
+                    if (pick.CompareTo(best) < 0)
+                    {
+                        best = pick;
+                    }
+                }
+
+                return best;
+            }
+
+            // Writes the region's vein centred on tile t when its disc holds MinTiles open tiles.
+            bool TryPlace(int t, ulong vh, int radius)
+            {
+                int x = t % size;
+                int y = t / size;
+                CollectTiles(size, x, y, radius, edgeSalt, v.EdgeJitterPermille, InMask, tiles);
+                if (tiles.Count < v.MinTiles)
+                {
+                    return false;
+                }
+
+                VeinKind kind = kinds[PickKind(kinds, PlacementOps.InRange(vh, 0, totalWeight - 1))];
+                grid.Add(x, y);
+                placed.Add(Fill(world, kind, vh, x, y, radius, tiles));
+                return true;
+            }
         }
     }
 
@@ -173,4 +301,17 @@ internal static class VeinStep
     }
 
     private readonly record struct VeinKind(ResourceKind Kind, int Weight, int StockMin, int StockMax);
+
+    /// <summary>
+    /// A candidate centre of a guaranteed vein, ordered by spacing tier (0 keeps minSpacing), then by tiles of its disc
+    /// that are off the map or not open, then by its roll, then by tile index (unique, so the order is total).
+    /// </summary>
+    private readonly record struct Pick(int Tier, int Closed, ulong Roll, int Tile) : IComparable<Pick>
+    {
+        public int CompareTo(Pick other) =>
+            Tier != other.Tier ? Tier.CompareTo(other.Tier)
+            : Closed != other.Closed ? Closed.CompareTo(other.Closed)
+            : Roll != other.Roll ? Roll.CompareTo(other.Roll)
+            : Tile.CompareTo(other.Tile);
+    }
 }

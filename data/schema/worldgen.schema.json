@@ -507,6 +507,16 @@
                     "minimum": 0,
                     "maximum": 1000
                   },
+                  "minGuaranteedRegionTiles": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4194304
+                  },
+                  "guaranteedMinSpacing": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 512
+                  },
                   "biomes": {
                     "type": "array",
                     "items": {
@@ -583,6 +593,8 @@
                   "radiusMax",
                   "minTiles",
                   "edgeJitterPermille",
+                  "minGuaranteedRegionTiles",
+                  "guaranteedMinSpacing",
                   "biomes",
                   "kinds"
                 ],

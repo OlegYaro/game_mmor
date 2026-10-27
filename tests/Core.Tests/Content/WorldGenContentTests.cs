@@ -145,6 +145,7 @@ public sealed class WorldGenContentTests
             JsonNode veins = d["resources"]!["veins"]!;
             veins["radiusMin"] = 5; // above radiusMax 4
             veins["minSpacing"] = 8; // two veins of radius 4 could touch
+            veins["guaranteedMinSpacing"] = 9; // above minSpacing (P-93)
             veins["kinds"]![0]!["stockMin"] = 9000; // above the max 6000
             veins["kinds"]![0]!["stockMax"] = 6000;
             // A second ore kind (the only kind since coal left, 24.10.2026) that cannot give each of the 81 tiles of a radius 4 vein a stock.
@@ -157,7 +158,7 @@ public sealed class WorldGenContentTests
         Assert.Equal(
             [
                 "$.items[0].resources.veins.kinds", "$.items[0].resources.veins", "$.items[0].resources.veins.minSpacing",
-                "$.items[0].resources.veins.kinds[0]", "$.items[0].resources.veins.kinds[1]", "$.items[0].resources.veins.kinds[2]",
+                "$.items[0].resources.veins.guaranteedMinSpacing", "$.items[0].resources.veins.kinds[0]", "$.items[0].resources.veins.kinds[1]", "$.items[0].resources.veins.kinds[2]",
             ],
             result.Errors.Select(e => e.JsonPath));
     }
@@ -238,6 +239,9 @@ public sealed class WorldGenContentTests
             Edited(d => d["resources"]!["veins"]!["biomes"]![0]!["biome"] = "water"),
             Edited(d => d["resources"]!["veins"]!["kinds"]![0]!.AsObject().Remove("stockMin")),
             Edited(d => d["resources"]!["veins"]!["kinds"]![0]!["guaranteed"] = true), // the start guarantee is gone since v5
+            Edited(d => d["resources"]!["veins"]!.AsObject().Remove("minGuaranteedRegionTiles")), // region guarantee, P-93
+            Edited(d => d["resources"]!["veins"]!["minGuaranteedRegionTiles"] = -1),
+            Edited(d => d["resources"]!["veins"]!["guaranteedMinSpacing"] = 0),
         ];
         foreach (string json in bad)
         {

@@ -18,6 +18,14 @@ public sealed class VeinTests
     // Seeds of the start distribution run (research #10: check 40+ seeds after raising the thresholds).
     private const int StartSeedCount = 40;
 
+    // P-93: regions of the vein mask from this size on always hold a vein. Measured on seeds 1–20 before the guarantee
+    // (regions of 16000–32000 tiles had a vein in 57–60 % of cases, 32000–64000 in 84–100 %, below 8000 in at most 25 %):
+    // 16000 tiles cover 80 % of the mountain land of a 2048² map in 12 of its 54 regions (averages of seeds 1–20).
+    private const int GuaranteedRegionTiles = 16000;
+
+    // 512² maps whose only large mountain region had no vein before the guarantee (no vein on the map at all).
+    public static TheoryData<int> VeinlessSeeds => [4, 9, 14, 15, 20];
+
     private static WorldGenParamsDef P => WorldGenTestData.Params;
 
     [Fact]
@@ -32,6 +40,11 @@ public sealed class VeinTests
         Assert.Equal([("mountain", 2)], v.Biomes.Select(b => (b.Biome, b.MinHeight)));
         Assert.Equal(["ore"], v.Kinds.Select(k => k.Kind)); // no coal since 24.10.2026 (P-74)
         Assert.All(v.Kinds, k => Assert.Equal((MinTimesNode * FormerNodeAverage, MaxTimesNode * FormerNodeAverage), (k.StockMin, k.StockMax)));
+
+        // P-93: a mountain region of 16000+ tiles (about 126×126, 1.7 cells of 96²) always holds a vein; a guaranteed
+        // vein may come to 48 tiles of another when 96 leaves no room. No guarantee near the start (P-41).
+        Assert.Equal((GuaranteedRegionTiles, 48), (v.MinGuaranteedRegionTiles, v.GuaranteedMinSpacing));
+        Assert.InRange(v.GuaranteedMinSpacing, (2 * v.RadiusMax) + 1, v.MinSpacing);
 
         // Start thresholds raised with the density cut (research #10, section 6).
         Assert.Equal((400, 60), (P.Start.MinTreeTiles, P.Start.MinStoneTiles));
@@ -80,8 +93,9 @@ public sealed class VeinTests
     [Trait("Req", "FR-WORLD-04")]
     public void VeinsOfBothKindsAppear()
     {
-        // About 4 veins per 1000² tiles with the research defaults (cell 96, chance 350‰ in the mountains): 0–3 on a
-        // 512² map (23 on seeds 1–20), 4–6 on 1024², 15–16 on 2048².
+        // About 4 veins per 1000² tiles with the research defaults (cell 96, chance 350‰ in the mountains), about 5 with
+        // the region guarantee (P-93). Seeds 1–20 before → after the guarantee: 512² 0–3 → 1–3 per map (23 → 29 in all),
+        // 1024² 2–7 (83 → 101), 2048² 14–26 → 17–28 (338 → 410).
         List<Vein> veins = [.. Enumerable.Range(1, WorldGenTestData.InvariantSeedCount).SelectMany(s => WorldGenTestData.InvariantWorld(s).Veins)];
         Assert.True(veins.Count >= WorldGenTestData.InvariantSeedCount / 2, $"Only {veins.Count} veins on {WorldGenTestData.InvariantSeedCount} maps.");
         Assert.Contains(veins, v => v.Kind == ResourceKind.OreVein);
@@ -103,6 +117,100 @@ public sealed class VeinTests
     }
 
     [Fact]
+    [Trait("Req", "FR-WORLD-14")]
+    [Trait("Req", "FR-WORLD-04")]
+    public void EveryLargeMountainRegionHoldsAVeinOnTwentySixMaps()
+    {
+        // 20 maps of 512² and 6 of 1024² (3, 11, 14 and 18 had the largest veinless regions before the guarantee).
+        List<WorldMap> worlds =
+        [
+            .. Enumerable.Range(1, WorldGenTestData.InvariantSeedCount).Select(WorldGenTestData.InvariantWorld),
+            .. Enumerable.Range(1, 3).Select(WorldGenTestData.LargeWorld),
+            .. new ulong[] { 11, 14, 18 }.Select(s => WorldGenTestData.GenerateWorld(s, WorldGenTestData.LargeSize)),
+        ];
+        int large = 0;
+        int smallWithoutVein = 0;
+        foreach (WorldMap world in worlds)
+        {
+            var regions = new VeinRegions(world, P.Resources.Veins);
+            foreach (int r in regions.Large)
+            {
+                large++;
+                Assert.True(regions.Veins[r] >= 1, $"Seed {world.Seed} at {world.Size}²: a region of {regions.Regions.Size(r)} tiles has no vein.");
+            }
+
+            smallWithoutVein += Enumerable.Range(0, regions.Regions.Count)
+                .Count(r => regions.Regions.Size(r) < GuaranteedRegionTiles && regions.Regions.Size(r) >= 1000 && regions.Veins[r] == 0);
+        }
+
+        // Measured: 39 large regions; 29 regions of 1000–15999 tiles stay without a vein (small ones are not owed one).
+        Assert.True(large >= 30, $"Only {large} large regions.");
+        Assert.True(smallWithoutVein >= 20, $"Only {smallWithoutVein} veinless regions of 1000–15999 tiles.");
+    }
+
+    [Theory]
+    [Trait("Req", "FR-WORLD-14")]
+    [Trait("Req", "FR-WORLD-01")]
+    [MemberData(nameof(VeinlessSeeds))]
+    public void TheGuaranteeOnlyAddsVeinsToLargeRegionsWithoutOne(int seed)
+    {
+        WorldMap world = WorldGenTestData.InvariantWorld(seed);
+        WorldMap natural = WorldGenTestData.GenerateWorld((ulong)seed, WorldGenTestData.InvariantSize, WithGuarantee(0, P.Resources.Veins.GuaranteedMinSpacing));
+        var before = new VeinRegions(natural, P.Resources.Veins);
+        var after = new VeinRegions(world, P.Resources.Veins);
+
+        // The veins of the main pass stay as they were; each added vein is the only one of a large region that had none.
+        Assert.Subset(world.Veins.ToHashSet(), natural.Veins.ToHashSet());
+        List<Vein> added = [.. world.Veins.Except(natural.Veins)];
+        Assert.NotEmpty(added);
+        Assert.Equal(before.Large.Where(r => before.Veins[r] == 0).Order(), added.Select(after.RegionOf).Order());
+        Assert.All(added, v => Assert.True(after.IsGuaranteedCandidate(v), $"{v} is not alone in a large region."));
+        WorldInvariants.AssertAll(world, P);
+
+        // The same seed gives the same guaranteed veins, tiles and map.
+        WorldMap again = WorldGenTestData.GenerateWorld((ulong)seed, WorldGenTestData.InvariantSize);
+        Assert.Equal(world.Veins, again.Veins);
+        Assert.True(world.ResourceKinds.SequenceEqual(again.ResourceKinds));
+        Assert.True(world.ResourceAmounts.SequenceEqual(again.ResourceAmounts));
+        Assert.Equal(world.ComputeHash(), again.ComputeHash());
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WORLD-14")]
+    public void WithoutNaturalVeinsEveryLargeRegionGetsExactlyOne()
+    {
+        // No candidate wins its roll: every vein is a guaranteed one, one per large region, none in the small ones.
+        WorldGenParamsDef q = WithGuarantee(GuaranteedRegionTiles, P.Resources.Veins.GuaranteedMinSpacing);
+        WorldGenParamsDef p = q with { Resources = q.Resources with { Veins = q.Resources.Veins with { Biomes = [new VeinBiomeDef("mountain", 0, 2)] } } };
+        WorldMap world = WorldGenTestData.GenerateWorld(1, WorldGenTestData.LargeSize, p);
+        var regions = new VeinRegions(world, p.Resources.Veins);
+
+        Assert.NotEmpty(world.Veins);
+        Assert.Equal(regions.Large.Order(), world.Veins.Select(regions.RegionOf).Order());
+        WorldInvariants.AssertAll(world, p);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WORLD-14")]
+    public void GuaranteedVeinsComeCloserOnlyWhenTheSpacingLeavesNoRoom()
+    {
+        // A main-pass spacing of 512 and a guarantee from 2000 tiles on leave most regions within 512 tiles of a vein:
+        // their guaranteed veins keep only 48 tiles (WorldInvariants checks that every pair closer than 512 holds a
+        // guaranteed vein).
+        WorldGenParamsDef q = WithGuarantee(2000, 48);
+        WorldGenParamsDef p = q with { Resources = q.Resources with { Veins = q.Resources.Veins with { MinSpacing = 512 } } };
+        WorldMap world = WorldGenTestData.GenerateWorld(1, WorldGenTestData.LargeSize, p);
+        var regions = new VeinRegions(world, p.Resources.Veins);
+
+        Assert.All(regions.Large, r => Assert.True(regions.Veins[r] >= 1, $"A region of {regions.Regions.Size(r)} tiles has no vein."));
+        Assert.Contains(world.Veins, a => world.Veins.Any(b => a != b && WorldInvariants.Distance2(a.X, a.Y, b.X, b.Y) < 512L * 512));
+        WorldInvariants.AssertAll(world, p);
+    }
+
+    private static WorldGenParamsDef WithGuarantee(int regionTiles, int spacing) =>
+        P with { Resources = P.Resources with { Veins = P.Resources.Veins with { MinGuaranteedRegionTiles = regionTiles, GuaranteedMinSpacing = spacing } } };
+
+    [Fact]
     [Trait("Req", "FR-WORLD-04")]
     [Trait("Req", "FR-WORLD-07")]
     [Trait("Req", "FR-WORLD-09")]
@@ -117,6 +225,7 @@ public sealed class VeinTests
                 {
                     CellSize = 32,
                     MinSpacing = 24,
+                    GuaranteedMinSpacing = 24,
                     Biomes = [.. BiomeNames.Generated.Where(b => b != Biome.Water).Select(b => new VeinBiomeDef(BiomeNames.ToName(b), 1000, 0))],
                 },
             },

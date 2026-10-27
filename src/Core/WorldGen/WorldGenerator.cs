@@ -85,8 +85,12 @@ public static class WorldGenerator
     /// <para>v6 (owner's decision of 24.10.2026, P-74): no coal. Every vein is an ore vein: the veins keep their places,
     /// sizes and stock ranges (the kind roll no longer picks coal), so only the kind of the former coal veins changes, and
     /// with it the map hash. A save of a v5 world is rejected at the header the same way.</para>
+    /// <para>v7 (P-93): every mountain region (a 4-connected region of the vein mask) of at least
+    /// <c>veins.minGuaranteedRegionTiles</c> tiles without a vein gets one after the main vein pass. The veins of that
+    /// pass stay, but the new veins replace nodes and move the points of interest, the start and the settlement sites
+    /// on some maps (most 2048² maps get a few). A save of a v6 world is rejected at the header the same way.</para>
     /// </remarks>
-    public const int Version = 6;
+    public const int Version = 7;
 
     /// <summary>True when this build can reproduce worlds of generator <paramref name="version"/>.</summary>
     public static bool IsSupportedVersion(int version) => version == Version;
