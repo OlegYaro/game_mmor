@@ -224,6 +224,23 @@ public static class Construction
     }
 
     /// <summary>
+    /// The tile in the middle of the settlement center's footprint (the campfire, later the town hall), or null without
+    /// a center. While the center moves it stays at the current place. Used to mark the settlement on the map.
+    /// </summary>
+    public static (int X, int Y)? CenterTile(Simulation sim)
+    {
+        EntityId center = FindCenter(sim);
+        if (center == EntityId.None)
+        {
+            return null;
+        }
+
+        Building building = sim.World!.Buildings.Get(center);
+        (int width, int height) = FootprintOf(DefOf(sim.Content, building), building.Rotation);
+        return (building.X + (width / 2), building.Y + (height / 2));
+    }
+
+    /// <summary>
     /// The territory around the center's current place, or null without a center. While the center is moving the
     /// territory stays here until the move ends; placements then must also fit the territory at the new place
     /// (<see cref="IsInTerritory"/>).

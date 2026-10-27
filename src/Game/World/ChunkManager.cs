@@ -1,3 +1,4 @@
+using Core.Buildings;
 using Core.Fog;
 using Core.Geometry;
 using Core.Sim;
@@ -79,6 +80,8 @@ public sealed class ChunkManager
     private readonly List<WorldChunk> _pool = [];
     private readonly Dictionary<ChunkCoord, WorldChunk> _active = [];
     private readonly Dictionary<ChunkCoord, List<(int X, int Y, WorldObject Object)>> _placed = [];
+    private Simulation? _sim;
+    private (int X, int Y) _marker;
     private readonly List<ChunkCoord> _wanted = [];
     private readonly List<ChunkCoord> _release = [];
     private readonly List<WorldChunk> _stale = [];
@@ -128,11 +131,12 @@ public sealed class ChunkManager
     public long BuildCount { get; private set; }
 
     /// <summary>Starts showing <paramref name="world"/>.</summary>
-    public void Bind(GameWorld world, WorldArt art)
+    public void Bind(GameWorld world, WorldArt art, Simulation? simulation = null)
     {
         Unbind();
         _world = world;
         _art = art;
+        _sim = simulation;
         _chunksPerSide = ChunkCoord.CountPerSide(world.Size);
         int count = _chunksPerSide * _chunksPerSide;
         _visible = new bool[count];
@@ -141,7 +145,8 @@ public sealed class ChunkManager
         _lastView = default;
 
         WorldMap map = world.Map;
-        Place(map.Start.X, map.Start.Y, WorldObject.StartMarker);
+        _marker = MarkerTile();
+        Place(_marker.X, _marker.Y, WorldObject.StartMarker);
         foreach (PointOfInterest poi in map.PointsOfInterest)
         {
             Place(poi.X, poi.Y, WorldArt.ObjectOf(poi.Kind));
@@ -165,6 +170,7 @@ public sealed class ChunkManager
         _placed.Clear();
         _world = null;
         _art = null;
+        _sim = null;
         PendingCount = 0;
     }
 
@@ -180,6 +186,7 @@ public sealed class ChunkManager
             return;
         }
 
+        MoveMarker();
         ulong start = Time.GetTicksUsec();
         long builds = BuildCount;
         if (view != _lastView)
@@ -245,6 +252,37 @@ public sealed class ChunkManager
             if (_visible[(chunk.Coord.Y * _chunksPerSide) + chunk.Coord.X])
             {
                 chunk.River.SetPhase(phase);
+            }
+        }
+    }
+
+    // The settlement marker stands in the middle of the settlement center (campfire, then town hall) and at the start
+    // point while there is none.
+    private (int X, int Y) MarkerTile() =>
+        (_sim is not null ? Construction.CenterTile(_sim) : null) ?? (_world!.Map.Start.X, _world.Map.Start.Y);
+
+    // Follows the center: when it appears or is replaced, moves the marker and marks the chunks it leaves and enters stale.
+    private void MoveMarker()
+    {
+        (int X, int Y) target = MarkerTile();
+        if (target == _marker)
+        {
+            return;
+        }
+
+        ChunkCoord from = ChunkCoord.OfTile(_marker.X, _marker.Y);
+        if (_placed.TryGetValue(from, out List<(int X, int Y, WorldObject Object)>? list))
+        {
+            list.Remove((_marker.X, _marker.Y, WorldObject.StartMarker));
+        }
+
+        _marker = target;
+        Place(target.X, target.Y, WorldObject.StartMarker);
+        foreach (ChunkCoord coord in (ReadOnlySpan<ChunkCoord>)[from, ChunkCoord.OfTile(target.X, target.Y)])
+        {
+            if (_active.TryGetValue(coord, out WorldChunk? chunk))
+            {
+                chunk.TileVersion = -1; // not a real version: the chunk counts as stale and is rebuilt
             }
         }
     }
