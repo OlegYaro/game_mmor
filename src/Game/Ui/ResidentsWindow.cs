@@ -445,6 +445,7 @@ public partial class ResidentsWindow : ToggleWindow
                     Priorities[i].TooltipText = allowed ? string.Empty
                         : WorkPriorities.IsSoldier(profession) ? "ui.residents.priority.soldier_only"
                         : WorkPriorities.IsCraftsman(profession) ? "ui.residents.priority.craftsman_only"
+                        : JobKinds.WorkTypes[i] == JobKind.Farm ? "ui.residents.priority.farmer_only"
                         : "ui.residents.priority.no_training";
                 }
             }

@@ -100,12 +100,25 @@ public sealed class JobKindTests
         Assert.Equal(1, WorkPriorities.ForProfession(miner).Get(JobKind.Mine));
 
         // A profession without job types (a specialist too) does everything at the lowest tier: nobody stands idle
-        // while there is work.
+        // while there is work. Fields are the exception (27.10.2026): only farmers work them.
         Assert.True(SimTestData.Real.TryGet("blacksmith", out ProfessionDef smith));
         Assert.Empty(smith.JobTypes);
         WorkPriorities any = WorkPriorities.ForProfession(smith);
-        Assert.All(JobKinds.TierOrder.Where(k => k != JobKind.Train), k => Assert.Equal(WorkPriorities.Max, any.Get(k)));
+        Assert.All(JobKinds.TierOrder.Where(k => k is not (JobKind.Train or JobKind.Farm)), k => Assert.Equal(WorkPriorities.Max, any.Get(k)));
         Assert.Equal(0, any.Get(JobKind.Train)); // nobody trains as foreign work
+        Assert.Equal(0, any.Get(JobKind.Farm)); // nobody but a farmer works a field
+        Assert.True(SimTestData.Real.TryGet("lumberjack", out ProfessionDef lumberjack));
+        Assert.True(SimTestData.Real.TryGet("stonemason", out ProfessionDef stonemason));
+        foreach (ProfessionDef other in new[] { lumberjack, stonemason, miner })
+        {
+            WorkPriorities own = WorkPriorities.ForProfession(other);
+            Assert.False(WorkPriorities.IsFarmer(other));
+            Assert.False(WorkPriorities.Allows(other, JobKind.Farm));
+            Assert.Equal(0, own.Get(JobKind.Farm));
+            Assert.Equal(WorkPriorities.Max, own.Get(JobKind.Forage)); // berries stay everybody's fallback
+        }
+
+        Assert.True(WorkPriorities.IsFarmer(farmer));
         Assert.True(any.IsValid());
         Assert.Equal(0, defaults.Get(JobKind.Train));
 

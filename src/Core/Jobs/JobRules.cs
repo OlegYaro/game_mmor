@@ -108,8 +108,10 @@ internal static partial class JobRules
         if (priority > 0 && !WorkPriorities.Allows(profession, kind))
         {
             // 24.10.2026: a soldier trains and does nothing else; nobody else trains. 25.10.2026: a craftsman only crafts.
+            // 27.10.2026: only farmers work fields.
             string why = WorkPriorities.IsSoldier(profession) ? "a soldier takes no work but train"
                 : WorkPriorities.IsCraftsman(profession) ? "a craftsman takes no work but craft"
+                : kind == JobKind.Farm ? "only farmers work fields"
                 : "only soldiers train";
             Log(sim, LogLevel.Warning, $"{SetWorkPriorityCommand.KindName} ignored: {why}");
             return;

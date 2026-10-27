@@ -681,7 +681,14 @@ internal static class SaveMapper
             }
 
             previous = kind;
-            priorities = priorities.With(kind, entry.Priority);
+
+            // A priority for a job type the profession may not take is dropped (27.10.2026: fields are for farmers only;
+            // a save made before that gives every other profession the field at priority 4). The job board never gave such
+            // a job anyway, so nothing else changes; a job in hand finishes.
+            if (WorkPriorities.Allows(content.Get<ProfessionDef>(profession), kind))
+            {
+                priorities = priorities.With(kind, entry.Priority);
+            }
         }
 
         DefId former = default;

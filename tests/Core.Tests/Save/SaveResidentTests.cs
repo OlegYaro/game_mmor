@@ -98,8 +98,9 @@ public sealed class SaveResidentTests
             Assert.Equal(resident.Skills.ToArray(), saved["skills"]!.AsArray().Select(s => (int)s!));
             Assert.Equal((resident.Home.Index, resident.Home.Generation), ((int)saved["homeIndex"]!, (int)saved["homeGeneration"]!));
             ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
-            // every work type (not deliver, not the soldiers' train), in type order
-            Assert.Equal(JobKinds.Names.Skip(2).Where(j => j != "train"), saved["priorities"]!.AsArray().Select(p => (string)p!["job"]!));
+            // every work type (not deliver, not the soldiers' train, the field only for a farmer), in type order
+            Assert.Equal(JobKinds.Names.Skip(2).Where(j => j != "train" && (j != "farm" || profession.Id == "farmer")),
+                saved["priorities"]!.AsArray().Select(p => (string)p!["job"]!));
             Assert.Equal((string.Empty, 0), ((string)saved["formerProfession"]!, (int)saved["trainCycles"]!));
             Assert.All(saved["priorities"]!.AsArray(), p => Assert.Equal(
                 profession.JobTypes.Contains((string)p!["job"]!) ? WorkPriorities.ProfessionDefault : WorkPriorities.OtherWorkDefault, (int)p["priority"]!));

@@ -74,7 +74,8 @@ public sealed class ForestBalanceTests(ITestOutputHelper output)
                 trees.Add(BotSimulation.TerritoryTrees(sim));
                 foreach (EntityId storage in storages)
                 {
-                    Jobs.JobTestWorld.Fill(sim, storage, "berries", Lumberjacks);
+                    // A day's food for everybody, half in each storage.
+                    Jobs.JobTestWorld.Fill(sim, storage, "berries", Lumberjacks * sim.Content.Economy.FoodPerResidentPerDay / storages.Length);
                 }
             }
         }

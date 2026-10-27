@@ -37,7 +37,7 @@ public sealed class DevConsoleWorkTests
         Assert.True(jobs.Success, jobs.Text);
         Assert.Equal("residents 2 | with a job 1 | reservations 1 | bans 1", jobs.Lines[0]);
         string name = ResidentRules.NameOf(sim.Content, sim.World.Residents.Get(lumberjack));
-        Assert.Equal($"{lumberjack} {name} lumberjack walking: chop to_target at node {tree % 64},{tree / 64} | carries nothing | farm=4 craft=4 forage=4 chop=1 quarry=4 mine=4 plant=1 train=0",
+        Assert.Equal($"{lumberjack} {name} lumberjack walking: chop to_target at node {tree % 64},{tree / 64} | carries nothing | farm=0 craft=4 forage=4 chop=1 quarry=4 mine=4 plant=1 train=0",
             jobs.Lines[1]);
         Assert.StartsWith($"{smith} ", jobs.Lines[2], StringComparison.Ordinal);
         Assert.Contains($": no job (looks again at tick {JobOf(sim, smith).NextThinkTick}) | carries nothing | farm=0 ", jobs.Lines[2], StringComparison.Ordinal);
@@ -114,21 +114,21 @@ public sealed class DevConsoleWorkTests
 
         SpawnIdle(sim, "blacksmith");
         SpawnIdle(sim, "blacksmith");
-        Fill(sim, storage, "berries", 14);
+        Fill(sim, storage, "berries", 26);
         ConsoleResult food = console.Execute("food");
         Assert.True(food.Success, food.Text);
-        Assert.Equal(["food 14 units in storages | 2 residents eat 4 a day | lasts 3 days | no shortage", "tax 4 gold a day (2 x residents x center level 1)"], food.Lines);
+        Assert.Equal(["food 26 units in storages | 2 residents eat 8 a day | lasts 3 days | no shortage", "tax 4 gold a day (2 x residents x center level 1)"], food.Lines);
 
         sim.World!.DaysWithoutFood = 2;
         sim.World.LastLeaveDay = 0;
         StepToDay(sim, 1);
         string[] lines = [.. console.Execute("food").Lines];
-        Assert.Equal("food 10 units in storages | 2 residents eat 4 a day | lasts 2 days | no shortage", lines[0]);
+        Assert.Equal("food 18 units in storages | 2 residents eat 8 a day | lasts 2 days | no shortage", lines[0]);
         Assert.Equal($"last event (tick {sim.Tick}): Tax amount 4 lost 0 days 0", lines[2]);
 
         sim.World.DaysWithoutFood = 3;
         sim.World.LastLeaveDay = 1;
-        Assert.Equal("food 10 units in storages | 2 residents eat 4 a day | lasts 2 days | SHORTAGE 3 days (work at 500‰, last left on day 1)", console.Execute("food").Lines[0]);
+        Assert.Equal("food 18 units in storages | 2 residents eat 8 a day | lasts 2 days | SHORTAGE 3 days (work at 500‰, last left on day 1)", console.Execute("food").Lines[0]);
     }
 
     [Fact]

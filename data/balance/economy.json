@@ -3,7 +3,7 @@
   "items": [
     {
       "id": "economy",
-      "foodPerResidentPerDay": 2,
+      "foodPerResidentPerDay": 4,
       "shortageSlowdownPermille": 500,
       "daysWithoutFoodUntilFirstLeaves": 2,
       "leaveIntervalDays": 1,

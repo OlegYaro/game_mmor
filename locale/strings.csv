@@ -265,6 +265,7 @@ ui.residents.priority.tooltip,Приоритет работы: 1 - в перву
 ui.residents.priority.craftsman_only,"Ремесленник работает только в мастерских: на сбор, поле и рудник не отлучается","A craftsman works in workshops only: never off to gathering, fields or mines"
 ui.residents.priority.soldier_only,"Солдат только учится, другой работы не берёт","A soldier only drills and takes no other work"
 ui.residents.priority.no_training,Учатся только солдаты,Only soldiers drill
+ui.residents.priority.farmer_only,Поле обрабатывают только фермеры,Only farmers work fields
 ui.residents.profession.tooltip,Сменить профессию (специалистов сменить нельзя),Change the profession (specialists cannot be changed)
 ui.residents.state.arriving,Идёт в поселение,Arriving
 ui.residents.state.idle,Ждёт работы,Waiting for work

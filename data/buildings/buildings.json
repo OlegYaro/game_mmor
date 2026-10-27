@@ -188,9 +188,9 @@
           "work": {
             "job": "farm",
             "slots": 2,
-            "cycleTicks": 900,
+            "cycleTicks": 1500,
             "item": "vegetable",
-            "yield": 3
+            "yield": 4
           }
         }
       ]

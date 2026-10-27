@@ -37,7 +37,9 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     /// <remarks>
     /// Only the job types the profession may take at all (<see cref="Allows"/>) get a priority; the others are 0. Soldiers
     /// (24.10.2026) train and do nothing else; nobody else trains. Craftsmen (25.10.2026, owner's decision) only craft: when
-    /// their own workshop has nothing to do they go to another workshop, never to gathering, farming or mining.
+    /// their own workshop has nothing to do they go to another workshop, never to gathering, farming or mining. Fields
+    /// (27.10.2026, owner's decision) are worked by farmers only: a lumberjack or stonemason without work of its own goes
+    /// foraging, crafting or mining, never to a field.
     /// </remarks>
     public static WorkPriorities ForProfession(ProfessionDef profession)
     {
@@ -65,7 +67,8 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     /// <summary>
     /// True when a resident of <paramref name="profession"/> may take jobs of <paramref name="kind"/> at all, whatever its
     /// priorities: a soldier (<see cref="IsSoldier"/>) only <see cref="JobKind.Train"/>, a craftsman (<see cref="IsCraftsman"/>)
-    /// only <see cref="JobKind.Craft"/> (at any workshop), everybody else every job type but <see cref="JobKind.Train"/>.
+    /// only <see cref="JobKind.Craft"/> (at any workshop), everybody else every job type but <see cref="JobKind.Train"/>, and
+    /// <see cref="JobKind.Farm"/> only when it is a farmer (<see cref="IsFarmer"/>, 27.10.2026).
     /// The job board never gives a job type that is not allowed, and <see cref="SetWorkPriorityCommand"/> refuses a priority
     /// above 0 for it. Delivering the own load (<see cref="JobKind.Deliver"/>) is no job type of the board: everybody does it.
     /// </summary>
@@ -74,8 +77,17 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
         ArgumentNullException.ThrowIfNull(profession);
         return IsSoldier(profession) ? kind == JobKind.Train
             : IsCraftsman(profession) ? kind == JobKind.Craft
+            : kind == JobKind.Farm ? IsFarmer(profession)
             : kind != JobKind.Train;
     }
+
+    /// <summary>
+    /// True for a farmer's profession (27.10.2026, owner's decision): it lists the job <c>farm</c>
+    /// (<see cref="Content.JobTypes.Farm"/>) and is neither a soldier's nor a craftsman's. Only such a resident works fields
+    /// (<see cref="Allows"/>); everybody else stays off them even when it has nothing else to do.
+    /// </summary>
+    public static bool IsFarmer(ProfessionDef profession) =>
+        !IsSoldier(profession) && !IsCraftsman(profession) && Lists(profession, Content.JobTypes.Farm);
 
     /// <summary>True for a soldier's profession: it lists the job <c>train</c> (<see cref="Content.JobTypes.Train"/>).</summary>
     public static bool IsSoldier(ProfessionDef profession) => Lists(profession, Content.JobTypes.Train);

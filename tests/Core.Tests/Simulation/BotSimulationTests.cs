@@ -36,7 +36,15 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
     public void TheSettlementRunsOnItsOwnAndMatchesItsGolden(int residents)
     {
         BotScenario scenario = BotScenario.Load();
-        RunAndCompare(scenario, residents);
+        RunAndCompare(scenario, residents, check: NobodyGoesHungry);
+    }
+
+    // 27.10.2026 (about 6 residents per farmer, fields for farmers only): with its fields and farmers the settlement never
+    // runs out of food and nobody leaves hungry on any of the hundred days.
+    private static void NobodyGoesHungry(BotRun run)
+    {
+        Assert.All(run.Days, d => Assert.Equal(0, d.ZeroFoodDays));
+        Assert.All(run.Days, d => Assert.Equal(0, d.Departures));
     }
 
     [Theory]
@@ -162,6 +170,7 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
         BotDay last = run.Days[^1];
         Assert.True(last.Population >= 10, $"Population {last.Population} on day {last.Day}.");
         Assert.Equal(0, last.ZeroFoodDays);
+        Assert.All(run.Days, d => Assert.Equal(0, d.Departures)); // nobody leaves hungry (27.10.2026)
         List<BotRaid> ended = [.. run.Raids!.Where(r => r.Ended >= 0)];
         Assert.True(2 * ended.Count(r => r.SoldiersAtEnd > 0) >= ended.Count,
             $"Soldiers were alive at the end of {ended.Count(r => r.SoldiersAtEnd > 0)} of {ended.Count} raids.");
