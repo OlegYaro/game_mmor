@@ -615,9 +615,9 @@ public static class BuildingRenderSmoke
                 float top = sprite.Position.Y + sprite.Offset.Y;
                 float width = sprite.RegionRect.Size.X;
                 float origin = left + width - 1 - cell.Origin.X;
-                if (origin < bottom.X - 1 || origin > bottom.X || left > bottom.X - (16 * 3) || left + width < bottom.X + (16 * 2))
+                if (origin < bottom.X - 1 || origin > bottom.X || left > bottom.X - (16 * 2) || left + width < bottom.X + (16 * 3))
                 {
-                    return $"turned building: '{want}' mirrored origin at x {origin}, frame {left}..{left + width}, want the origin on {bottom.X} and the 2x3 footprint {bottom.X - 48}..{bottom.X + 32} inside";
+                    return $"turned building: '{want}' mirrored origin at x {origin}, frame {left}..{left + width}, want the origin on {bottom.X} and the 2x3 footprint {bottom.X - 32}..{bottom.X + 48} inside";
                 }
 
                 Rect2 ghost = FootprintOverlay.GhostTarget(cell, bottom, 1);
