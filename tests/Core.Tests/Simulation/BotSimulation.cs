@@ -30,11 +30,29 @@ namespace Core.Tests.Sim;
 /// The center that replaces the campfire once the residents are there, upgraded while the population allows its next
 /// level (the town hall: every run starts in its population's era, FR-TECH-03), or null to keep the campfire.
 /// </param>
+/// <param name="ResidentsPerField">
+/// 27.10.2026 (about 6 residents per farmer, fields for farmers only): one field (two farmers) for every this many
+/// residents, so a large settlement gets more than <paramref name="Fields"/> (<see cref="FieldsFor"/>); 0: always
+/// <paramref name="Fields"/>.
+/// </param>
+/// <param name="FoodStorages">
+/// 27.10.2026: storages that take only food, built at the start (their cost given) a few tiles from the center. The first
+/// storage is full of wood and stone by day 2 and holds one stack of vegetables, less than 40 residents eat a day at 4
+/// food each: the harvest needs room of its own.
+/// </param>
 internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses, int Fields,
     IReadOnlyList<(string Item, int Count)> Give, IReadOnlyList<int> Residents, BotBuildDemand? Build = null, BotCraftDemand? Craft = null,
-    BotChainsDemand? Chains = null, string? Center = null, Difficulty Difficulty = Difficulty.Normal, BotRaidDemand? Raid = null)
+    BotChainsDemand? Chains = null, string? Center = null, Difficulty Difficulty = Difficulty.Normal, BotRaidDemand? Raid = null,
+    int ResidentsPerField = 0, int FoodStorages = 0)
 {
     public const string FileName = "bot_scenario.json";
+
+    /// <summary>
+    /// Fields the setup builds for <paramref name="residents"/> residents: <see cref="Fields"/>, or one per
+    /// <see cref="ResidentsPerField"/> residents (rounded up) when that is more.
+    /// </summary>
+    public int FieldsFor(int residents) =>
+        ResidentsPerField <= 0 ? Fields : Math.Max(Fields, (residents + ResidentsPerField - 1) / ResidentsPerField);
 
     public static BotScenario Load()
     {
@@ -98,7 +116,9 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
                     raid.TryGetProperty("callToArms", out JsonElement arms) && arms.GetBoolean(),
                     raid.TryGetProperty("archers", out JsonElement archers) ? archers.GetInt32() : 0,
                     raid.TryGetProperty("bows", out JsonElement bows) ? bows.GetInt32() : 0)
-                : null);
+                : null,
+            root.TryGetProperty("residentsPerField", out JsonElement perField) ? perField.GetInt32() : 0,
+            root.TryGetProperty("foodStorages", out JsonElement foodStorages) ? foodStorages.GetInt32() : 0);
     }
 
     // The "difficulty" of a section (normal when missing).
@@ -631,6 +651,17 @@ internal static class BotSimulation
             Assert.InRange(job.CarryCount, 0, sim.Content.Economy.CarryCapacity);
         }
 
+        // 27.10.2026: fields are worked by farmers only.
+        ReadOnlySpan<EntityId> workers = world.Jobs.Entities;
+        for (int i = 0; i < workers.Length; i++)
+        {
+            if (world.Jobs.Values[i].Kind == JobKind.Farm)
+            {
+                ProfessionDef profession = sim.Content.Get<ProfessionDef>(world.Residents.Get(workers[i]).Profession);
+                Assert.True(WorkPriorities.IsFarmer(profession), $"Day {sim.Now.Day}: {workers[i]}, a {profession.Id}, works a field.");
+            }
+        }
+
         long[] held = Census(sim);
         for (int value = 1; value < held.Length; value++)
         {
@@ -952,12 +983,36 @@ internal static class BotSimulation
             Place(sim, "house", (center.X, center.Y));
         }
 
-        for (int i = 0; i < scenario.Fields; i++)
+        BuildingDef field = sim.Content.Get<BuildingDef>(Jobs.JobTestWorld.Item(sim, "field"));
+        for (int i = 0; i < scenario.FieldsFor(residents); i++)
         {
-            Place(sim, "field", (center.X, center.Y));
+            if (i < scenario.Fields)
+            {
+                Place(sim, "field", (center.X, center.Y));
+                continue;
+            }
+
+            // The fields beyond the scenario's come with their cost and go further out, like the workshops: right next to
+            // the cluster they closed the last gaps around the campfire and walled the residents in.
+            GiveLevel(sim, field, 1);
+            Place(sim, "field", (center.X, center.Y), WorkshopDistance);
+        }
+
+        BuildingDef storageDef = sim.Content.Get<BuildingDef>(Jobs.JobTestWorld.Item(sim, "storage"));
+        var foodStorages = new List<EntityId>();
+        for (int i = 0; i < scenario.FoodStorages; i++)
+        {
+            GiveLevel(sim, storageDef, 1);
+            Place(sim, "storage", (center.X, center.Y), WorkshopDistance);
+            foodStorages.Add(world.BuildingEvents[^1].Building);
         }
 
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Buildings.Values.ToArray().All(b => b.State == BuildingState.Active), limit: 2000);
+        foreach (EntityId food in foodStorages)
+        {
+            sim.Enqueue(new SetStorageFilterCommand(food, ItemCategories.BitOf(ItemCategories.Food)));
+        }
+
         EntityId storage = M3aScenario.Find(sim, "storage");
         sim.Enqueue(M3aScenario.WalkNextTo(sim, storage));
         sim.Step();

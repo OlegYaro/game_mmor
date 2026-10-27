@@ -65,19 +65,19 @@ public sealed class ArrivalOddsTests
         EntityId storage = Build(sim, "storage");
 
         ArrivalOdds odds = Arrivals.ComputeOdds(sim);
-        Assert.Equal(new ArrivalOdds(true, 0, 2, 50, 0, 6, 0, 20, 0, 0, 700), odds);
+        Assert.Equal(new ArrivalOdds(true, 0, 2, 50, 0, 12, 0, 20, 0, 0, 700), odds);
         Assert.Equal(70, odds.Points);
 
         // Food in the hero's backpack is the hero's own: residents eat from the storages only.
         Give(sim, "berries", 50);
         Assert.Equal((0L, 0), (Arrivals.ComputeOdds(sim).Food, Arrivals.ComputeOdds(sim).FoodPoints));
 
-        // Food for 3 days for one newcomer: 6 berries (food value 1, 2 a day) in the storage. One short gives no food points.
-        StoreFood(sim, storage, 5);
+        // Food for 3 days for one newcomer: 12 berries (food value 1, 4 a day) in the storage. One short gives no food points.
+        StoreFood(sim, storage, 11);
         Assert.Equal(0, Arrivals.ComputeOdds(sim).FoodPoints);
         StoreFood(sim, storage, 1);
         ArrivalOdds fed = Arrivals.ComputeOdds(sim);
-        Assert.Equal((6L, 6L, 25), (fed.Food, fed.FoodNeeded, fed.FoodPoints));
+        Assert.Equal((12L, 12L, 25), (fed.Food, fed.FoodNeeded, fed.FoodPoints));
         Assert.Equal(95, fed.Points);
         Assert.Equal(800, fed.ChancePermille); // 950 capped at arrivalChanceCapPermille
 
@@ -100,7 +100,7 @@ public sealed class ArrivalOddsTests
         ArrivalOdds odds = Arrivals.ComputeOdds(sim);
 
         Assert.Equal((3, 1, 25), (odds.Population, odds.FreePlaces, odds.SlotPoints));
-        Assert.Equal(24, odds.FoodNeeded); // (3 residents + the newcomer) × 2 a day × 3 days
+        Assert.Equal(48, odds.FoodNeeded); // (3 residents + the newcomer) × 4 a day × 3 days
         Assert.Equal(450, odds.ChancePermille);
     }
 
@@ -183,17 +183,17 @@ public sealed class ArrivalOddsTests
         Assert.True(sim.Content.TryGetId("vegetable", out DefId vegetable));
         ref Inventory stock = ref sim.World!.Inventories.Get(storage);
         stock = stock.Add(vegetable, 7, 100, out _);
-        StoreFood(sim, storage, 2);
+        StoreFood(sim, storage, 5);
         Give(sim, "berries", 30); // the backpack does not count
 
-        Assert.Equal(9, Arrivals.ComputeOdds(sim).Food);
+        Assert.Equal(12, Arrivals.ComputeOdds(sim).Food);
         Assert.Equal(25, Arrivals.ComputeOdds(sim).FoodPoints);
 
         GiveCost(sim, "storage", 1);
         (int x, int y) = FindSpot(sim, "storage");
         EntityId second = Place(sim, "storage", x, y, give: false);
         Assert.False(sim.World.Inventories.Has(second));
-        Assert.Equal(9, Arrivals.ComputeOdds(sim).Food);
+        Assert.Equal(12, Arrivals.ComputeOdds(sim).Food);
         Assert.Equal(0, Arrivals.ComputeOdds(new Simulation(1, SimTestData.Real)).Food);
     }
 }

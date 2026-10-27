@@ -27,29 +27,62 @@ public sealed class FoodAndTaxTests
             SpawnIdle(sim, "blacksmith"); // no job: the stock changes only by eating
         }
 
-        Fill(sim, storage, "vegetable", 10);
+        Fill(sim, storage, "vegetable", 20);
         Fill(sim, storage, "berries", 4);
         Give(sim, "berries", 10); // the hero's own
         Assert.True(string.CompareOrdinal("berries", "vegetable") < 0);
-        Assert.Equal(2, sim.Content.Economy.FoodPerResidentPerDay);
-        Assert.Equal(6, FoodSupply.DailyNeed(sim));
-        Assert.Equal(14, FoodSupply.Stored(sim));
+        Assert.Equal(4, sim.Content.Economy.FoodPerResidentPerDay);
+        Assert.Equal(12, FoodSupply.DailyNeed(sim));
+        Assert.Equal(24, FoodSupply.Stored(sim));
         Assert.Equal(2, FoodSupply.DaysLeft(sim));
 
         StepToDay(sim, 1);
 
-        Assert.Equal(0, Stored(sim, storage, "berries")); // berries first, then two vegetables
-        Assert.Equal(8, Stored(sim, storage, "vegetable"));
+        Assert.Equal(0, Stored(sim, storage, "berries")); // berries first, then eight vegetables
+        Assert.Equal(12, Stored(sim, storage, "vegetable"));
         Assert.Equal(10, BackpackCount(sim, "berries"));
         Assert.Equal(0, sim.World!.DaysWithoutFood);
         EconomyEvent low = sim.World.EconomyEvents.Single(e => e.Kind == EconomyEventKind.FoodLow);
-        Assert.Equal((sim.Tick, 6, 0, 1), (low.Tick, low.Amount, low.Lost, low.DaysLeft));
+        Assert.Equal((sim.Tick, 12, 0, 1), (low.Tick, low.Amount, low.Lost, low.DaysLeft));
 
         // A day with plenty: no warning.
         Fill(sim, storage, "vegetable", 50);
         StepToDay(sim, 2);
         Assert.DoesNotContain(sim.World.EconomyEvents, e => e.Kind == EconomyEventKind.FoodLow && e.Tick == sim.Tick);
-        Assert.Equal(52, Stored(sim, storage, "vegetable"));
+        Assert.Equal(50, Stored(sim, storage, "vegetable"));
+    }
+
+    /// <summary>
+    /// Owner's target of 27.10.2026: one farmer on one field feeds about 6 residents (fields are for farmers only). A farmer
+    /// alone on a field next to the storage, without any skill and with the best skill a newcomer can have, harvests 5 to 7
+    /// residents' daily food a day over three days (walks to the storage and back included).
+    /// </summary>
+    [Theory]
+    [Trait("Req", "FR-ECO-10")]
+    [Trait("Req", "FR-NPC-06")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OneFarmerOnOneFieldFeedsAboutSixResidents(bool skilled)
+    {
+        (Simulation sim, _) = NewSettlement();
+        Build(sim, "field");
+        EntityId farmer = Spawn(sim, "farmer");
+        SetPriorities(sim, farmer, (JobKind.Farm, 1));
+        int farming = SkillNames.All.ToList().IndexOf("farming");
+        ref Resident r = ref sim.World!.Residents.Get(farmer);
+        int[] skills = r.Skills.ToArray();
+        skills[farming] = skilled ? sim.Content.Economy.InitialSkillMax : 0;
+        r = r with { Skills = SkillSet.From(skills) };
+        DefId vegetable = Item(sim, "vegetable");
+
+        StepToDay(sim, 1);
+        long before = sim.World.Ledger.Get(LedgerFlow.Harvested, vegetable);
+        StepToDay(sim, 4);
+        long perDay = (sim.World.Ledger.Get(LedgerFlow.Harvested, vegetable) - before) / 3;
+
+        long residentsPermille = perDay * 1000 / sim.Content.Economy.FoodPerResidentPerDay;
+        Assert.InRange(residentsPermille, 5000, 7000);
+        Assert.Equal(0, sim.World.DaysWithoutFood);
     }
 
     [Fact]
@@ -63,15 +96,15 @@ public sealed class FoodAndTaxTests
         Assert.True(sim.Content.TryGet("flour", out ItemDef flour));
         Assert.Equal(0, flour.FoodValue); // flour is not eaten
         EntityId[] residents = [SpawnIdle(sim, "blacksmith"), SpawnIdle(sim, "blacksmith"), SpawnIdle(sim, "blacksmith")];
-        Fill(sim, storage, "bread", 20);
+        Fill(sim, storage, "bread", 40);
         Fill(sim, storage, "flour", 10);
-        Assert.Equal(20, FoodSupply.Stored(sim));
+        Assert.Equal(40, FoodSupply.Stored(sim));
 
         for (long day = 1; day <= 3; day++)
         {
             StepToDay(sim, day);
             Assert.Equal(0, sim.World!.DaysWithoutFood);
-            Assert.Equal(20 - (int)(day * 3 * sim.Content.Economy.FoodPerResidentPerDay), Stored(sim, storage, "bread"));
+            Assert.Equal(40 - (int)(day * 3 * sim.Content.Economy.FoodPerResidentPerDay), Stored(sim, storage, "bread"));
         }
 
         Assert.Equal(10, Stored(sim, storage, "flour"));

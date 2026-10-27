@@ -158,7 +158,7 @@ public sealed class EconomyContentTests
         EconomyBalanceDef economy = RealCatalog().Economy;
 
         Assert.Equal("economy", economy.Id);
-        Assert.Equal(2, economy.FoodPerResidentPerDay);
+        Assert.Equal(4, economy.FoodPerResidentPerDay); // 27.10.2026: about 6 residents per farmer (see the field)
         Assert.Equal(500, economy.ShortageSlowdownPermille);
         Assert.Equal(2, economy.DaysWithoutFoodUntilFirstLeaves);
         Assert.Equal(1, economy.LeaveIntervalDays);
@@ -412,7 +412,9 @@ public sealed class EconomyContentTests
         Assert.True(field.Provisional);
         BuildingLevelDef level = Assert.Single(field.Levels);
         Assert.Equal([new ItemAmountDef("wood", 15)], level.Cost);
-        Assert.Equal(new WorkDef("farm", Slots: 2, CycleTicks: 900, Item: "vegetable", Yield: 3), level.Work);
+        // 27.10.2026: 4 vegetables per 1500 ticks, 24 a day per slot at base speed: with 4 food a resident a day one farmer
+        // feeds about 6 residents; two cycles fill a load of 8 (carry capacity 10), handed in after 5 minutes of work.
+        Assert.Equal(new WorkDef("farm", Slots: 2, CycleTicks: 1500, Item: "vegetable", Yield: 4), level.Work);
         Assert.Null(RealCatalog().Buildings.Single(b => b.Id == "house").Levels[0].Work);
     }
 

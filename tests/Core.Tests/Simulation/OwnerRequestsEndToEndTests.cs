@@ -318,7 +318,8 @@ public sealed class OwnerRequestsEndToEndTests
             ProfessionDef profession = sim.Content.Get<ProfessionDef>(world.Residents.Get(worker).Profession);
             foreach (JobKind kind in JobKinds.WorkTypes)
             {
-                Assert.Equal(kind != JobKind.Train, WorkPriorities.Allows(profession, kind));
+                // 27.10.2026: fields are for farmers only.
+                Assert.Equal(kind != JobKind.Train && (kind != JobKind.Farm || worker == farmer), WorkPriorities.Allows(profession, kind));
             }
 
             Run(console, sim, $"setpriority {worker.Index} quarry 2");

@@ -28,7 +28,8 @@ public sealed class JobSelectionTests
         Resident resident = sim.World!.Residents.Get(lumberjack);
         Assert.Equal(WorkPriorities.ProfessionDefault, resident.Priorities.Get(JobKind.Chop));
         Assert.Equal(WorkPriorities.ProfessionDefault, resident.Priorities.Get(JobKind.Plant));
-        Assert.Equal(WorkPriorities.OtherWorkDefault, resident.Priorities.Get(JobKind.Farm)); // other work at the lowest tier
+        Assert.Equal(WorkPriorities.OtherWorkDefault, resident.Priorities.Get(JobKind.Forage)); // other work at the lowest tier
+        Assert.Equal(0, resident.Priorities.Get(JobKind.Farm)); // fields are for farmers only (27.10.2026)
         Assert.Equal(0, resident.Priorities.Get(JobKind.Deliver)); // delivering one's own load has no priority
         ResidentJob job = JobOf(sim, lumberjack);
         Assert.Equal(JobKind.Chop, job.Kind);
@@ -78,15 +79,15 @@ public sealed class JobSelectionTests
         Assert.Equal(JobKind.Farm, JobOf(sim, farmer).Kind);
         Assert.Equal(field, JobOf(sim, farmer).Building);
 
-        // Forage at 1, farm at 2: the tier wins over the type order.
-        EntityId second = Spawn(sim, "blacksmith");
-        ForbidAllWork(sim, second); // a specialist without job types would do anything at the lowest tier
+        // Forage at 1, farm at 2: the tier wins over the type order (only farmers work fields, 27.10.2026).
+        EntityId second = Spawn(sim, "farmer");
+        ForbidAllWork(sim, second); // it took the second slot of the field at once
         SetPriorities(sim, second, (JobKind.Farm, 2), (JobKind.Forage, 1));
         StepUntil(sim, () => JobOf(sim, second).Kind != JobKind.None);
         Assert.Equal(JobKind.Forage, JobOf(sim, second).Kind);
 
         // A job type at tier 4 alone is still taken when nothing ranks higher.
-        EntityId third = Spawn(sim, "blacksmith");
+        EntityId third = Spawn(sim, "farmer");
         ForbidAllWork(sim, third);
         SetPriorities(sim, third, (JobKind.Farm, 4));
         StepUntil(sim, () => JobOf(sim, third).Kind != JobKind.None);
@@ -134,7 +135,39 @@ public sealed class JobSelectionTests
         Assert.DoesNotContain(JobKind.Farm, kinds);
         Assert.DoesNotContain(JobKind.Forage, kinds);
         Assert.DoesNotContain(JobKind.Quarry, kinds);
-        Assert.Equal(4, sim.World!.Residents.Get(lumberjack).Priorities.Get(JobKind.Farm));
+        Assert.Equal(0, sim.World!.Residents.Get(lumberjack).Priorities.Get(JobKind.Farm)); // fields are for farmers only
+    }
+
+    /// <summary>
+    /// 27.10.2026 (owner's decision): fields are worked by farmers only. A lumberjack with nothing else to do stays off a free
+    /// field, the command refuses it a field priority, and even a priority written past the command (a save of an older
+    /// build) gives it no field job; a farmer takes the field at once.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-NPC-06")]
+    public void OnlyFarmersWorkFieldsEvenWhenNobodyElseHasWork()
+    {
+        (Simulation sim, _) = NewSettlement();
+        EntityId field = Build(sim, "field");
+        EntityId lumberjack = Spawn(sim, "lumberjack");
+        ForbidAllWork(sim, lumberjack);
+
+        sim.Enqueue(new SetWorkPriorityCommand(lumberjack, "farm", 1));
+        sim.Step();
+        Assert.Equal(0, sim.World!.Residents.Get(lumberjack).Priorities.Get(JobKind.Farm));
+        Assert.Contains(sim.Log.GetEvents(), e => e.Tick == sim.Tick && e.Level == Core.Logging.LogLevel.Warning
+            && e.Render().Contains("only farmers work fields", StringComparison.Ordinal));
+
+        SetPriorities(sim, lumberjack, (JobKind.Farm, 1));
+        for (int i = 0; i < 2000; i++)
+        {
+            sim.Step();
+            Assert.Equal(JobKind.None, JobOf(sim, lumberjack).Kind);
+        }
+
+        Assert.Equal(0, sim.World.Reservations.HolderCount(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, field)));
+        EntityId farmer = Spawn(sim, "farmer");
+        Assert.Equal((JobKind.Farm, field), (JobOf(sim, farmer).Kind, JobOf(sim, farmer).Building));
     }
 
     [Fact]
@@ -181,7 +214,7 @@ public sealed class JobSelectionTests
     {
         (Simulation sim, _) = NewSettlement();
         EntityId resident = Spawn(sim, "lumberjack");
-        sim.Enqueue(new SetWorkPriorityCommand(resident, "farm", 2));
+        sim.Enqueue(new SetWorkPriorityCommand(resident, "forage", 2));
         sim.Step();
 
         sim.Enqueue(new SetProfessionCommand(resident, "builder"));
