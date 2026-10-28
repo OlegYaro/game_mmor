@@ -323,11 +323,12 @@ public partial class GameRoot : Node
         };
     }
 
-    // The window buttons and the two information windows (residents, storage): one window open at a time.
+    // The window buttons and the three information windows (residents, storage, factions): one window open at a time.
     private void WireWindows(SimulationHost host)
     {
         var residents = GetNode<ResidentsWindow>("Ui/ResidentsWindow");
         var storage = GetNode<StorageWindow>("Ui/StorageWindow");
+        var factions = GetNode<FactionsWindow>("Ui/FactionsWindow");
         var buttons = GetNode<WindowButtons>("Ui/WindowButtons");
         residents.Bind(host);
         // A resident selected on the map opens the window on its row; clearing the selection leaves the window as it is.
@@ -339,13 +340,16 @@ public partial class GameRoot : Node
             }
         };
         storage.Bind(host);
+        factions.Bind(host);
         buttons.ResidentsRequested += residents.Toggle;
         buttons.StorageRequested += storage.Toggle;
+        buttons.FactionsRequested += factions.Toggle;
         buttons.BuildRequested += GetNode<BuildMenu>("Ui/BuildMenu").ToggleVisible;
         buttons.MapRequested += () => _minimapView?.ToggleExpanded();
         buttons.CommandRequested += () => _commandMode?.ToggleMode();
-        residents.Opened += storage.Close;
-        storage.Opened += residents.Close;
+        residents.Opened += () => { storage.Close(); factions.Close(); };
+        storage.Opened += () => { residents.Close(); factions.Close(); };
+        factions.Opened += () => { residents.Close(); storage.Close(); };
     }
 
     private void OnSimulationChanged()

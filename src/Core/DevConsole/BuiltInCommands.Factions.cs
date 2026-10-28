@@ -57,7 +57,7 @@ internal static partial class BuiltInCommands
             int anger = table.States.FirstOrDefault(s => s.Faction == faction).Anger;
             int settlements = table.Settlements.Count(s => s.Faction == faction);
             lines.Add(string.Create(inv,
-                $"  {race.Id} ({race.Side}): relation {relation} (base {RelationRules.BaseOf(content, FactionIds.Player, faction)}), {Stance(sim, faction, relation)}; anger {anger}; settlements {settlements}"));
+                $"  {race.Id} ({race.Side}): relation {relation} (base {RelationRules.BaseOf(content, FactionIds.Player, faction)}), {FactionsView.StanceOf(sim, faction, relation)}; anger {anger}; settlements {settlements}"));
             foreach (RelationPart part in RelationRules.Breakdown(sim, FactionIds.Player, faction))
             {
                 lines.Add("    " + Describe(sim, part));
@@ -136,21 +136,6 @@ internal static partial class BuiltInCommands
         }
 
         return ConsoleResult.Ok(lines);
-    }
-
-    // hostile, neutral, friendly or alliance by the bands of the balance (between the bands: unfriendly).
-    private static string Stance(Simulation sim, int faction, int relation)
-    {
-        FactionBalanceDef balance = sim.Content.Factions;
-        if (FactionRules.IsHostile(sim, FactionIds.Player, faction))
-        {
-            return "hostile";
-        }
-
-        return relation >= balance.AllianceMin ? "alliance"
-            : relation >= balance.FriendlyMin && relation > balance.NeutralMax ? "friendly"
-            : relation >= balance.NeutralMin ? "neutral"
-            : "unfriendly";
     }
 
     // "-5 poach_resident (now -4, fading over 180000 ticks, about 3, since tick 1200)".

@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://Ui/WindowButtons.cs" id="9_winbtn"]
 [ext_resource type="Script" path="res://Ui/ResidentsWindow.cs" id="10_reswin"]
 [ext_resource type="Script" path="res://Ui/StorageWindow.cs" id="11_storewin"]
+[ext_resource type="Script" path="res://Ui/FactionsWindow.cs" id="12_facwin"]
 
 [node name="GameRoot" type="Node"]
 script = ExtResource("1_root")
@@ -89,6 +90,9 @@ script = ExtResource("10_reswin")
 
 [node name="StorageWindow" type="PanelContainer" parent="Ui"]
 script = ExtResource("11_storewin")
+
+[node name="FactionsWindow" type="PanelContainer" parent="Ui"]
+script = ExtResource("12_facwin")
 
 [node name="PauseMenu" type="Control" parent="Ui"]
 layout_mode = 3

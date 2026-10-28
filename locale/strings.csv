@@ -718,3 +718,29 @@ ui.recruit.confirm_post,Поставить {0} сюда как {1}?,Station {0} 
 ui.outpost.full.title,Аванпост полон,Outpost full
 ui.outpost.full.text,"Склад аванпоста полон ({0} стопок): шахтёры ждут вывоза. Гарнизон и шахтёры аванпоста вывезут руду конвоем, когда соберутся вместе.","The outpost's stock is full ({0} stacks): its miners wait for pickup. The garrison and the outpost's miners will carry the ore away in a convoy once they gather."
 ui.outpost.full.toast,"Аванпост полон: шахтёры ждут вывоза","Outpost full: the miners wait for pickup"
+ui.window.factions_button,Фракции (O),Factions (O)
+ui.factions.title,Фракции,Factions
+ui.factions.empty,Фракции ещё не определены,No factions yet
+ui.factions.race.human,Люди,Humans
+ui.factions.race.orc,Орки,Orcs
+ui.factions.stance.hostile,враждебно,hostile
+ui.factions.stance.unfriendly,холодно,cold
+ui.factions.stance.neutral,нейтрально,neutral
+ui.factions.stance.friendly,дружески,friendly
+ui.factions.stance.alliance,союзники,allied
+ui.factions.base,"Начальное отношение {0}, изменения {1}","Starting relation {0}, changes {1}"
+ui.factions.reasons,Причины отношения:,Reasons for the relation:
+ui.factions.reasons.none,Пока ничего не изменило отношение,Nothing has changed the relation yet
+ui.factions.reason.other,Прочее ({0}),Other ({0})
+ui.factions.settlements,Поселения:,Settlements:
+ui.factions.settlements.none,Поселений нет,No settlements
+ui.factions.settlement,"№{0} {1} (уровень {2}), клетка {3},{4}","#{0} {1} (level {2}), tile {3},{4}"
+ui.factions.settlement.unexplored,№{0} не разведано,#{0} not explored yet
+ui.factions.state.plundered,разграблено,plundered
+ui.factions.state.destroyed,уничтожено,destroyed
+ui.factions.level.human_village,Деревня,Village
+ui.factions.level.human_town,Город,Town
+ui.factions.level.human_castle,Замок,Castle
+ui.factions.level.orc_camp,Лагерь,Camp
+ui.factions.level.orc_warcamp,Военный лагерь,War camp
+ui.factions.level.orc_stronghold,Твердыня,Stronghold

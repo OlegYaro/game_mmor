@@ -2,6 +2,7 @@ using Core.Buildings;
 using Core.Content;
 using Core.Economy;
 using Core.Entities;
+using Core.Factions;
 using Core.Heroes;
 using Core.Jobs;
 using Core.Residents;
@@ -124,7 +125,8 @@ public static class WindowsUiSmoke
             return $"windows ui: expected {Residents} residents but there are {sim.World.Residents.Count}";
         }
 
-        return CheckWork(host, root, house) ?? CheckResidents(host, root, residents, buttons, store) ?? CheckStorage(host, root, residents, storage, buttons, store);
+        return CheckWork(host, root, house) ?? CheckResidents(host, root, residents, buttons, store) ?? CheckStorage(host, root, residents, storage, buttons, store)
+            ?? CheckFactions(host, root, buttons);
     }
 
     // The "Work" block of the inspector: a sawmill gets a worker and orders through its buttons, a mine shows its vein, a house has no block.
@@ -305,6 +307,47 @@ public static class WindowsUiSmoke
         residents._UnhandledInput(key);
         GD.Print($"Smoke residents window: {Residents} rows, priority {before} -> {after}, profession changed OK");
         return residents.IsOpen ? "windows ui: J did not close the residents window" : null;
+    }
+
+    // The factions window: the O key and the HUD button open it, it lists both races with their stance, the chosen one shows reasons and settlements.
+    private static string? CheckFactions(SimulationHost host, GameRoot root, WindowButtons buttons)
+    {
+        var factions = root.GetNode<FactionsWindow>("Ui/FactionsWindow");
+        if (factions.IsOpen || factions.MouseFilter != Control.MouseFilterEnum.Stop)
+        {
+            return "windows ui: the factions window must start closed and stop the mouse";
+        }
+
+        buttons.FactionsButton.EmitSignal(BaseButton.SignalName.Pressed);
+        if (!factions.IsOpen || factions.ShownRows != FactionIds.Count(host.Content) - 1)
+        {
+            return $"windows ui: the Factions button did not open the window with {FactionIds.Count(host.Content) - 1} rows (rows {factions.ShownRows})";
+        }
+
+        factions.Close();
+        var key = new InputEventKey { Pressed = true, PhysicalKeycode = Key.O };
+        factions._UnhandledInput(key);
+        if (!factions.IsOpen)
+        {
+            return "windows ui: O did not open the factions window";
+        }
+
+        CoreSimulation sim = host.Simulation;
+        if (!FactionIds.TryOfRace(host.Content, "orc", out byte orc) || !host.Content.TryGetId("debug", out DefId debug) || !RelationRules.Add(sim, FactionIds.Player, orc, debug, 0, 12))
+        {
+            return "windows ui: no orc faction or the relation shift was refused";
+        }
+
+        factions.Select(orc);
+        string row = factions.RowText(orc - 1);
+        if (!row.Contains("-68", StringComparison.Ordinal) || !factions.DetailsText.Contains("+12", StringComparison.Ordinal) || factions.Selected != orc)
+        {
+            return $"windows ui: the factions window does not show the shifted relation (row '{row}')";
+        }
+
+        factions._UnhandledInput(key);
+        GD.Print($"Smoke factions window: {factions.ShownRows} rows, details OK");
+        return factions.IsOpen ? "windows ui: O did not close the factions window" : null;
     }
 
     // A resident holding a load that no storage takes shows why, and the warning becomes a toast.

@@ -3,7 +3,7 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The tool row under the resource bar in the top right corner: build menu (B), residents (J), storage (K), map (M) and command
+/// The tool row under the resource bar in the top right corner: build menu (B), residents (J), storage (K), factions (O), map (M) and command
 /// mode (Tab), each with its key on the button. The buttons only raise events; the owner opens the panels.
 /// </summary>
 public partial class WindowButtons : HBoxContainer
@@ -20,6 +20,9 @@ public partial class WindowButtons : HBoxContainer
     /// <summary>The "Storage" button was pressed.</summary>
     public event Action? StorageRequested;
 
+    /// <summary>The "Factions" button was pressed.</summary>
+    public event Action? FactionsRequested;
+
     /// <summary>The "Map" button was pressed.</summary>
     public event Action? MapRequested;
 
@@ -34,6 +37,9 @@ public partial class WindowButtons : HBoxContainer
 
     /// <summary>The "Storage" button.</summary>
     public Button StorageButton { get; private set; } = null!;
+
+    /// <summary>The "Factions" button.</summary>
+    public Button FactionsButton { get; private set; } = null!;
 
     /// <summary>The "Map" button.</summary>
     public Button MapButton { get; private set; } = null!;
@@ -54,6 +60,7 @@ public partial class WindowButtons : HBoxContainer
         BuildButton = Add("ui.window.build_button", () => BuildRequested?.Invoke(), UiTheme.AccentButton);
         ResidentsButton = Add("ui.window.residents_button", () => ResidentsRequested?.Invoke());
         StorageButton = Add("ui.window.storage_button", () => StorageRequested?.Invoke());
+        FactionsButton = Add("ui.window.factions_button", () => FactionsRequested?.Invoke());
         MapButton = Add("ui.window.map_button", () => MapRequested?.Invoke());
         CommandButton = Add("ui.window.command_button", () => CommandRequested?.Invoke());
     }
