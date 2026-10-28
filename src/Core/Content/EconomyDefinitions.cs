@@ -36,6 +36,7 @@ namespace Core.Content;
 /// <param name="SkillSpeedPermillePerPoint">Work speed gain per skill point, in thousandths.</param>
 /// <param name="InitialSkillMax">A newcomer starts with each skill between 0 and this value.</param>
 /// <param name="JobSearchMarginTiles">Tiles beyond the territory border where residents still look for resource nodes to work.</param>
+/// <param name="ConvoyWaitTicks">Ticks the first member of an outpost's convoy waits at the outpost with its load for the others before the convoy leaves without them (28.10.2026, ADR 0014).</param>
 /// <param name="AutoAssignPattern">Profession ids handed to newcomers in turn, wrapping around; ordinary professions only.</param>
 public sealed record EconomyBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
@@ -65,6 +66,7 @@ public sealed record EconomyBalanceDef(
     [property: Range(0, 100)] [property: Description("Work speed gain per skill point, in thousandths (provisional).")] int SkillSpeedPermillePerPoint,
     [property: Range(0, 20)] [property: Description("A newcomer starts with each skill between 0 and this value (provisional).")] int InitialSkillMax,
     [property: Range(0, 64)] [property: Description("Tiles beyond the territory border where residents still look for resource nodes to work (provisional).")] int JobSearchMarginTiles,
+    [property: Range(1, 100000)] [property: Description("Ticks the first member of an outpost's convoy waits at the outpost with its load for the others before the convoy leaves without them (provisional).")] int ConvoyWaitTicks,
     [property: Description("Profession ids handed to newcomers in turn, wrapping around. Ordinary professions only; at least one.")] IReadOnlyList<string> AutoAssignPattern) : IContentDef
 {
     /// <summary>Checks the cross-field rules that attributes cannot express.</summary>

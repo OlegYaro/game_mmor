@@ -43,9 +43,6 @@ namespace Core.Jobs;
 /// recruits by choice) the job system, once in <see cref="CombatBalanceDef.ThinkIntervalTicks"/> ticks before anyone
 /// thinks, recruits one resident per garrison below its target the way +1 does: a soldier killed in a raid is replaced while
 /// there are weapons.</para>
-/// <para><b>Haulers</b> (<see cref="SendHaulersCommand"/>, 27.10.2026): the player sends soldiers of a barracks' crew to an
-/// outpost; they carry its stock to the main storages (<see cref="JobKind.Haul"/>, <see cref="Resident.HaulFor"/>) and go
-/// back to drilling when it holds nothing.</para>
 /// </remarks>
 internal static partial class JobRules
 {
@@ -100,60 +97,6 @@ internal static partial class JobRules
         Enlist(sim, world, entity, building, resident, sim.Content.Get<ProfessionDef>(ProfessionId(sim.Content, profession!)));
         GrowTarget(sim, world, entity);
         ReportGarrison(sim, world, Kind, BuildResult.Ok, entity, def.Id, building.X, building.Y, resident);
-    }
-
-    /// <summary>
-    /// Executes <see cref="SendHaulersCommand"/> (see there): up to <paramref name="count"/> soldiers of the outpost's first
-    /// profession out of the barracks' crews (idle first, then the nearest to the outpost, then the lower id) are sent to haul
-    /// its stock. The outcome is a building event of the command's kind: <see cref="BuildResult.Ok"/> when at least one went,
-    /// <see cref="BuildResult.NoSoldier"/> when none could, <see cref="BuildResult.NotAWorkplace"/> for anything but an outpost.
-    /// </summary>
-    public static void OrderSendHaulers(Simulation sim, EntityId entity, int count)
-    {
-        if (sim.World is not { } world)
-        {
-            Log(sim, LogLevel.Warning, $"{SendHaulersCommand.KindName} ignored: the simulation has no world");
-            return;
-        }
-
-        const string Kind = SendHaulersCommand.KindName;
-        if (!TryGetOwnGarrison(sim, world, Kind, entity, out Building building, out BuildingDef? def, out GarrisonDef? garrison))
-        {
-            return;
-        }
-
-        if (!Outposts.IsOutpost(def))
-        {
-            ReportGarrison(sim, world, Kind, BuildResult.NotAWorkplace, entity, def.Id, building.X, building.Y, EntityId.None);
-            return;
-        }
-
-        if (count < 1)
-        {
-            Log(sim, LogLevel.Warning, $"{Kind} ignored: the count must be 1 or more, not {count}");
-            return;
-        }
-
-        DefId profession = ProfessionId(sim.Content, garrison.Profession);
-        List<EntityId> haulers = HaulerCandidates(sim, world, building, profession);
-        int sent = 0;
-        foreach (EntityId soldier in haulers.Take(count))
-        {
-            ref Resident resident = ref world.Residents.Get(soldier);
-            resident = resident with { HaulFor = entity };
-            ref ResidentJob job = ref world.Jobs.Get(soldier);
-            if (job.Kind != JobKind.None && job.Phase != JobPhase.ToStorage)
-            {
-                End(sim, world, soldier, ref job, "it is sent to haul for an outpost");
-            }
-
-            Wake(sim, world, soldier);
-            sent++;
-            Log(sim, LogLevel.Info, $"{soldier} is sent to haul for outpost {entity}");
-        }
-
-        ReportGarrison(sim, world, Kind, sent > 0 ? BuildResult.Ok : BuildResult.NoSoldier, entity, def.Id, building.X, building.Y, EntityId.None);
-        Log(sim, LogLevel.Info, $"{Kind} {entity}: {sent} of {count} asked, {haulers.Count} could go");
     }
 
     /// <summary>The wanted soldiers of a garrison building with <paramref name="slots"/> places and whether it recruits by itself.</summary>
@@ -217,34 +160,6 @@ internal static partial class JobRules
     /// <summary>The soldiers counted against the slots of garrison <paramref name="entity"/>: a barracks' roster, a post's crew.</summary>
     internal static int GarrisonCount(Simulation sim, GameWorld world, EntityId entity, Building building) =>
         IsBarracks(sim, building) ? RosterCount(world, entity) : WorkCrews.Of(world, entity).Count;
-
-    /// <summary>
-    /// The soldiers of <paramref name="profession"/> in a barracks' crew that <see cref="SendHaulersCommand"/> may send to
-    /// outpost <paramref name="outpost"/> (not sent already, not arriving or leaving): idle first, then the nearest to the
-    /// outpost (Chebyshev to its top-left tile), then the lower id.
-    /// </summary>
-    internal static List<EntityId> HaulerCandidates(Simulation sim, GameWorld world, Building outpost, DefId profession)
-    {
-        Dictionary<EntityId, EntityId> workplaces = WorkplaceMap(world);
-        var found = new List<(int Busy, int Distance, int Index, EntityId Soldier)>();
-        ReadOnlySpan<EntityId> owners = world.Residents.Entities;
-        Span<Resident> residents = world.Residents.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            Resident resident = residents[i];
-            if (resident.Profession != profession || resident.HaulFor != EntityId.None || resident.State is ResidentState.Leaving or ResidentState.Arriving
-                || !workplaces.TryGetValue(owners[i], out EntityId crew) || !world.Buildings.TryGet(crew, out Building from) || !IsBarracks(sim, from))
-            {
-                continue;
-            }
-
-            Position p = sim.Positions.Get(owners[i]);
-            found.Add((world.Jobs.Get(owners[i]).Kind == JobKind.None ? 0 : 1, AgentMovement.Distance(p.TileX, p.TileY, outpost.X, outpost.Y), owners[i].Index, owners[i]));
-        }
-
-        found.Sort((a, b) => (a.Busy, a.Distance, a.Index).CompareTo((b.Busy, b.Distance, b.Index)));
-        return [.. found.Select(f => f.Soldier)];
-    }
 
     /// <summary>
     /// Whether +1 on garrison <paramref name="entity"/> would take somebody now (<see cref="JobBoard.RecruitCheck(Simulation, EntityId)"/>):
@@ -385,11 +300,10 @@ internal static partial class JobRules
     }
 
     /// <summary>
-    /// Checks the saved homes and haul assignments of the residents after the crews (format v16): a home is a barracks of the
-    /// player and belongs to a soldier, no barracks has more soldiers than places, a haul outpost is an outpost of the player
-    /// and belongs to a soldier.
+    /// Checks the saved homes of the residents after the crews (format v16): a home is a barracks of the player and belongs
+    /// to a soldier, no barracks has more soldiers than places.
     /// </summary>
-    /// <exception cref="ArgumentException">A home or a haul assignment breaks a rule.</exception>
+    /// <exception cref="ArgumentException">A home breaks a rule.</exception>
     public static void RestoreHomes(Simulation sim, WorldState state)
     {
         GameWorld world = sim.World!;
@@ -413,11 +327,6 @@ internal static partial class JobRules
                 }
 
                 rosters[r.HomeBarracks] = count;
-            }
-
-            if (r.HaulFor != EntityId.None && (!soldier || !TryGetOutpost(sim, world, r.HaulFor, out _)))
-            {
-                throw new ArgumentException($"Resident {entry.Entity} hauls for {r.HaulFor}, which is no outpost of the player, or it is no soldier.", nameof(state));
             }
         }
     }
@@ -513,7 +422,7 @@ internal static partial class JobRules
         if (resident.Profession != id)
         {
             DefId weapon = ItemId(sim.Content, sim.Content.Combat.SoldierRules.WeaponFor(profession.Id)!);
-            EntityId store = Storages.FindNearestHolding(sim, building.X, building.Y, weapon, EntityId.None, out _);
+            EntityId store = Storages.FindNearestHolding(sim, building.X, building.Y, weapon, EntityId.None, StorageScope.Main, out _);
             int taken = Storages.Withdraw(sim, store, weapon, 1);
             world.Ledger.Add(LedgerFlow.Spent, weapon, taken);
             ChangeProfession(sim, world, soldier, profession);
@@ -533,7 +442,7 @@ internal static partial class JobRules
         if (IsBarracks(sim, building))
         {
             ref Resident homed = ref world.Residents.Get(soldier);
-            homed = homed with { HomeBarracks = entity, HaulFor = EntityId.None };
+            homed = homed with { HomeBarracks = entity };
         }
 
         SetCrew(world, entity, WorkCrews.Of(world, entity).Append(soldier));
@@ -568,7 +477,7 @@ internal static partial class JobRules
 
     // Every tick after the crews are pruned (27.10.2026): a home that is no barracks of the player any more, or belongs to
     // no soldier, or beyond the barracks' places (a cancelled upgrade; the later residents lose it) goes; a soldier at home in
-    // no crew (taken off a post, its post gone) joins its barracks' crew again; a haul assignment to a vanished outpost goes.
+    // no crew (taken off a post, its post gone) joins its barracks' crew again.
     private static void ReconcileGarrisons(Simulation sim, GameWorld world)
     {
         var rosters = new Dictionary<EntityId, int>();
@@ -593,11 +502,6 @@ internal static partial class JobRules
                 {
                     rosters[home] = count + 1;
                 }
-            }
-
-            if (resident.HaulFor != EntityId.None && (!soldier || !TryGetOutpost(sim, world, resident.HaulFor, out _)))
-            {
-                resident = resident with { HaulFor = EntityId.None };
             }
         }
 
@@ -662,11 +566,11 @@ internal static partial class JobRules
     // The rank of `entity` as a recruit for a garrison (`post`: an outpost or a tower; else a barracks) as `role` (default:
     // any profession the garrison takes): -1 not eligible; 0 a free soldier (in no crew); 1 a soldier of a barracks' crew
     // (a post only); OrdinaryRank an ordinary resident that is no soldier (a barracks only; `byChoice`: also one assigned
-    // to a field, a mine or a workshop, which leaves that crew). Nobody arriving, leaving or sent to haul.
+    // to a field, a mine or a workshop, which leaves that crew). Nobody arriving or leaving.
     private static int RecruitRank(Simulation sim, GameWorld world, Dictionary<EntityId, EntityId> workplaces, EntityId entity, Resident resident,
         bool post, GarrisonDef garrison, DefId role, bool byChoice)
     {
-        if (resident.State is ResidentState.Leaving or ResidentState.Arriving || resident.HaulFor != EntityId.None)
+        if (resident.State is ResidentState.Leaving or ResidentState.Arriving)
         {
             return -1;
         }
@@ -759,10 +663,10 @@ internal static partial class JobRules
         return best;
     }
 
-    // True when a storage holds the weapon a resident recruited as `profession` is given.
+    // True when a main storage holds the weapon a resident recruited as `profession` is given (never an outpost's stock, 28.10.2026).
     private static bool HasWeapon(Simulation sim, Building building, string profession) =>
         sim.Content.Combat.SoldierRules.WeaponFor(profession) is { } weapon && sim.Content.TryGetId(weapon, out DefId item)
-        && Storages.FindNearestHolding(sim, building.X, building.Y, item, EntityId.None, out _) != EntityId.None;
+        && Storages.FindNearestHolding(sim, building.X, building.Y, item, EntityId.None, StorageScope.Main, out _) != EntityId.None;
 
     // The refusal for a missing weapon: no bow for a profession whose unit shoots, no sword for any other.
     private static BuildResult NoWeaponFor(ContentCatalog content, DefId profession) =>

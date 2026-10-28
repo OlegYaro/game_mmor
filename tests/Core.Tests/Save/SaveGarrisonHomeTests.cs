@@ -93,7 +93,7 @@ public sealed class SaveGarrisonHomeTests
 
         Assert.Equal(15, migration.FromVersion);
         Assert.Contains(SaveMigrations.All, m => m is SaveMigrationV15ToV16);
-        Assert.Equal(16, SaveFormat.CurrentVersion);
+        Assert.True(SaveFormat.CurrentVersion >= 16);
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), new JsonObject()));
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), new JsonObject { ["components"] = new JsonObject { ["resident"] = new JsonArray() } }));
         foreach (Action<JsonObject> v16 in new Action<JsonObject>[]
@@ -138,7 +138,6 @@ public sealed class SaveGarrisonHomeTests
         Assert.Equal([guard], WorkCrews.Of(world, barracks));
         Assert.Equal([archer], WorkCrews.Of(world, tower));
         Assert.Equal(2, JobBoard.GarrisonCount(migrated, barracks));
-        Assert.All(world.Residents.Values.ToArray(), r => Assert.Equal(EntityId.None, r.HaulFor));
         Assert.Equal(sim.ComputeHashes().Entries, migrated.ComputeHashes().Entries); // the live game gave the same homes
         byte[] again = SaveGame.ToBytes(migrated);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, sim.Content).Simulation!));
@@ -150,6 +149,7 @@ public sealed class SaveGarrisonHomeTests
     }
 
     // Today's save turned into format v15: the header's version and the v16 members out (`strip` false keeps them: a lie).
+    // Today's residents have no haulFor members (gone in v17): the v15 -> v16 migration adds them, v16 -> v17 takes them out.
     private static byte[] AsV15(byte[] indented, bool strip = true)
     {
         int newline = Array.IndexOf(indented, (byte)'\n');

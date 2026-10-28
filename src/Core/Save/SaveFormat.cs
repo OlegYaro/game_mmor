@@ -58,9 +58,11 @@ public static class SaveFormat
     /// into, kept while it stands on a tower or at an outpost) and <c>haulForIndex/Generation</c> (the outpost it was sent
     /// to haul for); the job <c>haul</c> and the command <c>send_haulers</c> appear in v16 files only. v15 files give every
     /// soldier of a barracks' crew that barracks as its home, every soldier on a tower or at an outpost the first barracks
-    /// with a free place, and nobody a haul (<see cref="SaveMigrationV15ToV16"/>).
+    /// with a free place, and nobody a haul (<see cref="SaveMigrationV15ToV16"/>). v17 (the outpost's convoy, 28.10.2026):
+    /// the player no longer sends barracks soldiers to haul, so the residents lose <c>haulForIndex/Generation</c> and the
+    /// command <c>send_haulers</c> is gone; v16 files drop both (<see cref="SaveMigrationV16ToV17"/>).
     /// </remarks>
-    public const int CurrentVersion = 16;
+    public const int CurrentVersion = 17;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

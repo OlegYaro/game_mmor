@@ -27,7 +27,7 @@ public static class SaveMigrations
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
         new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10(),
         new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13(), new SaveMigrationV13ToV14(), new SaveMigrationV14ToV15(),
-        new SaveMigrationV15ToV16()];
+        new SaveMigrationV15ToV16(), new SaveMigrationV16ToV17()];
 }
 
 /// <summary>
@@ -1279,6 +1279,51 @@ internal sealed class SaveMigrationV15ToV16 : ISaveMigration
 
     private static (int Index, int Generation) KeyOf(JsonObject entry, string index, string generation) =>
         ((int?)entry[index] ?? -1, (int?)entry[generation] ?? -1);
+}
+
+/// <summary>
+/// v16 → v17 (the outpost's convoy, owner's decision of 28.10.2026, ADR 0014 «Аванпост: вывоз»): the player no longer
+/// sends barracks soldiers to haul an outpost's stock. Rules:
+/// <list type="bullet">
+/// <item>Every resident loses <c>haulForIndex</c>/<c>haulForGeneration</c>.</item>
+/// <item>Waiting <c>send_haulers</c> commands (the kind is gone) are dropped from <c>commands.pending</c>; the queue's next
+/// number is kept.</item>
+/// </list>
+/// Nothing else changes: a sent soldier's <c>haul</c> job stays as saved (a load in its hands is delivered; one still on its
+/// way to the outpost it no longer serves ends on the first tick). The header is unchanged. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV16ToV17 : ISaveMigration
+{
+    // The command kind of v16 that v17 no longer has.
+    private const string RemovedCommand = "send_haulers";
+
+    /// <inheritdoc />
+    public int FromVersion => 16;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["components"] is not JsonObject components || components["resident"] is not JsonArray residents
+            || body["commands"] is not JsonObject commands || commands["pending"] is not JsonArray pending)
+        {
+            throw new InvalidOperationException("v16 body has no 'components.resident' or 'commands.pending'.");
+        }
+
+        foreach (JsonObject resident in residents.OfType<JsonObject>())
+        {
+            resident.Remove("haulForIndex");
+            resident.Remove("haulForGeneration");
+        }
+
+        for (int i = pending.Count - 1; i >= 0; i--)
+        {
+            if (pending[i] is JsonObject entry && entry["command"] is JsonObject command && (string?)command[CommandDto.KindProperty] == RemovedCommand)
+            {
+                pending.RemoveAt(i);
+            }
+        }
+    }
 }
 
 /// <summary>A missing link in the migration chain.</summary>

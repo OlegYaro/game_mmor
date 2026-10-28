@@ -300,6 +300,7 @@ ui.residents.phase.to_target,идёт к цели,going to the target
 ui.residents.phase.working,работает,working
 ui.residents.phase.to_storage,несёт на склад,carrying to storage
 ui.residents.phase.to_source,идёт за сырьём,fetching an input
+ui.residents.phase.waiting,ждёт конвой,waiting for the convoy
 ui.residents.home.yes,Есть,Yes
 ui.residents.home.no,Бездомный,Homeless
 ui.residents.summary.population,Жителей: {0} из {1} мест в домах,Residents: {0} with {1} places in houses
@@ -715,9 +716,5 @@ ui.recruit.post_note,"«−» на здании вернёт солдата в �
 ui.recruit.from_barracks,из казармы,from the barracks
 ui.recruit.confirm_post,Поставить {0} сюда как {1}?,Station {0} here as {1}?
 ui.outpost.full.title,Аванпост полон,Outpost full
-ui.outpost.full.text,"Склад аванпоста полон ({0} стопок): шахтёры ждут вывоза. Гарнизон носит руду на главный склад; отправьте стражников из казармы в помощь — они вернутся, когда склад опустеет.","The outpost's stock is full ({0} stacks): its miners wait for pickup. The garrison carries the ore to the main storage; send guards from the barracks to help — they return when the stock is empty."
-ui.outpost.full.count,Стражников:,Guards:
-ui.outpost.full.send,Отправить {0} стражников,Send {0} guards
-ui.outpost.full.none,Нет свободных стражников в казармах,No free guards in the barracks
-ui.outpost.full.later,Позже,Later
+ui.outpost.full.text,"Склад аванпоста полон ({0} стопок): шахтёры ждут вывоза. Гарнизон и шахтёры аванпоста вывезут руду конвоем, когда соберутся вместе.","The outpost's stock is full ({0} stacks): its miners wait for pickup. The garrison and the outpost's miners will carry the ore away in a convoy once they gather."
 ui.outpost.full.toast,"Аванпост полон: шахтёры ждут вывоза","Outpost full: the miners wait for pickup"

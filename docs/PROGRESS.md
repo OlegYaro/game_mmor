@@ -988,3 +988,25 @@
 - Тесты: новые `Jobs/OutpostHaulTests` (5), `War/GarrisonHomeTests` (3), `Save/SaveGarrisonHomeTests` (4), `SaveGoldenTests.SaveV16SampleLoads` и «v15 только штатной миграцией»; поправлены `OutpostTests`, `MilitaryTests`, `JobKindTests`, `SaveResidentTests`, `SaveWorkshopCrewTests`, `SaveGuardTests`.
 
 Эталоны (не пересоздавал, пересоздаёт основной поток после слияния): `contentHash` во всех `Golden/*.json` (`buildings.json`); хэши `components`/`residents` у `scenario_m3a`, `scenario_m3a_residents`, `scenario_m4`, `scenario_m4_raid`, `scenario_m4_siege` (две новые сущности в записи жителя); `bot_*.csv` — проверить прогоном `Category=Simulation`.
+## Убрано «послать стражников», формат v17 (28.10.2026, P-95)
+Статус: готово, первый шаг перехода на конвой аванпоста (решение владельца 28.10.2026; ADR 0007 «Формат v17»; FR-BUILD-10, FR-SAVE-02).
+
+Сделано:
+- Удалены `SendHaulersCommand`, `JobRules.OrderSendHaulers`/`HaulerCandidates`, `JobBoard.HaulerCandidateCount`, `Resident.HaulFor`, `EndHaulAssignment`, консоль `sendhaulers`, `SendHaulersCommandDto`. Вывозит пока только гарнизон аванпоста полными ношами (`HaulOutpostOf` — аванпост бригады), конвой — следующий шаг.
+- Формат v17: миграция v16 → v17 убирает `haulFor*` у жителей и `send_haulers` из очереди; образец `save_v17.sav`, тесты `SaveHaulersRemovedTests`, «v16 только штатной миграцией», `SaveTestData.UndoV16`; `SaveV16SampleLoads` поправлен.
+- Game: `OutpostFullPanel` — простое уведомление (`AcceptDialog` с текстом), без поля N и кнопки; строки `ui.outpost.full.count/send/none/later` убраны, текст про конвой гарнизона и шахтёров.
+- `OutpostHaulTests`: тест про посланных стражников заменён тестом «тревога прерывает вывоз гарнизона», сохранение посреди вывоза проверяется на гарнизоне.
+
+Эталоны не пересоздавал: хэши `components` у `scenario_m3a`, `scenario_m3a_residents`, `scenario_m4_raid`, `scenario_m4_siege` (запись жителя короче на одну сущность).
+
+## Вывоз аванпоста конвоем (28.10.2026, решение владельца, P-96)
+Статус: готово (FR-BUILD-10, FR-NPC-09; ADR 0014 «Вывоз конвоем», ADR 0009 «Конвой аванпоста»). Формат сохранений прежний (v17).
+
+Сделано:
+- Конвой аванпоста (`JobRules.Haul.cs`): участники — гарнизон и бригады рабочих мест на земле аванпоста (`Outposts.OfWorkplace`, выделен из `HomeOf`), без солдат конвоя нет. Сбор при полной ноше на каждого участника и месте на главном складе; участники бросают учения/добычу раз в `thinkIntervalTicks` (шахтёр с рудой сначала сдаёт её), проверка конвоя стоит перед рабочим местом. Новая фаза `JobPhase.Waiting` (5, `waiting`): ноша в руках, ждёт у аванпоста не дольше `convoyWaitTicks`; `DispatchConvoys` в начале тика отпускает всех ждущих разом (никого не ждём / время вышло / кто-то ушёл). Состояние конвоя не хранится.
+- Ноша `haul` сдаётся только на главные склады (`TryHeadToStorage`; остаток и недоступный склад — `TryHaulOn`). Порог одиночного солдата убран.
+- `Storages.FindNearestHolding` со `StorageScope`: мастерская, оружие новобранца и подсказка инспектора берут только с главных складов.
+- Данные: `convoyWaitTicks` 300 в `economy.json`, схема, `EconomyBalanceDef`. Строка `ui.residents.phase.waiting` («ждёт конвой»); ждущий житель в состоянии «работает», окно «Жители» показывает «Везёт груз с аванпоста — ждёт конвой».
+- Тесты: новые `Jobs/OutpostConvoyTests` (9); описание `OutpostHaulTests` поправлено (его тесты — конвой из одного стражника — проходят без изменений), `BarracksWithGuards` открыт для нового файла. `SaveV17SampleLoads` проходит без правок: мечник образца снят с аванпоста командой «−» в первом тике, его `haul` кончается как прежде.
+
+Эталоны не пересоздавал: `contentHash` всех реплеев и сценариев (`economy.json`: новое поле) — 22 теста `Replay/*` падают только на нём; хэши сценариев с аванпостом могут поменяться после пересоздания; `bot_*.csv` — проверить прогоном `Category=Simulation`.

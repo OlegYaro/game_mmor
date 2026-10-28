@@ -57,6 +57,7 @@ internal static partial class JobRules
         ReconcileGarrisons(sim, world);
         RecruitGarrisons(sim, world);
         WatchOutposts(sim, world);
+        DispatchConvoys(sim, world);
         int checkedTiles = 0;
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
         for (int i = 0; i < owners.Length; i++)
@@ -81,7 +82,7 @@ internal static partial class JobRules
                 Think(sim, world, entity, resident, ref job, ref checkedTiles);
             }
 
-            ResidentState state = job.Phase == JobPhase.Working ? ResidentState.Working
+            ResidentState state = job.Phase is JobPhase.Working or JobPhase.Waiting ? ResidentState.Working
                 : world.Movers.Get(entity).IsMoving ? ResidentState.Walking
                 : ResidentState.Idle;
             if (resident.State != state)
@@ -258,7 +259,7 @@ internal static partial class JobRules
     {
         if (!IsTargetValid(sim, world, job))
         {
-            End(sim, world, entity, ref job, "its target is gone");
+            EndHaulOrJob(sim, world, entity, ref job, "its target is gone");
             return;
         }
 
@@ -268,10 +269,19 @@ internal static partial class JobRules
             return;
         }
 
-        if (job.Kind == JobKind.Train && HasHaulWork(sim, world, entity, resident))
+        if (job.Kind != JobKind.Haul && job.Phase != JobPhase.ToStorage && IsCalledByConvoy(sim, world, entity))
         {
-            // A soldier of an outpost's garrison (or one sent there) leaves the drill for the stock that waits (27.10.2026).
-            End(sim, world, entity, ref job, "its outpost holds a load to haul");
+            // A member of an outpost's convoy leaves its work (a drill, a mine) when the convoy calls (28.10.2026); a miner
+            // delivers the ore in its hands first.
+            if (job.IsCarrying)
+            {
+                LeaveToDeliver(sim, world, entity, ref job, "its convoy calls and no storage has room for its load");
+            }
+            else
+            {
+                End(sim, world, entity, ref job, "its outpost's convoy calls");
+            }
+
             return;
         }
 
@@ -489,13 +499,24 @@ internal static partial class JobRules
         }
     }
 
-    // At the storage: what fits goes in; a rest stays with the resident and is delivered again.
+    // At the storage: what fits goes in; a rest stays with the resident and is delivered again (a haul's to a main storage).
     private static void HandIn(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
     {
         int added = Storages.Deposit(sim, job.Storage, job.CarryItem, job.CarryCount);
         int left = job.CarryCount - added;
         job = left == 0 ? job with { CarryItem = default, CarryCount = 0 } : job with { CarryCount = left };
-        End(sim, world, entity, ref job, left == 0 ? "the load is stored" : "the storage was full");
+        EndHaulOrJob(sim, world, entity, ref job, left == 0 ? "the load is stored" : "the storage was full");
+    }
+
+    // Ends the job; a haul with a load in hand goes on to another main storage (TryHaulOn).
+    private static void EndHaulOrJob(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job, string why)
+    {
+        (bool haul, EntityId outpost) = (job.Kind == JobKind.Haul && job.IsCarrying, job.Building);
+        End(sim, world, entity, ref job, why);
+        if (haul)
+        {
+            TryHaulOn(sim, world, entity, ref job, outpost);
+        }
     }
 
     // An idle resident looks for work: its own load first, then the job types tier by tier.
@@ -557,26 +578,14 @@ internal static partial class JobRules
         }
 
         var at = new Spot(position.TileX, position.TileY, component);
-        if (TryStartAtWorkplace(sim, world, entity, resident, at, ref job))
+        // A member of an outpost's convoy joins it before any work, its workplace's too (28.10.2026: a miner does not go back
+        // into the mine while its convoy gathers).
+        if (TryJoinConvoy(sim, world, entity, ref job) || TryStartAtWorkplace(sim, world, entity, resident, at, ref job))
         {
             return true;
         }
 
-        // A soldier hauls an outpost's stock before it drills (27.10.2026): the garrison of the outpost, or one sent there,
-        // whose assignment ends when the outpost holds nothing left to haul.
         ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
-        if (WorkPriorities.IsSoldier(profession))
-        {
-            if (TryStartHaul(sim, world, entity, resident, ref job))
-            {
-                return true;
-            }
-
-            if (resident.HaulFor != EntityId.None)
-            {
-                EndHaulAssignment(sim, world, entity);
-            }
-        }
 
         // Planting is owed work (P-70): only a resident that felled trees plants, and then before the rest of that tier,
         // so a lumberjack alternates felling and replanting instead of planting only when nothing is left to fell.
@@ -803,8 +812,9 @@ internal static partial class JobRules
     // the room, walk there. False (nothing changed but a ban of an unreachable storage) when no storage takes it.
     private static bool TryHeadToStorage(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job)
     {
+        // A haul's load goes to the main storages only, whoever carries it (28.10.2026: a miner of the convoy too).
         Position position = sim.Positions.Get(entity);
-        StorageScope scope = DeliveryScope(sim, world, entity, world.Residents.Get(entity));
+        StorageScope scope = job.Kind == JobKind.Haul ? StorageScope.Main : DeliveryScope(sim, world, entity, world.Residents.Get(entity));
         EntityId storage = Storages.FindNearest(sim, position.TileX, position.TileY, job.CarryItem, entity, scope, out int room);
         if (storage == EntityId.None)
         {
@@ -963,12 +973,12 @@ internal static partial class JobRules
         job = job.Cleared(sim.Tick);
     }
 
-    // The target could not be reached: banned for the cooldown, the job ends.
+    // The target could not be reached: banned for the cooldown, the job ends (a haul with a load tries another main storage).
     private static void Fail(Simulation sim, GameWorld world, EntityId entity, ref ResidentJob job, ReservationTarget target)
     {
         world.Reservations.Ban(entity, target, sim.Tick + sim.Content.Economy.JobRetryCooldownTicks);
         Log(sim, LogLevel.Info, $"{entity} cannot reach {target}; banned for {sim.Content.Economy.JobRetryCooldownTicks} ticks");
-        End(sim, world, entity, ref job, "the target cannot be reached");
+        EndHaulOrJob(sim, world, entity, ref job, "the target cannot be reached");
     }
 
     private static bool IsTargetValid(Simulation sim, GameWorld world, ResidentJob job)
@@ -1008,8 +1018,11 @@ internal static partial class JobRules
 
         if (job.Kind == JobKind.Haul)
         {
-            // On the way to the outpost (ToSource): it still holds stock and the main storage still stands.
-            return Storages.IsAvailableStorage(sim, job.Building) && IsStorageBuilding(sim, world, job.Storage);
+            // On the way to the outpost (ToSource): it still holds stock and the main storage still stands; waiting there with
+            // the load: the main storage still takes it.
+            return job.Phase == JobPhase.Waiting
+                ? Storages.Accepts(sim, job.Storage, job.CarryItem)
+                : Storages.IsAvailableStorage(sim, job.Building) && IsStorageBuilding(sim, world, job.Storage);
         }
 
         return job.Kind == JobKind.Farm && TryGetWorkplace(sim, world, job.Building, JobKind.Farm, out _, out _);
@@ -1054,9 +1067,9 @@ internal static partial class JobRules
             yield return ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, job.Building);
         }
 
-        // The room for a load on its way, or the stock a craft worker goes to take; a hauler on its way to the outpost holds
-        // both the outpost's stock and the room at the main storage.
-        if (job.Phase == JobPhase.ToStorage)
+        // The room for a load on its way (a convoy member waiting with its load holds it too), or the stock a craft worker goes
+        // to take; a hauler on its way to the outpost holds both the outpost's stock and the room at the main storage.
+        if (job.Phase is JobPhase.ToStorage or JobPhase.Waiting)
         {
             yield return ReservationTarget.OfBuilding(ReservationLayer.Storage, job.Storage);
         }
@@ -1094,11 +1107,11 @@ internal static partial class JobRules
         // storage (with a load, or empty-handed to take a recipe input) always names a storage building.
         bool storageOk = job.Phase switch
         {
-            JobPhase.ToStorage => job.CarryCount > 0 && IsStorageBuilding(sim, world, job.Storage),
+            JobPhase.ToStorage or JobPhase.Waiting => job.CarryCount > 0 && IsStorageBuilding(sim, world, job.Storage),
             JobPhase.ToSource => job.CarryCount == 0 && IsStorageBuilding(sim, world, job.Storage),
             _ => job.Storage == EntityId.None,
         };
-        bool workOk = job.Phase == JobPhase.Working ? job.WorkLeft > 0 : job.WorkLeft == 0;
+        bool workOk = job.Phase is JobPhase.Working or JobPhase.Waiting ? job.WorkLeft > 0 : job.WorkLeft == 0;
         bool goalOk = job.Kind == JobKind.None ? job.GoalTile == -1 : job.GoalTile >= 0 && job.GoalTile < tiles;
         bool shapeOk = job.Kind switch
         {
@@ -1118,7 +1131,7 @@ internal static partial class JobRules
                 && (job.CarryCount == 0 || Mines.IsMineItem(sim.Content, job.CarryItem)),
             JobKind.Deliver => job.Phase == JobPhase.ToStorage && job.Building == EntityId.None && job.TargetTile == -1,
             JobKind.Train => IsTrainShapeValid(sim, world, job, resident),
-            JobKind.Haul => IsHaulShapeValid(sim, world, job, resident),
+            JobKind.Haul => IsHaulShapeValid(sim, world, job),
             _ => false,
         };
         bool leavingOk = resident.State != ResidentState.Leaving || (job.Kind == JobKind.None && job.CarryCount == 0);

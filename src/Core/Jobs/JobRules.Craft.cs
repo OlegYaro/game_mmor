@@ -139,7 +139,8 @@ internal static partial class JobRules
             return null;
         }
 
-        EntityId source = Storages.FindNearestHolding(sim, building.X, building.Y, item, entity, out int available);
+        // The inputs come from the main storages only (28.10.2026): an outpost's stock is its convoy's to carry.
+        EntityId source = Storages.FindNearestHolding(sim, building.X, building.Y, item, entity, StorageScope.Main, out int available);
         if (source == EntityId.None)
         {
             return null;

@@ -62,13 +62,13 @@ public enum JobKind : byte
     Train = 9,
 
     /// <summary>
-    /// A soldier's haul (27.10.2026, save format v16, ADR 0014 «Аванпост: вывоз»): a soldier of an outpost's garrison, or a
-    /// barracks soldier sent to the outpost (<see cref="Residents.Resident.HaulFor"/>), walks to the outpost
+    /// The haul of an outpost's convoy (27.10.2026, save format v16; a convoy since 28.10.2026, ADR 0014 «Аванпост: вывоз»): a
+    /// member of the convoy (a soldier of the outpost's garrison, a worker of a workplace on its land) walks to the outpost
     /// (<see cref="JobPhase.ToSource"/>, holding a <see cref="ReservationLayer.Stock"/> reservation on it and a
-    /// <see cref="ReservationLayer.Storage"/> one on the main storage), takes a load of its stock and carries it to the nearest
-    /// main storage with room (<see cref="JobPhase.ToStorage"/>); then it looks again. Not a board job (no priority): a
-    /// soldier takes it before drilling, and the alarm takes it away like any job. Saved as <c>haul</c> (the name of v4's
-    /// <c>deliver</c>, which no save after v4 holds).
+    /// <see cref="ReservationLayer.Storage"/> one on the main storage), takes a load of its stock, waits there for the others
+    /// (<see cref="JobPhase.Waiting"/>) and carries it to the main storage with the convoy (<see cref="JobPhase.ToStorage"/>).
+    /// Not a board job (no priority): a member takes it before any work, and the alarm takes it away like any job. Saved as
+    /// <c>haul</c> (the name of v4's <c>deliver</c>, which no save after v4 holds).
     /// </summary>
     Haul = 10,
 }
@@ -88,8 +88,18 @@ public enum JobPhase : byte
     /// <summary>Carrying the load to the reserved storage, where it is handed in on arrival.</summary>
     ToStorage = 3,
 
-    /// <summary>Walking to the storage that holds a reserved recipe input (<see cref="JobKind.Craft"/>), to take it to the workshop.</summary>
+    /// <summary>
+    /// Walking to the storage that holds a reserved recipe input (<see cref="JobKind.Craft"/>), to take it to the workshop; or
+    /// to the outpost whose stock a <see cref="JobKind.Haul"/> takes.
+    /// </summary>
     ToSource = 4,
+
+    /// <summary>
+    /// A member of an outpost's convoy (<see cref="JobKind.Haul"/>, 28.10.2026) stands at the outpost with its load and waits
+    /// for the others; <see cref="ResidentJob.WorkLeft"/> counts the ticks it still waits. The convoy leaves together
+    /// (<see cref="ToStorage"/>).
+    /// </summary>
+    Waiting = 5,
 }
 
 /// <summary>Names, order and data links of the job types.</summary>
@@ -106,7 +116,7 @@ public static class JobKinds
     public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train", "haul"];
 
     /// <summary>Stable save names of <see cref="JobPhase"/>, indexed by value. Append only.</summary>
-    public static IReadOnlyList<string> PhaseNames { get; } = ["none", "to_target", "working", "to_storage", "to_source"];
+    public static IReadOnlyList<string> PhaseNames { get; } = ["none", "to_target", "working", "to_storage", "to_source", "waiting"];
 
     /// <summary>
     /// The job types of the job board, the ones with a work priority (<see cref="WorkPriorities"/>), professions'

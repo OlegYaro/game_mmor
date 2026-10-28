@@ -28,7 +28,7 @@ namespace Core.Jobs;
 /// <param name="TargetTile">The node tile of a gathering job or the tile of a planting job; -1 otherwise.</param>
 /// <param name="Storage">The storage it carries the load to; <see cref="EntityId.None"/> until one is reserved.</param>
 /// <param name="GoalTile">The tile it walks to or works next to (a node, a footprint tile of the building or storage); -1 without one.</param>
-/// <param name="WorkLeft">Work left in the current action or cycle, in thousandths of a tick at base speed.</param>
+/// <param name="WorkLeft">Work left in the current action or cycle, in thousandths of a tick at base speed; in <see cref="JobPhase.Waiting"/> the ticks a convoy member still waits.</param>
 /// <param name="CarryItem">The carried item; default when it carries nothing.</param>
 /// <param name="CarryCount">How many it carries, 0 to <see cref="EconomyBalanceDef.CarryCapacity"/>.</param>
 /// <param name="NextThinkTick">

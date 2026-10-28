@@ -142,7 +142,15 @@ public static class Storages
     /// storages <paramref name="holder"/> is banned from taking stock of; <see cref="EntityId.None"/> when there is none.
     /// <paramref name="available"/> is how many that storage has free.
     /// </summary>
-    public static EntityId FindNearestHolding(Simulation sim, int x, int y, DefId item, EntityId holder, out int available)
+    public static EntityId FindNearestHolding(Simulation sim, int x, int y, DefId item, EntityId holder, out int available) =>
+        FindNearestHolding(sim, x, y, item, holder, StorageScope.Any, out available);
+
+    /// <summary>
+    /// <see cref="FindNearestHolding(Simulation, int, int, DefId, EntityId, out int)"/> among the storages of
+    /// <paramref name="scope"/> only (28.10.2026: a workshop's input and a recruit's weapon come from the main storages,
+    /// never from an outpost's stock, which only its convoy carries away).
+    /// </summary>
+    public static EntityId FindNearestHolding(Simulation sim, int x, int y, DefId item, EntityId holder, StorageScope scope, out int available)
     {
         ArgumentNullException.ThrowIfNull(sim);
         available = 0;
@@ -159,7 +167,7 @@ public static class Storages
         {
             // Only the player's own storages (slice C6: a faction camp's building is never one to carry to or from).
             if (buildings[i].Settlement != Building.PlayerSettlement || !world.Inventories.Has(owners[i])
-                || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i])))
+                || !Construction.IsStorage(Construction.DefOf(sim.Content, buildings[i])) || !scope.Covers(sim.Content, buildings[i]))
             {
                 continue;
             }

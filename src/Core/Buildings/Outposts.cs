@@ -160,26 +160,10 @@ public static class Outposts
             return EntityId.None;
         }
 
-        EntityId workplace = Jobs.WorkCrews.WorkplaceOf(world, resident);
-        if (workplace != EntityId.None && world.Buildings.TryGet(workplace, out Building work))
+        EntityId home = OfWorkplace(sim.Content, world, Jobs.WorkCrews.WorkplaceOf(world, resident), territory, out disc);
+        if (home != EntityId.None)
         {
-            if (TryGetZone(sim.Content, workplace, work, out OutpostZone own))
-            {
-                disc = own.Now;
-                return workplace;
-            }
-
-            (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, work), work.Rotation);
-            int wx = work.X + ((width - 1) / 2);
-            int wy = work.Y + ((height - 1) / 2);
-            if (!territory.Contains(wx, wy))
-            {
-                EntityId around = At(sim.Content, world, wx, wy, out disc);
-                if (around != EntityId.None)
-                {
-                    return around;
-                }
-            }
+            return home;
         }
 
         if (!sim.Positions.TryGet(resident, out Position p) || territory.Contains(p.TileX, p.TileY))
@@ -188,6 +172,40 @@ public static class Outposts
         }
 
         return At(sim.Content, world, p.TileX, p.TileY, out disc);
+    }
+
+    /// <summary>
+    /// The outpost whose land <paramref name="workplace"/> stands on (28.10.2026, its convoy): the outpost itself, else the
+    /// outpost whose zone holds the building's middle tile while that tile is outside the center's territory;
+    /// <see cref="EntityId.None"/> otherwise, and always without a center or without outposts.
+    /// </summary>
+    public static EntityId OfWorkplace(Simulation sim, GameWorld world, EntityId workplace)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        return HasAny(sim.Content, world) && Construction.GetTerritory(sim) is { } territory
+            ? OfWorkplace(sim.Content, world, workplace, territory, out _)
+            : EntityId.None;
+    }
+
+    private static EntityId OfWorkplace(ContentCatalog content, GameWorld world, EntityId workplace, Territory territory, out Territory disc)
+    {
+        disc = default;
+        if (workplace == EntityId.None || !world.Buildings.TryGet(workplace, out Building work))
+        {
+            return EntityId.None;
+        }
+
+        if (TryGetZone(content, workplace, work, out OutpostZone own))
+        {
+            disc = own.Now;
+            return workplace;
+        }
+
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(content, work), work.Rotation);
+        int wx = work.X + ((width - 1) / 2);
+        int wy = work.Y + ((height - 1) / 2);
+        return territory.Contains(wx, wy) ? EntityId.None : At(content, world, wx, wy, out disc);
     }
 
     /// <summary>True when the player has at least one outpost (any state).</summary>

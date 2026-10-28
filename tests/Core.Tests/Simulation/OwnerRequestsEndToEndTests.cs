@@ -112,6 +112,9 @@ public sealed class OwnerRequestsEndToEndTests
         Run(console, sim, $"assign {smelter.Index} +1");
         Assert.Equal(BuildResult.SlotsFull, Order(sim, new AssignWorkerCommand(smelter, 1)).Result);
         Fill(sim, storage, "wood", 10);
+
+        // The outpost's ore stays at the outpost (only its convoy carries it away); the smelter works with ore of the main storage.
+        Fill(sim, storage, "ore", 6);
         long oreUsed = Flow(sim, LedgerFlow.Consumed, "ore");
         long woodUsed = Flow(sim, LedgerFlow.Consumed, "wood");
         Run(console, sim, $"order {smelter.Index} 2");

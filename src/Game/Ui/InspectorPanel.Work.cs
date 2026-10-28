@@ -464,7 +464,7 @@ public partial class InspectorPanel
         foreach (ItemAmountDef input in recipe.Inputs)
         {
             if (sim.Content.TryGetId(input.Item, out DefId id) && shop.Buffer.Count(id) < input.Count
-                && Storages.FindNearestHolding(sim, building.X, building.Y, id, EntityId.None, out _) == EntityId.None)
+                && Storages.FindNearestHolding(sim, building.X, building.Y, id, EntityId.None, StorageScope.Main, out _) == EntityId.None)
             {
                 return true;
             }

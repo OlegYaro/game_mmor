@@ -13,7 +13,23 @@ internal static class SaveTestData
     private static readonly string[] _v10JobTypes = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
 
     /// <summary>
-    /// Takes out of today's save body what format v16 adds (the barracks keeps a place, the outpost's haul; 27.10.2026): the
+    /// Gives today's save body back what format v17 takes out (the outpost's convoy, 28.10.2026): every resident gets
+    /// <c>haulForIndex/Generation</c> 0/0 (nobody sent to haul), which the v16 -> v17 migration drops again. No
+    /// <c>send_haulers</c> command is given back: a v16 queue without one is the same.
+    /// </summary>
+    public static void UndoV16(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        foreach (System.Text.Json.Nodes.JsonObject resident in body["components"]!["resident"]!.AsArray().Select(r => r!.AsObject()))
+        {
+            Assert.False(resident.ContainsKey("haulForIndex"));
+            resident["haulForIndex"] = 0;
+            resident["haulForGeneration"] = 0;
+        }
+    }
+
+    /// <summary>
+    /// Takes out of today's save body (after <see cref="UndoV16"/>) what format v16 adds (the barracks keeps a place, the outpost's haul; 27.10.2026): the
     /// residents' <c>homeBarracksIndex/Generation</c>, which must be what the v15 -> v16 migration writes back (the barracks of
     /// a barracks' crew member; a posted soldier gets the first barracks with room, so a body with one is not turned back),
     /// and <c>haulForIndex/Generation</c>, which must be 0/0 (nobody hauled in v15). A <c>haul</c> job or a <c>send_haulers</c>
@@ -22,6 +38,7 @@ internal static class SaveTestData
     public static void UndoV15(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV16(body);
         System.Text.Json.Nodes.JsonObject components = body["components"]!.AsObject();
         var barracks = new HashSet<(int, int)>((components["building"]?.AsArray() ?? []).Select(b => b!.AsObject())
             .Where(b => (string?)b["building"] == "barracks").Select(b => ((int)b["index"]!, (int)b["generation"]!)));
@@ -525,21 +542,21 @@ internal static class SaveTestData
         return sim;
     }
 
-    /// <summary>Seed of <see cref="BuildV16Sample"/>; part of the frozen save_v16.sav expectations.</summary>
-    public const ulong V16SampleSeed = 0x5A5E_0010;
+    /// <summary>Seed of <see cref="BuildV17Sample"/>; part of the frozen save_v17.sav expectations.</summary>
+    public const ulong V17SampleSeed = 0x5A5E_0011;
 
     /// <summary>
-    /// Script of <c>Golden/save_v16.sav</c> (the barracks keeps a place, the outpost's haul; 27.10.2026): a normal 64² game;
-    /// wood and stone given in tick 1; a campfire and a storage near the hero, a sword and a bow put into the storage; a
-    /// barracks, a tower and an outpost put straight into the world (no era needed); a farmer recruited by choice as a
-    /// swordsman and a lumberjack as an archer, both of the barracks; "+" on the tower takes the archer up (it keeps its
-    /// place in the barracks); 25 ore put into the outpost's stock and the swordsman sent to haul it; the save is taken
-    /// while it walks to the outpost for its first load, with two commands pending: "−" on the tower (the archer goes home)
-    /// and one more hauler (refused: nobody is left in the barracks).
+    /// Script of <c>Golden/save_v17.sav</c> (the outpost's convoy, no haulers sent from a barracks; 28.10.2026): a normal 64²
+    /// game; wood and stone given in tick 1; a campfire and a storage near the hero, a sword and a bow put into the storage;
+    /// a barracks, a tower and an outpost put straight into the world (no era needed); a farmer recruited by choice as a
+    /// swordsman and a lumberjack as an archer, both of the barracks; "+" on the tower takes the archer up and "+" on the
+    /// outpost the swordsman (both keep their places in the barracks); 25 ore put into the outpost's stock; the save is
+    /// taken while the swordsman walks to the outpost for its first load, with two commands pending: "−" on the tower and
+    /// "−" on the outpost (both soldiers go home).
     /// </summary>
-    public static Simulation BuildV16Sample()
+    public static Simulation BuildV17Sample()
     {
-        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V16SampleSeed, 64, Difficulty.Normal));
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V17SampleSeed, 64, Difficulty.Normal));
         sim.Enqueue(new GiveItemCommand("wood", 150));
         sim.Enqueue(new GiveItemCommand("stone", 60));
         sim.Step();
@@ -559,15 +576,25 @@ internal static class SaveTestData
         sim.Enqueue(new RecruitSoldierCommand(barracks, lumberjack, "archer"));
         sim.Step();
         sim.Enqueue(new AssignWorkerCommand(tower, 1));
+        sim.Enqueue(new AssignWorkerCommand(outpost, 1));
         sim.Step();
         Jobs.JobTestWorld.Fill(sim, outpost, "ore", 25);
-        sim.Enqueue(new SendHaulersCommand(outpost, 1));
-        sim.Step();
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Jobs.Get(farmer) is { Kind: Core.Jobs.JobKind.Haul, Phase: Core.Jobs.JobPhase.ToSource }, limit: 2000);
         sim.Enqueue(new AssignWorkerCommand(tower, -1));
-        sim.Enqueue(new SendHaulersCommand(outpost, 1));
+        sim.Enqueue(new AssignWorkerCommand(outpost, -1));
         return sim;
     }
+
+    /// <summary>
+    /// Seed of the frozen save_v16.sav (the barracks keeps a place, the outpost's haul; 27.10.2026). Its script, removed with
+    /// format v17 together with the command <c>send_haulers</c>: a normal 64² game; wood and stone given in tick 1; a campfire
+    /// and a storage near the hero, a sword and a bow put into the storage; a barracks, a tower and an outpost put straight
+    /// into the world; a farmer recruited by choice as a swordsman and a lumberjack as an archer, both of the barracks; "+"
+    /// on the tower takes the archer up; 25 ore put into the outpost's stock and the swordsman sent to haul it
+    /// (<c>send_haulers</c> 1); the save is taken while it walks to the outpost for its first load, with two commands
+    /// pending: "−" on the tower and one more <c>send_haulers</c> 1.
+    /// </summary>
+    public const ulong V16SampleSeed = 0x5A5E_0010;
 
     /// <summary>Seed of <see cref="BuildV15Sample"/>; part of the frozen save_v15.sav expectations.</summary>
     public const ulong V15SampleSeed = 0x5A5E_000F;

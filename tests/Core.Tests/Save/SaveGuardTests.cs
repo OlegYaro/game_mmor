@@ -52,7 +52,6 @@ public sealed class SaveGuardTests
         ["Resident.FormerProfession"] = ["ResidentEntryDto.formerProfession"],
         ["Resident.TrainCycles"] = ["ResidentEntryDto.trainCycles"],
         ["Resident.HomeBarracks"] = ["ResidentEntryDto.homeBarracksIndex", "ResidentEntryDto.homeBarracksGeneration"],
-        ["Resident.HaulFor"] = ["ResidentEntryDto.haulForIndex", "ResidentEntryDto.haulForGeneration"],
         ["WorldState.Jobs"] = ["ComponentsDto.job"],
         ["ComponentEntry<ResidentJob>.Entity"] = ["JobEntryDto"],
         ["ComponentEntry<ResidentJob>.Value"] = ["JobEntryDto"],
@@ -305,7 +304,7 @@ public sealed class SaveGuardTests
             "CommandAttackCommandDto.unitIndices", "CommandHoldCommandDto.unitIndices", "CommandReleaseCommandDto.unitIndices", "CommandFollowCommandDto.unitIndices",
             "GarrisonOrderEntryDto.index", "SetGarrisonCommandDto.index", "SetWorkshopRecipeCommandDto.index", "RecruitSoldierCommandDto.index",
             "RecruitSoldierCommandDto.residentIndex", "CommandStationCommandDto.index", "CommandStationCommandDto.unitIndices", "SetSquadCommandDto.unitIndices",
-            "SquadDto.unitIndices", "ResidentEntryDto.homeBarracksIndex", "ResidentEntryDto.haulForIndex", "SendHaulersCommandDto.index",
+            "SquadDto.unitIndices", "ResidentEntryDto.homeBarracksIndex",
         ],
         ["EntityId.Generation"] =
         [
@@ -325,7 +324,7 @@ public sealed class SaveGuardTests
             "GarrisonOrderEntryDto.generation", "SetGarrisonCommandDto.generation", "SetWorkshopRecipeCommandDto.generation",
             "RecruitSoldierCommandDto.generation", "RecruitSoldierCommandDto.residentGeneration", "CommandStationCommandDto.generation",
             "CommandStationCommandDto.unitGenerations", "SetSquadCommandDto.unitGenerations", "SquadDto.unitGenerations",
-            "ResidentEntryDto.homeBarracksGeneration", "ResidentEntryDto.haulForGeneration", "SendHaulersCommandDto.generation",
+            "ResidentEntryDto.homeBarracksGeneration",
         ],
         ["Position.X"] = ["PositionEntryDto.x", "SpawnMarkerCommandDto.x"],
         ["Position.Y"] = ["PositionEntryDto.y", "SpawnMarkerCommandDto.y"],
@@ -458,9 +457,6 @@ public sealed class SaveGuardTests
         ["SetSquadCommand.Units"] = ["SetSquadCommandDto.unitIndices", "SetSquadCommandDto.unitGenerations"],
         ["ClearSquadCommand.Kind"] = ["CommandDto.kind"],
         ["ClearSquadCommand.Number"] = ["ClearSquadCommandDto.number"],
-        ["SendHaulersCommand.Kind"] = ["CommandDto.kind"],
-        ["SendHaulersCommand.Building"] = ["SendHaulersCommandDto.index", "SendHaulersCommandDto.generation"],
-        ["SendHaulersCommand.Count"] = ["SendHaulersCommandDto.count"],
     };
 
     // State members deliberately not saved.

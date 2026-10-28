@@ -228,24 +228,6 @@ public static class JobBoard
     }
 
     /// <summary>
-    /// How many soldiers <see cref="Sim.SendHaulersCommand"/> could send to outpost <paramref name="outpost"/> now: the
-    /// soldiers of its first profession in the barracks' crews that are not sent already (27.10.2026, for the "outpost full"
-    /// window). 0 for anything but an outpost of the player.
-    /// </summary>
-    public static int HaulerCandidateCount(Simulation sim, Entities.EntityId outpost)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world || !world.Buildings.TryGet(outpost, out Buildings.Building b) || b.Settlement != Buildings.Building.PlayerSettlement
-            || !Buildings.Outposts.IsOutpost(Buildings.Construction.DefOf(sim.Content, b))
-            || !Jobs.WorkCrews.TryGetGarrison(sim.Content, b, out Content.DefId profession, out _))
-        {
-            return 0;
-        }
-
-        return JobRules.HaulerCandidates(sim, world, b, profession).Count;
-    }
-
-    /// <summary>
     /// The roles a resident may be recruited for into <paramref name="building"/> (25.10.2026): the professions of
     /// <see cref="Content.SoldierRulesDef.Recruits"/> its garrison takes, in the data's order (a barracks and an outpost: guard,
     /// archer; a tower: archer). Empty for a building without a garrison.

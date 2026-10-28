@@ -82,41 +82,6 @@ public sealed record RecruitSoldierCommand(EntityId Building, EntityId Resident,
 }
 
 /// <summary>
-/// Sends up to <paramref name="Count"/> soldiers of the barracks' crews to outpost <paramref name="Building"/> to carry its
-/// stock to the main storages (27.10.2026, save format v16, ADR 0014 «Аванпост: вывоз»; the "outpost full" window's
-/// «Отправить N стражников»). Soldiers of the outpost garrison's first profession (a guard) not sent already, idle first, the
-/// nearest next, go (<see cref="Residents.Resident.HaulFor"/>); together with the outpost's garrison they haul
-/// (<see cref="Jobs.JobKind.Haul"/>) until the outpost holds nothing, then they drill at their barracks again. The outcome is
-/// a <see cref="Buildings.BuildingEvent"/> of this kind: <see cref="Buildings.BuildResult.NoSoldier"/> when nobody could go,
-/// <see cref="Buildings.BuildResult.NotAWorkplace"/> for anything but an outpost of the player.
-/// </summary>
-/// <param name="Building">The outpost.</param>
-/// <param name="Count">How many soldiers to send, 1 or more.</param>
-public sealed record SendHaulersCommand(EntityId Building, int Count) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "send_haulers";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        Jobs.JobRules.OrderSendHaulers(sim, Building, Count);
-    }
-
-    /// <summary>Writes the building and the count.</summary>
-    public void WriteState(StateWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        Building.WriteState(writer);
-        writer.WriteInt32(Count);
-    }
-}
-
-/// <summary>
 /// The console's test raid (<c>raidtest [n] [side] [ram]</c>, 24.10.2026, P-68): the first faction that raids sends
 /// <paramref name="Count"/> fighters (warriors and archers by <see cref="Content.TestRaidDef.ArcherPermille"/>, a ram with
 /// <paramref name="Ram"/>) that appear <see cref="Content.TestRaidDef.DistanceTiles"/> from the settlement center on

@@ -15,14 +15,14 @@ namespace Core.Tests.Jobs;
 /// <summary>
 /// The outpost's stock and its haul (27.10.2026, ADR 0014 «Аванпост: вывоз»): the outpost's miners deliver to the outpost
 /// only and wait when it is full (the "outpost full" event once per filling), the outpost's garrison carries the stock to
-/// the main storage, the player sends barracks guards that haul until the outpost is empty and go back, the alarm
-/// interrupts a haul, and a haul survives a save.
+/// the main storage (a convoy of one guard here, which leaves as soon as it has its load: <see cref="OutpostConvoyTests"/>),
+/// the alarm interrupts a haul, and a haul survives a save.
 /// </summary>
 [Collection(BuildingTestWorld.Collection)]
 public sealed class OutpostHaulTests
 {
     // A barracks near the center with `guards` swordsmen recruited by choice (a sword each), the recruits returned.
-    private static (EntityId Barracks, EntityId[] Guards) BarracksWithGuards(Simulation sim, int guards)
+    internal static (EntityId Barracks, EntityId[] Guards) BarracksWithGuards(Simulation sim, int guards)
     {
         EntityId barracks = Build(sim, "barracks");
         War.CombatTestWorld.Arm(sim, guards);
@@ -118,7 +118,7 @@ public sealed class OutpostHaulTests
         JobTestWorld.StepUntil(sim, () => JobBoard.DutyOf(sim, guard) == SoldierDuty.Drill, 3000);
         Assert.Equal(outpost, JobTestWorld.JobOf(sim, guard).Building);
 
-        // Less than a load is left to the garrison: it keeps drilling (a sent hauler would take it).
+        // Less than a load is left: the garrison keeps drilling.
         JobTestWorld.Fill(sim, outpost, "ore", load - 1);
         sim.Step(300);
         Assert.Equal(load - 1, JobTestWorld.Stored(sim, outpost, "ore"));
@@ -128,38 +128,26 @@ public sealed class OutpostHaulTests
     [Fact]
     [Trait("Req", "FR-BUILD-10")]
     [Trait("Req", "FR-NPC-09")]
-    public void SentGuardsHaulUntilTheOutpostIsEmptyThenGoBackToTheBarracksAndTheAlarmInterruptsThem()
+    public void TheAlarmInterruptsTheGarrisonsHaulAndItsEndLetsItHaulOn()
     {
         (Simulation sim, EntityId storage, EntityId outpost, _) = OutpostTests.NewOutpostMine();
         GameWorld world = sim.World!;
-        (EntityId barracks, EntityId[] guards) = BarracksWithGuards(sim, 2);
+        (_, EntityId[] guards) = BarracksWithGuards(sim, 1);
+        EntityId guard = guards[0];
+        Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(outpost, 1)).Result);
         int load = sim.Content.Economy.CarryCapacity;
-        JobTestWorld.Fill(sim, outpost, "ore", (3 * load) + 5);
+        JobTestWorld.Fill(sim, outpost, "ore", 3 * load);
+        JobTestWorld.StepUntil(sim, () => JobBoard.DutyOf(sim, guard) == SoldierDuty.Haul, 500);
 
-        // Not an outpost, nobody asked, too many asked: refused, capped, sent.
-        Assert.Equal(BuildResult.NotAWorkplace, Order(sim, new SendHaulersCommand(barracks, 1)).Result);
-        Assert.Equal(2, JobBoard.HaulerCandidateCount(sim, outpost));
-        Assert.Equal(BuildResult.Ok, Order(sim, new SendHaulersCommand(outpost, 5)).Result);
-        Assert.All(guards, g => Assert.Equal(outpost, world.Residents.Get(g).HomeBarracks == barracks ? world.Residents.Get(g).HaulFor : EntityId.None));
-        Assert.Equal(guards, WorkCrews.Of(world, barracks)); // they stay in the barracks' crew while away
-        Assert.Equal(0, JobBoard.HaulerCandidateCount(sim, outpost));
-        Assert.Equal(BuildResult.NoSoldier, Order(sim, new SendHaulersCommand(outpost, 1)).Result);
-        JobTestWorld.StepUntil(sim, () => guards.All(g => JobBoard.DutyOf(sim, g) == SoldierDuty.Haul), 500);
-
-        // The alarm takes them off the haul (the load stays in hand); its end lets them haul on.
+        // The alarm takes it off the haul (a load stays in hand); its end lets it haul on until every full load is stored.
         sim.Enqueue(new SetAlarmCommand(true));
         sim.Step(3);
-        Assert.All(guards, g => Assert.Equal((ResidentState.Defending, JobKind.None), (world.Residents.Get(g).State, JobTestWorld.JobOf(sim, g).Kind)));
-        Assert.All(guards, g => Assert.Equal(outpost, world.Residents.Get(g).HaulFor));
+        Assert.Equal((ResidentState.Defending, JobKind.None), (world.Residents.Get(guard).State, JobTestWorld.JobOf(sim, guard).Kind));
         sim.Enqueue(new SetAlarmCommand(false));
         sim.Step(3);
-
-        // Everything, the last partial load too, reaches the main storage; the guards drop the assignment and drill at home.
-        JobTestWorld.StepUntil(sim, () => JobTestWorld.Stored(sim, outpost, "ore") == 0 && guards.All(g => world.Residents.Get(g).HaulFor == EntityId.None), 12_000);
-        Assert.Equal((3 * load) + 5, JobTestWorld.Stored(sim, storage, "ore"));
-        Assert.Equal(guards, WorkCrews.Of(world, barracks));
-        JobTestWorld.StepUntil(sim, () => guards.All(g => JobBoard.DutyOf(sim, g) is SoldierDuty.Drill or SoldierDuty.Patrol), 4000);
-        Assert.All(guards, g => Assert.Equal(barracks, JobTestWorld.JobOf(sim, g).Building));
+        JobTestWorld.StepUntil(sim, () => JobTestWorld.Stored(sim, storage, "ore") == 3 * load, 12_000);
+        Assert.Equal(0, JobTestWorld.Stored(sim, outpost, "ore"));
+        Assert.Equal([guard], WorkCrews.Of(world, outpost));
     }
 
     [Fact]
@@ -171,9 +159,9 @@ public sealed class OutpostHaulTests
         GameWorld world = sim.World!;
         (_, EntityId[] guards) = BarracksWithGuards(sim, 1);
         EntityId guard = guards[0];
+        Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(outpost, 1)).Result);
         int load = sim.Content.Economy.CarryCapacity;
         JobTestWorld.Fill(sim, outpost, "ore", 6 * load);
-        Assert.Equal(BuildResult.Ok, Order(sim, new SendHaulersCommand(outpost, 1)).Result);
 
         // Saved on the way to the outpost (both reservations held) and on the way back (the load in hand); the twin runs on
         // in step with the original (a trip is short here: the outpost stands a few tiles from the center).
@@ -186,7 +174,7 @@ public sealed class OutpostHaulTests
             Simulation twin = loaded.Simulation!;
             Assert.Equal(bytes, SaveGame.ToBytes(twin));
             Assert.Equal(sim.ComputeHashes().Entries, twin.ComputeHashes().Entries);
-            Assert.Equal((outpost, phase), (twin.World!.Residents.Get(guard).HaulFor, twin.World.Jobs.Get(guard).Phase));
+            Assert.Equal((outpost, phase), (twin.World!.Jobs.Get(guard).Building, twin.World.Jobs.Get(guard).Phase));
             for (int i = 0; i < 60; i++)
             {
                 sim.Step();
@@ -200,7 +188,7 @@ public sealed class OutpostHaulTests
 
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
-    public void ABrokenHomeOrHaulIsRefusedOnLoad()
+    public void ABrokenHomeIsRefusedOnLoad()
     {
         (Simulation sim, EntityId storage, EntityId outpost, _) = OutpostTests.NewOutpostMine();
         GameWorld world = sim.World!;
@@ -213,8 +201,6 @@ public sealed class OutpostHaulTests
             ("a home that is a storage", w => Set(w, guards[0], r => r with { HomeBarracks = storage })),
             ("a home that is an outpost", w => Set(w, guards[0], r => r with { HomeBarracks = outpost })),
             ("a farmer with a home barracks", w => Set(w, farmer, r => r with { HomeBarracks = barracks })),
-            ("a haul for a storage", w => Set(w, guards[0], r => r with { HaulFor = storage })),
-            ("a farmer sent to haul", w => Set(w, farmer, r => r with { HaulFor = outpost })),
         })
         {
             Resident before = world.Residents.Get(guards[0]);

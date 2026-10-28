@@ -170,14 +170,7 @@ public readonly record struct Resident(int Name, DefId Profession, SkillSet Skil
     /// </summary>
     public EntityId HomeBarracks { get; init; }
 
-    /// <summary>
-    /// The outpost a barracks soldier was sent to haul for (<see cref="Sim.SendHaulersCommand"/>, format v16): it carries the
-    /// outpost's stock to the main storages (<see cref="JobKind.Haul"/>) until the outpost holds nothing, then it is cleared and
-    /// the soldier drills at its barracks again. <see cref="EntityId.None"/> otherwise.
-    /// </summary>
-    public EntityId HaulFor { get; init; }
-
-    /// <summary>Writes the name index, profession, skills, home, state (one byte), priorities, former profession, training cycles, home barracks and haul outpost.</summary>
+    /// <summary>Writes the name index, profession, skills, home, state (one byte), priorities, former profession, training cycles and home barracks.</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -190,6 +183,5 @@ public readonly record struct Resident(int Name, DefId Profession, SkillSet Skil
         writer.WriteInt32(FormerProfession.Value);
         writer.WriteInt32(TrainCycles);
         HomeBarracks.WriteState(writer);
-        HaulFor.WriteState(writer);
     }
 }

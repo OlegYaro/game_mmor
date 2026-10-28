@@ -128,7 +128,7 @@ public sealed class SaveWorkshopCrewTests
         var migration = new SaveMigrationV14ToV15();
         Assert.Equal(14, migration.FromVersion);
         Assert.Contains(SaveMigrations.All, m => m is SaveMigrationV14ToV15);
-        Assert.Equal(16, SaveFormat.CurrentVersion); // v16 (27.10.2026) added the barracks' places and the haul on top of v15
+        Assert.True(SaveFormat.CurrentVersion >= 16); // v16 (27.10.2026) added the barracks' places and the haul on top of v15, v17 (28.10.2026) took the haul out
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), new JsonObject { ["components"] = new JsonObject() }));
     }
 
