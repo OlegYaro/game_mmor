@@ -26,6 +26,12 @@ public enum TradeEventKind : byte
 
     /// <summary>A trade command was refused: <see cref="TradeEvent.Reason"/> is the <see cref="TradeRefusal"/> name.</summary>
     Refused = 7,
+
+    /// <summary>
+    /// The hero poached a specialist from a town (M5 slice C4; <see cref="TradeEvent.Item"/>: the profession,
+    /// <see cref="TradeEvent.Gold"/>: the price, <see cref="TradeEvent.Count"/>: specialists of it the town has left).
+    /// </summary>
+    Poached = 8,
 }
 
 /// <summary>Why a trade command was refused (M5 slice C2). Names in <see cref="TradeRefusals.Names"/>; append only.</summary>
@@ -69,6 +75,21 @@ public enum TradeRefusal : byte
 
     /// <summary>The town does not trade now: the player's raid goes for it or it recovers from a plunder (M5 slice C3).</summary>
     TownClosed = 12,
+
+    /// <summary>Poaching: the hero is at no town's market (M5 slice C4).</summary>
+    NotInTown = 13,
+
+    /// <summary>Poaching or hiring in a town: the town would lose its last specialists of the profession (M5 slice C4).</summary>
+    LastSpecialist = 14,
+
+    /// <summary>Poaching: the town has already lost the most specialists of the limit window (M5 slice C4).</summary>
+    PoachLimit = 15,
+
+    /// <summary>Poaching: the player's houses have no free place (the newcomers' rule, M5 slice C4).</summary>
+    NoHousing = 16,
+
+    /// <summary>Poaching: the town's faction is hostile or the relation is below the poaching data's least (M5 slice C4).</summary>
+    PoachRelation = 17,
 }
 
 /// <summary>Save, event and translation names of <see cref="TradeRefusal"/>.</summary>
@@ -77,7 +98,7 @@ public static class TradeRefusals
     /// <summary>Names indexed by value.</summary>
     public static IReadOnlyList<string> Names { get; } =
         ["none", "no_caravan", "bad_count", "not_traded", "no_stock", "no_gold", "no_room", "no_items", "caravan_no_gold", "no_specialist", "population_cap",
-            "relation", "town_closed"];
+            "relation", "town_closed", "not_in_town", "last_specialist", "poach_limit", "no_housing", "poach_relation"];
 
     /// <summary>The name of <paramref name="refusal"/>.</summary>
     public static string NameOf(TradeRefusal refusal) => Names[(int)refusal];

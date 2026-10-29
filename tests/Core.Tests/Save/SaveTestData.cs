@@ -13,12 +13,32 @@ internal static class SaveTestData
     private static readonly string[] _v10JobTypes = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
 
     /// <summary>
+    /// Takes out of today's save body what format v20 adds (poaching specialists, M5 slice C4, 29.10.2026): the factions'
+    /// <c>specialists</c>, which must be what the v19 -> v20 migration writes back (no record: every settlement at full stock).
+    /// No <c>poach</c> can be in a v19 queue.
+    /// </summary>
+    public static void UndoV19(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        // A synthetic body may have lost its factions already (the v1 layout of SaveGameTests).
+        if (body["factions"] is not System.Text.Json.Nodes.JsonObject factions)
+        {
+            return;
+        }
+
+        Assert.Equal("[]", factions["specialists"]!.ToJsonString());
+        Assert.True(factions.Remove("specialists"));
+    }
+
+    /// <summary>
     /// Takes out of today's save body what format v19 adds (human towns and trade in town, M5 slice C3, 29.10.2026): the
     /// factions' <c>markets</c>, which must be what the v18 -> v19 migration writes back (no market record: every town full).
+    /// Runs <see cref="UndoV19"/> first.
     /// </summary>
     public static void UndoV18(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV19(body);
         // A synthetic body may have lost its factions already (the v1 layout of SaveGameTests).
         if (body["factions"] is not System.Text.Json.Nodes.JsonObject factions)
         {
@@ -588,6 +608,43 @@ internal static class SaveTestData
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
             j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
         sim.Enqueue(new AssignWorkerCommand(field, 1));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV20Sample"/>; part of the frozen save_v20.sav expectations.</summary>
+    public const ulong V20SampleSeed = 0x5A5E_0014;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v20.sav</c> (poaching specialists, M5 slice C4, 29.10.2026): a normal 64² game; wood and stone
+    /// given in tick 1; a campfire, a storage and a house near the hero; 1000 gold put into the storage; a human town (level 1,
+    /// full garrison) put into the factions' table on the side of the map away from the center and brought onto the map at once;
+    /// the hero put next to its market; a healer poached there; the save is taken 30 ticks later with one command pending:
+    /// poach a blacksmith.
+    /// </summary>
+    public static Simulation BuildV20Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V20SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 150));
+        sim.Enqueue(new GiveItemCommand("stone", 60));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        EntityId storage = PlaceAndBuild(sim, "storage", 2);
+        PlaceAndBuild(sim, "house", 2);
+        Jobs.JobTestWorld.Fill(sim, storage, "gold", 1000);
+        GameWorld world = sim.World!;
+        Core.Buildings.Territory territory = Core.Buildings.Construction.GetTerritory(sim)!.Value;
+        int x = territory.CenterX < world.Size / 2 ? world.Size - 14 : 13;
+        int y = territory.CenterY < world.Size / 2 ? world.Size - 14 : 13;
+        byte human = War.RaidTestWorld.Human;
+        List<Core.Factions.SettlementRecord> settlements = world.Factions.SettlementsList;
+        int id = settlements.Count == 0 ? Core.Factions.FactionTable.FirstSettlementId : settlements[^1].Id + 1;
+        settlements.Add(new Core.Factions.SettlementRecord(id, human, x, y, 1, Core.Factions.FactionIds.RaceOf(sim.Content, human).SettlementLevels[1].Garrison, 0,
+            Core.Factions.SettlementState.Strategic, Core.Factions.FactionTable.Never, Core.Factions.AssaultMode.None, Core.Factions.FactionTable.Never));
+        Core.Factions.SettlementMaterializer.Materialize(sim, world, settlements.Count - 1);
+        Trade.TownTestWorld.HeroAtMarket(sim, settlements[^1]);
+        sim.Enqueue(new PoachCommand("healer"));
+        sim.Step(30);
+        sim.Enqueue(new PoachCommand("blacksmith"));
         return sim;
     }
 

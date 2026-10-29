@@ -60,7 +60,7 @@ public sealed record MarketRecord(int Settlement, long Day, int Purse, IReadOnly
 /// <remarks>
 /// <para><b>Stock.</b> A town has what a caravan of its level carries (goods, purse; the trade data's levels) and, for hire,
 /// as many specialists as the level's most, chosen without random numbers: the <c>i</c>-th is the trade data's specialist
-/// <c>(settlement + day + i) mod n</c>. What the player buys, sells and hires changes the day's
+/// <c>(settlement + day + i) mod n</c>, skipping a profession the town cannot spare (M5 slice C4, <see cref="Spare"/>). What the player buys, sells and hires changes the day's
 /// <see cref="MarketRecord"/>; the next game day the town has its full stock again (refilled once a day). A hire costs the
 /// price plus <see cref="TradeBalanceDef.TownSpecialistMarkupPercent"/> (the caravan's markup is for bringing it).</para>
 /// <para><b>Closed.</b> A town does not trade while the player's raid goes for it or it recovers from a plunder
@@ -170,18 +170,48 @@ public static class TownMarkets
             }
         }
 
+        // The i-th of the rotation, skipping a profession the town cannot spare (M5 slice C4: it keeps its last specialists).
         int count = trade.Specialists.Count == 0 ? 0 : level.MaxSpecialists;
         var specialists = new List<DefId>(count);
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < trade.Specialists.Count && specialists.Count < count; i++)
         {
             long index = (town.Id + day + i) % trade.Specialists.Count;
-            if (sim.Content.TryGetId(trade.Specialists[(int)index].Profession, out DefId profession))
+            if (sim.Content.TryGetId(trade.Specialists[(int)index].Profession, out DefId profession)
+                && specialists.Count(p => p == profession) < Spare(sim, town, profession))
             {
                 specialists.Add(profession);
             }
         }
 
         return new MarketRecord(town.Id, day, level.Purse, goods, specialists);
+    }
+
+    /// <summary>
+    /// How many specialists of <paramref name="profession"/> <paramref name="town"/> can give away now (M5 slice C4): what it has
+    /// above the <see cref="PoachingDef.KeepAtLeast"/> it always keeps.
+    /// </summary>
+    public static int Spare(Simulation sim, SettlementRecord town, DefId profession)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        int keep = sim.Content.Trade.Poaching?.KeepAtLeast ?? 0;
+        return Math.Max(0, SettlementSpecialists.CountOf(sim, town, profession) - keep);
+    }
+
+    /// <summary>The specialists of <paramref name="offered"/> the town can still spare, in order (M5 slice C4: a hire elsewhere or a poaching may have taken some).</summary>
+    public static IReadOnlyList<DefId> Spared(Simulation sim, SettlementRecord town, IReadOnlyList<DefId> offered)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(offered);
+        var kept = new List<DefId>(offered.Count);
+        foreach (DefId profession in offered)
+        {
+            if (kept.Count(p => p == profession) < Spare(sim, town, profession))
+            {
+                kept.Add(profession);
+            }
+        }
+
+        return kept.Count == offered.Count ? offered : kept;
     }
 
     /// <summary>Ticks until the markets are full again (the first tick of the next game day).</summary>

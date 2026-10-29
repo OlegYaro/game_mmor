@@ -53,10 +53,10 @@ public sealed record SaveBodyDto(
     CombatDto Combat);
 
 /// <summary>
-/// The factions' table (M4, ADR 0014 a, format v10; the caravans and the trade bonus since v18, the towns' markets since v19).
-/// Without a world, and in a game whose table is not set up, it is <c>{graceUntilTick: -1, states: [], relations: [],
-/// settlements: [], parties: [], nextPartyId: 1, caravans: [], nextCaravanId: 1, nextCaravanTick: -1, tradeBonusDay: -1,
-/// tradeBonusCount: 0, markets: []}</c>.
+/// The factions' table (M4, ADR 0014 a, format v10; the caravans and the trade bonus since v18, the towns' markets since v19,
+/// the settlements' specialists since v20). Without a world, and in a game whose table is not set up, it is
+/// <c>{graceUntilTick: -1, states: [], relations: [], settlements: [], parties: [], nextPartyId: 1, caravans: [],
+/// nextCaravanId: 1, nextCaravanTick: -1, tradeBonusDay: -1, tradeBonusCount: 0, markets: [], specialists: []}</c>.
 /// </summary>
 /// <param name="GraceUntilTick">End of the grace period; -1 while the table is not set up.</param>
 /// <param name="States">Raid state per AI faction, in faction order.</param>
@@ -70,6 +70,7 @@ public sealed record SaveBodyDto(
 /// <param name="TradeBonusDay">Game day of the trade bonus count; -1 before the first deal (since v18).</param>
 /// <param name="TradeBonusCount">Deals that moved the relation on that day (since v18).</param>
 /// <param name="Markets">What the towns' markets have left on the day the player traded there, in settlement order (since v19, M5 slice C3).</param>
+/// <param name="Specialists">The specialists of the settlements that lost some or were poached from lately, in settlement order (since v20, M5 slice C4).</param>
 public sealed record FactionsDto(
     long GraceUntilTick,
     IReadOnlyList<FactionStateDto> States,
@@ -82,7 +83,20 @@ public sealed record FactionsDto(
     long NextCaravanTick,
     long TradeBonusDay,
     int TradeBonusCount,
-    IReadOnlyList<MarketDto> Markets);
+    IReadOnlyList<MarketDto> Markets,
+    IReadOnlyList<SpecialistsDto> Specialists);
+
+/// <summary>The specialists of a settlement that lost some (format v20, M5 slice C4); a settlement without one has its level's full stock.</summary>
+/// <param name="Settlement">The settlement (a faction settlement number).</param>
+/// <param name="Counts">Specialists per profession, in the order of the trade data.</param>
+/// <param name="PoachTicks">Ticks the player poached from it, oldest first.</param>
+/// <param name="RefillTick">Tick it gets the next specialist back; -1 while it is short of none.</param>
+public sealed record SpecialistsDto(int Settlement, IReadOnlyList<SpecialistCountDto> Counts, IReadOnlyList<long> PoachTicks, long RefillTick);
+
+/// <summary>Specialists of one profession (format v20).</summary>
+/// <param name="Profession">Profession id.</param>
+/// <param name="Count">How many.</param>
+public sealed record SpecialistCountDto(string Profession, int Count);
 
 /// <summary>What a town's market has left on one game day (format v19, M5 slice C3).</summary>
 /// <param name="Settlement">The town (a faction settlement number).</param>

@@ -31,6 +31,7 @@ namespace Core.Content;
 /// <param name="MarketBuilding">Building of a human settlement's layout where the hero trades with the town (M5 slice C3); omitted: no town trades.</param>
 /// <param name="MarketRadiusTiles">The hero trades with a town on the map while it stands within this many tiles (Chebyshev) of its market's footprint.</param>
 /// <param name="TownSpecialistMarkupPercent">A specialist costs its price plus this share at a town's market (a caravan adds <paramref name="SpecialistMarkupPercent"/>).</param>
+/// <param name="Poaching">Poaching specialists from a town (M5 slice C4); omitted: no poaching.</param>
 public sealed record TradeBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -58,7 +59,9 @@ public sealed record TradeBalanceDef(
     [property: Range(1, 32)] [property: Description("The hero trades with a town while within this many tiles of its market (Chebyshev, provisional).")]
     int MarketRadiusTiles = 4,
     [property: Range(0, 1000)] [property: Description("Markup of a specialist at a town's market in percent (provisional: none).")]
-    int TownSpecialistMarkupPercent = 0) : IContentDef
+    int TownSpecialistMarkupPercent = 0,
+    [property: Description("Poaching specialists from a town on the map (M5 slice C4, FR-NPC-14, FR-FAC-04); omitted: no poaching.")]
+    PoachingDef? Poaching = null) : IContentDef
 {
     /// <summary>The level entry of a source settlement at level <paramref name="level"/> (0-based): the last entry beyond the list.</summary>
     public TradeLevelDef LevelAt(int level) => Levels[Math.Clamp(level, 0, Levels.Count - 1)];
@@ -158,6 +161,11 @@ public sealed record TradeBalanceDef(
         {
             yield return ("specialists", "A level brings specialists, but no specialist is listed.");
         }
+
+        if (Poaching is { } poaching && poaching.LimitDays > poaching.RecentDays)
+        {
+            yield return ("poaching.limitDays", "limitDays must not be above recentDays: the hourly pass forgets poachings older than recentDays.");
+        }
     }
 }
 
@@ -183,12 +191,51 @@ public sealed record TradeGoodDef(
     [property: Range(0, 100000)] [property: Description("Stock of a first-level caravan (provisional).")] int Stock,
     [property: Range(0, 16)] [property: Description("Least source level (0-based) whose caravans carry it (provisional).")] int MinLevel) : IContentSection;
 
-/// <summary>A specialist a caravan may bring.</summary>
+/// <summary>A specialist a caravan may bring, a town offers for hire and the hero may poach (M5 slices C2-C4).</summary>
 /// <param name="Profession">Profession id (a profession of kind <c>specialist</c>).</param>
-/// <param name="Price">Price before the caravan's markup.</param>
+/// <param name="Price">Price before the caravan's markup; the base of the poaching price.</param>
+/// <param name="SettlementStock">
+/// How many of this profession a settlement of a trading race has at each level (index = level, 0-based; higher levels use the
+/// last entry; omitted or empty: none). A settlement that lost some gets them back by <see cref="PoachingDef.RefillDays"/>.
+/// </param>
 public sealed record TradeSpecialistDef(
     [property: RegularExpression(ContentId.Pattern)] string Profession,
-    [property: Range(1, 1000000)] [property: Description("Price before the markup (research: healer 150, blacksmith 200, armorer 250; provisional).")] int Price) : IContentSection;
+    [property: Range(1, 1000000)] [property: Description("Price before the markup (research: healer 150, blacksmith 200, armorer 250; provisional).")] int Price,
+    [property: Description("Specialists of this profession a settlement of a trading race has per level (index = level; provisional, M5 slice C4).")]
+    IReadOnlyList<int>? SettlementStock = null) : IContentSection
+{
+    /// <summary>How many of this profession a settlement at level <paramref name="level"/> (0-based) has when nobody was taken (0 without stock).</summary>
+    public int StockAt(int level) =>
+        SettlementStock is not { Count: > 0 } stock ? 0 : Math.Max(0, stock[Math.Clamp(level, 0, stock.Count - 1)]);
+}
+
+/// <summary>
+/// Poaching specialists (M5 slice C4, FR-NPC-14, FR-FAC-04; owner's decision d2, <c>docs/research/specialists-poaching.md</c>,
+/// variant A): the hero at a town's market talks a specialist into moving for gold. Price
+/// <c>P = price × (level + 1) × (100 + recentStepPercent × n) / 100</c>, where <c>n</c> is the poachings from this settlement in the
+/// last <see cref="RecentDays"/> days; never the last <see cref="KeepAtLeast"/> of a profession, at most <see cref="LimitCount"/>
+/// in <see cref="LimitDays"/> days per settlement, only while the relation is at least <see cref="MinRelation"/>; each poaching
+/// adds a modifier of <see cref="Reason"/> (−5, fading, in the data). All numbers provisional.
+/// </summary>
+/// <param name="Reason">Relation reason of a poaching (<c>data/balance/relations.json</c>).</param>
+/// <param name="MinRelation">The town talks only while the player's relation with its faction is at least this.</param>
+/// <param name="RecentDays">Poachings of the last this many days raise the price (and are remembered that long).</param>
+/// <param name="RecentStepPercent">Each recent poaching raises the price by this share of the base.</param>
+/// <param name="LimitDays">Window of the per-settlement limit, in days.</param>
+/// <param name="LimitCount">Most poachings from one settlement in <paramref name="LimitDays"/> days.</param>
+/// <param name="KeepAtLeast">A settlement keeps at least this many of each profession (the last one stays).</param>
+/// <param name="RefillDays">A settlement below its stock gets one specialist back every this many days.</param>
+public sealed record PoachingDef(
+    [property: RegularExpression(ContentId.Pattern)] string Reason,
+    [property: Range(FactionBalanceDef.RelationMin, FactionBalanceDef.RelationMax)]
+    [property: Description("Least relation at which a town talks (provisional: -10, the trade threshold).")]
+    int MinRelation,
+    [property: Range(1, 1000)] [property: Description("Days a poaching raises the price (provisional: 20).")] int RecentDays,
+    [property: Range(0, 1000)] [property: Description("Price rise per recent poaching, percent of the base (provisional: 25).")] int RecentStepPercent,
+    [property: Range(1, 1000)] [property: Description("Window of the per-settlement limit in days (provisional: 10).")] int LimitDays,
+    [property: Range(1, 100)] [property: Description("Most poachings per settlement in the window (provisional: 2).")] int LimitCount,
+    [property: Range(0, 100)] [property: Description("Specialists of a profession a settlement always keeps (provisional: 1, never the last).")] int KeepAtLeast,
+    [property: Range(1, 1000)] [property: Description("Days per specialist a settlement gets back (provisional: 10).")] int RefillDays) : IContentSection;
 
 /// <summary>File envelope for <c>data/balance/trade.json</c>.</summary>
 /// <param name="Items">Definitions in the file.</param>

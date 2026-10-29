@@ -91,6 +91,34 @@ public sealed class TradeContentTests
     }
 
     [Fact]
+    [Trait("Req", "FR-NPC-14")]
+    [Trait("Req", "FR-FAC-04")]
+    public void ThePoachingDataHasTheProposedNumbers()
+    {
+        TradeBalanceDef trade = ContentCatalog.Load(TestPaths.LoadDataSource()).Catalog!.Trade;
+        PoachingDef poaching = Assert.IsType<PoachingDef>(trade.Poaching);
+
+        Assert.Equal(new PoachingDef("poach_resident", -10, 20, 25, 10, 2, 1, 10), poaching);
+        Assert.Equal([[2, 3, 4], [2, 3, 4], [1, 2, 3]], trade.Specialists.Select(s => s.SettlementStock!.ToArray()));
+        Assert.Equal(1, trade.Specialists[2].StockAt(0));
+        Assert.Equal(3, trade.Specialists[2].StockAt(7));
+        Assert.Equal(0, new TradeSpecialistDef("healer", 150).StockAt(1));
+    }
+
+    [Theory]
+    [Trait("Req", "FR-NPC-14")]
+    [InlineData("reason", "trade_x", ContentErrorKind.Reference)]
+    [InlineData("limitDays", 30, ContentErrorKind.Validation)]
+    [InlineData("limitCount", 0, ContentErrorKind.Validation)]
+    public void BadPoachingNumbersAreRejected(string member, object value, ContentErrorKind kind)
+    {
+        ContentLoadResult result = LoadWith(trade => trade["poaching"]![member] = value is int number ? JsonValue.Create(number) : JsonValue.Create((string)value));
+
+        Assert.Null(result.Catalog);
+        Assert.Contains(result.Errors, e => e.Kind == kind && e.File == TradeFile && e.JsonPath.StartsWith("$.items[0].poaching", StringComparison.Ordinal));
+    }
+
+    [Fact]
     [Trait("Req", "FR-ECO-07")]
     public void ARaceThatIsNotThereIsRejected()
     {

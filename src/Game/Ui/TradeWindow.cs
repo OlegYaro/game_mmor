@@ -16,7 +16,10 @@ namespace Game.Ui;
 /// on every button, and its specialists for hire with their price. A press sends <see cref="TradeBuyCommand"/>,
 /// <see cref="TradeSellCommand"/> or <see cref="HireSpecialistCommand"/>; Core decides, and a refusal comes back as a toast
 /// (the window reads <see cref="GameWorld.TradeEvents"/> by sequence, also while closed, so "a caravan arrived" is a toast too).
-/// Without a partner it says so; a town that does not trade says why. The window only shows <see cref="TradeView"/>.
+/// Without a partner it says so; a town that does not trade says why. Two tabs (M5 slice C4): "Goods" (the columns) and
+/// "Specialists" (the partner's specialists for hire and, at a town's market, poaching: profession, price, how many the town
+/// has, and why not in grey; a press sends <see cref="PoachCommand"/>). The window only shows <see cref="TradeView"/> and
+/// <see cref="PoachRules.Offers"/>.
 /// </summary>
 public partial class TradeWindow : ToggleWindow
 {
@@ -28,6 +31,15 @@ public partial class TradeWindow : ToggleWindow
     private readonly List<Button> _hire = [];
     private readonly List<string> _hireProfessions = [];
     private readonly List<Button> _quantityButtons = [];
+    private readonly List<Button> _poach = [];
+    private readonly List<Label> _poachReasons = [];
+    private readonly List<string> _poachProfessions = [];
+    private Button _goodsTab = null!;
+    private Button _specialistsTab = null!;
+    private Control _goodsPage = null!;
+    private Control _specialistsPage = null!;
+    private VBoxContainer _poachColumn = null!;
+    private Label _poachHint = null!;
     private Label _header = null!;
     private Label _none = null!;
     private Control _body = null!;
@@ -50,6 +62,12 @@ public partial class TradeWindow : ToggleWindow
     /// <summary>Number of specialists shown.</summary>
     public int ShownSpecialists { get; private set; }
 
+    /// <summary>True while the "Specialists" tab is shown (M5 slice C4).</summary>
+    public bool ShowsSpecialistsTab { get; private set; }
+
+    /// <summary>Number of poaching rows shown (one per specialist of the trade data while there is a partner).</summary>
+    public int ShownPoachRows { get; private set; }
+
     /// <summary>The caravan line (empty without a caravan).</summary>
     public string HeaderText => _header.Visible ? _header.Text : string.Empty;
 
@@ -70,6 +88,26 @@ public partial class TradeWindow : ToggleWindow
 
     /// <summary>The "hire" button of the specialist at <paramref name="index"/> in the caravan, or null.</summary>
     public Button? HireButton(int index) => index >= 0 && index < ShownSpecialists ? _hire[index] : null;
+
+    /// <summary>The "poach" button of the specialist at <paramref name="index"/> in the trade data, or null.</summary>
+    public Button? PoachButton(int index) => index >= 0 && index < ShownPoachRows ? _poach[index] : null;
+
+    /// <summary>Why the specialist at <paramref name="index"/> cannot be poached now (empty when it can, or without the row).</summary>
+    public string PoachReason(int index) => index >= 0 && index < ShownPoachRows && _poachReasons[index].Visible ? _poachReasons[index].Text : string.Empty;
+
+    /// <summary>Shows the "Specialists" tab (<paramref name="specialists"/>) or the "Goods" tab.</summary>
+    public void ShowTab(bool specialists)
+    {
+        ShowsSpecialistsTab = specialists;
+        _goodsTab.SetPressedNoSignal(!specialists);
+        _specialistsTab.SetPressedNoSignal(specialists);
+        _goodsPage.Visible = !specialists;
+        _specialistsPage.Visible = specialists;
+        if (IsOpen)
+        {
+            Refresh();
+        }
+    }
 
     /// <summary>Chooses the quantity (one of <see cref="Quantities"/>).</summary>
     public void ChooseQuantity(int quantity)
@@ -101,10 +139,22 @@ public partial class TradeWindow : ToggleWindow
         _none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_none);
 
+        var outer = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        outer.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+        _body = outer;
+        column.AddChild(outer);
+
+        var tabs = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        tabs.AddThemeConstantOverride("separation", 6);
+        var tabGroup = new ButtonGroup();
+        _goodsTab = TabButton(tabs, tabGroup, "ui.trade.tab.goods", false);
+        _specialistsTab = TabButton(tabs, tabGroup, "ui.trade.tab.specialists", true);
+        outer.AddChild(tabs);
+
         var body = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         body.AddThemeConstantOverride("separation", UiTheme.SpaceS);
-        _body = body;
-        column.AddChild(body);
+        _goodsPage = body;
+        outer.AddChild(body);
 
         var quantities = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         quantities.AddThemeConstantOverride("separation", 6);
@@ -137,13 +187,49 @@ public partial class TradeWindow : ToggleWindow
         scroll.AddChild(columns);
         body.AddChild(scroll);
 
-        body.AddChild(new HSeparator());
+        var specialistsScroll = new ScrollContainer
+        {
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            Visible = false,
+        };
+        var specialists = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        specialists.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+        specialistsScroll.AddChild(specialists);
+        _specialistsPage = specialistsScroll;
+        outer.AddChild(specialistsScroll);
+
         _hireColumn = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _hireColumn.AddThemeConstantOverride("separation", 4);
         _hireColumn.AddChild(UiTheme.Label("ui.trade.specialists", UiTheme.Title));
         _noSpecialists = UiKit.Label("ui.trade.specialists.none");
         _hireColumn.AddChild(_noSpecialists);
-        body.AddChild(_hireColumn);
+        specialists.AddChild(_hireColumn);
+
+        specialists.AddChild(new HSeparator());
+        _poachColumn = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _poachColumn.AddThemeConstantOverride("separation", 4);
+        _poachColumn.AddChild(UiTheme.Label("ui.trade.poach.title", UiTheme.Title));
+        _poachHint = UiKit.Label(string.Empty);
+        _poachHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _poachColumn.AddChild(_poachHint);
+        specialists.AddChild(_poachColumn);
+    }
+
+    private Button TabButton(HBoxContainer parent, ButtonGroup group, string key, bool specialists)
+    {
+        var button = new Button
+        {
+            Text = Tr(key),
+            ToggleMode = true,
+            ButtonGroup = group,
+            ButtonPressed = !specialists,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(140, 36),
+        };
+        button.Pressed += () => ShowTab(specialists);
+        parent.AddChild(button);
+        return button;
     }
 
     protected override void OnBound()
@@ -160,6 +246,7 @@ public partial class TradeWindow : ToggleWindow
         ShownBuyRows = 0;
         ShownSellRows = 0;
         ShownSpecialists = 0;
+        ShownPoachRows = 0;
         _seen = null;
     }
 
@@ -175,6 +262,7 @@ public partial class TradeWindow : ToggleWindow
             ShownBuyRows = 0;
             ShownSellRows = 0;
             ShownSpecialists = 0;
+            ShownPoachRows = 0;
             return;
         }
 
@@ -244,6 +332,79 @@ public partial class TradeWindow : ToggleWindow
 
         ShownSpecialists = view.Specialists.Count;
         _noSpecialists.Visible = view.Specialists.Count == 0;
+        UpdatePoaching(sim);
+    }
+
+    // The poaching rows: one per specialist of the trade data, with the price, how many the town has and why not (grey).
+    private void UpdatePoaching(CoreSimulation sim)
+    {
+        if (sim.Content.Trade.Poaching is not { } poaching)
+        {
+            _poachColumn.Visible = false;
+            ShownPoachRows = 0;
+            return;
+        }
+
+        _poachColumn.Visible = true;
+        int delta = sim.Content.TryGet(poaching.Reason, out RelationModifierDef reason) ? reason.Delta : 0;
+        SetLabel(_poachHint, BuildingText.Format(this, "ui.trade.poach.hint", delta, poaching.RecentStepPercent, poaching.RecentDays, poaching.LimitCount,
+            poaching.LimitDays, poaching.RefillDays));
+        IReadOnlyList<PoachOffer> offers = PoachRules.Offers(sim);
+        while (_poach.Count < offers.Count)
+        {
+            int index = _poach.Count;
+            Button button = UiKit.Button(string.Empty, () => Poach(index));
+            button.Alignment = HorizontalAlignment.Left;
+            Label why = UiKit.Label(string.Empty);
+            why.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            why.Modulate = new Color(1, 1, 1, 0.55f);
+            _poach.Add(button);
+            _poachReasons.Add(why);
+            _poachProfessions.Add(string.Empty);
+            _poachColumn.AddChild(button);
+            _poachColumn.AddChild(why);
+        }
+
+        for (int i = 0; i < _poach.Count; i++)
+        {
+            bool shown = i < offers.Count;
+            _poach[i].Visible = shown;
+            _poachReasons[i].Visible = shown && offers[i].Refusal != TradeRefusal.None;
+            if (!shown)
+            {
+                continue;
+            }
+
+            PoachOffer offer = offers[i];
+            _poachProfessions[i] = offer.Profession;
+            string name = Tr("profession." + offer.Profession + ".name");
+            SetText(_poach[i], offer.Refusal == TradeRefusal.NotInTown
+                ? BuildingText.Format(this, "ui.trade.poach.unpriced", name)
+                : BuildingText.Format(this, "ui.trade.poach.button", name, offer.Price, offer.Count));
+            Dim(_poach[i], offer.Refusal != TradeRefusal.None);
+            if (offer.Refusal != TradeRefusal.None)
+            {
+                SetLabel(_poachReasons[i], BuildingText.Format(this, "event.trade.refused." + TradeRefusals.NameOf(offer.Refusal), offer.Price));
+            }
+        }
+
+        ShownPoachRows = offers.Count;
+    }
+
+    private static void SetLabel(Label label, string text)
+    {
+        if (!string.Equals(text, label.Text, StringComparison.Ordinal))
+        {
+            label.Text = text;
+        }
+    }
+
+    private void Poach(int index)
+    {
+        if (Host is { IsRunning: true } host && index < ShownPoachRows)
+        {
+            host.Send(new PoachCommand(_poachProfessions[index]));
+        }
     }
 
     private static VBoxContainer Column(HBoxContainer parent, string titleKey)
@@ -347,6 +508,7 @@ public partial class TradeWindow : ToggleWindow
             TradeEventKind.Bought => BuildingText.Format(this, "event.trade.bought", ItemName(sim.Content, e.Item), e.Count, e.Gold),
             TradeEventKind.Sold => BuildingText.Format(this, "event.trade.sold", ItemName(sim.Content, e.Item), e.Count, e.Gold),
             TradeEventKind.Hired => BuildingText.Format(this, "event.trade.hired", Tr("profession." + e.Item + ".name"), e.Gold),
+            TradeEventKind.Poached => BuildingText.Format(this, "event.trade.poached", Tr("profession." + e.Item + ".name"), e.Gold, e.Count),
             TradeEventKind.Refused => BuildingText.Format(this, "event.trade.refused." + e.Reason, e.Gold),
             _ => null,
         };

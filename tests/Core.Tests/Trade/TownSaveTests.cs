@@ -39,7 +39,7 @@ public sealed class TownSaveTests
 
         Assert.Equal(18, migration.FromVersion);
         Assert.Contains(SaveMigrations.All, m => m is SaveMigrationV18ToV19);
-        Assert.Equal(19, SaveFormat.CurrentVersion);
+        Assert.True(SaveFormat.CurrentVersion >= 19);
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), new JsonObject()));
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(),
             new JsonObject { ["factions"] = new JsonObject { ["markets"] = new JsonArray() } }));

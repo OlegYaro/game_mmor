@@ -181,7 +181,9 @@ internal static class SaveMapper
         table.TradeBonusDay,
         table.TradeBonusCount,
         table.MarketList.Select(m => new MarketDto(m.Settlement, m.Day, m.Purse, m.Goods.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray(),
-            m.Specialists.Select(p => content.Get(p).Id).ToArray())).ToArray());
+            m.Specialists.Select(p => content.Get(p).Id).ToArray())).ToArray(),
+        table.SpecialistList.Select(r => new SpecialistsDto(r.Settlement, r.Counts.Select(c => new SpecialistCountDto(content.Get(c.Profession).Id, c.Count)).ToArray(),
+            r.PoachTicks.ToArray(), r.RefillTick)).ToArray());
 
     private static CombatDto ToDto(CombatSnapshot combat) => new(
         new AlarmDto(combat.Alarm.On, NameOf(CombatNames.AlarmReasons, (int)combat.Alarm.Reason, "alarm reason"), combat.Alarm.SinceTick, combat.Alarm.QuietSinceTick,
@@ -414,7 +416,7 @@ internal static class SaveMapper
         factions.GraceUntilTick == FactionTable.NotSetUp && factions.States.Count == 0 && factions.Relations.Count == 0 && factions.Settlements.Count == 0
         && factions.Parties.Count == 0 && factions.NextPartyId == FactionTable.FirstPartyId && factions.Caravans.Count == 0
         && factions.NextCaravanId == FactionTable.FirstCaravanId && factions.NextCaravanTick == FactionTable.Never && factions.TradeBonusDay == FactionTable.Never
-        && factions.TradeBonusCount == 0 && factions.Markets.Count == 0;
+        && factions.TradeBonusCount == 0 && factions.Markets.Count == 0 && factions.Specialists.Count == 0;
 
     private static bool IsEmpty(CombatDto combat) =>
         combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1, CallToArms: false } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
@@ -559,8 +561,25 @@ internal static class SaveMapper
                 m.Specialists.Select(p => ToDef<ProfessionDef>(p ?? string.Empty, content, "profession")).ToArray());
         }
 
+        NotNull(dto.Specialists, "specialists");
+        var specialists = new SpecialistRecord[dto.Specialists.Count];
+        for (int i = 0; i < specialists.Length; i++)
+        {
+            SpecialistsDto? r = dto.Specialists[i];
+            NotNull(r, "specialists entry");
+            NotNull(r.Counts, "specialist counts");
+            NotNull(r.PoachTicks, "poach ticks");
+            specialists[i] = new SpecialistRecord(r.Settlement,
+                r.Counts.Select(c =>
+                {
+                    NotNull(c, "specialist count");
+                    return new SpecialistCount(ToDef<ProfessionDef>(c.Profession, content, "profession"), c.Count);
+                }).ToArray(),
+                r.PoachTicks.ToArray(), r.RefillTick);
+        }
+
         return new FactionTableState(dto.GraceUntilTick, states, relations, settlements, parties, dto.NextPartyId, caravans, dto.NextCaravanId,
-            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets);
+            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets, specialists);
     }
 
     private static CombatSnapshot ToCombat(CombatDto dto)

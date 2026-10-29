@@ -205,6 +205,12 @@ public static class TradeRules
         specialists.RemoveAt(specialists.IndexOf(id));
         TradePartners.Apply(sim, world, partner, (int)Math.Min(int.MaxValue, (long)partner.Purse + price), partner.Goods, specialists.ToArray());
         ResidentRules.SpawnHired(sim, id, partner.Tile);
+        // M5 slice C4: the source settlement (the town, or where the caravan came from) has one specialist fewer.
+        if (partner.Settlement > 0)
+        {
+            SettlementSpecialists.Take(sim, world, partner.Settlement, id, poached: false);
+        }
+
         Done(sim, world, partner, TradeEventKind.Hired, profession, 1, price);
     }
 
@@ -255,7 +261,7 @@ public static class TradeRules
         && !Outposts.IsOutpost(Construction.DefOf(sim.Content, building));
 
     // Pays `gold` (checked): the backpack first, then the storages in entity order, like a building cost.
-    private static void Pay(Simulation sim, int gold)
+    internal static void Pay(Simulation sim, int gold)
     {
         sim.Content.TryGetId(FoodSupply.TaxItem, out DefId item);
         Take(sim, item, gold);
@@ -311,7 +317,7 @@ public static class TradeRules
         }
     }
 
-    private static void Refuse(Simulation sim, string command, TradeRefusal refusal, string item, int count, int gold)
+    internal static void Refuse(Simulation sim, string command, TradeRefusal refusal, string item, int count, int gold)
     {
         string name = TradeRefusals.NameOf(refusal);
         if (sim.World is { } world)

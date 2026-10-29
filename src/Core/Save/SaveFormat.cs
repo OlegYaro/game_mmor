@@ -67,9 +67,12 @@ public static class SaveFormat
     /// the trade data (<see cref="SaveMigrationV17ToV18"/>). v19 (M5 slice C3, human towns on the map and trade in town,
     /// 29.10.2026): the factions' table gets <c>markets</c> (what a town's market has left on the day the player traded there);
     /// the town's buildings, garrison and peaceful figures are ordinary entities while it is on the map; v18 files get no
-    /// markets, so every town has its full stock (<see cref="SaveMigrationV18ToV19"/>).
+    /// markets, so every town has its full stock (<see cref="SaveMigrationV18ToV19"/>). v20 (M5 slice C4, poaching specialists,
+    /// 29.10.2026): the factions' table gets <c>specialists</c> (per settlement that lost some: specialists per profession, the
+    /// ticks of the player's poachings, the next refill tick), and the command <c>poach</c> appears; v19 files get none, so every
+    /// settlement has its level's full stock from the trade data (<see cref="SaveMigrationV19ToV20"/>).
     /// </remarks>
-    public const int CurrentVersion = 19;
+    public const int CurrentVersion = 20;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

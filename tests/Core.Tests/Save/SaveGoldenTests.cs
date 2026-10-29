@@ -41,6 +41,7 @@ public sealed class SaveGoldenTests
     private const string V17Sample = "save_v17.sav";
     private const string V18Sample = "save_v18.sav";
     private const string V19Sample = "save_v19.sav";
+    private const string V20Sample = "save_v20.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -1409,6 +1410,101 @@ public sealed class SaveGoldenTests
         Assert.Equal(5, Jobs.JobTestWorld.Stored(sim, storage, "wood"));
         byte[] again = SaveGame.ToBytes(sim);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV19SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV20 = SaveGame.Read(GoldenFiles.ReadBytes(V19Sample), SimTestData.Real, null,
+            [.. SaveMigrations.All.Where(m => m.FromVersion != 19)]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV20.Error!.Kind);
+        Assert.Contains("v19 to v20", withoutV20.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The v19 -> v20 migration gives the v19 sample no specialist records: its village has the full stock of its level, and the
+    // specialist hired there in v19 counted against nobody.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-NPC-14")]
+    public void SaveV19SampleGetsNoSpecialistRecords()
+    {
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V19Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        GameWorld world = result.Simulation!.World!;
+        Assert.Empty(world.Factions.Specialists);
+        Assert.True(Core.Factions.StrategicSettlements.TryGet(world, V19Frozen.Town, out Core.Factions.SettlementRecord town));
+        Assert.True(SimTestData.Real.TryGetId("healer", out Core.Content.DefId healer));
+        Assert.Equal(2, Core.Factions.SettlementSpecialists.CountOf(result.Simulation, town, healer));
+    }
+
+    // Poaching (M5 slice C4): a human town (level 1) stands on the map; the hero at its market poached a healer; poach a
+    // blacksmith is pending.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-NPC-14")]
+    [Trait("Req", "FR-FAC-04")]
+    public void SaveV20SampleLoads()
+    {
+        CreateV20SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V20Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(20, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V20SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V20Frozen.Tick, sim.Tick);
+        Assert.Equal(V20Frozen.MapHash, ContentHash.Format(world.MapHash));
+        var storage = new EntityId(V20Frozen.Storage, 1);
+        Assert.True(Core.Factions.StrategicSettlements.TryGet(world, V20Frozen.Town, out Core.Factions.SettlementRecord town));
+        Assert.Equal((Core.Factions.SettlementState.Active, 1), (town.State, town.Level));
+        Core.Factions.SpecialistRecord record = Assert.Single(world.Factions.Specialists);
+        Assert.Equal(V20Frozen.Town, record.Settlement);
+        Assert.Equal([V20Frozen.PoachTick], record.PoachTicks);
+        Assert.Equal(V20Frozen.RefillTick, record.RefillTick);
+        Assert.True(SimTestData.Real.TryGetId("healer", out Core.Content.DefId healer));
+        Assert.True(SimTestData.Real.TryGetId("blacksmith", out Core.Content.DefId blacksmith));
+        Assert.Equal((2, 3), (Core.Factions.SettlementSpecialists.CountOf(sim, town, healer), Core.Factions.SettlementSpecialists.CountOf(sim, town, blacksmith)));
+        Assert.Equal(V20Frozen.Gold, Jobs.JobTestWorld.Stored(sim, storage, "gold"));
+        Assert.Equal([new PendingCommand(V20Frozen.Tick + 1, V20Frozen.PendingSequence, new PoachCommand("blacksmith"))], sim.PendingCommands);
+
+        // It keeps running: the blacksmith is poached at the raised price (200 × 2 × 125 / 100); it saves the same again.
+        long before = world.LastTradeEventSequence;
+        sim.Step();
+        Core.Trade.TradeEvent poached = Assert.Single(world.TradeEvents, e => e.Sequence > before);
+        Assert.Equal((Core.Trade.TradeEventKind.Poached, V20Frozen.Town, 500), (poached.Kind, poached.Settlement, poached.Gold));
+        Assert.Equal(2, Core.Factions.SettlementSpecialists.CountOf(sim, town, blacksmith));
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    // Frozen together with save_v20.sav (values read once from the generated file on 29.10.2026, never from today's code).
+    private static class V20Frozen
+    {
+        public const long Tick = 331;
+        public const string MapHash = "6f51503a33725bfd";
+        public const long PendingSequence = 6;
+        public const int Storage = 2;           // after the hero and the campfire
+        public const int Town = 2;
+        public const long PoachTick = 302;
+        public const long RefillTick = 90302;   // ten days later
+        public const int Gold = 700;            // 1000 - 300 (healer: 150 × 2)
+    }
+
+    private static void CreateV20SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V20Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 20)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV20Sample()));
+        }
     }
 
     // Frozen together with save_v19.sav (values read once from the generated file on 29.10.2026, never from today's code).

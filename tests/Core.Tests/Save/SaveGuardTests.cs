@@ -160,6 +160,13 @@ public sealed class SaveGuardTests
         ["MarketRecord.Purse"] = ["MarketDto.purse"],
         ["MarketRecord.Goods"] = ["MarketDto.goods"],
         ["MarketRecord.Specialists"] = ["MarketDto.specialists"],
+        ["FactionTableState.Specialists"] = ["FactionsDto.specialists"],
+        ["SpecialistRecord.Settlement"] = ["SpecialistsDto.settlement"],
+        ["SpecialistRecord.Counts"] = ["SpecialistsDto.counts"],
+        ["SpecialistRecord.PoachTicks"] = ["SpecialistsDto.poachTicks"],
+        ["SpecialistRecord.RefillTick"] = ["SpecialistsDto.refillTick"],
+        ["SpecialistCount.Profession"] = ["SpecialistCountDto.profession"],
+        ["SpecialistCount.Count"] = ["SpecialistCountDto.count"],
         ["FactionState.Faction"] = ["FactionStateDto.faction"],
         ["FactionState.Anger"] = ["FactionStateDto.anger"],
         ["FactionState.CycleThreshold"] = ["FactionStateDto.cycleThreshold"],
@@ -491,6 +498,8 @@ public sealed class SaveGuardTests
         ["HireSpecialistCommand.Kind"] = ["CommandDto.kind"],
         ["HireSpecialistCommand.Profession"] = ["HireSpecialistCommandDto.profession"],
         ["DevCaravanCommand.Kind"] = ["CommandDto.kind"],
+        ["PoachCommand.Kind"] = ["CommandDto.kind"],
+        ["PoachCommand.Profession"] = ["PoachCommandDto.profession"],
     };
 
     // State members deliberately not saved.
@@ -648,6 +657,7 @@ public sealed class SaveGuardTests
             new TradeSellCommand("sword", 2),
             new HireSpecialistCommand("healer"),
             new DevCaravanCommand(),
+            new PoachCommand("armorer"),
         ];
 
         foreach (ISimCommand command in commands)

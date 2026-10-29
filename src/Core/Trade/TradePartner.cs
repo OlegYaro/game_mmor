@@ -84,7 +84,8 @@ public static class TradePartners
         if (TownMarkets.TryFindTown(sim, world, out SettlementRecord town, out _, out int tile))
         {
             MarketRecord market = TownMarkets.Today(sim, world, town);
-            return new TradePartner(TradePartnerKind.Town, town.Faction, town.Id, town.Level, tile, market.Purse, market.Goods, market.Specialists,
+            return new TradePartner(TradePartnerKind.Town, town.Faction, town.Id, town.Level, tile, market.Purse, market.Goods,
+                TownMarkets.Spared(sim, town, market.Specialists),
                 TownMarkets.TicksToRefill(sim), 0, TownMarkets.WhyClosed(sim, world, town));
         }
 

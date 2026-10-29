@@ -5,7 +5,7 @@ using Core.Trade;
 
 namespace Core.DevConsole;
 
-/// <summary>Console commands of the trade (M5 slice C2, NFR-07): caravan, buy, sell, hire.</summary>
+/// <summary>Console commands of the trade (M5 slices C2-C4, NFR-07): caravan, buy, sell, hire, poach.</summary>
 internal static partial class BuiltInCommands
 {
     private static void RegisterTrade(DevConsole console)
@@ -19,6 +19,55 @@ internal static partial class BuiltInCommands
             (c, a) => Deal(c, a, "sell"));
         console.Register("hire", "hire <profession>", "Hire a specialist of the trade partner (town's market or caravan) for gold (runs next tick, recorded in replays).",
             Hire);
+        console.Register("poach", "poach [<profession>]",
+            "Without a profession: the specialists of the town whose market the hero stands at (price, how many, why not). With one: talk a specialist into moving for gold (relation -5; runs next tick, recorded in replays).",
+            Poach);
+    }
+
+    private static ConsoleResult Poach(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        if (args.Count > 1)
+        {
+            return ConsoleResult.Fail("Usage: poach [<profession>]");
+        }
+
+        if (!TryGetWorld(context, out _))
+        {
+            return NoWorld();
+        }
+
+        Simulation sim = context.Simulation.Current;
+        CultureInfo inv = CultureInfo.InvariantCulture;
+        if (args.Count == 0)
+        {
+            TradePartner? partner = TradePartners.Current(sim);
+            List<string> lines =
+            [
+                partner is { Kind: TradePartnerKind.Town }
+                    ? string.Create(inv, $"poaching in settlement {partner.Settlement} of {FactionIds.NameOf(sim.Content, partner.Faction)}; your gold {TradeRules.GoldOf(sim)}")
+                    : "poaching: the hero is at no town's market",
+            ];
+            foreach (PoachOffer offer in PoachRules.Offers(sim))
+            {
+                string why = offer.Refusal == TradeRefusal.None ? "can poach" : TradeRefusals.NameOf(offer.Refusal);
+                lines.Add(string.Create(inv, $"  {offer.Profession}: {offer.Price} gold, {offer.Count} in town; {why}"));
+            }
+
+            return ConsoleResult.Ok(lines);
+        }
+
+        if (sim.Content.Trade.SpecialistOf(args[0]) is null)
+        {
+            string known = string.Join(", ", sim.Content.Trade.Specialists.Select(s => s.Profession));
+            return ConsoleResult.Fail($"Towns have no '{args[0]}' specialists (one of: {known}).");
+        }
+
+        TradeRefusal refusal = PoachRules.Check(sim, args[0], out int price, out _);
+        PendingCommand pending = sim.Enqueue(new PoachCommand(args[0]));
+        string outlook = refusal == TradeRefusal.None
+            ? string.Create(inv, $"{price} gold")
+            : $"would be refused now: {TradeRefusals.NameOf(refusal)}";
+        return ConsoleResult.Ok(string.Create(inv, $"poach {args[0]} queued for tick {pending.ExecuteTick} ({outlook})"));
     }
 
     private static ConsoleResult CaravanInfo(DevConsoleContext context, IReadOnlyList<string> args)

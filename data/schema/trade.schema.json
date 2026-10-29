@@ -194,6 +194,17 @@
                   "minimum": 1,
                   "maximum": 1000000,
                   "description": "Price before the markup (research: healer 150, blacksmith 200, armorer 250; provisional)."
+                },
+                "settlementStock": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "integer"
+                  },
+                  "default": null,
+                  "description": "Specialists of this profession a settlement of a trading race has per level (index = level; provisional, M5 slice C4)."
                 }
               },
               "required": [
@@ -225,6 +236,73 @@
             "minimum": 0,
             "maximum": 1000,
             "description": "Markup of a specialist at a town's market in percent (provisional: none)."
+          },
+          "poaching": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "minRelation": {
+                "type": "integer",
+                "minimum": -100,
+                "maximum": 100,
+                "description": "Least relation at which a town talks (provisional: -10, the trade threshold)."
+              },
+              "recentDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Days a poaching raises the price (provisional: 20)."
+              },
+              "recentStepPercent": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Price rise per recent poaching, percent of the base (provisional: 25)."
+              },
+              "limitDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Window of the per-settlement limit in days (provisional: 10)."
+              },
+              "limitCount": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Most poachings per settlement in the window (provisional: 2)."
+              },
+              "keepAtLeast": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Specialists of a profession a settlement always keeps (provisional: 1, never the last)."
+              },
+              "refillDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Days per specialist a settlement gets back (provisional: 10)."
+              }
+            },
+            "required": [
+              "reason",
+              "minRelation",
+              "recentDays",
+              "recentStepPercent",
+              "limitDays",
+              "limitCount",
+              "keepAtLeast",
+              "refillDays"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Poaching specialists from a town on the map (M5 slice C4, FR-NPC-14, FR-FAC-04); omitted: no poaching."
           }
         },
         "required": [

@@ -27,7 +27,8 @@ public static class SaveMigrations
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
         new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10(),
         new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13(), new SaveMigrationV13ToV14(), new SaveMigrationV14ToV15(),
-        new SaveMigrationV15ToV16(), new SaveMigrationV16ToV17(), new SaveMigrationV17ToV18(), new SaveMigrationV18ToV19()];
+        new SaveMigrationV15ToV16(), new SaveMigrationV16ToV17(), new SaveMigrationV17ToV18(), new SaveMigrationV18ToV19(),
+        new SaveMigrationV19ToV20()];
 }
 
 /// <summary>
@@ -1389,6 +1390,37 @@ internal sealed class SaveMigrationV18ToV19 : ISaveMigration
         }
 
         factions["markets"] = new JsonArray();
+    }
+}
+
+/// <summary>
+/// v19 → v20 (M5 slice C4, poaching specialists, 29.10.2026). The factions' table gets <c>specialists = []</c>: no settlement
+/// has lost a specialist or been poached from, so each has the full stock of its level from the trade data (the numbers follow
+/// from the level and the data on load, deterministically, and need not be written). Hires at a caravan or a town in a v19
+/// game did not count against any settlement (v19 had no counts). The command <c>poach</c> appears in v20 files only. A body
+/// without <c>factions</c> or whose table already has <c>specialists</c> is rejected. The header is unchanged. Frozen: never
+/// edit after release.
+/// </summary>
+internal sealed class SaveMigrationV19ToV20 : ISaveMigration
+{
+    /// <inheritdoc />
+    public int FromVersion => 19;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["factions"] is not JsonObject factions)
+        {
+            throw new InvalidOperationException("v19 body has no 'factions'.");
+        }
+
+        if (factions.ContainsKey("specialists"))
+        {
+            throw new InvalidOperationException("v19 body already has 'specialists' in 'factions'.");
+        }
+
+        factions["specialists"] = new JsonArray();
     }
 }
 

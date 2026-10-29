@@ -617,6 +617,11 @@ public sealed class ContentCatalog
         {
             CheckTarget<BuildingDef>(file, $"$.items[{index}].marketBuilding", trade.Id, market, "building", byId, errors);
         }
+
+        if (trade.Poaching is { } poaching)
+        {
+            CheckTarget<RelationModifierDef>(file, $"$.items[{index}].poaching.reason", trade.Id, poaching.Reason, "relation reason", byId, errors);
+        }
     }
 
     private static void CheckProfession(string file, int index, ProfessionDef profession, List<ContentError> errors)

@@ -19,6 +19,16 @@
       "marketBuilding": "market",
       "marketRadiusTiles": 4,
       "townSpecialistMarkupPercent": 0,
+      "poaching": {
+        "reason": "poach_resident",
+        "minRelation": -10,
+        "recentDays": 20,
+        "recentStepPercent": 25,
+        "limitDays": 10,
+        "limitCount": 2,
+        "keepAtLeast": 1,
+        "refillDays": 10
+      },
       "levels": [
         { "purse": 200, "stockPermille": 1000, "maxSpecialists": 1 },
         { "purse": 400, "stockPermille": 1500, "maxSpecialists": 2 },
@@ -40,9 +50,9 @@
         { "item": "sword", "buy": 60, "sell": 25, "stock": 4, "minLevel": 1 }
       ],
       "specialists": [
-        { "profession": "healer", "price": 150 },
-        { "profession": "blacksmith", "price": 200 },
-        { "profession": "armorer", "price": 250 }
+        { "profession": "healer", "price": 150, "settlementStock": [ 2, 3, 4 ] },
+        { "profession": "blacksmith", "price": 200, "settlementStock": [ 2, 3, 4 ] },
+        { "profession": "armorer", "price": 250, "settlementStock": [ 1, 2, 3 ] }
       ]
     }
   ]

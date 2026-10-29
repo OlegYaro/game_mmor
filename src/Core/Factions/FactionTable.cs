@@ -308,6 +308,7 @@ public sealed record PartyRecord(
 /// <param name="TradeBonusDay">Game day of <paramref name="TradeBonusCount"/>; <see cref="FactionTable.Never"/> before the first deal.</param>
 /// <param name="TradeBonusCount">Deals that moved the relation on <paramref name="TradeBonusDay"/>.</param>
 /// <param name="Markets">What the towns' markets have left today, in settlement order (M5 slice C3, format v19; empty before).</param>
+/// <param name="Specialists">The specialists of the settlements that lost some, in settlement order (M5 slice C4, format v20; empty before).</param>
 public sealed record FactionTableState(
     long GraceUntilTick,
     IReadOnlyList<FactionState> States,
@@ -320,7 +321,8 @@ public sealed record FactionTableState(
     long NextCaravanTick = FactionTable.Never,
     long TradeBonusDay = FactionTable.Never,
     int TradeBonusCount = 0,
-    IReadOnlyList<MarketRecord>? Markets = null)
+    IReadOnlyList<MarketRecord>? Markets = null,
+    IReadOnlyList<SpecialistRecord>? Specialists = null)
 {
     /// <summary>The caravans, never null.</summary>
     internal IReadOnlyList<CaravanRecord> CaravanList => Caravans ?? [];
@@ -328,12 +330,16 @@ public sealed record FactionTableState(
     /// <summary>The towns' markets, never null.</summary>
     internal IReadOnlyList<MarketRecord> MarketList => Markets ?? [];
 
+    /// <summary>The settlements' specialists, never null.</summary>
+    internal IReadOnlyList<SpecialistRecord> SpecialistList => Specialists ?? [];
+
     /// <inheritdoc />
     public bool Equals(FactionTableState? other) =>
         other is not null && GraceUntilTick == other.GraceUntilTick && NextPartyId == other.NextPartyId && States.SequenceEqual(other.States)
         && Relations.SequenceEqual(other.Relations) && Settlements.SequenceEqual(other.Settlements) && Parties.SequenceEqual(other.Parties)
         && CaravanList.SequenceEqual(other.CaravanList) && NextCaravanId == other.NextCaravanId && NextCaravanTick == other.NextCaravanTick
-        && TradeBonusDay == other.TradeBonusDay && TradeBonusCount == other.TradeBonusCount && MarketList.SequenceEqual(other.MarketList);
+        && TradeBonusDay == other.TradeBonusDay && TradeBonusCount == other.TradeBonusCount && MarketList.SequenceEqual(other.MarketList)
+        && SpecialistList.SequenceEqual(other.SpecialistList);
 
     /// <inheritdoc />
     public override int GetHashCode() => (((NextPartyId * 31) + Settlements.Count) * 31) + Parties.Count;
@@ -370,6 +376,7 @@ public sealed class FactionTable : IStateHashable
     internal readonly List<PartyRecord> PartiesList = [];
     internal readonly List<CaravanRecord> CaravansList = [];
     internal readonly List<MarketRecord> MarketsList = [];
+    internal readonly List<SpecialistRecord> SpecialistsList = [];
 
     /// <summary>The table of a new game before the factions are set up, and of every save from before format v10.</summary>
     public static FactionTableState Empty { get; } = new(NotSetUp, [], [], [], [], FirstPartyId);
@@ -416,10 +423,16 @@ public sealed class FactionTable : IStateHashable
     /// </summary>
     public IReadOnlyList<MarketRecord> Markets => MarketsList;
 
+    /// <summary>
+    /// The specialists of the settlements that lost some or were poached from lately, in settlement order (M5 slice C4,
+    /// <see cref="SettlementSpecialists"/>): a settlement without a record has its full stock at its level.
+    /// </summary>
+    public IReadOnlyList<SpecialistRecord> Specialists => SpecialistsList;
+
     /// <summary>Snapshot for saving.</summary>
     public FactionTableState CaptureState() =>
         new(GraceUntilTick, StatesList.ToArray(), RelationsList.ToArray(), SettlementsList.ToArray(), PartiesList.ToArray(), NextPartyId,
-            CaravansList.ToArray(), NextCaravanId, NextCaravanTick, TradeBonusDay, TradeBonusCount, MarketsList.ToArray());
+            CaravansList.ToArray(), NextCaravanId, NextCaravanTick, TradeBonusDay, TradeBonusCount, MarketsList.ToArray(), SpecialistsList.ToArray());
 
     /// <summary>Replaces the whole table with <paramref name="state"/> (checked by the caller).</summary>
     internal void Load(FactionTableState state)
@@ -443,11 +456,14 @@ public sealed class FactionTable : IStateHashable
         TradeBonusCount = state.TradeBonusCount;
         MarketsList.Clear();
         MarketsList.AddRange(state.MarketList);
+        SpecialistsList.Clear();
+        SpecialistsList.AddRange(state.SpecialistList);
     }
 
     /// <summary>
     /// Writes the grace tick, the next party number, then each list with its count first; then (format v18) the next caravan's
-    /// number and tick, the trade bonus day and count, and the caravans; then (format v19) the towns' markets.
+    /// number and tick, the trade bonus day and count, and the caravans; then (format v19) the towns' markets; then (format v20)
+    /// the settlements' specialists.
     /// </summary>
     public void WriteState(StateWriter writer)
     {
@@ -464,6 +480,7 @@ public sealed class FactionTable : IStateHashable
         writer.WriteInt32(TradeBonusCount);
         WriteList(writer, CaravansList);
         WriteList(writer, MarketsList);
+        WriteList(writer, SpecialistsList);
     }
 
     /// <summary>
@@ -540,7 +557,29 @@ public sealed class FactionTable : IStateHashable
             previousId = p.Id;
         }
 
-        return CheckCaravans(state, content, mapSize) ?? CheckMarkets(state, content);
+        return CheckCaravans(state, content, mapSize) ?? CheckMarkets(state, content) ?? CheckSpecialists(state, content);
+    }
+
+    // The settlements' specialists (format v20): one per settlement of the table at most, in settlement order; each profession
+    // once, nothing negative; poaching ticks in order and not below 0.
+    private static string? CheckSpecialists(FactionTableState state, ContentCatalog content)
+    {
+        int previous = FirstSettlementId - 1;
+        foreach (SpecialistRecord r in state.SpecialistList)
+        {
+            bool ok = r is not null && r.Settlement > previous && state.Settlements.Any(s => s.Id == r.Settlement) && r.RefillTick >= Never
+                && r.Counts.All(c => c.Count >= 0 && c.Profession.Value >= 1 && c.Profession.Value <= content.Count && content.Get(c.Profession) is ProfessionDef)
+                && r.Counts.Select(c => c.Profession).Distinct().Count() == r.Counts.Count
+                && r.PoachTicks.All(t => t >= 0) && r.PoachTicks.Zip(r.PoachTicks.Skip(1)).All(p => p.First <= p.Second);
+            if (!ok)
+            {
+                return $"specialists of settlement {r?.Settlement} are invalid or out of order";
+            }
+
+            previous = r!.Settlement;
+        }
+
+        return null;
     }
 
     // The towns' markets (format v19): one per settlement of the table at most, in settlement order, on a day that has

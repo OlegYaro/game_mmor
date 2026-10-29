@@ -784,3 +784,15 @@ event.trade.refused.no_specialist,Такого специалиста нет,No 
 event.trade.refused.population_cap,Поселение заполнено: новых жителей не принять,The settlement is full: no room for a new resident
 event.trade.refused.relation,"Город не торгует: отношения хуже нейтральных","The town will not trade: the relation is below neutral"
 event.trade.refused.town_closed,"Рынок закрыт: на город идёт ваш набег или он ещё не оправился после грабежа","The market is closed: your raid goes for the town or it has not recovered from a plunder"
+event.trade.refused.not_in_town,"Переманивать можно только в городе людей: подведите героя к рынку","You can poach only in a human town: bring the hero next to its market"
+event.trade.refused.last_specialist,"В городе остался последний такой специалист: его не отпустят","The town has only its last one of these left: it will not let them go"
+event.trade.refused.poach_limit,"Город и так недавно потерял слишком многих: подождите несколько дней","The town has lost too many lately: wait a few days"
+event.trade.refused.no_housing,"В домах нет свободного места: постройте дом","No free place in the houses: build a house"
+event.trade.refused.poach_relation,"Отношения слишком плохи: с вами не станут говорить","The relation is too poor: they will not talk to you"
+event.trade.poached,"Переманен специалист: {0} за {1} зол. Отношения с городом ухудшились, в нём осталось {2}","Specialist poached: {0} for {1} gold. The relation with the town got worse; {2} left there"
+ui.trade.tab.goods,Товары,Goods
+ui.trade.tab.specialists,Специалисты,Specialists
+ui.trade.poach.title,Переманить из города,Poach from the town
+ui.trade.poach.hint,"Герой уговаривает специалиста переехать за золото. Каждый стоит {0} к отношениям; цена растёт на {1} % за каждого переманенного за {2} дн.; город не отдаёт последнего и не больше {3} за {4} дн., а потерянных восполняет по одному за {5} дн.","The hero talks a specialist into moving for gold. Each costs {0} relation; the price grows by {1}% per specialist poached in {2} days; a town never gives its last one nor more than {3} in {4} days, and gets one back every {5} days."
+ui.trade.poach.button,"Переманить: {0} — {1} зол. (в городе {2})","Poach: {0} — {1} gold ({2} in the town)"
+ui.trade.poach.unpriced,"{0}: в городе узнаете цену","{0}: you will learn the price in a town"

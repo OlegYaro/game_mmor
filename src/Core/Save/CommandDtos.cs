@@ -65,6 +65,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(TradeSellCommandDto), TradeSellCommand.KindName)]
 [JsonDerivedType(typeof(HireSpecialistCommandDto), HireSpecialistCommand.KindName)]
 [JsonDerivedType(typeof(DevCaravanCommandDto), DevCaravanCommand.KindName)]
+[JsonDerivedType(typeof(PoachCommandDto), PoachCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -128,6 +129,7 @@ public abstract record CommandDto
             TradeSellCommand c => new TradeSellCommandDto(c.Item, c.Count),
             HireSpecialistCommand c => new HireSpecialistCommandDto(c.Profession),
             DevCaravanCommand => new DevCaravanCommandDto(),
+            PoachCommand c => new PoachCommandDto(c.Profession),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -583,4 +585,12 @@ public sealed record DevCaravanCommandDto : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new DevCaravanCommand();
+}
+
+/// <summary>DTO of <see cref="PoachCommand"/> (since format v20, 29.10.2026).</summary>
+/// <param name="Profession">Profession id.</param>
+public sealed record PoachCommandDto(string Profession) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new PoachCommand(Profession);
 }
