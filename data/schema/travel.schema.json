@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TravelBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean",
+            "description": "True while the numbers are placeholders."
+          },
+          "cellTiles": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 64,
+            "description": "Side in tiles of a cell of the coarse route graph (provisional)."
+          },
+          "timePermille": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "Travel time relative to walking the route at the slowest member's pace, in thousandths (provisional)."
+          },
+          "minTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "The least travel time in ticks (provisional)."
+          },
+          "minDistanceTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "A target nearer than this (Chebyshev, tiles) is refused: walk there (provisional)."
+          },
+          "maxCompanions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 64,
+            "description": "Most companions besides the hero (provisional)."
+          },
+          "companionRadiusTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "A companion must stand at most this far from the hero (Chebyshev, tiles; provisional)."
+          },
+          "combatRadiusTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "A living hostile fighter this near the hero (Chebyshev, tiles) means a fight: no travel (provisional)."
+          },
+          "placeRadiusTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "How far around the target or the stop point the members' tiles are looked for (Chebyshev, tiles; provisional)."
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "cellTiles",
+          "timePermille",
+          "minTicks",
+          "minDistanceTiles",
+          "maxCompanions",
+          "companionRadiusTiles",
+          "combatRadiusTiles",
+          "placeRadiusTiles"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

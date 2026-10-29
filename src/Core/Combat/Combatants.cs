@@ -116,6 +116,11 @@ public static class Combatants
             }
         }
 
+        if (Travel.TravelRules.CheckMembers(sim, state.Factions.Travel) is { } travel)
+        {
+            throw new ArgumentException($"The travelling party is invalid: {travel}.", nameof(state));
+        }
+
         world.Factions.Load(state.Factions);
         world.Combat.Load(state.Combat);
         FillMissing(sim, world);

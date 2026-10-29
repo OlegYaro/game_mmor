@@ -31,6 +31,12 @@ public enum ResidentState : byte
 
     /// <summary>Alarm (M4, slice C3): a soldier at its post or fighting; takes no work.</summary>
     Defending = 7,
+
+    /// <summary>
+    /// A companion of the hero travelling across the world map (M5 slice C5, <see cref="Travel.TravelRules"/>, format v21):
+    /// off the map, takes no work and no orders, cannot be hurt.
+    /// </summary>
+    Travelling = 8,
 }
 
 /// <summary>

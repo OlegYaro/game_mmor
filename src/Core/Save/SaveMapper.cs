@@ -36,7 +36,7 @@ internal static class SaveMapper
     public static readonly IReadOnlyList<string> RevealerKindNames = ["none", "hero", "villager", "tower"];
 
     /// <summary>Stable save names of <see cref="HeroActivity"/>, indexed by value. Append only.</summary>
-    public static readonly IReadOnlyList<string> HeroActivityNames = ["idle", "walking", "gathering", "opening", "sheltering", "sheltered", "downed"];
+    public static readonly IReadOnlyList<string> HeroActivityNames = ["idle", "walking", "gathering", "opening", "sheltering", "sheltered", "downed", "travelling"];
 
     /// <summary>Stable save names of <see cref="HeroStopReason"/>, indexed by value. Append only.</summary>
     public static readonly IReadOnlyList<string> HeroStopReasonNames =
@@ -48,7 +48,7 @@ internal static class SaveMapper
 
     /// <summary>Stable save names of <see cref="ResidentState"/>, indexed by value. Append only.</summary>
     public static readonly IReadOnlyList<string> ResidentStateNames =
-        ["arriving", "idle", "walking", "working", "leaving", "sheltering", "sheltered", "defending"];
+        ["arriving", "idle", "walking", "working", "leaving", "sheltering", "sheltered", "defending", "travelling"];
 
     /// <summary>Header of a state: the world's generator version for a game, the running generator's otherwise.</summary>
     public static SaveHeader ToHeader(SimulationState state, string codec) =>
@@ -183,7 +183,11 @@ internal static class SaveMapper
         table.MarketList.Select(m => new MarketDto(m.Settlement, m.Day, m.Purse, m.Goods.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray(),
             m.Specialists.Select(p => content.Get(p).Id).ToArray())).ToArray(),
         table.SpecialistList.Select(r => new SpecialistsDto(r.Settlement, r.Counts.Select(c => new SpecialistCountDto(content.Get(c.Profession).Id, c.Count)).ToArray(),
-            r.PoachTicks.ToArray(), r.RefillTick)).ToArray());
+            r.PoachTicks.ToArray(), r.RefillTick)).ToArray(),
+        table.Travel is { } t
+            ? [new TravelDto(t.StartTick, t.ArriveTick, t.StartTile, t.TargetTile, t.Members.Select(m => m.Index).ToArray(),
+                t.Members.Select(m => m.Generation).ToArray(), t.Route.ToArray())]
+            : []);
 
     private static CombatDto ToDto(CombatSnapshot combat) => new(
         new AlarmDto(combat.Alarm.On, NameOf(CombatNames.AlarmReasons, (int)combat.Alarm.Reason, "alarm reason"), combat.Alarm.SinceTick, combat.Alarm.QuietSinceTick,
@@ -416,7 +420,7 @@ internal static class SaveMapper
         factions.GraceUntilTick == FactionTable.NotSetUp && factions.States.Count == 0 && factions.Relations.Count == 0 && factions.Settlements.Count == 0
         && factions.Parties.Count == 0 && factions.NextPartyId == FactionTable.FirstPartyId && factions.Caravans.Count == 0
         && factions.NextCaravanId == FactionTable.FirstCaravanId && factions.NextCaravanTick == FactionTable.Never && factions.TradeBonusDay == FactionTable.Never
-        && factions.TradeBonusCount == 0 && factions.Markets.Count == 0 && factions.Specialists.Count == 0;
+        && factions.TradeBonusCount == 0 && factions.Markets.Count == 0 && factions.Specialists.Count == 0 && factions.Travels.Count == 0;
 
     private static bool IsEmpty(CombatDto combat) =>
         combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1, CallToArms: false } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
@@ -578,8 +582,31 @@ internal static class SaveMapper
                 r.PoachTicks.ToArray(), r.RefillTick);
         }
 
+        NotNull(dto.Travels, "travels");
+        if (dto.Travels.Count > 1)
+        {
+            throw new InvalidDataException($"The factions' table has {dto.Travels.Count} travelling parties; at most one travels.");
+        }
+
+        Travel.TravelRecord? travel = null;
+        if (dto.Travels.Count == 1)
+        {
+            TravelDto? t = dto.Travels[0];
+            NotNull(t, "travel");
+            NotNull(t.MemberIndices, "travel member indices");
+            NotNull(t.MemberGenerations, "travel member generations");
+            NotNull(t.Route, "travel route");
+            if (t.MemberIndices.Count != t.MemberGenerations.Count)
+            {
+                throw new InvalidDataException($"The travelling party names {t.MemberIndices.Count} member indices but {t.MemberGenerations.Count} generations.");
+            }
+
+            travel = new Travel.TravelRecord(t.StartTick, t.ArriveTick, t.StartTile, t.TargetTile,
+                t.MemberIndices.Select((index, i) => new EntityId(index, t.MemberGenerations[i])).ToArray(), t.Route.ToArray());
+        }
+
         return new FactionTableState(dto.GraceUntilTick, states, relations, settlements, parties, dto.NextPartyId, caravans, dto.NextCaravanId,
-            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets, specialists);
+            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets, specialists, travel);
     }
 
     private static CombatSnapshot ToCombat(CombatDto dto)

@@ -505,7 +505,8 @@ public static partial class AlarmRules
         }
 
         EntityId center = Construction.FindCenter(sim);
-        if (h.Activity == HeroActivity.Downed || center == EntityId.None
+        // M5 slice C5: a travelling hero is off the map; the alarm stops the travel (Travel.TravelRules) and the hero walks home.
+        if (h.Activity is HeroActivity.Downed or HeroActivity.Travelling || center == EntityId.None
             || (onlyInTerritory && Construction.GetTerritory(sim) is { } territory && !territory.Contains(p.TileX, p.TileY)))
         {
             return false;

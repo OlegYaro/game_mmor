@@ -30,6 +30,12 @@ public enum HeroActivity : byte
 
     /// <summary>Down after losing all health (M4, FR-HERO-09, slice C2): rises at the settlement center after a while.</summary>
     Downed = 6,
+
+    /// <summary>
+    /// Travelling across the world map (M5 slice C5, <see cref="Travel.TravelRules"/>, format v21): off the map, takes no
+    /// orders but <c>travel_cancel</c>, cannot be hurt; the travel record says where it goes and when it arrives.
+    /// </summary>
+    Travelling = 7,
 }
 
 /// <summary>Why the hero's last activity ended (shown by the game). Append only.</summary>

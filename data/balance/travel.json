@@ -1,0 +1,17 @@
+{
+  "$schema": "../schema/travel.schema.json",
+  "items": [
+    {
+      "id": "travel",
+      "provisional": true,
+      "cellTiles": 16,
+      "timePermille": 1000,
+      "minTicks": 30,
+      "minDistanceTiles": 16,
+      "maxCompanions": 12,
+      "companionRadiusTiles": 24,
+      "combatRadiusTiles": 16,
+      "placeRadiusTiles": 8
+    }
+  ]
+}

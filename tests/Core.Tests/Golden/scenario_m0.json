@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "seed": 1558684688,
-  "contentHash": "48adfbfa0f7aae7c",
+  "contentHash": "22c6de5a338262f7",
   "endTick": 10000,
   "commands": [
     {"tick":179,"command":{"kind":"spawn_marker","x":3733,"y":-116}},

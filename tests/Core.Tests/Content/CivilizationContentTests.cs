@@ -17,6 +17,7 @@ public sealed class CivilizationContentTests
         "balance/combat.json", "balance/factions.json", "balance/raids.json", "balance/siege.json", "combat/units.json", "combat/weapons.json",
         "settlements/templates.json", // M4 (ADR 0014): required balances; the races' armies name units, the templates buildings
         "balance/trade.json", // M5 slice C2: required; it names items, specialists, a race and a relation reason
+        "balance/travel.json", // M5 slice C5: required
     ];
 
     private static string Read(string path) => File.ReadAllText(Path.Combine(TestPaths.Data, path));

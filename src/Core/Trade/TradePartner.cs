@@ -81,7 +81,8 @@ public static class TradePartners
             return null;
         }
 
-        if (TownMarkets.TryFindTown(sim, world, out SettlementRecord town, out _, out int tile))
+        // M5 slice C5: a travelling hero stands at no market (it keeps the tile it left from while off the map).
+        if (world.Factions.Travel is null && TownMarkets.TryFindTown(sim, world, out SettlementRecord town, out _, out int tile))
         {
             MarketRecord market = TownMarkets.Today(sim, world, town);
             return new TradePartner(TradePartnerKind.Town, town.Faction, town.Id, town.Level, tile, market.Purse, market.Goods,

@@ -694,7 +694,7 @@ public static class CommandOrders
             return resident.State switch
             {
                 ResidentState.Arriving or ResidentState.Leaving => NotAFighter,
-                ResidentState.Sheltering or ResidentState.Sheltered => Sheltered,
+                ResidentState.Sheltering or ResidentState.Sheltered or ResidentState.Travelling => Sheltered,
                 _ => null,
             };
         }

@@ -54,9 +54,9 @@ public sealed record SaveBodyDto(
 
 /// <summary>
 /// The factions' table (M4, ADR 0014 a, format v10; the caravans and the trade bonus since v18, the towns' markets since v19,
-/// the settlements' specialists since v20). Without a world, and in a game whose table is not set up, it is
-/// <c>{graceUntilTick: -1, states: [], relations: [], settlements: [], parties: [], nextPartyId: 1, caravans: [],
-/// nextCaravanId: 1, nextCaravanTick: -1, tradeBonusDay: -1, tradeBonusCount: 0, markets: [], specialists: []}</c>.
+/// the settlements' specialists since v20, the travelling party since v21). Without a world, and in a game whose table is not
+/// set up, it is <c>{graceUntilTick: -1, states: [], relations: [], settlements: [], parties: [], nextPartyId: 1, caravans: [],
+/// nextCaravanId: 1, nextCaravanTick: -1, tradeBonusDay: -1, tradeBonusCount: 0, markets: [], specialists: [], travels: []}</c>.
 /// </summary>
 /// <param name="GraceUntilTick">End of the grace period; -1 while the table is not set up.</param>
 /// <param name="States">Raid state per AI faction, in faction order.</param>
@@ -71,6 +71,7 @@ public sealed record SaveBodyDto(
 /// <param name="TradeBonusCount">Deals that moved the relation on that day (since v18).</param>
 /// <param name="Markets">What the towns' markets have left on the day the player traded there, in settlement order (since v19, M5 slice C3).</param>
 /// <param name="Specialists">The specialists of the settlements that lost some or were poached from lately, in settlement order (since v20, M5 slice C4).</param>
+/// <param name="Travels">The player's travelling party across the world map: none or one (since v21, M5 slice C5).</param>
 public sealed record FactionsDto(
     long GraceUntilTick,
     IReadOnlyList<FactionStateDto> States,
@@ -84,7 +85,19 @@ public sealed record FactionsDto(
     long TradeBonusDay,
     int TradeBonusCount,
     IReadOnlyList<MarketDto> Markets,
-    IReadOnlyList<SpecialistsDto> Specialists);
+    IReadOnlyList<SpecialistsDto> Specialists,
+    IReadOnlyList<TravelDto> Travels);
+
+/// <summary>The player's travelling party across the world map (format v21, M5 slice C5).</summary>
+/// <param name="StartTick">Tick it set out.</param>
+/// <param name="ArriveTick">Tick it arrives.</param>
+/// <param name="StartTile">Tile index the hero left from.</param>
+/// <param name="TargetTile">Tile index it goes to.</param>
+/// <param name="MemberIndices">Entity index of each member, the hero first.</param>
+/// <param name="MemberGenerations">Generation of each member, aligned with <paramref name="MemberIndices"/>.</param>
+/// <param name="Route">Tile indices of the route over the coarse cell graph, start and target included.</param>
+public sealed record TravelDto(long StartTick, long ArriveTick, int StartTile, int TargetTile, IReadOnlyList<int> MemberIndices,
+    IReadOnlyList<int> MemberGenerations, IReadOnlyList<int> Route);
 
 /// <summary>The specialists of a settlement that lost some (format v20, M5 slice C4); a settlement without one has its level's full stock.</summary>
 /// <param name="Settlement">The settlement (a faction settlement number).</param>

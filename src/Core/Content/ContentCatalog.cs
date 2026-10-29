@@ -45,6 +45,7 @@ public sealed class ContentCatalog
         Raids = defs.OfType<RaidBalanceDef>().Single();
         Siege = defs.OfType<SiegeBalanceDef>().Single();
         Trade = defs.OfType<TradeBalanceDef>().Single();
+        Travel = defs.OfType<TravelBalanceDef>().Single();
         Units = defs.OfType<UnitDef>().ToArray();
         Weapons = defs.OfType<WeaponDef>().ToArray();
         SettlementTemplates = defs.OfType<SettlementTemplateDef>().ToArray();
@@ -105,6 +106,9 @@ public sealed class ContentCatalog
 
     /// <summary>Caravans, prices and hiring (data/balance/trade.json, M5 slice C2).</summary>
     public TradeBalanceDef Trade { get; }
+
+    /// <summary>Travel across the world map (data/balance/travel.json, M5 slice C5).</summary>
+    public TravelBalanceDef Travel { get; }
 
     /// <summary>All fighter types, ordered by id (data/combat/units.json, M4).</summary>
     public IReadOnlyList<UnitDef> Units { get; }
@@ -253,6 +257,7 @@ public sealed class ContentCatalog
         RequireExactlyOne<RaidBalanceDef>(loaded, errors, "data/balance/raids.json");
         RequireExactlyOne<SiegeBalanceDef>(loaded, errors, "data/balance/siege.json");
         RequireExactlyOne<TradeBalanceDef>(loaded, errors, "data/balance/trade.json");
+        RequireExactlyOne<TravelBalanceDef>(loaded, errors, "data/balance/travel.json");
         if (!loaded.Any(l => l.Def is NameListDef))
         {
             errors.Add(new ContentError(ContentErrorKind.Missing, string.Empty, string.Empty, "No NameListDef found (data/names/*.json)."));
@@ -345,6 +350,7 @@ public sealed class ContentCatalog
                 RaidBalanceFile f => f.Items,
                 SettlementTemplateFile f => f.Items,
                 TradeBalanceFile f => f.Items,
+                TravelBalanceFile f => f.Items,
                 _ => throw new JsonException("Unexpected file content."),
             };
         }

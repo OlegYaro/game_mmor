@@ -65,8 +65,9 @@ internal static partial class JobRules
             EntityId entity = owners[i];
             ref Resident resident = ref world.Residents.Get(entity);
             // Newcomers and leavers walk; in an alarm (M4, slice C3) the sheltered and the defenders take no work.
+            // M5 slice C5: a companion travelling with the hero is off the map.
             if (resident.State is ResidentState.Arriving or ResidentState.Leaving or ResidentState.Sheltering or ResidentState.Sheltered
-                or ResidentState.Defending)
+                or ResidentState.Defending or ResidentState.Travelling)
             {
                 continue;
             }

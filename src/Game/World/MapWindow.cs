@@ -1,3 +1,5 @@
+using Core.Geometry;
+using Core.Sim;
 using Core.WorldGen;
 using Game.Sim;
 using Game.Ui;
@@ -19,11 +21,13 @@ public readonly record struct MapLayout(float Scale, Vector2 Origin, Vector2 Wor
 }
 
 /// <summary>
-/// The big map (FR-UI-01, MVP "map": opened by a click on the minimap or the key M): a modal layer over the whole screen that
-/// dims the game and shows the map in a panel of about 85% of the screen, with the names of the explored settlements, chests,
-/// ruins and lairs, a legend of the markers and the key hints. The wheel zooms around the pointer, a drag pans, a click centres
-/// the camera on that point and closes the map; Esc, M, the close cross or a click on the dimmed rest close it. It draws
-/// through <see cref="MinimapView.DrawMapOn"/>, so it shows exactly what the minimap knows (fog, raids, the camera).
+/// The big map (FR-UI-01, MVP "map": opened by a click on the minimap or the key M; the world map mode
+/// <see cref="Gameplay.InputMode.WorldMap"/>, FR-UI-11): a modal layer over the whole screen that dims the game and shows the
+/// map in a panel of about 85% of the screen, with the names of the explored settlements, chests, ruins and lairs, a legend of
+/// the markers and the key hints. The wheel zooms around the pointer, a drag pans; a click on the map picks a travel target
+/// (M5 slice C5): the travel panel on the right shows the time or why not, the companions and "В путь"; "Камера сюда" centres
+/// the camera there and closes the map, as a click did before. Esc, M, the close cross or a click on the dimmed rest close it.
+/// It draws through <see cref="MinimapView.DrawMapOn"/>, so it shows exactly what the minimap knows (fog, raids, the camera).
 /// </summary>
 public partial class MapWindow : Control
 {
@@ -35,6 +39,7 @@ public partial class MapWindow : Control
     private PanelContainer _panel = null!;
     private MapCanvas _canvas = null!;
     private readonly Dictionary<MapLayer, CheckBox> _layerBoxes = [];
+    private TravelPanel _travel = null!;
 
     /// <summary>Creates an unbound window (the engine needs a parameterless constructor).</summary>
     public MapWindow()
@@ -59,6 +64,24 @@ public partial class MapWindow : Control
 
     /// <summary>The rectangle of the map area in viewport pixels.</summary>
     public Rect2 MapRect => _canvas.GetGlobalRect();
+
+    /// <summary>The travel panel (M5 slice C5).</summary>
+    public TravelPanel Travel => _travel;
+
+    /// <summary>The simulation the map shows, or null.</summary>
+    public Simulation? Simulation => _minimap.Simulation;
+
+    /// <summary>Queues a player command through the minimap's sender.</summary>
+    public void Send(ISimCommand command) => _minimap.Send?.Invoke(command);
+
+    /// <summary>Closes the map.</summary>
+    public void Close()
+    {
+        if (_minimap.IsExpanded)
+        {
+            _minimap.ToggleExpanded();
+        }
+    }
 
     public override void _Ready()
     {
@@ -95,8 +118,13 @@ public partial class MapWindow : Control
         head.AddChild(close);
         column.AddChild(head);
 
-        _canvas = new MapCanvas { Window = this, SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true, MouseFilter = MouseFilterEnum.Stop };
-        column.AddChild(_canvas);
+        var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        body.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+        _canvas = new MapCanvas { Window = this, SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipContents = true, MouseFilter = MouseFilterEnum.Stop };
+        body.AddChild(_canvas);
+        _travel = new TravelPanel { Window = this, Name = "TravelPanel", SizeFlagsVertical = SizeFlags.ExpandFill };
+        body.AddChild(_travel);
+        column.AddChild(body);
         column.AddChild(Legend());
         Sync();
     }
@@ -188,15 +216,59 @@ public partial class MapWindow : Control
         return button;
     }
 
-    /// <summary>A click on the map: the camera goes there and the map closes.</summary>
+    /// <summary>
+    /// A click on the map (M5 slice C5): a tile of the map becomes the travel target of the panel; outside the map the camera goes
+    /// there and the map closes, as before.
+    /// </summary>
     public void ClickAt(Vector2 local)
     {
-        _minimap.CenterCamera(CurrentLayout().ToWorld(local));
+        Vector2 world = CurrentLayout().ToWorld(local);
+        (int x, int y) = IsoProjection.TileAtPixel(Mathf.FloorToInt(world.X), Mathf.FloorToInt(world.Y));
+        if (Simulation?.World is { } map && x >= 0 && y >= 0 && x < map.Size && y < map.Size)
+        {
+            PickTarget(x, y);
+            return;
+        }
+
+        _minimap.CenterCamera(world);
         _minimap.ToggleExpanded();
     }
 
-    /// <summary>Draws the map into the area (called from the area's draw).</summary>
-    internal void DrawInto(CanvasItem canvas) => _minimap.DrawMapOn(canvas, CurrentLayout(), detailed: true, _view.Zoom);
+    /// <summary>Picks tile (<paramref name="x"/>, <paramref name="y"/>) as the travel target (the panel shows the time or why not).</summary>
+    public void PickTarget(int x, int y)
+    {
+        _travel.Pick(x, y);
+        Redraw();
+    }
+
+    /// <summary>"Камера сюда": the camera goes to the travel target and the map closes.</summary>
+    public void CenterCameraOnTarget()
+    {
+        if (!_travel.HasTarget)
+        {
+            return;
+        }
+
+        (int px, int py) = IsoProjection.TileCenter(_travel.Target.X, _travel.Target.Y);
+        _minimap.CenterCamera(new Vector2(px, py));
+        _minimap.ToggleExpanded();
+    }
+
+    /// <summary>Draws the map into the area (called from the area's draw), then the travel target's ring.</summary>
+    internal void DrawInto(CanvasItem canvas)
+    {
+        MapLayout layout = CurrentLayout();
+        _minimap.DrawMapOn(canvas, layout, detailed: true, _view.Zoom);
+        if (_travel is { HasTarget: true } travel)
+        {
+            (int px, int py) = IsoProjection.TileCenter(travel.Target.X, travel.Target.Y);
+            Vector2 at = layout.ToLocal(new Vector2(px, py));
+            Color color = travel.Plan.CanStart ? new Color(1f, 0.85f, 0.3f) : new Color(0.9f, 0.35f, 0.3f);
+            canvas.DrawArc(at, 9f, 0f, Mathf.Tau, 24, color, 2.5f);
+            canvas.DrawLine(at + new Vector2(-4, 0), at + new Vector2(4, 0), color, 2f);
+            canvas.DrawLine(at + new Vector2(0, -4), at + new Vector2(0, 4), color, 2f);
+        }
+    }
 
     // The legend doubles as the layer filter: one check box per category with its colour dot; unchecked hides icon and name.
     private HFlowContainer Legend()

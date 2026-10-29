@@ -42,6 +42,7 @@ public sealed class SaveGoldenTests
     private const string V18Sample = "save_v18.sav";
     private const string V19Sample = "save_v19.sav";
     private const string V20Sample = "save_v20.sav";
+    private const string V21Sample = "save_v21.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -1504,6 +1505,93 @@ public sealed class SaveGoldenTests
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV20Sample()));
+        }
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV20SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV21 = SaveGame.Read(GoldenFiles.ReadBytes(V20Sample), SimTestData.Real, null,
+            [.. SaveMigrations.All.Where(m => m.FromVersion != 20)]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV21.Error!.Kind);
+        Assert.Contains("v20 to v21", withoutV21.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The v20 -> v21 migration gives the v20 sample no travelling party: its hero stands at the town's market as before.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-WORLD-16")]
+    public void SaveV20SampleGetsNoTravel()
+    {
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V20Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        GameWorld world = result.Simulation!.World!;
+        Assert.Null(world.Factions.Travel);
+        Assert.NotEqual(HeroActivity.Travelling, world.Heroes.Get(world.HeroEntity).Activity);
+    }
+
+    // Travel across the world map (M5 slice C5): the hero and a guard are on their way; travel_cancel is pending.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-WORLD-16")]
+    public void SaveV21SampleLoads()
+    {
+        CreateV21SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V21Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(21, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V21SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V21Frozen.Tick, sim.Tick);
+        Assert.Equal(V21Frozen.MapHash, ContentHash.Format(world.MapHash));
+        Core.Travel.TravelRecord travel = world.Factions.Travel!;
+        var guard = new EntityId(V21Frozen.Guard, 1);
+        Assert.Equal((V21Frozen.StartTick, V21Frozen.ArriveTick, V21Frozen.StartTile, V21Frozen.TargetTile),
+            (travel.StartTick, travel.ArriveTick, travel.StartTile, travel.TargetTile));
+        Assert.Equal([world.HeroEntity, guard], travel.Members);
+        Assert.Equal(HeroActivity.Travelling, world.Heroes.Get(world.HeroEntity).Activity);
+        Assert.Equal(ResidentState.Travelling, world.Residents.Get(guard).State);
+        Assert.Equal([new PendingCommand(V21Frozen.Tick + 1, V21Frozen.PendingSequence, new TravelCancelCommand())], sim.PendingCommands);
+
+        // It keeps running: the travel is cancelled at the reached point of the route; it saves the same again.
+        long before = world.LastTravelEventSequence;
+        sim.Step();
+        Core.Travel.TravelEvent cancelled = Assert.Single(world.TravelEvents, e => e.Sequence > before);
+        Assert.Equal(Core.Travel.TravelEventKind.Cancelled, cancelled.Kind);
+        Assert.Null(world.Factions.Travel);
+        Assert.Equal(HeroActivity.Idle, world.Heroes.Get(world.HeroEntity).Activity);
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    // Frozen together with save_v21.sav (values read once from the generated file on 29.10.2026, never from today's code).
+    private static class V21Frozen
+    {
+        public const long Tick = 224;
+        public const string MapHash = "4ed3d6f203e1194e";
+        public const long PendingSequence = 15;
+        public const int Guard = 3;             // after the hero, the campfire and the storage
+        public const long StartTick = 204;
+        public const long ArriveTick = 297;     // 93 ticks at the guard's pace (3 ticks per plain tile)
+        public const int StartTile = 2080;      // 32,32
+        public const int TargetTile = 650;      // 10,10
+    }
+
+    private static void CreateV21SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V21Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 21)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV21Sample()));
         }
     }
 

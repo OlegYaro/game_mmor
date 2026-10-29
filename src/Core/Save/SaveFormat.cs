@@ -70,9 +70,13 @@ public static class SaveFormat
     /// markets, so every town has its full stock (<see cref="SaveMigrationV18ToV19"/>). v20 (M5 slice C4, poaching specialists,
     /// 29.10.2026): the factions' table gets <c>specialists</c> (per settlement that lost some: specialists per profession, the
     /// ticks of the player's poachings, the next refill tick), and the command <c>poach</c> appears; v19 files get none, so every
-    /// settlement has its level's full stock from the trade data (<see cref="SaveMigrationV19ToV20"/>).
+    /// settlement has its level's full stock from the trade data (<see cref="SaveMigrationV19ToV20"/>). v21 (M5 slice C5, travel
+    /// across the world map, 29.10.2026): the factions' table gets <c>travels</c> (none or one travelling party: start and arrival
+    /// ticks, start and target tiles, members, route), the hero activity and the resident state <c>travelling</c> and the
+    /// commands <c>travel</c> and <c>travel_cancel</c> appear; v20 files get no travelling party
+    /// (<see cref="SaveMigrationV20ToV21"/>).
     /// </remarks>
-    public const int CurrentVersion = 20;
+    public const int CurrentVersion = 21;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

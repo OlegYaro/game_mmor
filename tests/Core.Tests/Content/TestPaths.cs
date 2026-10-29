@@ -25,6 +25,7 @@ internal static class TestPaths
     private static readonly string[] _economyFiles =
     [
         "balance/economy.json", "balance/roads.json", "balance/regrowth.json", "names/names.json", "eras/eras.json", "professions/professions.json",
+        "balance/travel.json", // M5 slice C5: required, names nothing
     ];
 
     /// <summary>The M4 files every catalog needs (ADR 0014): the combat, faction, raid and siege balances with the units and weapons they name and the relation reasons.</summary>

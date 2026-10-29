@@ -264,7 +264,8 @@ internal static class EconomyRules
         Span<Resident> residents = world.Residents.Values;
         for (int i = 0; i < owners.Length; i++)
         {
-            if (residents[i].State != ResidentState.Leaving)
+            // M5 slice C5: a companion travelling with the hero is off the map and does not leave from there.
+            if (residents[i].State is not (ResidentState.Leaving or ResidentState.Travelling))
             {
                 return owners[i];
             }

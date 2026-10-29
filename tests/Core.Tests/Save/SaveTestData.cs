@@ -13,13 +13,32 @@ internal static class SaveTestData
     private static readonly string[] _v10JobTypes = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
 
     /// <summary>
+    /// Takes out of today's save body what format v21 adds (travel across the world map, M5 slice C5, 29.10.2026): the factions'
+    /// <c>travels</c>, which must be what the v20 -> v21 migration writes back (no travelling party). No <c>travel</c> or
+    /// <c>travel_cancel</c> can be in a v20 queue.
+    /// </summary>
+    public static void UndoV20(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        // A synthetic body may have lost its factions already (the v1 layout of SaveGameTests).
+        if (body["factions"] is not System.Text.Json.Nodes.JsonObject factions)
+        {
+            return;
+        }
+
+        Assert.Equal("[]", factions["travels"]!.ToJsonString());
+        Assert.True(factions.Remove("travels"));
+    }
+
+    /// <summary>
     /// Takes out of today's save body what format v20 adds (poaching specialists, M5 slice C4, 29.10.2026): the factions'
     /// <c>specialists</c>, which must be what the v19 -> v20 migration writes back (no record: every settlement at full stock).
-    /// No <c>poach</c> can be in a v19 queue.
+    /// No <c>poach</c> can be in a v19 queue. Runs <see cref="UndoV20"/> first.
     /// </summary>
     public static void UndoV19(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV20(body);
         // A synthetic body may have lost its factions already (the v1 layout of SaveGameTests).
         if (body["factions"] is not System.Text.Json.Nodes.JsonObject factions)
         {
@@ -608,6 +627,33 @@ internal static class SaveTestData
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
             j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
         sim.Enqueue(new AssignWorkerCommand(field, 1));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV21Sample"/>; part of the frozen save_v21.sav expectations.</summary>
+    public const ulong V21SampleSeed = 0x5A5E_0015;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v21.sav</c> (travel across the world map, M5 slice C5, 29.10.2026): a normal 64² game; wood and
+    /// stone given in tick 1; a campfire and a storage near the hero; the map revealed; an idle guard spawned at the center; the
+    /// hero and the guard set out for an explored tile about 22 tiles away (on the side away from the map's middle); the save is
+    /// taken 20 ticks later, on the way, with one command pending: <c>travel_cancel</c>.
+    /// </summary>
+    public static Simulation BuildV21Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V21SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 150));
+        sim.Enqueue(new GiveItemCommand("stone", 60));
+        sim.Enqueue(new RevealAllCommand());
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        PlaceAndBuild(sim, "storage", 2);
+        EntityId guard = Jobs.JobTestWorld.SpawnIdle(sim, "guard");
+        (int x, int y) = Travel.TravelTestWorld.Target(sim);
+        sim.Enqueue(new TravelCommand(x, y, new UnitSelection([guard])));
+        sim.Step(21);
+        Assert.NotNull(sim.World!.Factions.Travel);
+        sim.Enqueue(new TravelCancelCommand());
         return sim;
     }
 

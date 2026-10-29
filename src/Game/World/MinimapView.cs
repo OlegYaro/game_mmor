@@ -57,6 +57,12 @@ public partial class MinimapView : Control
     /// <summary>The bound simulation, or null.</summary>
     public Simulation? Simulation { get; private set; }
 
+    /// <summary>
+    /// Queues a player command (the game root sets it to the host's <c>Send</c>); the big map's travel panel sends
+    /// <see cref="TravelCommand"/> through it (M5 slice C5). Null: commands are dropped.
+    /// </summary>
+    public Action<ISimCommand>? Send { get; set; }
+
     /// <summary>Number of names the last big map draw placed (statistics, tests).</summary>
     public int LabelsDrawn { get; private set; }
 

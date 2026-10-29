@@ -136,7 +136,8 @@ internal static class Stances
 
     private static int HeroTile(Simulation sim, GameWorld world)
     {
+        // M5 slice C5: a hero travelling across the world map is nowhere on the map; who follows it waits where it stands.
         EntityId hero = world.HeroEntity;
-        return hero != EntityId.None && sim.Positions.TryGet(hero, out Entities.Position p) ? (p.TileY * world.Size) + p.TileX : -1;
+        return hero != EntityId.None && world.Factions.Travel is null && sim.Positions.TryGet(hero, out Entities.Position p) ? (p.TileY * world.Size) + p.TileX : -1;
     }
 }

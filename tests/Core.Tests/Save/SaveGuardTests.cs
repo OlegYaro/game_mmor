@@ -167,6 +167,13 @@ public sealed class SaveGuardTests
         ["SpecialistRecord.RefillTick"] = ["SpecialistsDto.refillTick"],
         ["SpecialistCount.Profession"] = ["SpecialistCountDto.profession"],
         ["SpecialistCount.Count"] = ["SpecialistCountDto.count"],
+        ["FactionTableState.Travel"] = ["FactionsDto.travels"],
+        ["TravelRecord.StartTick"] = ["TravelDto.startTick"],
+        ["TravelRecord.ArriveTick"] = ["TravelDto.arriveTick"],
+        ["TravelRecord.StartTile"] = ["TravelDto.startTile"],
+        ["TravelRecord.TargetTile"] = ["TravelDto.targetTile"],
+        ["TravelRecord.Members"] = ["TravelDto.memberIndices", "TravelDto.memberGenerations"],
+        ["TravelRecord.Route"] = ["TravelDto.route"],
         ["FactionState.Faction"] = ["FactionStateDto.faction"],
         ["FactionState.Anger"] = ["FactionStateDto.anger"],
         ["FactionState.CycleThreshold"] = ["FactionStateDto.cycleThreshold"],
@@ -336,7 +343,7 @@ public sealed class SaveGuardTests
             "CommandAttackCommandDto.unitIndices", "CommandHoldCommandDto.unitIndices", "CommandReleaseCommandDto.unitIndices", "CommandFollowCommandDto.unitIndices",
             "GarrisonOrderEntryDto.index", "SetGarrisonCommandDto.index", "SetWorkshopRecipeCommandDto.index", "RecruitSoldierCommandDto.index",
             "RecruitSoldierCommandDto.residentIndex", "CommandStationCommandDto.index", "CommandStationCommandDto.unitIndices", "SetSquadCommandDto.unitIndices",
-            "SquadDto.unitIndices", "ResidentEntryDto.homeBarracksIndex",
+            "SquadDto.unitIndices", "ResidentEntryDto.homeBarracksIndex", "TravelDto.memberIndices", "TravelCommandDto.companionIndices",
         ],
         ["EntityId.Generation"] =
         [
@@ -356,7 +363,7 @@ public sealed class SaveGuardTests
             "GarrisonOrderEntryDto.generation", "SetGarrisonCommandDto.generation", "SetWorkshopRecipeCommandDto.generation",
             "RecruitSoldierCommandDto.generation", "RecruitSoldierCommandDto.residentGeneration", "CommandStationCommandDto.generation",
             "CommandStationCommandDto.unitGenerations", "SetSquadCommandDto.unitGenerations", "SquadDto.unitGenerations",
-            "ResidentEntryDto.homeBarracksGeneration",
+            "ResidentEntryDto.homeBarracksGeneration", "TravelDto.memberGenerations", "TravelCommandDto.companionGenerations",
         ],
         ["Position.X"] = ["PositionEntryDto.x", "SpawnMarkerCommandDto.x"],
         ["Position.Y"] = ["PositionEntryDto.y", "SpawnMarkerCommandDto.y"],
@@ -500,6 +507,11 @@ public sealed class SaveGuardTests
         ["DevCaravanCommand.Kind"] = ["CommandDto.kind"],
         ["PoachCommand.Kind"] = ["CommandDto.kind"],
         ["PoachCommand.Profession"] = ["PoachCommandDto.profession"],
+        ["TravelCommand.Kind"] = ["CommandDto.kind"],
+        ["TravelCommand.X"] = ["TravelCommandDto.x"],
+        ["TravelCommand.Y"] = ["TravelCommandDto.y"],
+        ["TravelCommand.Companions"] = ["TravelCommandDto.companionIndices", "TravelCommandDto.companionGenerations"],
+        ["TravelCancelCommand.Kind"] = ["CommandDto.kind"],
     };
 
     // State members deliberately not saved.
@@ -520,6 +532,7 @@ public sealed class SaveGuardTests
         ["ReservationTarget.Building"] = "Derived from Index and Generation.",
         ["UnitSelection.Count"] = "Derived from Units.",
         ["UnitSelection.Item"] = "Indexer over Units.",
+        ["TravelRecord.Hero"] = "Derived from Members (the first).",
     };
 
     // DTO members that have no state member behind them.
@@ -658,6 +671,9 @@ public sealed class SaveGuardTests
             new HireSpecialistCommand("healer"),
             new DevCaravanCommand(),
             new PoachCommand("armorer"),
+            new TravelCommand(40, 12, new UnitSelection([new Core.Entities.EntityId(3, 1), new Core.Entities.EntityId(9, 4)])),
+            new TravelCommand(5, 6, new UnitSelection([])),
+            new TravelCancelCommand(),
         ];
 
         foreach (ISimCommand command in commands)

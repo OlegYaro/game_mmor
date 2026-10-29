@@ -91,7 +91,7 @@ internal static partial class JobRules
             foreach (EntityId member in crews[i].Workers)
             {
                 if (world.Residents.TryGet(member, out Resident resident) && resident.State is not (ResidentState.Arriving or ResidentState.Leaving
-                    or ResidentState.Sheltering or ResidentState.Sheltered or ResidentState.Defending))
+                    or ResidentState.Sheltering or ResidentState.Sheltered or ResidentState.Defending or ResidentState.Travelling))
                 {
                     members.Add(member);
                     soldier |= garrison;

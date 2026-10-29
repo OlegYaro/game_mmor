@@ -28,7 +28,7 @@ public static class SaveMigrations
         new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10(),
         new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13(), new SaveMigrationV13ToV14(), new SaveMigrationV14ToV15(),
         new SaveMigrationV15ToV16(), new SaveMigrationV16ToV17(), new SaveMigrationV17ToV18(), new SaveMigrationV18ToV19(),
-        new SaveMigrationV19ToV20()];
+        new SaveMigrationV19ToV20(), new SaveMigrationV20ToV21()];
 }
 
 /// <summary>
@@ -1421,6 +1421,35 @@ internal sealed class SaveMigrationV19ToV20 : ISaveMigration
         }
 
         factions["specialists"] = new JsonArray();
+    }
+}
+
+/// <summary>
+/// v20 → v21 (M5 slice C5, travel across the world map, 29.10.2026). The factions' table gets <c>travels = []</c>: nobody
+/// travelled in a v20 game, so no hero activity or resident state is <c>travelling</c> and the commands <c>travel</c> and
+/// <c>travel_cancel</c> appear in v21 files only. A body without <c>factions</c> or whose table already has <c>travels</c> is
+/// rejected. The header is unchanged. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV20ToV21 : ISaveMigration
+{
+    /// <inheritdoc />
+    public int FromVersion => 20;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["factions"] is not JsonObject factions)
+        {
+            throw new InvalidOperationException("v20 body has no 'factions'.");
+        }
+
+        if (factions.ContainsKey("travels"))
+        {
+            throw new InvalidOperationException("v20 body already has 'travels' in 'factions'.");
+        }
+
+        factions["travels"] = new JsonArray();
     }
 }
 

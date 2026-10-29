@@ -38,6 +38,8 @@ public partial class GameRoot : Node
     private CommandOverlay? _commandOverlay;
     private CommandTip? _commandTip;
     private SquadStrip? _squadStrip;
+    private TravelScreen? _travelScreen;
+    private InputMode _modeBeforeMap = InputMode.Hero;
     private FootprintOverlay? _overlay;
     private string? _hoveredBuilding;
 
@@ -83,6 +85,9 @@ public partial class GameRoot : Node
     /// <summary>The minimap, or null when its scene is missing.</summary>
     public MinimapView? Minimap => _minimapView;
 
+    /// <summary>The screen "В пути" (M5 slice C5); null before <see cref="_Ready"/>.</summary>
+    public TravelScreen? TravelScreen => _travelScreen;
+
     /// <summary>Centres the camera on a tile.</summary>
     public void CenterOn(int tileX, int tileY) => CenterCamera(tileX, tileY);
 
@@ -113,6 +118,13 @@ public partial class GameRoot : Node
         if (_minimapView is Control minimap)
         {
             minimap.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        }
+
+        if (_minimapView is not null)
+        {
+            // M5 slice C5: the open big map is the world map mode; its travel panel sends commands through the host.
+            _minimapView.ExpandedChanged += OnMapExpanded;
+            _minimapView.Send = command => _host?.Send(command);
         }
 
         if (_worldView is not null)
@@ -167,6 +179,9 @@ public partial class GameRoot : Node
         GetNode<Node>("Ui").AddChild(_commandTip);
         _squadStrip = new SquadStrip { Name = "SquadStrip" };
         GetNode<Node>("Ui").AddChild(_squadStrip);
+        _travelScreen = new TravelScreen { Name = "TravelScreen" };
+        GetNode<Node>("Ui").AddChild(_travelScreen);
+        _travelScreen.ShownChanged += OnTravelShown;
         UiTheme.ApplyTo(GetNode<Node>("Ui"));
         _errorPanel = GetNode<Control>("Ui/ErrorPanel");
         _errorPanel.Visible = _worldView is null || _minimapView is null;
@@ -176,7 +191,8 @@ public partial class GameRoot : Node
     public override void _Process(double delta)
     {
         // A menu (pause, console) blocks the host's speed keys; the world input handlers follow the same flag.
-        InputState.WorldInputBlocked = _host?.InputBlocked ?? false;
+        // The world map (M5 slice C5) and a travel block it too.
+        InputState.WorldInputBlocked = (_host?.InputBlocked ?? false) || InputState.WorldMapActive || (_host?.IsTravelling ?? false);
 
         // The trade button lights up while a caravan stands at the storage or the hero stands at a town's market (M5 slice C3).
         bool caravan = _host is { IsRunning: true } host && host.Simulation.World is not null && Core.Trade.TradePartners.IsAvailable(host.Simulation);
@@ -197,10 +213,52 @@ public partial class GameRoot : Node
     private void OnHeroCommandsChanged(bool commands) =>
         _commandMode?.SetMode(commands ? InputMode.Command : InputMode.Hero);
 
+    // The big map opened (the world map mode) or closed (back to the mode before, unless the alarm changed it meanwhile).
+    private void OnMapExpanded(bool open)
+    {
+        if (open)
+        {
+            if (InputState.Mode != InputMode.WorldMap)
+            {
+                _modeBeforeMap = InputState.Mode;
+                InputState.Mode = InputMode.WorldMap;
+            }
+        }
+        else if (InputState.Mode == InputMode.WorldMap)
+        {
+            InputState.Mode = _modeBeforeMap;
+        }
+    }
+
+    // The travel screen covers the world: the world view is hidden and stops processing (nothing is drawn); back on arrival.
+    private void OnTravelShown(bool shown)
+    {
+        if (shown && _minimapView is { IsExpanded: true } minimap)
+        {
+            minimap.ToggleExpanded();
+        }
+
+        if (_worldView is not null)
+        {
+            _worldView.Visible = !shown;
+            _worldView.ProcessMode = shown ? ProcessModeEnum.Disabled : ProcessModeEnum.Inherit;
+        }
+
+        if (!shown && _worldView is not null && _entities is { HasHero: true } && InputState.Mode == InputMode.Hero)
+        {
+            _worldView.Camera.Recenter();
+        }
+    }
+
     /// <summary>Connects every part to the running host and shows the current simulation.</summary>
     public void Bind(SimulationHost host)
     {
         _host = host;
+        if (_travelScreen is not null)
+        {
+            _travelScreen.Host = host;
+        }
+
         host.SimulationChanged += OnSimulationChanged;
         PlayerRaidPanel.HeroCommandsChanged -= OnHeroCommandsChanged;
         PlayerRaidPanel.HeroCommandsChanged += OnHeroCommandsChanged;

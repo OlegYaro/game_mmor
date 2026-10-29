@@ -133,6 +133,9 @@ public sealed class GameWorld
     /// <summary>How many of the latest <see cref="TradeEvents"/> are kept.</summary>
     public const int TradeEventCapacity = 64;
 
+    /// <summary>How many of the latest <see cref="TravelEvents"/> are kept.</summary>
+    public const int TravelEventCapacity = 32;
+
     private readonly List<RevealSource> _sources = [];
     private readonly List<BuildingEvent> _buildingEvents = [];
     private readonly List<ResidentEvent> _residentEvents = [];
@@ -140,6 +143,7 @@ public sealed class GameWorld
     private readonly List<FactionEvent> _factionEvents = [];
     private readonly List<CombatEvent> _combatEvents = [];
     private readonly List<Trade.TradeEvent> _tradeEvents = [];
+    private readonly List<Travel.TravelEvent> _travelEvents = [];
 
     // The switched-off gathering, ascending by definition value (DisabledGather).
     private readonly List<DefId> _disabledGather = [];
@@ -307,6 +311,28 @@ public sealed class GameWorld
         }
 
         _tradeEvents.Add(added);
+        return added;
+    }
+
+    /// <summary>
+    /// The latest travel events (set out, arrived, interrupted, cancelled, refused; M5 slice C5), oldest first (at most
+    /// <see cref="TravelEventCapacity"/>). Presentation only: not part of the state, not saved, not hashed.
+    /// </summary>
+    public IReadOnlyList<Travel.TravelEvent> TravelEvents => _travelEvents;
+
+    /// <summary>Sequence of the latest travel event; 0 before the first.</summary>
+    public long LastTravelEventSequence { get; private set; }
+
+    /// <summary>Appends a travel event (dropping the oldest beyond <see cref="TravelEventCapacity"/>) and returns it.</summary>
+    internal Travel.TravelEvent AddTravelEvent(long tick, Travel.TravelEventKind kind, string reason, int tile, long ticks)
+    {
+        var added = new Travel.TravelEvent(++LastTravelEventSequence, tick, kind, reason, tile, ticks);
+        if (_travelEvents.Count == TravelEventCapacity)
+        {
+            _travelEvents.RemoveAt(0);
+        }
+
+        _travelEvents.Add(added);
         return added;
     }
 

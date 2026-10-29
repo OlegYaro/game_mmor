@@ -8,6 +8,12 @@ public enum InputMode
 
     /// <summary>Command mode: a free camera, a box selects fighters, the right button orders them.</summary>
     Command = 1,
+
+    /// <summary>
+    /// The world map (M5 slice C5, key M): the big map is open over the world; a click on explored land picks a travel target,
+    /// the companions are picked in its panel and "В путь" sends the travel. The world does not react to the mouse or the keys.
+    /// </summary>
+    WorldMap = 2,
 }
 
 /// <summary>
@@ -27,4 +33,7 @@ public sealed class GameInputState
 
     /// <summary>True while a modal panel is open and the world must not react to the keyboard or mouse.</summary>
     public bool WorldInputBlocked { get; set; }
+
+    /// <summary>True while the world map is open (<see cref="InputMode.WorldMap"/>).</summary>
+    public bool WorldMapActive => Mode == InputMode.WorldMap;
 }

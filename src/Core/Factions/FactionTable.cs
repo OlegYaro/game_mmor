@@ -309,6 +309,7 @@ public sealed record PartyRecord(
 /// <param name="TradeBonusCount">Deals that moved the relation on <paramref name="TradeBonusDay"/>.</param>
 /// <param name="Markets">What the towns' markets have left today, in settlement order (M5 slice C3, format v19; empty before).</param>
 /// <param name="Specialists">The specialists of the settlements that lost some, in settlement order (M5 slice C4, format v20; empty before).</param>
+/// <param name="Travel">The player's travelling party, or null (M5 slice C5, format v21; null before).</param>
 public sealed record FactionTableState(
     long GraceUntilTick,
     IReadOnlyList<FactionState> States,
@@ -322,7 +323,8 @@ public sealed record FactionTableState(
     long TradeBonusDay = FactionTable.Never,
     int TradeBonusCount = 0,
     IReadOnlyList<MarketRecord>? Markets = null,
-    IReadOnlyList<SpecialistRecord>? Specialists = null)
+    IReadOnlyList<SpecialistRecord>? Specialists = null,
+    Travel.TravelRecord? Travel = null)
 {
     /// <summary>The caravans, never null.</summary>
     internal IReadOnlyList<CaravanRecord> CaravanList => Caravans ?? [];
@@ -339,7 +341,7 @@ public sealed record FactionTableState(
         && Relations.SequenceEqual(other.Relations) && Settlements.SequenceEqual(other.Settlements) && Parties.SequenceEqual(other.Parties)
         && CaravanList.SequenceEqual(other.CaravanList) && NextCaravanId == other.NextCaravanId && NextCaravanTick == other.NextCaravanTick
         && TradeBonusDay == other.TradeBonusDay && TradeBonusCount == other.TradeBonusCount && MarketList.SequenceEqual(other.MarketList)
-        && SpecialistList.SequenceEqual(other.SpecialistList);
+        && SpecialistList.SequenceEqual(other.SpecialistList) && Equals(Travel, other.Travel);
 
     /// <inheritdoc />
     public override int GetHashCode() => (((NextPartyId * 31) + Settlements.Count) * 31) + Parties.Count;
@@ -429,10 +431,17 @@ public sealed class FactionTable : IStateHashable
     /// </summary>
     public IReadOnlyList<SpecialistRecord> Specialists => SpecialistsList;
 
+    /// <summary>
+    /// The player's travelling party across the world map (M5 slice C5, <see cref="Travel.TravelRules"/>), or null when nobody
+    /// travels.
+    /// </summary>
+    public Travel.TravelRecord? Travel { get; internal set; }
+
     /// <summary>Snapshot for saving.</summary>
     public FactionTableState CaptureState() =>
         new(GraceUntilTick, StatesList.ToArray(), RelationsList.ToArray(), SettlementsList.ToArray(), PartiesList.ToArray(), NextPartyId,
-            CaravansList.ToArray(), NextCaravanId, NextCaravanTick, TradeBonusDay, TradeBonusCount, MarketsList.ToArray(), SpecialistsList.ToArray());
+            CaravansList.ToArray(), NextCaravanId, NextCaravanTick, TradeBonusDay, TradeBonusCount, MarketsList.ToArray(), SpecialistsList.ToArray(),
+            Travel);
 
     /// <summary>Replaces the whole table with <paramref name="state"/> (checked by the caller).</summary>
     internal void Load(FactionTableState state)
@@ -458,12 +467,13 @@ public sealed class FactionTable : IStateHashable
         MarketsList.AddRange(state.MarketList);
         SpecialistsList.Clear();
         SpecialistsList.AddRange(state.SpecialistList);
+        Travel = state.Travel;
     }
 
     /// <summary>
     /// Writes the grace tick, the next party number, then each list with its count first; then (format v18) the next caravan's
     /// number and tick, the trade bonus day and count, and the caravans; then (format v19) the towns' markets; then (format v20)
-    /// the settlements' specialists.
+    /// the settlements' specialists; then (format v21) whether the player's party travels and, if so, its record.
     /// </summary>
     public void WriteState(StateWriter writer)
     {
@@ -481,6 +491,8 @@ public sealed class FactionTable : IStateHashable
         WriteList(writer, CaravansList);
         WriteList(writer, MarketsList);
         WriteList(writer, SpecialistsList);
+        writer.WriteBool(Travel is not null);
+        Travel?.WriteState(writer);
     }
 
     /// <summary>
@@ -557,7 +569,24 @@ public sealed class FactionTable : IStateHashable
             previousId = p.Id;
         }
 
-        return CheckCaravans(state, content, mapSize) ?? CheckMarkets(state, content) ?? CheckSpecialists(state, content);
+        return CheckCaravans(state, content, mapSize) ?? CheckMarkets(state, content) ?? CheckSpecialists(state, content) ?? CheckTravel(state, mapSize);
+    }
+
+    // The travelling party (format v21): set out at a tick of its own, arrives later; tiles on the map; at least the hero, each
+    // member once; a route from the start tile to the target tile. The members themselves are checked against the entities by
+    // TravelRules.CheckMembers.
+    private static string? CheckTravel(FactionTableState state, int mapSize)
+    {
+        if (state.Travel is not { } t)
+        {
+            return null;
+        }
+
+        int tiles = mapSize * mapSize;
+        bool ok = t.Members is not null && t.Route is not null && t.StartTick >= 0 && t.ArriveTick > t.StartTick && t.StartTile >= 0 && t.StartTile < tiles
+            && t.TargetTile >= 0 && t.TargetTile < tiles && t.Members.Count >= 1 && t.Members.Distinct().Count() == t.Members.Count
+            && t.Route.Count >= 2 && t.Route[0] == t.StartTile && t.Route[^1] == t.TargetTile && t.Route.All(r => r >= 0 && r < tiles);
+        return ok ? null : $"travel {t} is invalid";
     }
 
     // The settlements' specialists (format v20): one per settlement of the table at most, in settlement order; each profession

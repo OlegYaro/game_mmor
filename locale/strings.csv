@@ -703,7 +703,7 @@ ui.command.back_to_duty,"Бойцы вернулись на службу: пос
 ui.command.tower_full,На башне и стенах рядом всё занято: бойцы встанут у подножия.,All is taken on the tower and the walls by it: the fighters stand at its foot.
 ui.command.wall_full,На стене всё занято: бойцы встанут рядом.,All is taken on the wall: the fighters stand next to it.
 ui.command.station_full,"Наверху нет места для всех: {0} встанут рядом","No room up there for everyone: {0} stand nearby"
-ui.map.hint2,"Колесо или +/− — масштаб · перетаскивание — сдвиг · клик — перейти туда · Esc или M — закрыть","Wheel or +/- zoom · drag pans · click goes there · Esc or M closes"
+ui.map.hint2,"Колесо или +/− — масштаб · перетаскивание — сдвиг · клик — цель пути · Esc или M — закрыть","Wheel or +/- zoom · drag pans · click picks a travel target · Esc or M closes"
 ui.map.zoom_out,Отдалить (−),Zoom out (-)
 ui.map.zoom_in,Приблизить (+),Zoom in (+)
 ui.map.zoom_reset,Вся карта (0),Whole map (0)
@@ -796,3 +796,39 @@ ui.trade.poach.title,Переманить из города,Poach from the town
 ui.trade.poach.hint,"Герой уговаривает специалиста переехать за золото. Каждый стоит {0} к отношениям; цена растёт на {1} % за каждого переманенного за {2} дн.; город не отдаёт последнего и не больше {3} за {4} дн., а потерянных восполняет по одному за {5} дн.","The hero talks a specialist into moving for gold. Each costs {0} relation; the price grows by {1}% per specialist poached in {2} days; a town never gives its last one nor more than {3} in {4} days, and gets one back every {5} days."
 ui.trade.poach.button,"Переманить: {0} — {1} зол. (в городе {2})","Poach: {0} — {1} gold ({2} in the town)"
 ui.trade.poach.unpriced,"{0}: в городе узнаете цену","{0}: you will learn the price in a town"
+ui.residents.state.travelling,В пути с героем,Travelling with the hero
+ui.travel.title,В пути,Travelling
+ui.travel.target,"Цель: {0}, {1} · спутников: {2}","Target: {0}, {1} · companions: {2}"
+ui.travel.eta,До прибытия: {0} ч {1} мин игрового времени,Arrival in {0} h {1} min of game time
+ui.travel.hint,"Время идёт быстро, мир не рисуется. Дом живёт своей жизнью; тревога или набег прервут путь.",Time runs fast and the world is not drawn. The settlement goes on; an alarm or a raid stops the travel.
+ui.travel.paused,Пауза: Пробел — продолжить,Paused: Space resumes
+ui.travel.cancel,Отменить,Cancel
+ui.map.travel.title,Путешествие,Travel
+ui.map.travel.pick,Клик по разведанному месту — выбрать цель пути,Click explored land to pick a travel target
+ui.map.travel.target,"Цель: {0}, {1}","Target: {0}, {1}"
+ui.map.travel.eta,Время в пути: {0} ч {1} мин,Travel time: {0} h {1} min
+ui.map.travel.companions,Спутники: {0} из {1},Companions: {0} of {1}
+ui.map.travel.none,Рядом с героем нет жителей: герой пойдёт один,No residents near the hero: the hero goes alone
+ui.map.travel.go,В путь,Set out
+ui.map.travel.camera,Камера сюда,Camera here
+ui.map.travel.clear,Сбросить,Clear
+event.travel.started,Отряд вышел в путь: {0} ч {1} мин,The party set out: {0} h {1} min
+event.travel.arrived,Отряд прибыл на место,The party has arrived
+event.travel.interrupted.alarm,Тревога дома: путь прерван,Alarm at home: the travel is stopped
+event.travel.interrupted.raid,Набег на дом: путь прерван,A raid on the settlement: the travel is stopped
+event.travel.cancelled,"Путь отменён: отряд остановился, где был",Travel cancelled: the party stopped where it was
+event.travel.refused.none,Путь не начат,The travel did not start
+event.travel.refused.no_hero,Нет героя,There is no hero
+event.travel.refused.hero_busy,Герой ранен или в укрытии,The hero is down or in a shelter
+event.travel.refused.outside_map,Это место за краем карты,That place is off the map
+event.travel.refused.unexplored,Неразведанное место: туда только пешком,Unexplored land: reach it on foot
+event.travel.refused.too_near,Слишком близко: дойдите пешком,Too near: walk there
+event.travel.refused.unreachable,Туда не добраться,That place cannot be reached
+event.travel.refused.threat,Тревога или набег: нельзя уходить,An alarm or a raid: you cannot leave now
+event.travel.refused.own_raid,Идёт ваш набег,Your raid is under way
+event.travel.refused.in_combat,Рядом враги: идёт бой,Enemies near: a fight is on
+event.travel.refused.already_travelling,Отряд уже в пути,The party is already travelling
+event.travel.refused.bad_companion,Этот житель не может идти,That resident cannot come
+event.travel.refused.too_many_companions,Слишком много спутников,Too many companions
+event.travel.refused.companion_too_far,Спутник слишком далеко от героя,A companion is too far from the hero
+event.travel.refused.not_travelling,Отряд не в пути,The party is not travelling

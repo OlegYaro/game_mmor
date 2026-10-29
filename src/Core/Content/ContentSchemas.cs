@@ -38,6 +38,7 @@ public static class ContentCategories
         new("balance", "raids.schema.json", ContentJsonContext.Default.RaidBalanceFile, "raids.json"),
         new("balance", "siege.schema.json", ContentJsonContext.Default.SiegeBalanceFile, "siege.json"),
         new("balance", "trade.schema.json", ContentJsonContext.Default.TradeBalanceFile, "trade.json"),
+        new("balance", "travel.schema.json", ContentJsonContext.Default.TravelBalanceFile, "travel.json"),
         new("balance", "balance.schema.json", ContentJsonContext.Default.TimeBalanceFile),
         new("buildings", "buildings.schema.json", ContentJsonContext.Default.BuildingFile),
         new("combat", "units.schema.json", ContentJsonContext.Default.UnitFile, "units.json"),

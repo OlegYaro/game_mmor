@@ -20,6 +20,16 @@ public partial class SimulationHost : Node
 {
     private const double MicrosecondsPerSecond = 1_000_000.0;
 
+    /// <summary>
+    /// Real time per frame the host may spend on the ticks of a travel across the world map (M5 slice C5, owner's decision
+    /// 29.10.2026: the time runs fast without drawing the world). Next to the speeds ×1/×2/×4 of <see cref="TickScheduler"/>:
+    /// a travel ignores them and runs as many whole ticks as fit into this budget, in order, so the result is the same as at ×1.
+    /// </summary>
+    public const long TravelFrameBudgetMicroseconds = 12_000;
+
+    /// <summary>Most ticks of a travel in one frame, whatever the budget (a guard for very fast machines and a stalled clock).</summary>
+    public const int TravelMaxTicksPerFrame = 3000;
+
     private CoreSimulation? _observed;
 
     /// <summary>Holder of the current simulation (the console's <c>load</c> replaces its content).</summary>
@@ -54,6 +64,12 @@ public partial class SimulationHost : Node
 
     /// <summary>When true the speed keys are ignored (a menu is open).</summary>
     public bool InputBlocked { get; set; }
+
+    /// <summary>True while the player's party travels across the world map (M5 slice C5): the ticks run fast, the world is not drawn.</summary>
+    public bool IsTravelling => IsRunning && Holder.Current.World?.Factions.Travel is not null;
+
+    /// <summary>Ticks the latest travel frame ran (the travel screen shows how fast the time runs).</summary>
+    public int LastTravelTicks { get; private set; }
 
     /// <summary>Queues a player command on the current simulation (ISimCommand runs on the next tick, ADR 0005).</summary>
     public void Send(ISimCommand command)
@@ -198,6 +214,17 @@ public partial class SimulationHost : Node
             Adopt();
         }
 
+        // A travel runs its ticks in batches within the frame budget, until the party arrives or is stopped (pause holds it).
+        if (IsTravelling)
+        {
+            if (!Scheduler.IsPaused)
+            {
+                RunTravelFrame(TravelFrameBudgetMicroseconds);
+            }
+
+            return;
+        }
+
         int ticks = Scheduler.Advance((long)(delta * MicrosecondsPerSecond));
         for (int i = 0; i < ticks; i++)
         {
@@ -208,6 +235,42 @@ public partial class SimulationHost : Node
         {
             AutosaveIfDue();
         }
+    }
+
+    /// <summary>
+    /// One frame of a travel: whole ticks one after another while the party travels, until <paramref name="budgetMicroseconds"/>
+    /// of real time are spent or <see cref="TravelMaxTicksPerFrame"/> ran. Ticks are never skipped and the queued commands run in
+    /// their ticks as always, so a travel ends exactly as it would at ×1. Returns the ticks run.
+    /// </summary>
+    public int RunTravelFrame(long budgetMicroseconds)
+    {
+        if (!IsRunning)
+        {
+            return 0;
+        }
+
+        CoreSimulation sim = Holder.Current;
+        ulong start = Time.GetTicksUsec();
+        int ran = 0;
+        while (sim.World?.Factions.Travel is not null && ran < TravelMaxTicksPerFrame)
+        {
+            sim.Step();
+            ran++;
+            if ((long)(Time.GetTicksUsec() - start) >= budgetMicroseconds)
+            {
+                break;
+            }
+        }
+
+        // The scheduler must not catch up afterwards with the frame time it did not get.
+        Scheduler.ResetAccumulator();
+        LastTravelTicks = ran;
+        if (ran > 0)
+        {
+            AutosaveIfDue();
+        }
+
+        return ran;
     }
 
     public override void _UnhandledInput(InputEvent @event)

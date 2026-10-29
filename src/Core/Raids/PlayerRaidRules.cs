@@ -130,7 +130,8 @@ public static class PlayerRaidRules
         }
 
         EntityId hero = world.HeroEntity;
-        if (hero == EntityId.None || !CombatRules.IsAlive(sim, hero) || !sim.Positions.Has(hero))
+        // M5 slice C5: a travelling hero is off the map and leads no raid.
+        if (hero == EntityId.None || !CombatRules.IsAlive(sim, hero) || !sim.Positions.Has(hero) || world.Factions.Travel is not null)
         {
             return NoHero;
         }

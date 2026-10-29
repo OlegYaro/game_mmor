@@ -60,6 +60,7 @@ internal static partial class BuiltInCommands
         RegisterPoi(console);
         RegisterFactions(console);
         RegisterTrade(console);
+        RegisterTravel(console);
         RegisterCombat(console);
     }
 

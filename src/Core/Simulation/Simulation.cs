@@ -595,6 +595,7 @@ public sealed class Simulation : IStateHashable
         new TileSystem(),
         new EconomySystem(),
         new FactionSystem(),
+        new TravelSystem(),
         new ResidentSystem(),
         new RaidSystem(),
         new MovementSystem(),

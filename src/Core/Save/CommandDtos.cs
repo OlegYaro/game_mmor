@@ -66,6 +66,8 @@ namespace Core.Save;
 [JsonDerivedType(typeof(HireSpecialistCommandDto), HireSpecialistCommand.KindName)]
 [JsonDerivedType(typeof(DevCaravanCommandDto), DevCaravanCommand.KindName)]
 [JsonDerivedType(typeof(PoachCommandDto), PoachCommand.KindName)]
+[JsonDerivedType(typeof(TravelCommandDto), TravelCommand.KindName)]
+[JsonDerivedType(typeof(TravelCancelCommandDto), TravelCancelCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -130,6 +132,8 @@ public abstract record CommandDto
             HireSpecialistCommand c => new HireSpecialistCommandDto(c.Profession),
             DevCaravanCommand => new DevCaravanCommandDto(),
             PoachCommand c => new PoachCommandDto(c.Profession),
+            TravelCommand c => new TravelCommandDto(c.X, c.Y, Indices(c.Companions), Generations(c.Companions)),
+            TravelCancelCommand => new TravelCancelCommandDto(),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -593,4 +597,22 @@ public sealed record PoachCommandDto(string Profession) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new PoachCommand(Profession);
+}
+
+/// <summary>DTO of <see cref="TravelCommand"/> (since format v21, 29.10.2026).</summary>
+/// <param name="X">Target column.</param>
+/// <param name="Y">Target row.</param>
+/// <param name="CompanionIndices">Entity index of each companion.</param>
+/// <param name="CompanionGenerations">Generation of each companion, aligned with <paramref name="CompanionIndices"/>.</param>
+public sealed record TravelCommandDto(int X, int Y, IReadOnlyList<int> CompanionIndices, IReadOnlyList<int> CompanionGenerations) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new TravelCommand(X, Y, Units(CompanionIndices, CompanionGenerations));
+}
+
+/// <summary>DTO of <see cref="TravelCancelCommand"/> (since format v21, 29.10.2026).</summary>
+public sealed record TravelCancelCommandDto : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new TravelCancelCommand();
 }
