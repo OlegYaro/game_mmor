@@ -55,6 +55,9 @@ public partial class BuildMode : Node
     /// </summary>
     public event Action? ToggleRequested;
 
+    /// <summary>Raised with a translation key when the mode refuses to start (a move of a building that is not the player's).</summary>
+    public event Action<string>? Refused;
+
     /// <summary>Raised after the mode started or ended (<see cref="IsActive"/> tells which).</summary>
     public event Action? ActiveChanged;
 
@@ -134,6 +137,12 @@ public partial class BuildMode : Node
     {
         if (_view?.Simulation is not { World: { } world } sim || !world.Buildings.TryGet(building, out Building value))
         {
+            return false;
+        }
+
+        if (value.Settlement != Building.PlayerSettlement)
+        {
+            Refused?.Invoke("ui.build.not_yours");
             return false;
         }
 

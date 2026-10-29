@@ -126,7 +126,8 @@ public static class WindowsUiSmoke
         }
 
         return CheckWork(host, root, house) ?? CheckResidents(host, root, residents, buttons, store) ?? CheckStorage(host, root, residents, storage, buttons, store)
-            ?? CheckFactions(host, root, buttons) ?? CheckTrade(host, root, buttons);
+            ?? CheckFactions(host, root, buttons) ?? CheckTrade(host, root, buttons)
+            ?? CheckForeign(host, root, house);
     }
 
     // The trade window (M5 slice C2): the HUD button and T open it, without a caravan it says so; a developer's caravan stands at
@@ -144,6 +145,19 @@ public static class WindowsUiSmoke
         if (!trade.IsOpen || !trade.ShowsNoCaravan || trade.ShownBuyRows != 0)
         {
             return "windows ui: the Trade button did not open the window, or it shows goods without a caravan";
+        }
+
+        // Without a caravan the window says when the next one comes (or what stops it) instead of staying empty.
+        string nextHead = trade.Tr("ui.trade.next").Split('{')[0];
+        string blockedHead = trade.Tr("ui.trade.blocked").Split('{')[0];
+        if (trade.NoneText.Length == 0 || !(trade.NoneText.Contains(nextHead, StringComparison.Ordinal) || trade.NoneText.Contains(blockedHead, StringComparison.Ordinal)))
+        {
+            return $"windows ui: the empty trade window does not say when the next caravan comes ('{trade.NoneText}')";
+        }
+
+        if (trade.Quantity != TradeWindow.Quantities[0])
+        {
+            return "windows ui: the trade quantity must start at x1";
         }
 
         trade.Close();
@@ -174,7 +188,7 @@ public static class WindowsUiSmoke
             }
 
             if (root.CaravanLayer is not { Shown: true } layer || Game.World.MinimapView.CaravanTile(sim.World) != layer.Tile
-                || buttons.TradeButton.ThemeTypeVariation != UiTheme.AccentButton)
+                || buttons.TradeButton.ThemeTypeVariation != UiTheme.CaravanButton || !buttons.Pulsing)
             {
                 return "windows ui: the caravan has no wagon on the map, no mark on the minimap or the Trade button is not lit";
             }
@@ -201,7 +215,7 @@ public static class WindowsUiSmoke
             sim.Step(1);
             trade._Process(0);
             string refused = BuildingText.Format(trade, "event.trade.refused.no_stock", 50 * sim.Content.Trade.GoodOf("bread")!.Buy);
-            if (Core.Trade.TradeRules.GoldOf(sim) != left || !toasts.Contains(refused))
+            if (Core.Trade.TradeRules.GoldOf(sim) != left || !toasts.Contains(refused) || trade.RefusalText.Length == 0)
             {
                 return $"windows ui: a refused deal did not come back as the toast '{refused}'";
             }
@@ -237,6 +251,32 @@ public static class WindowsUiSmoke
     }
 
     // The "Work" block of the inspector: a sawmill gets a worker and orders through its buttons, a mine shows its vein, a house has no block.
+    // A building of another settlement is information only: no order buttons, no work block, and a move does not start.
+    private static string? CheckForeign(SimulationHost host, GameRoot root, EntityId house)
+    {
+        GameWorld world = host.Simulation.World!;
+        var inspector = root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        inspector.Show(house);
+        if (!inspector.MoveButton.Visible || !inspector.DemolishButton.Visible)
+        {
+            return "windows ui: the own house must offer move and demolish";
+        }
+
+        world.Buildings.Get(house) = world.Buildings.Get(house) with { Settlement = Building.PlayerSettlement + 1 };
+        inspector.Refresh();
+        bool buttons = inspector.UpgradeButton.Visible || inspector.UpgradeLineButton.Visible || inspector.MoveButton.Visible || inspector.DemolishButton.Visible
+            || inspector.CancelButton.Visible || inspector.WorkVisible;
+        bool moved = root.BuildMode.BeginMove(house);
+        world.Buildings.Get(house) = world.Buildings.Get(house) with { Settlement = Building.PlayerSettlement };
+        inspector.Refresh();
+        if (buttons || moved || root.BuildMode.IsActive)
+        {
+            return $"windows ui: a foreign building must show no controls (buttons {buttons}, move {moved})";
+        }
+
+        return null;
+    }
+
     private static string? CheckWork(SimulationHost host, GameRoot root, EntityId house)
     {
         CoreSimulation sim = host.Simulation;

@@ -30,9 +30,9 @@ public sealed class AtlasTests
 
     // Still objects 24 (the opened chest and ruins since K1, the young tree since P-70), hero 20 (walk, chop, quarry, mine, forage), residents 80 (ten professions, walk and work) and 60 job
     // cells (15 profession and job pairs; the archer's drill since 25.10.2026), trees 12, campfire flame 1, decor 21, chimney smoke, dust and flour 3, butterflies 2,
-    // load icons 14 (the bundle and 13 items), enemy fighters 48 (orc warrior, archer and rider, human militia, archer and
-    // townsperson since M5 slice C3: walk and work, four directions), assault ladders 4 (one per lean direction).
-    private const int ObjectCellCount = 300;
+    // load icons 14 (the bundle and 13 items), enemy fighters 56 (orc warrior, archer and rider, human militia, archer and
+    // townsperson since M5 slice C3, the orc peon since slice 1d: walk and work, four directions), assault ladders 4 (one per lean direction).
+    private const int ObjectCellCount = 308;
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "archer", "specialist", "unemployed"];
@@ -303,10 +303,9 @@ public sealed class AtlasTests
     {
         using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, "buildings", "buildings.json")));
 
-        // The M4 buildings the player cannot place yet (playerBuildable false: the orc camp) get their art with their slice
-        // (ADR 0014: C6 the camp); barracks (C2) and walls, gates, towers and stairs (C4) are drawn, and so are the human town's
-        // hall and market (M5 slice C3), which the player never places. The orc hall and huts are still without art (R42).
-        string[] drawnUnbuildable = ["human_hall", "market"];
+        // The buildings the player never places (playerBuildable false) are drawn too: the human town's hall and market (M5
+        // slice C3), the orc hall and huts (R42) and the well and the orc bonfire (slice 1d).
+        string[] drawnUnbuildable = ["human_hall", "market", "orc_hall", "orc_hut", "well", "orc_bonfire"];
         JsonElement[] items = doc.RootElement.GetProperty("items").EnumerateArray()
             .Where(i => !i.TryGetProperty("playerBuildable", out JsonElement buildable) || buildable.GetBoolean()
                 || drawnUnbuildable.Contains(i.GetProperty("id").GetString())).ToArray();

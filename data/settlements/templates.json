@@ -436,6 +436,13 @@
           "dx": -5,
           "dy": 3,
           "rotation": 0
+        },
+        {
+          "building": "orc_bonfire",
+          "level": 1,
+          "dx": 3,
+          "dy": 3,
+          "rotation": 0
         }
       ],
       "posts": [
@@ -496,75 +503,1328 @@
           "min": 0,
           "max": 2
         }
-      ]
+      ],
+      "civilians": 3,
+      "civilianUnit": "orc_peon",
+      "civilianHome": "orc_hut",
+      "civilianWanderTicks": 200
     },
     {
-      "id": "template_human_village",
+      "id": "template_orc_warcamp",
       "provisional": true,
-      "race": "human",
-      "level": "human_village",
+      "race": "orc",
+      "level": "orc_warcamp",
       "plunderTicks": 1500,
       "plunderRadiusTiles": 16,
       "assaultRadiusTiles": 24,
       "buildings": [
         {
-          "building": "human_hall",
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -8,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -7,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -6,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -5,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -4,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -3,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -2,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -1,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 0,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 1,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 2,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 3,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 4,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 5,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 6,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 7,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 8,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -3,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -3,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -2,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -2,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -1,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -1,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 1,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 1,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 2,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 2,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 4,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 4,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -8,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -7,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -6,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -5,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -4,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -1,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 2,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 5,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 6,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 7,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 8,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "gate",
+          "level": 1,
+          "dx": 0,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "tower",
+          "level": 1,
+          "dx": -3,
+          "dy": 8,
+          "rotation": 0
+        },
+        {
+          "building": "tower",
+          "level": 1,
+          "dx": 3,
+          "dy": 8,
+          "rotation": 0
+        },
+        {
+          "building": "wall_stairs",
+          "level": 1,
+          "dx": -8,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "wall_stairs",
+          "level": 1,
+          "dx": 8,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hall",
           "level": 1,
           "dx": -1,
           "dy": -1,
           "rotation": 0
         },
         {
-          "building": "market",
+          "building": "orc_hut",
           "level": 1,
-          "dx": 2,
-          "dy": 3,
+          "dx": -5,
+          "dy": -5,
           "rotation": 0
         },
         {
-          "building": "storage",
+          "building": "orc_hut",
+          "level": 1,
+          "dx": 3,
+          "dy": -5,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hut",
           "level": 1,
           "dx": -5,
           "dy": 3,
           "rotation": 0
         },
         {
-          "building": "house",
-          "level": 1,
-          "dx": -6,
-          "dy": -6,
-          "rotation": 0
-        },
-        {
-          "building": "house",
-          "level": 1,
-          "dx": -2,
-          "dy": -6,
-          "rotation": 0
-        },
-        {
-          "building": "house",
+          "building": "orc_bonfire",
           "level": 1,
           "dx": 3,
-          "dy": -6,
+          "dy": 3,
           "rotation": 0
         },
         {
-          "building": "house",
+          "building": "orc_hut",
           "level": 1,
-          "dx": -6,
-          "dy": -2,
+          "dx": 3,
+          "dy": -1,
           "rotation": 0
         },
         {
-          "building": "house",
+          "building": "orc_hut",
           "level": 1,
-          "dx": 4,
-          "dy": -2,
+          "dx": -5,
+          "dy": -1,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hut",
+          "level": 1,
+          "dx": -1,
+          "dy": -5,
+          "rotation": 0
+        },
+        {
+          "building": "orc_bonfire",
+          "level": 1,
+          "dx": -3,
+          "dy": -3,
           "rotation": 0
         }
       ],
       "posts": [
+        {
+          "dx": 0,
+          "dy": 7,
+          "role": "melee"
+        },
+        {
+          "dx": 1,
+          "dy": 7,
+          "role": "melee"
+        },
+        {
+          "dx": 0,
+          "dy": 3,
+          "role": "melee"
+        },
+        {
+          "dx": -3,
+          "dy": 8,
+          "role": "ranged"
+        },
+        {
+          "dx": 4,
+          "dy": 8,
+          "role": "ranged"
+        },
+        {
+          "dx": -9,
+          "dy": 0,
+          "role": "ranged"
+        },
+        {
+          "dx": 9,
+          "dy": 0,
+          "role": "ranged"
+        },
+        {
+          "dx": -6,
+          "dy": 9,
+          "role": "ranged"
+        },
+        {
+          "dx": 7,
+          "dy": 9,
+          "role": "ranged"
+        }
+      ],
+      "plunderLoot": [
+        {
+          "item": "gold",
+          "min": 120,
+          "max": 260
+        },
+        {
+          "item": "wood",
+          "min": 40,
+          "max": 100
+        },
+        {
+          "item": "stone",
+          "min": 20,
+          "max": 60
+        },
+        {
+          "item": "sword",
+          "min": 0,
+          "max": 3
+        }
+      ],
+      "civilians": 5,
+      "civilianUnit": "orc_peon",
+      "civilianHome": "orc_hut",
+      "civilianWanderTicks": 200
+    },
+    {
+      "id": "template_orc_stronghold",
+      "provisional": true,
+      "race": "orc",
+      "level": "orc_stronghold",
+      "plunderTicks": 1500,
+      "plunderRadiusTiles": 16,
+      "assaultRadiusTiles": 24,
+      "buildings": [
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -9,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -8,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -7,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -6,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -5,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -4,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -3,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -2,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -1,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 0,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 1,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 2,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 3,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 4,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 5,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 6,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 7,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 8,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 9,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": -8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": -8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": -7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": -7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": -6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": -6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": -5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": -5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": -3,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": -3,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": -2,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": -2,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": -1,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": -1,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 1,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 1,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 2,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 2,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 4,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 4,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -9,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -8,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -7,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -6,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -5,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -4,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -1,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 2,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 5,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 6,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 7,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 8,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 9,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "gate",
+          "level": 2,
+          "dx": 0,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "tower",
+          "level": 2,
+          "dx": -11,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "tower",
+          "level": 2,
+          "dx": 10,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "tower",
+          "level": 2,
+          "dx": -11,
+          "dy": 10,
+          "rotation": 0
+        },
+        {
+          "building": "tower",
+          "level": 2,
+          "dx": 10,
+          "dy": 10,
+          "rotation": 0
+        },
+        {
+          "building": "tower",
+          "level": 2,
+          "dx": -3,
+          "dy": 10,
+          "rotation": 0
+        },
+        {
+          "building": "tower",
+          "level": 2,
+          "dx": 3,
+          "dy": 10,
+          "rotation": 0
+        },
+        {
+          "building": "wall_stairs",
+          "level": 1,
+          "dx": -10,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "wall_stairs",
+          "level": 1,
+          "dx": 10,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hall",
+          "level": 1,
+          "dx": -1,
+          "dy": -1,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hut",
+          "level": 1,
+          "dx": -5,
+          "dy": -5,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hut",
+          "level": 1,
+          "dx": 3,
+          "dy": -5,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hut",
+          "level": 1,
+          "dx": -5,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "orc_bonfire",
+          "level": 1,
+          "dx": 3,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hut",
+          "level": 1,
+          "dx": 3,
+          "dy": -1,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hut",
+          "level": 1,
+          "dx": -5,
+          "dy": -1,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hut",
+          "level": 1,
+          "dx": -1,
+          "dy": -5,
+          "rotation": 0
+        },
+        {
+          "building": "orc_bonfire",
+          "level": 1,
+          "dx": -3,
+          "dy": -3,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hut",
+          "level": 1,
+          "dx": -8,
+          "dy": -8,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hut",
+          "level": 1,
+          "dx": 6,
+          "dy": -8,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hut",
+          "level": 1,
+          "dx": -8,
+          "dy": 5,
+          "rotation": 0
+        },
+        {
+          "building": "orc_hut",
+          "level": 1,
+          "dx": 6,
+          "dy": 5,
+          "rotation": 0
+        },
+        {
+          "building": "orc_bonfire",
+          "level": 1,
+          "dx": 3,
+          "dy": -3,
+          "rotation": 0
+        }
+      ],
+      "posts": [
+        {
+          "dx": 0,
+          "dy": 9,
+          "role": "melee"
+        },
+        {
+          "dx": 1,
+          "dy": 9,
+          "role": "melee"
+        },
         {
           "dx": 0,
           "dy": 3,
@@ -576,57 +1836,88 @@
           "role": "melee"
         },
         {
-          "dx": -1,
-          "dy": 5,
-          "role": "melee"
-        },
-        {
           "dx": -3,
-          "dy": -3,
+          "dy": 10,
           "role": "ranged"
         },
         {
-          "dx": 3,
-          "dy": -3,
+          "dx": 4,
+          "dy": 10,
           "role": "ranged"
         },
         {
-          "dx": -3,
-          "dy": 1,
+          "dx": -11,
+          "dy": 0,
+          "role": "ranged"
+        },
+        {
+          "dx": 11,
+          "dy": 0,
+          "role": "ranged"
+        },
+        {
+          "dx": -10,
+          "dy": -10,
+          "role": "ranged"
+        },
+        {
+          "dx": 10,
+          "dy": -10,
+          "role": "ranged"
+        },
+        {
+          "dx": -10,
+          "dy": 10,
+          "role": "ranged"
+        },
+        {
+          "dx": 10,
+          "dy": 10,
           "role": "ranged"
         }
       ],
       "plunderLoot": [
         {
           "item": "gold",
+          "min": 220,
+          "max": 450
+        },
+        {
+          "item": "wood",
+          "min": 60,
+          "max": 140
+        },
+        {
+          "item": "stone",
           "min": 40,
           "max": 100
         },
         {
-          "item": "wheat",
-          "min": 20,
-          "max": 60
+          "item": "ingot",
+          "min": 2,
+          "max": 8
         },
         {
-          "item": "bread",
-          "min": 10,
-          "max": 30
+          "item": "sword",
+          "min": 1,
+          "max": 4
         },
         {
-          "item": "lumber",
-          "min": 5,
-          "max": 20
+          "item": "bow",
+          "min": 0,
+          "max": 3
         }
       ],
-      "civilians": 4,
-      "civilianUnit": "human_townsfolk",
+      "civilians": 8,
+      "civilianUnit": "orc_peon",
+      "civilianHome": "orc_hut",
       "civilianWanderTicks": 200
     },
     {
-      "id": "template_human_town",
+      "id": "template_human_village",
       "provisional": true,
       "race": "human",
-      "level": "human_town",
+      "level": "human_village",
       "plunderTicks": 1500,
       "plunderRadiusTiles": 16,
       "assaultRadiusTiles": 24,
@@ -1032,7 +2323,7 @@
         },
         {
           "building": "human_hall",
-          "level": 2,
+          "level": 1,
           "dx": -1,
           "dy": -1,
           "rotation": 0
@@ -1046,51 +2337,58 @@
         },
         {
           "building": "storage",
-          "level": 2,
+          "level": 1,
           "dx": -5,
           "dy": 3,
           "rotation": 0
         },
         {
           "building": "house",
-          "level": 2,
+          "level": 1,
           "dx": -6,
           "dy": -6,
           "rotation": 0
         },
         {
           "building": "house",
-          "level": 2,
-          "dx": -3,
+          "level": 1,
+          "dx": -2,
           "dy": -6,
           "rotation": 0
         },
         {
           "building": "house",
-          "level": 2,
-          "dx": 1,
+          "level": 1,
+          "dx": 3,
           "dy": -6,
           "rotation": 0
         },
         {
           "building": "house",
-          "level": 2,
-          "dx": 4,
-          "dy": -6,
-          "rotation": 0
-        },
-        {
-          "building": "house",
-          "level": 2,
+          "level": 1,
           "dx": -6,
-          "dy": -3,
+          "dy": -2,
           "rotation": 0
         },
         {
           "building": "house",
-          "level": 2,
+          "level": 1,
           "dx": 4,
-          "dy": -3,
+          "dy": -2,
+          "rotation": 0
+        },
+        {
+          "building": "well",
+          "level": 1,
+          "dx": -2,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "wheat_field",
+          "level": 1,
+          "dx": 4,
+          "dy": 4,
           "rotation": 0
         }
       ],
@@ -1128,6 +2426,692 @@
         {
           "dx": 7,
           "dy": 0,
+          "role": "ranged"
+        }
+      ],
+      "plunderLoot": [
+        {
+          "item": "gold",
+          "min": 40,
+          "max": 100
+        },
+        {
+          "item": "wheat",
+          "min": 20,
+          "max": 60
+        },
+        {
+          "item": "bread",
+          "min": 10,
+          "max": 30
+        },
+        {
+          "item": "lumber",
+          "min": 5,
+          "max": 20
+        }
+      ],
+      "civilians": 5,
+      "civilianUnit": "human_townsfolk",
+      "civilianHome": "house",
+      "civilianWanderTicks": 200
+    },
+    {
+      "id": "template_human_town",
+      "provisional": true,
+      "race": "human",
+      "level": "human_town",
+      "plunderTicks": 1500,
+      "plunderRadiusTiles": 16,
+      "assaultRadiusTiles": 24,
+      "buildings": [
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -8,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -7,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -6,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -5,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -4,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -3,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -2,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -1,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 0,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 1,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 2,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 3,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 4,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 5,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 6,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 7,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 8,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -3,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -3,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -2,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -2,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": -1,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": -1,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 1,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 1,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 2,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 2,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 4,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 4,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -9,
+          "dy": 7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 9,
+          "dy": 7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -7,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -6,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -5,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -4,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -3,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -2,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": -1,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 2,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 3,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 4,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 5,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 6,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 1,
+          "dx": 7,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "gate",
+          "level": 1,
+          "dx": 0,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "tower",
+          "level": 1,
+          "dx": -9,
+          "dy": 8,
+          "rotation": 0
+        },
+        {
+          "building": "tower",
+          "level": 1,
+          "dx": 8,
+          "dy": 8,
+          "rotation": 0
+        },
+        {
+          "building": "wall_stairs",
+          "level": 1,
+          "dx": -8,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "wall_stairs",
+          "level": 1,
+          "dx": 8,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "human_hall",
+          "level": 2,
+          "dx": -1,
+          "dy": -1,
+          "rotation": 0
+        },
+        {
+          "building": "market",
+          "level": 1,
+          "dx": 2,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "storage",
+          "level": 2,
+          "dx": -5,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 2,
+          "dx": -6,
+          "dy": -6,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 2,
+          "dx": -2,
+          "dy": -6,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 2,
+          "dx": 3,
+          "dy": -6,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 2,
+          "dx": -6,
+          "dy": -2,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 2,
+          "dx": 4,
+          "dy": -2,
+          "rotation": 0
+        },
+        {
+          "building": "well",
+          "level": 1,
+          "dx": -2,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "wheat_field",
+          "level": 1,
+          "dx": 4,
+          "dy": 4,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 2,
+          "dx": -6,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 2,
+          "dx": -3,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 2,
+          "dx": 0,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 2,
+          "dx": 3,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "forge",
+          "level": 1,
+          "dx": -3,
+          "dy": 5,
+          "rotation": 0
+        },
+        {
+          "building": "wheat_field",
+          "level": 1,
+          "dx": -5,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "well",
+          "level": 1,
+          "dx": 5,
+          "dy": 1,
+          "rotation": 0
+        }
+      ],
+      "posts": [
+        {
+          "dx": 0,
+          "dy": 7,
+          "role": "melee"
+        },
+        {
+          "dx": 1,
+          "dy": 7,
+          "role": "melee"
+        },
+        {
+          "dx": 0,
+          "dy": 3,
+          "role": "melee"
+        },
+        {
+          "dx": -4,
+          "dy": 9,
+          "role": "ranged"
+        },
+        {
+          "dx": 5,
+          "dy": 9,
+          "role": "ranged"
+        },
+        {
+          "dx": -9,
+          "dy": 0,
+          "role": "ranged"
+        },
+        {
+          "dx": 9,
+          "dy": 0,
+          "role": "ranged"
+        },
+        {
+          "dx": -8,
+          "dy": 8,
+          "role": "ranged"
+        },
+        {
+          "dx": 8,
+          "dy": 8,
           "role": "ranged"
         }
       ],
@@ -1158,8 +3142,9 @@
           "max": 2
         }
       ],
-      "civilians": 6,
+      "civilians": 8,
       "civilianUnit": "human_townsfolk",
+      "civilianHome": "house",
       "civilianWanderTicks": 200
     },
     {
@@ -1174,372 +3159,575 @@
         {
           "building": "wall",
           "level": 2,
+          "dx": -9,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -8,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
           "dx": -7,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": -6,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": -5,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": -4,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": -3,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": -2,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": -1,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": 0,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": 1,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": 2,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": 3,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": 4,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": 5,
-          "dy": -7,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": 6,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 7,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 8,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 9,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": -9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": -8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": -8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
           "dy": -7,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": -7,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": -7,
+          "dx": -11,
           "dy": -6,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": -6,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": -7,
+          "dx": -11,
           "dy": -5,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": -5,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": -7,
+          "dx": -11,
           "dy": -4,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": -4,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": -7,
+          "dx": -11,
           "dy": -3,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": -3,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": -7,
+          "dx": -11,
           "dy": -2,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": -2,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": -7,
+          "dx": -11,
           "dy": -1,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": -1,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": -7,
+          "dx": -11,
           "dy": 0,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": 0,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": -7,
+          "dx": -11,
           "dy": 1,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": 1,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": -7,
+          "dx": -11,
           "dy": 2,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": 2,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": -7,
+          "dx": -11,
           "dy": 3,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": 3,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": -7,
+          "dx": -11,
           "dy": 4,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": 4,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": -7,
+          "dx": -11,
           "dy": 5,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
-          "dx": 7,
+          "dx": 11,
           "dy": 5,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 6,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 7,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 8,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -11,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 11,
+          "dy": 9,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -9,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -8,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -7,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": -6,
+          "dy": 11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": -5,
-          "dy": 7,
+          "dy": 11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": -4,
-          "dy": 7,
+          "dy": 11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": -3,
-          "dy": 7,
+          "dy": 11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": -2,
-          "dy": 7,
+          "dy": 11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": -1,
-          "dy": 7,
+          "dy": 11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": 2,
-          "dy": 7,
+          "dy": 11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": 3,
-          "dy": 7,
+          "dy": 11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": 4,
-          "dy": 7,
+          "dy": 11,
           "rotation": 0
         },
         {
           "building": "wall",
           "level": 2,
           "dx": 5,
-          "dy": 7,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 6,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 7,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 8,
+          "dy": 11,
+          "rotation": 0
+        },
+        {
+          "building": "wall",
+          "level": 2,
+          "dx": 9,
+          "dy": 11,
           "rotation": 0
         },
         {
           "building": "gate",
           "level": 2,
           "dx": 0,
-          "dy": 7,
+          "dy": 11,
           "rotation": 0
         },
         {
           "building": "tower",
           "level": 2,
-          "dx": -7,
-          "dy": 6,
+          "dx": -11,
+          "dy": -11,
           "rotation": 0
         },
         {
           "building": "tower",
           "level": 2,
-          "dx": 6,
-          "dy": 6,
+          "dx": 10,
+          "dy": -11,
+          "rotation": 0
+        },
+        {
+          "building": "tower",
+          "level": 2,
+          "dx": -11,
+          "dy": 10,
+          "rotation": 0
+        },
+        {
+          "building": "tower",
+          "level": 2,
+          "dx": 10,
+          "dy": 10,
           "rotation": 0
         },
         {
           "building": "wall_stairs",
           "level": 1,
-          "dx": -6,
+          "dx": -10,
           "dy": 0,
           "rotation": 0
         },
         {
           "building": "wall_stairs",
           "level": 1,
-          "dx": 6,
+          "dx": 10,
           "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "wall_stairs",
+          "level": 1,
+          "dx": 0,
+          "dy": -10,
           "rotation": 0
         },
         {
@@ -1573,21 +3761,14 @@
         {
           "building": "house",
           "level": 3,
-          "dx": -3,
+          "dx": -2,
           "dy": -6,
           "rotation": 0
         },
         {
           "building": "house",
           "level": 3,
-          "dx": 1,
-          "dy": -6,
-          "rotation": 0
-        },
-        {
-          "building": "house",
-          "level": 3,
-          "dx": 4,
+          "dx": 3,
           "dy": -6,
           "rotation": 0
         },
@@ -1595,31 +3776,157 @@
           "building": "house",
           "level": 3,
           "dx": -6,
-          "dy": -3,
+          "dy": -2,
           "rotation": 0
         },
         {
           "building": "house",
           "level": 3,
           "dx": 4,
-          "dy": -3,
+          "dy": -2,
+          "rotation": 0
+        },
+        {
+          "building": "well",
+          "level": 1,
+          "dx": -2,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "wheat_field",
+          "level": 1,
+          "dx": 4,
+          "dy": 4,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 3,
+          "dx": -6,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 3,
+          "dx": -3,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 3,
+          "dx": 0,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 3,
+          "dx": 3,
+          "dy": -4,
+          "rotation": 0
+        },
+        {
+          "building": "forge",
+          "level": 2,
+          "dx": -3,
+          "dy": 5,
+          "rotation": 0
+        },
+        {
+          "building": "wheat_field",
+          "level": 1,
+          "dx": -5,
+          "dy": 0,
+          "rotation": 0
+        },
+        {
+          "building": "well",
+          "level": 1,
+          "dx": 5,
+          "dy": 1,
+          "rotation": 0
+        },
+        {
+          "building": "barracks",
+          "level": 2,
+          "dx": -9,
+          "dy": -10,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 3,
+          "dx": -5,
+          "dy": -10,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 3,
+          "dx": 2,
+          "dy": -10,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 3,
+          "dx": 5,
+          "dy": -10,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 3,
+          "dx": 8,
+          "dy": -10,
+          "rotation": 0
+        },
+        {
+          "building": "smelter",
+          "level": 2,
+          "dx": -10,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "well",
+          "level": 1,
+          "dx": 8,
+          "dy": 3,
+          "rotation": 0
+        },
+        {
+          "building": "wheat_field",
+          "level": 1,
+          "dx": 7,
+          "dy": -6,
+          "rotation": 0
+        },
+        {
+          "building": "house",
+          "level": 3,
+          "dx": -7,
+          "dy": 7,
           "rotation": 0
         }
       ],
       "posts": [
         {
           "dx": 0,
-          "dy": 5,
+          "dy": 9,
           "role": "melee"
         },
         {
           "dx": 1,
-          "dy": 5,
+          "dy": 9,
           "role": "melee"
         },
         {
           "dx": 0,
-          "dy": 2,
+          "dy": 3,
           "role": "melee"
         },
         {
@@ -1628,33 +3935,43 @@
           "role": "melee"
         },
         {
-          "dx": -3,
-          "dy": 7,
+          "dx": -4,
+          "dy": 11,
           "role": "ranged"
         },
         {
-          "dx": 4,
-          "dy": 7,
+          "dx": 5,
+          "dy": 11,
           "role": "ranged"
         },
         {
-          "dx": -7,
+          "dx": -11,
           "dy": 0,
           "role": "ranged"
         },
         {
-          "dx": 7,
+          "dx": 11,
           "dy": 0,
           "role": "ranged"
         },
         {
-          "dx": -7,
-          "dy": -7,
+          "dx": -10,
+          "dy": -10,
           "role": "ranged"
         },
         {
-          "dx": 7,
-          "dy": -7,
+          "dx": 10,
+          "dy": -10,
+          "role": "ranged"
+        },
+        {
+          "dx": -10,
+          "dy": 10,
+          "role": "ranged"
+        },
+        {
+          "dx": 10,
+          "dy": 10,
           "role": "ranged"
         }
       ],
@@ -1685,8 +4002,9 @@
           "max": 3
         }
       ],
-      "civilians": 8,
+      "civilians": 12,
       "civilianUnit": "human_townsfolk",
+      "civilianHome": "house",
       "civilianWanderTicks": 200
     }
   ]

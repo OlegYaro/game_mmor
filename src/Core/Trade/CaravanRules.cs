@@ -342,8 +342,8 @@ public static class CaravanRules
     }
 
     /// <summary>
-    /// Where an arriving caravan stands: the first passable tile (row by row) on the ring around the available storage of the
-    /// player nearest to the center (squared distance to its footprint, ties: the lower entity index; outposts left out), or the
+    /// Where an arriving caravan stands: the passable tile on the ring around the available storage of the
+    /// player nearest to the center (squared distance to its footprint, ties: the lower entity index; outposts left out), the one facing the camera (largest x + y), or the
     /// first meeting tile of the center without one; -1 when there is none.
     /// </summary>
     public static int StandTile(Simulation sim, GameWorld world)
@@ -381,16 +381,34 @@ public static class CaravanRules
         {
             Building storage = world.Buildings.Get(best);
             (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, storage), storage.Rotation);
+            // The front of the building is the side nearest to the camera (the larger x + y on the isometric screen), so the wagon
+            // is not hidden behind the walls: the passable ring tile with the largest x + y, then the largest y, then the least x.
+            int bestSum = int.MinValue;
+            int bestRow = int.MinValue;
+            int found = -1;
             for (int y = storage.Y - 1; y <= storage.Y + height; y++)
             {
                 for (int x = storage.X - 1; x <= storage.X + width; x++)
                 {
                     bool ring = x == storage.X - 1 || x == storage.X + width || y == storage.Y - 1 || y == storage.Y + height;
-                    if (ring && grid.IsPassable(x, y))
+                    if (!ring || !grid.IsPassable(x, y))
                     {
-                        return grid.Index(x, y);
+                        continue;
+                    }
+
+                    int sum = x + y;
+                    if (sum > bestSum || (sum == bestSum && y > bestRow))
+                    {
+                        bestSum = sum;
+                        bestRow = y;
+                        found = grid.Index(x, y);
                     }
                 }
+            }
+
+            if (found >= 0)
+            {
+                return found;
             }
         }
 

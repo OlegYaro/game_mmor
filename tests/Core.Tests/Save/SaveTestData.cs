@@ -85,11 +85,11 @@ internal static class SaveTestData
             return;
         }
 
-        Assert.Equal("""{"caravans":[],"nextCaravanId":1,"nextCaravanTick":-1,"tradeBonusDay":-1,"tradeBonusCount":0}""", new System.Text.Json.Nodes.JsonObject
+        // nextCaravanTick may already hold a retry tick: the first caravan day (day 1) is soon past, and v17 -> v18 writes -1.
+        Assert.Equal("""{"caravans":[],"nextCaravanId":1,"tradeBonusDay":-1,"tradeBonusCount":0}""", new System.Text.Json.Nodes.JsonObject
         {
             ["caravans"] = factions["caravans"]!.DeepClone(),
             ["nextCaravanId"] = factions["nextCaravanId"]!.DeepClone(),
-            ["nextCaravanTick"] = factions["nextCaravanTick"]!.DeepClone(),
             ["tradeBonusDay"] = factions["tradeBonusDay"]!.DeepClone(),
             ["tradeBonusCount"] = factions["tradeBonusCount"]!.DeepClone(),
         }.ToJsonString());

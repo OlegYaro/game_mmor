@@ -102,7 +102,10 @@ public sealed class MemoryBenchmarkTests(ITestOutputHelper output)
         GC.KeepAlive(sim);
 
         Assert.True(spawned >= Creatures * 9 / 10, $"only {spawned} orcs found a free tile");
-        Assert.InRange(heapAfter - heapBefore, 1, Limit);
+        // The process is shared with other tests, which may free memory between the two measurements: only the upper bound
+        // of the game's own heap is meaningful (the total heap and the working set below are bounded from both sides).
+        Assert.True(heapAfter - heapBefore <= Limit, $"the game holds {Mib(heapAfter - heapBefore):F0} MiB of managed heap");
+        Assert.InRange(heapAfter, 1, Limit);
         Assert.InRange(workingSet, 1, Limit);
         if (peak > 0)
         {

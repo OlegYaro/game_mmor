@@ -17,7 +17,9 @@ namespace Core.Factions;
 /// once the hero is far away and the camp has been quiet for a while. Nothing of a camp is kept outside its
 /// materialization: its record keeps the level, the garrison points and the treasury, the map keeps the entities only while
 /// it stands there. Human villages, towns and castles come onto the map by the same rule (M5 slice C3, FR-WAR-09), with
-/// peaceful figures walking about their houses and a market the hero can trade at (<see cref="Trade.TownMarkets"/>).
+/// peaceful figures going about their work and a market the hero can trade at (<see cref="Trade.TownMarkets"/>); since
+/// slice 1d every level of both races has a layout of its own that grows with it, and a settlement on the map builds the
+/// next one when it grows.
 /// </summary>
 /// <remarks>
 /// <para><b>Materialization.</b> A settlement that is not destroyed and has a camp layout
@@ -25,9 +27,15 @@ namespace Core.Factions;
 /// outside the player's territory, stands within <see cref="FactionBalanceDef.MaterializeTiles"/> of its center
 /// (Euclidean), or when the player's raid targets it.
 /// The layout faces south; it is turned by quarter turns so the gate faces the player's settlement center (the map start
-/// without one): south or north when the vertical distance is at least the horizontal one, else west or east. Every
-/// building of the layout is put at once, finished, with <see cref="Building.Settlement"/> the settlement's number (a gate
-/// and the hall get their <see cref="Durability"/>); a building whose tiles are taken or off the map is left out. The
+/// without one): south or north when the vertical distance is at least the horizontal one, else west or east. The layout is
+/// fitted to the ground (slice 1d, see <c>SettlementMaterializer.Layout.cs</c>): a building takes only dry tiles (no water,
+/// no river) without an ore vein, another building or a walker (the trees, rocks and saplings there are cleared: they do not
+/// stop a walker, so they would leave a hole in a wall), and one that is no fortification needs one height under it; a tower
+/// or gate that does not fit leaves the layout's wall on its free tiles; the layout's center is the site's, or the nearest of the centers up to
+/// <see cref="SettlementTemplateDef.MaxShift"/> tiles off it (ring by ring, row by row) that leaves the fewest holes in its
+/// wall line (a fortification tile left out that a walker could pass), then the fewest buildings left out. Every building
+/// that fits is put at once, finished, with <see cref="Building.Settlement"/> the settlement's number (a gate and the hall
+/// get their <see cref="Durability"/>); the hall stands 3×3 on the layout's center (<see cref="CenterOf"/>). The
 /// garrison points become fighters (<see cref="CombatRules.Spawn"/>): units of the race's army that the level fields
 /// (not those that only break structures) by a weighted round robin without random numbers (the unit whose count per weight
 /// is lowest next, ties in army order) while their power fits the points, at most <see cref="RaidBalanceDef.MaxFighters"/>.
@@ -36,14 +44,21 @@ namespace Core.Factions;
 /// <see cref="SettlementTemplateDef.Civilians"/> peaceful figures (<see cref="SettlementTemplateDef.CivilianUnit"/>, a unit that
 /// flees and never fights) appear on the walking spots (see below), the k-th on spot <c>7k mod n</c>. The state becomes
 /// <see cref="SettlementState.Active"/>; a plundered settlement keeps its <see cref="SettlementRecord.StateUntilTick"/>.</para>
-/// <para><b>Peaceful figures</b> (M5 slice C3). They are fighters of the faction without a party, within
-/// <see cref="FactionBalanceDef.MaterializeTiles"/> of the center and nearest to it, whose unit flees
-/// (<see cref="CiviliansOf"/>); they are not the garrison. A figure standing still walks to a spot once in
-/// <see cref="SettlementTemplateDef.CivilianWanderTicks"/> ticks (when <c>(tick + 37 × entity index)</c> is a multiple of
-/// it): spot <c>(7919 × (tick / wanderTicks) + 104729 × entity index) mod n</c>, no random numbers. The walking spots are the
+/// <para><b>Growth on the map</b> (slice 1d, <see cref="BuildUp"/>). When a materialized settlement grows a level and is
+/// quiet (see below) and no raid of the player targets it, it builds the new level's layout around the hall it has: the new
+/// fortifications first, then, once its new wall line has no hole, the old fortifications that the new layout does not have
+/// go, then the other buildings on free tiles (a house of the new layout where a house stands is raised to the new level in
+/// place); the garrison moves to the new posts and the missing peaceful figures appear. Otherwise it builds the new
+/// layout at its next materialization.</para>
+/// <para><b>Peaceful figures</b> (M5 slice C3; their work since slice 1d, see <c>SettlementMaterializer.Life.cs</c>). They
+/// are fighters of the faction without a party, within <see cref="FactionBalanceDef.MaterializeTiles"/> of the center and
+/// nearest to it, whose unit flees (<see cref="CiviliansOf"/>); they are not the garrison. A figure standing still decides
+/// once in <see cref="SettlementTemplateDef.CivilianWanderTicks"/> ticks (when <c>(tick + 37 × entity index)</c> is a
+/// multiple of it) where to go: to its work place, stay, or home (see <see cref="NextSpot"/>); at night home; while the
+/// player's raid is engaged on the settlement around its hall (the figures gather there). The walking spots are the
 /// passable tiles on the ground around the settlement's buildings that are no fortification (its hall, houses, market,
-/// storage), in entity order and row by row; while the player's raid is engaged on the settlement only those around its
-/// hall (the figures gather there). Nothing of them is saved beyond the entities (position, mover, combatant).</para>
+/// storage, fields, wells, fires), in entity order and row by row. Nothing of them is saved beyond the entities (position,
+/// mover, combatant).</para>
 /// <para><b>Garrison.</b> The garrison of a materialized settlement is every living fighter of its faction that is in no
 /// party, does not flee (no peaceful figure), within <see cref="FactionBalanceDef.MaterializeTiles"/> of its center, and
 /// nearer to it than to any other materialized settlement of that faction (ties: the lower number). No new component and no save change: a raid's
@@ -56,7 +71,7 @@ namespace Core.Factions;
 /// recovery runs, else <see cref="SettlementState.Strategic"/>. The peaceful figures leave with them.</para>
 /// <para>Runs in the <c>factions</c> system, every tick (after the hourly part); it rolls nothing.</para>
 /// </remarks>
-public static class SettlementMaterializer
+public static partial class SettlementMaterializer
 {
     /// <summary>Log category.</summary>
     public const string LogCategory = "factions";
@@ -292,22 +307,28 @@ public static class SettlementMaterializer
             ? (territory.CenterX, territory.CenterY)
             : (world.Map.Start.X, world.Map.Start.Y);
         int turns = FacingTurns(s.X, s.Y, towardX, towardY);
+        HashSet<int> walkers = WalkerTiles(sim, world);
+        (int cx, int cy) = FitCenter(sim, world, s, template, turns, walkers);
+        TemplateBuildingDef? filler = FillerOf(content, template);
         int placed = 0;
+        int holes = 0;
         foreach (TemplateBuildingDef entry in template.Buildings)
         {
-            placed += Place(sim, world, s, entry, turns) ? 1 : 0;
+            int left = Place(sim, world, s, entry, turns, cx, cy, walkers, filler);
+            placed += left < 0 ? 1 : 0;
+            holes += Math.Max(0, left);
         }
 
         world.Walls.Refresh(sim);
         (List<DefId> units, int spent) = ComposeGarrison(content, FactionIds.RaceOf(content, s.Faction), s.Level, s.Garrison);
-        int fighters = SpawnGarrison(sim, world, s, template, turns, units);
-        int civilians = SpawnCivilians(sim, world, s, template);
+        int fighters = SpawnGarrison(sim, world, s, template, turns, cx, cy, units);
+        int civilians = SpawnCivilians(sim, world, s, template, 0);
         world.Factions.SettlementsList[index] = s with { State = SettlementState.Active, Garrison = s.Garrison - spent };
         sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory,
-            "Settlement {id} of {faction} is on the map: {buildings} buildings, {fighters} fighters ({spent} points, {left} kept), {civilians} peaceful figures, facing {turns} quarter turns",
+            "Settlement {id} of {faction} is on the map: {buildings} buildings, {fighters} fighters ({spent} points, {left} kept), {civilians} peaceful figures, facing {turns} quarter turns, center {cx},{cy}, {holes} wall holes",
             LogField.Of("id", s.Id), LogField.Of("faction", FactionIds.NameOf(content, s.Faction)), LogField.Of("buildings", placed),
             LogField.Of("fighters", fighters), LogField.Of("spent", spent), LogField.Of("left", s.Garrison - spent), LogField.Of("civilians", civilians),
-            LogField.Of("turns", turns));
+            LogField.Of("turns", turns), LogField.Of("cx", cx), LogField.Of("cy", cy), LogField.Of("holes", holes));
     }
 
     /// <summary>Takes settlement <paramref name="index"/> (of the table) off the map: survivors back to points (see the class remarks).</summary>
@@ -365,80 +386,14 @@ public static class SettlementMaterializer
         }
 
         world.Walls.Refresh(sim);
+        world.SettlementSpots.Remove(settlement.Id);
         return garrison.Count + buildings.Count;
-    }
-
-    // One building of the layout, turned; false (nothing placed) when its tiles are off the map or taken.
-    private static bool Place(Simulation sim, GameWorld world, SettlementRecord s, TemplateBuildingDef entry, int turns)
-    {
-        ContentCatalog content = sim.Content;
-        if (!content.TryGetId(entry.Building, out DefId defId) || content.Get(defId) is not BuildingDef def || entry.Level > def.Levels.Count)
-        {
-            return false;
-        }
-
-        (int width0, int height0) = Construction.FootprintOf(def, entry.Rotation);
-        (int ax, int ay) = Turn(entry.Dx, entry.Dy, turns);
-        (int bx, int by) = Turn(entry.Dx + width0 - 1, entry.Dy + height0 - 1, turns);
-        int rotation = def.Rotatable ? (entry.Rotation + turns) & 3 : entry.Rotation;
-        (int width, int height) = Construction.FootprintOf(def, rotation);
-        if (width != Math.Abs(bx - ax) + 1 || height != Math.Abs(by - ay) + 1)
-        {
-            sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "{building} of settlement {id} cannot be turned {turns} times; left out",
-                LogField.Of("building", def.Id), LogField.Of("id", s.Id), LogField.Of("turns", turns));
-            return false;
-        }
-
-        int x = s.X + Math.Min(ax, bx);
-        int y = s.Y + Math.Min(ay, by);
-        if (x < 0 || y < 0 || x + width > world.Size || y + height > world.Size)
-        {
-            return false;
-        }
-
-        EntityId entity = sim.Entities.Create();
-        for (int ty = y; ty < y + height; ty++)
-        {
-            for (int tx = x; tx < x + width; tx++)
-            {
-                if (!world.Tiles.TryOccupy(tx, ty, entity))
-                {
-                    ReleaseAll(world, entity, x, y, width, height);
-                    sim.Entities.Destroy(entity);
-                    sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "{building} of settlement {id} at {x},{y}: tile {tx},{ty} is taken; left out",
-                        LogField.Of("building", def.Id), LogField.Of("id", s.Id), LogField.Of("x", x), LogField.Of("y", y), LogField.Of("tx", tx),
-                        LogField.Of("ty", ty));
-                    return false;
-                }
-            }
-        }
-
-        BuildingLevelDef level = def.Levels[entry.Level - 1];
-        world.Buildings.Add(entity, new Building(defId, entry.Level, BuildingState.Active, 0, x, y, rotation, Building.NoTarget, Building.NoTarget,
-            Building.NoTarget, s.Id));
-        if (level.Storage > 0)
-        {
-            world.Inventories.Add(entity, Heroes.Inventory.Create(level.Storage, 0));
-        }
-
-        Fortifications.OnCompleted(world, entity, level);
-        return true;
-    }
-
-    private static void ReleaseAll(GameWorld world, EntityId entity, int x, int y, int width, int height)
-    {
-        for (int ty = y; ty < y + height; ty++)
-        {
-            for (int tx = x; tx < x + width; tx++)
-            {
-                world.Tiles.Release(tx, ty, entity);
-            }
-        }
     }
 
     // The fighters on their posts (ranged on the ranged posts, melee on the others, in layout order), the rest on free
     // tiles around the center; returns how many stand.
-    private static int SpawnGarrison(Simulation sim, GameWorld world, SettlementRecord s, SettlementTemplateDef template, int turns, List<DefId> units)
+    private static int SpawnGarrison(Simulation sim, GameWorld world, SettlementRecord s, SettlementTemplateDef template, int turns, int cx, int cy,
+        List<DefId> units)
     {
         PassabilityGrid grid = world.PathfinderFor(PathSide.Ai).Grid;
         var ranged = new Queue<int>();
@@ -447,15 +402,15 @@ public static class SettlementMaterializer
         foreach (TemplatePostDef post in template.Posts)
         {
             (int dx, int dy) = Turn(post.Dx, post.Dy, turns);
-            int x = s.X + dx;
-            int y = s.Y + dy;
+            int x = cx + dx;
+            int y = cy + dy;
             if (grid.Contains(x, y) && grid.IsPassable(x, y))
             {
                 (string.Equals(post.Role, RangedRole, StringComparison.Ordinal) ? ranged : melee).Enqueue(grid.Index(x, y));
             }
         }
 
-        List<int> spare = SpareTiles(world, grid, s);
+        List<int> spare = SpareTiles(world, grid, cx, cy);
         int spareAt = 0;
         int count = 0;
         foreach (DefId unit in units)
@@ -494,17 +449,18 @@ public static class SettlementMaterializer
         return count;
     }
 
-    // The layout's peaceful figures on the walking spots (the k-th on spot 7k mod n); returns how many stand.
-    private static int SpawnCivilians(Simulation sim, GameWorld world, SettlementRecord s, SettlementTemplateDef template)
+    // The layout's peaceful figures on the walking spots (the k-th on spot 7k mod n), from the `first`-th on (those already
+    // there); returns how many more stand.
+    private static int SpawnCivilians(Simulation sim, GameWorld world, SettlementRecord s, SettlementTemplateDef template, int first)
     {
-        if (template.Civilians <= 0 || template.CivilianUnit is null || !sim.Content.TryGetId(template.CivilianUnit, out DefId unit))
+        if (template.Civilians <= first || template.CivilianUnit is null || !sim.Content.TryGetId(template.CivilianUnit, out DefId unit))
         {
             return 0;
         }
 
         List<int> spots = WalkingSpots(sim, world, s, hallOnly: false);
         int count = 0;
-        for (int k = 0; k < template.Civilians && spots.Count > 0; k++)
+        for (int k = first; k < template.Civilians && spots.Count > 0; k++)
         {
             count += CombatRules.Spawn(sim, unit, s.Faction, spots[(int)((7L * k) % spots.Count)]) != EntityId.None ? 1 : 0;
         }
@@ -558,81 +514,17 @@ public static class SettlementMaterializer
         return spots;
     }
 
-    // Peaceful figures standing still walk to their next spot (see the class remarks). Nothing to do without a materialized
-    // settlement that has them.
-    private static void Wander(Simulation sim, GameWorld world)
-    {
-        List<SettlementRecord> settlements = world.Factions.SettlementsList;
-        bool any = false;
-        foreach (SettlementRecord s in settlements)
-        {
-            any |= s.State == SettlementState.Active && TemplateOf(sim.Content, s) is { Civilians: > 0 };
-        }
-
-        if (!any)
-        {
-            return;
-        }
-
-        var spots = new Dictionary<int, List<int>>();
-        var moves = new List<(EntityId Figure, int Spot)>();
-        long radius = (long)sim.Content.Factions.MaterializeTiles * sim.Content.Factions.MaterializeTiles;
-        ReadOnlySpan<EntityId> owners = world.Combatants.Entities;
-        Span<Combatant> values = world.Combatants.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            Combatant c = values[i];
-            EntityId figure = owners[i];
-            if (c.Hp <= 0 || !FactionIds.IsAi(sim.Content, c.Faction) || !sim.Content.Get<UnitDef>(c.Unit).Flees || world.PartyMembers.Has(figure)
-                || world.Residents.Has(figure) || !sim.Positions.TryGet(figure, out Position p) || !world.Movers.TryGet(figure, out Mover mover) || mover.IsMoving)
-            {
-                continue;
-            }
-
-            int home = NearestActive(world, c.Faction, p.TileX, p.TileY);
-            if (home == 0 || !StrategicSettlements.TryGet(world, home, out SettlementRecord s) || Squared(p.TileX - s.X, p.TileY - s.Y) > radius
-                || TemplateOf(sim.Content, s) is not { Civilians: > 0 } template || (sim.Tick + (37L * figure.Index)) % template.CivilianWanderTicks != 0)
-            {
-                continue;
-            }
-
-            if (!spots.TryGetValue(home, out List<int>? list))
-            {
-                list = WalkingSpots(sim, world, s, hallOnly: Raids.PlayerRaidRules.TryGetParty(world, out PartyRecord party) && party.Target == home
-                    && party.State == PartyState.Engaged);
-                spots[home] = list;
-            }
-
-            if (list.Count == 0)
-            {
-                continue;
-            }
-
-            ulong pick = ((7919UL * (ulong)(sim.Tick / template.CivilianWanderTicks)) + (104729UL * (ulong)figure.Index)) % (ulong)list.Count;
-            int spot = list[(int)pick];
-            if (spot != (p.TileY * world.Size) + p.TileX)
-            {
-                moves.Add((figure, spot));
-            }
-        }
-
-        foreach ((EntityId figure, int spot) in moves)
-        {
-            world.Movers.Get(figure) = AgentMovement.TryPlan(sim, world, figure, spot, 0, sprint: false, out Mover planned) ? planned : Mover.Idle;
-        }
-    }
-
     // Passable tiles around the center, ring by ring, row by row.
-    private static List<int> SpareTiles(GameWorld world, PassabilityGrid grid, SettlementRecord s)
+    private static List<int> SpareTiles(GameWorld world, PassabilityGrid grid, int cx, int cy)
     {
         var tiles = new List<int>();
         for (int ring = 0; ring <= SpawnRings; ring++)
         {
-            for (int y = s.Y - ring; y <= s.Y + ring; y++)
+            for (int y = cy - ring; y <= cy + ring; y++)
             {
-                for (int x = s.X - ring; x <= s.X + ring; x++)
+                for (int x = cx - ring; x <= cx + ring; x++)
                 {
-                    if (AgentMovement.Distance(x, y, s.X, s.Y) == ring && grid.Contains(x, y) && grid.IsPassable(x, y) && world.SiegeHooks.RaiseAt(grid.Index(x, y)) == 0)
+                    if (AgentMovement.Distance(x, y, cx, cy) == ring && grid.Contains(x, y) && grid.IsPassable(x, y) && world.SiegeHooks.RaiseAt(grid.Index(x, y)) == 0)
                     {
                         tiles.Add(grid.Index(x, y));
                     }

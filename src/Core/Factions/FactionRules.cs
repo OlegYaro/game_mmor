@@ -306,6 +306,7 @@ public static class FactionRules
                 if (level > s.Level)
                 {
                     FactionEvents.SettlementGrew(sim, world, next, s.Level);
+                    SettlementMaterializer.OnGrew(sim, world, i); // slice 1d: a settlement on the map builds its new layout
                 }
             }
         }

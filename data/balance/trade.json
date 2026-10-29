@@ -6,7 +6,7 @@
       "provisional": true,
       "races": [ "human" ],
       "minRelation": -10,
-      "firstCaravanDay": 3,
+      "firstCaravanDay": 1,
       "intervalMinDays": 3,
       "intervalMaxDays": 5,
       "retryTicks": 2250,

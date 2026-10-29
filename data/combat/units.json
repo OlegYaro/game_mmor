@@ -217,6 +217,25 @@
       "structureDamagePermille": 0,
       "structuresOnly": false,
       "flees": true
+    },
+    {
+      "id": "orc_peon",
+      "provisional": true,
+      "hp": 35,
+      "attack": 0,
+      "defense": 0,
+      "damageMin": 1,
+      "damageMax": 1,
+      "cooldownTicks": 10,
+      "range": 1,
+      "sightTiles": 6,
+      "stepTicks": 4,
+      "power": 0,
+      "canClimb": false,
+      "placesLadders": false,
+      "structureDamagePermille": 0,
+      "structuresOnly": false,
+      "flees": true
     }
   ]
 }

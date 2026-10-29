@@ -117,6 +117,23 @@ public sealed partial class TileChanges
     }
 
     /// <summary>
+    /// Removes the sapling or young tree on tile (<paramref name="x"/>, <paramref name="y"/>): a faction settlement clears the
+    /// land under its buildings (slice 1d). False (and no change) when there is none.
+    /// </summary>
+    internal bool ClearSapling(int x, int y)
+    {
+        if (!IsSapling(x, y))
+        {
+            return false;
+        }
+
+        int chunkIndex = ChunkIndex(x, y);
+        _flora.Remove(chunkIndex, LocalIndex(x, y));
+        Touch(chunkIndex);
+        return true;
+    }
+
+    /// <summary>
     /// Removes every stump felled at least <paramref name="stumpTicks"/> ago (see the remarks); the tiles become free land.
     /// Called every tick; costs nothing while the oldest stump is younger.
     /// </summary>

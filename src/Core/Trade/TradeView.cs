@@ -37,6 +37,12 @@ public sealed record CaravanView(int Id, byte Faction, string RaceId, int Source
     IReadOnlyList<TradeGoodView> Goods, IReadOnlyList<TradeSpecialistView> Specialists, TradePartnerKind Kind = TradePartnerKind.Caravan,
     TradeRefusal Closed = TradeRefusal.None);
 
+/// <summary>When the next caravan comes, or why none does (shown when there is no partner).</summary>
+/// <param name="Coming">True when a caravan is on its way (<paramref name="Tick"/> is its arrival).</param>
+/// <param name="Tick">Arrival tick of the coming caravan, or the tick of the next departure (not before now).</param>
+/// <param name="Why">Why none would set out now (<see cref="CaravanRules.WhyNoCaravan"/>), or empty.</param>
+public sealed record TradeOutlook(bool Coming, long Tick, string Why);
+
 /// <summary>Builds <see cref="CaravanView"/> (M5 slices C2, C3): what the trade window shows. No state of its own.</summary>
 public static class TradeView
 {
@@ -72,5 +78,24 @@ public static class TradeView
         int size = world.Size;
         return new CaravanView(caravan.CaravanId, caravan.Faction, FactionIds.RaceOf(sim.Content, caravan.Faction).Id, caravan.Settlement, caravan.Tile % size,
             caravan.Tile / size, caravan.TicksLeft, caravan.Purse, TradeRules.GoldOf(sim), goods, specialists, caravan.Kind, caravan.Closed);
+    }
+
+    /// <summary>The caravan outlook: the arrival of the one on its way, else the next departure and what stands in its way.</summary>
+    public static TradeOutlook Outlook(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is { } world)
+        {
+            foreach (CaravanRecord caravan in world.Factions.Caravans)
+            {
+                if (caravan.State == CaravanState.Coming)
+                {
+                    return new TradeOutlook(true, Math.Max(sim.Tick, caravan.ArriveTick), string.Empty);
+                }
+            }
+        }
+
+        string why = CaravanRules.WhyNoCaravan(sim, out _);
+        return new TradeOutlook(false, Math.Max(sim.Tick, CaravanRules.NextDepartureTick(sim)), why);
     }
 }

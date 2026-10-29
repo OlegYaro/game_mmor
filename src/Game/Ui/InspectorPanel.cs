@@ -3,6 +3,7 @@ using System.Text;
 using Core.Buildings;
 using Core.Content;
 using Core.Entities;
+using Core.Factions;
 using Core.Heroes;
 using Core.Sim;
 using Game.Sim;
@@ -75,6 +76,9 @@ public partial class InspectorPanel : PanelContainer
 
     /// <summary>The translated title (building name).</summary>
     public string TitleText => _title.Text;
+
+    /// <summary>The level / state line (with the owner for a foreign building).</summary>
+    public string InfoText => _info.Text;
 
     /// <summary>The line under the upgrade button: the extra cost or the reason it is grey.</summary>
     public string UpgradeInfoText => _upgradeInfo.Text;
@@ -225,8 +229,18 @@ public partial class InspectorPanel : PanelContainer
         ContentCatalog content = sim.Content;
         BuildingDef def = Construction.DefOf(content, building);
         SetText(_title, Tr(BuildingText.NameKey(def.Id)));
-        SetText(_info, BuildingText.Format(this, "ui.inspector.level", building.Level, def.Levels.Count) + "  ·  "
-            + Tr(BuildingText.StateKey(building.State)));
+        // A building of another settlement is shown for information only: no order of the player reaches it (Core refuses them all).
+        bool own = building.Settlement == Building.PlayerSettlement;
+        string status = BuildingText.Format(this, "ui.inspector.level", building.Level, def.Levels.Count) + "  ·  " + Tr(BuildingText.StateKey(building.State));
+        if (!own)
+        {
+            string owner = StrategicSettlements.TryGet(world, building.Settlement, out SettlementRecord record)
+                ? Tr("faction." + FactionIds.NameOf(content, record.Faction) + ".name")
+                : "?";
+            status += "\n" + BuildingText.Format(this, "ui.inspector.foreign", owner);
+        }
+
+        SetText(_info, status);
         BuildingArt.SetIcon(_icon, def.Id, building.Level);
         _icon.FlipH = (building.Rotation & 1) == 1;
         ShowProgress(content, building);
@@ -237,10 +251,22 @@ public partial class InspectorPanel : PanelContainer
         bool active = building.State == BuildingState.Active;
         ShowUpgrade(sim, def, building, constructing);
         ShowUpgradeLine(sim, def);
-        MoveButton.Visible = !constructing;
+        MoveButton.Visible = own && !constructing;
         MoveButton.Disabled = !active;
         ShowDemolish(sim, def, building, constructing);
         ShowCancel(content, def, building, active);
+        if (!own)
+        {
+            _work.Visible = false;
+            UpgradeButton.Visible = false;
+            _upgradeInfo.Visible = false;
+            UpgradeLineButton.Visible = false;
+            _upgradeLineInfo.Visible = false;
+            DemolishButton.Visible = false;
+            _demolishInfo.Visible = false;
+            CancelButton.Visible = false;
+            _cancelInfo.Visible = false;
+        }
     }
 
     private static Label Wrapped(bool small = false)

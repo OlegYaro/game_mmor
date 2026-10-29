@@ -117,6 +117,9 @@ public static class DollArt
         ("human_militia", new(Rgba.Hex(0x2F5FA8), Rgba.Hex(0x3A3F4F), null, GuardHelmet, ToolKind.Spear, ToolKind.Spear, Belt: Rgba.Hex(0xD8D2C0))),
         ("human_archer", new(Rgba.Hex(0x3B6E9E), Rgba.Hex(0x4A4030), Rgba.Hex(0x6B4A2B), ArcherHood, ToolKind.Bow, ToolKind.Bow, Pack: Rgba.Hex(0x8A5A2B))),
         ("human_townsfolk", new(Rgba.Hex(0xB89B6A), Rgba.Hex(0x6A5A44), Rgba.Hex(0x7A4A24), null, ToolKind.Bundle, ToolKind.Bundle, Apron: Rgba.Hex(0xE9DDC0))),
+
+        // Slice 1d: the orc camp's peaceful peons, in a ragged hide tunic with a bundle, without a crest or weapon.
+        ("orc_peon", new(Rgba.Hex(0x8A6E4A), Rgba.Hex(0x4E4234), null, null, ToolKind.Bundle, ToolKind.Bundle, Belt: Rgba.Hex(0x3A2A18), SkinColor: OrcSkin)),
     ];
 
     /// <summary>Frames of a per-job work cycle (<see cref="Jobs"/>).</summary>

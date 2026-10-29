@@ -44,7 +44,7 @@ public partial class ToastHost : Control
         {
             foreach (Entry entry in _entries)
             {
-                entry.Label.Text = Tr(entry.Key);
+                entry.Label.Text = TextOf(entry);
             }
         }
     }
@@ -57,12 +57,14 @@ public partial class ToastHost : Control
             return;
         }
 
-        // The same message again only refreshes its time.
+        // The same message again refreshes its time and shows a repeat counter ("×2").
         foreach (Entry entry in _entries)
         {
             if (entry.Key == key)
             {
                 entry.Left = SecondsVisible;
+                entry.Count++;
+                entry.Label.Text = TextOf(entry);
                 entry.Panel.Modulate = Colors.White;
                 return;
             }
@@ -103,6 +105,9 @@ public partial class ToastHost : Control
         }
     }
 
+    private string TextOf(Entry entry) =>
+        entry.Count > 1 ? Tr(entry.Key) + " ×" + entry.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) : Tr(entry.Key);
+
     private void Remove(Entry entry)
     {
         _entries.Remove(entry);
@@ -118,5 +123,7 @@ public partial class ToastHost : Control
         internal Label Label { get; } = label;
 
         internal double Left { get; set; }
+
+        internal int Count { get; set; } = 1;
     }
 }

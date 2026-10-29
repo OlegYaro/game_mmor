@@ -72,6 +72,9 @@ public static class UiTheme
     /// <summary>Button variation: the main action (accent fill).</summary>
     public const string AccentButton = "AccentButton";
 
+    /// <summary>Button variation of the trade button while a caravan stands (gold, not the blue of "Build"; it also pulses).</summary>
+    public const string CaravanButton = "CaravanButton";
+
     /// <summary>Button variation: a destructive action (red border and text).</summary>
     public const string DangerButton = "DangerButton";
 
@@ -251,6 +254,9 @@ public static class UiTheme
 
         Variation(theme, AccentButton, "Button");
         ButtonStyles(theme, AccentButton, Accent, Accent.Lightened(0.12f), Accent.Darkened(0.2f), Accent, AccentLight);
+        Variation(theme, CaravanButton, "Button");
+        ButtonStyles(theme, CaravanButton, Warn.Darkened(0.55f), Warn.Darkened(0.4f), Warn.Darkened(0.65f), Warn, Warn.Lightened(0.2f));
+        theme.SetColor("font_color", CaravanButton, Colors.White);
         Variation(theme, DangerButton, "Button");
         ButtonStyles(theme, DangerButton, Panel2, new Color(Bad.Darkened(0.6f), 1f), Bad.Darkened(0.3f), Bad.Darkened(0.2f), Bad);
         theme.SetColor("font_color", DangerButton, Bad);

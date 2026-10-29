@@ -297,9 +297,9 @@ public static class Construction
     }
 
     /// <summary>
-    /// True when tile (<paramref name="x"/>, <paramref name="y"/>) lies on the site of a faction settlement that is not
-    /// destroyed (the square of <see cref="SettlementTemplateDef.HalfSite"/> around its center): foreign land, where the
-    /// player does not build (slice C6).
+    /// True when tile (<paramref name="x"/>, <paramref name="y"/>) lies on the land of a faction settlement that is not
+    /// destroyed (the square of <see cref="SettlementTemplateDef.HalfLand"/> around its center, room for its largest layout
+    /// moved to fit the ground; slice 1d): foreign land, where the player does not build (slice C6).
     /// </summary>
     public static bool IsForeignSite(Simulation sim, int x, int y)
     {
@@ -311,8 +311,8 @@ public static class Construction
 
         foreach (Factions.SettlementRecord settlement in world.Factions.Settlements)
         {
-            if (settlement.State != Factions.SettlementState.Destroyed && Math.Abs(x - settlement.X) <= SettlementTemplateDef.HalfSite
-                && Math.Abs(y - settlement.Y) <= SettlementTemplateDef.HalfSite)
+            if (settlement.State != Factions.SettlementState.Destroyed && Math.Abs(x - settlement.X) <= SettlementTemplateDef.HalfLand
+                && Math.Abs(y - settlement.Y) <= SettlementTemplateDef.HalfLand)
             {
                 return true;
             }
@@ -497,6 +497,11 @@ public static class Construction
             return BuildResult.NotABuilding;
         }
 
+        if (building.Settlement != Building.PlayerSettlement)
+        {
+            return BuildResult.ForeignTerritory;
+        }
+
         BuildingDef def = DefOf(sim.Content, building);
         BuildingLevelDef? next = building.Level < def.Levels.Count ? def.Levels[building.Level] : null;
         if (building.State != BuildingState.Active)
@@ -527,6 +532,11 @@ public static class Construction
         if (sim.World is not { } world || !world.Buildings.TryGet(entity, out Building building))
         {
             return BuildResult.NotABuilding;
+        }
+
+        if (building.Settlement != Building.PlayerSettlement)
+        {
+            return BuildResult.ForeignTerritory;
         }
 
         BuildingDef def = DefOf(sim.Content, building);
@@ -644,6 +654,11 @@ public static class Construction
         if (isMove && (!world.Buildings.TryGet(moving, out self) || !string.Equals(DefOf(sim.Content, self).Id, def.Id, StringComparison.Ordinal)))
         {
             return PlacementResult.Refuse(BuildResult.NotABuilding);
+        }
+
+        if (isMove && self.Settlement != Building.PlayerSettlement)
+        {
+            return PlacementResult.Refuse(BuildResult.ForeignTerritory);
         }
 
         if (isMove && self.State != BuildingState.Active)

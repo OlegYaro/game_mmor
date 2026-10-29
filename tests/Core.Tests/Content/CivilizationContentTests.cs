@@ -149,8 +149,10 @@ public sealed class CivilizationContentTests
         ContentLoadResult firstLevel = LoadWith("races/races.json", items => Item(items, "orc")["settlementLevels"]![0]!["fromDay"] = 1);
         AssertSingleError(firstLevel, ContentErrorKind.Validation, "races/races.json", "$.items[1].settlementLevels[0].fromDay");
 
+        // Slice 1d: every orc level has a layout, so the renamed level also leaves the stronghold's layout without its level.
         ContentLoadResult twice = LoadWith("races/races.json", items => Item(items, "orc")["settlementLevels"]![2]!["id"] = "orc_camp");
-        AssertSingleError(twice, ContentErrorKind.Validation, "races/races.json", "$.items[1].settlementLevels[2].id");
+        Assert.Null(twice.Catalog);
+        Assert.Contains(twice.Errors, e => e.Kind == ContentErrorKind.Validation && e.File == "races/races.json" && e.JsonPath == "$.items[1].settlementLevels[2].id");
 
         ContentLoadResult player = LoadWith("races/races.json", items => Item(items, "human")["id"] = "player");
         Assert.Contains(player.Errors, e => e.JsonPath == "$.items[0].id" && e.Message.Contains("player", StringComparison.Ordinal));
@@ -221,8 +223,9 @@ public sealed class CivilizationContentTests
     {
         ContentCatalog catalog = RealCatalog();
 
-        // The orc camp's hall and huts (M4) and the human town's hall and market (M5 slice C3) stand only in faction settlements.
-        Assert.Equal(["human_hall", "market", "orc_hall", "orc_hut"], catalog.Buildings.Where(b => !b.PlayerBuildable).Select(b => b.Id));
+        // The orc camp's hall and huts (M4), the human town's hall and market (M5 slice C3), the human well and the orc bonfire
+        // (slice 1d) stand only in faction settlements.
+        Assert.Equal(["human_hall", "market", "orc_bonfire", "orc_hall", "orc_hut", "well"], catalog.Buildings.Where(b => !b.PlayerBuildable).Select(b => b.Id));
         BuildingDef wall = catalog.Buildings.Single(b => b.Id == "wall");
         BuildingDef gate = catalog.Buildings.Single(b => b.Id == "gate");
         BuildingDef tower = catalog.Buildings.Single(b => b.Id == "tower");

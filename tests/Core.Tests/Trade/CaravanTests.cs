@@ -227,4 +227,82 @@ public sealed class CaravanTests
         Assert.Single(sim.World!.Factions.Caravans);
         Assert.True(SaveGame.Read(SaveGame.ToBytes(sim), sim.Content).Succeeded);
     }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-07")]
+    public void TheFirstCaravanComesOnItsOwnOnTheFirstDayAndAPoorPlayerCanBuyWithTheGoldHeHas()
+    {
+        // A new player: little gold, no dev command; the caravan sets out on day 1 (first caravan day) and arrives by itself.
+        (Simulation sim, _, _) = NewTradeTown(gold: 30);
+        Assert.Equal(1, TradeData.FirstCaravanDay);
+        Assert.False(TradePartners.IsAvailable(sim));
+        TradeOutlook before = TradeView.Outlook(sim);
+        Assert.Equal((false, FirstDay(sim), CaravanRules.CanSetOut), (before.Coming, before.Tick, before.Why));
+
+        ResidentTestWorld.StepTo(sim, FirstDay(sim));
+        CaravanRecord coming = Assert.Single(sim.World!.Factions.Caravans);
+        TradeOutlook onTheWay = TradeView.Outlook(sim);
+        Assert.Equal((true, coming.ArriveTick), (onTheWay.Coming, onTheWay.Tick));
+        TradeEvent setOut = sim.World.TradeEvents[^1];
+        Assert.Equal(TradeEventKind.CaravanSetOut, setOut.Kind);
+        Assert.Equal(coming.ArriveTick - coming.DepartTick, setOut.Gold);
+
+        ResidentTestWorld.StepTo(sim, coming.ArriveTick);
+        Assert.True(TradePartners.IsAvailable(sim));
+        long wood = Construction.CountAvailable(sim, Id(sim, "wood"));
+        int price = TradeData.GoodOf("wood")!.Buy;
+        int gold = Gold(sim);
+        Assert.InRange(gold, 1, 30);
+        int count = gold / price;
+        List<TradeEvent> events = Run(sim, new TradeBuyCommand("wood", count));
+        Assert.Equal(TradeEventKind.Bought, Assert.Single(events).Kind);
+        Assert.Equal(gold - (count * price), Gold(sim));
+        Assert.Equal(wood + count, Construction.CountAvailable(sim, Id(sim, "wood")));
+
+        // One more than the gold allows is refused with the gold it lacks.
+        List<TradeEvent> refused = Run(sim, new TradeBuyCommand("wood", (Gold(sim) / price) + 1));
+        Assert.Equal((TradeEventKind.Refused, "no_gold"), (refused[0].Kind, refused[0].Reason));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-07")]
+    public void TheOutlookNamesTheReasonWhileTheAlarmIsOn()
+    {
+        (Simulation sim, _, _) = NewTradeTown();
+        sim.Enqueue(new SetAlarmCommand(true));
+        sim.Step();
+        TradeOutlook outlook = TradeView.Outlook(sim);
+        Assert.Equal((false, "alarm"), (outlook.Coming, outlook.Why));
+        Assert.True(outlook.Tick >= sim.Tick);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-ECO-07")]
+    public void TheWagonStandsOnTheTileOfTheRingFacingTheCamera()
+    {
+        (Simulation sim, EntityId storage, _) = NewTradeTown();
+        int tile = CaravanRules.StandTile(sim, sim.World!);
+        Building store = sim.World!.Buildings.Get(storage);
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, store), store.Rotation);
+        int size = sim.World.Size;
+        int x = tile % size;
+        int y = tile / size;
+        Assert.True(sim.World.Pathfinder.Grid.IsPassable(x, y));
+        int best = int.MinValue;
+        for (int ry = store.Y - 1; ry <= store.Y + height; ry++)
+        {
+            for (int rx = store.X - 1; rx <= store.X + width; rx++)
+            {
+                bool ring = rx == store.X - 1 || rx == store.X + width || ry == store.Y - 1 || ry == store.Y + height;
+                if (ring && sim.World.Pathfinder.Grid.IsPassable(rx, ry))
+                {
+                    best = Math.Max(best, rx + ry);
+                }
+            }
+        }
+
+        Assert.Equal(best, x + y);
+        Assert.True(x + y > store.X + store.Y, "the wagon is in front of the storage, not behind it");
+        Assert.Equal(tile, CaravanRules.StandTile(sim, sim.World)); // deterministic
+    }
 }

@@ -76,7 +76,7 @@ public sealed class WarContentTests
         ContentCatalog catalog = Real();
 
         Assert.Equal(
-            ["human_archer", "human_militia", "human_townsfolk", "orc_archer", "orc_ram", "orc_warrior", "unit_archer", "unit_guard", "unit_hero", "unit_villager", "wolf_rider"],
+            ["human_archer", "human_militia", "human_townsfolk", "orc_archer", "orc_peon", "orc_ram", "orc_warrior", "unit_archer", "unit_guard", "unit_hero", "unit_villager", "wolf_rider"],
             catalog.Units.Select(u => u.Id));
         UnitDef Unit(string id) => catalog.Units.Single(u => u.Id == id);
         Assert.Equal((40, 0, 0, 1, 2), (Unit("unit_villager").Hp, Unit("unit_villager").Attack, Unit("unit_villager").Defense, Unit("unit_villager").DamageMin, Unit("unit_villager").DamageMax));
@@ -149,7 +149,7 @@ public sealed class WarContentTests
     [Trait("Req", "FR-WAR-09")]
     public void TheOrcCampLayoutRingsTheSite()
     {
-        SettlementTemplateDef camp = Assert.Single(Real().SettlementTemplates, t => t.Race == "orc");
+        SettlementTemplateDef camp = Assert.Single(Real().SettlementTemplates, t => t.Level == "orc_camp");
 
         Assert.Equal(("template_orc_camp", "orc", "orc_camp"), (camp.Id, camp.Race, camp.Level));
         // A 15×15 palisade ring (56 tiles) with the 2×1 gate on the south side, two stairs, the hall and three huts.
@@ -159,6 +159,8 @@ public sealed class WarContentTests
         Assert.Equal(2, camp.Buildings.Count(b => b.Building == "wall_stairs"));
         Assert.Single(camp.Buildings, b => b.Building == "orc_hall");
         Assert.Equal(3, camp.Buildings.Count(b => b.Building == "orc_hut"));
+        Assert.Single(camp.Buildings, b => b.Building == "orc_bonfire"); // slice 1d: the peons' fire
+        Assert.Equal((3, "orc_peon", "orc_hut"), (camp.Civilians, camp.CivilianUnit, camp.CivilianHome));
         Assert.Contains(camp.PlunderLoot, l => l.Item == "gold" && l.Min > 0);
     }
 
@@ -204,7 +206,7 @@ public sealed class WarContentTests
         AssertSingleError(LoadWith(Templates, i => i[0]!["race"] = "elf"), ContentErrorKind.Reference, Templates, "$.items[0].race");
         AssertSingleError(LoadWith(Templates, i => i[0]!["buildings"]![0]!["building"] = "castle"), ContentErrorKind.Reference, Templates, "$.items[0].buildings[0].building");
         AssertSingleError(LoadWith(Templates, i => i[0]!["buildings"]![0]!["level"] = 3), ContentErrorKind.Validation, Templates, "$.items[0].buildings[0]");
-        AssertSingleError(LoadWith(Templates, i => i[0]!["buildings"]![0]!["dx"] = 9), ContentErrorKind.Validation, Templates, "$.items[0].buildings[0]");
+        AssertSingleError(LoadWith(Templates, i => i[0]!["buildings"]![0]!["dx"] = 13), ContentErrorKind.Validation, Templates, "$.items[0].buildings[0]");
         AssertSingleError(LoadWith(Templates, i => i[0]!["posts"]![0]!["role"] = "mage"), ContentErrorKind.Validation, Templates, "$.items[0].posts[0].role");
         AssertSingleError(LoadWith(Templates, i => i[0]!["plunderLoot"]![0]!["item"] = "orc_hut"), ContentErrorKind.Reference, Templates, "$.items[0].plunderLoot[0].item");
         AssertSingleError(LoadWith(Templates, i => i[0]!["plunderLoot"]![0]!["max"] = 1), ContentErrorKind.Validation, Templates, "$.items[0].plunderLoot[0].max");

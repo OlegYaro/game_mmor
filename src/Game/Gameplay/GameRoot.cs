@@ -195,8 +195,15 @@ public partial class GameRoot : Node
         InputState.WorldInputBlocked = (_host?.InputBlocked ?? false) || InputState.WorldMapActive || (_host?.IsTravelling ?? false);
 
         // The trade button lights up while a caravan stands at the storage or the hero stands at a town's market (M5 slice C3).
-        bool caravan = _host is { IsRunning: true } host && host.Simulation.World is not null && Core.Trade.TradePartners.IsAvailable(host.Simulation);
-        GetNodeOrNull<WindowButtons>("Ui/WindowButtons")?.SetCaravanHere(caravan);
+        Core.Trade.TradePartner? partner = _host is { IsRunning: true } host && host.Simulation.World is not null ? Core.Trade.TradePartners.Current(host.Simulation) : null;
+        int hours = -1;
+        if (partner is { Kind: Core.Trade.TradePartnerKind.Caravan } && _host is not null)
+        {
+            long ticksPerHour = Math.Max(1, _host.Simulation.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
+            hours = (int)((partner.TicksLeft + ticksPerHour - 1) / ticksPerHour);
+        }
+
+        GetNodeOrNull<WindowButtons>("Ui/WindowButtons")?.SetCaravanHere(partner is not null, hours);
     }
 
     public override void _ExitTree()
@@ -349,6 +356,7 @@ public partial class GameRoot : Node
         };
         menu.CancelRequested += BuildMode.Cancel;
         inspector.MoveRequested += entity => BuildMode.BeginMove(entity);
+        BuildMode.Refused += key => _host?.ShowToast(key);
         inspector.CloseRequested += Selection.Clear;
         BuildMode.ToggleRequested += menu.ToggleVisible;
         menu.BuildingHovered += id =>

@@ -163,14 +163,14 @@ public static class Fortifications
         if (world.Movers.TryGet(self, out Mover mover) && mover.IsMoving && mover.StepProgress == 0)
         {
             int next = mover.NextTile;
-            if (next >= 0 && layer.TryGetGate(next, out EntityId gate, out PathSide gateSide) && gateSide != side && world.Walls.IsWhole(gate))
+            if (next >= 0 && layer.TryGetGate(next, out EntityId gate, out PathSide gateSide) && world.Walls.Bars(side, gate, gateSide))
             {
                 return gate;
             }
         }
 
         if (world.CombatOrders.TryGet(self, out CombatOrder order) && order.Kind == CombatOrderKind.Objective && order.Tile >= 0
-            && layer.TryGetGate(order.Tile, out EntityId target, out PathSide targetSide) && targetSide != side && world.Walls.IsWhole(target))
+            && layer.TryGetGate(order.Tile, out EntityId target, out PathSide targetSide) && world.Walls.Bars(side, target, targetSide))
         {
             for (int d = 0; d < PassabilityGrid.DirectionCount; d++)
             {

@@ -12,7 +12,7 @@ namespace Game.Ui;
 /// <summary>
 /// Window "Trade" (T; M5 slices C2, C3, FR-ECO-07, FR-NPC-14, FR-UI-04): while a caravan stands at the storage or the hero
 /// stands at the market of a human town on the map (the town first), two columns, what it sells (price, stock) and what it
-/// buys (price, what the player has), a quantity choice (×1, ×10, ×50) and the total in gold
+/// buys (price, what the player has), a quantity choice (×1, ×10, ×50; ×1 at first) and the total in gold
 /// on every button, and its specialists for hire with their price. A press sends <see cref="TradeBuyCommand"/>,
 /// <see cref="TradeSellCommand"/> or <see cref="HireSpecialistCommand"/>; Core decides, and a refusal comes back as a toast
 /// (the window reads <see cref="GameWorld.TradeEvents"/> by sequence, also while closed, so "a caravan arrived" is a toast too).
@@ -47,11 +47,15 @@ public partial class TradeWindow : ToggleWindow
     private VBoxContainer _sellColumn = null!;
     private VBoxContainer _hireColumn = null!;
     private Label _noSpecialists = null!;
+    private Label _refusal = null!;
     private CoreSimulation? _seen;
     private long _lastTrade;
+    private ulong _refusalAtMsec;
+
+    private const ulong RefusalMsec = 10_000;
 
     /// <summary>The chosen quantity.</summary>
-    public int Quantity { get; private set; } = Quantities[1];
+    public int Quantity { get; private set; } = Quantities[0];
 
     /// <summary>Number of goods shown in the "buy" column (for the smoke test).</summary>
     public int ShownBuyRows { get; private set; }
@@ -70,6 +74,12 @@ public partial class TradeWindow : ToggleWindow
 
     /// <summary>The caravan line (empty without a caravan).</summary>
     public string HeaderText => _header.Visible ? _header.Text : string.Empty;
+
+    /// <summary>The last refusal as shown above the header (empty when none; it fades after 10 s or at the next deal).</summary>
+    public string RefusalText => _refusal.Visible ? _refusal.Text : string.Empty;
+
+    /// <summary>The text shown instead of the window body without a partner (when the next caravan comes, or why none does).</summary>
+    public string NoneText => _none.Visible ? _none.Text : string.Empty;
 
     /// <summary>True while the window says that no caravan is there.</summary>
     public bool ShowsNoCaravan => _none.Visible;
@@ -128,10 +138,19 @@ public partial class TradeWindow : ToggleWindow
     {
         base._Process(delta);
         CollectEvents();
+        if (_refusal.Visible && Time.GetTicksMsec() - _refusalAtMsec > RefusalMsec)
+        {
+            _refusal.Visible = false;
+        }
     }
 
     protected override void BuildContent(VBoxContainer column)
     {
+        _refusal = UiKit.Label(string.Empty);
+        _refusal.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _refusal.AddThemeColorOverride("font_color", UiTheme.Bad);
+        _refusal.Visible = false;
+        column.AddChild(_refusal);
         _header = UiKit.Label(string.Empty);
         _header.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_header);
@@ -255,6 +274,11 @@ public partial class TradeWindow : ToggleWindow
         CoreSimulation sim = host.Simulation;
         CaravanView? view = TradeView.Build(sim);
         _none.Visible = view is null;
+        if (view is null)
+        {
+            SetLabel(_none, NoPartnerText(sim));
+        }
+
         _header.Visible = view is not null;
         _body.Visible = view is not null;
         if (view is null)
@@ -291,8 +315,15 @@ public partial class TradeWindow : ToggleWindow
             if (good.Carried)
             {
                 buyRows++;
-                SetText(buy, BuildingText.Format(this, "ui.trade.buy_row", name, good.BuyPrice, good.Stock, Quantity, (long)good.BuyPrice * Quantity));
-                Dim(buy, TradeRules.CheckBuy(sim, good.Item, Quantity, out _) != TradeRefusal.None);
+                string row = BuildingText.Format(this, "ui.trade.buy_row", name, good.BuyPrice, good.Stock, Quantity, (long)good.BuyPrice * Quantity);
+                TradeRefusal buyRefusal = TradeRules.CheckBuy(sim, good.Item, Quantity, out int buyTotal);
+                if (buyRefusal == TradeRefusal.NoGold)
+                {
+                    row += "\n" + BuildingText.Format(this, "ui.trade.short_gold", buyTotal - view.Gold);
+                }
+
+                SetText(buy, row);
+                Dim(buy, buyRefusal != TradeRefusal.None);
             }
 
             Button sell = RowButton(_sell, _sellColumn, good.Item, false);
@@ -333,6 +364,21 @@ public partial class TradeWindow : ToggleWindow
         ShownSpecialists = view.Specialists.Count;
         _noSpecialists.Visible = view.Specialists.Count == 0;
         UpdatePoaching(sim);
+    }
+
+    // Without a partner: when the next caravan comes, or what stops it (Core's outlook), plus the hint about town markets.
+    private string NoPartnerText(CoreSimulation sim)
+    {
+        TradeOutlook outlook = TradeView.Outlook(sim);
+        CalendarDate when = sim.Calendar.At(outlook.Tick);
+        string day = (when.Day + 1).ToString(CultureInfo.InvariantCulture);
+        string time = string.Create(CultureInfo.InvariantCulture, $"{when.Hour:D2}:{when.Minute:D2}");
+        string text = outlook.Coming
+            ? BuildingText.Format(this, "ui.trade.coming", day, time)
+            : outlook.Why.Length == 0
+                ? BuildingText.Format(this, "ui.trade.next", day, time)
+                : BuildingText.Format(this, "ui.trade.blocked", day, time, Tr("ui.trade.why." + outlook.Why));
+        return text + "\n" + Tr("ui.trade.none");
     }
 
     // The poaching rows: one per specialist of the trade data, with the price, how many the town has and why not (grey).
@@ -485,7 +531,23 @@ public partial class TradeWindow : ToggleWindow
 
         foreach (TradeEvent e in world.TradeEvents)
         {
-            if (e.Sequence > _lastTrade && Describe(sim, e) is { } text)
+            if (e.Sequence <= _lastTrade)
+            {
+                continue;
+            }
+
+            if (e.Kind == TradeEventKind.Refused)
+            {
+                _refusal.Text = BuildingText.Format(this, "ui.trade.refused_head", Describe(sim, e) ?? string.Empty);
+                _refusal.Visible = true;
+                _refusalAtMsec = Time.GetTicksMsec();
+            }
+            else if (e.Kind is TradeEventKind.Bought or TradeEventKind.Sold or TradeEventKind.Hired or TradeEventKind.Poached)
+            {
+                _refusal.Visible = false;
+            }
+
+            if (Describe(sim, e) is { } text)
             {
                 host.ShowToast(text);
             }
@@ -494,7 +556,7 @@ public partial class TradeWindow : ToggleWindow
         _lastTrade = world.LastTradeEventSequence;
     }
 
-    /// <summary>The toast text of a trade event, or null for one without a toast (a caravan setting out far away).</summary>
+    /// <summary>The toast text of a trade event, or null for one without a toast.</summary>
     public string? Describe(CoreSimulation sim, TradeEvent e)
     {
         ArgumentNullException.ThrowIfNull(sim);
@@ -502,6 +564,8 @@ public partial class TradeWindow : ToggleWindow
         string faction = FactionIds.IsAi(sim.Content, e.Faction) ? Tr("faction." + FactionIds.NameOf(sim.Content, e.Faction) + ".name") : string.Empty;
         return e.Kind switch
         {
+            TradeEventKind.CaravanSetOut => BuildingText.Format(this, "event.trade.coming",
+                Math.Max(1, e.Gold * (long)Core.Sim.Calendar.HoursPerDay * Core.Sim.Calendar.MinutesPerHour / Math.Max(1, sim.Calendar.TicksPerDay))),
             TradeEventKind.CaravanArrived => BuildingText.Format(this, "event.trade.arrived", faction),
             TradeEventKind.CaravanLeft => Tr(e.Reason == CaravanRules.LeftOnTime ? "event.trade.left" : "event.trade.left_alarm"),
             TradeEventKind.CaravanTurnedBack => Tr("event.trade.turned_back"),

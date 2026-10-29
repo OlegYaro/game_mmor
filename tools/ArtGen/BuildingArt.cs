@@ -23,7 +23,7 @@ public sealed record BuildingSpec(string Id, int Width, int Height, int Levels, 
 /// <para>
 /// Stages: <c>s0</c> staked-out footprint over a ghost of the building; <c>s1</c> the stone footing and the lower two thirds
 /// of the bare timber frame plus plank piles; <c>s2</c> the walls plastered, the roof battened but not tiled, scaffolding
-/// around; <c>s3</c> the finished building. The campfire keeps the cropped stages (lower third, two thirds).
+/// around; <c>s3</c> the finished building. The campfire, the well and the orc buildings keep the cropped stages (lower third, two thirds).
 /// </para>
 /// <para>
 /// Levels: every building with more than one level is drawn per level. The workshops (sawmill, stonecutter, smelter, forge,
@@ -65,6 +65,10 @@ public static partial class BuildingArt
         new("outpost", 2, 2, 1, 52),
         new("human_hall", 3, 3, 3, 64),
         new("market", 2, 2, 1, 30),
+        new("well", 1, 1, 1, 30),
+        new("orc_bonfire", 1, 1, 1, 26),
+        new("orc_hut", 2, 2, 1, 40),
+        new("orc_hall", 3, 3, 1, 64),
     ];
 
     /// <summary>Buildings drawn as a plot (no body, no scaffolding): the construction stages double as growth stages.</summary>
@@ -110,7 +114,7 @@ public static partial class BuildingArt
     /// <summary>Named anchor pixels of a frame as offsets from its origin (finished buildings with a chimney have one: <c>chimney</c>).</summary>
     public static IReadOnlyList<(string Name, int X, int Y)> Anchors(BuildingSpec b, int level, int stage)
     {
-        if (stage != Stages - 1 || IsPlot(b.Id) || b.Id == "campfire")
+        if (stage != Stages - 1 || IsPlot(b.Id) || IsSimple(b.Id))
         {
             return [];
         }
@@ -177,7 +181,7 @@ public static partial class BuildingArt
             return Field(g, stage, b.Id == "wheat_field");
         }
 
-        if (b.Id == "campfire")
+        if (IsSimple(b.Id))
         {
             Canvas fire = Final(b, level, Build.Done).C;
             return stage switch
@@ -309,6 +313,10 @@ public static partial class BuildingArt
             case "outpost": Outpost(s, g); break;
             case "human_hall": HumanHall(s, g, level); break;
             case "market": Market(s, g); break;
+            case "well": Well(s.C, g); break;
+            case "orc_bonfire": OrcBonfire(s.C, g); break;
+            case "orc_hut": OrcHut(s.C, g); break;
+            case "orc_hall": OrcHall(s.C, g); break;
             default: throw new ArgumentException("Unknown building id " + b.Id, nameof(b));
         }
 

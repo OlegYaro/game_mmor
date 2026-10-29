@@ -111,6 +111,29 @@ public sealed class OwnSettlementTests
         Assert.True(sim.World.Buildings.Has(hut));
     }
 
+    [Fact]
+    [Trait("Req", "FR-WAR-09")]
+    public void ChecksRefuseAForeignBuildingAndAcceptTheOwn()
+    {
+        (Simulation sim, _) = JobTestWorld.NewSettlement();
+        int camp = RaidTestWorld.AddCamp(sim, RaidTestWorld.Orc);
+        EntityId hut = Build(sim, "house");
+        GiveCost(sim, "house", 1);
+
+        // The own building passes the foreign-territory gate (whatever else the checks answer).
+        Assert.NotEqual(BuildResult.ForeignTerritory, Construction.CheckUpgrade(sim, hut));
+        Assert.NotEqual(BuildResult.ForeignTerritory, Construction.CheckDemolish(sim, hut));
+        (int x, int y) = FindSpot(sim, "house");
+        Assert.NotEqual(BuildResult.ForeignTerritory, Construction.CheckPlacement(sim, "house", x, y, 0, hut).Reason);
+
+        Hand(sim, hut, camp);
+        Assert.Equal(BuildResult.ForeignTerritory, Construction.CheckUpgrade(sim, hut));
+        Assert.Equal(BuildResult.ForeignTerritory, Construction.CheckDemolish(sim, hut));
+        Assert.Equal(BuildResult.ForeignTerritory, Construction.CheckPlacement(sim, "house", x, y, 0, hut).Reason);
+        Assert.Equal(BuildResult.ForeignTerritory, Order(sim, new CancelBuildingCommand(hut)).Result);
+        Assert.Equal(BuildResult.ForeignTerritory, Order(sim, new MoveBuildingCommand(hut, x, y, 0)).Result);
+    }
+
     // Gives the building to settlement `settlement` (a camp's number, or the player's).
     private static void Hand(Simulation sim, EntityId building, int settlement)
     {

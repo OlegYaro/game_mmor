@@ -27,7 +27,7 @@ public sealed class DevConsoleTradeTests
 
         ConsoleResult idle = console.Execute("caravan");
         Assert.True(idle.Success, idle.Text);
-        Assert.Equal(["caravan: none at the storage; next sets out at tick 27000", "  a caravan could set out now"], idle.Lines);
+        Assert.Equal(["caravan: none at the storage; next sets out at tick " + (TradeData.FirstCaravanDay * sim.Calendar.TicksPerDay).ToString(System.Globalization.CultureInfo.InvariantCulture), "  a caravan could set out now"], idle.Lines);
         Assert.False(console.Execute("caravan later").Success);
 
         ConsoleResult now = console.Execute("caravan now");

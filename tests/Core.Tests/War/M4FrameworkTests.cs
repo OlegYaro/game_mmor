@@ -48,7 +48,10 @@ public sealed class M4FrameworkTests
 
         // A day of the systems changes nothing of the war state (no settlements to grow, no modifiers to fade).
         sim.Step(9000);
-        Assert.Equal(factions, world.Factions.CaptureState());
+        // (Only the caravan schedule moves: the first caravan day has come and, with no center, the next try is later.)
+        FactionTableState later = world.Factions.CaptureState();
+        Assert.Equal(9000 + SimTestData.Real.Trade.RetryTicks, later.NextCaravanTick);
+        Assert.Equal(factions, later with { NextCaravanTick = factions.NextCaravanTick });
         Assert.Equal(CombatState.Empty, world.Combat.CaptureState());
         Assert.Equal(hero, world.Combatants.Get(world.HeroEntity));
     }

@@ -171,6 +171,15 @@
             "minimum": 10,
             "maximum": 100000,
             "description": "A peaceful figure standing still walks on once in this many ticks (provisional)."
+          },
+          "civilianHome": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Building the peaceful figures live in: they go home now and then and at night (omitted: the hall)."
           }
         },
         "required": [

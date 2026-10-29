@@ -837,6 +837,12 @@ public sealed class ContentCatalog
             errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].civilianUnit",
                 $"'{template.Id}' has {template.Civilians} peaceful figures but no civilianUnit."));
         }
+
+        // Slice 1d: the peaceful figures' home is a building.
+        if (template.CivilianHome is { } home)
+        {
+            CheckTarget<BuildingDef>(file, $"$.items[{index}].civilianHome", template.Id, home, "building", byId, errors);
+        }
     }
 
     private static void CheckBuilding(string file, int index, BuildingDef building, Dictionary<string, IContentDef> byId,

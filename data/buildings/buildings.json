@@ -1325,6 +1325,48 @@
         }
       ],
       "playerBuildable": false
+    },
+    {
+      "id": "well",
+      "category": "food",
+      "footprint": {
+        "width": 1,
+        "height": 1
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [],
+          "buildTicks": 60,
+          "moveTicks": 20,
+          "requirements": []
+        }
+      ],
+      "playerBuildable": false
+    },
+    {
+      "id": "orc_bonfire",
+      "category": "military",
+      "footprint": {
+        "width": 1,
+        "height": 1
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [],
+          "buildTicks": 30,
+          "moveTicks": 10,
+          "requirements": []
+        }
+      ],
+      "playerBuildable": false
     }
   ]
 }

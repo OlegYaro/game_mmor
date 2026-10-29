@@ -53,9 +53,12 @@ public partial class WindowButtons : HBoxContainer
     /// <summary>The "Command mode" button.</summary>
     public Button CommandButton { get; private set; } = null!;
 
+    private bool _pulse;
+
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Stop;
+        SetProcess(false);
         SetAnchorsPreset(LayoutPreset.TopRight);
         OffsetLeft = -UiTheme.SpaceL;
         OffsetRight = -UiTheme.SpaceL;
@@ -72,14 +75,52 @@ public partial class WindowButtons : HBoxContainer
         CommandButton = Add("ui.window.command_button", () => CommandRequested?.Invoke());
     }
 
-    /// <summary>Marks the trade button (accent) while a caravan stands at the storage.</summary>
-    public void SetCaravanHere(bool here)
+    /// <summary>
+    /// Marks the trade button while somebody trades: its own gold style and a soft pulse of brightness. With
+    /// <paramref name="hoursLeft"/> of at least 0 the button also says how long the caravan stays ("Caravan: 11 h").
+    /// </summary>
+    public void SetCaravanHere(bool here, int hoursLeft = -1)
     {
-        string variation = here ? UiTheme.AccentButton : string.Empty;
-        if (TradeButton is not null && TradeButton.ThemeTypeVariation != variation)
+        if (TradeButton is null)
+        {
+            return;
+        }
+
+        string variation = here ? UiTheme.CaravanButton : string.Empty;
+        if (TradeButton.ThemeTypeVariation != variation)
         {
             TradeButton.ThemeTypeVariation = variation;
         }
+
+        string text = here && hoursLeft >= 0
+            ? string.Format(System.Globalization.CultureInfo.InvariantCulture, Tr("ui.window.trade_here"), hoursLeft)
+            : Tr("ui.window.trade_button");
+        if (!string.Equals(TradeButton.Text, text, StringComparison.Ordinal))
+        {
+            TradeButton.Text = text;
+        }
+
+        _pulse = here;
+        SetProcess(here);
+        if (!here)
+        {
+            TradeButton.SelfModulate = Colors.White;
+        }
+    }
+
+    /// <summary>True while the trade button pulses (a caravan stands or the hero is at a market).</summary>
+    public bool Pulsing => _pulse;
+
+    public override void _Process(double delta)
+    {
+        if (!_pulse || TradeButton is null)
+        {
+            return;
+        }
+
+        float wave = 0.5f + (0.5f * Mathf.Sin(Time.GetTicksMsec() / 1000f * Mathf.Tau * 0.8f));
+        float v = 0.85f + (0.35f * wave);
+        TradeButton.SelfModulate = new Color(v, v, v, 1f);
     }
 
     /// <summary>Marks the command mode button as on (accent) or off.</summary>

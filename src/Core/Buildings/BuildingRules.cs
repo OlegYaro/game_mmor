@@ -280,7 +280,7 @@ internal static class BuildingRules
             return;
         }
 
-        world.Walls.Bind(sim.Content);
+        world.Walls.Bind(sim);
         bool fortified = false;
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         Span<Building> buildings = world.Buildings.Values;
@@ -356,7 +356,7 @@ internal static class BuildingRules
         }
 
         // The raise layer is derived: the first query after the load rebuilds it (with the ladders loaded later).
-        world.Walls.Bind(sim.Content);
+        world.Walls.Bind(sim);
     }
 
     /// <summary>True when <paramref name="entity"/> is a building (<see cref="DestroyEntityCommand"/> must not remove one).</summary>

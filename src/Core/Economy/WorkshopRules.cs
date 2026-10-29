@@ -27,7 +27,8 @@ internal static class WorkshopRules
     /// </summary>
     public static void OrderSet(Simulation sim, EntityId building, int count)
     {
-        if (sim.World is not { } world || !world.Workshops.TryGet(building, out Workshop workshop))
+        if (sim.World is not { } world || !world.Workshops.TryGet(building, out Workshop workshop) || !world.Buildings.TryGet(building, out Building owner)
+            || owner.Settlement != Building.PlayerSettlement)
         {
             Log(sim, LogLevel.Warning, $"{SetWorkshopOrderCommand.KindName} ignored: {building} is not a workshop of the settlement");
             return;
@@ -257,6 +258,18 @@ internal static class WorkshopRules
         }
 
         sim.Buffer.Add(entity, new Workshop(ItemId(sim.Content, recipe.Id), 0, 0, BufferFor(sim.Content, recipe)));
+    }
+
+    /// <summary>
+    /// The component of a workshop a faction settlement puts on the map finished (slice 1d): added at once, without an order;
+    /// nothing for a building without craft work. Nobody works there (only the player's settlement has workers).
+    /// </summary>
+    internal static void AddFinished(Simulation sim, GameWorld world, EntityId entity, BuildingDef def)
+    {
+        if (!world.Workshops.Has(entity) && RecipeOf(sim.Content, def) is { } recipe)
+        {
+            world.Workshops.Add(entity, new Workshop(ItemId(sim.Content, recipe.Id), 0, 0, BufferFor(sim.Content, recipe)));
+        }
     }
 
     /// <summary>

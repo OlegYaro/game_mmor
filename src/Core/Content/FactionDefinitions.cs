@@ -371,8 +371,10 @@ public sealed record ArmyEntryDef(
 
 /// <summary>
 /// The layout of a faction settlement of one level (M4, ADR 0014 д, FR-WAR-09; human villages, towns and castles since M5
-/// slice C3), <c>data/settlements/templates.json</c>: buildings, defender posts, the plunder and the peaceful figures, all
-/// relative to the center of the 17×17 settlement site. The layout
+/// slice C3; a layout per level that grows with it since slice 1d), <c>data/settlements/templates.json</c>: buildings,
+/// defender posts, the plunder and the peaceful figures, all relative to the settlement's center. The world generator keeps
+/// a 17×17 clearing there (<see cref="HalfSite"/>); a layout may reach <see cref="HalfLayout"/> tiles out (a castle's 23×23
+/// wall), the materializer fits it to the ground around (ADR 0015, «1d»). The hall stands 3×3 on the center. The layout
 /// faces south (positive dy); the materializer turns it so the gate faces the player's start. Provisional.
 /// </summary>
 /// <param name="Id">Definition id.</param>
@@ -388,6 +390,7 @@ public sealed record ArmyEntryDef(
 /// <param name="Civilians">Peaceful figures that walk about the houses while the settlement is on the map (M5 slice C3; 0: none).</param>
 /// <param name="CivilianUnit">Unit of the peaceful figures: one that flees and never fights (required when <paramref name="Civilians"/> is above 0).</param>
 /// <param name="CivilianWanderTicks">A peaceful figure standing still walks to the next spot once in this many ticks.</param>
+/// <param name="CivilianHome">Building the peaceful figures live in (houses, huts): they go home now and then and at night (slice 1d; none: the hall).</param>
 public sealed record SettlementTemplateDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -405,10 +408,22 @@ public sealed record SettlementTemplateDef(
     [property: Description("Unit of the peaceful figures (one that flees); omitted without them.")]
     string? CivilianUnit = null,
     [property: Range(10, 100000)] [property: Description("A peaceful figure standing still walks on once in this many ticks (provisional).")]
-    int CivilianWanderTicks = 200) : IContentDef
+    int CivilianWanderTicks = 200,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Building the peaceful figures live in: they go home now and then and at night (omitted: the hall).")]
+    string? CivilianHome = null) : IContentDef
 {
-    /// <summary>Half the side of a settlement site: offsets run from −8 to 8.</summary>
+    /// <summary>Half the side of the clearing the world generator keeps for a settlement site (17×17).</summary>
     public const int HalfSite = 8;
+
+    /// <summary>Half the side of the largest layout: building and post offsets run from −12 to 12 (a 25×25 square).</summary>
+    public const int HalfLayout = 12;
+
+    /// <summary>Most tiles the materializer moves a layout off the site's center to fit it to the ground (slice 1d).</summary>
+    public const int MaxShift = 2;
+
+    /// <summary>Half the side of a settlement's land, where the player does not build: the layout and its shift.</summary>
+    public const int HalfLand = HalfLayout + MaxShift;
 
     /// <summary>Checks that every offset lies on the site and that the plunder ranges are ordered.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
@@ -416,17 +431,17 @@ public sealed record SettlementTemplateDef(
     {
         for (int i = 0; i < Posts.Count; i++)
         {
-            if (Math.Abs(Posts[i].Dx) > HalfSite || Math.Abs(Posts[i].Dy) > HalfSite)
+            if (Math.Abs(Posts[i].Dx) > HalfLayout || Math.Abs(Posts[i].Dy) > HalfLayout)
             {
-                yield return ($"posts[{i}]", $"Post {i} of '{Id}' lies off the 17×17 site.");
+                yield return ($"posts[{i}]", $"Post {i} of '{Id}' lies off the 25×25 layout square.");
             }
         }
 
         for (int i = 0; i < Buildings.Count; i++)
         {
-            if (Math.Abs(Buildings[i].Dx) > HalfSite || Math.Abs(Buildings[i].Dy) > HalfSite)
+            if (Math.Abs(Buildings[i].Dx) > HalfLayout || Math.Abs(Buildings[i].Dy) > HalfLayout)
             {
-                yield return ($"buildings[{i}]", $"Building {i} of '{Id}' lies off the 17×17 site.");
+                yield return ($"buildings[{i}]", $"Building {i} of '{Id}' lies off the 25×25 layout square.");
             }
         }
 

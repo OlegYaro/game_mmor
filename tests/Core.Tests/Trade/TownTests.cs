@@ -3,6 +3,7 @@ using Core.Combat;
 using Core.Content;
 using Core.Entities;
 using Core.Factions;
+using Core.Pathfinding;
 using Core.Raids;
 using Core.Save;
 using Core.Siege;
@@ -44,13 +45,11 @@ public sealed class TownTests(ITestOutputHelper output)
             Assert.True(template.Civilians > 0);
             Assert.True(content.Get<UnitDef>(content.TryGetId(template.CivilianUnit!, out DefId unit) ? unit : default).Flees);
 
-            // The village has no wall; the town a palisade with a gate, the castle a stone wall with a gate and towers.
-            Assert.Equal(level > 0, buildings.Contains("gate"));
-            Assert.Equal(level == 2, buildings.Contains("tower"));
-            if (level > 0)
-            {
-                Assert.All(template.Buildings.Where(b => b.Building is "wall" or "gate"), b => Assert.Equal(level, b.Level));
-            }
+            // Slice 1d: the village has a palisade with a gate, the town a larger one with two towers, the castle a stone wall
+            // with a gate and four towers (SettlementLifeTests checks the growth).
+            Assert.Contains("gate", buildings);
+            Assert.Equal(level > 0, buildings.Contains("tower"));
+            Assert.All(template.Buildings.Where(b => b.Building is "wall" or "gate"), b => Assert.Equal(level == 2 ? 2 : 1, b.Level));
         }
     }
 
@@ -324,6 +323,72 @@ public sealed class TownTests(ITestOutputHelper output)
         Assert.Contains(world.Factions.Parties, p => p.Kind == PartyKind.Retaliation && p.Faction == Human && p.Source == town.Id);
         Assert.Null(TradeView.Build(sim));
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [Trait("Req", "FR-WAR-09")]
+    [Trait("Req", "FR-ECO-07")]
+    public void TheHeroWalksThroughTheGateOfAFriendlyTownToItsMarket(int level)
+    {
+        // A village, town or castle on the real 512² map, its wall line closed; the hero 20 tiles in front of it.
+        (Simulation sim, _, SettlementRecord town) = NewTown(gold: 0, level: level);
+        GameWorld world = sim.World!;
+        Assert.False(FactionRules.IsHostile(sim, FactionIds.Player, Human));
+        (int cx, int cy) = SettlementMaterializer.CenterOf(sim, world, town);
+        int half = SettlementMaterializer.TemplateOf(sim.Content, town)!.Buildings.Where(b => b.Building == "wall").Max(b => Math.Max(Math.Abs(b.Dx), Math.Abs(b.Dy)));
+        EntityId gate = Gate(sim, town);
+        int gateHp = world.Durabilities.Get(gate).Hp;
+        Assert.False(world.Walls.Bars(PathSide.Player, gate, PathSide.Ai));
+        (int hx, int hy) = CombatTestWorld.TileOf(sim, world.HeroEntity);
+        Assert.True(Math.Max(Math.Abs(hx - cx), Math.Abs(hy - cy)) > half);
+
+        // «herogo» to the market: the hero goes in through the open gate (it does not strike it) and stops at the market.
+        MoveHeroCommand walk = Replay.M3aScenario.WalkNextTo(sim, Market(sim, town));
+        sim.Enqueue(walk);
+        sim.Step();
+        int ticks = CombatTestWorld.StepUntil(sim, () => !world.Movers.Get(world.HeroEntity).IsMoving, 1500);
+        (hx, hy) = CombatTestWorld.TileOf(sim, world.HeroEntity);
+        output.WriteLine($"level {level}: center {cx},{cy}, wall half {half}; the hero at the market {hx},{hy} after {ticks} ticks");
+        Assert.Equal((walk.X, walk.Y), (hx, hy));
+        Assert.True(Math.Max(Math.Abs(hx - cx), Math.Abs(hy - cy)) < half);
+        Assert.Equal(gateHp, world.Durabilities.Get(gate).Hp);
+        TradePartner partner = Assert.IsType<TradePartner>(TradePartners.Current(sim));
+        Assert.Equal((TradePartnerKind.Town, town.Id, TradeRefusal.None), (partner.Kind, partner.Settlement, partner.Closed));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-09")]
+    [Trait("Req", "FR-WAR-10")]
+    public void AHostileOrRaidedTownKeepsItsGatesShutForTheHero()
+    {
+        (Simulation sim, _, SettlementRecord town) = NewTown(gold: 0);
+        GameWorld world = sim.World!;
+        EntityId gate = Gate(sim, town);
+        Assert.False(world.Walls.Bars(PathSide.Player, gate, PathSide.Ai));
+        Assert.False(world.Walls.Bars(PathSide.Ai, gate, PathSide.Ai)); // its own side walks through as ever
+
+        // Hostile: the gate is shut for the player's side (the hero waits in front of it and strikes it).
+        int relation = RelationRules.Get(sim, FactionIds.Player, Human);
+        DefId debug = TradeTestWorld.Id(sim, "debug");
+        Assert.True(RelationRules.Add(sim, FactionIds.Player, Human, debug, 0, sim.Content.Factions.HostileRelation - relation));
+        Assert.True(FactionRules.IsHostile(sim, FactionIds.Player, Human));
+        Assert.True(world.Walls.Bars(PathSide.Player, gate, PathSide.Ai));
+        Assert.False(world.Walls.IsOpenTo(PathSide.Player, gate));
+
+        // Friendly again: open; the player's raid goes for the town: shut again.
+        Assert.True(RelationRules.Add(sim, FactionIds.Player, Human, debug, 0, relation - sim.Content.Factions.HostileRelation));
+        Assert.False(world.Walls.Bars(PathSide.Player, gate, PathSide.Ai));
+        sim.Enqueue(new SetRaidModeCommand(town.Id, "plunder"));
+        sim.Step();
+        Assert.True(PlayerRaidRules.IsTargeted(world, town.Id));
+        Assert.True(world.Walls.Bars(PathSide.Player, gate, PathSide.Ai));
+    }
+
+    // The gate of the town on the map.
+    private static EntityId Gate(Simulation sim, SettlementRecord town) =>
+        SettlementMaterializer.BuildingsOf(sim.World!, town.Id).Single(e => Construction.DefOf(sim.Content, sim.World!.Buildings.Get(e)).Id == "gate");
 
     private static int TileIndex(Simulation sim, EntityId entity)
     {

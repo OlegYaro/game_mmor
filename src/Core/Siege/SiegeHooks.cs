@@ -32,6 +32,7 @@ public sealed class SiegeHooks : ISiegeHooks
     private readonly GameWorld _world;
     private readonly ComponentStore<Position> _positions;
     private ContentCatalog? _content;
+    private Simulation? _sim;
     private Pathfinder? _player;
     private Pathfinder? _ai;
     private bool _dirty = true;
@@ -88,17 +89,21 @@ public sealed class SiegeHooks : ISiegeHooks
     /// <summary>Takes the content from <paramref name="sim"/> and brings the layer and the grids in step with the state now.</summary>
     internal void Refresh(Simulation sim)
     {
-        Bind(sim.Content);
+        Bind(sim);
         _dirty = true;
         EnsureSynced();
     }
 
-    /// <summary>Takes the content (the definitions of the fortifications); the next query rebuilds the layer (after a load).</summary>
-    internal void Bind(ContentCatalog content)
+    /// <summary>
+    /// Takes the simulation: its content (the definitions of the fortifications; the next query rebuilds the layer after a
+    /// load) and its relations, which open the gates of a friendly settlement (<see cref="IsOpenTo"/>).
+    /// </summary>
+    internal void Bind(Simulation sim)
     {
-        if (!ReferenceEquals(_content, content))
+        _sim = sim;
+        if (!ReferenceEquals(_content, sim.Content))
         {
-            _content = content;
+            _content = sim.Content;
             _dirty = true;
         }
     }
@@ -117,7 +122,7 @@ public sealed class SiegeHooks : ISiegeHooks
         if (entry.Kind == WallTileKind.Gate)
         {
             int hp = _world.Durabilities.TryGet(entry.Owner, out Durability durability) ? durability.Hp : 0;
-            return entry.Side == side || hp <= 0 ? cost : BreachCost(balance, hp);
+            return entry.Side == side || hp <= 0 || IsOpenTo(side, entry.Owner) ? cost : BreachCost(balance, hp);
         }
 
         return entry.Kind == WallTileKind.Ladder
@@ -141,12 +146,46 @@ public sealed class SiegeHooks : ISiegeHooks
             return true;
         }
 
-        // Already inside the gate (a 2-wide gate is crossed along its line), or it is broken: go on.
-        return (layer.TryGetGate(fromTile, out EntityId fromGate, out _) && fromGate == gate) || !IsWhole(gate);
+        // Already inside the gate (a 2-wide gate is crossed along its line), or it is broken or open to the side: go on.
+        return (layer.TryGetGate(fromTile, out EntityId fromGate, out _) && fromGate == gate) || !Bars(side, gate, gateSide);
     }
 
     /// <summary>True when <paramref name="gate"/> still stands (health above 0; a gate without durability counts as whole).</summary>
     public bool IsWhole(EntityId gate) => !_world.Durabilities.TryGet(gate, out Durability durability) || durability.Hp > 0;
+
+    /// <summary>
+    /// True when <paramref name="gate"/> (of <paramref name="gateSide"/>) stops a walker of <paramref name="side"/>: a whole
+    /// gate of the other side that is not open to it (<see cref="IsOpenTo"/>). The walker waits in front of such a gate and a
+    /// fighter strikes it (<see cref="Fortifications"/>).
+    /// </summary>
+    public bool Bars(PathSide side, EntityId gate, PathSide gateSide) => gateSide != side && IsWhole(gate) && !IsOpenTo(side, gate);
+
+    /// <summary>
+    /// True when the gate <paramref name="gate"/> of an AI settlement lets the player's side through like its own: the
+    /// settlement's faction is not hostile to the player (<see cref="FactionRules.IsHostile"/>: relation above the hostile
+    /// line and no party of either side on the map against the other) and the player's raid does not go for it. The hero
+    /// and the residents walk into a friendly town to its market; a hostile or raided settlement keeps its gates shut. The
+    /// AI side never passes the player's gates. Read live from the state (the relation of the tick), so a loaded game opens
+    /// the same gates.
+    /// </summary>
+    public bool IsOpenTo(PathSide side, EntityId gate)
+    {
+        if (side != PathSide.Player || _sim is null || !_world.Buildings.TryGet(gate, out Building building)
+            || building.Settlement == Building.PlayerSettlement)
+        {
+            return false;
+        }
+
+        foreach (SettlementRecord settlement in _world.Factions.Settlements)
+        {
+            if (settlement.Id == building.Settlement)
+            {
+                return !FactionRules.IsHostile(_sim, FactionIds.Player, settlement.Faction) && !PlayerRaidRules.IsTargeted(_world, settlement.Id);
+            }
+        }
+
+        return false;
+    }
 
     /// <inheritdoc />
     public bool LineOfFire(int fromTile, int toTile)
@@ -258,7 +297,7 @@ public sealed class SiegeHooks : ISiegeHooks
     public IReadOnlyList<int> DefenderPosts(Simulation sim, int settlement, CompassDirection direction)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        Bind(sim.Content);
+        Bind(sim);
         EnsureSynced();
         if (LayerRaw.RaisedTiles == 0 || !TryCenterOf(sim, settlement, out int cx, out int cy))
         {
@@ -299,7 +338,7 @@ public sealed class SiegeHooks : ISiegeHooks
     public AssaultPlan PlanAssault(Simulation sim, int party, int entryTile)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        Bind(sim.Content);
+        Bind(sim);
         EnsureSynced();
         PartyRecord? record = _world.Factions.Parties.FirstOrDefault(p => p.Id == party);
         int size = _world.Size;

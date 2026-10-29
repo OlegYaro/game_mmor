@@ -563,6 +563,13 @@ public sealed class GameWorld
     /// <summary>True while the "outpost full" event of <paramref name="outpost"/> was given and the outpost has not been emptied since.</summary>
     public bool IsOutpostReportedFull(EntityId outpost) => _fullOutposts.Contains(outpost);
 
+    /// <summary>
+    /// The walking spots of the materialized faction settlements by settlement number (slice 1d): derived from their buildings
+    /// and checked against them before use, so a loaded game that builds them anew walks the same. Not part of the state:
+    /// not saved, not hashed.
+    /// </summary>
+    internal Dictionary<int, Factions.SettlementSpots> SettlementSpots { get; } = [];
+
     /// <summary>Writes the food state (days without food, the last leave day), then the switched-off gathering (count, then each item's definition value).</summary>
     internal void WriteEconomyState(StateWriter writer)
     {
