@@ -20,7 +20,7 @@
           },
           "category": {
             "type": "string",
-            "pattern": "^(housing|storage|settlement_center|food|extraction|crafting|defense|military)$"
+            "pattern": "^(housing|storage|settlement_center|food|extraction|crafting|defense|military|trade)$"
           },
           "footprint": {
             "type": "object",

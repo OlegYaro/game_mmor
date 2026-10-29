@@ -202,6 +202,29 @@
               ],
               "additionalProperties": false
             }
+          },
+          "marketBuilding": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Building of a human settlement's layout where the hero trades with the town (M5 slice C3); omitted: no town trades."
+          },
+          "marketRadiusTiles": {
+            "type": "integer",
+            "default": 4,
+            "minimum": 1,
+            "maximum": 32,
+            "description": "The hero trades with a town while within this many tiles of its market (Chebyshev, provisional)."
+          },
+          "townSpecialistMarkupPercent": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Markup of a specialist at a town's market in percent (provisional: none)."
           }
         },
         "required": [

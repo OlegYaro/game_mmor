@@ -11,13 +11,14 @@ using Core.Sim;
 namespace Core.Trade;
 
 /// <summary>
-/// Deals with the standing caravan (M5 slice C2, FR-ECO-07, FR-NPC-14): buying its goods, selling the player's, hiring its
+/// Deals with the partner (<see cref="TradePartners.Current"/>): the standing caravan (M5 slice C2) or the market of a town on
+/// the map at which the hero stands (slice C3; FR-ECO-07, FR-NPC-14): buying its goods, selling the player's, hiring its
 /// specialists, all for gold (the tax item, <see cref="FoodSupply.TaxItem"/>; MVP b3: no barter). The player pays like a
 /// building cost (<see cref="Construction.CountAvailable"/>): the hero's backpack first, then the available storages in entity
 /// order; what the player gets goes into the main storages (no outpost) in entity order. A deal is all or nothing: a check
 /// that fails refuses it with a <see cref="TradeEventKind.Refused"/> event and changes nothing. A deal worth at least
 /// <see cref="TradeBalanceDef.MinBonusGold"/> adds a <see cref="TradeBalanceDef.TradeReason"/> modifier (+1 in the data) to the
-/// relation with the caravan's faction, at most <see cref="TradeBalanceDef.BonusesPerDay"/> per game day (FR-FAC-04). No
+/// relation with the partner's faction, at most <see cref="TradeBalanceDef.BonusesPerDay"/> per game day (FR-FAC-04). No
 /// random numbers (a hired specialist's name and skills roll from the events stream like a newcomer's).
 /// </summary>
 public static class TradeRules
@@ -33,16 +34,21 @@ public static class TradeRules
     }
 
     /// <summary>
-    /// Whether the player can buy <paramref name="count"/> <paramref name="item"/> from the standing caravan now, and the price
-    /// in <paramref name="total"/> (0 when refused before it is known).
+    /// Whether the player can buy <paramref name="count"/> <paramref name="item"/> from the partner now, and the price in
+    /// <paramref name="total"/> (0 when refused before it is known).
     /// </summary>
     public static TradeRefusal CheckBuy(Simulation sim, string item, int count, out int total)
     {
         ArgumentNullException.ThrowIfNull(sim);
         total = 0;
-        if (sim.World is not { } world || CaravanRules.Standing(world) is not { } caravan)
+        if (TradePartners.Current(sim) is not { } partner)
         {
             return TradeRefusal.NoCaravan;
+        }
+
+        if (partner.Closed != TradeRefusal.None)
+        {
+            return partner.Closed;
         }
 
         if (count < 1 || count > MaxDealCount)
@@ -56,7 +62,7 @@ public static class TradeRules
         }
 
         total = good.Buy * count;
-        if (caravan.StockOf(id) < count)
+        if (partner.StockOf(id) < count)
         {
             return TradeRefusal.NoStock;
         }
@@ -69,14 +75,19 @@ public static class TradeRules
         return RoomInMainStorages(sim, id) < count ? TradeRefusal.NoRoom : TradeRefusal.None;
     }
 
-    /// <summary>Whether the player can sell <paramref name="count"/> <paramref name="item"/> to the standing caravan now, and what it brings.</summary>
+    /// <summary>Whether the player can sell <paramref name="count"/> <paramref name="item"/> to the partner now, and what it brings.</summary>
     public static TradeRefusal CheckSell(Simulation sim, string item, int count, out int total)
     {
         ArgumentNullException.ThrowIfNull(sim);
         total = 0;
-        if (sim.World is not { } world || CaravanRules.Standing(world) is not { } caravan)
+        if (TradePartners.Current(sim) is not { } partner)
         {
             return TradeRefusal.NoCaravan;
+        }
+
+        if (partner.Closed != TradeRefusal.None)
+        {
+            return partner.Closed;
         }
 
         if (count < 1 || count > MaxDealCount)
@@ -95,7 +106,7 @@ public static class TradeRules
             return TradeRefusal.NoItems;
         }
 
-        if (caravan.Purse < total)
+        if (partner.Purse < total)
         {
             return TradeRefusal.CaravanNoGold;
         }
@@ -103,23 +114,28 @@ public static class TradeRules
         return !sim.Content.TryGetId(FoodSupply.TaxItem, out DefId gold) || RoomInMainStorages(sim, gold) < total ? TradeRefusal.NoRoom : TradeRefusal.None;
     }
 
-    /// <summary>Whether the player can hire a specialist of <paramref name="profession"/> from the standing caravan now, and its price.</summary>
+    /// <summary>Whether the player can hire a specialist of <paramref name="profession"/> from the partner now, and its price.</summary>
     public static TradeRefusal CheckHire(Simulation sim, string profession, out int price)
     {
         ArgumentNullException.ThrowIfNull(sim);
         price = 0;
-        if (sim.World is not { } world || CaravanRules.Standing(world) is not { } caravan)
+        if (TradePartners.Current(sim) is not { } partner)
         {
             return TradeRefusal.NoCaravan;
         }
 
-        if (!sim.Content.TryGetId(profession ?? string.Empty, out DefId id) || !caravan.Specialists.Contains(id)
+        if (partner.Closed != TradeRefusal.None)
+        {
+            return partner.Closed;
+        }
+
+        if (!sim.Content.TryGetId(profession ?? string.Empty, out DefId id) || !partner.Specialists.Contains(id)
             || sim.Content.Trade.SpecialistOf(profession!) is not { } specialist)
         {
             return TradeRefusal.NoSpecialist;
         }
 
-        price = sim.Content.Trade.HirePrice(specialist);
+        price = partner.HirePrice(sim.Content.Trade, specialist);
         if (GoldOf(sim) < price)
         {
             return TradeRefusal.NoGold;
@@ -139,17 +155,14 @@ public static class TradeRules
         }
 
         GameWorld world = sim.World!;
-        CaravanRecord caravan = CaravanRules.Standing(world)!;
+        TradePartner partner = TradePartners.Current(sim)!;
         sim.Content.TryGetId(item, out DefId id);
         Pay(sim, total);
         int put = PutIntoMainStorages(sim, id, count);
         world.Ledger.Add(LedgerFlow.Given, id, put);
-        Replace(world, caravan with
-        {
-            Purse = (int)Math.Min(int.MaxValue, (long)caravan.Purse + total),
-            Goods = caravan.Goods.Select(g => g.Item == id ? g with { Count = g.Count - count } : g).ToArray(),
-        });
-        Done(sim, world, caravan, TradeEventKind.Bought, item, count, total);
+        TradePartners.Apply(sim, world, partner, (int)Math.Min(int.MaxValue, (long)partner.Purse + total),
+            partner.Goods.Select(g => g.Item == id ? g with { Count = g.Count - count } : g).ToArray(), partner.Specialists);
+        Done(sim, world, partner, TradeEventKind.Bought, item, count, total);
     }
 
     /// <summary>Executes <see cref="TradeSellCommand"/>.</summary>
@@ -163,15 +176,15 @@ public static class TradeRules
         }
 
         GameWorld world = sim.World!;
-        CaravanRecord caravan = CaravanRules.Standing(world)!;
+        TradePartner partner = TradePartners.Current(sim)!;
         sim.Content.TryGetId(item, out DefId id);
         sim.Content.TryGetId(FoodSupply.TaxItem, out DefId gold);
         Take(sim, id, count);
         world.Ledger.Add(LedgerFlow.Spent, id, count);
         int put = PutIntoMainStorages(sim, gold, total);
         world.Ledger.Add(LedgerFlow.Given, gold, put);
-        Replace(world, caravan with { Purse = caravan.Purse - total });
-        Done(sim, world, caravan, TradeEventKind.Sold, item, count, total);
+        TradePartners.Apply(sim, world, partner, partner.Purse - total, partner.Goods, partner.Specialists);
+        Done(sim, world, partner, TradeEventKind.Sold, item, count, total);
     }
 
     /// <summary>Executes <see cref="HireSpecialistCommand"/>.</summary>
@@ -185,18 +198,14 @@ public static class TradeRules
         }
 
         GameWorld world = sim.World!;
-        CaravanRecord caravan = CaravanRules.Standing(world)!;
+        TradePartner partner = TradePartners.Current(sim)!;
         sim.Content.TryGetId(profession, out DefId id);
         Pay(sim, price);
-        var specialists = caravan.Specialists.ToList();
+        var specialists = partner.Specialists.ToList();
         specialists.RemoveAt(specialists.IndexOf(id));
-        Replace(world, caravan with
-        {
-            Purse = (int)Math.Min(int.MaxValue, (long)caravan.Purse + price),
-            Specialists = specialists.ToArray(),
-        });
-        ResidentRules.SpawnHired(sim, id, caravan.Tile);
-        Done(sim, world, caravan, TradeEventKind.Hired, profession, 1, price);
+        TradePartners.Apply(sim, world, partner, (int)Math.Min(int.MaxValue, (long)partner.Purse + price), partner.Goods, specialists.ToArray());
+        ResidentRules.SpawnHired(sim, id, partner.Tile);
+        Done(sim, world, partner, TradeEventKind.Hired, profession, 1, price);
     }
 
     // How many of `item` the main storages (no outpost) can still take.
@@ -278,18 +287,14 @@ public static class TradeRules
         }
     }
 
-    private static void Replace(GameWorld world, CaravanRecord caravan)
-    {
-        List<CaravanRecord> caravans = world.Factions.CaravansList;
-        caravans[caravans.FindIndex(c => c.Id == caravan.Id)] = caravan;
-    }
-
     // The event, the log and, for a deal worth enough, the trade modifier (at most BonusesPerDay a game day).
-    private static void Done(Simulation sim, GameWorld world, CaravanRecord caravan, TradeEventKind kind, string item, int count, int gold)
+    private static void Done(Simulation sim, GameWorld world, TradePartner partner, TradeEventKind kind, string item, int count, int gold)
     {
-        world.AddTradeEvent(sim.Tick, kind, caravan.Faction, caravan.Source, item, count, gold, string.Empty, caravan.Tile);
-        sim.Log.Write(sim.Tick, LogLevel.Info, CaravanRules.LogCategory, "{kind}: {count} {item} for {gold} gold at caravan {id}",
-            LogField.Of("kind", kind.ToString()), LogField.Of("count", count), LogField.Of("item", item), LogField.Of("gold", gold), LogField.Of("id", caravan.Id));
+        world.AddTradeEvent(sim.Tick, kind, partner.Faction, partner.Settlement, item, count, gold, string.Empty, partner.Tile);
+        sim.Log.Write(sim.Tick, LogLevel.Info, CaravanRules.LogCategory, "{kind}: {count} {item} for {gold} gold at {partner} {id}",
+            LogField.Of("kind", kind.ToString()), LogField.Of("count", count), LogField.Of("item", item), LogField.Of("gold", gold),
+            LogField.Of("partner", partner.Kind == TradePartnerKind.Town ? "town" : "caravan"),
+            LogField.Of("id", partner.Kind == TradePartnerKind.Town ? partner.Settlement : partner.CaravanId));
         TradeBalanceDef trade = sim.Content.Trade;
         FactionTable table = world.Factions;
         long day = sim.Now.Day;
@@ -302,7 +307,7 @@ public static class TradeRules
         if (gold >= trade.MinBonusGold && table.TradeBonusCount < trade.BonusesPerDay && sim.Content.TryGetId(trade.TradeReason, out DefId reason))
         {
             table.TradeBonusCount++;
-            RelationRules.Add(sim, FactionIds.Player, caravan.Faction, reason, caravan.Source);
+            RelationRules.Add(sim, FactionIds.Player, partner.Faction, reason, partner.Settlement);
         }
     }
 
@@ -311,9 +316,9 @@ public static class TradeRules
         string name = TradeRefusals.NameOf(refusal);
         if (sim.World is { } world)
         {
-            CaravanRecord? caravan = CaravanRules.Standing(world);
-            world.AddTradeEvent(sim.Tick, TradeEventKind.Refused, caravan?.Faction ?? 0, caravan?.Source ?? 0, item ?? string.Empty, count, gold, name,
-                caravan?.Tile ?? -1);
+            TradePartner? partner = TradePartners.Current(sim);
+            world.AddTradeEvent(sim.Tick, TradeEventKind.Refused, partner?.Faction ?? 0, partner?.Settlement ?? 0, item ?? string.Empty, count, gold, name,
+                partner?.Tile ?? -1);
         }
 
         sim.Log.Write(sim.Tick, LogLevel.Warning, CaravanRules.LogCategory, "{command} {item} x{count} refused: {why}",

@@ -76,7 +76,7 @@ public sealed class WarContentTests
         ContentCatalog catalog = Real();
 
         Assert.Equal(
-            ["human_archer", "human_militia", "orc_archer", "orc_ram", "orc_warrior", "unit_archer", "unit_guard", "unit_hero", "unit_villager", "wolf_rider"],
+            ["human_archer", "human_militia", "human_townsfolk", "orc_archer", "orc_ram", "orc_warrior", "unit_archer", "unit_guard", "unit_hero", "unit_villager", "wolf_rider"],
             catalog.Units.Select(u => u.Id));
         UnitDef Unit(string id) => catalog.Units.Single(u => u.Id == id);
         Assert.Equal((40, 0, 0, 1, 2), (Unit("unit_villager").Hp, Unit("unit_villager").Attack, Unit("unit_villager").Defense, Unit("unit_villager").DamageMin, Unit("unit_villager").DamageMax));
@@ -149,7 +149,7 @@ public sealed class WarContentTests
     [Trait("Req", "FR-WAR-09")]
     public void TheOrcCampLayoutRingsTheSite()
     {
-        SettlementTemplateDef camp = Assert.Single(Real().SettlementTemplates);
+        SettlementTemplateDef camp = Assert.Single(Real().SettlementTemplates, t => t.Race == "orc");
 
         Assert.Equal(("template_orc_camp", "orc", "orc_camp"), (camp.Id, camp.Race, camp.Level));
         // A 15×15 palisade ring (56 tiles) with the 2×1 gate on the south side, two stairs, the hall and three huts.

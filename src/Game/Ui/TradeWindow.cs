@@ -10,12 +10,13 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Ui;
 
 /// <summary>
-/// Window "Trade" (T; M5 slice C2, FR-ECO-07, FR-NPC-14, FR-UI-04): while a caravan stands at the storage, two columns, what
-/// it sells (price, stock) and what it buys (price, what the player has), a quantity choice (×1, ×10, ×50) and the total in gold
+/// Window "Trade" (T; M5 slices C2, C3, FR-ECO-07, FR-NPC-14, FR-UI-04): while a caravan stands at the storage or the hero
+/// stands at the market of a human town on the map (the town first), two columns, what it sells (price, stock) and what it
+/// buys (price, what the player has), a quantity choice (×1, ×10, ×50) and the total in gold
 /// on every button, and its specialists for hire with their price. A press sends <see cref="TradeBuyCommand"/>,
 /// <see cref="TradeSellCommand"/> or <see cref="HireSpecialistCommand"/>; Core decides, and a refusal comes back as a toast
 /// (the window reads <see cref="GameWorld.TradeEvents"/> by sequence, also while closed, so "a caravan arrived" is a toast too).
-/// Without a caravan it says so. The window only shows <see cref="TradeView"/>.
+/// Without a partner it says so; a town that does not trade says why. The window only shows <see cref="TradeView"/>.
 /// </summary>
 public partial class TradeWindow : ToggleWindow
 {
@@ -180,7 +181,13 @@ public partial class TradeWindow : ToggleWindow
         long ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
         long minutes = view.TicksLeft * 60 / ticksPerHour;
         string left = string.Create(CultureInfo.InvariantCulture, $"{minutes / 60}:{minutes % 60:D2}");
-        string header = BuildingText.Format(this, "ui.trade.caravan", Tr("faction." + view.RaceId + ".name"), left, view.Gold, view.Purse);
+        string header = view.Kind == TradePartnerKind.Town
+            ? BuildingText.Format(this, "ui.trade.town", Tr("faction." + view.RaceId + ".name"), left, view.Gold, view.Purse)
+            : BuildingText.Format(this, "ui.trade.caravan", Tr("faction." + view.RaceId + ".name"), left, view.Gold, view.Purse);
+        if (view.Closed != TradeRefusal.None)
+        {
+            header += "\n" + BuildingText.Format(this, "event.trade.refused." + TradeRefusals.NameOf(view.Closed), 0);
+        }
         if (!string.Equals(header, _header.Text, StringComparison.Ordinal))
         {
             _header.Text = header;

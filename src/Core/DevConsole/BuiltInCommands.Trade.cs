@@ -11,13 +11,13 @@ internal static partial class BuiltInCommands
     private static void RegisterTrade(DevConsole console)
     {
         console.Register("caravan", "caravan [now]",
-            "Show the caravan at the storage (goods, prices, specialists, purse) or when the next one sets out; 'now' makes one stand at the storage at once (developer, runs next tick, recorded in replays).",
+            "Show the trade partner (the town's market the hero stands at, else the caravan at the storage: goods, prices, specialists, purse) or when the next caravan sets out; 'now' makes one stand at the storage at once (developer, runs next tick, recorded in replays).",
             CaravanInfo);
-        console.Register("buy", "buy <item> <count>", "Buy goods from the caravan at the storage for gold (runs next tick, recorded in replays).",
+        console.Register("buy", "buy <item> <count>", "Buy goods from the trade partner (town's market or caravan) for gold (runs next tick, recorded in replays).",
             (c, a) => Deal(c, a, "buy"));
-        console.Register("sell", "sell <item> <count>", "Sell goods to the caravan at the storage for gold (runs next tick, recorded in replays).",
+        console.Register("sell", "sell <item> <count>", "Sell goods to the trade partner (town's market or caravan) for gold (runs next tick, recorded in replays).",
             (c, a) => Deal(c, a, "sell"));
-        console.Register("hire", "hire <profession>", "Hire a specialist of the caravan at the storage for gold (runs next tick, recorded in replays).",
+        console.Register("hire", "hire <profession>", "Hire a specialist of the trade partner (town's market or caravan) for gold (runs next tick, recorded in replays).",
             Hire);
     }
 
@@ -56,10 +56,14 @@ internal static partial class BuiltInCommands
             return ConsoleResult.Ok(idle);
         }
 
+        string closed = view.Closed == TradeRefusal.None ? string.Empty : $"; closed: {TradeRefusals.NameOf(view.Closed)}";
         List<string> lines =
         [
-            string.Create(inv,
-                $"caravan {view.Id} of {view.RaceId} from settlement {view.Source} at {view.X},{view.Y}, leaves in {view.TicksLeft} ticks; purse {view.Purse}, your gold {view.Gold}"),
+            view.Kind == TradePartnerKind.Town
+                ? string.Create(inv,
+                    $"market of {view.RaceId} settlement {view.Source} at {view.X},{view.Y}, full again in {view.TicksLeft} ticks; purse {view.Purse}, your gold {view.Gold}{closed}")
+                : string.Create(inv,
+                    $"caravan {view.Id} of {view.RaceId} from settlement {view.Source} at {view.X},{view.Y}, leaves in {view.TicksLeft} ticks; purse {view.Purse}, your gold {view.Gold}"),
         ];
         foreach (TradeGoodView good in view.Goods)
         {

@@ -19,29 +19,32 @@ public sealed record TradeGoodView(string Item, int BuyPrice, int SellPrice, boo
 /// <param name="Price">Gold the hire costs (with the caravan's markup).</param>
 public sealed record TradeSpecialistView(string Profession, int Price);
 
-/// <summary>The standing caravan as the trade window and the console show it (read only).</summary>
-/// <param name="Id">Caravan number.</param>
+/// <summary>The partner of a deal (the standing caravan or a town's market) as the trade window and the console show it (read only).</summary>
+/// <param name="Id">Caravan number; 0 for a town.</param>
 /// <param name="Faction">Its faction.</param>
 /// <param name="RaceId">The faction's race id.</param>
-/// <param name="Source">Settlement it comes from (0: none).</param>
-/// <param name="X">Column where it stands.</param>
+/// <param name="Source">Settlement the caravan comes from (0: none), or the town.</param>
+/// <param name="X">Column where it stands (next to the market for a town).</param>
 /// <param name="Y">Row where it stands.</param>
-/// <param name="TicksLeft">Ticks until it leaves.</param>
+/// <param name="TicksLeft">Ticks until the caravan leaves, or until the town's market is full again.</param>
 /// <param name="Purse">Gold it has left to buy with.</param>
 /// <param name="Gold">Gold the player can spend.</param>
 /// <param name="Goods">Every kind of goods of the trade data, in data order.</param>
 /// <param name="Specialists">Its specialists, in order.</param>
+/// <param name="Kind">Caravan or town (M5 slice C3).</param>
+/// <param name="Closed">Why the town does not trade now; <see cref="TradeRefusal.None"/> when it does.</param>
 public sealed record CaravanView(int Id, byte Faction, string RaceId, int Source, int X, int Y, long TicksLeft, int Purse, int Gold,
-    IReadOnlyList<TradeGoodView> Goods, IReadOnlyList<TradeSpecialistView> Specialists);
+    IReadOnlyList<TradeGoodView> Goods, IReadOnlyList<TradeSpecialistView> Specialists, TradePartnerKind Kind = TradePartnerKind.Caravan,
+    TradeRefusal Closed = TradeRefusal.None);
 
-/// <summary>Builds <see cref="CaravanView"/> (M5 slice C2): what the trade window shows. No state of its own.</summary>
+/// <summary>Builds <see cref="CaravanView"/> (M5 slices C2, C3): what the trade window shows. No state of its own.</summary>
 public static class TradeView
 {
-    /// <summary>The standing caravan, or null when none stands at the storage (or there is no world).</summary>
+    /// <summary>The partner (<see cref="TradePartners.Current"/>), or null when there is none (or no world).</summary>
     public static CaravanView? Build(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world || CaravanRules.Standing(world) is not { } caravan)
+        if (sim.World is not { } world || TradePartners.Current(sim) is not { } caravan)
         {
             return null;
         }
@@ -63,11 +66,11 @@ public static class TradeView
         foreach (DefId profession in caravan.Specialists)
         {
             string id = sim.Content.Get(profession).Id;
-            specialists.Add(new TradeSpecialistView(id, trade.SpecialistOf(id) is { } def ? trade.HirePrice(def) : 0));
+            specialists.Add(new TradeSpecialistView(id, trade.SpecialistOf(id) is { } def ? caravan.HirePrice(trade, def) : 0));
         }
 
         int size = world.Size;
-        return new CaravanView(caravan.Id, caravan.Faction, FactionIds.RaceOf(sim.Content, caravan.Faction).Id, caravan.Source, caravan.Tile % size,
-            caravan.Tile / size, Math.Max(0, caravan.LeaveTick - sim.Tick), caravan.Purse, TradeRules.GoldOf(sim), goods, specialists);
+        return new CaravanView(caravan.CaravanId, caravan.Faction, FactionIds.RaceOf(sim.Content, caravan.Faction).Id, caravan.Settlement, caravan.Tile % size,
+            caravan.Tile / size, caravan.TicksLeft, caravan.Purse, TradeRules.GoldOf(sim), goods, specialists, caravan.Kind, caravan.Closed);
     }
 }

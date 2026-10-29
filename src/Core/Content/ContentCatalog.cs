@@ -612,6 +612,11 @@ public sealed class ContentCatalog
                 errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{trade.Id}': '{found.Id}' is not a specialist profession."));
             }
         }
+
+        if (trade.MarketBuilding is { } market)
+        {
+            CheckTarget<BuildingDef>(file, $"$.items[{index}].marketBuilding", trade.Id, market, "building", byId, errors);
+        }
     }
 
     private static void CheckProfession(string file, int index, ProfessionDef profession, List<ContentError> errors)
@@ -804,6 +809,22 @@ public sealed class ContentCatalog
         for (int i = 0; i < template.PlunderLoot.Count; i++)
         {
             CheckTarget<ItemDef>(file, $"$.items[{index}].plunderLoot[{i}].item", template.Id, template.PlunderLoot[i].Item, "item", byId, errors);
+        }
+
+        // M5 slice C3: the peaceful figures are a unit with health of its own that flees (it never fights, the garrison does).
+        if (template.CivilianUnit is { } civilian)
+        {
+            CheckTarget<UnitDef>(file, $"$.items[{index}].civilianUnit", template.Id, civilian, "unit", byId, errors);
+            if (byId.TryGetValue(civilian, out IContentDef? unit) && unit is UnitDef def && (!def.Flees || def.Hp <= 0))
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].civilianUnit",
+                    $"'{template.Id}': the peaceful figures' unit '{civilian}' must flee and have health of its own."));
+            }
+        }
+        else if (template.Civilians > 0)
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].civilianUnit",
+                $"'{template.Id}' has {template.Civilians} peaceful figures but no civilianUnit."));
         }
     }
 

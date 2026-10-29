@@ -113,7 +113,7 @@ public sealed class TradeSaveTests
 
         Assert.Equal(17, migration.FromVersion);
         Assert.Contains(SaveMigrations.All, m => m is SaveMigrationV17ToV18);
-        Assert.Equal(18, SaveFormat.CurrentVersion);
+        Assert.True(SaveFormat.CurrentVersion >= 18); // v19 (M5 slice C3) added the towns' markets on top
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), new JsonObject()));
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(),
             new JsonObject { ["factions"] = new JsonObject { ["caravans"] = new JsonArray() } }));

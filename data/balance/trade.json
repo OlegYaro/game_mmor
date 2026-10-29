@@ -16,6 +16,9 @@
       "tradeReason": "trade",
       "bonusesPerDay": 2,
       "minBonusGold": 20,
+      "marketBuilding": "market",
+      "marketRadiusTiles": 4,
+      "townSpecialistMarkupPercent": 0,
       "levels": [
         { "purse": 200, "stockPermille": 1000, "maxSpecialists": 1 },
         { "purse": 400, "stockPermille": 1500, "maxSpecialists": 2 },

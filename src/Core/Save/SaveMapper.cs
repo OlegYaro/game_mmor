@@ -179,7 +179,9 @@ internal static class SaveMapper
         table.NextCaravanId,
         table.NextCaravanTick,
         table.TradeBonusDay,
-        table.TradeBonusCount);
+        table.TradeBonusCount,
+        table.MarketList.Select(m => new MarketDto(m.Settlement, m.Day, m.Purse, m.Goods.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray(),
+            m.Specialists.Select(p => content.Get(p).Id).ToArray())).ToArray());
 
     private static CombatDto ToDto(CombatSnapshot combat) => new(
         new AlarmDto(combat.Alarm.On, NameOf(CombatNames.AlarmReasons, (int)combat.Alarm.Reason, "alarm reason"), combat.Alarm.SinceTick, combat.Alarm.QuietSinceTick,
@@ -412,7 +414,7 @@ internal static class SaveMapper
         factions.GraceUntilTick == FactionTable.NotSetUp && factions.States.Count == 0 && factions.Relations.Count == 0 && factions.Settlements.Count == 0
         && factions.Parties.Count == 0 && factions.NextPartyId == FactionTable.FirstPartyId && factions.Caravans.Count == 0
         && factions.NextCaravanId == FactionTable.FirstCaravanId && factions.NextCaravanTick == FactionTable.Never && factions.TradeBonusDay == FactionTable.Never
-        && factions.TradeBonusCount == 0;
+        && factions.TradeBonusCount == 0 && factions.Markets.Count == 0;
 
     private static bool IsEmpty(CombatDto combat) =>
         combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1, CallToArms: false } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
@@ -540,8 +542,25 @@ internal static class SaveMapper
                 c.Specialists.Select(p => ToDef<ProfessionDef>(p ?? string.Empty, content, "profession")).ToArray());
         }
 
+        NotNull(dto.Markets, "markets");
+        var markets = new MarketRecord[dto.Markets.Count];
+        for (int i = 0; i < markets.Length; i++)
+        {
+            MarketDto? m = dto.Markets[i];
+            NotNull(m, "market");
+            NotNull(m.Goods, "market goods");
+            NotNull(m.Specialists, "market specialists");
+            markets[i] = new MarketRecord(m.Settlement, m.Day, m.Purse,
+                m.Goods.Select(g =>
+                {
+                    NotNull(g, "market goods entry");
+                    return new CaravanGoods(ToDef<ItemDef>(g.Item, content, "item"), g.Count);
+                }).ToArray(),
+                m.Specialists.Select(p => ToDef<ProfessionDef>(p ?? string.Empty, content, "profession")).ToArray());
+        }
+
         return new FactionTableState(dto.GraceUntilTick, states, relations, settlements, parties, dto.NextPartyId, caravans, dto.NextCaravanId,
-            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount);
+            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets);
     }
 
     private static CombatSnapshot ToCombat(CombatDto dto)

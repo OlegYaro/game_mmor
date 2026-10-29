@@ -28,7 +28,7 @@ namespace Core.Content;
 /// </param>
 public sealed record BuildingDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
-    [property: RegularExpression("^(housing|storage|settlement_center|food|extraction|crafting|defense|military)$")] string Category,
+    [property: RegularExpression("^(housing|storage|settlement_center|food|extraction|crafting|defense|military|trade)$")] string Category,
     BuildingFootprint Footprint,
     bool OutsideTerritory,
     [property: RegularExpression("^(flat)$")] string Placement,

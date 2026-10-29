@@ -34,7 +34,7 @@ public enum TradeRefusal : byte
     /// <summary>Not refused.</summary>
     None = 0,
 
-    /// <summary>No caravan stands at the storage.</summary>
+    /// <summary>Nobody to trade with: no caravan stands at the storage and the hero is at no town's market (M5 slice C3).</summary>
     NoCaravan = 1,
 
     /// <summary>The count is not from 1 to <see cref="TradeRules.MaxDealCount"/>.</summary>
@@ -63,6 +63,12 @@ public enum TradeRefusal : byte
 
     /// <summary>The settlement already has the most residents.</summary>
     PopulationCap = 10,
+
+    /// <summary>The town's faction is hostile or the relation is below the trade data's least (M5 slice C3).</summary>
+    Relation = 11,
+
+    /// <summary>The town does not trade now: the player's raid goes for it or it recovers from a plunder (M5 slice C3).</summary>
+    TownClosed = 12,
 }
 
 /// <summary>Save, event and translation names of <see cref="TradeRefusal"/>.</summary>
@@ -70,7 +76,8 @@ public static class TradeRefusals
 {
     /// <summary>Names indexed by value.</summary>
     public static IReadOnlyList<string> Names { get; } =
-        ["none", "no_caravan", "bad_count", "not_traded", "no_stock", "no_gold", "no_room", "no_items", "caravan_no_gold", "no_specialist", "population_cap"];
+        ["none", "no_caravan", "bad_count", "not_traded", "no_stock", "no_gold", "no_room", "no_items", "caravan_no_gold", "no_specialist", "population_cap",
+            "relation", "town_closed"];
 
     /// <summary>The name of <paramref name="refusal"/>.</summary>
     public static string NameOf(TradeRefusal refusal) => Names[(int)refusal];
@@ -83,11 +90,11 @@ public static class TradeRefusals
 /// <param name="Sequence">Running number, from 1.</param>
 /// <param name="Tick">Tick it happened.</param>
 /// <param name="Kind">What happened.</param>
-/// <param name="Faction">The caravan's faction, or 0.</param>
-/// <param name="Settlement">The caravan's source settlement, or 0.</param>
+/// <param name="Faction">The partner's faction (the caravan's or the town's), or 0.</param>
+/// <param name="Settlement">The caravan's source settlement or the town, or 0.</param>
 /// <param name="Item">The item or profession id, or empty.</param>
 /// <param name="Count">How many, or 0.</param>
 /// <param name="Gold">Gold paid or received (or the kind's other number), or 0.</param>
 /// <param name="Reason">Why (a refusal name, why a caravan left), or empty.</param>
-/// <param name="Tile">Tile index of the caravan, or -1.</param>
+/// <param name="Tile">Tile index of the caravan or next to the town's market, or -1.</param>
 public sealed record TradeEvent(long Sequence, long Tick, TradeEventKind Kind, byte Faction, int Settlement, string Item, int Count, int Gold, string Reason, int Tile);

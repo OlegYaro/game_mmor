@@ -53,9 +53,10 @@ public sealed record SaveBodyDto(
     CombatDto Combat);
 
 /// <summary>
-/// The factions' table (M4, ADR 0014 a, format v10; the caravans and the trade bonus since v18). Without a world, and in a game
-/// whose table is not set up, it is <c>{graceUntilTick: -1, states: [], relations: [], settlements: [], parties: [],
-/// nextPartyId: 1, caravans: [], nextCaravanId: 1, nextCaravanTick: -1, tradeBonusDay: -1, tradeBonusCount: 0}</c>.
+/// The factions' table (M4, ADR 0014 a, format v10; the caravans and the trade bonus since v18, the towns' markets since v19).
+/// Without a world, and in a game whose table is not set up, it is <c>{graceUntilTick: -1, states: [], relations: [],
+/// settlements: [], parties: [], nextPartyId: 1, caravans: [], nextCaravanId: 1, nextCaravanTick: -1, tradeBonusDay: -1,
+/// tradeBonusCount: 0, markets: []}</c>.
 /// </summary>
 /// <param name="GraceUntilTick">End of the grace period; -1 while the table is not set up.</param>
 /// <param name="States">Raid state per AI faction, in faction order.</param>
@@ -68,6 +69,7 @@ public sealed record SaveBodyDto(
 /// <param name="NextCaravanTick">Tick the next caravan sets out; -1: on the first caravan day of the trade data (since v18).</param>
 /// <param name="TradeBonusDay">Game day of the trade bonus count; -1 before the first deal (since v18).</param>
 /// <param name="TradeBonusCount">Deals that moved the relation on that day (since v18).</param>
+/// <param name="Markets">What the towns' markets have left on the day the player traded there, in settlement order (since v19, M5 slice C3).</param>
 public sealed record FactionsDto(
     long GraceUntilTick,
     IReadOnlyList<FactionStateDto> States,
@@ -79,7 +81,16 @@ public sealed record FactionsDto(
     int NextCaravanId,
     long NextCaravanTick,
     long TradeBonusDay,
-    int TradeBonusCount);
+    int TradeBonusCount,
+    IReadOnlyList<MarketDto> Markets);
+
+/// <summary>What a town's market has left on one game day (format v19, M5 slice C3).</summary>
+/// <param name="Settlement">The town (a faction settlement number).</param>
+/// <param name="Day">Game day of the record.</param>
+/// <param name="Purse">Gold the market has left.</param>
+/// <param name="Goods">What it has left for sale, in the order of the trade data.</param>
+/// <param name="Specialists">Profession ids of the specialists it still offers.</param>
+public sealed record MarketDto(int Settlement, long Day, int Purse, IReadOnlyList<CaravanGoodsDto> Goods, IReadOnlyList<string> Specialists);
 
 /// <summary>A caravan (format v18, M5 slice C2).</summary>
 /// <param name="Id">Caravan number, from 1.</param>

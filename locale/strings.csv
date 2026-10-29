@@ -384,6 +384,7 @@ ui.inspector.garrison.add_tower,Поднять на башню лучника и
 ui.residents.soldier_for_good,"Солдат служит до конца: профессию не сменить","A soldier serves for good: the profession cannot be changed"
 ui.build.category.defense,Оборона,Defense
 ui.build.category.military,Военное,Military
+ui.build.category.trade,Торговля,Trade
 ui.build.reason.need_building,Нужно зданий «{0}»: {1} (сейчас {2}),Needs {1} × {0} (now {2})
 building.wall.name,Стена,Wall
 building.gate.name,Ворота,Gate
@@ -393,6 +394,8 @@ building.barracks.name,Казарма,Barracks
 building.outpost.name,Аванпост,Outpost
 building.orc_hall.name,Шатёр вождя,Chieftain's hall
 building.orc_hut.name,Хижина орков,Orc hut
+building.human_hall.name,Ратуша людей,Human town hall
+building.market.name,Рынок,Market
 profession.archer.name,Лучник,Archer
 ui.residents.state.sheltering,Идёт в укрытие,Taking shelter
 ui.residents.state.sheltered,В укрытии,Sheltered
@@ -407,6 +410,7 @@ unit.wolf_rider.name,Волчий всадник,Wolf rider
 unit.orc_ram.name,Таран,Battering ram
 unit.human_militia.name,Ополченец,Militiaman
 unit.human_archer.name,Лучник людей,Human archer
+unit.human_townsfolk.name,Горожанин,Townsperson
 relation.poach_resident.name,Переманили жителя,Lured a resident away
 relation.raid_loot.name,Грабёж,Plunder
 relation.settlement_destroyed.name,Уничтоженное поселение,Destroyed settlement
@@ -469,6 +473,7 @@ ui.player_raid.call_off,Отозвать,Call off
 ui.player_raid.hero_fights,Герой дерётся сам,Hero fights
 ui.player_raid.hero_commands,Герой командует (Tab),Hero commands (Tab)
 ui.player_raid.hint,Бойцы с приказом «за мной» идут в отряд героя (до 12),Fighters ordered to follow join the hero's party (up to 12)
+ui.player_raid.friendly,"Это поселение не враждебно: грабёж испортит отношения на 50, уничтожение — на 80 и вызовет ответный поход","This settlement is not hostile: a plunder costs 50 relation, a destruction 80 and brings a retaliation"
 ui.player_raid.marching,Отряд идёт к лагерю,The party marches to the camp
 ui.player_raid.engaged,Штурм,Assault
 ui.player_raid.mode.plunder,грабёж,plunder
@@ -583,6 +588,8 @@ building.barracks.desc,"Казарма. Жители, назначенные с�
 building.outpost.desc,"Аванпост за пределами территории: закрепляет за поселением дальний участок земли и его ресурсы.","An outpost beyond the territory: it claims a distant piece of land and its resources for the settlement."
 building.orc_hall.desc,Шатёр вождя в лагере орков.,The chieftain's hall of an orc camp.
 building.orc_hut.desc,Хижина в лагере орков.,A hut of an orc camp.
+building.human_hall.desc,"Ратуша деревни, города или замка людей: при уничтожении поселение исчезает.","The hall of a human village, town or castle: when it falls, the settlement is gone."
+building.market.desc,"Рынок в поселении людей: герой рядом с ним торгует с городом (клавиша T).","The market of a human settlement: the hero standing next to it trades with the town (key T)."
 ui.build.card.needs,Нужно: {0},Needs: {0}
 ui.map.expand_hint,Карта: клик или M,Map: click or M
 ui.command.select_first,Сначала выберите бойцов: щёлкните по бойцу или нажмите «Все бойцы»,Select fighters first: click a fighter or press All fighters
@@ -746,15 +753,16 @@ ui.factions.level.orc_warcamp,Военный лагерь,War camp
 ui.factions.level.orc_stronghold,Твердыня,Stronghold
 ui.window.trade_button,Торговля (T),Trade (T)
 ui.trade.title,Торговля,Trade
-ui.trade.none,"Каравана сейчас нет. Караваны людей приходят к складу раз в 3–5 дней, если отношения с ними не хуже нейтральных, нет тревоги и набега.",No caravan is here now. Human caravans come to the storage every 3-5 days while the relation is at least neutral and there is no alarm or raid.
+ui.trade.none,"Торговать не с кем. Караваны людей приходят к складу раз в 3–5 дней, если отношения с ними не хуже нейтральных, нет тревоги и набега. В поселении людей торгуйте у рынка: подведите к нему героя.","Nobody to trade with. Human caravans come to the storage every 3-5 days while the relation is at least neutral and there is no alarm or raid. In a human settlement, trade at the market: bring the hero next to it."
 ui.trade.caravan,"Караван ({0}) стоит у склада, уйдёт через {1}. Ваше золото: {2}, золото каравана: {3}.","A caravan ({0}) stands at the storage and leaves in {1}. Your gold: {2}, the caravan's gold: {3}."
+ui.trade.town,"Рынок ({0}): запас пополнится через {1}. Ваше золото: {2}, золото рынка: {3}.","Market ({0}): the stock refills in {1}. Your gold: {2}, the market's gold: {3}."
 ui.trade.quantity,Количество:,Quantity:
 ui.trade.buy,Купить,Buy
 ui.trade.sell,Продать,Sell
 ui.trade.buy_row,"{0}: {1} зол., в караване {2} — купить ×{3} = {4} зол.","{0}: {1} gold, the caravan has {2} — buy ×{3} = {4} gold"
 ui.trade.sell_row,"{0}: {1} зол., у вас {2} — продать ×{3} = {4} зол.","{0}: {1} gold, you have {2} — sell ×{3} = {4} gold"
 ui.trade.specialists,Специалисты,Specialists
-ui.trade.specialists.none,Специалистов в караване нет,The caravan brings no specialists
+ui.trade.specialists.none,Специалистов для найма нет,No specialists to hire
 ui.trade.hire_button,Нанять: {0} — {1} зол.,Hire: {0} — {1} gold
 event.trade.arrived,"Пришёл караван ({0}): он стоит у склада, торговля — клавиша T",A caravan ({0}) has arrived and stands at the storage: press T to trade
 event.trade.left,Караван ушёл,The caravan has left
@@ -764,13 +772,15 @@ event.trade.bought,Куплено: {0} ×{1} за {2} зол.,Bought: {0} ×{1} 
 event.trade.sold,Продано: {0} ×{1} за {2} зол.,Sold: {0} ×{1} for {2} gold
 event.trade.hired,Нанят специалист: {0} за {1} зол.,Specialist hired: {0} for {1} gold
 event.trade.refused.none,Сделка отклонена,The deal was refused
-event.trade.refused.no_caravan,Каравана нет,There is no caravan
+event.trade.refused.no_caravan,"Торговать не с кем: каравана нет, а герой не у рынка","Nobody to trade with: no caravan, and the hero is at no market"
 event.trade.refused.bad_count,Неверное количество,Wrong quantity
-event.trade.refused.not_traded,Караван этим не торгует,The caravan does not trade in this
-event.trade.refused.no_stock,У каравана столько нет,The caravan does not have that many
+event.trade.refused.not_traded,Этим не торгуют,This is not traded
+event.trade.refused.no_stock,Столько нет в продаже,Not that many for sale
 event.trade.refused.no_gold,Не хватает золота: нужно {0},Not enough gold: {0} needed
 event.trade.refused.no_room,На складах нет места,No room in the storages
 event.trade.refused.no_items,У вас столько нет,You do not have that many
-event.trade.refused.caravan_no_gold,У каравана не хватает золота: нужно {0},The caravan lacks the gold: {0} needed
-event.trade.refused.no_specialist,Такого специалиста в караване нет,The caravan has no such specialist
+event.trade.refused.caravan_no_gold,У торговца не хватает золота: нужно {0},The trader lacks the gold: {0} needed
+event.trade.refused.no_specialist,Такого специалиста нет,No such specialist here
 event.trade.refused.population_cap,Поселение заполнено: новых жителей не принять,The settlement is full: no room for a new resident
+event.trade.refused.relation,"Город не торгует: отношения хуже нейтральных","The town will not trade: the relation is below neutral"
+event.trade.refused.town_closed,"Рынок закрыт: на город идёт ваш набег или он ещё не оправился после грабежа","The market is closed: your raid goes for the town or it has not recovered from a plunder"

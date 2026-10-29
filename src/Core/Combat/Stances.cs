@@ -43,7 +43,9 @@ internal static class Stances
     /// <summary>The conduct of <paramref name="entity"/> fighting as <paramref name="unit"/> with reach <paramref name="reach"/> and sight <paramref name="sight"/>.</summary>
     public static Conduct Of(Simulation sim, GameWorld world, EntityId entity, in Combatant combatant, UnitDef unit, int reach, int sight, int ownTile)
     {
-        if (unit.StructuresOnly)
+        // A ram only breaks structures; a peaceful figure of a faction settlement (a unit that flees, no resident) never fights
+        // (M5 slice C3).
+        if (unit.StructuresOnly || (unit.Flees && !world.Residents.Has(entity)))
         {
             return Conduct.Passive;
         }

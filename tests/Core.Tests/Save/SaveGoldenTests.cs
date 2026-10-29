@@ -40,6 +40,7 @@ public sealed class SaveGoldenTests
     private const string V16Sample = "save_v16.sav";
     private const string V17Sample = "save_v17.sav";
     private const string V18Sample = "save_v18.sav";
+    private const string V19Sample = "save_v19.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -1343,6 +1344,96 @@ public sealed class SaveGoldenTests
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
         sim.Step((int)(V18Frozen.LeaveTick - sim.Tick));
         Assert.Empty(world.Factions.Caravans);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV18SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV19 = SaveGame.Read(GoldenFiles.ReadBytes(V18Sample), SimTestData.Real, null,
+            [.. SaveMigrations.All.Where(m => m.FromVersion != 18)]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV19.Error!.Kind);
+        Assert.Contains("v18 to v19", withoutV19.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The v18 -> v19 migration gives the v18 sample a table without market records: every town has its full stock.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-ECO-07")]
+    public void SaveV18SampleGetsNoMarkets()
+    {
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V18Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Empty(result.Simulation!.World!.Factions.Markets);
+    }
+
+    // Human towns and trade in town (M5 slice C3): a human village stands on the map with its garrison and peaceful figures;
+    // the hero at its market bought 10 bread and sold 20 boards; buy 5 wood is pending.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-ECO-07")]
+    [Trait("Req", "FR-WAR-09")]
+    public void SaveV19SampleLoads()
+    {
+        CreateV19SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V19Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(19, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V19SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V19Frozen.Tick, sim.Tick);
+        Assert.Equal(V19Frozen.MapHash, ContentHash.Format(world.MapHash));
+        var storage = new EntityId(V19Frozen.Storage, 1);
+        Assert.True(Core.Factions.StrategicSettlements.TryGet(world, V19Frozen.Town, out Core.Factions.SettlementRecord town));
+        Assert.Equal(Core.Factions.SettlementState.Active, town.State);
+        Assert.Equal(V19Frozen.Buildings, Core.Factions.SettlementMaterializer.BuildingsOf(world, town.Id).Count);
+        Assert.Equal(V19Frozen.Civilians, Core.Factions.SettlementMaterializer.CiviliansOf(sim, world, town).Count);
+        Core.Trade.MarketRecord market = Assert.Single(world.Factions.Markets);
+        Assert.Equal((V19Frozen.Town, V19Frozen.Day, V19Frozen.Purse), (market.Settlement, market.Day, market.Purse));
+        Assert.Equal((V19Frozen.Gold, 10, 0), (Jobs.JobTestWorld.Stored(sim, storage, "gold"), Jobs.JobTestWorld.Stored(sim, storage, "bread"),
+            Jobs.JobTestWorld.Stored(sim, storage, "lumber")));
+        Assert.Equal([new PendingCommand(V19Frozen.Tick + 1, V19Frozen.PendingSequence, new TradeBuyCommand("wood", 5))], sim.PendingCommands);
+
+        // It keeps running: the wood is bought from the town's market (the hero still stands at it); it saves the same again.
+        long before = world.LastTradeEventSequence;
+        sim.Step();
+        Core.Trade.TradeEvent bought = Assert.Single(world.TradeEvents, e => e.Sequence > before);
+        Assert.Equal((Core.Trade.TradeEventKind.Bought, V19Frozen.Town), (bought.Kind, bought.Settlement));
+        Assert.Equal(5, Jobs.JobTestWorld.Stored(sim, storage, "wood"));
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    // Frozen together with save_v19.sav (values read once from the generated file on 29.10.2026, never from today's code).
+    private static class V19Frozen
+    {
+        public const long Tick = 231;
+        public const string MapHash = "25e13ea611f7d939";
+        public const long PendingSequence = 6;
+        public const int Storage = 2;           // after the hero and the campfire
+        public const int Town = 2;
+        public const int Buildings = 8;         // the whole village layout
+        public const int Civilians = 4;
+        public const long Day = 0;
+        public const int Purse = 210;           // 200 + 50 (bread) - 40 (boards)
+        public const int Gold = 290;            // 300 - 50 + 40
+    }
+
+    private static void CreateV19SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V19Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 19)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV19Sample()));
+        }
     }
 
     // Frozen together with save_v18.sav (values read once from the generated file on 29.10.2026, never from today's code).

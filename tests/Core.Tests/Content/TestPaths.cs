@@ -70,6 +70,7 @@ internal static class TestPaths
         System.Text.Json.Nodes.JsonObject trade = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/trade.json")))!.AsObject();
         trade["items"]![0]!["goods"] = new System.Text.Json.Nodes.JsonArray();
         trade["items"]![0]!["races"] = new System.Text.Json.Nodes.JsonArray();
+        trade["items"]![0]!.AsObject().Remove("marketBuilding"); // no buildings in these sources (M5 slice C3)
         source.Add("balance/trade.json", trade.ToJsonString());
         return source;
     }

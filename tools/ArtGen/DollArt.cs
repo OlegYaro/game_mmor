@@ -112,6 +112,11 @@ public static class DollArt
         ("orc_warrior", new(Rgba.Hex(0x5A4632), Rgba.Hex(0x3A3328), null, OrcCrest, ToolKind.Axe, ToolKind.Axe, Belt: Rgba.Hex(0x1E1E22), SkinColor: OrcSkin)),
         ("orc_archer", new(Rgba.Hex(0x6B5A3A), Rgba.Hex(0x4A4030), null, OrcCrest, ToolKind.Bow, ToolKind.Bow, Pack: Rgba.Hex(0x4A3320), SkinColor: OrcSkin)),
         ("orc_rider", new(Rgba.Hex(0x7A2E2E), Rgba.Hex(0x30281E), null, OrcCrest, ToolKind.Spear, ToolKind.Spear, Belt: Rgba.Hex(0xE8892B), SkinColor: OrcSkin)),
+
+        // M5 slice C3: the people of a human town: militia and archers of the garrison in blue, peaceful townsfolk with a bundle.
+        ("human_militia", new(Rgba.Hex(0x2F5FA8), Rgba.Hex(0x3A3F4F), null, GuardHelmet, ToolKind.Spear, ToolKind.Spear, Belt: Rgba.Hex(0xD8D2C0))),
+        ("human_archer", new(Rgba.Hex(0x3B6E9E), Rgba.Hex(0x4A4030), Rgba.Hex(0x6B4A2B), ArcherHood, ToolKind.Bow, ToolKind.Bow, Pack: Rgba.Hex(0x8A5A2B))),
+        ("human_townsfolk", new(Rgba.Hex(0xB89B6A), Rgba.Hex(0x6A5A44), Rgba.Hex(0x7A4A24), null, ToolKind.Bundle, ToolKind.Bundle, Apron: Rgba.Hex(0xE9DDC0))),
     ];
 
     /// <summary>Frames of a per-job work cycle (<see cref="Jobs"/>).</summary>

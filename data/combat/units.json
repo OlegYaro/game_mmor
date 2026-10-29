@@ -198,6 +198,25 @@
       "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false
+    },
+    {
+      "id": "human_townsfolk",
+      "provisional": true,
+      "hp": 30,
+      "attack": 0,
+      "defense": 0,
+      "damageMin": 1,
+      "damageMax": 1,
+      "cooldownTicks": 10,
+      "range": 1,
+      "sightTiles": 6,
+      "stepTicks": 4,
+      "power": 0,
+      "canClimb": false,
+      "placesLadders": false,
+      "structureDamagePermille": 0,
+      "structuresOnly": false,
+      "flees": true
     }
   ]
 }

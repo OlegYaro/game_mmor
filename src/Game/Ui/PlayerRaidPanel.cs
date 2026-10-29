@@ -135,7 +135,10 @@ public partial class PlayerRaidPanel : PanelContainer
         _plunder.TooltipText = Why(sim, AssaultMode.Plunder);
         _destroy.TooltipText = Why(sim, AssaultMode.Destroy);
         _heroMode.Text = Tr(HeroCommands ? "ui.player_raid.hero_commands" : "ui.player_raid.hero_fights");
-        _status.Text = raiding ? PartyLines(sim, world, party, camp) : Tr("ui.player_raid.hint");
+        // M5 slice C3: a raid on a settlement that is not hostile (a human town) is possible, but costs the relation.
+        string hint = FactionRules.IsHostile(sim, FactionIds.Player, camp.Faction) ? Tr("ui.player_raid.hint")
+            : Tr("ui.player_raid.hint") + "\n" + Tr("ui.player_raid.friendly");
+        _status.Text = raiding ? PartyLines(sim, world, party, camp) : hint;
     }
 
     // The nearest camp (to the hero) whose center the player has explored and that can be raided; 0 for none.

@@ -28,6 +28,9 @@ namespace Core.Content;
 /// <param name="Levels">Purse, stock and specialists by the source settlement's level (index = level; higher levels use the last entry).</param>
 /// <param name="Goods">What caravans sell and buy, with prices.</param>
 /// <param name="Specialists">The specialists a caravan may bring, with their price before the markup.</param>
+/// <param name="MarketBuilding">Building of a human settlement's layout where the hero trades with the town (M5 slice C3); omitted: no town trades.</param>
+/// <param name="MarketRadiusTiles">The hero trades with a town on the map while it stands within this many tiles (Chebyshev) of its market's footprint.</param>
+/// <param name="TownSpecialistMarkupPercent">A specialist costs its price plus this share at a town's market (a caravan adds <paramref name="SpecialistMarkupPercent"/>).</param>
 public sealed record TradeBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -48,7 +51,14 @@ public sealed record TradeBalanceDef(
     [property: Range(0, 100000)] [property: Description("Least gold a deal must be worth to move the relation (provisional).")] int MinBonusGold,
     IReadOnlyList<TradeLevelDef> Levels,
     IReadOnlyList<TradeGoodDef> Goods,
-    IReadOnlyList<TradeSpecialistDef> Specialists) : IContentDef
+    IReadOnlyList<TradeSpecialistDef> Specialists,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Building of a human settlement's layout where the hero trades with the town (M5 slice C3); omitted: no town trades.")]
+    string? MarketBuilding = null,
+    [property: Range(1, 32)] [property: Description("The hero trades with a town while within this many tiles of its market (Chebyshev, provisional).")]
+    int MarketRadiusTiles = 4,
+    [property: Range(0, 1000)] [property: Description("Markup of a specialist at a town's market in percent (provisional: none).")]
+    int TownSpecialistMarkupPercent = 0) : IContentDef
 {
     /// <summary>The level entry of a source settlement at level <paramref name="level"/> (0-based): the last entry beyond the list.</summary>
     public TradeLevelDef LevelAt(int level) => Levels[Math.Clamp(level, 0, Levels.Count - 1)];
@@ -86,6 +96,13 @@ public sealed record TradeBalanceDef(
     {
         ArgumentNullException.ThrowIfNull(specialist);
         return (int)((long)specialist.Price * (100 + SpecialistMarkupPercent) / 100);
+    }
+
+    /// <summary>What hiring <paramref name="specialist"/> at a town's market costs: its price plus the town's markup, rounded down.</summary>
+    public int TownHirePrice(TradeSpecialistDef specialist)
+    {
+        ArgumentNullException.ThrowIfNull(specialist);
+        return (int)((long)specialist.Price * (100 + TownSpecialistMarkupPercent) / 100);
     }
 
     /// <summary>Checks the intervals, the levels, the prices and that nothing is listed twice.</summary>

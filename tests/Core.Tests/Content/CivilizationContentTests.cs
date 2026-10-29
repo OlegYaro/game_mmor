@@ -220,7 +220,8 @@ public sealed class CivilizationContentTests
     {
         ContentCatalog catalog = RealCatalog();
 
-        Assert.Equal(["orc_hall", "orc_hut"], catalog.Buildings.Where(b => !b.PlayerBuildable).Select(b => b.Id));
+        // The orc camp's hall and huts (M4) and the human town's hall and market (M5 slice C3) stand only in faction settlements.
+        Assert.Equal(["human_hall", "market", "orc_hall", "orc_hut"], catalog.Buildings.Where(b => !b.PlayerBuildable).Select(b => b.Id));
         BuildingDef wall = catalog.Buildings.Single(b => b.Id == "wall");
         BuildingDef gate = catalog.Buildings.Single(b => b.Id == "gate");
         BuildingDef tower = catalog.Buildings.Single(b => b.Id == "tower");
@@ -408,8 +409,9 @@ public sealed class CivilizationContentTests
     [Trait("Req", "FR-BUILD-13")]
     public void BuildingShapeIsValidated()
     {
-        ContentLoadResult noLevels = LoadWith("buildings/buildings.json", items => Item(items, "house")["levels"] = new JsonArray());
-        AssertSingleError(noLevels, ContentErrorKind.Validation, "buildings/buildings.json", "$.items[1].levels");
+        // A building no settlement layout places (the human towns' layouts place houses since M5 slice C3).
+        ContentLoadResult noLevels = LoadWith("buildings/buildings.json", items => Item(items, "field")["levels"] = new JsonArray());
+        AssertSingleError(noLevels, ContentErrorKind.Validation, "buildings/buildings.json", "$.items[3].levels");
 
         ContentLoadResult nested = LoadWith("buildings/buildings.json", items =>
         {

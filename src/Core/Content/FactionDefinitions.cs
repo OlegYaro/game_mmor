@@ -370,8 +370,9 @@ public sealed record ArmyEntryDef(
     [property: Range(1, 16)] int MinLevel) : IContentSection;
 
 /// <summary>
-/// The layout of a faction camp of one level (M4, ADR 0014 д, FR-WAR-09), <c>data/settlements/templates.json</c>:
-/// buildings, defender posts and the plunder, all relative to the center of the 17×17 settlement site. The layout
+/// The layout of a faction settlement of one level (M4, ADR 0014 д, FR-WAR-09; human villages, towns and castles since M5
+/// slice C3), <c>data/settlements/templates.json</c>: buildings, defender posts, the plunder and the peaceful figures, all
+/// relative to the center of the 17×17 settlement site. The layout
 /// faces south (positive dy); the materializer turns it so the gate faces the player's start. Provisional.
 /// </summary>
 /// <param name="Id">Definition id.</param>
@@ -384,6 +385,9 @@ public sealed record ArmyEntryDef(
 /// <param name="Buildings">The buildings.</param>
 /// <param name="Posts">Where the garrison stands.</param>
 /// <param name="PlunderLoot">What a plunder of the camp yields.</param>
+/// <param name="Civilians">Peaceful figures that walk about the houses while the settlement is on the map (M5 slice C3; 0: none).</param>
+/// <param name="CivilianUnit">Unit of the peaceful figures: one that flees and never fights (required when <paramref name="Civilians"/> is above 0).</param>
+/// <param name="CivilianWanderTicks">A peaceful figure standing still walks to the next spot once in this many ticks.</param>
 public sealed record SettlementTemplateDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -394,7 +398,14 @@ public sealed record SettlementTemplateDef(
     [property: Range(1, 256)] int AssaultRadiusTiles,
     IReadOnlyList<TemplateBuildingDef> Buildings,
     IReadOnlyList<TemplatePostDef> Posts,
-    IReadOnlyList<PlunderLootDef> PlunderLoot) : IContentDef
+    IReadOnlyList<PlunderLootDef> PlunderLoot,
+    [property: Range(0, 32)] [property: Description("Peaceful figures walking about the houses while the settlement is on the map (provisional; 0: none).")]
+    int Civilians = 0,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Unit of the peaceful figures (one that flees); omitted without them.")]
+    string? CivilianUnit = null,
+    [property: Range(10, 100000)] [property: Description("A peaceful figure standing still walks on once in this many ticks (provisional).")]
+    int CivilianWanderTicks = 200) : IContentDef
 {
     /// <summary>Half the side of a settlement site: offsets run from −8 to 8.</summary>
     public const int HalfSite = 8;

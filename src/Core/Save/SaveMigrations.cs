@@ -27,7 +27,7 @@ public static class SaveMigrations
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
         new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10(),
         new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13(), new SaveMigrationV13ToV14(), new SaveMigrationV14ToV15(),
-        new SaveMigrationV15ToV16(), new SaveMigrationV16ToV17(), new SaveMigrationV17ToV18()];
+        new SaveMigrationV15ToV16(), new SaveMigrationV16ToV17(), new SaveMigrationV17ToV18(), new SaveMigrationV18ToV19()];
 }
 
 /// <summary>
@@ -1359,6 +1359,36 @@ internal sealed class SaveMigrationV17ToV18 : ISaveMigration
         factions["nextCaravanTick"] = -1;
         factions["tradeBonusDay"] = -1;
         factions["tradeBonusCount"] = 0;
+    }
+}
+
+/// <summary>
+/// v18 → v19 (M5 slice C3, human towns on the map and trade in town, 29.10.2026). The factions' table gets
+/// <c>markets = []</c>: no town's market has a record of the day, so every town has its full stock. Nothing else changes: a
+/// human town is not on the map in a v18 game (it had no layout), and its buildings, garrison and peaceful figures are
+/// ordinary entities of v19. A body without <c>factions</c> or whose table already has <c>markets</c> is rejected. The header
+/// is unchanged. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV18ToV19 : ISaveMigration
+{
+    /// <inheritdoc />
+    public int FromVersion => 18;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["factions"] is not JsonObject factions)
+        {
+            throw new InvalidOperationException("v18 body has no 'factions'.");
+        }
+
+        if (factions.ContainsKey("markets"))
+        {
+            throw new InvalidOperationException("v18 body already has 'markets' in 'factions'.");
+        }
+
+        factions["markets"] = new JsonArray();
     }
 }
 

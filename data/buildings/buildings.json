@@ -1247,6 +1247,84 @@
         }
       ],
       "playerBuildable": false
+    },
+    {
+      "id": "human_hall",
+      "category": "defense",
+      "footprint": {
+        "width": 3,
+        "height": 3
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [],
+          "buildTicks": 300,
+          "moveTicks": 100,
+          "requirements": [],
+          "defense": {
+            "kind": "hall",
+            "raise": 0,
+            "coverPermille": 0,
+            "hp": 1500,
+            "defense": 6,
+            "rangeBonus": 0
+          }
+        },
+        {
+          "cost": [],
+          "buildTicks": 300,
+          "moveTicks": 100,
+          "requirements": [],
+          "defense": {
+            "kind": "hall",
+            "raise": 0,
+            "coverPermille": 0,
+            "hp": 2500,
+            "defense": 8,
+            "rangeBonus": 0
+          }
+        },
+        {
+          "cost": [],
+          "buildTicks": 300,
+          "moveTicks": 100,
+          "requirements": [],
+          "defense": {
+            "kind": "hall",
+            "raise": 0,
+            "coverPermille": 0,
+            "hp": 4000,
+            "defense": 10,
+            "rangeBonus": 0
+          }
+        }
+      ],
+      "playerBuildable": false
+    },
+    {
+      "id": "market",
+      "category": "trade",
+      "footprint": {
+        "width": 2,
+        "height": 2
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [],
+          "buildTicks": 150,
+          "moveTicks": 50,
+          "requirements": []
+        }
+      ],
+      "playerBuildable": false
     }
   ]
 }

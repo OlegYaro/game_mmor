@@ -13,14 +13,33 @@ internal static class SaveTestData
     private static readonly string[] _v10JobTypes = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
 
     /// <summary>
+    /// Takes out of today's save body what format v19 adds (human towns and trade in town, M5 slice C3, 29.10.2026): the
+    /// factions' <c>markets</c>, which must be what the v18 -> v19 migration writes back (no market record: every town full).
+    /// </summary>
+    public static void UndoV18(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        // A synthetic body may have lost its factions already (the v1 layout of SaveGameTests).
+        if (body["factions"] is not System.Text.Json.Nodes.JsonObject factions)
+        {
+            return;
+        }
+
+        Assert.Equal("[]", factions["markets"]!.ToJsonString());
+        Assert.True(factions.Remove("markets"));
+    }
+
+    /// <summary>
     /// Takes out of today's save body what format v18 adds (caravans and trade, M5 slice C2, 29.10.2026): the factions'
     /// <c>caravans</c>, <c>nextCaravanId</c>, <c>nextCaravanTick</c>, <c>tradeBonusDay</c> and <c>tradeBonusCount</c>, which
     /// must be what the v17 -> v18 migration writes back (no caravan yet, the first one still on the trade data's first day).
-    /// No <c>trade_buy</c>, <c>trade_sell</c>, <c>hire_specialist</c> or <c>dev_caravan</c> can be in a v17 queue.
+    /// No <c>trade_buy</c>, <c>trade_sell</c>, <c>hire_specialist</c> or <c>dev_caravan</c> can be in a v17 queue. Runs
+    /// <see cref="UndoV18"/> first.
     /// </summary>
     public static void UndoV17(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV18(body);
         // A synthetic body may have lost its factions already (the v1 layout of SaveGameTests).
         if (body["factions"] is not System.Text.Json.Nodes.JsonObject factions)
         {
@@ -569,6 +588,44 @@ internal static class SaveTestData
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
             j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
         sim.Enqueue(new AssignWorkerCommand(field, 1));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV19Sample"/>; part of the frozen save_v19.sav expectations.</summary>
+    public const ulong V19SampleSeed = 0x5A5E_0013;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v19.sav</c> (human towns on the map, trade in town, M5 slice C3, 29.10.2026): a normal 64² game;
+    /// wood and stone given in tick 1; a campfire and a storage near the hero; 300 gold and 20 boards put into the storage; a
+    /// human village (level 0, full garrison) put into the factions' table on the side of the map away from the center and
+    /// brought onto the map at once (the small map is all territory, so the hero's rule would not); the hero put next to its
+    /// market; 10 bread bought and 20 boards sold there; the save is taken 30 ticks later with one command pending: buy 5 wood.
+    /// </summary>
+    public static Simulation BuildV19Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V19SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 150));
+        sim.Enqueue(new GiveItemCommand("stone", 60));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        EntityId storage = PlaceAndBuild(sim, "storage", 2);
+        Jobs.JobTestWorld.Fill(sim, storage, "gold", 300);
+        Jobs.JobTestWorld.Fill(sim, storage, "lumber", 20);
+        GameWorld world = sim.World!;
+        Core.Buildings.Territory territory = Core.Buildings.Construction.GetTerritory(sim)!.Value;
+        int x = territory.CenterX < world.Size / 2 ? world.Size - 14 : 13;
+        int y = territory.CenterY < world.Size / 2 ? world.Size - 14 : 13;
+        byte human = War.RaidTestWorld.Human;
+        List<Core.Factions.SettlementRecord> settlements = world.Factions.SettlementsList;
+        int id = settlements.Count == 0 ? Core.Factions.FactionTable.FirstSettlementId : settlements[^1].Id + 1;
+        settlements.Add(new Core.Factions.SettlementRecord(id, human, x, y, 0, Core.Factions.FactionIds.RaceOf(sim.Content, human).SettlementLevels[0].Garrison, 0,
+            Core.Factions.SettlementState.Strategic, Core.Factions.FactionTable.Never, Core.Factions.AssaultMode.None, Core.Factions.FactionTable.Never));
+        Core.Factions.SettlementMaterializer.Materialize(sim, world, settlements.Count - 1);
+        Trade.TownTestWorld.HeroAtMarket(sim, settlements[^1]);
+        sim.Enqueue(new TradeBuyCommand("bread", 10));
+        sim.Enqueue(new TradeSellCommand("lumber", 20));
+        sim.Step(30);
+        sim.Enqueue(new TradeBuyCommand("wood", 5));
         return sim;
     }
 

@@ -64,9 +64,12 @@ public static class SaveFormat
     /// and trade, 29.10.2026): the factions' table gets <c>caravans</c>, <c>nextCaravanId</c>, <c>nextCaravanTick</c>,
     /// <c>tradeBonusDay</c> and <c>tradeBonusCount</c>, and the commands <c>trade_buy</c>, <c>trade_sell</c>,
     /// <c>hire_specialist</c> and <c>dev_caravan</c> appear; v17 files get a table without caravans whose first caravan follows
-    /// the trade data (<see cref="SaveMigrationV17ToV18"/>).
+    /// the trade data (<see cref="SaveMigrationV17ToV18"/>). v19 (M5 slice C3, human towns on the map and trade in town,
+    /// 29.10.2026): the factions' table gets <c>markets</c> (what a town's market has left on the day the player traded there);
+    /// the town's buildings, garrison and peaceful figures are ordinary entities while it is on the map; v18 files get no
+    /// markets, so every town has its full stock (<see cref="SaveMigrationV18ToV19"/>).
     /// </remarks>
-    public const int CurrentVersion = 18;
+    public const int CurrentVersion = 19;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

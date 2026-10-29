@@ -178,8 +178,8 @@ public partial class GameRoot : Node
         // A menu (pause, console) blocks the host's speed keys; the world input handlers follow the same flag.
         InputState.WorldInputBlocked = _host?.InputBlocked ?? false;
 
-        // The trade button lights up while a caravan stands at the storage.
-        bool caravan = _host is { IsRunning: true } host && host.Simulation.World is { } world && Core.Trade.CaravanRules.Standing(world) is not null;
+        // The trade button lights up while a caravan stands at the storage or the hero stands at a town's market (M5 slice C3).
+        bool caravan = _host is { IsRunning: true } host && host.Simulation.World is not null && Core.Trade.TradePartners.IsAvailable(host.Simulation);
         GetNodeOrNull<WindowButtons>("Ui/WindowButtons")?.SetCaravanHere(caravan);
     }
 
