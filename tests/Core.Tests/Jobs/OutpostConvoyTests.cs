@@ -174,9 +174,10 @@ public sealed class OutpostConvoyTests
         GameWorld world = sim.World!;
         int load = sim.Content.Economy.CarryCapacity;
 
-        // The second miner holds berries that no storage on the outpost's land takes (its stock takes resources only): it
-        // stands with them and cannot join, but a load waits for it.
+        // The second miner holds berries that no main storage takes (they take resources only; since 29.10.2026 a miner
+        // delivers anything but ore to the main storages): it stands with them and cannot join, but a load waits for it.
         EntityId late = members[4];
+        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.BitOf("resource")));
         sim.Enqueue(new SetStorageFilterCommand(outpost, ItemCategories.BitOf("resource")));
         sim.Step();
         ref ResidentJob lateJob = ref world.Jobs.Get(late);

@@ -632,7 +632,7 @@ internal static partial class JobRules
         // the storages on the outpost's land only (27.10.2026).
         DefId item = ItemId(sim.Content, GatherDefOf(sim, kind).Item);
         if (!GatherToggles.IsEnabled(world, item) || WorkTerritory(sim, world, entity) is not { } territory
-            || Storages.FindNearest(sim, at.X, at.Y, item, entity, DeliveryScope(sim, world, entity, world.Residents.Get(entity)), out _) == EntityId.None)
+            || Storages.FindNearest(sim, at.X, at.Y, item, entity, DeliveryScope(sim, world, entity, world.Residents.Get(entity), item), out _) == EntityId.None)
         {
             return false;
         }
@@ -745,7 +745,6 @@ internal static partial class JobRules
         int bestGoal = -1;
         long bestWeight = long.MaxValue;
         int slots = 0;
-        StorageScope scope = DeliveryScope(sim, world, entity, resident);
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         for (int i = 0; i < owners.Length; i++)
         {
@@ -770,7 +769,8 @@ internal static partial class JobRules
 
             // Like gathering: nothing is harvested or mined that no storage could take (the load would only block the
             // worker); a field whose item has no room does not keep the worker from another field's.
-            if (weight < bestWeight && Storages.FindNearest(sim, at.X, at.Y, cycle.Item, entity, scope, out _) != EntityId.None)
+            if (weight < bestWeight
+                && Storages.FindNearest(sim, at.X, at.Y, cycle.Item, entity, DeliveryScope(sim, world, entity, resident, cycle.Item), out _) != EntityId.None)
             {
                 (best, bestGoal, bestWeight, slots) = (owners[i], goal, weight, work.Slots);
             }
@@ -815,7 +815,7 @@ internal static partial class JobRules
     {
         // A haul's load goes to the main storages only, whoever carries it (28.10.2026: a miner of the convoy too).
         Position position = sim.Positions.Get(entity);
-        StorageScope scope = job.Kind == JobKind.Haul ? StorageScope.Main : DeliveryScope(sim, world, entity, world.Residents.Get(entity));
+        StorageScope scope = job.Kind == JobKind.Haul ? StorageScope.Main : DeliveryScope(sim, world, entity, world.Residents.Get(entity), job.CarryItem);
         EntityId storage = Storages.FindNearest(sim, position.TileX, position.TileY, job.CarryItem, entity, scope, out int room);
         if (storage == EntityId.None)
         {

@@ -58,18 +58,21 @@ internal static partial class JobRules
     }
 
     /// <summary>
-    /// The storages <paramref name="entity"/> delivers a load to (27.10.2026): a soldier the main storages, a resident of an
-    /// outpost (<see cref="Outposts.HomeOf"/>) the storages on the outpost's land (it waits when they are full, for the
-    /// convoy), anybody else every storage. A haul's load always goes to the main storages (<see cref="TryHeadToStorage"/>).
+    /// The storages <paramref name="entity"/> delivers a load of <paramref name="item"/> to (29.10.2026: an outpost's stock
+    /// is the store of its mine only): a miner (mining is its first work, priority 1) of an outpost
+    /// (<see cref="Outposts.HomeOf"/>) delivers a mined item (<see cref="Mines.IsMineItem"/>) to the storages on the outpost's land (it waits when they are full, for the
+    /// convoy); anybody else, soldiers and the center's residents included, delivers to the main storages. A haul's load
+    /// always goes to the main storages (<see cref="TryHeadToStorage"/>).
     /// </summary>
-    internal static StorageScope DeliveryScope(Simulation sim, GameWorld world, EntityId entity, Resident resident)
+    internal static StorageScope DeliveryScope(Simulation sim, GameWorld world, EntityId entity, Resident resident, DefId item)
     {
-        if (WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)))
+        if (WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)) || !Mines.IsMineItem(sim.Content, item)
+            || resident.Priorities.Get(JobKind.Mine) != 1)
         {
             return StorageScope.Main;
         }
 
-        return Outposts.HomeOf(sim, world, entity, out Territory disc) != EntityId.None ? StorageScope.In(disc, Construction.GetTerritory(sim)) : StorageScope.Any;
+        return Outposts.HomeOf(sim, world, entity, out Territory disc) != EntityId.None ? StorageScope.In(disc, Construction.GetTerritory(sim)) : StorageScope.Main;
     }
 
     // The members of the convoy of `outpost` (see the class remarks), and whether a soldier of its garrison is among them.

@@ -30,8 +30,7 @@ internal static partial class JobRules
             WorkCrews.TryGetWork(sim.Content, at, out assigned, out _);
         }
 
-        // An outpost's resident counts the storages on the outpost's land only (27.10.2026): full ones mean it waits for the haulers.
-        StorageScope scope = DeliveryScope(sim, world, entity, resident);
+        // An outpost's miner counts the storages on the outpost's land only (27.10.2026, 29.10.2026): full ones mean it waits for the haulers.
         StorageRefusal worst = StorageRefusal.None;
         foreach (JobKind kind in JobKinds.WorkTypes)
         {
@@ -42,7 +41,7 @@ internal static partial class JobRules
 
             if (JobKinds.IsGathering(kind))
             {
-                if (!FoldGathered(sim, world, ItemId(sim.Content, GatherDefOf(sim, kind).Item), scope, ref worst))
+                if (!FoldGathered(sim, world, entity, resident, ItemId(sim.Content, GatherDefOf(sim, kind).Item), ref worst))
                 {
                     return StorageRefusal.None;
                 }
@@ -53,7 +52,7 @@ internal static partial class JobRules
                 for (int i = 0; i < owners.Length; i++)
                 {
                     if (TryGetWorkplace(sim, world, owners[i], kind, out Building building, out WorkDef? work)
-                        && TryCycleOf(sim, world, building, work, out FieldCycle cycle) && !FoldGathered(sim, world, cycle.Item, scope, ref worst))
+                        && TryCycleOf(sim, world, building, work, out FieldCycle cycle) && !FoldGathered(sim, world, entity, resident, cycle.Item, ref worst))
                     {
                         return StorageRefusal.None;
                     }
@@ -66,7 +65,7 @@ internal static partial class JobRules
                 {
                     if (TryGetWorkshop(sim, world, shops[i], out _, out _, out Workshop shop, out RecipeDef? recipe)
                         && WorkshopRules.CyclesLeft(shop) > 0 && MayCraft(sim, resident, recipe)
-                        && !Fold(sim, WorkshopRules.OutputOf(sim.Content, recipe), scope, ref worst))
+                        && !Fold(sim, WorkshopRules.OutputOf(sim.Content, recipe), StorageScope.Main, ref worst))
                     {
                         return StorageRefusal.None;
                     }
@@ -78,11 +77,11 @@ internal static partial class JobRules
     }
 
     // Like Fold for a gathered, farmed or mined item: switched off by the player (P-77) it is refused for that reason first.
-    private static bool FoldGathered(Simulation sim, GameWorld world, DefId item, StorageScope scope, ref StorageRefusal worst)
+    private static bool FoldGathered(Simulation sim, GameWorld world, EntityId entity, Resident resident, DefId item, ref StorageRefusal worst)
     {
         if (GatherToggles.IsEnabled(world, item))
         {
-            return Fold(sim, item, scope, ref worst);
+            return Fold(sim, item, DeliveryScope(sim, world, entity, resident, item), ref worst);
         }
 
         worst = Rank(StorageRefusal.GatherDisabled) > Rank(worst) ? StorageRefusal.GatherDisabled : worst;

@@ -434,7 +434,7 @@ public partial class InspectorPanel
             return "no_workers";
         }
 
-        if (output is not null && content.TryGetId(output, out DefId outputId) && Storages.FindNearest(sim, building.X, building.Y, outputId, EntityId.None, out _) == EntityId.None)
+        if (output is not null && content.TryGetId(output, out DefId outputId) && Storages.FindNearest(sim, building.X, building.Y, outputId, EntityId.None, StorageScope.Main, out _) == EntityId.None)
         {
             return "storage_full";
         }

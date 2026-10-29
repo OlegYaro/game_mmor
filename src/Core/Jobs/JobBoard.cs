@@ -103,7 +103,7 @@ public static class JobBoard
         }
 
         // An outpost's resident counts the storages on the outpost's land only (27.10.2026): full ones mean it waits for the haulers.
-        StorageScope scope = JobRules.DeliveryScope(sim, world, resident, world.Residents.Get(resident));
+        StorageScope scope = JobRules.DeliveryScope(sim, world, resident, world.Residents.Get(resident), job.CarryItem);
         StorageRefusal refusal = Storages.RefusalOf(sim, job.CarryItem, scope);
         if (refusal != StorageRefusal.None)
         {

@@ -122,7 +122,7 @@ internal static partial class JobRules
         RecipeDef recipe, Spot at)
     {
         // Like gathering and farming: nothing is made (or fetched for) that no storage could take.
-        if (Storages.FindNearest(sim, at.X, at.Y, WorkshopRules.OutputOf(sim.Content, recipe), entity, out _) == EntityId.None)
+        if (Storages.FindNearest(sim, at.X, at.Y, WorkshopRules.OutputOf(sim.Content, recipe), entity, StorageScope.Main, out _) == EntityId.None)
         {
             return null;
         }
