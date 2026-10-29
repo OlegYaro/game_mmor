@@ -156,6 +156,7 @@ public sealed class SaveGarrisonHomeTests
         JsonObject header = JsonNode.Parse(Encoding.UTF8.GetString(indented, 0, newline))!.AsObject();
         header["formatVersion"] = 15;
         JsonObject body = JsonNode.Parse(Encoding.UTF8.GetString(indented, newline + 1, indented.Length - newline - 1))!.AsObject();
+        Save.SaveTestData.UndoV17(body); // the caravans of v18 (29.10.2026)
         if (strip)
         {
             foreach (JsonObject resident in body["components"]!["resident"]!.AsArray().Select(r => r!.AsObject()))

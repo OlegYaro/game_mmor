@@ -130,12 +130,16 @@ public sealed class GameWorld
     /// <summary>How many of the latest <see cref="CombatEvents"/> are kept.</summary>
     public const int CombatEventCapacity = 64;
 
+    /// <summary>How many of the latest <see cref="TradeEvents"/> are kept.</summary>
+    public const int TradeEventCapacity = 64;
+
     private readonly List<RevealSource> _sources = [];
     private readonly List<BuildingEvent> _buildingEvents = [];
     private readonly List<ResidentEvent> _residentEvents = [];
     private readonly List<EconomyEvent> _economyEvents = [];
     private readonly List<FactionEvent> _factionEvents = [];
     private readonly List<CombatEvent> _combatEvents = [];
+    private readonly List<Trade.TradeEvent> _tradeEvents = [];
 
     // The switched-off gathering, ascending by definition value (DisabledGather).
     private readonly List<DefId> _disabledGather = [];
@@ -282,6 +286,29 @@ public sealed class GameWorld
 
     /// <summary>Sequence of the latest combat event; 0 before the first.</summary>
     public long LastCombatEventSequence { get; private set; }
+
+    /// <summary>
+    /// The latest trade events (caravans coming and going, deals, refusals; M5 slice C2), oldest first (at most
+    /// <see cref="TradeEventCapacity"/>). Presentation only: not part of the state, not saved, not hashed.
+    /// </summary>
+    public IReadOnlyList<Trade.TradeEvent> TradeEvents => _tradeEvents;
+
+    /// <summary>Sequence of the latest trade event; 0 before the first.</summary>
+    public long LastTradeEventSequence { get; private set; }
+
+    /// <summary>Appends a trade event (dropping the oldest beyond <see cref="TradeEventCapacity"/>) and returns it.</summary>
+    internal Trade.TradeEvent AddTradeEvent(long tick, Trade.TradeEventKind kind, byte faction, int settlement, string item, int count, int gold, string reason,
+        int tile)
+    {
+        var added = new Trade.TradeEvent(++LastTradeEventSequence, tick, kind, faction, settlement, item, count, gold, reason, tile);
+        if (_tradeEvents.Count == TradeEventCapacity)
+        {
+            _tradeEvents.RemoveAt(0);
+        }
+
+        _tradeEvents.Add(added);
+        return added;
+    }
 
     /// <summary>
     /// Which chests and ruins the hero has opened (K1, <see cref="OpenPointOfInterestCommand"/>; subsystem

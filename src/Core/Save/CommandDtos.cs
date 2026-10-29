@@ -61,6 +61,10 @@ namespace Core.Save;
 [JsonDerivedType(typeof(CommandStationCommandDto), CommandStationCommand.KindName)]
 [JsonDerivedType(typeof(SetSquadCommandDto), SetSquadCommand.KindName)]
 [JsonDerivedType(typeof(ClearSquadCommandDto), ClearSquadCommand.KindName)]
+[JsonDerivedType(typeof(TradeBuyCommandDto), TradeBuyCommand.KindName)]
+[JsonDerivedType(typeof(TradeSellCommandDto), TradeSellCommand.KindName)]
+[JsonDerivedType(typeof(HireSpecialistCommandDto), HireSpecialistCommand.KindName)]
+[JsonDerivedType(typeof(DevCaravanCommandDto), DevCaravanCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -120,6 +124,10 @@ public abstract record CommandDto
             CommandStationCommand c => new CommandStationCommandDto(Indices(c.Units), Generations(c.Units), c.Building.Index, c.Building.Generation),
             SetSquadCommand c => new SetSquadCommandDto(c.Number, Indices(c.Units), Generations(c.Units)),
             ClearSquadCommand c => new ClearSquadCommandDto(c.Number),
+            TradeBuyCommand c => new TradeBuyCommandDto(c.Item, c.Count),
+            TradeSellCommand c => new TradeSellCommandDto(c.Item, c.Count),
+            HireSpecialistCommand c => new HireSpecialistCommandDto(c.Profession),
+            DevCaravanCommand => new DevCaravanCommandDto(),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -542,4 +550,37 @@ public sealed record ClearSquadCommandDto(int Number) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new ClearSquadCommand(Number);
+}
+
+/// <summary>DTO of <see cref="TradeBuyCommand"/> (since format v18, 29.10.2026).</summary>
+/// <param name="Item">Item id.</param>
+/// <param name="Count">How many.</param>
+public sealed record TradeBuyCommandDto(string Item, int Count) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new TradeBuyCommand(Item, Count);
+}
+
+/// <summary>DTO of <see cref="TradeSellCommand"/> (since format v18, 29.10.2026).</summary>
+/// <param name="Item">Item id.</param>
+/// <param name="Count">How many.</param>
+public sealed record TradeSellCommandDto(string Item, int Count) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new TradeSellCommand(Item, Count);
+}
+
+/// <summary>DTO of <see cref="HireSpecialistCommand"/> (since format v18, 29.10.2026).</summary>
+/// <param name="Profession">Profession id.</param>
+public sealed record HireSpecialistCommandDto(string Profession) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new HireSpecialistCommand(Profession);
+}
+
+/// <summary>DTO of <see cref="DevCaravanCommand"/> (since format v18, 29.10.2026).</summary>
+public sealed record DevCaravanCommandDto : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new DevCaravanCommand();
 }

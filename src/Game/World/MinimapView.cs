@@ -425,6 +425,16 @@ public partial class MinimapView : Control
             });
         }
 
+        // The caravan standing at the storage (M5 slice C2): a gold diamond, with the settlement's markers.
+        if ((!detailed || UserSettings.IsMapLayerShown(MapLayer.Start)) && CaravanTile(world) is int caravan)
+        {
+            Vector2 at = layout.ToLocal(TileCenter(caravan % size, caravan / size));
+            float r = 3f * k;
+            Vector2[] diamond = [at + new Vector2(0, -r - 1), at + new Vector2(r + 1, 0), at + new Vector2(0, r + 1), at + new Vector2(-r - 1, 0)];
+            canvas.DrawColoredPolygon(diamond, Colors.Black);
+            canvas.DrawColoredPolygon([at + new Vector2(0, -r), at + new Vector2(r, 0), at + new Vector2(0, r), at + new Vector2(-r, 0)], CaravanColor);
+        }
+
         if (ResolveCamera() is WorldCamera camera)
         {
             Rect2 view = camera.VisibleWorldRect;
@@ -450,6 +460,16 @@ public partial class MinimapView : Control
 
     /// <summary>Colour of raid marks.</summary>
     public static Color RaidColor => _raidColor;
+
+    /// <summary>Colour of the caravan's mark (M5 slice C2).</summary>
+    public static Color CaravanColor { get; } = new(0.98f, 0.8f, 0.2f);
+
+    /// <summary>The tile index of the caravan standing at the storage, or null (smoke tests read it).</summary>
+    public static int? CaravanTile(GameWorld world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return Core.Trade.CaravanRules.Standing(world) is { } caravan ? caravan.Tile : null;
+    }
 
     /// <summary>Translation key of a settlement site's name on the big map.</summary>
     public static string SiteKey(Faction faction) => "ui.map.site." + WorldNames.ToName(faction);

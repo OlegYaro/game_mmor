@@ -1,5 +1,6 @@
 using Core.Content;
 using Core.Determinism;
+using Core.Trade;
 
 namespace Core.Factions;
 
@@ -301,18 +302,33 @@ public sealed record PartyRecord(
 /// <param name="Settlements">Faction settlements in number order.</param>
 /// <param name="Parties">Parties in number order.</param>
 /// <param name="NextPartyId">Number of the next party.</param>
+/// <param name="Caravans">Caravans in number order (M5 slice C2, format v18; empty before).</param>
+/// <param name="NextCaravanId">Number of the next caravan.</param>
+/// <param name="NextCaravanTick">Tick the next caravan sets out; <see cref="FactionTable.Never"/>: on the first caravan day of the trade data.</param>
+/// <param name="TradeBonusDay">Game day of <paramref name="TradeBonusCount"/>; <see cref="FactionTable.Never"/> before the first deal.</param>
+/// <param name="TradeBonusCount">Deals that moved the relation on <paramref name="TradeBonusDay"/>.</param>
 public sealed record FactionTableState(
     long GraceUntilTick,
     IReadOnlyList<FactionState> States,
     IReadOnlyList<RelationPair> Relations,
     IReadOnlyList<SettlementRecord> Settlements,
     IReadOnlyList<PartyRecord> Parties,
-    int NextPartyId)
+    int NextPartyId,
+    IReadOnlyList<CaravanRecord>? Caravans = null,
+    int NextCaravanId = FactionTable.FirstCaravanId,
+    long NextCaravanTick = FactionTable.Never,
+    long TradeBonusDay = FactionTable.Never,
+    int TradeBonusCount = 0)
 {
+    /// <summary>The caravans, never null.</summary>
+    internal IReadOnlyList<CaravanRecord> CaravanList => Caravans ?? [];
+
     /// <inheritdoc />
     public bool Equals(FactionTableState? other) =>
         other is not null && GraceUntilTick == other.GraceUntilTick && NextPartyId == other.NextPartyId && States.SequenceEqual(other.States)
-        && Relations.SequenceEqual(other.Relations) && Settlements.SequenceEqual(other.Settlements) && Parties.SequenceEqual(other.Parties);
+        && Relations.SequenceEqual(other.Relations) && Settlements.SequenceEqual(other.Settlements) && Parties.SequenceEqual(other.Parties)
+        && CaravanList.SequenceEqual(other.CaravanList) && NextCaravanId == other.NextCaravanId && NextCaravanTick == other.NextCaravanTick
+        && TradeBonusDay == other.TradeBonusDay && TradeBonusCount == other.TradeBonusCount;
 
     /// <inheritdoc />
     public override int GetHashCode() => (((NextPartyId * 31) + Settlements.Count) * 31) + Parties.Count;
@@ -340,10 +356,14 @@ public sealed class FactionTable : IStateHashable
     /// <summary>Number of the first party.</summary>
     public const int FirstPartyId = 1;
 
+    /// <summary>Number of the first caravan.</summary>
+    public const int FirstCaravanId = 1;
+
     internal readonly List<FactionState> StatesList = [];
     internal readonly List<RelationPair> RelationsList = [];
     internal readonly List<SettlementRecord> SettlementsList = [];
     internal readonly List<PartyRecord> PartiesList = [];
+    internal readonly List<CaravanRecord> CaravansList = [];
 
     /// <summary>The table of a new game before the factions are set up, and of every save from before format v10.</summary>
     public static FactionTableState Empty { get; } = new(NotSetUp, [], [], [], [], FirstPartyId);
@@ -369,9 +389,25 @@ public sealed class FactionTable : IStateHashable
     /// <summary>Number the next party gets.</summary>
     public int NextPartyId { get; internal set; } = FirstPartyId;
 
+    /// <summary>Caravans in number order (M5 slice C2; at most one at a time today, <see cref="CaravanRules"/>).</summary>
+    public IReadOnlyList<CaravanRecord> Caravans => CaravansList;
+
+    /// <summary>Number the next caravan gets.</summary>
+    public int NextCaravanId { get; internal set; } = FirstCaravanId;
+
+    /// <summary>Tick the next caravan sets out; <see cref="Never"/> until the first one: then the first caravan day of the trade data counts.</summary>
+    public long NextCaravanTick { get; internal set; } = Never;
+
+    /// <summary>Game day the deals of <see cref="TradeBonusCount"/> were made; <see cref="Never"/> before the first.</summary>
+    public long TradeBonusDay { get; internal set; } = Never;
+
+    /// <summary>Deals that moved the relation on <see cref="TradeBonusDay"/> (at most <see cref="TradeBalanceDef.BonusesPerDay"/>).</summary>
+    public int TradeBonusCount { get; internal set; }
+
     /// <summary>Snapshot for saving.</summary>
     public FactionTableState CaptureState() =>
-        new(GraceUntilTick, StatesList.ToArray(), RelationsList.ToArray(), SettlementsList.ToArray(), PartiesList.ToArray(), NextPartyId);
+        new(GraceUntilTick, StatesList.ToArray(), RelationsList.ToArray(), SettlementsList.ToArray(), PartiesList.ToArray(), NextPartyId,
+            CaravansList.ToArray(), NextCaravanId, NextCaravanTick, TradeBonusDay, TradeBonusCount);
 
     /// <summary>Replaces the whole table with <paramref name="state"/> (checked by the caller).</summary>
     internal void Load(FactionTableState state)
@@ -387,9 +423,18 @@ public sealed class FactionTable : IStateHashable
         SettlementsList.AddRange(state.Settlements);
         PartiesList.Clear();
         PartiesList.AddRange(state.Parties);
+        CaravansList.Clear();
+        CaravansList.AddRange(state.CaravanList);
+        NextCaravanId = state.NextCaravanId;
+        NextCaravanTick = state.NextCaravanTick;
+        TradeBonusDay = state.TradeBonusDay;
+        TradeBonusCount = state.TradeBonusCount;
     }
 
-    /// <summary>Writes the grace tick, the next party number, then each list with its count first.</summary>
+    /// <summary>
+    /// Writes the grace tick, the next party number, then each list with its count first; then (format v18) the next caravan's
+    /// number and tick, the trade bonus day and count, and the caravans.
+    /// </summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -399,6 +444,11 @@ public sealed class FactionTable : IStateHashable
         WriteList(writer, RelationsList);
         WriteList(writer, SettlementsList);
         WriteList(writer, PartiesList);
+        writer.WriteInt32(NextCaravanId);
+        writer.WriteInt64(NextCaravanTick);
+        writer.WriteInt64(TradeBonusDay);
+        writer.WriteInt32(TradeBonusCount);
+        WriteList(writer, CaravansList);
     }
 
     /// <summary>
@@ -473,6 +523,37 @@ public sealed class FactionTable : IStateHashable
             }
 
             previousId = p.Id;
+        }
+
+        return CheckCaravans(state, content, mapSize);
+    }
+
+    // The caravans (format v18): numbered below the next number in order, of an AI faction, standing ones on a tile of the map
+    // with a leave tick, coming ones on none; goods of items, specialists of professions, nothing negative.
+    private static string? CheckCaravans(FactionTableState state, ContentCatalog content, int mapSize)
+    {
+        if (state.NextCaravanId < FirstCaravanId || state.NextCaravanTick < Never || state.TradeBonusDay < Never || state.TradeBonusCount < 0)
+        {
+            return $"next caravan {state.NextCaravanId} at {state.NextCaravanTick} or trade bonus {state.TradeBonusCount} on day {state.TradeBonusDay} is out of range";
+        }
+
+        int previousId = FirstCaravanId - 1;
+        foreach (CaravanRecord c in state.CaravanList)
+        {
+            bool standing = c is { State: CaravanState.Standing };
+            bool ok = c is not null && c.Id > previousId && c.Id < state.NextCaravanId && FactionIds.IsAi(content, c.Faction) && c.Source >= 0
+                && c.Level >= 0 && Enum.IsDefined(c.State) && c.Purse >= 0 && c.DepartTick >= 0 && c.ArriveTick >= c.DepartTick
+                && (standing
+                    ? c.Tile >= 0 && c.Tile < mapSize * mapSize && c.LeaveTick >= c.ArriveTick
+                    : c.Tile == -1 && c.LeaveTick == Never)
+                && c.Goods.All(g => g.Count >= 0 && g.Item.Value >= 1 && g.Item.Value <= content.Count && content.Get(g.Item) is ItemDef)
+                && c.Specialists.All(p => p.Value >= 1 && p.Value <= content.Count && content.Get(p) is ProfessionDef);
+            if (!ok)
+            {
+                return $"caravan {c?.Id} is invalid or out of order";
+            }
+
+            previousId = c!.Id;
         }
 
         return null;

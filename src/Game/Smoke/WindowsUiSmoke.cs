@@ -126,7 +126,94 @@ public static class WindowsUiSmoke
         }
 
         return CheckWork(host, root, house) ?? CheckResidents(host, root, residents, buttons, store) ?? CheckStorage(host, root, residents, storage, buttons, store)
-            ?? CheckFactions(host, root, buttons);
+            ?? CheckFactions(host, root, buttons) ?? CheckTrade(host, root, buttons);
+    }
+
+    // The trade window (M5 slice C2): the HUD button and T open it, without a caravan it says so; a developer's caravan stands at
+    // the storage (toast, wagon on the map, mark on the minimap, lit button), a buy button takes the gold and brings the goods, and
+    // a deal Core refuses comes back as a toast.
+    private static string? CheckTrade(SimulationHost host, GameRoot root, WindowButtons buttons)
+    {
+        var trade = root.GetNode<TradeWindow>("Ui/TradeWindow");
+        if (trade.IsOpen || trade.MouseFilter != Control.MouseFilterEnum.Stop)
+        {
+            return "windows ui: the trade window must start closed and stop the mouse";
+        }
+
+        buttons.TradeButton.EmitSignal(BaseButton.SignalName.Pressed);
+        if (!trade.IsOpen || !trade.ShowsNoCaravan || trade.ShownBuyRows != 0)
+        {
+            return "windows ui: the Trade button did not open the window, or it shows goods without a caravan";
+        }
+
+        trade.Close();
+        var key = new InputEventKey { Pressed = true, PhysicalKeycode = Key.T };
+        trade._UnhandledInput(key);
+        if (!trade.IsOpen)
+        {
+            return "windows ui: T did not open the trade window";
+        }
+
+        CoreSimulation sim = host.Simulation;
+        var toasts = new List<string>();
+        host.Toast += toasts.Add;
+        try
+        {
+            trade._Process(0); // the window starts reading the trade events here
+            BuildingUiSmoke.Give(host, "gold", 100);
+            host.Send(new DevCaravanCommand());
+            sim.Step(2);
+            trade._Process(0);
+            trade.Refresh();
+            root.CaravanLayer?.Sync();
+            root._Process(0);
+            string arrived = trade.Describe(sim, sim.World!.TradeEvents.Last(e => e.Kind == Core.Trade.TradeEventKind.CaravanArrived)) ?? string.Empty;
+            if (trade.ShowsNoCaravan || trade.ShownBuyRows == 0 || trade.ShownSellRows == 0 || trade.HeaderText.Length == 0 || !toasts.Contains(arrived))
+            {
+                return $"windows ui: the caravan is not shown (rows {trade.ShownBuyRows}/{trade.ShownSellRows}, toasts {toasts.Count})";
+            }
+
+            if (root.CaravanLayer is not { Shown: true } layer || Game.World.MinimapView.CaravanTile(sim.World) != layer.Tile
+                || buttons.TradeButton.ThemeTypeVariation != UiTheme.AccentButton)
+            {
+                return "windows ui: the caravan has no wagon on the map, no mark on the minimap or the Trade button is not lit";
+            }
+
+            if (!sim.Content.TryGetId("wood", out DefId wood))
+            {
+                return "windows ui: no wood item";
+            }
+
+            int gold = Core.Trade.TradeRules.GoldOf(sim);
+            int before = Construction.CountAvailable(sim, wood);
+            trade.ChooseQuantity(10);
+            trade.BuyButton("wood")!.EmitSignal(BaseButton.SignalName.Pressed);
+            sim.Step(1);
+            if (Construction.CountAvailable(sim, wood) != before + 10 || Core.Trade.TradeRules.GoldOf(sim) != gold - 20)
+            {
+                return $"windows ui: buying 10 wood did not take 20 gold and bring the wood (gold {gold} -> {Core.Trade.TradeRules.GoldOf(sim)})";
+            }
+
+            // 50 bread from a village's caravan that carries 30: Core refuses, the toast says why, nothing is paid.
+            trade.ChooseQuantity(50);
+            int left = Core.Trade.TradeRules.GoldOf(sim);
+            trade.BuyButton("bread")!.EmitSignal(BaseButton.SignalName.Pressed);
+            sim.Step(1);
+            trade._Process(0);
+            string refused = BuildingText.Format(trade, "event.trade.refused.no_stock", 50 * sim.Content.Trade.GoodOf("bread")!.Buy);
+            if (Core.Trade.TradeRules.GoldOf(sim) != left || !toasts.Contains(refused))
+            {
+                return $"windows ui: a refused deal did not come back as the toast '{refused}'";
+            }
+        }
+        finally
+        {
+            host.Toast -= toasts.Add;
+        }
+
+        trade._UnhandledInput(key);
+        GD.Print($"Smoke trade window: {trade.ShownBuyRows} goods for sale, {trade.ShownSellRows} bought, deal and refusal OK");
+        return trade.IsOpen ? "windows ui: T did not close the trade window" : null;
     }
 
     // The "Work" block of the inspector: a sawmill gets a worker and orders through its buttons, a mine shows its vein, a house has no block.

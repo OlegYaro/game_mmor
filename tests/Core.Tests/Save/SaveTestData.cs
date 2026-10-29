@@ -13,13 +13,43 @@ internal static class SaveTestData
     private static readonly string[] _v10JobTypes = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
 
     /// <summary>
+    /// Takes out of today's save body what format v18 adds (caravans and trade, M5 slice C2, 29.10.2026): the factions'
+    /// <c>caravans</c>, <c>nextCaravanId</c>, <c>nextCaravanTick</c>, <c>tradeBonusDay</c> and <c>tradeBonusCount</c>, which
+    /// must be what the v17 -> v18 migration writes back (no caravan yet, the first one still on the trade data's first day).
+    /// No <c>trade_buy</c>, <c>trade_sell</c>, <c>hire_specialist</c> or <c>dev_caravan</c> can be in a v17 queue.
+    /// </summary>
+    public static void UndoV17(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        // A synthetic body may have lost its factions already (the v1 layout of SaveGameTests).
+        if (body["factions"] is not System.Text.Json.Nodes.JsonObject factions)
+        {
+            return;
+        }
+
+        Assert.Equal("""{"caravans":[],"nextCaravanId":1,"nextCaravanTick":-1,"tradeBonusDay":-1,"tradeBonusCount":0}""", new System.Text.Json.Nodes.JsonObject
+        {
+            ["caravans"] = factions["caravans"]!.DeepClone(),
+            ["nextCaravanId"] = factions["nextCaravanId"]!.DeepClone(),
+            ["nextCaravanTick"] = factions["nextCaravanTick"]!.DeepClone(),
+            ["tradeBonusDay"] = factions["tradeBonusDay"]!.DeepClone(),
+            ["tradeBonusCount"] = factions["tradeBonusCount"]!.DeepClone(),
+        }.ToJsonString());
+        foreach (string member in new[] { "caravans", "nextCaravanId", "nextCaravanTick", "tradeBonusDay", "tradeBonusCount" })
+        {
+            Assert.True(factions.Remove(member));
+        }
+    }
+
+    /// <summary>
     /// Gives today's save body back what format v17 takes out (the outpost's convoy, 28.10.2026): every resident gets
     /// <c>haulForIndex/Generation</c> 0/0 (nobody sent to haul), which the v16 -> v17 migration drops again. No
-    /// <c>send_haulers</c> command is given back: a v16 queue without one is the same.
+    /// <c>send_haulers</c> command is given back: a v16 queue without one is the same. Runs <see cref="UndoV17"/> first.
     /// </summary>
     public static void UndoV16(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV17(body);
         foreach (System.Text.Json.Nodes.JsonObject resident in body["components"]!["resident"]!.AsArray().Select(r => r!.AsObject()))
         {
             Assert.False(resident.ContainsKey("haulForIndex"));
@@ -539,6 +569,42 @@ internal static class SaveTestData
         Heroes.HeroTestWorld.StepUntil(sim, () => sim.World!.Jobs.Values.ToArray().Any(j =>
             j is { Kind: Core.Jobs.JobKind.Craft, Phase: Core.Jobs.JobPhase.Working, CarryCount: 1 }), limit: 100_000);
         sim.Enqueue(new AssignWorkerCommand(field, 1));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV18Sample"/>; part of the frozen save_v18.sav expectations.</summary>
+    public const ulong V18SampleSeed = 0x5A5E_0012;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v18.sav</c> (caravans and trade, M5 slice C2, 29.10.2026): a normal 64² game; wood and stone
+    /// given in tick 1; a campfire and a storage near the hero; a human village (level 0) put into the factions' table in the far
+    /// corner; 400 gold and 20 boards put into the storage; a caravan made to stand at the storage (<c>dev_caravan</c>) and its
+    /// specialists set to a healer and a blacksmith; 10 wood bought, 20 boards sold and the healer hired (two deals moved the
+    /// relation); the save is taken 50 ticks later with three commands pending: buy 5 stone, hire the blacksmith (refused: too
+    /// little gold) and sell 1 board (refused: none left).
+    /// </summary>
+    public static Simulation BuildV18Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V18SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 150));
+        sim.Enqueue(new GiveItemCommand("stone", 60));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        EntityId storage = PlaceAndBuild(sim, "storage", 2);
+        War.RaidTestWorld.AddCamp(sim, War.RaidTestWorld.Human, 300, 0);
+        Jobs.JobTestWorld.Fill(sim, storage, "gold", 400);
+        Jobs.JobTestWorld.Fill(sim, storage, "lumber", 20);
+        sim.Enqueue(new DevCaravanCommand());
+        sim.Step();
+        List<Core.Trade.CaravanRecord> caravans = sim.World!.Factions.CaravansList;
+        caravans[0] = caravans[0] with { Specialists = [Jobs.JobTestWorld.Item(sim, "healer"), Jobs.JobTestWorld.Item(sim, "blacksmith")] };
+        sim.Enqueue(new TradeBuyCommand("wood", 10));
+        sim.Enqueue(new TradeSellCommand("lumber", 20));
+        sim.Enqueue(new HireSpecialistCommand("healer"));
+        sim.Step(50);
+        sim.Enqueue(new TradeBuyCommand("stone", 5));
+        sim.Enqueue(new HireSpecialistCommand("blacksmith"));
+        sim.Enqueue(new TradeSellCommand("lumber", 1));
         return sim;
     }
 

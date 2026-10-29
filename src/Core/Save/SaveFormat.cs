@@ -60,9 +60,13 @@ public static class SaveFormat
     /// soldier of a barracks' crew that barracks as its home, every soldier on a tower or at an outpost the first barracks
     /// with a free place, and nobody a haul (<see cref="SaveMigrationV15ToV16"/>). v17 (the outpost's convoy, 28.10.2026):
     /// the player no longer sends barracks soldiers to haul, so the residents lose <c>haulForIndex/Generation</c> and the
-    /// command <c>send_haulers</c> is gone; v16 files drop both (<see cref="SaveMigrationV16ToV17"/>).
+    /// command <c>send_haulers</c> is gone; v16 files drop both (<see cref="SaveMigrationV16ToV17"/>). v18 (M5 slice C2, caravans
+    /// and trade, 29.10.2026): the factions' table gets <c>caravans</c>, <c>nextCaravanId</c>, <c>nextCaravanTick</c>,
+    /// <c>tradeBonusDay</c> and <c>tradeBonusCount</c>, and the commands <c>trade_buy</c>, <c>trade_sell</c>,
+    /// <c>hire_specialist</c> and <c>dev_caravan</c> appear; v17 files get a table without caravans whose first caravan follows
+    /// the trade data (<see cref="SaveMigrationV17ToV18"/>).
     /// </remarks>
-    public const int CurrentVersion = 17;
+    public const int CurrentVersion = 18;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TradeBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "races": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": "Races whose settlements send caravans (race ids, provisional: the humans; empty: no caravans)."
+          },
+          "minRelation": {
+            "type": "integer",
+            "minimum": -100,
+            "maximum": 100,
+            "description": "A race sends caravans only while the player's relation with it is at least this (provisional: neutral or better)."
+          },
+          "firstCaravanDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Game day the first caravan sets out (provisional)."
+          },
+          "intervalMinDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Least days between two caravans (provisional)."
+          },
+          "intervalMaxDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Most days between two caravans (provisional)."
+          },
+          "retryTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "Ticks until the next try when no caravan could set out (provisional)."
+          },
+          "travelTicksPerTile": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Travel ticks per tile of straight distance (provisional)."
+          },
+          "standTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "Ticks a caravan stands at the storage (provisional: one game day)."
+          },
+          "specialistMarkupPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Markup of a specialist at a caravan in percent (provisional: 20)."
+          },
+          "tradeReason": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "bonusesPerDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Most deals per game day that move the relation (provisional)."
+          },
+          "minBonusGold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Least gold a deal must be worth to move the relation (provisional)."
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "purse": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "description": "Gold the caravan has to buy the player's goods with (provisional)."
+                },
+                "stockPermille": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000,
+                  "description": "Stock multiplier in thousandths (provisional)."
+                },
+                "maxSpecialists": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8,
+                  "description": "Most specialists the caravan brings: 0 to this, uniform (provisional: 0-2)."
+                }
+              },
+              "required": [
+                "purse",
+                "stockPermille",
+                "maxSpecialists"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "goods": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "item": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "buy": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "Gold the player pays for one (provisional)."
+                },
+                "sell": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000,
+                  "description": "Gold the player gets for one; 0 when caravans do not buy it (provisional)."
+                },
+                "stock": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000,
+                  "description": "Stock of a first-level caravan (provisional)."
+                },
+                "minLevel": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16,
+                  "description": "Least source level (0-based) whose caravans carry it (provisional)."
+                }
+              },
+              "required": [
+                "item",
+                "buy",
+                "sell",
+                "stock",
+                "minLevel"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "specialists": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "profession": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "price": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000,
+                  "description": "Price before the markup (research: healer 150, blacksmith 200, armorer 250; provisional)."
+                }
+              },
+              "required": [
+                "profession",
+                "price"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "races",
+          "minRelation",
+          "firstCaravanDay",
+          "intervalMinDays",
+          "intervalMaxDays",
+          "retryTicks",
+          "travelTicksPerTile",
+          "standTicks",
+          "specialistMarkupPercent",
+          "tradeReason",
+          "bonusesPerDay",
+          "minBonusGold",
+          "levels",
+          "goods",
+          "specialists"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

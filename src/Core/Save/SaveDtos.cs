@@ -1,6 +1,6 @@
 namespace Core.Save;
 
-// Save format v12 DTOs (ADR 0007). They describe ONLY the current format version: older files are brought up to
+// Save format DTOs (ADR 0007; current version in SaveFormat.CurrentVersion, v18). They describe ONLY the current format version: older files are brought up to
 // date by ISaveMigration on the JSON tree before they are bound to these types. Property order is the declaration
 // order (constructor parameter order) and is part of the format; every property is always written. There are no
 // dictionaries: collections are arrays in a canonical order, so output is byte-stable.
@@ -53,8 +53,9 @@ public sealed record SaveBodyDto(
     CombatDto Combat);
 
 /// <summary>
-/// The factions' table (M4, ADR 0014 a, format v10). Without a world, and in a game whose table is not set up, it is
-/// <c>{graceUntilTick: -1, states: [], relations: [], settlements: [], parties: [], nextPartyId: 1}</c>.
+/// The factions' table (M4, ADR 0014 a, format v10; the caravans and the trade bonus since v18). Without a world, and in a game
+/// whose table is not set up, it is <c>{graceUntilTick: -1, states: [], relations: [], settlements: [], parties: [],
+/// nextPartyId: 1, caravans: [], nextCaravanId: 1, nextCaravanTick: -1, tradeBonusDay: -1, tradeBonusCount: 0}</c>.
 /// </summary>
 /// <param name="GraceUntilTick">End of the grace period; -1 while the table is not set up.</param>
 /// <param name="States">Raid state per AI faction, in faction order.</param>
@@ -62,13 +63,44 @@ public sealed record SaveBodyDto(
 /// <param name="Settlements">Faction settlements in number order.</param>
 /// <param name="Parties">Parties in number order.</param>
 /// <param name="NextPartyId">Number of the next party.</param>
+/// <param name="Caravans">Caravans in number order (since v18, M5 slice C2).</param>
+/// <param name="NextCaravanId">Number of the next caravan (since v18).</param>
+/// <param name="NextCaravanTick">Tick the next caravan sets out; -1: on the first caravan day of the trade data (since v18).</param>
+/// <param name="TradeBonusDay">Game day of the trade bonus count; -1 before the first deal (since v18).</param>
+/// <param name="TradeBonusCount">Deals that moved the relation on that day (since v18).</param>
 public sealed record FactionsDto(
     long GraceUntilTick,
     IReadOnlyList<FactionStateDto> States,
     IReadOnlyList<RelationPairDto> Relations,
     IReadOnlyList<SettlementRecordDto> Settlements,
     IReadOnlyList<PartyDto> Parties,
-    int NextPartyId);
+    int NextPartyId,
+    IReadOnlyList<CaravanDto> Caravans,
+    int NextCaravanId,
+    long NextCaravanTick,
+    long TradeBonusDay,
+    int TradeBonusCount);
+
+/// <summary>A caravan (format v18, M5 slice C2).</summary>
+/// <param name="Id">Caravan number, from 1.</param>
+/// <param name="Faction">Its faction's name (a race id).</param>
+/// <param name="Source">Settlement it comes from (0: none, a developer's caravan).</param>
+/// <param name="Level">Level index of the source when it set out.</param>
+/// <param name="State"><c>coming</c> or <c>standing</c>.</param>
+/// <param name="DepartTick">Tick it set out.</param>
+/// <param name="ArriveTick">Tick it reaches (or reached) the center.</param>
+/// <param name="LeaveTick">Tick it leaves; -1 while coming.</param>
+/// <param name="Tile">Tile index where it stands; -1 while coming.</param>
+/// <param name="Purse">Gold it has left.</param>
+/// <param name="Goods">What it has for sale, in the order of the trade data.</param>
+/// <param name="Specialists">Profession ids of the specialists it brings.</param>
+public sealed record CaravanDto(int Id, string Faction, int Source, int Level, string State, long DepartTick, long ArriveTick, long LeaveTick, int Tile,
+    int Purse, IReadOnlyList<CaravanGoodsDto> Goods, IReadOnlyList<string> Specialists);
+
+/// <summary>How many of one item a caravan has for sale.</summary>
+/// <param name="Item">Item id.</param>
+/// <param name="Count">How many are left.</param>
+public sealed record CaravanGoodsDto(string Item, int Count);
 
 /// <summary>The raid state of one AI faction.</summary>
 /// <param name="Faction">Faction name (the race id).</param>

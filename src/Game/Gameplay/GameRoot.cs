@@ -28,6 +28,7 @@ public partial class GameRoot : Node
     private PlayerInput? _playerInput;
     private ResidentLayer? _residents;
     private CombatLayer? _combat;
+    private CaravanLayer? _caravan;
     private ResidentPicker? _residentPicker;
     private ResidentMessages? _residentMessages;
     private OutpostFullPanel? _outpostFull;
@@ -76,6 +77,9 @@ public partial class GameRoot : Node
     /// <summary>The squad badges above the minimap in command mode; null before <see cref="_Ready"/>.</summary>
     public SquadStrip? SquadStrip => _squadStrip;
 
+    /// <summary>The caravan standing at the storage on the map (M5 slice C2), or null when the world view is missing.</summary>
+    public CaravanLayer? CaravanLayer => _caravan;
+
     /// <summary>The minimap, or null when its scene is missing.</summary>
     public MinimapView? Minimap => _minimapView;
 
@@ -121,6 +125,8 @@ public partial class GameRoot : Node
             _worldView.ObjectsRoot.AddChild(_residents);
             _combat = new CombatLayer { Name = "Combat" };
             _worldView.ObjectsRoot.AddChild(_combat);
+            _caravan = new CaravanLayer { Name = "Caravan" };
+            _worldView.ObjectsRoot.AddChild(_caravan);
             // Added after the hero input: unhandled input reaches the later node first, so a resident is picked before the hero walks.
             _residentPicker = new ResidentPicker { Name = "ResidentPicker" };
             AddChild(_residentPicker);
@@ -171,6 +177,10 @@ public partial class GameRoot : Node
     {
         // A menu (pause, console) blocks the host's speed keys; the world input handlers follow the same flag.
         InputState.WorldInputBlocked = _host?.InputBlocked ?? false;
+
+        // The trade button lights up while a caravan stands at the storage.
+        bool caravan = _host is { IsRunning: true } host && host.Simulation.World is { } world && Core.Trade.CaravanRules.Standing(world) is not null;
+        GetNodeOrNull<WindowButtons>("Ui/WindowButtons")?.SetCaravanHere(caravan);
     }
 
     public override void _ExitTree()
@@ -323,12 +333,13 @@ public partial class GameRoot : Node
         };
     }
 
-    // The window buttons and the three information windows (residents, storage, factions): one window open at a time.
+    // The window buttons and the four information windows (residents, storage, factions, trade): one window open at a time.
     private void WireWindows(SimulationHost host)
     {
         var residents = GetNode<ResidentsWindow>("Ui/ResidentsWindow");
         var storage = GetNode<StorageWindow>("Ui/StorageWindow");
         var factions = GetNode<FactionsWindow>("Ui/FactionsWindow");
+        var trade = GetNode<TradeWindow>("Ui/TradeWindow");
         var buttons = GetNode<WindowButtons>("Ui/WindowButtons");
         residents.Bind(host);
         // A resident selected on the map opens the window on its row; clearing the selection leaves the window as it is.
@@ -341,15 +352,18 @@ public partial class GameRoot : Node
         };
         storage.Bind(host);
         factions.Bind(host);
+        trade.Bind(host);
         buttons.ResidentsRequested += residents.Toggle;
         buttons.StorageRequested += storage.Toggle;
         buttons.FactionsRequested += factions.Toggle;
+        buttons.TradeRequested += trade.Toggle;
         buttons.BuildRequested += GetNode<BuildMenu>("Ui/BuildMenu").ToggleVisible;
         buttons.MapRequested += () => _minimapView?.ToggleExpanded();
         buttons.CommandRequested += () => _commandMode?.ToggleMode();
-        residents.Opened += () => { storage.Close(); factions.Close(); };
-        storage.Opened += () => { residents.Close(); factions.Close(); };
-        factions.Opened += () => { residents.Close(); storage.Close(); };
+        residents.Opened += () => { storage.Close(); factions.Close(); trade.Close(); };
+        storage.Opened += () => { residents.Close(); factions.Close(); trade.Close(); };
+        factions.Opened += () => { residents.Close(); storage.Close(); trade.Close(); };
+        trade.Opened += () => { residents.Close(); storage.Close(); factions.Close(); };
     }
 
     private void OnSimulationChanged()
@@ -434,9 +448,11 @@ public partial class GameRoot : Node
         }
 
         _combat.Unbind();
+        _caravan?.Unbind();
         if (WorldArt.TryGetShared(out WorldArt art, out _))
         {
             _combat.Bind(_host.Simulation, art, _entities, _residents);
+            _caravan?.Bind(_host.Simulation, art);
         }
     }
 

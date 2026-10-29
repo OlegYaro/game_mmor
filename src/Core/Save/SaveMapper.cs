@@ -12,6 +12,7 @@ using Core.Residents;
 using Core.Siege;
 using Core.Sim;
 using Core.Tiles;
+using Core.Trade;
 
 namespace Core.Save;
 
@@ -170,7 +171,15 @@ internal static class SaveMapper
             p.Source, p.Target, p.Points, p.Composition.Select(c => new UnitCountDto(content.Get(c.Unit).Id, c.Count)).ToArray(),
             NameOf(FactionNames.PartyStates, (int)p.State, "party state"), p.DecisionTick, p.DepartTick, p.ArriveTick, p.WarnTick, p.EntryTile,
             p.InitialCount, p.ReturnTick)).ToArray(),
-        table.NextPartyId);
+        table.NextPartyId,
+        table.CaravanList.Select(c => new CaravanDto(c.Id, FactionIds.NameOf(content, c.Faction), c.Source, c.Level,
+            NameOf(CaravanNames.States, (int)c.State, "caravan state"), c.DepartTick, c.ArriveTick, c.LeaveTick, c.Tile, c.Purse,
+            c.Goods.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray(),
+            c.Specialists.Select(p => content.Get(p).Id).ToArray())).ToArray(),
+        table.NextCaravanId,
+        table.NextCaravanTick,
+        table.TradeBonusDay,
+        table.TradeBonusCount);
 
     private static CombatDto ToDto(CombatSnapshot combat) => new(
         new AlarmDto(combat.Alarm.On, NameOf(CombatNames.AlarmReasons, (int)combat.Alarm.Reason, "alarm reason"), combat.Alarm.SinceTick, combat.Alarm.QuietSinceTick,
@@ -401,7 +410,9 @@ internal static class SaveMapper
     // The empty forms of a save without a world (and of a game before its table is set up).
     private static bool IsEmpty(FactionsDto factions) =>
         factions.GraceUntilTick == FactionTable.NotSetUp && factions.States.Count == 0 && factions.Relations.Count == 0 && factions.Settlements.Count == 0
-        && factions.Parties.Count == 0 && factions.NextPartyId == FactionTable.FirstPartyId;
+        && factions.Parties.Count == 0 && factions.NextPartyId == FactionTable.FirstPartyId && factions.Caravans.Count == 0
+        && factions.NextCaravanId == FactionTable.FirstCaravanId && factions.NextCaravanTick == FactionTable.Never && factions.TradeBonusDay == FactionTable.Never
+        && factions.TradeBonusCount == 0;
 
     private static bool IsEmpty(CombatDto combat) =>
         combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1, CallToArms: false } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
@@ -511,7 +522,26 @@ internal static class SaveMapper
                 p.InitialCount, p.ReturnTick);
         }
 
-        return new FactionTableState(dto.GraceUntilTick, states, relations, settlements, parties, dto.NextPartyId);
+        NotNull(dto.Caravans, "caravans");
+        var caravans = new CaravanRecord[dto.Caravans.Count];
+        for (int i = 0; i < caravans.Length; i++)
+        {
+            CaravanDto? c = dto.Caravans[i];
+            NotNull(c, "caravan");
+            NotNull(c.Goods, "caravan goods");
+            NotNull(c.Specialists, "caravan specialists");
+            caravans[i] = new CaravanRecord(c.Id, ToFaction(c.Faction, content), c.Source, c.Level, (CaravanState)ValueOf(CaravanNames.States, c.State, "caravan state"),
+                c.DepartTick, c.ArriveTick, c.LeaveTick, c.Tile, c.Purse,
+                c.Goods.Select(g =>
+                {
+                    NotNull(g, "caravan goods entry");
+                    return new CaravanGoods(ToDef<ItemDef>(g.Item, content, "item"), g.Count);
+                }).ToArray(),
+                c.Specialists.Select(p => ToDef<ProfessionDef>(p ?? string.Empty, content, "profession")).ToArray());
+        }
+
+        return new FactionTableState(dto.GraceUntilTick, states, relations, settlements, parties, dto.NextPartyId, caravans, dto.NextCaravanId,
+            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount);
     }
 
     private static CombatSnapshot ToCombat(CombatDto dto)

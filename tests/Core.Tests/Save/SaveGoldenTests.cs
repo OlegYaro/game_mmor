@@ -39,6 +39,7 @@ public sealed class SaveGoldenTests
     private const string V15Sample = "save_v15.sav";
     private const string V16Sample = "save_v16.sav";
     private const string V17Sample = "save_v17.sav";
+    private const string V18Sample = "save_v18.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -1259,6 +1260,115 @@ public sealed class SaveGoldenTests
         Assert.Equal(25, Jobs.JobTestWorld.Stored(sim, outpost, "ore"));
         byte[] again = SaveGame.ToBytes(sim);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV17SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV18 = SaveGame.Read(GoldenFiles.ReadBytes(V17Sample), SimTestData.Real, null,
+            [.. SaveMigrations.All.Where(m => m.FromVersion != 17)]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV18.Error!.Kind);
+        Assert.Contains("v17 to v18", withoutV18.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The v17 -> v18 migration gives the v17 sample a table without caravans; its first caravan follows the trade data.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-ECO-07")]
+    public void SaveV17SampleGetsNoCaravansAndTheFirstOnTheTradeDay()
+    {
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V17Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Core.Factions.FactionTable table = result.Simulation!.World!.Factions;
+        Assert.Empty(table.Caravans);
+        Assert.Equal((1, -1L, -1L, 0), (table.NextCaravanId, table.NextCaravanTick, table.TradeBonusDay, table.TradeBonusCount));
+        Assert.Equal((long)SimTestData.Real.Trade.FirstCaravanDay * result.Simulation.Calendar.TicksPerDay,
+            Core.Trade.CaravanRules.NextDepartureTick(result.Simulation));
+    }
+
+    // Caravans and trade (M5 slice C2): a caravan stands at the storage with a blacksmith left for hire after the player bought
+    // wood, sold boards and hired the healer; buy 5 stone, hire the blacksmith and sell 1 board are pending.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-ECO-07")]
+    [Trait("Req", "FR-NPC-14")]
+    public void SaveV18SampleLoads()
+    {
+        CreateV18SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V18Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(18, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V18SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V18Frozen.Tick, sim.Tick);
+        Assert.Equal(V18Frozen.MapHash, ContentHash.Format(world.MapHash));
+        var storage = new EntityId(V18Frozen.Storage, 1);
+        var healer = new EntityId(V18Frozen.Healer, 1);
+        Core.Trade.CaravanRecord caravan = Assert.Single(world.Factions.Caravans);
+        Assert.Equal((1, Core.Trade.CaravanState.Standing, V18Frozen.Village, V18Frozen.CaravanTile, V18Frozen.LeaveTick, V18Frozen.Purse),
+            (caravan.Id, caravan.State, caravan.Source, caravan.Tile, caravan.LeaveTick, caravan.Purse));
+        Assert.Equal([Jobs.JobTestWorld.Item(sim, "blacksmith")], caravan.Specialists);
+        Assert.Equal(50, caravan.StockOf(Jobs.JobTestWorld.Item(sim, "wood")));
+        Assert.Equal("healer", sim.Content.Get(world.Residents.Get(healer).Profession).Id);
+        Assert.Equal((V18Frozen.Gold, 10, 0), (Jobs.JobTestWorld.Stored(sim, storage, "gold"), Jobs.JobTestWorld.Stored(sim, storage, "wood"),
+            Jobs.JobTestWorld.Stored(sim, storage, "lumber")));
+        Assert.Equal((V18Frozen.Day, 2), (world.Factions.TradeBonusDay, world.Factions.TradeBonusCount));
+        Assert.Equal(22, Core.Factions.RelationRules.Get(sim, Core.Factions.FactionIds.Player, War.RaidTestWorld.Human));
+        Assert.Equal(
+            [
+                new PendingCommand(V18Frozen.Tick + 1, V18Frozen.PendingSequence, new TradeBuyCommand("stone", 5)),
+                new PendingCommand(V18Frozen.Tick + 1, V18Frozen.PendingSequence + 1, new HireSpecialistCommand("blacksmith")),
+                new PendingCommand(V18Frozen.Tick + 1, V18Frozen.PendingSequence + 2, new TradeSellCommand("lumber", 1)),
+            ],
+            sim.PendingCommands);
+
+        // It keeps running: the stone is bought (the third deal of the day moves no relation), the blacksmith is too dear now,
+        // no board is left to sell; the caravan leaves on its tick; it saves the same again.
+        long before = world.LastTradeEventSequence;
+        sim.Step();
+        Assert.Equal(
+            [(Core.Trade.TradeEventKind.Bought, ""), (Core.Trade.TradeEventKind.Refused, "no_gold"), (Core.Trade.TradeEventKind.Refused, "no_items")],
+            world.TradeEvents.Where(e => e.Sequence > before).Select(e => (e.Kind, e.Reason)));
+        Assert.Equal(5, Jobs.JobTestWorld.Stored(sim, storage, "stone"));
+        Assert.Equal(22, Core.Factions.RelationRules.Get(sim, Core.Factions.FactionIds.Player, War.RaidTestWorld.Human));
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+        sim.Step((int)(V18Frozen.LeaveTick - sim.Tick));
+        Assert.Empty(world.Factions.Caravans);
+    }
+
+    // Frozen together with save_v18.sav (values read once from the generated file on 29.10.2026, never from today's code).
+    private static class V18Frozen
+    {
+        public const long Tick = 252;
+        public const string MapHash = "b56c054f7d7443b8";
+        public const long PendingSequence = 8;
+        public const int Storage = 2;           // after the hero and the campfire
+        public const int Healer = 3;
+        public const int Village = 2;
+        public const int CaravanTile = 1886;
+        public const long LeaveTick = 9202;
+        public const int Purse = 360;           // 200 + 20 (wood) - 40 (boards) + 180 (healer)
+        public const int Gold = 240;            // 400 - 20 + 40 - 180
+        public const long Day = 0;
+    }
+
+    private static void CreateV18SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V18Sample);
+        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 18)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV18Sample()));
+        }
     }
 
     // Frozen together with save_v17.sav (values read once from the generated file on 28.10.2026, never from today's code).

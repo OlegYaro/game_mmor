@@ -70,7 +70,7 @@ public sealed class SaveHaulersRemovedTests
 
         Assert.Equal(16, migration.FromVersion);
         Assert.Contains(SaveMigrations.All, m => m is SaveMigrationV16ToV17);
-        Assert.Equal(17, SaveFormat.CurrentVersion);
+        Assert.True(SaveFormat.CurrentVersion >= 17);
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), new JsonObject()));
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(),
             new JsonObject { ["components"] = new JsonObject { ["resident"] = new JsonArray() } }));

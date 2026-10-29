@@ -744,3 +744,33 @@ ui.factions.level.human_castle,Замок,Castle
 ui.factions.level.orc_camp,Лагерь,Camp
 ui.factions.level.orc_warcamp,Военный лагерь,War camp
 ui.factions.level.orc_stronghold,Твердыня,Stronghold
+ui.window.trade_button,Торговля (T),Trade (T)
+ui.trade.title,Торговля,Trade
+ui.trade.none,"Каравана сейчас нет. Караваны людей приходят к складу раз в 3–5 дней, если отношения с ними не хуже нейтральных, нет тревоги и набега.",No caravan is here now. Human caravans come to the storage every 3-5 days while the relation is at least neutral and there is no alarm or raid.
+ui.trade.caravan,"Караван ({0}) стоит у склада, уйдёт через {1}. Ваше золото: {2}, золото каравана: {3}.","A caravan ({0}) stands at the storage and leaves in {1}. Your gold: {2}, the caravan's gold: {3}."
+ui.trade.quantity,Количество:,Quantity:
+ui.trade.buy,Купить,Buy
+ui.trade.sell,Продать,Sell
+ui.trade.buy_row,"{0}: {1} зол., в караване {2} — купить ×{3} = {4} зол.","{0}: {1} gold, the caravan has {2} — buy ×{3} = {4} gold"
+ui.trade.sell_row,"{0}: {1} зол., у вас {2} — продать ×{3} = {4} зол.","{0}: {1} gold, you have {2} — sell ×{3} = {4} gold"
+ui.trade.specialists,Специалисты,Specialists
+ui.trade.specialists.none,Специалистов в караване нет,The caravan brings no specialists
+ui.trade.hire_button,Нанять: {0} — {1} зол.,Hire: {0} — {1} gold
+event.trade.arrived,"Пришёл караван ({0}): он стоит у склада, торговля — клавиша T",A caravan ({0}) has arrived and stands at the storage: press T to trade
+event.trade.left,Караван ушёл,The caravan has left
+event.trade.left_alarm,Караван ушёл из-за тревоги,The caravan left because of the alarm
+event.trade.turned_back,Караван повернул назад,The caravan turned back
+event.trade.bought,Куплено: {0} ×{1} за {2} зол.,Bought: {0} ×{1} for {2} gold
+event.trade.sold,Продано: {0} ×{1} за {2} зол.,Sold: {0} ×{1} for {2} gold
+event.trade.hired,Нанят специалист: {0} за {1} зол.,Specialist hired: {0} for {1} gold
+event.trade.refused.none,Сделка отклонена,The deal was refused
+event.trade.refused.no_caravan,Каравана нет,There is no caravan
+event.trade.refused.bad_count,Неверное количество,Wrong quantity
+event.trade.refused.not_traded,Караван этим не торгует,The caravan does not trade in this
+event.trade.refused.no_stock,У каравана столько нет,The caravan does not have that many
+event.trade.refused.no_gold,Не хватает золота: нужно {0},Not enough gold: {0} needed
+event.trade.refused.no_room,На складах нет места,No room in the storages
+event.trade.refused.no_items,У вас столько нет,You do not have that many
+event.trade.refused.caravan_no_gold,У каравана не хватает золота: нужно {0},The caravan lacks the gold: {0} needed
+event.trade.refused.no_specialist,Такого специалиста в караване нет,The caravan has no such specialist
+event.trade.refused.population_cap,Поселение заполнено: новых жителей не принять,The settlement is full: no room for a new resident

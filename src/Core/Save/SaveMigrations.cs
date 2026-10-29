@@ -27,7 +27,7 @@ public static class SaveMigrations
     public static IReadOnlyList<ISaveMigration> All { get; } = [new SaveMigrationV1ToV2(), new SaveMigrationV2ToV3(), new SaveMigrationV3ToV4(), new SaveMigrationV4ToV5(),
         new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10(),
         new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13(), new SaveMigrationV13ToV14(), new SaveMigrationV14ToV15(),
-        new SaveMigrationV15ToV16(), new SaveMigrationV16ToV17()];
+        new SaveMigrationV15ToV16(), new SaveMigrationV16ToV17(), new SaveMigrationV17ToV18()];
 }
 
 /// <summary>
@@ -1323,6 +1323,42 @@ internal sealed class SaveMigrationV16ToV17 : ISaveMigration
                 pending.RemoveAt(i);
             }
         }
+    }
+}
+
+/// <summary>
+/// v17 → v18 (M5 slice C2, caravans and trade, 29.10.2026). The factions' table gets what v18 adds, in the form of a table
+/// without caravans: <c>caravans = []</c>, <c>nextCaravanId = 1</c>, <c>nextCaravanTick = -1</c> (the first caravan sets out on
+/// the first caravan day of the trade data, or at the first tick after the load when that day is past), <c>tradeBonusDay = -1</c>,
+/// <c>tradeBonusCount = 0</c>. Nothing else changes; the new commands <c>trade_buy</c>, <c>trade_sell</c>,
+/// <c>hire_specialist</c> and <c>dev_caravan</c> appear in v18 files only. A body without <c>factions</c> or whose table already
+/// has a member of v18 is rejected. The header is unchanged. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV17ToV18 : ISaveMigration
+{
+    /// <inheritdoc />
+    public int FromVersion => 17;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["factions"] is not JsonObject factions)
+        {
+            throw new InvalidOperationException("v17 body has no 'factions'.");
+        }
+
+        string[] added = ["caravans", "nextCaravanId", "nextCaravanTick", "tradeBonusDay", "tradeBonusCount"];
+        if (added.Any(factions.ContainsKey))
+        {
+            throw new InvalidOperationException("v17 body already has a member of v18 in 'factions'.");
+        }
+
+        factions["caravans"] = new JsonArray();
+        factions["nextCaravanId"] = 1;
+        factions["nextCaravanTick"] = -1;
+        factions["tradeBonusDay"] = -1;
+        factions["tradeBonusCount"] = 0;
     }
 }
 

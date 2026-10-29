@@ -11,7 +11,8 @@ namespace Core.Factions;
 /// period), and the hourly part runs in the first tick of every game hour: spent relation modifiers are dropped, settlements
 /// grow by the day, garrisons regrow and treasuries fill up to their cap. Slice C3 adds anger and the raid decision to the
 /// hourly part (<see cref="Raids.RaidDecision"/>) and the parties' events in every tick (<see cref="Raids.RaidParty"/>);
-/// C6 materializes the settlements. The raid part rolls from the <c>factions</c> stream; the rest rolls nothing.
+/// C6 materializes the settlements; M5 slice C2 runs the caravans (<see cref="Trade.CaravanRules"/>, events stream). The raid
+/// part rolls from the <c>factions</c> stream; the rest rolls nothing.
 /// </summary>
 public static class FactionRules
 {
@@ -43,6 +44,7 @@ public static class FactionRules
         }
 
         SettlementMaterializer.Update(sim, world); // slice C6: camps come onto the map and leave it
+        Trade.CaravanRules.Update(sim, world); // M5 slice C2: caravans set out, arrive and leave
     }
 
     /// <summary>
@@ -224,6 +226,11 @@ public static class FactionRules
         table.SettlementsList.Clear();
         table.SettlementsList.AddRange(PlaceSettlements(content, world.Map.SettlementSites, world.Map.Start, sim.Now.Day));
         table.PartiesList.Clear();
+        table.CaravansList.Clear();
+        table.NextCaravanId = FactionTable.FirstCaravanId;
+        table.NextCaravanTick = FactionTable.Never;
+        table.TradeBonusDay = FactionTable.Never;
+        table.TradeBonusCount = 0;
 
         for (int faction = FactionIds.Player + 1; faction < FactionIds.Count(content); faction++)
         {

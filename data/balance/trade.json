@@ -1,0 +1,46 @@
+{
+  "$schema": "../schema/trade.schema.json",
+  "items": [
+    {
+      "id": "trading",
+      "provisional": true,
+      "races": [ "human" ],
+      "minRelation": -10,
+      "firstCaravanDay": 3,
+      "intervalMinDays": 3,
+      "intervalMaxDays": 5,
+      "retryTicks": 2250,
+      "travelTicksPerTile": 4,
+      "standTicks": 9000,
+      "specialistMarkupPercent": 20,
+      "tradeReason": "trade",
+      "bonusesPerDay": 2,
+      "minBonusGold": 20,
+      "levels": [
+        { "purse": 200, "stockPermille": 1000, "maxSpecialists": 1 },
+        { "purse": 400, "stockPermille": 1500, "maxSpecialists": 2 },
+        { "purse": 800, "stockPermille": 2000, "maxSpecialists": 2 }
+      ],
+      "goods": [
+        { "item": "wood", "buy": 2, "sell": 1, "stock": 60, "minLevel": 0 },
+        { "item": "stone", "buy": 3, "sell": 1, "stock": 40, "minLevel": 0 },
+        { "item": "wheat", "buy": 2, "sell": 1, "stock": 60, "minLevel": 0 },
+        { "item": "berries", "buy": 2, "sell": 1, "stock": 60, "minLevel": 0 },
+        { "item": "vegetable", "buy": 3, "sell": 1, "stock": 40, "minLevel": 0 },
+        { "item": "bread", "buy": 5, "sell": 2, "stock": 30, "minLevel": 0 },
+        { "item": "flour", "buy": 4, "sell": 2, "stock": 30, "minLevel": 0 },
+        { "item": "lumber", "buy": 5, "sell": 2, "stock": 40, "minLevel": 0 },
+        { "item": "stone_block", "buy": 6, "sell": 3, "stock": 20, "minLevel": 0 },
+        { "item": "ore", "buy": 6, "sell": 3, "stock": 20, "minLevel": 0 },
+        { "item": "ingot", "buy": 15, "sell": 7, "stock": 10, "minLevel": 1 },
+        { "item": "bow", "buy": 40, "sell": 15, "stock": 4, "minLevel": 1 },
+        { "item": "sword", "buy": 60, "sell": 25, "stock": 4, "minLevel": 1 }
+      ],
+      "specialists": [
+        { "profession": "healer", "price": 150 },
+        { "profession": "blacksmith", "price": 200 },
+        { "profession": "armorer", "price": 250 }
+      ]
+    }
+  ]
+}

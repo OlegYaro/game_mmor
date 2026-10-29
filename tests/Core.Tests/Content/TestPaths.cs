@@ -64,6 +64,13 @@ internal static class TestPaths
         System.Text.Json.Nodes.JsonArray kept = [.. items["items"]!.AsArray().Where(i => weapons.Contains(i!["id"]!.GetValue<string>())).Select(i => i!.DeepClone())];
         items["items"] = kept;
         source.Add("items/soldiers.json", items.ToJsonString());
+
+        // The trade balance (M5 slice C2) without its goods and trading races: these sources hold only the soldiers' weapons as
+        // items and no races.
+        System.Text.Json.Nodes.JsonObject trade = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/trade.json")))!.AsObject();
+        trade["items"]![0]!["goods"] = new System.Text.Json.Nodes.JsonArray();
+        trade["items"]![0]!["races"] = new System.Text.Json.Nodes.JsonArray();
+        source.Add("balance/trade.json", trade.ToJsonString());
         return source;
     }
 

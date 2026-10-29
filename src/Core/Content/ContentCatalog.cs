@@ -44,6 +44,7 @@ public sealed class ContentCatalog
         Factions = defs.OfType<FactionBalanceDef>().Single();
         Raids = defs.OfType<RaidBalanceDef>().Single();
         Siege = defs.OfType<SiegeBalanceDef>().Single();
+        Trade = defs.OfType<TradeBalanceDef>().Single();
         Units = defs.OfType<UnitDef>().ToArray();
         Weapons = defs.OfType<WeaponDef>().ToArray();
         SettlementTemplates = defs.OfType<SettlementTemplateDef>().ToArray();
@@ -101,6 +102,9 @@ public sealed class ContentCatalog
 
     /// <summary>Ladders, height, breach and gate repair (data/balance/siege.json, M4).</summary>
     public SiegeBalanceDef Siege { get; }
+
+    /// <summary>Caravans, prices and hiring (data/balance/trade.json, M5 slice C2).</summary>
+    public TradeBalanceDef Trade { get; }
 
     /// <summary>All fighter types, ordered by id (data/combat/units.json, M4).</summary>
     public IReadOnlyList<UnitDef> Units { get; }
@@ -248,6 +252,7 @@ public sealed class ContentCatalog
         RequireExactlyOne<FactionBalanceDef>(loaded, errors, "data/balance/factions.json");
         RequireExactlyOne<RaidBalanceDef>(loaded, errors, "data/balance/raids.json");
         RequireExactlyOne<SiegeBalanceDef>(loaded, errors, "data/balance/siege.json");
+        RequireExactlyOne<TradeBalanceDef>(loaded, errors, "data/balance/trade.json");
         if (!loaded.Any(l => l.Def is NameListDef))
         {
             errors.Add(new ContentError(ContentErrorKind.Missing, string.Empty, string.Empty, "No NameListDef found (data/names/*.json)."));
@@ -339,6 +344,7 @@ public sealed class ContentCatalog
                 FactionBalanceFile f => f.Items,
                 RaidBalanceFile f => f.Items,
                 SettlementTemplateFile f => f.Items,
+                TradeBalanceFile f => f.Items,
                 _ => throw new JsonException("Unexpected file content."),
             };
         }
@@ -484,6 +490,12 @@ public sealed class ContentCatalog
 
             CheckWar(file, index, def, byId, errors);
 
+            if (def is TradeBalanceDef trade)
+            {
+                AddConsistency(file, index, trade.CheckConsistency(), errors);
+                CheckTrade(file, index, trade, byId, errors);
+            }
+
             if (def is HeroBalanceDef hero)
             {
                 foreach ((string path, string message) in hero.CheckConsistency())
@@ -567,6 +579,37 @@ public sealed class ContentCatalog
             for (int k = 0; k < loot.Tables[i].Items.Count; k++)
             {
                 CheckTarget<ItemDef>(file, $"$.items[{index}].tables[{i}].items[{k}].item", loot.Id, loot.Tables[i].Items[k].Item, "item", byId, errors);
+            }
+        }
+    }
+
+    // The trading races are races, the goods items that are not the currency, the specialists professions of kind
+    // specialist, the reason a relation reason.
+    private static void CheckTrade(string file, int index, TradeBalanceDef trade, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        for (int i = 0; i < trade.Races.Count; i++)
+        {
+            CheckTarget<RaceDef>(file, $"$.items[{index}].races[{i}]", trade.Id, trade.Races[i], "race", byId, errors);
+        }
+
+        CheckTarget<RelationModifierDef>(file, $"$.items[{index}].tradeReason", trade.Id, trade.TradeReason, "relation reason", byId, errors);
+        for (int i = 0; i < trade.Goods.Count; i++)
+        {
+            string path = $"$.items[{index}].goods[{i}].item";
+            CheckTarget<ItemDef>(file, path, trade.Id, trade.Goods[i].Item, "item", byId, errors);
+            if (byId.TryGetValue(trade.Goods[i].Item, out IContentDef? item) && item is ItemDef { Category: ItemCategories.Currency })
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{trade.Id}': the currency '{item.Id}' is what goods are paid with, not goods."));
+            }
+        }
+
+        for (int i = 0; i < trade.Specialists.Count; i++)
+        {
+            string path = $"$.items[{index}].specialists[{i}].profession";
+            CheckTarget<ProfessionDef>(file, path, trade.Id, trade.Specialists[i].Profession, "profession", byId, errors);
+            if (byId.TryGetValue(trade.Specialists[i].Profession, out IContentDef? found) && found is ProfessionDef { Kind: not "specialist" })
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{trade.Id}': '{found.Id}' is not a specialist profession."));
             }
         }
     }
