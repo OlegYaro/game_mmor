@@ -16,7 +16,8 @@ namespace Game.Ui;
 /// "march" buttons (<see cref="SetRaidModeCommand"/> with plunder or destroy), and while the raid is out its aim (switch or
 /// call off), the party (the hero and its fighters by unit), the camp's garrison, gate and hall, and the plunder's time
 /// left. The hero's part (A11, variant 3) is a switch of this panel: "fights" keeps the hero mode, "commands" asks for the
-/// command mode (<see cref="HeroCommandsChanged"/>, the command mode of slice C5 listens; Tab does the same). Toasts for the
+/// hero out of the player's hands (<see cref="HeroCommandsChanged"/>; since 30.10.2026 there is no command mode: the army
+/// control frees the camera and the fighters are ordered with clicks as always, <c>CommandMode.RaidCommands</c>). Toasts for the
 /// raid's events. Fighters join the party by following the hero (<c>command_follow</c>, up to 12).
 /// <para>30.10.2026 (correctness audit item 8, P-127): a march on a settlement that is not hostile, and every destruction,
 /// asks first (the relation now and what the raid costs); a refused march (no fighters, …) shows its reason in a toast and

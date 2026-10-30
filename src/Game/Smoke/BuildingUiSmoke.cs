@@ -189,7 +189,7 @@ public static class BuildingUiSmoke
             return modes;
         }
 
-        // After the command mode without fighters: the picker recruits one.
+        // Without fighters yet: the picker recruits one.
         string? recruit = CheckRecruitPicker(host, inspector, messages);
         inspector.Hide();
         if (recruit is not null)
@@ -499,13 +499,13 @@ public static class BuildingUiSmoke
         return null;
     }
 
-    // The big map opens and closes; command mode without fighters closes the build menu, shows the banner and the "no
-    // fighters" state, and its button opens the build menu on the barracks again.
+    // The big map opens and closes; without a command mode (30.10.2026) nothing of it is left: no command panel, tip or Tab
+    // button, and without fighters or an alarm the selection bar stays hidden while the build menu stays open.
     private static string? CheckMapAndCommandMode(GameRoot root, BuildMenu menu)
     {
-        if (root.Minimap is not { } minimap || root.CommandMode is not { } mode || root.CommandPanel is not { } panel || root.CommandOverlay is not { } overlay)
+        if (root.Minimap is not { } minimap || root.CommandMode is not { } mode || root.SelectionBar is not { } bar || root.CommandOverlay is null)
         {
-            return "building ui: the minimap, command mode, its panel or overlay is missing";
+            return "building ui: the minimap, the army control, its selection bar or overlay is missing";
         }
 
         minimap.ToggleExpanded();
@@ -531,20 +531,17 @@ public static class BuildingUiSmoke
             menu.ToggleVisible();
         }
 
-        mode.SetMode(InputMode.Command);
-        panel.Refresh();
-        overlay._Process(0);
-        if (menu.IsOpen || !panel.Visible || !panel.EmptyShown || panel.BodyShown || !overlay.BannerShown)
+        mode._Process(0);
+        bar.Refresh();
+        if (!menu.IsOpen || bar.Shown || mode.Selected.Count != 0)
         {
-            return $"building ui: command mode without fighters: menu open={menu.IsOpen}, panel={panel.Visible}, empty={panel.EmptyShown}, banner={overlay.BannerShown}";
+            return $"building ui: without fighters: menu open={menu.IsOpen}, selection bar shown={bar.Shown}";
         }
 
-        mode.SetMode(InputMode.Hero);
-        panel.Refresh();
-        overlay._Process(0);
-        if (panel.Visible || overlay.BannerShown)
+        Node ui = root.GetNode("Ui");
+        if (ui.GetNodeOrNull("CommandPanel") is not null || ui.GetNodeOrNull("CommandTip") is not null)
         {
-            return "building ui: hero mode must hide the command panel and the banner";
+            return "building ui: the command panel or its tip is still there";
         }
 
         if (menu.IsOpen)
@@ -556,7 +553,7 @@ public static class BuildingUiSmoke
     }
 
     // Offsets, not rectangles: containers sort their children a frame later. The build menu stops left of the minimap and
-    // inspector column, the inspector sits above the minimap slot, and the command panel keeps clear of that column too.
+    // inspector column, the inspector sits above the minimap slot, and the selection bar keeps clear of that column too.
     private static string? CheckLayout(GameRoot root, BuildMenu menu)
     {
         var minimap = root.GetNode<Control>("Ui/MinimapSlot");
@@ -576,14 +573,16 @@ public static class BuildingUiSmoke
             return "building ui: the minimap slot must be about 2:1 like the map";
         }
 
-        if (root.CommandPanel is { } panel)
+        if (root.SelectionBar is { } bar)
         {
+            // The bar grows both ways from its centre; at its widest it must stay left of the minimap column.
             float width = menu.GetViewportRect().Size.X;
-            float right = (width / 2) + panel.OffsetRight;
-            float left = (width / 2) + panel.OffsetLeft;
+            float centre = (width / 2) + ((bar.OffsetLeft + bar.OffsetRight) / 2);
+            float right = centre + (SelectionBar.MaxWidth / 2f);
+            float left = centre - (SelectionBar.MaxWidth / 2f);
             if (right > width + minimap.OffsetLeft || left < BuildMenu.EdgeLeft)
             {
-                return $"building ui: the command panel ({left}..{right}) must stay left of the minimap column";
+                return $"building ui: the selection bar ({left}..{right}) must stay left of the minimap column";
             }
         }
 

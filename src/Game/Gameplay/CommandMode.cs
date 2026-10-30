@@ -21,53 +21,33 @@ namespace Game.Gameplay;
 /// <param name="Selected">True when the fighter is selected.</param>
 public readonly record struct OrderGhost(Vector2 From, Vector2 To, CombatOrderKind Kind, bool Pending, bool Selected);
 
-/// <summary>What the next left click on the map does in command mode (the order buttons of the panel, keys Q, E, C).</summary>
-public enum CommandTool
-{
-    /// <summary>The left button selects fighters (a click, a box, a double click); the right button orders.</summary>
-    Select = 0,
-
-    /// <summary>The next left click on the ground sends the selected fighters there.</summary>
-    Move = 1,
-
-    /// <summary>The next left click on an enemy sends the selected fighters against it.</summary>
-    Attack = 2,
-
-    /// <summary>The next left click on a building (or the ground) sends the selected fighters around it to hold there.</summary>
-    Guard = 3,
-}
-
-/// <summary>Which fighters a quick selection button takes (<see cref="CommandMode.SelectFiltered"/>).</summary>
-public enum SquadFilter
-{
-    /// <summary>Every fighter but the hero.</summary>
-    Fighters = 0,
-
-    /// <summary>The melee fighters (guards, soldiers; villagers while everyone is called to arms).</summary>
-    Guards = 1,
-
-    /// <summary>The ranged fighters (archers).</summary>
-    Archers = 2,
-
-    /// <summary>The fighters that follow the hero (the hero's squad).</summary>
-    HeroSquad = 3,
-}
-
 /// <summary>
-/// Command mode of the world input (FR-WAR-02, FR-WAR-14, FR-UI-11; <c>docs/research/command-mode.md</c>, ADR 0014, reworked
-/// 24.10.2026 after the owner's check): a left click on a fighter selects it (Shift adds or removes, a box selects several,
-/// a double click every fighter of the same unit on screen), the right button orders (the ground: <see cref="CommandMoveCommand"/>,
-/// an enemy: <see cref="CommandAttackCommand"/>), or an order button of the panel (<see cref="CommandTool"/>) and then a left
-/// click. H holds, R releases, G sends the selected fighters after the hero (always: with the hero in the shelter they gather
-/// by it there, Core says so), Ctrl+digit stores a group and the digit recalls it (twice: the camera goes there), Esc drops
-/// the order button, then the selection, Tab switches between the hero and command modes. Squads by clicks (24.10.2026): a
-/// fighter is in one squad only, a click on a member selects its squad (Alt+click only it), Ctrl+digit with nobody selected
-/// or the right button on its badge disbands it; a right click on the player's tower or wall sends each fighter to its own
-/// tile up there (<see cref="TryPlanStation"/>), on a barracks back to duty; tiles are picked where they are drawn, raise
-/// included (<see cref="WorldPicker.TryPickStandTile"/>). A raid alarm switches to command
-/// mode and its end switches back. The selection is interface state: only ready lists of ids go into the commands, built
-/// from the snapshot <see cref="CommandOrders.CollectSquad"/>, so an order given while the game is paused waits in the
-/// simulation's queue as it is. Skipped and refused orders come back from Core as combat events and become toasts.
+/// The army control of the world input (FR-WAR-02, FR-WAR-14, FR-UI-11; <c>docs/research/command-mode.md</c>, ADR 0014). Since
+/// 30.10.2026 there is no command mode (variant B of <c>docs/research/command-ux.md</c>, the owner: «выбираешь человека и
+/// тыкаешь, куда идти»): selecting and ordering work in the hero mode.
+/// <list type="bullet">
+/// <item>Left click on a fighter selects it (a squad member brings its whole squad, Alt only it, Shift adds it or takes it out,
+/// Ctrl or Cmd adds or takes out its whole squad); a box selects several (Shift, Ctrl, Cmd add); a double click every fighter
+/// of the same unit on screen. The hero is never selected: the player steers it.</item>
+/// <item>Left click on the ground: with nobody selected the hero walks there, as before (held back until the release, so a
+/// press can still become a box, <see cref="GroundClick"/>); with a selection the click only drops the selection (one click,
+/// one effect: the hero does not run off when the player meant to deselect).</item>
+/// <item>Right click with fighters selected orders them by what lies under the cursor (<see cref="CommandSelection.TargetOf"/>):
+/// an enemy is attacked, the hero followed, the player's tower or wall manned (<see cref="TryPlanStation"/>), the barracks
+/// sends them back to duty, the ground (or a building) is the goal of a move. Without a selection the right click is the
+/// hero's (<see cref="PlayerInput"/>).</item>
+/// <item>H holds, R releases, G follows the hero (only with a selection), Esc drops the selection.</item>
+/// <item>Squads: Ctrl+digit (Cmd+digit on macOS) stores the selection as squad N (with nobody selected it disbands it), the
+/// digit selects squad N (twice within <see cref="DoubleTapMs"/>: the camera goes there), Shift+digit adds squad N to the
+/// selection. A digit without a squad keeps its old meaning (the game speed). The squad badges by the minimap do the same
+/// with clicks (<see cref="Ui.SquadStrip"/>).</item>
+/// </list>
+/// The alarm calls everyone to the defence by itself (Core); while the hero sits in the shelter, or the player commands its
+/// own raid from afar (<see cref="RaidCommands"/>), the hero is out of the player's hands (<see cref="HandsOff"/>): the camera
+/// is free and WASD pans it. The selection is interface state: only ready lists of ids go into the commands, built from the
+/// snapshot <see cref="CommandOrders.CollectSquad"/> (at most <see cref="MaxUnits"/>, the rules in <see cref="CommandSelection"/>),
+/// so an order given while the game is paused waits in the simulation's queue as it is. Skipped and refused orders come back
+/// from Core as combat events and become toasts.
 /// </summary>
 /// <remarks>
 /// Added to <c>GameRoot</c> after the resident picker, so its unhandled input runs first. Everything the player can do with
@@ -111,16 +91,17 @@ public partial class CommandMode : Node
     // applied (so Ctrl+digit on the pause shows at once); rebuilt when the tick or the queue changes.
     private readonly Dictionary<int, EntityId[]> _groups = [];
     private (long Tick, int Pending, int Squads) _groupsSeen = (-1, -1, -1);
+    private (long Tick, int Pending) _squadSeen = (-1, -1);
     private SimulationHost? _host;
     private WorldView? _view;
     private GameInputState _state = new();
     private CombatLayer? _combat;
     private CoreSimulation? _sim;
-    private bool _alarmSeen;
     private bool _dragging;
     private Vector2 _dragStart;
     private Vector2 _dragNow;
     private bool _boxing;
+    private ClickModifier _dragModifier;
     private long _lastEvent;
     private int _lastGroupKey;
     private ulong _lastGroupMs;
@@ -128,19 +109,23 @@ public partial class CommandMode : Node
     private bool _mouseOverWorld;
     private object[] _hintArgs = [];
 
-    /// <summary>The selection changed (the panel redraws).</summary>
+    /// <summary>The selection changed (the selection bar redraws).</summary>
     public event Action? SelectionChanged;
 
-    /// <summary>The mode changed.</summary>
-    public event Action? ModeChanged;
+    /// <summary>The hero went out of the player's hands or came back (<see cref="HandsOff"/>; the owner frees or re-follows the camera).</summary>
+    public event Action<bool>? HandsOffChanged;
 
-    /// <summary>The order button (tool) changed.</summary>
-    public event Action? ToolChanged;
-
-    /// <summary>An order was sent (the onboarding tip hides).</summary>
+    /// <summary>An order was sent.</summary>
     public event Action? OrderSent;
 
-    /// <summary>The fighters the player can order now (refreshed every frame in command mode, see <see cref="Refresh"/>).</summary>
+    /// <summary>
+    /// A left click on the map that selected no fighter, released without a box: the viewport position and whether the hero
+    /// may walk there (false when the click only dropped a selection). <c>GameRoot</c> hands it to the resident picker and the
+    /// hero input, which never saw the press (this mode held it back while it could still become a box).
+    /// </summary>
+    public Action<Vector2, bool>? GroundClick { get; set; }
+
+    /// <summary>The fighters the player can order now, the hero left out (refreshed every tick, see <see cref="Refresh"/>).</summary>
     public IReadOnlyList<SquadMember> Squad => _squad;
 
     /// <summary>The selected fighters, in ascending entity order (a subset of <see cref="Squad"/>).</summary>
@@ -148,12 +133,6 @@ public partial class CommandMode : Node
 
     /// <summary>The world view the mode picks on (null before <see cref="Bind"/>).</summary>
     public WorldView? View => _view;
-
-    /// <summary>Current mode.</summary>
-    public InputMode Mode => _state.Mode;
-
-    /// <summary>What the next left click on the map does.</summary>
-    public CommandTool Tool { get; private set; }
 
     /// <summary>The box being dragged in viewport pixels, or null.</summary>
     public Rect2? DragRect => _boxing ? RectOf(_dragStart, _dragNow) : null;
@@ -167,6 +146,24 @@ public partial class CommandMode : Node
     /// <summary>True while the simulation is paused (orders wait in the queue).</summary>
     public bool Paused => _host is { IsRunning: true } host && host.Scheduler.IsPaused;
 
+    /// <summary>True while the world does not take the mouse and keys (a menu, the world map, a travel).</summary>
+    public bool WorldInputBlocked => _state.WorldInputBlocked || _host is { InputBlocked: true };
+
+    /// <summary>True while a click on the map reaches this mode: a game runs, no menu or world map is open and build mode is off.</summary>
+    public bool InputAllowed => Running && !WorldInputBlocked && !_state.BuildModeActive;
+
+    /// <summary>
+    /// True while the player chose that the hero commands its own raid from afar (the raid panel's switch, A11 variant 3): the
+    /// hero stays where it is and the camera is free, as while it sits in the shelter.
+    /// </summary>
+    public bool RaidCommands { get; set; }
+
+    /// <summary>True while the hero is out of the player's hands: in the shelter (or on its way there) or commanding its raid from afar.</summary>
+    public bool HandsOff => _state.HeroHandsOff;
+
+    /// <summary>True when the overlay shows the markers of every fighter (their rings, orders, squad numbers): something is selected or the alarm is on.</summary>
+    public bool MarkersShown => _selected.Count > 0 || AlarmOn;
+
     /// <summary>Connects the mode to the game.</summary>
     public void Bind(SimulationHost host, WorldView view, GameInputState state, CombatLayer? combat)
     {
@@ -176,79 +173,10 @@ public partial class CommandMode : Node
         _combat = combat;
     }
 
-    /// <summary>Called after the mode changed (the owner moves the camera, closes the build mode).</summary>
-    public Action<InputMode>? ModeApplied { get; set; }
-
     /// <summary>True when the simulation of the host is running.</summary>
     private bool Running => _host is { IsRunning: true };
 
-    /// <summary>
-    /// Switches the mode. Without an alarm the hero stays where it is (it takes shelter only by the alarm or the panel's
-    /// button); entering command mode during an alarm sends the hero to the shelter, leaving it brings it out.
-    /// </summary>
-    public void SetMode(InputMode mode)
-    {
-        if (_state.Mode == mode)
-        {
-            return;
-        }
-
-        _state.Mode = mode;
-        _dragging = false;
-        _boxing = false;
-        SetTool(CommandTool.Select);
-        if (Running && _host!.Simulation.World is { } world && world.HeroEntity != EntityId.None && AlarmRules.IsOn(_host.Simulation))
-        {
-            bool sheltered = AlarmRules.IsHeroSheltered(world, world.HeroEntity);
-            if (mode == InputMode.Command && !sheltered)
-            {
-                _host.Send(new HeroShelterCommand(true));
-            }
-            else if (mode == InputMode.Hero && sheltered)
-            {
-                _host.Send(new HeroShelterCommand(false));
-            }
-        }
-
-        if (mode == InputMode.Hero)
-        {
-            ClearSelection();
-        }
-        else
-        {
-            Refresh();
-        }
-
-        ModeApplied?.Invoke(mode);
-        ModeChanged?.Invoke();
-    }
-
-    /// <summary>Tab: hero mode to command mode and back.</summary>
-    public void ToggleMode() => SetMode(Mode == InputMode.Command ? InputMode.Hero : InputMode.Command);
-
-    /// <summary>Chooses what the next left click does (an order button pressed again goes back to selecting).</summary>
-    public void SetTool(CommandTool tool)
-    {
-        if (Tool != tool)
-        {
-            Tool = tool;
-            ToolChanged?.Invoke();
-        }
-    }
-
-    /// <summary>The order button: on, or back to selecting when it is on already; without a selection it says to select first.</summary>
-    public void ToggleTool(CommandTool tool)
-    {
-        if (tool != CommandTool.Select && Tool != tool && _selected.Count == 0)
-        {
-            _host?.ShowToast("ui.command.select_first");
-            return;
-        }
-
-        SetTool(Tool == tool ? CommandTool.Select : tool);
-    }
-
-    /// <summary>Reads the squad from the simulation and drops selected fighters that left it (died, sheltered, were sent away).</summary>
+    /// <summary>Reads the squad from the simulation (the hero left out) and drops selected fighters that left it (died, sheltered, were sent away).</summary>
     public void Refresh()
     {
         if (!Running)
@@ -258,7 +186,10 @@ public partial class CommandMode : Node
             return;
         }
 
-        CommandOrders.CollectSquad(_host!.Simulation, _squad);
+        CoreSimulation sim = _host!.Simulation;
+        CommandOrders.CollectSquad(sim, _squad);
+        _squad.RemoveAll(m => !CommandSelection.IsSelectable(m));
+        _squadSeen = (sim.Tick, sim.PendingCommands.Count);
         SyncGroups();
         bool changed = false;
         for (int i = _selected.Count - 1; i >= 0; i--)
@@ -308,27 +239,7 @@ public partial class CommandMode : Node
     public bool AlarmOn => Running && AlarmRules.IsOn(_host!.Simulation);
 
     /// <summary>How many fighters follow the hero (their order is <see cref="CombatOrderKind.Follow"/>): the hero's squad.</summary>
-    public int HeroSquadCount => Count(SquadFilter.HeroSquad);
-
-    /// <summary>How many fighters of the squad a quick selection button takes.</summary>
-    public int Count(SquadFilter filter)
-    {
-        int n = 0;
-        foreach (SquadMember m in _squad)
-        {
-            n += Matches(m, filter) ? 1 : 0;
-        }
-
-        return n;
-    }
-
-    private static bool Matches(SquadMember m, SquadFilter filter) => filter switch
-    {
-        SquadFilter.Guards => m.Role == SquadRole.Melee,
-        SquadFilter.Archers => m.Role == SquadRole.Ranged,
-        SquadFilter.HeroSquad => m.Role != SquadRole.Hero && m.HasOrder && m.Order.Kind == CombatOrderKind.Follow,
-        _ => m.Role != SquadRole.Hero,
-    };
+    public int HeroSquadCount => _squad.Count(m => m.HasOrder && m.Order.Kind == CombatOrderKind.Follow);
 
     /// <summary>The name of a fighter for the labels over it: the resident's name and unit, or "Hero".</summary>
     public string NameOf(SquadMember member)
@@ -408,7 +319,6 @@ public partial class CommandMode : Node
 
     /// <summary>The camera's zoom (screen pixels per world pixel).</summary>
     public float Zoom => _view?.Camera.Zoom.X is float z && z > 0 ? z : 1f;
-
     // ---------------------------------------------------------------- selection
 
     /// <summary>Empties the selection.</summary>
@@ -438,7 +348,7 @@ public partial class CommandMode : Node
         return hit.Count;
     }
 
-    /// <summary>The fighter of the squad drawn at a viewport position (the one nearest to the camera), or None.</summary>
+    /// <summary>The fighter of the squad drawn at a viewport position (the one nearest to the camera), or None. The hero is never picked.</summary>
     public EntityId PickFighter(Vector2 screen)
     {
         if (_view is null)
@@ -467,6 +377,19 @@ public partial class CommandMode : Node
         return best;
     }
 
+    /// <summary>True when the hero is drawn at a viewport position (a right click there sends the selected fighters after it).</summary>
+    public bool IsHeroAt(Vector2 screen)
+    {
+        EntityId hero = Hero;
+        if (_view is null || hero == EntityId.None || HeroSheltered || DrawnFeet?.Invoke(hero) is not { } feet)
+        {
+            return false;
+        }
+
+        float radius = Math.Max(PickRadius, MinScreenPickRadius / Zoom);
+        return DistanceToBody(_view.Camera.ScreenToWorld(screen), feet) <= radius * radius;
+    }
+
     // Squared distance from a world point to the upright line of a body standing at `feet`.
     private static float DistanceToBody(Vector2 point, Vector2 feet)
     {
@@ -475,35 +398,29 @@ public partial class CommandMode : Node
         return point.DistanceSquaredTo(new Vector2(feet.X, y));
     }
 
+    /// <summary>The click modifier of the keys held with a mouse button: Alt only this one, Ctrl or Cmd the whole squad, Shift add or take out.</summary>
+    public static ClickModifier ModifierOf(InputEventWithModifiers e) =>
+        e.AltPressed ? ClickModifier.OnlyThis
+        : e.CtrlPressed || e.MetaPressed ? ClickModifier.ToggleSquad
+        : e.ShiftPressed ? ClickModifier.Toggle
+        : ClickModifier.Replace;
+
     /// <summary>
-    /// Left click at a viewport position: picks the fighter drawn there. A fighter of a squad brings its whole squad (24.10.2026:
-    /// a squad is picked with one click), unless <paramref name="single"/> (Alt) takes only that one. With <paramref name="add"/>
-    /// (Shift) they join the selection, and Shift on a selected fighter takes only it out. An empty click clears the selection
-    /// unless <paramref name="add"/>.
+    /// Left click at a viewport position: picks the fighter drawn there and changes the selection by
+    /// <paramref name="modifier"/> (<see cref="CommandSelection.Click"/>: a squad member brings its whole squad unless Alt).
     /// </summary>
-    /// <returns>True when a fighter was picked.</returns>
-    public bool SelectAt(Vector2 screen, bool add, bool single = false)
+    /// <returns>True when a fighter was picked (false: nothing changed).</returns>
+    public bool SelectAt(Vector2 screen, ClickModifier modifier = ClickModifier.Replace)
     {
         EntityId best = PickFighter(screen);
         if (best == EntityId.None)
         {
-            if (!add)
-            {
-                ClearSelection();
-            }
-
             return false;
         }
 
-        if (add && _selected.Contains(best))
-        {
-            _selected.Remove(best);
-            SelectionChanged?.Invoke();
-            return true;
-        }
-
-        int group = single ? 0 : GroupOf(best);
-        SetSelection(group > 0 ? GroupMembers(group) : [best], add);
+        int group = GroupOf(best);
+        IReadOnlyList<EntityId> squad = group > 0 ? GroupMembers(group) : [];
+        Apply(CommandSelection.Click(_selected, best, squad, modifier, MaxUnits, out bool truncated), truncated);
         return true;
     }
 
@@ -530,57 +447,23 @@ public partial class CommandMode : Node
         return true;
     }
 
-    /// <summary>A quick selection button: every fighter of the squad the filter takes (the hero never).</summary>
-    /// <returns>How many were selected.</returns>
-    public int SelectFiltered(SquadFilter filter)
-    {
-        var hit = new List<EntityId>();
-        foreach (SquadMember m in _squad)
-        {
-            if (Matches(m, filter))
-            {
-                hit.Add(m.Entity);
-            }
-        }
-
-        if (hit.Count == 0)
-        {
-            _host?.ShowToast(filter switch
-            {
-                SquadFilter.Guards => "ui.command.none_guards",
-                SquadFilter.Archers => "ui.command.none_archers",
-                SquadFilter.HeroSquad => "ui.command.none_followers",
-                _ => "ui.command.no_fighters",
-            });
-        }
-
-        SetSelection(hit, add: false);
-        return _selected.Count;
-    }
-
     /// <summary>Selects exactly these fighters (those still in the squad); with <paramref name="add"/> they join the selection.</summary>
     public void SetSelection(IEnumerable<EntityId> fighters, bool add)
     {
-        int cap = MaxUnits;
-        var next = new List<EntityId>();
-        if (add)
-        {
-            next.AddRange(_selected);
-        }
+        IEnumerable<EntityId> known = fighters.Where(InSquad);
+        List<EntityId> next = add
+            ? CommandSelection.Union(_selected, known, MaxUnits, out bool truncated)
+            : CommandSelection.Normalize(known, MaxUnits, out truncated);
+        Apply(next, truncated);
+    }
 
-        foreach (EntityId e in fighters)
+    // Takes a selection worked out by CommandSelection; a toast says when it was cut to the most one order names.
+    private void Apply(List<EntityId> next, bool truncated)
+    {
+        next.RemoveAll(e => !InSquad(e));
+        if (truncated)
         {
-            if (InSquad(e) && !next.Contains(e))
-            {
-                next.Add(e);
-            }
-        }
-
-        // The squad is in ascending entity order, so sorting by index keeps the selection in that order as well.
-        next.Sort((a, b) => a.Index != b.Index ? a.Index.CompareTo(b.Index) : a.Generation.CompareTo(b.Generation));
-        if (next.Count > cap)
-        {
-            next.RemoveRange(cap, next.Count - cap);
+            _host?.ShowToast(string.Format(CultureInfo.InvariantCulture, Tr("ui.command.selection_capped"), MaxUnits));
         }
 
         if (!next.SequenceEqual(_selected))
@@ -597,7 +480,7 @@ public partial class CommandMode : Node
     // ---------------------------------------------------------------- groups
 
     /// <summary>
-    /// Ctrl+digit: remembers the selection as squad <paramref name="number"/> (1 to 9) — in Core since 25.10.2026
+    /// Ctrl+digit (Cmd+digit): remembers the selection as squad <paramref name="number"/> (1 to 9) — in Core since 25.10.2026
     /// (<see cref="SetSquadCommand"/>: kept in the save and the replay). A fighter belongs to one squad only, so the selected
     /// fighters leave the squads they were in (a squad left without anyone is gone). With nobody selected the squad is
     /// disbanded (<see cref="DisbandGroup"/>).
@@ -695,9 +578,16 @@ public partial class CommandMode : Node
     public IReadOnlyList<EntityId> GroupMembers(int number) =>
         _groups.TryGetValue(number, out EntityId[]? group) ? [.. group.Where(InSquad)] : [];
 
+    /// <summary>How much of squad <paramref name="number"/> is selected (its badge shows it).</summary>
+    public SquadPresence GroupPresence(int number)
+    {
+        IReadOnlyList<EntityId> members = GroupMembers(number);
+        return members.Count == 0 ? SquadPresence.None : CommandSelection.PresenceOf(_selected, members);
+    }
+
     /// <summary>
-    /// Disbands squad <paramref name="number"/> (Ctrl+digit with nobody selected, the right button on a squad badge): the squad
-    /// is forgotten, its fighters keep their orders and stay where they are. A toast says so. False when there was no such squad.
+    /// Disbands squad <paramref name="number"/> (Ctrl+digit with nobody selected, the confirmed right click on its badge): the
+    /// squad is forgotten, its fighters keep their orders and stay where they are. A toast says so. False when there was no such squad.
     /// </summary>
     public bool DisbandGroup(int number)
     {
@@ -705,37 +595,6 @@ public partial class CommandMode : Node
         ForgetGroup(number);
         _host?.ShowToast(string.Format(CultureInfo.InvariantCulture, Tr(had ? "ui.command.group_disbanded" : "ui.command.group_empty"), number));
         return had;
-    }
-
-    /// <summary>The panel's "Save as group" button: the selection becomes the first empty group (or the first group with nobody left).</summary>
-    /// <returns>The group number, or 0 when nothing is selected or all nine groups are taken.</returns>
-    public int SaveAsNewGroup()
-    {
-        if (_selected.Count == 0)
-        {
-            _host?.ShowToast("ui.command.select_first");
-            return 0;
-        }
-
-        // The selection is a whole squad already: it keeps its number.
-        int same = GroupOf(_selected[0]);
-        if (same > 0 && GroupSize(same) == _selected.Count && _selected.All(e => GroupOf(e) == same))
-        {
-            SaveGroup(same);
-            return same;
-        }
-
-        for (int n = 1; n <= GroupCount; n++)
-        {
-            if (GroupSize(n) == 0)
-            {
-                SaveGroup(n);
-                return n;
-            }
-        }
-
-        _host?.ShowToast("ui.command.groups_full");
-        return 0;
     }
 
     /// <summary>How many fighters of group <paramref name="number"/> are still in the squad (0 for an empty group).</summary>
@@ -766,7 +625,7 @@ public partial class CommandMode : Node
         }
     }
 
-    /// <summary>A digit: selects group <paramref name="number"/>. Returns false when the group is empty or all its fighters are gone.</summary>
+    /// <summary>A digit: selects group <paramref name="number"/> instead of the selection. Returns false when the group is empty or all its fighters are gone.</summary>
     public bool RecallGroup(int number)
     {
         if (!_groups.TryGetValue(number, out EntityId[]? group))
@@ -776,6 +635,39 @@ public partial class CommandMode : Node
 
         SetSelection(group, add: false);
         return _selected.Count > 0;
+    }
+
+    /// <summary>
+    /// Shift+digit: squad <paramref name="number"/> joins the selection (30.10.2026: several squads take one order without
+    /// a new squad being formed). A toast says when the squad is empty. False then.
+    /// </summary>
+    public bool AddGroup(int number)
+    {
+        IReadOnlyList<EntityId> members = GroupMembers(number);
+        if (members.Count == 0)
+        {
+            _host?.ShowToast(string.Format(CultureInfo.InvariantCulture, Tr("ui.command.group_empty"), number));
+            return false;
+        }
+
+        SetSelection(members, add: true);
+        return true;
+    }
+
+    /// <summary>
+    /// Ctrl, Cmd or Shift + click on a squad badge: squad <paramref name="number"/> joins the selection, or leaves it when it is
+    /// all selected already (<see cref="CommandSelection.ToggleGroup"/>). No squad is formed or changed. False for an empty squad.
+    /// </summary>
+    public bool ToggleGroup(int number)
+    {
+        IReadOnlyList<EntityId> members = GroupMembers(number);
+        if (members.Count == 0)
+        {
+            return false;
+        }
+
+        Apply(CommandSelection.ToggleGroup(_selected, members, MaxUnits, out bool truncated), truncated);
+        return true;
     }
 
     /// <summary>Moves the camera to the middle of the selected fighters. False without a selection.</summary>
@@ -802,6 +694,7 @@ public partial class CommandMode : Node
             return false;
         }
 
+        _view.Camera.Release();
         _view.Camera.CenterOnWorld(sum / n);
         return true;
     }
@@ -809,90 +702,56 @@ public partial class CommandMode : Node
     // ---------------------------------------------------------------- orders
 
     /// <summary>
-    /// Right click at a viewport position: an enemy there is attacked; the player's tower or wall takes the fighters up onto it,
-    /// each to its own tile (<see cref="StationAt"/>); the player's barracks (or another garrison building without a wall top)
-    /// sends them back to duty (<see cref="Release"/>); otherwise the ground tile (or the building standing there) is the goal
-    /// of a move. Returns false when nothing is selected or nothing can be picked there.
+    /// What a right click at a viewport position would order the selected fighters (<see cref="CommandSelection.TargetOf"/>),
+    /// with the enemy and the station plan found on the way. <see cref="CommandTarget.None"/> without a selection.
     /// </summary>
-    public bool OrderAt(Vector2 screen)
+    public CommandTarget TargetAt(Vector2 screen, out EntityId enemy, out StationPlan? plan)
     {
+        enemy = EntityId.None;
+        plan = null;
         if (!Running || _view is null || _selected.Count == 0)
         {
-            return false;
+            return CommandTarget.None;
         }
 
-        EntityId enemy = PickEnemy(screen);
-        if (enemy != EntityId.None)
-        {
-            return Attack(enemy);
-        }
-
-        if (TryPlanStation(screen, out StationPlan? plan))
-        {
-            return StationAt(plan, screen);
-        }
-
-        if (TryGarrisonAt(screen, out _))
-        {
-            bool done = Release();
-            if (done)
-            {
-                Flash(_view.Camera.ScreenToWorld(screen), CombatOrderKind.Move);
-                _host!.ShowToast("ui.command.back_to_duty");
-            }
-
-            return done;
-        }
-
-        return MoveTo(screen);
+        enemy = PickEnemy(screen);
+        bool hero = enemy == EntityId.None && IsHeroAt(screen);
+        bool station = enemy == EntityId.None && !hero && TryPlanStation(screen, out plan);
+        bool garrison = enemy == EntityId.None && !hero && !station && TryGarrisonAt(screen, out _);
+        bool ground = WorldPicker.TryPickStandTile(_view, screen, out _, out _);
+        return CommandSelection.TargetOf(true, enemy != EntityId.None, hero, station, garrison, ground);
     }
 
     /// <summary>
-    /// A left click with an order button on (<see cref="Tool"/>): move to the ground, attack the enemy, guard the building (or
-    /// the spot). After the order the button goes back to selecting unless <paramref name="keepTool"/> (Shift). False when the
-    /// click gave no order (nothing selected, no enemy under an attack click, nothing to pick).
+    /// Right click at a viewport position with fighters selected: an enemy there is attacked; the hero is followed; the player's
+    /// tower or wall takes the fighters up onto it, each to its own tile (<see cref="StationAt"/>); the player's barracks (or
+    /// another garrison building without a wall top) sends them back to duty (<see cref="Release"/>); otherwise the ground tile
+    /// (or the building standing there) is the goal of a move. Returns false when nothing is selected or nothing can be picked there.
     /// </summary>
-    public bool ApplyTool(Vector2 screen, bool keepTool)
+    public bool OrderAt(Vector2 screen)
     {
-        if (!Running || _view is null)
+        switch (TargetAt(screen, out EntityId enemy, out StationPlan? plan))
         {
-            return false;
-        }
-
-        if (_selected.Count == 0)
-        {
-            _host!.ShowToast("ui.command.select_first");
-            SetTool(CommandTool.Select);
-            return false;
-        }
-
-        bool done;
-        switch (Tool)
-        {
-            case CommandTool.Attack:
-                EntityId enemy = PickEnemy(screen);
-                if (enemy == EntityId.None)
+            case CommandTarget.Attack:
+                return Attack(enemy);
+            case CommandTarget.Follow:
+                return Follow();
+            case CommandTarget.Station:
+                return StationAt(plan!, screen);
+            case CommandTarget.Release:
+                bool done = Release();
+                if (done)
                 {
-                    _host!.ShowToast("ui.command.hint.tool_attack_none");
-                    return false;
+                    Flash(_view!.Camera.ScreenToWorld(screen), CombatOrderKind.Move);
+                    _host!.ShowToast("ui.command.back_to_duty");
                 }
 
-                done = Attack(enemy);
-                break;
-            case CommandTool.Guard:
-                done = TryBuildingAt(screen, out int bx, out int by) ? SendMove(bx, by, screen) : MoveTo(screen);
-                break;
+                return done;
+            case CommandTarget.Move:
+                return MoveTo(screen);
             default:
-                done = MoveTo(screen);
-                break;
+                return false;
         }
-
-        if (done && !keepTool)
-        {
-            SetTool(CommandTool.Select);
-        }
-
-        return done;
     }
 
     private bool Attack(EntityId enemy)
@@ -910,11 +769,6 @@ public partial class CommandMode : Node
             return false;
         }
 
-        return SendMove(x, y, screen);
-    }
-
-    private bool SendMove(int x, int y, Vector2 screen)
-    {
         _host!.Send(new CommandMoveCommand(new UnitSelection(_selected), x, y));
         Flash(_view!.Camera.ScreenToWorld(screen), CombatOrderKind.Move);
         return true;
@@ -933,8 +787,8 @@ public partial class CommandMode : Node
     public bool Release() => SendToSelected(units => new CommandReleaseCommand(units));
 
     /// <summary>
-    /// G: the selected fighters (the hero left out) follow the hero and join its squad. Works whatever the hero does: in the
-    /// shelter the fighters gather by it there, when it is down at the settlement center (Core reports both, see
+    /// G or a right click on the hero: the selected fighters follow the hero and join its squad. Works whatever the hero does:
+    /// in the shelter the fighters gather by it there, when it is down at the settlement center (Core reports both, see
     /// <see cref="CommandOrders.HeroSheltered"/>). Without a fighter selected it says what to do instead.
     /// </summary>
     public bool Follow()
@@ -944,15 +798,14 @@ public partial class CommandMode : Node
             return false;
         }
 
-        EntityId hero = Hero;
-        var fighters = _selected.Where(e => e != hero).ToList();
-        if (fighters.Count == 0)
+        if (_selected.Count == 0)
         {
-            _host!.ShowToast(_selected.Count > 0 ? "ui.command.follow_hero_only" : "ui.command.select_first");
+            _host!.ShowToast("ui.command.select_first");
             return false;
         }
 
-        _host!.Send(new CommandFollowCommand(new UnitSelection(fighters)));
+        _host!.Send(new CommandFollowCommand(new UnitSelection(_selected)));
+        EntityId hero = Hero;
         if (hero != EntityId.None && _host.Simulation.Positions.TryGet(hero, out Position p))
         {
             Flash(DrawnFeet?.Invoke(hero) ?? FeetOf(p), CombatOrderKind.Follow);
@@ -965,7 +818,7 @@ public partial class CommandMode : Node
         return true;
     }
 
-    /// <summary>The panel's hero button: the hero goes to the shelter, or comes out of it.</summary>
+    /// <summary>The selection bar's shelter button: the hero goes to the shelter, or comes out of it.</summary>
     public void ToggleHeroShelter()
     {
         if (Running && Hero != EntityId.None)
@@ -1169,29 +1022,18 @@ public partial class CommandMode : Node
         Flash(_view.Camera.ScreenToWorld(screen), CombatOrderKind.Move);
         return true;
     }
-
     // ---------------------------------------------------------------- the hint at the cursor
 
     /// <summary>
-    /// The translation key of the hint at the cursor (what a click there does) for a viewport position, or null for none. The
-    /// overlay shows it next to the mouse.
+    /// The translation key of the hint at the cursor (what a click there does) for a viewport position, or null for none: over
+    /// a fighter how a click selects it; with fighters selected what a right click orders. The overlay shows it next to the mouse.
     /// </summary>
     public string? HintAt(Vector2 screen)
     {
         _hintArgs = [];
-        if (!Running || _view is null || Mode != InputMode.Command)
+        if (!Running || _view is null)
         {
             return null;
-        }
-
-        switch (Tool)
-        {
-            case CommandTool.Move:
-                return "ui.command.hint.tool_move";
-            case CommandTool.Attack:
-                return PickEnemy(screen) != EntityId.None ? "ui.command.hint.tool_attack_enemy" : "ui.command.hint.tool_attack_none";
-            case CommandTool.Guard:
-                return TryBuildingAt(screen, out _, out _) ? "ui.command.hint.tool_guard_building" : "ui.command.hint.tool_guard_ground";
         }
 
         EntityId fighter = PickFighter(screen);
@@ -1207,30 +1049,24 @@ public partial class CommandMode : Node
             return _selected.Contains(fighter) ? "ui.command.hint.fighter_selected" : "ui.command.hint.fighter";
         }
 
-        if (_selected.Count == 0)
+        switch (TargetAt(screen, out _, out StationPlan? plan))
         {
-            return _squad.Count > 0 ? "ui.command.hint.select" : null;
+            case CommandTarget.Attack:
+                return "ui.command.hint.attack";
+            case CommandTarget.Follow:
+                return "ui.command.hint.follow";
+            case CommandTarget.Station:
+                _hintArgs = [plan!.Places.Count, _selected.Count];
+                return plan.Places.Count == 0
+                    ? (plan.Tower ? "ui.command.hint.tower_full" : "ui.command.hint.wall_full")
+                    : (plan.Tower ? "ui.command.hint.tower" : "ui.command.hint.wall");
+            case CommandTarget.Release:
+                return "ui.command.hint.barracks";
+            case CommandTarget.Move:
+                return TryBuildingAt(screen, out _, out _) ? "ui.command.hint.move_building" : "ui.command.hint.move";
+            default:
+                return null;
         }
-
-        if (PickEnemy(screen) != EntityId.None)
-        {
-            return "ui.command.hint.attack";
-        }
-
-        if (TryPlanStation(screen, out StationPlan? plan))
-        {
-            _hintArgs = [plan.Places.Count, _selected.Count];
-            return plan.Places.Count == 0
-                ? (plan.Tower ? "ui.command.hint.tower_full" : "ui.command.hint.wall_full")
-                : (plan.Tower ? "ui.command.hint.tower" : "ui.command.hint.wall");
-        }
-
-        if (TryGarrisonAt(screen, out _))
-        {
-            return "ui.command.hint.barracks";
-        }
-
-        return TryBuildingAt(screen, out _, out _) ? "ui.command.hint.move_building" : "ui.command.hint.move";
     }
 
     /// <summary>The words of a hint key from <see cref="HintAt"/>, with the numbers of the last call filled in (the tower's free places, the squad).</summary>
@@ -1389,7 +1225,6 @@ public partial class CommandMode : Node
         string text = Tr(key);
         return text == key ? reason : text;
     }
-
     // ---------------------------------------------------------------- frame and input
 
     public override void _Process(double delta)
@@ -1397,31 +1232,28 @@ public partial class CommandMode : Node
         CoreSimulation? sim = Running ? _host!.Simulation : null;
         if (!ReferenceEquals(sim, _sim))
         {
-            // A new game or a load: back to the hero without touching the new simulation.
+            // A new game or a load: nothing selected, the hero in the player's hands, without touching the new simulation.
             _sim = sim;
-            _alarmSeen = false;
-            _state.Mode = InputMode.Hero;
             _dragging = false;
             _boxing = false;
-            Tool = CommandTool.Select;
             _selected.Clear();
             _squad.Clear();
             _groups.Clear();
             _groupsSeen = (-1, -1, -1);
+            _squadSeen = (-1, -1);
+            RaidCommands = false;
             _lastEvent = sim?.World?.LastCombatEventSequence ?? 0;
-            ModeApplied?.Invoke(InputMode.Hero);
             SelectionChanged?.Invoke();
-            ModeChanged?.Invoke();
-            ToolChanged?.Invoke();
         }
 
         if (sim is null)
         {
+            SetHandsOff(false);
             return;
         }
 
-        SyncWithAlarm(AlarmRules.IsOn(sim));
-        if (Mode == InputMode.Command)
+        SetHandsOff(Hero != EntityId.None && (HeroSheltered || RaidCommands));
+        if (_squadSeen != (sim.Tick, sim.PendingCommands.Count))
         {
             Refresh();
         }
@@ -1429,16 +1261,17 @@ public partial class CommandMode : Node
         ReportOrderEvents();
     }
 
-    /// <summary>The alarm going on opens command mode, its end closes it (the hero leaves the shelter by itself then).</summary>
-    public void SyncWithAlarm(bool alarmOn)
+    /// <summary>
+    /// Takes the hero out of the player's hands or gives it back (<see cref="HandsOff"/>): <c>GameRoot</c> frees the camera
+    /// (WASD pans it) or follows the hero again. Called every frame from the shelter state and <see cref="RaidCommands"/>.
+    /// </summary>
+    public void SetHandsOff(bool off)
     {
-        if (alarmOn == _alarmSeen)
+        if (_state.HeroHandsOff != off)
         {
-            return;
+            _state.HeroHandsOff = off;
+            HandsOffChanged?.Invoke(off);
         }
-
-        _alarmSeen = alarmOn;
-        SetMode(alarmOn ? InputMode.Command : InputMode.Hero);
     }
 
     // Every mouse motion first lands here, so a mouse over a panel (whose motion never becomes unhandled) has no world hint.
@@ -1462,14 +1295,16 @@ public partial class CommandMode : Node
         if (!Running || _view is null || _host!.InputBlocked || _state.WorldInputBlocked || _state.BuildModeActive
             || GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit)
         {
+            _dragging = false;
+            _boxing = false;
             return;
         }
 
         bool handled = @event switch
         {
             InputEventKey { Pressed: true, Echo: false } key => OnKey(key),
-            InputEventMouseButton button when Mode == InputMode.Command => OnMouseButton(button),
-            InputEventMouseMotion motion when Mode == InputMode.Command => OnMotion(motion),
+            InputEventMouseButton button => OnMouseButton(button),
+            InputEventMouseMotion motion => OnMotion(motion),
             _ => false,
         };
         if (handled)
@@ -1480,41 +1315,19 @@ public partial class CommandMode : Node
 
     private bool OnKey(InputEventKey key)
     {
-        if (key.PhysicalKeycode == Key.Tab)
-        {
-            ToggleMode();
-            return true;
-        }
-
-        if (Mode != InputMode.Command)
-        {
-            return false;
-        }
-
+        bool any = _selected.Count > 0;
         switch (key.PhysicalKeycode)
         {
-            case Key.Escape when Tool != CommandTool.Select:
-                SetTool(CommandTool.Select);
-                return true;
-            case Key.Escape when _selected.Count > 0:
+            case Key.Escape when any:
                 ClearSelection();
                 return true;
-            case Key.Q:
-                ToggleTool(CommandTool.Move);
-                return true;
-            case Key.E:
-                ToggleTool(CommandTool.Attack);
-                return true;
-            case Key.C:
-                ToggleTool(CommandTool.Guard);
-                return true;
-            case Key.H:
+            case Key.H when any && !key.CtrlPressed && !key.MetaPressed:
                 Hold();
                 return true;
-            case Key.R:
+            case Key.R when any && !key.CtrlPressed && !key.MetaPressed:
                 Release();
                 return true;
-            case Key.G:
+            case Key.G when any && !key.CtrlPressed && !key.MetaPressed:
                 Follow();
                 return true;
         }
@@ -1525,18 +1338,21 @@ public partial class CommandMode : Node
             return false;
         }
 
-        // The digits are speed keys in hero mode; here they are groups (the speed stays on the HUD and +/-).
         if (key.CtrlPressed || key.MetaPressed)
         {
             // With nobody selected Ctrl+digit disbands that squad.
             SaveGroup(digit);
-        }
-        else
-        {
-            PressGroup(digit);
+            return true;
         }
 
-        return true;
+        if (key.ShiftPressed)
+        {
+            AddGroup(digit);
+            return true;
+        }
+
+        // A digit without a squad keeps its old meaning: the game speed (the host reads it next).
+        return GroupSize(digit) > 0 && PressGroup(digit);
     }
 
     /// <summary>A group key or button: selects the group; the same group twice in a row moves the camera to it.</summary>
@@ -1566,80 +1382,95 @@ public partial class CommandMode : Node
     {
         if (button.ButtonIndex == MouseButton.Left)
         {
-            if (button.Pressed)
-            {
-                if (Tool != CommandTool.Select)
-                {
-                    // An order button is on: this click gives the order (no box, the release is swallowed).
-                    _dragging = false;
-                    ApplyTool(button.Position, keepTool: button.ShiftPressed);
-                    return true;
-                }
-
-                if (button.DoubleClick && SelectSameTypeAt(button.Position, button.ShiftPressed))
-                {
-                    _dragging = false;
-                    return true;
-                }
-
-                _dragging = true;
-                _boxing = false;
-                _dragStart = _dragNow = button.Position;
-                return true;
-            }
-
-            if (!_dragging)
-            {
-                return Tool == CommandTool.Select;
-            }
-
-            _dragging = false;
-            _dragNow = button.Position;
-            bool add = button.ShiftPressed;
-            if (_boxing)
-            {
-                _boxing = false;
-                if (SelectBox(RectOf(_dragStart, _dragNow), add) == 0 && !add)
-                {
-                    ClearSelection();
-                }
-            }
-            else
-            {
-                SelectAt(button.Position, add, single: button.AltPressed);
-            }
-
-            return true;
+            return button.Pressed ? OnLeftPress(button) : OnLeftRelease(button);
         }
 
-        if (button.ButtonIndex == MouseButton.Right && button.Pressed)
+        if (button.ButtonIndex != MouseButton.Right || !button.Pressed)
         {
-            if (Tool != CommandTool.Select)
-            {
-                // The right button drops an order button that is on (RTS habit), it gives no order then.
-                SetTool(CommandTool.Select);
-                return true;
-            }
+            return false;
+        }
 
-            if (_selected.Count == 0)
-            {
-                if (_squad.Count > 0)
-                {
-                    _host!.ShowToast("ui.command.select_first");
-                }
+        // On macOS Ctrl+left click comes as a right click with Ctrl held: on a fighter it is the Ctrl+click that toggles its squad.
+        if ((button.CtrlPressed || button.MetaPressed) && PickFighter(button.Position) != EntityId.None)
+        {
+            return SelectAt(button.Position, ClickModifier.ToggleSquad);
+        }
 
-                return true;
-            }
+        if (_selected.Count == 0)
+        {
+            // Nobody selected: the right click is the hero's (PlayerInput walks it there).
+            return false;
+        }
 
-            if (!OrderAt(button.Position))
+        if (!OrderAt(button.Position))
+        {
+            _host!.ShowToast("hero.order.unreachable");
+        }
+
+        return true;
+    }
+
+    // A press on a fighter, or anywhere while the player has fighters, may become a box: it is held back until the release.
+    // Without fighters and a selection the press goes on to the resident picker and the hero at once, as before.
+    private bool OnLeftPress(InputEventMouseButton button)
+    {
+        bool onFighter = PickFighter(button.Position) != EntityId.None;
+        if (button.DoubleClick && onFighter && SelectSameTypeAt(button.Position, button.ShiftPressed || button.CtrlPressed || button.MetaPressed))
+        {
+            _dragging = false;
+            return true;
+        }
+
+        if (!onFighter && _squad.Count == 0 && _selected.Count == 0)
+        {
+            _dragging = false;
+            return false;
+        }
+
+        _dragging = true;
+        _boxing = false;
+        _dragModifier = ModifierOf(button);
+        _dragStart = _dragNow = button.Position;
+        return true;
+    }
+
+    private bool OnLeftRelease(InputEventMouseButton button)
+    {
+        if (!_dragging)
+        {
+            return false;
+        }
+
+        _dragging = false;
+        _dragNow = button.Position;
+        ClickModifier modifier = _dragModifier;
+        if (_boxing)
+        {
+            _boxing = false;
+            bool add = modifier is ClickModifier.Toggle or ClickModifier.ToggleSquad;
+            if (SelectBox(RectOf(_dragStart, _dragNow), add) == 0 && !add)
             {
-                _host!.ShowToast("hero.order.unreachable");
+                ClearSelection();
             }
 
             return true;
         }
 
-        return false;
+        if (SelectAt(button.Position, modifier))
+        {
+            return true;
+        }
+
+        // The ground (or a resident, a resource). With a selection the click only drops it (Shift, Ctrl, Cmd keep it); without
+        // one it is the hero's click as before.
+        bool hadSelection = _selected.Count > 0;
+        if (hadSelection && modifier == ClickModifier.Replace)
+        {
+            ClearSelection();
+        }
+
+        GroundClick?.Invoke(button.Position, !hadSelection);
+        return true;
     }
 
     private bool OnMotion(InputEventMouseMotion motion)

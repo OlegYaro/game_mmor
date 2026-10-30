@@ -14,7 +14,8 @@ namespace Game.Gameplay;
 /// <summary>
 /// Turns the player's keyboard and mouse into hero commands (FR-HERO-01, FR-HERO-02): WASD/arrows steer the hero along
 /// the screen directions of the isometric view (physical keys, so the Russian layout works), Shift sprints, a left click
-/// on the ground walks there and a click on a tree, stone or berry bush gathers it. It sends commands through
+/// on the ground walks there and a click on a tree, stone or berry bush gathers it; since 30.10.2026 the right click does the
+/// same while no fighter is selected. It sends commands through
 /// <see cref="SimulationHost.Send"/> only and shows why an order was refused or why the hero stopped as a toast.
 /// </summary>
 public partial class PlayerInput : Node
@@ -80,33 +81,48 @@ public partial class PlayerInput : Node
         return new Vector2I(Math.Clamp(dx, -1, 1), Math.Clamp(dy, -1, 1));
     }
 
+    // 30.10.2026 (no command mode): the right button steers the hero too, as long as no fighter is selected (with a selection
+    // CommandMode takes the right click for its order first and this handler never sees it).
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click || !CanAct(out CoreSimulation? sim, out WorldView? view))
+        if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } click && ClickAt(click.Position))
         {
-            return;
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    /// <summary>
+    /// A click on the map at a viewport position: the hero gathers the resource, opens the chest or ruins there, or walks to the
+    /// ground tile (Shift held: sprinting). False when the hero cannot act now (build mode, a menu, the hero out of the
+    /// player's hands) or nothing is there; <see cref="CommandMode"/> calls it for a ground click it held back for a box.
+    /// </summary>
+    public bool ClickAt(Vector2 position)
+    {
+        if (!CanAct(out CoreSimulation? sim, out WorldView? view))
+        {
+            return false;
         }
 
         // A resource sprite rises above its tile, so its crown can lie over the map edge or over a ground tile further back:
         // ask for the resource, chest or ruins under the point first (the hero gathers or walks up and opens, K1), then for
         // the ground tile.
         bool sprint = Input.IsPhysicalKeyPressed(Key.Shift);
-        if (WorldPicker.TryPickTarget(view, click.Position, out int rx, out int ry, out bool point))
+        if (WorldPicker.TryPickTarget(view, position, out int rx, out int ry, out bool point))
         {
             _host!.Send(point ? new OpenPointOfInterestCommand(rx, ry) : new GatherCommand(rx, ry));
         }
-        else if (WorldPicker.TryPickTile(view, click.Position, out int x, out int y))
+        else if (WorldPicker.TryPickTile(view, position, out int x, out int y))
         {
             _host!.Send(new MoveHeroCommand(x, y, sprint));
         }
         else
         {
-            return;
+            return false;
         }
 
         _steering = false;
         _clickTick = sim.Tick;
-        GetViewport().SetInputAsHandled();
+        return true;
     }
 
     public override void _Process(double delta)
@@ -161,12 +177,13 @@ public partial class PlayerInput : Node
         _steering = true;
     }
 
-    // The player's orders reach the world only while a game runs, no menu or modal panel is open and build mode is off.
+    // The player's orders reach the world only while a game runs, no menu or modal panel is open, build mode is off and the
+    // hero is in the player's hands (not in the shelter, not commanding its raid from afar).
     private bool CanAct(out CoreSimulation sim, out WorldView view)
     {
         sim = null!;
         view = null!;
-        if (_host is not { IsRunning: true, InputBlocked: false } || _view is null || _state.BuildModeActive || _state.WorldInputBlocked || _state.CommandModeActive)
+        if (_host is not { IsRunning: true, InputBlocked: false } || _view is null || _state.BuildModeActive || _state.WorldInputBlocked || _state.HeroHandsOff)
         {
             return false;
         }

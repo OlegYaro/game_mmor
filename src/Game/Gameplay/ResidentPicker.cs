@@ -11,6 +11,9 @@ namespace Game.Gameplay;
 /// <c>_UnhandledInput</c> runs first: build mode (which sees clicks in <c>_Input</c> and takes the buildings) has already had its
 /// turn, a click on a resident selects it and is consumed (the hero does not walk there), a click anywhere else clears the
 /// selection and goes on to the hero. The ring under the selected resident is drawn by <see cref="ResidentLayer"/>.
+/// <para>30.10.2026 (no command mode): <see cref="CommandMode"/> sees the clicks before this picker. A click on a fighter (a guard,
+/// an archer) selects the fighter there and never reaches the picker; while the player has fighters a click on the ground
+/// comes here only after the mouse is released without a box (<see cref="CommandMode.GroundClick"/> calls <see cref="ClickAt"/>).</para>
 /// </summary>
 public partial class ResidentPicker : Node
 {
@@ -69,7 +72,7 @@ public partial class ResidentPicker : Node
     public bool ClickAt(Vector2 screen)
     {
         if (_host is not { IsRunning: true, InputBlocked: false } || _view is null || _selection is null || _state.BuildModeActive
-            || _state.WorldInputBlocked || _state.CommandModeActive || !_view.IsBound)
+            || _state.WorldInputBlocked || !_view.IsBound)
         {
             return false;
         }

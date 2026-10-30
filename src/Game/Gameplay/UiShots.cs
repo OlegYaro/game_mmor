@@ -105,9 +105,6 @@ public partial class UiShots : Node
 
             if (_root.CommandMode is { } mode)
             {
-                mode.SetMode(InputMode.Command);
-                await Shot("06_command_empty");
-                mode.SetMode(InputMode.Hero);
                 await CommandShots(mode);
             }
 
@@ -164,8 +161,8 @@ public partial class UiShots : Node
         GetTree().Quit(0);
     }
 
-    // Command mode with fighters (24.10.2026): the first-time tip, a selection with names and the hint at the cursor, a move
-    // given on pause ("queued") and carried out, groups and the hero's squad, an armed order button.
+    // The army without a command mode (30.10.2026): a selection with names, the selection bar and the hint at the cursor, a move
+    // given on pause ("queued") and carried out, squads and the hero's squad, two squads selected together.
     private async Task CommandShots(CommandMode mode)
     {
         for (int i = 0; i < 4; i++)
@@ -179,22 +176,9 @@ public partial class UiShots : Node
         }
 
         _host.Simulation.Step(3);
-        mode.SetMode(InputMode.Command);
         mode._Process(0);
-        CommandTip? tip = _root.CommandTip;
-        if (tip is not null)
-        {
-            tip.Forced = true;
-        }
-
-        await Shot("07_command_tip");
-        if (tip is not null)
-        {
-            tip.Forced = false;
-            tip.HideForSession();
-        }
-
-        mode.SelectFiltered(SquadFilter.Fighters);
+        mode.Refresh();
+        mode.SetSelection(mode.Squad.Select(m => m.Entity), add: false);
         Vector2 middle = MiddleOfSelection(mode);
         Vector2 ground = middle + new Vector2(260, 90);
         Hover(ground);
@@ -214,22 +198,21 @@ public partial class UiShots : Node
         mode.SaveGroup(1);
         mode.SetSelection(guards.Skip(2), add: false);
         mode.SaveGroup(2);
-        mode.SelectFiltered(SquadFilter.Archers);
+        mode.SetSelection(mode.Squad.Where(m => m.Role == Core.Combat.SquadRole.Ranged).Select(m => m.Entity), add: false);
         mode.SaveGroup(3);
         mode.SetSelection(guards.Take(2), add: false);
         mode.Follow();
         _host.Simulation.Step(2);
         mode._Process(0);
-        mode.SelectFiltered(SquadFilter.HeroSquad);
+        mode.SetSelection(mode.Squad.Where(m => m.HasOrder && m.Order.Kind == Core.Combat.CombatOrderKind.Follow).Select(m => m.Entity), add: false);
         await Shot("07e_command_groups_follow");
 
-        mode.SelectFiltered(SquadFilter.Archers);
-        mode.ToggleTool(CommandTool.Move);
+        mode.RecallGroup(2);
+        mode.ToggleGroup(3);
         Hover(MiddleOfSelection(mode) + new Vector2(-220, 70));
-        await Shot("07f_command_tool");
-        mode.SetTool(CommandTool.Select);
+        await Shot("07f_command_two_squads");
         await TowerShots(mode);
-        mode.SetMode(InputMode.Hero);
+        mode.ClearSelection();
     }
 
     // Squad 3 (the archers) onto a tower joined by a wall with stairs (24.10.2026): the hint over the deck, then the archers on it.
@@ -268,7 +251,7 @@ public partial class UiShots : Node
         view.Camera.SetZoomIndex(2);
         if (ids.TryGetValue(TowerPost[^1], out EntityId barracks))
         {
-            mode.SetMode(InputMode.Hero);
+            mode.ClearSelection();
             await RecruitShots(barracks);
         }
     }

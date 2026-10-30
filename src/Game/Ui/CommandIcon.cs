@@ -2,37 +2,29 @@ using Godot;
 
 namespace Game.Ui;
 
-/// <summary>The pictures of the command panel's buttons (<see cref="CommandIcon"/>).</summary>
+/// <summary>The pictures of the selection bar's buttons (<see cref="CommandIcon"/>).</summary>
 public enum CommandGlyph
 {
-    /// <summary>An arrow: go there.</summary>
-    Move = 0,
-
-    /// <summary>Two crossed swords: attack.</summary>
-    Attack = 1,
-
     /// <summary>A shield: hold the position.</summary>
-    Hold = 2,
-
-    /// <summary>A flag on a pole: guard a building or a post.</summary>
-    Guard = 3,
+    Hold = 0,
 
     /// <summary>Chevrons behind a head: follow the hero.</summary>
-    Follow = 4,
+    Follow = 1,
 
-    /// <summary>A cross in a circle: cancel the order.</summary>
-    Release = 5,
+    /// <summary>A cross in a circle: release the order (back to duty).</summary>
+    Release = 2,
 
     /// <summary>A house: the hero takes shelter.</summary>
-    Shelter = 6,
+    Shelter = 3,
 
     /// <summary>A bell: the alarm.</summary>
-    Alarm = 7,
+    Alarm = 4,
 }
 
 /// <summary>
 /// A small vector picture drawn in code (there are no UI icons in the atlas): the glyph of a command button, in the colour of
-/// the button's text. It ignores the mouse, so the button under it takes the clicks.
+/// the button's text. It ignores the mouse, so the button under it takes the clicks. <see cref="Side"/> is the picture's box; the
+/// lines are drawn for 26 pixels and scaled to it.
 /// </summary>
 public partial class CommandIcon : Control
 {
@@ -52,7 +44,7 @@ public partial class CommandIcon : Control
 
     /// <summary>Godot needs a parameterless constructor.</summary>
     public CommandIcon()
-        : this(CommandGlyph.Move)
+        : this(CommandGlyph.Hold)
     {
     }
 
@@ -83,30 +75,16 @@ public partial class CommandIcon : Control
 
     public override void _Draw()
     {
-        Vector2 c = Size / 2;
+        float scale = Math.Min(Size.X, Size.Y) / 26f;
+        DrawSetTransform(Size / 2, 0, new Vector2(scale, scale));
+        Vector2 c = Vector2.Zero;
         Color k = _color;
         const float W = 2.4f;
         switch (_glyph)
         {
-            case CommandGlyph.Move:
-                DrawLine(c + new Vector2(-9, 7), c + new Vector2(6, -6), k, W + 0.6f);
-                DrawColoredPolygon([c + new Vector2(10, -10), c + new Vector2(0, -8), c + new Vector2(8, 0)], k);
-                DrawArc(c + new Vector2(-8, 8), 3f, 0, Mathf.Tau, 12, k, 1.6f);
-                break;
-            case CommandGlyph.Attack:
-                DrawLine(c + new Vector2(-9, -9), c + new Vector2(8, 8), k, W);
-                DrawLine(c + new Vector2(9, -9), c + new Vector2(-8, 8), k, W);
-                DrawLine(c + new Vector2(2, 9), c + new Vector2(9, 2), k, W);
-                DrawLine(c + new Vector2(-2, 9), c + new Vector2(-9, 2), k, W);
-                break;
             case CommandGlyph.Hold:
                 DrawPolyline([c + new Vector2(-8, -9), c + new Vector2(8, -9), c + new Vector2(8, 1), c + new Vector2(0, 10), c + new Vector2(-8, 1), c + new Vector2(-8, -9)], k, W);
                 DrawLine(c + new Vector2(0, -6), c + new Vector2(0, 6), k, 1.6f);
-                break;
-            case CommandGlyph.Guard:
-                DrawLine(c + new Vector2(-6, 11), c + new Vector2(-6, -11), k, W);
-                DrawColoredPolygon([c + new Vector2(-5, -11), c + new Vector2(9, -6), c + new Vector2(-5, -1)], k);
-                DrawLine(c + new Vector2(-11, 11), c + new Vector2(0, 11), k, W);
                 break;
             case CommandGlyph.Follow:
                 DrawArc(c + new Vector2(6, -5), 4f, 0, Mathf.Tau, 14, k, W);

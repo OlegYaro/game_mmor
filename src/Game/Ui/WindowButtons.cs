@@ -4,7 +4,8 @@ namespace Game.Ui;
 
 /// <summary>
 /// The tool row under the resource bar in the top right corner: build menu (B), residents (J), storage (K), factions (O), trade (T),
-/// map (M) and command mode (Tab), each with its key on the button. The buttons only raise events; the owner opens the panels.
+/// and map (M), each with its key on the button (the command mode button is gone since 30.10.2026: fighters are selected and
+/// ordered without a mode). The buttons only raise events; the owner opens the panels.
 /// </summary>
 public partial class WindowButtons : HBoxContainer
 {
@@ -29,9 +30,6 @@ public partial class WindowButtons : HBoxContainer
     /// <summary>The "Map" button was pressed.</summary>
     public event Action? MapRequested;
 
-    /// <summary>The "Command mode" button was pressed.</summary>
-    public event Action? CommandRequested;
-
     /// <summary>The "Build" button.</summary>
     public Button BuildButton { get; private set; } = null!;
 
@@ -49,9 +47,6 @@ public partial class WindowButtons : HBoxContainer
 
     /// <summary>The "Map" button.</summary>
     public Button MapButton { get; private set; } = null!;
-
-    /// <summary>The "Command mode" button.</summary>
-    public Button CommandButton { get; private set; } = null!;
 
     private bool _pulse;
 
@@ -72,7 +67,6 @@ public partial class WindowButtons : HBoxContainer
         FactionsButton = Add("ui.window.factions_button", () => FactionsRequested?.Invoke());
         TradeButton = Add("ui.window.trade_button", () => TradeRequested?.Invoke());
         MapButton = Add("ui.window.map_button", () => MapRequested?.Invoke());
-        CommandButton = Add("ui.window.command_button", () => CommandRequested?.Invoke());
     }
 
     /// <summary>
@@ -122,9 +116,6 @@ public partial class WindowButtons : HBoxContainer
         float v = 0.85f + (0.35f * wave);
         TradeButton.SelfModulate = new Color(v, v, v, 1f);
     }
-
-    /// <summary>Marks the command mode button as on (accent) or off.</summary>
-    public void SetCommandActive(bool on) => CommandButton.ThemeTypeVariation = on ? UiTheme.AccentButton : string.Empty;
 
     private Button Add(string key, Action pressed, string? variation = null)
     {

@@ -466,13 +466,6 @@ direction.south,юг,south
 direction.south_west,юго-запад,south-west
 direction.west,запад,west
 direction.north_west,северо-запад,north-west
-ui.command.move,Идти,Move
-ui.command.attack,Атаковать,Attack
-ui.command.hold,Держать,Hold
-ui.command.release,Отпустить,Release
-ui.command.follow,За мной,Follow me
-ui.command.alarm,Тревога,Alarm
-ui.command.hero_shelter,Герой в укрытие,Hero to shelter
 ui.raid.bell,Колокол,Bell
 ui.raid.alarm,ТРЕВОГА,ALARM
 ui.raid.incoming,"Набег с направления: {0}, через {1}","Raid from the {0} in {1}"
@@ -487,7 +480,7 @@ ui.player_raid.go_plunder,В поход: грабёж,March: plunder
 ui.player_raid.go_destroy,В поход: уничтожить,March: destroy
 ui.player_raid.call_off,Отозвать,Call off
 ui.player_raid.hero_fights,Герой дерётся сам,Hero fights
-ui.player_raid.hero_commands,Герой командует (Tab),Hero commands (Tab)
+ui.player_raid.hero_commands,Герой командует издали,Hero commands from afar
 ui.player_raid.hint,Бойцы с приказом «за мной» идут в отряд героя (до 12),Fighters ordered to follow join the hero's party (up to 12)
 ui.player_raid.friendly,"Это поселение не враждебно: грабёж испортит отношения на 50, уничтожение — на 80 и вызовет ответный поход","This settlement is not hostile: a plunder costs 50 relation, a destruction 80 and brings a retaliation"
 ui.player_raid.marching,Отряд идёт к лагерю,The party marches to the camp
@@ -519,18 +512,11 @@ event.faction.player_raid_ended.beaten,Отряд разбит,The party is beat
 event.faction.player_raid_ended.gone,Цели похода больше нет,The raid's target is gone
 event.faction.player_raid_ended.timed_out,"Отряд отступил: штурм слишком затянулся","The party falls back: the assault has dragged on too long"
 event.faction.player_raid_ended.no_hall,"Поход окончен: в поселении нет главного здания, жечь нечего","The raid is over: the settlement has no hall to burn"
-ui.command.mode,Командование (Tab),Command mode (Tab)
-ui.command.mode_hero,Герой (Tab),Hero (Tab)
-ui.command.selected,Выбрано: {0},Selected: {0}
-ui.command.none,Никого не выбрано,Nobody selected
-ui.command.more,и ещё {0},and {0} more
-ui.command.no_follow,Герой в укрытии: «за мной» недоступно,The hero is sheltered: follow is unavailable
-ui.command.hints,"ЛКМ - выбор (рамка, Shift - добавить). ПКМ - идти или атаковать. H держать, R отпустить, G за мной. Ctrl+1..9 - группа, 1..9 - выбрать. WASD, край экрана, СКМ - камера, F - к герою.","LMB select (drag a box, Shift adds). RMB move or attack. H hold, R release, G follow me. Ctrl+1..9 store a group, 1..9 recall. WASD, screen edge, MMB move the camera, F to the hero."
 ui.hud.food,Еда на {0} дн.,Food for {0} days
 ui.hud.food_none,Еда: некому есть,Food: nobody to feed
 ui.hud.gold,Золото {0},Gold {0}
 ui.hud.people,Жители {0}/{1},Residents {0}/{1}
-ui.hud.hints,B — стройка · M — карта · Tab — командование · F2 — язык · Esc — меню · F — к герою · Пробел — пауза · 1/2/3 — скорость,B — build · M — map · Tab — command · F2 — language · Esc — menu · F — to the hero · Space — pause · 1/2/3 — speed
+ui.hud.hints,"B — стройка · M — карта · ЛКМ по бойцу — выбрать, ПКМ — приказ · Ctrl+1…9 — отряд · F2 — язык · Esc — меню · F — к герою · Пробел — пауза · 1/2/3 — скорость","B — build · M — map · LMB on a fighter — select, RMB — order · Ctrl+1…9 — squad · F2 — language · Esc — menu · F — to the hero · Space — pause · 1/2/3 — speed"
 ui.hud.pause_tooltip,Пауза (Пробел),Pause (Space)
 ui.hud.speed_tooltip,Скорость игры (клавиши 1/2/3),Game speed (keys 1/2/3)
 ui.hud.food_tooltip,"Сколько дней хватит еды на складах при нынешнем числе жителей","How many days the food in the storages lasts for the current residents"
@@ -540,7 +526,6 @@ ui.res.chip_tooltip,"{0}: в рюкзаке {1}, на складах {2}","{0}: 
 ui.raid.bell_tooltip,"Колокол: поднять или снять тревогу. По тревоге жители прячутся, стражники встают на посты","Bell: raise or call off the alarm. On alarm residents take shelter and guards go to their posts"
 ui.window.build_button,Стройка (B),Build (B)
 ui.window.map_button,Карта (M),Map (M)
-ui.window.command_button,Командование (Tab),Command (Tab)
 ui.residents.col.health,Здоровье,Health
 ui.residents.col.combat,Бой,Combat
 ui.residents.col.combat.tooltip,Навык боя: лучший из ближнего боя и стрельбы (0–20),Fighting skill: the better of melee and shooting (0–20)
@@ -573,12 +558,6 @@ ui.build.gives.defense,"Прочность {0}, защита {1}","Durability {0
 ui.build.gives.garrison,Гарнизон: {0} ({1}),Garrison: {0} ({1})
 ui.build.gives.era,Открывает эпоху «{0}»,Opens the {0} era
 ui.build.gives.territory,Задаёт территорию поселения,Sets the settlement territory
-ui.command.title,Командование,Command mode
-ui.command.banner,РЕЖИМ КОМАНДОВАНИЯ — Tab: выйти,COMMAND MODE — Tab to leave
-ui.command.no_fighters,Нет бойцов: постройте казарму,No fighters: build a barracks
-ui.command.no_fighters_hint,"Бойцы — это жители, назначенные в казарму (стражники) или в башню (лучники). Постройте казарму на вкладке «Военное» и назначьте в ней жителей кнопкой «+».","Fighters are residents assigned to a barracks (guards) or a tower (archers). Build a barracks on the Military tab and assign residents with its + button."
-ui.command.build_barracks,Казарма в меню стройки,Barracks in the build menu
-ui.command.squad,в отряде: {0},in the squad: {0}
 ui.map.title,Карта мира,World map
 ui.map.hint,Колесо — масштаб · перетаскивание — сдвиг · клик — перейти туда · Esc или M — закрыть,Wheel zooms · drag pans · click goes there · Esc or M closes
 ui.map.site.human,Поселение людей,Human settlement
@@ -616,23 +595,12 @@ building.well.desc,Колодец в поселении людей: у него 
 building.orc_bonfire.desc,Костёр в лагере орков: у него греются батраки.,The bonfire of an orc camp: the peons warm themselves there.
 ui.build.card.needs,Нужно: {0},Needs: {0}
 ui.map.expand_hint,Карта: клик или M,Map: click or M
-ui.command.select_first,Сначала выберите бойцов: щёлкните по бойцу или нажмите «Все бойцы»,Select fighters first: click a fighter or press All fighters
-ui.command.none_guards,Стражников нет,There are no guards
-ui.command.none_archers,Лучников нет,There are no archers
-ui.command.none_followers,За героем никто не идёт: выберите бойцов и нажмите G,Nobody follows the hero: select fighters and press G
+ui.command.select_first,Сначала выберите бойцов: щёлкните по бойцу или обведите их рамкой,Select fighters first: click a fighter or drag a box around several
 ui.command.hero,Герой,Hero
-ui.command.group_saved,Отряд {0}: бойцов {1}. Клавиша {0} выбирает его,Group {0}: {1} fighters. Key {0} selects it
-ui.command.groups_full,Все 9 отрядов заняты: Ctrl+цифра перезапишет отряд,All 9 groups are taken: Ctrl+digit overwrites one
+ui.command.group_saved,"Отряд {0}: бойцов {1}. Клавиша {0} выбирает его, Shift+{0} добавляет к выбору","Squad {0}: {1} fighters. Key {0} selects it, Shift+{0} adds it to the selection"
 ui.command.group_empty,Отряд {0} пуст: выберите бойцов и нажмите Ctrl+{0},Group {0} is empty: select fighters and press Ctrl+{0}
-ui.command.follow_hero_only,Герой не может идти за собой: выберите бойцов,The hero cannot follow itself: select fighters
-ui.command.hint.tool_move,ЛКМ: идти сюда · ПКМ: отмена,LMB: go here · RMB: cancel
-ui.command.hint.tool_attack_enemy,ЛКМ: атаковать этого врага,LMB: attack this enemy
-ui.command.hint.tool_attack_none,Наведите на врага и нажмите ЛКМ · ПКМ: отмена,Point at an enemy and press LMB · RMB: cancel
-ui.command.hint.tool_guard_building,ЛКМ: охранять это здание,LMB: guard this building
-ui.command.hint.tool_guard_ground,ЛКМ: держать пост здесь · ПКМ: отмена,LMB: hold a post here · RMB: cancel
 ui.command.hint.fighter_selected,ЛКМ: выбрать только его · Shift+ЛКМ: убрать,LMB: select only this one · Shift+LMB: remove
-ui.command.hint.fighter,ЛКМ: выбрать · Shift+ЛКМ: добавить · двойной клик: всех таких,LMB: select · Shift+LMB: add · double click: all of this kind
-ui.command.hint.select,ЛКМ по бойцу или рамка: выбрать,LMB on a fighter or drag a box: select
+ui.command.hint.fighter,ЛКМ: выбрать · Shift+ЛКМ: добавить · двойной щелчок: всех таких,LMB: select · Shift+LMB: add · double click: all of this kind
 ui.command.hint.attack,ПКМ: атаковать,RMB: attack
 ui.command.hint.move_building,ПКМ: встать у здания,RMB: stand by the building
 ui.command.hint.move,ПКМ: идти сюда,RMB: go here
@@ -664,60 +632,16 @@ ui.command.reason.not_a_station,это не ваша башня или стен�
 ui.command.reason.station_full,наверху нет места,no room up there
 ui.command.reason.bad_squad,номер отряда — от 1 до 9,the squad number is 1 to 9
 ui.command.queued,в очереди,queued
-ui.command.paused,ПАУЗА: приказы ждут в очереди,PAUSED: orders wait in the queue
-ui.command.pick,Выбрать:,Select:
-ui.command.groups,Отряды:,Groups:
-ui.command.save_group,+ Запомнить отряд,+ Save as group
-ui.command.save_group_tip,"Запомнить выбранных как отряд (или Ctrl+1…9). Боец бывает только в одном отряде. Потом щелчок по бойцу отряда или цифра 1…9 выбирает отряд, второе нажатие показывает его на карте.","Save the selected fighters as a group (or Ctrl+1…9). A fighter is in one squad only. Then a click on a squad member or the digit 1…9 selects the squad, a second press shows it on the map."
-ui.command.none_hint,"Никто не выбран. Щёлкните по бойцу на карте (Shift — добавить ещё), обведите рамкой или нажмите «Все бойцы».","Nobody is selected. Click a fighter on the map (Shift adds more), drag a box or press All fighters."
-ui.command.guard,Охранять,Guard
-ui.command.follow_hero,За героем,Follow hero
-ui.command.cancel,Отменить,Cancel
-ui.command.hero_leave,Герой выходит,Hero out
-ui.command.alarm_off,Отбой,Stand down
-ui.command.tip.move,Идти: нажмите и щёлкните ЛКМ по земле — выбранные пойдут туда и встанут. Быстрее: ПКМ по земле.,"Move: press, then left click the ground — the selected fighters go there and stand. Quicker: right click the ground."
-ui.command.tip.attack,Атаковать: нажмите и щёлкните ЛКМ по врагу. Быстрее: ПКМ по врагу.,"Attack: press, then left click an enemy. Quicker: right click the enemy."
-ui.command.tip.hold,"Держать позицию: выбранные останавливаются и бьют тех, кто подойдёт.",Hold: the selected fighters stop and fight whoever comes close.
-ui.command.tip.guard,Охранять: нажмите и щёлкните ЛКМ по зданию — бойцы встанут вокруг него и будут держать пост (по земле — пост в этой точке).,"Guard: press, then left click a building — the fighters stand around it and hold the post (on the ground — a post at that spot)."
-ui.command.tip.follow,"За героем: выбранные входят в отряд героя и идут за ним. Если герой в укрытии — собираются у него, у ратуши.",Follow the hero: the selected fighters join the hero's squad and walk after it. With the hero in the shelter they gather by it at the town hall.
-ui.command.tip.cancel,Отменить приказ: бойцы возвращаются на пост или к работе.,Cancel the order: the fighters go back to their post or work.
-ui.command.tip.shelter,Герой уходит в укрытие (в ратушу) или выходит из него. Без тревоги герой сам не прячется.,The hero goes into the shelter (the town hall) or comes out. Without an alarm the hero does not hide by itself.
+ui.command.tip.hold,"Держать позицию (H): выбранные останавливаются и бьют тех, кто подойдёт.",Hold (H): the selected fighters stop and fight whoever comes close.
+ui.command.tip.follow,"За героем (G или ПКМ по герою): выбранные входят в отряд героя и идут за ним. Если герой в укрытии — собираются у него, у ратуши.",Follow the hero (G or right click the hero): the selected fighters join the hero's squad and walk after it. With the hero in the shelter they gather by it at the town hall.
+ui.command.tip.shelter,Герой уходит в укрытие (в ратушу). Без тревоги герой сам не прячется.,The hero goes into the shelter (the town hall). Without an alarm the hero does not hide by itself.
 ui.command.tip.alarm,"Тревога: мирные жители прячутся, бойцы встают на посты. Повторное нажатие — отбой.","Alarm: villagers hide, fighters take their posts. Press again to stand down."
-ui.command.status_none,Никто не выбран,Nobody selected
-ui.command.selected_of,Выбрано: {0} из {1},Selected: {0} of {1}
-ui.command.followers,За героем: {0},Following the hero: {0}
-ui.command.hero_in_shelter,Герой в укрытии,The hero is in the shelter
-ui.command.all_fighters,Все бойцы,All fighters
-ui.command.all_guards,Стражники,Guards
-ui.command.all_archers,Лучники,Archers
-ui.command.hero_squad,Отряд героя,Hero's squad
-ui.command.group_tip,Отряд {0}: выбрать (клавиша {0}); второе нажатие показывает его на карте; ПКМ — распустить,Group {0}: select (key {0}); a second press shows it on the map; RMB — disband
-ui.command.order.hero,Герой,Hero
-ui.command.order.fighting,В бою,Fighting
-ui.command.order.none,Без приказа,No order
-ui.command.order.attack,Атакует цель,Attacking
-ui.command.order.post,На посту,At the post
-ui.command.order.hold,Держит позицию,Holding
-ui.command.order.follow,Идёт за героем,Following the hero
-ui.command.order.objective,Штурм,Assault
-ui.command.order.retreat,Отступает,Retreating
-ui.command.order.move,Идёт к точке,Moving
-ui.command.help1,"1. ЛКМ по бойцу — выбрать (боец отряда — весь отряд, Alt+ЛКМ — только его); Shift+ЛКМ — добавить; рамка — несколько.","1. LMB on a fighter selects it (a squad member brings the whole squad, Alt+LMB only that one); Shift+LMB adds; a box selects several."
-ui.command.help2,"2. ПКМ по земле — идти; по врагу — атаковать; по своей башне или стене — встать наверх; по казарме — вернуть на службу.","2. RMB on the ground — go; on an enemy — attack; on your tower or wall — stand on top; on the barracks — back to duty."
-ui.command.help3,"3. Ctrl+1…9 — запомнить отряд (без выбора — распустить); 1…9 или значок у миникарты — выбрать, ПКМ по значку — распустить; G — за героем.","3. Ctrl+1…9 — save a squad (with nobody selected — disband it); 1…9 or its badge by the minimap — select, RMB on the badge — disband; G — follow the hero."
-ui.command.tip_title,Как командовать бойцами,How to command your fighters
-ui.command.tip_step1,1. Выберите бойцов: щёлкните по бойцу ЛКМ или обведите нескольких рамкой (или кнопка «Все бойцы»).,1. Select fighters: left click a fighter or drag a box around several (or press All fighters).
-ui.command.tip_step2,"2. ПКМ по земле — бойцы идут туда; по врагу — атакуют; по своей башне или стене — встают наверх, каждый на свою клетку.","2. Right click the ground — they go there; an enemy — they attack; your tower or wall — they stand on top, each on its own tile."
-ui.command.tip_step3,"3. Ctrl+1…9 — запомнить отряд: потом щелчок по любому бойцу отряда или по его значку у миникарты выбирает весь отряд. G — «за мной». Tab — назад к герою.","3. Ctrl+1…9 — save a squad: then a click on any of its fighters or on its badge by the minimap selects the whole squad. G — follow me. Tab — back to the hero."
-ui.command.tip_ok,Понятно,Got it
-ui.command.shelter_in,В укрытие,To shelter
-ui.command.shelter_out,Из укрытия,Out of shelter
 ui.command.group_disbanded,"Отряд {0} распущен: бойцы остаются на местах и с прежними приказами","Squad {0} disbanded: the fighters stay where they are, with their orders"
 ui.command.squads,Отряды:,Squads:
-ui.command.squads_tip,"Ваши отряды: ЛКМ — выбрать, двойной щелчок — показать на карте, ПКМ — распустить. Запомнить отряд: выбрать бойцов и Ctrl+1…9.","Your squads: LMB — select, double click — show on the map, RMB — disband. Save a squad: select fighters and press Ctrl+1…9."
+ui.command.squads_tip,"Ваши отряды: ЛКМ — выбрать, Ctrl+ЛКМ или Shift+ЛКМ — добавить к выбору или убрать, двойной щелчок — показать на карте, ПКМ — распустить (с вопросом). Запомнить отряд: выбрать бойцов и Ctrl+1…9.","Your squads: LMB — select, Ctrl+LMB or Shift+LMB — add to the selection or remove, double click — show on the map, RMB — disband (asks first). Save a squad: select fighters and press Ctrl+1…9."
 ui.command.squad_badge_count,×{0},×{0}
-ui.command.squad_badge_tip,"Отряд {0} (бойцов: {1}). ЛКМ — выбрать, двойной щелчок — показать на карте, ПКМ — распустить.","Squad {0} ({1} fighters). LMB — select, double click — show on the map, RMB — disband."
-ui.command.hint.fighter_squad,ЛКМ: весь отряд {0} · Alt+ЛКМ: только этого · Shift+ЛКМ: добавить,LMB: the whole squad {0} · Alt+LMB: only this one · Shift+LMB: add
+ui.command.squad_badge_tip,"Отряд {0} (бойцов: {1}). ЛКМ — выбрать, Ctrl+ЛКМ или Shift+ЛКМ — добавить к выбору или убрать, двойной щелчок — показать на карте, ПКМ — распустить (с вопросом).","Squad {0} ({1} fighters). LMB — select, Ctrl+LMB or Shift+LMB — add to the selection or remove, double click — show on the map, RMB — disband (asks first)."
+ui.command.hint.fighter_squad,ЛКМ: весь отряд {0} · Alt+ЛКМ: только этого · Ctrl+ЛКМ: добавить или убрать отряд,LMB: the whole squad {0} · Alt+LMB: only this one · Ctrl+LMB: add or remove the squad
 ui.command.hint.tower,ПКМ: на башню ({0}/{1}),RMB: onto the tower ({0}/{1})
 ui.command.hint.wall,ПКМ: на стену ({0}/{1}),RMB: onto the wall ({0}/{1})
 ui.command.hint.tower_full,"ПКМ: к башне (наверху всё занято, встанут у подножия)","RMB: to the tower (all taken up there, they stand at its foot)"
@@ -727,6 +651,17 @@ ui.command.back_to_duty,"Бойцы вернулись на службу: пос
 ui.command.tower_full,На башне и стенах рядом всё занято: бойцы встанут у подножия.,All is taken on the tower and the walls by it: the fighters stand at its foot.
 ui.command.wall_full,На стене всё занято: бойцы встанут рядом.,All is taken on the wall: the fighters stand next to it.
 ui.command.station_full,"Наверху нет места для всех: {0} встанут рядом","No room up there for everyone: {0} stand nearby"
+ui.command.selection_capped,"Выбрано не больше {0} бойцов: столько берёт один приказ, остальные не вошли","At most {0} fighters are selected: that is what one order takes, the rest were left out"
+ui.command.hint.follow,ПКМ: за героем,RMB: follow the hero
+ui.command.bar_selected,Выбрано {0}:,Selected {0}:
+ui.command.bar_none,Никто не выбран: щёлкните по бойцу или обведите рамкой,Nobody selected: click a fighter or drag a box
+ui.command.bar_squad,отряд {0},squad {0}
+ui.command.bar_squads,отряды {0},squads {0}
+ui.command.bar_paused,пауза,paused
+ui.command.tip.release,Отпустить (R): бойцы снимают приказ и возвращаются на пост или к работе.,Release (R): the fighters drop the order and go back to their post or work.
+ui.command.tip.shelter_out,Герой выходит из укрытия.,The hero leaves the shelter.
+ui.command.tip.alarm_off,Отбой тревоги: жители возвращаются к делам.,Stand down: the residents go back to their work.
+ui.command.disband_question,Распустить отряд {0} (бойцов: {1})? Бойцы останутся на местах и с прежними приказами.,"Disband squad {0} ({1} fighters)? The fighters stay where they are, with their orders."
 ui.map.hint2,"Колесо или +/− — масштаб · перетаскивание — сдвиг · клик — цель пути · Esc или M — закрыть","Wheel or +/- zoom · drag pans · click picks a travel target · Esc or M closes"
 ui.map.zoom_out,Отдалить (−),Zoom out (-)
 ui.map.zoom_in,Приблизить (+),Zoom in (+)

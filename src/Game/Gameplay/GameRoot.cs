@@ -34,9 +34,8 @@ public partial class GameRoot : Node
     private OutpostFullPanel? _outpostFull;
     private RaidPanel? _raidPanel;
     private CommandMode? _commandMode;
-    private CommandPanel? _commandPanel;
+    private SelectionBar? _selectionBar;
     private CommandOverlay? _commandOverlay;
-    private CommandTip? _commandTip;
     private SquadStrip? _squadStrip;
     private TravelScreen? _travelScreen;
     private InputMode _modeBeforeMap = InputMode.Hero;
@@ -64,19 +63,16 @@ public partial class GameRoot : Node
     /// <summary>The "outpost full" window (27.10.2026); smoke tests read it.</summary>
     public OutpostFullPanel? OutpostFull => _outpostFull;
 
-    /// <summary>Command mode (selection, orders, groups, alarm switching); null when the world view is missing.</summary>
+    /// <summary>The army control (selection, orders, squads; no mode since 30.10.2026); null when the world view is missing.</summary>
     public CommandMode? CommandMode => _commandMode;
 
-    /// <summary>The command panel (mode switch, selected fighters, order buttons); null before <see cref="_Ready"/>.</summary>
-    public CommandPanel? CommandPanel => _commandPanel;
+    /// <summary>The small line of the selected fighters with the hold, release, follow, shelter and alarm icons; null before <see cref="_Ready"/>.</summary>
+    public SelectionBar? SelectionBar => _selectionBar;
 
     /// <summary>The order markers and selection drawing; null before <see cref="_Ready"/>.</summary>
     public CommandOverlay? CommandOverlay => _commandOverlay;
 
-    /// <summary>The first-time tip of command mode above its panel; null before <see cref="_Ready"/>.</summary>
-    public CommandTip? CommandTip => _commandTip;
-
-    /// <summary>The squad badges above the minimap in command mode; null before <see cref="_Ready"/>.</summary>
+    /// <summary>The squad badges above the minimap (shown while squads exist); null before <see cref="_Ready"/>.</summary>
     public SquadStrip? SquadStrip => _squadStrip;
 
     /// <summary>The caravan standing at the storage on the map (M5 slice C2), or null when the world view is missing.</summary>
@@ -93,6 +89,9 @@ public partial class GameRoot : Node
 
     /// <summary>The HUD (date, speed, food, gold, residents, alerts).</summary>
     public Hud Hud => GetNode<Hud>("Ui/Hud");
+
+    /// <summary>The hero's mouse and keyboard input, or null when the world view is missing (smoke tests click through it).</summary>
+    public PlayerInput? PlayerInput => _playerInput;
 
     /// <summary>The click handler that selects residents, or null when the world view is missing.</summary>
     public ResidentPicker? ResidentPicker => _residentPicker;
@@ -142,8 +141,10 @@ public partial class GameRoot : Node
             // Added after the hero input: unhandled input reaches the later node first, so a resident is picked before the hero walks.
             _residentPicker = new ResidentPicker { Name = "ResidentPicker" };
             AddChild(_residentPicker);
-            // After the resident picker for the same reason: command mode sees the mouse and keys first.
-            _commandMode = new CommandMode { Name = "CommandMode", ModeApplied = ApplyMode };
+            // After the resident picker for the same reason: the army control sees the mouse and keys first. A ground click it
+            // held back for a box comes back here and goes on to the resident picker, then to the hero.
+            _commandMode = new CommandMode { Name = "CommandMode", GroundClick = OnGroundClick };
+            _commandMode.HandsOffChanged += ApplyHandsOff;
             AddChild(_commandMode);
             var buildings = new BuildingLayer { Name = "BuildingLayer" };
             var overlay = new FootprintOverlay();
@@ -173,10 +174,8 @@ public partial class GameRoot : Node
         _commandOverlay = new CommandOverlay { Name = "CommandOverlay" };
         GetNode<Node>("Ui").AddChild(_commandOverlay);
         GetNode<Node>("Ui").MoveChild(_commandOverlay, 0);
-        _commandPanel = new CommandPanel { Name = "CommandPanel" };
-        GetNode<Node>("Ui").AddChild(_commandPanel);
-        _commandTip = new CommandTip { Name = "CommandTip" };
-        GetNode<Node>("Ui").AddChild(_commandTip);
+        _selectionBar = new SelectionBar { Name = "SelectionBar" };
+        GetNode<Node>("Ui").AddChild(_selectionBar);
         _squadStrip = new SquadStrip { Name = "SquadStrip" };
         GetNode<Node>("Ui").AddChild(_squadStrip);
         _travelScreen = new TravelScreen { Name = "TravelScreen" };
@@ -216,9 +215,25 @@ public partial class GameRoot : Node
         PlayerRaidPanel.HeroCommandsChanged -= OnHeroCommandsChanged;
     }
 
-    // The raid panel's "hero commands" switch (A11, variant 3): on enters command mode, off hands the hero back to the player.
-    private void OnHeroCommandsChanged(bool commands) =>
-        _commandMode?.SetMode(commands ? InputMode.Command : InputMode.Hero);
+    // The raid panel's "hero commands" switch (A11, variant 3): on takes the hero out of the player's hands (the camera is free,
+    // the fighters are ordered as always), off hands it back.
+    private void OnHeroCommandsChanged(bool commands)
+    {
+        if (_commandMode is not null)
+        {
+            _commandMode.RaidCommands = commands;
+        }
+    }
+
+    // A left click on the map the army control held back (no fighter there, no box): a resident gets its card, else the hero
+    // walks there when `walk` (with fighters selected the click only dropped them).
+    private void OnGroundClick(Vector2 screen, bool walk)
+    {
+        if (_residentPicker?.ClickAt(screen) != true && walk)
+        {
+            _playerInput?.ClickAt(screen);
+        }
+    }
 
     // The big map opened (the world map mode) or closed (back to the mode before, unless the alarm changed it meanwhile).
     private void OnMapExpanded(bool open)
@@ -305,19 +320,9 @@ public partial class GameRoot : Node
         _raidPanel?.Bind(host);
         if (_commandMode is not null)
         {
-            _commandPanel?.Bind(host, _commandMode);
+            _selectionBar?.Bind(host, _commandMode);
             _commandOverlay?.Bind(_commandMode);
             _squadStrip?.Bind(_commandMode);
-            if (_commandPanel is not null)
-            {
-                _commandTip?.Bind(_commandMode, _commandPanel);
-            }
-        }
-
-        if (_commandPanel is not null)
-        {
-            _commandPanel.BarracksRequested -= OnBarracksRequested;
-            _commandPanel.BarracksRequested += OnBarracksRequested;
         }
 
         WireBuildingUi();
@@ -425,7 +430,6 @@ public partial class GameRoot : Node
         buttons.TradeRequested += trade.Toggle;
         buttons.BuildRequested += GetNode<BuildMenu>("Ui/BuildMenu").ToggleVisible;
         buttons.MapRequested += () => _minimapView?.ToggleExpanded();
-        buttons.CommandRequested += () => _commandMode?.ToggleMode();
         residents.Opened += () => { storage.Close(); factions.Close(); trade.Close(); };
         storage.Opened += () => { residents.Close(); factions.Close(); trade.Close(); };
         factions.Opened += () => { residents.Close(); storage.Close(); trade.Close(); };
@@ -451,6 +455,8 @@ public partial class GameRoot : Node
             _minimapView.Bind(_host.Simulation, _worldView?.Camera);
         }
 
+        // A new game starts with the hero in the player's hands (the army control takes it out again next frame if it shelters).
+        _commandMode?.SetHandsOff(false);
         BindHero();
         BindResidents();
         BindCombat();
@@ -538,49 +544,22 @@ public partial class GameRoot : Node
         return _combat?.NodeOf(entity) is { Visible: true } other ? other.Position + (_combat.SpriteOf(entity)?.Position ?? Vector2.Zero) : null;
     }
 
-    // The command panel's "no fighters" button: back to the hero, the build menu open on the barracks.
-    private void OnBarracksRequested()
+    // The hero went out of the player's hands (the shelter, commanding its raid from afar): the camera stops following it and
+    // WASD pans it; back in the player's hands the camera follows the hero again and WASD steers it.
+    private void ApplyHandsOff(bool off)
     {
-        _commandMode?.SetMode(InputMode.Hero);
-        var menu = GetNode<BuildMenu>("Ui/BuildMenu");
-        if (!menu.IsOpen)
-        {
-            menu.ToggleVisible();
-        }
-
-        if (menu.HasTab("military"))
-        {
-            menu.SelectCategory("military");
-            menu.Preview("barracks");
-        }
-    }
-
-    // Mode switch (Tab, the alarm): command mode frees the camera and closes the build mode and its menu; hero mode follows the hero again.
-    private void ApplyMode(InputMode mode)
-    {
-        if (mode == InputMode.Command && GetNodeOrNull<BuildMenu>("Ui/BuildMenu") is { IsOpen: true } menu)
-        {
-            menu.ToggleVisible();
-        }
-
-        GetNodeOrNull<WindowButtons>("Ui/WindowButtons")?.SetCommandActive(mode == InputMode.Command);
-
-        if (_worldView is null)
+        if (_worldView is null || _entities is not { HasHero: true })
         {
             return;
         }
 
-        if (mode == InputMode.Command)
+        _worldView.Camera.KeyPanEnabled = off;
+        if (off)
         {
-            BuildMode.Cancel();
-            Selection.Clear();
-            ResidentSelection.Clear();
-            _worldView.Camera.KeyPanEnabled = true;
             _worldView.Camera.Release();
         }
-        else if (_entities is { HasHero: true })
+        else
         {
-            _worldView.Camera.KeyPanEnabled = false;
             _worldView.Camera.Recenter();
         }
     }

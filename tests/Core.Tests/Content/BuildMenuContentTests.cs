@@ -74,8 +74,8 @@ public sealed class BuildMenuContentTests
         foreach (string key in new[]
         {
             "ui.map.title", "ui.map.hint", "ui.map.start", "ui.map.legend.raid", "ui.map.legend.view",
-            "ui.window.build_button", "ui.window.map_button", "ui.window.command_button",
-            "ui.command.banner", "ui.command.no_fighters", "ui.command.build_barracks",
+            "ui.window.build_button", "ui.window.map_button",
+            "ui.command.bar_selected", "ui.command.bar_none", "ui.command.hint.follow", "ui.command.disband_question", "ui.command.selection_capped",
             "ui.hud.food", "ui.hud.gold", "ui.hud.people", "ui.residents.col.health", "ui.residents.col.combat",
             "ui.build.category.territory",
         })
