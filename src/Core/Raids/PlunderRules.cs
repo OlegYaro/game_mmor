@@ -19,7 +19,8 @@ namespace Core.Raids;
 /// </summary>
 /// <remarks>
 /// <para><b>Plunder</b> (aim <c>plunder</c>): in the first tick in which the camp's garrison
-/// (<see cref="SettlementMaterializer.GarrisonOf"/>) has fallen and a member of the raid stands within the layout's
+/// (<see cref="SettlementMaterializer.GarrisonOf"/>) has fallen (no melee fighter of it lives within the plunder radius:
+/// archers do not hold the camp, P-126) and a member of the raid stands within the layout's
 /// <see cref="SettlementTemplateDef.PlunderRadiusTiles"/> of the center, the plunder starts and ends
 /// <see cref="SettlementTemplateDef.PlunderTicks"/> later (4 game hours,
 /// <see cref="SettlementRecord.PlunderEndTick"/>). With nobody of the raid near, it starts over. At its end the treasury
@@ -65,7 +66,7 @@ public static class PlunderRules
         bool near = AnyWithin(sim, members, camp, template.PlunderRadiusTiles);
         if (camp.PlunderEndTick == FactionTable.Never)
         {
-            if (near && SettlementMaterializer.GarrisonOf(sim, world, camp).Count == 0)
+            if (near && !GarrisonHolds(sim, world, camp, template.PlunderRadiusTiles))
             {
                 long end = sim.Tick + template.PlunderTicks;
                 world.Factions.SettlementsList[index] = camp with { PlunderEndTick = end };
@@ -264,6 +265,21 @@ public static class PlunderRules
         }
 
         return stored + carried;
+    }
+
+    // The garrison holds the camp while one of its melee fighters lives within the plunder radius: archers on towers (and
+    // fighters drawn away) do not hold the plunder up (correctness audit C-4, P-126).
+    private static bool GarrisonHolds(Simulation sim, GameWorld world, SettlementRecord camp, int tiles)
+    {
+        foreach (EntityId fighter in SettlementMaterializer.GarrisonOf(sim, world, camp))
+        {
+            if (!sim.Content.Get<UnitDef>(world.Combatants.Get(fighter).Unit).IsRanged && AnyWithin(sim, [fighter], camp, tiles))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool AnyWithin(Simulation sim, List<EntityId> members, SettlementRecord camp, int tiles)

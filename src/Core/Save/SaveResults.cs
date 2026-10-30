@@ -42,7 +42,11 @@ public enum SaveErrorKind
 /// <summary>A load failure with a message for logs and the player.</summary>
 /// <param name="Kind">Category.</param>
 /// <param name="Message">Human-readable detail (English, for logs; Game maps <paramref name="Kind"/> to localized text).</param>
-public sealed record SaveError(SaveErrorKind Kind, string Message);
+/// <param name="Unexpected">
+/// True when the failure came from an exception no check of the reader expected, caught by the barrier around the whole
+/// read (30.10.2026, robustness audit 4.1): the file is still refused, but a fuzz test treats it as a defect to fix.
+/// </param>
+public sealed record SaveError(SaveErrorKind Kind, string Message, bool Unexpected = false);
 
 /// <summary>Outcome of <see cref="SaveGame.Read(Stream, Content.ContentCatalog, Logging.SimLog?)"/>.</summary>
 /// <param name="Simulation">The restored simulation, or null on failure.</param>

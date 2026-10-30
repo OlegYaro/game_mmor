@@ -3,7 +3,9 @@ using Godot;
 namespace Game;
 
 /// <summary>
-/// Autoload that turns any unhandled C# exception into a log marker and exit code 1 (ADR 0011).
+/// Autoload that turns any unhandled C# exception into a log marker and exit code 1 (ADR 0011). Before it quits it lets
+/// <see cref="CrashReport"/> save the game (when the state is whole), write the report to <c>user://crash/</c> and show
+/// the player a dialog (30.10.2026, robustness audit 1, P0): the game no longer just disappears.
 /// </summary>
 /// <remarks>
 /// Godot catches exceptions thrown inside engine callbacks (<c>_Ready</c>, <c>_Process</c>, signals),
@@ -60,6 +62,17 @@ public partial class CrashGuard : Node
         Callable.From(() =>
         {
             GD.PrintErr($"{Marker}: {details}");
+            try
+            {
+                CrashReport.Handle(details);
+            }
+#pragma warning disable CA1031 // Whatever the crash handling hits, the game still quits with code 1.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                GD.PrintErr($"Crash handling failed: {ex.GetType().Name}: {ex.Message}");
+            }
+
             if (Engine.GetMainLoop() is SceneTree tree)
             {
                 tree.Quit(FailureExitCode);

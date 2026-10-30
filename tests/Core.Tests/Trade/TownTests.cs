@@ -272,7 +272,7 @@ public sealed class TownTests(ITestOutputHelper output)
         (Simulation sim, _, SettlementRecord town) = NewTown(gold: 0);
         GameWorld world = sim.World!;
         Assert.False(FactionRules.IsHostile(sim, FactionIds.Player, Human));
-        Assert.Null(PlayerRaidRules.WhyNot(sim, town.Id, AssaultMode.Plunder));
+        Assert.Equal(PlayerRaidRules.NoFighters, PlayerRaidRules.WhyNot(sim, town.Id, AssaultMode.Plunder)); // only without a fighter (P-126)
         int before = RelationRules.Get(sim, FactionIds.Player, Human);
 
         HeroAtMarket(sim, town);
@@ -281,6 +281,7 @@ public sealed class TownTests(ITestOutputHelper output)
             sim.Enqueue(new DevKillCommand(fighter));
         }
 
+        War.PlayerRaidTestWorld.Followers(sim, 1); // a raid does not set out without a fighter (P-126)
         sim.Enqueue(new SetRaidModeCommand(town.Id, "plunder"));
         sim.Step();
         Assert.Empty(Garrison(sim, town));
@@ -305,6 +306,7 @@ public sealed class TownTests(ITestOutputHelper output)
         (Simulation sim, _, SettlementRecord town) = NewTown(gold: 0, level: 1);
         GameWorld world = sim.World!;
         HeroAtMarket(sim, town);
+        War.PlayerRaidTestWorld.Followers(sim, 1); // a raid does not set out without a fighter (P-126)
         sim.Enqueue(new SetRaidModeCommand(town.Id, "destroy"));
         sim.Step(2);
         Assert.True(PlayerRaidRules.TryGetParty(world, out PartyRecord party));
@@ -380,6 +382,7 @@ public sealed class TownTests(ITestOutputHelper output)
         // Friendly again: open; the player's raid goes for the town: shut again.
         Assert.True(RelationRules.Add(sim, FactionIds.Player, Human, debug, 0, relation - sim.Content.Factions.HostileRelation));
         Assert.False(world.Walls.Bars(PathSide.Player, gate, PathSide.Ai));
+        War.PlayerRaidTestWorld.Followers(sim, 1); // a raid does not set out without a fighter (P-126)
         sim.Enqueue(new SetRaidModeCommand(town.Id, "plunder"));
         sim.Step();
         Assert.True(PlayerRaidRules.IsTargeted(world, town.Id));

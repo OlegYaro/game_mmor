@@ -71,6 +71,12 @@ public partial class SimulationHost : Node
     /// <summary>Ticks the latest travel frame ran (the travel screen shows how fast the time runs).</summary>
     public int LastTravelTicks { get; private set; }
 
+    /// <summary>
+    /// True once a tick threw: the simulation stopped halfway through its systems, so its state is not saved again (no crash
+    /// save, no autosave); the game is about to quit (<see cref="CrashGuard"/>, <see cref="CrashReport"/>).
+    /// </summary>
+    public bool IsStateTorn { get; private set; }
+
     /// <summary>Queues a player command on the current simulation (ISimCommand runs on the next tick, ADR 0005).</summary>
     public void Send(ISimCommand command)
     {
@@ -96,9 +102,15 @@ public partial class SimulationHost : Node
     /// </summary>
     public bool Initialize(string? saveDirectory = null)
     {
+        CrashReport.Register(this);
         if (!GameContent.TryLoad(out ContentCatalog content, out string error))
         {
             GD.PushError($"Cannot start: {error}");
+            if (DisplayServer.GetName() != "headless")
+            {
+                OS.Alert(TranslationServer.Translate("ui.crash.content") + "\n\n" + error, TranslationServer.Translate("ui.crash.title"));
+            }
+
             GetTree().Quit(1);
             return false;
         }
@@ -139,10 +151,10 @@ public partial class SimulationHost : Node
     /// <summary>Loads the game of a slot. Returns null on success or a localization key of the problem.</summary>
     public string? LoadSlot(SaveSlotId id)
     {
-        SaveLoadResult result = Slots.Load(id, Content, Log);
+        SaveLoadResult result = Slots.Load(id, Content, Log); // never throws: SaveGame.Read has one barrier for any failure
         if (result.Simulation is null)
         {
-            GD.PushWarning($"Cannot load {id}: {result.Error?.Message}");
+            GD.PushWarning($"Cannot load {id}: {result.Error?.Kind}{(result.Error?.Unexpected == true ? " (unexpected)" : string.Empty)}: {result.Error?.Message}");
             return result.Error?.Kind switch
             {
                 SaveErrorKind.UnsupportedVersion => "ui.toast.load_version",
@@ -177,7 +189,7 @@ public partial class SimulationHost : Node
     /// <summary>Writes the daily autosave when a new game day began since the last one; failures become a toast.</summary>
     public void AutosaveIfDue()
     {
-        if (!IsRunning || !Autosave.Poll(Simulation.Now.Day))
+        if (!IsRunning || IsStateTorn || !Autosave.Poll(Simulation.Now.Day))
         {
             return;
         }
@@ -228,7 +240,7 @@ public partial class SimulationHost : Node
         int ticks = Scheduler.Advance((long)(delta * MicrosecondsPerSecond));
         for (int i = 0; i < ticks; i++)
         {
-            Holder.Current.Step();
+            Step(Holder.Current);
         }
 
         if (ticks > 0)
@@ -254,7 +266,7 @@ public partial class SimulationHost : Node
         int ran = 0;
         while (sim.World?.Factions.Travel is not null && ran < TravelMaxTicksPerFrame)
         {
-            sim.Step();
+            Step(sim);
             ran++;
             if ((long)(Time.GetTicksUsec() - start) >= budgetMicroseconds)
             {
@@ -301,6 +313,21 @@ public partial class SimulationHost : Node
         GetViewport().SetInputAsHandled();
     }
 
+    // One tick. An exception inside it leaves the state torn: it is marked (nothing saves it any more) and goes on to Godot,
+    // whose report reaches CrashGuard (the dialog, the report, the quit), as before.
+    private void Step(CoreSimulation sim)
+    {
+        try
+        {
+            sim.Step();
+        }
+        catch
+        {
+            IsStateTorn = true;
+            throw;
+        }
+    }
+
     private void Replace(CoreSimulation simulation)
     {
         if (Holder is null)
@@ -315,6 +342,7 @@ public partial class SimulationHost : Node
         Console = new CoreDevConsole(new DevConsoleContext(Holder, Scheduler, Log, Content, SaveDirectory));
         Scheduler.IsPaused = false;
         Scheduler.TrySetSpeed(GameSpeed.X1);
+        IsStateTorn = false;
         IsRunning = true;
         Adopt();
     }

@@ -36,6 +36,14 @@ namespace Core.Content;
 /// <param name="PlayerRaidFighters">Most fighters (besides the hero) in the player's own raid party (FR-WAR-09, slice C6).</param>
 /// <param name="PlunderReason">Relation reason of a plundered settlement (slice C6).</param>
 /// <param name="DestroyReason">Relation reason of a destroyed settlement (slice C6).</param>
+/// <param name="PlayerRaidMaxEngagedHours">
+/// The player's raid that has been at its camp this many game hours without reaching its aim ends as timed out (AE1,
+/// P-126); a running plunder finishes first.
+/// </param>
+/// <param name="PlayerRaidAloneHours">
+/// The player's raid in which only the hero is left ends as beaten once the hero has kept away from the camp (beyond the
+/// plunder radius) this many game hours (AE1, P-126).
+/// </param>
 public sealed record FactionBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -58,7 +66,9 @@ public sealed record FactionBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string DebugReason,
     [property: Range(0, 64)] int PlayerRaidFighters,
     [property: RegularExpression(ContentId.Pattern)] string PlunderReason,
-    [property: RegularExpression(ContentId.Pattern)] string DestroyReason) : IContentDef
+    [property: RegularExpression(ContentId.Pattern)] string DestroyReason,
+    [property: Range(1, 1000)] int PlayerRaidMaxEngagedHours,
+    [property: Range(1, 1000)] int PlayerRaidAloneHours) : IContentDef
 {
     /// <summary>Lowest relation.</summary>
     public const int RelationMin = -100;

@@ -68,6 +68,70 @@ public sealed class SaveSlotsTests : IDisposable
     }
 
     [Fact]
+    [Trait("Req", "FR-SAVE-04")]
+    public void AFailedAutosaveWriteKeepsEveryOldAutosave()
+    {
+        // Robustness audit 5 (P0): the rotation used to delete and shift the old files before the new one was written, so a
+        // write that kept failing (a full disk) wiped one autosave a day. The new file is written first now.
+        SaveSlots slots = Slots();
+        Simulation game = Game();
+        for (int day = 1; day <= Content.Saves.AutosavesKept; day++)
+        {
+            game.Step(10);
+            Assert.True(slots.Autosave(game).Succeeded);
+        }
+
+        var before = new Dictionary<string, byte[]>();
+        for (int i = 1; i <= Content.Saves.AutosavesKept; i++)
+        {
+            string path = slots.PathOf(new SaveSlotId(SaveSlotKind.Auto, i));
+            before[path] = File.ReadAllBytes(path);
+        }
+
+        // The temporary file of the new autosave cannot be created (a directory stands in its way): the write fails.
+        string blocker = slots.PathOf(new SaveSlotId(SaveSlotKind.Auto, 1)) + AtomicFile.TempSuffix;
+        Directory.CreateDirectory(blocker);
+        game.Step(10);
+        for (int attempt = 0; attempt < Content.Saves.AutosavesKept + 1; attempt++)
+        {
+            Assert.False(slots.Autosave(game).Succeeded);
+        }
+
+        foreach ((string path, byte[] bytes) in before)
+        {
+            Assert.True(File.Exists(path), path);
+            Assert.Equal(bytes, File.ReadAllBytes(path));
+        }
+
+        // Once the disk is writable again the rotation goes on as before.
+        Directory.Delete(blocker);
+        Assert.True(slots.Autosave(game).Succeeded);
+        Assert.Equal(before[slots.PathOf(new SaveSlotId(SaveSlotKind.Auto, 1))], File.ReadAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Auto, 2))));
+        Assert.False(File.Exists(blocker));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-04")]
+    public void AFileLargerThanASaveMayBeIsRefusedUnread()
+    {
+        SaveSlots slots = Slots();
+        Directory.CreateDirectory(_dir);
+        string path = slots.PathOf(new SaveSlotId(SaveSlotKind.Manual, 1));
+        using (var stream = new FileStream(path, FileMode.Create))
+        {
+            stream.SetLength(SaveGame.MaxFileBytes + 1L); // sparse: nothing is written
+        }
+
+        SaveSlotEntry entry = Assert.Single(slots.List());
+        Assert.False(entry.IsReadable);
+        Assert.Contains("bytes", entry.Error, StringComparison.Ordinal);
+        SaveLoadResult loaded = slots.Load(new SaveSlotId(SaveSlotKind.Manual, 1), Content);
+        Assert.False(loaded.Succeeded);
+        Assert.Equal(SaveErrorKind.CorruptBody, loaded.Error!.Kind);
+        Assert.DoesNotContain(_dir, loaded.Error.Message, StringComparison.Ordinal); // no full path (it holds the user's name)
+    }
+
+    [Fact]
     public void SlotOutsideTheConfiguredRangeIsRejected()
     {
         SaveSlots slots = Slots();

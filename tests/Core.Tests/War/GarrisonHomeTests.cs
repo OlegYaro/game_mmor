@@ -35,6 +35,18 @@ public sealed class GarrisonHomeTests
 
     [Fact]
     [Trait("Req", "FR-NPC-09")]
+    public void ARecruitWithoutAResidentIsRefusedNotThrown()
+    {
+        // Correctness audit C-10: an empty resident id (a replay, a saved queue) reached Residents.Get(None) and threw.
+        (Simulation sim, EntityId barracks, _) = Fortified();
+        Arm(sim, 1);
+        JobTestWorld.SpawnIdle(sim, "farmer");
+        Assert.Equal(BuildResult.NotRecruitable, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(barracks, EntityId.None, "guard")).Result);
+        Assert.Equal(0, JobBoard.GarrisonCount(sim, barracks));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-NPC-09")]
     [Trait("Req", "FR-WAR-12")]
     public void ASoldierOnATowerKeepsItsPlaceInTheBarracksAndComesBackWithMinus()
     {

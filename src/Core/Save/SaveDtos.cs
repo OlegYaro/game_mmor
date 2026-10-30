@@ -1,6 +1,6 @@
 namespace Core.Save;
 
-// Save format DTOs (ADR 0007; current version in SaveFormat.CurrentVersion, v18). They describe ONLY the current format version: older files are brought up to
+// Save format DTOs (ADR 0007; current version in SaveFormat.CurrentVersion). They describe ONLY the current format version: older files are brought up to
 // date by ISaveMigration on the JSON tree before they are bound to these types. Property order is the declaration
 // order (constructor parameter order) and is part of the format; every property is always written. There are no
 // dictionaries: collections are arrays in a canonical order, so output is byte-stable.

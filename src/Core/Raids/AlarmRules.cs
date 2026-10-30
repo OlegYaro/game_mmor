@@ -39,7 +39,8 @@ namespace Core.Raids;
 /// <see cref="RaidBalanceDef.EntryMarginTiles"/> of the center. The bell ends it at once. Then the sheltered and the
 /// defenders become idle, the fighters of the player lose the orders the alarm gave them (their alarm posts) and the hero
 /// leaves the shelter. The player's own orders stay (25.10.2026, owner's decision «пост держится»: a post lasts until the
-/// player releases it, <see cref="CombatOrder.ByPlayer"/>; before, command-mode.md had the alarm's end take every order).</para>
+/// player releases it, <see cref="CombatOrder.ByPlayer"/>; before, command-mode.md had the alarm's end take every order),
+/// except those of villagers given during a call to arms: they end with the alarm (30.10.2026, P-125).</para>
 /// </remarks>
 public static partial class AlarmRules
 {
@@ -70,8 +71,8 @@ public static partial class AlarmRules
 
     /// <summary>
     /// Ends the alarm (<paramref name="why"/> for the event and the log): the sheltered and the defenders become idle, the
-    /// player's fighters lose the orders the alarm gave them (not the player's own, <see cref="CombatOrder.ByPlayer"/>), the
-    /// hero leaves the shelter. False when it was off.
+    /// player's fighters lose the orders the alarm gave them (not the player's own, <see cref="CombatOrder.ByPlayer"/>, but a
+    /// villager loses those too, P-125), the hero leaves the shelter. False when it was off.
     /// </summary>
     public static bool End(Simulation sim, string why)
     {
@@ -111,7 +112,10 @@ public static partial class AlarmRules
         Span<CombatOrder> orders = world.CombatOrders.Values;
         for (int i = 0; i < owners.Length; i++)
         {
-            if (!orders[i].ByPlayer && world.Combatants.TryGet(owners[i], out Combatant c) && c.Faction == FactionIds.Player)
+            // A villager loses even the player's own order (correctness audit C-3, P-125): out of a call to arms it takes no
+            // orders and could not be released, so it would hold the order and never work again.
+            if (world.Combatants.TryGet(owners[i], out Combatant c) && c.Faction == FactionIds.Player
+                && (!orders[i].ByPlayer || Combatants.IsVillager(sim, owners[i])))
             {
                 ordered.Add(owners[i]);
             }

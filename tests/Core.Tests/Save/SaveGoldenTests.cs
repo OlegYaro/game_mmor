@@ -886,7 +886,7 @@ public sealed class SaveGoldenTests
     private static void CreateV11SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V11Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 11)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 11)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV11Sample()));
@@ -1501,7 +1501,7 @@ public sealed class SaveGoldenTests
     private static void CreateV20SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V20Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 20)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 20)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV20Sample()));
@@ -1588,7 +1588,7 @@ public sealed class SaveGoldenTests
     private static void CreateV21SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V21Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 21)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 21)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV21Sample()));
@@ -1613,7 +1613,7 @@ public sealed class SaveGoldenTests
     private static void CreateV19SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V19Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 19)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 19)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV19Sample()));
@@ -1639,7 +1639,7 @@ public sealed class SaveGoldenTests
     private static void CreateV18SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V18Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 18)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 18)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV18Sample()));
@@ -1662,7 +1662,7 @@ public sealed class SaveGoldenTests
     private static void CreateV17SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V17Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 17)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 17)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV17Sample()));
@@ -1682,7 +1682,7 @@ public sealed class SaveGoldenTests
     private static void CreateV15SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V15Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 15)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 15)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV15Sample()));
@@ -1703,7 +1703,7 @@ public sealed class SaveGoldenTests
     private static void CreateV14SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V14Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 14)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 14)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV14Sample()));
@@ -1723,7 +1723,7 @@ public sealed class SaveGoldenTests
     private static void CreateV13SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V13Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 13)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 13)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV13Sample()));
@@ -1748,7 +1748,7 @@ public sealed class SaveGoldenTests
     private static void CreateV12SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V12Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 12)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 12)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV12Sample()));
@@ -1775,7 +1775,7 @@ public sealed class SaveGoldenTests
     private static void CreateV10SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V10Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 10)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 10)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV10Sample()));
@@ -1798,7 +1798,7 @@ public sealed class SaveGoldenTests
     private static void CreateV9SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V9Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 9)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 9)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV9Sample()));
@@ -1823,7 +1823,7 @@ public sealed class SaveGoldenTests
     private static void CreateV8SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V8Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 8)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 8)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV8Sample()));
@@ -1847,7 +1847,7 @@ public sealed class SaveGoldenTests
     private static void CreateV7SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V7Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 7)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 7)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV7Sample()));
@@ -1892,7 +1892,7 @@ public sealed class SaveGoldenTests
     private static void CreateV6SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V6Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 6)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 6)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV6Sample()));
@@ -1917,7 +1917,7 @@ public sealed class SaveGoldenTests
     private static void CreateV5SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V5Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 5)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 5)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV5Sample()));
@@ -1962,7 +1962,7 @@ public sealed class SaveGoldenTests
     private static void CreateV4SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V4Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 4)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 4)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV4Sample()));
@@ -1996,7 +1996,7 @@ public sealed class SaveGoldenTests
     private static void CreateV3SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V3Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 3)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 3)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV3Sample()));
@@ -2022,7 +2022,7 @@ public sealed class SaveGoldenTests
     private static void CreateV2SampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V2Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 2)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 2)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV2Sample()));
@@ -2033,7 +2033,7 @@ public sealed class SaveGoldenTests
     private static void CreateSampleIfMissing()
     {
         string path = GoldenFiles.PathOf(V1Sample);
-        if (GoldenFiles.Updating && !File.Exists(path) && SaveFormat.CurrentVersion == 1)
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 1)
         {
             Directory.CreateDirectory(GoldenFiles.Directory);
             File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV1Sample()));

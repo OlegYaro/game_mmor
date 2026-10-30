@@ -167,7 +167,7 @@
 
 ## Реализация M3b: пшеница, пастбище, рудник и правило ноши (18.10.2026, FR-ECO-02)
 
-Код: `src/Core/Buildings/Mines.cs`, `src/Core/Economy/WorkBonus.cs`, `JobRules.cs` (работы `farm` и `mine`), `Construction.cs` (размещение рудника); тесты: `FarmChainTests`, `MineJobTests`, `SaveChainTests`, `FoodAndTaxTests` (хлеб), `RecipeContentTests`, вариант `bot_chains_12` бот-симуляции.
+Код: `src/Core/Buildings/Mines.cs`, `JobRules.cs` (работы `farm` и `mine`), `Construction.cs` (размещение рудника); тесты: `FarmChainTests`, `MineJobTests`, `SaveChainTests`, `FoodAndTaxTests` (хлеб), `RecipeContentTests`, вариант `bot_chains_12` бот-симуляции.
 
 - **Хлеб — еда.** `bread` в категории `food` с `foodValue` 1 из данных; правило еды не менялось: со складов едят предметы с `foodValue` больше 0 по возрастанию id. Мука (`foodValue` 0) не съедается. Тест: поселение только с хлебом три дня не голодает.
 - **Поле пшеницы** — та же работа `farm` (`wheat`, 4 за 900 тиков, 2 слота); мельница берёт пшеницу со склада, как любая мастерская.

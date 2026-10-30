@@ -106,6 +106,7 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         Materialize(sim, camp, distance: 11);
         KillGarrison(sim, camp.Id);
         int goldBefore = JobTestWorld.StoredEverywhere(sim, "gold") + Buildings.BuildingTestWorld.BackpackCount(sim, "gold");
+        List<EntityId> guards = Followers(sim, 1); // a raid does not set out without a fighter (P-126)
         Aim(sim, camp.Id, "plunder");
         Assert.True(PlayerRaidRules.TryGetParty(world, out PartyRecord party));
         Assert.Equal((PartyKind.Player, camp.Id), (party.Kind, party.Target));
@@ -139,8 +140,10 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         Assert.True(goldAfter > goldBefore && JobTestWorld.Stored(sim, storage, "gold") > 0);
 
         // Back home the plundered camp goes back to the strategic layer as plundered (it sends no raid).
+        sim.Enqueue(new DevKillCommand(guards[0])); // the guard would stay by the camp and keep it on the map
         HeroHome(sim);
-        sim.Step(2);
+        // The guard struck the gate on its way in: the camp leaves the map after its quiet hour.
+        CombatTestWorld.StepUntil(sim, () => Record(sim, camp.Id).State != SettlementState.Active, sim.Content.Factions.DematerializeQuietTicks + 10);
         Assert.Equal(SettlementState.Plundered, Record(sim, camp.Id).State);
     }
 
@@ -152,9 +155,12 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         GameWorld world = sim.World!;
         Materialize(sim, camp, distance: 11);
         KillGarrison(sim, camp.Id);
+        List<EntityId> guards = Followers(sim, 1);
         Aim(sim, camp.Id, "plunder");
         CombatTestWorld.StepUntil(sim, () => Record(sim, camp.Id).PlunderEndTick != FactionTable.Never, 50);
         sim.Step(100);
+        sim.Enqueue(new DevKillCommand(guards[0])); // only the hero is left at the camp
+        sim.Step();
 
         // The hero walks off (still engaged, but out of the plunder's reach): the plunder stops and starts over on return.
         (int fx, int fy) = InFront(sim, camp, 22);
@@ -176,6 +182,7 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         GameWorld world = sim.World!;
         Materialize(sim, camp, distance: 11);
         KillGarrison(sim, camp.Id);
+        Followers(sim, 1);
         Aim(sim, camp.Id, "destroy");
         EntityId hall = PlunderRules.HallOf(sim, world, camp.Id);
         Fortifications.Damage(sim, hall, Fortifications.MaxHp(sim, hall), world.HeroEntity);

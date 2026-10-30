@@ -46,6 +46,13 @@ internal static class GoldenFiles
     /// <summary>True when the run may (re)write goldens.</summary>
     public static bool Updating => Environment.GetEnvironmentVariable(UpdateVariable) == "1";
 
+    /// <summary>
+    /// True when a missing frozen save sample (<c>save_vN.sav</c>) may be created: only with <see cref="UpdateVariable"/>=1
+    /// and never in CI (<c>CI=true</c>), so a deleted sample fails the run instead of coming back from today's code (tests
+    /// audit 30.10.2026).
+    /// </summary>
+    public static bool MayCreateSamples => Updating && !string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase);
+
     public static string Directory => Path.Combine(TestPaths.Root, "tests", "Core.Tests", "Golden");
 
     /// <summary>Mixed spawn/destroy commands over a few hundred ticks; hashes every 10 ticks.</summary>
@@ -135,7 +142,9 @@ internal static class GoldenFiles
         RecordRandomCommands(new Simulation(0x5CE7A410, SimTestData.Real), scriptSeed: 2, endTick: 10_000, spawnPermille: 8, destroyPermille: 5);
 
     // The hero (the only revealer) is entity 0; it is never destroyed, so the fog keeps a source. Hero targets are
-    // computed from the running simulation, so they are always explored and reachable.
+    // computed from the running simulation, so they are always explored and reachable. Markers fall in tiles -16..15,
+    // so most are off the 64² map and ignored by spawn_marker (only on-map markers become entities, as the save
+    // check after the load requires).
     private static ReplayFile WorldReplayScript()
     {
         Simulation sim = Simulation.CreateNewGame(SimTestData.Real, WorldOptions);

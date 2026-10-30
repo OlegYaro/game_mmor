@@ -14,8 +14,15 @@ namespace Core.Save;
 /// <remarks>Slots and autosave rotation (FR-SAVE-01) are built on top of this in M1.</remarks>
 public static class SaveGame
 {
-    /// <summary>Upper bound for a decoded body; anything larger is treated as corrupt (decompression bomb guard).</summary>
-    internal const int MaxBodyBytes = 512 * 1024 * 1024;
+    /// <summary>
+    /// Upper bound for a decoded body; anything larger is treated as corrupt (decompression bomb guard). A save of today is
+    /// tens of KiB, a 2048² game a few MiB: 64 MiB leaves a wide margin and keeps the JSON tree of the largest accepted body
+    /// within a few hundred MiB (it was 512 MiB until 30.10.2026, robustness audit 4.1).
+    /// </summary>
+    public const int MaxBodyBytes = 64 * 1024 * 1024;
+
+    /// <summary>Upper bound for a save file (or stream) as stored; a larger one is refused before it is read.</summary>
+    public const int MaxFileBytes = 64 * 1024 * 1024;
 
     private const string CodecProperty = "codec";
 
@@ -77,10 +84,21 @@ public static class SaveGame
         try
         {
             using var buffer = new MemoryStream();
-            input.CopyTo(buffer);
+            var chunk = new byte[81920];
+            int read;
+            while ((read = input.Read(chunk)) > 0)
+            {
+                if (buffer.Length + read > MaxFileBytes)
+                {
+                    return Fail(SaveErrorKind.CorruptBody, $"Save is larger than {MaxFileBytes} bytes.");
+                }
+
+                buffer.Write(chunk, 0, read);
+            }
+
             data = buffer.ToArray();
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or NotSupportedException or ObjectDisposedException)
         {
             return Fail(SaveErrorKind.Io, $"Cannot read save: {ex.Message}");
         }
@@ -93,13 +111,20 @@ public static class SaveGame
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         byte[] data;
+        string name = Path.GetFileName(path); // never the full path in a message: it holds the user's name (G2)
         try
         {
+            long length = new FileInfo(path).Length;
+            if (length > MaxFileBytes)
+            {
+                return Fail(SaveErrorKind.CorruptBody, $"Save '{name}' is {length} bytes, more than the {MaxFileBytes} a save may have.");
+            }
+
             data = File.ReadAllBytes(path);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
         {
-            return Fail(SaveErrorKind.Io, $"Cannot read save '{path}': {ex.Message}");
+            return Fail(SaveErrorKind.Io, $"Cannot read save '{name}': {ex.GetType().Name}");
         }
 
         return Read(data, content, log, SaveMigrations.All);
@@ -109,12 +134,34 @@ public static class SaveGame
     public static SaveLoadResult Read(ReadOnlySpan<byte> data, ContentCatalog content, SimLog? log = null) =>
         Read(data, content, log, SaveMigrations.All);
 
-    // Test hook: an explicit migration chain and target version.
+    // Test hook: an explicit migration chain and target version. The one barrier of reading (robustness audit 4.1): any
+    // exception the checks below do not expect is a refused file, never a crash of the game (marked Unexpected for the fuzz).
     internal static SaveLoadResult Read(ReadOnlySpan<byte> data, ContentCatalog content, SimLog? log,
         IReadOnlyList<ISaveMigration> migrations, int currentVersion = SaveFormat.CurrentVersion)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(migrations);
+        if (data.Length > MaxFileBytes)
+        {
+            return Fail(SaveErrorKind.CorruptBody, $"Save is larger than {MaxFileBytes} bytes.");
+        }
+
+#pragma warning disable CA1031 // The barrier of reading: a damaged file must never crash the game; the failure is returned.
+        try
+        {
+            return ReadChecked(data, content, log, migrations, currentVersion);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return new SaveLoadResult(null, null, 0, new SaveError(SaveErrorKind.CorruptBody,
+                $"Save cannot be read ({ex.GetType().Name} in {ex.TargetSite?.DeclaringType?.Name}.{ex.TargetSite?.Name}): {ex.Message}", Unexpected: true));
+        }
+#pragma warning restore CA1031
+    }
+
+    private static SaveLoadResult ReadChecked(ReadOnlySpan<byte> data, ContentCatalog content, SimLog? log,
+        IReadOnlyList<ISaveMigration> migrations, int currentVersion)
+    {
 
         // 1. Header line.
         int newline = data[..Math.Min(data.Length, SaveFormat.MaxHeaderBytes + 1)].IndexOf((byte)'\n');
@@ -203,9 +250,12 @@ public static class SaveGame
         {
             return Fail(SaveErrorKind.MissingMigration, ex.Message, version);
         }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException or NullReferenceException
+            or InvalidCastException or FormatException or OverflowException or ArgumentException or IndexOutOfRangeException
+            or KeyNotFoundException)
         {
-            // NotSupportedException: missing command 'kind'; InvalidOperationException: JsonNode shape mismatch.
+            // NotSupportedException: missing command 'kind'; the rest: the migrations walk the JsonNode tree with casts and
+            // indices, so a tree of the wrong shape (a null, a string for a number, a short array) fails there by design.
             return Fail(SaveErrorKind.CorruptBody, $"Save does not match format v{currentVersion}: {ex.Message}", version);
         }
 
@@ -255,6 +305,13 @@ public static class SaveGame
     private static byte[] Decompress(ReadOnlySpan<byte> data)
     {
         using var input = new MemoryStream(data.ToArray(), writable: false);
+        return Decompress(input);
+    }
+
+    /// <summary>Decodes a Brotli body from <paramref name="input"/>, refusing more than <see cref="MaxBodyBytes"/>.</summary>
+    /// <exception cref="InvalidDataException">The body is larger than allowed.</exception>
+    internal static byte[] Decompress(Stream input)
+    {
         using var brotli = new BrotliStream(input, CompressionMode.Decompress);
         using var output = new MemoryStream();
         var buffer = new byte[81920];

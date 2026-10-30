@@ -109,7 +109,12 @@ public partial class SlotListPanel : VBoxContainer
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
 
-        string name = Tr(id.Kind == SaveSlotKind.Manual ? "ui.slot.manual" : "ui.slot.autosave");
+        string name = Tr(id.Kind switch
+        {
+            SaveSlotKind.Manual => "ui.slot.manual",
+            SaveSlotKind.Crash => "ui.slot.crash",
+            _ => "ui.slot.autosave",
+        });
         var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         text.AddChild(new Label { Text = string.Format(CultureInfo.InvariantCulture, name, id.Index) });
         var detail = new Label { Text = Describe(entry) };

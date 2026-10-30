@@ -8,6 +8,9 @@
         <Configuration>
           <Format>cobertura</Format>
           <Include>[Core]*</Include>
+          <!-- Generated System.Text.Json sources (obj/) and the vendored FastNoiseLite are not hand-written Core: they would
+               only add noise to the NFR-06 metric (tests audit 30.10.2026). -->
+          <ExcludeByFile>**/obj/**/*.cs,**/WorldGen/Noise/FastNoiseLite.cs</ExcludeByFile>
           <SingleHit>true</SingleHit>
         </Configuration>
       </DataCollector>

@@ -40,6 +40,13 @@ namespace Core.Raids;
 /// <para><b>End.</b> The raid ends when its aim is reached (<see cref="PlunderRules"/>), when it is called off, when no
 /// member is left on the map, or when its camp is gone: the party record is removed, the members leave the party, and the
 /// fighters follow the hero again (or stand, without one). No random numbers.</para>
+/// <para><b>It never hangs</b> (AE1, correctness audit C-4, P-126, 30.10.2026): it cannot set out without a fighter that
+/// follows the hero (<see cref="NoFighters"/>); engaged with only the hero left, it ends as <see cref="Beaten"/> once the
+/// hero has kept beyond the layout's <see cref="SettlementTemplateDef.PlunderRadiusTiles"/> of the camp center for
+/// <see cref="FactionBalanceDef.PlayerRaidAloneHours"/> (the start of that wait is the party's
+/// <see cref="PartyRecord.WarnTick"/>, which a player's raid does not use otherwise; <see cref="FactionTable.Never"/> while
+/// it does not wait); engaged for <see cref="FactionBalanceDef.PlayerRaidMaxEngagedHours"/> without a running plunder it
+/// ends as <see cref="TimedOut"/>; aiming to destroy a camp on the map that has no hall it ends as <see cref="NoHall"/>.</para>
 /// </remarks>
 public static class PlayerRaidRules
 {
@@ -66,6 +73,15 @@ public static class PlayerRaidRules
 
     /// <summary>Refusal of <c>plunder</c>: the settlement is still recovering from the last plunder.</summary>
     public const string AlreadyPlundered = "already_plundered";
+
+    /// <summary>Refusal: no fighter follows the hero, a raid of the hero alone does not set out (P-126).</summary>
+    public const string NoFighters = "no_fighters";
+
+    /// <summary>End reason: the raid stayed at its camp too long without reaching its aim (P-126).</summary>
+    public const string TimedOut = "timed_out";
+
+    /// <summary>End reason: the aim is to destroy, but the camp on the map has no hall to strike (P-126).</summary>
+    public const string NoHall = "no_hall";
 
     /// <summary>End reason: the player called the raid off.</summary>
     public const string CalledOff = "called_off";
@@ -136,8 +152,40 @@ public static class PlayerRaidRules
             return NoHero;
         }
 
-        return TryGetParty(world, out PartyRecord party) && party.Target != settlement ? Busy : null;
+        if (TryGetParty(world, out PartyRecord party))
+        {
+            return party.Target != settlement ? Busy : null;
+        }
+
+        return CountFollowers(sim, world) == 0 ? NoFighters : null;
     }
+
+    /// <summary>
+    /// The fighters of the player that follow the hero now (<c>command_follow</c>) and are in no party: those a new raid
+    /// takes along (at most <see cref="FactionBalanceDef.PlayerRaidFighters"/> of them join).
+    /// </summary>
+    public static int CountFollowers(Simulation sim, GameWorld world)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        EntityId hero = world.HeroEntity;
+        int count = 0;
+        ReadOnlySpan<EntityId> owners = world.CombatOrders.Entities;
+        Span<CombatOrder> orders = world.CombatOrders.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (IsFollower(sim, world, hero, owners[i], orders[i]))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static bool IsFollower(Simulation sim, GameWorld world, EntityId hero, EntityId owner, CombatOrder order) =>
+        order.Kind == CombatOrderKind.Follow && owner != hero && !world.PartyMembers.Has(owner)
+        && world.Combatants.TryGet(owner, out Combatant c) && c.Faction == FactionIds.Player && CombatRules.IsAlive(sim, owner);
 
     /// <summary>Executes <see cref="SetRaidModeCommand"/> (see the class remarks).</summary>
     internal static void SetMode(Simulation sim, int settlement, string mode)
@@ -237,6 +285,13 @@ public static class PlayerRaidRules
             return;
         }
 
+        if (camp.AssaultMode == AssaultMode.Destroy && PlunderRules.HallOf(sim, world, camp.Id) == EntityId.None)
+        {
+            // The camp on the map has no hall (its tent did not stand): nothing to destroy (P-126).
+            End(sim, world, NoHall);
+            return;
+        }
+
         if (party.State == PartyState.Marching)
         {
             if (!HeroWithin(sim, world, camp, template.AssaultRadiusTiles, out int heroTile))
@@ -259,8 +314,38 @@ public static class PlayerRaidRules
                 LogField.Of("id", party.Id), LogField.Of("settlement", camp.Id));
         }
 
+        if (HangsOn(sim, world, index, party, camp, template, members) is { } why)
+        {
+            End(sim, world, why);
+            return;
+        }
+
         Assault(sim, world, party, camp, members);
         PlunderRules.Update(sim, world, party, s, members);
+    }
+
+    // The engaged raid that gets nowhere (P-126): the end reason, or null while it goes on. Keeps the start of the hero's
+    // lonely wait in the party's WarnTick (Never while it does not wait).
+    private static string? HangsOn(Simulation sim, GameWorld world, int index, PartyRecord party, SettlementRecord camp,
+        SettlementTemplateDef template, List<EntityId> members)
+    {
+        FactionBalanceDef balance = sim.Content.Factions;
+        long hour = Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
+        if (camp.PlunderEndTick == FactionTable.Never && sim.Tick - party.ArriveTick >= balance.PlayerRaidMaxEngagedHours * hour)
+        {
+            return TimedOut;
+        }
+
+        EntityId hero = world.HeroEntity;
+        bool alone = members.TrueForAll(m => m == hero || !CombatRules.IsAlive(sim, m));
+        bool waits = alone && !HeroWithin(sim, world, camp, template.PlunderRadiusTiles, out _);
+        long since = waits ? (party.WarnTick == FactionTable.Never ? sim.Tick : party.WarnTick) : FactionTable.Never;
+        if (since != party.WarnTick)
+        {
+            world.Factions.PartiesList[index] = party with { WarnTick = since };
+        }
+
+        return waits && sim.Tick - since >= balance.PlayerRaidAloneHours * hour ? Beaten : null;
     }
 
     /// <summary>
@@ -359,8 +444,7 @@ public static class PlayerRaidRules
         Span<CombatOrder> orders = world.CombatOrders.Values;
         for (int i = 0; i < owners.Length && joining.Count < room; i++)
         {
-            if (orders[i].Kind == CombatOrderKind.Follow && owners[i] != hero && !world.PartyMembers.Has(owners[i])
-                && world.Combatants.TryGet(owners[i], out Combatant c) && c.Faction == FactionIds.Player && CombatRules.IsAlive(sim, owners[i]))
+            if (IsFollower(sim, world, hero, owners[i], orders[i]))
             {
                 joining.Add(owners[i]);
             }

@@ -4,7 +4,11 @@ using Core.Logging;
 
 namespace Core.Sim;
 
-/// <summary>Creates an entity with a <see cref="Position"/> (M0 test command for entities, commands and the hash).</summary>
+/// <summary>
+/// Creates an entity with a <see cref="Position"/> (M0 test command for entities, commands and the hash; console
+/// <c>marker</c>). In a game with a world the position must lie on the map: an off-map marker is ignored with a warning,
+/// because no entity may stand outside the grids (a save holding one is refused on load).
+/// </summary>
 /// <param name="Position">Where to place the marker.</param>
 public sealed record SpawnMarkerCommand(Position Position) : ISimCommand
 {
@@ -18,6 +22,13 @@ public sealed record SpawnMarkerCommand(Position Position) : ISimCommand
     public void Execute(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is { } world && !world.Map.Terrain.Contains(Position.TileX, Position.TileY))
+        {
+            sim.Log.Write(sim.Tick, LogLevel.Warning, "entities", "spawn_marker ignored: {x},{y} is off the map",
+                LogField.Of("x", Position.X), LogField.Of("y", Position.Y));
+            return;
+        }
+
         DeferredEntity marker = sim.Buffer.Create();
         sim.Buffer.Add(marker, Position);
         sim.Log.Write(sim.Tick, LogLevel.Debug, "entities", "Marker spawned at {x},{y}",

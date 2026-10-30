@@ -14,6 +14,17 @@ public static class AtomicFile
     /// <exception cref="IOException">The write or the rename failed; the target is unchanged.</exception>
     public static void WriteAllBytes(string path, ReadOnlySpan<byte> data)
     {
+        string tempPath = WriteTemporary(path, data);
+        Replace(tempPath, path);
+    }
+
+    /// <summary>
+    /// First half of <see cref="WriteAllBytes"/>: writes <paramref name="data"/> to the temporary file next to
+    /// <paramref name="path"/> (<see cref="TempSuffix"/>), flushed to disk, and returns its path; the target is untouched.
+    /// </summary>
+    /// <exception cref="IOException">The write failed; no temporary file is left.</exception>
+    public static string WriteTemporary(string path, ReadOnlySpan<byte> data)
+    {
         ArgumentException.ThrowIfNullOrEmpty(path);
         string fullPath = Path.GetFullPath(path);
         string? directory = Path.GetDirectoryName(fullPath);
@@ -25,13 +36,28 @@ public static class AtomicFile
         string tempPath = fullPath + TempSuffix;
         try
         {
-            using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
-            {
-                stream.Write(data);
-                stream.Flush(flushToDisk: true);
-            }
+            using var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None);
+            stream.Write(data);
+            stream.Flush(flushToDisk: true);
+        }
+        catch
+        {
+            TryDelete(tempPath);
+            throw;
+        }
 
-            File.Move(tempPath, fullPath, overwrite: true);
+        return tempPath;
+    }
+
+    /// <summary>Second half of <see cref="WriteAllBytes"/>: renames <paramref name="tempPath"/> over <paramref name="path"/>.</summary>
+    /// <exception cref="IOException">The rename failed; the temporary file is deleted, the target is unchanged.</exception>
+    public static void Replace(string tempPath, string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(tempPath);
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        try
+        {
+            File.Move(tempPath, Path.GetFullPath(path), overwrite: true);
         }
         catch
         {

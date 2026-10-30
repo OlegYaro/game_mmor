@@ -550,6 +550,11 @@ internal sealed class SaveMigrationV7ToV8 : ISaveMigration
                         continue;
                     }
 
+                    if (next >= indices.Count || next >= generations.Count)
+                    {
+                        throw new InvalidOperationException("A v7 occupancy chunk has more mask bits than owners.");
+                    }
+
                     int index = (int)indices[next]!;
                     int generation = (int)generations[next]!;
                     next++;

@@ -53,6 +53,15 @@ ui.save.title,Сохранить игру,Save game
 ui.slot.empty,(пусто),(empty)
 ui.slot.manual,Слот {0},Slot {0}
 ui.slot.autosave,Автосохранение {0},Autosave {0}
+ui.slot.crash,Аварийное сохранение,Crash save
+ui.crash.title,Игра остановлена,The game has stopped
+ui.crash.body,"Произошла непредвиденная ошибка, и игру пришлось закрыть.","An unexpected error happened and the game has to close."
+ui.crash.save.saved,"Игра сохранена в слот «Аварийное сохранение»: его можно загрузить из меню.","The game was saved to the «Crash save» slot: load it from the menu."
+ui.crash.save.torn,"Ошибка случилась посреди хода игры, такое состояние не сохраняется: загрузите последнее автосохранение.","The error happened in the middle of a game tick, so that state is not saved: load the latest autosave."
+ui.crash.save.none,Игра ещё не была начата.,No game was running.
+ui.crash.save.failed,"Аварийное сохранение записать не удалось: загрузите последнее автосохранение.","The crash save could not be written: load the latest autosave."
+ui.crash.report,"Отчёт об ошибке (зерно, тик, журнал): {0}","Error report (seed, tick, log): {0}"
+ui.crash.content,"Игра не может запуститься: данные игры повреждены или не найдены.","The game cannot start: its data is damaged or missing."
 ui.slot.info,День {0} | зерно {1} | {2} | {3},Day {0} | seed {1} | {2} | {3}
 ui.slot.unreadable,(повреждено),(unreadable)
 ui.slot.load,Загрузить,Load
@@ -85,6 +94,8 @@ hero.order.unexplored,Эта местность ещё не исследован
 hero.order.impassable,Туда нельзя пройти,You cannot walk there
 hero.order.unreachable,Туда нет пути,There is no path there
 hero.order.no_resource,Здесь нечего добывать,There is nothing to gather here
+hero.order.no_poi,Здесь нечего открывать,There is nothing to open here
+hero.order.already_opened,"Здесь уже пусто: открыто раньше","It is empty: already opened"
 hero.stop.path_blocked,Путь преграждён,The way is blocked
 hero.stop.backpack_full,Рюкзак полон,The backpack is full
 hero.stop.no_resource,Здесь нечего добывать,There is nothing to gather here
@@ -355,7 +366,7 @@ ui.build.result.inside_outpost,Аванпост нельзя ставить на
 build.reason.sapling_in_the_way,Мешает саженец: дождитесь дерева,A sapling is in the way: wait for the tree
 ui.build.result.sapling_in_the_way,Мешает саженец: здесь можно строить только после того как он вырастет и будет срублен,A sapling is in the way: build here once it has grown and been felled
 build.reason.no_weapon,Нужен меч,A sword is needed
-ui.build.result.no_weapon,"Нужен меч: мечника нанимают, только если на складе есть меч","A sword is needed: a swordsman is recruited only with a sword in a storage"
+ui.build.result.no_weapon,"Нужен меч: мечника нанимают, только если на складе есть меч (кузница)","A sword is needed: a swordsman is recruited only with a sword in a storage (forge)"
 build.reason.no_archer,Нет лучника,No archer
 ui.build.result.no_archer,Нет лучника: наймите лучника в казарме,No archer: recruit an archer in the barracks
 build.reason.no_bow,Нужен лук,A bow is needed
@@ -495,6 +506,10 @@ ui.player_raid.refused.no_hero,Герой не может вести отряд,
 ui.player_raid.refused.busy,Отряд уже идёт на другое поселение,The party already goes for another settlement
 ui.player_raid.refused.no_raid,Похода на это поселение нет,No raid goes for this settlement
 ui.player_raid.refused.already_plundered,Лагерь ещё не оправился после грабежа,The camp has not recovered from the plunder
+ui.player_raid.refused.no_fighters,"Нет бойцов: прикажите хотя бы одному «за мной» (G), один герой в поход не идёт","No fighters: order at least one to follow you (G); the hero does not march alone"
+ui.player_raid.confirm.friendly_plunder,"Вы нападаете на дружественное поселение ({0}, отношение {1}): грабёж даст {2} к отношению, город закроет рынок. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a plunder costs {2} relation and closes its market. Go on?"
+ui.player_raid.confirm.friendly_destroy,"Вы нападаете на дружественное поселение ({0}, отношение {1}): уничтожение даст {2} к отношению и вызовет ответный поход. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a destruction costs {2} relation and brings a retaliation. Go on?"
+ui.player_raid.confirm.destroy,"Уничтожить поселение ({0})? Это {1} к отношению и ответный поход через несколько дней. Продолжить?","Destroy the settlement ({0})? It costs {1} relation and brings a retaliation within days. Go on?"
 event.faction.player_raid_started,"Поход на {0}: {1}, бойцов: {2}","Raid on the {0}: {1}, fighters: {2}"
 event.faction.plunder_started,"Гарнизон {0} пал, идёт грабёж","The {0} garrison has fallen, the plunder runs"
 event.faction.player_raid_ended.plundered,Грабёж окончен: добыча на складе,The plunder is done: the loot is in the storage
@@ -502,6 +517,8 @@ event.faction.player_raid_ended.destroyed,Лагерь сожжён,The camp is 
 event.faction.player_raid_ended.called_off,Поход отозван,The raid is called off
 event.faction.player_raid_ended.beaten,Отряд разбит,The party is beaten
 event.faction.player_raid_ended.gone,Цели похода больше нет,The raid's target is gone
+event.faction.player_raid_ended.timed_out,"Отряд отступил: штурм слишком затянулся","The party falls back: the assault has dragged on too long"
+event.faction.player_raid_ended.no_hall,"Поход окончен: в поселении нет главного здания, жечь нечего","The raid is over: the settlement has no hall to burn"
 ui.command.mode,Командование (Tab),Command mode (Tab)
 ui.command.mode_hero,Герой (Tab),Hero (Tab)
 ui.command.selected,Выбрано: {0},Selected: {0}
@@ -513,7 +530,7 @@ ui.hud.food,Еда на {0} дн.,Food for {0} days
 ui.hud.food_none,Еда: некому есть,Food: nobody to feed
 ui.hud.gold,Золото {0},Gold {0}
 ui.hud.people,Жители {0}/{1},Residents {0}/{1}
-ui.hud.hints,F2 — язык · Esc — меню · F — к герою · Пробел — пауза · 1/2/3 — скорость,F2 — language · Esc — menu · F — to the hero · Space — pause · 1/2/3 — speed
+ui.hud.hints,B — стройка · M — карта · Tab — командование · F2 — язык · Esc — меню · F — к герою · Пробел — пауза · 1/2/3 — скорость,B — build · M — map · Tab — command · F2 — language · Esc — menu · F — to the hero · Space — pause · 1/2/3 — speed
 ui.hud.pause_tooltip,Пауза (Пробел),Pause (Space)
 ui.hud.speed_tooltip,Скорость игры (клавиши 1/2/3),Game speed (keys 1/2/3)
 ui.hud.food_tooltip,"Сколько дней хватит еды на складах при нынешнем числе жителей","How many days the food in the storages lasts for the current residents"
@@ -589,7 +606,7 @@ building.wall.desc,"Участок стены. Тянется линией: за
 building.gate.desc,"Ворота в линии стены: свои проходят, враги должны их выбить.","A gate in the wall line: your people pass, enemies have to break it."
 building.tower.desc,"Башня у стены. Лучники в ней стреляют дальше и прячутся за зубцами.","A tower by the wall. Archers in it shoot farther and take cover behind the battlements."
 building.wall_stairs.desc,"Лестница вплотную к стене: по ней защитники поднимаются наверх.","Stairs right next to a wall: defenders climb up the wall by them."
-building.barracks.desc,"Казарма. Жители, назначенные сюда, становятся стражниками и защищают поселение по тревоге.","Barracks. Residents assigned here become guards and defend the settlement on alarm."
+building.barracks.desc,"Казарма. Кнопкой «+» нанимается мечник (меч со склада) или лучник (лук со склада); солдат не распускают. Солдаты тренируются, патрулируют и защищают поселение по тревоге.","Barracks. “+” recruits a swordsman (a sword from a storage) or an archer (a bow from a storage); soldiers are never disbanded. Soldiers drill, patrol and defend the settlement on alarm."
 building.outpost.desc,"Аванпост за пределами территории: закрепляет за поселением дальний участок земли и его ресурсы.","An outpost beyond the territory: it claims a distant piece of land and its resources for the settlement."
 building.orc_hall.desc,Шатёр вождя в лагере орков.,The chieftain's hall of an orc camp.
 building.orc_hut.desc,Хижина в лагере орков.,A hut of an orc camp.
@@ -691,7 +708,7 @@ ui.command.help3,"3. Ctrl+1…9 — запомнить отряд (без выб
 ui.command.tip_title,Как командовать бойцами,How to command your fighters
 ui.command.tip_step1,1. Выберите бойцов: щёлкните по бойцу ЛКМ или обведите нескольких рамкой (или кнопка «Все бойцы»).,1. Select fighters: left click a fighter or drag a box around several (or press All fighters).
 ui.command.tip_step2,"2. ПКМ по земле — бойцы идут туда; по врагу — атакуют; по своей башне или стене — встают наверх, каждый на свою клетку.","2. Right click the ground — they go there; an enemy — they attack; your tower or wall — they stand on top, each on its own tile."
-ui.command.tip_step3,"3. Ctrl+1…9 — запомнить отряд: потом щелчок по любому бойцу отряда или по его значку у миникарты выбирает весь отряд. Tab — назад к герою.","3. Ctrl+1…9 — save a squad: then a click on any of its fighters or on its badge by the minimap selects the whole squad. Tab — back to the hero."
+ui.command.tip_step3,"3. Ctrl+1…9 — запомнить отряд: потом щелчок по любому бойцу отряда или по его значку у миникарты выбирает весь отряд. G — «за мной». Tab — назад к герою.","3. Ctrl+1…9 — save a squad: then a click on any of its fighters or on its badge by the minimap selects the whole squad. G — follow me. Tab — back to the hero."
 ui.command.tip_ok,Понятно,Got it
 ui.command.shelter_in,В укрытие,To shelter
 ui.command.shelter_out,Из укрытия,Out of shelter

@@ -358,7 +358,7 @@ public static class CommandOrders
         for (int i = 0; i < units.Count; i++)
         {
             EntityId unit = units[i];
-            if (Check(sim, world, Kind, units, i) && CombatRules.ClearOrder(sim, unit))
+            if ((IsStrandedVillager(sim, world, unit) || Check(sim, world, Kind, units, i)) && CombatRules.ClearOrder(sim, unit))
             {
                 world.Movers.Get(unit) = world.Movers.Get(unit).Halt();
                 if (world.Residents.Has(unit) && !Jobs.JobRules.IsOnOwnTower(sim, world, unit))
@@ -372,6 +372,12 @@ public static class CommandOrders
 
         return Done(sim, Kind, units, given);
     }
+
+    // A villager of the player that holds an order out of a call to arms (a save written before P-125): release takes it,
+    // though the villager takes no other orders now.
+    private static bool IsStrandedVillager(Simulation sim, GameWorld world, EntityId unit) =>
+        !world.Combat.Alarm.CallToArms && sim.Entities.IsAlive(unit) && world.CombatOrders.Has(unit)
+        && world.Combatants.TryGet(unit, out Combatant c) && c.Faction == FactionIds.Player && Combatants.IsVillager(sim, unit);
 
     /// <summary>
     /// Executes <see cref="CommandFollowCommand"/>: every fighter keeps near the hero (<see cref="CombatBalanceDef.FollowTiles"/>)

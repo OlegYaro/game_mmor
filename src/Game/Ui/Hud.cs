@@ -150,7 +150,8 @@ public partial class Hud : Control
         string difficulty = Tr("ui.difficulty." + DifficultyNames.ToName(sim.Difficulty));
         _dateBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"{Tr("ui.hud.difficulty")}: {difficulty}\n{Tr("ui.hud.seed")}: {sim.Seed}");
         _food.Text = days < 0 ? Tr("ui.hud.food_none") : BuildingText.Format(this, "ui.hud.food", days);
-        _food.ThemeTypeVariation = days < 0 || days == 0 ? UiTheme.BadText : days < 3 ? UiTheme.WarnText : string.Empty;
+        // Nobody to feed (days < 0) is no emergency: neutral colour (correctness audit, quick fix 9).
+        _food.ThemeTypeVariation = days == 0 ? UiTheme.BadText : days > 0 && days < 3 ? UiTheme.WarnText : string.Empty;
         _food.AddThemeFontSizeOverride("font_size", UiTheme.FontNormal);
         _gold.Text = BuildingText.Format(this, "ui.hud.gold", gold);
         _people.Text = BuildingText.Format(this, "ui.hud.people", residents, places);

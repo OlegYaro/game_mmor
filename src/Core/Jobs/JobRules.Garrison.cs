@@ -87,7 +87,9 @@ internal static partial class JobRules
             return;
         }
 
-        BuildResult check = RecruitCheck(sim, world, entity, resident, profession ?? string.Empty);
+        // RecruitCheck reads None as "any resident" (the buttons ask it so); the command must name one (C-10: a replay or a
+        // saved queue with an empty id reached Residents.Get(None) and threw).
+        BuildResult check = resident == EntityId.None ? BuildResult.NotRecruitable : RecruitCheck(sim, world, entity, resident, profession ?? string.Empty);
         if (check != BuildResult.Ok)
         {
             ReportGarrison(sim, world, Kind, check, entity, def.Id, building.X, building.Y, EntityId.None);

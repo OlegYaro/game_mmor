@@ -309,6 +309,12 @@ public sealed class Simulation : IStateHashable
                 throw new ArgumentException($"Position belongs to {entry.Entity}, which is not alive.", nameof(state));
             }
 
+            // A position off the map would index the passability, fog and target grids out of range (robustness audit 4.1).
+            if (sim.World is { } w && ((uint)entry.Value.TileX >= (uint)w.Size || (uint)entry.Value.TileY >= (uint)w.Size))
+            {
+                throw new ArgumentException($"Position of {entry.Entity} ({entry.Value.TileX}, {entry.Value.TileY}) is off the {w.Size}² map.", nameof(state));
+            }
+
             sim.Positions.Add(entry.Entity, entry.Value);
         }
 

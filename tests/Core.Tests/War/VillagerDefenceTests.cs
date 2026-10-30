@@ -134,6 +134,61 @@ public sealed class VillagerDefenceTests
     }
 
     [Fact]
+    [Trait("Req", "FR-NPC-10")]
+    [Trait("Req", "FR-WAR-02")]
+    public void AVillagerOrderedDuringACallToArmsIsReleasedWhenTheAlarmEnds()
+    {
+        // Correctness audit C-3: a villager the player ordered while everyone was called to arms kept the order for ever.
+        (Simulation sim, _) = JobTestWorld.NewSettlement();
+        GameWorld world = sim.World!;
+        EntityId farmer = JobTestWorld.Spawn(sim, "farmer");
+        EntityId guard = JobTestWorld.Spawn(sim, "guard");
+        sim.Step(20);
+        sim.Enqueue(new CallToArmsCommand(true));
+        StepUntil(sim, () => world.Residents.Get(farmer).State == ResidentState.Defending, 200);
+
+        // The player's own order to both (ByPlayer).
+        sim.Enqueue(new CommandHoldCommand(new UnitSelection([farmer, guard])));
+        sim.Step();
+        Assert.True(world.CombatOrders.TryGet(farmer, out CombatOrder order) && order.ByPlayer);
+        Assert.True(world.CombatOrders.TryGet(guard, out CombatOrder guardOrder) && guardOrder.ByPlayer);
+
+        // While the alarm lasts, release works for the villager (it takes an alarm post again, not the player's order).
+        sim.Enqueue(new CommandReleaseCommand(new UnitSelection([farmer])));
+        sim.Step();
+        Assert.False(world.CombatOrders.TryGet(farmer, out CombatOrder released) && released.ByPlayer);
+        sim.Enqueue(new CommandHoldCommand(new UnitSelection([farmer])));
+        sim.Step();
+        Assert.True(world.CombatOrders.TryGet(farmer, out CombatOrder again) && again.ByPlayer);
+
+        // The bell ends the alarm: the villager loses the order and goes back to work; the soldier's post stays (P-81).
+        sim.Enqueue(new SetAlarmCommand(false));
+        sim.Step();
+        Assert.False(AlarmRules.IsOn(sim));
+        Assert.False(world.CombatOrders.Has(farmer));
+        Assert.True(world.CombatOrders.Has(guard));
+        StepUntil(sim, () => world.Residents.Get(farmer).State is not (ResidentState.Idle or ResidentState.Defending), 2000);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-NPC-10")]
+    public void AVillagerStuckWithAnOrderFromAnOldSaveCanBeReleased()
+    {
+        // A save written before the fix may hold a villager with the player's order after the alarm: release must take it.
+        (Simulation sim, _) = JobTestWorld.NewSettlement();
+        GameWorld world = sim.World!;
+        EntityId farmer = JobTestWorld.Spawn(sim, "farmer");
+        sim.Step(20);
+        Position p = sim.Positions.Get(farmer);
+        CombatRules.SetOrder(sim, farmer, new CombatOrder(CombatOrderKind.Hold, (p.TileY * world.Size) + p.TileX, EntityId.None, CombatStance.Hold, sim.Tick, ByPlayer: true));
+        Assert.False(AlarmRules.IsOn(sim));
+        sim.Enqueue(new CommandReleaseCommand(new UnitSelection([farmer])));
+        sim.Step();
+        Assert.False(world.CombatOrders.Has(farmer));
+        Assert.False(CommandOrders.IsCommandable(sim, farmer)); // still takes no new orders in peace
+    }
+
+    [Fact]
     [Trait("Req", "FR-WAR-01")]
     [Trait("Req", "FR-NPC-09")]
     public void AWoundedVillagerHealsWithinHoursAndTwiceAsFastInAShelter()

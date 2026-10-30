@@ -18,6 +18,10 @@ namespace Game.Ui;
 /// left. The hero's part (A11, variant 3) is a switch of this panel: "fights" keeps the hero mode, "commands" asks for the
 /// command mode (<see cref="HeroCommandsChanged"/>, the command mode of slice C5 listens; Tab does the same). Toasts for the
 /// raid's events. Fighters join the party by following the hero (<c>command_follow</c>, up to 12).
+/// <para>30.10.2026 (correctness audit item 8, P-127): a march on a settlement that is not hostile, and every destruction,
+/// asks first (the relation now and what the raid costs); a refused march (no fighters, …) shows its reason in a toast and
+/// in the status line, not only in the button's tooltip. A march with no fighter is refused by Core
+/// (<see cref="PlayerRaidRules.NoFighters"/>), so its button stays pressable to tell why.</para>
 /// </summary>
 public partial class PlayerRaidPanel : PanelContainer
 {
@@ -33,6 +37,7 @@ public partial class PlayerRaidPanel : PanelContainer
     private Button _heroMode = null!;
     private Simulation? _seen;
     private long _lastFaction;
+    private long _lastCombat;
     private int _target;
 
     /// <summary>Raised when the player switches the hero's part in the raid: true for "commands", false for "fights".</summary>
@@ -46,6 +51,9 @@ public partial class PlayerRaidPanel : PanelContainer
 
     /// <summary>The status lines as shown (smoke tests read it).</summary>
     public string StatusText => _status.Text;
+
+    /// <summary>The last confirmation asked before a march (null before any); the smoke answers it.</summary>
+    public ConfirmationDialog? LastQuestion { get; private set; }
 
     /// <summary>
     /// Puts the panel under <paramref name="parent"/> (once) and connects it to <paramref name="host"/>; returns the host, so
@@ -130,14 +138,19 @@ public partial class PlayerRaidPanel : PanelContainer
         _plunder.Visible = !raiding || camp.AssaultMode != AssaultMode.Plunder;
         _destroy.Visible = !raiding || camp.AssaultMode != AssaultMode.Destroy;
         _callOff.Visible = raiding;
-        _plunder.Disabled = PlayerRaidRules.WhyNot(sim, _target, AssaultMode.Plunder) is not null;
-        _destroy.Disabled = PlayerRaidRules.WhyNot(sim, _target, AssaultMode.Destroy) is not null;
+        _plunder.Disabled = IsShut(sim, AssaultMode.Plunder);
+        _destroy.Disabled = IsShut(sim, AssaultMode.Destroy);
         _plunder.TooltipText = Why(sim, AssaultMode.Plunder);
         _destroy.TooltipText = Why(sim, AssaultMode.Destroy);
         _heroMode.Text = Tr(HeroCommands ? "ui.player_raid.hero_commands" : "ui.player_raid.hero_fights");
         // M5 slice C3: a raid on a settlement that is not hostile (a human town) is possible, but costs the relation.
         string hint = FactionRules.IsHostile(sim, FactionIds.Player, camp.Faction) ? Tr("ui.player_raid.hint")
             : Tr("ui.player_raid.hint") + "\n" + Tr("ui.player_raid.friendly");
+        if (!raiding && Why(sim, AssaultMode.Plunder) is { Length: > 0 } why && why == Why(sim, AssaultMode.Destroy))
+        {
+            hint += "\n" + why; // the reason both buttons are shut, not only in their tooltips
+        }
+
         _status.Text = raiding ? PartyLines(sim, world, party, camp) : hint;
     }
 
@@ -239,12 +252,64 @@ public partial class PlayerRaidPanel : PanelContainer
     private string Why(Simulation sim, AssaultMode mode) =>
         PlayerRaidRules.WhyNot(sim, _target, mode) is { } why ? Tr("ui.player_raid.refused." + why) : string.Empty;
 
+    // A shut button; a march without fighters stays pressable, Core refuses it and the toast says why.
+    private bool IsShut(Simulation sim, AssaultMode mode) =>
+        PlayerRaidRules.WhyNot(sim, _target, mode) is { } why && why != PlayerRaidRules.NoFighters;
+
     private void Order(string mode)
     {
-        if (_host is { IsRunning: true } && _target != 0)
+        if (_host is not { IsRunning: true } host || _target == 0 || host.Simulation.World is not { } world
+            || !StrategicSettlements.TryGet(world, _target, out SettlementRecord camp))
         {
-            _host.Send(new SetRaidModeCommand(_target, mode));
+            return;
         }
+
+        int target = _target;
+        if (Question(host.Simulation, world, camp, mode) is { } question)
+        {
+            LastQuestion = UiKit.AskText(this, question, () => host.Send(new SetRaidModeCommand(target, mode)));
+            return;
+        }
+
+        host.Send(new SetRaidModeCommand(target, mode));
+    }
+
+    // What to ask before a march (P-127): a settlement that is not hostile (its relation and the cost), any destruction;
+    // null for the rest (calling off, a plunder of a hostile camp, the same aim again, a march Core will refuse).
+    private string? Question(Simulation sim, GameWorld world, SettlementRecord camp, string mode)
+    {
+        bool destroy = mode == FactionNames.AssaultModes[(int)AssaultMode.Destroy];
+        bool plunder = mode == FactionNames.AssaultModes[(int)AssaultMode.Plunder];
+        if ((!destroy && !plunder) || PlayerRaidRules.WhyNot(sim, camp.Id, destroy ? AssaultMode.Destroy : AssaultMode.Plunder) is not null)
+        {
+            return null;
+        }
+
+        string name = Tr("faction." + FactionIds.NameOf(sim.Content, camp.Faction) + ".name");
+        int cost = RelationCost(sim, destroy ? sim.Content.Factions.DestroyReason : sim.Content.Factions.PlunderReason);
+        string costText = cost.ToString("+0;−0;0", CultureInfo.InvariantCulture);
+        if (!FactionRules.IsHostile(sim, FactionIds.Player, camp.Faction))
+        {
+            int relation = RelationRules.Get(sim, FactionIds.Player, camp.Faction);
+            return string.Format(CultureInfo.InvariantCulture, Tr(destroy ? "ui.player_raid.confirm.friendly_destroy" : "ui.player_raid.confirm.friendly_plunder"),
+                name, relation.ToString("+0;−0;0", CultureInfo.InvariantCulture), costText);
+        }
+
+        bool sameAim = PlayerRaidRules.TryGetParty(world, out PartyRecord party) && party.Target == camp.Id && camp.AssaultMode == AssaultMode.Destroy;
+        return destroy && !sameAim ? string.Format(CultureInfo.InvariantCulture, Tr("ui.player_raid.confirm.destroy"), name, costText) : null;
+    }
+
+    private static int RelationCost(Simulation sim, string reason)
+    {
+        foreach (RelationModifierDef def in sim.Content.RelationModifiers)
+        {
+            if (def.Id == reason)
+            {
+                return def.Delta;
+            }
+        }
+
+        return 0;
     }
 
     private void ToggleHero()
@@ -253,15 +318,26 @@ public partial class PlayerRaidPanel : PanelContainer
         HeroCommandsChanged?.Invoke(HeroCommands);
     }
 
-    // Toasts for the raid's own faction events.
+    // Toasts for the raid's own faction events and for the refusals of its command.
     private void Collect(Simulation sim, GameWorld world)
     {
         if (!ReferenceEquals(sim, _seen))
         {
             _seen = sim;
             _lastFaction = world.LastFactionEventSequence;
+            _lastCombat = world.LastCombatEventSequence;
             return;
         }
+
+        foreach (CombatEvent e in world.CombatEvents)
+        {
+            if (e.Sequence > _lastCombat && e.Kind == CombatEventKind.CommandRejected && e.Name == SetRaidModeCommand.KindName)
+            {
+                _host?.ShowToast(Tr("ui.player_raid.refused." + e.Reason));
+            }
+        }
+
+        _lastCombat = world.LastCombatEventSequence;
 
         foreach (FactionEvent e in world.FactionEvents)
         {

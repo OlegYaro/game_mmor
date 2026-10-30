@@ -251,6 +251,8 @@ public partial class PlayerInput : Node
                 HeroOrderResult.Impassable => "hero.order.impassable",
                 HeroOrderResult.Unreachable => "hero.order.unreachable",
                 HeroOrderResult.NoResource => "hero.order.no_resource",
+                HeroOrderResult.NoPointOfInterest => "hero.order.no_poi",
+                HeroOrderResult.AlreadyOpened => "hero.order.already_opened",
                 _ => null,
             };
             if (key is not null)

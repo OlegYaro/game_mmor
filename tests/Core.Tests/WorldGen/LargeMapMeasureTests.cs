@@ -116,8 +116,11 @@ public sealed class LargeMapMeasureTests(ITestOutputHelper output)
         GC.KeepAlive(sim);
 
         // A tile costs 13 bytes in the map layers (height, biome, features, river, elevation, moisture, temperature,
-        // resource kind and stock) plus 2 bits of fog; allow headroom for the rest of the game.
-        Assert.InRange(after - before, 1, 32L * size * size);
+        // resource kind and stock) plus 2 bits of fog; allow headroom for the rest of the game. The heap is shared with the
+        // tests running alongside, which may free memory between the two measurements: only the upper bound is meaningful
+        // (as in MemoryBenchmarkTests; tests audit 30.10.2026).
+        Assert.True(after - before <= 32L * size * size, $"the game holds {after - before} bytes of managed heap");
+        Assert.InRange(after, 1, long.MaxValue);
     }
 
     [Theory]
