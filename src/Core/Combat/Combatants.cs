@@ -116,12 +116,14 @@ public static class Combatants
             }
         }
 
-        if (Travel.TravelRules.CheckMembers(sim, state.Factions.Travel) is { } travel)
+        // A companion killed on the way by the rules before 30.10.2026 stayed in the party: such a save loads without it.
+        Travel.TravelRecord? party = Travel.TravelRules.WithoutDeadCompanions(sim, state.Factions.Travel);
+        if (Travel.TravelRules.CheckMembers(sim, party) is { } travel)
         {
             throw new ArgumentException($"The travelling party is invalid: {travel}.", nameof(state));
         }
 
-        world.Factions.Load(state.Factions);
+        world.Factions.Load(ReferenceEquals(party, state.Factions.Travel) ? state.Factions : state.Factions with { Travel = party });
         world.Combat.Load(state.Combat);
         FillMissing(sim, world);
     }

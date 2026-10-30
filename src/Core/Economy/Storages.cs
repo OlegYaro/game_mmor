@@ -318,17 +318,24 @@ public static class Storages
     }
 
     /// <summary>
-    /// Puts up to <paramref name="count"/> <paramref name="item"/> into the storages that accept it, in entity order;
-    /// returns how many went in (the rest is the caller's to report).
+    /// Puts up to <paramref name="count"/> <paramref name="item"/> into the main storages (<see cref="StorageScope.Main"/>)
+    /// that accept it, in entity order; returns how many went in (the rest is the caller's to report). Every item that comes
+    /// into the storages without a walk goes this way: the tax, loot and plunder, a refund and a demolished building's stock,
+    /// the load of a resident who leaves. An outpost's stock is never one of them (P-120, audit C-5, 30.10.2026): only the
+    /// outpost's miners put anything there.
     /// </summary>
     internal static int DeliverToStorages(Simulation sim, DefId item, int count)
     {
         GameWorld world = sim.World!;
         int left = count;
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
         for (int i = 0; i < owners.Length && left > 0; i++)
         {
-            left -= Deposit(sim, owners[i], item, left);
+            if (StorageScope.Main.Covers(sim.Content, buildings[i]))
+            {
+                left -= Deposit(sim, owners[i], item, left);
+            }
         }
 
         return count - left;

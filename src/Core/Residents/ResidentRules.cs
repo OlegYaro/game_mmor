@@ -170,6 +170,7 @@ internal static class ResidentRules
         }
 
         JobRules.CancelForLeaving(sim, world, entity);
+        Travel.TravelRules.LeaveParty(world, entity);
         world.Movers.Get(entity) = Mover.Idle;
         ref Resident resident = ref world.Residents.Get(entity);
         resident = resident with { Home = EntityId.None };

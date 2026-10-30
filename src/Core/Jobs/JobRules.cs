@@ -57,6 +57,7 @@ internal static partial class JobRules
         ReconcileGarrisons(sim, world);
         RecruitGarrisons(sim, world);
         WatchOutposts(sim, world);
+        EndLostHauls(sim, world);
         DispatchConvoys(sim, world);
         int checkedTiles = 0;
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;

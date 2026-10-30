@@ -65,9 +65,9 @@ internal static class Projectiles
 
     private static void Land(Simulation sim, GameWorld world, Projectile p, int forgeLevel)
     {
-        if (!CombatRules.IsAlive(sim, p.Target))
+        if (!CombatRules.IsAlive(sim, p.Target) || IsSheltered(world, p.Target))
         {
-            return; // the target died in flight (or took shelter): the arrow falls
+            return; // the target died in flight, took shelter or left the map (audit C-6, 30.10.2026): the arrow falls
         }
 
         Xoshiro256StarStar rng = sim.Rng[RngStreamId.Combat];
@@ -87,4 +87,15 @@ internal static class Projectiles
         int roll = DamageFormula.Roll(rng, p.DamageMin, p.DamageMax);
         CombatRules.Damage(sim, p.Target, DamageFormula.Damage(sim.Content.Combat, roll, p.Attack, defense), p.Shooter);
     }
+
+    /// <summary>
+    /// Drops every projectile in flight at <paramref name="target"/> (a member of the travelling party leaving the map, audit
+    /// C-6, 30.10.2026); the others keep their order.
+    /// </summary>
+    public static void DropAimedAt(GameWorld world, EntityId target) =>
+        world.Combat.ProjectilesList.RemoveAll(p => p.Target == target);
+
+    // In a shelter or off the map (CombatantConditions.Sheltered): nothing hurts it there.
+    private static bool IsSheltered(GameWorld world, EntityId target) =>
+        world.Combatants.TryGet(target, out Combatant c) && (c.Flags & CombatantConditions.Sheltered) != 0;
 }

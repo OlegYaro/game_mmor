@@ -329,6 +329,35 @@ public static class TravelRules
         return null;
     }
 
+    /// <summary>
+    /// A loaded travel without the companions that are no longer alive entities (audit C-6, 30.10.2026): before that date an
+    /// arrow could kill a companion on the way and leave it in the party, and every save until the arrival was refused. The
+    /// hero is never dropped (it cannot die); the record itself when nothing is dropped.
+    /// </summary>
+    internal static TravelRecord? WithoutDeadCompanions(Simulation sim, TravelRecord? travel)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (travel is null || travel.Members.Count < 2 || travel.Members.Skip(1).All(sim.Entities.IsAlive))
+        {
+            return travel;
+        }
+
+        return travel with { Members = [travel.Members[0], .. travel.Members.Skip(1).Where(sim.Entities.IsAlive)] };
+    }
+
+    /// <summary>
+    /// <paramref name="resident"/> died (<see cref="ResidentRules.Die"/>): a companion on the way leaves the travelling party,
+    /// so the party and every save until the arrival stay valid (audit C-6, 30.10.2026). Nothing when it is not a member.
+    /// </summary>
+    internal static void LeaveParty(GameWorld world, EntityId resident)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (world.Factions.Travel is { } travel && travel.Members.Skip(1).Contains(resident))
+        {
+            world.Factions.Travel = travel with { Members = travel.Members.Where(m => m != resident).ToArray() };
+        }
+    }
+
     // The member leaves the map: an idle mover, the travelling activity or state, out of the fight; a resident's job ends.
     private static void TakeOff(Simulation sim, GameWorld world, EntityId member)
     {
@@ -346,6 +375,8 @@ public static class TravelRules
 
         world.Movers.Get(member) = Mover.Idle;
         SetOffMap(world, member, true);
+        // An arrow shot at it before it left falls with nobody to hit (audit C-6, 30.10.2026).
+        Projectiles.DropAimedAt(world, member);
     }
 
     // The party stops at the point of the route it has reached.

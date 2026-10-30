@@ -378,8 +378,42 @@ internal static partial class JobRules
     private static bool IsHaulValid(Simulation sim, GameWorld world, EntityId entity, ResidentJob job) =>
         job.Phase == JobPhase.ToStorage || ConvoyOutpostOf(sim, world, entity) == job.Building;
 
+    // Before the convoys and the residents act (audit C-1, 30.10.2026): a haul whose outpost is gone (demolished, destroyed) or
+    // no longer the player's stops being a haul in the tick it went, whatever state its member is in, so no save holds a haul
+    // without its outpost. One on its way home with a load goes on as an ordinary delivery to the same main storage (its
+    // reservation stays; a refused load looks for another storage like any delivery); one walking to the outpost or waiting at
+    // it ends (a load in hand stays with the member, which delivers it at its next look).
+    private static void EndLostHauls(Simulation sim, GameWorld world)
+    {
+        ReadOnlySpan<EntityId> owners = world.Jobs.Entities;
+        Span<ResidentJob> jobs = world.Jobs.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (jobs[i].Kind != JobKind.Haul || TryGetOutpost(sim, world, jobs[i].Building, out _))
+            {
+                continue;
+            }
+
+            ref ResidentJob job = ref jobs[i];
+            if (job.Phase == JobPhase.ToStorage)
+            {
+                job = job with { Kind = JobKind.Deliver, Building = EntityId.None };
+                if (sim.Log.IsEnabled(LogLevel.Debug))
+                {
+                    Log(sim, LogLevel.Debug, $"{owners[i]} delivers its load to storage {job.Storage}: its outpost is gone");
+                }
+            }
+            else
+            {
+                End(sim, world, owners[i], ref job, "its outpost is gone");
+            }
+        }
+    }
+
     // The shape of a saved haul: walking to an outpost of the player with empty hands, waiting at it or walking from it to a
-    // storage with a load (the convoy membership is checked by the next tick: the crews load after the jobs).
+    // storage with a load (the convoy membership is checked by the next tick: the crews load after the jobs). A haul on its way
+    // home may name an outpost that is gone: saves written before 30.10.2026 kept such hauls (audit C-1); the next tick makes
+    // it a delivery (EndLostHauls).
     private static bool IsHaulShapeValid(Simulation sim, GameWorld world, ResidentJob job) =>
         job.Phase switch
         {
@@ -387,5 +421,5 @@ internal static partial class JobRules
             JobPhase.Waiting or JobPhase.ToStorage => job.CarryCount > 0,
             _ => false,
         }
-        && job.TargetTile == -1 && TryGetOutpost(sim, world, job.Building, out _);
+        && job.TargetTile == -1 && (job.Phase == JobPhase.ToStorage || TryGetOutpost(sim, world, job.Building, out _));
 }
