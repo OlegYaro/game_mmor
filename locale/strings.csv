@@ -149,7 +149,6 @@ building.forge.name,Кузница,Forge
 building.mill.name,Мельница,Mill
 building.bakery.name,Пекарня,Bakery
 building.wheat_field.name,Пшеничное поле,Wheat field
-ui.res.tooltip,В рюкзаке | на складах,In the backpack | in the storages
 ui.build.title,Строительство,Build
 ui.build.category.settlement_center,Центр,Center
 ui.build.category.housing,Жильё,Housing
@@ -512,17 +511,42 @@ event.faction.player_raid_ended.beaten,Отряд разбит,The party is beat
 event.faction.player_raid_ended.gone,Цели похода больше нет,The raid's target is gone
 event.faction.player_raid_ended.timed_out,"Отряд отступил: штурм слишком затянулся","The party falls back: the assault has dragged on too long"
 event.faction.player_raid_ended.no_hall,"Поход окончен: в поселении нет главного здания, жечь нечего","The raid is over: the settlement has no hall to burn"
-ui.hud.food,Еда на {0} дн.,Food for {0} days
-ui.hud.food_none,Еда: некому есть,Food: nobody to feed
-ui.hud.gold,Золото {0},Gold {0}
-ui.hud.people,Жители {0}/{1},Residents {0}/{1}
 ui.hud.hints,"B — стройка · M — карта · ЛКМ по бойцу — выбрать, ПКМ — приказ · Ctrl+1…9 — отряд · F2 — язык · Esc — меню · F — к герою · Пробел — пауза · 1/2/3 — скорость","B — build · M — map · LMB on a fighter — select, RMB — order · Ctrl+1…9 — squad · F2 — language · Esc — menu · F — to the hero · Space — pause · 1/2/3 — speed"
 ui.hud.pause_tooltip,Пауза (Пробел),Pause (Space)
 ui.hud.speed_tooltip,Скорость игры (клавиши 1/2/3),Game speed (keys 1/2/3)
-ui.hud.food_tooltip,"Сколько дней хватит еды на складах при нынешнем числе жителей","How many days the food in the storages lasts for the current residents"
-ui.hud.gold_tooltip,Золото на складах и в рюкзаке; приносит налог,Gold in the storages and the backpack; the tax brings it
-ui.hud.people_tooltip,Жители / места в домах,Residents / places in houses
-ui.res.chip_tooltip,"{0}: в рюкзаке {1}, на складах {2}","{0}: {1} in the backpack, {2} in the storages"
+ui.res.group.food,Еда,Food
+ui.res.group.wood,Дерево,Wood
+ui.res.group.stone,Камень,Stone
+ui.res.group.metal,Металл,Metal
+ui.res.group.weapon,Оружие,Weapons
+ui.res.group.money,Золото,Gold
+ui.res.group.residents,Жители,Residents
+ui.res.group.other,Прочее,Other
+ui.res.food_days,{0} дн.,{0} d
+ui.res.thousands,{0}к,{0}k
+ui.res.millions,{0}М,{0}M
+ui.res.tip.title,{0}: {1},{0}: {1}
+ui.res.tip.food,"Еды хватит на {0} дн.: запас {1}, нужно {2} в день","Food lasts {0} days: {1} in stock, {2} needed per day"
+ui.res.tip.food_nobody,Еду некому есть (запас {0}),Nobody to feed (stock {0})
+ui.res.tip.item,"{0}: {1} (на складах {2}, в рюкзаке {3})","{0}: {1} ({2} in the storages, {3} in the backpack)"
+ui.res.tip.item_backpack,"{0}: {1}, всё в рюкзаке, на склад не донесено","{0}: {1}, all in the backpack, not in a storage yet"
+ui.res.tip.item_trend,{0} в день,{0} per day
+ui.res.tip.detail_only,(в число на панели не входит),(not counted in the bar)
+ui.res.trend.line,"За день (в среднем за {0} дн.): приток {1}, расход {2}, итог {3}","Per day (average of {0} d): in {1}, out {2}, net {3}"
+ui.res.trend.wait,Тренд появится после первого полного игрового дня,The trend shows after the first full game day
+ui.res.trend.idle,За день: без движения,Per day: no movement
+ui.res.trend.empty,При таком расходе кончится через {0} дн.,At this rate it runs out in {0} days
+ui.res.trend.spent,На стройку и покупки: {0} в день (в тренд не входит),Building and purchases: {0} per day (not in the trend)
+ui.res.trend.note,"Тренд — приток минус расход, а не изменение запаса","The trend is inflow minus outflow, not the change of the stock"
+ui.res.low_food,! Мало еды: меньше чем на {0} дн.,! Low on food: less than {0} days
+ui.res.none_food,! Еды нет,! No food
+ui.res.low,! Мало: кончится через {0} дн.,! Low: runs out in {0} days
+ui.res.none,! Нет: запас кончился,! None left
+ui.res.tax,Налог: +{0} в день,Tax: +{0} per day
+ui.res.people,"Жителей {0}, мест в домах {1} (свободно {2}); без дела {3}","{0} residents, {1} places in houses ({2} free); {3} idle"
+ui.res.click_storage,Щелчок — окно «Склад» (K),Click: the Storage window (K)
+ui.res.click_residents,Щелчок — окно «Жители» (J),Click: the Residents window (J)
+ui.storage.col.trend,За день,Per day
 ui.raid.bell_tooltip,"Колокол: поднять или снять тревогу. По тревоге жители прячутся, стражники встают на посты","Bell: raise or call off the alarm. On alarm residents take shelter and guards go to their posts"
 ui.window.build_button,Стройка (B),Build (B)
 ui.window.map_button,Карта (M),Map (M)

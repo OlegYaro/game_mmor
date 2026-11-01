@@ -481,6 +481,8 @@ public sealed class Simulation : IStateHashable
         _stepping = true;
         try
         {
+            // Presentation only (not state, not saved, not hashed): the ledger at a day boundary feeds the top bar's trends.
+            World?.Trend.Observe(Tick, Calendar.TicksPerDay, World.Ledger);
             Tick++;
             foreach (ISimSystem system in _systems)
             {

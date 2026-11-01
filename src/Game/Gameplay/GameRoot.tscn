@@ -4,11 +4,9 @@
 [ext_resource type="Script" path="res://Ui/Hud.cs" id="2_hud"]
 [ext_resource type="Script" path="res://Ui/DevConsolePanel.cs" id="3_console"]
 [ext_resource type="Script" path="res://Menu/PauseMenu.cs" id="4_pause"]
-[ext_resource type="Script" path="res://Ui/ResourceBar.cs" id="5_resbar"]
 [ext_resource type="Script" path="res://Ui/BuildMenu.cs" id="6_buildmenu"]
 [ext_resource type="Script" path="res://Ui/InspectorPanel.cs" id="7_inspector"]
 [ext_resource type="Script" path="res://Ui/BuildingMessages.cs" id="8_buildmsg"]
-[ext_resource type="Script" path="res://Ui/WindowButtons.cs" id="9_winbtn"]
 [ext_resource type="Script" path="res://Ui/ResidentsWindow.cs" id="10_reswin"]
 [ext_resource type="Script" path="res://Ui/StorageWindow.cs" id="11_storewin"]
 [ext_resource type="Script" path="res://Ui/FactionsWindow.cs" id="12_facwin"]
@@ -71,9 +69,6 @@ offset_bottom = 360.0
 grow_horizontal = 2
 script = ExtResource("3_console")
 
-[node name="ResourceBar" type="PanelContainer" parent="Ui"]
-script = ExtResource("5_resbar")
-
 [node name="BuildMenu" type="PanelContainer" parent="Ui"]
 script = ExtResource("6_buildmenu")
 
@@ -82,9 +77,6 @@ script = ExtResource("7_inspector")
 
 [node name="BuildingMessages" type="Node" parent="Ui"]
 script = ExtResource("8_buildmsg")
-
-[node name="WindowButtons" type="HBoxContainer" parent="Ui"]
-script = ExtResource("9_winbtn")
 
 [node name="ResidentsWindow" type="PanelContainer" parent="Ui"]
 script = ExtResource("10_reswin")

@@ -12,7 +12,8 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Ui;
 
 /// <summary>
-/// Window "Storage" (K; FR-UI-04, FR-ECO-01): the stock of every item (hero's backpack | storages), the list of storages
+/// Window "Storage" (K; FR-UI-04, FR-ECO-01): the stock of every item of the catalog (hero's backpack | storages | trend per day),
+/// grouped under the top bar's slots (<see cref="ItemDef.UiGroup"/>; items without a group last), the list of storages
 /// (name, level, stacks used of capacity, state) and, for the chosen storage, a check box for every item category it takes
 /// (<see cref="SetStorageFilterCommand"/>; a category that is off shows a muted label) with an "accepts: …" line under them
 /// spelled out from the filter, the button that puts the hero's backpack into it (<see cref="DepositHeroItemsCommand"/>),
@@ -36,6 +37,7 @@ public partial class StorageWindow : ToggleWindow
 
     private readonly List<CheckBox> _categoryButtons = [];
     private readonly List<ItemRow> _itemRows = [];
+    private readonly List<Control> _groupHeaders = [];
     private GridContainer _totals = null!;
     private VBoxContainer _storageList = null!;
     private Label _storageHeader = null!;
@@ -58,6 +60,9 @@ public partial class StorageWindow : ToggleWindow
 
     /// <summary>Number of storages listed (for the smoke test).</summary>
     public int ShownStorages { get; private set; }
+
+    /// <summary>Item rows in the stock table: one per catalog item (for the smoke test).</summary>
+    public int ShownItems => _itemRows.Count;
 
     /// <summary>The "give the backpack" button.</summary>
     public Button DepositButton => _deposit;
@@ -145,12 +150,13 @@ public partial class StorageWindow : ToggleWindow
 
         left.AddChild(UiTheme.Label("ui.storage.totals", UiTheme.Muted));
         var totalsScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _totals = new GridContainer { Columns = 3 };
+        _totals = new GridContainer { Columns = 4 };
         _totals.AddThemeConstantOverride("h_separation", 12);
         _totals.AddThemeConstantOverride("v_separation", 2);
         AddCell(_totals, "ui.storage.col.item", ItemNameWidth, HorizontalAlignment.Left);
         AddCell(_totals, "ui.storage.col.backpack", NumberWidth, HorizontalAlignment.Right);
         AddCell(_totals, "ui.storage.col.storages", NumberWidth, HorizontalAlignment.Right);
+        AddCell(_totals, "ui.storage.col.trend", NumberWidth, HorizontalAlignment.Right);
         totalsScroll.AddChild(_totals);
         left.AddChild(totalsScroll);
 
@@ -211,9 +217,16 @@ public partial class StorageWindow : ToggleWindow
             row.Name.QueueFree();
             row.Backpack.QueueFree();
             row.Storages.QueueFree();
+            row.Trend.QueueFree();
         }
 
         _itemRows.Clear();
+        foreach (Control header in _groupHeaders)
+        {
+            header.QueueFree();
+        }
+
+        _groupHeaders.Clear();
         foreach (StorageRow row in _storageRows)
         {
             row.Button.QueueFree();
@@ -247,19 +260,7 @@ public partial class StorageWindow : ToggleWindow
         ContentCatalog content = sim.Content;
         if (_itemRows.Count == 0)
         {
-            foreach (ItemDef item in content.Items)
-            {
-                if (!content.TryGetId(item.Id, out DefId id))
-                {
-                    continue;
-                }
-
-                var row = new ItemRow(id, item.EffectiveNameKey);
-                _totals.AddChild(row.Name);
-                _totals.AddChild(row.Backpack);
-                _totals.AddChild(row.Storages);
-                _itemRows.Add(row);
-            }
+            BuildItemRows(content);
         }
 
         EntityId hero = world.HeroEntity;
@@ -269,11 +270,55 @@ public partial class StorageWindow : ToggleWindow
         {
             int inBackpack = hasBackpack ? backpack.Count(row.Item) : 0;
             int inStorages = Construction.CountAvailable(sim, row.Item) - inBackpack;
-            row.Set(inBackpack, inStorages);
+            ItemTrend trend = ResourceOverview.TrendOf(sim, row.Item);
+            row.Set(inBackpack, inStorages, trend.Known ? ResourceBar.Signed(trend.NetPerDay) : "\u2026");
             if (_languageDirty)
             {
                 row.Name.Text = Tr(row.NameKey);
             }
+        }
+    }
+
+    // Every item of the catalog, grouped as in the top bar (group order, content order inside a group), each group under its
+    // name; the group header is an accent row with empty cells.
+    private void BuildItemRows(ContentCatalog content)
+    {
+        var ordered = new List<(int Group, int Order, ItemDef Item, DefId Id)>();
+        int order = 0;
+        foreach (ItemDef item in content.Items)
+        {
+            if (content.TryGetId(item.Id, out DefId id))
+            {
+                ordered.Add((ItemUiGroups.IndexOf(item.UiGroup), order++, item, id));
+            }
+        }
+
+        ordered.Sort((a, b) => a.Group != b.Group ? a.Group.CompareTo(b.Group) : a.Order.CompareTo(b.Order));
+        int shownGroup = -1;
+        foreach ((int group, _, ItemDef item, DefId id) in ordered)
+        {
+            if (group != shownGroup)
+            {
+                shownGroup = group;
+                string key = "ui.res.group." + (group < ItemUiGroups.All.Count ? ItemUiGroups.All[group] : ItemUiGroups.Other);
+                Label header = UiKit.Label(key, 16); // the key is translated by the label itself
+                header.AddThemeColorOverride("font_color", UiTheme.AccentLight);
+                _totals.AddChild(header);
+                _groupHeaders.Add(header);
+                for (int cell = 1; cell < _totals.Columns; cell++)
+                {
+                    var empty = new Control { MouseFilter = MouseFilterEnum.Ignore };
+                    _totals.AddChild(empty);
+                    _groupHeaders.Add(empty);
+                }
+            }
+
+            var row = new ItemRow(id, item.EffectiveNameKey);
+            _totals.AddChild(row.Name);
+            _totals.AddChild(row.Backpack);
+            _totals.AddChild(row.Storages);
+            _totals.AddChild(row.Trend);
+            _itemRows.Add(row);
         }
     }
 
@@ -420,6 +465,7 @@ public partial class StorageWindow : ToggleWindow
     {
         private int _backpack = Unset;
         private int _storages = Unset;
+        private string _trend = string.Empty;
 
         public ItemRow(DefId item, string nameKey)
         {
@@ -428,6 +474,7 @@ public partial class StorageWindow : ToggleWindow
             Name = new Label { Text = nameKey, CustomMinimumSize = new Vector2(ItemNameWidth, 0) };
             Backpack = new Label { HorizontalAlignment = HorizontalAlignment.Right, CustomMinimumSize = new Vector2(NumberWidth, 0) };
             Storages = new Label { HorizontalAlignment = HorizontalAlignment.Right, CustomMinimumSize = new Vector2(NumberWidth, 0) };
+            Trend = new Label { HorizontalAlignment = HorizontalAlignment.Right, CustomMinimumSize = new Vector2(NumberWidth, 0), TooltipText = "ui.res.trend.note", MouseFilter = Control.MouseFilterEnum.Stop };
         }
 
         public DefId Item { get; }
@@ -440,8 +487,16 @@ public partial class StorageWindow : ToggleWindow
 
         public Label Storages { get; }
 
-        public void Set(int backpack, int storages)
+        public Label Trend { get; }
+
+        public void Set(int backpack, int storages, string trend)
         {
+            if (!string.Equals(trend, _trend, StringComparison.Ordinal))
+            {
+                _trend = trend;
+                Trend.Text = trend;
+            }
+
             if (backpack != _backpack)
             {
                 _backpack = backpack;

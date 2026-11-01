@@ -1,0 +1,161 @@
+section,key,value
+summary,strategy,random
+summary,difficulty,normal
+summary,seed,13
+summary,days,40
+summary,population,16
+summary,max_population,19
+summary,era,village
+summary,net_worth,10685
+summary,gold,761
+summary,buildings,226
+summary,soldiers,0
+summary,idle_permille,280
+summary,no_option_permille,90
+summary,options_avg_x10,129
+summary,hero_idle_permille,349
+summary,starving_days,18
+summary,left_hungry,15
+summary,killed,2
+summary,killed_soldiers,0
+summary,raids_warned,5
+summary,raids_arrived,5
+summary,raids_beaten,0
+summary,stacks_lost,19
+summary,taxed_gold,768
+summary,found_gold,0
+summary,sold_gold,19
+summary,bought_gold,26
+summary,gathered_wood,10421
+summary,made_ingot,0
+summary,made_sword,0
+summary,relation_orc,-80
+summary,relation_human,21
+summary,actions,2449
+summary,refusals,735
+summary,bugs,0
+summary,seconds,10.04
+summary,d_campfire,0.25
+summary,d_storage,7.37
+summary,d_house,1.07
+summary,d_resident1,1.25
+summary,d_pop5,11.25
+summary,d_pop10,19.25
+summary,d_pop20,
+summary,d_pop40,
+summary,d_village,17.56
+summary,d_town,
+summary,d_field,3.18
+summary,d_sawmill,5.28
+summary,d_stonecutter,5
+summary,d_barracks,18.81
+summary,d_outpost,17.91
+summary,d_mine,
+summary,d_made_ore,
+summary,d_smelter,3.88
+summary,d_forge,7.58
+summary,d_made_ingot,
+summary,d_made_sword,
+summary,d_have_sword,
+summary,d_guard1,
+summary,d_archer1,
+summary,d_tower,18.09
+summary,d_wall,20.34
+summary,d_gate,
+summary,d_caravan,1.08
+summary,d_first_sale,37.16
+summary,d_first_purchase,36.71
+summary,d_starvation,2
+summary,d_departure_hungry,3
+summary,d_raid_warning,14.54
+summary,d_raid_arrived,14.67
+summary,d_raid_beaten,
+summary,d_raid_repelled,
+summary,d_raid_lost,14.73
+summary,d_resident_killed,14.7
+summary,d_hero_downed,14.69
+summary,d_player_raid,
+summary,d_plunder_started,
+summary,d_camp_plundered,
+summary,d_camp_destroyed,
+summary,d_settlement_empty,5.07
+milestone,campfire,0.25
+milestone,house,1.07
+milestone,caravan,1.08
+milestone,resident1,1.25
+milestone,starvation,2
+milestone,departure_hungry,3
+milestone,field,3.18
+milestone,wheat_field,3.48
+milestone,bakery,3.58
+milestone,smelter,3.88
+milestone,mill,4.2
+milestone,stonecutter,5
+milestone,settlement_empty,5.07
+milestone,sawmill,5.28
+milestone,storage,7.37
+milestone,forge,7.58
+milestone,pop5,11.25
+milestone,raid_warning,14.54
+milestone,raid_arrived,14.67
+milestone,hero_downed,14.69
+milestone,resident_killed,14.7
+milestone,raid_lost,14.73
+milestone,village,17.56
+milestone,town_hall,17.56
+milestone,outpost,17.91
+milestone,tower,18.09
+milestone,barracks,18.81
+milestone,pop10,19.25
+milestone,wall,20.34
+milestone,wall_stairs,26.81
+milestone,first_purchase,36.71
+milestone,first_sale,37.16
+raid,0,14.54;14.67;4;14.73;2;False;0;7
+raid,1,21.33;21.46;4;21.52;4;False;0;12
+raid,2,27.33;27.46;5;27.52;5;False;0;18
+raid,3,32.88;33;6;33.06;2;False;0;18
+raid,4,37.58;37.71;9;37.77;6;False;0;16
+payback,field,30;450;440;11
+payback,wheat_field,24;360;652;13
+payback,sawmill,13;390;0;-
+payback,stonecutter,11;330;96;-
+payback,mill,15;450;0;-
+payback,bakery,14;420;4;-
+payback,smelter,14;560;0;-
+payback,forge,17;765;0;-
+payback,house,19;380;768;21
+note,0.03,hero: no reachable BerryBush within 48 tiles
+note,0.06,trade refused: no_caravan (wood)
+note,0.09,trade refused: no_caravan (ingot)
+note,0.17,trade refused: no_caravan (bread)
+note,0.22,trade refused: no_caravan (bow)
+note,0.24,trade refused: no_caravan (healer)
+note,0.26,trade refused: no_caravan (vegetable)
+note,0.32,trade refused: no_caravan (flour)
+note,0.34,trade refused: no_caravan (stone_block)
+note,0.44,trade refused: no_caravan (stone)
+note,0.63,trade refused: no_caravan (armorer)
+note,0.69,trade refused: no_caravan (blacksmith)
+note,1.23,trade refused: no_specialist (blacksmith)
+note,1.32,trade refused: no_items (lumber)
+note,1.43,trade refused: no_gold (healer)
+note,1.6,trade refused: no_gold (lumber)
+note,1.61,trade refused: no_gold (bread)
+note,1.84,trade refused: no_specialist (armorer)
+note,1.97,trade refused: no_gold (berries)
+note,2.18,trade refused: no_caravan (sword)
+note,2.77,trade refused: no_caravan (lumber)
+note,5.43,trade refused: no_caravan (berries)
+note,5.98,trade refused: no_specialist (healer)
+note,7.04,trade refused: no_caravan (wheat)
+note,9.9,trade refused: no_gold (stone)
+note,10.08,trade refused: no_items (flour)
+note,10.82,trade refused: no_caravan (ore)
+note,11.87,hero: no reachable Tree within 48 tiles
+note,18.24,trade refused: no_stock (bow)
+note,27.32,caravan turned back: alarm
+note,32.31,trade refused: no_items (vegetable)
+note,36.84,trade refused: no_items (sword)
+wait,hero_no_node:berries,34
+wait,hero_no_node:wood,4

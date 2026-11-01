@@ -30,7 +30,10 @@
       "initialSkillMax": 6,
       "jobSearchMarginTiles": 8,
       "convoyWaitTicks": 300,
-      "autoAssignPattern": [ "lumberjack", "farmer", "stonemason" ]
+      "autoAssignPattern": [ "lumberjack", "farmer", "stonemason" ],
+      "trendWindowDays": 3,
+      "lowFoodDays": 3,
+      "lowStockDays": 3
     }
   ]
 }

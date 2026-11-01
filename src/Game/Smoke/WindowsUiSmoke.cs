@@ -81,19 +81,13 @@ public static class WindowsUiSmoke
     {
         var residents = root.GetNode<ResidentsWindow>("Ui/ResidentsWindow");
         var storage = root.GetNode<StorageWindow>("Ui/StorageWindow");
-        var buttons = root.GetNode<WindowButtons>("Ui/WindowButtons");
-        var bar = root.GetNode<ResourceBar>("Ui/ResourceBar");
+        WindowButtons buttons = root.Hud.Buttons;
         CoreSimulation sim = host.Simulation;
 
         if (residents.IsOpen || storage.IsOpen || residents.MouseFilter != Control.MouseFilterEnum.Stop || storage.MouseFilter != Control.MouseFilterEnum.Stop
             || buttons.MouseFilter != Control.MouseFilterEnum.Stop)
         {
             return "windows ui: windows must start closed and stop the mouse";
-        }
-
-        if (buttons.GetGlobalRect().Intersects(bar.GetGlobalRect()))
-        {
-            return "windows ui: the window buttons overlap the resource bar";
         }
 
         // A settlement: center, a house and a storage.
@@ -125,7 +119,7 @@ public static class WindowsUiSmoke
             return $"windows ui: expected {Residents} residents but there are {sim.World.Residents.Count}";
         }
 
-        return CheckWork(host, root, house) ?? CheckResidents(host, root, residents, buttons, store) ?? CheckStorage(host, root, residents, storage, buttons, store)
+        return TopBarSmoke.Check(host, root) ?? CheckWork(host, root, house) ?? CheckResidents(host, root, residents, buttons, store) ?? CheckStorage(host, root, residents, storage, buttons, store)
             ?? CheckFactions(host, root, buttons) ?? CheckTrade(host, root, buttons)
             ?? CheckForeign(host, root, house);
     }

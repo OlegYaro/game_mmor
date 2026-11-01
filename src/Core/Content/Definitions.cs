@@ -60,6 +60,8 @@ public sealed record FogBalanceDef(
 /// <param name="SpoilsInto">Optional id of another item this one turns into when it spoils.</param>
 /// <param name="Category">Optional item category: resource, food, material or currency (M3a).</param>
 /// <param name="FoodValue">Food units one item gives when eaten (provisional); 0 means not edible. Only food items may have more than 0.</param>
+/// <param name="UiGroup">Slot of the top bar the item belongs to (<see cref="ItemUiGroups"/>); the slot's tooltip and the storage window list it there.</param>
+/// <param name="UiDetailOnly">Listed in its slot's breakdown but not counted in the slot's number (processed goods next to their raw material).</param>
 public sealed record ItemDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 100000)] int StackSize,
@@ -71,7 +73,12 @@ public sealed record ItemDef(
     string? Category = null,
     [property: Range(0, 1000)]
     [property: Description("Food units one item gives when eaten (provisional). A resident needs foodPerResidentPerDay units per day (data/balance/economy.json). 0 means not edible; only food items may be above 0.")]
-    int FoodValue = 0) : IContentDef
+    int FoodValue = 0,
+    [property: RegularExpression(ItemUiGroups.Pattern)]
+    [property: Description("Slot of the top bar the item belongs to: food, wood, stone, metal, weapon or money. Its tooltip and the storage window list the item there. Every item of the base content has one.")]
+    string? UiGroup = null,
+    [property: Description("True: the item is listed in its slot's breakdown but not counted in the slot's number (processed goods next to their raw material, e.g. lumber next to wood). False by default.")]
+    bool UiDetailOnly = false) : IContentDef
 {
     /// <summary>The localization key of the name: the explicit one or <c>item.{id}.name</c>.</summary>
     [JsonIgnore]
@@ -124,6 +131,54 @@ public static class ItemCategories
         }
 
         return 0;
+    }
+}
+
+/// <summary>
+/// Groups of the top bar (FR-UI-01, docs/research/resource-bar.md variant A): one slot per group, in <see cref="All"/> order.
+/// An item names its group in <see cref="ItemDef.UiGroup"/>; the pattern is also emitted into the JSON schema.
+/// </summary>
+public static class ItemUiGroups
+{
+    /// <summary>Pattern of a group id.</summary>
+    public const string Pattern = "^(food|wood|stone|metal|weapon|money)$";
+
+    /// <summary>Food: the slot shows the days the stored food lasts.</summary>
+    public const string Food = "food";
+
+    /// <summary>Wood and what is made of it.</summary>
+    public const string Wood = "wood";
+
+    /// <summary>Stone and what is made of it.</summary>
+    public const string Stone = "stone";
+
+    /// <summary>Ore and ingots.</summary>
+    public const string Metal = "metal";
+
+    /// <summary>Weapons (swords, bows).</summary>
+    public const string Weapon = "weapon";
+
+    /// <summary>Money (gold).</summary>
+    public const string Money = "money";
+
+    /// <summary>Items without a group (content of a mod that names none); listed last in the storage window, in no slot.</summary>
+    public const string Other = "other";
+
+    /// <summary>The groups in slot order (left to right).</summary>
+    public static IReadOnlyList<string> All { get; } = [Food, Wood, Stone, Metal, Weapon, Money];
+
+    /// <summary>Position of <paramref name="group"/> in <see cref="All"/>; items without a known group come after all of them.</summary>
+    public static int IndexOf(string? group)
+    {
+        for (int i = 0; i < All.Count; i++)
+        {
+            if (string.Equals(All[i], group, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return All.Count;
     }
 }
 

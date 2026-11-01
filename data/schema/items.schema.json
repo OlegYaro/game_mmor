@@ -58,6 +58,20 @@
             "minimum": 0,
             "maximum": 1000,
             "description": "Food units one item gives when eaten (provisional). A resident needs foodPerResidentPerDay units per day (data/balance/economy.json). 0 means not edible; only food items may be above 0."
+          },
+          "uiGroup": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^(food|wood|stone|metal|weapon|money)$",
+            "description": "Slot of the top bar the item belongs to: food, wood, stone, metal, weapon or money. Its tooltip and the storage window list the item there. Every item of the base content has one."
+          },
+          "uiDetailOnly": {
+            "type": "boolean",
+            "default": false,
+            "description": "True: the item is listed in its slot's breakdown but not counted in the slot's number (processed goods next to their raw material, e.g. lumber next to wood). False by default."
           }
         },
         "required": [

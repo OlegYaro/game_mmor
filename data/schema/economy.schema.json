@@ -190,6 +190,24 @@
               ]
             },
             "description": "Profession ids handed to newcomers in turn, wrapping around. Ordinary professions only; at least one."
+          },
+          "trendWindowDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 14,
+            "description": "Completed game days the top bar's trend (inflow minus outflow per day) averages over."
+          },
+          "lowFoodDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The top bar marks food as low (amber, '!') while it lasts fewer days than this; 0 days is 'none' (red)."
+          },
+          "lowStockDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The top bar marks a slot as low while its daily trend empties it in fewer days than this; an empty slot is 'none'."
           }
         },
         "required": [
@@ -221,7 +239,10 @@
           "initialSkillMax",
           "jobSearchMarginTiles",
           "convoyWaitTicks",
-          "autoAssignPattern"
+          "autoAssignPattern",
+          "trendWindowDays",
+          "lowFoodDays",
+          "lowStockDays"
         ],
         "additionalProperties": false
       }

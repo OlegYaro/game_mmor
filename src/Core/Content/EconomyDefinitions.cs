@@ -38,6 +38,9 @@ namespace Core.Content;
 /// <param name="JobSearchMarginTiles">Tiles beyond the territory border where residents still look for resource nodes to work.</param>
 /// <param name="ConvoyWaitTicks">Ticks the first member of an outpost's convoy waits at the outpost with its load for the others before the convoy leaves without them (28.10.2026, ADR 0014).</param>
 /// <param name="AutoAssignPattern">Profession ids handed to newcomers in turn, wrapping around; ordinary professions only.</param>
+/// <param name="TrendWindowDays">Completed game days the top bar's trend averages over (<see cref="Economy.EconomyTrend"/>).</param>
+/// <param name="LowFoodDays">The top bar marks food as low while it lasts fewer days than this (and as gone at 0 days).</param>
+/// <param name="LowStockDays">The top bar marks a slot as low while its trend empties it in fewer days than this (and as gone at 0).</param>
 public sealed record EconomyBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 100)] [property: Description("Food units one resident eats per game day (provisional).")] int FoodPerResidentPerDay,
@@ -67,7 +70,10 @@ public sealed record EconomyBalanceDef(
     [property: Range(0, 20)] [property: Description("A newcomer starts with each skill between 0 and this value (provisional).")] int InitialSkillMax,
     [property: Range(0, 64)] [property: Description("Tiles beyond the territory border where residents still look for resource nodes to work (provisional).")] int JobSearchMarginTiles,
     [property: Range(1, 100000)] [property: Description("Ticks the first member of an outpost's convoy waits at the outpost with its load for the others before the convoy leaves without them (provisional).")] int ConvoyWaitTicks,
-    [property: Description("Profession ids handed to newcomers in turn, wrapping around. Ordinary professions only; at least one.")] IReadOnlyList<string> AutoAssignPattern) : IContentDef
+    [property: Description("Profession ids handed to newcomers in turn, wrapping around. Ordinary professions only; at least one.")] IReadOnlyList<string> AutoAssignPattern,
+    [property: Range(1, Economy.EconomyTrend.MaxWindowDays)] [property: Description("Completed game days the top bar's trend (inflow minus outflow per day) averages over.")] int TrendWindowDays,
+    [property: Range(0, 100)] [property: Description("The top bar marks food as low (amber, '!') while it lasts fewer days than this; 0 days is 'none' (red).")] int LowFoodDays,
+    [property: Range(0, 100)] [property: Description("The top bar marks a slot as low while its daily trend empties it in fewer days than this; an empty slot is 'none'.")] int LowStockDays) : IContentDef
 {
     /// <summary>Checks the cross-field rules that attributes cannot express.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>

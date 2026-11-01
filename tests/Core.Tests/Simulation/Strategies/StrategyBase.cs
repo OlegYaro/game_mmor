@@ -1,0 +1,905 @@
+using Core.Buildings;
+using Core.Content;
+using Core.Entities;
+using Core.Factions;
+using Core.Sim;
+using Core.WorldGen;
+
+namespace Core.Tests.Sim.Strategies;
+
+/// <summary>
+/// Building blocks the strategies share (design audit, stage 1A): founding the camp with the hero's own hands, keeping
+/// houses, food and storage room, workshops with workers and orders, a mine on the nearest vein (with an outpost when the
+/// vein lies outside the territory), the garrison, a wall ring, trade at the caravan, the own raid. Each block gives at most
+/// a few orders per decision and leaves the rest for later.
+/// </summary>
+internal abstract class StrategyBase : IStrategy
+{
+    public abstract string Name { get; }
+
+    public abstract string Description { get; }
+
+    public void Act(BotContext bot)
+    {
+        Decide(bot);
+    }
+
+    protected abstract void Decide(BotContext bot);
+
+    // ------------------------------------------------------------ founding
+
+    /// <summary>
+    /// The start every settler makes by hand: the hero fells trees for the campfire (5 wood), then the storage (30). True once
+    /// both stand (the storage may still be building).
+    /// </summary>
+    protected static bool FoundCamp(BotContext bot, bool withStorage = true)
+    {
+        if (!bot.HasCenter)
+        {
+            if (bot.Stock("wood") >= bot.Def("campfire").Levels[0].Cost[0].Count)
+            {
+                bot.TryPlace("campfire", 2, 12, bot.HeroTile);
+            }
+            else
+            {
+                Grind(bot, "wood", 60);
+            }
+
+            return false;
+        }
+
+        if (withStorage && bot.Count("storage") == 0)
+        {
+            if (!bot.TryPlace("storage", 3, 16))
+            {
+                Grind(bot, "wood", 40);
+            }
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>The hero gathers <paramref name="amount"/> more <paramref name="item"/> when it has no task.</summary>
+    protected static void Grind(BotContext bot, string item, int amount)
+    {
+        if (bot.Task == HeroTaskKind.None && bot.HeroFree && item is "wood" or "stone" or "berries")
+        {
+            bot.GatherUntil(item, bot.Backpack(item) + amount);
+        }
+    }
+
+    /// <summary>The hero's default work: the item a build of this decision missed, else wood or stone up to the caps; above both it rests.</summary>
+    protected static void GrindNeed(BotContext bot, int amount = 60, int woodCap = 1500, int stoneCap = 600)
+    {
+        string? item = bot.ShortItems.FirstOrDefault(i => i is "wood" or "stone");
+        if (item is null)
+        {
+            // Nothing short: keep stocks up to the caps, stone first when it is the scarcer; above both the hero rests.
+            item = bot.Stock("stone") < stoneCap && bot.Stock("stone") * 3 < bot.Stock("wood") ? "stone"
+                : bot.Stock("wood") < woodCap ? "wood"
+                : bot.Stock("stone") < stoneCap ? "stone"
+                : null;
+        }
+
+        if (item is null)
+        {
+            bot.Wait("hero_rests_stock_full");
+            return;
+        }
+
+        Grind(bot, item, item == "stone" ? amount / 2 : amount);
+    }
+
+    /// <summary>Hands berries (and anything else) in once the hero carries some: food in the backpack feeds nobody.</summary>
+    protected static void HandInFood(BotContext bot, int atLeast = 15)
+    {
+        if (bot.Task == HeroTaskKind.None && bot.HeroFree && bot.Backpack("berries") >= atLeast && bot.Count("storage") > 0)
+        {
+            bot.DepositAll();
+        }
+    }
+
+    // ------------------------------------------------------------ settlement
+
+    protected static int UnderConstruction(BotContext bot, string id) =>
+        bot.Own(id).Count(b => bot.World.Buildings.Get(b).State == BuildingState.Constructing);
+
+    /// <summary>Builds a house whenever fewer than <paramref name="spare"/> places are free (one at a time).</summary>
+    protected static bool KeepHousing(BotContext bot, int spare = 2, int maxHouses = int.MaxValue)
+    {
+        if (bot.FreePlaces >= spare || bot.Population >= bot.Content.Economy.MaxResidents || bot.Count("house") >= maxHouses
+            || UnderConstruction(bot, "house") > 0)
+        {
+            return false;
+        }
+
+        return bot.TryPlace("house", 3, 30);
+    }
+
+    /// <summary>One field for every two farmers (at least one once there is a farmer); berries by hand when food runs short.</summary>
+    protected static void KeepFood(BotContext bot, string field = "field", int perField = 2, bool heroForages = true)
+    {
+        int farmers = bot.CountProfession("farmer");
+        int wanted = farmers == 0 ? 0 : Math.Max(1, (farmers + perField - 1) / perField);
+        if (bot.Count(field) < wanted && UnderConstruction(bot, field) == 0)
+        {
+            bot.TryPlace(field, 4, 30);
+        }
+
+        if (heroForages && bot.Population > 0 && bot.Food < bot.FoodNeed * 2 && bot.Task == HeroTaskKind.None && bot.HeroFree)
+        {
+            bot.Wait("food_low");
+            Grind(bot, "berries", 20);
+        }
+    }
+
+    /// <summary>A new storage once the storages are three quarters full.</summary>
+    protected static void KeepStorage(BotContext bot, int fullPermille = 750)
+    {
+        if (bot.StorageUsedPermille() >= fullPermille && UnderConstruction(bot, "storage") == 0)
+        {
+            bot.TryPlace("storage", 4, 30);
+        }
+    }
+
+    /// <summary>The town hall replaces the campfire once the population allows it (village era).</summary>
+    protected static void KeepTownHall(BotContext bot)
+    {
+        if (bot.Count("town_hall") == 0)
+        {
+            if (bot.Meets("town_hall"))
+            {
+                bot.TryPlace("town_hall", 2, 14);
+            }
+
+            return;
+        }
+
+        EntityId hall = bot.Own("town_hall")[0];
+        Building b = bot.World.Buildings.Get(hall);
+        if (b.State == BuildingState.Active && b.Level < bot.Def("town_hall").Levels.Count && bot.Meets("town_hall", b.Level + 1))
+        {
+            if (!bot.Upgrade(hall))
+            {
+                bot.Wait("materials:town_hall_up");
+            }
+        }
+    }
+
+    /// <summary>At least <paramref name="count"/> buildings of <paramref name="id"/> (one placed per decision).</summary>
+    protected static bool Ensure(BotContext bot, string id, int count = 1, int minDistance = 5, int maxDistance = 34)
+    {
+        if (bot.Count(id) >= count || UnderConstruction(bot, id) > 0)
+        {
+            return false;
+        }
+
+        return bot.TryPlace(id, minDistance, maxDistance);
+    }
+
+    /// <summary>Every finished building of <paramref name="id"/> gets an unlimited order of <paramref name="recipe"/> and, with <paramref name="staff"/>, a worker by the building's "+".</summary>
+    protected static void RunWorkshops(BotContext bot, string id, string? recipe = null, bool staff = true)
+    {
+        foreach (EntityId w in bot.Own(id))
+        {
+            if (bot.World.Buildings.Get(w).State != BuildingState.Active)
+            {
+                continue;
+            }
+
+            if (staff)
+            {
+                bot.Staff(w, 1);
+            }
+
+            bot.KeepWorkshop(w, recipe);
+        }
+    }
+
+    /// <summary>
+    /// The residents window: one profession change per decision towards the targets (lumberjacks give the residents first,
+    /// then any profession above its target); the rest stay lumberjacks.
+    /// </summary>
+    protected static bool KeepProfessions(BotContext bot, int farmers, int stonemasons, int miners, int craftsmen)
+    {
+        // Lumberjacks are the rest of the working residents (not soldiers, not specialists): the hero's wood is not counted on.
+        int working = _ordinary.Sum(bot.CountProfession);
+        int lumberjacks = Math.Max(0, working - farmers - stonemasons - miners - craftsmen);
+        (string Profession, int Count)[] want =
+            [("farmer", farmers), ("miner", miners), ("craftsman", craftsmen), ("stonemason", stonemasons), ("lumberjack", lumberjacks)];
+        foreach ((string profession, int count) in want)
+        {
+            if (bot.CountProfession(profession) >= count)
+            {
+                continue;
+            }
+
+            // Donors: whoever is above its target, the largest surplus first.
+            string[] donors = [.. want.Where(w => w.Profession != profession && bot.CountProfession(w.Profession) > w.Count)
+                .OrderByDescending(w => bot.CountProfession(w.Profession) - w.Count).Select(w => w.Profession)];
+            if (donors.Length > 0 && bot.Reassign(profession, donors))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static readonly string[] _ordinary = ["lumberjack", "farmer", "stonemason", "miner", "craftsman"];
+
+    /// <summary>Calls everyone to arms once raiders are on the map (villagers fight with clubs then).</summary>
+    protected static void CallToArmsOnRaid(BotContext bot)
+    {
+        GameWorld world = bot.World;
+        if (world.Combat.Alarm is { On: true, CallToArms: false } && world.Factions.Parties.Any(p => p.Target == Building.PlayerSettlement && p.State == PartyState.Engaged))
+        {
+            bot.Enqueue(new CallToArmsCommand(true));
+        }
+    }
+
+    /// <summary>Active workshops of the given types.</summary>
+    protected static int ActiveCount(BotContext bot, params string[] ids) =>
+        ids.Sum(id => bot.Own(id).Count(b => bot.World.Buildings.Get(b).State == BuildingState.Active));
+
+    // ------------------------------------------------------------ mine
+
+    /// <summary>The vein (with stock) nearest to the center, or null.</summary>
+    protected static Vein? NearestVein(BotContext bot)
+    {
+        (int cx, int cy) = bot.CenterTile;
+        Vein? best = null;
+        int bestDistance = int.MaxValue;
+        foreach (Vein v in bot.World.Map.Veins)
+        {
+            int d = Math.Max(Math.Abs(v.X - cx), Math.Abs(v.Y - cy));
+            if (d < bestDistance)
+            {
+                bestDistance = d;
+                best = v;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// A mine on the nearest vein, staffed with miners: the hero explores the vein first; outside the territory an outpost
+    /// goes next to it first (village era). False while it is not there yet.
+    /// </summary>
+    protected bool KeepMine(BotContext bot, int maxDistance = 220, bool staff = true, bool postSoldier = true)
+    {
+        // The crew by the mine's "+": with miners made in the residents window first, "+" takes a miner (its profession does
+        // the work). An outpost's convoy hauls the ore home only with crews and a soldier in the outpost's garrison.
+        foreach (EntityId mine in bot.Own("mine"))
+        {
+            if (staff || bot.CountProfession("miner") > 0)
+            {
+                bot.Staff(mine, bot.WorkSlots(mine));
+            }
+        }
+
+        OutpostNeedsSoldier = false;
+        foreach (EntityId outpost in bot.Own("outpost"))
+        {
+            if (postSoldier && BotQueries.IsActive(bot, outpost) && bot.Crew(outpost) == 0 && !bot.Recruit(outpost, "guard") && !bot.Recruit(outpost, "archer"))
+            {
+                OutpostNeedsSoldier = true;
+                bot.Wait("outpost_needs_soldier");
+                if (bot.Soldiers() > 0)
+                {
+                    bot.Note($"outpost: soldiers exist but none can be posted to the outpost ({Core.Jobs.JobBoard.RecruitCheck(bot.Sim, outpost)})");
+                }
+            }
+        }
+
+        if (bot.Count("mine") > 0)
+        {
+            return true;
+        }
+
+        if (NearestVein(bot) is not { } vein)
+        {
+            bot.Note("mine: the map has no vein");
+            return false;
+        }
+
+        (int cx, int cy) = bot.CenterTile;
+        int distance = Math.Max(Math.Abs(vein.X - cx), Math.Abs(vein.Y - cy));
+        if (distance > maxDistance)
+        {
+            bot.Note($"mine: the nearest vein is {distance} tiles away");
+            bot.Wait("mine_far");
+            return false;
+        }
+
+        if (!bot.World.Fog.IsExplored(vein.X, vein.Y))
+        {
+            if (bot.HeroFree && bot.Task != HeroTaskKind.Explore)
+            {
+                bot.ExploreTo(vein.X, vein.Y, 3);
+            }
+
+            bot.Wait("mine_explore");
+            return false;
+        }
+
+        if (Construction.IsInTerritory(bot.Sim, vein.X, vein.Y, 1, 1))
+        {
+            if (!bot.TryPlace("mine", 0, vein.Radius + 2, (vein.X, vein.Y), pad: false))
+            {
+                bot.Wait("mine_place");
+            }
+
+            return false;
+        }
+
+        if (bot.Count("outpost") == 0)
+        {
+            if (!bot.Meets("outpost"))
+            {
+                bot.Wait("mine_needs_village");
+                return false;
+            }
+
+            bot.Note($"mine: the vein is outside the territory ({distance} tiles), an outpost goes first");
+            bot.TryPlace("outpost", vein.Radius + 1, vein.Radius + 8, (vein.X, vein.Y));
+            return false;
+        }
+
+        bot.Wait("mine_outpost_building");
+        return false;
+    }
+
+    /// <summary>
+    /// True when an outpost stands without a soldier and no weapon is there to recruit one: its convoy cannot haul the ore
+    /// home (set by <see cref="KeepMine"/>).
+    /// </summary>
+    protected bool OutpostNeedsSoldier { get; private set; }
+
+    // ------------------------------------------------------------ military
+
+    /// <summary>Recruits into every barracks while weapons last: <paramref name="guards"/> swordsmen and <paramref name="archers"/> archers at most.</summary>
+    protected static void Recruit(BotContext bot, int guards, int archers)
+    {
+        if (bot.AlarmOn)
+        {
+            return; // a recruit in the middle of a fight walks straight into it
+        }
+
+        foreach (EntityId barracks in bot.Own("barracks"))
+        {
+            if (bot.CountProfession("guard") < guards)
+            {
+                bot.Recruit(barracks, "guard");
+            }
+
+            if (bot.CountProfession("archer") < archers)
+            {
+                bot.Recruit(barracks, "archer");
+            }
+        }
+    }
+
+    private readonly HashSet<EntityId> _stationed = [];
+
+    /// <summary>Sends the archers up the towers (two per tower), as the player does with a right click on a tower.</summary>
+    protected void ManTowers(BotContext bot)
+    {
+        if (bot.AlarmOn)
+        {
+            return;
+        }
+
+        DefId archer = bot.Id("archer");
+        List<EntityId> free = [.. bot.Fighters().Where(f => bot.World.Residents.TryGet(f, out Core.Residents.Resident r) && r.Profession == archer && !_stationed.Contains(f))];
+        foreach (EntityId tower in bot.Own("tower"))
+        {
+            if (free.Count == 0)
+            {
+                return;
+            }
+
+            if (bot.World.Buildings.Get(tower).State != BuildingState.Active || _stationed.Contains(tower))
+            {
+                continue;
+            }
+
+            List<EntityId> up = [.. free.Take(2)];
+            free.RemoveAll(up.Contains);
+            bot.Enqueue(new CommandStationCommand(new UnitSelection(up), tower));
+            _stationed.Add(tower);
+            foreach (EntityId a in up)
+            {
+                _stationed.Add(a);
+            }
+        }
+    }
+
+    private int _ringRadius;
+
+    /// <summary>
+    /// A square wall ring around the center with towers at the corners and a gate on the south side: radius = the farthest
+    /// building + 3 when it starts; a few segments per decision as wood allows. Tiles that cannot take a wall (trees, rocks,
+    /// water, slopes) stay open. Returns the ring radius (0 before the village era).
+    /// </summary>
+    protected int BuildWallRing(BotContext bot, int segmentsPerDecision = 6)
+    {
+        if (!bot.Meets("wall") || bot.ShortItems.Contains("wood"))
+        {
+            return 0; // a wall waits while a house or a field of this decision lacks wood
+        }
+
+        (int cx, int cy) = bot.CenterTile;
+        if (_ringRadius == 0)
+        {
+            int far = 6;
+            foreach (Building b in bot.World.Buildings.Values)
+            {
+                // The settlement's own cluster: a mine at a far outpost stays outside the ring.
+                if (b.Settlement == Building.PlayerSettlement && Math.Max(Math.Abs(b.X - cx), Math.Abs(b.Y - cy)) <= 40)
+                {
+                    (int w, int h) = Construction.FootprintOf(Construction.DefOf(bot.Content, b), b.Rotation);
+                    far = Math.Max(far, Math.Max(Math.Max(Math.Abs(b.X - cx), Math.Abs(b.X + w - 1 - cx)), Math.Max(Math.Abs(b.Y - cy), Math.Abs(b.Y + h - 1 - cy))));
+                }
+            }
+
+            _ringRadius = Math.Min(far + 3, bot.Era.TerritoryRadius - 2);
+        }
+
+        int r = _ringRadius;
+        foreach ((int x, int y) in new[] { (cx - r - 1, cy - r - 1), (cx + r, cy - r - 1), (cx - r - 1, cy + r), (cx + r, cy + r) })
+        {
+            if (bot.World.Tiles.GetOccupant(x, y) == EntityId.None && bot.CanBuild("tower") && Construction.CheckPlacement(bot.Sim, "tower", x, y, 0).IsOk)
+            {
+                bot.PlaceAt("tower", x, y);
+                return r;
+            }
+        }
+
+        int placed = 0;
+        for (int i = -r; i <= r && placed < segmentsPerDecision; i++)
+        {
+            foreach ((int x, int y) in new[] { (cx + i, cy - r), (cx + i, cy + r), (cx - r, cy + i), (cx + r, cy + i) })
+            {
+                bool gate = y == cy + r && (x == cx || x == cx + 1);
+                if (gate || placed >= segmentsPerDecision || bot.World.Tiles.IsOccupied(x, y))
+                {
+                    continue;
+                }
+
+                if (!bot.CanBuild("wall"))
+                {
+                    bot.Wait("materials:wall:" + bot.Missing("wall"));
+                    return r;
+                }
+
+                if (Construction.CheckPlacement(bot.Sim, "wall", x, y, 0).IsOk)
+                {
+                    bot.PlaceAt("wall", x, y);
+                    placed++;
+                }
+            }
+        }
+
+        if (placed == 0 && bot.Count("gate") == 0 && bot.CanBuild("gate") && Construction.CheckPlacement(bot.Sim, "gate", cx, cy + r, 0).IsOk)
+        {
+            bot.PlaceAt("gate", cx, cy + r);
+        }
+
+        return r;
+    }
+
+    // ------------------------------------------------------------ trade
+
+    /// <summary>Sells everything above <paramref name="keep"/> (per item; items not listed keep nothing) to the partner.</summary>
+    protected static int SellSurplus(BotContext bot, IReadOnlyDictionary<string, int> keep, IReadOnlySet<string>? only = null)
+    {
+        if (bot.Partner is null)
+        {
+            return 0;
+        }
+
+        int sold = 0;
+        foreach (TradeGoodDef good in bot.Content.Trade.Goods)
+        {
+            if (good.Sell <= 0 || (only is not null && !only.Contains(good.Item)))
+            {
+                continue;
+            }
+
+            int surplus = bot.Stock(good.Item) - keep.GetValueOrDefault(good.Item);
+            if (surplus > 0)
+            {
+                sold += bot.Sell(good.Item, surplus);
+            }
+        }
+
+        return sold;
+    }
+
+    // ------------------------------------------------------------ a human town's market
+
+    private TownStage _town;
+    private int _townId = -1;
+    private long _townSince;
+    private int _townFailures;
+
+    /// <summary>Trips to a human town's market that ended without a deal.</summary>
+    protected int TownFailures => _townFailures;
+
+    /// <summary>The human town nearest to the center that is not destroyed.</summary>
+    protected static bool TryNearestTown(BotContext bot, out SettlementRecord town)
+    {
+        town = default;
+        if (!FactionIds.TryOfRace(bot.Content, "human", out byte human))
+        {
+            return false;
+        }
+
+        (int cx, int cy) = bot.CenterTile;
+        return StrategicSettlements.TryGetNearest(bot.World, human, cx, cy, out town, s => s.State != SettlementState.Destroyed);
+    }
+
+    /// <summary>
+    /// A trip of the hero to the nearest human town's market (M5 slice C3): through the fog to the town, next to its market,
+    /// <paramref name="deal"/> while the town is the trade partner (true when done), then home. Returns true in the decision
+    /// the trip ends (with or without a deal); call it every decision while it runs.
+    /// </summary>
+    protected bool VisitTown(BotContext bot, Func<BotContext, bool> deal)
+    {
+        if (!bot.HeroFree)
+        {
+            return false;
+        }
+
+        if (_town != TownStage.None && bot.Tick - _townSince > bot.TicksPerDay * 2 && _town != TownStage.Returning)
+        {
+            bot.Note("town: the trip took two days, the hero turns back");
+            _townFailures++;
+            _town = TownStage.Returning;
+        }
+
+        switch (_town)
+        {
+            case TownStage.None:
+                if (!TryNearestTown(bot, out SettlementRecord town))
+                {
+                    bot.Note("town: no human town on the map");
+                    return true;
+                }
+
+                _townId = town.Id;
+                _townSince = bot.Tick;
+                bot.ExploreTo(town.X, town.Y, 12);
+                _town = TownStage.Going;
+                return false;
+            case TownStage.Going:
+                if (bot.Task != HeroTaskKind.None)
+                {
+                    return false;
+                }
+
+                if (!StrategicSettlements.TryGet(bot.World, _townId, out SettlementRecord target))
+                {
+                    _town = TownStage.Returning;
+                    return false;
+                }
+
+                (int hx, int hy) = bot.HeroTile;
+                if (Math.Max(Math.Abs(hx - target.X), Math.Abs(hy - target.Y)) > 14)
+                {
+                    bot.ExploreTo(target.X, target.Y, 12);
+                    if (bot.Task == HeroTaskKind.None)
+                    {
+                        bot.Note("town: no way to the town through the fog");
+                        _townFailures++;
+                        _town = TownStage.Returning;
+                    }
+
+                    return false;
+                }
+
+                if (MarketTile(bot, _townId) is not { } tile)
+                {
+                    bot.Wait("town_market_missing");
+                    DefId marketDef = bot.Id(bot.Content.Trade.MarketBuilding ?? "market");
+                    int markets = bot.World.Buildings.Values.ToArray().Count(b => b.Def == marketDef);
+                    int ofTown = bot.World.Buildings.Values.ToArray().Count(b => b.Settlement == _townId);
+                    (int ccx, int ccy) = bot.CenterTile;
+                    bool inTerritory = Construction.GetTerritory(bot.Sim) is { } land && land.Contains(hx, hy);
+                    bot.Note($"town: no reachable market tile at settlement {_townId} (state {target.State}, level {target.Level}, {Math.Max(Math.Abs(target.X - ccx), Math.Abs(target.Y - ccy))} tiles from the center, the hero inside the own territory: {inTerritory}); markets on the map {markets}, its buildings {ofTown}");
+                    return false;
+                }
+
+                bot.WalkTo(tile.X, tile.Y);
+                _town = TownStage.AtMarket;
+                return false;
+            case TownStage.AtMarket:
+                if (bot.Task != HeroTaskKind.None || bot.HeroMoving)
+                {
+                    return false;
+                }
+
+                if (bot.Partner is not { Kind: Core.Trade.TradePartnerKind.Town } partner)
+                {
+                    bot.Note("town: the hero stands at the market but the town does not trade with it");
+                    _townFailures++;
+                    _town = TownStage.Returning;
+                    return false;
+                }
+
+                if (partner.Closed != Core.Trade.TradeRefusal.None)
+                {
+                    bot.Note("town: the market is closed (" + partner.Closed + ")");
+                    _townFailures++;
+                    _town = TownStage.Returning;
+                    return false;
+                }
+
+                if (deal(bot))
+                {
+                    _town = TownStage.Returning;
+                }
+
+                return false;
+            case TownStage.Returning:
+                (int cx, int cy) = bot.CenterTile;
+                (int x, int y) = bot.HeroTile;
+                if (Math.Max(Math.Abs(x - cx), Math.Abs(y - cy)) <= 10 || !bot.HasCenter)
+                {
+                    _town = TownStage.None;
+                    return true;
+                }
+
+                if (bot.Task == HeroTaskKind.None)
+                {
+                    bot.ExploreTo(cx, cy, 8);
+                }
+
+                return false;
+        }
+
+        return false;
+    }
+
+    /// <summary>True while a town trip runs.</summary>
+    protected bool OnTownTrip => _town != TownStage.None;
+
+    // A passable tile next to the market of settlement `id` the hero can reach, or null (the town is not on the map yet).
+    private static (int X, int Y)? MarketTile(BotContext bot, int id)
+    {
+        DefId market = bot.Id(bot.Content.Trade.MarketBuilding ?? "market");
+        (int hx, int hy) = bot.HeroTile;
+        ReadOnlySpan<EntityId> owners = bot.World.Buildings.Entities;
+        Span<Building> buildings = bot.World.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (buildings[i].Def != market || buildings[i].Settlement != id)
+            {
+                continue;
+            }
+
+            Building b = buildings[i];
+            (int w, int h) = Construction.FootprintOf(Construction.DefOf(bot.Content, b), b.Rotation);
+            for (int r = 1; r <= 3; r++)
+            {
+                for (int y = b.Y - r; y <= b.Y + h - 1 + r; y++)
+                {
+                    for (int x = b.X - r; x <= b.X + w - 1 + r; x++)
+                    {
+                        if (bot.World.Pathfinder.Grid.Contains(x, y) && bot.World.Pathfinder.Grid.IsPassable(x, y)
+                            && bot.World.Pathfinder.IsReachable(hx, hy, x, y))
+                        {
+                            return (x, y);
+                        }
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // ------------------------------------------------------------ the own raid
+
+    private RaidStage _raid;
+    private int _raidCamp = -1;
+    private long _raidSince;
+
+    /// <summary>Where the own raid stands (the strategies' report).</summary>
+    protected RaidStage RaidState => _raid;
+
+    /// <summary>
+    /// The player's own raid on the nearest orc camp (FR-WAR-09/10): every fighter follows the hero, the raid sets out
+    /// (plunder), the hero walks to the camp through the fog; after the plunder the aim becomes destroy; afterwards the hero
+    /// walks home and the fighters are released. Call it every decision once the strategy wants to raid.
+    /// </summary>
+    protected void RunRaid(BotContext bot, bool destroy = true)
+    {
+        GameWorld world = bot.World;
+        switch (_raid)
+        {
+            case RaidStage.None:
+                if (!TryNearestCamp(bot, out SettlementRecord camp))
+                {
+                    bot.Note("raid: no orc camp left on the map");
+                    _raid = RaidStage.Done;
+                    return;
+                }
+
+                if (bot.AlarmOn || !bot.HeroFree)
+                {
+                    return;
+                }
+
+                List<EntityId> fighters = bot.Fighters();
+                if (fighters.Count == 0)
+                {
+                    bot.Wait("raid_no_fighters");
+                    return;
+                }
+
+                bot.CancelTask();
+                bot.Enqueue(new CommandFollowCommand(new UnitSelection(fighters.Take(bot.Content.Factions.PlayerRaidFighters))));
+                bot.Enqueue(new SetRaidModeCommand(camp.Id, "plunder"));
+                _raidCamp = camp.Id;
+                _raid = RaidStage.Marching;
+                _raidSince = bot.Tick;
+                return;
+            case RaidStage.Marching or RaidStage.Assault:
+                if (!Core.Raids.PlayerRaidRules.HasParty(world))
+                {
+                    if (bot.Tick - _raidSince < StrategyRunner.DecisionTicks * 2)
+                    {
+                        return; // the order executes in the next tick
+                    }
+
+                    _raid = RaidStage.Home;
+                    bot.Note($"raid: ended on day {bot.Day} ({LastRaidEnd(world)})");
+                    return;
+                }
+
+                if (!StrategicSettlements.TryGet(world, _raidCamp, out SettlementRecord target))
+                {
+                    _raid = RaidStage.Home;
+                    return;
+                }
+
+                if (target.State == SettlementState.Plundered && destroy && target.AssaultMode != AssaultMode.Destroy)
+                {
+                    bot.Enqueue(new SetRaidModeCommand(_raidCamp, "destroy"));
+                    return;
+                }
+
+                MarchWithTheSquad(bot, target);
+                if (bot.Tick - _raidSince > bot.TicksPerDay * 3)
+                {
+                    bot.Note("raid: called off after three days");
+                    bot.Enqueue(new SetRaidModeCommand(_raidCamp, "none"));
+                    _raid = RaidStage.Home;
+                }
+
+                return;
+            case RaidStage.Home:
+                if (!bot.HeroFree)
+                {
+                    return;
+                }
+
+                (int cx, int cy) = bot.CenterTile;
+                (int hx, int hy) = bot.HeroTile;
+                if (Math.Max(Math.Abs(hx - cx), Math.Abs(hy - cy)) > 8)
+                {
+                    if (bot.Task != HeroTaskKind.Explore)
+                    {
+                        bot.ExploreTo(cx, cy, 6);
+                    }
+
+                    return;
+                }
+
+                List<EntityId> back = bot.Fighters();
+                if (back.Count > 0)
+                {
+                    bot.Enqueue(new CommandReleaseCommand(new UnitSelection(back)));
+                }
+
+                _raid = RaidStage.Done;
+                return;
+        }
+    }
+
+    private int _waited;
+
+    /// <summary>Hops the hero waited for the squad to catch up during the own raid.</summary>
+    protected int SquadWaits { get; private set; }
+
+    // The march as a careful player leads it: the hero (2 ticks a tile) is faster than the residents (3), so after each hop it
+    // waits until every member is within 8 tiles; it stops 30 tiles from the camp until the squad stands around it, then
+    // steps into the assault radius (the raid engages) and stays at its edge while the fighters storm.
+    private void MarchWithTheSquad(BotContext bot, SettlementRecord camp)
+    {
+        if (!bot.HeroFree || !Core.Raids.PlayerRaidRules.TryGetParty(bot.World, out PartyRecord party))
+        {
+            return;
+        }
+
+        (int hx, int hy) = bot.HeroTile;
+        int lag = 0;
+        foreach (EntityId member in Core.Raids.PlayerRaidRules.Members(bot.World))
+        {
+            if (member != bot.World.HeroEntity && bot.Sim.Positions.TryGet(member, out Position p))
+            {
+                lag = Math.Max(lag, Math.Max(Math.Abs(p.TileX - hx), Math.Abs(p.TileY - hy)));
+            }
+        }
+
+        int toCamp = Math.Max(Math.Abs(camp.X - hx), Math.Abs(camp.Y - hy));
+        if (party.State == PartyState.Engaged)
+        {
+            _raid = RaidStage.Assault;
+            return; // the hero stays at the edge; the fighters storm
+        }
+
+        // A member stuck behind an obstacle does not hold the raid up for more than 20 decisions (100 s) per stop.
+        if ((lag > 8 || (toCamp <= 31 && lag > 5)) && _waited < 20)
+        {
+            _waited++;
+            if (bot.Task == HeroTaskKind.Explore)
+            {
+                bot.CancelTask();
+                SquadWaits++;
+            }
+
+            return;
+        }
+
+        _waited = 0;
+
+        if (bot.Task == HeroTaskKind.None)
+        {
+            bot.ExploreTo(camp.X, camp.Y, toCamp > 31 ? 30 : 20);
+        }
+    }
+
+    /// <summary>Starts a new raid later (after <see cref="RaidStage.Done"/>).</summary>
+    protected void ResetRaid() => _raid = RaidStage.None;
+
+    private static string LastRaidEnd(GameWorld world) =>
+        world.FactionEvents.LastOrDefault(e => e.Kind == FactionEventKind.PlayerRaidEnded)?.Reason ?? "?";
+
+    /// <summary>The orc camp nearest to the center that is not destroyed.</summary>
+    protected static bool TryNearestCamp(BotContext bot, out SettlementRecord camp)
+    {
+        camp = default;
+        if (!FactionIds.TryOfRace(bot.Content, "orc", out byte orc))
+        {
+            return false;
+        }
+
+        (int cx, int cy) = bot.CenterTile;
+        return StrategicSettlements.TryGetNearest(bot.World, orc, cx, cy, out camp, s => s.State != SettlementState.Destroyed);
+    }
+}
+
+/// <summary>Stages of a trip to a town's market (<see cref="StrategyBase"/>).</summary>
+internal enum TownStage
+{
+    None,
+    Going,
+    AtMarket,
+    Returning,
+}
+
+/// <summary>Stages of the own raid (<see cref="StrategyBase.RunRaid"/>).</summary>
+internal enum RaidStage
+{
+    None,
+    Marching,
+    Assault,
+    Home,
+    Done,
+}

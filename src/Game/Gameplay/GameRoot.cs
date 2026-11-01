@@ -87,7 +87,7 @@ public partial class GameRoot : Node
     /// <summary>Centres the camera on a tile.</summary>
     public void CenterOn(int tileX, int tileY) => CenterCamera(tileX, tileY);
 
-    /// <summary>The HUD (date, speed, food, gold, residents, alerts).</summary>
+    /// <summary>The HUD: the top bar (clock, resources, window buttons) and the alerts under it.</summary>
     public Hud Hud => GetNode<Hud>("Ui/Hud");
 
     /// <summary>The hero's mouse and keyboard input, or null when the world view is missing (smoke tests click through it).</summary>
@@ -202,7 +202,7 @@ public partial class GameRoot : Node
             hours = (int)((partner.TicksLeft + ticksPerHour - 1) / ticksPerHour);
         }
 
-        GetNodeOrNull<WindowButtons>("Ui/WindowButtons")?.SetCaravanHere(partner is not null, hours);
+        GetNodeOrNull<Hud>("Ui/Hud")?.Buttons.SetCaravanHere(partner is not null, hours);
     }
 
     public override void _ExitTree()
@@ -311,7 +311,6 @@ public partial class GameRoot : Node
 
         GetNode<Hud>("Ui/Hud").Bind(host);
         GetNode<PauseMenu>("Ui/PauseMenu").Bind(host);
-        GetNode<ResourceBar>("Ui/ResourceBar").Bind(host);
         GetNode<BuildMenu>("Ui/BuildMenu").Bind(host);
         GetNode<InspectorPanel>("Ui/InspectorPanel").Bind(host);
         GetNode<BuildingMessages>("Ui/BuildingMessages").Bind(host);
@@ -404,14 +403,16 @@ public partial class GameRoot : Node
         };
     }
 
-    // The window buttons and the four information windows (residents, storage, factions, trade): one window open at a time.
+    // The window buttons, the resource slots and the four information windows (residents, storage, factions, trade): one window
+    // open at a time.
     private void WireWindows(SimulationHost host)
     {
         var residents = GetNode<ResidentsWindow>("Ui/ResidentsWindow");
         var storage = GetNode<StorageWindow>("Ui/StorageWindow");
         var factions = GetNode<FactionsWindow>("Ui/FactionsWindow");
         var trade = GetNode<TradeWindow>("Ui/TradeWindow");
-        var buttons = GetNode<WindowButtons>("Ui/WindowButtons");
+        WindowButtons buttons = Hud.Buttons;
+        ResourceBar resources = Hud.Resources;
         residents.Bind(host);
         // A resident selected on the map opens the window on its row; clearing the selection leaves the window as it is.
         ResidentSelection.ResidentSelected += resident =>
@@ -430,6 +431,9 @@ public partial class GameRoot : Node
         buttons.TradeRequested += trade.Toggle;
         buttons.BuildRequested += GetNode<BuildMenu>("Ui/BuildMenu").ToggleVisible;
         buttons.MapRequested += () => _minimapView?.ToggleExpanded();
+        // A click on a resource slot opens the storage window (the residents slot: the residents window), never closes it.
+        resources.StorageRequested += storage.Open;
+        resources.ResidentsRequested += residents.Open;
         residents.Opened += () => { storage.Close(); factions.Close(); trade.Close(); };
         storage.Opened += () => { residents.Close(); factions.Close(); trade.Close(); };
         factions.Opened += () => { residents.Close(); storage.Close(); trade.Close(); };

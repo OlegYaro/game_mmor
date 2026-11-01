@@ -87,6 +87,27 @@ public static class UiTheme
     /// <summary>Button variation: a flat icon-like button (the window close cross).</summary>
     public const string FlatButton = "FlatButton";
 
+    /// <summary>PanelContainer variation: the resource strip of the top bar (less see-through than the HUD strip, for contrast on a light map).</summary>
+    public const string ResourcePanel = "ResourcePanel";
+
+    /// <summary>PanelContainer variation: one slot of the resource strip.</summary>
+    public const string ResourceSlot = "ResourceSlot";
+
+    /// <summary>PanelContainer variation: a slot that runs low (amber border; the icon also gets a "!" badge).</summary>
+    public const string ResourceSlotLow = "ResourceSlotLow";
+
+    /// <summary>PanelContainer variation: a slot with nothing left (red, thicker border; the icon also gets a "!" badge).</summary>
+    public const string ResourceSlotNone = "ResourceSlotNone";
+
+    /// <summary>Narrowest resource slot (icon, number, trend mark), so the strip does not jump while numbers change.</summary>
+    public const int SlotMinWidth = 112;
+
+    /// <summary>Height of a resource slot.</summary>
+    public const int SlotHeight = 38;
+
+    /// <summary>Side of a resource icon in the strip.</summary>
+    public const int ResourceIconSize = 28;
+
     /// <summary>ProgressBar variation: red fill (health running low).</summary>
     public const string BadBar = "BadBar";
 
@@ -197,6 +218,22 @@ public static class UiTheme
         _ => Color.FromHtml("#b68a5a"),
     };
 
+    /// <summary>
+    /// Colour of a top bar group (<c>Core.Content.ItemUiGroups</c>, plus <c>residents</c>): the fill of its icon. Each icon also
+    /// has its own shape (<see cref="ResourceIcon"/>), so colour is never the only sign.
+    /// </summary>
+    public static Color GroupColor(string? group) => group switch
+    {
+        "food" => Color.FromHtml("#7cc46a"),
+        "wood" => Color.FromHtml("#b68a5a"),
+        "stone" => Color.FromHtml("#a3adb8"),
+        "metal" => Color.FromHtml("#8fb4d8"),
+        "weapon" => Color.FromHtml("#d5dbe2"),
+        "money" => Color.FromHtml("#f2c94c"),
+        "residents" => Color.FromHtml("#e3b48a"),
+        _ => Mute,
+    };
+
     private static Theme Build()
     {
         var theme = new Theme { DefaultFontSize = FontNormal };
@@ -241,6 +278,14 @@ public static class UiTheme
         theme.SetStylebox("panel", ToastPanel, toast);
         Variation(theme, AlarmPanel, "PanelContainer");
         theme.SetStylebox("panel", AlarmPanel, Box(new Color(Bad.Darkened(0.45f), 0.92f), Bad, 2, Radius, SpaceM, 6));
+        Variation(theme, ResourcePanel, "PanelContainer");
+        theme.SetStylebox("panel", ResourcePanel, Box(new Color(HudBg, 0.92f), new Color(Line, 0.8f), 1, Radius, SpaceS, 6));
+        Variation(theme, ResourceSlot, "PanelContainer");
+        theme.SetStylebox("panel", ResourceSlot, Box(new Color(Panel2, 0.55f), new Color(Line, 0.55f), 1, 6, 6, 2));
+        Variation(theme, ResourceSlotLow, "PanelContainer");
+        theme.SetStylebox("panel", ResourceSlotLow, Box(new Color(Warn.Darkened(0.75f), 0.85f), Warn, 1, 6, 6, 2));
+        Variation(theme, ResourceSlotNone, "PanelContainer");
+        theme.SetStylebox("panel", ResourceSlotNone, Box(new Color(Bad.Darkened(0.7f), 0.85f), Bad, 2, 6, 6, 2));
 
         // Buttons.
         ButtonStyles(theme, "Button", Panel2, Panel2Hover, Accent, Line, AccentLight);

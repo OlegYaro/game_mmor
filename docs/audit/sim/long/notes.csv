@@ -1,0 +1,72 @@
+run,day,note
+bow_archers_normal_s1001,49.47,raid: ended on day 49 (beaten)
+bow_archers_normal_s2002,62.51,raid: ended on day 62 (beaten)
+bow_archers_normal_s3003,50.54,raid: ended on day 50 (timed_out)
+bow_archers_normal_s4004,46.97,raid: ended on day 46 (timed_out)
+design_nohero_normal_s1001,9.31,mine: the vein is outside the territory (173 tiles); an outpost goes first
+design_nohero_normal_s1001,29.55,raid: ended on day 29 (beaten)
+design_nohero_normal_s1001,31.27,caravan turned back: alarm
+design_nohero_normal_s2002,13.31,mine: the vein is outside the territory (193 tiles); an outpost goes first
+design_nohero_normal_s2002,33.73,raid: ended on day 33 (timed_out)
+design_nohero_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
+design_nohero_normal_s3003,28.92,raid: ended on day 28 (beaten)
+design_nohero_normal_s4004,28.46,raid: ended on day 28 (beaten)
+design_normal_s1001,9.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
+design_normal_s1001,20.33,raid: ended on day 20 (beaten)
+design_normal_s2002,13.32,mine: the vein is outside the territory (197 tiles); an outpost goes first
+design_normal_s2002,32.67,raid: ended on day 32 (timed_out)
+design_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
+design_normal_s3003,27.55,raid: ended on day 27 (timed_out)
+design_normal_s3003,29.69,hero: no reachable Tree within 48 tiles
+design_normal_s4004,28.48,raid: ended on day 28 (beaten)
+design_normal_s4004,59.23,caravan turned back: alarm
+greedy_normal_s2002,53.62,caravan turned back: alarm
+greedy_normal_s3003,81.62,hero: no reachable Tree within 48 tiles
+hero_solo_normal_s3003,69.65,hero: no reachable Tree within 48 tiles
+market_seller_normal_s1001,9.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
+market_seller_normal_s1001,43.48,raid: ended on day 43 (beaten)
+market_seller_normal_s2002,13.59,mine: the vein is outside the territory (189 tiles); an outpost goes first
+market_seller_normal_s2002,28.89,raid: ended on day 28 (timed_out)
+market_seller_normal_s2002,63.04,town: no reachable market tile at settlement 2 (state Strategic; level 2; 121 tiles from the center; the hero inside the own territory: True); markets on the map 0; its buildings 0
+market_seller_normal_s2002,65.01,town: the trip took two days; the hero turns back
+market_seller_normal_s2002,72.42,caravan turned back: alarm
+market_seller_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
+market_seller_normal_s3003,30.54,raid: ended on day 30 (timed_out)
+market_seller_normal_s3003,40.97,hero: no reachable Tree within 48 tiles
+market_seller_normal_s4004,20.03,town: no reachable market tile at settlement 2 (state Strategic; level 1; 101 tiles from the center; the hero inside the own territory: True); markets on the map 0; its buildings 0
+market_seller_normal_s4004,22,town: no reachable market tile at settlement 2 (state Strategic; level 2; 101 tiles from the center; the hero inside the own territory: True); markets on the map 0; its buildings 0
+market_seller_normal_s4004,22.01,town: the trip took two days; the hero turns back
+market_seller_normal_s4004,28.5,raid: ended on day 28 (beaten)
+max_pop_normal_s1001,93.64,caravan turned back: alarm
+max_pop_normal_s2002,13.61,caravan turned back: alarm
+max_pop_normal_s3003,19.24,caravan turned back: alarm
+max_pop_normal_s4004,70.82,caravan turned back: alarm
+no_farms_normal_s1001,9.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
+no_farms_normal_s1001,24.49,raid: ended on day 24 (beaten)
+no_farms_normal_s1001,80,outpost: soldiers exist but none can be posted to the outpost (NoSoldier)
+no_farms_normal_s2002,13.32,mine: the vein is outside the territory (190 tiles); an outpost goes first
+no_farms_normal_s2002,29.57,raid: ended on day 29 (timed_out)
+no_farms_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
+no_farms_normal_s3003,27.54,raid: ended on day 27 (timed_out)
+no_farms_normal_s3003,52.87,caravan turned back: alarm
+ore_trade_normal_s1001,24.64,raid: ended on day 24 (beaten)
+ore_trade_normal_s1001,99.75,caravan turned back: alarm
+ore_trade_normal_s2002,13.61,caravan turned back: alarm
+ore_trade_normal_s2002,39.26,raid: called off after three days
+ore_trade_normal_s3003,23,raid: ended on day 23 (timed_out)
+ore_trade_normal_s3003,28.86,hero: no reachable Tree within 48 tiles
+ore_trade_normal_s4004,22.52,raid: ended on day 22 (timed_out)
+specialists_normal_s1001,7.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
+specialists_normal_s1001,20.6,raid: ended on day 20 (beaten)
+specialists_normal_s1001,63.11,caravan turned back: alarm
+specialists_normal_s2002,10.32,mine: the vein is outside the territory (193 tiles); an outpost goes first
+specialists_normal_s2002,25.87,raid: ended on day 25 (beaten)
+specialists_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
+specialists_normal_s3003,22.74,raid: ended on day 22 (timed_out)
+specialists_normal_s3003,24.29,hero: no reachable Tree within 48 tiles
+specialists_normal_s4004,24.54,raid: ended on day 24 (beaten)
+turtle_normal_s1001,52.05,caravan turned back: alarm
+turtle_normal_s2002,26.08,caravan turned back: alarm
+turtle_normal_s3003,28.47,hero: no reachable Tree within 48 tiles
+turtle_normal_s3003,64.38,caravan turned back: alarm
+turtle_normal_s4004,45.95,caravan turned back: alarm

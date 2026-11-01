@@ -180,6 +180,7 @@ public sealed class GameWorld
         Tiles = new TileChanges(map, roads);
         Pois = new PoiStates(map);
         Ledger = new EconomyLedger(contentCount);
+        Trend = new EconomyTrend(contentCount);
 
         // Slice C4: the fortifications own the two path grids and answer the siege hooks.
         Walls = new Siege.SiegeHooks(this, entities.Store<Position>());
@@ -397,6 +398,12 @@ public sealed class GameWorld
     /// was created. Presentation only: not part of the state, not saved (zero after a load), not hashed.
     /// </summary>
     public EconomyLedger Ledger { get; }
+
+    /// <summary>
+    /// Daily snapshots of <see cref="Ledger"/> for the top bar's trends (inflow minus outflow per day). Presentation only, like
+    /// the ledger: not part of the state, not saved (empty after a load), not hashed.
+    /// </summary>
+    public EconomyTrend Trend { get; }
 
     /// <summary>
     /// The highest era (<see cref="EraDef"/>) the player's settlement has reached. The era grows with the population but

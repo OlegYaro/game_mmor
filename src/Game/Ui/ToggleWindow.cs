@@ -14,8 +14,8 @@ public abstract partial class ToggleWindow : PanelContainer
 {
     private const int FramesPerRefresh = 6;
 
-    // Space kept free around the window: the HUD rows at the top, the screen edges elsewhere.
-    private const int TopClear = 124;
+    // Space kept free around the window: the top bar at the top, the screen edges elsewhere.
+    private const int TopClear = TopBar.ClearBelow;
     private const int EdgeClear = 24;
 
     private int _frame;

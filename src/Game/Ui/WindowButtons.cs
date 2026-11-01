@@ -3,14 +3,16 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The tool row under the resource bar in the top right corner: build menu (B), residents (J), storage (K), factions (O), trade (T),
-/// and map (M), each with its key on the button (the command mode button is gone since 30.10.2026: fighters are selected and
-/// ordered without a mode). The buttons only raise events; the owner opens the panels.
+/// The window buttons on the right of the <see cref="TopBar"/>: build menu (B), residents (J), storage (K), factions (O), trade
+/// (T) and map (M), each with its key on the button, in a grid of <see cref="Columns"/> columns (two rows), so the right part of
+/// the bar stays narrow and the resource strip in the middle has room (30.10.2026, docs/research/resource-bar.md variant A;
+/// the command mode button is gone since 30.10.2026: fighters are selected and ordered without a mode). The buttons only raise
+/// events; the owner opens the panels.
 /// </summary>
-public partial class WindowButtons : HBoxContainer
+public partial class WindowButtons : GridContainer
 {
-    /// <summary>Distance from the top of the screen (under the resource bar).</summary>
-    public const int Top = 72;
+    /// <summary>Buttons per row.</summary>
+    public const int ButtonColumns = 3;
 
     /// <summary>The "Build" button was pressed.</summary>
     public event Action? BuildRequested;
@@ -54,13 +56,9 @@ public partial class WindowButtons : HBoxContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         SetProcess(false);
-        SetAnchorsPreset(LayoutPreset.TopRight);
-        OffsetLeft = -UiTheme.SpaceL;
-        OffsetRight = -UiTheme.SpaceL;
-        OffsetTop = Top;
-        OffsetBottom = Top;
-        GrowHorizontal = GrowDirection.Begin;
-        AddThemeConstantOverride("separation", 6);
+        Columns = ButtonColumns;
+        AddThemeConstantOverride("h_separation", 6);
+        AddThemeConstantOverride("v_separation", 6);
         BuildButton = Add("ui.window.build_button", () => BuildRequested?.Invoke(), UiTheme.AccentButton);
         ResidentsButton = Add("ui.window.residents_button", () => ResidentsRequested?.Invoke());
         StorageButton = Add("ui.window.storage_button", () => StorageRequested?.Invoke());
@@ -120,7 +118,7 @@ public partial class WindowButtons : HBoxContainer
     private Button Add(string key, Action pressed, string? variation = null)
     {
         Button button = UiKit.Button(key, pressed);
-        button.CustomMinimumSize = new Vector2(0, 38);
+        button.CustomMinimumSize = new Vector2(0, UiTheme.SlotHeight);
         if (variation is not null)
         {
             button.ThemeTypeVariation = variation;

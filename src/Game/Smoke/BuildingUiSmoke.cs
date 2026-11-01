@@ -68,14 +68,14 @@ public static class BuildingUiSmoke
 
     private static string? Run(SimulationHost host, GameRoot root)
     {
-        var bar = root.GetNode<ResourceBar>("Ui/ResourceBar");
+        ResourceBar bar = root.Hud.Resources;
         var menu = root.GetNode<BuildMenu>("Ui/BuildMenu");
         var inspector = root.GetNode<InspectorPanel>("Ui/InspectorPanel");
         var messages = root.GetNode<BuildingMessages>("Ui/BuildingMessages");
         CoreSimulation sim = host.Simulation;
         messages.Poll();
 
-        if (menu.IsOpen || inspector.Visible || bar.MouseFilter != Control.MouseFilterEnum.Stop || menu.MouseFilter != Control.MouseFilterEnum.Stop
+        if (menu.IsOpen || inspector.Visible || bar.SlotControls.Any(slot => slot.MouseFilter != Control.MouseFilterEnum.Stop) || menu.MouseFilter != Control.MouseFilterEnum.Stop
             || inspector.MouseFilter != Control.MouseFilterEnum.Stop)
         {
             return "building ui: panels must start closed and stop the mouse";

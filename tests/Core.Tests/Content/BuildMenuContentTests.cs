@@ -76,7 +76,7 @@ public sealed class BuildMenuContentTests
             "ui.map.title", "ui.map.hint", "ui.map.start", "ui.map.legend.raid", "ui.map.legend.view",
             "ui.window.build_button", "ui.window.map_button",
             "ui.command.bar_selected", "ui.command.bar_none", "ui.command.hint.follow", "ui.command.disband_question", "ui.command.selection_capped",
-            "ui.hud.food", "ui.hud.gold", "ui.hud.people", "ui.residents.col.health", "ui.residents.col.combat",
+            "ui.res.tip.food", "ui.res.tax", "ui.res.people", "ui.res.trend.line", "ui.storage.col.trend", "ui.residents.col.health", "ui.residents.col.combat",
             "ui.build.category.territory",
         })
         {
