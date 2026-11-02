@@ -16,7 +16,11 @@ namespace Game.World;
 /// from where it is drawn and moves over the tick duration to where the fighter will be on the next tick
 /// (<see cref="WalkPreview.TryNextPosition"/>). The art is <c>enemy_{unit}_walk_{dir}</c> and <c>enemy_{unit}_work_{dir}</c>
 /// (the work cell is shown while the fighter stands and has a target); units without cells of their own use the orc rider
-/// (a wolf rider) or the orc warrior, tinted by faction. Sprites are pooled; nothing is allocated per frame.
+/// (a wolf rider) or the orc warrior, tinted by faction. Sprites are pooled; nothing is allocated per frame. The living world
+/// (ADR 0018): a standing fighter or townsperson breathes (<c>_idle</c>, own phase and tempo), one with a target strikes
+/// (<c>_strike</c>), a fleeing one panics (<c>_panic</c>), each stands at its own spot of the tile, people of a human town
+/// have one of three looks (<see cref="CreatureLook"/>), a hit flashes and knocks back, and a killed fighter falls
+/// (<see cref="Bodies"/>).
 /// </summary>
 public partial class CombatLayer : Node2D
 {
@@ -44,6 +48,13 @@ public partial class CombatLayer : Node2D
     private readonly List<EntityId> _gone = [];
     private readonly Dictionary<string, AnimSet?> _sets = [];
     private readonly List<(EntityId Entity, float Fraction)> _bars = [];
+    private readonly Dictionary<int, int> _tileCount = [];
+    private readonly Dictionary<int, int> _tileRank = [];
+    private readonly List<LifeEvent> _events = [];
+    private readonly HashSet<EntityId> _killed = [];
+    private readonly LifeEvents _lifeEvents = new();
+    private double _clock;
+    private double _delta;
     private Overlay? _overlay;
     private Texture2D? _atlas;
     private Simulation? _sim;
@@ -58,6 +69,9 @@ public partial class CombatLayer : Node2D
 
     /// <summary>Seconds one Core tick lasts at the current game speed (the host knows the speed); null means 1/10 s.</summary>
     public Func<double>? TickSeconds { get; set; }
+
+    /// <summary>Where the falls of killed fighters are played (ADR 0018), or null.</summary>
+    public Bodies? Bodies { get; set; }
 
     /// <summary>Number of enemy fighters shown.</summary>
     public int EnemyCount => _slots.Count;
@@ -163,6 +177,8 @@ public partial class CombatLayer : Node2D
             _sinceTick += delta;
         }
 
+        _clock += delta;
+        _delta = delta;
         _tickSeconds = Math.Max(TickSeconds?.Invoke() ?? EntityMotion.FallbackTickSeconds, 0.001);
         _alpha = (float)Math.Clamp(_sinceTick / _tickSeconds, 0.0, 1.0);
         foreach (Slot slot in _slots.Values)
@@ -170,7 +186,7 @@ public partial class CombatLayer : Node2D
             Apply(slot, _alpha);
             slot.Player.SpeedScale = slot.Walking && slot.Player.Cell is { } cell
                 ? CellAnimation.WalkSpeedScale(cell, slot.Pace.StepTicks, slot.Pace.Rate, _tickSeconds)
-                : 1.0;
+                : slot.Tempo;
             slot.Player.Advance(delta);
         }
 
@@ -203,6 +219,22 @@ public partial class CombatLayer : Node2D
         return false;
     }
 
+    /// <summary>The drawn feet of every shown fighter (for the shadows under them).</summary>
+    public void CollectFeet(List<Vector2> feet)
+    {
+        ArgumentNullException.ThrowIfNull(feet);
+        foreach (Slot slot in _slots.Values)
+        {
+            if (slot.Root.Visible)
+            {
+                feet.Add(slot.Root.Position + slot.Sprite.Position);
+            }
+        }
+    }
+
+    /// <summary>The look variant of a shown fighter (0 for orcs and the drawn look), or -1.</summary>
+    public int VariantOf(EntityId enemy) => _slots.TryGetValue(enemy, out Slot? slot) ? slot.Variant : -1;
+
     /// <summary>The ids of the enemy fighters shown, in no particular order.</summary>
     public IEnumerable<EntityId> Enemies => _slots.Keys;
 
@@ -217,8 +249,30 @@ public partial class CombatLayer : Node2D
         _sampledTick = _sim.Tick;
         _stamp++;
         _bars.Clear();
+        _events.Clear();
+        _killed.Clear();
+        _lifeEvents.Collect(_sim, _events);
+        foreach (LifeEvent e in _events)
+        {
+            if (e.Kind == LifeEventKind.Killed)
+            {
+                _killed.Add(e.Subject);
+            }
+        }
+
         ReadOnlySpan<EntityId> entities = world.Combatants.Entities;
         Span<Combatant> combatants = world.Combatants.Values;
+        _tileCount.Clear();
+        _tileRank.Clear();
+        for (int i = 0; i < entities.Length; i++)
+        {
+            if (!world.Residents.Has(entities[i]) && !world.Heroes.Has(entities[i]) && _sim.Positions.TryGet(entities[i], out Core.Entities.Position p))
+            {
+                int tile = (p.TileY * world.Size) + p.TileX;
+                _tileCount[tile] = _tileCount.GetValueOrDefault(tile) + 1;
+            }
+        }
+
         for (int i = 0; i < entities.Length; i++)
         {
             EntityId entity = entities[i];
@@ -234,6 +288,18 @@ public partial class CombatLayer : Node2D
             }
 
             SampleEnemy(world, entity, combatant);
+        }
+
+        if (Bodies is not null && _atlas is not null)
+        {
+            foreach (EntityId dead in _killed)
+            {
+                if (_slots.TryGetValue(dead, out Slot? slot) && slot.Set.Death is { } death && slot.Root.Visible)
+                {
+                    Bodies.Start(death[(int)slot.Facing], _atlas, slot.Root.Position, slot.Sprite.Position, slot.Sprite.Material, slot.Tint);
+                    slot.Root.Visible = false;
+                }
+            }
         }
 
         Recycle();
@@ -280,17 +346,49 @@ public partial class CombatLayer : Node2D
             slot.CurRaise = raise;
         }
 
-        slot.Set = SetOf(combatant, out Color tint);
-        slot.Sprite.Modulate = tint;
+        slot.Set = SetOf(combatant, out Color tint, out bool human);
+        slot.Tint = tint;
+        int variant = human ? LifeMath.Variant(entity.Index) : 0;
+        if (variant != slot.Variant || slot.Fresh)
+        {
+            slot.Variant = variant;
+            slot.Sprite.Material = CreatureLook.MaterialOf(variant);
+        }
+
+        int tile = (position.TileY * world.Size) + position.TileX;
+        int rank = _tileRank.GetValueOrDefault(tile);
+        _tileRank[tile] = rank + 1;
+        (float sx, float sy) = LifeMath.Place(entity.Index, rank, _tileCount.GetValueOrDefault(tile));
+        slot.SpotTarget = new Vector2(sx, sy);
+        if (!slot.Fresh && combatant.LastDamageTick > slot.LastDamage)
+        {
+            slot.HitAt = _clock;
+            Vector2 away = -CreatureLook.DirectionOf(slot.Facing);
+            if (combatant.Target != EntityId.None && _sim.Positions.TryGet(combatant.Target, out Core.Entities.Position foe))
+            {
+                Vector2 delta = ground - EntityMotion.GroundPoint(foe);
+                away = delta.LengthSquared() > 0.01f ? delta.Normalized() : away;
+            }
+
+            slot.KnockAway = away;
+        }
+
+        slot.LastDamage = combatant.LastDamageTick;
         UpdatePose(world, slot, position, combatant);
+        if (slot.Fresh)
+        {
+            slot.Spot = slot.SpotTarget;
+        }
+
         slot.Fresh = false;
     }
 
     // The animation set of a unit: its own cells, the orc rider for a wolf rider, else the orc warrior.
-    private AnimSet SetOf(Combatant combatant, out Color tint)
+    private AnimSet SetOf(Combatant combatant, out Color tint, out bool isHuman)
     {
         UnitDef unit = _sim!.Content.Get<UnitDef>(combatant.Unit);
-        tint = Core.Factions.FactionIds.TryOfRace(_sim.Content, "human", out byte human) && combatant.Faction == human ? _humanTint : Colors.White;
+        isHuman = Core.Factions.FactionIds.TryOfRace(_sim.Content, "human", out byte human) && combatant.Faction == human;
+        tint = isHuman ? _humanTint : Colors.White;
         string id = ArtPrefix + unit.Id;
         if (unit.Id == "wolf_rider")
         {
@@ -312,6 +410,12 @@ public partial class CombatLayer : Node2D
         AnimSet? set = CellAnimation.TryGetFacingCells(_art!.Table, artId + ResidentLayer.WalkSuffix, walk)
             && CellAnimation.TryGetFacingCells(_art.Table, artId + ResidentLayer.WorkSuffix, work)
             ? new AnimSet(artId, walk, work)
+            {
+                Idle = ResidentLayer.Optional(_art, artId + ResidentLayer.IdleSuffix),
+                Strike = ResidentLayer.Optional(_art, artId + ResidentLayer.StrikeSuffix),
+                Death = ResidentLayer.Optional(_art, artId + ResidentLayer.DeathSuffix),
+                Panic = ResidentLayer.Optional(_art, artId + ResidentLayer.PanicSuffix),
+            }
             : null;
         _sets[artId] = set;
         return set;
@@ -339,17 +443,24 @@ public partial class CombatLayer : Node2D
             }
 
             slot.Facing = CellAnimation.FacingOf(dx, dy, slot.Facing);
-            slot.Player.Play(set.Walk[(int)slot.Facing], animate: true);
+            AtlasCell[] walk = (combatant.Flags & CombatantConditions.Fleeing) != 0 && set.Panic is { } panic ? panic : set.Walk;
+            slot.Player.Play(walk[(int)slot.Facing], animate: true);
         }
         else if (combatant.Target != EntityId.None && world.Combatants.Has(combatant.Target))
         {
-            // Standing and fighting: face the target and play the strike cell.
+            // Standing and fighting: face the target and play the strike cell (the old work cell without one).
             if (_sim!.Positions.TryGet(combatant.Target, out Core.Entities.Position target))
             {
                 slot.Facing = CellAnimation.FacingOf(target.X - position.X, target.Y - position.Y, slot.Facing);
             }
 
-            slot.Player.Play(set.Work[(int)slot.Facing], animate: true);
+            AtlasCell strike = (set.Strike ?? set.Work)[(int)slot.Facing];
+            slot.Player.Play(strike, animate: true, startSeconds: LifeMath.Phase(slot.Entity.Index, CellAnimation.LoopSeconds(strike)));
+        }
+        else if (set.Idle is { } idle)
+        {
+            AtlasCell standing = idle[(int)slot.Facing];
+            slot.Player.Play(standing, animate: true, startSeconds: LifeMath.Phase(slot.Entity.Index, CellAnimation.LoopSeconds(standing)));
         }
         else
         {
@@ -393,18 +504,26 @@ public partial class CombatLayer : Node2D
         }
 
         slot.Entity = entity;
+        slot.Tempo = LifeMath.Tempo(entity.Index);
+        slot.HitAt = double.NegativeInfinity;
+        slot.Spot = Vector2.Zero;
+        slot.Variant = -1;
         _slots[entity] = slot;
         return slot;
     }
 
-    private static void Apply(Slot slot, float alpha)
+    private void Apply(Slot slot, float alpha)
     {
-
-        // On a wall top the root sorts lower (in front of the wall sprite) and the sprite is lifted by the same amount back.
+        // On a wall top the root sorts lower (in front of the wall sprite) and the sprites are lifted by the same amount back.
         slot.DrawnRaise = Mathf.Lerp(slot.PrevRaise, slot.CurRaise, alpha);
         float bias = EntityMotion.SortBias(slot.DrawnRaise);
         slot.Root.Position = slot.Prev.Lerp(slot.Cur, alpha) + new Vector2(0, bias);
-        slot.Sprite.Position = new Vector2(0, -Mathf.Lerp(slot.PrevLift, slot.CurLift, alpha) - bias);
+
+        // Its own spot in the tile (none on a wall), a knock-back and a red flash after a hit (ADR 0018).
+        slot.Spot = slot.Spot.Lerp(slot.DrawnRaise > 0f ? Vector2.Zero : slot.SpotTarget, Math.Min(1f, (float)_delta * 8f));
+        double sinceHit = _clock - slot.HitAt;
+        slot.Sprite.Position = slot.Spot + CreatureLook.Knock(sinceHit, slot.KnockAway) + new Vector2(0, -Mathf.Lerp(slot.PrevLift, slot.CurLift, alpha) - bias);
+        slot.Sprite.Modulate = CreatureLook.HitModulate(sinceHit, slot.Tint);
         slot.Root.Visible = true;
     }
 
@@ -494,7 +613,17 @@ public partial class CombatLayer : Node2D
     }
 
     // The walk and work cells of one enemy set (indexed by Facing).
-    private sealed record AnimSet(string ArtId, AtlasCell[] Walk, AtlasCell[] Work);
+    // The living-world cells (ADR 0018) are null when the art lacks them.
+    private sealed record AnimSet(string ArtId, AtlasCell[] Walk, AtlasCell[] Work)
+    {
+        public AtlasCell[]? Idle { get; init; }
+
+        public AtlasCell[]? Strike { get; init; }
+
+        public AtlasCell[]? Death { get; init; }
+
+        public AtlasCell[]? Panic { get; init; }
+    }
 
     private sealed class Slot
     {
@@ -519,6 +648,14 @@ public partial class CombatLayer : Node2D
         public bool Fresh;
         public bool Walking;
         public WalkPace Pace;
+        public Color Tint = Colors.White;
+        public int Variant = -1;
+        public double Tempo = 1.0;
+        public Vector2 Spot;
+        public Vector2 SpotTarget;
+        public long LastDamage = Combatant.NeverDamaged;
+        public double HitAt = double.NegativeInfinity;
+        public Vector2 KnockAway;
     }
 
     /// <summary>The child that draws the health bars and the arrows above the sprites.</summary>

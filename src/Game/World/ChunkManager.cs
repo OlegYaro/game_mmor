@@ -887,6 +887,7 @@ public sealed class ChunkManager
             NavigationEnabled = false,
             OcclusionEnabled = false,
         };
+        // Crowns, bushes and grass bend in the wind (ADR 0016); the material's mask keeps the other objects still.
         var objects = new TileMapLayer
         {
             Name = $"Objects{_groundRoot.GetChildCount()}",
@@ -895,6 +896,7 @@ public sealed class ChunkManager
             CollisionEnabled = false,
             NavigationEnabled = false,
             OcclusionEnabled = false,
+            Material = WorldArt.WindMaterial,
         };
         var decor = new TileMapLayer
         {
@@ -904,6 +906,7 @@ public sealed class ChunkManager
             CollisionEnabled = false,
             NavigationEnabled = false,
             OcclusionEnabled = false,
+            Material = WorldArt.WindMaterial,
         };
         _groundRoot.AddChild(ground);
         _groundRoot.AddChild(edges);

@@ -83,7 +83,9 @@ internal static class TestPaths
         foreach (string path in Directory.GetFiles(Data, "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             string relative = Path.GetRelativePath(Data, path).Replace('\\', '/');
-            if (!relative.StartsWith("schema/", StringComparison.Ordinal))
+            // Schemas, the sound data (ADR 0017) and the cinema data (ADR 0019) are not content.
+            if (!relative.StartsWith("schema/", StringComparison.Ordinal) && !relative.StartsWith("audio/", StringComparison.Ordinal)
+                && !relative.StartsWith("ui/", StringComparison.Ordinal))
             {
                 source.Add(relative, File.ReadAllText(path));
             }

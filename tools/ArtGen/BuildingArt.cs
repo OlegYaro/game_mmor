@@ -127,10 +127,28 @@ public static partial class BuildingArt
             anchors.Add(("chimney", (NeedsMirror(b) ? origin.X - p.X : p.X - origin.X), p.Y - origin.Y));
         }
 
+        if (GlowCentre(s.C, Glow.Fire) is Pt fire)
+        {
+            // Where the halo of the hearth or oven stands (ADR 0016): the middle of its fire pixels.
+            anchors.Add((GlowAnchor, NeedsMirror(b) ? origin.X - fire.X : fire.X - origin.X, fire.Y - origin.Y));
+        }
+
+        if (GlowCentre(s.C, null) is Pt lit)
+        {
+            // The frame has lit windows or a fire in the light atlas: the middle of them (the game puts the light sprite only on such frames).
+            anchors.Add((LitAnchor, NeedsMirror(b) ? origin.X - lit.X : lit.X - origin.X, lit.Y - origin.Y));
+        }
+
         if (b.Id == "tower")
         {
             // The deck height: the soldiers on the tower stand this high (ADR 0010, «Стены, ворота, башня»).
             anchors.Add((DeckAnchor, 0, -TowerDeckHeight(level)));
+        }
+
+        if (s.Sails is Pt hub)
+        {
+            // The hub of the mill's sails (ADR 0018): the turning sails sprite stands here on the bare frame.
+            anchors.Add((SailsAnchor, hub.X - origin.X, hub.Y - origin.Y));
         }
 
         if (DustBuildings.Contains(b.Id))
@@ -155,6 +173,33 @@ public static partial class BuildingArt
     private static bool IsDesign(BuildingSpec b) => b.Id is "storage" or "sawmill" or "barracks" && b.Width < b.Height;
 
     // Mirrors a frame about its origin column (pixel x goes to Width - x), so the bottom corner of the footprint stays put.
+    /// <summary>Name of the anchor at the middle of a finished frame's fire pixels (the halo of a hearth or oven, ADR 0016).</summary>
+    public const string GlowAnchor = "glow";
+
+    /// <summary>Name of the anchor at the middle of a finished frame's glowing pixels (windows and fires), present only when it has some.</summary>
+    public const string LitAnchor = "lit";
+
+    // The middle of the pixels of a canvas with glow `kind` (any glow when null), or null when it has none.
+    private static Pt? GlowCentre(Canvas c, Glow? kind)
+    {
+        long sx = 0, sy = 0, n = 0;
+        for (int y = 0; y < c.Height && c.HasGlow; y++)
+        {
+            for (int x = 0; x < c.Width; x++)
+            {
+                Glow glow = c.GlowAt(x, y);
+                if (glow != Glow.None && (kind is null || glow == kind))
+                {
+                    sx += x;
+                    sy += y;
+                    n++;
+                }
+            }
+        }
+
+        return n == 0 ? null : new Pt((int)(sx / n), (int)(sy / n));
+    }
+
     private static Canvas MirrorAboutOrigin(Canvas c)
     {
         Canvas r = new(c.Width, c.Height);
@@ -162,12 +207,26 @@ public static partial class BuildingArt
         {
             for (int x = 1; x < c.Width; x++)
             {
+                r.Tag = c.GlowAt(x, y);
                 r.Set(c.Width - x, y, c.Get(x, y));
             }
         }
 
+        r.Tag = Glow.None;
         return r;
     }
+
+    /// <summary>Name of the anchor at the hub of a mill's sails (ADR 0018).</summary>
+    public const string SailsAnchor = "sails";
+
+    /// <summary>Buildings whose finished frame has a bare twin without the sails (<see cref="BareFrameId"/>; the game turns the sails).</summary>
+    public static readonly IReadOnlyList<string> SailBuildings = ["mill"];
+
+    /// <summary>Id of the finished frame without the sails: <c>mill_l2_s3_bare</c>.</summary>
+    public static string BareFrameId(string building, int level) => FrameId(building, level, Stages - 1) + "_bare";
+
+    /// <summary>The finished frame of a mill without its sails (the anchors are those of the finished frame).</summary>
+    public static Canvas DrawBare(BuildingSpec b, int level) => Final(b, level, Build.Done, noSails: true).C;
 
     /// <summary>Draws one frame.</summary>
     public static Canvas Draw(BuildingSpec b, int level, int stage) =>
@@ -241,6 +300,11 @@ public static partial class BuildingArt
 
         // Drawn for a footprint that is mirrored afterwards: the shading of the two walls is swapped.
         public bool Flipped { get; init; }
+
+        // The mill's sails are left out (the game turns them as a sprite of their own, ADR 0018); Sails records their hub.
+        public bool NoSails { get; init; }
+
+        public Pt? Sails { get; set; }
     }
 
     /// <summary>
@@ -282,10 +346,10 @@ public static partial class BuildingArt
 
     private static Pt Add(Pt a, int dx, int dy) => new(a.X + dx, a.Y + dy);
 
-    private static Sketch Final(BuildingSpec b, int level, Build mode)
+    private static Sketch Final(BuildingSpec b, int level, Build mode, bool noSails = false)
     {
         Geo g = new(b);
-        Sketch s = new(new Canvas(g.W, g.H), mode) { Flipped = IsDesign(b) };
+        Sketch s = new(new Canvas(g.W, g.H), mode) { Flipped = IsDesign(b), NoSails = noSails };
         if (b.Id is not ("wall" or "gate") || mode == Build.Frame)
         {
             // Ramparts stand on the bare tile: no patch of earth round them, so joined pieces form one line.
@@ -549,7 +613,9 @@ public static partial class BuildingArt
                         bool mullion = o.W >= 4 && u == o.U + (o.W / 2);
                         bool transom = o.H >= 5 && v == o.V + (o.H / 2);
                         Rgba glass = v == o.V + o.H - 1 ? Glass.Shift(-10) : Glass;
+                        s.C.Tag = mullion || transom ? Glow.None : Glow.Window;
                         Put(s, w, u, v, mullion || transom ? Lath.Scale(90) : glass);
+                        s.C.Tag = Glow.None;
                     }
                 }
 
@@ -908,7 +974,9 @@ public static partial class BuildingArt
                 bool glass = !post && !rail && v >= v0 + 2 && v < v0 + height - 1;
                 Rgba c = post || rail ? Timber : glass ? (v == v0 + height - 2 ? Glass.Shift(-10) : Glass) : PlasterAt(w, u, v);
                 Pt p = w.Out(w.At(u, v), depth);
+                s.C.Tag = glass ? Glow.Window : Glow.None;
                 s.C.Set(p.X, p.Y, c);
+                s.C.Tag = Glow.None;
             }
 
             // Cap and a corbel below.

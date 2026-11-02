@@ -3,7 +3,7 @@
 # Opens a window for ~1 minute, scrolls a revealed 512² map corner to corner at every zoom and sweeps it at the
 # widest zoom with vsync off, prints "BENCH avg_fps=.. min_fps=.. p1_low=..". Exit code 0 when avg_fps >= 60.
 # Log: .tools/logs/bench.log. Extra args go to the game, e.g. --bench-shots=/abs/dir (review screenshots),
-# --bench-shots-only, --bench-size=1024.
+# --bench-shots-only, --bench-size=1024, --bench-effects=low|medium|high (atmosphere quality, ADR 0016; default high).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"

@@ -1,0 +1,75 @@
+{
+  "$schema": "../schema/audio_credits.schema.json",
+  "entries": [
+    {
+      "title": "credits.sounds_own",
+      "kind": "sounds",
+      "author": "credits.author_project",
+      "source": "tools/SfxGen",
+      "license": "own",
+      "licenseFile": null,
+      "files": [],
+      "downloaded": null
+    },
+    {
+      "title": "Godot Engine",
+      "kind": "engine",
+      "author": "Juan Linietsky, Ariel Manzur and the Godot Engine contributors",
+      "source": "https://godotengine.org/license",
+      "license": "MIT",
+      "licenseFile": "licenses/godot-engine-MIT.txt",
+      "files": [],
+      "downloaded": null
+    },
+    {
+      "title": "Alegreya SC",
+      "kind": "font",
+      "author": "Juan Pablo del Peral, Huerta Tipográfica (The Alegreya Project Authors)",
+      "source": "https://github.com/google/fonts/tree/main/ofl/alegreyasc",
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/font-AlegreyaSC-OFL.txt",
+      "files": [
+        "art/fonts/AlegreyaSC-Regular.ttf",
+        "art/fonts/AlegreyaSC-Bold.ttf"
+      ],
+      "downloaded": "2026-11-02"
+    },
+    {
+      "title": "Alegreya Sans",
+      "kind": "font",
+      "author": "Juan Pablo del Peral, Huerta Tipográfica (The Alegreya Sans Project Authors)",
+      "source": "https://github.com/google/fonts/tree/main/ofl/alegreyasans",
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/font-AlegreyaSans-OFL.txt",
+      "files": [
+        "art/fonts/AlegreyaSans-Regular.ttf",
+        "art/fonts/AlegreyaSans-Bold.ttf"
+      ],
+      "downloaded": "2026-11-02"
+    },
+    {
+      "title": "Kurale",
+      "kind": "font",
+      "author": "Eduardo Tunni (The Kurale Project Authors)",
+      "source": "https://github.com/google/fonts/tree/main/ofl/kurale",
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/font-Kurale-OFL.txt",
+      "files": [
+        "art/fonts/Kurale-Regular.ttf"
+      ],
+      "downloaded": "2026-11-02"
+    },
+    {
+      "title": "Pixelify Sans",
+      "kind": "font",
+      "author": "Stefie Justprince (The Pixelify Sans Project Authors)",
+      "source": "https://github.com/google/fonts/tree/main/ofl/pixelifysans",
+      "license": "OFL-1.1",
+      "licenseFile": "licenses/font-PixelifySans-OFL.txt",
+      "files": [
+        "art/fonts/PixelifySans-Variable.ttf"
+      ],
+      "downloaded": "2026-11-02"
+    }
+  ]
+}

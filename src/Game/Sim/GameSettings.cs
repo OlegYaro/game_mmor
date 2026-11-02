@@ -25,6 +25,12 @@ public static class GameSettings
     /// <summary>Real filesystem folder for saves (<c>user://saves</c>).</summary>
     public static string SaveDirectory => ProjectSettings.GlobalizePath("user://saves");
 
+    /// <summary>
+    /// True for a run no person watches as a game: the smoke test (<c>--smoke</c>) or the review screenshots
+    /// (<c>--ui-shots=DIR</c>). The cinema stays silent there unless a check turns it on (ADR 0019).
+    /// </summary>
+    public static bool IsAutomatedRun => OS.GetCmdlineUserArgs().Contains("--smoke") || UiShotsDir is not null;
+
     /// <summary>True when launched with <c>-- --autostart</c>.</summary>
     public static bool AutoStart => OS.GetCmdlineUserArgs().Contains(AutoStartArg);
 
@@ -32,8 +38,9 @@ public static class GameSettings
     public static string? UiShotsDir => ArgValue(UiShotsArgPrefix) is { Length: > 0 } dir ? dir : null;
 
     /// <summary>
-    /// Which set of review screenshots <c>-- --ui-shots-scene=NAME</c> asks for: <c>ui</c> (the default, every panel) or
-    /// <c>forts</c> (walls, gates, towers, stairs, a garrison on a tower, drilling guards; ADR 0010).
+    /// Which set of review screenshots <c>-- --ui-shots-scene=NAME</c> asks for: <c>ui</c> (the default, every panel),
+    /// <c>forts</c> (walls, gates, towers, stairs, a garrison on a tower, drilling guards; ADR 0010), <c>rotation</c> or
+    /// <c>atmo</c> (a town of a hundred residents in every look of the atmosphere, with frame times; ADR 0016).
     /// </summary>
     public static string UiShotsScene => ArgValue(UiShotsSceneArgPrefix) is { Length: > 0 } scene ? scene : "ui";
 

@@ -75,6 +75,23 @@ ui.confirm.no,Нет,No
 ui.settings.title,Настройки,Settings
 ui.settings.language,Язык,Language
 ui.settings.volume,Общая громкость,Master volume
+ui.settings.effects,Эффекты,Effects
+ui.settings.effects.low,Низко,Low
+ui.settings.effects.medium,Средне,Medium
+ui.settings.effects.high,Высоко,High
+ui.settings.volume.music,Музыка,Music
+ui.settings.volume.ambient,Окружение,Ambience
+ui.settings.volume.sfx,Звуки мира,World sounds
+ui.settings.volume.ui,Интерфейс и сигналы,Interface and signals
+ui.menu.credits,Титры,Credits
+ui.credits.title,Титры,Credits
+ui.credits.license,Лицензия: {0},License: {0}
+ui.credits.license_own,собственная работа проекта,the project's own work
+ui.credits.source,Источник: {0},Source: {0}
+ui.credits.missing,Файл титров не найден,The credits file was not found
+ui.credits.engine_license,Лицензия движка Godot,Godot Engine license
+credits.sounds_own,"Звуки, фоновые петли и слои тревоги (синтез)","Sounds, ambience loops and alarm layers (synthesized)"
+credits.author_project,"Проект game_mmor, генератор tools/SfxGen","The game_mmor project, generator tools/SfxGen"
 ui.pause.title,Меню паузы,Pause menu
 ui.pause.resume,Продолжить игру,Resume
 ui.pause.save,Сохранить игру,Save game
@@ -511,7 +528,7 @@ event.faction.player_raid_ended.beaten,Отряд разбит,The party is beat
 event.faction.player_raid_ended.gone,Цели похода больше нет,The raid's target is gone
 event.faction.player_raid_ended.timed_out,"Отряд отступил: штурм слишком затянулся","The party falls back: the assault has dragged on too long"
 event.faction.player_raid_ended.no_hall,"Поход окончен: в поселении нет главного здания, жечь нечего","The raid is over: the settlement has no hall to burn"
-ui.hud.hints,"B — стройка · M — карта · ЛКМ по бойцу — выбрать, ПКМ — приказ · Ctrl+1…9 — отряд · F2 — язык · Esc — меню · F — к герою · Пробел — пауза · 1/2/3 — скорость","B — build · M — map · LMB on a fighter — select, RMB — order · Ctrl+1…9 — squad · F2 — language · Esc — menu · F — to the hero · Space — pause · 1/2/3 — speed"
+ui.hud.hints,"B — стройка · M — карта · ЛКМ по бойцу — выбрать, ПКМ — приказ · Ctrl+1…9 — отряд · F2 — язык · Esc — меню · H — летопись · F — к герою · Пробел — пауза · 1/2/3 — скорость","B — build · M — map · LMB on a fighter — select, RMB — order · Ctrl+1…9 — squad · F2 — language · Esc — menu · H — chronicle · F — to the hero · Space — pause · 1/2/3 — speed"
 ui.hud.pause_tooltip,Пауза (Пробел),Pause (Space)
 ui.hud.speed_tooltip,Скорость игры (клавиши 1/2/3),Game speed (keys 1/2/3)
 ui.res.group.food,Еда,Food
@@ -828,3 +845,125 @@ ui.trade.refused_head,Отказ: {0},Refused: {0}
 ui.trade.short_gold,не хватает {0} зол.,{0} gold short
 ui.window.trade_here,Караван: {0} ч (T),Caravan: {0} h (T)
 event.trade.coming,"Караван идёт к вам, придёт примерно через {0} мин (игровых)",A caravan is coming and arrives in about {0} game minutes
+cinema.from.north,с севера,from the north
+cinema.from.north_east,с северо-востока,from the north-east
+cinema.from.east,с востока,from the east
+cinema.from.south_east,с юго-востока,from the south-east
+cinema.from.south,с юга,from the south
+cinema.from.south_west,с юго-запада,from the south-west
+cinema.from.west,с запада,from the west
+cinema.from.north_west,с северо-запада,from the north-west
+cinema.road.north,северной,north
+cinema.road.north_east,северо-восточной,north-east
+cinema.road.east,восточной,east
+cinema.road.south_east,юго-восточной,south-east
+cinema.road.south,южной,south
+cinema.road.south_west,юго-западной,south-west
+cinema.road.west,западной,west
+cinema.road.north_west,северо-западной,north-west
+title.ruler.camp,Вождь,Chief
+title.ruler.village,Староста,Headman
+title.ruler.town,Господин,Lord
+title.ruler.fortress,Государь,Sovereign
+ui.settings.cinema,Кино,Cinema
+ui.settings.cinema.full,Полное: сцены и письма,Full: scenes and letters
+ui.settings.cinema.letters,Только письма,Letters only
+ui.settings.cinema.off,Выкл.: только глашатай,Off: herald only
+ui.settings.cinema_tooltip,"Сцены на 2–4 секунды берут камеру и ставят паузу. Клик, Esc или пробел их пропускают.","Scenes take the camera for 2–4 seconds and pause the game. A click, Esc or Space skips them."
+ui.settings.raid_pause,Пауза при вести о набеге,Pause when a raid is announced
+ui.settings.instant_text,"Текст сразу, без печати по буквам","Show text at once, without typing"
+ui.chronicle.title,Летопись,Chronicle
+ui.chronicle.empty,Летопись пока пуста. Её страницы заполнят дела твоего правления.,The chronicle is empty yet. The deeds of your reign will fill its pages.
+ui.chronicle.fallen,Павшие,The fallen
+ui.chronicle.fallen_none,Пока никто не пал.,No one has fallen yet.
+ui.menu.tagline,Летопись ещё не начата. Род ищет новую землю.,The chronicle has not begun yet. A kin seeks new land.
+chronicle.date,"{0} {1}-го года, день {2}","{0} of year {1}, day {2}"
+letter.button.ok,Понял,Understood
+letter.button.show,Показать,Show
+letter.button.bell,Бить в колокол,Ring the bell
+letter.button.trade,Открыть торг,Open the market
+herald.look,Взглянуть,Look
+letter.sign.scribe,Писарь,The scribe
+letter.sign.captain,Сотник,The captain
+title.dawn,Год первый,Year one
+title.dawn.sub,Твой род пришёл искать новую землю. Здесь начнётся летопись.,Your kin came looking for new land. Here the chronicle begins.
+chronicle.first_dawn,Род пришёл на эти земли искать новый дом.,Our kin came to these lands to seek a new home.
+herald.fire_lit,Огонь зажжён! Здесь будет наш дом.,The fire is lit! Here will be our home.
+chronicle.fire_lit,Зажжён первый огонь. Здесь основан лагерь.,The first fire was lit. A camp was founded here.
+herald.arrived,{1} {0} вышел к огню и просит крова.,{1} {0} came to the fire and asks for shelter.
+chronicle.arrived,{1} {0} пришёл в поселение.,{1} {0} joined the settlement.
+herald.left_hungry,"{0} ушёл на рассвете, не простившись.",{0} left at dawn without a word.
+chronicle.left_hungry,"{0} ушёл от голода, не простившись.","{0} left, driven off by hunger."
+chronicle.resident_killed,Пал {0}.,{0} fell.
+herald.caravan_set_out,{0} шлют купцов. Повозки будут через {1} ч.,{0} send merchants. The carts will be here in {1} h.
+herald.caravan_arrived,Повозки у ворот! {0} просят открыть торг.,Carts at the gate! {0} ask to open the market.
+chronicle.caravan_arrived,Пришли купцы: {0} привезли товар.,Merchants came: {0} brought goods.
+letter.caravan.title,Повозки у ворот,Carts at the gate
+letter.caravan.body,"{0}, у склада стоят повозки. {1} привезли товар и просят открыть торг. Долго ждать они не станут.","{0}, carts stand at the storehouse. {1} have brought goods and ask to open the market. They will not wait long."
+letter.caravan.sign,Старший купец,The head merchant
+herald.raid_warning,Дозорный: {0} идут {1}! Будут через {2} ч.,Watchman: {0} are coming {1}! In {2} h.
+chronicle.raid_warning,Дозорный принёс весть: {0} идут {1}.,The watchman brought word: {0} are coming {1}.
+letter.raid_warning.title,Дым на горизонте,Smoke on the horizon
+letter.retaliation.title,Идут мстить,They come for revenge
+letter.raid_warning.body,"{0}, {1} тянет дымом. {2} идут, и их много. Будут через {3} ч. Вели звонить в колокол и запирать ворота.","{0}, smoke rises {1}. {2} are coming, and they are many. They will be here in {3} h. Bid them ring the bell and bar the gates."
+letter.raid_warning.sign,Дозорный {0},Watchman {0}
+letter.raid_warning.sign_anon,Дозорный,The watchman
+herald.raid_arrived,Протрубил рог! {0} у {1} дороги!,The horn! {0} on the {1} road!
+chronicle.raid_arrived,Протрубил рог: {0} вышли к {1} дороге.,The horn sounded: {0} came out on the {1} road.
+title.horde,Протрубил рог,The horn sounds
+title.horde.sub,{0} выходят из тумана у {1} дороги,{0} come out of the mist on the {1} road
+herald.alarm,Ворота на запор! Все за стены!,Bar the gates! Everyone behind the walls!
+herald.gate_broken,Ворота не выдержали тарана!,The gate gave way to the ram!
+chronicle.gate_broken,Ворота не выдержали тарана.,The gate gave way to the ram.
+herald.ladder,Лестницы у стен!,Ladders at the walls!
+chronicle.ladder,Враг приставил лестницы к стенам.,The enemy put ladders to the walls.
+herald.hero_downed,{0} пал! Его несут к огню.,The {0} is down! They carry him to the fire.
+chronicle.hero_downed,"{0} пал в бою, его унесли к огню.",The {0} fell in battle and was carried to the fire.
+herald.raid_defeated,Набег отбит! {0} бегут!,The raid is beaten! {0} flee!
+chronicle.raid_defeated,Отбит набег: {0}. Пали: {1}. Их имена записаны здесь.,A raid was beaten off: {0}. Fallen: {1}. Their names are written here.
+chronicle.raid_defeated_none,Отбит набег: {0}. Никто не пал.,A raid was beaten off: {0}. No one fell.
+title.victory,Набег отбит,The raid is beaten
+title.victory.sub,Пали: {0}. Мы помним их имена.,Fallen: {0}. We remember their names.
+title.victory.sub_none,Все вернулись к огню.,Everyone came back to the fire.
+letter.victory.title,Запись в летописи,From the chronicle
+letter.victory.body,"{0}, набег отбит: {1} бежали от наших стен. Пали: {2}. Их имена записаны в летопись.","{0}, the raid is beaten: {1} fled from our walls. Fallen: {2}. Their names are written in the chronicle."
+letter.victory.body_none,"{0}, набег отбит: {1} бежали от наших стен. Никто не пал. Люди славят тебя.","{0}, the raid is beaten: {1} fled from our walls. No one fell. The people praise you."
+herald.raid_retreated,"{0} ушли, унеся {1} возов добра.",{0} are gone with {1} cartloads of goods.
+chronicle.raid_retreated,"Набег: {0} ушли, унеся {1} возов добра.",A raid: {0} left with {1} cartloads of goods.
+letter.retreated.title,Враг ушёл,The enemy is gone
+letter.retreated.body,"{0}, {1} ушли, унеся {2} возов добра. Пали: {3}. Мы живы, но закрома опустели.","{0}, {1} are gone with {2} cartloads of goods. Fallen: {3}. We live, but the granaries are bare."
+letter.retreated.body_none,"{0}, {1} ушли, унеся {2} возов добра. Мы живы, но закрома опустели.","{0}, {1} are gone with {2} cartloads of goods. We live, but the granaries are bare."
+title.era.camp,Разбит лагерь,A camp is pitched
+title.era.camp.sub,Люди зовут тебя вождём,People call you chief
+title.era.village,Лагерь стал деревней,The camp became a village
+title.era.village.sub,Люди зовут тебя старостой,People call you headman
+title.era.town,Деревня стала городом,The village became a town
+title.era.town.sub,О тебе говорят на ярмарках,They speak of you at the fairs
+title.era.fortress,Город стал крепостью,The town became a fortress
+title.era.fortress.sub,Отныне ты — государь этих земель,From now on you are sovereign of these lands
+letter.era.title,Что открылось,What lies open now
+letter.era.body,"{0}, люди готовы к новому делу. Отныне можно строить: {1}.","{0}, the people are ready for new work. You may now build: {1}."
+letter.era.body_upgrades,"{0}, люди готовы к новому делу. Отныне можно строить: {1}. Можно улучшить: {2}.","{0}, the people are ready for new work. You may now build: {1}. You may improve: {2}."
+chronicle.era,{0}. Отныне правитель — {1}.,{0}. From now on the ruler is {1}.
+herald.player_raid,Знамя поднято! Наш отряд выступил. Враг: {0}.,The banner is raised! Our band marches. The foe: {0}.
+chronicle.player_raid,Отряд выступил в поход. Враг: {0}.,The band set out on a raid. The foe: {0}.
+herald.player_raid.plundered,Селение разграблено! Добыча едет домой.,The settlement is plundered! The loot is on its way home.
+herald.player_raid.destroyed,Селение сожжено дотла!,The settlement is burnt to the ground!
+herald.player_raid.beaten,Отряд разбит. Немногие вернутся.,The band is beaten. Few will return.
+herald.player_raid.over,Поход окончен.,The raid is over.
+chronicle.player_raid.plundered,Наш отряд разграбил селение. Враг: {0}.,Our band plundered a settlement. The foe: {0}.
+chronicle.player_raid.destroyed,Наш отряд сжёг селение дотла. Враг: {0}.,Our band burnt a settlement to the ground. The foe: {0}.
+chronicle.player_raid.beaten,Наш отряд разбит. Враг: {0}.,Our band was beaten. The foe: {0}.
+chronicle.player_raid.over,"Поход окончен, отряд вернулся.",The raid ended and the band came home.
+letter.player_raid.title,Вести из похода,News from the raid
+letter.player_raid.plundered,"{0}, селение разграблено, их стража сломлена. Добыча едет домой.","{0}, the settlement is plundered and its guard broken. The loot is on its way home."
+letter.player_raid.destroyed,"{0}, селение сожжено дотла. {1} не скоро оправятся.","{0}, the settlement is burnt to the ground. {1} will not soon recover."
+letter.player_raid.beaten,"{0}, отряд разбит, немногие вернутся домой. {1} сильнее, чем мы думали.","{0}, the band is beaten, few will come home. {1} are stronger than we thought."
+letter.player_raid.over,"{0}, поход окончен, отряд возвращается.","{0}, the raid is over and the band is coming home."
+herald.settlement_grew,Гонец: соседи разрослись. {0} строят новые дома.,A messenger: the neighbours grow. {0} are building new houses.
+chronicle.settlement_grew,Соседи разрослись: {0} строят новые дома.,The neighbours grew: {0} built new houses.
+herald.food_shortage,Закрома пусты. Люди смотрят на дорогу.,The granaries are empty. People watch the road.
+chronicle.food_shortage,"Закрома опустели, люди голодают.",The granaries ran empty; the people went hungry.
+chronicle.found,"Найден клад: {0}, {1}.","A hoard was found: {0}, {1}."
+letter.era.body_upgrades_only,"{0}, люди готовы к новому делу. Отныне можно улучшить: {1}.","{0}, the people are ready for new work. You may now improve: {1}."
+letter.era.body_none,"{0}, люди готовы к новому делу. Слава о нас идёт по округе.","{0}, the people are ready for new work. Word of us travels far."

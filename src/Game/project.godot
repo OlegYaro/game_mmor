@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 [autoload]
 
 CrashGuard="*res://CrashGuard.cs"
+Audio="*res://Sound/AudioRoot.cs"
 
 [game]
 

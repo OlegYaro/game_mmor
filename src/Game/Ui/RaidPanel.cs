@@ -46,7 +46,7 @@ public partial class RaidPanel : PanelContainer
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Stop;
-        ThemeTypeVariation = UiTheme.HudPanel;
+        ThemeTypeVariation = UiTheme.AlertPanel;
         SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         box.AddThemeConstantOverride("separation", 4);
@@ -98,7 +98,7 @@ public partial class RaidPanel : PanelContainer
         bool on = world.Combat.Alarm.On;
         _blink += delta;
         _alarm.Visible = on;
-        string variation = on ? UiTheme.AlarmPanel : UiTheme.HudPanel;
+        string variation = on ? UiTheme.AlarmPanel : UiTheme.AlertPanel;
         if (ThemeTypeVariation != variation)
         {
             ThemeTypeVariation = variation;

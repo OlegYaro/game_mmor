@@ -1,0 +1,54 @@
+{
+  "$schema": "../schema/audio_music.schema.json",
+  "fadeSeconds": 4,
+  "triumphSeconds": 12,
+  "silenceMinSeconds": 30,
+  "silenceMaxSeconds": 120,
+  "triumphEvents": [
+    "raid.defeated",
+    "raid.retreated",
+    "player_raid.won",
+    "era.reached"
+  ],
+  "moods": [
+    {
+      "mood": "menu",
+      "tracks": [],
+      "layers": []
+    },
+    {
+      "mood": "peace",
+      "tracks": [],
+      "layers": []
+    },
+    {
+      "mood": "threat",
+      "tracks": [],
+      "layers": [
+        {
+          "sound": "drone_threat_loop",
+          "volumeDb": -8
+        }
+      ]
+    },
+    {
+      "mood": "battle",
+      "tracks": [],
+      "layers": [
+        {
+          "sound": "drone_threat_loop",
+          "volumeDb": -10
+        },
+        {
+          "sound": "drums_war_loop",
+          "volumeDb": -4
+        }
+      ]
+    },
+    {
+      "mood": "triumph",
+      "tracks": [],
+      "layers": []
+    }
+  ]
+}

@@ -1,0 +1,962 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AtmosphereFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "defaultPreset": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "transitionSeconds": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 10
+    },
+    "victorySeconds": {
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 30
+    },
+    "presets": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "saturation": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "contrast": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 1.5
+          },
+          "brightness": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 1.5
+          },
+          "shadowTint": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "shadowStrength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "highlightTint": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "highlightStrength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "vignette": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "vignetteColor": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          }
+        },
+        "required": [
+          "id",
+          "saturation",
+          "contrast",
+          "brightness",
+          "shadowTint",
+          "shadowStrength",
+          "highlightTint",
+          "highlightStrength",
+          "vignette",
+          "vignetteColor"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "states": {
+      "type": "object",
+      "properties": {
+        "normal": {
+          "type": "object",
+          "properties": {
+            "tint": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "saturation": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1.5
+            },
+            "vignette": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "vignetteColor": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "pulse": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "pulseSeconds": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 10
+            },
+            "glowScale": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4
+            }
+          },
+          "required": [
+            "tint",
+            "saturation",
+            "brightness",
+            "vignette",
+            "vignetteColor",
+            "pulse",
+            "pulseSeconds",
+            "glowScale"
+          ],
+          "additionalProperties": false
+        },
+        "alarm": {
+          "type": "object",
+          "properties": {
+            "tint": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "saturation": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1.5
+            },
+            "vignette": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "vignetteColor": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "pulse": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "pulseSeconds": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 10
+            },
+            "glowScale": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4
+            }
+          },
+          "required": [
+            "tint",
+            "saturation",
+            "brightness",
+            "vignette",
+            "vignetteColor",
+            "pulse",
+            "pulseSeconds",
+            "glowScale"
+          ],
+          "additionalProperties": false
+        },
+        "siege": {
+          "type": "object",
+          "properties": {
+            "tint": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "saturation": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1.5
+            },
+            "vignette": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "vignetteColor": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "pulse": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "pulseSeconds": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 10
+            },
+            "glowScale": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4
+            }
+          },
+          "required": [
+            "tint",
+            "saturation",
+            "brightness",
+            "vignette",
+            "vignetteColor",
+            "pulse",
+            "pulseSeconds",
+            "glowScale"
+          ],
+          "additionalProperties": false
+        },
+        "victory": {
+          "type": "object",
+          "properties": {
+            "tint": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "saturation": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1.5
+            },
+            "vignette": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "vignetteColor": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "pulse": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "pulseSeconds": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 10
+            },
+            "glowScale": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4
+            }
+          },
+          "required": [
+            "tint",
+            "saturation",
+            "brightness",
+            "vignette",
+            "vignetteColor",
+            "pulse",
+            "pulseSeconds",
+            "glowScale"
+          ],
+          "additionalProperties": false
+        },
+        "hunger": {
+          "type": "object",
+          "properties": {
+            "tint": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "saturation": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1.5
+            },
+            "vignette": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "vignetteColor": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "pulse": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "pulseSeconds": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 10
+            },
+            "glowScale": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4
+            }
+          },
+          "required": [
+            "tint",
+            "saturation",
+            "brightness",
+            "vignette",
+            "vignetteColor",
+            "pulse",
+            "pulseSeconds",
+            "glowScale"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "normal",
+        "alarm",
+        "siege",
+        "victory",
+        "hunger"
+      ],
+      "additionalProperties": false
+    },
+    "clouds": {
+      "type": "object",
+      "properties": {
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.6
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 64,
+          "maximum": 4096
+        },
+        "coverage": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "softness": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 1
+        },
+        "speedX": {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+        },
+        "speedY": {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+        },
+        "tint": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "pixel": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 8
+        }
+      },
+      "required": [
+        "strength",
+        "scale",
+        "coverage",
+        "softness",
+        "speedX",
+        "speedY",
+        "tint",
+        "pixel"
+      ],
+      "additionalProperties": false
+    },
+    "shadows": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "alpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "length": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "directionX": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 2
+        },
+        "directionY": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 2
+        },
+        "contactAlpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "contactGrow": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8
+        }
+      },
+      "required": [
+        "color",
+        "alpha",
+        "length",
+        "directionX",
+        "directionY",
+        "contactAlpha",
+        "contactGrow"
+      ],
+      "additionalProperties": false
+    },
+    "glow": {
+      "type": "object",
+      "properties": {
+        "windowLevel": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "haloColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "haloRadius": {
+          "type": "number",
+          "minimum": 4,
+          "maximum": 128
+        },
+        "haloAlpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "poolColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "poolRadius": {
+          "type": "number",
+          "minimum": 4,
+          "maximum": 128
+        },
+        "poolAlpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 8
+        },
+        "flicker": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "flickerHz": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 20
+        }
+      },
+      "required": [
+        "windowLevel",
+        "haloColor",
+        "haloRadius",
+        "haloAlpha",
+        "poolColor",
+        "poolRadius",
+        "poolAlpha",
+        "steps",
+        "flicker",
+        "flickerHz"
+      ],
+      "additionalProperties": false
+    },
+    "particles": {
+      "type": "object",
+      "properties": {
+        "maxParticles": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4000
+        },
+        "dustColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "dustEvery": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 200
+        },
+        "dustLife": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 5
+        },
+        "sparkHot": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "sparkCool": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "sparksPerSecond": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "sparkLife": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 5
+        },
+        "leafColors": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "leavesPerSecond": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "leafLife": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 20
+        },
+        "birdIntervalMin": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 600
+        },
+        "birdIntervalMax": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 600
+        },
+        "flockMin": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "flockMax": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "birdSpeed": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 400
+        },
+        "birdHeight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "birdColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "birdShadowAlpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "maxParticles",
+        "dustColor",
+        "dustEvery",
+        "dustLife",
+        "sparkHot",
+        "sparkCool",
+        "sparksPerSecond",
+        "sparkLife",
+        "leafColors",
+        "leavesPerSecond",
+        "leafLife",
+        "birdIntervalMin",
+        "birdIntervalMax",
+        "flockMin",
+        "flockMax",
+        "birdSpeed",
+        "birdHeight",
+        "birdColor",
+        "birdShadowAlpha"
+      ],
+      "additionalProperties": false
+    },
+    "wind": {
+      "type": "object",
+      "properties": {
+        "amplitude": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "gustSpeed": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "gustLength": {
+          "type": "number",
+          "minimum": 16,
+          "maximum": 4096
+        },
+        "calm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.95
+        }
+      },
+      "required": [
+        "amplitude",
+        "gustSpeed",
+        "gustLength",
+        "calm"
+      ],
+      "additionalProperties": false
+    },
+    "water": {
+      "type": "object",
+      "properties": {
+        "deep": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "shallow": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "foam": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "glint": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "glintDensity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5
+        },
+        "glintSpeed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "foamDensity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "deep",
+        "shallow",
+        "foam",
+        "glint",
+        "glintDensity",
+        "glintSpeed",
+        "foamDensity"
+      ],
+      "additionalProperties": false
+    },
+    "mist": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "alpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "startHour": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "peakHour": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "endHour": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "maxHeight": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 16,
+          "maximum": 4096
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "color",
+        "alpha",
+        "startHour",
+        "peakHour",
+        "endHour",
+        "maxHeight",
+        "scale",
+        "speed"
+      ],
+      "additionalProperties": false
+    },
+    "quality": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "object",
+          "properties": {
+            "colorGrade": {
+              "type": "boolean"
+            },
+            "clouds": {
+              "type": "boolean"
+            },
+            "shadows": {
+              "type": "boolean"
+            },
+            "glow": {
+              "type": "boolean"
+            },
+            "particles": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "wind": {
+              "type": "boolean"
+            },
+            "water": {
+              "type": "boolean"
+            },
+            "mist": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "colorGrade",
+            "clouds",
+            "shadows",
+            "glow",
+            "particles",
+            "wind",
+            "water",
+            "mist"
+          ],
+          "additionalProperties": false
+        },
+        "medium": {
+          "type": "object",
+          "properties": {
+            "colorGrade": {
+              "type": "boolean"
+            },
+            "clouds": {
+              "type": "boolean"
+            },
+            "shadows": {
+              "type": "boolean"
+            },
+            "glow": {
+              "type": "boolean"
+            },
+            "particles": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "wind": {
+              "type": "boolean"
+            },
+            "water": {
+              "type": "boolean"
+            },
+            "mist": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "colorGrade",
+            "clouds",
+            "shadows",
+            "glow",
+            "particles",
+            "wind",
+            "water",
+            "mist"
+          ],
+          "additionalProperties": false
+        },
+        "high": {
+          "type": "object",
+          "properties": {
+            "colorGrade": {
+              "type": "boolean"
+            },
+            "clouds": {
+              "type": "boolean"
+            },
+            "shadows": {
+              "type": "boolean"
+            },
+            "glow": {
+              "type": "boolean"
+            },
+            "particles": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "wind": {
+              "type": "boolean"
+            },
+            "water": {
+              "type": "boolean"
+            },
+            "mist": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "colorGrade",
+            "clouds",
+            "shadows",
+            "glow",
+            "particles",
+            "wind",
+            "water",
+            "mist"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "additionalProperties": false
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "defaultPreset",
+    "transitionSeconds",
+    "victorySeconds",
+    "presets",
+    "states",
+    "clouds",
+    "shadows",
+    "glow",
+    "particles",
+    "wind",
+    "water",
+    "mist",
+    "quality"
+  ],
+  "additionalProperties": false
+}

@@ -12,7 +12,9 @@ namespace Game.World;
 /// per link from its lifted centre to just past the midpoint towards the linked neighbour's lifted centre; the neighbour
 /// (possibly in another chunk) draws the other half. Strokes: earth banks tinted by the bank biome, then water, then light
 /// dashes that move downstream in <see cref="Phases"/> steps. Everything is computed in <see cref="Rebuild"/>; <see cref="_Draw"/>
-/// only issues the precomputed draw calls.
+/// only issues the precomputed draw calls; the dashes are drawn by a child, so a new flow phase redraws only them. With the water effect on (ADR 0016, <see cref="ApplyWater"/>) the water is drawn in
+/// two strokes, a shallow edge and a narrower deep middle, over a foam stroke on its edge, and <c>river.gdshader</c> adds
+/// sun glints and breaks the foam up; with it off the river is the single water stroke of before.
 /// </summary>
 public sealed partial class RiverLayer : Node2D
 {
@@ -41,8 +43,24 @@ public sealed partial class RiverLayer : Node2D
 
     private const int ChunkTiles = ChunkCoord.Size * ChunkCoord.Size;
 
+    /// <summary>Width of the foam stroke under the water (its edge shows past the water).</summary>
+    public const float FoamWidth = 12f;
+
+    /// <summary>Width of the deep middle of the water.</summary>
+    public const float DeepWidth = 4f;
+
+    // Alpha marks the shader reads: water and foam strokes (river.gdshader).
+    private const float WaterTag = 253f / 255f;
+    private const float FoamTag = 254f / 255f;
+
     private static readonly Color _water = Color.FromHtml("#4A88CC");
     private static readonly Color _highlight = Color.FromHtml("#8FC3EC");
+
+    // The water look in use (ApplyWater); a change bumps StyleVersion and every river redraws on its next phase.
+    private static bool _styled;
+    private static Color _shallow = _water;
+    private static Color _deep = _water;
+    private static Color _foam = _water;
 
     // Bank earth per land kind (meadow, forest, mountain, wasteland): the dark warm earth of the old river sides (#7A5C3E)
     // mixed with the biome's ground colour from tools/ArtGen/TileArt.cs and darkened.
@@ -65,9 +83,54 @@ public sealed partial class RiverLayer : Node2D
     private Vector2[][] _dashes = [[], [], [], []];
     private ChunkCoord _coord;
     private int _phase;
+    private int _drawnStyle = -1;
+
+    // The flow dashes are drawn by a child, so a new flow phase redraws only them and not the whole ribbon.
+    private readonly FlowDashes _flow;
 
     /// <summary>Creates an empty layer.</summary>
-    public RiverLayer() => Array.Fill(_links, (short)-1);
+    public RiverLayer()
+    {
+        Array.Fill(_links, (short)-1);
+        Material = WaterMaterial;
+        _flow = new FlowDashes { Name = "Flow", River = this };
+        AddChild(_flow);
+    }
+
+    /// <summary>The river water material shared by every river layer (parameters in <c>river.gdshader</c>).</summary>
+    public static ShaderMaterial WaterMaterial { get; } = new() { Shader = GD.Load<Shader>("res://World/river.gdshader") };
+
+    /// <summary>Version of the water look; bumped by <see cref="ApplyWater"/> when it changes.</summary>
+    public static int StyleVersion { get; private set; }
+
+    /// <summary>True while the water is drawn with depth, foam and glints.</summary>
+    public static bool Styled => _styled;
+
+    /// <summary>
+    /// Sets the water look (ADR 0016): depth colours, foam and glints when <paramref name="on"/> and data exist, else the plain
+    /// stroke. Cheap to call every frame; the rivers redraw only when the look changed.
+    /// </summary>
+    public static void ApplyWater(WaterSettings? water, bool on)
+    {
+        bool styled = on && water is not null;
+        Color shallow = styled ? Color.FromHtml(water!.Shallow) : _water;
+        Color deep = styled ? Color.FromHtml(water!.Deep) : _water;
+        Color foam = styled ? Color.FromHtml(water!.Foam) : _water;
+        if (styled != _styled || shallow != _shallow || deep != _deep || foam != _foam)
+        {
+            (_styled, _shallow, _deep, _foam) = (styled, shallow, deep, foam);
+            StyleVersion++;
+        }
+
+        WaterMaterial.SetShaderParameter("enabled", styled ? 1f : 0f);
+        if (water is not null)
+        {
+            WaterMaterial.SetShaderParameter("glint_color", Color.FromHtml(water.Glint));
+            WaterMaterial.SetShaderParameter("glint_density", water.GlintDensity);
+            WaterMaterial.SetShaderParameter("glint_speed", water.GlintSpeed);
+            WaterMaterial.SetShaderParameter("foam_density", water.FoamDensity);
+        }
+    }
 
     /// <summary>Half-segments (one per link of a drawn tile) built by the last <see cref="Rebuild"/>.</summary>
     public int SegmentCount => _waterLines.Length / 2;
@@ -214,6 +277,7 @@ public sealed partial class RiverLayer : Node2D
 
         _waterLines = [.. _waterBuild];
         QueueRedraw();
+        _flow.QueueRedraw();
     }
 
     /// <summary>Drops every stroke (the chunk goes back to the pool).</summary>
@@ -225,12 +289,18 @@ public sealed partial class RiverLayer : Node2D
         _dashes = [[], [], [], []];
         _waterLines = [];
         QueueRedraw();
+        _flow.QueueRedraw();
     }
 
     /// <summary>Shows flow phase <paramref name="phase"/> (redraws only when it changes and there is a river to animate).</summary>
     public void SetPhase(int phase)
     {
         phase = ((phase % Phases) + Phases) % Phases;
+        if (_drawnStyle != StyleVersion && _discs.Count > 0)
+        {
+            QueueRedraw();
+        }
+
         if (phase == _phase)
         {
             return;
@@ -239,7 +309,7 @@ public sealed partial class RiverLayer : Node2D
         _phase = phase;
         if (_discs.Count > 0)
         {
-            QueueRedraw();
+            _flow.QueueRedraw();
         }
     }
 
@@ -249,6 +319,7 @@ public sealed partial class RiverLayer : Node2D
     /// <inheritdoc/>
     public override void _Draw()
     {
+        _drawnStyle = StyleVersion;
         if (_discs.Count == 0)
         {
             return;
@@ -268,19 +339,46 @@ public sealed partial class RiverLayer : Node2D
             DrawCircle(centre, BankWidth / 2f, _banks[bank], filled: true, width: -1f, antialiased: false);
         }
 
+        if (_styled)
+        {
+            DrawWater(FoamWidth, _foam with { A = FoamTag });
+        }
+
+        DrawWater(WaterWidth, _shallow with { A = WaterTag });
+        if (_styled)
+        {
+            DrawWater(DeepWidth, _deep with { A = WaterTag });
+        }
+
+    }
+
+    // The light dashes of the current flow phase, over the water.
+    private void DrawFlow(Node2D canvas)
+    {
+        if (_dashes[_phase].Length > 0)
+        {
+            canvas.DrawMultiline(_dashes[_phase], _highlight, HighlightWidth, antialiased: false);
+        }
+    }
+
+    private sealed partial class FlowDashes : Node2D
+    {
+        public RiverLayer? River { get; set; }
+
+        public override void _Draw() => River?.DrawFlow(this);
+    }
+
+    // One stroke of the ribbon: the half-segments and the discs at the tile centres.
+    private void DrawWater(float width, Color colour)
+    {
         if (_waterLines.Length > 0)
         {
-            DrawMultiline(_waterLines, _water, WaterWidth, antialiased: false);
+            DrawMultiline(_waterLines, colour, width, antialiased: false);
         }
 
         foreach ((Vector2 centre, _) in _discs)
         {
-            DrawCircle(centre, WaterWidth / 2f, _water, filled: true, width: -1f, antialiased: false);
-        }
-
-        if (_dashes[_phase].Length > 0)
-        {
-            DrawMultiline(_dashes[_phase], _highlight, HighlightWidth, antialiased: false);
+            DrawCircle(centre, width / 2f, colour, filled: true, width: -1f, antialiased: false);
         }
     }
 

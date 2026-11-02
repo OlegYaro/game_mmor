@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SoundsFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "pool": {
+      "type": "object",
+      "properties": {
+        "worldVoices": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 64
+        },
+        "uiVoices": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 32
+        },
+        "hearScreens": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 4
+        },
+        "fullFraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "panning": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "zoomGainsDb": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "duckDb": {
+          "type": "number",
+          "minimum": -30,
+          "maximum": 0
+        },
+        "duckSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "duckFadeSeconds": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 5
+        },
+        "pauseFadeSeconds": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 5
+        },
+        "musicPauseCutoffHz": {
+          "type": "number",
+          "minimum": 100,
+          "maximum": 20000
+        },
+        "ambientPauseCutoffHz": {
+          "type": "number",
+          "minimum": 100,
+          "maximum": 20000
+        },
+        "muteUnfocused": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "worldVoices",
+        "uiVoices",
+        "hearScreens",
+        "fullFraction",
+        "panning",
+        "zoomGainsDb",
+        "duckDb",
+        "duckSeconds",
+        "duckFadeSeconds",
+        "pauseFadeSeconds",
+        "musicPauseCutoffHz",
+        "ambientPauseCutoffHz",
+        "muteUnfocused"
+      ],
+      "additionalProperties": false
+    },
+    "sounds": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "bus": {
+            "enum": [
+              "music",
+              "ambient",
+              "sfx",
+              "ui"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[a-z0-9_/]+\\.(ogg|wav)$"
+            }
+          },
+          "volumeDb": {
+            "type": "number",
+            "minimum": -40,
+            "maximum": 12
+          },
+          "pitchJitter": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 0.5
+          },
+          "maxVoices": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "cooldownMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60000
+          },
+          "positional": {
+            "type": "boolean"
+          },
+          "loop": {
+            "type": "boolean"
+          },
+          "duck": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "bus",
+          "files",
+          "volumeDb",
+          "pitchJitter",
+          "maxVoices",
+          "cooldownMs",
+          "positional",
+          "loop",
+          "duck"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "event": {
+            "type": "string",
+            "pattern": "^[a-z_]+\\.[a-z_]+$"
+          },
+          "sound": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        },
+        "required": [
+          "event",
+          "sound"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "pool",
+    "sounds",
+    "events"
+  ],
+  "additionalProperties": false
+}

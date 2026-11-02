@@ -13,7 +13,11 @@ namespace Game.World;
 /// <remarks>
 /// Tree: <c>Ground</c> (flat chunk layers, drawn back to front by z-index), <c>Objects</c> (the one shared y-sorted
 /// parent: chunk object layers now, creature sprites later go here via <see cref="ObjectsRoot"/>), <c>Fog</c> (the
-/// multiplicative fog pass) and <c>Camera</c>.
+/// multiplicative fog pass with the cloud shadows) and <c>Camera</c>. The atmosphere (ADR 0016) adds, by z:
+/// <c>GroundFx</c> (<see cref="Atmosphere.GroundFxZ"/>: building <see cref="Shadows"/>, light <see cref="Pools"/>, dust and bird
+/// shadows), <c>Lights</c> and <c>Ambient</c> (<see cref="Atmosphere.AirFxZ"/>: halos; sparks, leaves, birds), <c>Mist</c>
+/// (<see cref="Atmosphere.MistZ"/>), the fog (100), <c>PostFx</c> (<see cref="Atmosphere.PostFxZ"/>) and the
+/// <see cref="Atmosphere"/> node that drives them.
 /// </remarks>
 public partial class WorldView : Node2D
 {
@@ -36,6 +40,30 @@ public partial class WorldView : Node2D
     /// <summary>The fog pass.</summary>
     public FogOverlay Fog { get; private set; } = null!;
 
+    /// <summary>Parent of the effects on the ground, under the objects (<see cref="Atmosphere.GroundFxZ"/>).</summary>
+    public Node2D GroundFx { get; private set; } = null!;
+
+    /// <summary>The building shadows (under <see cref="GroundFx"/>; the building layer fills it).</summary>
+    public Node2D Shadows { get; private set; } = null!;
+
+    /// <summary>The light pools on the ground round fires (under <see cref="GroundFx"/>; the building layer fills it).</summary>
+    public Node2D Pools { get; private set; } = null!;
+
+    /// <summary>The halos round fires, over the objects (<see cref="Atmosphere.AirFxZ"/>; the building layer fills it).</summary>
+    public Node2D Lights { get; private set; } = null!;
+
+    /// <summary>Sparks, dust, leaves and birds.</summary>
+    public AmbientFx Ambient { get; private set; } = null!;
+
+    /// <summary>The morning mist pass.</summary>
+    public MistOverlay Mist { get; private set; } = null!;
+
+    /// <summary>The colour grade pass.</summary>
+    public PostFx PostFx { get; private set; } = null!;
+
+    /// <summary>Drives the look of the world: grade, state tint, clouds, mist, glow, wind, water, particles (ADR 0016).</summary>
+    public Atmosphere Atmosphere { get; private set; } = null!;
+
     /// <summary>Chunk layers (null until the node is ready).</summary>
     public ChunkManager Chunks => _chunks!;
 
@@ -51,6 +79,11 @@ public partial class WorldView : Node2D
         ObjectsRoot = GetNode<Node2D>("Objects");
         Fog = GetNode<FogOverlay>("Fog");
         _chunks = new ChunkManager(GetNode<Node2D>("Ground"), ObjectsRoot);
+        AddAtmosphere();
+        // The unknown as parchment with a burnt rim, over the fog (ADR 0019).
+        var paper = new FogPaper { Name = "FogPaper" };
+        paper.Attach(Fog);
+        AddChild(paper);
         if (_pending is not null)
         {
             Simulation pending = _pending;
@@ -113,6 +146,33 @@ public partial class WorldView : Node2D
         Fog.Refresh();
     }
 
+    // The atmosphere layers (ADR 0016), ordered by z against the chunk layers (ground -1000 + chunk, objects 0) and the fog (100).
+    private void AddAtmosphere()
+    {
+        GroundFx = new Node2D { Name = "GroundFx", ZIndex = Atmosphere.GroundFxZ };
+        // A canvas group: overlapping shadows of neighbouring buildings darken the ground once.
+        Shadows = new CanvasGroup { Name = "Shadows" };
+        Pools = new Node2D { Name = "Pools" };
+        Lights = new Node2D { Name = "Lights", ZIndex = Atmosphere.AirFxZ };
+        Ambient = new AmbientFx { Name = "Ambient", ZIndex = Atmosphere.AirFxZ };
+        Mist = new MistOverlay { Name = "Mist", ZIndex = Atmosphere.MistZ, Visible = false };
+        PostFx = new PostFx { Name = "PostFx", ZIndex = Atmosphere.PostFxZ, Camera = Camera };
+        Atmosphere = new Atmosphere { Name = "Atmosphere" };
+        GroundFx.AddChild(Shadows);
+        GroundFx.AddChild(Pools);
+        GroundFx.AddChild(Ambient.Ground);
+        AddChild(GroundFx);
+        MoveChild(GroundFx, ObjectsRoot.GetIndex());
+        AddChild(Lights);
+        AddChild(Ambient);
+        AddChild(Mist);
+        MoveChild(Mist, Fog.GetIndex());
+        AddChild(PostFx);
+        AddChild(Atmosphere);
+        Ambient.Attach(this);
+        Atmosphere.Attach(this);
+    }
+
     private void BindSimulation(Simulation simulation)
     {
         if (_chunks is null)
@@ -140,6 +200,8 @@ public partial class WorldView : Node2D
 
         _chunks!.Bind(world, art, simulation);
         Fog.Bind(world, art);
+        Mist.Bind(Fog, world.Size);
+        Ambient.Clear();
         Camera.SetMap(world.Size, new Vector2I(world.Map.Start.X, world.Map.Start.Y));
         Camera.MakeCurrent();
         Camera.CenterOnTile(world.Map.Start.X, world.Map.Start.Y);
@@ -150,6 +212,8 @@ public partial class WorldView : Node2D
         _pending = null;
         _chunks?.Unbind();
         Fog?.Unbind();
+        Mist?.Unbind();
+        Ambient?.Clear();
         Simulation = null;
     }
 }

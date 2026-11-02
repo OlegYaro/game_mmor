@@ -1,4 +1,5 @@
 using Core.Buildings;
+using Core.Combat;
 using Core.Content;
 using Core.Entities;
 using Core.Fog;
@@ -33,6 +34,16 @@ namespace Game.World;
 /// <see cref="TryTowerPost"/>, view only while the Core keeps it on its drill tile next to the tower). Craft and mine workers are
 /// hidden while they work (they are inside the building); a farmer working a field walks between the cells of the field
 /// (<see cref="FieldWalkTicks"/> per move, the cell chosen by a hash of the resident and its work cycle), purely visual. The walk cycle runs at the resident pace (<see cref="CellAnimation.WalkSpeedScale"/>) and turning keeps it going. Each pooled sprite has its own <see cref="AtlasTexture"/> whose region moves; nothing is allocated per frame.
+/// </remarks>
+/// <remarks>
+/// The living world (ADR 0018): a standing resident breathes (<c>{set}_idle_{dir}</c>), every loop starts at its own phase and
+/// runs at its own tempo (<see cref="LifeMath"/>), each resident stands at its own spot of the tile (a ring when more than three
+/// crowd on one) and has one of three looks (<see cref="CreatureLook"/>). A loaded resident walks with the load in its arms
+/// (<c>_carry</c>, the item sprite at the chest or on the shoulder; over the head at the farthest zoom), one running to shelter
+/// panics (<c>_panic</c>), one waiting for work by a campfire sits there (<c>_sit</c>), one near the walking hero bows once in a
+/// while (<c>_bow</c>), the hero's followers stand facing where the hero faces, everyone cheers (<c>_cheer</c>) at a victory
+/// or a new era and the ones near a finished building at it, a fighter strikes (<c>_strike</c>), a hit flashes red and knocks
+/// the sprite back, and a killed resident falls (<see cref="Bodies"/>). Shadows under the feet come from <see cref="CreatureShadows"/>.
 /// </remarks>
 /// <remarks>
 /// Sprites are pooled: a slot is created the first time a resident is seen, hidden and kept for the next newcomer when the
@@ -74,6 +85,57 @@ public partial class ResidentLayer : Node2D
     /// </summary>
     public const float CarryRise = 23f;
 
+    /// <summary>Art id suffixes of the living-world cells of a set (ADR 0018): <c>{set}{suffix}_{dir}</c>.</summary>
+    public const string IdleSuffix = "_idle";
+
+    /// <summary>Walking with a load in the arms.</summary>
+    public const string CarrySuffix = "_carry";
+
+    /// <summary>Sitting by the campfire.</summary>
+    public const string SitSuffix = "_sit";
+
+    /// <summary>Cheering.</summary>
+    public const string CheerSuffix = "_cheer";
+
+    /// <summary>Running to shelter in the alarm.</summary>
+    public const string PanicSuffix = "_panic";
+
+    /// <summary>Bowing to the hero (one-shot).</summary>
+    public const string BowSuffix = "_bow";
+
+    /// <summary>Fighting.</summary>
+    public const string StrikeSuffix = "_strike";
+
+    /// <summary>Falling dead (one-shot).</summary>
+    public const string DeathSuffix = "_death";
+
+    /// <summary>Seconds everyone cheers at a victory or a new era.</summary>
+    public const double CheerSeconds = 3.5;
+
+    /// <summary>Seconds the residents near a finished building cheer.</summary>
+    public const double BuildingCheerSeconds = 2.0;
+
+    /// <summary>Tiles (Chebyshev) from a finished building within which the residents cheer.</summary>
+    public const int BuildingCheerRange = 6;
+
+    /// <summary>Camera zoom at or below which a load is shown over the head again (the arms are too small to read).</summary>
+    public const float FarZoom = 0.5f;
+
+    /// <summary>Pixels from the feet up to the bottom of a load carried in the arms (at the chest).</summary>
+    public const float HandsRise = 7f;
+
+    /// <summary>Pixels from the feet up to the bottom of a load on the shoulder, and how far right of the body it sits.</summary>
+    public static readonly Vector2 ShoulderLoad = new(4f, -14f);
+
+    /// <summary>Items carried on the shoulder (logs, planks, sheaves, sacks); the rest is held at the chest.</summary>
+    public static readonly IReadOnlySet<string> ShoulderItems = new HashSet<string>(StringComparer.Ordinal) { "wood", "lumber", "wheat", "flour" };
+
+    /// <summary>Building id of a campfire (where idle residents sit).</summary>
+    public const string CampfireId = "campfire";
+
+    // How fast a resident's spot follows its target (per second): a step to a new spot takes about a quarter second.
+    private const float SpotEase = 8f;
+
     private const int RingPoints = 16;
     private const float RingRadiusX = IsoProjection.HalfWidth * 0.55f;
     private const float RingRadiusY = IsoProjection.HalfHeight * 0.55f;
@@ -86,7 +148,17 @@ public partial class ResidentLayer : Node2D
     private readonly List<EntityId> _gone = [];
     private readonly Dictionary<int, AnimSet> _frames = [];
     private readonly Dictionary<int, AtlasCell> _carryCells = [];
+    private readonly HashSet<int> _shoulderItems = [];
+    private readonly Dictionary<int, int> _tileCount = [];
+    private readonly Dictionary<int, int> _tileRank = [];
+    private readonly List<(int X, int Y)> _campfires = [];
+    private readonly List<LifeEvent> _events = [];
+    private readonly HashSet<EntityId> _killed = [];
+    private readonly LifeEvents _lifeEvents = new();
     private AtlasCell? _carryBundle;
+    private Texture2D? _carryAtlas;
+    private double _clock;
+    private double _delta;
     private AnimSet? _unemployed;
     private Texture2D? _atlas;
     private Simulation? _sim;
@@ -98,6 +170,12 @@ public partial class ResidentLayer : Node2D
 
     /// <summary>Seconds one Core tick lasts at the current game speed (the host knows the speed); null means 1/10 s.</summary>
     public Func<double>? TickSeconds { get; set; }
+
+    /// <summary>The direction the hero faces (its followers stand facing the same way), or null without a hero shown.</summary>
+    public Func<Facing?>? HeroFacing { get; set; }
+
+    /// <summary>Where the falls of killed residents are played (ADR 0018), or null.</summary>
+    public Bodies? Bodies { get; set; }
 
     /// <summary>Number of residents shown.</summary>
     public int Count => _slots.Count;
@@ -156,7 +234,9 @@ public partial class ResidentLayer : Node2D
         _slots.Clear();
         _frames.Clear();
         _carryCells.Clear();
+        _shoulderItems.Clear();
         _carryBundle = null;
+        _carryAtlas = null;
         _unemployed = null;
         _atlas = null;
         _sim = null;
@@ -201,14 +281,18 @@ public partial class ResidentLayer : Node2D
             _sinceTick += delta;
         }
 
+        _clock += delta;
+        _delta = delta;
         double tickSeconds = Math.Max(TickSeconds?.Invoke() ?? EntityMotion.FallbackTickSeconds, 0.001);
         float alpha = (float)Math.Clamp(_sinceTick / tickSeconds, 0.0, 1.0);
+        bool far = IsInsideTree() && GetViewport()?.GetCamera2D() is { } camera && camera.Zoom.X <= FarZoom;
         foreach (Slot slot in _slots.Values)
         {
+            slot.Far = far;
             Apply(slot, alpha);
             slot.Player.SpeedScale = slot.Walking && slot.Player.Cell is { } cell
                 ? CellAnimation.WalkSpeedScale(cell, slot.Pace.StepTicks, slot.Pace.Rate, tickSeconds)
-                : 1.0;
+                : slot.Tempo;
             slot.Player.Advance(delta);
         }
     }
@@ -240,6 +324,37 @@ public partial class ResidentLayer : Node2D
 
     /// <summary>The load icon sprite over a shown resident (hidden while it carries nothing), or null.</summary>
     public Sprite2D? CarrySpriteOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Carry : null;
+
+    /// <summary>The offset of a shown resident's sprite from its tile point: its own spot in the tile (ADR 0018), or zero.</summary>
+    public Vector2 SpotOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Spot : Vector2.Zero;
+
+    /// <summary>The look variant of a shown resident (0 to <see cref="LifeMath.Variants"/> − 1), or -1.</summary>
+    public int VariantOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Variant : -1;
+
+    /// <summary>Every shown resident cheers for <paramref name="seconds"/> (a victory, a new era; the review shots call it too).</summary>
+    public void Celebrate(double seconds)
+    {
+        foreach (Slot slot in _slots.Values)
+        {
+            slot.CheerUntil = _clock + seconds;
+        }
+
+        // The poses are picked once per tick: pick them again now, so the cheer starts at once.
+        _sampledTick = -1;
+    }
+
+    /// <summary>The drawn feet of every shown resident (for the shadows under them).</summary>
+    public void CollectFeet(List<Vector2> feet)
+    {
+        ArgumentNullException.ThrowIfNull(feet);
+        foreach (Slot slot in _slots.Values)
+        {
+            if (slot.Root.Visible)
+            {
+                feet.Add(slot.Root.Position + slot.Sprite.Position);
+            }
+        }
+    }
 
     /// <summary>The visible selection ring under a shown resident, or null.</summary>
     public Node2D? RingOf(EntityId resident) => _slots.TryGetValue(resident, out Slot? slot) ? slot.Ring : null;
@@ -296,14 +411,21 @@ public partial class ResidentLayer : Node2D
 
         _unemployed = fallback;
 
-        // Load icons live in the same atlas as the residents; a missing bundle only means no icons are drawn.
-        string objects = fallback.Walk[0].Atlas;
-        _carryBundle = art.Table.TryGet(CarryBundleId, out AtlasCell bundle) && bundle.Atlas == objects ? bundle : null;
-        foreach (ItemDef item in content.Items)
+        // Load icons live in the object atlas (the bundle's); a missing bundle only means no loads are drawn.
+        if (art.Table.TryGet(CarryBundleId, out AtlasCell bundle) && CellAnimation.LoadAtlas(art.Table, bundle.Atlas) is { } carryAtlas)
         {
-            if (content.TryGetId(item.Id, out DefId id) && art.Table.TryGet(CarryPrefix + item.Id, out AtlasCell icon) && icon.Atlas == objects)
+            _carryBundle = bundle;
+            _carryAtlas = carryAtlas;
+            foreach (ItemDef item in content.Items)
             {
-                _carryCells[id.Value] = icon;
+                if (content.TryGetId(item.Id, out DefId id) && art.Table.TryGet(CarryPrefix + item.Id, out AtlasCell icon) && icon.Atlas == bundle.Atlas)
+                {
+                    _carryCells[id.Value] = icon;
+                    if (ShoulderItems.Contains(item.Id))
+                    {
+                        _shoulderItems.Add(id.Value);
+                    }
+                }
             }
         }
 
@@ -341,11 +463,28 @@ public partial class ResidentLayer : Node2D
                 }
             }
 
-            set = new AnimSet(artId, walk, work, jobs);
+            set = new AnimSet(artId, walk, work, jobs)
+            {
+                Idle = Optional(art, artId + IdleSuffix),
+                Carry = Optional(art, artId + CarrySuffix),
+                Sit = Optional(art, artId + SitSuffix),
+                Cheer = Optional(art, artId + CheerSuffix),
+                Panic = Optional(art, artId + PanicSuffix),
+                Bow = Optional(art, artId + BowSuffix),
+                Strike = Optional(art, artId + StrikeSuffix),
+                Death = Optional(art, artId + DeathSuffix),
+            };
             cache[artId] = set;
         }
 
         return true;
+    }
+
+    /// <summary>The four facing cells <c>{prefix}_{dir}</c> when the art has them, else null.</summary>
+    internal static AtlasCell[]? Optional(WorldArt art, string prefix)
+    {
+        var cells = new AtlasCell[CellAnimation.FacingCount];
+        return CellAnimation.TryGetFacingCells(art.Table, prefix, cells) ? cells : null;
     }
 
     // Reads every resident's position at the current tick into the "current" values; adds, updates and recycles slots.
@@ -358,6 +497,9 @@ public partial class ResidentLayer : Node2D
 
         _sampledTick = _sim.Tick;
         _stamp++;
+        ReadEvents(_sim);
+        CountTiles(world);
+        FindCampfires(_sim, world);
         ReadOnlySpan<EntityId> entities = world.Residents.Entities;
         Span<Resident> residents = world.Residents.Values;
         for (int i = 0; i < entities.Length; i++)
@@ -426,12 +568,132 @@ public partial class ResidentLayer : Node2D
             }
 
             slot.Set = _frames.GetValueOrDefault(residents[i].Profession.Value) ?? _unemployed!;
+            slot.State = residents[i].State;
+            int tile = (position.TileY * world.Size) + position.TileX;
+            int rank = _tileRank.GetValueOrDefault(tile);
+            _tileRank[tile] = rank + 1;
+            (float sx, float sy) = LifeMath.Place(entities[i].Index, rank, _tileCount.GetValueOrDefault(tile));
+            slot.SpotTarget = new Vector2(sx, sy);
+            ReadHit(world, slot);
             UpdatePose(_sim, world, _art, slot, position, slot.Fresh);
             UpdateCarry(world, slot);
+            if (slot.Fresh)
+            {
+                slot.Spot = slot.SpotTarget;
+            }
+
             slot.Fresh = false;
         }
 
+        StartFalls();
         Recycle();
+    }
+
+    // The events of this tick: cheers and the residents killed (their falls start before their slots are recycled).
+    private void ReadEvents(Simulation sim)
+    {
+        _events.Clear();
+        _killed.Clear();
+        _lifeEvents.Collect(sim, _events);
+        foreach (LifeEvent e in _events)
+        {
+            switch (e.Kind)
+            {
+                case LifeEventKind.Killed:
+                    _killed.Add(e.Subject);
+                    break;
+                case LifeEventKind.Victory or LifeEventKind.EraReached:
+                    Celebrate(CheerSeconds);
+                    break;
+                case LifeEventKind.BuildingDone:
+                    foreach (Slot slot in _slots.Values)
+                    {
+                        if (LifeMath.Chebyshev(slot.LastPosition.TileX, slot.LastPosition.TileY, e.X, e.Y) <= BuildingCheerRange)
+                        {
+                            slot.CheerUntil = _clock + BuildingCheerSeconds;
+                        }
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    // A killed resident falls where it was drawn last.
+    private void StartFalls()
+    {
+        if (Bodies is null || _atlas is null)
+        {
+            return;
+        }
+
+        foreach (EntityId entity in _killed)
+        {
+            if (_slots.TryGetValue(entity, out Slot? slot) && slot.Set.Death is { } death && slot.Root.Visible)
+            {
+                Bodies.Start(death[(int)slot.Facing], _atlas, slot.Root.Position, slot.Sprite.Position, slot.Sprite.Material, Colors.White);
+                slot.Root.Visible = false;
+            }
+        }
+    }
+
+    // How many shown residents stand on each tile (a crowd stands in a ring); the ranks restart.
+    private void CountTiles(GameWorld world)
+    {
+        _tileCount.Clear();
+        _tileRank.Clear();
+        ReadOnlySpan<EntityId> entities = world.Residents.Entities;
+        Span<Resident> residents = world.Residents.Values;
+        for (int i = 0; i < entities.Length; i++)
+        {
+            if (residents[i].State != ResidentState.Sheltered && _sim!.Positions.TryGet(entities[i], out Core.Entities.Position p))
+            {
+                int tile = (p.TileY * world.Size) + p.TileX;
+                _tileCount[tile] = _tileCount.GetValueOrDefault(tile) + 1;
+            }
+        }
+    }
+
+    // The footprint centres of the burning campfires of the player's settlement.
+    private void FindCampfires(Simulation sim, GameWorld world)
+    {
+        _campfires.Clear();
+        ReadOnlySpan<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < buildings.Length; i++)
+        {
+            Building b = buildings[i];
+            if (b.State == BuildingState.Active && b.Settlement == Building.PlayerSettlement && Construction.DefOf(sim.Content, b).Id == CampfireId)
+            {
+                (int w, int h) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+                _campfires.Add((b.X + (w / 2), b.Y + (h / 2)));
+            }
+        }
+    }
+
+    // A hit since the last sample (the fighter's last damage tick moved on): the flash and the knock away from what it fights.
+    private void ReadHit(GameWorld world, Slot slot)
+    {
+        if (!world.Combatants.TryGet(slot.Entity, out Combatant combatant))
+        {
+            slot.LastDamage = Combatant.NeverDamaged;
+            return;
+        }
+
+        if (!slot.Fresh && combatant.LastDamageTick > slot.LastDamage)
+        {
+            slot.HitAt = _clock;
+            Vector2 away = -CreatureLook.DirectionOf(slot.Facing);
+            if (combatant.Target != EntityId.None && _sim!.Positions.TryGet(combatant.Target, out Core.Entities.Position enemy))
+            {
+                Vector2 from = EntityMotion.GroundPoint(enemy);
+                Vector2 delta = slot.Sampled - from;
+                away = delta.LengthSquared() > 0.01f ? delta.Normalized() : away;
+            }
+
+            slot.KnockAway = away;
+        }
+
+        slot.LastDamage = combatant.LastDamageTick;
     }
 
     // Hides and pools the slots of residents that were not seen in the last sample (left, gone into the fog).
@@ -464,7 +726,7 @@ public partial class ResidentLayer : Node2D
             slot.Root = new Node2D { Name = "Resident", Visible = false };
             slot.Ring = new Ring { Name = "Ring", Visible = false };
             slot.Sprite = new Sprite2D { Name = "Sprite", Centered = false, Texture = slot.Player.Texture };
-            slot.CarryTexture = new AtlasTexture { Atlas = _atlas };
+            slot.CarryTexture = new AtlasTexture { Atlas = _carryAtlas ?? _atlas };
             slot.Carry = new Sprite2D { Name = "Carry", Centered = false, Texture = slot.CarryTexture, Visible = false };
             slot.Root.AddChild(slot.Ring);
             slot.Root.AddChild(slot.Sprite);
@@ -476,12 +738,21 @@ public partial class ResidentLayer : Node2D
         slot.Ring.Visible = entity == _selected;
         slot.Carry.Visible = false;
         slot.CarryCell = null;
+        slot.Variant = LifeMath.Variant(entity.Index);
+        slot.Sprite.Material = CreatureLook.MaterialOf(slot.Variant);
+        slot.Tempo = LifeMath.Tempo(entity.Index);
+        slot.HitAt = double.NegativeInfinity;
+        slot.BowAt = double.NegativeInfinity;
+        slot.LastBow = -1;
+        slot.CheerUntil = 0;
+        slot.Spot = Vector2.Zero;
         _slots[entity] = slot;
         return slot;
     }
 
-    // Picks the cell for the sampled tick: walking, working next to the job's target, or standing (frame 0 of the walk set).
-    private static void UpdatePose(Simulation sim, GameWorld world, WorldArt art, Slot slot, Core.Entities.Position position, bool fresh)
+    // Picks the cell for the sampled tick (ADR 0018): walking (with a load, in panic), working next to the job's target,
+    // fighting, or standing: bowing to the hero, cheering, sitting by a campfire, or breathing.
+    private void UpdatePose(Simulation sim, GameWorld world, WorldArt art, Slot slot, Core.Entities.Position position, bool fresh)
     {
         long dx = fresh ? 0 : position.X - slot.LastPosition.X;
         long dy = fresh ? 0 : position.Y - slot.LastPosition.Y;
@@ -495,6 +766,7 @@ public partial class ResidentLayer : Node2D
         AnimSet set = slot.Set;
         slot.Walking = false;
         slot.Hidden = false;
+        slot.Bowing = false;
         if (!(world.Jobs.TryGet(entity, out ResidentJob running) && running.Kind == JobKind.Farm && running.Phase == JobPhase.Working))
         {
             slot.FarmBuilding = EntityId.None;
@@ -511,7 +783,11 @@ public partial class ResidentLayer : Node2D
             }
 
             slot.Facing = CellAnimation.FacingOf(dx, dy, slot.Facing);
-            slot.Player.Play(set.Walk[(int)slot.Facing], animate: true);
+            bool loaded = world.Jobs.TryGet(entity, out ResidentJob carrying) && carrying.IsCarrying;
+            AtlasCell[] walk = slot.State == ResidentState.Sheltering && set.Panic is { } panic ? panic
+                : loaded && set.Carry is { } carry ? carry
+                : set.Walk;
+            slot.Player.Play(walk[(int)slot.Facing], animate: true);
         }
         else if (world.Jobs.TryGet(entity, out ResidentJob job) && job.Phase == JobPhase.Working)
         {
@@ -537,15 +813,120 @@ public partial class ResidentLayer : Node2D
                 slot.CurLift = toLift;
             }
 
-            slot.Player.Play((moving ? set.Walk : cells)[(int)slot.Facing], animate: true);
+            AtlasCell work = (moving ? set.Walk : cells)[(int)slot.Facing];
+            slot.Player.Play(work, animate: true, startSeconds: LifeMath.Phase(entity.Index, CellAnimation.LoopSeconds(work)));
+        }
+        else if (set.Strike is { } strike && TryFoe(world, entity, position, out long foeX, out long foeY))
+        {
+            slot.Facing = CellAnimation.FacingOf(foeX, foeY, slot.Facing);
+            AtlasCell cell = strike[(int)slot.Facing];
+            slot.Player.Play(cell, animate: true, startSeconds: LifeMath.Phase(entity.Index, CellAnimation.LoopSeconds(cell)));
+        }
+        else
+        {
+            Stand(sim, world, slot, position);
+        }
+
+        AtlasCell shown = slot.Player.Cell!;
+        slot.Sprite.Offset = -new Vector2(shown.Origin.X, shown.Origin.Y);
+    }
+
+    // A standing resident: bowing to the hero walking by (once in a while), cheering, sitting by a campfire while it waits for
+    // work, a follower of the hero facing where the hero faces, or breathing.
+    private void Stand(Simulation sim, GameWorld world, Slot slot, Core.Entities.Position position)
+    {
+        AnimSet set = slot.Set;
+        int index = slot.Entity.Index;
+        if (set.Bow is { } bow && slot.State == ResidentState.Idle && TryHeroWalking(sim, world, out Core.Entities.Position hero)
+            && LifeMath.ShouldBow(_clock, slot.LastBow, LifeMath.Chebyshev(position.TileX, position.TileY, hero.TileX, hero.TileY)))
+        {
+            slot.LastBow = _clock;
+            slot.BowAt = _clock;
+            slot.Facing = CellAnimation.FacingOf(hero.TileX - position.TileX, hero.TileY - position.TileY, slot.Facing);
+            slot.Player.Play(bow[(int)slot.Facing], animate: true, loop: false);
+        }
+
+        if (set.Bow is { } bowing && _clock - slot.BowAt < CellAnimation.LoopSeconds(bowing[0]) + 0.3)
+        {
+            slot.Bowing = true;
+            if (!ReferenceEquals(slot.Player.Cell, bowing[(int)slot.Facing]))
+            {
+                slot.Player.Play(bowing[(int)slot.Facing], animate: true, loop: false);
+            }
+
+            return;
+        }
+
+        if (set.Cheer is { } cheer && _clock < slot.CheerUntil)
+        {
+            AtlasCell cell = cheer[(int)slot.Facing];
+            slot.Player.Play(cell, animate: true, startSeconds: LifeMath.Phase(index, CellAnimation.LoopSeconds(cell)));
+            return;
+        }
+
+        if (set.Sit is { } sit && slot.State == ResidentState.Idle && TryCampfire(position, out int fireX, out int fireY))
+        {
+            slot.Facing = CellAnimation.FacingOf(fireX - position.TileX, fireY - position.TileY, slot.Facing);
+            AtlasCell cell = sit[(int)slot.Facing];
+            slot.Player.Play(cell, animate: true, startSeconds: LifeMath.Phase(index, CellAnimation.LoopSeconds(cell)));
+            return;
+        }
+
+        if (world.CombatOrders.TryGet(slot.Entity, out CombatOrder order) && order.Kind == CombatOrderKind.Follow && HeroFacing?.Invoke() is { } leader)
+        {
+            // In the hero's formation: everyone looks where the leader looks.
+            slot.Facing = leader;
+        }
+
+        if (set.Idle is { } idle)
+        {
+            AtlasCell cell = idle[(int)slot.Facing];
+            slot.Player.Play(cell, animate: true, startSeconds: LifeMath.Phase(index, CellAnimation.LoopSeconds(cell)));
         }
         else
         {
             slot.Player.Play(set.Walk[(int)slot.Facing], animate: false);
         }
+    }
 
-        AtlasCell cell = slot.Player.Cell!;
-        slot.Sprite.Offset = -new Vector2(cell.Origin.X, cell.Origin.Y);
+    // The hero's position while it walks (the residents near it bow); false when it stands or there is none.
+    private static bool TryHeroWalking(Simulation sim, GameWorld world, out Core.Entities.Position hero)
+    {
+        hero = default;
+        EntityId id = world.HeroEntity;
+        return id != EntityId.None && world.Movers.TryGet(id, out Mover mover) && mover.NextTile >= 0 && sim.Positions.TryGet(id, out hero);
+    }
+
+    // The campfire within reach of a resident waiting for work (the nearest first in the list).
+    private bool TryCampfire(Core.Entities.Position position, out int x, out int y)
+    {
+        foreach ((int fx, int fy) in _campfires)
+        {
+            int d = LifeMath.Chebyshev(position.TileX, position.TileY, fx, fy);
+            if (d >= 1 && d <= LifeMath.CampfireRange)
+            {
+                (x, y) = (fx, fy);
+                return true;
+            }
+        }
+
+        x = y = -1;
+        return false;
+    }
+
+    // The step towards the enemy a resident fights (a soldier, or anyone called to arms); false without one.
+    private bool TryFoe(GameWorld world, EntityId entity, Core.Entities.Position position, out long dx, out long dy)
+    {
+        dx = dy = 0;
+        if (!world.Combatants.TryGet(entity, out Combatant combatant) || combatant.Target == EntityId.None
+            || !world.Combatants.Has(combatant.Target) || !_sim!.Positions.TryGet(combatant.Target, out Core.Entities.Position foe))
+        {
+            return false;
+        }
+
+        dx = foe.X - position.X;
+        dy = foe.Y - position.Y;
+        return true;
     }
 
     /// <summary>
@@ -621,9 +1002,17 @@ public partial class ResidentLayer : Node2D
         }
 
         slot.CarryCell = icon;
+        slot.Shoulder = icon is not null && _shoulderItems.Contains(job.CarryItem.Value);
+
+        // Seen from behind, the load in the arms is hidden by the body: the sprite goes behind it.
+        bool behind = slot.Facing is Facing.NE or Facing.NW && !slot.Shoulder;
+        if (behind != (slot.Carry.GetIndex() < slot.Sprite.GetIndex()))
+        {
+            slot.Root.MoveChild(slot.Carry, behind ? slot.Sprite.GetIndex() : slot.Sprite.GetIndex() + 1);
+        }
     }
 
-    private static void Apply(Slot slot, float alpha)
+    private void Apply(Slot slot, float alpha)
     {
         float lift = Mathf.Lerp(slot.PrevLift, slot.CurLift, alpha);
 
@@ -631,8 +1020,22 @@ public partial class ResidentLayer : Node2D
         slot.DrawnRaise = Mathf.Lerp(slot.PrevRaise, slot.CurRaise, alpha);
         float bias = EntityMotion.SortBias(slot.DrawnRaise);
         slot.Root.Position = slot.Prev.Lerp(slot.Cur, alpha) + new Vector2(0, bias);
-        slot.Sprite.Position = new Vector2(0, -lift - bias);
-        slot.Carry.Position = new Vector2(0, -lift - bias - CarryRise);
+
+        // Its own spot in the tile (none on a wall, a tower deck or a field it hoes), eased so a new spot is walked to; a hit
+        // knocks it back a moment and flashes it red.
+        Vector2 target = slot.DrawnRaise > 0f || slot.PostTile >= 0 || slot.FarmBuilding != EntityId.None ? Vector2.Zero : slot.SpotTarget;
+        slot.Spot = slot.Spot.Lerp(target, Math.Min(1f, (float)_delta * SpotEase));
+        double sinceHit = _clock - slot.HitAt;
+        Vector2 offset = slot.Spot + CreatureLook.Knock(sinceHit, slot.KnockAway);
+        slot.Sprite.Position = offset + new Vector2(0, -lift - bias);
+        slot.Sprite.Modulate = CreatureLook.HitModulate(sinceHit, Colors.White);
+        Vector2 load = slot.Far ? new Vector2(0, -CarryRise) : slot.Shoulder ? ShoulderLoad : new Vector2(0, -HandsRise);
+        if (!slot.Far && slot.Facing is Facing.SW or Facing.NW)
+        {
+            load.X = -load.X;
+        }
+
+        slot.Carry.Position = slot.Sprite.Position + load;
         slot.Ring.Position = slot.Sprite.Position;
         slot.Root.Visible = !slot.Hidden;
     }
@@ -729,7 +1132,25 @@ public partial class ResidentLayer : Node2D
 
     // The walk and work cells of one art set (indexed by Facing).
     // Jobs is indexed by JobKind value; an entry is null when the set has no cell for that job (the generic Work cells are used).
-    private sealed record AnimSet(string ArtId, AtlasCell[] Walk, AtlasCell[] Work, AtlasCell[]?[] Jobs);
+    // The living-world cells (ADR 0018) are null when the art lacks them (the walk and idle fallbacks are used).
+    private sealed record AnimSet(string ArtId, AtlasCell[] Walk, AtlasCell[] Work, AtlasCell[]?[] Jobs)
+    {
+        public AtlasCell[]? Idle { get; init; }
+
+        public AtlasCell[]? Carry { get; init; }
+
+        public AtlasCell[]? Sit { get; init; }
+
+        public AtlasCell[]? Cheer { get; init; }
+
+        public AtlasCell[]? Panic { get; init; }
+
+        public AtlasCell[]? Bow { get; init; }
+
+        public AtlasCell[]? Strike { get; init; }
+
+        public AtlasCell[]? Death { get; init; }
+    }
 
     private sealed class Slot
     {
@@ -767,6 +1188,20 @@ public partial class ResidentLayer : Node2D
         public long FarmStartTick;
         public bool FarmMoving;
         public int PostTile = -1;
+        public ResidentState State;
+        public int Variant;
+        public double Tempo = 1.0;
+        public Vector2 Spot;
+        public Vector2 SpotTarget;
+        public long LastDamage = Combatant.NeverDamaged;
+        public double HitAt = double.NegativeInfinity;
+        public Vector2 KnockAway;
+        public double BowAt = double.NegativeInfinity;
+        public double LastBow = -1;
+        public bool Bowing;
+        public double CheerUntil;
+        public bool Shoulder;
+        public bool Far;
     }
 
     /// <summary>Ellipse on the ground under the selected resident, drawn before (under) its sprite.</summary>

@@ -25,23 +25,54 @@ public static class SchemaGenerator
         JsonSchemaExporterOptions options = new() { TransformSchemaNode = Transform };
         foreach (ContentCategory category in ContentCategories.All)
         {
-            JsonNode schema = JsonSchemaExporter.GetJsonSchemaAsNode(category.TypeInfo, options);
-            JsonObject root = (JsonObject)schema;
-            JsonObject ordered = new()
-            {
-                ["$schema"] = "https://json-schema.org/draft/2020-12/schema",
-                ["title"] = category.TypeInfo.Type.Name,
-            };
-            foreach (KeyValuePair<string, JsonNode?> pair in root.ToList())
-            {
-                root.Remove(pair.Key);
-                ordered[pair.Key] = pair.Value;
-            }
-
-            result[category.SchemaFileName] = ordered.ToJsonString(Output) + "\n";
+            result[category.SchemaFileName] = Write(JsonSchemaExporter.GetJsonSchemaAsNode(category.TypeInfo, options), category.TypeInfo.Type.Name);
         }
 
+        // The look of the world (data/art/atmosphere.json, ADR 0016): not Core content, the type lives in the Game layer.
+        result[Game.World.AtmosphereFile.SchemaFileName] = Write(
+            JsonSchemaExporter.GetJsonSchemaAsNode(Game.World.AtmosphereFile.Options.GetTypeInfo(typeof(Game.World.AtmosphereFile)), options),
+            nameof(Game.World.AtmosphereFile));
+
+        // The sound data (data/audio/*.json, ADR 0017): Game-layer types as well.
+        foreach ((Type type, string file) in AudioSchemas)
+        {
+            result[file] = Write(JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(type), options), type.Name);
+        }
+
+        // The cinema and interface data (data/ui/cinema.json, ADR 0019): read with the same strict options as the sound data.
+        result[Game.Cinema.CinemaFile.SchemaFileName] = Write(
+            JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Cinema.CinemaFile)), options),
+            nameof(Game.Cinema.CinemaFile));
+
         return result;
+    }
+
+    // The audio data files and their schema file names.
+    private static readonly (Type Type, string File)[] AudioSchemas =
+    [
+        (typeof(Game.Sound.SoundsFile), Game.Sound.SoundsFile.SchemaFileName),
+        (typeof(Game.Sound.MusicFile), Game.Sound.MusicFile.SchemaFileName),
+        (typeof(Game.Sound.AmbienceFile), Game.Sound.AmbienceFile.SchemaFileName),
+        (typeof(Game.Sound.WorkCuesFile), Game.Sound.WorkCuesFile.SchemaFileName),
+        (typeof(Game.Sound.CreditsFile), Game.Sound.CreditsFile.SchemaFileName),
+    ];
+
+    // The schema text: the draft and the title first, LF endings, a trailing newline.
+    private static string Write(JsonNode schema, string title)
+    {
+        JsonObject root = (JsonObject)schema;
+        JsonObject ordered = new()
+        {
+            ["$schema"] = "https://json-schema.org/draft/2020-12/schema",
+            ["title"] = title,
+        };
+        foreach (KeyValuePair<string, JsonNode?> pair in root.ToList())
+        {
+            root.Remove(pair.Key);
+            ordered[pair.Key] = pair.Value;
+        }
+
+        return ordered.ToJsonString(Output) + "\n";
     }
 
     // Translates DataAnnotations on record properties into schema keywords.
@@ -53,9 +84,18 @@ public static class SchemaGenerator
             {
                 switch (attribute)
                 {
+                    case RangeAttribute range when range.OperandType == typeof(double):
+                        // The look numbers of the atmosphere file (ADR 0016) are fractions.
+                        obj["minimum"] = Convert.ToDouble(range.Minimum, System.Globalization.CultureInfo.InvariantCulture);
+                        obj["maximum"] = Convert.ToDouble(range.Maximum, System.Globalization.CultureInfo.InvariantCulture);
+                        break;
                     case RangeAttribute range:
                         obj["minimum"] = Convert.ToInt32(range.Minimum, System.Globalization.CultureInfo.InvariantCulture);
                         obj["maximum"] = Convert.ToInt32(range.Maximum, System.Globalization.CultureInfo.InvariantCulture);
+                        break;
+                    case Game.Sound.ItemPatternAttribute item when obj["items"] is JsonObject items:
+                        // A pattern for every string of a list (the audio files, ADR 0017).
+                        items["pattern"] = item.Pattern;
                         break;
                     case RegularExpressionAttribute regex:
                         obj["pattern"] = regex.Pattern;

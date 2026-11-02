@@ -169,7 +169,7 @@ public static class Preview
                 if ((x, y) is (6, 5) or (17, 8) or (12, 12))
                 {
                     AtlasCell hero = byId["hero_walk_se"];
-                    map.Blit(art.Objects, hero.X + hero.W, hero.Y, hero.W, hero.H, cx - hero.OriginX, cy - hero.OriginY - lift);
+                    map.Blit(art.Creatures, hero.X + hero.W, hero.Y, hero.W, hero.H, cx - hero.OriginX, cy - hero.OriginY - lift);
                 }
             }
         }
@@ -188,7 +188,7 @@ public static class Preview
         List<Canvas> blocks = [.. prefixes.Where(p => p.StartsWith("mosaic:", StringComparison.Ordinal)).Select(p => Mosaic(art, p["mosaic:".Length..]))];
         AtlasCell[] cells = art.Cells.Where(c => prefixes.Any(p => c.Id.StartsWith(p, StringComparison.Ordinal))).ToArray();
         AtlasCell ground = art.Cells.Single(c => c.Id == groundTile);
-        Dictionary<string, Canvas> atlases = new() { ["tiles"] = art.Tiles, ["objects"] = art.Objects, ["buildings"] = art.Buildings };
+        Dictionary<string, Canvas> atlases = new() { ["tiles"] = art.Tiles, ["objects"] = art.Objects, ["buildings"] = art.Buildings, [CreatureArt.AtlasId] = art.Creatures };
 
         // Flow layout: each cell is a box with all its frames side by side; rows wrap at 640 px.
         const int wrap = 640;

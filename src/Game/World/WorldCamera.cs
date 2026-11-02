@@ -8,7 +8,10 @@ namespace Game.World;
 /// World camera (FR-UI-05): WASD/arrows, the screen edge and middle-drag pan; the wheel and +/- step through
 /// <see cref="ZoomLevels"/> with smooth zoom towards the cursor; <c>F</c> returns to the follow target or the home
 /// tile; the centre stays inside the map diamond. Keys are read as physical keys, so the Russian layout works the same.
-/// Input is ignored while a text field has focus.
+/// Input is ignored while a text field has focus. The cinema tools (ADR 0019): <see cref="BeginShots"/>,
+/// <see cref="PlayShot"/> and <see cref="EndShots"/> glide the camera through a scene with the player's input off and give
+/// the view back as it was (or <see cref="CancelShots"/> at once); <see cref="AddTrauma"/> shakes it by whole pixels without
+/// rotation; <see cref="SetLetterbox"/> slides the black bars in and out.
 /// </summary>
 public partial class WorldCamera : Camera2D
 {
@@ -22,7 +25,24 @@ public partial class WorldCamera : Camera2D
     private const float ZoomSharpness = 14f;   // 1/s, exponential approach
     private const float FollowSharpness = 14f; // 1/s
 
+    private const int LetterboxLayer = 90; // over the HUD (Ui) and the letters, under the toasts' overlay (100)
+
+    private readonly FastNoiseLite _noise = new() { NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex, Seed = 19 };
     private float _zoom = ZoomLevels[DefaultZoomIndex];
+    private float _trauma;
+    private float _shakeTime;
+    private int _shakePixels = 6;
+    private float _shakeDecay = 1.2f;
+    private float _shakeFrequency = 18f;
+    private CanvasLayer? _bars;
+    private ColorRect? _barTop;
+    private ColorRect? _barBottom;
+    private float _barShown;
+    private float _barTarget;
+    private float _barFraction;
+    private float _barSpeed = 1f;
+    private Shot? _shot;
+    private ShotState? _saved;
     private int _zoomIndex = DefaultZoomIndex;
     private Vector2? _zoomAnchorScreen;
     private Vector2 _zoomAnchorWorld;
@@ -33,6 +53,18 @@ public partial class WorldCamera : Camera2D
 
     /// <summary>When false the camera ignores the player (benchmarks, cut-scenes).</summary>
     public bool InputEnabled { get; set; } = true;
+
+    /// <summary>Shake trauma 0..1 (it decays; the offset grows with its square).</summary>
+    public float Trauma => _trauma;
+
+    /// <summary>True between <see cref="BeginShots"/> and the end of <see cref="EndShots"/> (or <see cref="CancelShots"/>).</summary>
+    public bool InScene => _saved is not null;
+
+    /// <summary>True while a glide of <see cref="PlayShot"/> or <see cref="EndShots"/> runs.</summary>
+    public bool IsShotPlaying => _shot is not null;
+
+    /// <summary>How far the black bars are in, 0 (gone) to 1 (fully shown).</summary>
+    public float LetterboxShown => _barShown;
 
     /// <summary>When false the mouse at the window edge does not pan.</summary>
     public bool EdgePanEnabled { get; set; } = true;
@@ -203,6 +235,89 @@ public partial class WorldCamera : Camera2D
         _zoomAnchorScreen = null;
     }
 
+    /// <summary>Sets the shake: the largest offset in screen pixels, the trauma lost per second and the noise speed.</summary>
+    public void ConfigureShake(int maxPixels, float decayPerSecond, float frequency)
+    {
+        _shakePixels = Math.Max(0, maxPixels);
+        _shakeDecay = Math.Max(0.01f, decayPerSecond);
+        _shakeFrequency = Math.Max(0.1f, frequency);
+    }
+
+    /// <summary>Adds shake trauma (clamped to 1): a broken gate 0.6, a fallen hero 0.8.</summary>
+    public void AddTrauma(float amount) => _trauma = Math.Clamp(_trauma + Math.Max(0f, amount), 0f, 1f);
+
+    /// <summary>
+    /// Slides the black bars in (<paramref name="on"/>) or out over <paramref name="seconds"/>; each bar is
+    /// <paramref name="fraction"/> of the screen height. 0 seconds jumps.
+    /// </summary>
+    public void SetLetterbox(bool on, float fraction, float seconds)
+    {
+        EnsureBars();
+        _barFraction = Math.Clamp(fraction, 0f, 0.5f);
+        _barTarget = on ? 1f : 0f;
+        _barSpeed = seconds <= 0f ? float.PositiveInfinity : 1f / seconds;
+        if (seconds <= 0f)
+        {
+            _barShown = _barTarget;
+        }
+
+        PlaceBars();
+    }
+
+    /// <summary>
+    /// Starts a scene: remembers where the camera is (position, zoom step, following, input) and takes the input away. Calling it
+    /// again inside a scene keeps the first state.
+    /// </summary>
+    public void BeginShots()
+    {
+        _saved ??= new ShotState(Position, _zoomIndex, _following, InputEnabled);
+        InputEnabled = false;
+        _following = false;
+        _zoomAnchorScreen = null;
+    }
+
+    /// <summary>
+    /// Glides to <paramref name="world"/> and zoom step <paramref name="zoomIndex"/> in <paramref name="seconds"/> (sine
+    /// ease in and out); <paramref name="done"/> runs on arrival. The zoom is fractional only while moving and lands on its
+    /// step (pixel art must not swim at rest, ADR 0010). Starts a scene if none runs.
+    /// </summary>
+    public void PlayShot(Vector2 world, int zoomIndex, float seconds, Action? done = null)
+    {
+        BeginShots();
+        int index = Math.Clamp(zoomIndex, 0, ZoomLevels.Length - 1);
+        _shot = new Shot(Position, ClampToMap(world), _zoom, index, Math.Max(0.01f, seconds), done);
+    }
+
+    /// <summary>Glides back to where the scene began in <paramref name="seconds"/>, then gives the camera back (following, input).</summary>
+    public void EndShots(float seconds, Action? done = null)
+    {
+        if (_saved is not ShotState saved)
+        {
+            done?.Invoke();
+            return;
+        }
+
+        Vector2 back = saved.Following ? ClampToMap(FollowPoint()) : saved.Position;
+        _shot = new Shot(Position, back, _zoom, saved.ZoomIndex, Math.Max(0.01f, seconds), () =>
+        {
+            Restore();
+            done?.Invoke();
+        });
+    }
+
+    /// <summary>Ends a scene at once (a click or Esc skipped it): the camera is back where it was, the bars are gone.</summary>
+    public void CancelShots()
+    {
+        _shot = null;
+        if (_saved is not null)
+        {
+            Position = _saved.Value.Following ? ClampToMap(FollowPoint()) : _saved.Value.Position;
+            Restore();
+        }
+
+        SetLetterbox(false, _barFraction, 0f);
+    }
+
     /// <summary>Viewport (screen) position of a world point; the inverse of <see cref="ScreenToWorld"/>.</summary>
     public Vector2 WorldToScreen(Vector2 world) => ((world - Position) * _zoom) + (GetViewportRect().Size / 2);
 
@@ -218,6 +333,13 @@ public partial class WorldCamera : Camera2D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        StepCinema(dt);
+        if (_shot is not null)
+        {
+            StepShot(dt);
+            return;
+        }
+
         Vector2 pan = InputEnabled ? ReadPan() : Vector2.Zero;
         if (pan != Vector2.Zero)
         {
@@ -359,6 +481,124 @@ public partial class WorldCamera : Camera2D
     }
 
     private Vector2 FollowPoint() => FollowProvider?.Invoke() ?? FollowTarget?.GlobalPosition ?? Position;
+
+    // The shake and the bars move every frame, in or out of a scene.
+    private void StepCinema(float dt)
+    {
+        _trauma = Math.Max(0f, _trauma - (_shakeDecay * dt));
+        if (_trauma > 0f)
+        {
+            _shakeTime += dt * _shakeFrequency;
+            float amount = _trauma * _trauma * _shakePixels;
+            // Whole screen pixels: a fractional offset would blur the pixel art; no rotation for the same reason.
+            Offset = new Vector2(MathF.Round(_noise.GetNoise2D(_shakeTime, 0f) * amount), MathF.Round(_noise.GetNoise2D(0f, _shakeTime) * amount)) / _zoom;
+        }
+        else if (Offset != Vector2.Zero)
+        {
+            Offset = Vector2.Zero;
+        }
+
+        if (!Mathf.IsEqualApprox(_barShown, _barTarget))
+        {
+            _barShown = float.IsPositiveInfinity(_barSpeed) ? _barTarget : Mathf.MoveToward(_barShown, _barTarget, _barSpeed * dt);
+            PlaceBars();
+        }
+    }
+
+    // One frame of a glide: sine ease in and out of the position and the zoom; on arrival the zoom lands on its step.
+    private void StepShot(float dt)
+    {
+        Shot shot = _shot!;
+        shot.Elapsed += dt;
+        float t = Math.Clamp(shot.Elapsed / shot.Seconds, 0f, 1f);
+        float eased = -(MathF.Cos(MathF.PI * t) - 1f) / 2f;
+        float target = ZoomLevels[shot.ZoomIndex];
+        _zoom = Mathf.Lerp(shot.FromZoom, target, eased);
+        Position = ClampToMap(shot.From.Lerp(shot.To, eased));
+        if (t >= 1f)
+        {
+            _zoom = target;
+            _zoomIndex = shot.ZoomIndex;
+            _shot = null;
+        }
+
+        Zoom = new Vector2(_zoom, _zoom);
+        if (t >= 1f)
+        {
+            shot.Done?.Invoke();
+        }
+    }
+
+    // Gives the camera back after a scene: the zoom step, following and input as they were.
+    private void Restore()
+    {
+        if (_saved is not ShotState saved)
+        {
+            return;
+        }
+
+        _saved = null;
+        _zoomIndex = saved.ZoomIndex;
+        _zoom = ZoomLevels[_zoomIndex];
+        Zoom = new Vector2(_zoom, _zoom);
+        _following = saved.Following;
+        InputEnabled = saved.InputEnabled;
+        _zoomAnchorScreen = null;
+    }
+
+    // The two black bars on their own canvas layer (camera transforms do not reach a canvas layer).
+    private void EnsureBars()
+    {
+        if (_bars is not null)
+        {
+            return;
+        }
+
+        _bars = new CanvasLayer { Name = "Letterbox", Layer = LetterboxLayer };
+        _barTop = new ColorRect { Name = "Top", Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _barBottom = new ColorRect { Name = "Bottom", Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _bars.AddChild(_barTop);
+        _bars.AddChild(_barBottom);
+        AddChild(_bars);
+    }
+
+    private void PlaceBars()
+    {
+        if (_barTop is null || _barBottom is null || !IsInsideTree())
+        {
+            return;
+        }
+
+        Vector2 size = GetViewportRect().Size;
+        float height = MathF.Round(size.Y * _barFraction * _barShown);
+        _barTop.Visible = height > 0;
+        _barBottom.Visible = height > 0;
+        _barTop.Position = Vector2.Zero;
+        _barTop.Size = new Vector2(size.X, height);
+        _barBottom.Position = new Vector2(0, size.Y - height);
+        _barBottom.Size = new Vector2(size.X, height);
+    }
+
+    // Where the camera was when a scene began.
+    private readonly record struct ShotState(Vector2 Position, int ZoomIndex, bool Following, bool InputEnabled);
+
+    // A glide from one point and zoom to another.
+    private sealed class Shot(Vector2 from, Vector2 to, float fromZoom, int zoomIndex, float seconds, Action? done)
+    {
+        public Vector2 From { get; } = from;
+
+        public Vector2 To { get; } = to;
+
+        public float FromZoom { get; } = fromZoom;
+
+        public int ZoomIndex { get; } = zoomIndex;
+
+        public float Seconds { get; } = seconds;
+
+        public Action? Done { get; } = done;
+
+        public float Elapsed { get; set; }
+    }
 
     // Keeps the centre inside the map diamond: convert to continuous tile coordinates, clamp to [0, size], convert back.
     private Vector2 ClampToMap(Vector2 world)

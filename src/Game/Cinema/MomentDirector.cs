@@ -1,0 +1,678 @@
+using Core.Buildings;
+using Core.Combat;
+using Core.Content;
+using Core.Factions;
+using Core.Geometry;
+using Core.Sim;
+using Game.Gameplay;
+using Game.Sim;
+using Game.Ui;
+using Game.World;
+using Godot;
+
+namespace Game.Cinema;
+
+/// <summary>
+/// The director of the moments (ADR 0019, <c>docs/audit/_atm_4_cinema.md</c> §2.1, §5): reads what happened through the
+/// <see cref="MomentWatcher"/>, writes it into the <see cref="Chronicle"/>, and shows it as the <see cref="MomentPlanner"/>
+/// decides: a line of the <see cref="HeraldBar"/>, a <see cref="LetterCard"/>, or a scene — the game pauses, the HUD hides,
+/// the black bars slide in, the camera glides through its shots (<see cref="WorldCamera.PlayShot"/>) under a title, then gives
+/// everything back and the scene's letter follows. Scenes: the first dawn (a pull-back from the hero), the horn and the horde
+/// out of the mist (a glide to where the raid comes out), the new era (the territory ring spreading, a flight round it, the
+/// letter of what opened), the victory (a pull-back over the settlement, the fallen by name). A click or Esc skips a scene at
+/// once; none keeps the camera longer than <see cref="CinemaTiming.MaxSceneSeconds"/>. While a raid on the player is announced
+/// an arrow at the screen edge points to where it will come out. The horn, the bells and the cheering come from the sound and
+/// living-world layers on the same events (ADR 0017, 0018); this node adds the picture and the words. Reads Core only.
+/// </summary>
+public partial class MomentDirector : Node
+{
+    private const double SaveEverySeconds = 5;
+    private const int LetterLayer = 101;
+    private const float SceneGrace = 0.5f;
+
+    private readonly MomentWatcher _watcher = new();
+    private readonly List<Moment> _moments = [];
+    private readonly List<(MomentCard Card, Presentation How)> _pending = [];
+    private readonly List<(float At, Action Do)> _steps = [];
+    private SimulationHost? _host;
+    private GameRoot? _root;
+    private CinemaFile? _data;
+    private MomentPlanner? _planner;
+    private Chronicle _chronicle = new(400);
+    private Simulation? _seen;
+    private string _chroniclePath = string.Empty;
+    private bool _dirty;
+    private double _sinceSave;
+    private double _now;
+    private MomentCard? _scene;
+    private float _sceneElapsed;
+    private float _sceneLength;
+    private int _nextStep;
+    private bool _endRequested;
+    private bool _sceneWasPaused;
+    private bool _letterPaused;
+    private bool _letterWasPaused;
+
+    /// <summary>When false the director does nothing (the smoke test and the review shots, unless a check turns it on).</summary>
+    public bool Enabled { get; set; } = !GameSettings.IsAutomatedRun;
+
+    /// <summary>True while a scene plays.</summary>
+    public bool IsPlaying => _scene is not null;
+
+    /// <summary>The scene playing, or null.</summary>
+    public MomentKind? CurrentScene => _scene?.Moment.Kind;
+
+    /// <summary>Scenes started so far.</summary>
+    public int ScenesPlayed { get; private set; }
+
+    /// <summary>Scenes skipped by a click or Esc.</summary>
+    public int ScenesSkipped { get; private set; }
+
+    /// <summary>Letters shown so far.</summary>
+    public int LettersShown { get; private set; }
+
+    /// <summary>The chronicle of the running game.</summary>
+    public Chronicle Chronicle => _chronicle;
+
+    /// <summary>The scene title and the raid arrow.</summary>
+    public CinemaScreen Screen { get; private set; } = null!;
+
+    /// <summary>The letter card.</summary>
+    public LetterCard Letter { get; private set; } = null!;
+
+    /// <summary>The herald's strip.</summary>
+    public HeraldBar Herald { get; private set; } = null!;
+
+    /// <summary>The chronicle window (H).</summary>
+    public ChronicleWindow Book { get; private set; } = null!;
+
+    /// <summary>The planner (the editing rules), or null without data.</summary>
+    public MomentPlanner? Planner => _planner;
+
+    /// <summary>Remembers the host and the game; returns itself, to be added to the game.</summary>
+    public MomentDirector Attach(SimulationHost host, GameRoot root)
+    {
+        _host = host;
+        _root = root;
+        Name = nameof(MomentDirector);
+        return this;
+    }
+
+    public override void _Ready()
+    {
+        _data = CinemaConfig.Shared;
+        if (_data is not null)
+        {
+            _planner = new MomentPlanner(_data) { Level = UserSettings.Cinema, RaidAutoPause = UserSettings.RaidAutoPause };
+            _chronicle = new Chronicle(_data.ChronicleLimit);
+        }
+
+        UserSettings.CinemaChanged += OnSettingsChanged;
+        Screen = new CinemaScreen();
+        AddChild(Screen);
+        CanvasLayer? ui = _root?.GetNodeOrNull<CanvasLayer>("Ui");
+        Herald = new HeraldBar { Theme = UiTheme.Shared };
+        Letter = new LetterCard { Theme = UiTheme.Shared };
+        Book = new ChronicleWindow { Theme = UiTheme.Shared, Name = "ChronicleWindow" };
+        Node parent = ui ?? (Node)this;
+        parent.AddChild(Herald);
+        parent.AddChild(Book);
+        // Letters stand over the toasts (layer 100, UI-002): a letter is read, a toast only glanced at.
+        var letters = new CanvasLayer { Name = "Letters", Layer = LetterLayer };
+        AddChild(letters);
+        letters.AddChild(Letter);
+        Book.Book = _chronicle;
+        Herald.LookRequested += card => Look(card.Moment.X, card.Moment.Y);
+        Letter.Closed += OnLetterClosed;
+        Letter.ShowRequested += () =>
+        {
+            if (Letter.Card?.Moment is { HasPlace: true } m)
+            {
+                Letter.Close();
+                Look(m.X, m.Y);
+            }
+        };
+        Letter.ExtraRequested += OnLetterExtra;
+        Book.ShowRequested += entry =>
+        {
+            Book.Close();
+            Look(entry.X, entry.Y);
+        };
+        if (_host is not null)
+        {
+            Book.Bind(_host);
+        }
+
+        WireWindows();
+        OnSettingsChanged();
+        if (_data is not null && Camera is { } camera)
+        {
+            camera.ConfigureShake(_data.Shake.MaxPixels, _data.Shake.DecayPerSecond, _data.Shake.Frequency);
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        UserSettings.CinemaChanged -= OnSettingsChanged;
+        if (_scene is not null)
+        {
+            FinishScene(skipped: true);
+        }
+
+        SaveChronicle();
+    }
+
+    public override void _Process(double delta) => Advance(delta);
+
+    /// <summary>
+    /// One frame (smoke tests call it directly): reads the new moments, runs the scene or starts the next one, shows the next
+    /// letter, points the raid arrow, keeps the herald under the top bar and writes the chronicle now and then.
+    /// </summary>
+    public void Advance(double delta)
+    {
+        if (!Enabled || _host is not { IsRunning: true } host || host.Simulation.World is null || _data is null || _planner is null)
+        {
+            return;
+        }
+
+        _now += delta;
+        Simulation sim = host.Simulation;
+        if (!ReferenceEquals(sim, _seen))
+        {
+            Adopt(sim);
+        }
+
+        _moments.Clear();
+        _watcher.Collect(sim, _moments);
+        foreach (Moment m in _moments)
+        {
+            Take(sim, m);
+        }
+
+        if (_scene is not null)
+        {
+            StepScene((float)delta);
+        }
+        else if (_pending.Count > 0 && (!Letter.Visible || _pending[0].How == Presentation.Scene))
+        {
+            // A scene does not wait behind an open letter: the letter closes (its words are in the chronicle) and gives the
+            // pause back before the scene takes it.
+            Letter.Close();
+            ShowNext();
+        }
+
+        PointRaidArrow(sim);
+        PlaceHerald();
+        _sinceSave += delta;
+        if (_dirty && _sinceSave >= SaveEverySeconds)
+        {
+            SaveChronicle();
+        }
+    }
+
+    /// <summary>
+    /// Shows <paramref name="m"/> as if the simulation had just reported it (review shots and smoke tests: a new era or a victory
+    /// cannot be waited for there). Does nothing without data or a running game.
+    /// </summary>
+    public void Show(Moment m)
+    {
+        ArgumentNullException.ThrowIfNull(m);
+        if (_host is { IsRunning: true } host && _planner is not null)
+        {
+            if (!ReferenceEquals(host.Simulation, _seen))
+            {
+                Adopt(host.Simulation);
+                _moments.Clear();
+                _watcher.Collect(host.Simulation, _moments);
+            }
+
+            Take(host.Simulation, m);
+        }
+    }
+
+    /// <summary>Skips the scene playing (a click or Esc): the camera, the HUD, the pause and the input come back at once.</summary>
+    public void Skip()
+    {
+        if (_scene is not null)
+        {
+            ScenesSkipped++;
+            FinishScene(skipped: true);
+        }
+    }
+
+    // A click or Esc during a scene skips it and goes no further (the world does not get the click).
+    public override void _Input(InputEvent @event)
+    {
+        if (_scene is null)
+        {
+            return;
+        }
+
+        if (@event is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape or Key.Space or Key.Enter })
+        {
+            Skip();
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    private WorldCamera? Camera => _root?.View?.Camera;
+
+    // A new simulation (a new game, a load): the chronicle of that game is read and cut to its tick; nothing old is replayed.
+    private void Adopt(Simulation sim)
+    {
+        if (_scene is not null)
+        {
+            FinishScene(skipped: true);
+        }
+
+        SaveChronicle();
+        _seen = sim;
+        _pending.Clear();
+        Letter.Close();
+        Herald.Clear();
+        _chronicle.Clear();
+        _chroniclePath = _host is { SaveDirectory.Length: > 0 } host && sim.World is { } world
+            ? System.IO.Path.Combine(host.SaveDirectory, Chronicle.FileName(sim.Seed, world.Size))
+            : string.Empty;
+        if (sim.Tick > 0 && _chroniclePath.Length > 0 && System.IO.File.Exists(_chroniclePath))
+        {
+            try
+            {
+                _chronicle.Load(System.IO.File.ReadAllText(_chroniclePath));
+                _chronicle.TrimAfter(sim.Tick);
+            }
+            catch (Exception e) when (e is IOException or System.Text.Json.JsonException or UnauthorizedAccessException)
+            {
+                GD.PushWarning($"Cinema: the chronicle {_chroniclePath} could not be read ({e.Message}); a new one begins.");
+                _chronicle.Clear();
+            }
+        }
+
+        _dirty = false;
+    }
+
+    // One moment: into the chronicle, a shake, and the herald, a letter or a scene.
+    private void Take(Simulation sim, Moment m)
+    {
+        MomentCard card = MomentText.For(m, Construction.CurrentEra(sim).Id, TicksPerHour(sim), sim.Content);
+        if (card.Chronicle is not null)
+        {
+            CalendarDate date = sim.Calendar.At(Math.Max(0, m.Tick));
+            _chronicle.Add(new ChronicleEntry(m.Tick, date.Year, date.Season, date.DayOfSeason, card.Chronicle, card.Mark, m.X, m.Y));
+            _dirty = true;
+        }
+
+        float trauma = _planner!.TraumaOf(m.Kind);
+        if (trauma > 0 && m.Kind != MomentKind.RaidArrived)
+        {
+            Camera?.AddTrauma(trauma);
+        }
+
+        Presentation how = _planner.Plan(card, _now);
+        switch (how)
+        {
+            case Presentation.Herald:
+                Herald.Say(card);
+                if (_planner.Pauses(card, how))
+                {
+                    _host!.Scheduler.IsPaused = true;
+                }
+
+                break;
+            case Presentation.Letter:
+                _pending.Add((card, how));
+                break;
+            case Presentation.Scene:
+                // A scene goes before the letters waiting (the horde does not wait behind a caravan).
+                int at = _pending.FindIndex(p => p.How != Presentation.Scene);
+                _pending.Insert(at < 0 ? _pending.Count : at, (card, how));
+                break;
+        }
+    }
+
+    private void ShowNext()
+    {
+        (MomentCard card, Presentation how) = _pending[0];
+        _pending.RemoveAt(0);
+        if (how == Presentation.Scene && Camera is not null)
+        {
+            StartScene(card);
+        }
+        else if (card.HasLetter)
+        {
+            ShowLetter(card, _planner!.Pauses(card, Presentation.Letter));
+        }
+    }
+
+    private void ShowLetter(MomentCard card, bool pause)
+    {
+        string extra = card.Moment.Kind switch
+        {
+            MomentKind.RaidWarning when _host!.Simulation.World is { } w && !w.Combat.Alarm.On => "letter.button.bell",
+            MomentKind.CaravanArrived => "letter.button.trade",
+            _ => string.Empty,
+        };
+        _letterPaused = pause;
+        if (pause)
+        {
+            _letterWasPaused = _host!.Scheduler.IsPaused;
+            _host.Scheduler.IsPaused = true;
+        }
+
+        Letter.Present(card, extra, UserSettings.InstantText, _data!.Timing.TypeCharsPerSecond);
+        LettersShown++;
+    }
+
+    private void OnLetterClosed()
+    {
+        if (_letterPaused && _host is not null)
+        {
+            _host.Scheduler.IsPaused = _letterWasPaused;
+        }
+
+        _letterPaused = false;
+    }
+
+    private void OnLetterExtra()
+    {
+        switch (Letter.Card?.Moment.Kind)
+        {
+            case MomentKind.RaidWarning:
+                _host?.Send(new SetAlarmCommand(true));
+                break;
+            case MomentKind.CaravanArrived:
+                _root?.GetNodeOrNull<TradeWindow>("Ui/TradeWindow")?.Open();
+                break;
+        }
+
+        Letter.Close();
+    }
+
+    // The scene: pause, hide the HUD, bars in, title, then the shots of its kind on a timeline.
+    private void StartScene(MomentCard card)
+    {
+        WorldCamera camera = Camera!;
+        CinemaTiming t = _data!.Timing;
+        SimulationHost host = _host!;
+        Simulation sim = host.Simulation;
+        _scene = card;
+        _sceneElapsed = 0;
+        _nextStep = 0;
+        _endRequested = false;
+        _steps.Clear();
+        ScenesPlayed++;
+        _sceneWasPaused = host.Scheduler.IsPaused;
+        host.Scheduler.IsPaused = true;
+        host.InputBlocked = true;
+        SetHudHidden(true);
+        camera.BeginShots();
+        camera.SetLetterbox(true, t.LetterboxFraction, t.LetterboxSeconds);
+        Moment m = card.Moment;
+        Vector2 place = m.HasPlace ? TileWorld(m.X, m.Y) : camera.Position;
+        Atmosphere? atmosphere = _root?.View?.Atmosphere;
+        switch (m.Kind)
+        {
+            case MomentKind.FirstDawn:
+                // Close on the hero, then a slow pull-back while the warm light of the morning fades to the day's.
+                Vector2 hero = camera.FollowProvider?.Invoke() ?? place;
+                camera.CenterOnWorld(hero);
+                camera.SetZoomIndex(WorldCamera.ZoomLevels.Length - 1);
+                _steps.Add((0f, () => camera.PlayShot(hero, WorldCamera.ZoomLevels.Length - 2, t.DawnSeconds)));
+                _sceneLength = t.DawnSeconds;
+                SetSceneTone(atmosphere, AtmosphereState.Victory);
+                break;
+            case MomentKind.RaidArrived:
+                camera.AddTrauma(_planner!.TraumaOf(m.Kind));
+                _steps.Add((0f, () => camera.PlayShot(place, 2, t.ShotInSeconds)));
+                _steps.Add((t.ShotInSeconds + t.ShotHoldSeconds, () => camera.EndShots(t.ShotOutSeconds)));
+                _sceneLength = t.ShotInSeconds + t.ShotHoldSeconds + t.ShotOutSeconds;
+                SetSceneTone(atmosphere, AtmosphereState.Siege);
+                break;
+            case MomentKind.EraReached:
+                float orbit = t.OrbitPoints * t.OrbitSecondsPerPoint;
+                if (Construction.GetTerritory(sim) is { } territory)
+                {
+                    int before = PreviousRadius(sim.Content, m.EraId, territory.Radius);
+                    PlayWave(territory.CenterX, territory.CenterY, before, territory.Radius, orbit + t.ShotOutSeconds);
+                    float ring = Math.Max(4f, territory.Radius * 0.35f);
+                    for (int i = 0; i < t.OrbitPoints; i++)
+                    {
+                        float a = (MathF.Tau * i / t.OrbitPoints) + (MathF.PI / 4);
+                        Vector2 point = TileWorld((int)(territory.CenterX + (MathF.Cos(a) * ring)), (int)(territory.CenterY + (MathF.Sin(a) * ring)));
+                        _steps.Add((i * t.OrbitSecondsPerPoint, () => camera.PlayShot(point, 1, t.OrbitSecondsPerPoint)));
+                    }
+                }
+
+                _steps.Add((orbit, () => camera.EndShots(t.ShotOutSeconds)));
+                _sceneLength = orbit + t.ShotOutSeconds;
+                SetSceneTone(atmosphere, AtmosphereState.Victory);
+                break;
+            default:
+                // The victory: a pull-back over the settlement in the gold of the day.
+                float glide = Math.Max(0.2f, t.VictorySeconds - t.ShotOutSeconds);
+                _steps.Add((0f, () => camera.PlayShot(place, 1, glide)));
+                _steps.Add((glide, () => camera.EndShots(t.ShotOutSeconds)));
+                _sceneLength = glide + t.ShotOutSeconds;
+                SetSceneTone(atmosphere, AtmosphereState.Victory);
+                break;
+        }
+
+        Screen.CharsPerSecond = t.TypeCharsPerSecond;
+        Screen.Instant = UserSettings.InstantText;
+        Screen.ShowTitle(LineText.Of(card.Title), LineText.Of(card.Subtitle), _sceneLength + t.TitleSeconds);
+        StepScene(0f);
+    }
+
+    private void StepScene(float delta)
+    {
+        _sceneElapsed += delta;
+        while (_nextStep < _steps.Count && _steps[_nextStep].At <= _sceneElapsed)
+        {
+            _steps[_nextStep++].Do();
+        }
+
+        WorldCamera? camera = Camera;
+        bool done = _sceneElapsed >= _sceneLength && (camera is null || !camera.IsShotPlaying);
+        if (done && camera is { InScene: true } && !_endRequested)
+        {
+            // The last step glided back already or the scene had none: give the camera back now.
+            _endRequested = true;
+            camera.EndShots(0.01f);
+            return;
+        }
+
+        if (done || _sceneElapsed >= _data!.Timing.MaxSceneSeconds + SceneGrace)
+        {
+            FinishScene(skipped: false);
+        }
+    }
+
+    // Gives everything back: the camera (at once if a shot still runs), the bars, the HUD, the pause, the input, the tone; the
+    // scene's letter comes next.
+    private void FinishScene(bool skipped)
+    {
+        MomentCard card = _scene!;
+        _scene = null;
+        _steps.Clear();
+        if (Camera is { } camera)
+        {
+            if (camera.InScene || camera.IsShotPlaying)
+            {
+                camera.CancelShots();
+            }
+
+            camera.SetLetterbox(false, _data?.Timing.LetterboxFraction ?? 0f, skipped ? 0f : _data?.Timing.LetterboxSeconds ?? 0f);
+        }
+
+        if (skipped)
+        {
+            Screen.HideTitle();
+        }
+
+        SetHudHidden(false);
+        SetSceneTone(_root?.View?.Atmosphere, null);
+        if (_host is not null)
+        {
+            _host.InputBlocked = false;
+            _host.Scheduler.IsPaused = _sceneWasPaused;
+        }
+
+        if (card.HasLetter && _data is not null)
+        {
+            _pending.Insert(0, (card, Presentation.Letter));
+        }
+    }
+
+    private static void SetSceneTone(Atmosphere? atmosphere, AtmosphereState? state)
+    {
+        if (atmosphere is not null)
+        {
+            atmosphere.SceneState = state;
+        }
+    }
+
+    private void SetHudHidden(bool hidden)
+    {
+        if (_root?.GetNodeOrNull<CanvasLayer>("Ui") is { } ui)
+        {
+            ui.Visible = !hidden;
+        }
+
+        if (_root?.GetParent()?.GetNodeOrNull<CanvasItem>("Overlay/Toasts") is { } toasts)
+        {
+            toasts.Visible = !hidden;
+        }
+    }
+
+    private void PlayWave(int x, int y, int from, int to, float seconds)
+    {
+        if (_root?.View is not { } view)
+        {
+            return;
+        }
+
+        TerritoryWave wave = view.GetNodeOrNull<TerritoryWave>(nameof(TerritoryWave)) ?? new TerritoryWave { Name = nameof(TerritoryWave) };
+        if (wave.GetParent() is null)
+        {
+            view.AddChild(wave);
+        }
+
+        wave.Play(x, y, from, to, seconds);
+    }
+
+    // The arrow at the edge while a raid on the player is announced and not yet on the map (hidden during a scene).
+    private void PointRaidArrow(Simulation sim)
+    {
+        PartyRecord? next = null;
+        foreach (PartyRecord party in sim.World!.Factions.Parties)
+        {
+            if (party.Target == Building.PlayerSettlement && party.State is PartyState.Gathering or PartyState.Marching
+                && sim.Tick >= party.WarnTick && party.EntryTile >= 0)
+            {
+                next = party;
+                break;
+            }
+        }
+
+        if (next is null || _scene is not null || Camera is not { } camera)
+        {
+            Screen.PointAt(null, 0, 0);
+            return;
+        }
+
+        int size = sim.World.Size;
+        Vector2 screen = camera.WorldToScreen(TileWorld(next.EntryTile % size, next.EntryTile / size));
+        long minutes = Math.Max(0, next.ArriveTick - sim.Tick) * 60 / Math.Max(1, TicksPerHour(sim));
+        Screen.PointAt(screen, minutes, _data!.Timing.EdgeArrowMargin);
+    }
+
+    // The herald stands in the middle under the top bar.
+    private void PlaceHerald()
+    {
+        if (!Herald.Visible || _root?.GetNodeOrNull<Hud>("Ui/Hud") is not { } hud)
+        {
+            return;
+        }
+
+        Vector2 size = Herald.GetViewportRect().Size;
+        Herald.Position = new Vector2(MathF.Round((size.X - Herald.Size.X) / 2), MathF.Round(hud.Bar.Bottom + UiTheme.SpaceS));
+    }
+
+    private void Look(int x, int y)
+    {
+        if (x >= 0 && y >= 0)
+        {
+            Camera?.CenterOnTile(x, y);
+        }
+    }
+
+    // One information window at a time: the chronicle closes the others and they close it.
+    private void WireWindows()
+    {
+        if (_root is null)
+        {
+            return;
+        }
+
+        foreach (string path in new[] { "Ui/ResidentsWindow", "Ui/StorageWindow", "Ui/FactionsWindow", "Ui/TradeWindow" })
+        {
+            if (_root.GetNodeOrNull<ToggleWindow>(path) is { } other)
+            {
+                other.Opened += Book.Close;
+                Book.Opened += other.Close;
+            }
+        }
+    }
+
+    private void OnSettingsChanged()
+    {
+        if (_planner is not null)
+        {
+            _planner.Level = UserSettings.Cinema;
+            _planner.RaidAutoPause = UserSettings.RaidAutoPause;
+        }
+
+        if (_data is not null && Herald is not null)
+        {
+            Herald.Instant = UserSettings.InstantText;
+            Herald.CharsPerSecond = _data.Timing.TypeCharsPerSecond;
+            Herald.HoldSeconds = _data.Timing.HeraldSeconds;
+        }
+    }
+
+    private void SaveChronicle()
+    {
+        _sinceSave = 0;
+        if (!_dirty || _chroniclePath.Length == 0)
+        {
+            return;
+        }
+
+        _dirty = false;
+        try
+        {
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_chroniclePath)!);
+            System.IO.File.WriteAllText(_chroniclePath, _chronicle.ToJson());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Cinema: the chronicle {_chroniclePath} could not be written ({e.Message}).");
+        }
+    }
+
+    // The territory radius of the era before `eraId` (the ring starts there); the current radius when there is none.
+    private static int PreviousRadius(ContentCatalog content, string eraId, int current)
+    {
+        EraDef? era = content.Eras.FirstOrDefault(e => e.Id == eraId);
+        EraDef? before = era is null ? null : content.Eras.LastOrDefault(e => e.Order < era.Order);
+        return before?.TerritoryRadius ?? Math.Max(1, current / 2);
+    }
+
+    private static long TicksPerHour(Simulation sim) => Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
+
+    private static Vector2 TileWorld(int x, int y)
+    {
+        (int px, int py) = IsoProjection.TileCenter(x, y);
+        return new Vector2(px, py);
+    }
+}

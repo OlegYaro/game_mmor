@@ -31,7 +31,12 @@ public sealed record AtlasCell(string Id, string Atlas, string Kind, int X, int 
 /// <param name="BuildingsPng">Encoded building atlas.</param>
 /// <param name="AtlasJson">Text of data/art/atlas.json.</param>
 /// <param name="SchemaJson">Text of data/art/atlas.schema.json.</param>
-public sealed record ArtOutput(Canvas Tiles, Canvas Objects, Canvas Buildings, IReadOnlyList<AtlasCell> Cells, byte[] TilesPng, byte[] ObjectsPng, byte[] BuildingsPng, string AtlasJson, string SchemaJson);
+/// <param name="BuildingsEmit">The light of the building atlas (ADR 0016): same layout, lit windows and fires of the finished frames, transparent elsewhere.</param>
+/// <param name="BuildingsEmitPng">Encoded light atlas.</param>
+/// <param name="Creatures">The creature atlas (ADR 0018): dolls, animals, the caravan, the mill's sails.</param>
+/// <param name="CreaturesPng">Encoded creature atlas.</param>
+public sealed record ArtOutput(Canvas Tiles, Canvas Objects, Canvas Buildings, IReadOnlyList<AtlasCell> Cells, byte[] TilesPng, byte[] ObjectsPng, byte[] BuildingsPng, string AtlasJson, string SchemaJson,
+    Canvas BuildingsEmit, byte[] BuildingsEmitPng, Canvas Creatures, byte[] CreaturesPng);
 
 /// <summary>Builds the placeholder atlases and the lookup table.</summary>
 public static class ArtGenerator
@@ -44,6 +49,18 @@ public static class ArtGenerator
 
     /// <summary>Repo-relative output path of the building atlas.</summary>
     public const string BuildingsPath = "src/Game/art/atlas_buildings.png";
+
+    /// <summary>Repo-relative output path of the light atlas of the buildings (ADR 0016).</summary>
+    public const string BuildingsEmitPath = "src/Game/art/atlas_buildings_emit.png";
+
+    /// <summary>Repo-relative output path of the creature atlas (ADR 0018).</summary>
+    public const string CreaturesPath = "src/Game/art/atlas_creatures.png";
+
+    /// <summary>Colour of a lit window pane in the light atlas.</summary>
+    public static readonly Rgba WindowLight = Rgba.Hex(0xFFB547);
+
+    /// <summary>Colour of a fire pixel in the light atlas.</summary>
+    public static readonly Rgba FireLight = Rgba.Hex(0xFFC45A);
 
     /// <summary>Repo-relative output path of the table.</summary>
     public const string TablePath = "data/art/atlas.json";
@@ -179,11 +196,45 @@ public static class ArtGenerator
         }
 
         Canvas buildingAtlas = PackBuildings(cells);
-        return new ArtOutput(tileAtlas, objectAtlas, buildingAtlas, cells, PngWriter.Encode(tileAtlas), PngWriter.Encode(objectAtlas), PngWriter.Encode(buildingAtlas), BuildJson(tileAtlas, objectAtlas, buildingAtlas, cells), Schema);
+        Canvas emit = Emit(buildingAtlas, cells);
+        Canvas creatures = CreatureArt.Pack(cells);
+        return new ArtOutput(tileAtlas, objectAtlas, buildingAtlas, cells, PngWriter.Encode(tileAtlas), PngWriter.Encode(objectAtlas), PngWriter.Encode(buildingAtlas),
+            BuildJson(tileAtlas, objectAtlas, buildingAtlas, creatures, cells), Schema, emit, PngWriter.Encode(emit), creatures, PngWriter.Encode(creatures));
+    }
+
+    // The light atlas: every glowing pixel of a finished frame (stage 3) in its light colour, nothing else. Construction stages stay
+    // dark: an unfinished house has no fire inside.
+    private static Canvas Emit(Canvas buildings, List<AtlasCell> cells)
+    {
+        Canvas emit = new(buildings.Width, buildings.Height);
+        foreach (AtlasCell cell in cells)
+        {
+            if (cell.Atlas != "buildings" || cell.Variant != BuildingArt.Stages - 1)
+            {
+                continue;
+            }
+
+            for (int y = cell.Y; y < cell.Y + cell.H; y++)
+            {
+                for (int x = cell.X; x < cell.X + cell.W; x++)
+                {
+                    Glow glow = buildings.GlowAt(x, y);
+                    if (glow != Glow.None)
+                    {
+                        emit.Set(x, y, glow == Glow.Fire ? FireLight : WindowLight);
+                    }
+                }
+            }
+        }
+
+        return emit;
     }
 
     // Variant of the front parapet frame of a finished tower (BuildingArt.DrawTowerFront).
     private const int TowerFrontVariant = 100;
+
+    // Variant of the finished frame without the sails of a mill (BuildingArt.DrawBare, ADR 0018).
+    private const int BareVariant = 101;
 
     // Frames of variable size, shelf-packed left to right in building, level, stage order. A wall also has a frame per neighbour
     // mask (stages 2 and 3), wall stairs one per side they lean on (every stage), a finished tower its front parapet; the
@@ -218,6 +269,10 @@ public static class ArtGenerator
                 {
                     frames.Add((level, BuildingArt.Stages - 1, TowerFrontVariant));
                 }
+                else if (BuildingArt.SailBuildings.Contains(b.Id))
+                {
+                    frames.Add((level, BuildingArt.Stages - 1, BareVariant));
+                }
                 else if (b.Id == "wall_stairs")
                 {
                     for (int stage = 0; stage < BuildingArt.Stages; stage++)
@@ -250,13 +305,15 @@ public static class ArtGenerator
         foreach ((BuildingSpec b, int level, int stage, int variant, int x, int y) in placed)
         {
             Canvas frame = variant < 0 ? BuildingArt.Draw(b, level, stage)
+                : variant == BareVariant ? BuildingArt.DrawBare(b, level)
                 : b.Id == "wall" ? BuildingArt.DrawWall(b, level, stage, variant)
                 : b.Id == "tower" ? BuildingArt.DrawTowerFront(b, level)
                 : BuildingArt.DrawStairs(b, level, stage, variant);
             atlas.Blit(frame, 0, 0, frame.Width, frame.Height, x, y);
             Pt origin = BuildingArt.Origin(b);
-            IReadOnlyList<(string Name, int X, int Y)> anchors = variant < 0 ? BuildingArt.Anchors(b, level, stage) : [];
+            IReadOnlyList<(string Name, int X, int Y)> anchors = variant < 0 || variant == BareVariant ? BuildingArt.Anchors(b, level, stage) : [];
             string id = variant < 0 ? BuildingArt.FrameId(b.Id, level, stage)
+                : variant == BareVariant ? BuildingArt.BareFrameId(b.Id, level)
                 : b.Id == "wall" ? BuildingArt.MaskedFrameId(b.Id, level, stage, variant)
                 : b.Id == "tower" ? BuildingArt.FrontFrameId(b.Id, level)
                 : BuildingArt.StairsFrameId(level, stage, variant);
@@ -267,7 +324,7 @@ public static class ArtGenerator
         return atlas;
     }
 
-    private static string BuildJson(Canvas tiles, Canvas objects, Canvas buildings, List<AtlasCell> cells)
+    private static string BuildJson(Canvas tiles, Canvas objects, Canvas buildings, Canvas creatures, List<AtlasCell> cells)
     {
         CultureInfo inv = CultureInfo.InvariantCulture;
         StringBuilder sb = new();
@@ -279,7 +336,9 @@ public static class ArtGenerator
         sb.Append("  \"atlases\": [\n");
         sb.Append(inv, $"    {{ \"id\": \"tiles\", \"file\": \"art/atlas_tiles.png\", \"width\": {tiles.Width}, \"height\": {tiles.Height} }},\n");
         sb.Append(inv, $"    {{ \"id\": \"objects\", \"file\": \"art/atlas_objects.png\", \"width\": {objects.Width}, \"height\": {objects.Height} }},\n");
-        sb.Append(inv, $"    {{ \"id\": \"buildings\", \"file\": \"art/atlas_buildings.png\", \"width\": {buildings.Width}, \"height\": {buildings.Height} }}\n");
+        sb.Append(inv, $"    {{ \"id\": \"buildings\", \"file\": \"art/atlas_buildings.png\", \"width\": {buildings.Width}, \"height\": {buildings.Height} }},\n");
+        sb.Append(inv, $"    {{ \"id\": \"buildings_emit\", \"file\": \"art/atlas_buildings_emit.png\", \"width\": {buildings.Width}, \"height\": {buildings.Height} }},\n");
+        sb.Append(inv, $"    {{ \"id\": \"{CreatureArt.AtlasId}\", \"file\": \"art/atlas_creatures.png\", \"width\": {creatures.Width}, \"height\": {creatures.Height} }}\n");
         sb.Append("  ],\n");
         sb.Append("  \"cells\": [\n");
         for (int i = 0; i < cells.Count; i++)

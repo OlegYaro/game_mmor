@@ -9,7 +9,8 @@ namespace Game.World;
 /// <summary>
 /// Fog of war drawn as one multiplicative full-map pass (ADR 0010): a shader reads a mask texture
 /// with one texel per tile (R = fog state, G = visual height). The mask is re-uploaded only when the fog version of
-/// some chunk changed since the last upload.
+/// some chunk changed since the last upload. The same pass lays the cloud shadows on the ground (ADR 0016, parameters
+/// from the <see cref="Atmosphere"/>).
 /// </summary>
 public partial class FogOverlay : Node2D
 {
@@ -38,6 +39,12 @@ public partial class FogOverlay : Node2D
 
     /// <summary>Number of mask uploads since binding (statistics, tests).</summary>
     public int UploadCount { get; private set; }
+
+    /// <summary>The fog pass material; the Atmosphere sets its cloud shadow parameters (ADR 0016).</summary>
+    public ShaderMaterial? FogMaterial => _material;
+
+    /// <summary>The world rectangle the pass covers (the map and a wide margin round it).</summary>
+    public Rect2 CoveredRect => _rect;
 
     /// <summary>The mask texture (R = fog, G = visual height), null while unbound.</summary>
     public ImageTexture? MaskTexture => _texture;

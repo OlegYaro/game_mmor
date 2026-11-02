@@ -6,6 +6,7 @@ using Core.Residents;
 using Core.Sim;
 using Game.Gameplay;
 using Game.Sim;
+using Game.Sound;
 using Game.Ui;
 using Game.World;
 using Godot;
@@ -17,7 +18,8 @@ namespace Game.Smoke;
 /// The raid part of the smoke test (M4, slice C3): on a 512² map (every one has an orc camp) a campfire, a guard and a
 /// farmer; the console forces an orc raid. At the warning the HUD's raid panel shows the alarm and the arrow of the
 /// warning's direction, a toast comes, the minimap marks the entry; the farmer shelters and is not drawn; at the arrival the
-/// minimap marks the raiders; the bell ends the alarm. Returns null when everything passed, otherwise the reason.
+/// minimap marks the raiders; the bell ends the alarm. The sound (ADR 0017) plays the warning: the voice pool starts at least
+/// one sound and the music turns to the threat. Returns null when everything passed, otherwise the reason.
 /// </summary>
 public static class RaidSmoke
 {
@@ -84,6 +86,10 @@ public static class RaidSmoke
 
         var toasts = new List<string>();
         host.Toast += toasts.Add;
+        // The sound of this game: its first look takes the current state, the warning below must then make a sound.
+        GameAudio? audio = root.GetNodeOrNull<GameAudio>(nameof(GameAudio));
+        audio?.Events?.Poll();
+        int playedBefore = AudioRoot.Instance?.Pool.PlayCount ?? 0;
         host.Send(new RevealAllCommand());
         host.Send(new GiveItemCommand("wood", 5));
         sim.Step();
@@ -135,6 +141,15 @@ public static class RaidSmoke
         {
             return "raid: the minimap does not mark the entry";
         }
+
+        audio?.Events?.Poll();
+        if (audio?.Events is not { Played: > 0 } events || AudioRoot.Instance is not { } sound || sound.Pool.PlayCount <= playedBefore
+            || MusicMoods.Of(sim, 0) != MusicMood.Threat)
+        {
+            return $"raid: the warning made no sound (game audio {audio is not null}, played {audio?.Events?.Played}, pool {AudioRoot.Instance?.Pool.PlayCount} from {playedBefore}, mood {MusicMoods.Of(sim, 0)})";
+        }
+
+        GD.Print($"Smoke raid: the warning sounded ({events.Played} sound(s), last '{sound.Pool.LastPlayed}'), music mood Threat");
 
         while (sim.Tick < party.ArriveTick)
         {

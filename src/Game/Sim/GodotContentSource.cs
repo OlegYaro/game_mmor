@@ -15,6 +15,12 @@ public sealed class GodotContentSource : IContentSource
 
     private const string DevRelativePath = "../../data";
     private const string SchemaFolder = "schema";
+
+    // The sound data (ADR 0017) lives under data/ but is not content: Core never sees it and it is not in the content hash.
+    private const string AudioFolder = "audio";
+
+    // The cinema and interface data (ADR 0019) likewise: presentation, not content.
+    private const string UiFolder = "ui";
     private const string TimeBalanceFile = "balance/time.json";
 
     private readonly List<ContentFile> _files;
@@ -102,7 +108,7 @@ public sealed class GodotContentSource : IContentSource
         foreach (string sub in dir.GetDirectories())
         {
             string relative = relativeDir.Length == 0 ? sub : $"{relativeDir}/{sub}";
-            if (relative == SchemaFolder)
+            if (relative is SchemaFolder or AudioFolder or UiFolder)
             {
                 continue;
             }

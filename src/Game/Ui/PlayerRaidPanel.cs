@@ -76,7 +76,7 @@ public partial class PlayerRaidPanel : PanelContainer
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Stop;
-        ThemeTypeVariation = UiTheme.HudPanel;
+        ThemeTypeVariation = UiTheme.AlertPanel;
         SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         box.AddThemeConstantOverride("separation", 4);

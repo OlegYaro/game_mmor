@@ -29,6 +29,10 @@ public partial class GameRoot : Node
     private ResidentLayer? _residents;
     private CombatLayer? _combat;
     private CaravanLayer? _caravan;
+    private Bodies? _bodies;
+    private AmbientLife? _animals;
+    private LifeFx? _lifeFx;
+    private CreatureShadows? _creatureShadows;
     private ResidentPicker? _residentPicker;
     private ResidentMessages? _residentMessages;
     private OutpostFullPanel? _outpostFull;
@@ -54,6 +58,9 @@ public partial class GameRoot : Node
     /// <summary>The residents drawn on the map, or null when the world view is missing.</summary>
     public ResidentLayer? ResidentLayer => _residents;
 
+    /// <summary>The hero on the map, or null without a world view.</summary>
+    public EntityLayer? HeroLayer => _entities;
+
     /// <summary>The enemy fighters, health bars and arrows drawn on the map, or null when the world view is missing.</summary>
     public CombatLayer? CombatLayer => _combat;
 
@@ -77,6 +84,24 @@ public partial class GameRoot : Node
 
     /// <summary>The caravan standing at the storage on the map (M5 slice C2), or null when the world view is missing.</summary>
     public CaravanLayer? CaravanLayer => _caravan;
+
+    /// <summary>The falls and bodies of killed creatures (ADR 0018), or null without a world view.</summary>
+    public Bodies? Bodies => _bodies;
+
+    /// <summary>The animals of the world (ADR 0018), or null.</summary>
+    public AmbientLife? Animals => _animals;
+
+    /// <summary>The building-site dust, the pop of a finished building and the confetti (ADR 0018), or null.</summary>
+    public LifeFx? LifeFx => _lifeFx;
+
+    /// <summary>The shadows under the creatures (ADR 0018), or null.</summary>
+    public CreatureShadows? CreatureShadows => _creatureShadows;
+
+    /// <summary>The world view, or null when its scene is missing.</summary>
+    public WorldView? View => _worldView;
+
+    /// <summary>The director of the cinematic moments, letters, herald and chronicle (ADR 0019); null before <see cref="Bind"/>.</summary>
+    public Cinema.MomentDirector? Director { get; private set; }
 
     /// <summary>The minimap, or null when its scene is missing.</summary>
     public MinimapView? Minimap => _minimapView;
@@ -162,6 +187,25 @@ public partial class GameRoot : Node
             AddChild(BuildMode);
             BuildMode.Attach(_worldView, InputState, Selection, overlay, command => _host?.Send(command));
             BuildMode.ResidentInFront = (screen, footY) => _residentPicker?.IsResidentInFront(screen, footY) == true;
+            // Dust under walking feet (ADR 0016): the atmosphere asks where everyone's feet are drawn.
+            _worldView.Ambient.CollectWalkers = CollectWalkers;
+
+            // The living world (ADR 0018): bodies of the killed, shadows under the creatures, the animals, site dust and confetti.
+            _bodies = new Bodies { Name = "Bodies" };
+            AddChild(_bodies);
+            _bodies.Attach(_worldView.ObjectsRoot);
+            _residents.Bodies = _bodies;
+            _combat.Bodies = _bodies;
+            EntityLayer hero = _entities;
+            _residents.HeroFacing = () => hero.HasHero ? hero.HeroFacing : null;
+            _creatureShadows = new CreatureShadows { Name = "CreatureShadows", CollectFeet = CollectCreatureFeet };
+            _worldView.GroundFx.AddChild(_creatureShadows);
+            _animals = new AmbientLife { Name = "AmbientLife", CollectFeet = CollectWalkerFeet };
+            AddChild(_animals);
+            _animals.Attach(_worldView);
+            _lifeFx = new LifeFx { Name = "LifeFx" };
+            _worldView.AddChild(_lifeFx);
+            _lifeFx.Attach(_worldView, buildings);
         }
 
         _residentMessages = new ResidentMessages { Name = "ResidentMessages" };
@@ -213,6 +257,9 @@ public partial class GameRoot : Node
         }
 
         PlayerRaidPanel.HeroCommandsChanged -= OnHeroCommandsChanged;
+
+        // The shared look materials of the creatures (ADR 0018) go with the world they were drawn in.
+        CreatureLook.Release();
     }
 
     // The raid panel's "hero commands" switch (A11, variant 3): on takes the hero out of the player's hands (the camera is free,
@@ -315,6 +362,9 @@ public partial class GameRoot : Node
         GetNode<InspectorPanel>("Ui/InspectorPanel").Bind(host);
         GetNode<BuildingMessages>("Ui/BuildingMessages").Bind(host);
         _residentMessages?.Bind(host);
+        AddChild(new Sound.GameAudio().Attach(host, this)); // The sound of the game: events, ambience, work, music mood (ADR 0017).
+        Director = new Cinema.MomentDirector().Attach(host, this); // Scenes, letters, the herald, the chronicle (ADR 0019).
+        AddChild(Director);
         _outpostFull?.Bind(host);
         _raidPanel?.Bind(host);
         if (_commandMode is not null)
@@ -530,6 +580,46 @@ public partial class GameRoot : Node
             _combat.Bind(_host.Simulation, art, _entities, _residents);
             _caravan?.Bind(_host.Simulation, art);
         }
+    }
+
+    // The drawn feet of the hero and every shown resident (for the dust under walking feet).
+    private void CollectWalkers(List<(Core.Entities.EntityId Id, Vector2 Feet)> walkers)
+    {
+        if (_host?.Simulation.World is not { } world)
+        {
+            return;
+        }
+
+        if (_entities is { HasHero: true } hero)
+        {
+            walkers.Add((world.HeroEntity, hero.HeroFollowPoint));
+        }
+
+        foreach (Core.Entities.EntityId resident in world.Residents.Entities)
+        {
+            if (_residents?.NodeOf(resident) is { Visible: true } node)
+            {
+                walkers.Add((resident, node.Position + (_residents.SpriteOf(resident)?.Position ?? Vector2.Zero)));
+            }
+        }
+    }
+
+    // The drawn feet of every creature shown: the hero, the residents and the other fighters (the shadows under them).
+    private void CollectCreatureFeet(List<Vector2> feet)
+    {
+        CollectWalkerFeet(feet);
+        _combat?.CollectFeet(feet);
+    }
+
+    // The drawn feet of the hero and the residents (the animals flee from them).
+    private void CollectWalkerFeet(List<Vector2> feet)
+    {
+        if (_entities is { HasHero: true } hero)
+        {
+            feet.Add(hero.HeroFollowPoint);
+        }
+
+        _residents?.CollectFeet(feet);
     }
 
     // Where a fighter's feet are drawn now (the layers glide between ticks): the hero, a resident, another fighter; null when hidden.

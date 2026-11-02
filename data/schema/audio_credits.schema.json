@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CreditsFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "pattern": "^(sounds|music|engine|font)$"
+          },
+          "author": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          },
+          "licenseFile": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^licenses/[A-Za-z0-9_.-]+$"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "downloaded": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "author",
+          "source",
+          "license",
+          "licenseFile",
+          "files",
+          "downloaded"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "entries"
+  ],
+  "additionalProperties": false
+}

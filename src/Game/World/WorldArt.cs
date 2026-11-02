@@ -289,6 +289,8 @@ public sealed class WorldArt
             return false;
         }
 
+        SetWind(table, objects, objectUnit);
+
         // Overlays live in the tiles atlas next to the ground, so they share its source; alternative h lifts them h steps.
         for (int c = 0; c < 2; c++)
         {
@@ -592,6 +594,66 @@ public sealed class WorldArt
         }
 
         return coords;
+    }
+
+    /// <summary>
+    /// Object cells that bend in the wind (ADR 0016): tree crowns, bushes, grass, flowers, ferns, saplings. Rocks, stumps, logs,
+    /// pebbles, mushrooms, sand drifts, butterflies and points of interest stay still.
+    /// </summary>
+    public static IReadOnlyList<string> WindIds { get; } =
+    [
+        .. _treeIds, "berry_bush", "sapling", "sapling_young", "decor_bush", "decor_fern", "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2",
+        "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_flower_v3", "decor_flower_v4", "decor_drygrass_v0", "decor_drygrass_v1",
+    ];
+
+    /// <summary>
+    /// The wind material of every chunk's object and decor layer (parameters in <c>wind.gdshader</c>); its mask lets only the
+    /// cells of <see cref="WindIds"/> bend.
+    /// </summary>
+    public static ShaderMaterial WindMaterial { get; } = new() { Shader = GD.Load<Shader>("res://World/wind.gdshader") };
+
+    /// <summary>Sets the wind (null data or <paramref name="on"/> false: still).</summary>
+    public static void ApplyWind(WindSettings? wind, bool on)
+    {
+        WindMaterial.SetShaderParameter("amplitude", on && wind is not null ? wind.Amplitude : 0f);
+        if (wind is not null)
+        {
+            WindMaterial.SetShaderParameter("gust_speed", wind.GustSpeed);
+            WindMaterial.SetShaderParameter("gust_length", wind.GustLength);
+            WindMaterial.SetShaderParameter("calm", wind.Calm);
+        }
+    }
+
+    /// <summary>The wind mask: one texel per 32 px slot of the objects atlas, 255 where a cell of <see cref="WindIds"/> (any frame) lies.</summary>
+    public static Image? WindMask { get; private set; }
+
+    // Marks the slots of the bending object cells in the wind mask and hands it to the wind material.
+    private static void SetWind(AtlasTable table, TileSetAtlasSource objects, Vector2I unit)
+    {
+        if (objects.Texture is not { } atlas || !table.TryGet(TreeArtId, out AtlasCell tree))
+        {
+            return;
+        }
+
+        int slot = tree.Region.Size.X;
+        var mask = Image.CreateEmpty(Math.Max(1, atlas.GetWidth() / slot), Math.Max(1, atlas.GetHeight() / slot), false, Image.Format.L8);
+        foreach (string id in WindIds)
+        {
+            if (!table.TryGet(id, out AtlasCell cell))
+            {
+                continue;
+            }
+
+            for (int x = cell.Region.Position.X; x < cell.Region.Position.X + (cell.Region.Size.X * cell.Frames); x += slot)
+            {
+                mask.SetPixel(x / slot, cell.Region.Position.Y / slot, Colors.White);
+            }
+        }
+
+        WindMask = mask;
+        WindMaterial.SetShaderParameter("cell", (float)slot);
+        WindMaterial.SetShaderParameter("root", (float)tree.Origin.Y);
+        WindMaterial.SetShaderParameter("wind_mask", ImageTexture.CreateFromImage(mask));
     }
 
     // Adds the object cells `ids` (every height and jitter alternative) into `coords`; false with an error when one is missing.

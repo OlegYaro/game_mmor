@@ -1,0 +1,207 @@
+{
+  "$schema": "../schema/audio_ambience.schema.json",
+  "updateSeconds": 0.5,
+  "sampleGrid": 8,
+  "fadeDbPerSecond": 12,
+  "layers": [
+    {
+      "id": "meadow",
+      "sound": "amb_meadow_day",
+      "volumeDb": -8,
+      "base": 0,
+      "biomes": [
+        {
+          "biome": "meadow",
+          "weight": 1.2
+        },
+        {
+          "biome": "wasteland",
+          "weight": 0.3
+        }
+      ],
+      "water": 0,
+      "seasons": [
+        1,
+        1,
+        0.6,
+        0.15
+      ],
+      "day": 1,
+      "night": 0.2,
+      "zoomGainsDb": [
+        -2,
+        0,
+        0,
+        0
+      ],
+      "population": []
+    },
+    {
+      "id": "forest",
+      "sound": "amb_forest_day",
+      "volumeDb": -8,
+      "base": 0,
+      "biomes": [
+        {
+          "biome": "forest",
+          "weight": 1.3
+        }
+      ],
+      "water": 0,
+      "seasons": [
+        1,
+        1,
+        0.7,
+        0.2
+      ],
+      "day": 1,
+      "night": 0.2,
+      "zoomGainsDb": [
+        -2,
+        0,
+        0,
+        0
+      ],
+      "population": []
+    },
+    {
+      "id": "water",
+      "sound": "amb_water",
+      "volumeDb": -9,
+      "base": 0,
+      "biomes": [],
+      "water": 1.5,
+      "seasons": [
+        1,
+        1,
+        1,
+        0.6
+      ],
+      "day": 1,
+      "night": 1,
+      "zoomGainsDb": [
+        -6,
+        -2,
+        0,
+        2
+      ],
+      "population": []
+    },
+    {
+      "id": "wind",
+      "sound": "amb_wind",
+      "volumeDb": -12,
+      "base": 0.25,
+      "biomes": [
+        {
+          "biome": "mountain",
+          "weight": 1.0
+        },
+        {
+          "biome": "wasteland",
+          "weight": 0.6
+        }
+      ],
+      "water": 0,
+      "seasons": [
+        0.7,
+        0.5,
+        1,
+        1
+      ],
+      "day": 1,
+      "night": 1,
+      "zoomGainsDb": [
+        3,
+        0,
+        -2,
+        -4
+      ],
+      "population": []
+    },
+    {
+      "id": "night",
+      "sound": "amb_night",
+      "volumeDb": -10,
+      "base": 0.8,
+      "biomes": [],
+      "water": 0,
+      "seasons": [
+        0.8,
+        1,
+        0.6,
+        0
+      ],
+      "day": 0,
+      "night": 1,
+      "zoomGainsDb": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "population": []
+    },
+    {
+      "id": "village",
+      "sound": "amb_village",
+      "volumeDb": -10,
+      "base": 0,
+      "biomes": [],
+      "water": 0,
+      "seasons": [
+        1,
+        1,
+        1,
+        0.8
+      ],
+      "day": 1,
+      "night": 0.5,
+      "zoomGainsDb": [
+        2,
+        0,
+        -3,
+        -6
+      ],
+      "population": [
+        {
+          "residents": 3,
+          "weight": 0.25
+        },
+        {
+          "residents": 10,
+          "weight": 0.6
+        },
+        {
+          "residents": 30,
+          "weight": 1.0
+        }
+      ]
+    }
+  ],
+  "spots": [
+    {
+      "sound": "spot_birds",
+      "biomes": [
+        "forest",
+        "meadow"
+      ],
+      "minShare": 0.15,
+      "minSeconds": 4,
+      "maxSeconds": 15,
+      "seasons": [
+        1,
+        0.9,
+        0.5,
+        0
+      ]
+    }
+  ],
+  "fire": {
+    "buildings": [
+      "campfire",
+      "orc_bonfire"
+    ],
+    "sound": "fire_loop"
+  }
+}

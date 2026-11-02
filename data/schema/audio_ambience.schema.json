@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AmbienceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "updateSeconds": {
+      "type": "number",
+      "minimum": 0.05,
+      "maximum": 5
+    },
+    "sampleGrid": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 32
+    },
+    "fadeDbPerSecond": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 120
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "sound": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "volumeDb": {
+            "type": "number",
+            "minimum": -40,
+            "maximum": 12
+          },
+          "base": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "biomes": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "biome": {
+                  "type": "string",
+                  "pattern": "^(meadow|forest|mountain|wasteland)$"
+                },
+                "weight": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 4
+                }
+              },
+              "required": [
+                "biome",
+                "weight"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "water": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "day": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "night": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "zoomGainsDb": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "population": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "residents": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "weight": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "residents",
+                "weight"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "sound",
+          "volumeDb",
+          "base",
+          "biomes",
+          "water",
+          "seasons",
+          "day",
+          "night",
+          "zoomGainsDb",
+          "population"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "spots": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "sound": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "biomes": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^(meadow|forest|mountain|wasteland)$"
+            }
+          },
+          "minShare": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minSeconds": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 600
+          },
+          "maxSeconds": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 600
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "sound",
+          "biomes",
+          "minShare",
+          "minSeconds",
+          "maxSeconds",
+          "seasons"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "fire": {
+      "type": "object",
+      "properties": {
+        "buildings": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        },
+        "sound": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        }
+      },
+      "required": [
+        "buildings",
+        "sound"
+      ],
+      "additionalProperties": false
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "updateSeconds",
+    "sampleGrid",
+    "fadeDbPerSecond",
+    "layers",
+    "spots",
+    "fire"
+  ],
+  "additionalProperties": false
+}

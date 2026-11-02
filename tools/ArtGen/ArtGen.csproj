@@ -6,4 +6,9 @@
     <IsPackable>false</IsPackable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The layout of the interface atlas (ADR 0019) is shared with the game, which cuts its style boxes from it. -->
+    <Compile Include="../../src/Game/Ui/UiAtlasLayout.cs" Link="Game/UiAtlasLayout.cs" />
+  </ItemGroup>
 </Project>

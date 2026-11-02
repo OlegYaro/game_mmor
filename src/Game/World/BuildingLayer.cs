@@ -17,6 +17,9 @@ namespace Game.World;
 /// atlas over its footprint centre, its frame moved through the region of its own <see cref="AtlasTexture"/>. An active
 /// house (<see cref="SmokeBuildingId"/>) of level <see cref="SmokeMinLevel"/> or higher gets a looping <see cref="SmokeArtId"/>
 /// puff the same way, standing on the <see cref="ChimneyAnchor"/> anchor of its finished frame.
+/// The atmosphere (ADR 0016) adds per building: a shadow on the ground (<see cref="ShadowCanvas"/>), a lit-window sprite over an
+/// active finished frame (the same region of the <see cref="EmitAtlasId"/> atlas, additive), and over a burning hearth (the
+/// <see cref="GlowAnchor"/> anchor) or campfire a flickering halo, a light pool on the ground and sparks.
 /// </summary>
 /// <remarks>
 /// A plain <see cref="Node"/> on purpose: a <see cref="Node2D"/> parent would hide its sprites from the shared y-sort.
@@ -75,6 +78,27 @@ public partial class BuildingLayer : Node
         ["mine"] = (DustArtId, DustAnchor),
     };
 
+    /// <summary>Suffix of a finished frame drawn without its sails (a mill, ADR 0018): the game turns them as a sprite.</summary>
+    public const string BareSuffix = "_bare";
+
+    /// <summary>Anchor of the hub of the sails on a bare frame.</summary>
+    public const string SailsAnchor = "sails";
+
+    /// <summary>Art id prefix of the turning sails by level (<c>mill_sails_l2</c>, creature atlas).</summary>
+    public const string SailsArtPrefix = "mill_sails_l";
+
+    /// <summary>How fast the sails of a mill without a miller at work turn, against a busy one.</summary>
+    public const double IdleSailsSpeed = 0.3;
+
+    /// <summary>Atlas id of the light atlas of the buildings (lit windows and fires, same layout as <see cref="AtlasId"/>).</summary>
+    public const string EmitAtlasId = "buildings_emit";
+
+    /// <summary>Name of the anchor at a finished frame's hearth or oven fire (its halo, pool and sparks).</summary>
+    public const string GlowAnchor = "glow";
+
+    // Height of the campfire's light above the top face of its tile, in pixels.
+    private const float CampfireLightLift = 4f;
+
     // Draws the flame and the smoke in front of the building sprite that sits on the same bottom pixel.
     private const float FireSortNudge = 0.5f;
 
@@ -105,6 +129,10 @@ public partial class BuildingLayer : Node
     private readonly Dictionary<string, AtlasCell> _ladderCells = [];
     private Texture2D? _ladderAtlas;
     private readonly HashSet<EntityId> _busy = [];
+    private Texture2D? _emitTexture;
+    private Texture2D? _sailsAtlas;
+    private ShadowCanvas? _shadows;
+    private AtmosphereFile? _shadowData;
     private long _busyTick = -1;
     private bool _artFailed;
     private int _pass;
@@ -158,6 +186,24 @@ public partial class BuildingLayer : Node
 
     /// <summary>The animation player of the chimney smoke, or null.</summary>
     public CellPlayer? SmokePlayerOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Smoke?.Player : null;
+
+    /// <summary>The lit-window sprite over <paramref name="building"/> (a child of its sprite), or null.</summary>
+    public Sprite2D? EmitOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Emit : null;
+
+    /// <summary>The halo over the fire of <paramref name="building"/> (a hearth or a campfire), or null.</summary>
+    public Sprite2D? HaloOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Halo : null;
+
+    /// <summary>The building shadows, or null before the first refresh with the atmosphere data.</summary>
+    public ShadowCanvas? Shadows => _shadows;
+
+    /// <summary>The turning sails over a finished mill (ADR 0018), or null.</summary>
+    public Sprite2D? SailsOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Sails?.Sprite : null;
+
+    /// <summary>The animation player of the sails over a finished mill, or null.</summary>
+    public CellPlayer? SailsPlayerOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Sails?.Player : null;
+
+    /// <summary>True while a worker of <paramref name="building"/> is busy inside (its smoke, dust or sails go).</summary>
+    public bool IsBusy(EntityId building) => _busy.Contains(building);
 
     /// <summary>The translucent marking sprite at the target of a moving building, or null.</summary>
     public Sprite2D? GhostOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) ? entry.Ghost?.Sprite : null;
@@ -244,6 +290,9 @@ public partial class BuildingLayer : Node
             UpdateFront(entry, _view.ObjectsRoot, texture, table, def, building);
             UpdateFire(entry, art, world, def, building, delta);
             UpdateSmoke(entry, def, building, delta);
+            UpdateSails(entry, art, building, delta);
+            UpdateShadow(entry, def, building, world, art);
+            UpdateLight(entry, def, building, world, art);
         }
 
         UpdateLadders(world, art);
@@ -259,10 +308,185 @@ public partial class BuildingLayer : Node
 
         foreach (EntityId id in _stale)
         {
-            _entries[id].Free();
-            _entries.Remove(id);
+            Forget(id);
         }
     }
+
+    // Frees everything of a building that is gone: its sprites, shadow and fire.
+    private void Forget(EntityId id)
+    {
+        _entries[id].Free();
+        _entries.Remove(id);
+        _shadows?.Remove(id);
+        _view?.Ambient.RemoveFire(FireKey(id));
+    }
+
+    private static ulong FireKey(EntityId id) => ((ulong)(uint)id.Index << 32) | (uint)id.Generation;
+
+    // The shadow on the ground (ADR 0016): the footprint's contact rim and its cast away from the light by the frame's height.
+    private void UpdateShadow(Entry entry, BuildingDef def, Building building, GameWorld world, WorldArt art)
+    {
+        if (_view?.Atmosphere.Data is not { } data)
+        {
+            return;
+        }
+
+        if (_shadows is null)
+        {
+            _shadows = new ShadowCanvas { Name = "BuildingShadows" };
+            _view.Shadows.AddChild(_shadows);
+        }
+
+        if (!ReferenceEquals(_shadowData, data))
+        {
+            _shadowData = data;
+            _shadows.Configure(data.Shadows);
+        }
+
+        AtlasCell? cell = entry.Body.Cell;
+        if (cell is null || entry.Body.Sprite is not { Visible: true })
+        {
+            _shadows.Remove(entry.Owner);
+            entry.ShadowCell = null;
+            return;
+        }
+
+        if (ReferenceEquals(entry.ShadowCell, cell) && entry.ShadowBottom == entry.Body.Bottom)
+        {
+            return;
+        }
+
+        (int width, int height) = Construction.FootprintOf(def, building.Rotation);
+        Vector2[] foot = Footprint(art, world, building.X, building.Y, width, height);
+        // The frame rises above the top corner of its footprint diamond by its origin height less the diamond's own height.
+        float rise = Math.Max(0, cell.Origin.Y - (Core.Geometry.IsoProjection.HalfHeight * (width + height)));
+        ShadowSettings shadow = data.Shadows;
+        _shadows.Set(entry.Owner, ShadowCanvas.Cast(foot, rise, new Vector2(shadow.DirectionX, shadow.DirectionY) * shadow.Length),
+            ShadowCanvas.Grown(foot, shadow.ContactGrow));
+        entry.ShadowCell = cell;
+        entry.ShadowBottom = entry.Body.Bottom;
+    }
+
+    /// <summary>The ground outline (top, right, bottom, left corner) of a footprint whose top-left tile is (<paramref name="x"/>, <paramref name="y"/>).</summary>
+    public static Vector2[] Footprint(WorldArt art, GameWorld world, int x, int y, int width, int height)
+    {
+        ArgumentNullException.ThrowIfNull(art);
+        ArgumentNullException.ThrowIfNull(world);
+        int h = BuildingGeometry.VisualHeightAt(art, world, x + width - 1, y + height - 1);
+        Vector2 Centre(int tx, int ty)
+        {
+            (int px, int py) = Core.Geometry.IsoProjection.TileCenter(tx, ty, h);
+            return new Vector2(px, py);
+        }
+
+        float hw = Core.Geometry.IsoProjection.TileWidth / 2f;
+        float hh = Core.Geometry.IsoProjection.HalfHeight;
+        return
+        [
+            Centre(x, y) - new Vector2(0, hh),
+            Centre(x + width - 1, y) + new Vector2(hw, 0),
+            Centre(x + width - 1, y + height - 1) + new Vector2(0, hh),
+            Centre(x, y + height - 1) - new Vector2(hw, 0),
+        ];
+    }
+
+    // The light of a building (ADR 0016): lit windows over an active finished frame, and over its fire (a hearth's glow anchor or
+    // a burning campfire) a halo, a light pool and sparks.
+    private void UpdateLight(Entry entry, BuildingDef def, Building building, GameWorld world, WorldArt art)
+    {
+        Atmosphere atmosphere = _view!.Atmosphere;
+        AtlasCell? cell = entry.Body.Cell;
+        Sprite2D? body = entry.Body.Sprite;
+        bool finished = building.State == BuildingState.Active && cell is not null && cell.Variant == FinishedStage && body is { Visible: true };
+        if (finished && atmosphere.Data is not null && HasEmit(cell!))
+        {
+            if (entry.Emit is null)
+            {
+                entry.Emit = new Sprite2D
+                {
+                    Name = "Glow",
+                    Texture = _emitTexture,
+                    Centered = false,
+                    RegionEnabled = true,
+                    TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+                    Material = atmosphere.EmitMaterial,
+                };
+                body!.AddChild(entry.Emit);
+            }
+
+            if (!ReferenceEquals(entry.EmitCell, cell) || entry.Emit.FlipH != body!.FlipH || entry.Emit.Offset != body.Offset)
+            {
+                entry.Emit.RegionRect = body!.RegionRect;
+                entry.Emit.Offset = body.Offset;
+                entry.Emit.FlipH = body.FlipH;
+                entry.EmitCell = cell;
+            }
+        }
+        else if (entry.Emit is not null)
+        {
+            entry.Emit.QueueFree();
+            entry.Emit = null;
+        }
+
+        Vector2? spot = null;
+        if (entry.Fire is not null)
+        {
+            (int width, int height) = Construction.FootprintOf(def, building.Rotation);
+            spot = ((BuildingGeometry.TileTop(art, world, building.X, building.Y) + BuildingGeometry.TileTop(art, world, building.X + width - 1, building.Y + height - 1)) / 2)
+                - new Vector2(0, CampfireLightLift);
+        }
+        else if (finished && cell!.AnchorOf(GlowAnchor) is { } anchor)
+        {
+            // A flipped sprite draws region pixel px at width - 1 - px, so the anchor pixel moves to the mirrored column.
+            int anchorX = body!.FlipH ? cell.Region.Size.X - 1 - (2 * cell.Origin.X) - anchor.X : anchor.X;
+            spot = entry.Body.Bottom + new Vector2(anchorX, anchor.Y);
+        }
+
+        ulong key = FireKey(entry.Owner);
+        if (spot is not { } at || atmosphere.HaloTexture is null || atmosphere.Data is not { } data)
+        {
+            entry.FreeLight();
+            _view.Ambient.RemoveFire(key);
+            return;
+        }
+
+        if (entry.Halo is null)
+        {
+            // Placed below on the first refresh (a new halo sits at the origin until then).
+            entry.Halo = Light(_view.Lights, "Halo", atmosphere.HaloTexture, atmosphere.HaloMaterial, data.Glow.HaloRadius, data.Glow.HaloAlpha);
+            entry.Pool = Light(_view.Pools, "LightPool", atmosphere.PoolTexture!, atmosphere.HaloMaterial, data.Glow.PoolRadius, data.Glow.PoolAlpha);
+        }
+
+        if (entry.Halo.Position != at)
+        {
+            entry.Halo.Position = at;
+            entry.Pool!.Position = at + new Vector2(0, data.Glow.PoolRadius / 4f);
+            _view.Ambient.SetFire(key, at);
+        }
+    }
+
+    // A light sprite: the ring texture stretched to a 2:1 ellipse of `radius`, additive, at `alpha` strength.
+    private static Sprite2D Light(Node2D parent, string name, Texture2D texture, Material material, float radius, float alpha)
+    {
+        var sprite = new Sprite2D
+        {
+            Name = name,
+            Texture = texture,
+            Centered = true,
+            TextureFilter = CanvasItem.TextureFilterEnum.Nearest,
+            Material = material,
+            Modulate = new Color(1, 1, 1, alpha),
+            Scale = new Vector2(2f * radius / texture.GetWidth(), radius / texture.GetHeight()),
+        };
+        parent.AddChild(sprite);
+        return sprite;
+    }
+
+    /// <summary>Name of the anchor ArtGen puts on a finished frame with lit windows or a fire in the light atlas.</summary>
+    public const string LitAnchor = "lit";
+
+    // True when a frame has lit pixels in the light atlas (ArtGen marks such frames with the lit anchor).
+    private bool HasEmit(AtlasCell cell) => _emitTexture is not null && cell.AnchorOf(LitAnchor) is not null;
 
     /// <summary>Number of assault ladder sprites.</summary>
     public int LadderCount => _ladders.Count;
@@ -510,6 +734,61 @@ public partial class BuildingLayer : Node
         entry.Smoke.Player.Advance(delta);
     }
 
+    // The turning sails over a finished mill whose frame is the bare one: on its sails anchor (mirrored with the sprite), sorted
+    // just in front of it, quick while the miller works and slow otherwise.
+    private void UpdateSails(Entry entry, WorldArt art, Building building, double delta)
+    {
+        Sprite2D? body = entry.Body.Sprite;
+        AtlasCell? frame = entry.Body.Cell;
+        Vector2I? anchor = frame?.AnchorOf(SailsAnchor);
+        int level = building.State == BuildingState.Upgrading ? Math.Max(1, building.Level - 1) : building.Level;
+        AtlasCell? sails = null;
+        for (int l = level; l >= 1 && sails is null; l--)
+        {
+            sails = art.Table.TryGet(SailsArtPrefix + l, out AtlasCell found) ? found : null;
+        }
+
+        if (frame is null || !frame.Id.EndsWith(BareSuffix, StringComparison.Ordinal) || anchor is null || body is not { Visible: true } || sails is null
+            || (_sailsAtlas ??= CellAnimation.LoadAtlas(art.Table, sails.Atlas)) is not { } atlas)
+        {
+            entry.Sails?.Free();
+            entry.Sails = null;
+            return;
+        }
+
+        if (entry.Sails is null)
+        {
+            var player = new CellPlayer(atlas);
+            var sprite = new Sprite2D { Name = "MillSails", Texture = player.Texture, Centered = false };
+            _view!.ObjectsRoot.AddChild(sprite);
+            entry.Sails = new Effect(sprite, player);
+        }
+
+        Effect effect = entry.Sails;
+        if (!ReferenceEquals(effect.Player.Cell, sails))
+        {
+            effect.Player.Play(sails, animate: true);
+        }
+
+        if (!ReferenceEquals(effect.Cell, frame) || effect.X != building.X || effect.Y != building.Y || effect.Flip != body.FlipH)
+        {
+            int anchorX = body.FlipH ? frame.Region.Size.X - 1 - (2 * frame.Origin.X) - anchor.Value.X : anchor.Value.X;
+            Vector2 bottom = entry.Body.Bottom;
+            Vector2 hub = bottom + new Vector2(anchorX, anchor.Value.Y);
+            Vector2 position = bottom + new Vector2(0, FireSortNudge);
+            effect.Sprite.Position = position;
+            effect.Sprite.FlipH = body.FlipH;
+            effect.Sprite.Offset = hub - position - new Vector2(body.FlipH ? sails.Region.Size.X - 1 - sails.Origin.X : sails.Origin.X, sails.Origin.Y);
+            effect.Cell = frame;
+            effect.X = building.X;
+            effect.Y = building.Y;
+            effect.Flip = body.FlipH;
+        }
+
+        effect.Player.SpeedScale = _busy.Contains(entry.Owner) ? 1.0 : IdleSailsSpeed;
+        effect.Player.Advance(delta);
+    }
+
     private bool EnsureArt(out WorldArt art, out AtlasTable table, out Texture2D texture)
     {
         art = null!;
@@ -545,6 +824,8 @@ public partial class BuildingLayer : Node
             {
                 GD.PushError($"BuildingLayer: the '{FireArtId}' cell is missing; campfires burn without a flame.");
             }
+
+            _emitTexture = CellAnimation.LoadAtlas(loaded, EmitAtlasId);
 
             foreach (string effectId in new[] { SmokeArtId, DustArtId, FlourArtId })
             {
@@ -607,6 +888,12 @@ public partial class BuildingLayer : Node
             return;
         }
 
+        // A finished mill on the map stands without its sails: they turn as a sprite of their own (ADR 0018, UpdateSails).
+        if (!ghost && stage == FinishedStage && table.TryGet(cell.Id + BareSuffix, out AtlasCell bare) && bare.Kind == "building")
+        {
+            cell = bare;
+        }
+
         if (ReferenceEquals(slot.Cell, cell) && slot.X == x && slot.Y == y && slot.Rotation == rotation)
         {
             return;
@@ -631,9 +918,9 @@ public partial class BuildingLayer : Node
 
     private void Clear()
     {
-        foreach (Entry entry in _entries.Values)
+        foreach (EntityId id in _entries.Keys.ToList())
         {
-            entry.Free();
+            Forget(id);
         }
 
         _entries.Clear();
@@ -711,10 +998,41 @@ public partial class BuildingLayer : Node
 
         public Effect? Smoke { get; set; }
 
+        public Effect? Sails { get; set; }
+
+        public Sprite2D? Emit { get; set; }
+
+        public AtlasCell? EmitCell { get; set; }
+
+        public Sprite2D? Halo { get; set; }
+
+        public Sprite2D? Pool { get; set; }
+
+        public AtlasCell? ShadowCell { get; set; }
+
+        public Vector2 ShadowBottom { get; set; }
+
         public int Seen { get; set; }
+
+        public void FreeLight()
+        {
+            foreach (Sprite2D? sprite in new[] { Halo, Pool })
+            {
+                if (sprite is not null && GodotObject.IsInstanceValid(sprite))
+                {
+                    sprite.QueueFree();
+                }
+            }
+
+            Halo = null;
+            Pool = null;
+        }
 
         public void Free()
         {
+            // The lit windows are a child of the body sprite and go with it.
+            Emit = null;
+            FreeLight();
             Body.Free();
             Ghost?.Free();
             Front?.Free();
@@ -723,6 +1041,8 @@ public partial class BuildingLayer : Node
             Fire = null;
             Smoke?.Free();
             Smoke = null;
+            Sails?.Free();
+            Sails = null;
         }
     }
 

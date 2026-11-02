@@ -1,0 +1,378 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CinemaFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "defaults": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "enum": [
+            "full",
+            "letters",
+            "off"
+          ]
+        },
+        "raidAutoPause": {
+          "type": "boolean"
+        },
+        "direction": {
+          "enum": [
+            "parchment",
+            "classic"
+          ]
+        },
+        "instantText": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "level",
+        "raidAutoPause",
+        "direction",
+        "instantText"
+      ],
+      "additionalProperties": false
+    },
+    "timing": {
+      "type": "object",
+      "properties": {
+        "sceneCooldownSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "maxSceneSeconds": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "letterboxFraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.25
+        },
+        "letterboxSeconds": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 2
+        },
+        "shotInSeconds": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 5
+        },
+        "shotHoldSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "shotOutSeconds": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 5
+        },
+        "dawnSeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 10
+        },
+        "victorySeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 10
+        },
+        "orbitPoints": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 8
+        },
+        "orbitSecondsPerPoint": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 3
+        },
+        "titleSeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 10
+        },
+        "typeCharsPerSecond": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 200
+        },
+        "heraldSeconds": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "heraldMergeSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 600
+        },
+        "edgeArrowMargin": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 400
+        }
+      },
+      "required": [
+        "sceneCooldownSeconds",
+        "maxSceneSeconds",
+        "letterboxFraction",
+        "letterboxSeconds",
+        "shotInSeconds",
+        "shotHoldSeconds",
+        "shotOutSeconds",
+        "dawnSeconds",
+        "victorySeconds",
+        "orbitPoints",
+        "orbitSecondsPerPoint",
+        "titleSeconds",
+        "typeCharsPerSecond",
+        "heraldSeconds",
+        "heraldMergeSeconds",
+        "edgeArrowMargin"
+      ],
+      "additionalProperties": false
+    },
+    "shake": {
+      "type": "object",
+      "properties": {
+        "maxPixels": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "decayPerSecond": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 10
+        },
+        "frequency": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "trauma": {
+          "type": "array",
+          "items": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "first_dawn",
+                  "fire_lit",
+                  "resident_arrived",
+                  "resident_left_hungry",
+                  "resident_killed",
+                  "caravan_set_out",
+                  "caravan_arrived",
+                  "raid_warning",
+                  "raid_arrived",
+                  "alarm_on",
+                  "gate_broken",
+                  "ladder_placed",
+                  "hero_downed",
+                  "raid_defeated",
+                  "raid_retreated",
+                  "era_reached",
+                  "player_raid_started",
+                  "player_raid_ended",
+                  "settlement_grew",
+                  "food_shortage",
+                  "found"
+                ]
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "kind",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "maxPixels",
+        "decayPerSecond",
+        "frequency",
+        "trauma"
+      ],
+      "additionalProperties": false
+    },
+    "herald": {
+      "type": "object",
+      "properties": {
+        "firstResidents": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "everyResident": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "firstResidents",
+        "everyResident"
+      ],
+      "additionalProperties": false
+    },
+    "moments": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "first_dawn",
+              "fire_lit",
+              "resident_arrived",
+              "resident_left_hungry",
+              "resident_killed",
+              "caravan_set_out",
+              "caravan_arrived",
+              "raid_warning",
+              "raid_arrived",
+              "alarm_on",
+              "gate_broken",
+              "ladder_placed",
+              "hero_downed",
+              "raid_defeated",
+              "raid_retreated",
+              "era_reached",
+              "player_raid_started",
+              "player_raid_ended",
+              "settlement_grew",
+              "food_shortage",
+              "found"
+            ]
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          }
+        },
+        "required": [
+          "kind",
+          "level"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "fonts": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "body",
+              "body_bold",
+              "title",
+              "heading",
+              "letter",
+              "numbers"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^art/fonts/[A-Za-z0-9_.-]+\\.(ttf|otf)$"
+          },
+          "pixel": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role",
+          "file",
+          "pixel"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "chronicleLimit": {
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 10000
+    },
+    "menu": {
+      "type": "object",
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000000000
+        },
+        "mapSize": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 512
+        },
+        "zoomIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "driftPixelsPerSecond": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "preset": {
+          "type": "string",
+          "pattern": "^([a-z][a-z0-9_]*)?$"
+        }
+      },
+      "required": [
+        "seed",
+        "mapSize",
+        "zoomIndex",
+        "driftPixelsPerSecond",
+        "preset"
+      ],
+      "additionalProperties": false
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "defaults",
+    "timing",
+    "shake",
+    "herald",
+    "moments",
+    "fonts",
+    "chronicleLimit",
+    "menu"
+  ],
+  "additionalProperties": false
+}

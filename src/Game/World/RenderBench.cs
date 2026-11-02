@@ -15,7 +15,8 @@ namespace Game.World;
 /// whole map at the widest zoom with vsync off, and prints
 /// <c>BENCH avg_fps=.. min_fps=.. p1_low=..</c>. Exit code 0 when the average is at least <see cref="TargetFps"/>.
 /// With <c>--bench-shots=DIR</c> it first saves review screenshots (fog around the start, revealed map at every zoom,
-/// hills, water) into DIR. With <c>--bench-shots-only</c> it stops after the screenshots.
+/// hills, water) into DIR. With <c>--bench-shots-only</c> it stops after the screenshots. <c>--bench-effects=low|medium|high</c>
+/// measures one effects quality of the atmosphere (ADR 0016; high, the default setting, when not given).
 /// </summary>
 public partial class RenderBench : Node2D
 {
@@ -167,6 +168,12 @@ public partial class RenderBench : Node2D
         _minimap = GD.Load<PackedScene>(MinimapView.ScenePath).Instantiate<MinimapView>();
         ui.AddChild(_minimap);
         _view.Bind(_sim);
+        if (Enum.TryParse(Arg("--bench-effects"), ignoreCase: true, out Game.Sim.EffectsQuality effects))
+        {
+            _view.Atmosphere.SetQuality(effects);
+        }
+
+        GD.Print($"BENCH effects {_view.Atmosphere.Quality}");
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         _minimap.Bind(_sim, _view.Camera);
         _view.Camera.InputEnabled = false;

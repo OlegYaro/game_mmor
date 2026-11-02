@@ -54,6 +54,9 @@ public partial class TreeEffects : Node
     /// <summary>Falls started since the simulation was attached (smoke test, statistics).</summary>
     public int FallsStarted { get; private set; }
 
+    /// <summary>Raised when a tree starts to fall, with its tile (the sound of the fall, ADR 0017).</summary>
+    public event Action<int, int>? FallStarted;
+
     /// <summary>Starts following <paramref name="view"/>: sprites go under its <see cref="WorldView.ObjectsRoot"/>.</summary>
     public void Attach(WorldView view)
     {
@@ -221,6 +224,7 @@ public partial class TreeEffects : Node
         effect.Player.Play(_art!.TreeFallCell(species), animate: true, loop: false);
         _falls.Add(effect);
         FallsStarted++;
+        FallStarted?.Invoke(x, y);
     }
 
     // A pooled sprite placed on the ground point of the tile, lifted and shifted like the tree cell there; gives its species.

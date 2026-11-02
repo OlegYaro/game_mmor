@@ -723,9 +723,17 @@ public static class WorldRenderSmoke
 
         Core.Entities.Position arrived = sim.Positions.Get(hero);
         layer.Sync();
-        if (layer.HeroFrame != 0 || layer.HeroCell?.Id.StartsWith(EntityLayer.WalkPrefix, StringComparison.Ordinal) != true)
+        // A standing hero breathes (ADR 0018): its idle cell runs, the frame moves on with time.
+        if (layer.HeroCell?.Id.StartsWith(EntityLayer.IdlePrefix, StringComparison.Ordinal) != true)
         {
-            return $"hero animation: standing hero shows '{layer.HeroCell?.Id}' frame {layer.HeroFrame}, want frame 0 of a walk cell";
+            return $"hero animation: standing hero shows '{layer.HeroCell?.Id}' frame {layer.HeroFrame}, want a '{EntityLayer.IdlePrefix}_*' cell";
+        }
+
+        int idleFrame = layer.HeroFrame;
+        layer._Process((layer.HeroCell.FrameMs / 1000.0) + 0.001);
+        if (layer.HeroFrame == idleFrame)
+        {
+            return $"hero animation: the standing hero does not breathe (frame {layer.HeroFrame} stays)";
         }
 
         (int ax, int ay) = IsoProjection.TileCenter(arrived.TileX, arrived.TileY);

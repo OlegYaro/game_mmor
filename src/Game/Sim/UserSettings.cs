@@ -1,12 +1,14 @@
+using Game.Cinema;
+using Game.Sound;
 using Godot;
 
 namespace Game.Sim;
 
 /// <summary>
-/// Player settings in <c>user://settings.cfg</c> (ConfigFile): language, master volume and whether the command mode tip was
-/// dismissed. Loaded and applied at start.
-/// The volume only drives the Master audio bus for now; there is no audio yet. Failures never throw: defaults are used
-/// and the problem is logged as a warning.
+/// Player settings in <c>user://settings.cfg</c> (ConfigFile): language, the volumes (master and the music, ambience, effects
+/// and interface buses, ADR 0017), the effects quality (ADR 0016), the cinema (level, pause at a raid letter, instant text;
+/// ADR 0019, defaults from <c>data/ui/cinema.json</c>) and the shown layers of the big map. Loaded and applied at start.
+/// Failures never throw: defaults are used and the problem is logged as a warning.
 /// </summary>
 public static class UserSettings
 {
@@ -23,16 +25,103 @@ public static class UserSettings
     private const string Section = "game";
     private const string LanguageKey = "language";
     private const string VolumeKey = "master_volume";
+    private const string EffectsKey = "effects";
+    private const string CinemaKey = "cinema";
+    private const string RaidPauseKey = "raid_auto_pause";
+    private const string InstantTextKey = "instant_text";
+    private const string BusVolumeSuffix = "_volume";
     private const string MapSection = "map";
     private const string MapLayerPrefix = "layer_";
 
     private static readonly bool[] _mapLayers = Enumerable.Repeat(true, MapLayers.All.Length).ToArray();
+
+    // Volume of each bus (0 to 1), in the order of AudioBusKind; the music a little lower so the signals stand out.
+    private static readonly float[] _busDefaults = [0.7f, 0.8f, 0.8f, 0.8f];
+    private static readonly float[] _busVolumes = [.. _busDefaults];
 
     /// <summary>Current language code.</summary>
     public static string Language { get; private set; } = DefaultLanguage;
 
     /// <summary>Current master volume, 0 to 1.</summary>
     public static float MasterVolume { get; private set; } = DefaultVolume;
+
+    /// <summary>Default effects quality.</summary>
+    public const EffectsQuality DefaultEffects = EffectsQuality.High;
+
+    /// <summary>Current effects quality (the look of the world: colour grade, clouds, shadows, glow, particles, wind, water, mist).</summary>
+    public static EffectsQuality Effects { get; private set; } = DefaultEffects;
+
+    /// <summary>Raised after the effects quality changed.</summary>
+    public static event Action? EffectsChanged;
+
+    /// <summary>Changes the effects quality, tells the world view and saves.</summary>
+    public static void SetEffects(EffectsQuality quality)
+    {
+        if (!Enum.IsDefined(quality) || quality == Effects)
+        {
+            return;
+        }
+
+        Effects = quality;
+        EffectsChanged?.Invoke();
+        Save();
+    }
+
+    private static CinemaLevel? _cinema;
+    private static bool? _raidAutoPause;
+    private static bool? _instantText;
+
+    /// <summary>The player's cinema level («Кино»); the data's default until the player picks one.</summary>
+    public static CinemaLevel Cinema => _cinema ?? CinemaConfig.Shared?.Defaults.Level ?? CinemaLevel.Full;
+
+    /// <summary>The game pauses when the letter about a raid comes; the data's default until the player changes it.</summary>
+    public static bool RaidAutoPause => _raidAutoPause ?? CinemaConfig.Shared?.Defaults.RaidAutoPause ?? true;
+
+    /// <summary>Letters and the herald show their text at once; the data's default until the player changes it.</summary>
+    public static bool InstantText => _instantText ?? CinemaConfig.Shared?.Defaults.InstantText ?? false;
+
+    /// <summary>Raised after a cinema setting changed.</summary>
+    public static event Action? CinemaChanged;
+
+    /// <summary>Changes the cinema level and saves.</summary>
+    public static void SetCinema(CinemaLevel level)
+    {
+        if (!Enum.IsDefined(level))
+        {
+            return;
+        }
+
+        _cinema = level;
+        CinemaChanged?.Invoke();
+        Save();
+    }
+
+    /// <summary>Turns the pause at a raid letter on or off and saves.</summary>
+    public static void SetRaidAutoPause(bool on)
+    {
+        _raidAutoPause = on;
+        CinemaChanged?.Invoke();
+        Save();
+    }
+
+    /// <summary>Turns the instant text on or off and saves.</summary>
+    public static void SetInstantText(bool on)
+    {
+        _instantText = on;
+        CinemaChanged?.Invoke();
+        Save();
+    }
+
+    /// <summary>The volume (0 to 1) of a bus: music, ambience, effects or interface.</summary>
+    public static float BusVolume(AudioBusKind bus) => _busVolumes[(int)bus];
+
+    /// <summary>Changes the volume (0 to 1) of a bus, applies it and saves.</summary>
+    public static void SetBusVolume(AudioBusKind bus, float volume)
+    {
+        _busVolumes[(int)bus] = Math.Clamp(float.IsNaN(volume) ? 0f : volume, 0f, 1f);
+        Apply();
+        Save();
+    }
 
     /// <summary>True when the big map shows the markers and names of <paramref name="layer"/> (all on by default).</summary>
     public static bool IsMapLayerShown(MapLayer layer) => _mapLayers[(int)layer];
@@ -58,10 +147,27 @@ public static class UserSettings
             Language = Array.IndexOf(Languages, language) >= 0 ? language : DefaultLanguage;
             float volume = config.GetValue(Section, VolumeKey, DefaultVolume).AsSingle();
             MasterVolume = float.IsNaN(volume) ? DefaultVolume : Math.Clamp(volume, 0f, 1f);
+            int effects = config.GetValue(Section, EffectsKey, (int)DefaultEffects).AsInt32();
+            Effects = Enum.IsDefined((EffectsQuality)effects) ? (EffectsQuality)effects : DefaultEffects;
+            foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
+            {
+                float value = config.GetValue(Section, BusKey(bus), _busDefaults[(int)bus]).AsSingle();
+                _busVolumes[(int)bus] = float.IsNaN(value) ? _busDefaults[(int)bus] : Math.Clamp(value, 0f, 1f);
+            }
             foreach (MapLayer layer in MapLayers.All)
             {
                 _mapLayers[(int)layer] = config.GetValue(MapSection, MapLayerPrefix + MapLayers.Name(layer), true).AsBool();
             }
+
+            // A cinema value the player never chose is absent: the data's default stays in charge of it.
+            if (config.HasSectionKey(Section, CinemaKey))
+            {
+                int cinema = config.GetValue(Section, CinemaKey, 0).AsInt32();
+                _cinema = Enum.IsDefined((CinemaLevel)cinema) ? (CinemaLevel)cinema : null;
+            }
+
+            _raidAutoPause = config.HasSectionKey(Section, RaidPauseKey) ? config.GetValue(Section, RaidPauseKey, true).AsBool() : null;
+            _instantText = config.HasSectionKey(Section, InstantTextKey) ? config.GetValue(Section, InstantTextKey, false).AsBool() : null;
         }
         else if (error != Error.FileNotFound)
         {
@@ -100,12 +206,25 @@ public static class UserSettings
     public static void Apply()
     {
         TranslationServer.SetLocale(Language);
-        int master = AudioServer.GetBusIndex("Master");
-        if (master >= 0)
+        SetBusDb("Master", MasterVolume);
+        foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
         {
-            AudioServer.SetBusVolumeDb(master, MasterVolume <= 0.0001f ? -80f : Mathf.LinearToDb(MasterVolume));
+            SetBusDb(AudioRoot.BusName(bus), _busVolumes[(int)bus]);
         }
     }
+
+    // A bus missing from the layout is skipped (the audio autoload recreates the layout at start).
+    private static void SetBusDb(string name, float volume)
+    {
+        int index = AudioServer.GetBusIndex(name);
+        if (index >= 0)
+        {
+            AudioServer.SetBusVolumeDb(index, volume <= 0.0001f ? -80f : Mathf.LinearToDb(volume));
+        }
+    }
+
+    // The settings key of a bus volume: music_volume, ambient_volume, sfx_volume, ui_volume.
+    private static string BusKey(AudioBusKind bus) => bus.ToString().ToLowerInvariant() + BusVolumeSuffix;
 
     /// <summary>Writes the file. Failures are logged, never thrown.</summary>
     public static void Save()
@@ -113,9 +232,29 @@ public static class UserSettings
         var config = new ConfigFile();
         config.SetValue(Section, LanguageKey, Language);
         config.SetValue(Section, VolumeKey, MasterVolume);
+        config.SetValue(Section, EffectsKey, (int)Effects);
+        foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
+        {
+            config.SetValue(Section, BusKey(bus), _busVolumes[(int)bus]);
+        }
         foreach (MapLayer layer in MapLayers.All)
         {
             config.SetValue(MapSection, MapLayerPrefix + MapLayers.Name(layer), _mapLayers[(int)layer]);
+        }
+
+        if (_cinema is { } cinema)
+        {
+            config.SetValue(Section, CinemaKey, (int)cinema);
+        }
+
+        if (_raidAutoPause is { } pause)
+        {
+            config.SetValue(Section, RaidPauseKey, pause);
+        }
+
+        if (_instantText is { } instant)
+        {
+            config.SetValue(Section, InstantTextKey, instant);
         }
 
         Error error = config.Save(FilePath);
@@ -124,4 +263,17 @@ public static class UserSettings
             GD.PushWarning($"Cannot write {FilePath}: {error}.");
         }
     }
+}
+
+/// <summary>The «Эффекты» setting (ADR 0016); what each level turns on is in <c>data/art/atmosphere.json</c>.</summary>
+public enum EffectsQuality
+{
+    /// <summary>Cheapest: building shadows only.</summary>
+    Low = 0,
+
+    /// <summary>Colour grade, clouds, glow, wind, water and some particles.</summary>
+    Medium = 1,
+
+    /// <summary>Everything.</summary>
+    High = 2,
 }

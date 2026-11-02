@@ -1,0 +1,82 @@
+{
+  "$schema": "../schema/ui_cinema.schema.json",
+  "defaults": {
+    "level": "full",
+    "raidAutoPause": true,
+    "direction": "parchment",
+    "instantText": false
+  },
+  "timing": {
+    "sceneCooldownSeconds": 180,
+    "maxSceneSeconds": 4,
+    "letterboxFraction": 0.09,
+    "letterboxSeconds": 0.4,
+    "shotInSeconds": 1.5,
+    "shotHoldSeconds": 1,
+    "shotOutSeconds": 1,
+    "dawnSeconds": 3.5,
+    "victorySeconds": 3,
+    "orbitPoints": 4,
+    "orbitSecondsPerPoint": 0.7,
+    "titleSeconds": 3,
+    "typeCharsPerSecond": 25,
+    "heraldSeconds": 6,
+    "heraldMergeSeconds": 60,
+    "edgeArrowMargin": 56
+  },
+  "shake": {
+    "maxPixels": 6,
+    "decayPerSecond": 1.2,
+    "frequency": 18,
+    "trauma": [
+      { "kind": "gate_broken", "value": 0.6 },
+      { "kind": "ladder_placed", "value": 0.2 },
+      { "kind": "hero_downed", "value": 0.8 },
+      { "kind": "raid_arrived", "value": 0.15 },
+      { "kind": "alarm_on", "value": 0.1 }
+    ]
+  },
+  "herald": {
+    "firstResidents": 3,
+    "everyResident": 5
+  },
+  "moments": [
+    { "kind": "first_dawn", "level": 3 },
+    { "kind": "fire_lit", "level": 1 },
+    { "kind": "resident_arrived", "level": 1 },
+    { "kind": "resident_left_hungry", "level": 1 },
+    { "kind": "resident_killed", "level": 0 },
+    { "kind": "caravan_set_out", "level": 1 },
+    { "kind": "caravan_arrived", "level": 2 },
+    { "kind": "raid_warning", "level": 2 },
+    { "kind": "raid_arrived", "level": 3 },
+    { "kind": "alarm_on", "level": 1 },
+    { "kind": "gate_broken", "level": 1 },
+    { "kind": "ladder_placed", "level": 0 },
+    { "kind": "hero_downed", "level": 1 },
+    { "kind": "raid_defeated", "level": 3 },
+    { "kind": "raid_retreated", "level": 2 },
+    { "kind": "era_reached", "level": 3 },
+    { "kind": "player_raid_started", "level": 1 },
+    { "kind": "player_raid_ended", "level": 2 },
+    { "kind": "settlement_grew", "level": 1 },
+    { "kind": "food_shortage", "level": 1 },
+    { "kind": "found", "level": 0 }
+  ],
+  "fonts": [
+    { "role": "body", "file": "art/fonts/AlegreyaSans-Regular.ttf", "pixel": false },
+    { "role": "body_bold", "file": "art/fonts/AlegreyaSans-Bold.ttf", "pixel": false },
+    { "role": "title", "file": "art/fonts/AlegreyaSC-Regular.ttf", "pixel": false },
+    { "role": "heading", "file": "art/fonts/AlegreyaSC-Bold.ttf", "pixel": false },
+    { "role": "letter", "file": "art/fonts/Kurale-Regular.ttf", "pixel": false },
+    { "role": "numbers", "file": "art/fonts/PixelifySans-Variable.ttf", "pixel": true }
+  ],
+  "chronicleLimit": 400,
+  "menu": {
+    "seed": 20261102,
+    "mapSize": 128,
+    "zoomIndex": 1,
+    "driftPixelsPerSecond": 14,
+    "preset": "warm_film"
+  }
+}

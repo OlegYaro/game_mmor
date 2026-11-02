@@ -1,0 +1,84 @@
+{
+  "$schema": "../schema/audio_cues.schema.json",
+  "strikeFrame": 1,
+  "minZoomIndex": 1,
+  "jobs": [
+    {
+      "job": "chop",
+      "sound": "chop_wood"
+    },
+    {
+      "job": "quarry",
+      "sound": "pick_stone"
+    },
+    {
+      "job": "mine",
+      "sound": "pick_stone"
+    },
+    {
+      "job": "farm",
+      "sound": "farm_hoe"
+    },
+    {
+      "job": "plant",
+      "sound": "farm_hoe"
+    },
+    {
+      "job": "train",
+      "sound": "sword_clash"
+    }
+  ],
+  "workshops": [
+    {
+      "building": "forge",
+      "sound": "anvil"
+    },
+    {
+      "building": "smelter",
+      "sound": "anvil"
+    },
+    {
+      "building": "sawmill",
+      "sound": "saw"
+    },
+    {
+      "building": "stonecutter",
+      "sound": "pick_stone"
+    }
+  ],
+  "construction": {
+    "sound": "hammer_wood",
+    "intervalSeconds": 1.3,
+    "maxSites": 3
+  },
+  "treeFall": "tree_fall",
+  "steps": {
+    "grass": "step_grass",
+    "stone": "step_stone",
+    "wood": "step_wood",
+    "intervalSeconds": 0.42,
+    "minZoomIndex": 2
+  },
+  "speeds": [
+    {
+      "speed": 1,
+      "cooldownScale": 1,
+      "maxPerSecond": 8
+    },
+    {
+      "speed": 2,
+      "cooldownScale": 1.6,
+      "maxPerSecond": 6
+    },
+    {
+      "speed": 4,
+      "cooldownScale": 2.5,
+      "maxPerSecond": 4
+    },
+    {
+      "speed": 20,
+      "cooldownScale": 4,
+      "maxPerSecond": 2
+    }
+  ]
+}

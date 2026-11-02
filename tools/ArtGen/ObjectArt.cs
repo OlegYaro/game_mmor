@@ -43,7 +43,7 @@ public static class ObjectArt
     /// <summary>Resident work frame time.</summary>
     public const int ResidentWorkMs = 300;
 
-    /// <summary>All entries in atlas order: the original still objects first, then the animations and the decor.</summary>
+    /// <summary>All entries in atlas order: the original still objects first, then the trees, the decor and the load icons.</summary>
     public static readonly IReadOnlyList<Spec> Specs = BuildSpecs();
 
     /// <summary>Object ids in atlas order.</summary>
@@ -70,54 +70,7 @@ public static class ObjectArt
             specs.Add(new Spec(id, CellSize, 1, 0, _ => DrawStill(id)));
         }
 
-        foreach (string dir in DollArt.Directions)
-        {
-            specs.Add(new Spec($"hero_walk_{dir}", CellSize, DollArt.WalkFrames, HeroWalkMs, f => DollArt.Draw(DollArt.Hero, dir, false, f)));
-        }
-
-        foreach (string gather in HeroGather)
-        {
-            foreach (string dir in DollArt.Directions)
-            {
-                specs.Add(new Spec($"hero_{gather}_{dir}", CellSize, DollArt.JobFrames, HeroChopMs, f => DollArt.DrawJob(DollArt.Hero, dir, gather, f)));
-            }
-        }
-
-        foreach ((string profession, DollStyle style) in DollArt.Residents)
-        {
-            foreach (string dir in DollArt.Directions)
-            {
-                specs.Add(new Spec($"resident_{profession}_walk_{dir}", CellSize, DollArt.WalkFrames, ResidentWalkMs, f => DollArt.Draw(style, dir, false, f)));
-            }
-
-            foreach (string dir in DollArt.Directions)
-            {
-                specs.Add(new Spec($"resident_{profession}_work_{dir}", CellSize, DollArt.WorkFrames, ResidentWorkMs, f => DollArt.Draw(style, dir, true, f)));
-            }
-
-            // Per-job cycles (resident_{profession}_{job}_{dir}); the game falls back to the generic work cell without one.
-            foreach (string job in DollArt.JobsOf(profession))
-            {
-                foreach (string dir in DollArt.Directions)
-                {
-                    specs.Add(new Spec($"resident_{profession}_{job}_{dir}", CellSize, DollArt.JobFrames, ResidentJobMs, f => DollArt.DrawJob(style, dir, job, f)));
-                }
-            }
-        }
-
-        foreach ((string unit, DollStyle style) in DollArt.Enemies)
-        {
-            foreach (string dir in DollArt.Directions)
-            {
-                specs.Add(new Spec($"enemy_{unit}_walk_{dir}", CellSize, DollArt.WalkFrames, ResidentWalkMs, f => DollArt.Draw(style, dir, false, f)));
-            }
-
-            foreach (string dir in DollArt.Directions)
-            {
-                specs.Add(new Spec($"enemy_{unit}_work_{dir}", CellSize, DollArt.WorkFrames, ResidentWorkMs, f => DollArt.Draw(style, dir, true, f)));
-            }
-        }
-
+        // The doll animations (hero, residents, fighters) live in the creature atlas since ADR 0018 (CreatureArt).
         // Trees: per species the sway loop and its out-of-phase copy, then all shakes, then all falls (a fall fills a whole row).
         foreach (TreeSpecies sp in DecorArt.Species)
         {

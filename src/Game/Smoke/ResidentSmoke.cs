@@ -213,17 +213,18 @@ public static class ResidentSmoke
             layer.Sync();
             Sprite2D? icon = layer.CarrySpriteOf(entity);
             Sprite2D body = layer.SpriteOf(entity)!;
+            // ADR 0018: the load is in the arms (or on the shoulder), between the feet and the head, not over the head.
             if (layer.CarryIconOf(entity) != expected || icon is not { Visible: true, Texture: AtlasTexture { Region.Size.X: > 0 } }
-                || icon.Position.Y >= body.Position.Y)
+                || icon.Position.Y >= body.Position.Y || icon.Position.Y <= body.Position.Y - ResidentLayer.CarryRise + 0.5f)
             {
                 world.Jobs.Set(entity, was);
-                return $"residents: a load of {item} shows '{layer.CarryIconOf(entity)}' (expected '{expected}') or no icon over the head";
+                return $"residents: a load of {item} shows '{layer.CarryIconOf(entity)}' (expected '{expected}') at {icon?.Position.Y - body.Position.Y} px from the feet, not in the arms";
             }
         }
 
         world.Jobs.Set(entity, was);
         layer.Sync();
-        GD.Print("Smoke residents: load icon over a carrying resident OK");
+        GD.Print("Smoke residents: the load in the arms of a carrying resident OK");
         return layer.CarryIconOf(entity) is null ? null : "residents: the load icon stays after the load is gone";
     }
 

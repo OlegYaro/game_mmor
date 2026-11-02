@@ -103,6 +103,7 @@ public static partial class BuildingArt
 
                 bool frame = du == 0 || du == width - 1 || v == height - 1;
                 Rgba c;
+                s.C.Tag = frame ? Glow.None : Glow.Fire;
                 if (frame)
                 {
                     c = Steel.Scale(48);
@@ -117,6 +118,7 @@ public static partial class BuildingArt
                 }
 
                 Put(s, w, u0 + du, v, c);
+                s.C.Tag = Glow.None;
             }
         }
     }
@@ -652,6 +654,60 @@ public static partial class BuildingArt
     // Point on a quad: `sn`/`den` across the bottom edge a-b (and the top edge a2-b2), `tn`/`den` of the way up.
     private static Pt Bilerp(Pt a, Pt b, Pt a2, Pt b2, int sn, int tn, int den) => Lerp(Lerp(a, b, sn, den), Lerp(a2, b2, sn, den), tn, den);
 
+    /// <summary>Phases of the turning sails: a quarter turn (the four sails look alike after it) in this many steps.</summary>
+    public const int SailPhases = 4;
+
+    // Unit directions (x100) in the wall plane of the first sail at each phase: 45, 67.5, 90 and 112.5 degrees.
+    private static readonly (int U, int V)[] SailDirections = [(71, 71), (38, 92), (0, 100), (-38, 92)];
+
+    /// <summary>Side of the square canvas of the turning sails; the hub sits in its middle (<see cref="SailsOrigin"/>).</summary>
+    public const int SailsSize = 48;
+
+    /// <summary>The hub's pixel in the sails canvas.</summary>
+    public static readonly Pt SailsOrigin = new(SailsSize / 2, SailsSize / 2);
+
+    /// <summary>One phase of the mill's turning sails of <paramref name="level"/> on their own canvas, the hub on <see cref="SailsOrigin"/>.</summary>
+    public static Canvas MillSails(int level, int phase)
+    {
+        Canvas c = new(SailsSize, SailsSize);
+        Sails(c, SailsOrigin, level, phase);
+        return c;
+    }
+
+    // Four lattice sails round `hub` in the plane of the mill's front wall (u along the wall, rising one pixel every two; v up),
+    // turned by `phase` steps of a sixteenth turn; arms, lattice bars and the hub disc.
+    private static void Sails(Canvas c, Pt hub, int level, int phase)
+    {
+        Pt P(int du, int dv) => new(hub.X + du, hub.Y - (int)FloorDiv(du, 2) - dv);
+        static int Scale(int unit, int length) => (int)Math.Round(unit * length / 100.0, MidpointRounding.AwayFromZero);
+        int arm = level == 3 ? 20 : 17;
+        int blade = level == 3 ? 7 : 6;
+        (int u, int v) = SailDirections[phase % SailPhases];
+        for (int k = 0; k < 4; k++)
+        {
+            int pu = -v;
+            int pv = u;
+            Pt At(int along, int across) => P(Scale(u, along) + Scale(pu, across), Scale(v, along) + Scale(pv, across));
+            Pt[] sail = [At(4, 0), At(arm, 0), At(arm, blade), At(4, blade)];
+            c.FillAndOutline(sail, Plaster.Shift(8), Timber);
+            for (int bar = 1; bar <= 2; bar++)
+            {
+                int d = 4 + (bar * (arm - 4) / 3);
+                Pt a = At(d, 0);
+                Pt b = At(d, blade);
+                c.Line(a.X, a.Y, b.X, b.Y, Timber.Shift(18));
+            }
+
+            Pt tip = At(arm, 0);
+            c.Line(hub.X, hub.Y, tip.X, tip.Y, Timber);
+            c.Line(hub.X + 1, hub.Y, tip.X + 1, tip.Y, Wood);
+            (u, v) = (-v, u);
+        }
+
+        Disc(c, hub, 2, Wood.Shift(16), Timber);
+        c.Set(hub.X, hub.Y, Gold);
+    }
+
     // A tapering tower of whitewashed stone under a conical tiled cap, four lattice sails on the front, a door, a window; flour
     // sacks and a millstone in the yard. Level II raises the stone plinth to a third of the tower, rings it with a timber
     // gallery and adds a sack store; level III builds the whole tower in dressed stone under a slate cap with longer sails
@@ -775,9 +831,11 @@ public static partial class BuildingArt
         s.C.FillAndOutline(door, DoorWood.Scale(80), Timber);
         s.C.Set(door[0].X + 2, door[0].Y - 4, Gold);
         Pt win = Bilerp(left, front, left2, front2, 12, 36, den);
-        s.C.FillRect(win.X, win.Y, 2, 4, Glass.Scale(85));
         Pt winR = Bilerp(front, right, front2, right2, 12, 36, den);
+        s.C.Tag = Glow.Window;
+        s.C.FillRect(win.X, win.Y, 2, 4, Glass.Scale(85));
         s.C.FillRect(winR.X, winR.Y, 2, 4, Glass);
+        s.C.Tag = Glow.None;
 
         if (level >= 2)
         {
@@ -786,33 +844,14 @@ public static partial class BuildingArt
             Gallery(s.C, Lerp(left, left2, plinth, height), Lerp(front, front2, plinth, height), Lerp(right, right2, plinth, height));
         }
 
-        // Four sails on a shaft out of the front face; arms and lattice drawn in the plane of the front wall.
+        // Four sails on a shaft out of the front face, in the plane of the front wall (the bare frame leaves them to the game).
         Pt hub = Bilerp(front, right, front2, right2, 32, 52, den);
         hub = new Pt(hub.X + 3, hub.Y + 2);
-        Pt P(int du, int dv) => new(hub.X + du, hub.Y - (int)FloorDiv(du, 2) - dv);
-        int arm = level == 3 ? 14 : 12;
-        int blade = level == 3 ? 5 : 4;
-        foreach ((int sx, int sy) in new[] { (1, 1), (-1, 1), (-1, -1), (1, -1) })
+        s.Sails = hub;
+        if (!s.NoSails)
         {
-            int px = -sy;
-            int py = sx;
-            Pt[] sail = [P(sx * 3, sy * 3), P(sx * arm, sy * arm), P((sx * arm) + (px * blade), (sy * arm) + (py * blade)), P((sx * 3) + (px * blade), (sy * 3) + (py * blade))];
-            s.C.FillAndOutline(sail, Plaster.Shift(8), Timber);
-            for (int k = 1; k <= 2; k++)
-            {
-                int d = 3 + (k * (arm - 3) / 3);
-                Pt a = P(sx * d, sy * d);
-                Pt b = P((sx * d) + (px * blade), (sy * d) + (py * blade));
-                s.C.Line(a.X, a.Y, b.X, b.Y, Timber.Shift(18));
-            }
-
-            Pt tip = P(sx * arm, sy * arm);
-            s.C.Line(hub.X, hub.Y, tip.X, tip.Y, Timber);
-            s.C.Line(hub.X + 1, hub.Y, tip.X + 1, tip.Y, Wood);
+            Sails(s.C, hub, level, 0);
         }
-
-        Disc(s.C, hub, 2, Wood.Shift(16), Timber);
-        s.C.Set(hub.X, hub.Y, Gold);
 
         // Yard: flour sacks by the door and a millstone leaning on the left; an upgraded mill keeps a sack store under a
         // lean-to roof on the right.
@@ -915,8 +954,10 @@ public static partial class BuildingArt
         s.C.Line(ox - 6, oy - 7, ox + 6, oy - 7, dome.Scale(78));
         s.C.Line(ox - 7, oy - 4, ox + 7, oy - 4, dome.Scale(78));
         s.C.FillRect(ox + 1, oy - 8, 5, 5, Soot);
+        s.C.Tag = Glow.Fire;
         s.C.FillRect(ox + 2, oy - 5, 3, 2, Ember);
         s.C.FillRect(ox + 3, oy - 5, 1, 1, Flame);
+        s.C.Tag = Glow.None;
         if (level == 3)
         {
             // The bake house: a tiled lean-to over the oven against the gable end.

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Dev tool: deterministic synthesized sounds (src/Game/audio/*.ogg), see ADR 0017. Never shipped with the game. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SfxGen</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OggVorbisEncoder" />
+    <PackageReference Include="NVorbis" />
+  </ItemGroup>
+</Project>

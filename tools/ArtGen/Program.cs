@@ -33,10 +33,20 @@ if (args.Length >= 4 && args[0] == "sheet")
     return;
 }
 
+if (args.Length >= 1 && args[0] == "ui")
+{
+    // ui: only the interface atlas (ADR 0019); quick, the other atlases are left as they are.
+    Write(UiArt.AtlasPath, UiArt.Png());
+    return;
+}
+
 ArtOutput art = ArtGenerator.Generate();
 Write(ArtGenerator.TilesPath, art.TilesPng);
 Write(ArtGenerator.ObjectsPath, art.ObjectsPng);
 Write(ArtGenerator.BuildingsPath, art.BuildingsPng);
+Write(ArtGenerator.BuildingsEmitPath, art.BuildingsEmitPng);
+Write(ArtGenerator.CreaturesPath, art.CreaturesPng);
+Write(UiArt.AtlasPath, UiArt.Png());
 // UTF-8 without BOM, LF endings on every OS.
 Write(ArtGenerator.TablePath, new System.Text.UTF8Encoding(false).GetBytes(art.AtlasJson));
 Write(ArtGenerator.SchemaPath, new System.Text.UTF8Encoding(false).GetBytes(art.SchemaJson));

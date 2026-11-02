@@ -174,12 +174,13 @@ public sealed class CellPlayer
     public bool Finished => Cell is not null && Elapsed >= CellAnimation.LoopSeconds(Cell);
 
     /// <summary>
-    /// Shows <paramref name="cell"/>: animated from its first frame, or held on frame 0 when <paramref name="animate"/> is false.
-    /// Without <paramref name="loop"/> the last frame stays once the pass is over. Playing the cell already shown only changes
-    /// the hold flag (the loop runs on). Switching from a running looped cell to another running looped cell with the same frame
-    /// count and frame time (a walk turning to a new facing) keeps the clock, so the cycle does not restart.
+    /// Shows <paramref name="cell"/>: animated from its first frame (or <paramref name="startSeconds"/> into its loop, so
+    /// neighbours do not move in step, ADR 0018), or held on frame 0 when <paramref name="animate"/> is false. Without
+    /// <paramref name="loop"/> the last frame stays once the pass is over. Playing the cell already shown only changes the hold
+    /// flag (the loop runs on). Switching from a running looped cell to another running looped cell with the same frame count
+    /// and frame time (a walk turning to a new facing) keeps the clock, so the cycle does not restart.
     /// </summary>
-    public void Play(AtlasCell cell, bool animate, bool loop = true)
+    public void Play(AtlasCell cell, bool animate, bool loop = true, double startSeconds = 0)
     {
         ArgumentNullException.ThrowIfNull(cell);
         if (ReferenceEquals(cell, Cell))
@@ -199,9 +200,9 @@ public sealed class CellPlayer
         Cell = cell;
         _animate = animate;
         _loop = loop;
-        Elapsed = keepClock ? Elapsed : 0;
+        Elapsed = keepClock ? Elapsed : animate && loop ? Math.Max(startSeconds, 0) : 0;
         Frame = -1;
-        Show(keepClock ? CellAnimation.FrameAt(cell, Elapsed) : 0);
+        Show(CellAnimation.FrameAt(cell, Elapsed));
     }
 
     /// <summary>Moves the clock on by <paramref name="delta"/> seconds and shows the frame of that moment.</summary>

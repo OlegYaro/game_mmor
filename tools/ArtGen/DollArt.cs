@@ -62,11 +62,16 @@ public enum Stance
 /// <param name="Robe">True for a long robe instead of trousers.</param>
 /// <param name="Belt">Belt colour, if any.</param>
 /// <param name="SkinColor">Skin colour; null is the default human skin.</param>
-public sealed record DollStyle(Rgba Cloth, Rgba Pants, Rgba? Hair, Action<Canvas, bool>? Hat, ToolKind WalkTool, ToolKind WorkTool, Rgba? Apron = null, Rgba? Pack = null, bool Robe = false, Rgba? Belt = null, Rgba? SkinColor = null);
+/// <param name="Cape">Cape colour (the hero, ADR 0018), if any.</param>
+public sealed record DollStyle(Rgba Cloth, Rgba Pants, Rgba? Hair, Action<Canvas, bool>? Hat, ToolKind WalkTool, ToolKind WorkTool, Rgba? Apron = null, Rgba? Pack = null, bool Robe = false, Rgba? Belt = null, Rgba? SkinColor = null,
+    Rgba? Cape = null);
 
 /// <summary>
 /// A shared jointed "doll" (legs, torso, arms, head, tool) drawn facing one diagonal and mirrored for the other.
 /// The hero and every resident profession are styles of this doll; <c>se</c>/<c>ne</c> are drawn, <c>sw</c>/<c>nw</c> mirrored.
+/// The poses come from <see cref="DollPoses"/> (ADR 0018). Hair, skin and trousers carry a palette tag in the alpha channel
+/// (<see cref="HairAlpha"/>, <see cref="SkinAlpha"/>, <see cref="PantsAlpha"/>): invisible as they are, the game's creature
+/// shader recolours them for the look variants of residents and townsfolk.
 /// </summary>
 public static class DollArt
 {
@@ -79,14 +84,23 @@ public static class DollArt
     /// <summary>Work frames per direction.</summary>
     public const int WorkFrames = 2;
 
+    /// <summary>Alpha of a hair pixel (beard included): the palette tag the creature shader recolours (ADR 0018).</summary>
+    public const byte HairAlpha = 254;
+
+    /// <summary>Alpha of a skin pixel (face, hands).</summary>
+    public const byte SkinAlpha = 253;
+
+    /// <summary>Alpha of a trousers pixel.</summary>
+    public const byte PantsAlpha = 252;
+
     private static readonly Rgba Skin = Rgba.Hex(0xF1C27D);
     private static readonly Rgba Boots = Rgba.Hex(0x4A3320);
     private static readonly Rgba Steel = Rgba.Hex(0xC9CED6);
     private static readonly Rgba Haft = Rgba.Hex(0x8A5A2B);
     private static readonly Rgba Black = new(20, 20, 24);
 
-    /// <summary>Hero style (blue tunic, sword when walking, axe when chopping).</summary>
-    public static readonly DollStyle Hero = new(Rgba.Hex(0x3A6EEA), Rgba.Hex(0x39476B), Rgba.Hex(0x5B3A1E), null, ToolKind.Sword, ToolKind.Axe, Belt: Rgba.Hex(0x7C521F));
+    /// <summary>Hero style (blue tunic, a crimson cape, sword when walking, axe when chopping).</summary>
+    public static readonly DollStyle Hero = new(Rgba.Hex(0x3A6EEA), Rgba.Hex(0x39476B), Rgba.Hex(0x5B3A1E), null, ToolKind.Sword, ToolKind.Axe, Belt: Rgba.Hex(0x7C521F), Cape: Rgba.Hex(0x9B2335));
 
     /// <summary>Profession id to doll style, in atlas order.</summary>
     public static readonly IReadOnlyList<(string Profession, DollStyle Style)> Residents =
@@ -152,75 +166,9 @@ public static class DollArt
     /// </summary>
     public const string TrainJob = "train";
 
-    // One pose of a job cycle: right hand and tool tip in upper-body coordinates, and how the whole upper body is moved.
-    private readonly record struct JobPose(int Hx, int Hy, int Tx, int Ty, int ShiftX, int ShiftY);
-
-    private static readonly JobPose[] ChopPoses =
-    [
-        new(23, 8, 27, 2, 0, -1),
-        new(24, 12, 29, 10, 1, 0),
-        new(25, 16, 29, 21, 1, 1),
-        new(23, 13, 26, 9, 0, 0),
-    ];
-
-    private static readonly JobPose[] OverheadPoses =
-    [
-        new(23, 6, 24, 1, 0, 0),
-        new(24, 10, 25, 5, 0, 0),
-        new(24, 16, 26, 22, 1, 1),
-        new(23, 13, 24, 8, 0, 0),
-    ];
-
-    private static readonly JobPose[] HoePoses =
-    [
-        new(23, 10, 27, 4, 0, 0),
-        new(24, 13, 28, 12, 1, 0),
-        new(24, 16, 27, 23, 2, 2),
-        new(23, 15, 26, 19, 1, 1),
-    ];
-
-    private static readonly JobPose[] CraftPoses =
-    [
-        new(23, 9, 24, 4, 0, -1),
-        new(24, 12, 25, 9, 0, 0),
-        new(24, 15, 25, 19, 0, 1),
-        new(23, 11, 24, 6, 0, 0),
-    ];
-
-    // Bending down to pick or dig: no tool, the hand reaches the ground (upper body shifted down and forward).
-    private static readonly JobPose[] GatherPoses =
-    [
-        new(24, 18, 0, 0, 2, 3),
-        new(25, 20, 0, 0, 2, 4),
-        new(24, 15, 0, 0, 1, 3),
-        new(22, 13, 0, 0, 0, 1),
-    ];
-
-    // A sword cut: raised over the head, swinging, the blade level in the dummy, the follow-through.
-    private static readonly JobPose[] TrainPoses =
-    [
-        new(22, 7, 20, 0, 0, -1),
-        new(24, 9, 29, 4, 1, 0),
-        new(25, 13, 31, 13, 1, 0),
-        new(23, 15, 27, 20, 0, 1),
-    ];
-
-    // A shot: the bow raised, drawn, loosed (the arrow flies to the target), lowered.
-    private static readonly JobPose[] ShootPoses =
-    [
-        new(23, 12, 0, 0, 0, 0),
-        new(24, 11, 0, 0, 0, -1),
-        new(24, 11, 0, 0, 1, -1),
-        new(23, 13, 0, 0, 0, 0),
-    ];
-
-    private static readonly JobPose[] PlantPoses =
-    [
-        new(23, 17, 0, 0, 1, 5),
-        new(24, 19, 0, 0, 2, 5),
-        new(24, 19, 0, 0, 2, 5),
-        new(23, 18, 0, 0, 1, 5),
-    ];
+    /// <summary>The weapon a style fights with: its walk tool when that is a weapon (the hero's sword), else its work tool; a club for empty hands.</summary>
+    public static ToolKind WeaponOf(DollStyle style) => style.WalkTool is ToolKind.Sword or ToolKind.Spear or ToolKind.Bow ? style.WalkTool
+        : style.WorkTool is ToolKind.Book or ToolKind.Bundle or ToolKind.Sack or ToolKind.None ? ToolKind.Hammer : style.WorkTool;
 
     /// <summary>Draws one frame of the cycle of <paramref name="job"/> (one of <see cref="Jobs"/>), 32x32, feet on (16, 24).</summary>
     public static Canvas DrawJob(DollStyle style, string dir, string job, int frame)
@@ -229,15 +177,15 @@ public static class DollArt
         bool mirror = dir[1] == 'w';
         (JobPose[] poses, ToolKind tool) = job switch
         {
-            "chop" => (ChopPoses, ToolKind.Axe),
-            "quarry" => (OverheadPoses, ToolKind.Hammer),
-            "mine" => (OverheadPoses, ToolKind.Pick),
-            "farm" => (HoePoses, ToolKind.Hoe),
-            "craft" => (CraftPoses, ToolKind.Hammer),
-            "forage" => (GatherPoses, ToolKind.None),
-            "plant" => (PlantPoses, ToolKind.None),
-            TrainJob when style.WorkTool == ToolKind.Bow => (ShootPoses, ToolKind.Bow),
-            TrainJob => (TrainPoses, ToolKind.Sword),
+            "chop" => (DollPoses.ChopPoses, ToolKind.Axe),
+            "quarry" => (DollPoses.OverheadPoses, ToolKind.Hammer),
+            "mine" => (DollPoses.OverheadPoses, ToolKind.Pick),
+            "farm" => (DollPoses.HoePoses, ToolKind.Hoe),
+            "craft" => (DollPoses.CraftPoses, ToolKind.Hammer),
+            "forage" => (DollPoses.GatherPoses, ToolKind.None),
+            "plant" => (DollPoses.PlantPoses, ToolKind.None),
+            TrainJob when style.WorkTool == ToolKind.Bow => (DollPoses.ShootPoses, ToolKind.Bow),
+            TrainJob => (DollPoses.TrainPoses, ToolKind.Sword),
             _ => throw new ArgumentException("Unknown job animation " + job, nameof(job)),
         };
         bool shoots = job == TrainJob && tool == ToolKind.Bow;
@@ -253,6 +201,7 @@ public static class DollArt
             DrillTarget(c, shoots, back, frame);
         }
 
+        CapeBehind(c, style, back, 0, pose.ShiftY);
         Legs(c, style, 0, 0);
         if (job == "craft" && !back)
         {
@@ -282,10 +231,7 @@ public static class DollArt
 
         if (shoots && frame == 2)
         {
-            // The loosed arrow on its way to the target.
-            int y = back ? 13 : 15;
-            c.Line(pose.Hx + 5, y, pose.Hx + 7, y + 1, Haft);
-            c.Set(pose.Hx + 8, y + 1, Steel);
+            LoosedArrow(c, back, pose);
         }
 
         if (job == "craft" && frame == 2)
@@ -297,6 +243,121 @@ public static class DollArt
         }
 
         return mirror ? c.FlippedX() : c;
+    }
+
+    /// <summary>
+    /// Draws one frame of a fight (<see cref="DollPoses.Strike"/>, ADR 0018): a sword cut, a spear thrust, a blow with an axe,
+    /// hammer or club, or a shot, by <see cref="WeaponOf"/>; no drill target in the cell.
+    /// </summary>
+    public static Canvas DrawStrike(DollStyle style, string dir, int frame)
+    {
+        bool back = dir[0] == 'n';
+        bool mirror = dir[1] == 'w';
+        ToolKind weapon = WeaponOf(style);
+        JobPose[] poses = weapon switch
+        {
+            ToolKind.Bow => DollPoses.ShootPoses,
+            ToolKind.Spear => DollPoses.ThrustPoses,
+            ToolKind.Sword => DollPoses.TrainPoses,
+            _ => DollPoses.BlowPoses,
+        };
+        JobPose pose = poses[frame];
+        Canvas c = new(32, 32);
+        CapeBehind(c, style, back, frame % 2 == 0 ? 1 : -1, pose.ShiftY);
+
+        // The front foot steps into the blow on the strike frame.
+        Legs(c, style, 0, frame == 2 ? 1 : 0);
+        Canvas upper = new(32, 32);
+        Upper(upper, style, back, 0, Stance.Strike, weapon, new Hand(pose.Hx, pose.Hy, pose.Tx, pose.Ty), capeSway: frame % 2 == 0 ? 1 : -1);
+        c.Blit(upper, 0, 0, 32, 32, pose.ShiftX, pose.ShiftY);
+        if (weapon == ToolKind.Bow && frame == 2)
+        {
+            LoosedArrow(c, back, pose);
+        }
+
+        return mirror ? c.FlippedX() : c;
+    }
+
+    // The arrow just loosed from the bow.
+    private static void LoosedArrow(Canvas c, bool back, JobPose pose)
+    {
+        int y = back ? 13 : 15;
+        c.Line(pose.Hx + 5, y, pose.Hx + 7, y + 1, Haft);
+        c.Set(pose.Hx + 8, y + 1, Steel);
+    }
+
+    /// <summary>
+    /// Draws one frame of a body animation of <see cref="DollPoses.Anims"/> (idle, carry, sit, cheer, panic, bow, death), 32x32,
+    /// feet on (16, 24). The poses are <see cref="DollPoses.PosesOf"/>; the hero's cape sways with the frame.
+    /// </summary>
+    public static Canvas DrawBody(DollStyle style, string dir, string anim, int frame)
+    {
+        BodyPose pose = DollPoses.PosesOf(anim)[frame];
+        if (anim == DollPoses.Death && frame == DollPoses.LyingFrame)
+        {
+            return Lying(style, dir);
+        }
+
+        bool back = dir[0] == 'n';
+        bool mirror = dir[1] == 'w';
+        int sway = anim == DollPoses.Idle ? frame switch { 1 => 1, 3 => -1, _ => 0 } : (pose.LiftLeft - pose.LiftRight);
+        Canvas c = new(32, 32);
+        if (pose.Legs == LegStance.Sit && anim == DollPoses.Sit)
+        {
+            SitLog(c);
+        }
+
+        CapeBehind(c, style, back, sway, pose.ShiftY);
+        Legs(c, style, pose.LiftLeft, pose.LiftRight, pose.Legs);
+        Canvas upper = new(32, 32);
+        Upper(upper, style, back, 0, Stance.Carry, pose.Tool ? style.WalkTool : ToolKind.None, body: pose, capeSway: sway);
+        c.Blit(upper, 0, 0, 32, 32, pose.ShiftX, pose.ShiftY);
+        return mirror ? c.FlippedX() : c;
+    }
+
+    // The last death frame: the figure lying on its side on the ground, head towards the facing (drawn standing, turned a
+    // quarter and squashed to half its height, so it lies flat in the projection).
+    private static Canvas Lying(DollStyle style, string dir)
+    {
+        bool back = dir[0] == 'n';
+        bool mirror = dir[1] == 'w';
+        Canvas standing = new(32, 32);
+        Legs(standing, style, 0, 0);
+        Canvas upper = new(32, 32);
+        Upper(upper, style, back, 0, Stance.Carry, ToolKind.None, body: new BodyPose(Blink: true, Tool: false));
+        standing.Blit(upper, 0, 0, 32, 32, 0, 0);
+
+        // Turn a quarter clockwise (head to the right) and keep every other row.
+        Canvas c = new(32, 32);
+        for (int y = 0; y < 32; y += 2)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                // Source of the turned pixel (x, y): standing (y, 31 - x); squashed rows y/2, laid on the ground round y 22.
+                Rgba p = standing.Get(y, 31 - x);
+                if (p.A != 0)
+                {
+                    c.Set(x, 14 + (y / 2), p);
+                }
+            }
+        }
+
+        // The weapon dropped beside the body.
+        if (style.WalkTool is not (ToolKind.None or ToolKind.Bundle or ToolKind.Book or ToolKind.Sack))
+        {
+            c.Line(6, 27, 14, 26, style.WalkTool == ToolKind.Sword ? Steel : Haft);
+        }
+
+        return mirror ? c.FlippedX() : c;
+    }
+
+    // The log a sitting doll sits on, behind its legs.
+    private static void SitLog(Canvas c)
+    {
+        Rgba bark = Rgba.Hex(0x6B4A2B);
+        c.FillAndOutline([new Pt(7, 22), new Pt(25, 22), new Pt(25, 26), new Pt(7, 26)], bark, bark.Scale(50));
+        c.FillRect(8, 23, 16, 1, bark.Shift(16));
+        c.FillAndOutline([new Pt(24, 22), new Pt(27, 22), new Pt(27, 26), new Pt(24, 26)], Rgba.Hex(0xC9A06A), bark.Scale(50));
     }
 
     // The dummy of a guard, or the round target of an archer.
@@ -391,38 +452,96 @@ public static class DollArt
         }
 
         Canvas c = new(32, 32);
+        int sway = work ? 0 : swing;
+        CapeBehind(c, style, back, sway, bob);
         Legs(c, style, liftLeft, liftRight);
         Canvas upper = new(32, 32);
-        Upper(upper, style, back, swing, stance, tool);
+        Upper(upper, style, back, swing, stance, tool, capeSway: sway);
         c.Blit(upper, 0, 0, 32, 32, 0, bob);
         return mirror ? c.FlippedX() : c;
     }
 
-    // Two legs; a lifted leg is raised 2 px and swung 1 px outwards. A robe hides the trousers.
-    private static void Legs(Canvas c, DollStyle s, int liftLeft, int liftRight)
+    // A palette-tagged copy of a colour (ADR 0018): the alpha names the part, the shader recolours it.
+    private static Rgba Tagged(Rgba c, byte alpha) => c with { A = alpha };
+
+    // Two legs; a lifted leg is raised 2 px and swung 1 px outwards. Kneeling legs are 3 px shorter, sitting ones bent forward
+    // (thighs towards the viewer, boots below). A robe hides the trousers.
+    private static void Legs(Canvas c, DollStyle s, int liftLeft, int liftRight, LegStance stance = LegStance.Stand)
     {
+        Rgba pants = Tagged(s.Pants, PantsAlpha);
+        if (stance == LegStance.Sit)
+        {
+            foreach ((int x0, int x1) in new[] { (12, 15), (17, 20) })
+            {
+                c.FillAndOutline([new Pt(x0, 25), new Pt(x1, 25), new Pt(x1, 29), new Pt(x0, 29)], Boots, Boots.Scale(45));
+                if (!s.Robe)
+                {
+                    c.FillAndOutline([new Pt(x0 + 1, 22), new Pt(x1 + 1, 22), new Pt(x1, 26), new Pt(x0, 26)], pants, Tagged(s.Pants.Scale(45), PantsAlpha));
+                }
+            }
+
+            if (s.Robe)
+            {
+                c.FillAndOutline([new Pt(10, 21), new Pt(22, 21), new Pt(23, 27), new Pt(9, 27)], s.Cloth, s.Cloth.Scale(45));
+            }
+
+            return;
+        }
+
+        int drop = stance == LegStance.Kneel ? 3 : 0;
         (int X0, int X1, int Lift)[] legs = [(13 - liftLeft, 16 - liftLeft, liftLeft * 2), (16 + liftRight, 19 + liftRight, liftRight * 2)];
         foreach ((int x0, int x1, int lift) in legs)
         {
-            c.FillAndOutline([new Pt(x0, 19 - lift), new Pt(x1, 19 - lift), new Pt(x1, 25 - lift), new Pt(x0, 25 - lift)], Boots, Boots.Scale(45));
+            c.FillAndOutline([new Pt(x0, 19 + drop - lift), new Pt(x1, 19 + drop - lift), new Pt(x1, 25 - lift), new Pt(x0, 25 - lift)], Boots, Boots.Scale(45));
             if (!s.Robe)
             {
-                c.FillAndOutline([new Pt(x0, 17 - lift), new Pt(x1, 17 - lift), new Pt(x1, 22 - lift), new Pt(x0, 22 - lift)], s.Pants, s.Pants.Scale(45));
+                c.FillAndOutline([new Pt(x0, 17 + drop - lift), new Pt(x1, 17 + drop - lift), new Pt(x1, 22 + drop - lift), new Pt(x0, 22 + drop - lift)], pants, Tagged(s.Pants.Scale(45), PantsAlpha));
             }
         }
 
         if (s.Robe)
         {
-            c.FillAndOutline([new Pt(10, 12), new Pt(22, 12), new Pt(23, 23), new Pt(9, 23)], s.Cloth, s.Cloth.Scale(45));
+            c.FillAndOutline([new Pt(10, 12 + drop), new Pt(22, 12 + drop), new Pt(23, 23), new Pt(9, 23)], s.Cloth, s.Cloth.Scale(45));
             c.FillRect(10, 22, 13, 1, s.Cloth.Scale(70));
         }
+    }
+
+    // The hero's cape seen from the front: behind the whole figure (drawn before the legs), its hem swaying by `sway`.
+    private static void CapeBehind(Canvas c, DollStyle s, bool back, int sway, int bob)
+    {
+        if (s.Cape is not Rgba cape || back)
+        {
+            return;
+        }
+
+        Rgba lining = cape.Scale(70);
+        c.FillAndOutline([new Pt(9, 10 + bob), new Pt(23, 10 + bob), new Pt(25 + sway, 24), new Pt(7 + sway, 24)], lining, cape.Scale(40));
+        c.FillRect(8 + sway, 22, 2, 2, cape);
+        c.FillRect(23 + sway, 22, 2, 2, cape);
+    }
+
+    // The hero's cape seen from behind: over the back and the legs, folds swaying, a gold clasp line at the shoulders.
+    private static void CapeOver(Canvas c, DollStyle s, int sway)
+    {
+        if (s.Cape is not Rgba cape)
+        {
+            return;
+        }
+
+        c.FillAndOutline([new Pt(10, 9), new Pt(22, 9), new Pt(24 + sway, 23), new Pt(8 + sway, 23)], cape, cape.Scale(40));
+        c.Line(13, 12, 12 + sway, 21, cape.Scale(78));
+        c.Line(19, 12, 20 + sway, 21, cape.Scale(78));
+        c.FillRect(11, 9, 10, 1, Rgba.Hex(0xE8C95A));
     }
 
     // Torso, arms, head, headgear and tool, drawn on their own canvas so the whole upper body can bob.
     private readonly record struct Hand(int X, int Y, int TipX, int TipY);
 
-    private static void Upper(Canvas c, DollStyle s, bool back, int swing, Stance stance, ToolKind tool, Hand? pose = null)
+    private static void Upper(Canvas c, DollStyle s, bool back, int swing, Stance stance, ToolKind tool, Hand? pose = null, BodyPose? body = null, int capeSway = 0)
     {
+        BodyPose b = body ?? new BodyPose();
+        Rgba skin = Tagged(s.SkinColor ?? Skin, SkinAlpha);
+        Rgba sleeve = s.Cloth.Scale(88);
         if (s.Pack is Rgba pack && !back)
         {
             c.FillAndOutline([new Pt(19, 6), new Pt(27, 6), new Pt(27, 16), new Pt(19, 16)], pack, pack.Scale(45));
@@ -430,11 +549,18 @@ public static class DollArt
             c.FillRect(20, 12, 7, 1, pack.Scale(70));
         }
 
-        // Left arm hangs and swings opposite to the right one.
-        int leftHand = 18 + swing;
-        c.FillAndOutline([new Pt(9, 10), new Pt(12, 10), new Pt(12, leftHand), new Pt(9, leftHand)], s.Cloth.Scale(88), s.Cloth.Scale(45));
-        Rgba skin = s.SkinColor ?? Skin;
-        c.FillRect(9, leftHand - 2, 3, 3, skin);
+        // Left arm: hangs and swings opposite to the right one, or reaches to the hand of the pose (raised arms come after the head).
+        bool leftRaised = b.LeftX != 0 && b.LeftY < 10;
+        if (b.LeftX == 0)
+        {
+            int leftHand = 18 + swing;
+            c.FillAndOutline([new Pt(9, 10), new Pt(12, 10), new Pt(12, leftHand), new Pt(9, leftHand)], sleeve, s.Cloth.Scale(45));
+            c.FillRect(9, leftHand - 2, 3, 3, skin);
+        }
+        else if (!leftRaised)
+        {
+            Arm(c, 10, 11, b.LeftX, b.LeftY, sleeve, skin);
+        }
 
         c.FillAndOutline([new Pt(11, 10), new Pt(21, 10), new Pt(21, 18), new Pt(11, 18)], s.Cloth, s.Cloth.Scale(45));
         if (s.Belt is Rgba belt)
@@ -457,29 +583,34 @@ public static class DollArt
             }
         }
 
-        // Head: face and eyes from the front, plain hair from behind.
-        Pt[] head = [new Pt(14, 2), new Pt(18, 2), new Pt(20, 4), new Pt(20, 8), new Pt(18, 10), new Pt(14, 10), new Pt(12, 8), new Pt(12, 4)];
-        Rgba hair = s.Hair ?? Rgba.Hex(0x3B2A1A);
         if (back)
         {
-            c.FillAndOutline(head, hair, hair.Scale(50));
-            c.FillRect(14, 8, 4, 2, hair.Scale(80));
+            CapeOver(c, s, capeSway);
         }
-        else
+
+        // Head and headgear on their own canvas: a glance or a nod moves them together.
+        Canvas head = new(32, 32);
+        Head(head, s, back, skin, b.Blink);
+        c.Blit(head, 0, 0, 32, 32, b.HeadDx, b.HeadDy);
+        if (s.Cape is Rgba cape && !back)
         {
-            c.FillAndOutline(head, skin, skin.Scale(45));
-            if (s.Hair is Rgba h)
-            {
-                c.FillPolygon([new Pt(13, 4), new Pt(14, 3), new Pt(18, 3), new Pt(19, 4), new Pt(19, 6), new Pt(13, 6)], h);
-            }
-
-            c.Set(15, 7, Black);
-            c.Set(18, 7, Black);
+            // The clasp of the cape at the throat.
+            c.FillRect(13, 10, 6, 1, cape.Scale(80));
+            c.FillRect(15, 10, 2, 1, Rgba.Hex(0xE8C95A));
         }
 
-        s.Hat?.Invoke(c, back);
+        if (leftRaised)
+        {
+            Arm(c, 10, 11, b.LeftX, b.LeftY, sleeve, skin);
+        }
 
-        // Right arm and tool.
+        // Right arm and tool: a hand of the body pose (empty or a gesture), the hand of a tool cycle, or the stance's hand.
+        if (b.RightX != 0)
+        {
+            Arm(c, 21, 11, b.RightX, b.RightY, sleeve, skin);
+            return;
+        }
+
         (int hx, int hy) = pose is { } given ? (given.X, given.Y) : stance switch
         {
             Stance.Raise => (23, 8),
@@ -488,11 +619,10 @@ public static class DollArt
         };
         if (stance == Stance.Carry)
         {
-            c.FillAndOutline([new Pt(20, 10), new Pt(23, 10), new Pt(23, hy), new Pt(20, hy)], s.Cloth.Scale(88), s.Cloth.Scale(45));
+            c.FillAndOutline([new Pt(20, 10), new Pt(23, 10), new Pt(23, hy), new Pt(20, hy)], sleeve, s.Cloth.Scale(45));
         }
         else
         {
-            Rgba sleeve = s.Cloth.Scale(88);
             for (int dx = -1; dx <= 1; dx++)
             {
                 c.Line(21 + dx, 11, hx + dx, hy, sleeve);
@@ -500,7 +630,44 @@ public static class DollArt
         }
 
         DrawTool(c, tool, stance, back, hx, hy, pose);
-        c.FillRect(hx - 1, hy - 1, 3, 3, s.SkinColor ?? Skin);
+        c.FillRect(hx - 1, hy - 1, 3, 3, skin);
+    }
+
+    // An arm from the shoulder (sx, sy) to the hand (hx, hy): a 3 px sleeve and the hand.
+    private static void Arm(Canvas c, int sx, int sy, int hx, int hy, Rgba sleeve, Rgba skin)
+    {
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            c.Line(sx + dx, sy, hx + dx, hy, sleeve);
+        }
+
+        c.FillRect(hx - 1, hy - 1, 3, 3, skin);
+    }
+
+    // Head: face and eyes from the front (closed in a blink), plain hair from behind; then the headgear.
+    private static void Head(Canvas c, DollStyle s, bool back, Rgba skin, bool blink)
+    {
+        Pt[] head = [new Pt(14, 2), new Pt(18, 2), new Pt(20, 4), new Pt(20, 8), new Pt(18, 10), new Pt(14, 10), new Pt(12, 8), new Pt(12, 4)];
+        Rgba hair = Tagged(s.Hair ?? Rgba.Hex(0x3B2A1A), HairAlpha);
+        if (back)
+        {
+            c.FillAndOutline(head, hair, Tagged(hair.Scale(50), HairAlpha));
+            c.FillRect(14, 8, 4, 2, Tagged(hair.Scale(80), HairAlpha));
+        }
+        else
+        {
+            c.FillAndOutline(head, skin, Tagged(skin.Scale(45), SkinAlpha));
+            if (s.Hair is Rgba h)
+            {
+                c.FillPolygon([new Pt(13, 4), new Pt(14, 3), new Pt(18, 3), new Pt(19, 4), new Pt(19, 6), new Pt(13, 6)], Tagged(h, HairAlpha));
+            }
+
+            Rgba eye = blink ? Tagged(skin.Scale(70), SkinAlpha) : Black;
+            c.Set(15, 7, eye);
+            c.Set(18, 7, eye);
+        }
+
+        s.Hat?.Invoke(c, back);
     }
 
     // The tool in the right hand (hx, hy); the tip position depends on the stance and on the view direction.
@@ -614,11 +781,12 @@ public static class DollArt
 
     private static void Headband(Canvas c, bool back) => c.FillRect(12, 4, 8, 2, Rgba.Hex(0xD7263D));
 
+    // The lumberjack's beard, tagged as hair so a look variant recolours it with the hair.
     private static void Beard(Canvas c, bool back)
     {
         if (!back)
         {
-            c.FillRect(14, 8, 4, 3, Rgba.Hex(0x6B3A1E));
+            c.FillRect(14, 8, 4, 3, Tagged(Rgba.Hex(0x6B3A1E), HairAlpha));
         }
     }
 

@@ -1,3 +1,4 @@
+using Core.Combat;
 using Core.Entities;
 using Core.Geometry;
 using Core.Heroes;
@@ -20,7 +21,9 @@ namespace Game.World;
 /// the node, anything else frame 0 of the walk set. The direction comes from the move between the last two sampled Core
 /// positions (the mover's current step when that is zero). The walk cycle runs at the walking pace: one pass every two steps
 /// (<see cref="CellAnimation.WalkSpeedScale"/>), and turning keeps the cycle going. The frame changes through the region of the
-/// sprite's own <see cref="AtlasTexture"/>; nothing is allocated per frame.
+/// sprite's own <see cref="AtlasTexture"/>; nothing is allocated per frame. The living world (ADR 0018): a standing hero
+/// breathes and its cape stirs (<c>hero_idle_{dir}</c>), a hero fighting with a target strikes with the sword
+/// (<c>hero_strike_{dir}</c>), and a hit flashes it red and knocks it back a moment.
 /// </remarks>
 public partial class EntityLayer : Node2D
 {
@@ -35,6 +38,8 @@ public partial class EntityLayer : Node2D
     private readonly AtlasCell[] _quarry = new AtlasCell[CellAnimation.FacingCount];
     private readonly AtlasCell[] _mine = new AtlasCell[CellAnimation.FacingCount];
     private readonly AtlasCell[] _forage = new AtlasCell[CellAnimation.FacingCount];
+    private AtlasCell[]? _idle;
+    private AtlasCell[]? _strike;
 
     /// <summary>Art id prefix of the quarrying cells (a stone node: hammer).</summary>
     public const string QuarryPrefix = "hero_quarry";
@@ -44,6 +49,12 @@ public partial class EntityLayer : Node2D
 
     /// <summary>Art id prefix of the foraging cells (a berry bush: bending to pick).</summary>
     public const string ForagePrefix = "hero_forage";
+
+    /// <summary>Art id prefix of the standing cells (breathing, the cape stirring; ADR 0018).</summary>
+    public const string IdlePrefix = "hero_idle";
+
+    /// <summary>Art id prefix of the fighting cells (a sword cut; ADR 0018).</summary>
+    public const string StrikePrefix = "hero_strike";
 
     private Simulation? _sim;
     private WorldArt? _art;
@@ -66,6 +77,11 @@ public partial class EntityLayer : Node2D
     private WalkPace _pace;
     private bool _walking;
     private bool _downed;
+    private double _clock;
+    private double _hitAt = double.NegativeInfinity;
+    private long _lastDamage = Combatant.NeverDamaged;
+    private Vector2 _knockAway;
+    private bool _damageKnown;
 
     /// <summary>Seconds one Core tick lasts at the current game speed (the host knows the speed); null means 1/10 s.</summary>
     public Func<double>? TickSeconds { get; set; }
@@ -133,8 +149,13 @@ public partial class EntityLayer : Node2D
             }
         }
 
+        _idle = ResidentLayer.Optional(art, IdlePrefix);
+        _strike = ResidentLayer.Optional(art, StrikePrefix);
         _facing = Facing.SE;
         _hasLastPosition = false;
+        _lastDamage = Combatant.NeverDamaged;
+        _damageKnown = false;
+        _hitAt = double.NegativeInfinity;
         _player = new CellPlayer(atlas);
         _player.Play(_walk[(int)_facing], animate: false);
         _heroRoot = new Node2D { Name = "Hero", Visible = false };
@@ -195,6 +216,7 @@ public partial class EntityLayer : Node2D
             return;
         }
 
+        _clock += delta;
         if (_sim.Tick != _sampledTick)
         {
             // Start from where the sprite is drawn now; a jump (teleport, first sight) starts at the Core position instead.
@@ -263,6 +285,23 @@ public partial class EntityLayer : Node2D
         UpdateMarker(world, hero);
         UpdatePose(world, hero, position);
         _downed = world.Heroes.TryGet(hero, out Hero current) && current.Activity == HeroActivity.Downed;
+        if (world.Combatants.TryGet(hero, out Combatant combatant))
+        {
+            if (_damageKnown && combatant.LastDamageTick > _lastDamage)
+            {
+                _hitAt = _clock;
+                _knockAway = -CreatureLook.DirectionOf(_facing);
+                if (combatant.Target != EntityId.None && _sim.Positions.TryGet(combatant.Target, out Core.Entities.Position foe))
+                {
+                    Vector2 delta = _curGround - EntityMotion.GroundPoint(foe);
+                    _knockAway = delta.LengthSquared() > 0.01f ? delta.Normalized() : _knockAway;
+                }
+            }
+
+            _lastDamage = combatant.LastDamageTick;
+            _damageKnown = true;
+        }
+
         return true;
     }
 
@@ -304,6 +343,16 @@ public partial class EntityLayer : Node2D
             };
             _player.Play(gather[(int)_facing], animate: true);
         }
+        else if (_strike is not null && world.Combatants.TryGet(hero, out Combatant fighter) && fighter.Target != EntityId.None
+            && world.Combatants.Has(fighter.Target) && _sim!.Positions.TryGet(fighter.Target, out Core.Entities.Position foe))
+        {
+            _facing = CellAnimation.FacingOf(foe.X - position.X, foe.Y - position.Y, _facing);
+            _player.Play(_strike[(int)_facing], animate: true);
+        }
+        else if (_idle is not null)
+        {
+            _player.Play(_idle[(int)_facing], animate: true);
+        }
         else
         {
             _player.Play(_walk[(int)_facing], animate: false);
@@ -326,12 +375,13 @@ public partial class EntityLayer : Node2D
         _drawnRaise = Mathf.Lerp(_prevRaise, _curRaise, alpha);
         float bias = EntityMotion.SortBias(_drawnRaise);
         _heroRoot.Position = _prevGround.Lerp(_curGround, alpha) + new Vector2(0, bias);
-        _sprite.Position = new Vector2(0, -Mathf.Lerp(_prevLift, _curLift, alpha) - bias);
+        double sinceHit = _clock - _hitAt;
+        _sprite.Position = new Vector2(0, -Mathf.Lerp(_prevLift, _curLift, alpha) - bias) + CreatureLook.Knock(sinceHit, _knockAway);
         _heroRoot.Visible = true;
 
-        // A downed hero (M4) lies on the ground, greyed out, until it rises.
+        // A downed hero (M4) lies on the ground, greyed out, until it rises; a hit flashes it red a moment (ADR 0018).
         _sprite.Rotation = _downed ? Mathf.Pi / 2f : 0f;
-        _sprite.Modulate = _downed ? new Color(0.55f, 0.55f, 0.6f, 0.85f) : Colors.White;
+        _sprite.Modulate = _downed ? new Color(0.55f, 0.55f, 0.6f, 0.85f) : CreatureLook.HitModulate(sinceHit, Colors.White);
     }
 
     private void UpdateMarker(GameWorld world, EntityId hero)

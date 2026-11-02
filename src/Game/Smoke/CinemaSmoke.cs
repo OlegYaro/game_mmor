@@ -1,0 +1,257 @@
+using Core.Buildings;
+using Core.Factions;
+using Core.Sim;
+using Game.Cinema;
+using Game.Gameplay;
+using Game.Sim;
+using Game.Ui;
+using Game.World;
+using Godot;
+using CoreSimulation = Core.Sim.Simulation;
+
+namespace Game.Smoke;
+
+/// <summary>
+/// The cinema part of the smoke test (ADR 0019): the data and the parchment look load (fonts, atlas), the new strings resolve in
+/// both languages, the settings page offers the three cinema levels. On a 512² map with an orc camp the director plays the first
+/// dawn of the new game and a click-skip gives the camera, the input, the HUD and the pause back at once; a forced raid brings
+/// the messenger's letter with the pause and the arrow at the edge; at its arrival the horde scene starts (paused, input blocked,
+/// HUD hidden, the camera in the scene, the bars in) and ends on its own within the scene limit with the camera back on the hero,
+/// its input on and the pause as before; the chronicle has the entries and its window shows them. Returns null when everything
+/// passed, otherwise the reason.
+/// </summary>
+public static class CinemaSmoke
+{
+    private const int MapSize = 512;
+    private const string Folder = "user://smoke_cinema";
+    private const int BuildTicks = 130;
+    private const float Frame = 0.05f;
+
+    /// <summary>Runs the checks with nodes parented under <paramref name="owner"/> (freed before returning).</summary>
+    public static string? Check(Node owner, ulong seed)
+    {
+        string? setup = CheckSetup(owner);
+        if (setup is not null)
+        {
+            return setup;
+        }
+
+        string dir = ProjectSettings.GlobalizePath(Folder);
+        if (System.IO.Directory.Exists(dir))
+        {
+            System.IO.Directory.Delete(dir, recursive: true);
+        }
+
+        var host = new SimulationHost();
+        owner.AddChild(host);
+        host.SetProcess(false);
+        host.SetProcessUnhandledInput(false);
+        GameRoot? root = null;
+        try
+        {
+            if (!host.Initialize(dir))
+            {
+                return "cinema: host did not initialize";
+            }
+
+            string? startError = host.StartNew(new NewGameOptions(seed, MapSize, Difficulty.Normal));
+            if (startError is not null)
+            {
+                return "cinema: new game did not start " + startError;
+            }
+
+            root = GD.Load<PackedScene>("res://Gameplay/GameRoot.tscn").Instantiate<GameRoot>();
+            owner.AddChild(root);
+            root.Bind(host);
+            return Run(host, root);
+        }
+        finally
+        {
+            root?.QueueFree();
+            host.QueueFree();
+            if (System.IO.Directory.Exists(dir))
+            {
+                System.IO.Directory.Delete(dir, recursive: true);
+            }
+        }
+    }
+
+    // The data, the look, the strings and the settings page.
+    private static string? CheckSetup(Node owner)
+    {
+        if (CinemaConfig.Shared is not { } data)
+        {
+            return "cinema: data/ui/cinema.json did not load: " + CinemaConfig.Error;
+        }
+
+        if (data.Defaults.Direction == UiDirection.Parchment
+            && (UiTheme.Direction != UiDirection.Parchment || UiTheme.Atlas is null || UiTheme.FontOf(FontRole.Body) is null || UiTheme.FontOf(FontRole.Letter) is null))
+        {
+            return $"cinema: the parchment look is not in use (direction {UiTheme.Direction}, atlas {UiTheme.Atlas is not null}, body font {UiTheme.FontOf(FontRole.Body) is not null})";
+        }
+
+        string previous = TranslationServer.GetLocale();
+        try
+        {
+            foreach (string key in new[] { "title.horde", "letter.raid_warning.body", "title.ruler.fortress", "ui.settings.cinema", "ui.chronicle.title" })
+            {
+                TranslationServer.SetLocale("ru");
+                string ru = TranslationServer.Translate(key).ToString();
+                TranslationServer.SetLocale("en");
+                string en = TranslationServer.Translate(key).ToString();
+                if (ru == key || en == key || ru == en)
+                {
+                    return $"cinema: '{key}' gave ru='{ru}' en='{en}'";
+                }
+            }
+        }
+        finally
+        {
+            TranslationServer.SetLocale(previous);
+        }
+
+        var settings = new SettingsPanel();
+        owner.AddChild(settings);
+        try
+        {
+            return settings.CinemaSelector.ItemCount == SettingsPanel.CinemaKeys.Length ? null : "cinema: the settings page has no cinema choice";
+        }
+        finally
+        {
+            settings.QueueFree();
+        }
+    }
+
+    private static string? Run(SimulationHost host, GameRoot root)
+    {
+        if (root.Director is not { } director || root.View is not { } view || director.Planner is not { } planner)
+        {
+            return "cinema: the director, the world view or the data is missing";
+        }
+
+        // The defaults the owner has not decided yet (whatever the smoke player's settings file says).
+        planner.Level = CinemaLevel.Full;
+        planner.RaidAutoPause = true;
+        director.Enabled = true;
+        WorldCamera camera = view.Camera;
+        CanvasLayer ui = root.GetNode<CanvasLayer>("Ui");
+        CoreSimulation sim = host.Simulation;
+
+        // The first dawn: a scene at tick 0, skipped by a click.
+        director.Advance(Frame);
+        if (director.CurrentScene != MomentKind.FirstDawn || !host.InputBlocked || !host.Scheduler.IsPaused || !camera.InScene || camera.InputEnabled || ui.Visible)
+        {
+            return $"cinema: the first dawn did not take the scene (scene {director.CurrentScene}, blocked {host.InputBlocked}, paused {host.Scheduler.IsPaused}, camera {camera.InScene})";
+        }
+
+        director.Skip();
+        if (director.IsPlaying || host.InputBlocked || host.Scheduler.IsPaused || camera.InScene || !camera.InputEnabled || !camera.IsFollowing || !ui.Visible)
+        {
+            return $"cinema: the skipped dawn did not give everything back (blocked {host.InputBlocked}, paused {host.Scheduler.IsPaused}, camera input {camera.InputEnabled}, following {camera.IsFollowing})";
+        }
+
+        string? raid = Raid(host, sim, director, camera, ui);
+        if (raid is not null)
+        {
+            return raid;
+        }
+
+        director.Book.Open();
+        director.Book.Refresh();
+        int shown = director.Book.ShownEntries;
+        director.Book.Close();
+        if (director.Chronicle.Entries.Count < 3 || shown != director.Chronicle.Entries.Count)
+        {
+            return $"cinema: the chronicle has {director.Chronicle.Entries.Count} entries, its window shows {shown}";
+        }
+
+        GD.Print($"Smoke cinema: dawn skipped, raid letter with the pause and the arrow, horde scene {director.ScenesPlayed} played, camera back, chronicle {shown} entries");
+        return null;
+    }
+
+    // The messenger's letter, then the horn and the horde.
+    private static string? Raid(SimulationHost host, CoreSimulation sim, MomentDirector director, WorldCamera camera, CanvasLayer ui)
+    {
+        GameWorld world = sim.World!;
+        host.Send(new RevealAllCommand());
+        host.Send(new GiveItemCommand("wood", 5));
+        sim.Step();
+        Core.WorldGen.StartPoint start = world.Map.Start;
+        bool placed = false;
+        for (int ring = 2; ring < 32 && !placed; ring++)
+        {
+            for (int x = start.X - ring; x <= start.X + ring && !placed; x++)
+            {
+                if (Construction.CheckPlacement(sim, "campfire", x, start.Y + ring, 0).IsOk)
+                {
+                    host.Send(new PlaceBuildingCommand("campfire", x, start.Y + ring));
+                    placed = true;
+                }
+            }
+        }
+
+        sim.Step(BuildTicks);
+        host.Send(new SpawnResidentCommand("guard"));
+        sim.Step(3);
+        host.Send(new DevForceRaidCommand("orc", 60));
+        sim.Step();
+        if (world.Factions.Parties.Count != 1)
+        {
+            return "cinema: the forced raid was not decided";
+        }
+
+        PartyRecord party = world.Factions.Parties[0];
+        while (sim.Tick < party.WarnTick)
+        {
+            sim.Step();
+        }
+
+        host.Scheduler.IsPaused = false;
+        director.Advance(Frame);
+        director.Advance(Frame);
+        if (director.Letter is not { Visible: true, Card.Moment.Kind: MomentKind.RaidWarning } || !host.Scheduler.IsPaused || !director.Screen.ArrowShown
+            || director.Letter.TitleText.Length == 0)
+        {
+            return $"cinema: the raid warning brought no letter with the pause and the arrow (letter {director.Letter.Visible}, paused {host.Scheduler.IsPaused}, arrow {director.Screen.ArrowShown})";
+        }
+
+        director.Letter.Close();
+        if (host.Scheduler.IsPaused)
+        {
+            return "cinema: closing the raid letter did not give the pause back";
+        }
+
+        party = world.Factions.Parties[0];
+        while (sim.Tick <= party.ArriveTick && director.CurrentScene != MomentKind.RaidArrived)
+        {
+            sim.Step();
+            director.Advance(Frame);
+        }
+
+        if (director.CurrentScene != MomentKind.RaidArrived || !host.InputBlocked || !host.Scheduler.IsPaused || !camera.InScene || ui.Visible
+            || director.Screen.TitleText.Length == 0)
+        {
+            return $"cinema: the horde scene did not start at the raid's arrival (scene {director.CurrentScene}, blocked {host.InputBlocked}, camera {camera.InScene}, title '{director.Screen.TitleText}')";
+        }
+
+        float limit = CinemaConfig.Shared!.Timing.MaxSceneSeconds + 1f;
+        float played = 0;
+        bool barsIn = false;
+        while (director.IsPlaying && played < limit)
+        {
+            camera._Process(Frame);
+            director.Advance(Frame);
+            barsIn |= camera.LetterboxShown > 0.5f;
+            played += Frame;
+        }
+
+        Vector2 hero = camera.FollowProvider?.Invoke() ?? camera.Position;
+        if (director.IsPlaying || !barsIn || host.InputBlocked || host.Scheduler.IsPaused || camera.InScene || !camera.InputEnabled || !camera.IsFollowing
+            || camera.Position.DistanceTo(hero) > 1f || camera.ZoomIndex != 2 || !ui.Visible)
+        {
+            return $"cinema: the horde scene did not end and give everything back within {limit} s (playing {director.IsPlaying}, bars {barsIn}, blocked {host.InputBlocked}, paused {host.Scheduler.IsPaused}, camera input {camera.InputEnabled}, following {camera.IsFollowing}, {camera.Position.DistanceTo(hero):F1} px from the hero, zoom {camera.ZoomIndex})";
+        }
+
+        return null;
+    }
+}

@@ -15,4 +15,9 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
     <PackageVersion Include="coverlet.collector" Version="10.1.0" />
   </ItemGroup>
+  <ItemGroup Label="Tools">
+    <!-- tools/SfxGen only (ADR 0017): managed Ogg Vorbis encoder and decoder, both MIT. Never shipped with the game. -->
+    <PackageVersion Include="OggVorbisEncoder" Version="1.2.2" />
+    <PackageVersion Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
 </Project>

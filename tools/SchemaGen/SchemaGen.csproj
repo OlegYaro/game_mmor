@@ -10,4 +10,13 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Core/Core.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- The atmosphere file type (ADR 0016) is plain C# in the Game layer; compiled here to write its schema. -->
+    <Compile Include="../../src/Game/World/AtmosphereData.cs" Link="Game/AtmosphereData.cs" />
+    <!-- The sound data files (ADR 0017) likewise. -->
+    <Compile Include="../../src/Game/Sound/AudioData.cs" Link="Game/AudioData.cs" />
+    <!-- The cinema and interface data (ADR 0019) likewise. -->
+    <Compile Include="../../src/Game/Cinema/CinemaData.cs" Link="Game/CinemaData.cs" />
+  </ItemGroup>
 </Project>

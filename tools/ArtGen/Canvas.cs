@@ -21,9 +21,25 @@ public readonly record struct Rgba(byte R, byte G, byte B, byte A = 255)
 /// <summary>A pixel position.</summary>
 public readonly record struct Pt(int X, int Y);
 
+/// <summary>What a pixel gives off besides its colour (ADR 0016): the emit atlas lights windows and fires.</summary>
+public enum Glow : byte
+{
+    /// <summary>Nothing.</summary>
+    None = 0,
+
+    /// <summary>A window pane, lit warm from inside.</summary>
+    Window = 1,
+
+    /// <summary>A hearth or oven fire.</summary>
+    Fire = 2,
+}
+
 /// <summary>RGBA pixel buffer with integer-only scanline polygon fill and Bresenham lines (no anti-aliasing).</summary>
 public sealed class Canvas
 {
+    // The glow of each pixel, created by the first tagged write (most canvases never have one).
+    private byte[]? _glow;
+
     /// <summary>Creates a fully transparent canvas.</summary>
     public Canvas(int width, int height)
     {
@@ -41,12 +57,28 @@ public sealed class Canvas
     /// <summary>RGBA bytes, row-major.</summary>
     public byte[] Pixels { get; }
 
-    /// <summary>Sets a pixel; positions outside the canvas are ignored.</summary>
+    /// <summary>The glow every following <see cref="Set"/> gives its pixel (None clears it); drawing code sets it round windows and fires.</summary>
+    public Glow Tag { get; set; }
+
+    /// <summary>True when some pixel was ever written with a glow.</summary>
+    public bool HasGlow => _glow is not null;
+
+    /// <summary>The glow of a pixel; None outside the canvas.</summary>
+    public Glow GlowAt(int x, int y) =>
+        _glow is null || (uint)x >= (uint)Width || (uint)y >= (uint)Height ? Glow.None : (Glow)_glow[(y * Width) + x];
+
+    /// <summary>Sets a pixel (and its glow, see <see cref="Tag"/>); positions outside the canvas are ignored.</summary>
     public void Set(int x, int y, Rgba c)
     {
         if ((uint)x >= (uint)Width || (uint)y >= (uint)Height)
         {
             return;
+        }
+
+        if (_glow is not null || Tag != Glow.None)
+        {
+            _glow ??= new byte[Width * Height];
+            _glow[(y * Width) + x] = (byte)Tag;
         }
 
         int i = (y * Width + x) * 4;
@@ -239,6 +271,7 @@ public sealed class Canvas
     /// <summary>Copies the non-transparent pixels of <paramref name="src"/> region onto this canvas.</summary>
     public void Blit(Canvas src, int sx, int sy, int w, int h, int dx, int dy)
     {
+        Glow tag = Tag;
         for (int j = 0; j < h; j++)
         {
             for (int i = 0; i < w; i++)
@@ -246,10 +279,13 @@ public sealed class Canvas
                 Rgba p = src.Get(sx + i, sy + j);
                 if (p.A != 0)
                 {
+                    Tag = src.GlowAt(sx + i, sy + j);
                     Set(dx + i, dy + j, p);
                 }
             }
         }
+
+        Tag = tag;
     }
 
     /// <summary>Returns a copy mirrored horizontally (pixel x becomes Width - 1 - x).</summary>
@@ -260,9 +296,12 @@ public sealed class Canvas
         {
             for (int x = 0; x < Width; x++)
             {
+                result.Tag = GlowAt(x, y);
                 result.Set(Width - 1 - x, y, Get(x, y));
             }
         }
+
+        result.Tag = Glow.None;
 
         return result;
     }

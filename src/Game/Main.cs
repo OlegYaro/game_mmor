@@ -24,6 +24,7 @@ public partial class Main : Node2D
     private SimulationHost _host = null!;
     private CanvasLayer _screens = null!;
     private MainMenu? _menu;
+    private MenuBackdrop? _backdrop;
     private GameRoot? _game;
 
     public override void _Ready()
@@ -37,6 +38,7 @@ public partial class Main : Node2D
         }
 
         UserSettings.LoadAndApply();
+        UiTheme.ApplyCursors();
         _host = GetNode<SimulationHost>("SimulationHost");
         _screens = GetNode<CanvasLayer>("Screens");
         if (!_host.Initialize())
@@ -62,11 +64,16 @@ public partial class Main : Node2D
         ShowMenu();
     }
 
+    public override void _ExitTree() => UiTheme.Release();
+
     private void ShowMenu()
     {
         _host.Stop();
         _game?.QueueFree();
         _game = null;
+        _backdrop = new MenuBackdrop().Attach(_host.Content);
+        AddChild(_backdrop);
+        MoveChild(_backdrop, 0);
         _menu = LoadScene<MainMenu>(MenuScenePath, _screens);
         _menu.Theme = UiTheme.Shared;
         _menu.Bind(_host);
@@ -79,6 +86,14 @@ public partial class Main : Node2D
     {
         _menu?.QueueFree();
         _menu = null;
+        if (_backdrop is not null)
+        {
+            // Out of the tree now, so its camera is gone before the game's camera enters and becomes the current one.
+            RemoveChild(_backdrop);
+            _backdrop.QueueFree();
+            _backdrop = null;
+        }
+
         _game = LoadScene<GameRoot>(GameScenePath, this);
         _game.Bind(_host);
         _game.ExitToMenuRequested += ShowMenu;

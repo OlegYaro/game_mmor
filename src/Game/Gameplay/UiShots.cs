@@ -60,6 +60,27 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "life")
+        {
+            await RunLifeAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "cinema")
+        {
+            await RunCinemaAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "atmo")
+        {
+            await RunAtmosphereAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
         try
         {
             await Frames(10);

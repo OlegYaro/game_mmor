@@ -1,0 +1,124 @@
+namespace Game.Ui;
+
+/// <summary>
+/// One piece of the interface atlas <c>src/Game/art/atlas_ui.png</c> (ADR 0019): its place in the atlas and, for a frame, the
+/// 9-slice margins (the corners keep their size, the edges and the centre stretch). Sizes are atlas pixels: the art is drawn
+/// at half size and doubled, so one art pixel is 2×2 here and 2×2 on a 1920×1080 screen.
+/// </summary>
+/// <param name="Id">Piece id.</param>
+/// <param name="X">Left edge in the atlas.</param>
+/// <param name="Y">Top edge in the atlas.</param>
+/// <param name="Width">Width.</param>
+/// <param name="Height">Height.</param>
+/// <param name="Left">Left 9-slice margin (0 for a picture that is not stretched).</param>
+/// <param name="Top">Top margin.</param>
+/// <param name="Right">Right margin.</param>
+/// <param name="Bottom">Bottom margin.</param>
+public readonly record struct UiPiece(string Id, int X, int Y, int Width, int Height, int Left, int Top, int Right, int Bottom);
+
+/// <summary>
+/// The layout of the interface atlas, shared by <c>tools/ArtGen</c> (which draws it) and the game (which cuts its style boxes,
+/// cursors and seals from it). Plain C# without Godot: ArtGen and the tests compile this file. The pieces are packed in
+/// shelves in the order of <see cref="Pieces"/>, so adding one never moves the ones before it on an earlier shelf.
+/// </summary>
+public static class UiAtlasLayout
+{
+    /// <summary>Path of the atlas under <c>src/Game/</c>.</summary>
+    public const string ResourcePath = "art/atlas_ui.png";
+
+    /// <summary>Width of the atlas.</summary>
+    public const int Width = 256;
+
+    /// <summary>Art pixels are doubled in the atlas.</summary>
+    public const int Scale = 2;
+
+    /// <summary>Gap between pieces (no bleeding when a piece is filtered).</summary>
+    public const int Gap = 2;
+
+    // Id, art size (half of the atlas size), 9-slice margins in art pixels (left, top, right, bottom).
+    private static readonly (string Id, int W, int H, int L, int T, int R, int B)[] _art =
+    [
+        ("wood_panel", 24, 24, 8, 8, 8, 8),
+        ("wood_inset", 16, 16, 5, 5, 5, 5),
+        ("alarm_panel", 24, 24, 8, 8, 8, 8),
+        ("hud_strip", 32, 24, 8, 6, 8, 9),
+        ("parchment", 32, 32, 10, 10, 10, 10),
+        ("letter", 48, 48, 14, 14, 14, 14),
+        ("scroll", 32, 20, 9, 5, 9, 5),
+        ("toast", 24, 16, 8, 5, 5, 5),
+        ("button", 16, 16, 5, 5, 5, 5),
+        ("button_hover", 16, 16, 5, 5, 5, 5),
+        ("button_pressed", 16, 16, 5, 5, 5, 5),
+        ("button_disabled", 16, 16, 5, 5, 5, 5),
+        ("button_gold", 16, 16, 5, 5, 5, 5),
+        ("button_gold_hover", 16, 16, 5, 5, 5, 5),
+        ("button_gold_pressed", 16, 16, 5, 5, 5, 5),
+        ("button_danger", 16, 16, 5, 5, 5, 5),
+        ("button_danger_hover", 16, 16, 5, 5, 5, 5),
+        ("tab", 16, 16, 5, 5, 5, 5),
+        ("tab_pressed", 16, 16, 5, 5, 5, 5),
+        ("card", 16, 16, 5, 5, 5, 5),
+        ("card_hover", 16, 16, 5, 5, 5, 5),
+        ("card_chosen", 16, 16, 5, 5, 5, 5),
+        ("slot", 12, 12, 4, 4, 4, 4),
+        ("slot_low", 12, 12, 4, 4, 4, 4),
+        ("slot_none", 12, 12, 4, 4, 4, 4),
+        ("bar_bg", 12, 8, 3, 3, 3, 3),
+        ("bar_good", 12, 8, 3, 3, 3, 3),
+        ("bar_warn", 12, 8, 3, 3, 3, 3),
+        ("bar_bad", 12, 8, 3, 3, 3, 3),
+        ("field", 16, 12, 4, 4, 4, 4),
+        ("divider", 32, 4, 6, 0, 6, 0),
+        ("cursor_gauntlet", 16, 16, 0, 0, 0, 0),
+        ("cursor_hand", 16, 16, 0, 0, 0, 0),
+        ("seal_threat", 16, 16, 0, 0, 0, 0),
+        ("seal_good", 16, 16, 0, 0, 0, 0),
+        ("seal_diplomacy", 16, 16, 0, 0, 0, 0),
+        ("horn", 16, 16, 0, 0, 0, 0),
+        ("arrow", 16, 16, 0, 0, 0, 0),
+        ("mark_sword", 12, 12, 0, 0, 0, 0),
+        ("mark_crown", 12, 12, 0, 0, 0, 0),
+        ("mark_cross", 12, 12, 0, 0, 0, 0),
+        ("mark_sack", 12, 12, 0, 0, 0, 0),
+        ("mark_fire", 12, 12, 0, 0, 0, 0),
+    ];
+
+    private static readonly Lazy<(IReadOnlyList<UiPiece> Pieces, int Height)> _packed = new(Pack);
+
+    /// <summary>Every piece, in drawing order.</summary>
+    public static IReadOnlyList<UiPiece> Pieces => _packed.Value.Pieces;
+
+    /// <summary>Height of the atlas.</summary>
+    public static int Height => _packed.Value.Height;
+
+    /// <summary>The piece <paramref name="id"/>; throws when there is none (a typo is a bug, not data).</summary>
+    public static UiPiece Get(string id) =>
+        Pieces.FirstOrDefault(p => p.Id == id) is { Id: not null } piece ? piece : throw new KeyNotFoundException($"No UI atlas piece '{id}'.");
+
+    // Shelf packing: left to right, a new shelf when the row is full; the height is rounded up to a multiple of 8.
+    private static (IReadOnlyList<UiPiece>, int) Pack()
+    {
+        var pieces = new List<UiPiece>(_art.Length);
+        int x = Gap;
+        int y = Gap;
+        int shelf = 0;
+        foreach ((string id, int w, int h, int l, int t, int r, int b) in _art)
+        {
+            int width = w * Scale;
+            int height = h * Scale;
+            if (x + width + Gap > Width)
+            {
+                x = Gap;
+                y += shelf + Gap;
+                shelf = 0;
+            }
+
+            pieces.Add(new UiPiece(id, x, y, width, height, l * Scale, t * Scale, r * Scale, b * Scale));
+            x += width + Gap;
+            shelf = Math.Max(shelf, height);
+        }
+
+        int total = y + shelf + Gap;
+        return (pieces, (total + 7) / 8 * 8);
+    }
+}

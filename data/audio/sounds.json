@@ -1,0 +1,682 @@
+{
+  "$schema": "../schema/audio_sounds.schema.json",
+  "pool": {
+    "worldVoices": 24,
+    "uiVoices": 8,
+    "hearScreens": 1.1,
+    "fullFraction": 0.3,
+    "panning": 0.5,
+    "zoomGainsDb": [
+      -8,
+      -3,
+      0,
+      2
+    ],
+    "duckDb": -6,
+    "duckSeconds": 2,
+    "duckFadeSeconds": 0.4,
+    "pauseFadeSeconds": 0.3,
+    "musicPauseCutoffHz": 1200,
+    "ambientPauseCutoffHz": 800,
+    "muteUnfocused": true
+  },
+  "sounds": [
+    {
+      "id": "bell_alarm",
+      "bus": "ui",
+      "files": [
+        "bell_alarm.ogg"
+      ],
+      "volumeDb": -5,
+      "pitchJitter": 0,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": true
+    },
+    {
+      "id": "horn_raid",
+      "bus": "ui",
+      "files": [
+        "horn_raid.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.02,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": true
+    },
+    {
+      "id": "fanfare_era",
+      "bus": "ui",
+      "files": [
+        "fanfare_era.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0,
+      "maxVoices": 1,
+      "cooldownMs": 5000,
+      "positional": false,
+      "loop": false,
+      "duck": true
+    },
+    {
+      "id": "stinger_victory",
+      "bus": "ui",
+      "files": [
+        "stinger_victory.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0,
+      "maxVoices": 1,
+      "cooldownMs": 5000,
+      "positional": false,
+      "loop": false,
+      "duck": true
+    },
+    {
+      "id": "drums_war_loop",
+      "bus": "music",
+      "files": [
+        "drums_war_loop.ogg"
+      ],
+      "volumeDb": 0,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": false,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "drone_threat_loop",
+      "bus": "music",
+      "files": [
+        "drone_threat_loop.ogg"
+      ],
+      "volumeDb": 0,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": false,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "ui_click",
+      "bus": "ui",
+      "files": [
+        "ui_click.ogg"
+      ],
+      "volumeDb": -16,
+      "pitchJitter": 0.05,
+      "maxVoices": 2,
+      "cooldownMs": 40,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "ui_error",
+      "bus": "ui",
+      "files": [
+        "ui_error.ogg"
+      ],
+      "volumeDb": -10,
+      "pitchJitter": 0.03,
+      "maxVoices": 1,
+      "cooldownMs": 250,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "build_place",
+      "bus": "ui",
+      "files": [
+        "build_place.ogg"
+      ],
+      "volumeDb": -9,
+      "pitchJitter": 0.06,
+      "maxVoices": 2,
+      "cooldownMs": 120,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "build_done",
+      "bus": "ui",
+      "files": [
+        "build_done.ogg"
+      ],
+      "volumeDb": -9,
+      "pitchJitter": 0.03,
+      "maxVoices": 1,
+      "cooldownMs": 600,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "coins",
+      "bus": "ui",
+      "files": [
+        "coins.ogg"
+      ],
+      "volumeDb": -10,
+      "pitchJitter": 0.06,
+      "maxVoices": 1,
+      "cooldownMs": 800,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "resident_arrived",
+      "bus": "ui",
+      "files": [
+        "resident_arrived.ogg"
+      ],
+      "volumeDb": -10,
+      "pitchJitter": 0.02,
+      "maxVoices": 1,
+      "cooldownMs": 1500,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "resident_killed",
+      "bus": "ui",
+      "files": [
+        "resident_killed.ogg"
+      ],
+      "volumeDb": -6,
+      "pitchJitter": 0.02,
+      "maxVoices": 1,
+      "cooldownMs": 1500,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "food_warning",
+      "bus": "ui",
+      "files": [
+        "food_warning.ogg"
+      ],
+      "volumeDb": -8,
+      "pitchJitter": 0,
+      "maxVoices": 1,
+      "cooldownMs": 5000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "caravan_bells",
+      "bus": "sfx",
+      "files": [
+        "caravan_bells.ogg"
+      ],
+      "volumeDb": -6,
+      "pitchJitter": 0.04,
+      "maxVoices": 1,
+      "cooldownMs": 5000,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "chop_wood",
+      "bus": "sfx",
+      "files": [
+        "chop_wood_1.ogg",
+        "chop_wood_2.ogg",
+        "chop_wood_3.ogg",
+        "chop_wood_4.ogg"
+      ],
+      "volumeDb": -6,
+      "pitchJitter": 0.06,
+      "maxVoices": 4,
+      "cooldownMs": 90,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "pick_stone",
+      "bus": "sfx",
+      "files": [
+        "pick_stone_1.ogg",
+        "pick_stone_2.ogg",
+        "pick_stone_3.ogg",
+        "pick_stone_4.ogg"
+      ],
+      "volumeDb": -8,
+      "pitchJitter": 0.06,
+      "maxVoices": 4,
+      "cooldownMs": 90,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "anvil",
+      "bus": "sfx",
+      "files": [
+        "anvil_1.ogg",
+        "anvil_2.ogg",
+        "anvil_3.ogg"
+      ],
+      "volumeDb": -9,
+      "pitchJitter": 0.04,
+      "maxVoices": 3,
+      "cooldownMs": 150,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "hammer_wood",
+      "bus": "sfx",
+      "files": [
+        "hammer_wood_1.ogg",
+        "hammer_wood_2.ogg",
+        "hammer_wood_3.ogg"
+      ],
+      "volumeDb": -8,
+      "pitchJitter": 0.06,
+      "maxVoices": 4,
+      "cooldownMs": 90,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "saw",
+      "bus": "sfx",
+      "files": [
+        "saw_1.ogg",
+        "saw_2.ogg"
+      ],
+      "volumeDb": -12,
+      "pitchJitter": 0.04,
+      "maxVoices": 2,
+      "cooldownMs": 900,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "farm_hoe",
+      "bus": "sfx",
+      "files": [
+        "farm_hoe_1.ogg",
+        "farm_hoe_2.ogg",
+        "farm_hoe_3.ogg"
+      ],
+      "volumeDb": -10,
+      "pitchJitter": 0.08,
+      "maxVoices": 3,
+      "cooldownMs": 120,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "tree_fall",
+      "bus": "sfx",
+      "files": [
+        "tree_fall.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.05,
+      "maxVoices": 2,
+      "cooldownMs": 300,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "gate_broken",
+      "bus": "sfx",
+      "files": [
+        "gate_broken.ogg"
+      ],
+      "volumeDb": -2,
+      "pitchJitter": 0,
+      "maxVoices": 2,
+      "cooldownMs": 500,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "step_grass",
+      "bus": "sfx",
+      "files": [
+        "step_grass_1.ogg",
+        "step_grass_2.ogg",
+        "step_grass_3.ogg",
+        "step_grass_4.ogg"
+      ],
+      "volumeDb": -16,
+      "pitchJitter": 0.08,
+      "maxVoices": 2,
+      "cooldownMs": 120,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "step_stone",
+      "bus": "sfx",
+      "files": [
+        "step_stone_1.ogg",
+        "step_stone_2.ogg",
+        "step_stone_3.ogg",
+        "step_stone_4.ogg"
+      ],
+      "volumeDb": -16,
+      "pitchJitter": 0.08,
+      "maxVoices": 2,
+      "cooldownMs": 120,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "step_wood",
+      "bus": "sfx",
+      "files": [
+        "step_wood_1.ogg",
+        "step_wood_2.ogg",
+        "step_wood_3.ogg",
+        "step_wood_4.ogg"
+      ],
+      "volumeDb": -15,
+      "pitchJitter": 0.08,
+      "maxVoices": 2,
+      "cooldownMs": 120,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "sword_clash",
+      "bus": "sfx",
+      "files": [
+        "sword_clash_1.ogg",
+        "sword_clash_2.ogg",
+        "sword_clash_3.ogg"
+      ],
+      "volumeDb": -8,
+      "pitchJitter": 0.07,
+      "maxVoices": 4,
+      "cooldownMs": 70,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "bow_shot",
+      "bus": "sfx",
+      "files": [
+        "bow_shot_1.ogg",
+        "bow_shot_2.ogg"
+      ],
+      "volumeDb": -12,
+      "pitchJitter": 0.08,
+      "maxVoices": 4,
+      "cooldownMs": 60,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "fire_loop",
+      "bus": "ambient",
+      "files": [
+        "fire_loop.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": true,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "amb_meadow_day",
+      "bus": "ambient",
+      "files": [
+        "amb_meadow_day.ogg"
+      ],
+      "volumeDb": 0,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": false,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "amb_forest_day",
+      "bus": "ambient",
+      "files": [
+        "amb_forest_day.ogg"
+      ],
+      "volumeDb": 0,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": false,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "amb_water",
+      "bus": "ambient",
+      "files": [
+        "amb_water.ogg"
+      ],
+      "volumeDb": 0,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": false,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "amb_wind",
+      "bus": "ambient",
+      "files": [
+        "amb_wind.ogg"
+      ],
+      "volumeDb": 0,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": false,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "amb_night",
+      "bus": "ambient",
+      "files": [
+        "amb_night.ogg"
+      ],
+      "volumeDb": 0,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": false,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "amb_village",
+      "bus": "ambient",
+      "files": [
+        "amb_village.ogg"
+      ],
+      "volumeDb": 0,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": false,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "spot_birds",
+      "bus": "ambient",
+      "files": [
+        "spot_birds_1.ogg",
+        "spot_birds_2.ogg",
+        "spot_birds_3.ogg"
+      ],
+      "volumeDb": -10,
+      "pitchJitter": 0.1,
+      "maxVoices": 2,
+      "cooldownMs": 2000,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    }
+  ],
+  "events": [
+    {
+      "event": "raid.warning",
+      "sound": "horn_raid"
+    },
+    {
+      "event": "raid.arrived",
+      "sound": "horn_raid"
+    },
+    {
+      "event": "raid.defeated",
+      "sound": "stinger_victory"
+    },
+    {
+      "event": "raid.retreated",
+      "sound": "stinger_victory"
+    },
+    {
+      "event": "player_raid.started",
+      "sound": "horn_raid"
+    },
+    {
+      "event": "player_raid.won",
+      "sound": "stinger_victory"
+    },
+    {
+      "event": "player_raid.lost",
+      "sound": "resident_killed"
+    },
+    {
+      "event": "alarm.on",
+      "sound": "bell_alarm"
+    },
+    {
+      "event": "alarm.call_to_arms",
+      "sound": "horn_raid"
+    },
+    {
+      "event": "resident.arrived",
+      "sound": "resident_arrived"
+    },
+    {
+      "event": "resident.left",
+      "sound": "food_warning"
+    },
+    {
+      "event": "resident.killed",
+      "sound": "resident_killed"
+    },
+    {
+      "event": "combat.hero_downed",
+      "sound": "resident_killed"
+    },
+    {
+      "event": "combat.enemy_killed",
+      "sound": "sword_clash"
+    },
+    {
+      "event": "combat.gate_broken",
+      "sound": "gate_broken"
+    },
+    {
+      "event": "combat.ladder_placed",
+      "sound": "hammer_wood"
+    },
+    {
+      "event": "combat.command_rejected",
+      "sound": "ui_error"
+    },
+    {
+      "event": "combat.hit",
+      "sound": "sword_clash"
+    },
+    {
+      "event": "combat.arrow_shot",
+      "sound": "bow_shot"
+    },
+    {
+      "event": "economy.food_low",
+      "sound": "food_warning"
+    },
+    {
+      "event": "economy.tax",
+      "sound": "coins"
+    },
+    {
+      "event": "economy.found",
+      "sound": "coins"
+    },
+    {
+      "event": "trade.caravan_arrived",
+      "sound": "caravan_bells"
+    },
+    {
+      "event": "trade.deal",
+      "sound": "coins"
+    },
+    {
+      "event": "trade.refused",
+      "sound": "ui_error"
+    },
+    {
+      "event": "building.placed",
+      "sound": "build_place"
+    },
+    {
+      "event": "building.removed",
+      "sound": "hammer_wood"
+    },
+    {
+      "event": "building.refused",
+      "sound": "ui_error"
+    },
+    {
+      "event": "building.done",
+      "sound": "build_done"
+    },
+    {
+      "event": "era.reached",
+      "sound": "fanfare_era"
+    },
+    {
+      "event": "ui.click",
+      "sound": "ui_click"
+    }
+  ]
+}
