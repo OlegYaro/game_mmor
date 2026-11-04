@@ -124,7 +124,8 @@ public sealed class RaidPartyTests
         (Simulation sim, _) = NewTown(villagers: 3, garrison: 240);
         GameWorld world = sim.World!;
         Assert.True(RaidParty.TryLaunch(sim, world, Orc, PartyKind.Raid, 0, 0, out PartyRecord? party, out _));
-        int formula = RaidDecision.RaidPoints(Data, RaidDecision.Wealth(sim), world.Residents.Count, sim.Now.Day, 1000, retaliation: false);
+        int formula = RaidDecision.RaidPoints(Data, FactionIds.RaceOf(Data, Orc), world.Factions.Settlements[0], Core.Buildings.Construction.SettlementPopulation(sim),
+            Difficulty.Normal, 1000, retaliation: false);
         int share = 240 * Data.Raids.MaxGarrisonSharePermille / 1000;
         Assert.True(party!.Points <= Math.Min(formula, share));
         Assert.Equal(RaidParty.PointsOf(Data, party.Composition), party.Points);

@@ -14,8 +14,8 @@
       "standTicks": 9000,
       "specialistMarkupPercent": 20,
       "tradeReason": "trade",
-      "bonusesPerDay": 2,
-      "minBonusGold": 20,
+      "bonusesPerDay": 1,
+      "minBonusGold": 30,
       "marketBuilding": "market",
       "marketRadiusTiles": 4,
       "townSpecialistMarkupPercent": 0,
@@ -27,33 +27,46 @@
         "limitDays": 10,
         "limitCount": 2,
         "keepAtLeast": 1,
-        "refillDays": 10
+        "refillDays": 10,
+        "pricePercent": 70,
+        "levelStepPercent": 0
       },
       "levels": [
-        { "purse": 200, "stockPermille": 1000, "maxSpecialists": 1 },
-        { "purse": 400, "stockPermille": 1500, "maxSpecialists": 2 },
-        { "purse": 800, "stockPermille": 2000, "maxSpecialists": 2 }
+        { "purse": 120, "stockPermille": 1000, "maxSpecialists": 1 },
+        { "purse": 250, "stockPermille": 1500, "maxSpecialists": 2 },
+        { "purse": 400, "stockPermille": 2000, "maxSpecialists": 2 }
       ],
       "goods": [
-        { "item": "wood", "buy": 2, "sell": 1, "stock": 60, "minLevel": 0 },
-        { "item": "stone", "buy": 3, "sell": 1, "stock": 40, "minLevel": 0 },
-        { "item": "wheat", "buy": 2, "sell": 1, "stock": 60, "minLevel": 0 },
-        { "item": "berries", "buy": 2, "sell": 1, "stock": 60, "minLevel": 0 },
-        { "item": "vegetable", "buy": 3, "sell": 1, "stock": 40, "minLevel": 0 },
-        { "item": "bread", "buy": 5, "sell": 2, "stock": 30, "minLevel": 0 },
-        { "item": "flour", "buy": 4, "sell": 2, "stock": 30, "minLevel": 0 },
-        { "item": "lumber", "buy": 5, "sell": 2, "stock": 40, "minLevel": 0 },
-        { "item": "stone_block", "buy": 6, "sell": 3, "stock": 20, "minLevel": 0 },
-        { "item": "ore", "buy": 6, "sell": 3, "stock": 20, "minLevel": 0 },
-        { "item": "ingot", "buy": 15, "sell": 7, "stock": 10, "minLevel": 1 },
-        { "item": "bow", "buy": 40, "sell": 15, "stock": 4, "minLevel": 1 },
-        { "item": "sword", "buy": 60, "sell": 25, "stock": 4, "minLevel": 1 }
+        { "item": "wood", "buy": 28, "sell": 4, "stock": 60, "minLevel": 0, "lot": 10 },
+        { "item": "stone", "buy": 40, "sell": 6, "stock": 40, "minLevel": 0, "lot": 10 },
+        { "item": "wheat", "buy": 60, "sell": 8, "stock": 60, "minLevel": 0, "lot": 10 },
+        { "item": "berries", "buy": 100, "sell": 14, "stock": 60, "minLevel": 0, "lot": 10 },
+        { "item": "vegetable", "buy": 100, "sell": 14, "stock": 40, "minLevel": 0, "lot": 10 },
+        { "item": "bread", "buy": 180, "sell": 25, "stock": 30, "minLevel": 0, "lot": 10 },
+        { "item": "flour", "buy": 220, "sell": 31, "stock": 30, "minLevel": 0, "lot": 10 },
+        { "item": "lumber", "buy": 190, "sell": 26, "stock": 40, "minLevel": 0, "lot": 10 },
+        { "item": "stone_block", "buy": 280, "sell": 39, "stock": 20, "minLevel": 0, "lot": 10 },
+        { "item": "ore", "buy": 18, "sell": 2, "stock": 12, "minLevel": 1, "lot": 1 },
+        { "item": "ingot", "buy": 56, "sell": 8, "stock": 8, "minLevel": 1, "lot": 1, "minEra": "town" },
+        { "item": "bow", "buy": 90, "sell": 12, "stock": 3, "minLevel": 1, "lot": 1, "minEra": "town" },
+        { "item": "sword", "buy": 150, "sell": 21, "stock": 3, "minLevel": 1, "lot": 1, "minEra": "town" }
       ],
       "specialists": [
         { "profession": "healer", "price": 150, "settlementStock": [ 2, 3, 4 ] },
-        { "profession": "blacksmith", "price": 200, "settlementStock": [ 2, 3, 4 ] },
-        { "profession": "armorer", "price": 250, "settlementStock": [ 1, 2, 3 ] }
-      ]
+        { "profession": "blacksmith", "price": 200, "settlementStock": [ 2, 3, 4 ] }
+      ],
+      "market": {
+        "restorePermillePerDay": 250,
+        "stepPermille": 100,
+        "minPricePermille": 500,
+        "maxPricePermille": 2000,
+        "cheapPermille": 800,
+        "wantedPermille": 1250,
+        "cheapGoods": [ "wood", "stone", "wheat", "vegetable", "ore" ],
+        "wantedGoods": [ "bread", "stone_block", "lumber", "ingot", "berries", "flour" ],
+        "cheapCount": 2,
+        "wantedCount": 2
+      }
     }
   ]
 }

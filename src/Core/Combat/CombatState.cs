@@ -54,9 +54,18 @@ public readonly record struct AlarmState(bool On, AlarmReason Reason, long Since
 /// <param name="Attack">The shooter's Attack when it shot.</param>
 /// <param name="DamageMin">Least damage.</param>
 /// <param name="DamageMax">Most damage.</param>
-public readonly record struct Projectile(int Id, EntityId Shooter, EntityId Target, int FromTile, long ImpactTick, int Attack, int DamageMin, int DamageMax)
+/// <param name="TargetTile">
+/// The tile a shot at the ground falls on (format v23, frame K-2: the catapult's stone of v1, 06_siege_research §6.2 п. 2);
+/// -1 for an arrow at <paramref name="Target"/> (every projectile today).
+/// </param>
+/// <param name="Splash">Tiles around <paramref name="TargetTile"/> it hits (format v23, frame K-2); 0 today.</param>
+public readonly record struct Projectile(int Id, EntityId Shooter, EntityId Target, int FromTile, long ImpactTick, int Attack, int DamageMin, int DamageMax,
+    int TargetTile = -1, int Splash = 0)
     : IStateHashable
 {
+    /// <summary>True when the fields of format v23 have their defaults (an arrow at a fighter).</summary>
+    internal bool HasV23Defaults => TargetTile == -1 && Splash == 0;
+
     /// <summary>Writes every field in declaration order.</summary>
     public void WriteState(StateWriter writer)
     {
@@ -72,20 +81,128 @@ public readonly record struct Projectile(int Id, EntityId Shooter, EntityId Targ
     }
 }
 
-/// <summary>Saved form of the <see cref="CombatState"/> (format v10; the squads since v14).</summary>
+/// <summary>
+/// A building on fire (format v23, frame K-2; 06_siege_research §6.2 п. 6, «огонь-lite» of v1): it burns from
+/// <paramref name="StartTick"/> to <paramref name="UntilTick"/>. Fire is switched off by the data
+/// (<c>data/balance/siege.json fire.enabled: false</c>), so nothing burns today and the list stays empty.
+/// </summary>
+/// <param name="Building">The burning building.</param>
+/// <param name="StartTick">Tick it caught fire.</param>
+/// <param name="UntilTick">Tick the fire goes out.</param>
+public readonly record struct BurningRecord(EntityId Building, long StartTick, long UntilTick) : IStateHashable
+{
+    /// <summary>Writes every field in declaration order.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        Building.WriteState(writer);
+        writer.WriteInt64(StartTick);
+        writer.WriteInt64(UntilTick);
+    }
+}
+
+/// <summary>
+/// The militia called to the posts (wave 2b, <see cref="Sim.CallMilitiaCommand"/>, <see cref="Raids.AlarmRules"/>; format v23 with
+/// a field that defaults to none, no new version): the villagers <paramref name="Members"/> stand at the defenders' posts from
+/// <paramref name="StartTick"/> until the alarm ends or <paramref name="UntilTick"/>. A member that dies or withdraws wounded
+/// leaves the list; the call ends once it is empty. <paramref name="Called"/> is how many were called (the dismissal tells how many
+/// came back).
+/// </summary>
+/// <param name="StartTick">Tick of the call.</param>
+/// <param name="UntilTick">Tick the call ends by itself (sooner with the alarm's end).</param>
+/// <param name="Called">How many villagers were called.</param>
+/// <param name="Members">The members still at the posts, by ascending entity index (at least one).</param>
+public sealed record MilitiaState(long StartTick, long UntilTick, int Called, IReadOnlyList<EntityId> Members) : IStateHashable
+{
+    /// <summary>True when <paramref name="entity"/> is a member (binary search over the ascending indices).</summary>
+    public bool Contains(EntityId entity)
+    {
+        int lo = 0;
+        int hi = Members.Count - 1;
+        while (lo <= hi)
+        {
+            int mid = (lo + hi) >>> 1;
+            EntityId m = Members[mid];
+            if (m.Index == entity.Index)
+            {
+                return m == entity;
+            }
+
+            if (m.Index < entity.Index)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Writes the ticks, the count called and the members with their count first.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteInt64(StartTick);
+        writer.WriteInt64(UntilTick);
+        writer.WriteInt32(Called);
+        writer.WriteInt32(Members.Count);
+        foreach (EntityId member in Members)
+        {
+            member.WriteState(writer);
+        }
+    }
+
+    /// <inheritdoc />
+    public bool Equals(MilitiaState? other) =>
+        other is not null && StartTick == other.StartTick && UntilTick == other.UntilTick && Called == other.Called && Members.SequenceEqual(other.Members);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => (int)StartTick ^ ((int)UntilTick * 31) ^ (Members.Count * 977);
+
+    /// <summary>The first problem of <paramref name="militia"/> at <paramref name="tick"/>, or null.</summary>
+    internal static string? Check(MilitiaState militia, long tick)
+    {
+        if (militia.StartTick < 0 || militia.StartTick > tick || militia.UntilTick <= militia.StartTick || militia.Members.Count == 0
+            || militia.Called < militia.Members.Count)
+        {
+            return $"militia from {militia.StartTick} to {militia.UntilTick} with {militia.Members.Count} of {militia.Called} is inconsistent";
+        }
+
+        for (int i = 0; i < militia.Members.Count; i++)
+        {
+            if (militia.Members[i] == EntityId.None || (i > 0 && militia.Members[i].Index <= militia.Members[i - 1].Index))
+            {
+                return $"militia member {militia.Members[i]} is invalid or out of order";
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>Saved form of the <see cref="CombatState"/> (format v10; the squads since v14; the burning buildings since v23).</summary>
 /// <param name="Alarm">The alarm.</param>
 /// <param name="Projectiles">Projectiles in flight, in number order.</param>
 /// <param name="NextProjectileId">Number of the next projectile.</param>
 /// <param name="Squads">The player's squads by ascending number (25.10.2026, format v14; empty before).</param>
-public sealed record CombatSnapshot(AlarmState Alarm, IReadOnlyList<Projectile> Projectiles, int NextProjectileId, IReadOnlyList<Squad>? Squads = null)
+/// <param name="Burning">The burning buildings in entity order (format v23, frame K-2; empty today and before).</param>
+/// <param name="Militia">The militia at the posts (wave 2b, a v23 field defaulting to none); null when none is called.</param>
+public sealed record CombatSnapshot(AlarmState Alarm, IReadOnlyList<Projectile> Projectiles, int NextProjectileId, IReadOnlyList<Squad>? Squads = null,
+    IReadOnlyList<BurningRecord>? Burning = null, MilitiaState? Militia = null)
 {
     /// <summary>The squads, never null.</summary>
     internal IReadOnlyList<Squad> SquadList => Squads ?? [];
 
+    /// <summary>The burning buildings, never null.</summary>
+    internal IReadOnlyList<BurningRecord> BurningList => Burning ?? [];
+
     /// <inheritdoc />
     public bool Equals(CombatSnapshot? other) =>
         other is not null && Alarm == other.Alarm && NextProjectileId == other.NextProjectileId && Projectiles.SequenceEqual(other.Projectiles)
-        && SquadList.SequenceEqual(other.SquadList);
+        && SquadList.SequenceEqual(other.SquadList) && BurningList.SequenceEqual(other.BurningList) && Equals(Militia, other.Militia);
 
     /// <inheritdoc />
     public override int GetHashCode() => (NextProjectileId * 31) + Projectiles.Count;
@@ -105,6 +222,14 @@ public sealed class CombatState : IStateHashable
 
     internal readonly List<Squad> SquadsList = [];
 
+    internal readonly List<BurningRecord> BurningList = [];
+
+    /// <summary>Opens the v23 part of the <c>combat</c> hash (never a squad count).</summary>
+    private const int V23HashMarker = -23;
+
+    /// <summary>Opens the militia's part of the <c>combat</c> hash (wave 2b; neither a squad count nor the v23 marker).</summary>
+    private const int MilitiaHashMarker = -232;
+
     /// <summary>The state of a new game and of every save from before format v10: alarm off, nothing in flight.</summary>
     public static CombatSnapshot Empty { get; } = new(AlarmState.Off, [], FirstProjectileId);
 
@@ -120,8 +245,14 @@ public sealed class CombatState : IStateHashable
     /// <summary>The player's squads, by ascending number (<see cref="Combat.Squads"/>).</summary>
     public IReadOnlyList<Squad> Squads => SquadsList;
 
+    /// <summary>The burning buildings in entity order (format v23, frame K-2; fire is switched off by the data, so none burns today).</summary>
+    public IReadOnlyList<BurningRecord> Burning => BurningList;
+
+    /// <summary>The militia at the posts (wave 2b, <see cref="Raids.AlarmRules"/>); null when none is called.</summary>
+    public MilitiaState? Militia { get; internal set; }
+
     /// <summary>Snapshot for saving.</summary>
-    public CombatSnapshot CaptureState() => new(Alarm, ProjectilesList.ToArray(), NextProjectileId, SquadsList.ToArray());
+    public CombatSnapshot CaptureState() => new(Alarm, ProjectilesList.ToArray(), NextProjectileId, SquadsList.ToArray(), BurningList.ToArray(), Militia);
 
     /// <summary>Replaces the whole state with <paramref name="state"/> (checked by the caller).</summary>
     internal void Load(CombatSnapshot state)
@@ -133,11 +264,17 @@ public sealed class CombatState : IStateHashable
         ProjectilesList.AddRange(state.Projectiles);
         SquadsList.Clear();
         SquadsList.AddRange(state.SquadList);
+        BurningList.Clear();
+        BurningList.AddRange(state.BurningList);
+        Militia = state.Militia;
     }
 
     /// <summary>
     /// Writes the alarm, the next projectile number, the number of projectiles, then each; then, only when there is a squad
-    /// (format v14), the number of squads and each: without squads the hash is the one of the formats before.
+    /// (format v14), the number of squads and each: without squads the hash is the one of the formats before; then, only when a
+    /// building burns or a projectile flies at a tile (format v23, frame K-2), the marker -23, each projectile's target tile and
+    /// splash and the burning buildings with their count first; then, only while a militia is called (wave 2b), the marker -232
+    /// and the militia. A game that never calls one hashes as before.
     /// </summary>
     public void WriteState(StateWriter writer)
     {
@@ -157,6 +294,28 @@ public sealed class CombatState : IStateHashable
             {
                 squad.WriteState(writer);
             }
+        }
+
+        if (BurningList.Count > 0 || !ProjectilesList.TrueForAll(p => p.HasV23Defaults))
+        {
+            writer.WriteInt32(V23HashMarker);
+            foreach (Projectile projectile in ProjectilesList)
+            {
+                writer.WriteInt32(projectile.TargetTile);
+                writer.WriteInt32(projectile.Splash);
+            }
+
+            writer.WriteInt32(BurningList.Count);
+            foreach (BurningRecord burning in BurningList)
+            {
+                burning.WriteState(writer);
+            }
+        }
+
+        if (Militia is not null)
+        {
+            writer.WriteInt32(MilitiaHashMarker);
+            Militia.WriteState(writer);
         }
     }
 
@@ -184,12 +343,29 @@ public sealed class CombatState : IStateHashable
         int previous = FirstProjectileId - 1;
         foreach (Projectile p in state.Projectiles)
         {
-            if (p.Id <= previous || p.Id >= state.NextProjectileId || p.ImpactTick <= tick || p.DamageMin < 0 || p.DamageMax < p.DamageMin || p.FromTile < 0)
+            if (p.Id <= previous || p.Id >= state.NextProjectileId || p.ImpactTick <= tick || p.DamageMin < 0 || p.DamageMax < p.DamageMin || p.FromTile < 0
+                || p.TargetTile < -1 || p.Splash < 0 || (p.TargetTile == -1 && p.Splash != 0))
             {
                 return $"projectile {p} is invalid or out of order";
             }
 
             previous = p.Id;
+        }
+
+        EntityId last = EntityId.None;
+        foreach (BurningRecord b in state.BurningList)
+        {
+            if (b.Building == EntityId.None || (last != EntityId.None && b.Building.Index <= last.Index) || b.StartTick < 0 || b.UntilTick <= b.StartTick)
+            {
+                return $"burning building {b} is invalid or out of order";
+            }
+
+            last = b.Building;
+        }
+
+        if (state.Militia is not null && MilitiaState.Check(state.Militia, tick) is { } militia)
+        {
+            return militia;
         }
 
         return Combat.Squads.Check(state.SquadList, maxSquadUnits);

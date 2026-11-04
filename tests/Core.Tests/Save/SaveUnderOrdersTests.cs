@@ -48,6 +48,10 @@ public sealed class SaveUnderOrdersTests(ITestOutputHelper output)
             Spawn(sim, profession);
         }
 
+        // Wave 3 (MOT-003): the last era up front, so the orders' search for a spot never raises the era of one game only
+        // (BuildingTestWorld.UnlockEraOf) and the era limits leave room for every order.
+        Assert.True(content.TryGetId(content.Eras.OrderBy(e => e.Order).Last().Id, out DefId lastEra));
+        sim.World!.ReachedEra = lastEra;
         Simulation copy = Load(SaveGame.ToBytes(sim), content, sim.Tick);
         long end = sim.Tick + Ticks;
         int given = 0;

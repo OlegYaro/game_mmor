@@ -256,8 +256,9 @@ public sealed class StorageDeliveryTests(ITestOutputHelper output)
         SetPriorities(sim, lumberjack, (JobKind.Chop, 1));
         StepUntil(sim, () => JobOf(sim, lumberjack) is { Phase: JobPhase.Working, CarryCount: > 0 });
 
-        // "+" on the field takes the only free resident: it becomes a farmer, its chop job ends, the wood stays with it.
-        Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(field, 1)).Result);
+        // "+" takes no lumberjack (wave 1b); the player picks it: it becomes a farmer, its chop job ends, the wood stays with it.
+        Assert.Equal(BuildResult.NoFreeLaborer, Order(sim, new AssignWorkerCommand(field, 1)).Result);
+        Assert.Equal(BuildResult.Ok, Order(sim, new AssignResidentCommand(field, lumberjack)).Result);
         Assert.Equal("farmer", ProfessionOf(sim, lumberjack));
         int load = JobOf(sim, lumberjack).CarryCount;
         Assert.True(load > 0);

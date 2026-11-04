@@ -81,7 +81,52 @@ public static class UiAtlasLayout
         ("mark_cross", 12, 12, 0, 0, 0, 0),
         ("mark_sack", 12, 12, 0, 0, 0, 0),
         ("mark_fire", 12, 12, 0, 0, 0, 0),
+
+        // Wave 2b: the squads' banners over their formation (the squad's colour and number).
+        ("banner_1", 12, 20, 0, 0, 0, 0),
+        ("banner_2", 12, 20, 0, 0, 0, 0),
+        ("banner_3", 12, 20, 0, 0, 0, 0),
+        ("banner_4", 12, 20, 0, 0, 0, 0),
+        ("banner_5", 12, 20, 0, 0, 0, 0),
+        ("banner_6", 12, 20, 0, 0, 0, 0),
+        ("banner_7", 12, 20, 0, 0, 0, 0),
+        ("banner_8", 12, 20, 0, 0, 0, 0),
+        ("banner_9", 12, 20, 0, 0, 0, 0),
+
+        // Wave 5a: the hero's gear (one icon per piece of data/heroes/gear.json, «icon_» + its id) and an empty slot of the hero window.
+        ("icon_gear_boar_spear", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_chief_sword", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_fur_hat", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_grove_charm", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_iron_helm", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_leather_gloves", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_mail_shirt", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_oak_shield", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_orc_cleaver", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_orc_fang", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_road_boots", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_seal_ring", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_silver_ring", 16, 16, 0, 0, 0, 0),
+        ("icon_gear_wolf_cloak", 16, 16, 0, 0, 0, 0),
     ];
+
+    /// <summary>Prefix of the hero's gear icons: <c>icon_</c> + the gear id (wave 5a).</summary>
+    public const string GearPrefix = "icon_";
+
+    /// <summary>The atlas piece of the icon of gear <paramref name="gearId"/>.</summary>
+    public static string GearIconId(string gearId) => GearPrefix + gearId;
+
+    /// <summary>
+    /// The colours of the squads 1 to 9 as 0xRRGGBB (wave 2b): the banner over the formation (drawn by ArtGen), the badge in the
+    /// strip by the minimap and the rings of the army overlay use the same.
+    /// </summary>
+    public static IReadOnlyList<int> SquadColors { get; } =
+    [
+        0xFFCC4D, 0x73CCFF, 0xFF8CBF, 0x99FF80, 0xCCA6FF, 0xFF9959, 0x66FFE6, 0xF2F28C, 0xD9D9D9,
+    ];
+
+    /// <summary>The id of the banner piece of squad <paramref name="number"/> (1 to 9).</summary>
+    public static string BannerId(int number) => "banner_" + Math.Clamp(number, 1, 9).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static readonly Lazy<(IReadOnlyList<UiPiece> Pieces, int Height)> _packed = new(Pack);
 

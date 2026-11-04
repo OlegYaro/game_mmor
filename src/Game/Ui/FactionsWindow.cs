@@ -11,18 +11,34 @@ namespace Game.Ui;
 /// Window "Factions" (O; FR-FAC-05, FR-UI-04): one row per AI faction with the relation as a signed number and as a word
 /// (hostile, cold, neutral, friendly, allied; the bands come from the factions balance via <see cref="FactionsView"/>), and,
 /// for the chosen faction, the reasons of the relation with their signs (the largest ones, the rest as "other") and its
-/// settlements (level and place once explored). The window only shows <see cref="FactionsView"/>; it sends nothing.
+/// settlements (level and place once explored). The window only shows <see cref="FactionsView"/>; it sends nothing. Wave 1a
+/// (ONB-007): for a faction that is not hostile it offers what to do with it — trade and poach (<see cref="TradeRequested"/>
+/// opens the trade window) — instead of a march.
 /// </summary>
 public partial class FactionsWindow : ToggleWindow
 {
+    // The side of the races that never trade (data/races: "good" or "evil").
+    private const string EvilSide = "evil";
+
     private readonly List<FactionRow> _rows = [];
     private readonly StringBuilder _text = new();
     private VBoxContainer _list = null!;
+    private Control _actions = null!;
+    private Label _actionsHint = null!;
     private Label _details = null!;
     private Label _empty = null!;
     private string _detailsShown = string.Empty;
     private bool _languageDirty = true;
     private int _selected = -1;
+
+    /// <summary>
+    /// Raised by the actions of a faction that is not hostile (wave 1a, ONB-007): true asks for the trade window's "Specialists"
+    /// tab (poaching), false for its goods. The owner opens the trade window.
+    /// </summary>
+    public event Action<bool>? TradeRequested;
+
+    /// <summary>True while the actions of a friendly faction (trade, poach) are shown.</summary>
+    public bool ShowsFriendlyActions => _actions.Visible;
 
     /// <summary>Number of faction rows shown (for the smoke test).</summary>
     public int ShownRows { get; private set; }
@@ -68,6 +84,21 @@ public partial class FactionsWindow : ToggleWindow
         _empty = UiKit.Label("ui.factions.empty");
         column.AddChild(_empty);
         column.AddChild(new HSeparator());
+
+        // Wave 1a (ONB-007): what to do with a faction that is not hostile — trade and poach, not march on it.
+        var actions = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        actions.AddThemeConstantOverride("separation", 4);
+        var buttons = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        buttons.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+        buttons.AddChild(UiKit.Button("ui.factions.action.trade", () => TradeRequested?.Invoke(false)));
+        buttons.AddChild(UiKit.Button("ui.factions.action.poach", () => TradeRequested?.Invoke(true)));
+        actions.AddChild(buttons);
+        _actionsHint = UiKit.Label("ui.factions.action.hint");
+        _actionsHint.ThemeTypeVariation = UiTheme.Muted;
+        _actionsHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        actions.AddChild(_actionsHint);
+        _actions = actions;
+        column.AddChild(actions);
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _details = UiKit.Label(string.Empty, 18);
         _details.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -133,7 +164,9 @@ public partial class FactionsWindow : ToggleWindow
             row.Button.AddThemeColorOverride("font_hover_pressed_color", color);
         }
 
-        string details = _selected < 0 ? string.Empty : Describe(sim, view.First(f => f.Faction == _selected));
+        FactionView? chosen = _selected < 0 ? null : view.First(f => f.Faction == _selected);
+        _actions.Visible = chosen is not null && chosen.Side != EvilSide && !FactionRules.IsHostile(sim, FactionIds.Player, chosen.Faction);
+        string details = chosen is null ? string.Empty : Describe(sim, chosen);
         if (_languageDirty || !string.Equals(details, _detailsShown, StringComparison.Ordinal))
         {
             _detailsShown = details;

@@ -48,6 +48,21 @@ public sealed record Moment(MomentKind Kind, long Tick, int X = -1, int Y = -1)
     /// <summary>A watchman to sign the raid letter (a guard or any resident), or empty.</summary>
     public string Watchman { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The announced force of a raid (wave 2, 03_plan §C п. 3): <c>count*unit.&lt;id&gt;.name</c> per unit of the party's
+    /// composition, in unit order (<see cref="LineText"/> shows «3 × Орк-воин»); empty for other moments.
+    /// </summary>
+    public IReadOnlyList<string> Force { get; init; } = [];
+
+    /// <summary>
+    /// Wave 5b: a moment overtaken by a later one of the same kind in the same tick (milestones reached together): only its chronicle
+    /// entry is kept, the later one speaks.
+    /// </summary>
+    public bool Quiet { get; init; }
+
+    /// <summary>The announced habit of a raid (<c>direct</c>, <c>weak_wall</c>, <c>none</c>; wave 2), or empty.</summary>
+    public string Habit { get; init; } = string.Empty;
+
     /// <summary>True when the moment has a place on the map.</summary>
     public bool HasPlace => X >= 0 && Y >= 0;
 }
@@ -72,9 +87,19 @@ public sealed class MomentWatcher
     private long _lastResident;
     private long _lastEconomy;
     private long _lastTrade;
+    private long _lastChief;
+    private long _lastLair;
     private DefId _era;
     private bool _fireLit;
     private int _arrivals;
+    private long _rumourCycle = long.MinValue;
+    private long _rumourHour = -1;
+
+    /// <summary>
+    /// How far ahead the rumour of a raid comes, in ticks (wave 1a, critic K1: the strategic warning days before the messenger;
+    /// <c>raidRumourHours</c> of <c>data/ui/cinema.json</c>); 0 turns the rumour off.
+    /// </summary>
+    public long RumourTicks { get; set; }
 
     /// <summary>Newcomers seen since the watcher started on this simulation.</summary>
     public int Arrivals => _arrivals;
@@ -105,6 +130,8 @@ public sealed class MomentWatcher
         ReadResidents(world, moments);
         ReadEconomy(world, moments);
         ReadTrade(sim, world, moments);
+        ReadLairs(world, moments);
+        ReadChief(world, moments);
         if (world.ReachedEra != _era)
         {
             _era = world.ReachedEra;
@@ -120,6 +147,73 @@ public sealed class MomentWatcher
             _fireLit = true;
             moments.Add(new Moment(MomentKind.FireLit, sim.Tick, centre.X, centre.Y));
         }
+
+        ReadRumour(sim, world, moments);
+    }
+
+    // Wave 1a (critic K1): once a game hour the raid forecast is looked at; the first time in a raid cycle the next raid is at most
+    // RumourTicks away (or a party is already gathering, before the messenger), the rumour comes. The cycle is the last raid's end,
+    // so each raid gets one rumour. A forecast already inside the window at the first look is not news (a load).
+    private void ReadRumour(Simulation sim, GameWorld world, List<Moment> moments)
+    {
+        long hour = sim.Tick / Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
+        if (RumourTicks <= 0 || hour == _rumourHour)
+        {
+            return;
+        }
+
+        bool first = _rumourHour < 0;
+        _rumourHour = hour;
+        long cycle = LastRaidEnd(world);
+        if (cycle == _rumourCycle || RumourDue(sim, world) is not { } forecast)
+        {
+            return;
+        }
+
+        _rumourCycle = cycle;
+        if (!first)
+        {
+            Territory? home = Construction.GetTerritory(sim);
+            moments.Add(new Moment(MomentKind.RaidRumour, sim.Tick, home?.CenterX ?? -1, home?.CenterY ?? -1)
+            {
+                Faction = FactionIds.NameOf(sim.Content, forecast.Faction),
+                AtTick = forecast.ArrivalTick,
+            });
+        }
+    }
+
+    // The forecast when a rumour is due: the raid at most RumourTicks away, or a party decided but not announced yet; else null.
+    private RaidForecast? RumourDue(Simulation sim, GameWorld world)
+    {
+        RaidForecast forecast = RaidForecast.Of(sim);
+        bool near = forecast.Outlook is RaidOutlook.Brewing or RaidOutlook.Grace && forecast.ArrivalTick >= 0 && forecast.ArrivalTick - sim.Tick <= RumourTicks;
+        bool decided = forecast.Outlook == RaidOutlook.Coming && !Announced(sim, world);
+        return near || decided ? forecast : null;
+    }
+
+    // A party on its way to the player whose warning came already.
+    private static bool Announced(Simulation sim, GameWorld world)
+    {
+        foreach (PartyRecord party in world.Factions.Parties)
+        {
+            if (party.Target == Building.PlayerSettlement && party.State != PartyState.Returning && sim.Tick >= party.WarnTick && party.WarnTick != FactionTable.Never)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static long LastRaidEnd(GameWorld world)
+    {
+        long last = FactionTable.Never;
+        foreach (FactionState state in world.Factions.States)
+        {
+            last = Math.Max(last, state.LastRaidEndTick);
+        }
+
+        return last;
     }
 
     /// <summary>The ids of the buildings whose first level, and the (building, level) upgrades, the era <paramref name="eraId"/> opens.</summary>
@@ -157,10 +251,14 @@ public sealed class MomentWatcher
         _lastResident = world.LastResidentEventSequence;
         _lastEconomy = world.LastEconomyEventSequence;
         _lastTrade = world.LastTradeEventSequence;
+        _lastLair = world.LastLairEventSequence;
+        _lastChief = world.LastChiefEventSequence;
         _era = world.ReachedEra;
         _fireLit = FirstCentre(sim, world) is not null;
         _arrivals = 0;
         _fallen.Clear();
+        _rumourCycle = long.MinValue;
+        _rumourHour = -1;
     }
 
     // The faction and combat journals in the order things happened: within a tick a warning comes before the fights and the end
@@ -204,6 +302,7 @@ public sealed class MomentWatcher
             case FactionEventKind.RaidWarning or FactionEventKind.RetaliationWarning:
                 _fallen.Clear();
                 (int wx, int wy) = EntryOf(world, e.AtTick);
+                PartyRecord? party = world.Factions.Parties.FirstOrDefault(p => p.Id == e.Shift);
                 moments.Add(new Moment(MomentKind.RaidWarning, e.Tick, wx, wy)
                 {
                     Faction = faction,
@@ -211,14 +310,21 @@ public sealed class MomentWatcher
                     AtTick = e.AtTick,
                     Reason = e.Kind == FactionEventKind.RetaliationWarning ? "retaliation" : "raid",
                     Watchman = Watchman(sim, world),
+                    Force = party is null ? [] : [.. party.Composition.Select(c => $"{c.Count}*unit.{sim.Content.Get(c.Unit).Id}.name")],
+                    Habit = e.Reason.Length == 0 ? "none" : e.Reason,
                 });
                 break;
             case FactionEventKind.RaidArrived:
                 (int ax, int ay) = EntryOf(world, e.Tick);
+                PartyRecord? arrived = world.Factions.Parties.FirstOrDefault(p => p.Id == e.Shift);
                 moments.Add(new Moment(MomentKind.RaidArrived, e.Tick, ax, ay)
                 {
                     Faction = faction,
                     Direction = ax >= 0 ? RaidParty.DirectionFromCenter(sim, world, (ay * world.Size) + ax) : e.Direction,
+
+                    // Wave 2b: the horde out of the mist names what it is (the composition, as the messenger counted it).
+                    Force = arrived is null ? [] : [.. arrived.Composition.Select(c => $"{c.Count}*unit.{sim.Content.Get(c.Unit).Id}.name")],
+                    Habit = e.Reason.Length == 0 ? "none" : e.Reason,
                 });
                 break;
             case FactionEventKind.RaidDefeated or FactionEventKind.RaidRetreated:
@@ -265,6 +371,18 @@ public sealed class MomentWatcher
             case CombatEventKind.AlarmChanged when e.Name == "on":
                 moments.Add(new Moment(MomentKind.AlarmOn, e.Tick) { Reason = e.Reason });
                 break;
+            case CombatEventKind.MilitiaChanged when e.Name == "on":
+                moments.Add(new Moment(MomentKind.MilitiaCalled, e.Tick) { Amount = e.X, AtTick = e.Tick + Math.Max(0, e.Y) });
+                break;
+            case CombatEventKind.MilitiaChanged when e.Name == "off":
+                // Amount: came back; Name: how many were called (as text, for the words).
+                moments.Add(new Moment(MomentKind.MilitiaDismissed, e.Tick)
+                {
+                    Amount = e.X,
+                    Name = e.Y.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Reason = e.Reason,
+                });
+                break;
         }
     }
 
@@ -304,6 +422,26 @@ public sealed class MomentWatcher
             {
                 moments.Add(new Moment(MomentKind.FoodShortage, e.Tick));
             }
+            else if (e.Kind == EconomyEventKind.SeasonBegan && e.Item == "winter")
+            {
+                moments.Add(new Moment(MomentKind.WinterCame, e.Tick) { Amount = e.DaysLeft });
+            }
+            else if (e.Kind == EconomyEventKind.SeasonBegan && e.Item == "spring" && e.Tick > 0)
+            {
+                moments.Add(new Moment(MomentKind.SpringCame, e.Tick));
+            }
+            else if (e.Kind == EconomyEventKind.Feast && e.Amount > 0)
+            {
+                moments.Add(new Moment(MomentKind.Feast, e.Tick) { Reason = e.Item, Amount = e.Amount }); // the building
+            }
+            else if (e.Kind == EconomyEventKind.Grumbling)
+            {
+                moments.Add(new Moment(MomentKind.Grumbling, e.Tick) { Amount = e.Amount });
+            }
+            else if (e.Kind == EconomyEventKind.Firewood && e.Lost > 0)
+            {
+                moments.Add(new Moment(MomentKind.ColdHouses, e.Tick) { Amount = e.Lost });
+            }
             else if (e.Kind == EconomyEventKind.Found)
             {
                 moments.Add(new Moment(MomentKind.Found, e.Tick) { Name = e.Item, Amount = e.Amount });
@@ -311,6 +449,115 @@ public sealed class MomentWatcher
         }
 
         _lastEconomy = world.LastEconomyEventSequence;
+    }
+
+    // Wave 4 (Q9): the places of power. Name: the kind of place (lair.kind.<id>); a captive's profession in Profession.
+    private void ReadLairs(GameWorld world, List<Moment> moments)
+    {
+        string kind = string.Empty;
+        foreach (Core.Loot.LairEvent e in world.LairEvents)
+        {
+            if (e.Sequence <= _lastLair)
+            {
+                continue;
+            }
+
+            if (e.Point >= 0)
+            {
+                kind = e.Kind is Core.Loot.LairEventKind.CaptiveFreed or Core.Loot.LairEventKind.CaptiveLeft ? kind : e.Name;
+            }
+
+            switch (e.Kind)
+            {
+                case Core.Loot.LairEventKind.Taken:
+                    moments.Add(new Moment(MomentKind.LairTaken, e.Tick, e.X, e.Y) { Name = e.Name, Amount = e.Amount });
+                    break;
+                case Core.Loot.LairEventKind.CaptiveFreed or Core.Loot.LairEventKind.CaptiveLeft:
+                    moments.Add(new Moment(MomentKind.LairCaptive, e.Tick, e.X, e.Y)
+                    {
+                        Name = kind,
+                        Profession = e.Name,
+                        Reason = e.Kind == Core.Loot.LairEventKind.CaptiveFreed ? "freed" : "left",
+                    });
+                    break;
+                case Core.Loot.LairEventKind.AttackWarned or Core.Loot.LairEventKind.Attacked:
+                    moments.Add(new Moment(MomentKind.LairThreat, e.Tick, e.X, e.Y)
+                    {
+                        Name = e.Name,
+                        Amount = e.Amount,
+                        AtTick = e.AtTick,
+                        Reason = e.Kind == Core.Loot.LairEventKind.AttackWarned ? "warned" : "attacked",
+                    });
+                    break;
+                case Core.Loot.LairEventKind.Defended:
+                    moments.Add(new Moment(MomentKind.LairDefended, e.Tick, e.X, e.Y) { Name = e.Name });
+                    break;
+                case Core.Loot.LairEventKind.Plundered:
+                    moments.Add(new Moment(MomentKind.LairPlundered, e.Tick, e.X, e.Y) { Name = e.Name, Amount = e.Amount });
+                    break;
+            }
+        }
+
+        _lastLair = world.LastLairEventSequence;
+    }
+
+    // Wave 5a: the chief. Name: a talent or gear id; Amount: the level (a rise) or 1 when the piece was put on. Wave 5b: the decrees, the
+    // party's goal and outcome, the setback and the empty settlement (the chief's events of the same names).
+    private void ReadChief(GameWorld world, List<Moment> moments)
+    {
+        foreach (Core.Heroes.ChiefEvent e in world.ChiefEvents)
+        {
+            if (e.Sequence <= _lastChief)
+            {
+                continue;
+            }
+
+            switch (e.Kind)
+            {
+                case Core.Heroes.ChiefEventKind.LevelUp:
+                    moments.Add(new Moment(MomentKind.ChiefRose, e.Tick) { Amount = e.Amount, Reason = e.Reason });
+                    break;
+                case Core.Heroes.ChiefEventKind.TalentChosen:
+                    moments.Add(new Moment(MomentKind.TalentChosen, e.Tick) { Name = e.Name, Reason = e.Reason });
+                    break;
+                case Core.Heroes.ChiefEventKind.GearFound:
+                    moments.Add(new Moment(MomentKind.GearFound, e.Tick) { Name = e.Name, Reason = e.Reason, Amount = e.Amount });
+                    break;
+                case Core.Heroes.ChiefEventKind.BlueprintFound:
+                    moments.Add(new Moment(MomentKind.BlueprintFound, e.Tick) { Name = e.Name, Reason = e.Reason });
+                    break;
+
+                // Wave 5b: the decrees, the goal, the outcome, the fall of the settlement.
+                case Core.Heroes.ChiefEventKind.EdictIssued:
+                    moments.Add(new Moment(MomentKind.EdictIssued, e.Tick) { Name = e.Name, Amount = e.Amount });
+                    break;
+                case Core.Heroes.ChiefEventKind.EdictEnded:
+                    moments.Add(new Moment(MomentKind.EdictEnded, e.Tick) { Name = e.Name });
+                    break;
+                case Core.Heroes.ChiefEventKind.GoalChosen:
+                    moments.Add(new Moment(MomentKind.GoalChosen, e.Tick) { Name = e.Name });
+                    break;
+                case Core.Heroes.ChiefEventKind.MilestoneReached:
+                    bool overtaken = world.ChiefEvents.Any(o => o.Sequence > e.Sequence && o.Tick == e.Tick
+                        && o.Kind is Core.Heroes.ChiefEventKind.MilestoneReached or Core.Heroes.ChiefEventKind.Victory);
+                    moments.Add(new Moment(MomentKind.MilestoneReached, e.Tick) { Name = e.Name, Reason = e.Reason, Amount = e.Amount, Quiet = overtaken });
+                    break;
+                case Core.Heroes.ChiefEventKind.Victory:
+                    moments.Add(new Moment(MomentKind.PartyWon, e.Tick) { Name = e.Name, Amount = e.Amount });
+                    break;
+                case Core.Heroes.ChiefEventKind.Defeat:
+                    moments.Add(new Moment(MomentKind.PartyLost, e.Tick) { Reason = e.Reason, Amount = e.Amount });
+                    break;
+                case Core.Heroes.ChiefEventKind.Setback:
+                    moments.Add(new Moment(MomentKind.Setback, e.Tick) { Name = e.Name, Reason = e.Reason, Amount = e.Amount });
+                    break;
+                case Core.Heroes.ChiefEventKind.Deserted:
+                    moments.Add(new Moment(MomentKind.Deserted, e.Tick) { Amount = e.Amount });
+                    break;
+            }
+        }
+
+        _lastChief = world.LastChiefEventSequence;
     }
 
     private void ReadTrade(Simulation sim, GameWorld world, List<Moment> moments)

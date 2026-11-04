@@ -121,8 +121,10 @@ internal static partial class JobRules
     private static CraftStep? NextCraftStep(Simulation sim, GameWorld world, EntityId entity, EntityId workshop, Building building, Workshop shop,
         RecipeDef recipe, Spot at)
     {
-        // Like gathering and farming: nothing is made (or fetched for) that no storage could take.
-        if (Storages.FindNearest(sim, at.X, at.Y, WorkshopRules.OutputOf(sim.Content, recipe), entity, StorageScope.Main, out _) == EntityId.None)
+        // Like gathering and farming: nothing is made (or fetched for) that no storage could take, nor what reached its stock
+        // limit (wave 1b, CTRL-022: "hold 100 lumber" pauses an unlimited order).
+        DefId product = WorkshopRules.OutputOf(sim.Content, recipe);
+        if (!StockLimits.IsWanted(sim, product) || Storages.FindNearest(sim, at.X, at.Y, product, entity, StorageScope.Main, out _) == EntityId.None)
         {
             return null;
         }
@@ -215,13 +217,14 @@ internal static partial class JobRules
         int made = recipe.Output.Count;
         job = job with { CarryItem = output, CarryCount = job.CarryCount + made, WorkLeft = 0 };
         world.Ledger.Add(LedgerFlow.Produced, output, made);
-        if (job.CarryCount + made <= sim.Content.Economy.CarryCapacity && CanRunCycle(sim, world, entity, job.Building, recipe))
+        if (job.CarryCount + made <= sim.Content.Economy.CarryCapacity && CanRunCycle(sim, world, entity, job.Building, recipe)
+            && StockLimits.IsWanted(sim, output))
         {
             job = job with { WorkLeft = recipe.CycleTicks * JobBoard.BaseSpeedPermille };
             return;
         }
 
-        LeaveToDeliver(sim, world, entity, ref job, "no storage has room for the product");
+        LeaveToDeliver(sim, world, entity, ref job, "no storage has room for the product, or it reached its stock limit");
     }
 
     // True when `entity` may start a cycle at `workshop` now: the order has a cycle the other running workers do not

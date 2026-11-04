@@ -207,6 +207,8 @@ public static class PlunderRules
         };
         world.AddFactionEvent(sim.Tick, FactionEventKind.SettlementPlundered, camp.Faction, camp.Id, string.Empty, total, camp.Treasury,
             CompassDirection.North, 0);
+        Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.CampPlundered); // wave 5a
+        Heroes.PartyRules.OnCampPlundered(sim, camp.Faction); // wave 5b: a milestone of the goal
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Settlement {id} of {faction} is plundered: {items} items, {gold} gold of its treasury",
             LogField.Of("id", camp.Id), LogField.Of("faction", FactionIds.NameOf(content, camp.Faction)), LogField.Of("items", total),
             LogField.Of("gold", camp.Treasury));
@@ -234,6 +236,8 @@ public static class PlunderRules
         };
         bool retaliation = RaidDecision.ScheduleRetaliation(sim, camp.Faction, camp.Id);
         world.AddFactionEvent(sim.Tick, FactionEventKind.SettlementDestroyed, camp.Faction, camp.Id, string.Empty, removed, 0, CompassDirection.North, 0);
+        Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.CampDestroyed); // wave 5a
+        Heroes.PartyRules.OnCampDestroyed(sim, camp.Faction); // wave 5b: milestones of the goal, the last camp wins the party
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Settlement {id} of {faction} is destroyed ({removed} entities gone); retaliation planned: {planned}",
             LogField.Of("id", camp.Id), LogField.Of("faction", FactionIds.NameOf(content, camp.Faction)), LogField.Of("removed", removed),
             LogField.Of("planned", retaliation ? "yes" : "no"));
@@ -245,6 +249,12 @@ public static class PlunderRules
         if (!sim.Content.TryGetId(itemId, out DefId item))
         {
             return 0;
+        }
+
+        if (Treasury.IsGold(sim.Content, item))
+        {
+            // Wave 1b (ECO-012): the camp's treasury goes into the settlement's.
+            return Treasury.Add(sim, count, LedgerFlow.Found);
         }
 
         int stored = Storages.DeliverToStorages(sim, item, count);

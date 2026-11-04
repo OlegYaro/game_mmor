@@ -28,10 +28,11 @@ public enum StorageRefusal : byte
     Unreachable = 4,
 
     /// <summary>
-    /// Not about the storages: the player switched off the gathering of every item of the resident's own work
-    /// (24.10.2026, P-77, <see cref="GatherToggles"/>). Only <see cref="Jobs.JobBoard.IdleRefusal"/> gives it.
+    /// Not about the storages: the stock of every item of the resident's own work reached the player's limit "hold N"
+    /// (wave 1b, <see cref="StockLimits"/>; the gathering toggles of P-77 before). Only <see cref="Jobs.JobBoard.IdleRefusal"/>
+    /// gives it; the resident does hands work meanwhile.
     /// </summary>
-    GatherDisabled = 5,
+    LimitReached = 5,
 
     /// <summary>
     /// The resident belongs to an outpost (<see cref="Buildings.Outposts.HomeOf"/>, 27.10.2026) and every storage on the

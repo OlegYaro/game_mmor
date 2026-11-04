@@ -34,7 +34,8 @@ public static class Storages
             return false;
         }
 
-        return !world.StorageFilters.TryGet(storage, out StorageFilter filter) || filter.Allows(sim.Content.Get<ItemDef>(item));
+        // Wave 1b (ECO-012): gold lives in the treasury, never in a storage.
+        return !Treasury.IsGold(sim.Content, item) && (!world.StorageFilters.TryGet(storage, out StorageFilter filter) || filter.Allows(sim.Content.Get<ItemDef>(item)));
     }
 
     /// <summary>

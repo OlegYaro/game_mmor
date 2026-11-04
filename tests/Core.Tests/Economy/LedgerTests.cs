@@ -73,8 +73,9 @@ public sealed class LedgerTests
 
     [Fact]
     [Trait("Req", "FR-ECO-10")]
-    public void TheLoadOfAResidentWhoLeavesWithoutRoomIsLost()
+    public void TheLoadOfAResidentWhoLeavesWithoutRoomWaitsInTheYardOrIsLostWithoutAStorageForIt()
     {
+        // Wave 1b (ECO-053): what fits no stack waits in the storage's yard; only what no storage takes at all is lost.
         (Simulation sim, EntityId storage) = NewSettlement(Quiet);
         EntityId lumberjack = Spawn(sim, "lumberjack");
         StepUntil(sim, () => JobOf(sim, lumberjack).Phase == Core.Jobs.JobPhase.ToStorage);
@@ -83,6 +84,15 @@ public sealed class LedgerTests
 
         Core.Residents.ResidentRules.Leave(sim, lumberjack);
 
-        Assert.Equal(load, sim.World!.Ledger.Get(LedgerFlow.Lost, Item(sim, "wood")));
+        Assert.Equal(0, sim.World!.Ledger.Get(LedgerFlow.Lost, Item(sim, "wood")));
+        Assert.Equal(load, sim.World.YardCount(storage, Item(sim, "wood")));
+
+        EntityId other = Spawn(sim, "lumberjack");
+        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.BitOf(ItemCategories.Food)));
+        sim.Step();
+        ref Core.Jobs.ResidentJob job = ref sim.World.Jobs.Get(other);
+        job = job with { CarryItem = Item(sim, "wood"), CarryCount = 7 };
+        Core.Residents.ResidentRules.Leave(sim, other);
+        Assert.Equal(7, sim.World.Ledger.Get(LedgerFlow.Lost, Item(sim, "wood")));
     }
 }

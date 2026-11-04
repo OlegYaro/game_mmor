@@ -80,7 +80,7 @@ public sealed class SaveWorldTests
         JsonObject body = Body(bytes);
 
         Assert.Equal(
-            ["tick", "rng", "entities", "components", "commands", "game", "fog", "tiles", "settlement", "jobs", "pois", "factions", "combat"],
+            ["tick", "rng", "entities", "components", "commands", "game", "fog", "tiles", "settlement", "jobs", "pois", "factions", "combat", "chief"],
             body.Select(p => p.Key));
         Assert.Equal(["position", "revealer", "hero", "inventory", "mover", "building", "resident", "job", "storageFilter", "workshop", "workCrew", "combatant",
             "combatOrder", "partyMember", "durability", "ladder", "garrisonOrder"],
@@ -102,7 +102,7 @@ public sealed class SaveWorldTests
         Assert.Equal(64 * 64, runs.Sum(r => (int)r!));
         int rows = (2 * SimTestData.Real.Fog.HeroDay) + 1;
         Assert.InRange(runs.Count, 3, (2 * rows) + 1); // two runs per row of the hero's day disc (radius 24), at most
-        Assert.Contains("\"worldGenVersion\":7,", Encoding.UTF8.GetString(bytes, 0, Array.IndexOf(bytes, (byte)'\n')), StringComparison.Ordinal);
+        Assert.Contains("\"worldGenVersion\":8,", Encoding.UTF8.GetString(bytes, 0, Array.IndexOf(bytes, (byte)'\n')), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -168,15 +168,15 @@ public sealed class SaveWorldTests
     [Trait("Req", "FR-WORLD-01")]
     public void WorldSaveOfThePreviousGeneratorIsRejectedBeforeTheMapIsRebuilt()
     {
-        // v7 added the vein guarantee for large mountain regions (P-93): most worlds got new veins, so a v6 world
-        // save fails at the header, not with a map mismatch.
+        // v8 (wave 1b) prefers a start with ore near it and adds a vein there: many worlds changed, so a v7 world save fails
+        // at the header, not with a map mismatch (the one break of the old saves, frame K-1).
         byte[] bytes = Edit(SaveTestData.BuildWorld(), (header, _) => header["worldGenVersion"] = SaveFormat.WorldGenVersion - 1);
 
         SaveLoadResult result = Load(bytes);
 
-        Assert.Equal(7, SaveFormat.WorldGenVersion);
+        Assert.Equal(8, SaveFormat.WorldGenVersion);
         Assert.Equal(SaveErrorKind.UnsupportedWorldGenVersion, result.Error!.Kind);
-        Assert.Contains("world generator v6", result.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("world generator v7", result.Error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

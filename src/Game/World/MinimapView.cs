@@ -138,6 +138,27 @@ public partial class MinimapView : Control
     }
 
     /// <summary>
+    /// The announced raids against the player that have not arrived yet: their entry tile and how many fighters the messenger
+    /// counted (wave 2b: the minimap shows the size beside the entry ring).
+    /// </summary>
+    public static IEnumerable<(int Tile, int Fighters)> AnnouncedForces(Simulation? sim)
+    {
+        if (sim?.World is not { } world)
+        {
+            yield break;
+        }
+
+        foreach (Core.Factions.PartyRecord party in world.Factions.Parties)
+        {
+            if (party.Target == Core.Buildings.Building.PlayerSettlement && party.State is Core.Factions.PartyState.Gathering or Core.Factions.PartyState.Marching
+                && sim.Tick >= party.WarnTick && party.EntryTile >= 0)
+            {
+                yield return (party.EntryTile, party.Composition.Sum(c => c.Count));
+            }
+        }
+    }
+
+    /// <summary>
     /// The raid marks of <paramref name="sim"/> (M4 slice C3): the entry tile of every announced raid against the player that
     /// has not arrived yet, and every fighter of a raid on the map; each is passed to <paramref name="mark"/> (tile, true for
     /// an entry) when given. Returns the number of marks.
@@ -429,6 +450,26 @@ public partial class MinimapView : Control
                     canvas.DrawCircle(at, 1.5f * k, _raidColor);
                 }
             });
+
+            // Wave 2b: the announced raid's size beside its entry, and the wall the sentinel names (an amber diamond).
+            Font small = ThemeDB.FallbackFont;
+            foreach ((int tile, int fighters) in AnnouncedForces(Simulation))
+            {
+                Vector2 at = layout.ToLocal(TileCenter(tile % size, tile / size)) + new Vector2(pulse + 2, 4);
+                string text = fighters.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                canvas.DrawStringOutline(small, at, text, HorizontalAlignment.Left, -1, 12, 4, Colors.Black);
+                canvas.DrawString(small, at, text, HorizontalAlignment.Left, -1, 12, _raidColor);
+            }
+
+            if (Simulation is { } shown && Ui.RaidPanel.SentinelSpot(shown) is { } spot)
+            {
+                Vector2 at = layout.ToLocal(TileCenter(spot.WallTile % size, spot.WallTile / size));
+                float r = 3f * k;
+                Vector2[] diamond = [at + new Vector2(0, -r - 1), at + new Vector2(r + 1, 0), at + new Vector2(0, r + 1), at + new Vector2(-r - 1, 0)];
+                canvas.DrawColoredPolygon(diamond, Colors.Black);
+                Vector2[] inner = [at + new Vector2(0, -r), at + new Vector2(r, 0), at + new Vector2(0, r), at + new Vector2(-r, 0)];
+                canvas.DrawColoredPolygon(inner, Ui.UiTheme.Warn);
+            }
         }
 
         // The caravan standing at the storage (M5 slice C2): a gold diamond, with the settlement's markers.
@@ -575,12 +616,26 @@ public partial class MinimapView : Control
                 continue;
             }
 
-            foreach (PointOfInterest poi in map.PointsOfInterest)
+            for (int i = 0; i < map.PointsOfInterest.Count; i++)
             {
-                if (poi.Kind == kind && fog.IsExplored(poi.X, poi.Y))
+                PointOfInterest poi = map.PointsOfInterest[i];
+                if (poi.Kind != kind || !fog.IsExplored(poi.X, poi.Y))
                 {
-                    list.Add(new MapMarker(layer, layout.ToLocal(TileCenter(poi.X, poi.Y)), 2f, PoiColor(kind), PoiKey(kind), major));
+                    continue;
                 }
+
+                // Wave 4: a place of power after scouting names its kind and guard; a held one shows the player's colour, one with
+                // a band on it the threat's.
+                if (kind == PoiKind.Lair && Core.Loot.LairSites.IsLair(Simulation!, i))
+                {
+                    bool taken = world.Pois.IsOpened(i);
+                    bool occupied = taken && Core.Loot.LairSites.OccupantsOf(Simulation!, i).Count > 0;
+                    Color color = occupied ? _occupiedColor : taken ? _heldColor : PoiColor(kind);
+                    list.Add(new MapMarker(layer, layout.ToLocal(TileCenter(poi.X, poi.Y)), taken ? 2.8f : 2.4f, color, Game.Ui.LairText.MapLabel(this, Simulation!, i), major));
+                    continue;
+                }
+
+                list.Add(new MapMarker(layer, layout.ToLocal(TileCenter(poi.X, poi.Y)), 2f, PoiColor(kind), PoiKey(kind), major));
             }
         }
 
@@ -607,6 +662,10 @@ public partial class MinimapView : Control
         canvas.DrawString(font, pos, text, HorizontalAlignment.Left, -1, FontSize, Colors.White);
         return true;
     }
+
+    // Wave 4: a place of power the player holds (its banner's blue) and one a band of the orcs stands on (red).
+    private static readonly Color _heldColor = new(0.35f, 0.6f, 1f);
+    private static readonly Color _occupiedColor = new(1f, 0.15f, 0.15f);
 
     private readonly record struct MapMarker(MapLayer Layer, Vector2 At, float Radius, Color Color, string LabelKey, bool Major);
 

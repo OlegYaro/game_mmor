@@ -111,14 +111,44 @@ public static class Fortifications
         return true;
     }
 
-    /// <summary>A gate whose construction or upgrade is done gets full health (gates and halls only).</summary>
-    internal static void OnCompleted(GameWorld world, EntityId building, BuildingLevelDef level)
+    /// <summary>
+    /// A gate whose construction or upgrade is done gets full health (gates and halls; also walls and towers when
+    /// <see cref="SiegeBalanceDef.WallDurability"/> is on, frame K-2).
+    /// </summary>
+    internal static void OnCompleted(Simulation sim, GameWorld world, EntityId building, BuildingLevelDef level)
     {
-        if (level.Defense is { Hp: > 0 } defense && defense.Kind is "gate" or "hall")
+        if (level.Defense is { Hp: > 0 } defense && KeepsDurability(sim.Content, defense))
         {
             world.Durabilities.Set(building, new Durability(defense.Hp, Durability.NeverDamaged));
         }
     }
+
+    /// <summary>
+    /// Called after a load (frame K-2, 06_siege_research §6.2 п. 3): with <see cref="SiegeBalanceDef.WallDurability"/> on, every
+    /// finished wall and tower without a durability (built while it was off, or before format v23) gets one at full health of
+    /// its working level, in entity order. Nothing while it is off (today).
+    /// </summary>
+    internal static void AfterLoad(Simulation sim)
+    {
+        if (!sim.Content.Siege.WallDurability || sim.World is not { } world)
+        {
+            return;
+        }
+
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (SiegeHooks.WorkingLevel(sim.Content, buildings[i])?.Defense is { Hp: > 0, Kind: "wall" or "tower" } defense && !world.Durabilities.Has(owners[i]))
+            {
+                world.Durabilities.Add(owners[i], new Durability(defense.Hp, Durability.NeverDamaged));
+            }
+        }
+    }
+
+    // Gates and halls always keep their health; walls and towers only with the data's wall durability (frame K-2).
+    private static bool KeepsDurability(ContentCatalog content, DefenseDef defense) =>
+        defense.Kind is "gate" or "hall" || (content.Siege.WallDurability && defense.Kind is "wall" or "tower");
 
     /// <summary>
     /// Restores every damaged gate whose last damage is <see cref="SiegeBalanceDef.GateRestoreTicks"/> ago (a broken one only

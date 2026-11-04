@@ -86,7 +86,8 @@ public sealed class SaveResidentTests
             ["index", "generation", "name", "profession", "skills", "homeIndex", "homeGeneration", "state", "priorities", "formerProfession", "trainCycles",
                 "homeBarracksIndex", "homeBarracksGeneration"],
             residents[0]!.AsObject().Select(p => p.Key));
-        Assert.Equal(["lumberjack", "blacksmith", "stonemason", "lumberjack", "farmer"], residents.Select(r => (string?)r!["profession"]));
+        // Wave 1b: without a want, newcomers and residents spawned without a profession are laborers.
+        Assert.Equal(["builder", "blacksmith", "builder", "builder", "builder"], residents.Select(r => (string?)r!["profession"]));
         Assert.Equal("arriving", (string?)residents[3]!["state"]);
         Assert.Equal(sim.World!.Residents.Values.ToArray().Select(r => SaveMapper.ResidentStateNames[(int)r.State]), residents.Select(r => (string?)r!["state"]));
         Assert.Equal((0, 0), ((int)residents[4]!["homeIndex"]!, (int)residents[4]!["homeGeneration"]!));
@@ -99,8 +100,8 @@ public sealed class SaveResidentTests
             Assert.Equal(resident.Skills.ToArray(), saved["skills"]!.AsArray().Select(s => (int)s!));
             Assert.Equal((resident.Home.Index, resident.Home.Generation), ((int)saved["homeIndex"]!, (int)saved["homeGeneration"]!));
             ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
-            // every work type (not deliver, not the soldiers' train, the field only for a farmer), in type order
-            Assert.Equal(JobKinds.Names.Skip(2).Where(j => j != "train" && j != "haul" && (j != "farm" || profession.Id == "farmer")),
+            // only the profession's own work types (wave 1b: no foreign work by default), in type order
+            Assert.Equal(JobKinds.Names.Skip(2).Where(j => profession.JobTypes.Contains(j)),
                 saved["priorities"]!.AsArray().Select(p => (string)p!["job"]!));
             Assert.Equal((string.Empty, 0), ((string)saved["formerProfession"]!, (int)saved["trainCycles"]!));
             Assert.Equal((0, 0), ((int)saved["homeBarracksIndex"]!, (int)saved["homeBarracksGeneration"]!)); // v16: no soldiers here

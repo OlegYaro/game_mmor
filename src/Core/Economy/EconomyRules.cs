@@ -22,8 +22,7 @@ namespace Core.Economy;
 /// on the resident with the lowest id leaves, and another one every <see cref="EconomyBalanceDef.LeaveIntervalDays"/>
 /// days while the shortage lasts. A complete meal ends the shortage; when the rest lasts at most
 /// <see cref="EconomyBalanceDef.WarnDaysBeforeEmpty"/> days the player is warned. Then the tax
-/// (<see cref="FoodSupply.TaxPerDay"/>) goes into the storages that take <see cref="FoodSupply.TaxItem"/>; what does not
-/// fit is lost.</para>
+/// (<see cref="FoodSupply.TaxPerDay"/>) goes into the settlement's treasury (wave 1b, <see cref="Treasury"/>).</para>
 /// <para>When a resident or the hero holds an item that no storage takes (filters or full storages), the player is warned
 /// at most once per game day per item (<see cref="WarnIfNowhereToPut"/>).</para>
 /// </remarks>
@@ -41,7 +40,10 @@ internal static class EconomyRules
         }
 
         Eat(sim, world);
+        Seasons.OnDayStart(sim, world);
         CollectTax(sim, world);
+        Loot.LairRules.CollectIncome(sim, world); // wave 4: the places of power pay before the wages
+        PayWages(sim, world);
     }
 
     /// <summary>Executes <see cref="SetStorageFilterCommand"/>.</summary>
@@ -239,7 +241,7 @@ internal static class EconomyRules
             $"Day {day}: {eatenUnits} food units eaten; the rest lasts {daysLeft} days");
     }
 
-    // The daily tax into the storages that take gold (see the class remarks).
+    // The daily tax into the treasury (see the class remarks).
     private static void CollectTax(Simulation sim, GameWorld world)
     {
         int gold = FoodSupply.TaxPerDay(sim);
@@ -248,13 +250,34 @@ internal static class EconomyRules
             return;
         }
 
-        DefId item = sim.Content.TryGetId(FoodSupply.TaxItem, out DefId id) && sim.Content.Get(id) is ItemDef
-            ? id
-            : throw new InvalidOperationException($"The tax item '{FoodSupply.TaxItem}' is not in the content.");
-        int added = Storages.DeliverToStorages(sim, item, gold);
-        world.Ledger.Add(LedgerFlow.Taxed, item, added);
+        // Wave 1b (ECO-012): the tax goes into the treasury, so a full storage never loses it.
+        int added = Treasury.Add(sim, gold, LedgerFlow.Taxed);
         world.AddEconomyEvent(sim.Tick, EconomyEventKind.Tax, FoodSupply.TaxItem, added, gold - added, 0);
-        Log(sim, added == gold ? LogLevel.Info : LogLevel.Warning, $"Tax: {added} {FoodSupply.TaxItem} stored{(added == gold ? string.Empty : $", {gold - added} lost (no room)")}");
+        Log(sim, added == gold ? LogLevel.Info : LogLevel.Warning, $"Tax: {added} {FoodSupply.TaxItem} to the treasury{(added == gold ? string.Empty : $", {gold - added} lost")}");
+    }
+
+    // Wave 3 (К8): the soldiers' wages out of the treasury after the tax. What the treasury cannot pay makes the soldiers grumble
+    // (ArmyMorale); nobody leaves the service (P-78, P-79).
+    private static void PayWages(Simulation sim, GameWorld world)
+    {
+        int wages = FoodSupply.WagesPerDay(sim);
+        if (wages <= 0)
+        {
+            return;
+        }
+
+        int soldiers = FoodSupply.Soldiers(sim);
+        int paid = Math.Min(wages, world.Treasury);
+        Treasury.Pay(sim, paid);
+        world.AddEconomyEvent(sim.Tick, EconomyEventKind.Wages, FoodSupply.TaxItem, paid, wages - paid, soldiers);
+        if (paid == wages)
+        {
+            Log(sim, LogLevel.Info, $"Wages: {paid} gold to {soldiers} soldiers");
+            return;
+        }
+
+        world.AddEconomyEvent(sim.Tick, EconomyEventKind.Grumbling, FoodSupply.TaxItem, soldiers, wages - paid, 0);
+        Log(sim, LogLevel.Warning, $"Wages: only {paid} of {wages} gold paid; the soldiers grumble");
     }
 
     // The resident with the lowest id that is not leaving yet.

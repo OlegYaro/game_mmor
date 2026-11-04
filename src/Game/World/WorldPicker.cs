@@ -88,7 +88,7 @@ public static class WorldPicker
     /// <summary>
     /// The visible tree, rock, berry bush or closed chest or ruins (K1) whose sprite covers a viewport position, the one
     /// nearest to the camera (see <see cref="TryPickResource"/>). <paramref name="point"/> tells a chest or ruins from a
-    /// resource node. Opened points and lairs never match: a click there walks to the tile.
+    /// resource node. Opened points never match (a click there walks to the tile); wave 4: a place of power not yet held does.
     /// </summary>
     public static bool TryPickTarget(WorldView view, Vector2 screen, out int x, out int y, out bool point)
     {
@@ -115,10 +115,11 @@ public static class WorldPicker
     private static bool IsResource(GameWorld world, int x, int y) =>
         world.Fog.GetState(x, y) != FogState.Unknown && world.Tiles.GetEffectiveResource(x, y) is ResourceKind.Tree or ResourceKind.Stone or ResourceKind.BerryBush;
 
-    // A chest or ruins with a loot table on an explored tile that the hero has not opened yet.
+    // A chest or ruins with a loot table on an explored tile that the hero has not opened yet; wave 4: or a place of power the
+    // player does not hold (the hero walks up and fights its guard).
     private static bool IsClosedPoint(GameWorld world, Core.Content.LootBalanceDef loot, int x, int y) =>
         world.Fog.GetState(x, y) != FogState.Unknown && world.Pois.TryFind(x, y, out int index) && !world.Pois.IsOpened(index)
-        && loot.TableOf(WorldNames.ToName(world.Pois.Get(index).Kind)) is not null;
+        && (loot.TableOf(WorldNames.ToName(world.Pois.Get(index).Kind)) is not null || (loot.Lairs is not null && world.Pois.Get(index).Kind == PoiKind.Lair));
 
     // The tile nearest to the camera whose object sprite covers the viewport position and that `hasObject` accepts.
     private static bool TryPick(WorldView view, Vector2 screen, Func<GameWorld, int, int, bool> hasObject, out int x, out int y)

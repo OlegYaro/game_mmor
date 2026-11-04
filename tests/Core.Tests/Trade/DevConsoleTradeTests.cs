@@ -39,9 +39,10 @@ public sealed class DevConsoleTradeTests
         ConsoleResult shown = console.Execute("caravan");
         Assert.True(shown.Success, shown.Text);
         Assert.StartsWith($"caravan 1 of human from settlement {village} at ", shown.Lines[0], StringComparison.Ordinal);
-        Assert.EndsWith("leaves in 9000 ticks; purse 200, your gold 50", shown.Lines[0], StringComparison.Ordinal);
-        Assert.Contains("  wood: buy 2, sell 1; 60 for sale; you have 0", shown.Lines);
-        Assert.Contains("  sword: buy 60, sell 25; not carried; you have 0", shown.Lines);
+        Assert.EndsWith("leaves in 9000 ticks; purse 120, your gold 50", shown.Lines[0], StringComparison.Ordinal);
+        Assert.Contains("  wood: buy 30, sell 3 per 10, price 1000‰; 60 for sale; you have 0", shown.Lines); // wave 3: a lot of ten at the market's price
+        Assert.Contains("  wheat: buy 51, sell 6 per 10, price 800‰ (cheap here); 60 for sale; you have 0", shown.Lines);
+        Assert.Contains("  sword: buy 150, sell 21, price 1000‰; not carried; you have 0", shown.Lines);
         Assert.Equal("  specialist healer: 180 gold", shown.Lines[^1]);
     }
 
@@ -57,7 +58,7 @@ public sealed class DevConsoleTradeTests
         WithSpecialists(sim, "healer");
         ConsoleType console = Console(sim);
 
-        Assert.Equal($"buy 10 wood queued for tick {sim.Tick + 1} (20 gold)", console.Execute("buy wood 10").Text);
+        Assert.Equal($"buy 10 wood queued for tick {sim.Tick + 1} (30 gold)", console.Execute("buy wood 10").Text);
         Assert.Equal($"sell 5 stone queued for tick {sim.Tick + 1} (would be refused now: no_items)", console.Execute("sell stone 5").Text);
         Assert.Equal($"hire healer queued for tick {sim.Tick + 1} (would be refused now: no_gold)", console.Execute("hire healer").Text);
         Assert.Equal([new TradeBuyCommand("wood", 10), new TradeSellCommand("stone", 5), new HireSpecialistCommand("healer")],

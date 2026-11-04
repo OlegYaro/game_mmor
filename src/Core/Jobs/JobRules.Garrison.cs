@@ -30,7 +30,9 @@ namespace Core.Jobs;
 /// building (<see cref="LedgerFlow.Spent"/>), never given back; without one it is refused (<see cref="BuildResult.NoWeapon"/>,
 /// <see cref="BuildResult.NoBow"/>). A free soldier of that profession joins without one. The recruit remembers the
 /// profession it had (<see cref="Resident.FormerProfession"/>) for the residents window; it never gets it back. Into a post
-/// only soldiers of the role come: free ones and the ones of a barracks' crew, without a weapon.</para>
+/// only soldiers of the role come: free ones and the ones of a barracks' crew, without a weapon; by choice (wave 4, SIM-009) also
+/// an ordinary resident, armed like a barracks' recruit, whose place the nearest barracks with room keeps
+/// (<see cref="BuildResult.NoBarracksPlace"/> without one).</para>
 /// <para><b>"+" without a choice</b> (<see cref="AssignWorkerCommand"/> +1, the console and the bot): a barracks takes a free
 /// soldier of its first profession, else an ordinary resident with its weapon; a post takes a free soldier of its first
 /// profession, else one of a barracks (it moves to the post's crew; 25.10.2026), never an ordinary resident
@@ -182,6 +184,11 @@ internal static partial class JobRules
             return BuildResult.SlotsFull;
         }
 
+        if (world.Combat.Alarm.On && !IsPostGarrison(sim, building))
+        {
+            return BuildResult.RecruitInAlarm;
+        }
+
         PickSoldier(sim, world, entity, building, profession, out BuildResult refusal);
         return refusal;
     }
@@ -210,6 +217,11 @@ internal static partial class JobRules
         }
 
         bool post = IsPostGarrison(sim, building);
+        if (world.Combat.Alarm.On && !post)
+        {
+            return BuildResult.RecruitInAlarm; // wave 2, BUG-2: no recruit walks out of the shelter into the fight
+        }
+
         bool armed = false;
         if (resident != EntityId.None)
         {
@@ -222,19 +234,63 @@ internal static partial class JobRules
             armed = rank != OrdinaryRank;
         }
 
+        if (post && resident != EntityId.None && !armed)
+        {
+            // Wave 4 (SIM-009): an ordinary resident is hired into a post through a barracks with a free place and a weapon,
+            // never in an alarm (BUG-2).
+            if (world.Combat.Alarm.On)
+            {
+                return BuildResult.RecruitInAlarm;
+            }
+
+            return BarracksWithRoom(sim, world, building) == EntityId.None ? BuildResult.NoBarracksPlace
+                : HasWeapon(sim, building, profession) ? BuildResult.Ok : NoWeaponFor(sim.Content, role);
+        }
+
         return post || armed || HasWeapon(sim, building, profession) ? BuildResult.Ok : NoWeaponFor(sim.Content, role);
+    }
+
+    /// <summary>
+    /// The barracks of the player that keeps the place of an ordinary resident hired straight into post <paramref name="post"/>
+    /// (wave 4): an active barracks with a free place, the nearest to the post (Chebyshev between the top-left tiles), ties to
+    /// the lower id; <see cref="EntityId.None"/> without one.
+    /// </summary>
+    internal static EntityId BarracksWithRoom(Simulation sim, GameWorld world, Building post)
+    {
+        EntityId best = EntityId.None;
+        long bestDistance = long.MaxValue;
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Building b = buildings[i];
+            if (b.State != BuildingState.Active || !IsBarracks(sim, b) || Construction.LevelOf(sim.Content, b).Garrison is not { } garrison
+                || RosterCount(world, owners[i]) >= garrison.Slots)
+            {
+                continue;
+            }
+
+            long distance = AgentMovement.Distance(b.X, b.Y, post.X, post.Y);
+            if (distance < bestDistance)
+            {
+                (best, bestDistance) = (owners[i], distance);
+            }
+        }
+
+        return best;
     }
 
     /// <summary>
     /// The residents the player may recruit into garrison <paramref name="entity"/> (<see cref="JobBoard.RecruitCandidates"/>).
     /// A barracks: free soldiers of a profession it takes, then ordinary residents (no specialist, no soldier) not arriving or
-    /// leaving. A post: free soldiers of a profession it takes, then the soldiers of the barracks' crews. Idle ones before busy
+    /// leaving. A post: free soldiers of a profession it takes, then the soldiers of the barracks' crews, then (wave 4) ordinary
+    /// residents, hired through the nearest barracks with room. Farmers after the others (wave 5a), idle ones before busy
     /// ones, then the nearest (Chebyshev to the building's top-left tile), then the lower id. Empty for anything but a
     /// garrison of the player.
     /// </summary>
     internal static List<RecruitCandidate> RecruitCandidates(Simulation sim, GameWorld world, EntityId entity)
     {
-        var found = new List<(int Rank, int Busy, long Distance, int Index, RecruitCandidate Candidate)>();
+        var found = new List<(int Rank, int Feeds, int Busy, long Distance, int Index, RecruitCandidate Candidate)>();
         if (!world.Buildings.TryGet(entity, out Building building) || building.Settlement != Building.PlayerSettlement
             || Construction.LevelOf(sim.Content, building).Garrison is not { } garrison)
         {
@@ -257,10 +313,12 @@ internal static partial class JobRules
             Position p = sim.Positions.Get(owners[i]);
             int distance = AgentMovement.Distance(p.TileX, p.TileY, building.X, building.Y);
             var candidate = new RecruitCandidate(owners[i], resident.Profession, rank != OrdinaryRank, workplaces.GetValueOrDefault(owners[i]), distance);
-            found.Add((rank, world.Jobs.Get(owners[i]).Kind == JobKind.None ? 0 : 1, distance, owners[i].Index, candidate));
+            // Wave 5a: a farmer comes last among its rank — the picker never offers the settlement's bread first.
+            int feeds = WorkPriorities.IsFarmer(sim.Content.Get<ProfessionDef>(resident.Profession)) ? 1 : 0;
+            found.Add((rank, feeds, world.Jobs.Get(owners[i]).Kind == JobKind.None ? 0 : 1, distance, owners[i].Index, candidate));
         }
 
-        found.Sort((a, b) => (a.Rank, a.Busy, a.Distance, a.Index).CompareTo((b.Rank, b.Busy, b.Distance, b.Index)));
+        found.Sort((a, b) => (a.Rank, a.Feeds, a.Busy, a.Distance, a.Index).CompareTo((b.Rank, b.Feeds, b.Busy, b.Distance, b.Index)));
         return [.. found.Select(f => f.Candidate)];
     }
 
@@ -274,6 +332,11 @@ internal static partial class JobRules
         if (!sim.Content.TryGet(profession, out ProfessionDef def) || !string.Equals(def.Kind, "ordinary", StringComparison.Ordinal))
         {
             return $"'{profession}' is not an ordinary profession";
+        }
+
+        if (def.Hidden)
+        {
+            return $"'{profession}' is cut from the game (wave 4) and offered nowhere";
         }
 
         if (WorkPriorities.IsSoldier(def))
@@ -430,6 +493,9 @@ internal static partial class JobRules
             ChangeProfession(sim, world, soldier, profession);
             ref Resident changed = ref world.Residents.Get(soldier);
             changed = changed with { FormerProfession = resident.Profession };
+
+            // Wave 1b: the player took it from its trade by hand; that trade's want follows (it is not refilled).
+            Residents.Wants.FollowHand(sim, world, resident.Profession, id);
             Log(sim, LogLevel.Info, $"{soldier} is armed with {sim.Content.Get(weapon).Id} from storage {store} and becomes a {profession.Id}");
         }
         else
@@ -445,6 +511,12 @@ internal static partial class JobRules
         {
             ref Resident homed = ref world.Residents.Get(soldier);
             homed = homed with { HomeBarracks = entity };
+        }
+        else if (resident.Profession != id && BarracksWithRoom(sim, world, building) is var barracks && barracks != EntityId.None)
+        {
+            // Wave 4: an ordinary resident hired straight into a post keeps its place in the nearest barracks with room.
+            ref Resident homed = ref world.Residents.Get(soldier);
+            homed = homed with { HomeBarracks = barracks };
         }
 
         SetCrew(world, entity, WorkCrews.Of(world, entity).Append(soldier));
@@ -594,7 +666,8 @@ internal static partial class JobRules
             return post && world.Buildings.TryGet(crew, out Building from) && IsBarracks(sim, from) ? 1 : -1;
         }
 
-        if (post || !string.Equals(own.Kind, "ordinary", StringComparison.Ordinal) || (!byChoice && crew != EntityId.None))
+        // Wave 4 (SIM-009): by choice a post takes an ordinary resident too, hired through a barracks (RecruitCheck); "+" never.
+        if ((post && !byChoice) || !string.Equals(own.Kind, "ordinary", StringComparison.Ordinal) || (!byChoice && crew != EntityId.None))
         {
             return -1;
         }
@@ -626,6 +699,12 @@ internal static partial class JobRules
     private static EntityId PickSoldier(Simulation sim, GameWorld world, EntityId entity, Building building, DefId profession, out BuildResult refusal)
     {
         bool post = IsPostGarrison(sim, building);
+        if (world.Combat.Alarm.On && !post)
+        {
+            refusal = BuildResult.RecruitInAlarm; // wave 2, BUG-2: "+" and the automatic recruiting wait for the alarm's end
+            return EntityId.None;
+        }
+
         GarrisonDef garrison = Construction.LevelOf(sim.Content, building).Garrison!;
         Dictionary<EntityId, EntityId> workplaces = WorkplaceMap(world);
         EntityId best = EntityId.None;

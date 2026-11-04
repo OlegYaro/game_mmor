@@ -26,12 +26,17 @@ public static class SkillNames
 /// <param name="MinPopulation">Smallest population in this era.</param>
 /// <param name="MaxPopulation">Largest population in this era; null (no upper bound) only for the last era.</param>
 /// <param name="TerritoryRadius">Radius of the settlement territory in tiles.</param>
+/// <param name="PopulationCap">
+/// Wave 5a (К9, SIM-015, MOT-004: the era is a gate): no wanderer comes, no captive joins and nobody is hired while the
+/// settlement has this many residents in this era (the center of the next era lifts it); null: no cap. Soldiers count.
+/// </param>
 public sealed record EraDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 16)] int Order,
     [property: Range(1, 1000000)] int MinPopulation,
     [property: Range(1, 1000000)] int? MaxPopulation,
-    [property: Range(1, 4096)] int TerritoryRadius) : IContentDef
+    [property: Range(1, 4096)] int TerritoryRadius,
+    [property: Range(1, 1000000)] [property: Description("Wave 5a: most residents the settlement grows to in this era (null: no cap).")] int? PopulationCap = null) : IContentDef
 {
     /// <summary>
     /// Checks that the eras are numbered 1..N and tile the population line: the first starts at 1, each next one
@@ -159,6 +164,12 @@ public sealed record RaceDef(
                 yield return ($"settlementLevels[{i}].fromDay", $"Race '{Id}': the first level starts on day 0, each next one on a later day.");
             }
 
+            // Wave 2: the might of the events reaches the levels in order, the first needs none.
+            if (i == 0 ? level.Might != 0 : level.Might <= SettlementLevels[i - 1].Might)
+            {
+                yield return ($"settlementLevels[{i}].might", $"Race '{Id}': the first level needs no might, each next one more than the one before.");
+            }
+
             if (LevelIndexOf(level.Id) != i)
             {
                 yield return ($"settlementLevels[{i}].id", $"Race '{Id}' has two levels '{level.Id}'.");
@@ -191,14 +202,20 @@ public sealed record RaceDef(
 /// <param name="Kind"><c>ordinary</c> or <c>specialist</c>. The specialist list (blacksmith, healer, armorer) is proposal A7 and awaits the owner.</param>
 /// <param name="Skill">The skill this profession works with.</param>
 /// <param name="JobTypes">Job types residents of this profession take from the job board (values of <see cref="Content.JobTypes"/>), no repeats; empty when none yet.</param>
+/// <param name="Hidden">
+/// Wave 4 (plan §5: the hunter and the armorer are cut from the MVP, v1): the profession stays readable for old saves but the
+/// game offers it nowhere (not in the residents window, not for hire, not as a captive).
+/// </param>
 public sealed record ProfessionDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression("^(ordinary|specialist)$")]
-    [property: Description("ordinary or specialist. The specialist list (blacksmith, healer, armorer) is proposal A7, not yet confirmed by the owner.")]
+    [property: Description("ordinary or specialist (wave 4: the blacksmith works at the forge, the healer treats the wounded; the armorer is hidden, v1).")]
     string Kind,
     [property: RegularExpression(SkillNames.Pattern)] string Skill,
     [property: Description("Job types this profession takes: chop, plant, quarry, forage, farm, craft, mine or train (a soldier's profession: no other work). No repeats; may be empty.")]
-    IReadOnlyList<string> JobTypes) : IContentDef;
+    IReadOnlyList<string> JobTypes,
+    [property: Description("Wave 4: cut from the MVP (v1); kept for old saves, offered nowhere in the game.")]
+    bool Hidden = false) : IContentDef;
 
 /// <summary>Job types of the resident job board (M3a); the pattern is also emitted into the JSON schemas.</summary>
 public static class JobTypes

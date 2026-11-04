@@ -54,6 +54,13 @@ public static class JobBoard
             speed = (int)((long)speed * economy.ShortageSlowdownPermille / BaseSpeedPermille);
         }
 
+        // Wave 3 (К15): cold houses (no firewood in a firewood season) slow the work down too.
+        int cold = Economy.Seasons.WorkPermille(sim);
+        if (cold != BaseSpeedPermille)
+        {
+            speed = (int)((long)speed * cold / BaseSpeedPermille);
+        }
+
         return Math.Max(1, speed);
     }
 
@@ -84,6 +91,26 @@ public static class JobBoard
     {
         ArgumentNullException.ThrowIfNull(sim);
         return Math.Max(1, (int)((long)heroYield * sim.Content.Economy.ResidentGatherYieldPermille / BaseSpeedPermille));
+    }
+
+    /// <summary>
+    /// Ticks of one resident gathering action of <paramref name="def"/> at base speed (wave 3, ECO-018): the hero's ticks
+    /// scaled so that the resident's rate is exactly the hero's × <see cref="EconomyBalanceDef.ResidentGatherYieldPermille"/>:
+    /// where the yield rounds up to one item (berries: 1 × 200‰ = 0.2), the action takes five times the hero's; where it rounds
+    /// down (5 × 250‰ = 1.25 → 1), a little less. Never below one tick.
+    /// </summary>
+    public static int ResidentGatherTicks(Simulation sim, GatherDef def)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(def);
+        long scaled = (long)def.YieldPerAction * sim.Content.Economy.ResidentGatherYieldPermille;
+        if (scaled <= 0)
+        {
+            return def.TicksPerAction;
+        }
+
+        long ticks = (long)def.TicksPerAction * ResidentGatherYield(sim, def.YieldPerAction) * BaseSpeedPermille / scaled;
+        return (int)Math.Clamp(ticks, 1, int.MaxValue);
     }
 
     /// <summary>
@@ -121,8 +148,8 @@ public static class JobBoard
     /// that work yields (ADR 0009, 23.10.2026). <see cref="StorageRefusal.Full"/>
     /// when the storages that would take it are full (the residents window: "no room in the storages"),
     /// <see cref="StorageRefusal.Filtered"/> or <see cref="StorageRefusal.NoStorage"/> when no filter allows it or there is
-    /// no storage, <see cref="StorageRefusal.GatherDisabled"/> when the player switched off the gathering of what it yields
-    /// (24.10.2026, P-77). The own work is the work types it does first (priority 1) and the work of the building it is assigned
+    /// no storage, <see cref="StorageRefusal.LimitReached"/> when the stock of what it yields reached the player's limit
+    /// (wave 1b). The own work is the work types it does first (priority 1) and the work of the building it is assigned
     /// to; a gathering type counts by its item, farm and mine by the items of the active fields and mines, craft by the
     /// products of the ordered workshops it may run. <see cref="StorageRefusal.None"/> while it has a job, carries
     /// something (see <see cref="LoadRefusal"/>), arrives or leaves, when its own work yields nothing now (no field, no
@@ -138,6 +165,45 @@ public static class JobBoard
         }
 
         return JobRules.OwnWorkRefusal(sim, world, resident, who);
+    }
+
+    /// <summary>
+    /// Why <paramref name="resident"/>, idle with empty hands and no storage refusal (<see cref="IdleRefusal"/>), finds no work of
+    /// its own trade (wave 1a, UI-016: the residents window says it in words): no field, mine or workshop of that work, every one
+    /// full, or no order in the workshops it may run. <see cref="IdleCause.None"/> otherwise (gathering work, it has a job or a
+    /// place, it is no resident). Read-only.
+    /// </summary>
+    public static IdleReason IdleReasonOf(Simulation sim, Entities.EntityId resident)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !world.Residents.TryGet(resident, out Resident who) || who.State is not (ResidentState.Idle or ResidentState.Walking)
+            || !world.Jobs.TryGet(resident, out ResidentJob job) || job.Kind != JobKind.None || job.IsCarrying)
+        {
+            return default;
+        }
+
+        return JobRules.IdleReasonOf(sim, world, resident, who);
+    }
+
+    /// <summary>
+    /// The resident "+" at <paramref name="building"/> would take now (wave 1b: a free laborer or a free resident of the
+    /// building's own trade, never another trade's), or <see cref="Entities.EntityId.None"/> when "+" would be refused. Read-only.
+    /// </summary>
+    public static Entities.EntityId FreeWorkerFor(Simulation sim, Entities.EntityId building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return JobRules.FreeWorkerFor(sim, building);
+    }
+
+    /// <summary>
+    /// The residents the player may pick for <paramref name="building"/> when no laborer is free (wave 1b, CTRL-026,
+    /// <see cref="AssignResidentCommand"/>): residents without a workplace first, then the best at the work's skill, laborers
+    /// before trades, then by id. Read-only.
+    /// </summary>
+    public static IReadOnlyList<Entities.EntityId> Candidates(Simulation sim, Entities.EntityId building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return JobRules.Candidates(sim, building);
     }
 
     /// <summary>The job of <paramref name="resident"/>, or an idle job when it is not a resident.</summary>

@@ -393,6 +393,7 @@ public static class UiTheme
         "weapon" => Color.FromHtml("#d5dbe2"),
         "money" => Color.FromHtml("#f2c94c"),
         "residents" => Color.FromHtml("#e3b48a"),
+        "storage" => Color.FromHtml("#c9a26b"),
         _ => Mute,
     };
 

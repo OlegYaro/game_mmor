@@ -71,7 +71,7 @@ public sealed class UndeliverableLoadTests
 
     [Fact]
     [Trait("Req", "FR-ECO-01")]
-    public void FullStoragesAndNoStorageAreToldApartAndOnlyTheFirstWarns()
+    public void AFullStorageTakesTheLoadIntoItsYardAndOnlyAFilterOrNoStorageKeepItInTheHands()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId resident = SpawnIdle(sim, "builder");
@@ -80,13 +80,27 @@ public sealed class UndeliverableLoadTests
         Fill(sim, storage, "berries", 100);
         Assert.Equal(StorageRefusal.Full, Storages.RefusalOf(sim, wood));
 
-        // A load of wood (as if a job had ended): the resident looks at once and finds every storage full.
+        // A load of wood (as if a job had ended): every stack is full, so it carries the load to the storage's yard (wave 1b,
+        // ECO-053), where it waits; nobody is warned about it.
         ref ResidentJob job = ref sim.World!.Jobs.Get(resident);
         job = job with { CarryItem = wood, CarryCount = 3, NextThinkTick = sim.Tick + 1 };
         sim.Step();
-        Assert.Equal(StorageRefusal.Full, JobBoard.LoadRefusal(sim, resident));
-        EconomyEvent full = Assert.Single(Warnings(sim));
-        Assert.Equal((EconomyEventKind.StoragesFull, "wood", 3), (full.Kind, full.Item, full.Amount));
+        Assert.Equal(StorageRefusal.None, JobBoard.LoadRefusal(sim, resident));
+        Assert.Equal((JobKind.Deliver, storage), (JobOf(sim, resident).Kind, JobOf(sim, resident).Storage));
+        StepUntil(sim, () => !JobOf(sim, resident).IsCarrying);
+        Assert.Equal(3, sim.World.YardCount(storage, wood));
+        Assert.Empty(Warnings(sim));
+
+        // A filter that refuses wood everywhere: the load stays with the resident and the player is warned.
+        ref ResidentJob again = ref sim.World.Jobs.Get(resident);
+        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.BitOf(ItemCategories.Food)));
+        sim.Step();
+        again = ref sim.World.Jobs.Get(resident);
+        again = again with { CarryItem = wood, CarryCount = 3, NextThinkTick = sim.Tick + 1 };
+        sim.Step();
+        Assert.Equal(StorageRefusal.Filtered, JobBoard.LoadRefusal(sim, resident));
+        EconomyEvent refused = Assert.Single(Warnings(sim));
+        Assert.Equal((EconomyEventKind.ItemRefused, "wood", 3), (refused.Kind, refused.Item, refused.Amount));
 
         // Without any storage the status says so, but nobody is warned (the hero gathers before the first storage).
         (Simulation empty, _) = NewSettlement(storage: false);
@@ -109,12 +123,12 @@ public sealed class UndeliverableLoadTests
     [Trait("Req", "FR-NPC-06")]
     public void AnIdleResidentWithEmptyHandsWhoseWorkHasNoRoomSaysNoRoomInsteadOfWaitingForWork()
     {
-        // The only storage is full (stone and berries take all 20 stacks); there is a field. A lumberjack and a farmer
+        // The only storage is full (stone and boards take all 20 stacks); there is a field. A lumberjack and a farmer
         // stand idle with empty hands: wood and vegetables have no room, and nothing else they would do either.
         (Simulation sim, EntityId storage) = NewSettlement();
         Build(sim, "field");
         Fill(sim, storage, "stone", 50 * 19);
-        Fill(sim, storage, "berries", 100);
+        Fill(sim, storage, "lumber", 100); // not food: the food stays short of its limit (wave 1b)
         EntityId lumberjack = Spawn(sim, "lumberjack");
         EntityId farmer = Spawn(sim, "farmer");
         sim.Step(20);
@@ -200,7 +214,7 @@ public sealed class UndeliverableLoadTests
         EconomyEvent warning = Assert.Single(Warnings(sim));
         Assert.Equal((EconomyEventKind.ItemRefused, "wood", Heroes.HeroTestWorld.InventoryOf(sim).Count(wood)), (warning.Kind, warning.Item, warning.Amount));
         int actions = Heroes.HeroTestWorld.InventoryOf(sim).Count(wood);
-        sim.Step(3 * sim.Content.Hero.Gathering.Single(g => g.Source == "tree").TicksPerAction);
+        sim.Step(3 * sim.Content.Hero.ActionTicksOf(sim.Content.Hero.Gathering.Single(g => g.Source == "tree")));
         Assert.True(Heroes.HeroTestWorld.InventoryOf(sim).Count(wood) > actions); // more actions, same day: no new warning
         Assert.Single(Warnings(sim));
 

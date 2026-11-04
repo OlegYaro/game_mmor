@@ -146,13 +146,13 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 100000,
-                  "description": "Gold the player pays for one (provisional)."
+                  "description": "Gold the player pays for a lot (provisional)."
                 },
                 "sell": {
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 100000,
-                  "description": "Gold the player gets for one; 0 when caravans do not buy it (provisional)."
+                  "description": "Gold the player gets for a lot; 0 when caravans do not buy it (provisional)."
                 },
                 "stock": {
                   "type": "integer",
@@ -165,6 +165,22 @@
                   "minimum": 0,
                   "maximum": 16,
                   "description": "Least source level (0-based) whose caravans carry it (provisional)."
+                },
+                "lot": {
+                  "type": "integer",
+                  "default": 1,
+                  "minimum": 1,
+                  "maximum": 1000,
+                  "description": "Items the prices are for (wave 3: bulk goods per ten). Default 1."
+                },
+                "minEra": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null,
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                  "description": "Least era of the player's settlement in which it is offered for sale (wave 3); it is bought from the player in any era. Omitted: any era."
                 }
               },
               "required": [
@@ -288,6 +304,20 @@
                 "minimum": 1,
                 "maximum": 1000,
                 "description": "Days per specialist a settlement gets back (provisional: 10)."
+              },
+              "pricePercent": {
+                "type": "integer",
+                "default": 100,
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Wave 4 (ECO-040): the price in percent of the specialist's price (provisional: 70, below the town's hire)."
+              },
+              "levelStepPercent": {
+                "type": "integer",
+                "default": 100,
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Wave 4: the price rise per level of the town, percent (100: ×(level + 1); provisional: 0)."
               }
             },
             "required": [
@@ -303,6 +333,97 @@
             "additionalProperties": false,
             "default": null,
             "description": "Poaching specialists from a town on the map (M5 slice C4, FR-NPC-14, FR-FAC-04); omitted: no poaching."
+          },
+          "market": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "restorePermillePerDay": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Share of the normal stock and purse that comes back a day, in thousandths (К11: 250)."
+              },
+              "stepPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Price change per lot away from the normal stock, in thousandths (К11: 100)."
+              },
+              "minPricePermille": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Lowest price in thousandths of the normal (К11: 500)."
+              },
+              "maxPricePermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 100000,
+                "description": "Highest price in thousandths of the normal (К11: 2000)."
+              },
+              "cheapPermille": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Price factor of a town's cheap goods, in thousandths (provisional)."
+              },
+              "wantedPermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 10000,
+                "description": "Price factor of a town's wanted goods, in thousandths (provisional)."
+              },
+              "cheapGoods": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "Goods a town may have cheap (each town picks cheapCount of them by its number)."
+              },
+              "wantedGoods": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "Goods a town may want (each town picks wantedCount of them by its number)."
+              },
+              "cheapCount": {
+                "type": "integer",
+                "default": 1,
+                "minimum": 0,
+                "maximum": 8,
+                "description": "Cheap goods per town."
+              },
+              "wantedCount": {
+                "type": "integer",
+                "default": 1,
+                "minimum": 0,
+                "maximum": 8,
+                "description": "Wanted goods per town."
+              }
+            },
+            "required": [
+              "restorePermillePerDay",
+              "stepPermille",
+              "minPricePermille",
+              "maxPricePermille",
+              "cheapPermille",
+              "wantedPermille",
+              "cheapGoods",
+              "wantedGoods"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Wave 3 (К11, V2 = A): the market's memory (stock and purse come back a share a day), the price's move with each lot and the towns' cheap and wanted goods. Omitted: fixed prices, full stock every day."
           }
         },
         "required": [

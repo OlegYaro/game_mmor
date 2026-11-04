@@ -11,8 +11,8 @@ namespace Game.Ui;
 /// </summary>
 public partial class WindowButtons : GridContainer
 {
-    /// <summary>Buttons per row.</summary>
-    public const int ButtonColumns = 3;
+    /// <summary>Buttons per row (wave 5a: seven buttons, the chief's among them, in two rows).</summary>
+    public const int ButtonColumns = 4;
 
     /// <summary>The "Build" button was pressed.</summary>
     public event Action? BuildRequested;
@@ -31,6 +31,15 @@ public partial class WindowButtons : GridContainer
 
     /// <summary>The "Map" button was pressed.</summary>
     public event Action? MapRequested;
+
+    /// <summary>The "Chief" button was pressed (wave 5a).</summary>
+    public event Action? HeroRequested;
+
+    /// <summary>The "Chief" button (wave 5a): it glows while a talent waits to be chosen.</summary>
+    public Button HeroButton { get; private set; } = null!;
+
+    /// <summary>True while the chief's button says a talent waits.</summary>
+    public bool TalentPending { get; private set; }
 
     /// <summary>The "Build" button.</summary>
     public Button BuildButton { get; private set; } = null!;
@@ -65,6 +74,40 @@ public partial class WindowButtons : GridContainer
         FactionsButton = Add("ui.window.factions_button", () => FactionsRequested?.Invoke());
         TradeButton = Add("ui.window.trade_button", () => TradeRequested?.Invoke());
         MapButton = Add("ui.window.map_button", () => MapRequested?.Invoke());
+        HeroButton = Add("ui.window.hero_button", () => HeroRequested?.Invoke());
+    }
+
+    /// <summary>
+    /// Wave 5a: marks the chief's button while a talent waits to be chosen (the gold style, «Вождь: талант!», the same soft pulse as
+    /// the caravan's) and names the chief's level on it otherwise.
+    /// </summary>
+    public void SetChief(int level, bool talentPending)
+    {
+        if (HeroButton is null)
+        {
+            return;
+        }
+
+        string text = talentPending
+            ? Tr("ui.window.hero_talent")
+            : string.Format(System.Globalization.CultureInfo.InvariantCulture, Tr("ui.window.hero_level"), level);
+        if (!string.Equals(HeroButton.Text, text, StringComparison.Ordinal))
+        {
+            HeroButton.Text = text;
+        }
+
+        string variation = talentPending ? UiTheme.CaravanButton : string.Empty;
+        if (HeroButton.ThemeTypeVariation != variation)
+        {
+            HeroButton.ThemeTypeVariation = variation;
+        }
+
+        TalentPending = talentPending;
+        SetProcess(_pulse || talentPending);
+        if (!talentPending)
+        {
+            HeroButton.SelfModulate = Colors.White;
+        }
     }
 
     /// <summary>
@@ -93,7 +136,7 @@ public partial class WindowButtons : GridContainer
         }
 
         _pulse = here;
-        SetProcess(here);
+        SetProcess(here || TalentPending);
         if (!here)
         {
             TradeButton.SelfModulate = Colors.White;
@@ -105,14 +148,22 @@ public partial class WindowButtons : GridContainer
 
     public override void _Process(double delta)
     {
-        if (!_pulse || TradeButton is null)
+        if (TradeButton is null || (!_pulse && !TalentPending))
         {
             return;
         }
 
         float wave = 0.5f + (0.5f * Mathf.Sin(Time.GetTicksMsec() / 1000f * Mathf.Tau * 0.8f));
         float v = 0.85f + (0.35f * wave);
-        TradeButton.SelfModulate = new Color(v, v, v, 1f);
+        if (_pulse)
+        {
+            TradeButton.SelfModulate = new Color(v, v, v, 1f);
+        }
+
+        if (TalentPending)
+        {
+            HeroButton.SelfModulate = new Color(v, v, v, 1f);
+        }
     }
 
     private Button Add(string key, Action pressed, string? variation = null)

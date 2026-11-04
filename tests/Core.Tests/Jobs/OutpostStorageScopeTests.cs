@@ -88,12 +88,11 @@ public sealed class OutpostStorageScopeTests
         JobTestWorld.StepUntil(sim, () => JobTestWorld.Stored(sim, storage, "wood") == before + 4, 20_000);
         Assert.Equal(0, JobTestWorld.Stored(sim, outpost, "wood"));
 
-        // With the main storages full it waits with the load (full, not "the outpost is full"), though the outpost has room.
+        // With the main storages full its load waits in the main storage's yard (wave 1b), never at the outpost.
         EntityId waiting = SpawnLoadedAt(sim, outpost, "lumberjack", "wood", 4);
         JobTestWorld.Fill(sim, storage, "wood", sim.Content.Get<ItemDef>(JobTestWorld.Item(sim, "wood")).StackSize * sim.World!.Inventories.Get(storage).Backpack.Count - JobTestWorld.Stored(sim, storage, "wood"));
-        sim.Step(50);
-        Assert.Equal(StorageRefusal.Full, JobBoard.LoadRefusal(sim, waiting));
-        Assert.True(JobTestWorld.JobOf(sim, waiting).IsCarrying);
+        JobTestWorld.StepUntil(sim, () => !JobTestWorld.JobOf(sim, waiting).IsCarrying, 20_000);
+        Assert.Equal(4, sim.World.YardCount(storage, JobTestWorld.Item(sim, "wood")));
         Assert.Equal(0, JobTestWorld.Stored(sim, outpost, "wood"));
     }
 }

@@ -886,7 +886,9 @@ public static class WorldRenderSmoke
             const double frame = 0.05;
             string? chop = null;
             bool shook = false;
-            for (int i = 0; i < 3000 && world.Tiles.GetEffectiveResource(x, y) != ResourceKind.None; i++)
+            // Wave 5a (К19): the chief gathers at gatherPermille of the table's pace, so the limit grows with it.
+            int limit = 3000 * 1000 / Math.Max(1, sim.Content.Hero.GatherPermille);
+            for (int i = 0; i < limit && world.Tiles.GetEffectiveResource(x, y) != ResourceKind.None; i++)
             {
                 sim.Step();
                 layer._Process(frame);

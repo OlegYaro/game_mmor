@@ -26,6 +26,7 @@ internal static class TestPaths
     [
         "balance/economy.json", "balance/roads.json", "balance/regrowth.json", "names/names.json", "eras/eras.json", "professions/professions.json",
         "balance/travel.json", // M5 slice C5: required, names nothing
+        "balance/campaign.json", // wave 2, frame K-2: required, names nothing
     ];
 
     /// <summary>The M4 files every catalog needs (ADR 0014): the combat, faction, raid and siege balances with the units and weapons they name and the relation reasons.</summary>
@@ -43,10 +44,15 @@ internal static class TestPaths
     public static InMemoryContentSource AddEconomyData(this InMemoryContentSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        foreach (string path in _economyFiles.Concat(WarFiles))
+        foreach (string path in _economyFiles.Concat(WarFiles).Where(p => p != "balance/raids.json"))
         {
             source.Add(path, File.ReadAllText(Path.Combine(Data, path)));
         }
+
+        // The raid balance (wave 2) without its goods: these sources hold only the soldiers' weapons as items.
+        System.Text.Json.Nodes.JsonObject raids = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/raids.json")))!.AsObject();
+        raids["items"]![0]!["goods"] = new System.Text.Json.Nodes.JsonArray();
+        source.Add("balance/raids.json", raids.ToJsonString());
 
         // The loot tables without their items: these sources hold no item files the entries could refer to.
         System.Text.Json.Nodes.JsonObject loot = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/loot.json")))!.AsObject();
@@ -54,13 +60,22 @@ internal static class TestPaths
         {
             table!["itemChancePermille"] = 0;
             table["items"] = new System.Text.Json.Nodes.JsonArray();
+            table.AsObject().Remove("blueprints"); // wave 5a: they name gear
+            table.AsObject().Remove("blueprintChancePermille");
         }
+
+        // Wave 4: and without the places of power (their caches and guards name items and units of the full data).
+        loot["items"]![0]!.AsObject().Remove("lairs");
 
         source.Add("balance/loot.json", loot.ToJsonString());
 
         // The items the war files name: the soldiers' weapons (combat.json: a sword and a bow, 25.10.2026), as in the real items file.
         System.Text.Json.Nodes.JsonNode combat = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/combat.json")))!;
         HashSet<string> weapons = [.. combat["items"]![0]!["soldiers"]!["recruits"]!.AsArray().Select(r => r!["weapon"]!.GetValue<string>())];
+
+        // Wave 3 (К10): and the archers' arrows (units.json ammoItem).
+        System.Text.Json.Nodes.JsonNode units = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "combat/units.json")))!;
+        weapons.UnionWith(units["items"]!.AsArray().Select(u => u!["ammoItem"]?.GetValue<string>()).OfType<string>());
         System.Text.Json.Nodes.JsonObject items = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "items/basic.json")))!.AsObject();
         System.Text.Json.Nodes.JsonArray kept = [.. items["items"]!.AsArray().Where(i => weapons.Contains(i!["id"]!.GetValue<string>())).Select(i => i!.DeepClone())];
         items["items"] = kept;
@@ -72,7 +87,31 @@ internal static class TestPaths
         trade["items"]![0]!["goods"] = new System.Text.Json.Nodes.JsonArray();
         trade["items"]![0]!["races"] = new System.Text.Json.Nodes.JsonArray();
         trade["items"]![0]!.AsObject().Remove("marketBuilding"); // no buildings in these sources (M5 slice C3)
+        trade["items"]![0]!.AsObject().Remove("market"); // its cheap and wanted goods are items these sources do not hold (wave 3)
         source.Add("balance/trade.json", trade.ToJsonString());
+
+        // The labor balance (wave 1b) without its stock limits: these sources hold no gathered items for them to name.
+        System.Text.Json.Nodes.JsonObject labor = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/labor.json")))!.AsObject();
+        labor["items"]![0]!["stockLimits"] = new System.Text.Json.Nodes.JsonArray();
+        foreach (System.Text.Json.Nodes.JsonNode? want in labor["items"]![0]!["wants"]!.AsArray())
+        {
+            want!["limit"] = string.Empty;
+        }
+
+        source.Add("balance/labor.json", labor.ToJsonString());
+
+        // The chief (wave 5a, frame K-3: required) without its trophies: these sources hold no gear.
+        System.Text.Json.Nodes.JsonObject chief = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/chief.json")))!.AsObject();
+        chief["items"]![0]!["trophies"] = new System.Text.Json.Nodes.JsonArray();
+        // Wave 5b: nor races, so the goal's milestones of the camps of a side go (the deed of a repelled raid stays).
+        foreach (System.Text.Json.Nodes.JsonNode? goal in chief["items"]![0]!["goals"]!.AsArray())
+        {
+            System.Text.Json.Nodes.JsonArray milestones = goal!["milestones"]!.AsArray();
+            System.Text.Json.Nodes.JsonArray noSides = [.. milestones.Where(m => m!["side"] is null).Select(m => m!.DeepClone())];
+            goal["milestones"] = noSides;
+        }
+
+        source.Add("balance/chief.json", chief.ToJsonString());
         return source;
     }
 

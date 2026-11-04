@@ -45,7 +45,7 @@ public partial class BuildMenu : PanelContainer
 
     // Order of the tabs; a category without building types gets no tab, an unknown category gets one at the end.
     private static readonly string[] _categoryOrder =
-        ["settlement_center", "housing", "storage", "food", "extraction", "crafting", "defense", "military", "territory"];
+        ["settlement_center", "housing", "storage", "food", "extraction", "crafting", "luxury", "defense", "military", "territory"];
 
     private readonly Dictionary<string, Entry> _entries = [];
     private readonly Dictionary<string, Button> _tabs = [];
@@ -357,6 +357,18 @@ public partial class BuildMenu : PanelContainer
             return BuildingText.RequirementText(this, sim, requirement);
         }
 
+        // Wave 3 (MOT-003): the era's limit, with the count and the era that raises it.
+        int limit = Construction.EraLimitOf(sim, def);
+        int owned = Construction.CountOwned(sim, def.Id);
+        if (limit >= 0 && owned >= limit)
+        {
+            brief = BuildingText.Format(this, "ui.build.card.limit", owned, limit);
+            return Construction.EraRaisingLimit(sim.Content, def, owned) is { } next
+                ? BuildingText.Format(this, "ui.build.reason.era_limit", owned, limit, Tr(BuildingText.EraKey(Construction.CurrentEra(sim).Id)), Tr(BuildingText.EraKey(next.Id)),
+                    def.LimitIn(next.Order))
+                : BuildingText.Format(this, "ui.build.reason.era_limit_max", owned, limit);
+        }
+
         if (Construction.CanPay(sim, first.Cost))
         {
             return null;
@@ -630,7 +642,7 @@ public partial class BuildMenu : PanelContainer
             _picture.FlipH = def.Rotatable && _menu.PendingRotation % 2 == 1;
             CostText.Fill(_cost, _menu, sim, first.Cost);
             ShowRequirements(sim, first);
-            string key = string.Join('|', def.Id, reason, w, h, TranslationServer.GetLocale());
+            string key = string.Join('|', def.Id, reason, w, h, TranslationServer.GetLocale(), Construction.CountOwned(sim, def.Id), Construction.EraLimitOf(sim, def));
             if (key == _key)
             {
                 return;
@@ -639,8 +651,11 @@ public partial class BuildMenu : PanelContainer
             _key = key;
             BuildingArt.SetIcon(_picture, def.Id);
             _name.Text = _menu.Tr(BuildingText.NameKey(def.Id));
+            int limit = Construction.EraLimitOf(sim, def);
+            int owned = Construction.CountOwned(sim, def.Id);
             _meta.Text = _menu.Tr(BuildingText.CategoryKey(def.Category)) + "  ·  " + BuildingText.SizeText(w, h)
-                + (def.Levels.Count > 1 ? "  ·  " + BuildingText.Format(_menu, "ui.build.details.levels", def.Levels.Count) : string.Empty);
+                + (def.Levels.Count > 1 ? "  ·  " + BuildingText.Format(_menu, "ui.build.details.levels", def.Levels.Count) : string.Empty)
+                + (limit > 0 || (limit == 0 && owned > 0) ? "  ·  " + BuildingText.Format(_menu, "ui.build.details.limit", owned, limit) : string.Empty);
             _status.ThemeTypeVariation = reason.Length > 0 ? UiTheme.BadText : UiTheme.GoodText;
             _status.Text = reason.Length > 0 ? reason : _menu.Tr("ui.build.details.can_build");
             string descKey = BuildingText.DescKey(def.Id);

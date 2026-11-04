@@ -28,6 +28,7 @@ internal static partial class HeroRules
         mover = Mover.Idle;
         ref Hero hero = ref world.Heroes.Get(entity);
         hero = hero.Stop(HeroStopReason.None) with { Activity = HeroActivity.Downed, LastStop = hero.LastStop };
+        PartyRules.OnHeroDown(sim); // wave 5b: in a mode without an heir the chief's fall ends the party
         if (!world.Inventories.Has(entity))
         {
             return 0;

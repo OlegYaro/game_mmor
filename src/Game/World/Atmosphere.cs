@@ -23,6 +23,12 @@ public enum AtmosphereState
 
     /// <summary>The storages ran out of food within the last day.</summary>
     Hunger = 4,
+
+    /// <summary>The militia stands at the posts (wave 2b) and no raid is on the map yet: torchlight, warm edges, the fires up.</summary>
+    Militia = 5,
+
+    /// <summary>Wave 3 (К15): the winter, when nothing more urgent shows: the northern cold.</summary>
+    Winter = 6,
 }
 
 /// <summary>
@@ -69,7 +75,7 @@ public sealed partial class Atmosphere : Node
     private static readonly StringName _stateVignetteName = "state_vignette";
     private static readonly StringName _stateVignetteColorName = "state_vignette_color";
 
-    private readonly float[] _weights = new float[5];
+    private readonly float[] _weights = new float[7];
     private QualityLevel? _pushedLevel;
     private GradePreset? _pushedPreset;
     private ShaderMaterial? _pushedFog;
@@ -208,8 +214,9 @@ public sealed partial class Atmosphere : Node
     }
 
     /// <summary>
-    /// The state of <paramref name="sim"/> without the timed victory: a raid on the player on the map is a siege; the alarm or an
-    /// announced raid is an alarm; a food shortage within the last game day is hunger; anything else is peace.
+    /// The state of <paramref name="sim"/> without the timed victory: a raid on the player on the map is a siege; a militia at the
+    /// posts (wave 2b) is the muster; the alarm or an announced raid is an alarm; a food shortage within the last game day is
+    /// hunger; anything else is peace.
     /// </summary>
     public static AtmosphereState StateOf(Simulation sim)
     {
@@ -236,6 +243,12 @@ public sealed partial class Atmosphere : Node
                 || (party.State is PartyState.Gathering or PartyState.Marching && sim.Tick >= party.WarnTick);
         }
 
+        // Wave 2b: the people with pitchforks at the posts before the raid comes.
+        if (world.Combat.Militia is not null)
+        {
+            return AtmosphereState.Militia;
+        }
+
         if (world.Combat.Alarm.On || announced)
         {
             return AtmosphereState.Alarm;
@@ -251,7 +264,7 @@ public sealed partial class Atmosphere : Node
             }
         }
 
-        return AtmosphereState.Normal;
+        return Core.Economy.Seasons.IsWinter(sim) ? AtmosphereState.Winter : AtmosphereState.Normal;
     }
 
     /// <summary>Mist strength 0..1 at <paramref name="hour"/> (fractional): rises from the start hour to the peak, burns off by the end.</summary>

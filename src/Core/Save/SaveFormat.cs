@@ -45,7 +45,7 @@ public static class SaveFormat
     /// from the save's tick (<see cref="SaveMigrationV11ToV12"/>). v13 (economy wave A, 24.10.2026): adds the settlement's
     /// <c>disabledGather</c> (the gathering toggles, P-77), and the item coal is gone (P-74); v12 files get no toggles and
     /// lose every coal (stocks, loads, buffers, reservations) in <see cref="SaveMigrationV12ToV13"/>. The new commands
-    /// <c>set_workshop_recipe</c> and <c>set_gather_enabled</c> appear in v13 files only. v14 (the army, wave 2, 25.10.2026):
+    /// <c>set_workshop_recipe</c> and <c>set_gather_enabled</c> appear in v13 files only (the latter up to v21). v14 (the army, wave 2, 25.10.2026):
     /// adds the player's squads (<c>combat.squads</c>) and the orders' <c>byPlayer</c> (a post of the player that the alarm's
     /// end leaves), and the command <c>promote_archer</c> is gone (archers are recruited with a bow, <c>recruit_soldier</c>);
     /// v13 files get no squads, <c>byPlayer</c> true for the player's fighters' orders outside an alarm (only the player gives
@@ -74,9 +74,33 @@ public static class SaveFormat
     /// across the world map, 29.10.2026): the factions' table gets <c>travels</c> (none or one travelling party: start and arrival
     /// ticks, start and target tiles, members, route), the hero activity and the resident state <c>travelling</c> and the
     /// commands <c>travel</c> and <c>travel_cancel</c> appear; v20 files get no travelling party
-    /// (<see cref="SaveMigrationV20ToV21"/>).
+    /// (<see cref="SaveMigrationV20ToV21"/>). v22 (wave 1b, frame K-1, 02.11.2026, ADR 0021): the settlement gets
+    /// <c>treasury</c> (gold outside the storages), <c>stockLimits</c> (the holds "hold N", replacing <c>disabledGather</c>),
+    /// <c>wants</c> (the "want N" per trade) and <c>yard</c> (goods waiting at the storages); the job kinds <c>build</c> and
+    /// <c>tidy</c>, the reservation layer <c>yard</c> and the commands <c>set_stock_limit</c>, <c>set_want</c> and
+    /// <c>assign_resident</c> appear, and <c>set_gather_enabled</c> is gone. v21 files move their gold into the treasury, turn
+    /// their toggles into holds, want the residents each trade has and lose the old default priority 4 of foreign work
+    /// (<see cref="SaveMigrationV21ToV22"/>). With it the world generator went from v7 to v8 (a vein near the start), so a v21
+    /// save of a v7 world no longer opens (the one break the plan allows, K-1). v23 (wave 2, frame K-2 «война и мир»,
+    /// 03.11.2026, ADR 0022): the whole shape of the war records for the waves up to K-3 at once — the faction states get
+    /// <c>adaptPermille</c>, <c>tributePerDay</c> and <c>tributeSinceTick</c>, the settlements <c>might</c> and
+    /// <c>razedUntilTick</c>, the parties <c>habit</c>, <c>assaultTile</c>, <c>soldiersLost</c>, <c>residentsLost</c>,
+    /// <c>goldTaken</c>, <c>stacksTaken</c>, <c>fallen</c> and the campaign's <c>phase</c>, <c>phaseTick</c>, <c>campTile</c>, <c>supplies</c>,
+    /// <c>wagonIndex/Generation</c>, the table <c>captives</c> and <c>nextCaptiveId</c>, the projectiles <c>targetTile</c> and
+    /// <c>splash</c>, the combat state <c>burning</c>. Only the raid's habit, assault tile, losses and gold, the adaptation and
+    /// the might are in use; the campaign, the tribute, the captives, the stones of v1 and the fire are switched off by the data
+    /// and keep their defaults. v22 files get the defaults (<see cref="SaveMigrationV22ToV23"/>). v24 (wave 5a, frame K-3 «вождь»,
+    /// 03.11.2026, ADR 0026): the body gets <c>chief</c> — fame, the talents chosen, the armory of spare gear, the blueprints known,
+    /// the forge's orders, the freed captives waiting for a house (AP6), the places' wounds (AP5), the day's big deals, the trophies
+    /// given — and the frame of wave 5b (the decrees in force, the party's goal, mode, milestone and outcome, with their defaults);
+    /// the hero's equipment slots hold gear; the commands <c>choose_talent</c>, <c>equip_gear</c>, <c>unequip_gear</c> and
+    /// <c>forge_gear</c> appear. v23 files get a chief with nothing earned (<see cref="SaveMigrationV23ToV24"/>). The world generator
+    /// stays v8. After K-3 the plan allows no more bumps: waves 5b and 6 add fields with defaults only. Wave 5b (04.11.2026, ADR
+    /// 0027) fills the frame without a bump: the decrees in force or at rest, the goal, the mode, the milestones and the outcome
+    /// are used; the chief gets two fields with a natural default, written only when used (<c>ruinTick</c>, <c>setbacks</c>); the
+    /// commands <c>issue_edict</c>, <c>choose_goal</c>, <c>choose_mode</c> and <c>dev_party</c> appear.
     /// </remarks>
-    public const int CurrentVersion = 21;
+    public const int CurrentVersion = 24;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

@@ -28,6 +28,35 @@ public static partial class Recipes
         new("food_warning", 1, false, 2, 3, FoodWarning, -2),
         new("caravan_bells", 1, false, 2.4, 3.2, CaravanBells, -2),
 
+        // The goals panel and the answers to orders (wave 1a).
+        new("goal_tick", 1, false, 0.2, 0.6, GoalTick, -4),
+        new("goal_chime", 1, false, 1.2, 2.2, GoalChime, -3),
+        new("order_ack", 1, false, 0.1, 0.4, OrderAck, -6),
+        new("rumour_drums", 1, false, 2.6, 4.0, RumourDrums, -3),
+
+        // The militia (wave 2b).
+        new("militia_muster", 1, false, 2.2, 3.4, MilitiaMuster, -2),
+        new("militia_home", 1, false, 1.2, 2.2, MilitiaHome, -4),
+
+        // The seasons and the feasts (wave 3).
+        new("winter_gust", 1, false, 2.6, 3.6, WinterGust, -3),
+        new("cold_shiver", 1, false, 1.0, 2.0, ColdShiver, -5),
+        new("feast", 1, false, 2.2, 3.4, Feast, -3),
+
+        // The places of power (wave 4).
+        new("wolf_howl", 1, false, 3.6, 4.8, WolfHowl, -4),
+        new("place_taken", 1, false, 2.2, 3.4, PlaceTaken, -2),
+
+        // The chief (wave 5a).
+        new("chief_rise", 1, false, 2.6, 4.0, ChiefRise, -2),
+        new("gear_on", 1, false, 0.5, 1.2, GearOn, -4),
+
+        // The party (wave 5b).
+        new("edict_seal", 1, false, 1.6, 3.0, EdictSeal, -3),
+        new("party_victory", 1, false, 7, 9.5, PartyVictory, -1),
+        new("party_defeat", 1, false, 5.5, 8.5, PartyDefeat, -2),
+        new("setback_crash", 1, false, 3.2, 5, SetbackCrash, -2),
+
         // Work.
         new("chop_wood", 4, false, 0.4, 0.8, ChopWood),
         new("pick_stone", 4, false, 0.5, 0.9, PickStone),

@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GoalsFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "alerts": {
+      "type": "object",
+      "properties": {
+        "storageWarnPermille": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "storageFullPermille": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "storageRearmPermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "storageToastGapSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3600
+        }
+      },
+      "required": [
+        "storageWarnPermille",
+        "storageFullPermille",
+        "storageRearmPermille",
+        "storageToastGapSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "horizon": {
+            "enum": [
+              "short",
+              "medium",
+              "long"
+            ]
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "item",
+                    "building",
+                    "population",
+                    "era",
+                    "soldiers",
+                    "free_places",
+                    "storage_below",
+                    "food_days",
+                    "workers",
+                    "want",
+                    "places",
+                    "below_limit",
+                    "harvest",
+                    "firewood",
+                    "winter_food",
+                    "ordered",
+                    "guarded",
+                    "hero_level",
+                    "milestone"
+                  ]
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null,
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "level": {
+                  "type": "integer",
+                  "default": 1,
+                  "minimum": 1,
+                  "maximum": 10
+                }
+              },
+              "required": [
+                "kind",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reactive": {
+            "type": "boolean",
+            "default": false
+          },
+          "when": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/properties/goals/items/properties/conditions/items"
+            },
+            "default": null
+          }
+        },
+        "required": [
+          "id",
+          "horizon",
+          "conditions"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "alerts",
+    "goals"
+  ],
+  "additionalProperties": false
+}

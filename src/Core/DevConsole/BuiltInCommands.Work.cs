@@ -36,43 +36,85 @@ internal static partial class BuiltInCommands
         console.Register("recruit", "recruit <building> <resident> <profession>",
             "Recruit a resident into a barracks, outpost or tower as a soldier of that profession (guard: a sword, archer: a bow from a storage; a free soldier of it joins without one). It is for good: soldiers are never disbanded (runs next tick; see 'buildings').",
             RecruitSoldier);
-        console.Register("gather", "gather [<item> on|off]",
-            "List the gathered items and whether residents gather them, or switch one on or off (off: nobody chops, quarries, forages, farms or mines it; runs next tick).",
-            Gather);
+        console.Register("limit", "limit [<limit> <hold>|none]",
+            "List the stock limits 'hold N' with their stock, or set one (-1 or none: no limit, 0: gather none; a food limit is days of food; runs next tick).",
+            Limit);
+        console.Register("want", "want [<trade> <count>]",
+            "List the trades with the player's 'want N' and how many residents have each, or set one (free laborers take a short trade; runs next tick).",
+            Want);
         console.Register("recipe", "recipe <workshop> [recipe]",
             "List the recipes of a workshop, or switch it to another one (the order is cleared and the waiting inputs go back to the storages; runs next tick; see 'order').",
             Recipe);
     }
 
-    private static ConsoleResult Gather(DevConsoleContext context, IReadOnlyList<string> args)
+    private static ConsoleResult Limit(DevConsoleContext context, IReadOnlyList<string> args)
     {
-        const string UsageText = "Usage: gather [<item> on|off]";
-        if (args.Count is not (0 or 2) || (args.Count == 2 && args[1] is not ("on" or "off")))
+        const string UsageText = "Usage: limit [<limit> <hold>|none]";
+        if (args.Count is not (0 or 2))
         {
             return ConsoleResult.Fail(UsageText);
         }
 
-        if (!TryGetWorld(context, out GameWorld? world))
+        if (!TryGetWorld(context, out _))
         {
             return NoWorld();
         }
 
         Simulation sim = context.Simulation.Current;
-        IReadOnlyList<string> items = GatherToggles.Items(sim.Content);
         if (args.Count == 0)
         {
-            return ConsoleResult.Ok(items.Select(id =>
-                $"{id} {(sim.Content.TryGetId(id, out DefId item) && GatherToggles.IsEnabled(world, item) ? "on" : "off")}").ToArray());
+            return ConsoleResult.Ok(StockLimits.Capture(sim).Select(v => string.Create(CultureInfo.InvariantCulture,
+                $"{v.Def.Id} hold {(v.Hold < 0 ? "none" : v.Hold.ToString(CultureInfo.InvariantCulture))}{(v.Def.IsFoodDays ? " days" : string.Empty)}: {v.Stored} of {(v.Target < 0 ? "-" : v.Target.ToString(CultureInfo.InvariantCulture))}{(v.Reached ? ", reached" : string.Empty)}")).ToArray());
         }
 
-        if (!items.Contains(args[0], StringComparer.Ordinal))
+        if (sim.Content.Labor.LimitIndexOf(args[0]) < 0)
         {
-            return ConsoleResult.Fail($"'{args[0]}' is not a gathered item: {string.Join(", ", items)}.");
+            return ConsoleResult.Fail($"'{args[0]}' is not a stock limit: {string.Join(", ", sim.Content.Labor.StockLimits.Select(l => l.Id))}.");
         }
 
-        PendingCommand pending = sim.Enqueue(new SetGatherEnabledCommand(args[0], args[1] == "on"));
+        int hold;
+        if (args[1] == "none")
+        {
+            hold = LaborBalanceDef.Unlimited;
+        }
+        else if (!int.TryParse(args[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out hold))
+        {
+            return ConsoleResult.Fail(UsageText);
+        }
+
+        PendingCommand pending = sim.Enqueue(new SetStockLimitCommand(args[0], hold));
         return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
-            $"gather {args[0]} {args[1]} queued for tick {pending.ExecuteTick} (see 'gather' for the result)"));
+            $"limit {args[0]} {args[1]} queued for tick {pending.ExecuteTick} (see 'limit' for the result)"));
+    }
+
+    private static ConsoleResult Want(DevConsoleContext context, IReadOnlyList<string> args)
+    {
+        const string UsageText = "Usage: want [<trade> <count>]";
+        if (args.Count is not (0 or 2))
+        {
+            return ConsoleResult.Fail(UsageText);
+        }
+
+        if (!TryGetWorld(context, out _))
+        {
+            return NoWorld();
+        }
+
+        Simulation sim = context.Simulation.Current;
+        if (args.Count == 0)
+        {
+            return ConsoleResult.Ok(Wants.Capture(sim).Select(v => string.Create(CultureInfo.InvariantCulture,
+                $"{v.Profession}: want {v.Want}, have {v.Have}")).ToArray());
+        }
+
+        if (sim.Content.Labor.WantIndexOf(args[0]) < 0 || !int.TryParse(args[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int count))
+        {
+            return ConsoleResult.Fail($"{UsageText}; trades: {string.Join(", ", sim.Content.Labor.Wants.Select(w => w.Profession))}.");
+        }
+
+        PendingCommand pending = sim.Enqueue(new SetWantCommand(args[0], count));
+        return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture,
+            $"want {args[0]} {count} queued for tick {pending.ExecuteTick} (see 'want' for the result)"));
     }
 
     private static ConsoleResult Recipe(DevConsoleContext context, IReadOnlyList<string> args)
@@ -310,7 +352,7 @@ internal static partial class BuiltInCommands
         StorageRefusal.Full => ", no room in the storages for its work",
         StorageRefusal.Filtered => ", no storage filter allows what its work yields",
         StorageRefusal.NoStorage => ", there is no storage for what its work yields",
-        StorageRefusal.GatherDisabled => ", the gathering of what its work yields is switched off",
+        StorageRefusal.LimitReached => ", the stock of what its work yields reached its limit",
         _ => string.Empty,
     };
 

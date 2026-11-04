@@ -44,7 +44,8 @@ public readonly record struct TravelPlan(TravelRefusal Refusal, int TargetTile, 
 /// still unknown in the fog (unexplored land is reached only on foot), nearer than
 /// <see cref="TravelBalanceDef.MinDistanceTiles"/> or with no reachable tile within <see cref="TravelBalanceDef.PlaceRadiusTiles"/>.
 /// The route is <see cref="TravelRoute"/>; the time is
-/// <c>max(minTicks, ceil(cost × slowest step ticks × timePermille / (10 × 1000)))</c>, where the slowest member is the one with
+/// <c>max(minTicks, ceil(cost × slowest step ticks × timePermille / (10 × season travel permille)))</c> (the season's
+/// <see cref="SeasonDef.TravelPermille"/>, 1000 outside winter, wave 3), where the slowest member is the one with
 /// the most ticks per tile (the hero <see cref="HeroBalanceDef.StepTicks"/>, a resident
 /// <see cref="EconomyBalanceDef.ResidentStepTicks"/>): walking plain ground at that pace takes the same time.</para>
 /// <para><b>On the way</b> the record lives in the factions' table (<see cref="FactionTable.Travel"/>, saved, hashed). The members
@@ -156,8 +157,10 @@ public static class TravelRules
 
         EntityId[] members = [hero, .. companions];
         int stepTicks = members.Max(m => StepTicksOf(sim, world, m));
-        long denominator = (long)PathCosts.Straight * 1000;
+        // Wave 3 (К15): the season slows the way across the map (winter: snow on the roads).
+        long denominator = (long)PathCosts.Straight * Economy.Seasons.TravelPermille(sim);
         long ticks = Math.Max(balance.MinTicks, ((cost * stepTicks * balance.TimePermille) + denominator - 1) / denominator);
+        ticks = Math.Max(balance.MinTicks, Heroes.ChiefRules.Scale(sim, TalentEffects.TravelPermille, ticks, up: true)); // wave 5a: the strider
         return new TravelPlan(TravelRefusal.None, near[0], ticks, route, members);
     }
 

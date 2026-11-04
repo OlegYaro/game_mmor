@@ -182,34 +182,30 @@ public sealed class MilitaryTests
         Assert.Equal(range, WeaponTiers.StatsOf(sim, archer, CombatantOf(sim, archer), 0).Range);
     }
 
+    // Wave 2 (V1-C, SIM-001, ECO-031): the player's soldiers, walls, gates and towers change neither the raid's size nor how often
+    // it comes; they fight it.
     [Fact]
     [Trait("Req", "FR-WAR-05")]
-    public void AnEmptyTownLuresStrongerRaidsThanAStrongGarrison()
+    public void SoldiersAndFortificationsChangeNeitherTheRaidsSizeNorItsRhythm()
     {
-        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 4);
-        RaidGarrisonDef weight = sim.Content.Raids.GarrisonWeight;
-        Assert.Equal(weight.EmptyPermille, RaidDecision.GarrisonPermille(sim));
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 6);
+        SettlementRecord camp = sim.World!.Factions.Settlements[0];
+        RaceDef orc = FactionIds.RaceOf(sim.Content, camp.Faction);
+        int points = RaidDecision.RaidPoints(sim.Content, orc, camp, Construction.SettlementPopulation(sim), sim.Difficulty, 1000, false);
+        long wealth = RaidDecision.GoodsWealth(sim);
 
         EntityId[] guards = [.. Enumerable.Range(0, 3).Select(_ => JobTestWorld.Spawn(sim, "guard"))];
-        int skills = guards.Sum(g => sim.World!.Residents.Get(g).Skills.Get(_melee));
-        int expected = Math.Clamp(weight.EmptyPermille - (3 * weight.SoldierPermille) - (skills * weight.SkillPermille), weight.MinPermille, weight.EmptyPermille);
-        Assert.Equal(expected, RaidDecision.GarrisonPermille(sim));
-        Assert.True(expected < weight.EmptyPermille);
-
-        // Trained to the cap the garrison weighs more; never below the floor.
         foreach (EntityId g in guards)
         {
             SetMelee(sim.World!, g, sim.Content.Combat.TrainSkillCap);
         }
 
-        Assert.True(RaidDecision.GarrisonPermille(sim) < expected);
-        Assert.True(RaidDecision.GarrisonPermille(sim) >= weight.MinPermille);
-
-        // The points of the same town late in the game (the cap no longer binds): the weaker the garrison, the stronger the raid.
-        int empty = RaidDecision.RaidPoints(sim.Content, 4000, 7, 300, 1000, false, weight.EmptyPermille);
-        int strong = RaidDecision.RaidPoints(sim.Content, 4000, 7, 300, 1000, false, RaidDecision.GarrisonPermille(sim));
-        Assert.True(empty > strong, $"{empty} vs {strong}");
-        Assert.Equal(RaidDecision.RaidPoints(sim.Content, 4000, 7, 300, 1000, false), RaidDecision.RaidPoints(sim.Content, 4000, 7, 300, 1000, false, 1000));
+        (int fx, int fy) = SiegeTestWorld.FlatArea(sim, 6, 6, level: false);
+        SiegeTestWorld.Fort(sim, "tower", fx + 1, fy + 1);
+        SiegeTestWorld.WallLine(sim, fx + 3, fx + 5, fy + 1);
+        Assert.Equal(wealth, RaidDecision.GoodsWealth(sim));
+        // Three more residents (the soldiers) are counted in the population cap like any residents; at nine residents it does not bind.
+        Assert.Equal(points, RaidDecision.RaidPoints(sim.Content, orc, camp, Construction.SettlementPopulation(sim), sim.Difficulty, 1000, false));
     }
 
     [Theory]

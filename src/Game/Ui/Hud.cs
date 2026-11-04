@@ -1,5 +1,6 @@
 using System.Globalization;
 using Core.Content;
+using Core.Economy;
 using Core.Sim;
 using Game.Sim;
 using Godot;
@@ -34,6 +35,9 @@ public partial class Hud : Control
 
     /// <summary>The column under the top bar where the raid panels stack (filled by the owner and <see cref="PlayerRaidPanel"/>).</summary>
     public VBoxContainer AlertColumn { get; private set; } = null!;
+
+    /// <summary>The goals panel at the top of the alert column (wave 1a); null before <see cref="Bind"/>.</summary>
+    public GoalPanel? Goals { get; private set; }
 
     /// <summary>The top bar (clock, resources, window buttons).</summary>
     public TopBar Bar { get; private set; } = null!;
@@ -117,6 +121,7 @@ public partial class Hud : Control
     public void Bind(SimulationHost host)
     {
         _host = PlayerRaidPanel.Attach(AlertColumn, host); // M4 C6: the player's own raid
+        Goals = GoalPanel.Attach(AlertColumn, host); // wave 1a: the goals panel heads the column
         Resources.Bind(host);
         _shown = string.Empty;
     }
@@ -146,7 +151,8 @@ public partial class Hud : Control
         string season = d.Season < _seasonKeys.Length
             ? Tr(_seasonKeys[d.Season])
             : string.Create(CultureInfo.InvariantCulture, $"#{d.Season + 1}");
-        string key = string.Create(CultureInfo.InvariantCulture, $"{d.Day}|{d.Hour}|{d.Minute}|{season}|{TranslationServer.GetLocale()}");
+        bool cold = Seasons.IsCold(sim);
+        string key = string.Create(CultureInfo.InvariantCulture, $"{d.Day}|{d.Hour}|{d.Minute}|{season}|{cold}|{TranslationServer.GetLocale()}");
         if (key == _shown)
         {
             return;
@@ -154,9 +160,43 @@ public partial class Hud : Control
 
         _shown = key;
         _date.Text = string.Create(CultureInfo.InvariantCulture, $"{Tr("ui.hud.day")} {d.Day + 1}   {d.Hour:D2}:{d.Minute:D2}");
-        _season.Text = string.Create(CultureInfo.InvariantCulture, $"{season}, {Tr("ui.hud.day").ToLowerInvariant()} {d.DayOfSeason + 1}");
+        _season.Text = string.Create(CultureInfo.InvariantCulture, $"{season}, {Tr("ui.hud.day").ToLowerInvariant()} {d.DayOfSeason + 1}")
+            + (cold ? " · " + Tr("ui.hud.cold") : string.Empty);
+        _season.ThemeTypeVariation = cold ? UiTheme.BadText : Seasons.IsWinter(sim) ? UiTheme.WarnText : UiTheme.Muted;
         string difficulty = Tr("ui.difficulty." + DifficultyNames.ToName(sim.Difficulty));
-        _dateBox.TooltipText = string.Create(CultureInfo.InvariantCulture, $"{Tr("ui.hud.difficulty")}: {difficulty}\n{Tr("ui.hud.seed")}: {sim.Seed}");
+        _dateBox.TooltipText = SeasonTooltip(sim) + "\n\n"
+            + string.Create(CultureInfo.InvariantCulture, $"{Tr("ui.hud.difficulty")}: {difficulty}\n{Tr("ui.hud.seed")}: {sim.Seed}");
+    }
+
+    // Wave 3 (CON-012): what the season does, in words (true to the rules), and how far the winter is.
+    private string SeasonTooltip(Simulation sim)
+    {
+        SeasonDef now = Seasons.Current(sim);
+        var tip = new System.Text.StringBuilder();
+        int left = Seasons.DaysLeft(sim);
+        tip.Append(BuildingText.Format(this, "ui.hud.season.left", left));
+        if (now.Winter)
+        {
+            DailyBalance balance = DailyBalance.Of(sim);
+            tip.Append('\n').Append(BuildingText.Format(this, "ui.hud.winter.rules", balance.Firewood, now.SpoilPermille / 10,
+                1000 * 100 / Math.Max(1, now.TravelPermille) - 100));
+            if (Seasons.IsCold(sim))
+            {
+                tip.Append('\n').Append(Tr("ui.hud.winter.cold"));
+            }
+        }
+        else
+        {
+            int toWinter = Seasons.DaysUntilWinter(sim);
+            if (toWinter > 0)
+            {
+                DailyBalance balance = DailyBalance.Of(sim);
+                tip.Append('\n').Append(BuildingText.Format(this, "ui.hud.winter.coming", toWinter, balance.Firewood * sim.Content.Time.DaysPerSeason,
+                    FoodSupply.DailyNeed(sim) * sim.Content.Time.DaysPerSeason));
+            }
+        }
+
+        return tip.ToString();
     }
 
     public override void _UnhandledInput(InputEvent @event)

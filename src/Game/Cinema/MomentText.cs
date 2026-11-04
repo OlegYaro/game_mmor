@@ -154,17 +154,43 @@ public static class MomentText
                     chronicle: TextLine.Of("chronicle.raid_warning", faction, from), mark: "mark_sword") with
                 {
                     LetterTitle = TextLine.Of(m.Reason == "retaliation" ? "letter.retaliation.title" : "letter.raid_warning.title"),
-                    LetterBody = TextLine.Of("letter.raid_warning.body", ruler, from, faction, hours),
+                    LetterBody = TextLine.Of("letter.raid_warning.body", ruler, from, faction, hours, m.Force.Count > 0 ? TextArg.Keys(m.Force) : TextArg.Key("cinema.force.unknown"),
+                        TextArg.Key("cinema.habit." + (m.Habit.Length == 0 ? "none" : m.Habit))),
                     Signature = m.Watchman.Length > 0 ? TextLine.Of("letter.raid_warning.sign", TextArg.Plain(m.Watchman)) : TextLine.Of("letter.raid_warning.sign_anon"),
+                    Seal = SealKind.Threat,
+                };
+            case MomentKind.RaidRumour:
+                TextArg days = Days(m.AtTick - m.Tick, ticksPerHour);
+                return Card(m, herald: TextLine.Of("herald.raid_rumour", faction, days), chronicle: TextLine.Of("chronicle.raid_rumour", faction), mark: "mark_sword") with
+                {
+                    LetterTitle = TextLine.Of("letter.raid_rumour.title"),
+                    LetterBody = TextLine.Of("letter.raid_rumour.body", ruler, faction, days),
+                    Signature = TextLine.Of("letter.raid_rumour.sign"),
                     Seal = SealKind.Threat,
                 };
             case MomentKind.RaidArrived:
                 TextArg road = TextArg.Key(RoadKey(m.Direction));
-                return Card(m, herald: TextLine.Of("herald.raid_arrived", faction, road), chronicle: TextLine.Of("chronicle.raid_arrived", faction, road), mark: "mark_sword") with
+                bool counted = m.Force.Count > 0;
+                TextArg force = counted ? TextArg.Keys(m.Force) : TextArg.Key("cinema.force.unknown");
+                TextArg habit = TextArg.Key("cinema.habit." + (m.Habit.Length == 0 ? "none" : m.Habit));
+                return Card(m, herald: TextLine.Of("herald.raid_arrived", faction, road),
+                    chronicle: counted ? TextLine.Of("chronicle.raid_arrived_force", faction, road, force) : TextLine.Of("chronicle.raid_arrived", faction, road),
+                    mark: "mark_sword") with
                 {
                     Title = TextLine.Of("title.horde"),
-                    Subtitle = TextLine.Of("title.horde.sub", faction, road),
+
+                    // Wave 2b: the scene says what comes, in words (the composition and the habit), not only from where.
+                    Subtitle = counted ? TextLine.Of("title.horde.sub_force", faction, road, force, habit) : TextLine.Of("title.horde.sub", faction, road),
                 };
+            case MomentKind.MilitiaCalled:
+                TextArg called = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return Card(m, herald: TextLine.Of("herald.militia_called", called, Hours(m.AtTick - m.Tick, ticksPerHour)),
+                    chronicle: TextLine.Of("chronicle.militia_called", called), mark: "mark_sword");
+            case MomentKind.MilitiaDismissed:
+                TextArg back = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                TextArg of = TextArg.Plain(m.Name.Length == 0 ? "0" : m.Name);
+                return Card(m, herald: TextLine.Of(m.Name == m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture) ? "herald.militia_home_all" : "herald.militia_home", back, of),
+                    chronicle: TextLine.Of("chronicle.militia_home", back, of));
             case MomentKind.AlarmOn:
                 return Card(m, herald: TextLine.Of("herald.alarm"));
             case MomentKind.GateBroken:
@@ -232,16 +258,165 @@ public static class MomentText
                 return Card(m, herald: TextLine.Of("herald.settlement_grew", faction), chronicle: TextLine.Of("chronicle.settlement_grew", faction));
             case MomentKind.FoodShortage:
                 return Card(m, herald: TextLine.Of("herald.food_shortage"), chronicle: TextLine.Of("chronicle.food_shortage"), mark: "mark_sack");
+            case MomentKind.WinterCame:
+                TextArg winterDays = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return Card(m, herald: TextLine.Of("herald.winter", winterDays), chronicle: TextLine.Of("chronicle.winter"), mark: "mark_cross") with
+                {
+                    LetterTitle = TextLine.Of("letter.winter.title"),
+                    LetterBody = TextLine.Of("letter.winter.body", ruler, winterDays),
+                    Signature = TextLine.Of("letter.sign.scribe"),
+                    Seal = SealKind.Threat,
+                };
+            case MomentKind.SpringCame:
+                return Card(m, herald: TextLine.Of("herald.spring"), chronicle: TextLine.Of("chronicle.spring"));
+            case MomentKind.Feast:
+                TextArg hall = TextArg.Key(BuildingKey(m.Reason.Length == 0 ? "tavern" : m.Reason));
+                TextArg spent = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return Card(m, herald: TextLine.Of("herald.feast", hall, spent), chronicle: TextLine.Of("chronicle.feast", hall), mark: "mark_crown");
+            case MomentKind.Grumbling:
+                TextArg grumblers = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return Card(m, herald: TextLine.Of("herald.grumbling", grumblers), chronicle: TextLine.Of("chronicle.grumbling", grumblers), mark: "mark_cross");
+            case MomentKind.ColdHouses:
+                return Card(m, herald: TextLine.Of("herald.cold"));
             case MomentKind.Found:
                 TextArg item = TextArg.Key(content.TryGet(m.Name, out ItemDef def) ? def.EffectiveNameKey : "item." + m.Name + ".name");
-                return Card(m, chronicle: TextLine.Of("chronicle.found", item, TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture))), mark: "mark_sack");
+                TextArg count = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return Card(m, herald: TextLine.Of("herald.found", item, count), chronicle: TextLine.Of("chronicle.found", item, count), mark: "mark_sack");
+            case MomentKind.LairTaken:
+                TextArg taken = TextArg.Key(LairKey(content, m.Name));
+                TextArg income = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return Card(m, herald: TextLine.Of("herald.lair_taken", taken, income), chronicle: TextLine.Of("chronicle.lair_taken", taken), mark: "mark_crown") with
+                {
+                    LetterTitle = TextLine.Of("letter.lair_taken.title", taken),
+                    LetterBody = TextLine.Of(m.Name == "grove" ? "letter.lair_taken.body_grove" : "letter.lair_taken.body", ruler, taken, income),
+                    Signature = TextLine.Of("letter.lair_taken.sign"),
+                    Seal = SealKind.Good,
+                };
+            case MomentKind.LairCaptive:
+                TextArg who = TextArg.Key("profession." + (m.Profession.Length == 0 ? "builder" : m.Profession) + ".name");
+                TextArg where = TextArg.Key(LairKey(content, m.Name));
+                return m.Reason == "freed"
+                    ? Card(m, herald: TextLine.Of("herald.lair_captive_freed", who, where), chronicle: TextLine.Of("chronicle.lair_captive_freed", who, where), mark: "mark_crown")
+                    : Card(m, herald: TextLine.Of("herald.lair_captive_left", who), chronicle: TextLine.Of("chronicle.lair_captive_left", who, where));
+            case MomentKind.LairThreat:
+                TextArg threatened = TextArg.Key(LairKey(content, m.Name));
+                TextArg band = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return m.Reason == "warned"
+                    ? Card(m, herald: TextLine.Of("herald.lair_warned", threatened, Hours(m.AtTick - m.Tick, ticksPerHour), band), mark: "mark_sword")
+                    : Card(m, herald: TextLine.Of("herald.lair_attacked", threatened, band), chronicle: TextLine.Of("chronicle.lair_attacked", threatened), mark: "mark_sword");
+            case MomentKind.ChiefRose:
+                TextArg rank = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return Card(m, herald: TextLine.Of("herald.chief_rose", ruler, rank), chronicle: TextLine.Of("chronicle.chief_rose", rank), mark: "mark_crown") with
+                {
+                    LetterTitle = TextLine.Of("letter.chief_rose.title", ruler),
+                    LetterBody = TextLine.Of("letter.chief_rose.body", ruler, rank),
+                    Signature = TextLine.Of("letter.chief_rose.sign"),
+                    Seal = SealKind.Good,
+                };
+            case MomentKind.TalentChosen:
+                TextArg talent = TextArg.Key("talent." + m.Name + ".name");
+                return Card(m, chronicle: TextLine.Of("chronicle.talent_chosen", talent), mark: "mark_crown");
+            case MomentKind.GearFound:
+                TextArg gear = TextArg.Key("gear." + m.Name + ".name");
+                return Card(m, herald: TextLine.Of(m.Amount == 1 ? "herald.gear_worn" : "herald.gear_armory", ruler, gear), chronicle: TextLine.Of("chronicle.gear_found", gear),
+                    mark: "mark_sword");
+            case MomentKind.BlueprintFound:
+                TextArg plan = TextArg.Key("gear." + m.Name + ".name");
+                return Card(m, herald: TextLine.Of("herald.blueprint_found", plan), chronicle: TextLine.Of("chronicle.blueprint_found", plan), mark: "mark_sack");
+            case MomentKind.LairDefended:
+                TextArg kept = TextArg.Key(LairKey(content, m.Name));
+                return Card(m, herald: TextLine.Of("herald.lair_defended", kept), chronicle: TextLine.Of("chronicle.lair_defended", kept), mark: "mark_crown");
+            case MomentKind.LairPlundered:
+                TextArg robbed = TextArg.Key(LairKey(content, m.Name));
+                TextArg gold = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return Card(m, herald: TextLine.Of("herald.lair_plundered", robbed, gold), chronicle: TextLine.Of("chronicle.lair_plundered", robbed, gold), mark: "mark_cross");
+            case MomentKind.EdictIssued:
+                TextArg edict = TextArg.Key("edict." + m.Name + ".name");
+                return Card(m, herald: TextLine.Of("herald.edict_issued", ruler, edict), chronicle: TextLine.Of("chronicle.edict_issued", edict), mark: "mark_crown");
+            case MomentKind.EdictEnded:
+                return Card(m, herald: TextLine.Of("herald.edict_ended", TextArg.Key("edict." + m.Name + ".name")));
+            case MomentKind.GoalChosen:
+                return Card(m, chronicle: TextLine.Of("chronicle.goal_chosen", TextArg.Key("goal.party." + m.Name + ".title")), mark: "mark_crown");
+            case MomentKind.MilestoneReached:
+                return MilestoneCard(m, ruler, content);
+            case MomentKind.PartyWon:
+                TextArg won = TextArg.Key("goal.party." + m.Name + ".title");
+                return Card(m, herald: TextLine.Of("herald.party_won", won), chronicle: TextLine.Of("chronicle.party_won", won), mark: "mark_crown");
+            case MomentKind.PartyLost:
+                return Card(m, herald: TextLine.Of("herald.party_lost"), chronicle: TextLine.Of("chronicle.party_lost"), mark: "mark_cross");
+            case MomentKind.Setback:
+                TextArg lostItems = TextArg.Plain(m.Reason);
+                TextArg lostGold = TextArg.Plain(m.Name);
+                TextArg razed = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                TextArg ruinDays = TextArg.Plain(content.Chief.Defeat.RuinDays.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return Card(m, herald: TextLine.Of("herald.setback", lostItems, lostGold, razed), chronicle: TextLine.Of("chronicle.setback", razed), mark: "mark_cross") with
+                {
+                    LetterTitle = TextLine.Of("letter.setback.title"),
+                    LetterBody = TextLine.Of("letter.setback.body", ruler, lostItems, lostGold, razed, ruinDays),
+                    Signature = TextLine.Of("letter.setback.sign"),
+                    Seal = SealKind.Threat,
+                };
+            case MomentKind.Deserted:
+                TextArg left = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return Card(m, herald: TextLine.Of("herald.deserted", left), chronicle: TextLine.Of("chronicle.deserted"), mark: "mark_cross") with
+                {
+                    LetterTitle = TextLine.Of("letter.deserted.title"),
+                    LetterBody = TextLine.Of("letter.deserted.body", ruler, left),
+                    Signature = TextLine.Of("letter.deserted.sign"),
+                    Seal = SealKind.Threat,
+                };
             default:
                 throw new ArgumentOutOfRangeException(nameof(m), m.Kind, "No words for this moment.");
         }
     }
 
+    // Wave 5b: a milestone of the goal (Name the milestone, Reason the goal, Amount its number): the letter says what is done, how
+    // many are left and which is next; the last one has no letter (the outcome screen is its letter), and one overtaken in its tick by
+    // a later one (Quiet) keeps only its chronicle entry.
+    private static MomentCard MilestoneCard(Moment m, TextArg ruler, ContentCatalog content)
+    {
+        TextArg done = TextArg.Key("goal." + m.Name + ".done");
+        TextArg goal = TextArg.Key("goal.party." + m.Reason + ".title");
+        IReadOnlyList<MilestoneDef> milestones = content.Chief.GoalOf(m.Reason)?.Milestones ?? [];
+        TextLine chronicle = TextLine.Of("chronicle.milestone", goal, done);
+        if (m.Quiet)
+        {
+            return Card(m, chronicle: chronicle, mark: "mark_crown");
+        }
+
+        MomentCard card = Card(m, herald: TextLine.Of("herald.milestone", done), chronicle: chronicle, mark: "mark_crown");
+        if (m.Amount >= milestones.Count)
+        {
+            return card;
+        }
+
+        TextArg left = TextArg.Plain((milestones.Count - m.Amount).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        TextArg next = TextArg.Key("goal." + milestones[m.Amount].Id + ".title");
+        return card with
+        {
+            LetterTitle = TextLine.Of("letter.milestone.title", done),
+            LetterBody = TextLine.Of("letter.milestone.body", ruler, done, goal, left, next),
+            Signature = TextLine.Of("letter.milestone.sign"),
+            Seal = SealKind.Good,
+        };
+    }
+
+    /// <summary>The key of a place of power's name (wave 4): <c>lair.kind.&lt;id&gt;</c>.</summary>
+    public static string LairKey(string kindId) => "lair.kind." + (kindId.Length == 0 ? "farmstead" : kindId);
+
+    // The key of the place of a moment: its kind when the content knows it, else the place without a resource (the fallback kind).
+    private static string LairKey(ContentCatalog content, string kindId) =>
+        LairKey(content.Loot.Lairs is { } lairs && !lairs.Kinds.Any(k => k.Id == kindId) ? lairs.Kinds[^1].Id : kindId);
+
     /// <summary>The key of a building's name.</summary>
     public static string BuildingKey(string buildingId) => "building." + buildingId.Replace(':', '.') + ".name";
+
+    // Whole game days, rounded up, at least 1.
+    private static TextArg Days(long ticks, long ticksPerHour)
+    {
+        long perDay = Math.Max(1, ticksPerHour) * Core.Sim.Calendar.HoursPerDay;
+        return TextArg.Plain(Math.Max(1, (ticks + perDay - 1) / perDay).ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
 
     // Whole game hours, at least 1.
     private static TextArg Hours(long ticks, long ticksPerHour) =>

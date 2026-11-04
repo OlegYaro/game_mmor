@@ -110,9 +110,10 @@ public sealed class TerritoryAndRefundTests
         Assert.Equal(750, permille);
 
         Assert.Equal([new ItemAmountDef("wood", 15)], Construction.Refund(house, 1, 1, permille));               // 20 → 15
-        Assert.Equal([new ItemAmountDef("wood", 37), new ItemAmountDef("stone", 7)], Construction.Refund(house, 1, 2, permille)); // 50 → 37.5, 10 → 7.5
-        Assert.Equal([new ItemAmountDef("wood", 67), new ItemAmountDef("stone", 22)], Construction.Refund(house, 1, 3, permille)); // 90 → 67.5, 30 → 22.5
-        Assert.Equal([new ItemAmountDef("wood", 30), new ItemAmountDef("stone", 10)], Construction.Refund(house, 2, 2, 1000));
+        // Wave 3 (К14): level II 55 wood and 15 stone, level III 80 wood, 30 stone and 15 gold.
+        Assert.Equal([new ItemAmountDef("wood", 56), new ItemAmountDef("stone", 11)], Construction.Refund(house, 1, 2, permille)); // 75 → 56.25, 15 → 11.25
+        Assert.Equal([new ItemAmountDef("wood", 116), new ItemAmountDef("stone", 33), new ItemAmountDef("gold", 11)], Construction.Refund(house, 1, 3, permille)); // 155 → 116.25, 45 → 33.75, 15 → 11.25
+        Assert.Equal([new ItemAmountDef("wood", 55), new ItemAmountDef("stone", 15)], Construction.Refund(house, 2, 2, 1000));
         Assert.Empty(Construction.Refund(house, 1, 3, 0));
     }
 

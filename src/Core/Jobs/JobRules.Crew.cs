@@ -78,6 +78,7 @@ internal static partial class JobRules
             EntityId last = crew[^1];
             SetCrew(world, entity, crew.Take(crew.Count - 1));
             ReportAssign(sim, world, BuildResult.Ok, entity, def.Id, building.X, building.Y, last);
+            Release(sim, world, last);
             return;
         }
 
@@ -98,26 +99,39 @@ internal static partial class JobRules
         EntityId worker = PickWorker(sim, world, building, def, kind, specialist);
         if (worker == EntityId.None)
         {
-            ReportAssign(sim, world, BuildResult.NoFreeResident, entity, def.Id, building.X, building.Y, EntityId.None);
+            // Wave 1b (CTRL-002): "+" never takes another trade's resident by itself; the player picks one (AssignResidentCommand).
+            ReportAssign(sim, world, specialist != default ? BuildResult.NoFreeResident : BuildResult.NoFreeLaborer, entity, def.Id, building.X, building.Y, EntityId.None);
             return;
         }
 
         Resident resident = world.Residents.Get(worker);
         if (!WorkCrews.CanWork(sim.Content, resident.Profession, def, kind))
         {
-            ChangeProfession(sim, world, worker, sim.Content.Get<ProfessionDef>(profession));
+            ChangeTrade(sim, world, worker, sim.Content.Get<ProfessionDef>(profession), ProfessionChange.Assigned);
+            Residents.Wants.FollowHand(sim, world, resident.Profession, profession);
         }
 
-        // The player asked for this work: a priority of 0 for it would end the assignment in the same tick.
-        ref Resident assigned = ref world.Residents.Get(worker);
-        if (assigned.Priorities.Get(kind) == 0)
+        TakeIntoCrew(sim, world, entity, building, def, kind, worker, AssignWorkerCommand.KindName);
+    }
+
+    // "−" took `worker` off a workplace's crew (wave 1b): a trade's resident goes back to the laborers and the trade's want
+    // follows; a specialist keeps its profession.
+    private static void Release(Simulation sim, GameWorld world, EntityId worker)
+    {
+        if (!world.Residents.TryGet(worker, out Resident resident) || resident.State == ResidentState.Leaving)
         {
-            assigned = assigned with { Priorities = assigned.Priorities.With(kind, WorkPriorities.ProfessionDefault) };
+            return;
         }
 
-        SetCrew(world, entity, crew.Append(worker));
-        Redirect(sim, world, worker, entity);
-        ReportAssign(sim, world, BuildResult.Ok, entity, def.Id, building.X, building.Y, worker);
+        ProfessionDef own = sim.Content.Get<ProfessionDef>(resident.Profession);
+        if (!string.Equals(own.Kind, "ordinary", StringComparison.Ordinal) || WorkPriorities.IsSoldier(own) || Residents.Wants.IsLaborer(sim.Content, resident.Profession))
+        {
+            return;
+        }
+
+        DefId laborer = Residents.Wants.LaborerId(sim.Content);
+        ChangeTrade(sim, world, worker, sim.Content.Get<ProfessionDef>(laborer), ProfessionChange.Released);
+        Residents.Wants.FollowHand(sim, world, resident.Profession, laborer);
     }
 
     /// <summary>The idle members of the crew of <paramref name="building"/> look for work in this tick (a new order waits for them).</summary>
@@ -275,12 +289,14 @@ internal static partial class JobRules
         }
     }
 
-    // The free resident for an assignment: not leaving, in no crew, ordinary (or the recipe's specialist, when it needs
-    // one); one whose profession already does the work first, then one that can walk to the building, then one without a
-    // job (an assignment takes a busy resident away from its work), then the walking distance (Chebyshev, to the
-    // building's nearest approachable tile as the job board measures it), ties to the lower id.
+    // The free resident for an assignment (wave 1b, CTRL-002): in no crew, not leaving or away, and of the building's own trade
+    // or a laborer (or the recipe's specialist, when it needs one); the own trade first, then one that can walk to the building,
+    // then one without a job (an assignment takes a busy resident away from its work), then the best at the work's skill, then
+    // the walking distance (Chebyshev, to the building's nearest approachable tile as the job board measures it), ties to
+    // the lower id. Never another trade's resident.
     private static EntityId PickWorker(Simulation sim, GameWorld world, Building building, BuildingDef def, JobKind kind, DefId specialist)
     {
+        int skill = JobKinds.SkillOf(sim.Content, kind);
         var assigned = new HashSet<EntityId>();
         foreach (WorkCrew crew in world.Crews.Values)
         {
@@ -289,7 +305,7 @@ internal static partial class JobRules
 
         PassabilityGrid grid = world.Pathfinder.Grid;
         EntityId best = EntityId.None;
-        (int Trained, int Unreachable, int Busy, long Distance) bestKey = (int.MaxValue, int.MaxValue, int.MaxValue, long.MaxValue);
+        (int Trade, int Unreachable, int Busy, int Skill, long Distance) bestKey = (int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue, long.MaxValue);
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
         Span<Resident> residents = world.Residents.Values;
         for (int i = 0; i < owners.Length; i++)
@@ -297,10 +313,12 @@ internal static partial class JobRules
             Resident resident = residents[i];
             // Soldiers are never taken for work (24.10.2026, P-66) and never leave the army (25.10.2026: no disbanding).
             ProfessionDef own = sim.Content.Get<ProfessionDef>(resident.Profession);
+            // Wave 4 (ECO-039): the smith at the forge is its own trade, picked before a laborer.
             bool eligible = specialist != default
                 ? resident.Profession == specialist
-                : string.Equals(own.Kind, "ordinary", StringComparison.Ordinal) && !WorkPriorities.IsSoldier(own);
-            if (!eligible || resident.State == ResidentState.Leaving || assigned.Contains(owners[i]))
+                : WorkCrews.IsSmithAt(sim.Content, own, def) || (string.Equals(own.Kind, "ordinary", StringComparison.Ordinal) && !WorkPriorities.IsSoldier(own)
+                    && (Residents.Wants.IsLaborer(sim.Content, resident.Profession) || WorkCrews.CanWork(sim.Content, resident.Profession, def, kind)));
+            if (!eligible || resident.State is ResidentState.Leaving or ResidentState.Travelling || assigned.Contains(owners[i]))
             {
                 continue;
             }
@@ -315,8 +333,8 @@ internal static partial class JobRules
             long distance = goal < 0
                 ? AgentMovement.Distance(position.TileX, position.TileY, building.X, building.Y)
                 : AgentMovement.Distance(position.TileX, position.TileY, grid.XOf(goal), grid.YOf(goal));
-            (int, int, int, long) key = (WorkCrews.CanWork(sim.Content, resident.Profession, def, kind) ? 0 : 1, goal < 0 ? 1 : 0,
-                world.Jobs.Get(owners[i]).Kind == JobKind.None ? 0 : 1, distance);
+            (int, int, int, int, long) key = (WorkCrews.CanWork(sim.Content, resident.Profession, def, kind) ? 0 : 1, goal < 0 ? 1 : 0,
+                world.Jobs.Get(owners[i]).Kind == JobKind.None ? 0 : 1, skill < 0 ? 0 : -resident.Skills.Get(skill), distance);
             if (key.CompareTo(bestKey) < 0)
             {
                 (best, bestKey) = (owners[i], key);
@@ -361,11 +379,11 @@ internal static partial class JobRules
     }
 
     private static void ReportAssign(Simulation sim, GameWorld world, BuildResult result, EntityId building, string? buildingId, int x, int y,
-        EntityId worker)
+        EntityId worker, string command = AssignWorkerCommand.KindName)
     {
-        world.AddBuildingEvent(sim.Tick, AssignWorkerCommand.KindName, result, building, buildingId ?? string.Empty, x, y, []);
+        world.AddBuildingEvent(sim.Tick, command, result, building, buildingId ?? string.Empty, x, y, []);
         string who = worker == EntityId.None ? string.Empty : $" ({worker})";
         Log(sim, result == BuildResult.Ok ? LogLevel.Info : LogLevel.Warning,
-            $"{AssignWorkerCommand.KindName} {buildingId} ({building}): {Construction.NameOf(result)}{who}; crew {WorkCrews.Of(world, building).Count}");
+            $"{command} {buildingId} ({building}): {Construction.NameOf(result)}{who}; crew {WorkCrews.Of(world, building).Count}");
     }
 }

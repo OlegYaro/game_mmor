@@ -7,26 +7,115 @@
       "tables": [
         {
           "poi": "chest",
-          "goldMin": 20,
+          "goldMin": 30,
           "goldMax": 60,
-          "itemChancePermille": 250,
+          "goldPerHundredTiles": 20,
+          "itemChancePermille": 450,
           "items": [
+            { "item": "ingot", "weight": 2, "min": 2, "max": 4 },
             { "item": "sword", "weight": 1, "min": 1, "max": 1 },
-            { "item": "ingot", "weight": 2, "min": 2, "max": 4 }
+            { "item": "bow", "weight": 1, "min": 1, "max": 1 },
+            { "item": "gear_fur_hat", "weight": 1, "min": 1, "max": 1 },
+            { "item": "gear_leather_gloves", "weight": 1, "min": 1, "max": 1 },
+            { "item": "gear_boar_spear", "weight": 1, "min": 1, "max": 1 },
+            { "item": "gear_silver_ring", "weight": 1, "min": 1, "max": 1 }
           ]
         },
         {
           "poi": "ruins",
-          "goldMin": 5,
-          "goldMax": 25,
-          "itemChancePermille": 400,
+          "goldMin": 10,
+          "goldMax": 30,
+          "goldPerHundredTiles": 10,
+          "itemChancePermille": 1000,
           "items": [
-            { "item": "stone_block", "weight": 3, "min": 5, "max": 10 },
-            { "item": "lumber", "weight": 2, "min": 5, "max": 15 },
-            { "item": "ingot", "weight": 1, "min": 1, "max": 3 }
-          ]
+            { "item": "stone_block", "weight": 3, "min": 6, "max": 12 },
+            { "item": "lumber", "weight": 3, "min": 8, "max": 16 },
+            { "item": "ingot", "weight": 1, "min": 2, "max": 3 },
+            { "item": "gear_road_boots", "weight": 1, "min": 1, "max": 1 },
+            { "item": "gear_seal_ring", "weight": 1, "min": 1, "max": 1 }
+          ],
+          "blueprintChancePermille": 350,
+          "blueprints": ["gear_iron_helm", "gear_mail_shirt", "gear_chief_sword"]
         }
-      ]
+      ],
+      "lairs": {
+        "faction": "orc",
+        "materializeTiles": 12,
+        "dematerializeTiles": 24,
+        "quietTicks": 300,
+        "guardRings": 3,
+        "approachRange": 3,
+        "guards": [
+          { "id": "pack", "units": [ { "unit": "wolf", "weight": 1 } ], "basePoints": 24, "pointsPerWeek": 12, "maxPoints": 96 },
+          {
+            "id": "squad",
+            "units": [ { "unit": "orc_warrior", "weight": 2 }, { "unit": "orc_archer", "weight": 1 } ],
+            "basePoints": 60,
+            "pointsPerWeek": 15,
+            "maxPoints": 180
+          }
+        ],
+        "kinds": [
+          {
+            "id": "old_mine",
+            "near": "ore_vein",
+            "radius": 24,
+            "minCount": 1,
+            "guard": "squad",
+            "incomeGold": 12,
+            "arrivalPoints": 0,
+            "captivePermille": 400,
+            "cache": { "goldMin": 40, "goldMax": 80, "items": [ { "item": "ingot", "weight": 1, "min": 4, "max": 6 } ], "blueprint": "gear_chief_sword" }
+          },
+          {
+            "id": "quarry",
+            "near": "stone",
+            "radius": 6,
+            "minCount": 5,
+            "guard": "pack",
+            "incomeGold": 8,
+            "arrivalPoints": 0,
+            "captivePermille": 0,
+            "cache": { "goldMin": 20, "goldMax": 40, "items": [ { "item": "stone_block", "weight": 1, "min": 10, "max": 16 } ], "gear": "gear_wolf_cloak" }
+          },
+          {
+            "id": "grove",
+            "near": "tree",
+            "radius": 6,
+            "minCount": 14,
+            "guard": "pack",
+            "incomeGold": 3,
+            "arrivalPoints": 8,
+            "captivePermille": 0,
+            "cache": { "goldMin": 20, "goldMax": 40, "items": [ { "item": "lumber", "weight": 1, "min": 10, "max": 20 } ], "gear": "gear_grove_charm" }
+          },
+          {
+            "id": "farmstead",
+            "near": "none",
+            "radius": 0,
+            "minCount": 0,
+            "guard": "squad",
+            "incomeGold": 6,
+            "arrivalPoints": 0,
+            "captivePermille": 700,
+            "cache": { "goldMin": 40, "goldMax": 80, "items": [ { "item": "sword", "weight": 1, "min": 1, "max": 1 } ], "gear": "gear_oak_shield", "blueprint": "gear_mail_shirt" }
+          }
+        ],
+        "captives": [ "blacksmith", "healer" ],
+        "captiveReason": "freed_captive",
+        "assess": { "heroPoints": 36, "guardPoints": 30, "archerPoints": 25, "forceTiles": 12, "easyPermille": 600, "evenPermille": 1000, "hardPermille": 1600 },
+        "attacks": {
+          "fromDay": 14,
+          "chancePermillePerWeek": 300,
+          "hour": 14,
+          "warnHours": 6,
+          "holdHours": 12,
+          "campPointsPermille": 500,
+          "minPoints": 60,
+          "spawnTiles": 12,
+          "plunderDaysOfIncome": 5
+        }
+      }
     }
   ]
 }

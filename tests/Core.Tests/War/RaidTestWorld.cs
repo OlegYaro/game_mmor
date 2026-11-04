@@ -28,11 +28,13 @@ internal static class RaidTestWorld
     /// <summary>
     /// A quiet settlement (nobody arrives on their own; <paramref name="content"/> may change that) with a campfire, a storage
     /// holding some food, <paramref name="villagers"/> idle farmers
-    /// and <paramref name="guards"/> idle guards, and an orc camp in the corner of the map farthest from the center.
+    /// and <paramref name="guards"/> idle guards, and an orc camp in the corner of the map farthest from the center. Without
+    /// <paramref name="content"/> the data has no first raid's floor (<see cref="SimTestData.NoFirstRaidFloor"/>), so
+    /// <see cref="EndGrace"/> ends every wait of a small town.
     /// </summary>
     public static (Simulation Sim, EntityId Storage) NewTown(int villagers = 3, int guards = 0, int garrison = 240, ContentCatalog? content = null)
     {
-        (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement(content);
+        (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement(content ?? SimTestData.NoFirstRaidFloor);
 
         // Food for some days, so nobody leaves hungry in the longer tests.
         JobTestWorld.Fill(sim, storage, "berries", 200);

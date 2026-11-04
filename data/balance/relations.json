@@ -6,6 +6,7 @@
     { "id": "settlement_destroyed", "delta": -80, "decayKind": "fading", "decayTicks": 1080000 },
     { "id": "trade", "delta": 1, "decayKind": "none", "decayTicks": 0 },
     { "id": "friend_of_evil", "delta": 0, "decayKind": "none", "decayTicks": 0 },
-    { "id": "debug", "delta": 0, "decayKind": "none", "decayTicks": 0 }
+    { "id": "debug", "delta": 0, "decayKind": "none", "decayTicks": 0 },
+    { "id": "freed_captive", "delta": 5, "decayKind": "fading", "decayTicks": 180000 }
   ]
 }

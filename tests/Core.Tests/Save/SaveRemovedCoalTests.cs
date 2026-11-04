@@ -83,7 +83,7 @@ public sealed class SaveRemovedCoalTests
         Assert.DoesNotContain(world.Reservations.Reservations, r => r.Item != default && copy.Content.Get(r.Item).Id == "coal");
 
         // Nothing is switched off; it saves as v13 and keeps running.
-        Assert.Empty(world.DisabledGather);
+        Assert.Equal(StockLimits.DefaultHolds(copy.Content), world.StockHolds);
         byte[] again = SaveGame.ToBytes(copy);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, Quiet).Simulation!));
         StepUntil(copy, () => JobOf(copy, smith).Kind == JobKind.Craft, limit: 2000);
@@ -113,24 +113,43 @@ public sealed class SaveRemovedCoalTests
         Assert.True(SaveFormat.CurrentVersion >= 13);
 
         JsonObject body = Body(SaveGame.ToBytes(SaveCrewTests.BuildAssigned(), new SaveWriteOptions(Indented: true)));
+        body["settlement"]!["disabledGather"] = new JsonArray(); // as a v13..v21 body has it
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), body)); // has disabledGather: v13 already
         Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), new JsonObject { ["components"] = new JsonObject() }));
     }
 
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
-    public void ABadToggleListIsRejected()
+    public void BadStockLimitsWantsTreasuryOrYardsAreRejected()
     {
+        // Wave 1b (format v22): the settlement's new members are checked against the data.
         Simulation sim = SaveCrewTests.BuildAssigned();
-        foreach (string bad in new[] { "[\"lumber\"]", "[\"wood\",\"wood\"]", "[\"wood\",\"stone\"]", "[\"\"]", "[\"nothing\"]" })
+        string storage = "{\"index\":" + sim.World!.Buildings.Entities[1].Index + ",\"generation\":1,";
+        foreach ((string member, string bad) in new[]
         {
-            byte[] bytes = Edit(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true)), body => body["settlement"]!["disabledGather"] = JsonNode.Parse(bad));
+            ("stockLimits", "[{\"limit\":\"planks\",\"hold\":5}]"), ("stockLimits", "[{\"limit\":\"wood\",\"hold\":-2}]"),
+            ("stockLimits", "[{\"limit\":\"wood\",\"hold\":99999999}]"), ("wants", "[{\"profession\":\"guard\",\"count\":1}]"),
+            ("wants", "[{\"profession\":\"farmer\",\"count\":-2}]"), ("wants", "[{\"profession\":\"miner\",\"count\":-1}]"), ("wants", "[{\"profession\":\"farmer\",\"count\":1001}]"),
+            ("treasury", "-5"), ("yard", "[{\"index\":999,\"generation\":1,\"item\":\"wood\",\"count\":3}]"),
+            ("yard", "[" + storage + "\"item\":\"gold\",\"count\":3}]"), ("yard", "[" + storage + "\"item\":\"wood\",\"count\":0}]"),
+            ("yard", "[" + storage + "\"item\":\"wood\",\"count\":3}," + storage + "\"item\":\"stone\",\"count\":3}]"),
+        })
+        {
+            byte[] bytes = Edit(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true)), body => body["settlement"]![member] = JsonNode.Parse(bad));
             SaveLoadResult loaded = SaveGame.Read(bytes, Quiet);
-            Assert.False(loaded.Succeeded, bad);
+            Assert.False(loaded.Succeeded, $"{member}: {bad}");
         }
 
-        byte[] good = Edit(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true)), body => body["settlement"]!["disabledGather"] = JsonNode.Parse("[\"stone\",\"wood\"]"));
-        Assert.True(SaveGame.Read(good, Quiet).Succeeded);
+        byte[] good = Edit(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true)), body =>
+        {
+            body["settlement"]!["stockLimits"] = JsonNode.Parse("[{\"limit\":\"stone\",\"hold\":0}]"); // the others keep their defaults
+            body["settlement"]!["yard"] = JsonNode.Parse("[" + storage + "\"item\":\"stone\",\"count\":3}," + storage + "\"item\":\"wood\",\"count\":3}]");
+            body["settlement"]!["treasury"] = 40;
+        });
+        SaveLoadResult ok = SaveGame.Read(good, Quiet);
+        Assert.True(ok.Succeeded, ok.Error?.Message);
+        Assert.Equal(40, ok.Simulation!.World!.Treasury);
+        Assert.Equal(2, ok.Simulation.World.Yard.Count);
     }
 
     private static JsonObject Find(JsonArray store, EntityId entity) =>

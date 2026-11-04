@@ -37,7 +37,7 @@ public sealed class DevConsoleWorkTests
         Assert.True(jobs.Success, jobs.Text);
         Assert.Equal("residents 2 | with a job 1 | reservations 1 | bans 1", jobs.Lines[0]);
         string name = ResidentRules.NameOf(sim.Content, sim.World.Residents.Get(lumberjack));
-        Assert.Equal($"{lumberjack} {name} lumberjack walking: chop to_target at node {tree % 64},{tree / 64} | carries nothing | farm=0 craft=4 forage=4 chop=1 quarry=4 mine=4 plant=1 train=0",
+        Assert.Equal($"{lumberjack} {name} lumberjack walking: chop to_target at node {tree % 64},{tree / 64} | carries nothing | farm=0 craft=0 forage=0 chop=1 quarry=0 mine=0 plant=1 train=0",
             jobs.Lines[1]);
         Assert.StartsWith($"{smith} ", jobs.Lines[2], StringComparison.Ordinal);
         Assert.Contains($": no job (looks again at tick {JobOf(sim, smith).NextThinkTick}) | carries nothing | farm=0 ", jobs.Lines[2], StringComparison.Ordinal);
@@ -117,14 +117,14 @@ public sealed class DevConsoleWorkTests
         Fill(sim, storage, "berries", 26);
         ConsoleResult food = console.Execute("food");
         Assert.True(food.Success, food.Text);
-        Assert.Equal(["food 26 units in storages | 2 residents eat 8 a day | lasts 3 days | no shortage", "tax 4 gold a day (2 x residents x center level 1)"], food.Lines);
+        Assert.Equal(["food 26 units in storages | 2 residents eat 8 a day | lasts 3 days | no shortage", "tax 2 gold a day (1 x residents x center level 1)"], food.Lines);
 
         sim.World!.DaysWithoutFood = 2;
         sim.World.LastLeaveDay = 0;
         StepToDay(sim, 1);
         string[] lines = [.. console.Execute("food").Lines];
         Assert.Equal("food 18 units in storages | 2 residents eat 8 a day | lasts 2 days | no shortage", lines[0]);
-        Assert.Equal($"last event (tick {sim.Tick}): Tax amount 4 lost 0 days 0", lines[2]);
+        Assert.Equal($"last event (tick {sim.Tick}): Tax amount 2 lost 0 days 0", lines[2]);
 
         sim.World.DaysWithoutFood = 3;
         sim.World.LastLeaveDay = 1;
@@ -197,7 +197,7 @@ public sealed class DevConsoleWorkTests
         ConsoleType console = Console(sim);
         EntityId sawmill = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "sawmill");
         Fill(sim, storage, "wood", 10);
-        EntityId resident = SpawnIdle(sim, "lumberjack");
+        EntityId resident = SpawnIdle(sim, Laborer); // "+" takes a laborer only (wave 1b)
 
         ConsoleResult unlimited = console.Execute($"order {sawmill} inf");
         Assert.True(unlimited.Success, unlimited.Text);
@@ -226,26 +226,36 @@ public sealed class DevConsoleWorkTests
     [Fact]
     [Trait("Req", "NFR-07")]
     [Trait("Req", "FR-ECO-01")]
-    public void GatherListsAndSwitchesTheGatheredItems()
+    public void LimitAndWantListAndSetTheStockLimitsAndTheTrades()
     {
-        // 24.10.2026, P-77: the console counterpart of the storage's gathering toggles.
+        // Wave 1b: the console counterparts of the storage window's limits and the residents window's wants.
         (Simulation sim, _) = NewSettlement();
         ConsoleType console = Console(sim);
-        Assert.Equal(["berries on", "ore on", "stone on", "vegetable on", "wheat on", "wood on"], console.Execute("gather").Lines);
+        string[] limits = console.Execute("limit").Lines.ToArray();
+        Assert.Equal(sim.Content.Labor.StockLimits.Count, limits.Length);
+        Assert.StartsWith("wood hold 200: 0 of 200", limits[0], StringComparison.Ordinal);
+        Assert.StartsWith("food hold 12 days: ", limits[2], StringComparison.Ordinal);
 
-        ConsoleResult queued = console.Execute("gather wood off");
+        ConsoleResult queued = console.Execute("limit wood 0");
         Assert.True(queued.Success, queued.Text);
-        Assert.Equal($"gather wood off queued for tick {sim.Tick + 1} (see 'gather' for the result)", queued.Text);
+        Assert.Equal($"limit wood 0 queued for tick {sim.Tick + 1} (see 'limit' for the result)", queued.Text);
         sim.Step();
-        Assert.Contains("wood off", console.Execute("gather").Lines);
-        console.Execute("gather wood on");
+        Assert.StartsWith("wood hold 0: 0 of 0, reached", console.Execute("limit").Lines[0], StringComparison.Ordinal);
+        console.Execute("limit wood none");
         sim.Step();
-        Assert.Contains("wood on", console.Execute("gather").Lines);
+        Assert.StartsWith("wood hold none: 0 of -", console.Execute("limit").Lines[0], StringComparison.Ordinal);
+        Assert.False(console.Execute("limit wood").Success);
+        Assert.False(console.Execute("limit wood lots").Success);
+        Assert.Contains("is not a stock limit", console.Execute("limit planks 5").Text, StringComparison.Ordinal);
 
-        Assert.False(console.Execute("gather wood").Success);
-        Assert.False(console.Execute("gather wood maybe").Success);
-        Assert.Contains("is not a gathered item", console.Execute("gather lumber off").Text, StringComparison.Ordinal);
-        Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("gather").Success);
+        Assert.Equal(["farmer: want 0, have 0", "lumberjack: want 0, have 0", "stonemason: want 0, have 0", "miner: want 0, have 0"], console.Execute("want").Lines);
+        Assert.True(console.Execute("want stonemason 2").Success);
+        sim.Step();
+        Assert.Contains("stonemason: want 2, have 0", console.Execute("want").Lines);
+        Assert.False(console.Execute("want guard 1").Success);
+        Assert.False(console.Execute("want stonemason").Success);
+        Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("limit").Success);
+        Assert.False(Console(new Simulation(1, SimTestData.Real)).Execute("want").Success);
     }
 
     [Fact]

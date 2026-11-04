@@ -35,7 +35,10 @@ public sealed class AtmosphereDataTests
 
         Assert.Equal(["warm_film", "northern_cold", "heroic_bright"], file.Presets.Select(p => p.Id));
         Assert.Equal("warm_film", file.DefaultPreset);
-        Assert.Equal(5, file.States.All.Count);
+        Assert.Equal(7, file.States.All.Count); // wave 2b: the militia's muster; wave 3: the winter
+        Assert.True(file.States.Militia.GlowScale > file.States.Normal.GlowScale, "the torches of the muster burn brighter");
+        Assert.True(file.States.Winter is { } winter && winter.Saturation < file.States.Normal.Saturation, "the winter is paler");
+        Assert.True(file.Particles.SnowPerSecond > 0, "snow falls in winter");
         Assert.Equal(3, file.Quality.All.Count);
     }
 

@@ -20,12 +20,13 @@ namespace Core.Tests.Jobs;
 public sealed class OutpostConvoyTests
 {
     // An outpost with `soldiers` guards in its garrison and `miners` miners in the crew of the mine on its land; the ore is
-    // not mined (the gathering of ore is switched off), so the outpost's stock is what the test puts there.
+    // not mined (the stock limit of ore is 0), so the outpost's stock is what the test puts there.
     private static (Simulation Sim, EntityId Storage, EntityId Outpost, EntityId[] Members) NewConvoy(int soldiers = 3, int miners = 2)
     {
         (Simulation sim, EntityId storage, EntityId outpost, EntityId mine) = OutpostTests.NewOutpostMine();
         GameWorld world = sim.World!;
-        sim.Enqueue(new SetGatherEnabledCommand("ore", false));
+        sim.Enqueue(new SetStockLimitCommand("ore", 0));
+        sim.Enqueue(new SetStockLimitCommand("food", 0)); // no berries as hands work (wave 1b): idle members wait for the convoy
         sim.Step();
         var members = new List<EntityId>();
         if (soldiers > 0)
@@ -106,7 +107,7 @@ public sealed class OutpostConvoyTests
         (Simulation sim, EntityId storage, EntityId outpost, EntityId[] members) = NewConvoy();
         int load = sim.Content.Economy.CarryCapacity;
         EntityId[] miners = members.Skip(3).ToArray();
-        sim.Enqueue(new SetGatherEnabledCommand("ore", true));
+        sim.Enqueue(new SetStockLimitCommand("ore", -1));
         JobTestWorld.StepUntil(sim, () => miners.All(m => JobTestWorld.JobOf(sim, m) is { Kind: JobKind.Mine, CarryCount: > 0 }), 8000);
 
         // The convoy calls: the miners leave the mine with their ore, deliver it to the outpost, then join.
@@ -213,6 +214,64 @@ public sealed class OutpostConvoyTests
         sim.Step(600);
         Assert.DoesNotContain(miners, m => Hauls(sim, m));
         Assert.Equal(10 * load, JobTestWorld.Stored(sim, outpost, "ore"));
+
+        // Wave 4 (SIM-009): the rule is on the building.
+        Assert.Equal(BuildingStatusKind.OutpostNoEscort, BuildingStatuses.Of(sim, outpost).Kind);
+        Assert.Equal(EntityId.None, JobRules.BarracksEscortOf(sim, sim.World!, outpost));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-BUILD-10")]
+    [Trait("Req", "FR-NPC-09")]
+    public void WithoutAGarrisonOneSoldierOfABarracksEscortsTheConvoyAndCarriesALoad()
+    {
+        (Simulation sim, EntityId storage, EntityId outpost, EntityId[] miners) = NewConvoy(soldiers: 0, miners: 2);
+        GameWorld world = sim.World!;
+        (EntityId barracks, EntityId[] guards) = OutpostHaulTests.BarracksWithGuards(sim, 2);
+        sim.Step(100);
+        Assert.Empty(WorkCrews.Of(world, outpost));
+        Assert.Equal(guards[0], JobRules.BarracksEscortOf(sim, world, outpost));
+        Assert.Equal(BuildingStatusKind.OutpostBarracksEscort, BuildingStatuses.Of(sim, outpost).Kind);
+
+        int load = sim.Content.Economy.CarryCapacity;
+        JobTestWorld.Fill(sim, outpost, "ore", 3 * load);
+        Core.Tests.Heroes.HeroTestWorld.StepUntil(sim, () => miners.All(m => Hauls(sim, m)) && Hauls(sim, guards[0]), 600);
+        Assert.False(Hauls(sim, guards[1])); // one escort, the other keeps drilling
+        Assert.Equal(outpost, JobTestWorld.JobOf(sim, guards[0]).Building);
+        Core.Tests.Heroes.HeroTestWorld.StepUntil(sim, () => JobTestWorld.Stored(sim, storage, "ore") == 3 * load, 6000);
+        Assert.Equal(0, JobTestWorld.Stored(sim, outpost, "ore"));
+        Assert.Equal(barracks, world.Residents.Get(guards[0]).HomeBarracks);
+
+        // Back at its barracks it drills again; a soldier posted at the outpost ends the escort.
+        Core.Tests.Heroes.HeroTestWorld.StepUntil(sim, () => !Hauls(sim, guards[0]), 3000);
+        Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(outpost, 1)).Result);
+        Assert.Equal(EntityId.None, JobRules.BarracksEscortOf(sim, world, outpost));
+        Assert.NotEqual(BuildingStatusKind.OutpostNoEscort, BuildingStatuses.Of(sim, outpost).Kind);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-BUILD-10")]
+    [Trait("Req", "FR-WAR-01")]
+    public void AnOrdinaryResidentIsHiredIntoTheOutpostThroughABarracksWithRoom()
+    {
+        (Simulation sim, _, EntityId outpost, _) = NewConvoy(soldiers: 0, miners: 0);
+        GameWorld world = sim.World!;
+        EntityId farmer = JobTestWorld.SpawnIdle(sim, "farmer");
+
+        // Without a barracks the post refuses; "+" never takes an ordinary resident.
+        Assert.Equal(BuildResult.NoBarracksPlace, JobBoard.RecruitCheck(sim, outpost, farmer, "guard"));
+        Assert.Contains(JobBoard.RecruitCandidates(sim, outpost), c => c.Resident == farmer);
+        Assert.Equal(BuildResult.NoSoldier, Order(sim, new AssignWorkerCommand(outpost, 1)).Result);
+
+        EntityId barracks = Build(sim, "barracks");
+        Assert.Equal(BuildResult.NoWeapon, JobBoard.RecruitCheck(sim, outpost, farmer, "guard"));
+        War.CombatTestWorld.Arm(sim, 1);
+        Assert.Equal(BuildResult.Ok, JobBoard.RecruitCheck(sim, outpost, farmer, "guard"));
+        Assert.Equal(BuildResult.Ok, Order(sim, new RecruitSoldierCommand(outpost, farmer, "guard")).Result);
+        Assert.Equal([farmer], WorkCrews.Of(world, outpost));
+        Assert.Equal("guard", sim.Content.Get(world.Residents.Get(farmer).Profession).Id);
+        Assert.Equal(barracks, world.Residents.Get(farmer).HomeBarracks);
+        Assert.Equal(1, JobBoard.GarrisonCount(sim, barracks)); // the barracks keeps its place
     }
 
     [Fact]

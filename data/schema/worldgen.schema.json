@@ -584,6 +584,21 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "startRadius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1024
+                  },
+                  "startMinMapSize": {
+                    "type": "integer",
+                    "minimum": 64,
+                    "maximum": 2048
+                  },
+                  "startClearance": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 256
                   }
                 },
                 "required": [
@@ -596,7 +611,10 @@
                   "minGuaranteedRegionTiles",
                   "guaranteedMinSpacing",
                   "biomes",
-                  "kinds"
+                  "kinds",
+                  "startRadius",
+                  "startMinMapSize",
+                  "startClearance"
                 ],
                 "additionalProperties": false
               }

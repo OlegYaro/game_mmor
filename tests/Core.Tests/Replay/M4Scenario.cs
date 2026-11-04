@@ -79,7 +79,8 @@ internal static class M4Scenario
         }
 
         Stage = "village";
-        foreach ((string item, int count) in new[] { ("wood", 600), ("stone", 200), ("berries", 400), ("lumber", 60), ("stone_block", 40), ("ingot", 10) })
+        // Gold for the soldiers' wages (wave 3, К8: unpaid, one leaves a day); the lumber is also the archers' arrows (К10).
+        foreach ((string item, int count) in new[] { ("wood", 600), ("stone", 200), ("berries", 400), ("lumber", 60), ("stone_block", 40), ("ingot", 10), ("gold", 1000) })
         {
             Order(new GiveItemCommand(item, count));
         }
@@ -90,7 +91,8 @@ internal static class M4Scenario
         (int cx, int cy) = (center.X, center.Y);
         EntityId storage = Place(sim, Order, "storage", (cx, cy));
         Place(sim, Order, "storage", (cx, cy));
-        for (int i = 0; i < 10; i++)
+        // Wave 3 (MOT-003): the camp allows four houses; the other six come with the village below.
+        for (int i = 0; i < 4; i++)
         {
             Place(sim, Order, "house", (cx, cy));
         }
@@ -104,9 +106,16 @@ internal static class M4Scenario
             Order(new SpawnResidentCommand(profession));
         }
 
-        // Village era, then the forge for the soldiers' weapons.
+        // Village era (wave 5a: the town hall needs the chief's fame), then the forge for the soldiers' weapons.
+        Order(new DevFameCommand(sim.Content.Chief.LevelFame[1]));
         EntityId hall = Place(sim, Order, "town_hall", (cx, cy));
         StepUntil(sim, () => world.Buildings.Get(hall).State == BuildingState.Active);
+        for (int i = 0; i < 6; i++)
+        {
+            Place(sim, Order, "house", (cx, cy));
+        }
+
+        StepUntil(sim, () => world.Buildings.Values.ToArray().All(b => b.State == BuildingState.Active));
         EntityId forge = Place(sim, Order, "forge", (cx, cy));
         StepUntil(sim, () => world.Buildings.Get(forge).State == BuildingState.Active);
         for (int level = 2; level <= ForgeLevel; level++)

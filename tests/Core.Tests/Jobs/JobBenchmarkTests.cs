@@ -41,6 +41,19 @@ public sealed class JobBenchmarkTests(ITestOutputHelper output)
         }
 
         int residents = sim.Content.Economy.MaxResidents;
+
+        // Wave 1b: newcomers stay laborers without a want, and a trade rests at its stock limit; the load test wants the
+        // residents at work, so a third each gathers wood, stone and food (the old automatic pattern) with no limits.
+        foreach (string trade in (string[])["lumberjack", "stonemason", "farmer"])
+        {
+            sim.Enqueue(new SetWantCommand(trade, (residents + 2) / 3));
+        }
+
+        foreach (Core.Content.StockLimitDef limit in sim.Content.Labor.StockLimits)
+        {
+            sim.Enqueue(new SetStockLimitCommand(limit.Id, -1));
+        }
+
         for (int i = 0; i < residents; i++)
         {
             sim.Enqueue(new SpawnResidentCommand());

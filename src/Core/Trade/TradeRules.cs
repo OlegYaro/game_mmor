@@ -13,9 +13,11 @@ namespace Core.Trade;
 /// <summary>
 /// Deals with the partner (<see cref="TradePartners.Current"/>): the standing caravan (M5 slice C2) or the market of a town on
 /// the map at which the hero stands (slice C3; FR-ECO-07, FR-NPC-14): buying its goods, selling the player's, hiring its
-/// specialists, all for gold (the tax item, <see cref="FoodSupply.TaxItem"/>; MVP b3: no barter). The player pays like a
-/// building cost (<see cref="Construction.CountAvailable"/>): the hero's backpack first, then the available storages in entity
-/// order; what the player gets goes into the main storages (no outpost) in entity order. A deal is all or nothing: a check
+/// specialists, all for gold (the tax item, <see cref="FoodSupply.TaxItem"/>; MVP b3: no barter). Gold is paid from and sold
+/// into the settlement's treasury (wave 1b, <see cref="Treasury"/>); goods the player sells come like a building cost
+/// (<see cref="CountTradable"/>): the hero's backpack first, then the main storages in entity order (no outpost: ECO-010, its
+/// stock is the mine's ore for the convoy); goods the player buys go into the main storages (no outpost) in entity order. Since
+/// wave 3 the price follows the market's memory (<see cref="MarketMemory"/>). A deal is all or nothing: a check
 /// that fails refuses it with a <see cref="TradeEventKind.Refused"/> event and changes nothing. A deal worth at least
 /// <see cref="TradeBalanceDef.MinBonusGold"/> adds a <see cref="TradeBalanceDef.TradeReason"/> modifier (+1 in the data) to the
 /// relation with the partner's faction, at most <see cref="TradeBalanceDef.BonusesPerDay"/> per game day (FR-FAC-04). No
@@ -26,12 +28,8 @@ public static class TradeRules
     /// <summary>Most items one deal moves (a sanity limit of the command, not a balance number).</summary>
     public const int MaxDealCount = 10000;
 
-    /// <summary>Gold the player can spend now: the hero's backpack and the available storages.</summary>
-    public static int GoldOf(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        return sim.Content.TryGetId(FoodSupply.TaxItem, out DefId gold) ? Construction.CountAvailable(sim, gold) : 0;
-    }
+    /// <summary>Gold the player can spend now: the settlement's treasury (wave 1b, <see cref="Treasury"/>).</summary>
+    public static int GoldOf(Simulation sim) => Treasury.GoldOf(sim);
 
     /// <summary>
     /// Whether the player can buy <paramref name="count"/> <paramref name="item"/> from the partner now, and the price in
@@ -61,8 +59,15 @@ public static class TradeRules
             return TradeRefusal.NotTraded;
         }
 
-        total = good.Buy * count;
-        if (partner.StockOf(id) < count)
+        // Wave 3: swords and bows wait for the town (era), the rest for a source of their level.
+        if (good.MinLevel <= partner.Level && !MarketMemory.Offered(sim, good, partner.Level))
+        {
+            return TradeRefusal.NotYet;
+        }
+
+        int stock = MarketMemory.Offered(sim, good, partner.Level) ? partner.StockOf(id) : 0;
+        total = BuyPrice(sim, partner, good, id, count);
+        if (stock < count)
         {
             return TradeRefusal.NoStock;
         }
@@ -100,8 +105,8 @@ public static class TradeRules
             return TradeRefusal.NotTraded;
         }
 
-        total = good.Sell * count;
-        if (Construction.CountAvailable(sim, id) < count)
+        total = SellPrice(sim, partner, good, id, count);
+        if (CountTradable(sim, id) < count)
         {
             return TradeRefusal.NoItems;
         }
@@ -111,7 +116,8 @@ public static class TradeRules
             return TradeRefusal.CaravanNoGold;
         }
 
-        return !sim.Content.TryGetId(FoodSupply.TaxItem, out DefId gold) || RoomInMainStorages(sim, gold) < total ? TradeRefusal.NoRoom : TradeRefusal.None;
+        // Wave 1b (ECO-050): the gold goes into the treasury, so a full storage never refuses a sale.
+        return TradeRefusal.None;
     }
 
     /// <summary>Whether the player can hire a specialist of <paramref name="profession"/> from the partner now, and its price.</summary>
@@ -141,7 +147,13 @@ public static class TradeRules
             return TradeRefusal.NoGold;
         }
 
-        return Construction.SettlementPopulation(sim) >= sim.Content.Economy.MaxResidents ? TradeRefusal.PopulationCap : TradeRefusal.None;
+        if (Construction.SettlementPopulation(sim) >= Construction.PopulationLimit(sim))
+        {
+            return TradeRefusal.PopulationCap;
+        }
+
+        // Wave 2, BUG-1: a hired specialist needs a place in the houses, as a poached one does (PoachRules).
+        return Housing.TotalFreePlaces(sim) - Housing.CountHomeless(sim.World!) <= 0 ? TradeRefusal.NoHousing : TradeRefusal.None;
     }
 
     /// <summary>Executes <see cref="TradeBuyCommand"/>.</summary>
@@ -160,9 +172,9 @@ public static class TradeRules
         Pay(sim, total);
         int put = PutIntoMainStorages(sim, id, count);
         world.Ledger.Add(LedgerFlow.Given, id, put);
-        TradePartners.Apply(sim, world, partner, (int)Math.Min(int.MaxValue, (long)partner.Purse + total),
-            partner.Goods.Select(g => g.Item == id ? g with { Count = g.Count - count } : g).ToArray(), partner.Specialists);
+        TradePartners.Apply(sim, world, partner, (int)Math.Min(int.MaxValue, (long)partner.Purse + total), Moved(sim, partner.Goods, id, -count), partner.Specialists);
         Done(sim, world, partner, TradeEventKind.Bought, item, count, total);
+        Heroes.ChiefRules.OnDeal(sim, total); // wave 5a: a big deal is fame (at most BigDealsPerDay a day)
     }
 
     /// <summary>Executes <see cref="TradeSellCommand"/>.</summary>
@@ -178,13 +190,13 @@ public static class TradeRules
         GameWorld world = sim.World!;
         TradePartner partner = TradePartners.Current(sim)!;
         sim.Content.TryGetId(item, out DefId id);
-        sim.Content.TryGetId(FoodSupply.TaxItem, out DefId gold);
         Take(sim, id, count);
         world.Ledger.Add(LedgerFlow.Spent, id, count);
-        int put = PutIntoMainStorages(sim, gold, total);
-        world.Ledger.Add(LedgerFlow.Given, gold, put);
-        TradePartners.Apply(sim, world, partner, partner.Purse - total, partner.Goods, partner.Specialists);
+        Treasury.Add(sim, total, LedgerFlow.Given);
+        // Wave 3 (К11): what the player sells stays at the market (its price falls) until the days wear the surplus off.
+        TradePartners.Apply(sim, world, partner, partner.Purse - total, Moved(sim, partner.Goods, id, count), partner.Specialists);
         Done(sim, world, partner, TradeEventKind.Sold, item, count, total);
+        Heroes.ChiefRules.OnDeal(sim, total);
     }
 
     /// <summary>Executes <see cref="HireSpecialistCommand"/>.</summary>
@@ -212,6 +224,105 @@ public static class TradeRules
         }
 
         Done(sim, world, partner, TradeEventKind.Hired, profession, 1, price);
+    }
+
+    /// <summary>
+    /// Gold <paramref name="count"/> of <paramref name="good"/> cost at <paramref name="partner"/> now (wave 3,
+    /// <see cref="MarketMemory"/>: each unit at the price of the stock before it, rounded up once).
+    /// </summary>
+    public static int BuyPrice(Simulation sim, TradePartner partner, TradeGoodDef good, DefId item, int count)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(partner);
+        ArgumentNullException.ThrowIfNull(good);
+        int normal = MarketMemory.NormalStock(sim, good, partner.Level);
+        int gold = MarketMemory.BuyGold(MarketMemory.BuyMilli(sim.Content.Trade, partner.Settlement, good, normal, partner.StockOf(item), count));
+        return (int)Math.Min(int.MaxValue, Heroes.ChiefRules.Scale(sim, TalentEffects.BuyPermille, gold, up: true)); // wave 5a: the trader's talent
+    }
+
+    /// <summary>Gold selling <paramref name="count"/> of <paramref name="good"/> to <paramref name="partner"/> brings now (rounded down once).</summary>
+    public static int SellPrice(Simulation sim, TradePartner partner, TradeGoodDef good, DefId item, int count)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(partner);
+        ArgumentNullException.ThrowIfNull(good);
+        int normal = MarketMemory.NormalStock(sim, good, partner.Level);
+        int gold = MarketMemory.SellGold(MarketMemory.SellMilli(sim.Content.Trade, partner.Settlement, good, normal, partner.StockOf(item), count));
+        return (int)Math.Min(int.MaxValue, Heroes.ChiefRules.Scale(sim, TalentEffects.SellPermille, gold, up: false));
+    }
+
+    /// <summary>
+    /// How many of <paramref name="item"/> the player can sell: the hero's backpack and the main storages (ECO-010: an
+    /// outpost's storage holds its mine's ore for the convoy, not goods for sale).
+    /// </summary>
+    public static int CountTradable(Simulation sim, DefId item)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return 0;
+        }
+
+        long total = 0;
+        if (world.HeroEntity != EntityId.None && world.Inventories.TryGet(world.HeroEntity, out Inventory backpack))
+        {
+            total += backpack.Count(item);
+        }
+
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (IsMainStorage(sim, owners[i], buildings[i]))
+            {
+                total += world.Inventories.Get(owners[i]).Count(item);
+            }
+        }
+
+        return (int)Math.Min(int.MaxValue, total);
+    }
+
+    // The goods with `delta` more of `item` (an entry added in the trade data's order when missing; none below 0).
+    private static CaravanGoods[] Moved(Simulation sim, IReadOnlyList<CaravanGoods> goods, DefId item, int delta)
+    {
+        var moved = new List<CaravanGoods>(goods.Count + 1);
+        bool found = false;
+        foreach (CaravanGoods g in goods)
+        {
+            if (g.Item == item)
+            {
+                moved.Add(g with { Count = Math.Max(0, g.Count + delta) });
+                found = true;
+            }
+            else
+            {
+                moved.Add(g);
+            }
+        }
+
+        if (!found && delta > 0)
+        {
+            moved.Add(new CaravanGoods(item, delta));
+            moved.Sort((a, b) => OrderOf(sim, a.Item).CompareTo(OrderOf(sim, b.Item)));
+        }
+
+        return [.. moved];
+    }
+
+    // The index of `item` in the trade data's goods (unknown items last).
+    private static int OrderOf(Simulation sim, DefId item)
+    {
+        IReadOnlyList<TradeGoodDef> goods = sim.Content.Trade.Goods;
+        string id = sim.Content.Get(item).Id;
+        for (int i = 0; i < goods.Count; i++)
+        {
+            if (string.Equals(goods[i].Item, id, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return int.MaxValue;
     }
 
     // How many of `item` the main storages (no outpost) can still take.
@@ -260,13 +371,8 @@ public static class TradeRules
         Construction.IsAvailableStorage(sim.World!, owner, building) && Construction.IsStorage(Construction.DefOf(sim.Content, building))
         && !Outposts.IsOutpost(Construction.DefOf(sim.Content, building));
 
-    // Pays `gold` (checked): the backpack first, then the storages in entity order, like a building cost.
-    internal static void Pay(Simulation sim, int gold)
-    {
-        sim.Content.TryGetId(FoodSupply.TaxItem, out DefId item);
-        Take(sim, item, gold);
-        sim.World!.Ledger.Add(LedgerFlow.Spent, item, gold);
-    }
+    // Pays `gold` (checked) out of the treasury (wave 1b).
+    internal static void Pay(Simulation sim, int gold) => Treasury.Pay(sim, gold);
 
     // Takes `count` of `item` (checked): the backpack first, then the available storages in entity order.
     private static void Take(Simulation sim, DefId item, int count)
@@ -282,9 +388,13 @@ public static class TradeRules
         }
 
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
         for (int i = 0; i < owners.Length && left > 0; i++)
         {
-            left -= Storages.Withdraw(sim, owners[i], item, left);
+            if (IsMainStorage(sim, owners[i], buildings[i]))
+            {
+                left -= Storages.Withdraw(sim, owners[i], item, left);
+            }
         }
 
         if (left > 0)

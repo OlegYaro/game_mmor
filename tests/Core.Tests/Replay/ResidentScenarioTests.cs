@@ -27,7 +27,7 @@ public sealed class ResidentScenarioTests(ITestOutputHelper output)
         Assert.Equal(ResidentScenario.Options, golden.Replay.NewGame);
         Assert.InRange(golden.Replay.EndTick, 1, ResidentScenario.TickBudget);
         output.WriteLine($"scenario_m3a_residents ends at tick {golden.Replay.EndTick} with {golden.Replay.Commands.Count} commands");
-        Assert.Equal(8, golden.Replay.Commands.Count); // two gives, four placements, a walk and the hand-in; nobody orders the residents
+        Assert.Equal(11, golden.Replay.Commands.Count); // three wants (wave 1b), two gives, four placements, a walk and the hand-in; nobody orders the residents
         Assert.Equal(2, golden.Replay.Commands.Count(c => c.Command is GiveItemCommand));
 
         ReplayPlayer player = ReplayPlayer.Start(golden.Replay, SimTestData.Real);
@@ -42,9 +42,17 @@ public sealed class ResidentScenarioTests(ITestOutputHelper output)
         Simulation sim = player.Simulation;
         GameWorld world = sim.World!;
         Assert.Equal(ResidentScenario.Newcomers, arrivals.Count);
-        Assert.All(arrivals, a => Assert.Equal(sim.Calendar.FirstTickOf(sim.Calendar.At(a.Tick).Day, sim.Content.Economy.ArrivalHour), a.Tick));
-        Assert.Equal(arrivals.Count, arrivals.Select(a => sim.Calendar.At(a.Tick).Day).Distinct().Count());
-        Assert.Equal(["lumberjack", "farmer", "stonemason"], arrivals.Select(a => a.Profession));
+        // At an arrival hour: the morning's, or the day's second at a good chance (wave 1b, К9); at most two a day.
+        Assert.All(arrivals, a => Assert.Contains(a.Tick, new[]
+        {
+            sim.Calendar.FirstTickOf(sim.Calendar.At(a.Tick).Day, sim.Content.Economy.ArrivalHour),
+            sim.Calendar.FirstTickOf(sim.Calendar.At(a.Tick).Day, sim.Content.Economy.ArrivalExtraHour),
+        }));
+        Assert.All(arrivals.GroupBy(a => sim.Calendar.At(a.Tick).Day), day => Assert.True(day.Count() <= 2));
+        // The trades the player wants, the one whose stock is furthest below its limit first (wave 1b): no stone at all, then wood
+        // (the hero's wood went into the buildings), the food last (the berries in the storage cover days of it).
+        Assert.Equal(["farmer", "lumberjack", "stonemason"], arrivals.Select(a => a.Profession).Order(StringComparer.Ordinal));
+        Assert.Equal("stonemason", arrivals[0].Profession);
         Assert.Equal(ResidentScenario.Newcomers, world.Residents.Count);
         Assert.All(world.Residents.Values.ToArray(), r =>
         {

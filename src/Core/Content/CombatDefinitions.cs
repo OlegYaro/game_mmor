@@ -30,6 +30,15 @@ namespace Core.Content;
 /// <param name="Profession">Resident profession whose residents fight as this unit; null for the others.</param>
 /// <param name="Weapon">Weapon (<see cref="WeaponDef"/>) the unit fights with; null to fight with the unit's own damage.</param>
 /// <param name="WeaponTier">Fixed weapon tier 0..3 (the hero's sword); null when the tier follows the best forge of the settlement.</param>
+/// <param name="Engine">
+/// What siege engine the unit is (wave 2, frame K-2, 06_siege_research §6.2 п. 1): <c>ram</c>, <c>catapult</c>, <c>tower</c>
+/// or <c>wagon</c>; null for a fighter. Descriptive until the engines of waves 5b-1 and v1 read it.
+/// </param>
+/// <param name="CrewMin">Fighters an engine needs beside it to work (frame K-2; 0: none).</param>
+/// <param name="MinRange">Least reach of a shooter, in tiles (frame K-2: the catapult; 0: none).</param>
+/// <param name="SplashTiles">Tiles around the struck tile a shot hits (frame K-2: the catapult; 0: one target).</param>
+/// <param name="PackTicks">Ticks to set up or pack an engine (frame K-2; 0: none).</param>
+/// <param name="ArrowCoverPermille">Share of the arrows that a roof stops, in thousandths (frame K-2: the ram's roof; 0: none).</param>
 public sealed record UnitDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -56,7 +65,20 @@ public sealed record UnitDef(
     string? Weapon = null,
     [property: Range(0, WeaponDef.TierCount - 1)]
     [property: Description("Fixed weapon tier (the hero's sword); omitted when the tier is the level of the settlement's best forge.")]
-    int? WeaponTier = null) : IContentDef
+    int? WeaponTier = null,
+    [property: RegularExpression("^(ram|catapult|tower|wagon)$")]
+    [property: Description("Siege engine kind: ram, catapult, tower or wagon; omitted for a fighter (frame K-2, read by the engines of waves 5b-1 and v1).")]
+    string? Engine = null,
+    [property: Range(0, 16)] [property: Description("Fighters an engine needs beside it to work (frame K-2; 0: none).")] int CrewMin = 0,
+    [property: Range(0, 64)] [property: Description("Least reach of a shooter, in tiles (frame K-2; 0: none).")] int MinRange = 0,
+    [property: Range(0, 8)] [property: Description("Tiles around the struck tile a shot hits (frame K-2; 0: one target).")] int SplashTiles = 0,
+    [property: Range(0, 100000)] [property: Description("Ticks to set up or pack an engine (frame K-2; 0: none).")] int PackTicks = 0,
+    [property: Range(0, 1000)] [property: Description("Share of the arrows a roof stops, in thousandths (frame K-2; 0: none).")] int ArrowCoverPermille = 0,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Wave 3 (К10): item a player's shooter of this unit uses up as arrows, out of the main storages; without any it cannot shoot. Omitted: none.")]
+    string? AmmoItem = null,
+    [property: Range(0, 10000)] [property: Description("Wave 3 (К10): shots per ammo item on average (a shot uses one with a chance of 1 in this, from a hash of the shooter and the tick). 0: none.")]
+    int ShotsPerAmmo = 0) : IContentDef
 {
     /// <summary>True for a ranged unit: it shoots projectiles instead of striking.</summary>
     [JsonIgnore]
@@ -69,6 +91,16 @@ public sealed record UnitDef(
         if (DamageMax < DamageMin)
         {
             yield return ("damageMax", $"Unit '{Id}' has damageMax below damageMin.");
+        }
+
+        if (MinRange > 0 && MinRange >= Range)
+        {
+            yield return ("minRange", $"Unit '{Id}' has minRange at or above its range.");
+        }
+
+        if (Engine is null && (CrewMin > 0 || PackTicks > 0))
+        {
+            yield return ("engine", $"Unit '{Id}' has a crew or a set-up time but is no engine.");
         }
 
         if (WeaponTier is not null && Weapon is null)
@@ -179,6 +211,12 @@ public sealed record WeaponTierDef(
 /// missing building gives tier 0.
 /// </param>
 /// <param name="Soldiers">How soldiers are recruited, promoted, disbanded and spend their peace (24.10.2026, P-64…P-68).</param>
+/// <param name="Militia">The militia (wave 2b).</param>
+/// <param name="Formations">The formations (wave 2b).</param>
+/// <param name="Specialists">
+/// Wave 4 (ECO-039, ECO-046, SIM-007): the smith whose presence at a forge lets its level raise the weapon tier, and the healer
+/// who treats the wounded; null: the forge's level alone gives the tier and nobody treats, as before the wave.
+/// </param>
 public sealed record CombatBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -219,11 +257,24 @@ public sealed record CombatBalanceDef(
     [property: Description("Building whose best finished level in the settlement is its fighters' weapon tier (0 without one).")]
     string ForgeBuilding = "forge",
     [property: Description("Recruiting, promotion, disbanding and the peacetime duties of soldiers (24.10.2026).")]
-    SoldierRulesDef? Soldiers = null) : IContentDef
+    SoldierRulesDef? Soldiers = null,
+    [property: Description("The militia (wave 2b, V5 = A): villagers called to the posts for a while, with a price shown before the call.")]
+    MilitiaDef? Militia = null,
+    [property: Description("The formations of the player's fighters (wave 2b): the shape a move and a march behind the hero take.")]
+    FormationsDef? Formations = null,
+    [property: Description("Wave 4 (ECO-039): the specialists' work in war: the smith at the forge, the healer at the wounded.")]
+    SpecialistWorkDef? Specialists = null) : IContentDef
 {
     /// <summary>The soldiers' rules (<see cref="Soldiers"/>); the content check makes sure the data gives them.</summary>
     /// <exception cref="InvalidOperationException">The definition has no soldiers' rules (only a definition built in code can lack them).</exception>
     public SoldierRulesDef SoldierRules => Soldiers ?? throw new InvalidOperationException($"Combat balance '{Id}' has no 'soldiers' section.");
+
+    /// <summary>The militia's rules (<see cref="Militia"/>); the content check makes sure the data gives them.</summary>
+    /// <exception cref="InvalidOperationException">The definition has no militia (only a definition built in code can lack it).</exception>
+    public MilitiaDef MilitiaRules => Militia ?? throw new InvalidOperationException($"Combat balance '{Id}' has no 'militia' section.");
+
+    /// <summary>The formations (<see cref="Formations"/>); without the section every order keeps the compact blob of before.</summary>
+    public FormationsDef FormationRules => Formations ?? FormationsDef.Blob;
 
     /// <summary>Checks that the lowest multiplier is not above the highest.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
@@ -280,6 +331,78 @@ public sealed record SoldierRulesDef(
     }
 }
 
+/// <summary>
+/// The militia (wave 2b, owner's V5 = A: the guards stay for good, the militia is for a while; 03_plan §D п. 3; SIM-011),
+/// section <c>militia</c> of <c>data/balance/combat.json</c>: <see cref="Sim.CallMilitiaCommand"/> calls up to
+/// <paramref name="SharePermille"/> of the residents — villagers only, never a soldier — to the defenders' posts with clubs and
+/// whatever comes to hand (<paramref name="AttackBonus"/>, <paramref name="DefenseBonus"/>). The call ends by itself with the
+/// alarm or after <paramref name="DurationTicks"/>; a member at <paramref name="WithdrawHpPermille"/> of its health or less
+/// leaves for the shelter, so the militia helps and does not die (SIM-011: «Все к оружию» killed about 23 villagers in 60 days).
+/// All numbers are provisional.
+/// </summary>
+/// <param name="SharePermille">Most villagers called, in thousandths of all residents (rounded down).</param>
+/// <param name="MinHpPermille">Villagers below this share of their health (thousandths) are not called.</param>
+/// <param name="WithdrawHpPermille">A member at or below this share of its health (thousandths) leaves for the shelter.</param>
+/// <param name="DurationTicks">The call ends by itself this many ticks after it was made (sooner with the alarm's end).</param>
+/// <param name="FightTicks">How long a fight is expected to last once the raid is at the walls (only for the price shown before the call).</param>
+/// <param name="AttackBonus">Attack a member adds while called (pitchforks, axes, scythes).</param>
+/// <param name="DefenseBonus">Defense a member adds while called (shields of boards, the walls' cover).</param>
+/// <param name="ProfessionOrder">
+/// Professions called first, in this order (the laborers, then the gatherers); villagers of other professions (craftsmen,
+/// specialists) come after them. Within a profession: the healthiest first, then by entity order.
+/// </param>
+public sealed record MilitiaDef(
+    [property: Range(1, 1000)] [property: Description("Most villagers called, in thousandths of all residents (rounded down).")] int SharePermille,
+    [property: Range(0, 1000)] [property: Description("Villagers below this share of their health (thousandths) are not called.")] int MinHpPermille,
+    [property: Range(0, 1000)] [property: Description("A member at or below this share of its health (thousandths) leaves for the shelter.")] int WithdrawHpPermille,
+    [property: Range(1, 1000000)] [property: Description("The call ends by itself this many ticks after it was made (sooner with the alarm's end).")] int DurationTicks,
+    [property: Range(0, 1000000)] [property: Description("Expected length of a fight at the walls, for the price shown before the call.")] int FightTicks,
+    [property: Range(0, 20)] [property: Description("Attack a member adds while called.")] int AttackBonus,
+    [property: Range(0, 20)] [property: Description("Defense a member adds while called.")] int DefenseBonus,
+    [property: Description("Professions called first, in this order; villagers of other professions come after them.")] IReadOnlyList<string> ProfessionOrder)
+    : IContentSection
+{
+    /// <summary>Checks that a member is never called below the health at which it would leave at once.</summary>
+    /// <returns>(JSON path below the section, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        if (MinHpPermille <= WithdrawHpPermille)
+        {
+            yield return ("minHpPermille", "minHpPermille must be above withdrawHpPermille, or a member called would leave at once.");
+        }
+    }
+}
+
+/// <summary>
+/// The formations of the player's fighters (wave 2b, 07_critic_siege С20: no new modes, the shape follows the order), section
+/// <c>formations</c> of <c>data/balance/combat.json</c>: a move to a point takes <paramref name="Move"/> facing the way it goes,
+/// fighters told to follow the hero take <paramref name="Follow"/> behind it. Kinds: <c>blob</c> (the compact ring of before),
+/// <c>line</c> (ranks of at most <paramref name="LineWidth"/>), <c>column</c> (<paramref name="ColumnWidth"/> abreast),
+/// <c>wedge</c> (a point ahead, each rank one wider on both sides). With <paramref name="RangedBehind"/> the shooters take the
+/// back ranks.
+/// </summary>
+/// <param name="Move">Formation of a move to a point.</param>
+/// <param name="Follow">Formation of the fighters following the hero.</param>
+/// <param name="LineWidth">Most fighters in one rank of a line.</param>
+/// <param name="ColumnWidth">Fighters abreast in a column.</param>
+/// <param name="RangedBehind">True: the shooters take the back ranks, the melee fighters the front ones.</param>
+public sealed record FormationsDef(
+    [property: RegularExpression(FormationsDef.KindPattern)] [property: Description("Formation of a move to a point: blob, line, column or wedge.")] string Move,
+    [property: RegularExpression(FormationsDef.KindPattern)] [property: Description("Formation of the fighters following the hero: blob, line, column or wedge.")] string Follow,
+    [property: Range(1, 16)] [property: Description("Most fighters in one rank of a line.")] int LineWidth,
+    [property: Range(1, 8)] [property: Description("Fighters abreast in a column.")] int ColumnWidth,
+    [property: Description("True: the shooters take the back ranks.")] bool RangedBehind) : IContentSection
+{
+    /// <summary>The kinds a formation may name.</summary>
+    public const string KindPattern = "^(blob|line|column|wedge)$";
+
+    /// <summary>
+    /// Every order keeps the compact blob of before (a definition built in code without the section). A field, not a property:
+    /// the content check walks the properties of a section.
+    /// </summary>
+    internal static readonly FormationsDef Blob = new("blob", "blob", 1, 1, false);
+}
+
 /// <summary>A role a resident is recruited for (25.10.2026): «Мечник» (guard, a sword) or «Лучник» (archer, a bow).</summary>
 /// <param name="Profession">The soldier's profession the resident takes.</param>
 /// <param name="Weapon">The item an ordinary resident is given for it.</param>
@@ -309,6 +432,12 @@ public sealed record RecruitDef(
 /// <param name="BreachHpDivisor">The gate's health divided by this is added to the path cost.</param>
 /// <param name="BreachMaxCost">Highest path cost of a gate tile.</param>
 /// <param name="GateRestoreTicks">A damaged or broken gate is whole again after this many ticks without damage.</param>
+/// <param name="WallDurability">
+/// True: the walls and towers keep their health (<see cref="DefenseDef.Hp"/>) in the durability store like the gates, filled
+/// lazily for those finished before (frame K-2, 06_siege_research §6.2 п. 3; v1 breaks them with the catapult). False
+/// (today): only gates and halls have it.
+/// </param>
+/// <param name="Fire">Fire on the buildings (frame K-2, «огонь-lite» of v1); switched off today.</param>
 public sealed record SiegeBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -326,8 +455,15 @@ public sealed record SiegeBalanceDef(
     [property: Range(1, 1000)] int BreachBaseCost,
     [property: Range(1, 100000)] int BreachHpDivisor,
     [property: Range(1, 1000)] int BreachMaxCost,
-    [property: Range(1, 1000000)] int GateRestoreTicks) : IContentDef
+    [property: Range(1, 1000000)] int GateRestoreTicks,
+    [property: Description("Walls and towers keep their health like the gates (frame K-2; false: only gates and halls, v1 breaks walls).")]
+    bool WallDurability = false,
+    [property: Description("Fire on the buildings (frame K-2, v1 «огонь-lite»); omitted or enabled false: nothing burns.")]
+    FireDef? Fire = null) : IContentDef
 {
+    /// <summary>True when fire is switched on by the data (never today).</summary>
+    public bool FireEnabled => Fire is { Enabled: true };
+
     /// <summary>Checks the ladder count range and the breach cost range.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
     public IEnumerable<(string Path, string Message)> CheckConsistency()
@@ -343,6 +479,22 @@ public sealed record SiegeBalanceDef(
         }
     }
 }
+
+/// <summary>
+/// Fire on the buildings (frame K-2, 06_siege_research §6.2 п. 6, «огонь-lite» of v1; 07_critic_siege С13: no fire system in
+/// the MVP): a burning building loses <paramref name="DamagePermille"/> of its health every <paramref name="IntervalTicks"/>
+/// for <paramref name="BurnTicks"/>, without spreading and without a roll. Switched off while <paramref name="Enabled"/> is
+/// false; the store <see cref="Combat.CombatState.Burning"/> stays empty.
+/// </summary>
+/// <param name="Enabled">True switches fire on (a decision of the owner, В9).</param>
+/// <param name="BurnTicks">Ticks a fire burns.</param>
+/// <param name="IntervalTicks">Ticks between two losses of health.</param>
+/// <param name="DamagePermille">Health lost each time, in thousandths of the most.</param>
+public sealed record FireDef(
+    bool Enabled,
+    [property: Range(1, 1000000)] int BurnTicks,
+    [property: Range(1, 10000)] int IntervalTicks,
+    [property: Range(0, 1000)] int DamagePermille) : IContentSection;
 
 /// <summary>File envelope for <c>data/combat/units.json</c>.</summary>
 /// <param name="Items">Definitions in the file.</param>
@@ -371,3 +523,22 @@ public sealed record CombatBalanceFile(
 public sealed record SiegeBalanceFile(
     IReadOnlyList<SiegeBalanceDef> Items,
     [property: JsonPropertyName("$schema")] string? Schema = null);
+
+/// <summary>
+/// The specialists' work in war (wave 4, ECO-039, Frostpunk's engineer and Anno's specialist in a building): a forge raises the
+/// weapon tier above <see cref="BaseTier"/> only while a <see cref="Smith"/> works at it; a <see cref="Healer"/> walks to the
+/// most wounded of the player's people and treats everyone within <see cref="HealRangeTiles"/> of it.
+/// </summary>
+/// <param name="Smith">Profession id of the smith (a specialist): it may work at the forge (<see cref="CombatBalanceDef.ForgeBuilding"/>).</param>
+/// <param name="BaseTier">The weapon tier a forge gives without a smith at it (at most its level).</param>
+/// <param name="Healer">Profession id of the healer (a specialist).</param>
+/// <param name="HealRangeTiles">Chebyshev distance from a healer within which the wounded are treated.</param>
+/// <param name="TreatPermillePerHour">Health a treated fighter regains every hour, in thousandths of its maximum, on top of its own healing.</param>
+/// <param name="WoundedPermille">A fighter whose health is below this share (thousandths) of its maximum counts as wounded and draws a healer.</param>
+public sealed record SpecialistWorkDef(
+    [property: RegularExpression(ContentId.Pattern)] string Smith,
+    [property: Range(0, 3)] int BaseTier,
+    [property: RegularExpression(ContentId.Pattern)] string Healer,
+    [property: Range(0, 16)] int HealRangeTiles,
+    [property: Range(0, 1000)] int TreatPermillePerHour,
+    [property: Range(1, 1000)] int WoundedPermille) : IContentSection;

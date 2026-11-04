@@ -21,31 +21,88 @@ internal static class StrategyCatalog
         Settler(new SettlerOptions
         {
             Name = "design",
-            Description = "По задумке MVP: костёр→склад→дом→поля→ратуша→лесопилка/каменотёс→казарма→рудник(+аванпост)→плавильня→кузница→стена/башни→мечники→свой набег.",
+            Description = "По задумке MVP: костёр→склад→дом→поля→ратуша→лесопилка/каменотёс→казарма→рудник(+аванпост)→плавильня→кузницы (мечи и луки)→стена/башни→мечники и лучники на башнях→свой набег.",
+            Bows = true, // wave 2: the towers of the design need archers, archers need bows (a second forge on bows)
         }, _all),
         Settler(new SettlerOptions
         {
+            Name = "design_warlord",
+            Description = "Как design, но вождь берёт таланты ветки «Полководец», когда она в выборе (волна 5a: нет доминирующего таланта).",
+            Bows = true,
+            TalentBranch = "warlord",
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "design_steward",
+            Description = "Как design, но вождь берёт таланты ветки «Хозяин», когда она в выборе.",
+            Bows = true,
+            TalentBranch = "steward",
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "design_wanderer",
+            Description = "Как design, но вождь берёт таланты ветки «Странник», когда она в выборе.",
+            Bows = true,
+            TalentBranch = "wanderer",
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "design_edicts",
+            Description = "Как design, но вождь объявляет указы, когда они окупаются (волна 5b): призыв странников при пустых домах, праздник в растущем городе, военное положение, пока казарма учит, дозор по вести о набеге; всегда с запасом 150 зол.",
+            Bows = true,
+            Edicts = true,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "design_iron",
+            Description = "Как design, но в железном режиме (волна 5b, Q2): падение ратуши без жителей и гибель вождя в бою кончают партию.",
+            Bows = true,
+            Mode = "hard",
+        }, _normal),
+        Settler(new SettlerOptions
+        {
             Name = "design_naive",
-            Description = "Как design, но работников ставит кнопкой «+» у здания (игра берёт ближайшего свободного жителя, хоть фермера).",
+            Description = "Как design, но профессии не планирует: «хочу» по трети жителей на лесорубов, фермеров и каменщиков (как прежний автошаблон), работников мастерских и рудника ставит кнопкой «+» у здания (с волны 1b «+» берёт только разнорабочего).",
             Naive = true,
+            Bows = true,
         }, _normal),
         Settler(new SettlerOptions
         {
             Name = "design_nohero",
             Description = "Как design, но после костра, склада и дома герой ничего не добывает: вся работа на жителях.",
             HeroWorks = false,
+            Bows = true,
         }, _normalPeaceful),
         Settler(new SettlerOptions
         {
             Name = "design_nopost",
-            Description = "Как design, но не ставит солдата в гарнизон аванпоста (как игрок, который не знает, что конвою нужен солдат).",
+            Description = "Как design, но рудник за аванпостом (жила дальше 140 тайлов, вне земли и города) и без своего гарнизона на посту: с волны 4 конвой ведёт солдат казармы (SIM-009).",
             PostOutpostSoldier = false,
+            MineBeyondTiles = 140,
+            Bows = true,
         }, _normal),
         Settler(new SettlerOptions
         {
             Name = "design_call",
-            Description = "Как design, но при набеге зовёт «Все к оружию» (жители с дубинами встают рядом с солдатами).",
+            Description = "Как design, но при набеге созывает ополчение (волна 2b вместо «Все к оружию»): треть жителей с вилами у постов, раненые уходят в укрытие.",
+            Militia = true,
+            Bows = true,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "design_arms",
+            Description = "Как design, но при набеге зовёт скрытое «Все к оружию» (все жители с дубинами у постов): для сравнения с ополчением (SIM-011).",
             CallToArms = true,
+            Bows = true,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "defend_militia",
+            Description = "Оборона ополчением: как design, но вдвое меньше солдат (5 мечников, 2 лучника) и ополчение по каждой вести о набеге.",
+            MilitiaAtWarning = true,
+            Bows = true,
+            Guards = 5,
+            Archers = 2,
         }, _normal),
         new("spam_house", () => new SpamStrategy("house", village: false), _normal),
         new("spam_field", () => new SpamStrategy("field", village: false), _normal),
@@ -95,6 +152,7 @@ internal static class StrategyCatalog
             Walls = false,
             RaidSoldiers = 3,
             RaidDay = 0,
+            WaitForAWeakCamp = false,
             Archers = 12,
         }, _normal),
         Settler(new SettlerOptions
@@ -132,6 +190,7 @@ internal static class StrategyCatalog
             Description = "Специалисты: design + нанимает каждого специалиста каравана (лекарь, кузнец, бронник).",
             HireSpecialists = true,
         }, _normal),
+        new("novice_hints", () => new GuidedStrategy(), _normal),
         new("arbitrage", () => new ArbitrageStrategy(), _normal),
         new("poi_hunter", () => new PoiHunterStrategy(), _normal),
     ];

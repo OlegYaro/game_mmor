@@ -13,7 +13,7 @@ namespace Game.Sim;
 /// Owns the Core simulation and drives it from the frame clock (ADR 0005): converts frame time to microseconds,
 /// asks <see cref="TickScheduler"/> how many ticks to run and steps the simulation. Starts games
 /// (<see cref="StartNew"/>, <see cref="LoadSlot"/>), manages save slots and the daily autosave, and handles the speed
-/// keys (Space = pause, 1/2/3 = x1/x2/x4). <see cref="Initialize"/> loads content; no game runs until one is started.
+/// keys (Space = pause, [ and ] = slower and faster among x1/x2/x4; since wave 1a the digits are the squads'). <see cref="Initialize"/> loads content; no game runs until one is started.
 /// Failures of saving or loading are returned as localization keys or raised through <see cref="Toast"/>, never thrown.
 /// </summary>
 public partial class SimulationHost : Node
@@ -129,7 +129,13 @@ public partial class SimulationHost : Node
     /// Starts a new game (same path for the menu, <c>--autostart</c> and the smoke test). Returns null on success or a
     /// localization key of the problem.
     /// </summary>
-    public string? StartNew(NewGameOptions options)
+    public string? StartNew(NewGameOptions options) => StartNew(options, null);
+
+    /// <summary>
+    /// Starts a new game with the party's choice (wave 5b, Q1, Q2): a goal or a mode other than the content's default is chosen by the
+    /// first tick's commands (they go into the replay like any other order). Returns null on success or a localization key.
+    /// </summary>
+    public string? StartNew(NewGameOptions options, PartyChoice? party)
     {
         ArgumentNullException.ThrowIfNull(options);
         CoreSimulation simulation;
@@ -144,7 +150,20 @@ public partial class SimulationHost : Node
         }
 
         Replace(simulation);
-        GD.Print($"Game started: seed {simulation.Seed}, map {options.MapSize}, difficulty {DifficultyNames.ToName(options.Difficulty)}");
+        if (party is not null)
+        {
+            if (party.Mode.Length > 0 && party.Mode != PartyChoice.DefaultMode)
+            {
+                Send(new ChooseModeCommand(party.Mode));
+            }
+
+            if (party.Goal.Length > 0 && party.Goal != Content.Chief.DefaultGoal)
+            {
+                Send(new ChooseGoalCommand(party.Goal));
+            }
+        }
+
+        GD.Print($"Game started: seed {simulation.Seed}, map {options.MapSize}, difficulty {DifficultyNames.ToName(options.Difficulty)}, goal {(party?.Goal is { Length: > 0 } g ? g : Content.Chief.DefaultGoal)}, mode {party?.Mode ?? PartyChoice.DefaultMode}");
         return null;
     }
 
@@ -292,22 +311,20 @@ public partial class SimulationHost : Node
             return;
         }
 
-        switch (key.Keycode)
+        // Wave 1a (CTRL-009): the digits belong to the squads; the speed steps down with [ and up with ] (physical keys, so the
+        // Russian layout works the same), Space pauses. A step of speed also lifts the pause, like the HUD's speed buttons.
+        if (key.Keycode == Key.Space)
         {
-            case Key.Space:
-                Scheduler.TogglePause();
-                break;
-            case Key.Key1:
-                Scheduler.TrySetSpeed(GameSpeed.X1);
-                break;
-            case Key.Key2:
-                Scheduler.TrySetSpeed(GameSpeed.X2);
-                break;
-            case Key.Key3:
-                Scheduler.TrySetSpeed(GameSpeed.X4);
-                break;
-            default:
-                return;
+            Scheduler.TogglePause();
+        }
+        else if (key.PhysicalKeycode is Key.Bracketleft or Key.Bracketright && !key.CtrlPressed && !key.MetaPressed && !key.AltPressed)
+        {
+            Scheduler.IsPaused = false;
+            Scheduler.TrySetSpeed(Game.Gameplay.InputRules.StepSpeed(Scheduler.Speed, key.PhysicalKeycode == Key.Bracketleft ? -1 : 1));
+        }
+        else
+        {
+            return;
         }
 
         GetViewport().SetInputAsHandled();
@@ -355,4 +372,13 @@ public partial class SimulationHost : Node
         Autosave.Reset(_observed.Now.Day);
         SimulationChanged?.Invoke();
     }
+}
+
+/// <summary>The party chosen on the new game form (wave 5b, Q1, Q2): the goal id and the mode id (empty goal: the content's default).</summary>
+/// <param name="Goal">Goal id.</param>
+/// <param name="Mode">Mode id.</param>
+public sealed record PartyChoice(string Goal, string Mode)
+{
+    /// <summary>The mode of a party that chose none (Q2: the soft catastrophe).</summary>
+    public const string DefaultMode = Core.Content.PartyModeDef.DefaultId;
 }

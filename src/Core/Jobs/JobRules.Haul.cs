@@ -16,8 +16,11 @@ namespace Core.Jobs;
 /// </summary>
 /// <remarks>
 /// <para>Members: the outpost's garrison crew and the crews of the workplaces on its land, without residents who arrive,
-/// leave, shelter or defend. Without a soldier among them there is no convoy (the stock fills, the "outpost full" event
-/// tells the player). Nothing about a convoy is saved: it is read off its members' jobs. It is idle while no member holds a
+/// leave, shelter or defend. A convoy needs a soldier: one of its garrison or, while the garrison has none (wave 4, SIM-009,
+/// owner's decision «конвой выходит с любым вооружённым жителем»), one soldier of a barracks as its escort
+/// (<see cref="BarracksEscortOf"/>), who walks out, waits and carries a load with the others. Without either there is no
+/// convoy (the stock fills, the "outpost full" event and the outpost's status line tell the player). Nothing about a convoy
+/// is saved: it is read off its members' jobs. It is idle while no member holds a
 /// haul for the outpost, gathers while a member walks to the outpost (<see cref="JobPhase.ToSource"/>) or waits there
 /// (<see cref="JobPhase.Waiting"/>), and is away while members carry their loads (<see cref="JobPhase.ToStorage"/>).</para>
 /// <para>An idle convoy gathers when the outpost's stock holds a full load (<see cref="EconomyBalanceDef.CarryCapacity"/>)
@@ -54,8 +57,120 @@ internal static partial class JobRules
             return workplace;
         }
 
-        return WorkCrews.TryGetWork(sim.Content, building, out _, out _) ? Outposts.OfWorkplace(sim, world, workplace) : EntityId.None;
+        if (WorkCrews.TryGetWork(sim.Content, building, out _, out _))
+        {
+            return Outposts.OfWorkplace(sim, world, workplace);
+        }
+
+        // Wave 4: a soldier of a barracks escorting an outpost's convoy belongs to it.
+        return IsBarracks(sim, building) ? EscortedOutpostOf(sim, world, entity) : EntityId.None;
     }
+
+    /// <summary>
+    /// The soldier of a barracks who escorts the convoy of <paramref name="outpost"/> (wave 4, SIM-009) while the outpost's own
+    /// garrison has no soldier who could go: the one hauling for it already, else the first free soldier of a barracks in entity
+    /// order (in its barracks' crew, not on a post, not under the player's order, here and not hiding or defending) that no
+    /// outpost before it in entity order took and that hauls for no other outpost; <see cref="EntityId.None"/> when the garrison
+    /// has a soldier or no barracks has one free.
+    /// </summary>
+    internal static EntityId BarracksEscortOf(Simulation sim, GameWorld world, EntityId outpost)
+    {
+        if (!TryGetOutpost(sim, world, outpost, out _))
+        {
+            return EntityId.None;
+        }
+
+        var taken = new List<EntityId>();
+        ReadOnlySpan<EntityId> buildings = world.Buildings.Entities;
+        for (int i = 0; i < buildings.Length; i++)
+        {
+            EntityId other = buildings[i];
+            if (!TryGetOutpost(sim, world, other, out Building b) || b.State != BuildingState.Active || HasGarrisonSoldier(world, other))
+            {
+                continue;
+            }
+
+            EntityId escort = PickEscort(sim, world, other, taken);
+            if (other == outpost)
+            {
+                return escort;
+            }
+
+            if (escort != EntityId.None)
+            {
+                taken.Add(escort);
+            }
+        }
+
+        return EntityId.None;
+    }
+
+    // The outpost a barracks soldier escorts now, or None.
+    private static EntityId EscortedOutpostOf(Simulation sim, GameWorld world, EntityId soldier)
+    {
+        ReadOnlySpan<EntityId> buildings = world.Buildings.Entities;
+        for (int i = 0; i < buildings.Length; i++)
+        {
+            if (TryGetOutpost(sim, world, buildings[i], out _) && BarracksEscortOf(sim, world, buildings[i]) == soldier)
+            {
+                return buildings[i];
+            }
+        }
+
+        return EntityId.None;
+    }
+
+    // True when the garrison crew of `outpost` holds a soldier who can go with its convoy (see ConvoyMembers).
+    private static bool HasGarrisonSoldier(GameWorld world, EntityId outpost)
+    {
+        foreach (EntityId member in WorkCrews.Of(world, outpost))
+        {
+            if (world.Residents.TryGet(member, out Resident resident) && !IsAway(resident))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The escort for `outpost` among the barracks' soldiers (see BarracksEscortOf), not one of `taken`.
+    private static EntityId PickEscort(Simulation sim, GameWorld world, EntityId outpost, List<EntityId> taken)
+    {
+        EntityId first = EntityId.None;
+        ReadOnlySpan<EntityId> owners = world.Residents.Entities;
+        Span<Resident> residents = world.Residents.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Resident resident = residents[i];
+            if (resident.HomeBarracks == EntityId.None || IsAway(resident) || WorkCrews.WorkplaceOf(world, owners[i]) != resident.HomeBarracks
+                || !WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)) || taken.Contains(owners[i])
+                || (world.CombatOrders.TryGet(owners[i], out Combat.CombatOrder order) && order.ByPlayer) || !Combat.CombatRules.IsAlive(sim, owners[i]))
+            {
+                continue;
+            }
+
+            ResidentJob job = world.Jobs.Get(owners[i]);
+            if (job.Kind == JobKind.Haul)
+            {
+                if (job.Building == outpost)
+                {
+                    return owners[i];
+                }
+
+                continue;
+            }
+
+            first = first == EntityId.None ? owners[i] : first;
+        }
+
+        return first;
+    }
+
+    // A resident that arrives, leaves, hides, defends or is away takes no part in a convoy.
+    private static bool IsAway(Resident resident) =>
+        resident.State is ResidentState.Arriving or ResidentState.Leaving or ResidentState.Sheltering or ResidentState.Sheltered or ResidentState.Defending
+            or ResidentState.Travelling;
 
     /// <summary>
     /// The storages <paramref name="entity"/> delivers a load of <paramref name="item"/> to (29.10.2026: an outpost's stock
@@ -93,13 +208,19 @@ internal static partial class JobRules
 
             foreach (EntityId member in crews[i].Workers)
             {
-                if (world.Residents.TryGet(member, out Resident resident) && resident.State is not (ResidentState.Arriving or ResidentState.Leaving
-                    or ResidentState.Sheltering or ResidentState.Sheltered or ResidentState.Defending or ResidentState.Travelling))
+                if (world.Residents.TryGet(member, out Resident resident) && !IsAway(resident))
                 {
                     members.Add(member);
                     soldier |= garrison;
                 }
             }
+        }
+
+        // Wave 4 (SIM-009): without a soldier of its own the convoy goes with one of a barracks.
+        if (!soldier && BarracksEscortOf(sim, world, outpost) is var escort && escort != EntityId.None)
+        {
+            members.Add(escort);
+            soldier = true;
         }
 
         return members;

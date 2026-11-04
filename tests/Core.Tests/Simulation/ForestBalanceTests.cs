@@ -33,6 +33,7 @@ public sealed class ForestBalanceTests(ITestOutputHelper output)
         sim.Step();
         Build(sim, "campfire");
         EntityId[] storages = [Build(sim, "storage"), Build(sim, "storage", minDistance: 4)];
+        sim.Enqueue(new SetStockLimitCommand("wood", -1)); // chop without a stock limit (wave 1b): the forest is what is measured
         var lumberjacks = new List<EntityId>();
         for (int i = 0; i < Lumberjacks; i++)
         {

@@ -143,6 +143,7 @@ public sealed class SaveFuzzTests
     [InlineData(17, 16UL)]
     [InlineData(19, 17UL)]
     [InlineData(21, 18UL)]
+    [InlineData(23, 19UL)]
     public void MutationsOfEveryFrozenSampleGoThroughTheMigrationsWithoutAnUnexpectedFailure(int version, ulong seed)
     {
         // The frozen samples of past formats run the whole migration chain (JsonNode casts), where the audit expected the

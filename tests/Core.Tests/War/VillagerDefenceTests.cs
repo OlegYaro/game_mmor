@@ -201,7 +201,7 @@ public sealed class VillagerDefenceTests
         EntityId farmer = JobTestWorld.Spawn(sim, "farmer");
         int max = UnitHp(sim, "unit_villager");
         int plain = max * Balance.HealPermillePerHour / 1000;
-        Assert.Equal((40, 10), (max, plain)); // a quarter an hour: from 10 to full in three hours
+        Assert.Equal((40, 4), (max, plain)); // wave 4: an eighth an hour (120 ‰): from 10 to full in about four hours of rest — a healer speeds it up
 
         // In the shelter: twice as fast.
         sim.Enqueue(new SetAlarmCommand(true));

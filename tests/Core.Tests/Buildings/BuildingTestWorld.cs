@@ -61,12 +61,36 @@ internal static class BuildingTestWorld
     public static WorldMap SharedMap => _map.Value;
 
     /// <summary>A new 64² game of the hero test seed on the shared map (the extended content has the same world parameters).</summary>
+    /// <remarks>
+    /// Wave 1b: the farmers' automatic want (one per six residents) is set to 0, so a test's residents keep the trades it gives
+    /// them; the automatic want has its own tests (<c>LaborTests</c>) and the new-game default is checked in <c>StockLimitTests</c>.
+    /// </remarks>
     public static Simulation NewGame(ContentCatalog? content = null) =>
-        Simulation.CreateNewGame(content ?? SimTestData.Real, new NewGameOptions(HeroTestWorld.Seed, 64, Difficulty.Normal), null, _map.Value);
+        WithoutAutoWants(Simulation.CreateNewGame(content ?? SimTestData.Real, new NewGameOptions(HeroTestWorld.Seed, 64, Difficulty.Normal), null, _map.Value));
 
-    /// <summary>Puts items straight into the hero's backpack (no command, no tick).</summary>
+    /// <summary>Sets every automatic want (<see cref="LaborBalanceDef.AutoWant"/>) of <paramref name="sim"/> to 0; returns it.</summary>
+    public static Simulation WithoutAutoWants(Simulation sim)
+    {
+        for (int i = 0; sim.World is { } world && i < world.Wants.Count; i++)
+        {
+            if (world.Wants[i] == LaborBalanceDef.AutoWant)
+            {
+                world.SetWant(i, 0);
+            }
+        }
+
+        return sim;
+    }
+
+    /// <summary>Puts items straight into the hero's backpack (no command, no tick); gold into the treasury (wave 1b).</summary>
     public static void Give(Simulation sim, string item, int count)
     {
+        if (Jobs.JobTestWorld.IsGold(item))
+        {
+            sim.World!.Treasury += count;
+            return;
+        }
+
         Assert.True(sim.Content.TryGetId(item, out DefId id));
         ref Inventory backpack = ref sim.World!.Inventories.Get(sim.World.HeroEntity);
         backpack = backpack.Add(id, count, sim.Content.Get<ItemDef>(id).StackSize, out int added);
@@ -97,6 +121,7 @@ internal static class BuildingTestWorld
     public static (int X, int Y) FindSpot(Simulation sim, string id, int rotation = 0, int minDistance = 2, (int X, int Y)? near = null,
         EntityId moving = default)
     {
+        UnlockEraOf(sim, id);
         (int cx, int cy) = near ?? HeroTestWorld.HeroTile(sim);
         int size = sim.World!.Size;
         for (int ring = minDistance; ring < size; ring++)
@@ -114,6 +139,55 @@ internal static class BuildingTestWorld
         }
 
         throw new InvalidOperationException($"No valid place for {id} near {cx},{cy}.");
+    }
+
+    /// <summary>
+    /// Wave 3 (MOT-003): the workshops, the mine and the wheat field open with the village, and each era limits how many of a type
+    /// stand. A test of a shipped building (not a <c>test_</c> one, whose era rules have their own tests) that needs a later era
+    /// than the settlement has reaches it first, as a settlement that grew would have (<see cref="GameWorld.ReachedEra"/>).
+    /// </summary>
+    public static void UnlockEraOf(Simulation sim, string id)
+    {
+        if (id.StartsWith("test_", StringComparison.Ordinal) || !sim.Content.TryGet(id, out BuildingDef def) || sim.World is not { } world)
+        {
+            return;
+        }
+
+        foreach (RequirementDef requirement in def.Levels[0].Requirements)
+        {
+            if (requirement.Kind == Construction.EraRequirement && sim.Content.TryGet(requirement.Value, out EraDef era)
+                && Construction.CurrentEra(sim).Order < era.Order && sim.Content.TryGetId(era.Id, out DefId eraId))
+            {
+                world.ReachedEra = eraId;
+            }
+        }
+
+        // Wave 5a: and the chief's level a center asks for (the fame gate of an era).
+        GrantHeroLevelOf(sim, def.Levels[0]);
+
+        // And the era whose limit lets one more of the type stand (two sawmills need the village).
+        int limit = Construction.EraLimitOf(sim, def);
+        if (limit >= 0 && Construction.CountOwned(sim, id) >= limit
+            && Construction.EraRaisingLimit(sim.Content, def, Construction.CountOwned(sim, id)) is { } next && sim.Content.TryGetId(next.Id, out DefId nextId))
+        {
+            world.ReachedEra = nextId;
+        }
+    }
+
+    /// <summary>
+    /// Wave 5a: gives the chief the fame of the level <paramref name="level"/> asks for (<c>hero_level</c>), when it has less; the
+    /// stands of earlier waves build centers without earning fame.
+    /// </summary>
+    public static void GrantHeroLevelOf(Simulation sim, BuildingLevelDef level)
+    {
+        foreach (RequirementDef requirement in level.Requirements)
+        {
+            if (requirement.Kind == Construction.HeroLevelRequirement && sim.World is { } world)
+            {
+                int need = sim.Content.Chief.LevelFame[Math.Min(requirement.Count ?? 1, sim.Content.Chief.MaxLevel) - 1];
+                world.Chief.Fame = Math.Max(world.Chief.Fame, need);
+            }
+        }
     }
 
     /// <summary>Finds a tile matching <paramref name="match"/> (row by row), or fails.</summary>

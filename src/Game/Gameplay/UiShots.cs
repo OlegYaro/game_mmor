@@ -67,6 +67,41 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "war")
+        {
+            await RunWarAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "winter")
+        {
+            await RunWinterAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "chief")
+        {
+            await RunChiefAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "party")
+        {
+            await RunPartyAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "lairs")
+        {
+            await RunLairsAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "cinema")
         {
             await RunCinemaAsync();
@@ -86,6 +121,7 @@ public partial class UiShots : Node
             await Frames(10);
             _host.Scheduler.IsPaused = true;
             await Shot("00_start");
+            await TargetClickShot();
             Dictionary<string, EntityId> built = Setup();
             await Frames(10);
             await Shot("01_hud");
@@ -123,6 +159,10 @@ public partial class UiShots : Node
 
             await Shot("05_storage");
             storage.Close();
+            if (built.TryGetValue("field", out EntityId field))
+            {
+                await WorkerPickerShots(field);
+            }
 
             if (_root.CommandMode is { } mode)
             {
@@ -180,6 +220,58 @@ public partial class UiShots : Node
         }
 
         GetTree().Quit(0);
+    }
+
+    // Wave 1a (plan §2.J item 6): a click on a tree or a stone near the hero is answered at once, on the pause too — the ring
+    // with the cross-hair, the shake of a tree; the shot is taken a few frames after the click.
+    private async Task TargetClickShot()
+    {
+        if (_root.View is not { } view || _root.PlayerInput is not { } input || _host.Simulation.World is not { } world)
+        {
+            return;
+        }
+
+        Core.WorldGen.StartPoint start = world.Map.Start;
+        for (int r = 2; r < 14; r++)
+        {
+            for (int y = start.Y - r; y <= start.Y + r; y++)
+            {
+                for (int x = start.X - r; x <= start.X + r; x++)
+                {
+                    if (Math.Max(Math.Abs(x - start.X), Math.Abs(y - start.Y)) != r || world.Tiles.GetEffectiveResource(x, y) == Core.WorldGen.ResourceKind.None)
+                    {
+                        continue;
+                    }
+
+                    (int px, int py) = Core.Geometry.IsoProjection.TileCenter(x, y);
+                    Vector2? hit = null;
+                    float stand = WorldArt.TryGetShared(out WorldArt art, out _) ? WorldPicker.StandLift(world, art, x, y) : 0;
+                    foreach (int lift in new[] { 4, 10, 16, 24, 0 })
+                    {
+                        Vector2 at = view.Camera.WorldToScreen(view.ToGlobal(new Vector2(px, py - stand - lift)));
+                        if (WorldPicker.TryPickTarget(view, at, out int tx, out int ty, out bool point) && !point && (tx, ty) == (x, y))
+                        {
+                            hit = at;
+                            break;
+                        }
+                    }
+
+                    if (hit is { } screen && input.ClickAt(screen))
+                    {
+                        await Frames(6);
+                        await Shot("00b_target_click");
+                        _host.Simulation.Step(20);
+                        await Frames(4);
+                        await Shot("00c_target_marked");
+                        _host.Send(new StopHeroCommand());
+                        _host.Simulation.Step();
+                        return;
+                    }
+                }
+            }
+        }
+
+        GD.PushWarning("UI_SHOTS: no tree or stone near the start to click");
     }
 
     // The army without a command mode (30.10.2026): a selection with names, the selection bar and the hint at the cursor, a move
@@ -275,6 +367,44 @@ public partial class UiShots : Node
             mode.ClearSelection();
             await RecruitShots(barracks);
         }
+    }
+
+    // Wave 1b: "+" on a field with no free laborer opens "whom?" (the residents by skill), picking a lumberjack asks again, and
+    // the yes ends in the toast "lumberjack X became a farmer (you picked)".
+    private async Task WorkerPickerShots(EntityId field)
+    {
+        CoreSimulation sim = _host.Simulation;
+        _host.Send(new SetWantCommand("farmer", 0));
+        _host.Send(new SetWantCommand("lumberjack", sim.World!.Residents.Count));
+        for (int i = 0; i < 20; i++)
+        {
+            sim.Step();
+        }
+
+        _root.Selection.Select(field);
+        var inspector = _root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        await Frames(2);
+        inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
+        await Shot("05b_worker_picker");
+        if (inspector.Picker.Visible && inspector.Picker.Candidates.Count > 0)
+        {
+            inspector.Picker.Pick(0);
+            await Shot("05c_worker_question");
+            if (inspector.Picker.LastQuestion is { } question)
+            {
+                question.EmitSignal(AcceptDialog.SignalName.Confirmed);
+                question.Hide();
+            }
+
+            sim.Step();
+            await Frames(10);
+            await Shot("05d_trade_toast");
+        }
+
+        _host.Send(new SetWantCommand("lumberjack", 0));
+        _host.Send(new SetWantCommand("farmer", Core.Content.LaborBalanceDef.AutoWant));
+        sim.Step();
+        _root.Selection.Clear();
     }
 
     // The recruit picker of "+" on the barracks (25.10.2026): the list and the roles, then the second question.

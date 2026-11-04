@@ -18,7 +18,8 @@ public sealed record PoachOffer(string Profession, int Price, int Count, TradeRe
 /// Poaching specialists (M5 slice C4, FR-NPC-14, FR-FAC-04; owner's decision d2, <c>docs/research/specialists-poaching.md</c>,
 /// variant A; numbers in <see cref="PoachingDef"/>): the hero stands at the market of a human town on the map (the trade
 /// partner is the town, <see cref="TradePartners.Current"/>) and talks a specialist into moving for gold. The price is
-/// <c>price × (level + 1) × (100 + recentStepPercent × n) / 100</c> (<see cref="Price"/>). The player pays like a deal
+/// <c>price × pricePercent × (1 + levelStep × level) × (1 + recentStep × n)</c> (<see cref="Price"/>; wave 4, ECO-040: below the
+/// town's hire, any specialist it has, paid for with the relation). The player pays like a deal
 /// (<see cref="TradeRules.Pay"/>: backpack, then storages); the specialist becomes a resident who walks in from the market like
 /// one hired there (<see cref="ResidentRules.SpawnHired"/>); the town has one fewer (<see cref="SettlementSpecialists.Take"/>,
 /// remembered for the price and the limit), and the relation with its faction gets the poaching modifier (−5, fading).
@@ -28,13 +29,15 @@ public static class PoachRules
 {
     /// <summary>
     /// The poaching price of <paramref name="specialist"/> from <paramref name="town"/> after <paramref name="recent"/> recent
-    /// poachings from it: <c>price × (level + 1) × (100 + recentStepPercent × recent) / 100</c>, rounded down.
+    /// poachings from it: <c>price × pricePercent / 100 × (100 + levelStepPercent × level) / 100 × (100 + recentStepPercent ×
+    /// recent) / 100</c>, rounded down once (wave 4, ECO-040; with 100 and 100 the old <c>price × (level + 1) × …</c>).
     /// </summary>
     public static int Price(PoachingDef poaching, TradeSpecialistDef specialist, SettlementRecord town, int recent)
     {
         ArgumentNullException.ThrowIfNull(poaching);
         ArgumentNullException.ThrowIfNull(specialist);
-        long price = (long)specialist.Price * (town.Level + 1) * (100 + ((long)poaching.RecentStepPercent * recent)) / 100;
+        long price = (long)specialist.Price * poaching.PricePercent * (100 + ((long)poaching.LevelStepPercent * town.Level))
+            * (100 + ((long)poaching.RecentStepPercent * recent)) / 1_000_000;
         return (int)Math.Min(int.MaxValue, price);
     }
 
@@ -95,7 +98,7 @@ public static class PoachRules
             return TradeRefusal.NoGold;
         }
 
-        if (Construction.SettlementPopulation(sim) >= sim.Content.Economy.MaxResidents)
+        if (Construction.SettlementPopulation(sim) >= Construction.PopulationLimit(sim))
         {
             return TradeRefusal.PopulationCap;
         }

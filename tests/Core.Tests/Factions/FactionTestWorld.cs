@@ -57,7 +57,7 @@ internal static class FactionTestWorld
 
     /// <summary>A new game on the shared 512² map.</summary>
     public static Simulation NewRealGame(SimLog? log = null) =>
-        Simulation.CreateNewGame(Data, new NewGameOptions(RealMap.Seed, RealSize, Difficulty.Normal), log, RealMap);
+        Buildings.BuildingTestWorld.WithoutAutoWants(Simulation.CreateNewGame(Data, new NewGameOptions(RealMap.Seed, RealSize, Difficulty.Normal), log, RealMap));
 
     /// <summary>
     /// A new game on a fresh small map whose settlement sites are <paramref name="sites"/> (default: three orc and three

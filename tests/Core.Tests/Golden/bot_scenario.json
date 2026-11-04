@@ -7,8 +7,8 @@
   "days": 100,
   "houses": 4,
   "fields": 2,
-  "residentsPerField": 12,
-  "fieldsDescription": "27.10.2026 (owner: about 6 residents per farmer, fields for farmers only; a field slot yields 24 vegetables a day at base speed, a resident eats 4): at least 'fields' fields, and one field (two farmers) for every 'residentsPerField' residents when that is more, its cost given (5 and 12 residents: 2 fields, 40: 4). The raid variant adds its own 'extraFields'.",
+  "residentsPerField": 8,
+  "fieldsDescription": "27.10.2026 (owner: about 6 residents per farmer, fields for farmers only; a field slot yields 24 vegetables a day at base speed, a resident eats 4): at least 'fields' fields, and one field (two farmers) for every 'residentsPerField' residents when that is more, its cost given (5 and 12 residents: 2 fields, 40: 5). Wave 3 (winter, К15): 12 → 8 — the fields give nothing 7 days in 28, so a year's harvest of 40 residents needs ten farmers, not eight (192 × 21 < 160 × 28). The raid variant adds its own 'extraFields'.",
   "foodStorages": 1,
   "foodStoragesDescription": "27.10.2026: storages that take only food, built at the start 8 tiles from the center, their cost given. The first storage is full of wood and stone by day 2 and then holds one stack of vegetables (100), less than 40 residents eat a day at 4 food each; without room of its own the harvest stopped and the food ran out.",
   "give": [

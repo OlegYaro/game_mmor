@@ -181,7 +181,21 @@ public static class WorkCrews
             return profession == specialist;
         }
 
-        return content.Get(profession) is ProfessionDef own && Lists(own, kind);
+        return content.Get(profession) is ProfessionDef own && (Lists(own, kind) || IsSmithAt(content, own, def));
+    }
+
+    /// <summary>
+    /// True when <paramref name="profession"/> is the smith (<see cref="SpecialistWorkDef.Smith"/>, wave 4, ECO-039) and
+    /// <paramref name="def"/> the forge (<see cref="CombatBalanceDef.ForgeBuilding"/>): the smith works at the forge like its
+    /// craftsman, and while it does the forge's level raises the weapon tier (<see cref="Combat.WeaponTiers.ForgeLevel"/>).
+    /// </summary>
+    public static bool IsSmithAt(ContentCatalog content, ProfessionDef profession, BuildingDef def)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(profession);
+        ArgumentNullException.ThrowIfNull(def);
+        return content.Combat.Specialists is { } work && string.Equals(profession.Id, work.Smith, StringComparison.Ordinal)
+            && string.Equals(def.Id, content.Combat.ForgeBuilding, StringComparison.Ordinal);
     }
 
     /// <summary>

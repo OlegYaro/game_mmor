@@ -93,7 +93,11 @@ public sealed record RecruitSoldierCommand(EntityId Building, EntityId Resident,
 /// <param name="Count">Fighters, 1 or more (the ram not counted).</param>
 /// <param name="Side">Where they come from: n, e, s, w or auto.</param>
 /// <param name="Ram">True to add a ram.</param>
-public sealed record DevTestRaidCommand(int Count, string Side, bool Ram) : ISimCommand
+/// <param name="Habit">
+/// Wave 2b: the habit the raid comes with (<c>direct</c>, <c>weak_wall</c>; empty: none, as before), so the sentinel's hint and the
+/// ladders can be tried at will. Written to the hash and the save only when given.
+/// </param>
+public sealed record DevTestRaidCommand(int Count, string Side, bool Ram, string Habit = "") : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>
     public const string KindName = "dev_test_raid";
@@ -105,16 +109,20 @@ public sealed record DevTestRaidCommand(int Count, string Side, bool Ram) : ISim
     public void Execute(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        Raids.RaidRules.DevTestRaid(sim, Count, Side, Ram);
+        Raids.RaidRules.DevTestRaid(sim, Count, Side, Ram, Habit ?? string.Empty);
     }
 
-    /// <summary>Writes the count, the side and the flag.</summary>
+    /// <summary>Writes the count, the side and the flag; the habit only when one is given (older replays hash as before).</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
         writer.WriteInt32(Count);
         writer.WriteString(Side);
         writer.WriteBool(Ram);
+        if (!string.IsNullOrEmpty(Habit))
+        {
+            writer.WriteString(Habit);
+        }
     }
 }
 
@@ -137,6 +145,37 @@ public sealed record CallToArmsCommand(bool On) : ISimCommand
     {
         ArgumentNullException.ThrowIfNull(sim);
         Raids.AlarmRules.CallToArms(sim, On);
+    }
+
+    /// <summary>Writes the flag.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteBool(On);
+    }
+}
+
+/// <summary>
+/// «Созвать ополчение» (wave 2b, owner's V5 = A, <see cref="Raids.AlarmRules.CallMilitia"/>): on calls villagers — never a
+/// soldier — up to <see cref="Content.MilitiaDef.SharePermille"/> of the residents to the defenders' posts for a while; off sends
+/// them back (to work, or to the shelters while the alarm lasts). The call ends by itself with the alarm or after
+/// <see cref="Content.MilitiaDef.DurationTicks"/>. The game shows its price before the call
+/// (<see cref="Raids.AlarmRules.QuoteMilitia"/>). «Все к оружию» (<see cref="CallToArmsCommand"/>) stays for the replays only.
+/// </summary>
+/// <param name="On">True to call the militia, false to dismiss it.</param>
+public sealed record CallMilitiaCommand(bool On) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "call_militia";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Raids.AlarmRules.CallMilitia(sim, On);
     }
 
     /// <summary>Writes the flag.</summary>

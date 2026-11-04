@@ -27,9 +27,15 @@ namespace Core.Raids;
 /// entryMarginTiles</c> from the center (clamped to the map); the nearest tile to that point (ring by ring, row by row)
 /// that is passable and connected to a meeting tile next to the center in the AI factions' path search is taken. Its
 /// direction from the center is the warning's direction.</para>
-/// <para>Composition: units of the race's army whose minimum level the source has reached are picked by weight (rolls from
-/// the <c>factions</c> stream) among those whose power still fits the points left, until none fits or
-/// <see cref="RaidBalanceDef.MaxFighters"/> are picked. A raid takes its points out of the source's garrison.</para>
+/// <para>Size (V1-C, wave 2): the source camp's raid points (<see cref="RaidDecision.RaidPoints"/>: its level, the difficulty,
+/// the faction's adaptation, at most the garrison's share and the population cap). Composition: units of the race's army whose
+/// minimum level the source has reached are picked by weight (rolls from the <c>factions</c> stream) among those whose power
+/// still fits the points left, until none fits or <see cref="RaidBalanceDef.MaxFighters"/> are picked; then the habit is
+/// rolled (one draw of the same stream). A raid takes its points out of the source's garrison. The warning announces the
+/// composition and the habit (<see cref="RaidAnnouncement"/>); a raid of the habit «weak wall» picks the stretch of wall it
+/// storms when it arrives (<see cref="Siege.ISiegeHooks.WeakestWall"/>) and keeps it.</para>
+/// <para>Home: the survivors give their points back to the garrison, and the camp gathers might by the stacks they carried
+/// home and the residents they killed (<see cref="CampGrowth"/>).</para>
 /// </remarks>
 public static class RaidParty
 {
@@ -73,7 +79,7 @@ public static class RaidParty
     /// with the reason (nothing changes) without a settlement center or an entry tile.
     /// </summary>
     internal static bool TryLaunchTest(Simulation sim, GameWorld world, byte faction, IReadOnlyList<PartyUnitCount> composition, CompassDirection? side,
-        out PartyRecord? party, out string? reason)
+        out PartyRecord? party, out string? reason, RaidHabit habit = RaidHabit.None)
     {
         party = null;
         if (Construction.GetTerritory(sim) is not { } territory)
@@ -115,7 +121,7 @@ public static class RaidParty
         long now = sim.Tick;
         long arrive = now + Math.Max(0, sim.Content.Raids.TestRaidRules.WarningTicks);
         party = new PartyRecord(id, faction, PartyKind.Raid, source, Building.PlayerSettlement, PointsOf(sim.Content, composition), [.. composition],
-            PartyState.Marching, now, now, arrive, now, entry, 0, FactionTable.Never);
+            PartyState.Marching, now, now, arrive, now, entry, 0, FactionTable.Never, Habit: habit);
         if (arrive == now)
         {
             Warn(sim, world, party);
@@ -300,7 +306,7 @@ public static class RaidParty
         return DirectionOf((tile % world.Size) - territory.CenterX, (tile / world.Size) - territory.CenterY);
     }
 
-    /// <summary>Ticks a party needs on the strategic layer between settlement <paramref name="settlement"/> and tile <paramref name="tile"/>: straight distance × <see cref="RaidBalanceDef.StrategicTicksPerTile"/>.</summary>
+    /// <summary>Ticks a party needs on the strategic layer between settlement <paramref name="settlement"/> and tile <paramref name="tile"/>: straight distance × <see cref="RaidBalanceDef.StrategicTicksPerTile"/>, slower in a slow season (<see cref="SeasonDef.TravelPermille"/>).</summary>
     public static long TravelTicks(Simulation sim, GameWorld world, int settlement, int tile)
     {
         ArgumentNullException.ThrowIfNull(sim);
@@ -312,7 +318,8 @@ public static class RaidParty
 
         long dx = source.X - (tile % world.Size);
         long dy = source.Y - (tile / world.Size);
-        return ISqrt((dx * dx) + (dy * dy)) * sim.Content.Raids.StrategicTicksPerTile;
+        // Wave 3 (К15): a march in a slow season (winter) takes longer.
+        return ISqrt((dx * dx) + (dy * dy)) * sim.Content.Raids.StrategicTicksPerTile * 1000 / Economy.Seasons.TravelPermille(sim);
     }
 
     /// <summary>Raid points of the fighters in <paramref name="composition"/> (unit power × count).</summary>
@@ -443,15 +450,11 @@ public static class RaidParty
         }
 
         bool retaliation = kind == PartyKind.Retaliation;
-        int difficulty = raids.DifficultyPermille(sim.Difficulty);
+        RaceDef race = FactionIds.RaceOf(content, faction);
         if (points <= 0)
         {
-            points = RaidDecision.RaidPoints(content, RaidDecision.Wealth(sim), world.Residents.Count, sim.Now.Day, difficulty, retaliation,
-                RaidDecision.GarrisonPermille(sim), PlayerStrength.Compute(sim));
-            if (!retaliation)
-            {
-                points = (int)Math.Min(points, (long)origin.Garrison * raids.MaxGarrisonSharePermille / Permille);
-            }
+            int adapt = world.Factions.States.FirstOrDefault(s => s.Faction == faction) is { Faction: > 0 } state ? state.AdaptPermille : FactionState.NoAdaptation;
+            points = RaidDecision.RaidPoints(content, race, origin, Construction.SettlementPopulation(sim), sim.Difficulty, adapt, retaliation);
         }
 
         int entry = FindEntryTile(sim, world, origin.X, origin.Y);
@@ -461,12 +464,14 @@ public static class RaidParty
             return false;
         }
 
-        List<PartyUnitCount> composition = Compose(sim, FactionIds.RaceOf(content, faction), origin.Level, points);
+        List<PartyUnitCount> composition = Compose(sim, race, origin.Level, points);
         if (composition.Count == 0)
         {
             reason = $"no unit fits {points} points";
             return false;
         }
+
+        RaidHabit habit = RaidDecision.RollHabit(sim);
 
         long decision = sim.Tick;
         long depart = decision + raids.GatherTicks;
@@ -485,13 +490,13 @@ public static class RaidParty
         }
 
         party = new PartyRecord(id, faction, kind, origin.Id, Building.PlayerSettlement, spent, composition, PartyState.Gathering, decision, depart,
-            arrive, arrive - raids.WarningTicks, entry, 0, FactionTable.Never);
+            arrive, arrive - raids.WarningTicks, entry, 0, FactionTable.Never, habit);
         reason = null;
         sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory,
-            "{faction} decides a {kind} ({id}): {fighters} fighters, {points} points from settlement {source}; arrives at tick {arrive} from the {direction}",
+            "{faction} decides a {kind} ({id}): {fighters} fighters, {points} points from settlement {source}, habit {habit}; arrives at tick {arrive} from the {direction}",
             LogField.Of("faction", FactionIds.NameOf(content, faction)), LogField.Of("kind", FactionNames.PartyKinds[(int)kind]), LogField.Of("id", id),
-            LogField.Of("fighters", CountOf(composition)), LogField.Of("points", spent), LogField.Of("source", origin.Id), LogField.Of("arrive", arrive),
-            LogField.Of("direction", DirectionFromCenter(sim, world, entry).ToString()));
+            LogField.Of("fighters", CountOf(composition)), LogField.Of("points", spent), LogField.Of("source", origin.Id), LogField.Of("habit", RaidHabits.NameOf(habit)),
+            LogField.Of("arrive", arrive), LogField.Of("direction", DirectionFromCenter(sim, world, entry).ToString()));
         return true;
     }
 
@@ -548,12 +553,14 @@ public static class RaidParty
         return [.. counts.Select(c => new PartyUnitCount(new DefId(c.Key), c.Value))];
     }
 
-    // The warning: an event with the direction and the arrival, and the alarm goes on.
+    // The warning: an event with the direction, the arrival and the habit (its reason; the composition is the party's,
+    // RaidAnnouncement), and the alarm goes on.
     private static void Warn(Simulation sim, GameWorld world, PartyRecord party)
     {
         CompassDirection direction = DirectionFromCenter(sim, world, party.EntryTile);
         FactionEventKind kind = party.Kind == PartyKind.Retaliation ? FactionEventKind.RetaliationWarning : FactionEventKind.RaidWarning;
-        world.AddFactionEvent(sim.Tick, kind, party.Faction, party.Source, string.Empty, party.Id, CountOf(party.Composition), direction, party.ArriveTick);
+        world.AddFactionEvent(sim.Tick, kind, party.Faction, party.Source, RaidHabits.NameOf(party.Habit), party.Id, CountOf(party.Composition), direction,
+            party.ArriveTick);
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "{kind}: {faction} arrive from the {direction} at tick {tick}",
             LogField.Of("kind", kind.ToString()), LogField.Of("faction", FactionIds.NameOf(sim.Content, party.Faction)),
             LogField.Of("direction", direction.ToString()), LogField.Of("tick", party.ArriveTick));
@@ -581,12 +588,13 @@ public static class RaidParty
             }
         }
 
-        world.AddFactionEvent(sim.Tick, FactionEventKind.RaidArrived, party.Faction, party.Source, string.Empty, party.Id, spawned,
+        int assault = party.Habit == RaidHabit.WeakWall ? world.SiegeHooks.WeakestWall(sim, party.Target, party.EntryTile) : -1;
+        world.AddFactionEvent(sim.Tick, FactionEventKind.RaidArrived, party.Faction, party.Source, RaidHabits.NameOf(party.Habit), party.Id, spawned,
             DirectionFromCenter(sim, world, party.EntryTile), party.ArriveTick);
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Raid {id} of {faction} arrives: {count} fighters at {x},{y}",
             LogField.Of("id", party.Id), LogField.Of("faction", FactionIds.NameOf(sim.Content, party.Faction)), LogField.Of("count", spawned),
             LogField.Of("x", party.EntryTile % world.Size), LogField.Of("y", party.EntryTile / world.Size));
-        return party with { State = PartyState.Engaged, InitialCount = spawned };
+        return party with { State = PartyState.Engaged, InitialCount = spawned, AssaultTile = assault };
     }
 
     // Passable tiles around the entry, ring by ring, row by row, connected to it in the AI path search; at least the entry.
@@ -619,7 +627,8 @@ public static class RaidParty
         return tiles;
     }
 
-    // The survivors are home: their points go back to the garrison of the source (up to its level's most).
+    // The survivors are home: their points go back to the garrison of the source (up to its level's most), and the camp
+    // gathers might by what they carried home and whom they killed (wave 2, CampGrowth).
     private static void Return(Simulation sim, GameWorld world, PartyRecord party)
     {
         int points = PointsOf(sim.Content, party.Composition);
@@ -634,6 +643,9 @@ public static class RaidParty
             }
         }
 
+        CampGrowthDef growth = sim.Content.Raids.CampGrowth;
+        long might = ((long)party.StacksTaken * growth.PerStolenStack) + ((long)party.ResidentsLost * growth.PerKilledResident);
+        CampGrowth.Add(sim, world, party.Source, might, CampGrowthReason.Raid);
         sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The survivors of raid {id} are home: {points} points back to settlement {source}",
             LogField.Of("id", party.Id), LogField.Of("points", points), LogField.Of("source", party.Source));
     }

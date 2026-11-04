@@ -93,7 +93,7 @@ public sealed class HeroNodeLimitTests
         (int hx, int hy) = HeroTestWorld.HeroTile(sim);
         Assert.True(HeroRules.Distance(hx, hy, tx, ty) <= Balance.InteractionRange, $"stopped at {hx},{hy}");
         Assert.Equal(HeroActivity.Gathering, HeroTestWorld.HeroOf(sim).Activity);
-        HeroTestWorld.StepUntil(sim, () => HeroTestWorld.InventoryOf(sim).Count(wood) > 0, limit: 200);
+        HeroTestWorld.StepUntil(sim, () => HeroTestWorld.InventoryOf(sim).Count(wood) > 0, limit: 200 + sim.Content.Hero.ActionTicksOf(sim.Content.Hero.Gathering[0])); // wave 5a: the chief gathers slowly
     }
 
     [Fact]

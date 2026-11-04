@@ -106,11 +106,16 @@ public sealed class PlantJobTests
         (Simulation sim, _) = NewSettlement();
         Fell(sim);
 
-        // Only planting allowed, but nothing felled by it: it stands idle (a stump nearby is no reason to plant).
+        // Only planting allowed, but nothing felled by it: it does not plant (a stump nearby is no reason to plant). Since wave 3 the
+        // food hold is ten days, so the settlement is short and it may pick berries meanwhile (hands work), never plant.
         EntityId planter = SpawnIdle(sim, "lumberjack");
         SetPriorities(sim, planter, (JobKind.Plant, 1));
-        sim.Step(2000);
-        Assert.Equal(JobKind.None, JobOf(sim, planter).Kind);
+        for (int i = 0; i < 2000; i++)
+        {
+            sim.Step();
+            Assert.NotEqual(JobKind.Plant, JobOf(sim, planter).Kind);
+        }
+
         Assert.Equal(1, sim.World!.Tiles.FloraTiles); // the stump alone
 
         // A lumberjack whose planting is at 0 fells and fells again: it counts the trees but never plants.

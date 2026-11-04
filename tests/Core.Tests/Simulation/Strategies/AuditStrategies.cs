@@ -4,6 +4,7 @@ using Core.Content;
 using Core.Economy;
 using Core.Entities;
 using Core.Factions;
+using Core.Loot;
 using Core.Residents;
 using Core.Sim;
 using Core.Trade;
@@ -109,6 +110,8 @@ internal sealed class GreedyStrategy : StrategyBase
 
     protected override void Decide(BotContext bot)
     {
+        KeepNaiveWants(bot); // wave 1b: a player who sets the wants once, a third each, like the old automatic pattern
+
         if (!FoundCamp(bot))
         {
             return;
@@ -203,7 +206,7 @@ internal sealed class GreedyStrategy : StrategyBase
     }
 
     private static double Sell(BotContext bot, string item) =>
-        item == FoodSupply.TaxItem ? 1 : bot.Content.Trade.GoodOf(item)?.Sell ?? 0;
+        item == FoodSupply.TaxItem ? 1 : bot.Content.Trade.GoodOf(item) is { } good ? (double)good.Sell / good.Lot : 0; // wave 3: per lot
 
     private static double CostValue(BotContext bot, IReadOnlyList<ItemAmountDef> cost) => cost.Sum(c => c.Count * Sell(bot, c.Item));
 
@@ -273,6 +276,8 @@ internal sealed class SpamStrategy(string target, bool village, bool residents =
 
     protected override void Decide(BotContext bot)
     {
+        KeepNaiveWants(bot); // wave 1b: a player who sets the wants once, a third each, like the old automatic pattern
+
         if (!FoundCamp(bot))
         {
             return;
@@ -331,7 +336,7 @@ internal sealed class RandomStrategy : StrategyBase
     private static readonly string[] _professions = ["lumberjack", "farmer", "stonemason", "miner", "craftsman", "builder", "hunter"];
     private static readonly string[] _jobs = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train"];
     private static readonly string[] _gatherable = ["wood", "stone", "berries"];
-    private static readonly string[] _toggles = ["wood", "stone", "berries", "vegetable", "wheat", "ore"];
+    private static readonly string[] _limits = ["wood", "stone", "food", "wheat", "ore"];
     private static readonly string[] _modes = ["plunder", "destroy", "none"];
 
     public override string Name => "random";
@@ -493,7 +498,7 @@ internal sealed class RandomStrategy : StrategyBase
 
                 break;
             case 22:
-                bot.Enqueue(new SetGatherEnabledCommand(rng.Pick(_toggles), rng.Chance(600)));
+                bot.Enqueue(new SetStockLimitCommand(rng.Pick(_limits), rng.Chance(600) ? -1 : rng.Chance(500) ? 0 : 100));
                 break;
             case 23:
                 IReadOnlyList<SettlementRecord> all = StrategicSettlements.All(bot.World);
@@ -535,6 +540,8 @@ internal sealed class ArbitrageStrategy : StrategyBase
 
     protected override void Decide(BotContext bot)
     {
+        KeepNaiveWants(bot); // wave 1b: a player who sets the wants once, a third each, like the old automatic pattern
+
         if (!FoundCamp(bot))
         {
             return;
@@ -553,23 +560,26 @@ internal sealed class ArbitrageStrategy : StrategyBase
             }
             else if (bot.Tick - _lastPartnerTick > StrategyRunner.DecisionTicks)
             {
+                // Wave 3: what five cost and bring at the market's price now (it moves with each unit and remembers the deal).
                 foreach (TradeGoodDef good in bot.Content.Trade.Goods)
                 {
-                    if (good.Sell >= good.Buy)
+                    int lot = Math.Max(5, good.Lot);
+                    if (_boughtAt.GetValueOrDefault(good.Item) == 0 && TradeRules.CheckBuy(bot.Sim, good.Item, lot, out int cost) == TradeRefusal.None
+                        && bot.Gold >= cost)
                     {
-                        bot.Note($"arbitrage: {good.Item} sells for {good.Sell} and buys for {good.Buy}: a free loop");
+                        _boughtAt[good.Item] = bot.Buy(good.Item, lot) > 0 ? cost : 0;
                     }
+                    else if (_boughtAt.GetValueOrDefault(good.Item) > 0 && TradeRules.CheckSell(bot.Sim, good.Item, lot, out int brings) == TradeRefusal.None)
+                    {
+                        int paid = _boughtAt[good.Item];
+                        bot.Sell(good.Item, lot);
+                        if (brings >= paid)
+                        {
+                            bot.Note($"arbitrage: {good.Item} sells for {brings} and buys for {paid}: a free loop");
+                        }
 
-                    if (partner.StockOf(bot.Id(good.Item)) > 0 && bot.Gold >= good.Buy * 5 && _boughtAt.GetValueOrDefault(good.Item) == 0)
-                    {
-                        _boughtAt[good.Item] = bot.Buy(good.Item, 5) > 0 ? good.Buy : 0;
-                    }
-                    else if (_boughtAt.GetValueOrDefault(good.Item) > 0)
-                    {
-                        int before = bot.Gold;
-                        bot.Sell(good.Item, 5);
                         bot.Note(string.Create(CultureInfo.InvariantCulture,
-                            $"arbitrage: bought 5 {good.Item} at {good.Buy}, sold back at {good.Sell}: {5 * (good.Sell - good.Buy)} gold per round"));
+                            $"arbitrage: bought {lot} {good.Item} for {paid}, sold back for {brings}: {brings - paid} gold per round"));
                         _boughtAt[good.Item] = -1;
                     }
                 }
@@ -583,20 +593,26 @@ internal sealed class ArbitrageStrategy : StrategyBase
 }
 
 /// <summary>
-/// "Treasure hunter" (custom): camp, a house and fields, then the hero walks to every chest and ruins it can find on the
-/// explored map (exploring towards the nearest unopened one it knows from the map) and opens them; lairs are left alone.
-/// How much gold and which items do the points of interest give compared with the economy?
+/// "Treasure hunter" (custom; wave 4 with the places of power): camp, a house and fields, then the hero walks to every chest
+/// and ruins it can find on the explored map (exploring towards the nearest unopened one it knows from the map) and opens them,
+/// and takes the places of power whose guard it can beat alone (the estimate «easy» or «even» against the hero), rested
+/// first. How much gold and which items does the map give compared with the hero's work in the forest (hero_solo)?
 /// </summary>
 internal sealed class PoiHunterStrategy : StrategyBase
 {
+    // The hero rests (works near the camp) until its health is back above this share (thousandths) before a fight.
+    private const int RestedPermille = 900;
+
     private readonly HashSet<int> _given = [];
 
     public override string Name => "poi_hunter";
 
-    public override string Description => "Охотник за сундуками: костёр, склад, дом, поле; герой обходит сундуки и руины карты.";
+    public override string Description => "Охотник за сундуками: костёр, склад, дом, поле; герой обходит сундуки и руины карты и берёт места силы, охрана которых ему по силам.";
 
     protected override void Decide(BotContext bot)
     {
+        KeepNaiveWants(bot); // wave 1b: a player who sets the wants once, a third each, like the old automatic pattern
+
         if (!FoundCamp(bot))
         {
             return;
@@ -611,12 +627,20 @@ internal sealed class PoiHunterStrategy : StrategyBase
         }
 
         (int hx, int hy) = bot.HeroTile;
+        bool rested = HeroHealthPermille(bot) >= RestedPermille;
         PointOfInterest? best = null;
         int bestDistance = int.MaxValue;
         for (int i = 0; i < bot.World.Pois.Count; i++)
         {
             PointOfInterest poi = bot.World.Pois.Get(i);
-            if (poi.Kind == PoiKind.Lair || bot.World.Pois.IsOpened(i) || _given.Contains(i))
+            if (bot.World.Pois.IsOpened(i) || _given.Contains(i))
+            {
+                continue;
+            }
+
+            // Wave 4: a place of power only when the hero alone can beat its guard of today and has rested.
+            if (poi.Kind == PoiKind.Lair && (!LairSites.IsLair(bot.Sim, i) || !rested
+                || LairSites.Describe(bot.Sim, i).Estimate is not (LairEstimate.Easy or LairEstimate.Even)))
             {
                 continue;
             }
@@ -631,13 +655,14 @@ internal sealed class PoiHunterStrategy : StrategyBase
 
         if (best is not { } target)
         {
-            bot.Wait("poi_all_opened");
+            bot.Wait(rested ? "poi_all_opened" : "poi_hero_rests");
             GrindNeed(bot);
             return;
         }
 
         bot.World.Pois.TryFind(target.X, target.Y, out int index);
-        if (bestDistance > 3 || !bot.World.Fog.IsExplored(target.X, target.Y))
+        int reach = target.Kind == PoiKind.Lair ? bot.Content.Loot.Lairs!.ApproachRange + 1 : 3;
+        if (target.Kind != PoiKind.Lair && (bestDistance > reach || !bot.World.Fog.IsExplored(target.X, target.Y)))
         {
             int failures = bot.ExploreFailures;
             bot.ExploreTo(target.X, target.Y, 2);
@@ -649,7 +674,30 @@ internal sealed class PoiHunterStrategy : StrategyBase
             return;
         }
 
+        if (target.Kind == PoiKind.Lair && !bot.World.Fog.IsExplored(target.X, target.Y))
+        {
+            int failures = bot.ExploreFailures;
+            bot.ExploreTo(target.X, target.Y, bot.Content.Loot.Lairs!.MaterializeTiles + 4);
+            if (bot.Task == HeroTaskKind.None || bot.ExploreFailures > failures)
+            {
+                _given.Add(index);
+            }
+
+            return;
+        }
+
         bot.Open(target.X, target.Y);
-        _given.Add(index);
+        if (target.Kind != PoiKind.Lair)
+        {
+            _given.Add(index);
+        }
+    }
+
+    private static int HeroHealthPermille(BotContext bot)
+    {
+        EntityId hero = bot.World.HeroEntity;
+        return bot.World.Combatants.TryGet(hero, out Core.Combat.Combatant c)
+            ? c.Hp * 1000 / Math.Max(1, Core.Combat.Combatants.MaxHp(bot.Sim, hero))
+            : 0;
     }
 }

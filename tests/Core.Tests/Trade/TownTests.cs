@@ -136,6 +136,7 @@ public sealed class TownTests(ITestOutputHelper output)
     {
         (Simulation sim, EntityId storage, SettlementRecord town) = NewTown(gold: 500);
         TradeBalanceDef trade = sim.Content.Trade;
+        Buildings.BuildingTestWorld.Build(sim, "house"); // a place for the hired specialist (wave 2, BUG-1)
         HeroAway(sim, town);
         Assert.Null(TradeView.Build(sim));
         Assert.Equal(TradeRefusal.NoCaravan, TradeRules.CheckBuy(sim, "bread", 1, out _));
@@ -148,13 +149,16 @@ public sealed class TownTests(ITestOutputHelper output)
         Assert.Equal(trade.GoodOf("bread")!.Stock, breadStock);
         Assert.False(view.Goods.Single(g => g.Item == "sword").Carried); // a village sells no swords
 
+        // The market's price (wave 3, MarketMemory: pinned by MarketMemoryTests) is what the deal pays.
+        Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "bread", 10, out int price));
+        Assert.InRange(price, 180, 2 * 180 * 125 / 100);
         List<TradeEvent> bought = TradeTestWorld.Run(sim, new TradeBuyCommand("bread", 10));
         TradeEvent deal = Assert.Single(bought);
-        Assert.Equal((TradeEventKind.Bought, town.Id, 50), (deal.Kind, deal.Settlement, deal.Gold));
+        Assert.Equal((TradeEventKind.Bought, town.Id, price), (deal.Kind, deal.Settlement, deal.Gold));
         Assert.Equal(10, JobTestWorld.Stored(sim, storage, "bread"));
-        Assert.Equal(450, TradeRules.GoldOf(sim));
+        Assert.Equal(500 - price, TradeRules.GoldOf(sim));
         MarketRecord market = Assert.Single(sim.World!.Factions.Markets);
-        Assert.Equal((town.Id, sim.Now.Day, trade.LevelAt(0).Purse + 50), (market.Settlement, market.Day, market.Purse));
+        Assert.Equal((town.Id, sim.Now.Day, trade.LevelAt(0).Purse + price), (market.Settlement, market.Day, market.Purse));
         Assert.Equal(breadStock - 10, TradeView.Build(sim)!.Goods.Single(g => g.Item == "bread").Stock);
 
         // The deal moved the relation with the town as the subject.
@@ -176,25 +180,34 @@ public sealed class TownTests(ITestOutputHelper output)
 
     [Fact]
     [Trait("Req", "FR-ECO-07")]
-    public void TheMarketIsFullAgainTheNextGameDay()
+    public void TheMarketComesBackAQuarterADayNotAllAtOnce()
     {
-        (Simulation sim, _, SettlementRecord town) = NewTown(gold: 900);
+        // Wave 3 (К11, ECO-009, SIM-019): the market remembers; it restocks a quarter of the normal every new day.
+        (Simulation sim, _, SettlementRecord town) = NewTown(gold: 9000);
         HeroAtMarket(sim, town);
         int stock = TradeView.Build(sim)!.Goods.Single(g => g.Item == "wood").Stock;
+        Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "wood", stock, out int paid));
         TradeTestWorld.Run(sim, new TradeBuyCommand("wood", stock));
         Assert.Equal(0, TradeView.Build(sim)!.Goods.Single(g => g.Item == "wood").Stock);
         Assert.Equal(TradeRefusal.NoStock, TradeRules.CheckBuy(sim, "wood", 1, out _));
+        int purse = TradeView.Build(sim)!.Purse;
+        Assert.Equal(sim.Content.Trade.LevelAt(town.Level).Purse + paid, purse);
 
-        // Still the same day: still sold out. From the first tick of the next day: full again, with the full purse.
+        // Still the same day: still sold out. Each next day a quarter more, and the purse back down a quarter of the normal.
         long nextDay = sim.Calendar.FirstTickOf(sim.Now.Day + 1, 0);
         Factions.FactionTestWorld.StepTo(sim, nextDay - 2);
         Assert.Equal(0, TradeView.Build(sim)!.Goods.Single(g => g.Item == "wood").Stock);
-        Factions.FactionTestWorld.StepTo(sim, nextDay);
-        HeroAtMarket(sim, town);
-        CaravanView view = TradeView.Build(sim)!;
-        Assert.Equal(stock, view.Goods.Single(g => g.Item == "wood").Stock);
-        Assert.Equal(sim.Content.Trade.LevelAt(town.Level).Purse, view.Purse);
-        Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "wood", 1, out _));
+        int normalPurse = sim.Content.Trade.LevelAt(town.Level).Purse;
+        for (int day = 1; day <= 5; day++)
+        {
+            Factions.FactionTestWorld.StepTo(sim, sim.Calendar.FirstTickOf(sim.Now.Day + (day == 1 ? 1 : 1), 0));
+            HeroAtMarket(sim, town);
+            CaravanView view = TradeView.Build(sim)!;
+            Assert.Equal(Math.Min(stock, stock * day / 4), view.Goods.Single(g => g.Item == "wood").Stock);
+            Assert.Equal(Math.Max(normalPurse, purse - (normalPurse * day / 4)), view.Purse);
+        }
+
+        Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "wood", stock, out _));
     }
 
     [Fact]
@@ -229,10 +242,15 @@ public sealed class TownTests(ITestOutputHelper output)
         TradeTestWorld.Run(sim, new TradeBuyCommand("wood", 5));
         Assert.Equal(TradeTestWorld.TradeData.GoodOf("wood")!.Stock, TradeTestWorld.Caravan(sim).StockOf(TradeTestWorld.Id(sim, "wood")));
 
+        // Wave 3 (К11): the caravan of this town sells from the town's own stock: five are gone already.
         HeroAway(sim, town);
+        Assert.Equal(town.Id, TradeTestWorld.Caravan(sim).Source);
         Assert.Equal(TradePartnerKind.Caravan, TradeView.Build(sim)!.Kind);
+        Assert.Equal(TradeTestWorld.TradeData.GoodOf("wood")!.Stock - 5, TradeView.Build(sim)!.Goods.Single(g => g.Item == "wood").Stock);
         TradeTestWorld.Run(sim, new TradeBuyCommand("wood", 5));
-        Assert.Equal(TradeTestWorld.TradeData.GoodOf("wood")!.Stock - 5, TradeTestWorld.Caravan(sim).StockOf(TradeTestWorld.Id(sim, "wood")));
+        Assert.Equal(TradeTestWorld.TradeData.GoodOf("wood")!.Stock - 10, TradeTestWorld.Caravan(sim).StockOf(TradeTestWorld.Id(sim, "wood")));
+        Assert.Equal(TradeTestWorld.TradeData.GoodOf("wood")!.Stock - 10, Assert.Single(sim.World!.Factions.Markets).Goods
+            .Single(g => g.Item == TradeTestWorld.Id(sim, "wood")).Count);
     }
 
     [Fact]
@@ -358,6 +376,31 @@ public sealed class TownTests(ITestOutputHelper output)
         Assert.Equal(gateHp, world.Durabilities.Get(gate).Hp);
         TradePartner partner = Assert.IsType<TradePartner>(TradePartners.Current(sim));
         Assert.Equal((TradePartnerKind.Town, town.Id, TradeRefusal.None), (partner.Kind, partner.Settlement, partner.Closed));
+    }
+
+    // SIM-018 (wave 2): the player's land grows over the site of a town — the town still comes onto the map near the hero at
+    // home (its market and specialists do not vanish); an orc camp on such a site does not (only the hero abroad or the
+    // player's raid bring a hostile camp).
+    [Theory]
+    [Trait("Req", "FR-WAR-09")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATownInsideThePlayersLandComesOntoTheMapButAHostileCampDoesNot(bool friendly)
+    {
+        (Simulation sim, _, _) = PlayerRaidTestWorld.NewGame();
+        GameWorld world = sim.World!;
+        Territory territory = Construction.GetTerritory(sim)!.Value;
+        SettlementRecord town = HumanAbroad(sim);
+        List<SettlementRecord> settlements = world.Factions.SettlementsList;
+        int index = settlements.FindIndex(s => s.Id == town.Id);
+        int x = territory.CenterX + territory.Radius - 2;
+        settlements[index] = town with { X = x, Y = territory.CenterY, Faction = friendly ? Human : CombatTestWorld.Orc };
+        Assert.True(territory.Contains(x, territory.CenterY));
+        PlayerRaidTestWorld.HeroHome(sim);
+        sim.Step();
+        Assert.Equal(friendly ? SettlementState.Active : SettlementState.Strategic, Record(sim, town.Id).State);
+        sim.Step(100);
+        Assert.Equal(friendly ? SettlementState.Active : SettlementState.Strategic, Record(sim, town.Id).State);
     }
 
     [Fact]

@@ -26,14 +26,23 @@ internal sealed record SettlerOptions
 
     public required string Description { get; init; }
 
-    /// <summary>Workers by the building's "+" (the game picks the nearest free resident) instead of the residents window.</summary>
+    /// <summary>
+    /// Workers of the workshops and the mine by the building's "+" (wave 1b: it takes a free laborer only) and the wants a third
+    /// each (the old automatic pattern) instead of planned trades.
+    /// </summary>
     public bool Naive { get; init; }
 
     /// <summary>The hero gathers after the founding (false: only the campfire, storage and first house by hand).</summary>
     public bool HeroWorks { get; init; } = true;
 
-    /// <summary>"Everyone to arms" once raiders are on the map.</summary>
+    /// <summary>"Everyone to arms" once raiders are on the map (hidden since wave 1a; kept for the replays and the comparison).</summary>
     public bool CallToArms { get; init; }
+
+    /// <summary>Wave 2b: calls the militia (<see cref="Core.Sim.CallMilitiaCommand"/>) once raiders are on the map.</summary>
+    public bool Militia { get; init; }
+
+    /// <summary>Wave 2b: calls the militia as soon as a raid is announced (the alarm of the warning), not only once it is on the map.</summary>
+    public bool MilitiaAtWarning { get; init; }
 
     public bool Fields { get; init; } = true;
 
@@ -42,8 +51,20 @@ internal sealed record SettlerOptions
 
     public bool Mine { get; init; } = true;
 
-    /// <summary>Posts a soldier into the outpost's garrison (its convoy hauls the ore home only with one).</summary>
+    /// <summary>Posts a soldier into the outpost's garrison (wave 4: without one a soldier of the barracks escorts the convoy).</summary>
     public bool PostOutpostSoldier { get; init; } = true;
+
+    /// <summary>
+    /// Wave 4 (SIM-009): the mine goes on the nearest vein farther than this many tiles from the center (0: the nearest vein), so
+    /// it stays behind an outpost even once the town's land has grown.
+    /// </summary>
+    public int MineBeyondTiles { get; init; }
+
+    /// <summary>
+    /// Wave 4 (ECO-039, ECO-040): hires a smith and a healer when a partner offers them and the gold is there, puts the smith at
+    /// the first forge and raises that forge to its second level.
+    /// </summary>
+    public bool UseSpecialists { get; init; } = true;
 
     /// <summary>Smelter and forge on swords.</summary>
     public bool IronChain { get; init; } = true;
@@ -77,10 +98,31 @@ internal sealed record SettlerOptions
     /// <summary>Earliest day of the own raid.</summary>
     public int RaidDay { get; init; } = 20;
 
+    /// <summary>Wave 2: the own raid waits until the soldiers outnumber the nearest camp's garrison («ослабить, потом штурм»).</summary>
+    public bool WaitForAWeakCamp { get; init; } = true;
+
     /// <summary>Most swordsmen and archers kept.</summary>
     public int Guards { get; init; } = 10;
 
     public int Archers { get; init; } = 4;
+
+    /// <summary>Wave 5a: the talent branch the chief prefers (null: the first talent offered).</summary>
+    public string? TalentBranch { get; init; }
+
+    /// <summary>Wave 5a (AP11): the smith forges the gear of every blueprint found, once the ingots and gold are spare.</summary>
+    public bool ForgeGear { get; init; } = true;
+
+    /// <summary>
+    /// Wave 5b (the goal «conquer the orcs»): after a raid is done, another sets out once the soldiers are home a day and the
+    /// nearest camp still stands — the plundered camp is destroyed by the next one, then the next camp.
+    /// </summary>
+    public bool RaidAgain { get; init; } = true;
+
+    /// <summary>Wave 5b (К28): the chief proclaims decrees when they pay (see <see cref="SettlerStrategy"/>).</summary>
+    public bool Edicts { get; init; }
+
+    /// <summary>Wave 5b (Q2): the party's mode chosen on the first decision (null: the default, soft).</summary>
+    public string? Mode { get; init; }
 }
 
 /// <summary>
@@ -95,13 +137,17 @@ internal sealed record SettlerOptions
 /// </summary>
 internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
 {
+    // Wave 5a: the boards and blocks kept unsold cover the castle (the town hall III: 120 boards, 60 blocks).
     private static readonly Dictionary<string, int> _keepSurplus = new(StringComparer.Ordinal)
     {
-        ["wood"] = 300, ["stone"] = 150, ["lumber"] = 80, ["stone_block"] = 60, ["ore"] = 100000, ["ingot"] = 100000, ["sword"] = 100000,
+        ["wood"] = 300, ["stone"] = 150, ["lumber"] = 140, ["stone_block"] = 80, ["ore"] = 100000, ["ingot"] = 100000, ["sword"] = 100000,
         ["bow"] = 100000, ["berries"] = 100000, ["vegetable"] = 100000, ["bread"] = 100000, ["wheat"] = 100000, ["flour"] = 100000,
     };
 
     private static readonly string[] _militaryGoods = ["sword", "bow", "ingot", "ore"];
+
+    // The trades the wants share out, and the laborers (craftsmen, soldiers and specialists are placed by their buildings).
+    private static readonly string[] _ordinary = ["lumberjack", "farmer", "stonemason", "miner", "builder"];
 
     private readonly SettlerOptions _o = options;
     private bool _founded;
@@ -111,8 +157,25 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
 
     public override string Description => _o.Description;
 
+    protected override string? TalentBranch => _o.TalentBranch;
+
     protected override void Decide(BotContext bot)
     {
+        if (_o.Mode is { } mode && bot.Tick == 0)
+        {
+            bot.Enqueue(new Core.Sim.ChooseModeCommand(mode)); // wave 5b: the iron mode is chosen at the start
+        }
+
+        if (_o.ForgeGear)
+        {
+            ForgeGear(bot);
+        }
+
+        if (_o.Edicts)
+        {
+            ProclaimEdicts(bot);
+        }
+
         if (!FoundCamp(bot) || (bot.Count("house") == 0 && !_founded))
         {
             if (bot.HasCenter && bot.Count("storage") > 0)
@@ -125,6 +188,13 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
         }
 
         _founded = true;
+
+        // Wave 5a: the next center waits for the chief's fame: the hero goes exploring (chests and ruins) before anything else.
+        if (WaitsForFame(bot))
+        {
+            SeekFame(bot);
+        }
+
         HandInFood(bot);
         if (_o.Fields)
         {
@@ -139,18 +209,50 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
             CallToArmsOnRaid(bot);
         }
 
+        if (_o.Militia || _o.MilitiaAtWarning)
+        {
+            CallMilitiaOnRaid(bot, atWarning: _o.MilitiaAtWarning);
+        }
+
+        bot.Plans = !_o.Naive;
         int workshops = ActiveCount(bot, "sawmill", "stonecutter", "smelter", "forge");
         int miners = ActiveCount(bot, "mine") * 2;
         if (!_o.Naive)
         {
-            // A farmer feeds about six at base speed; one in four plus one leaves room for the walks and a raid's theft.
-            int farmers = !_o.Fields || bot.Count("field") == 0 ? 1 : Math.Max(1, (bot.Population / 4) + 1);
-            int stonemasons = Math.Max(1, bot.Population / 6);
+            // Wave 3: the farmers the food needs: everyone's meal and a newcomer's (soldiers eat more), times 1.4 for the winter
+            // without harvest and the walks (a farmer brings 24 a day at base speed); while the settlement is small, just the meal.
+            long meal = bot.FoodNeed + bot.Content.Economy.FoodPerResidentPerDay;
+            int farmers = !_o.Fields || bot.Count("field") == 0 ? 1
+                : Math.Max(1, (int)(((bot.Population < 6 ? meal : meal * 14 / 10) + 23) / 24));
 
-            // Without the hero's axe a quarter of the residents (at least two) stay lumberjacks; the workshops get who is left.
-            int lumberjacks = _o.HeroWorks ? 0 : Math.Max(2, bot.Population / 4);
-            int free = bot.Population - bot.Soldiers() - farmers - stonemasons - miners - lumberjacks;
-            KeepProfessions(bot, farmers, stonemasons, Math.Min(miners, Math.Max(0, free + miners)), Math.Min(workshops, Math.Max(0, free)));
+            // Wave 1b: the wants of the residents window. A planning player keeps a small pool of laborers (they build, unload
+            // and help on the fields) and puts the rest of the gatherers on wood and stone (the holds: KeepHolds).
+            int gatherers = _ordinary.Sum(bot.CountProfession);
+            int pool = Math.Max(2, bot.Population / 10);
+            int rest = Math.Max(2, gatherers - farmers - miners - pool);
+            int lumberjacks = Math.Max(1, _o.HeroWorks ? rest * 3 / 5 : rest * 2 / 3);
+            int stonemasons = Math.Max(1, rest - lumberjacks);
+            KeepProfessions(bot, farmers, stonemasons, miners, workshops, lumberjacks);
+
+            // Wave 3 (AL9): past the camp the harvest decides the newcomers; a planning player frees a craftsman for the fields
+            // when the farmers lag and nobody is free (the least needed workshop first), and for the forest or the quarry when
+            // wood or stone ran out.
+            bool woodShort = bot.CountProfession("lumberjack") < lumberjacks && bot.Stored("wood") < 50;
+            bool stoneShort = bot.CountProfession("stonemason") < stonemasons && bot.Stored("stone") < 30;
+            if ((bot.CountProfession("farmer") < farmers || woodShort || stoneShort) && bot.CountProfession("builder") == 0)
+            {
+                foreach (string shop in new[] { "stonecutter", "sawmill", "smelter", "mill", "forge" })
+                {
+                    if (bot.Own(shop).FirstOrDefault(w => bot.Crew(w) > 0) is { } w && w != EntityId.None && bot.Unstaff(w))
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+        else
+        {
+            KeepNaiveWants(bot);
         }
 
         if (bot.Era.Order >= 2)
@@ -159,8 +261,17 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
         }
 
         Trade(bot);
+
+        // Wave 5b: another raid once the last is a day home and a camp still stands (the plundered one is destroyed next).
+        if (_o.Raid && _o.RaidAgain && RaidState == RaidStage.Done && RaidDoneTick >= 0 && bot.Tick - RaidDoneTick >= bot.TicksPerDay
+            && TryNearestCamp(bot, out _))
+        {
+            ResetRaid();
+        }
+
         bool raiding = RaidState is not RaidStage.None and not RaidStage.Done;
-        if (_o.Raid && (raiding || (RaidState == RaidStage.None && bot.Day >= _o.RaidDay && bot.Soldiers() >= _o.RaidSoldiers && !bot.AlarmOn)))
+        if (_o.Raid && (raiding || (RaidState == RaidStage.None && bot.Day >= _o.RaidDay && bot.Soldiers() >= _o.RaidSoldiers && !bot.AlarmOn
+            && CampWeakEnough(bot))))
         {
             RunRaid(bot);
             raiding = RaidState is not RaidStage.None and not RaidStage.Done;
@@ -173,10 +284,60 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
             return;
         }
 
-        if (!raiding && _o.HeroWorks)
+        if (!_o.Naive)
+        {
+            KeepHolds(bot);
+        }
+
+        if (!raiding && _o.HeroWorks && RingGap is { } gap && !bot.AlarmOn && bot.Task is HeroTaskKind.None or HeroTaskKind.Gather
+            && bot.Food >= bot.FoodNeed * 2 && !bot.ShortItems.Contains("wood"))
+        {
+            bot.Clear(gap.X, gap.Y); // wave 2: the gaps of the wall ring are where the raiders walk in
+        }
+        else if (!raiding && _o.HeroWorks)
         {
             GrindNeed(bot);
         }
+    }
+
+    // Wave 5b (К28): a player who uses the decrees: the call of the wanderers while houses stand empty and the gold is spare, the
+    // feast while the town grows (the building speed and a pull on newcomers), martial law while the barracks drill and no tax is
+    // needed, the watch when a raid is announced. Each only when its price leaves a reserve of 150 gold (the soldiers' pay).
+    private static void ProclaimEdicts(BotContext bot)
+    {
+        bool Ready(string id) => Core.Heroes.EdictRules.Check(bot.Sim, id) == Core.Heroes.EdictRefusal.None
+            && bot.Gold >= (bot.Content.Chief.EdictOf(id)?.Gold ?? 0) + 150;
+
+        bool announced = bot.World.Factions.Parties.Any(p => p.Target == Core.Buildings.Building.PlayerSettlement
+            && p.State is Core.Factions.PartyState.Marching or Core.Factions.PartyState.Engaged);
+        if (announced && Ready("watch"))
+        {
+            bot.Enqueue(new Core.Sim.IssueEdictCommand("watch"));
+        }
+        else if (bot.FreePlaces >= 3 && Ready("call_wanderers"))
+        {
+            bot.Enqueue(new Core.Sim.IssueEdictCommand("call_wanderers"));
+        }
+        else if (bot.Population >= 10 && Ready("feast"))
+        {
+            bot.Enqueue(new Core.Sim.IssueEdictCommand("feast"));
+        }
+        else if (bot.Count("barracks") > 0 && bot.Soldiers() > 0 && bot.Soldiers() < 6 && Ready("martial_law"))
+        {
+            bot.Enqueue(new Core.Sim.IssueEdictCommand("martial_law"));
+        }
+    }
+
+    // Wave 2 (03_plan §D п. 4, К17, «сначала ослабить, потом штурм»): the design's own raid waits until its soldiers outnumber
+    // the camp's garrison (30 points an orc), which beaten raids bring down; the early raid of «early_raid» does not wait.
+    private bool CampWeakEnough(BotContext bot) =>
+        !_o.WaitForAWeakCamp || !TryNearestCamp(bot, out Core.Factions.SettlementRecord camp) || camp.Garrison <= bot.Soldiers() * 30;
+
+    // Wave 1b, the storage window's "hold N": twice the trade reserve, so the surplus goes to the caravans (gold for weapons).
+    private static void KeepHolds(BotContext bot)
+    {
+        bot.SetHold("wood", _keepSurplus["wood"] * 2);
+        bot.SetHold("stone", _keepSurplus["stone"] * 2);
     }
 
     private void Village(BotContext bot)
@@ -185,31 +346,44 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
         if (_o.Workshops || _o.Bows)
         {
             Ensure(bot, "sawmill");
-            RunWorkshops(bot, "sawmill", staff: naive);
+            RunWorkshops(bot, "sawmill");
         }
 
         if (_o.Workshops)
         {
             Ensure(bot, "stonecutter");
-            RunWorkshops(bot, "stonecutter", staff: naive);
+            RunWorkshops(bot, "stonecutter");
         }
 
         if (_o.Barracks)
         {
             Ensure(bot, "barracks");
+
+            // Wave 3: a town whose raids outgrow the six places of the barracks pays for the second level (12 places, 150 gold) —
+            // the gold has somewhere to go and the garrison grows with the town (100 days: 7–11 raiders against 6 soldiers).
+            if (bot.Population >= 50 && bot.Gold >= 400 && bot.Soldiers() >= 6)
+            {
+                foreach (EntityId barracks in bot.Own("barracks"))
+                {
+                    if (BotQueries.IsActive(bot, barracks) && bot.World.Buildings.Get(barracks).Level == 1 && bot.Upgrade(barracks))
+                    {
+                        break;
+                    }
+                }
+            }
         }
 
         if (bot.Population >= 8)
         {
             if (_o.Mine)
             {
-                KeepMine(bot, staff: naive, postSoldier: _o.PostOutpostSoldier);
+                KeepMine(bot, staff: naive, postSoldier: _o.PostOutpostSoldier, beyond: _o.MineBeyondTiles);
             }
 
             if (_o.IronChain)
             {
                 Ensure(bot, "smelter");
-                RunWorkshops(bot, "smelter", staff: naive);
+                RunWorkshops(bot, "smelter");
             }
 
             if (_o.IronChain || _o.Bows)
@@ -220,17 +394,50 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
                 {
                     if (BotQueries.IsActive(bot, forges[i]))
                     {
-                        if (naive)
-                        {
-                            bot.Staff(forges[i], 1);
-                        }
+                        bot.Staff(forges[i], 1);
 
                         // A bow first when an outpost waits for a soldier and no sword is there (its convoy needs one).
                         bool bowForOutpost = i == 0 && OutpostNeedsSoldier && bot.Stored("sword") == 0 && bot.Stored("bow") == 0;
-                        bot.KeepWorkshop(forges[i], bowForOutpost || (_o.Bows && (!_o.IronChain || i == 1)) ? "recipe_bow" : "recipe_sword");
+                        if (_o.IronChain && _o.Bows && i == 1 && !bowForOutpost)
+                        {
+                            // Wave 2: the second forge of the design makes the bows its archers lack, not the whole lumber.
+                            int archers = Math.Min(_o.Archers, Math.Max(2, bot.Population / 6));
+                            bot.KeepWorkshopUpTo(forges[i], "recipe_bow", archers - bot.CountProfession("archer") - bot.Stored("bow"));
+                        }
+                        else if (!bowForOutpost && _o.Bows && !_o.IronChain)
+                        {
+                            // Wave 3: a bow-only army makes the bows its archers lack (boards are arrows too, К10), not the whole lumber.
+                            int archers = Math.Min(_o.Archers, Math.Max(2, bot.Population / 6));
+                            bot.KeepWorkshopUpTo(forges[i], "recipe_bow", archers - bot.CountProfession("archer") - bot.Stored("bow") + 1);
+                        }
+                        else
+                        {
+                            bot.KeepWorkshop(forges[i], bowForOutpost || (_o.Bows && (!_o.IronChain || i == 1)) ? "recipe_bow" : "recipe_sword");
+                        }
                     }
                 }
             }
+        }
+
+        if (_o.UseSpecialists)
+        {
+            KeepSmith(bot);
+        }
+
+        // Wave 3 (V3 = A): bread for the winter (it keeps and feeds twice), a tavern and later a chapel for the newcomers (gold).
+        if (_o.Fields && bot.Population >= 10)
+        {
+            KeepBread(bot);
+        }
+
+        if (bot.Population >= 12 && bot.Gold >= 150)
+        {
+            Ensure(bot, "tavern");
+        }
+
+        if (bot.Era.Order >= 3 && bot.Gold >= 400)
+        {
+            Ensure(bot, "chapel");
         }
 
         if (_o.Walls && bot.Population >= 10)
@@ -243,11 +450,76 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
         ManTowers(bot);
     }
 
+    // Wave 4 (ECO-039): the smith works at the first forge (its craftsman makes room), and that forge goes up to its second level.
+    private static void KeepSmith(BotContext bot)
+    {
+        EntityId smith = bot.World.Residents.Entities.ToArray().FirstOrDefault(r => bot.Content.Get(bot.World.Residents.Get(r).Profession).Id == SmithId(bot));
+        List<EntityId> forges = bot.Own("forge");
+        if (smith == EntityId.None || forges.Count == 0 || !BotQueries.IsActive(bot, forges[0]))
+        {
+            return;
+        }
+
+        EntityId forge = forges[0];
+        if (!Core.Jobs.WorkCrews.Of(bot.World, forge).Contains(smith))
+        {
+            if (bot.Crew(forge) >= bot.WorkSlots(forge))
+            {
+                bot.Unstaff(forge);
+            }
+            else
+            {
+                bot.Assign(forge, smith);
+            }
+
+            return;
+        }
+
+        if (bot.World.Buildings.Get(forge).Level == 1 && bot.Gold >= SpecialistReserve)
+        {
+            bot.Upgrade(forge);
+        }
+    }
+
+    // Gold a player keeps for wages and weapons before it pays for a specialist or the forge's second level.
+    private const int SpecialistReserve = 20;
+
+    private static string SmithId(BotContext bot) => bot.Content.Combat.Specialists?.Smith ?? "blacksmith";
+
+    // Wave 4 (ECO-039): a smith once there is a forge, a healer once there are soldiers, while the gold keeps its reserve.
+    private static void HireNeededSpecialists(BotContext bot, Core.Trade.TradePartner partner)
+    {
+        // A mouth more only while the food lasts — a winter's worth when the winter is near (a planning player does not hire into a
+        // hungry winter).
+        int toWinter = Core.Economy.Seasons.DaysUntilWinter(bot.Sim);
+        int days = toWinter is >= 0 and <= 7 ? 12 : 4;
+        if (bot.Content.Combat.Specialists is not { } work || bot.Food < bot.FoodNeed * days)
+        {
+            return;
+        }
+
+        // The healer first: the raids come before the forge's second level pays.
+        foreach ((string profession, bool needed) in new[] { (work.Healer, bot.Soldiers() >= 2), (work.Smith, bot.Count("forge") > 0) })
+        {
+            if (needed && bot.CountProfession(profession) == 0 && partner.Specialists.Any(s => bot.Content.Get(s).Id == profession)
+                && Core.Trade.TradeRules.CheckHire(bot.Sim, profession, out int price) == Core.Trade.TradeRefusal.None && bot.Gold >= price + SpecialistReserve
+                && bot.Hire(profession))
+            {
+                return;
+            }
+        }
+    }
+
     private void Trade(BotContext bot)
     {
         if (bot.Partner is not { Closed: Core.Trade.TradeRefusal.None } partner)
         {
             return;
+        }
+
+        if (_o.UseSpecialists && !_o.HireSpecialists)
+        {
+            HireNeededSpecialists(bot, partner);
         }
 
         if (_o.HireSpecialists)
@@ -274,17 +546,52 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
         {
             BuyMilitaryGoods(bot);
         }
+
+        // Wave 3 (К15): food for the winter when the fields fall short of it before the first frost (bread keeps, vegetables rot).
+        int untilWinter = Core.Economy.Seasons.DaysUntilWinter(bot.Sim);
+        if (untilWinter is >= 0 and <= 7 && bot.Food < bot.FoodNeed * 9 && bot.Gold >= 200)
+        {
+            if (bot.Buy("bread", 30) == 0)
+            {
+                bot.Buy("vegetable", 30);
+            }
+        }
+
+        // Wave 3: what a build of this decision lacks, bought while the treasury has a reserve (the caravan as the way out).
+        foreach (string item in new[] { "stone_block", "lumber", "stone", "wood" })
+        {
+            if (bot.ShortItems.Contains(item) && bot.Gold >= 300)
+            {
+                bot.Buy(item, 20);
+            }
+        }
     }
 
-    // Swords and bows always; ingots only with a forge, ore only with a smelter (else they would only lie in the storage).
-    private static void BuyMilitaryGoods(BotContext bot)
+    // Wave 3 (V3 = A): a wheat field, a mill and a bakery, each staffed, once the village feeds itself.
+    private static void KeepBread(BotContext bot)
+    {
+        if (!bot.Meets("wheat_field") || !bot.Meets("mill") || !bot.Meets("bakery"))
+        {
+            return;
+        }
+
+        Ensure(bot, "wheat_field");
+        Ensure(bot, "mill");
+        Ensure(bot, "bakery");
+        RunWorkshops(bot, "mill");
+        RunWorkshops(bot, "bakery");
+    }
+
+    // Swords and bows always; ingots only with a forge on swords, ore only with a smelter (else they would only lie in the
+    // storage; wave 4: the turtle's forge makes bows and bought ingots for nothing).
+    private void BuyMilitaryGoods(BotContext bot)
     {
         foreach (string item in _militaryGoods)
         {
             bool useful = item switch
             {
                 "ore" => bot.Count("smelter") > 0,
-                "ingot" => bot.Count("forge") > 0,
+                "ingot" => bot.Count("forge") > 0 && _o.IronChain,
                 _ => true,
             };
             if (useful)
@@ -294,10 +601,10 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
         }
     }
 
-    // Everything but a small building reserve and food for three days goes to the partner.
+    // Everything but a small building reserve and the food the hold keeps (wave 3: ten days, enough for a winter) goes to the partner.
     private static void SellAllButReserve(BotContext bot)
     {
-        long food = bot.FoodNeed * 3;
+        long food = bot.FoodNeed * 10;
         var keep = new Dictionary<string, int>(StringComparer.Ordinal)
         {
             ["wood"] = 100, ["stone"] = 50, ["lumber"] = 40, ["stone_block"] = 20, ["ore"] = 100000, ["ingot"] = 100000, ["sword"] = 100000,

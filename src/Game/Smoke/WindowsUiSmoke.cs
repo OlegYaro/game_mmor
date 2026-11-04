@@ -121,7 +121,7 @@ public static class WindowsUiSmoke
 
         return TopBarSmoke.Check(host, root) ?? CheckWork(host, root, house) ?? CheckResidents(host, root, residents, buttons, store) ?? CheckStorage(host, root, residents, storage, buttons, store)
             ?? CheckFactions(host, root, buttons) ?? CheckTrade(host, root, buttons)
-            ?? CheckForeign(host, root, house);
+            ?? CheckForeign(host, root, house) ?? CheckMine(host, root);
     }
 
     // The trade window (M5 slice C2): the HUD button and T open it, without a caravan it says so; a developer's caravan stands at
@@ -195,11 +195,19 @@ public static class WindowsUiSmoke
             int gold = Core.Trade.TradeRules.GoldOf(sim);
             int before = Construction.CountAvailable(sim, wood);
             trade.ChooseQuantity(10);
+            trade.Refresh();
+            // Wave 3 (К11): the price is the market's today, one lot of ten wood; the row shows the same total.
+            Core.Trade.TradeRules.CheckBuy(sim, "wood", 10, out int price);
+            if (price <= 0 || !(trade.BuyButton("wood")!.Text.Contains($"= {price} ", StringComparison.Ordinal)))
+            {
+                return $"windows ui: the wood row does not show the market's price {price} ('{trade.BuyButton("wood")!.Text}')";
+            }
+
             trade.BuyButton("wood")!.EmitSignal(BaseButton.SignalName.Pressed);
             sim.Step(1);
-            if (Construction.CountAvailable(sim, wood) != before + 10 || Core.Trade.TradeRules.GoldOf(sim) != gold - 20)
+            if (Construction.CountAvailable(sim, wood) != before + 10 || Core.Trade.TradeRules.GoldOf(sim) != gold - price)
             {
-                return $"windows ui: buying 10 wood did not take 20 gold and bring the wood (gold {gold} -> {Core.Trade.TradeRules.GoldOf(sim)})";
+                return $"windows ui: buying 10 wood did not take {price} gold and bring the wood (gold {gold} -> {Core.Trade.TradeRules.GoldOf(sim)})";
             }
 
             // 50 bread from a village's caravan that carries 30: Core refuses, the toast says why, nothing is paid.
@@ -279,11 +287,11 @@ public static class WindowsUiSmoke
         BuildingUiSmoke.Give(host, "wood", 100);
         BuildingUiSmoke.Give(host, "stone", 50);
         EntityId sawmill = BuildingUiSmoke.Place(host, "sawmill");
-        EntityId mine = BuildingUiSmoke.Place(host, "mine");
-        if (sawmill == EntityId.None || mine == EntityId.None)
+        if (sawmill == EntityId.None)
         {
-            return "windows ui: no place for the sawmill or the mine";
+            return "windows ui: no place for the sawmill";
         }
+
 
         sim.Step(StorageTicks);
         inspector.Show(house);
@@ -345,6 +353,50 @@ public static class WindowsUiSmoke
             return $"windows ui: '-' did not free the worker or the idle reason is wrong ('{inspector.IdleText}')";
         }
 
+        inspector.Hide();
+        GD.Print("Smoke work block: workers, orders and idle reason OK");
+        return null;
+    }
+
+    // The mine's work block shows its vein. Wave 3 (MOT-003): the mine opens with the village — in the camp the build menu says so
+    // and the placement is refused; a fourth resident and a town hall make the village, then the mine stands. Runs last: it
+    // changes the residents and the center.
+    private static string? CheckMine(SimulationHost host, GameRoot root)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        var inspector = root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        var menu = root.GetNode<BuildMenu>("Ui/BuildMenu");
+        menu.Refresh();
+        BuildingUiSmoke.Give(host, "wood", 100);
+        BuildingUiSmoke.Give(host, "stone", 60);
+        if (Construction.CurrentEra(sim).Order < 2 && (menu.ReasonOf("mine").Length == 0 || BuildingUiSmoke.Place(host, "mine") != EntityId.None))
+        {
+            return $"windows ui: the mine must wait for the village (reason '{menu.ReasonOf("mine")}')";
+        }
+
+        while (Construction.SettlementPopulation(sim) < 4)
+        {
+            host.Send(new SpawnResidentCommand(string.Empty));
+            sim.Step();
+        }
+
+        // Wave 5a: the town hall also needs the chief's fame (level 2).
+        host.Send(new Core.Sim.DevFameCommand(sim.Content.Chief.LevelFame[1]));
+        sim.Step();
+        EntityId hall = BuildingUiSmoke.Place(host, "town_hall");
+        for (int i = 0; i < 6000 && hall != EntityId.None && world.Buildings.Get(hall).State != BuildingState.Active; i++)
+        {
+            sim.Step();
+        }
+
+        EntityId mine = BuildingUiSmoke.Place(host, "mine");
+        if (hall == EntityId.None || mine == EntityId.None)
+        {
+            return $"windows ui: no place for the town hall or the mine (era {Construction.CurrentEra(sim).Id})";
+        }
+
+        sim.Step(StorageTicks);
         inspector.Show(mine);
         (ResourceKind vein, _) = Mines.VeinUnder(sim.Content, world, world.Buildings.Get(mine));
         if (!inspector.WorkVisible || vein == ResourceKind.None
@@ -354,7 +406,7 @@ public static class WindowsUiSmoke
         }
 
         inspector.Hide();
-        GD.Print("Smoke work block: workers, orders, vein and idle reason OK");
+        GD.Print("Smoke mine: locked in the camp, the village opens it, the vein shows OK");
         return null;
     }
 
@@ -381,9 +433,17 @@ public static class WindowsUiSmoke
         int chop = JobKinds.WorkTypes.ToList().IndexOf(JobKind.Chop);
         int craft = JobKinds.WorkTypes.ToList().IndexOf(JobKind.Craft);
 
-        // The craftsman the work block made (it stays one after "-"): only its craft button is open.
+        // A craftsman (the work block's went back to the laborers with "−", wave 1b, so one is spawned): only its craft button is open.
         EntityId craftsman = world.Residents.Entities.ToArray()
             .FirstOrDefault(r => WorkPriorities.IsCraftsman(sim.Content.Get<ProfessionDef>(world.Residents.Get(r).Profession)), EntityId.None);
+        if (craftsman == EntityId.None)
+        {
+            host.Send(new SpawnResidentCommand("craftsman"));
+            sim.Step();
+            residents.Refresh();
+            craftsman = world.Residents.Entities.ToArray()
+                .FirstOrDefault(r => WorkPriorities.IsCraftsman(sim.Content.Get<ProfessionDef>(world.Residents.Get(r).Profession)), EntityId.None);
+        }
         if (craftsman == EntityId.None || residents.RowOf(craftsman) is not { } craftRow || !craftRow.Priorities[chop].Disabled || craftRow.Priorities[craft].Disabled
             || row.Priorities[chop].Disabled)
         {
@@ -521,7 +581,11 @@ public static class WindowsUiSmoke
         // The idle resident looks for a place again and Core warns (at most once a game day per item).
         world.Jobs.Set(first, ResidentJob.Idle(0) with { CarryItem = wood, CarryCount = 3 });
         sim.Step(40);
-        messages.Poll(ResidentMessages.GapSeconds);
+        for (int i = 0; i < ResidentMessages.QueueLimit; i++)
+        {
+            messages.Poll(ResidentMessages.GapSeconds); // other toasts (a trade change, wave 1b) may stand before it in the queue
+        }
+
         host.Toast -= toasts.Add;
         string toast = string.Format(System.Globalization.CultureInfo.InvariantCulture, messages.Tr(ResidentMessages.ItemRefusedKey), woodName);
         if (!toasts.Contains(toast))
@@ -594,7 +658,7 @@ public static class WindowsUiSmoke
             return "windows ui: the second press did not restore the filter and the accepts line";
         }
 
-        if (CheckGatherToggles(sim, storage) is { } gatherError)
+        if (CheckStockLimits(sim, storage) is { } gatherError)
         {
             return gatherError;
         }
@@ -608,35 +672,36 @@ public static class WindowsUiSmoke
         return after < before ? null : "windows ui: the deposit button did not empty the backpack";
     }
 
-    // The gathering toggles of the storage window (P-77): one checked box per gathered item; a press switches wood off in
-    // Core, a second press on again.
-    private static string? CheckGatherToggles(CoreSimulation sim, StorageWindow storage)
+    // The stock limits of the storage window (wave 1b): one row per limit of the data with its hold; "−" on wood lowers its hold
+    // by the step in Core, "+" raises it back.
+    private static string? CheckStockLimits(CoreSimulation sim, StorageWindow storage)
     {
-        GatherToggleList list = storage.GatherList;
-        if (!list.Items.SequenceEqual(GatherToggles.Items(sim.Content)) || list.Boxes.Any(b => !b.ButtonPressed))
+        StockLimitList list = storage.LimitList;
+        if (!list.Limits.SequenceEqual(sim.Content.Labor.StockLimits.Select(l => l.Id)))
         {
-            return $"windows ui: the gathering toggles show [{string.Join(", ", list.Items)}], not every gathered item switched on";
+            return $"windows ui: the stock limits show [{string.Join(", ", list.Limits)}], not the data's";
         }
 
-        Button wood = list.Boxes[list.Items.ToList().IndexOf("wood")];
-        sim.Content.TryGetId("wood", out DefId woodId);
-        wood.EmitSignal(BaseButton.SignalName.Pressed);
+        int wood = list.Limits.ToList().IndexOf("wood");
+        int before = StockLimits.HoldOf(sim, wood);
+        list.Press(wood, up: false);
         sim.Step(2);
         storage.Refresh();
-        if (GatherToggles.IsEnabled(sim.World!, woodId) || wood.ButtonPressed)
+        int lowered = StockLimits.HoldOf(sim, wood);
+        if (lowered != before - sim.Content.Labor.StockLimits[wood].Step || list.HoldText(wood) != lowered.ToString(System.Globalization.CultureInfo.InvariantCulture))
         {
-            return "windows ui: the wood toggle did not switch the gathering of wood off";
+            return $"windows ui: '−' on wood did not lower its hold by a step ({before} -> {lowered}, shown '{list.HoldText(wood)}')";
         }
 
-        wood.EmitSignal(BaseButton.SignalName.Pressed);
+        list.Press(wood, up: true);
         sim.Step(2);
         storage.Refresh();
-        if (!GatherToggles.IsEnabled(sim.World!, woodId) || !wood.ButtonPressed)
+        if (StockLimits.HoldOf(sim, wood) != before)
         {
-            return "windows ui: the second press did not switch the gathering of wood on again";
+            return "windows ui: '+' on wood did not raise its hold back";
         }
 
-        GD.Print($"Smoke gathering toggles: {list.Boxes.Count} items, wood off and on again OK");
+        GD.Print($"Smoke stock limits: {list.Limits.Count} limits, wood {before} -> {lowered} -> {before} OK");
         return null;
     }
 

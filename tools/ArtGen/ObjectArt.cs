@@ -23,7 +23,8 @@ public static class ObjectArt
     private static readonly string[] StillIds =
         ["tree", "rock", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "hero",
          "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
-         "sapling", "stump", "rock_v1", "rock_v2", "poi_chest_open", "poi_ruins_open", "sapling_young"];
+         "sapling", "stump", "rock_v1", "rock_v2", "poi_chest_open", "poi_ruins_open", "sapling_young",
+         "poi_lair_old_mine", "poi_lair_quarry", "poi_lair_grove", "poi_lair_farmstead", "poi_lair_taken"];
 
     /// <summary>Hero walk frame time.</summary>
     public const int HeroWalkMs = 140;
@@ -168,6 +169,11 @@ public static class ObjectArt
             case "poi_chest": Labelled(c, Chest, "CHEST"); break;
             case "poi_ruins": Labelled(c, Ruins, "RUINS"); break;
             case "poi_lair": Labelled(c, Lair, "LAIR"); break;
+            case "poi_lair_old_mine": Labelled(c, LairMine, "MINE"); break;
+            case "poi_lair_quarry": Labelled(c, LairQuarry, "STONE"); break;
+            case "poi_lair_grove": Labelled(c, LairGrove, "GROVE"); break;
+            case "poi_lair_farmstead": Labelled(c, LairFarmstead, "FARM"); break;
+            case "poi_lair_taken": Labelled(c, LairTaken, "OURS"); break;
             case "poi_chest_open": Labelled(c, OpenChest, "EMPTY"); break;
             case "poi_ruins_open": Labelled(c, SearchedRuins, "EMPTY"); break;
             case "settlement_site": Labelled(c, Site, "SITE"); break;
@@ -540,6 +546,112 @@ public static class ObjectArt
         Rgba eye = Rgba.Hex(0xFF3B30);
         c.FillRect(13, 17, 2, 2, eye);
         c.FillRect(18, 17, 2, 2, eye);
+    }
+
+    // Wave 4, the places of power: what they stand on, who guards them (orc banners or a den's eyes) and the smoke of a guard
+    // that lives there; a held place flies the player's banner over the same ground.
+    private static readonly Rgba OrcRed = Rgba.Hex(0x8E1E1A);
+    private static readonly Rgba OrcBlack = Rgba.Hex(0x2A2220);
+    private static readonly Rgba Smoke = new(196, 196, 200, 150);
+
+    // A pole with a ragged banner of the given colours at x (base at y 22).
+    private static void Banner(Canvas c, int x, Rgba cloth, Rgba mark)
+    {
+        Rgba pole = Rgba.Hex(0x4A3420);
+        c.FillRect(x, 4, 1, 18, pole);
+        c.FillAndOutline([new Pt(x + 1, 4), new Pt(x + 7, 5), new Pt(x + 6, 8), new Pt(x + 7, 11), new Pt(x + 1, 10)], cloth, cloth.Scale(50));
+        c.FillRect(x + 3, 6, 2, 2, mark);
+    }
+
+    // Two curls of smoke rising from (x, y).
+    private static void SmokeCurls(Canvas c, int x, int y)
+    {
+        c.FillEllipse(x, y - 3, 4, 3, Smoke);
+        c.FillEllipse(x + 2, y - 7, 5, 3, Smoke.Scale(95));
+        c.FillEllipse(x + 1, y - 11, 4, 3, new Rgba(210, 210, 214, 90));
+    }
+
+    // A den's dark mouth with eyes in it.
+    private static void Den(Canvas c, int x, int y)
+    {
+        c.FillPolygon([new Pt(x, y + 5), new Pt(x + 1, y + 1), new Pt(x + 4, y), new Pt(x + 7, y + 1), new Pt(x + 8, y + 5)], new Rgba(18, 14, 16));
+        Rgba eye = Rgba.Hex(0xF2C230);
+        c.Set(x + 3, y + 3, eye);
+        c.Set(x + 5, y + 3, eye);
+    }
+
+    private static void LairMine(Canvas c)
+    {
+        Rgba rock = Rgba.Hex(0x6F6A66);
+        c.FillAndOutline([new Pt(3, 22), new Pt(6, 13), new Pt(13, 8), new Pt(21, 9), new Pt(27, 15), new Pt(29, 22)], rock, rock.Scale(40));
+        Rgba beam = Rgba.Hex(0x6B4A2B);
+        c.FillPolygon([new Pt(11, 22), new Pt(11, 15), new Pt(19, 15), new Pt(19, 22)], new Rgba(18, 14, 16));
+        c.FillRect(10, 14, 11, 2, beam);
+        c.FillRect(10, 15, 2, 7, beam);
+        c.FillRect(19, 15, 2, 7, beam);
+        Rgba ore = Rgba.Hex(0xB86A3C);
+        c.FillRect(6, 19, 2, 2, ore);
+        c.FillRect(24, 18, 2, 1, ore);
+        Banner(c, 23, OrcRed, OrcBlack);
+        SmokeCurls(c, 6, 13);
+    }
+
+    private static void LairQuarry(Canvas c)
+    {
+        Rgba stone = Rgba.Hex(0xA8A296);
+        Rgba edge = stone.Scale(45);
+        c.FillAndOutline([new Pt(4, 22), new Pt(5, 12), new Pt(14, 10), new Pt(15, 22)], stone, edge);
+        c.FillAndOutline([new Pt(14, 22), new Pt(15, 14), new Pt(27, 13), new Pt(28, 22)], stone.Shift(-18), edge);
+        c.Line(6, 16, 13, 15, edge);
+        c.Line(16, 18, 26, 17, edge);
+        Den(c, 17, 16);
+        Rgba bone = Rgba.Hex(0xE8E0CC);
+        c.Line(6, 22, 10, 21, bone);
+        c.Set(5, 22, bone);
+        c.Set(11, 21, bone);
+    }
+
+    private static void LairGrove(Canvas c)
+    {
+        Rgba stone = Rgba.Hex(0x8E8A80);
+        Rgba leaf = Rgba.Hex(0x3E6B2E);
+        c.FillEllipse(2, 4, 12, 12, leaf);
+        c.FillEllipse(18, 3, 12, 13, leaf.Shift(-12));
+        c.FillRect(7, 14, 2, 8, Rgba.Hex(0x5A3D22));
+        c.FillRect(23, 14, 2, 8, Rgba.Hex(0x5A3D22));
+        foreach (int x in new[] { 4, 11, 19, 26 })
+        {
+            c.FillAndOutline([new Pt(x, 22), new Pt(x, 15), new Pt(x + 1, 14), new Pt(x + 2, 15), new Pt(x + 2, 22)], stone, stone.Scale(45));
+        }
+
+        Den(c, 12, 16);
+    }
+
+    private static void LairFarmstead(Canvas c)
+    {
+        Rgba burnt = Rgba.Hex(0x3E3029);
+        Rgba wall = Rgba.Hex(0x7A5A3A);
+        c.FillAndOutline([new Pt(4, 22), new Pt(4, 13), new Pt(16, 13), new Pt(16, 22)], wall, wall.Scale(45));
+        c.FillPolygon([new Pt(3, 13), new Pt(8, 8), new Pt(10, 11), new Pt(13, 7), new Pt(17, 13)], burnt);
+        c.FillRect(8, 16, 4, 6, burnt);
+        Rgba bars = Rgba.Hex(0x4A3420);
+        c.Outline([new Pt(19, 22), new Pt(19, 15), new Pt(27, 15), new Pt(27, 22)], bars);
+        foreach (int x in new[] { 21, 23, 25 })
+        {
+            c.Line(x, 15, x, 22, bars);
+        }
+
+        c.FillRect(22, 18, 2, 3, Rgba.Hex(0xC9A06A)); // somebody in the cage
+        Banner(c, 28, OrcRed, OrcBlack);
+        SmokeCurls(c, 9, 9);
+    }
+
+    private static void LairTaken(Canvas c)
+    {
+        Rgba ground = Rgba.Hex(0x7E7468);
+        c.FillAndOutline([new Pt(5, 22), new Pt(8, 16), new Pt(16, 13), new Pt(24, 16), new Pt(27, 22)], ground, ground.Scale(45));
+        c.FillRect(10, 20, 12, 1, ground.Scale(70));
+        Banner(c, 15, Rgba.Hex(0x2E5EA8), Rgba.Hex(0xF2C230));
     }
 
     private static void Site(Canvas c)

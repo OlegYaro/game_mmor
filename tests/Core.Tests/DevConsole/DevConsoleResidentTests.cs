@@ -45,8 +45,8 @@ public sealed class DevConsoleResidentTests
         Assert.Equal(
             $"{first} {ResidentRules.NameOf(sim.Content, resident)} blacksmith idle at {x},{y} | home {house} | hp 40/40 resting | melee {resident.Skills.Get(10)} shooting {resident.Skills.Get(11)} trained 0 | skills {string.Join(" ", resident.Skills.ToArray())}",
             list.Lines[2]);
-        Assert.StartsWith($"{sim.World.Residents.Entities[1]} ", list.Lines[3], StringComparison.Ordinal); // the automatic one: population 1 picks the second pattern entry
-        Assert.Contains(" farmer ", list.Lines[3], StringComparison.Ordinal); // already on its way to work
+        Assert.StartsWith($"{sim.World.Residents.Entities[1]} ", list.Lines[3], StringComparison.Ordinal); // the automatic one: without a want a laborer (wave 1b)
+        Assert.Contains(" builder ", list.Lines[3], StringComparison.Ordinal);
     }
 
     [Fact]

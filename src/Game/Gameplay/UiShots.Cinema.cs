@@ -71,6 +71,13 @@ public partial class UiShots
             await Seconds(2.6);
             await Shot("cinema_01_hud_herald");
 
+            // Wave 1a: the rumour from the border days before the raid (critic K1).
+            director.Show(new Moment(MomentKind.RaidRumour, sim.Tick, centre.X, centre.Y) { Faction = "orc", AtTick = sim.Tick + (2 * sim.Calendar.TicksPerDay) });
+            await Seconds(3.5);
+            await Shot("cinema_01b_rumour_letter");
+            director.Letter.Close();
+            await Frames(4);
+
             // The raid: the messenger's letter, then the arrow at the edge.
             _host.Console.Execute("raid orc 60");
             sim.Step();
@@ -86,7 +93,7 @@ public partial class UiShots
                 sim.Step();
             }
 
-            await Seconds(3.2);
+            await Seconds(9); // wave 2: the letter names the force and the habit, longer to write out
             await Shot("cinema_02_letter_raid");
             director.Letter.Close();
             _host.Scheduler.IsPaused = true;

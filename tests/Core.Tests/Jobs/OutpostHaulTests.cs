@@ -49,6 +49,7 @@ public sealed class OutpostHaulTests
         int capacity = world.Inventories.Get(outpost).Backpack.Count * sim.Content.Get<ItemDef>(JobTestWorld.Item(sim, "ore")).StackSize;
         Assert.Equal(500, capacity); // 10 stacks of 50 (27.10.2026)
         JobTestWorld.Fill(sim, outpost, "ore", capacity);
+        sim.Enqueue(new SetStockLimitCommand("ore", -1)); // the outpost's 500 ore would reach the ore limit (wave 1b)
         EntityId miner = MineJobTests.SpawnMiner(sim);
 
         // The outpost reports once that it is full; the miner (sent from the center, where every storage counts) mines its
@@ -70,6 +71,7 @@ public sealed class OutpostHaulTests
         sim.Positions.Get(second) = sim.Positions.Get(miner);
         world.Movers.Get(second) = Mover.Idle;
         sim.Enqueue(new SetWorkPriorityCommand(second, JobKinds.NameOf(JobKind.Mine), 1));
+        sim.Enqueue(new SetStockLimitCommand("food", 0)); // no berries as hands work (wave 1b), so it stands idle
         sim.Step(100);
         Assert.Equal(JobKind.None, JobTestWorld.JobOf(sim, second).Kind);
         Assert.Equal(StorageRefusal.OutpostFull, JobBoard.IdleRefusal(sim, second));

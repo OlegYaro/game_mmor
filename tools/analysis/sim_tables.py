@@ -54,7 +54,7 @@ def main():
     days = [d for d in range(5, longest + 1, 5)]
     for column, title in [("population", "Жители"), ("net_worth", "Ценность (₲ по цене продажи)"), ("gold", "Золото"),
                           ("soldiers", "Солдаты"), ("stacks_lost", "Стеков украдено (накопительно)"),
-                          ("player_strength", "Сила игрока для набегов (очки)")]:
+                          ("next_raid_points", "Очки следующего набега ближайшего лагеря (V1-C)")]:
         print(f"\n### {title} по дням (среднее по seed)\n")
         print("| стратегия | слож. | " + " | ".join(f"д{d}" for d in days) + " | график |")
         print("|---|---|" + "---|" * len(days) + "---|")

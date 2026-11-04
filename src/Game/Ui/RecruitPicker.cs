@@ -202,10 +202,29 @@ public partial class RecruitPicker : ConfirmationDialog
             text += " · " + string.Format(CultureInfo.InvariantCulture, Tr("ui.recruit.works_at"), Tr(BuildingText.NameKey(sim.Content.Get(at.Def).Id)));
         }
 
+        // Wave 4 (SIM-009): a resident hired straight into a post becomes a soldier of the nearest barracks with room.
+        if (IsPost && !candidate.IsSoldier)
+        {
+            text += " · " + Tr("ui.recruit.via_barracks");
+        }
+
         return text + " · " + string.Format(CultureInfo.InvariantCulture, Tr("ui.recruit.distance"), candidate.Distance);
     }
 
-    private void UpdateOk() => GetOkButton().Disabled = _role.Length == 0 || _list.GetSelectedItems().Length == 0;
+    // The button opens only for a resident Core would take now; otherwise the hint says why (wave 4: no place in a barracks,
+    // no weapon for a resident hired into a post).
+    private void UpdateOk()
+    {
+        int[] selected = _list.GetSelectedItems();
+        BuildResult check = _role.Length > 0 && selected.Length > 0 && selected[0] < _candidates.Count && _host is { IsRunning: true } host
+            ? JobBoard.RecruitCheck(host.Simulation, Building, _candidates[selected[0]].Resident, _role)
+            : BuildResult.NotRecruitable;
+        GetOkButton().Disabled = check != BuildResult.Ok;
+        if (selected.Length > 0 && check != BuildResult.Ok && check != BuildResult.NotRecruitable)
+        {
+            _hint.Text = Tr(BuildingText.ResultKey(check));
+        }
+    }
 
     // The second question: a soldier is never disbanded, the weapon never comes back; yes recruits.
     private void AskAndRecruit()
@@ -220,10 +239,19 @@ public partial class RecruitPicker : ConfirmationDialog
         RecruitCandidate candidate = _candidates[selected[0]];
         string role = _role;
         EntityId building = Building;
-        if (IsPost)
+        if (IsPost && candidate.IsSoldier)
         {
             // A post is left again with "−": nothing to warn about, the soldier goes at once.
             host.Send(new RecruitSoldierCommand(building, candidate.Resident, role));
+            return;
+        }
+
+        if (IsPost)
+        {
+            // Wave 4: a resident hired into a post becomes a soldier for good, like one of the barracks: ask once more.
+            string station = string.Format(CultureInfo.InvariantCulture, Tr("ui.recruit.confirm_post_hire"), NameOf(host.Simulation, candidate.Resident),
+                Tr("ui.recruit.role_name." + role));
+            LastQuestion = UiKit.AskText(this.GetParent() ?? this, station, () => host.Send(new RecruitSoldierCommand(building, candidate.Resident, role)));
             return;
         }
 

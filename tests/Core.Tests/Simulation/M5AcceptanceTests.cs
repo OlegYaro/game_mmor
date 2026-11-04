@@ -209,18 +209,22 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
         output.WriteLine(string.Join(Environment.NewLine, shown.Lines));
         Assert.Equal(TradePartnerKind.Caravan, TradePartners.Current(sim)!.Kind);
 
-        // Buy 10 wood (2 gold each), sell 20 berries (1 gold each): the gold and the storage change by the prices of the data.
+        // Buy 10 wood, sell 20 berries: the gold and the storage change by the market's prices (wave 3: a lot of ten at today's
+        // price, К11), the relation by one trade bonus a day for a deal of 30 gold or more.
         int gold = TradeRules.GoldOf(sim);
         int wood = StoredEverywhere(sim, "wood");
         int berries = StoredEverywhere(sim, "berries");
         int relation = TradeTestWorld.Relation(sim);
+        Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "wood", 10, out int woodPrice));
         Run(console, sim, "buy wood 10");
         Assert.Equal(TradeEventKind.Bought, world.TradeEvents[^1].Kind);
-        Assert.Equal((gold - 20, wood + 10), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "wood")));
+        Assert.Equal((gold - woodPrice, wood + 10), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "wood")));
+        Assert.Equal(TradeRefusal.None, TradeRules.CheckSell(sim, "berries", 20, out int berriesGold));
         Run(console, sim, "sell berries 20");
         Assert.Equal(TradeEventKind.Sold, world.TradeEvents[^1].Kind);
-        Assert.Equal((gold - 20 + 20, berries - 20), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "berries")));
-        Assert.Equal(relation + 2, TradeTestWorld.Relation(sim)); // two deals of 20 gold: +1 each (trade)
+        Assert.Equal((gold - woodPrice + berriesGold, berries - 20), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "berries")));
+        int bonuses = (woodPrice >= sim.Content.Trade.MinBonusGold ? 1 : 0) + (berriesGold >= sim.Content.Trade.MinBonusGold ? 1 : 0);
+        Assert.Equal(relation + Math.Min(bonuses, sim.Content.Trade.BonusesPerDay), TradeTestWorld.Relation(sim));
 
         // A specialist: the one the caravan brought, or (when the throw gave none) the healer put into its offer.
         if (caravan.Specialists.Count == 0)
@@ -230,6 +234,7 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
         }
 
         string profession = sim.Content.Get(caravan.Specialists[0]).Id;
+        Build(sim, "house", minDistance: 8); // wave 2, BUG-1: the specialist needs a free place in the houses
         int residents = world.Residents.Count;
         gold = TradeRules.GoldOf(sim);
         Run(console, sim, $"hire {profession}");
@@ -284,16 +289,18 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
         TradePartner partner = Assert.IsType<TradePartner>(TradePartners.Current(sim));
         Assert.Equal((TradePartnerKind.Town, town.Id, true), (partner.Kind, partner.Settlement, partner.Closed == TradeRefusal.None));
 
-        // Trade at the market: 5 bread for 5 gold each, 10 stone sold... the storage at home and the gold change.
+        // Trade at the market: 5 bread bought, 30 berries sold at the market's prices... the storage at home and the gold change.
         int gold = TradeRules.GoldOf(sim);
         int bread = StoredEverywhere(sim, "bread");
+        Assert.Equal(TradeRefusal.None, TradeRules.CheckBuy(sim, "bread", 5, out int breadPrice));
         Run(console, sim, "buy bread 5");
         Assert.Equal((TradeEventKind.Bought, town.Id), (world.TradeEvents[^1].Kind, world.TradeEvents[^1].Settlement));
-        Assert.Equal((gold - 25, bread + 5), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "bread")));
+        Assert.Equal((gold - breadPrice, bread + 5), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "bread")));
         int berries = StoredEverywhere(sim, "berries");
+        Assert.Equal(TradeRefusal.None, TradeRules.CheckSell(sim, "berries", 30, out int berriesGold));
         Run(console, sim, "sell berries 30");
         Assert.Equal(TradeEventKind.Sold, world.TradeEvents[^1].Kind);
-        Assert.Equal((gold - 25 + 30, berries - 30), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "berries")));
+        Assert.Equal((gold - breadPrice + berriesGold, berries - 30), (TradeRules.GoldOf(sim), StoredEverywhere(sim, "berries")));
 
         // Poach a healer: a new resident for gold, the town has one fewer, −5 with the town as the subject.
         DefId healer = Item(sim, "healer");

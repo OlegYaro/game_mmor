@@ -609,8 +609,13 @@ public static partial class BuildingArt
     // pennant, a weapon rack with spears and a straw training dummy in the yard.
     private static void Barracks(Sketch s, Geo g, int level)
     {
-        (int a, int b, int h, int footing, int roofH) = level == 1 ? (22, 34, 12, 3, 11) : (22, 34, 18, 5, 11);
-        Rgba tile = level == 1 ? Slate : BrownTile;
+        (int a, int b, int h, int footing, int roofH) = level switch
+        {
+            1 => (22, 34, 12, 3, 11),
+            2 => (22, 34, 18, 5, 11),
+            _ => (22, 34, 20, 7, 11), // wave 5a: the barracks III of the fortress — a high stone footing, a red roof
+        };
+        Rgba tile = level switch { 1 => Slate, 2 => BrownTile, _ => RoofTile };
         Box box = Box.Centred(g.Cx + 2, g.Cy - 1, a, b);
         Storey[] left = level == 1
             ? [new Storey(0, h, [new Opening(Hole.Window, 9, 5, 4, 4)])]
@@ -646,7 +651,14 @@ public static partial class BuildingArt
         s.C.FillRect(dx - 3, dy - 9, 7, 1, Wood);
         s.C.FillRect(dx - 2, dy - 11, 5, 5, Straw);
         s.C.FillRect(dx - 1, dy - 15, 3, 3, Sack);
-        Flag(s.C, new Pt(box.Front.X + 14, box.Front.Y + 12), level == 1 ? 14 : 18, Banner);
+        Flag(s.C, new Pt(box.Front.X + 14, box.Front.Y + 12), level == 1 ? 14 : 18 + (2 * (level - 2)), Banner);
+        if (level >= 3)
+        {
+            // A second standard at the door and a shield rack: the fortress's veterans.
+            Flag(s.C, new Pt(box.Front.X - 12, box.Front.Y + 4), 16, Banner);
+            s.C.FillRect(rx - 6, ry - 6, 4, 5, Steel);
+            s.C.FillRect(rx - 5, ry - 5, 2, 3, Banner);
+        }
     }
 
     // ---- Mill -----------------------------------------------------------------------------------------------------

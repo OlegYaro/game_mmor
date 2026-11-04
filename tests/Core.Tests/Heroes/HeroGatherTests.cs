@@ -39,18 +39,47 @@ public sealed class HeroGatherTests
         Assert.Equal(Balance.InteractionRange, HeroRules.Distance(hx, hy, x, y));
         Assert.Equal(0, InventoryOf(sim).Count(Item("wood")));
 
-        // Work starts in the tick of arrival: the first yield comes TicksPerAction ticks after it, counting that tick.
-        sim.Step(rule.TicksPerAction - 2);
+        // Work starts in the tick of arrival: the first yield comes TicksPerAction ticks after it, counting that tick (wave 5a, К19:
+        // in the founding days the hero gathers at the table's own pace).
+        int action = Balance.ActionTicksOf(rule, sim.Now.Day);
+        Assert.Equal(rule.TicksPerAction, action);
+        sim.Step(action - 2);
         Assert.Equal(0, InventoryOf(sim).Count(Item("wood")));
         sim.Step();
         Assert.Equal(rule.YieldPerAction, InventoryOf(sim).Count(Item("wood")));
         Assert.Equal(stock - rule.YieldPerAction, world.Tiles.GetEffectiveAmount(x, y));
         Assert.Equal(0, HeroOf(sim).ActionTicks);
 
-        sim.Step(rule.TicksPerAction);
+        sim.Step(action);
         Assert.Equal(2 * rule.YieldPerAction, InventoryOf(sim).Count(Item("wood")));
         Assert.Equal(HeroActivity.Gathering, HeroOf(sim).Activity);
         Assert.Equal(ResourceKind.Tree, world.Map.GetResource(x, y));
+    }
+
+    /// <summary>
+    /// Wave 5a (К19, SIM-004): after the founding days the chief gathers at <c>gatherPermille</c> of the table's pace — he is the
+    /// settlement's chief, not its best woodcutter.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-HERO-02")]
+    public void AfterTheFoundingTheChiefGathersAtHisOwnSlowerPace()
+    {
+        GatherDef rule = Rule("tree");
+        Assert.Equal(3, Balance.FoundingDays);
+        Assert.Equal(rule.TicksPerAction, Balance.ActionTicksOf(rule, Balance.FoundingDays - 1));
+        Assert.Equal(rule.TicksPerAction * 1000 / Balance.GatherPermille, Balance.ActionTicksOf(rule, Balance.FoundingDays));
+        Assert.Equal(Balance.ActionTicksOf(rule), Balance.ActionTicksOf(rule, 100));
+
+        Simulation sim = NewGame();
+        Residents.ResidentTestWorld.StepTo(sim, sim.Calendar.FirstTickOf(Balance.FoundingDays, 0));
+        (int x, int y) = NearestNode(sim, ResourceKind.Tree);
+        sim.Enqueue(new GatherCommand(x, y));
+        sim.Step();
+        StepUntil(sim, () => !MoverOf(sim).IsMoving);
+        sim.Step(Balance.ActionTicksOf(rule) - 2);
+        Assert.Equal(0, InventoryOf(sim).Count(Item("wood")));
+        sim.Step();
+        Assert.Equal(rule.YieldPerAction, InventoryOf(sim).Count(Item("wood")));
     }
 
     [Fact]

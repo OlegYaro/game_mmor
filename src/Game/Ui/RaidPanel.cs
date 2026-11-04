@@ -3,6 +3,7 @@ using Core.Combat;
 using Core.Factions;
 using Core.Raids;
 using Core.Sim;
+using Game.Cinema;
 using Game.Sim;
 using Godot;
 
@@ -15,8 +16,18 @@ namespace Game.Ui;
 /// (no fixed coordinates); while the alarm is on the block turns red. Faction and combat events are read by
 /// <c>Sequence</c> like <see cref="ResidentMessages"/>, so a loaded game does not repeat old ones.
 /// </summary>
+/// <remarks>
+/// Wave 2b (03_plan §2.C, §2.D п. 3; CTRL-019, ONB-014): the announced raid's line is followed by its composition and habit as the
+/// messenger counted them; with the habit «weak wall» the sentinel names the stretch it looks at in the last
+/// <see cref="CinemaFile.SentinelHours"/> (a hint, the marker on the wall is the army overlay's); next to the bell the militia
+/// button — shown only while a raid is announced, the alarm is on or a militia stands — asks with the price of
+/// <see cref="AlarmRules.QuoteMilitia"/> before the call, dismisses at once, and a line tells who stands at the posts until when.
+/// </remarks>
 public partial class RaidPanel : PanelContainer
 {
+    /// <summary>Key of the militia button.</summary>
+    public const string MilitiaKey = "ui.raid.militia";
+
     /// <summary>Key of the bell button.</summary>
     public const string BellKey = "ui.raid.bell";
 
@@ -37,7 +48,12 @@ public partial class RaidPanel : PanelContainer
     private SimulationHost? _host;
     private Label _alarm = null!;
     private Label _incoming = null!;
+    private Label _force = null!;
+    private Label _sentinel = null!;
+    private Label _militiaLine = null!;
     private Button _bell = null!;
+    private Button _militia = null!;
+    private ConfirmationDialog? _question;
     private Simulation? _seen;
     private long _lastFaction;
     private long _lastCombat;
@@ -56,6 +72,9 @@ public partial class RaidPanel : PanelContainer
         _bell = new Button { Text = Tr(BellKey), FocusMode = FocusModeEnum.None, TooltipText = "ui.raid.bell_tooltip" };
         _bell.Pressed += OnBell;
         row.AddChild(_bell);
+        _militia = new Button { Text = Tr(MilitiaKey), FocusMode = FocusModeEnum.None, TooltipText = "ui.raid.militia_tooltip", Visible = false };
+        _militia.Pressed += PressMilitia;
+        row.AddChild(_militia);
         _alarm = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
         _alarm.AddThemeColorOverride("font_color", Colors.White);
         _alarm.AddThemeFontSizeOverride("font_size", UiTheme.FontTitle);
@@ -63,6 +82,29 @@ public partial class RaidPanel : PanelContainer
         _incoming = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.WarnText };
         _incoming.AddThemeFontSizeOverride("font_size", UiTheme.FontNormal);
         box.AddChild(_incoming);
+        _force = SmallLine(box, UiTheme.WarnText);
+        _sentinel = SmallLine(box, UiTheme.WarnText);
+        _militiaLine = SmallLine(box, string.Empty);
+    }
+
+    // A wrapped line of small text under the raid's line (at most the HUD column's width).
+    private static Label SmallLine(Container box, string variation)
+    {
+        var label = new Label
+        {
+            Visible = false,
+            MouseFilter = MouseFilterEnum.Ignore,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(300, 0),
+        };
+        if (variation.Length > 0)
+        {
+            label.ThemeTypeVariation = variation;
+        }
+
+        label.AddThemeFontSizeOverride("font_size", UiTheme.FontSmall);
+        box.AddChild(label);
+        return label;
     }
 
     /// <summary>Connects the panel to the simulation it shows.</summary>
@@ -77,6 +119,21 @@ public partial class RaidPanel : PanelContainer
 
     /// <summary>True while the alarm indicator shows.</summary>
     public bool AlarmShown => _alarm.Visible;
+
+    /// <summary>The militia button (smoke tests press it).</summary>
+    public Button MilitiaButton => _militia;
+
+    /// <summary>The announced raid's composition and habit as shown, or empty (smoke tests read it).</summary>
+    public string ForceText => _force.Visible ? _force.Text : string.Empty;
+
+    /// <summary>The sentinel's hint as shown, or empty.</summary>
+    public string SentinelText => _sentinel.Visible ? _sentinel.Text : string.Empty;
+
+    /// <summary>The militia's line as shown, or empty.</summary>
+    public string MilitiaText => _militiaLine.Visible ? _militiaLine.Text : string.Empty;
+
+    /// <summary>The open question before a militia call (its text has the price), or null.</summary>
+    public ConfirmationDialog? MilitiaQuestion => _question is not null && IsInstanceValid(_question) ? _question : null;
 
     public override void _Process(double delta) => Refresh(delta);
 
@@ -122,7 +179,130 @@ public partial class RaidPanel : PanelContainer
             _incoming.Text = _arrows[(int)direction] + " " + string.Format(CultureInfo.InvariantCulture, Tr(IncomingKey), Tr(_directionKeys[(int)direction]), left);
         }
 
+        SetLine(_force, next is null ? null : ForceOf(sim, next));
+        SetLine(_sentinel, SentinelOf(sim));
+        RefreshMilitia(sim, world, next is not null);
         Collect(sim, world);
+    }
+
+    /// <summary>
+    /// Presses the militia button: with a militia at the posts it is dismissed at once (no price to ask); otherwise the question
+    /// with the price opens (smoke tests read <see cref="MilitiaQuestion"/> and confirm it).
+    /// </summary>
+    public void PressMilitia()
+    {
+        if (_host is not { IsRunning: true } || _host.Simulation.World is not { } world)
+        {
+            return;
+        }
+
+        if (world.Combat.Militia is not null)
+        {
+            _host.Send(new CallMilitiaCommand(false));
+            return;
+        }
+
+        MilitiaQuote quote = AlarmRules.QuoteMilitia(_host.Simulation);
+        if (quote.Refusal is not null)
+        {
+            _host.ShowToast(Tr("ui.raid.militia_too_few"));
+            return;
+        }
+
+        if (MilitiaQuestion is { } open)
+        {
+            open.QueueFree();
+        }
+
+        _question = UiKit.AskText(this, PriceText(_host.Simulation, quote, k => Tr(k)), () => _host?.Send(new CallMilitiaCommand(true)));
+    }
+
+    /// <summary>
+    /// The question before a militia call with its price (wave 2b, 03_plan §D п. 3: «−N работников на время, ≈X часов, риск
+    /// гибели»): how many leave their work, out of how many, about how many hours until they are back, that they are weaker than
+    /// the guards and leave wounded at the given health, and what comes against them.
+    /// </summary>
+    public static string PriceText(Simulation sim, MilitiaQuote quote, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(tr);
+        long perHour = Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
+        long hours = Math.Max(1, (quote.ReturnTicks + perHour - 1) / perHour);
+        string text = string.Format(CultureInfo.InvariantCulture, tr("ui.raid.militia_question"), quote.Count, quote.Residents, quote.Cap, hours,
+            quote.WithdrawHpPermille / 10);
+        if (quote.Raiders > 0)
+        {
+            text += string.Format(CultureInfo.InvariantCulture, tr("ui.raid.militia_question_raid"), quote.Raiders);
+        }
+
+        return text;
+    }
+
+    // The militia button and line: shown while a raid is announced, the alarm is on or a militia stands.
+    private void RefreshMilitia(Simulation sim, GameWorld world, bool announced)
+    {
+        MilitiaState? militia = world.Combat.Militia;
+        _militia.Visible = militia is not null || announced || world.Combat.Alarm.On;
+        if (!_militia.Visible)
+        {
+            SetLine(_militiaLine, null);
+            return;
+        }
+
+        if (militia is null)
+        {
+            _militia.Text = Tr(MilitiaKey);
+            _militia.TooltipText = AlarmRules.QuoteMilitia(sim).Refusal is null ? "ui.raid.militia_tooltip" : "ui.raid.militia_too_few";
+            SetLine(_militiaLine, null);
+            return;
+        }
+
+        _militia.Text = string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.militia_dismiss"), militia.Members.Count);
+        _militia.TooltipText = "ui.raid.militia_dismiss_tooltip";
+        Core.Sim.CalendarDate until = sim.Calendar.At(militia.UntilTick);
+        SetLine(_militiaLine, string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.militia_line"), militia.Members.Count, militia.Called,
+            string.Create(CultureInfo.InvariantCulture, $"{until.Hour:D2}:{until.Minute:D2}")));
+    }
+
+    // «4 × Орк-воин, 2 × Орк-лучник · идут на ворота»: the composition and the habit of the announced raid.
+    private string ForceOf(Simulation sim, PartyRecord party)
+    {
+        string force = string.Join(", ", party.Composition.Select(c => string.Create(CultureInfo.InvariantCulture,
+            $"{c.Count} × {Tr("unit." + sim.Content.Get(c.Unit).Id + ".name")}")));
+        string habit = RaidHabits.NameOf(party.Habit);
+        string how = habit is "direct" or "weak_wall" ? "  ·  " + Tr("ui.raid.habit." + habit) : string.Empty;
+        return string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.force"), force) + how;
+    }
+
+    // The sentinel's words in the last hours before a «weak wall» raid arrives, or null.
+    private string? SentinelOf(Simulation sim) =>
+        SentinelSpot(sim) is { } spot
+            ? string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.sentinel"), Tr(Cinema.MomentText.RoadKey(spot.Direction)))
+            : null;
+
+    /// <summary>
+    /// The stretch the sentinel names (wave 2b): the weak spot of an announced «weak wall» raid in the last
+    /// <see cref="CinemaFile.SentinelHours"/> before it arrives; null otherwise or without the cinema data. The army overlay marks it.
+    /// </summary>
+    public static RaidWeakSpot? SentinelSpot(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (Cinema.CinemaConfig.Shared is not { } data || RaidForecast.WeakSpotOf(sim) is not { } spot)
+        {
+            return null;
+        }
+
+        long perHour = Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
+        return spot.ArriveTick - sim.Tick <= data.SentinelHours * perHour ? spot : null;
+    }
+
+    private static void SetLine(Label label, string? text)
+    {
+        label.Visible = text is not null;
+        if (text is not null && label.Text != text)
+        {
+            label.Text = text;
+        }
     }
 
     /// <summary>The arrow of a direction (north is up on the map's rows; the view is isometric, so the arrow names the map side).</summary>
@@ -142,6 +322,16 @@ public partial class RaidPanel : PanelContainer
 
         return null;
     }
+
+    // The faction events whose moment the director shows itself.
+    private static bool Covered(FactionEventKind kind) => kind switch
+    {
+        FactionEventKind.RaidWarning or FactionEventKind.RetaliationWarning => Cinema.MomentDirector.Covers(Cinema.MomentKind.RaidWarning),
+        FactionEventKind.RaidArrived => Cinema.MomentDirector.Covers(Cinema.MomentKind.RaidArrived),
+        FactionEventKind.RaidRetreated => Cinema.MomentDirector.Covers(Cinema.MomentKind.RaidRetreated),
+        FactionEventKind.RaidDefeated => Cinema.MomentDirector.Covers(Cinema.MomentKind.RaidDefeated),
+        _ => false,
+    };
 
     private void OnBell()
     {
@@ -169,6 +359,12 @@ public partial class RaidPanel : PanelContainer
                 continue;
             }
 
+            // Wave 1a: what the director tells (the messenger's letter, the horde, the victory) is not toasted a second time.
+            if (Covered(e.Kind))
+            {
+                continue;
+            }
+
             string faction = Tr("faction." + FactionIds.NameOf(sim.Content, e.Faction) + ".name");
             string? text = e.Kind switch
             {
@@ -190,9 +386,19 @@ public partial class RaidPanel : PanelContainer
         foreach (CombatEvent e in world.CombatEvents)
         {
             // A raid's alarm comes with its warning, which is the toast that matters.
-            if (e.Sequence > _lastCombat && e.Kind == CombatEventKind.AlarmChanged && !(e.Name == "on" && e.Reason == "raid"))
+            if (e.Sequence > _lastCombat && e.Kind == CombatEventKind.AlarmChanged && !(e.Name == "on" && e.Reason == "raid")
+                && !(e.Name == "on" && Cinema.MomentDirector.Covers(Cinema.MomentKind.AlarmOn)))
             {
                 _host?.ShowToast(e.Name == "on" ? "event.combat.alarm_on" : "event.combat.alarm_off");
+            }
+
+            // Wave 2b: the militia's call and dismissal, unless the herald tells them.
+            if (e.Sequence > _lastCombat && e.Kind == CombatEventKind.MilitiaChanged && e.Name is "on" or "off"
+                && !Cinema.MomentDirector.Covers(e.Name == "on" ? Cinema.MomentKind.MilitiaCalled : Cinema.MomentKind.MilitiaDismissed))
+            {
+                _host?.ShowToast(e.Name == "on"
+                    ? string.Format(CultureInfo.InvariantCulture, Tr("event.combat.militia_on"), e.X)
+                    : string.Format(CultureInfo.InvariantCulture, Tr("event.combat.militia_off"), e.X, e.Y));
             }
         }
 

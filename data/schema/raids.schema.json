@@ -34,7 +34,8 @@
           "wealthPerAnger": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 10000000
+            "maximum": 10000000,
+            "description": "Goods wealth that gives one point of anger per hour (finished goods and the treasury; no soldiers, walls or towers)."
           },
           "angerDecayPerHour": {
             "type": "integer",
@@ -61,47 +62,7 @@
             "minimum": 0,
             "maximum": 10000000
           },
-          "peacefulPermille": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 10000
-          },
-          "normalPermille": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 10000
-          },
-          "hardPermille": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 10000
-          },
-          "wealthPerPoint": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 1000000
-          },
-          "pointsPerResident": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 10000
-          },
           "minPoints": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100000
-          },
-          "capBase": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100000
-          },
-          "capPerDay": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100000
-          },
-          "capMax": {
             "type": "integer",
             "minimum": 0,
             "maximum": 100000
@@ -109,12 +70,25 @@
           "maxGarrisonSharePermille": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 1000
+            "maximum": 1000,
+            "description": "Most of the source camp's garrison one raid takes, in thousandths (К17: a weakened camp sends a weaker raid)."
           },
           "minSourceGarrison": {
             "type": "integer",
             "minimum": 0,
             "maximum": 100000
+          },
+          "minSourceGarrisonPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "A camp sends no raid while its garrison is below this share of its level's, in thousandths."
+          },
+          "garrisonRegenDepletedPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "The daily garrison regrowth is multiplied by 1 + this × missing share / 1000."
           },
           "maxFighters": {
             "type": "integer",
@@ -176,83 +150,390 @@
             "minimum": 0,
             "maximum": 100000
           },
-          "wealthPerResident": {
+          "goldWealthPermille": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 100000
+            "maximum": 100000,
+            "description": "Goods wealth of one gold coin of the treasury, in thousandths."
           },
-          "wealthWeights": {
+          "difficulty": {
             "type": "object",
             "properties": {
-              "resource": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000
+              "peaceful": {
+                "type": "object",
+                "properties": {
+                  "sizePermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Raid points (and the population cap) times this, in thousandths; 0: no raids."
+                  },
+                  "intervalPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Time between raids times this, in thousandths (anger × 1000 / this, cooldown × this / 1000); 0: no raids."
+                  }
+                },
+                "required": [
+                  "sizePermille",
+                  "intervalPermille"
+                ],
+                "additionalProperties": false
               },
-              "food": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000
+              "normal": {
+                "type": "object",
+                "properties": {
+                  "sizePermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Raid points (and the population cap) times this, in thousandths; 0: no raids."
+                  },
+                  "intervalPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Time between raids times this, in thousandths (anger × 1000 / this, cooldown × this / 1000); 0: no raids."
+                  }
+                },
+                "required": [
+                  "sizePermille",
+                  "intervalPermille"
+                ],
+                "additionalProperties": false
               },
-              "material": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000
-              },
-              "currency": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000
+              "hard": {
+                "type": "object",
+                "properties": {
+                  "sizePermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Raid points (and the population cap) times this, in thousandths; 0: no raids."
+                  },
+                  "intervalPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Time between raids times this, in thousandths (anger × 1000 / this, cooldown × this / 1000); 0: no raids."
+                  }
+                },
+                "required": [
+                  "sizePermille",
+                  "intervalPermille"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
-              "resource",
-              "food",
-              "material",
-              "currency"
+              "peaceful",
+              "normal",
+              "hard"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "Size and rhythm of the raids per difficulty (SIM-023)."
           },
-          "garrison": {
-            "type": [
-              "object",
-              "null"
-            ],
+          "firstRaid": {
+            "type": "object",
             "properties": {
-              "emptyPermille": {
+              "minDay": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 10000,
-                "description": "Raid strength multiplier of a town without soldiers, in thousandths."
+                "description": "No raid before this day while the settlement has fewer than belowResidents residents."
               },
-              "soldierPermille": {
+              "belowResidents": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 10000,
-                "description": "Taken off the multiplier per soldier."
+                "maximum": 1000,
+                "description": "A settlement with fewer residents waits for its first raid until minDay."
+              }
+            },
+            "required": [
+              "minDay",
+              "belowResidents"
+            ],
+            "additionalProperties": false,
+            "description": "The first raid of a small settlement waits (03_plan §C п. 6)."
+          },
+          "populationCaps": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "residents": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000
+                },
+                "points": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000
+                }
               },
-              "skillPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Taken off the multiplier per level of a soldier's fighting skill."
-              },
+              "required": [
+                "residents",
+                "points"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Most raid points by the player's residents, ascending, the first from 0 residents (К7)."
+          },
+          "adaptation": {
+            "type": "object",
+            "properties": {
               "minPermille": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 10000,
-                "description": "Lowest multiplier, however strong the garrison."
+                "maximum": 1000
+              },
+              "maxPermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 10000
+              },
+              "stepUpPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "stepDownPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "foughtPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Share of the raiders killed at which the player fought, in thousandths."
+              },
+              "reliefTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000000,
+                "description": "Extra rest of the faction after a lost fight, in ticks."
               }
             },
             "required": [
-              "emptyPermille",
-              "soldierPermille",
-              "skillPermille",
-              "minPermille"
+              "minPermille",
+              "maxPermille",
+              "stepUpPermille",
+              "stepDownPermille",
+              "foughtPermille",
+              "reliefTicks"
             ],
             "additionalProperties": false,
-            "default": null,
-            "description": "How the player's soldiers change a raid's strength: an empty town lures stronger raids (24.10.2026)."
+            "description": "How the faction's raids answer the last outcome (К6)."
+          },
+          "goods": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "item": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "value": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000
+                },
+                "finished": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "item",
+                "value",
+                "finished"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Value of the items (loot choice, goods wealth); an item not listed is worth 1 and no finished good."
+          },
+          "treasuryLoot": {
+            "type": "object",
+            "properties": {
+              "maxPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Most of the treasury one raid carries off, in thousandths."
+              },
+              "perRaiderPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Share of the treasury one raider at the center takes, in thousandths."
+              }
+            },
+            "required": [
+              "maxPermille",
+              "perRaiderPermille"
+            ],
+            "additionalProperties": false,
+            "description": "How much of the treasury the raiders carry off (К5)."
+          },
+          "trophies": {
+            "type": "object",
+            "properties": {
+              "maxPerRaid": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Most trophies of one raid (the common norm)."
+              },
+              "perUnit": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "unit": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "item": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "perKilled": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": [
+                    "unit",
+                    "item",
+                    "perKilled"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "maxPerRaid",
+              "perUnit"
+            ],
+            "additionalProperties": false,
+            "description": "Weapons the fallen raiders leave (К18)."
+          },
+          "campGrowth": {
+            "type": "object",
+            "properties": {
+              "perStolenStack": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "perKilledResident": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "perCapture": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "tributeGoldPerMight": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              }
+            },
+            "required": [
+              "perStolenStack",
+              "perKilledResident",
+              "perCapture",
+              "tributeGoldPerMight"
+            ],
+            "additionalProperties": false,
+            "description": "Might a camp gathers from events (03_plan §D п. 5)."
+          },
+          "habits": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000
+                }
+              },
+              "required": [
+                "id",
+                "weight"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The raid's habits by weight, chosen by seed (03_plan §C п. 3)."
+          },
+          "weakWall": {
+            "type": "object",
+            "properties": {
+              "defenderRadiusTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              },
+              "defenderPoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "towerRadiusTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64
+              },
+              "towerPoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "raisePoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "tilesPerPoint": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "defenderRadiusTiles",
+              "defenderPoints",
+              "towerRadiusTiles",
+              "towerPoints",
+              "raisePoints",
+              "tilesPerPoint"
+            ],
+            "additionalProperties": false,
+            "description": "How the habit «weak_wall» rates a stretch of the player's wall."
           },
           "testRaid": {
             "type": [
@@ -310,149 +591,6 @@
             "default": null,
             "description": "The console's test raid, raidtest (24.10.2026)."
           },
-          "scaling": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "pointsPerSoldier": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100000,
-                "description": "Raid points of a soldier without skill and forge."
-              },
-              "skillPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Added to a soldier's points per level of its fighting skill, in thousandths."
-              },
-              "weaponTierPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Added to a soldier's points per level of the best forge, in thousandths."
-              },
-              "wallPoints": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100000,
-                "description": "Points of a finished wall tile per level."
-              },
-              "gatePoints": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100000,
-                "description": "Points of a finished gate per level."
-              },
-              "towerPoints": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100000,
-                "description": "Points of a finished tower per level."
-              },
-              "wealthPerPoint": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 10000000,
-                "description": "Wealth points that give one point of strength."
-              },
-              "pointsPerResident": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Points of strength per resident."
-              },
-              "eraPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "The strength grows by this share per era above the first, in thousandths."
-              },
-              "raidPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000,
-                "description": "A raid carries at least this share of the player's strength, in thousandths."
-              },
-              "settlementPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000,
-                "description": "A faction settlement grows to fit this share of the player's strength as its garrison, in thousandths."
-              },
-              "minSourceGarrisonPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000,
-                "description": "A settlement sends no raid while its garrison is below this share of its level's, in thousandths."
-              },
-              "garrisonRegenDepletedPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "The daily garrison regrowth is multiplied by 1 + this × missing share / 1000."
-              }
-            },
-            "required": [
-              "pointsPerSoldier",
-              "skillPermille",
-              "weaponTierPermille",
-              "wallPoints",
-              "gatePoints",
-              "towerPoints",
-              "wealthPerPoint",
-              "pointsPerResident",
-              "eraPermille",
-              "raidPermille",
-              "settlementPermille",
-              "minSourceGarrisonPermille",
-              "garrisonRegenDepletedPermille"
-            ],
-            "additionalProperties": false,
-            "default": null,
-            "description": "How the enemies grow with the player's strength: the player's strength in raid points, the share of it the enemies stay behind, the source's rest and the regrowth of a beaten garrison (27.10.2026)."
-          },
-          "garrisonWeight": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "emptyPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Raid strength multiplier of a town without soldiers, in thousandths."
-              },
-              "soldierPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Taken off the multiplier per soldier."
-              },
-              "skillPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Taken off the multiplier per level of a soldier's fighting skill."
-              },
-              "minPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Lowest multiplier, however strong the garrison."
-              }
-            },
-            "required": [
-              "emptyPermille",
-              "soldierPermille",
-              "skillPermille",
-              "minPermille"
-            ],
-            "additionalProperties": false
-          },
           "testRaidRules": {
             "type": [
               "object",
@@ -506,108 +644,6 @@
               "warningTicks"
             ],
             "additionalProperties": false
-          },
-          "scalingRules": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "pointsPerSoldier": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100000,
-                "description": "Raid points of a soldier without skill and forge."
-              },
-              "skillPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Added to a soldier's points per level of its fighting skill, in thousandths."
-              },
-              "weaponTierPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Added to a soldier's points per level of the best forge, in thousandths."
-              },
-              "wallPoints": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100000,
-                "description": "Points of a finished wall tile per level."
-              },
-              "gatePoints": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100000,
-                "description": "Points of a finished gate per level."
-              },
-              "towerPoints": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100000,
-                "description": "Points of a finished tower per level."
-              },
-              "wealthPerPoint": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 10000000,
-                "description": "Wealth points that give one point of strength."
-              },
-              "pointsPerResident": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "Points of strength per resident."
-              },
-              "eraPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "The strength grows by this share per era above the first, in thousandths."
-              },
-              "raidPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000,
-                "description": "A raid carries at least this share of the player's strength, in thousandths."
-              },
-              "settlementPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000,
-                "description": "A faction settlement grows to fit this share of the player's strength as its garrison, in thousandths."
-              },
-              "minSourceGarrisonPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000,
-                "description": "A settlement sends no raid while its garrison is below this share of its level's, in thousandths."
-              },
-              "garrisonRegenDepletedPermille": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 10000,
-                "description": "The daily garrison regrowth is multiplied by 1 + this × missing share / 1000."
-              }
-            },
-            "required": [
-              "pointsPerSoldier",
-              "skillPermille",
-              "weaponTierPermille",
-              "wallPoints",
-              "gatePoints",
-              "towerPoints",
-              "wealthPerPoint",
-              "pointsPerResident",
-              "eraPermille",
-              "raidPermille",
-              "settlementPermille",
-              "minSourceGarrisonPermille",
-              "garrisonRegenDepletedPermille"
-            ],
-            "additionalProperties": false
           }
         },
         "required": [
@@ -621,17 +657,11 @@
           "thresholdSpreadPermille",
           "cooldownTicks",
           "minArrivalGapTicks",
-          "peacefulPermille",
-          "normalPermille",
-          "hardPermille",
-          "wealthPerPoint",
-          "pointsPerResident",
           "minPoints",
-          "capBase",
-          "capPerDay",
-          "capMax",
           "maxGarrisonSharePermille",
           "minSourceGarrison",
+          "minSourceGarrisonPermille",
+          "garrisonRegenDepletedPermille",
           "maxFighters",
           "gatherTicks",
           "strategicTicksPerTile",
@@ -644,8 +674,17 @@
           "retaliationMinDays",
           "retaliationMaxDays",
           "retaliationPermille",
-          "wealthPerResident",
-          "wealthWeights"
+          "goldWealthPermille",
+          "difficulty",
+          "firstRaid",
+          "populationCaps",
+          "adaptation",
+          "goods",
+          "treasuryLoot",
+          "trophies",
+          "campGrowth",
+          "habits",
+          "weakWall"
         ],
         "additionalProperties": false
       }

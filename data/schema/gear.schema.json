@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GearFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "slot": {
+            "type": "string",
+            "pattern": "^(head|body|hands|legs|weapon|shield|ring|amulet)$"
+          },
+          "attack": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "defense": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "health": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "sight": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 64
+          },
+          "speedPermille": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "forge": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "cost": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "item": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    }
+                  },
+                  "required": [
+                    "item",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "hours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 240
+              }
+            },
+            "required": [
+              "cost",
+              "hours"
+            ],
+            "additionalProperties": false,
+            "default": null
+          }
+        },
+        "required": [
+          "id",
+          "slot"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

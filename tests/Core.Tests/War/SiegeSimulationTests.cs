@@ -52,11 +52,12 @@ public sealed class SiegeSimulationTests(ITestOutputHelper output)
         Assert.True(open.Count(o => o.AttackersLost * 2 >= Warriors + Archers) >= Seeds - 1, "in the open the raid is beaten back in most runs");
 
         // The corridors: the plain run and the mean.
-        Assert.InRange(open[0].DefendersLostPermille, 500, 700);
-        Assert.InRange(palisade[0].DefendersLostPermille, 250, 400);
+        // Wave 2 (the calibration 1:1, weaker orc warriors): every corridor lower, the order kept (M12, «лучше замок»).
+        Assert.InRange(open[0].DefendersLostPermille, 350, 550);
+        Assert.InRange(palisade[0].DefendersLostPermille, 100, 300);
         Assert.InRange(stone[0].DefendersLostPermille, 0, 150);
-        Assert.InRange(Mean(open), 500, 700);
-        Assert.InRange(Mean(palisade), 250, 400);
+        Assert.InRange(Mean(open), 350, 550);
+        Assert.InRange(Mean(palisade), 100, 300);
         Assert.InRange(Mean(stone), 0, 150);
         Assert.True(Mean(open) > Mean(palisade) && Mean(palisade) > Mean(stone), "a better castle loses fewer defenders");
         Assert.InRange(palisadeGate.BreachTicks, 600, 1500);
@@ -102,7 +103,7 @@ public sealed class SiegeSimulationTests(ITestOutputHelper output)
     // `research`: the research's 300-point raid (6 warriors, 4 archers), which the gate corridors are about.
     private static AssaultOutcome Run(Fortification fortification, int seed, bool retreat = true, bool defended = true, bool research = false)
     {
-        Simulation sim = SiegeTestWorld.NewSiege();
+        Simulation sim = SiegeTestWorld.NewSiege(Core.Tests.Jobs.JobTestWorld.QuietArmed); // wave 4: the stand's forge II arms as with its smith
         Xoshiro256StarStar combat = sim.Rng[RngStreamId.Combat];
         for (int i = 0; i < seed * DrawsPerSeed; i++)
         {

@@ -195,13 +195,15 @@ public sealed record GradePreset(
 /// <param name="Siege">Enemies on the map: colder still, the fires stand out.</param>
 /// <param name="Victory">A raid beaten off: a short golden glow.</param>
 /// <param name="Hunger">The storages ran out of food: grey.</param>
-public sealed record StateTones(StateTone Normal, StateTone Alarm, StateTone Siege, StateTone Victory, StateTone Hunger)
+/// <param name="Militia">The militia stands at the posts (wave 2b): torchlight, warm edges, the fires up.</param>
+/// <param name="Winter">Wave 3 (К15): the winter: the northern cold — paler, bluer, the fires stand out (omitted: the normal tone).</param>
+public sealed record StateTones(StateTone Normal, StateTone Alarm, StateTone Siege, StateTone Victory, StateTone Hunger, StateTone Militia, StateTone? Winter = null)
 {
     private StateTone[]? _all;
 
     /// <summary>The tones in the order of <c>AtmosphereState</c>.</summary>
     [JsonIgnore]
-    public IReadOnlyList<StateTone> All => _all ??= [Normal, Alarm, Siege, Victory, Hunger];
+    public IReadOnlyList<StateTone> All => _all ??= [Normal, Alarm, Siege, Victory, Hunger, Militia, Winter ?? Normal];
 }
 
 /// <summary>One state tint.</summary>
@@ -302,6 +304,10 @@ public sealed record GlowSettings(
 /// <param name="BirdHeight">Pixels between a bird and its shadow on the ground.</param>
 /// <param name="BirdColor">Colour of a bird.</param>
 /// <param name="BirdShadowAlpha">Opacity of a bird's shadow.</param>
+/// <param name="SnowColor">Colour of a snowflake (wave 3: winter).</param>
+/// <param name="SnowPerSecond">Snowflakes per second over a screen in winter (0: no snow).</param>
+/// <param name="SnowLife">Seconds a flake falls.</param>
+/// <param name="SnowDrift">Sideways drift of the snow in world pixels per second (the wind).</param>
 public sealed record ParticleSettings(
     [property: Range(0, 4000)] int MaxParticles,
     [property: RegularExpression(AtmosphereFile.ColorPattern)] string DustColor,
@@ -321,7 +327,11 @@ public sealed record ParticleSettings(
     [property: Range(10.0, 400.0)] float BirdSpeed,
     [property: Range(0.0, 200.0)] float BirdHeight,
     [property: RegularExpression(AtmosphereFile.ColorPattern)] string BirdColor,
-    [property: Range(0.0, 1.0)] float BirdShadowAlpha);
+    [property: Range(0.0, 1.0)] float BirdShadowAlpha,
+    [property: RegularExpression(AtmosphereFile.ColorPattern)] string SnowColor = "#F2F6FA",
+    [property: Range(0.0, 400.0)] float SnowPerSecond = 0f,
+    [property: Range(0.5, 30.0)] float SnowLife = 6f,
+    [property: Range(-60.0, 60.0)] float SnowDrift = -8f);
 
 /// <summary>Wind in the tree crowns, bushes and grass: whole-pixel sideways shifts of their upper parts, gusts running over the land.</summary>
 /// <param name="Amplitude">Largest shift of a crown top in pixels.</param>

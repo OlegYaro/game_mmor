@@ -36,7 +36,7 @@ public sealed class MineJobTests
     /// </summary>
     public static (Simulation Sim, EntityId Storage) NewVeinSettlement()
     {
-        Simulation sim = Simulation.CreateNewGame(Quiet, new NewGameOptions(VeinSeed, 64, Difficulty.Normal), null, _map.Value);
+        Simulation sim = WithoutAutoWants(Simulation.CreateNewGame(Quiet, new NewGameOptions(VeinSeed, 64, Difficulty.Normal), null, _map.Value));
         sim.Enqueue(new RevealAllCommand());
         sim.Step();
         Build(sim, "campfire");
@@ -213,10 +213,11 @@ public sealed class MineJobTests
     {
         (Simulation sim, EntityId storage, EntityId mine) = NewMine();
         sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.BitOf(ItemCategories.Food)));
+        sim.Enqueue(new SetStockLimitCommand("food", 0)); // no berries as hands work (wave 1b): the load in hand is ore
         sim.Step();
         EntityId miner = SpawnMiner(sim);
         sim.Step(300);
-        Assert.Equal(JobKind.None, JobOf(sim, miner).Kind); // ore is a resource: the only storage does not take it
+        Assert.NotEqual(JobKind.Mine, JobOf(sim, miner).Kind); // ore is a resource: the only storage does not take it (hands work at most)
 
         sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.AllMask));
         sim.Step();

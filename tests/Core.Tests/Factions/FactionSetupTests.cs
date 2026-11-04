@@ -37,7 +37,7 @@ public sealed class FactionSetupTests
 
         // The order of the sites in the map does not matter; a later day starts at that day's level with a full garrison.
         Assert.Equal(placed, FactionRules.PlaceSettlements(Data, sites.Reverse().ToArray(), start, 0));
-        Assert.All(FactionRules.PlaceSettlements(Data, sites, start, 15), s => Assert.Equal((1, s.Faction == Orc ? 480 : 600), (s.Level, s.Garrison)));
+        Assert.All(FactionRules.PlaceSettlements(Data, sites, start, 15), s => Assert.Equal(s.Faction == Orc ? (0, 240) : (1, 600), (s.Level, s.Garrison))); // wave 2: camps grow on day 32
         Assert.Empty(FactionRules.PlaceSettlements(Data, [], start, 0));
     }
 
@@ -90,7 +90,7 @@ public sealed class FactionSetupTests
 
         Assert.Equal(late.Tick + (2L * TicksPerDay), table.GraceUntilTick);
         Assert.Equal(FactionRules.PlaceSettlements(Data, RealMap.SettlementSites, RealMap.Start, 30), table.Settlements);
-        Assert.All(table.Settlements, s => Assert.Equal(2, s.Level));
+        Assert.All(table.Settlements, s => Assert.Equal(s.Faction == Orc ? 0 : 2, s.Level)); // wave 2: the camp grows on day 32
         Assert.Equal([FactionState.Fresh(Human), FactionState.Fresh(Orc)], table.States);
 
         // Early in the game the grace period of a new game holds.

@@ -3,14 +3,17 @@ using System.Text;
 using Core.Content;
 using Core.Economy;
 using Core.Sim;
+using Game.Goals;
 using Game.Sim;
 using Godot;
 
 namespace Game.Ui;
 
 /// <summary>
-/// The resource strip in the middle of the <see cref="TopBar"/> (FR-UI-01, docs/research/resource-bar.md variant A): seven fixed
-/// slots — food (days it lasts), wood, stone, metal, weapons, gold and residents — each an icon (<see cref="ResourceIcon"/>),
+/// The resource strip in the middle of the <see cref="TopBar"/> (FR-UI-01, docs/research/resource-bar.md variant A): eight fixed
+/// slots — food (days it lasts), wood, stone, metal, weapons, gold, residents (with the next wanderer and the chance in the
+/// tooltip, amber when no place is free; wave 1a) and the storage fill in stacks (wave 1a, UI-006: amber from 80 %, red when
+/// full, a toast when a line is crossed) — each an icon (<see cref="ResourceIcon"/>),
 /// one number and a trend arrow (<see cref="TrendMark"/>). The number of slots never depends on the number of items: an item
 /// is listed in its group's tooltip (<see cref="ItemDef.UiGroup"/>) and in the storage window. A slot that runs low or is
 /// empty gets a coloured border and a "!" badge (thresholds in <c>data/balance/economy.json</c>); a group the settlement never
@@ -24,6 +27,9 @@ public partial class ResourceBar : PanelContainer
     /// <summary>Id of the residents slot (the other slots are <see cref="ItemUiGroups.All"/>).</summary>
     public const string ResidentsSlot = "residents";
 
+    /// <summary>Id of the storage fill slot (wave 1a, UI-006): stacks in use of the main storages.</summary>
+    public const string StorageSlot = "storage";
+
     private const int FramesPerRefresh = 6;
     private const string Minus = "−";
 
@@ -35,6 +41,7 @@ public partial class ResourceBar : PanelContainer
     private HFlowContainer _row = null!;
     private int _frame;
     private bool _languageDirty = true;
+    private StorageAlerts? _alerts;
 
     /// <summary>A slot of a stock group was clicked (open the storage window).</summary>
     public event Action? StorageRequested;
@@ -48,7 +55,13 @@ public partial class ResourceBar : PanelContainer
     /// <summary>The overview the slots show now (null before the first refresh).</summary>
     public ResourceOverview? Shown { get; private set; }
 
-    /// <summary>Number of slots (always seven).</summary>
+    /// <summary>Storage toasts shown so far (smoke tests).</summary>
+    public int StorageToasts { get; private set; }
+
+    /// <summary>The storage fill the slot shows now (null before the first refresh).</summary>
+    public StorageFill? ShownFill { get; private set; }
+
+    /// <summary>Number of slots (always eight: the seven groups and residents, and the storage fill since wave 1a).</summary>
     public int SlotCount => _slots.Count;
 
     /// <summary>The slot controls, left to right (the smoke test measures them).</summary>
@@ -70,6 +83,7 @@ public partial class ResourceBar : PanelContainer
         }
 
         AddSlot(ResidentsSlot);
+        AddSlot(StorageSlot);
     }
 
     /// <summary>Connects the bar to the host; it follows simulation swaps (load) by itself.</summary>
@@ -78,6 +92,7 @@ public partial class ResourceBar : PanelContainer
         _host = host;
         _shownSim = null;
         _languageDirty = true;
+        _alerts ??= Game.Ui.GoalsConfig.Shared is { } goals ? new StorageAlerts(goals.Alerts) : null;
     }
 
     /// <summary>Recomputes the numbers now instead of waiting for the next refresh frame.</summary>
@@ -123,10 +138,14 @@ public partial class ResourceBar : PanelContainer
             _shownSim = sim;
             _seen.Clear();
             _languageDirty = true;
+            _alerts?.Reset();
         }
 
         ResourceOverview overview = ResourceOverview.Capture(sim);
+        _balance = DailyBalance.Of(sim);
         Shown = overview;
+        StorageFill fill = StorageFill.Capture(sim);
+        ShownFill = fill;
         bool language = _languageDirty;
         _languageDirty = false;
         _text.Clear();
@@ -134,7 +153,11 @@ public partial class ResourceBar : PanelContainer
         {
             if (slot.Id == ResidentsSlot)
             {
-                ShowResidents(slot, overview.Residents, language);
+                ShowResidents(slot, overview.Residents, sim, language);
+            }
+            else if (slot.Id == StorageSlot)
+            {
+                ShowStorage(slot, fill, sim, language);
             }
             else if (overview.Group(slot.Id) is { } group)
             {
@@ -150,6 +173,84 @@ public partial class ResourceBar : PanelContainer
         }
 
         ShownText = _text.ToString();
+        AlertStorage(fill);
+    }
+
+    // Wave 1a (UI-007): a toast when the fill crosses the warning or the full line — by the event, not once a day per item.
+    private void AlertStorage(StorageFill fill)
+    {
+        if (_alerts is null || _host is null)
+        {
+            return;
+        }
+
+        StorageAlert alert = _alerts.Observe(fill, Time.GetTicksMsec() / 1000.0);
+        if (alert == StorageAlert.None)
+        {
+            return;
+        }
+
+        StorageToasts++;
+        _host.ShowToast(BuildingText.Format(this, alert == StorageAlert.Full ? "ui.res.storage.toast_full" : "ui.res.storage.toast_almost", fill.Used, fill.Capacity));
+        Game.Sound.UiSounds.Play(Game.Sound.AudioEventKeys.StorageWarning);
+    }
+
+    // Wave 1a (UI-006): stacks in use of the main storages, amber from the warning share, red when full; the tooltip says what a
+    // stack is, each storage's fill and what to do.
+    private void ShowStorage(Slot slot, StorageFill fill, Simulation sim, bool language)
+    {
+        StockLevel level = _alerts?.LevelOf(fill) ?? StockLevel.Normal;
+        string value = fill.Capacity == 0 ? "—" : string.Create(CultureInfo.InvariantCulture, $"{fill.Used}/{fill.Capacity}");
+        string key = string.Create(CultureInfo.InvariantCulture, $"{value}|{(int)level}|{fill.Storages.Count}|{fill.FullStorages}");
+        if (!slot.Changed(key, language))
+        {
+            return;
+        }
+
+        var tip = new StringBuilder();
+        tip.Append(Tr("ui.res.group.storage")).Append('\n');
+        if (fill.Capacity == 0)
+        {
+            tip.Append(Tr("ui.res.storage.none"));
+        }
+        else
+        {
+            tip.Append(BuildingText.Format(this, "ui.res.storage.total", fill.Used, fill.Capacity, fill.Permille / 10));
+            int n = 0;
+            foreach (StorageStacks storage in fill.Storages)
+            {
+                tip.Append('\n').Append(BuildingText.Format(this, "ui.res.storage.one", ++n, storage.Used, storage.Capacity));
+            }
+
+            if (level != StockLevel.Normal)
+            {
+                tip.Append('\n').Append(Tr(level == StockLevel.None ? "ui.res.storage.full" : "ui.res.storage.almost"));
+            }
+        }
+
+        tip.Append("\n\n").Append(Tr("ui.res.storage.rule")).Append('\n').Append(Tr("ui.res.click_storage"));
+        slot.Value.Text = value;
+        slot.Root.TooltipText = tip.ToString();
+        slot.Icon.Level = level;
+        slot.Icon.Faded = fill.Capacity == 0;
+        ApplyLevel(slot, level);
+    }
+
+    private static void ApplyLevel(Slot slot, StockLevel level)
+    {
+        slot.Root.ThemeTypeVariation = level switch
+        {
+            StockLevel.None => UiTheme.ResourceSlotNone,
+            StockLevel.Low => UiTheme.ResourceSlotLow,
+            _ => UiTheme.ResourceSlot,
+        };
+        slot.Value.ThemeTypeVariation = level switch
+        {
+            StockLevel.None => UiTheme.BadText,
+            StockLevel.Low => UiTheme.WarnText,
+            _ => string.Empty,
+        };
+        slot.Value.AddThemeFontSizeOverride("font_size", UiTheme.FontNormal);
     }
 
     private void AddSlot(string id)
@@ -162,6 +263,9 @@ public partial class ResourceBar : PanelContainer
 
     private Slot? Find(string id) => _slots.FirstOrDefault(s => s.Id == id);
 
+    // Wave 3: the day's gold and food balance of this refresh (the money and food tooltips name it).
+    private DailyBalance? _balance;
+
     private void OnSlotInput(string id, InputEvent e)
     {
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
@@ -171,10 +275,14 @@ public partial class ResourceBar : PanelContainer
         }
     }
 
-    private void ShowResidents(Slot slot, ResidentCounts residents, bool language)
+    // Wave 1a (ONB-003): the slot also says when the next wanderer comes and why (the chance term by term), and warns amber when
+    // nobody can come for want of a free place.
+    private void ShowResidents(Slot slot, ResidentCounts residents, Simulation sim, bool language)
     {
+        StateLine arrival = SettlementText.Arrival(this, sim);
+        StockLevel level = arrival.Warn ? StockLevel.Low : StockLevel.Normal;
         string value = string.Create(CultureInfo.InvariantCulture, $"{residents.Count}/{residents.Places}");
-        string key = string.Create(CultureInfo.InvariantCulture, $"{value}|{residents.FreePlaces}|{residents.Idle}");
+        string key = string.Create(CultureInfo.InvariantCulture, $"{value}|{residents.FreePlaces}|{residents.Idle}|{arrival.Text}|{arrival.Tooltip}");
         if (!slot.Changed(key, language))
         {
             return;
@@ -182,8 +290,11 @@ public partial class ResourceBar : PanelContainer
 
         slot.Value.Text = value;
         slot.Root.TooltipText = Tr("ui.res.group.residents") + "\n"
-            + BuildingText.Format(this, "ui.res.people", residents.Count, residents.Places, residents.FreePlaces, residents.Idle) + "\n"
+            + BuildingText.Format(this, "ui.res.people", residents.Count, residents.Places, residents.FreePlaces, residents.Idle) + "\n\n"
+            + arrival.Text + "\n" + arrival.Tooltip + "\n\n"
             + Tr("ui.res.click_residents");
+        slot.Icon.Level = level;
+        ApplyLevel(slot, level);
     }
 
     private void ShowGroup(Slot slot, ResourceGroup group, ResourceOverview overview, ContentCatalog content, bool language)
@@ -209,19 +320,7 @@ public partial class ResourceBar : PanelContainer
         slot.Icon.Level = level;
         slot.Icon.Faded = !warn && group.Value == 0;
         slot.Trend.Sign = group.Trend.Known ? (int)Math.Sign(group.Trend.NetPerDay) : 0;
-        slot.Root.ThemeTypeVariation = level switch
-        {
-            StockLevel.None => UiTheme.ResourceSlotNone,
-            StockLevel.Low => UiTheme.ResourceSlotLow,
-            _ => UiTheme.ResourceSlot,
-        };
-        slot.Value.ThemeTypeVariation = level switch
-        {
-            StockLevel.None => UiTheme.BadText,
-            StockLevel.Low => UiTheme.WarnText,
-            _ => string.Empty,
-        };
-        slot.Value.AddThemeFontSizeOverride("font_size", UiTheme.FontNormal);
+        ApplyLevel(slot, level);
     }
 
     // The slot's tooltip: the headline, the warning in words, the trend (per day, spending apart), then every item of the group.
@@ -255,7 +354,51 @@ public partial class ResourceBar : PanelContainer
         AppendTrend(tip, group.Trend, level == StockLevel.Normal ? group.DaysToEmpty : -1);
         if (group.Id == ItemUiGroups.Money)
         {
-            tip.Append('\n').Append(BuildingText.Format(this, "ui.res.tax", overview.TaxPerDay));
+            // Wave 3 (К8, К13): the day's balance: tax in, wages and feasts out (trade and building come on top: the trend above).
+            DailyBalance day = _balance ?? new DailyBalance(overview.TaxPerDay, 0, 0, 0, 0, 0, 0, -1);
+            tip.Append('\n').Append(BuildingText.Format(this, "ui.res.tax", day.Tax));
+            if (day.Places > 0)
+            {
+                tip.Append('\n').Append(BuildingText.Format(this, "ui.res.places", day.Places)); // wave 4: the places of power
+            }
+
+            if (day.Wages > 0)
+            {
+                tip.Append('\n').Append(BuildingText.Format(this, "ui.res.wages", day.Wages, day.Soldiers));
+
+                // Wave 3 (К8, P-78): unpaid soldiers grumble; a few days ahead the tooltip says when they will.
+                int unpaidIn = _host?.Simulation is { } now ? ArmyMorale.DaysUntilUnpaid(now) : -1;
+                if (unpaidIn == 0)
+                {
+                    tip.Append('\n').Append(Tr("ui.res.grumbling"));
+                }
+                else if (unpaidIn > 0)
+                {
+                    tip.Append('\n').Append(BuildingText.Format(this, "ui.res.wages_for", unpaidIn));
+                }
+            }
+
+            if (day.FeastsPerWeek > 0)
+            {
+                tip.Append('\n').Append(BuildingText.Format(this, "ui.res.feasts", day.FeastsPerWeek));
+            }
+
+            tip.Append('\n').Append(BuildingText.Format(this, "ui.res.balance", Signed(day.Net)));
+        }
+
+        if (food && _balance is { } fed)
+        {
+            // Wave 3: what the fields give, what the army eats on top, and the winter ahead.
+            tip.Append('\n').Append(BuildingText.Format(this, "ui.res.harvest", fed.Harvest));
+            if (fed.ArmyFood > 0)
+            {
+                tip.Append('\n').Append(BuildingText.Format(this, "ui.res.army_food", fed.ArmyFood, fed.Soldiers));
+            }
+
+            if (fed.DaysToWinter >= 0)
+            {
+                tip.Append('\n').Append(fed.DaysToWinter == 0 ? Tr("ui.res.winter_now") : BuildingText.Format(this, "ui.res.winter_in", fed.DaysToWinter));
+            }
         }
 
         tip.Append("\n—");

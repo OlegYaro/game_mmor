@@ -162,7 +162,7 @@ public sealed class JobSelectionTests
         for (int i = 0; i < 2000; i++)
         {
             sim.Step();
-            Assert.Equal(JobKind.None, JobOf(sim, lumberjack).Kind);
+            Assert.NotEqual(JobKind.Farm, JobOf(sim, lumberjack).Kind); // hands work at most (wave 1b): berries while food is short
         }
 
         Assert.Equal(0, sim.World.Reservations.HolderCount(ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, field)));
@@ -272,39 +272,47 @@ public sealed class JobSelectionTests
     [Theory]
     [Trait("Req", "FR-NPC-06")]
     [Trait("Req", "FR-ECO-10")]
+    [InlineData(200)]
     [InlineData(250)]
     [InlineData(1000)]
-    public void AResidentSwingsLikeTheHeroAndTheGatherYieldPermilleScalesItsYield(int permille)
+    public void AResidentGathersExactlyTheHerosRateTimesThePermille(int permille)
     {
-        ContentCatalog content = permille == 250 ? Quiet : Residents.ResidentTestWorld.WithEconomy(json => json
+        ContentCatalog content = permille == 200 ? Quiet : Residents.ResidentTestWorld.WithEconomy(json => json
             .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
             .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
             .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
             .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)
-            .Replace("\"residentGatherYieldPermille\": 250", $"\"residentGatherYieldPermille\": {permille}", StringComparison.Ordinal));
+            .Replace("\"residentGatherYieldPermille\": 200", $"\"residentGatherYieldPermille\": {permille}", StringComparison.Ordinal));
         Assert.Equal(permille, content.Economy.ResidentGatherYieldPermille);
         (Simulation sim, _) = NewSettlement(content);
         EntityId resident = Spawn(sim, "lumberjack");
         ref Resident r = ref sim.World!.Residents.Get(resident);
         r = r with { Skills = default };
         GatherDef tree = sim.Content.Hero.Gathering.Single(g => g.Source == "tree");
+        GatherDef bush = sim.Content.Hero.Gathering.Single(g => g.Source == "berry_bush");
 
-        // An unskilled resident works at base speed, so one chop takes exactly the hero's ticks whatever the permille;
-        // the permille scales what one chop brings: the hero's yield × permille / 1000, rounded down, at least 1.
+        // Wave 3 (ECO-018): one action brings the hero's yield × permille / 1000 rounded down (at least 1) and takes the hero's
+        // ticks scaled so the rate is exact: 5 wood × 200 ‰ = 1 in the hero's 80 ticks, × 250 ‰ = 1.25, so 1 in 64 ticks, × 1000 ‰
+        // = 5 in 80; a berry (1 × 200 ‰ = 0.2) takes five of the hero's actions.
+        int yield = Math.Max(1, tree.YieldPerAction * permille / 1000);
+        int expectedTicks = (int)((long)tree.TicksPerAction * yield * 1000 / (tree.YieldPerAction * permille));
+        Assert.Equal(yield, JobBoard.ResidentGatherYield(sim, tree.YieldPerAction));
+        Assert.Equal(expectedTicks, JobBoard.ResidentGatherTicks(sim, tree));
+        Assert.Equal(permille == 1000 ? tree.YieldPerAction : 1, yield);
+        Assert.Equal(1, JobBoard.ResidentGatherYield(sim, 1));
+        Assert.Equal(1, bush.YieldPerAction);
+        Assert.Equal(bush.TicksPerAction * 1000 / permille, JobBoard.ResidentGatherTicks(sim, bush)); // 300 ticks a berry at 200 ‰
+
+        // An unskilled resident works at base speed: one chop takes exactly those ticks.
         StepUntil(sim, () => JobOf(sim, resident).Phase == JobPhase.Working);
         Assert.Equal(JobKind.Chop, JobOf(sim, resident).Kind);
         int ticks = StepUntil(sim, () => JobOf(sim, resident).CarryCount > 0);
-
-        Assert.Equal(tree.TicksPerAction, ticks);
-        int yield = Math.Max(1, tree.YieldPerAction * permille / 1000);
-        Assert.Equal(yield, JobBoard.ResidentGatherYield(sim, tree.YieldPerAction));
+        Assert.Equal(expectedTicks, ticks);
         Assert.Equal(yield, JobOf(sim, resident).CarryCount);
-        Assert.Equal(permille == 1000 ? tree.YieldPerAction : 1, yield);
-        Assert.Equal(1, JobBoard.ResidentGatherYield(sim, 1));
 
-        // The next action starts at once with the hero's ticks again.
+        // The next action starts at once with the same ticks again.
         Assert.Equal(JobPhase.Working, JobOf(sim, resident).Phase);
-        Assert.Equal(tree.TicksPerAction * 1000, JobOf(sim, resident).WorkLeft);
+        Assert.Equal(expectedTicks * 1000, JobOf(sim, resident).WorkLeft);
 
         // The job weight counts the hero's ticks as the work part, like any other job.
         Resident unskilled = sim.World.Residents.Get(resident);

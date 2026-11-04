@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CampaignBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "False until wave 5b-2 builds the campaign (frame K-2)."
+          },
+          "maxFighters": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "Most soldiers of one campaign (the tick budget's ceiling, 07_critic_siege С5)."
+          },
+          "musterTicks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Ticks the soldiers gather at the banner."
+          },
+          "walkTiles": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 512,
+            "description": "The last tiles before the target walked on the map in formation."
+          },
+          "foodPerFighterPerDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Food one soldier eats a day on the campaign."
+          },
+          "supplyDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Days of food the campaign takes from the storages."
+          },
+          "campHealPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Healing in the field camp, in thousandths of the barracks' rest (at most 500, С27)."
+          },
+          "autoRetreatPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Share of the soldiers fallen at which the horn sounds by itself."
+          },
+          "razeTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "Ticks a squad needs at a hut to raze it."
+          },
+          "razeRegenPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "A razed camp's garrison regrows at this share, in thousandths."
+          },
+          "razeDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Days the razing slows the regrowth; it neither adds up nor prolongs."
+          },
+          "campSortieHours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Game hours after which the camp sorties against a near field camp."
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "enabled",
+          "maxFighters",
+          "musterTicks",
+          "walkTiles",
+          "foodPerFighterPerDay",
+          "supplyDays",
+          "campHealPermille",
+          "autoRetreatPermille",
+          "razeTicks",
+          "razeRegenPermille",
+          "razeDays",
+          "campSortieHours"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

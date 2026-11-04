@@ -70,7 +70,8 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
 
     /// <summary>
     /// The workshop variant (M3b, FR-ECO-02): a sawmill and a stonecutter kept busy with orders turn wood and stone into
-    /// boards and blocks every day until the storage of the products is full (nothing is made that no storage takes);
+    /// boards and blocks every day until the products reach their stock limits (wave 1b, CTRL-022: "hold N" pauses an
+    /// unlimited order; nothing is made that no storage takes);
     /// every item is accounted for every day (consumed inputs, produced outputs, <see cref="BotSimulation.CheckInvariants"/>).
     /// </summary>
     [Theory]
@@ -84,24 +85,27 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
         BotScenario scenario = BotScenario.Load();
         BotRun run = RunAndCompare(scenario, residents, craft: scenario.Craft);
 
-        // Stacks of the products' storage the boards and blocks made so far fill, day by day.
-        Assert.True(SimTestData.Real.TryGet("lumber", out Core.Content.ItemDef lumber));
-        Assert.True(SimTestData.Real.TryGet("stone_block", out Core.Content.ItemDef block));
-        Assert.True(SimTestData.Real.TryGet("storage", out Core.Content.BuildingDef storage));
-        long boards = 0;
-        long blocks = 0;
-        int full = -1;
-        for (int day = 0; day < run.Days.Count && full < 0; day++)
+        // Wave 1b (CTRL-022): the unlimited orders run until the products reach their "hold N" (nothing consumes them here),
+        // then the workshops pause; until then the sawmill makes boards every day.
+        Core.Content.LaborBalanceDef labor = SimTestData.Real.Labor;
+        int lumberHold = labor.StockLimits[labor.LimitIndexOf("lumber")].Hold;
+        int blockHold = labor.StockLimits[labor.LimitIndexOf("stone_block")].Hold;
+        int carry = SimTestData.Real.Economy.CarryCapacity;
+        long boards = run.Days.Sum(d => d.MadeLumber);
+        long blocks = run.Days.Sum(d => d.MadeStoneBlocks);
+        Assert.InRange(boards, lumberHold, lumberHold + carry);
+        Assert.InRange(blocks, blockHold, blockHold + carry);
+        int reached = -1;
+        long made = 0;
+        for (int day = 0; day < run.Days.Count && reached < 0; day++)
         {
-            boards += run.Days[day].MadeLumber;
-            blocks += run.Days[day].MadeStoneBlocks;
-            long stacks = ((boards + lumber.StackSize - 1) / lumber.StackSize) + ((blocks + block.StackSize - 1) / block.StackSize);
-            full = stacks >= storage.Levels[0].Storage ? day : -1;
+            made += run.Days[day].MadeLumber;
+            reached = made >= lumberHold ? day : -1;
         }
 
-        Assert.True(full > 0, "The products never filled their storage.");
-        Assert.All(run.Days.Take(full + 1), d => Assert.True(d.MadeLumber > 0, $"Day {d.Day}: the sawmill made nothing while its storage had room."));
-        Assert.True(run.Days.Take(full + 1).Sum(d => d.MadeStoneBlocks) > 0);
+        Assert.True(reached > 0, "The boards never reached their hold.");
+        Assert.All(run.Days.Take(reached + 1), d => Assert.True(d.MadeLumber > 0, $"Day {d.Day}: the sawmill made nothing below its hold."));
+        Assert.All(run.Days.Skip(reached + 1), d => Assert.Equal(0, d.MadeLumber));
     }
 
     /// <summary>
@@ -162,7 +166,7 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
         foreach (BotRaid r in run.Raids!)
         {
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"raid: warned day {r.Warned / 9000.0:F2}, arrived {r.Arrived}, {r.Fighters} fighters, {r.Points} points, ended {r.Ended}, stacks {r.Stacks}, beaten {r.Beaten}, soldiers left {r.SoldiersAtEnd}"));
+                $"raid: warned day {r.Warned / 9000.0:F2}, arrived {r.Arrived}, {r.Fighters} fighters, {r.Points} points, ended {r.Ended}, stacks {r.Stacks}, looted {r.Looted}, beaten {r.Beaten}, soldiers left {r.SoldiersAtEnd}"));
         }
 
         // 24.10.2026 (S8): the economy holds with a garrison that does not work: at least 10 residents on day 100, never a
@@ -183,7 +187,8 @@ public sealed class BotSimulationTests(ITestOutputHelper output)
         Assert.True(raids[0].Arrived >= 10L * ticksPerDay, $"The first raid arrived on tick {raids[0].Arrived}, before day 10.");
         Assert.All(raids, r => Assert.Equal(warning, r.Arrived - r.Warned));
         Assert.All(raids.Take(raids.Count - 1), r => Assert.True(r.Ended > r.Arrived, "A raid never ended."));
-        Assert.Contains(raids, r => r.Stacks > 0);
+        // The raiders reach the storages (wave 2: the guards chase the thieves, so what they take may come back — MOT-021).
+        Assert.Contains(raids, r => r.Looted > 0);
         for (int i = 1; i < raids.Count; i++)
         {
             Assert.True(raids[i].Arrived - raids[i - 1].Arrived >= 2L * ticksPerDay,

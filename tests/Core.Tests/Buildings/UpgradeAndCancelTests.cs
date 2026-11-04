@@ -140,7 +140,7 @@ public sealed class UpgradeAndCancelTests
         Assert.Equal(BuildResult.Ok, Order(sim, new CancelBuildingCommand(house)).Result);
 
         Assert.Equal(active, BuildingOf(sim, house));
-        Assert.Equal((30, 10), (Count(sim, "wood"), Count(sim, "stone")));
+        Assert.Equal((55, 15), (Count(sim, "wood"), Count(sim, "stone"))); // the house II's cost since wave 3 (К14)
         Assert.Equal(BuildResult.NothingToCancel, Order(sim, new CancelBuildingCommand(house)).Result);
     }
 

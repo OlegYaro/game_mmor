@@ -36,6 +36,7 @@ public partial class TreeEffects : Node
     private readonly List<Effect> _falls = [];
     private readonly Stack<Effect> _free = new();
     private readonly List<int> _gone = [];
+    private readonly Dictionary<int, double> _pokes = [];
     private HashSet<int> _chopped = [];
     private HashSet<int> _previous = [];
     private WorldView? _view;
@@ -56,6 +57,26 @@ public partial class TreeEffects : Node
 
     /// <summary>Raised when a tree starts to fall, with its tile (the sound of the fall, ADR 0017).</summary>
     public event Action<int, int>? FallStarted;
+
+    /// <summary>
+    /// Shakes tree (<paramref name="x"/>, <paramref name="y"/>) at once for <paramref name="seconds"/> (wave 1a: the instant answer
+    /// to a click on it, before the hero has walked up and the chopping shakes it), also on the pause. Nothing on a tile without a tree.
+    /// </summary>
+    public void Poke(int x, int y, double seconds)
+    {
+        if (_view?.Simulation?.World is not { } world || x < 0 || y < 0 || x >= world.Size || y >= world.Size
+            || world.Tiles.GetEffectiveResource(x, y) != ResourceKind.Tree)
+        {
+            return;
+        }
+
+        _pokes[(y * world.Size) + x] = seconds;
+        _sampledTick = -1; // sampled again in the next frame, even when the clock stands still
+        Pokes++;
+    }
+
+    /// <summary>Trees poked by a click so far (smoke test).</summary>
+    public int Pokes { get; private set; }
 
     /// <summary>Starts following <paramref name="view"/>: sprites go under its <see cref="WorldView.ObjectsRoot"/>.</summary>
     public void Attach(WorldView view)
@@ -122,6 +143,29 @@ public partial class TreeEffects : Node
         if (_view is null || sim?.World is not { } world || !EnsureArt())
         {
             return;
+        }
+
+        if (_pokes.Count > 0)
+        {
+            _gone.Clear();
+            foreach ((int tile, double left) in _pokes)
+            {
+                if (left - delta <= 0)
+                {
+                    _gone.Add(tile);
+                }
+            }
+
+            foreach (int tile in _pokes.Keys.ToArray())
+            {
+                _pokes[tile] -= delta;
+            }
+
+            foreach (int tile in _gone)
+            {
+                _pokes.Remove(tile);
+                _sampledTick = -1;
+            }
         }
 
         if (sim.Tick != _sampledTick)
@@ -216,6 +260,15 @@ public partial class TreeEffects : Node
                 _chopped.Add(job.TargetTile);
             }
         }
+
+        // A tree just clicked shakes at once (wave 1a), while it still stands.
+        foreach (int tile in _pokes.Keys)
+        {
+            if (world.Tiles.GetEffectiveResource(tile % world.Size, tile / world.Size) == ResourceKind.Tree)
+            {
+                _chopped.Add(tile);
+            }
+        }
     }
 
     private void StartFall(GameWorld world, int x, int y)
@@ -293,6 +346,7 @@ public partial class TreeEffects : Node
 
     private void Clear()
     {
+        _pokes.Clear();
         foreach (Effect effect in _shakes.Values)
         {
             effect.Free();

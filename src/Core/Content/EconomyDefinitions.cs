@@ -19,6 +19,19 @@ namespace Core.Content;
 /// <param name="MaxResidents">Upper limit of residents (NFR-01).</param>
 /// <param name="ResidentStepTicks">Ticks a resident needs to cross one tile walking.</param>
 /// <param name="ArrivalHour">Hour of the day (0..23) when a newcomer may arrive.</param>
+/// <param name="ArrivalExtraHour">
+/// Hour of the day of the second roll (wave 1b, К9: up to two wanderers a day); -1 for none. It rolls only while the odds are
+/// at least <paramref name="ArrivalExtraMinPermille"/> (a good chance).
+/// </param>
+/// <param name="ArrivalExtraMinPermille">Least chance (thousandths) at which the second roll of the day happens.</param>
+/// <param name="ArrivalExtraFoodDays">
+/// The second roll happens only while the stored food lasts this many days for everyone including the newcomer: a settlement
+/// that lives from hand to mouth (berries only) grows by one a day.
+/// </param>
+/// <param name="ArrivalExtraMaxResidents">
+/// The second roll happens only while the settlement has fewer residents than this: the quick start of a young settlement
+/// (village by day 3), not a doubled growth for the whole game (eras by К9/§H).
+/// </param>
 /// <param name="ArrivalFreeSlotPoints">Chance points (percent) per free house place.</param>
 /// <param name="ArrivalMaxSlots">Free places counted at most.</param>
 /// <param name="ArrivalFoodPoints">Chance points when food lasts <paramref name="ArrivalFoodDays"/> days for everyone including the newcomer.</param>
@@ -37,7 +50,6 @@ namespace Core.Content;
 /// <param name="InitialSkillMax">A newcomer starts with each skill between 0 and this value.</param>
 /// <param name="JobSearchMarginTiles">Tiles beyond the territory border where residents still look for resource nodes to work.</param>
 /// <param name="ConvoyWaitTicks">Ticks the first member of an outpost's convoy waits at the outpost with its load for the others before the convoy leaves without them (28.10.2026, ADR 0014).</param>
-/// <param name="AutoAssignPattern">Profession ids handed to newcomers in turn, wrapping around; ordinary professions only.</param>
 /// <param name="TrendWindowDays">Completed game days the top bar's trend averages over (<see cref="Economy.EconomyTrend"/>).</param>
 /// <param name="LowFoodDays">The top bar marks food as low while it lasts fewer days than this (and as gone at 0 days).</param>
 /// <param name="LowStockDays">The top bar marks a slot as low while its trend empties it in fewer days than this (and as gone at 0).</param>
@@ -52,6 +64,10 @@ public sealed record EconomyBalanceDef(
     [property: Range(1, 1000)] [property: Description("Upper limit of residents (NFR-01).")] int MaxResidents,
     [property: Range(1, 100)] [property: Description("Ticks a resident needs to cross one tile walking (provisional).")] int ResidentStepTicks,
     [property: Range(0, 23)] [property: Description("Hour of the day when a newcomer may arrive (provisional).")] int ArrivalHour,
+    [property: Range(-1, 23)] [property: Description("Hour of the day of a second arrival roll, -1 for none; it rolls only at a good chance (provisional).")] int ArrivalExtraHour,
+    [property: Range(0, 1000)] [property: Description("Least chance in thousandths at which the second roll of the day happens (provisional).")] int ArrivalExtraMinPermille,
+    [property: Range(0, 1000)] [property: Description("The second roll of the day happens only below this many residents (provisional).")] int ArrivalExtraMaxResidents,
+    [property: Range(0, 100)] [property: Description("The second roll of the day needs food for this many days for everyone including the newcomer (provisional).")] int ArrivalExtraFoodDays,
     [property: Range(0, 100)] [property: Description("Arrival chance points per free house place (provisional).")] int ArrivalFreeSlotPoints,
     [property: Range(1, 100)] [property: Description("Free places counted at most (provisional).")] int ArrivalMaxSlots,
     [property: Range(0, 100)] [property: Description("Arrival chance points when food lasts arrivalFoodDays for everyone including the newcomer (provisional).")] int ArrivalFoodPoints,
@@ -70,10 +86,20 @@ public sealed record EconomyBalanceDef(
     [property: Range(0, 20)] [property: Description("A newcomer starts with each skill between 0 and this value (provisional).")] int InitialSkillMax,
     [property: Range(0, 64)] [property: Description("Tiles beyond the territory border where residents still look for resource nodes to work (provisional).")] int JobSearchMarginTiles,
     [property: Range(1, 100000)] [property: Description("Ticks the first member of an outpost's convoy waits at the outpost with its load for the others before the convoy leaves without them (provisional).")] int ConvoyWaitTicks,
-    [property: Description("Profession ids handed to newcomers in turn, wrapping around. Ordinary professions only; at least one.")] IReadOnlyList<string> AutoAssignPattern,
     [property: Range(1, Economy.EconomyTrend.MaxWindowDays)] [property: Description("Completed game days the top bar's trend (inflow minus outflow per day) averages over.")] int TrendWindowDays,
     [property: Range(0, 100)] [property: Description("The top bar marks food as low (amber, '!') while it lasts fewer days than this; 0 days is 'none' (red).")] int LowFoodDays,
-    [property: Range(0, 100)] [property: Description("The top bar marks a slot as low while its daily trend empties it in fewer days than this; an empty slot is 'none'.")] int LowStockDays) : IContentDef
+    [property: Range(0, 100)] [property: Description("The top bar marks a slot as low while its daily trend empties it in fewer days than this; an empty slot is 'none'.")] int LowStockDays,
+    [property: Range(0, 1000)]
+    [property: Description("Wave 3 (AL9): from this many residents on a newcomer comes only while the harvest of the staffed fields and bakeries feeds everyone with it (in a season without harvest: while the stock lasts to the season's end); below it the stock for arrivalFoodDays is enough. 0: the stock rule always (provisional).")]
+    int ArrivalHarvestFromPopulation = 0,
+    [property: Range(0, 100)]
+    [property: Description("Wave 3 (AO14): for this many days after a raid the wanderers fear a settlement without a single soldier (0: never; provisional).")]
+    int ArrivalFearDays = 0,
+    [property: Range(0, 1000)]
+    [property: Description("Wave 3 (AO14): the newcomer's chance, in thousandths, in a feared settlement (see arrivalFearDays; provisional).")]
+    int ArrivalFearPermille = 1000,
+    [property: Description("Wave 3 (К8, К35): what a soldier costs a day; omitted: soldiers cost nothing beyond a resident.")]
+    ArmyUpkeepDef? Army = null) : IContentDef
 {
     /// <summary>Checks the cross-field rules that attributes cannot express.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
@@ -92,9 +118,9 @@ public sealed record EconomyBalanceDef(
             }
         }
 
-        if (AutoAssignPattern.Count == 0)
+        if (ArrivalExtraHour == ArrivalHour)
         {
-            yield return ("autoAssignPattern", "Needs at least one profession.");
+            yield return ("arrivalExtraHour", "The second arrival roll needs another hour than arrivalHour.");
         }
 
         if (IdleThinkMaxIntervalTicks < ThinkIntervalTicks)
@@ -102,6 +128,34 @@ public sealed record EconomyBalanceDef(
             yield return ("idleThinkMaxIntervalTicks", "idleThinkMaxIntervalTicks must not be below thinkIntervalTicks.");
         }
     }
+}
+
+
+/// <summary>
+/// What a soldier (guard, archer: <see cref="Jobs.WorkPriorities.IsSoldier"/>) costs a day (wave 3, К8, К13, К35;
+/// <c>data/balance/economy.json</c> <c>army</c>): more food and a wage that grows with the center level (the wage stays above
+/// the tax, so a soldier never brings income). A soldier serves for good (P-78, P-79): when the treasury cannot secure the next
+/// day's wages, or the settlement has no food, the soldiers grumble (<see cref="Economy.ArmyMorale"/>) — no alarm posts, no
+/// own raid, weaker in a fight — until the gold or the food is there again; nobody leaves.
+/// </summary>
+/// <param name="ExtraFoodPerDay">Food units a soldier eats a day on top of a resident's share.</param>
+/// <param name="WageBase">Gold a soldier is paid a day at any center level.</param>
+/// <param name="WagePerCenterLevel">Gold a day per level of the settlement center on top of the base.</param>
+/// <param name="PaysTax">True: a soldier pays a resident's tax (the wage is still higher).</param>
+/// <param name="GrumbleAttackMalus">Attack a grumbling soldier loses.</param>
+/// <param name="GrumbleDefenseMalus">Defense a grumbling soldier loses.</param>
+/// <param name="WarnDays">Days ahead the player is warned that the treasury runs short of the wages.</param>
+public sealed record ArmyUpkeepDef(
+    [property: Range(0, 100)] [property: Description("Food units a soldier eats a day on top of a resident's share (provisional).")] int ExtraFoodPerDay,
+    [property: Range(0, 1000)] [property: Description("Gold a soldier is paid a day at any center level (provisional).")] int WageBase,
+    [property: Range(0, 1000)] [property: Description("Gold a day per settlement center level on top of the base (provisional).")] int WagePerCenterLevel,
+    [property: Description("True: a soldier pays a resident's tax; its wage stays higher (К8).")] bool PaysTax = false,
+    [property: Range(0, 100)] [property: Description("Attack a grumbling soldier (unpaid or unfed) loses (provisional).")] int GrumbleAttackMalus = 0,
+    [property: Range(0, 100)] [property: Description("Defense a grumbling soldier (unpaid or unfed) loses (provisional).")] int GrumbleDefenseMalus = 0,
+    [property: Range(0, 30)] [property: Description("Days ahead the player is warned that the treasury runs short of the wages (provisional).")] int WarnDays = 3) : IContentSection
+{
+    /// <summary>The wage of a soldier at <paramref name="centerLevel"/>.</summary>
+    public int WageAt(int centerLevel) => WageBase + (WagePerCenterLevel * centerLevel);
 }
 
 /// <summary>

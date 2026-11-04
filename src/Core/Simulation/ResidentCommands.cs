@@ -7,7 +7,7 @@ namespace Core.Sim;
 /// skills like a newcomer's, waiting for work, in the nearest house with a free place or homeless. Refused (logged)
 /// without a world or a center, at <see cref="Content.EconomyBalanceDef.MaxResidents"/>, or for an unknown profession.
 /// </summary>
-/// <param name="Profession">Profession id (ordinary or specialist); empty for the next one of <see cref="Content.EconomyBalanceDef.AutoAssignPattern"/>.</param>
+/// <param name="Profession">Profession id (ordinary or specialist); empty for a newcomer's (<see cref="Residents.Wants.ProfessionForNewcomer"/>).</param>
 public sealed record SpawnResidentCommand(string Profession = "") : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>

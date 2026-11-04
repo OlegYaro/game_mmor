@@ -248,6 +248,170 @@
             "default": null,
             "description": "Recruiting, promotion, disbanding and the peacetime duties of soldiers (24.10.2026)."
           },
+          "militia": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sharePermille": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Most villagers called, in thousandths of all residents (rounded down)."
+              },
+              "minHpPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Villagers below this share of their health (thousandths) are not called."
+              },
+              "withdrawHpPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A member at or below this share of its health (thousandths) leaves for the shelter."
+              },
+              "durationTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000,
+                "description": "The call ends by itself this many ticks after it was made (sooner with the alarm's end)."
+              },
+              "fightTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000,
+                "description": "Expected length of a fight at the walls, for the price shown before the call."
+              },
+              "attackBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20,
+                "description": "Attack a member adds while called."
+              },
+              "defenseBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20,
+                "description": "Defense a member adds while called."
+              },
+              "professionOrder": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "Professions called first, in this order; villagers of other professions come after them."
+              }
+            },
+            "required": [
+              "sharePermille",
+              "minHpPermille",
+              "withdrawHpPermille",
+              "durationTicks",
+              "fightTicks",
+              "attackBonus",
+              "defenseBonus",
+              "professionOrder"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "The militia (wave 2b, V5 = A): villagers called to the posts for a while, with a price shown before the call."
+          },
+          "formations": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "move": {
+                "type": "string",
+                "pattern": "^(blob|line|column|wedge)$",
+                "description": "Formation of a move to a point: blob, line, column or wedge."
+              },
+              "follow": {
+                "type": "string",
+                "pattern": "^(blob|line|column|wedge)$",
+                "description": "Formation of the fighters following the hero: blob, line, column or wedge."
+              },
+              "lineWidth": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16,
+                "description": "Most fighters in one rank of a line."
+              },
+              "columnWidth": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8,
+                "description": "Fighters abreast in a column."
+              },
+              "rangedBehind": {
+                "type": "boolean",
+                "description": "True: the shooters take the back ranks."
+              }
+            },
+            "required": [
+              "move",
+              "follow",
+              "lineWidth",
+              "columnWidth",
+              "rangedBehind"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "The formations of the player's fighters (wave 2b): the shape a move and a march behind the hero take."
+          },
+          "specialists": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "smith": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "baseTier": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "healer": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "healRangeTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16
+              },
+              "treatPermillePerHour": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "woundedPermille": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "smith",
+              "baseTier",
+              "healer",
+              "healRangeTiles",
+              "treatPermillePerHour",
+              "woundedPermille"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Wave 4 (ECO-039): the specialists' work in war: the smith at the forge, the healer at the wounded."
+          },
           "soldierRules": {
             "type": [
               "object",
@@ -303,6 +467,113 @@
               "patrolStopsPerCycle",
               "patrolInsetTiles",
               "patrolBorderPoints"
+            ],
+            "additionalProperties": false
+          },
+          "militiaRules": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sharePermille": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Most villagers called, in thousandths of all residents (rounded down)."
+              },
+              "minHpPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Villagers below this share of their health (thousandths) are not called."
+              },
+              "withdrawHpPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A member at or below this share of its health (thousandths) leaves for the shelter."
+              },
+              "durationTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000,
+                "description": "The call ends by itself this many ticks after it was made (sooner with the alarm's end)."
+              },
+              "fightTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000,
+                "description": "Expected length of a fight at the walls, for the price shown before the call."
+              },
+              "attackBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20,
+                "description": "Attack a member adds while called."
+              },
+              "defenseBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20,
+                "description": "Defense a member adds while called."
+              },
+              "professionOrder": {
+                "$ref": "#/properties/items/items/properties/militia/properties/professionOrder",
+                "description": "Professions called first, in this order; villagers of other professions come after them."
+              }
+            },
+            "required": [
+              "sharePermille",
+              "minHpPermille",
+              "withdrawHpPermille",
+              "durationTicks",
+              "fightTicks",
+              "attackBonus",
+              "defenseBonus",
+              "professionOrder"
+            ],
+            "additionalProperties": false
+          },
+          "formationRules": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "move": {
+                "type": "string",
+                "pattern": "^(blob|line|column|wedge)$",
+                "description": "Formation of a move to a point: blob, line, column or wedge."
+              },
+              "follow": {
+                "type": "string",
+                "pattern": "^(blob|line|column|wedge)$",
+                "description": "Formation of the fighters following the hero: blob, line, column or wedge."
+              },
+              "lineWidth": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16,
+                "description": "Most fighters in one rank of a line."
+              },
+              "columnWidth": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8,
+                "description": "Fighters abreast in a column."
+              },
+              "rangedBehind": {
+                "type": "boolean",
+                "description": "True: the shooters take the back ranks."
+              }
+            },
+            "required": [
+              "move",
+              "follow",
+              "lineWidth",
+              "columnWidth",
+              "rangedBehind"
             ],
             "additionalProperties": false
           }

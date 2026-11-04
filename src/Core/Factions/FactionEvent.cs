@@ -49,6 +49,13 @@ public enum FactionEventKind : byte
     /// <c>called_off</c>, <c>beaten</c>, <c>gone</c>).
     /// </summary>
     PlayerRaidEnded = 11,
+
+    /// <summary>
+    /// The player broke a raid (wave 2: its fallen reached the retreat line, whether it was beaten or fled):
+    /// <see cref="FactionEvent.Shift"/> its fallen, <see cref="FactionEvent.Total"/> the trophies it left (К18). The hook of the
+    /// glory of wave 5 (no scale yet).
+    /// </summary>
+    RaidRepelled = 12,
 }
 
 /// <summary>

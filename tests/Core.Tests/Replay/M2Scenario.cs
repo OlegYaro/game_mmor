@@ -135,14 +135,13 @@ internal static class M2Scenario
             if (home.Level == 1)
             {
                 Stage = "upgrade the house";
-                if (Count("wood") < 30)
+                // The level's cost from the data (wave 3, К14: dearer than the first wood and stone).
+                foreach (ItemAmountDef part in Construction.DefOf(sim.Content, home).Levels[1].Cost)
                 {
-                    return KeepGathering(ResourceKind.Tree);
-                }
-
-                if (Count("stone") < 10)
-                {
-                    return KeepGathering(ResourceKind.Stone);
+                    if (Count(part.Item) < part.Count)
+                    {
+                        return KeepGathering(part.Item == "stone" ? ResourceKind.Stone : ResourceKind.Tree);
+                    }
                 }
 
                 return home.State == BuildingState.Active ? new UpgradeBuildingCommand(house) : null;

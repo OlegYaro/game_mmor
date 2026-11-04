@@ -25,9 +25,10 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
     // v5 value 3a86982df073ffb2). The bump to v7 (P-93, a vein in every large mountain region, which the legacy
     // parameters switch off) changes it only through the version in the hash: the v7 code with version 6 and the
     // guarantee off reproduced bbd00420a688c2c3 (checked again on 27.10.2026 together with every terrain, world and save
-    // golden of v6), so the pin moved to the v7 value. Frozen: if another generator change breaks it on purpose, drop or
-    // refresh this pin.
-    private const string LegacyWorld1Hash = "9bd4b111c3529bd2";
+    // golden of v6), so the pin moved to the v7 value 9bd4b111c3529bd2. The bump to v8 (wave 1b, the start's vein and the start's
+    // preference for ore, both off in the legacy parameters with startRadius 0) again changes it only through the version.
+    // Frozen: if another generator change breaks it on purpose, drop or refresh this pin.
+    private const string LegacyWorld1Hash = "91d3df2f56e16b73";
 
     private static WorldGenParamsDef P => WorldGenTestData.Params;
 
@@ -140,7 +141,7 @@ public sealed class ResourcePlacementTests(ITestOutputHelper output)
             {
                 Stone = Full(p.Resources.Stone),
                 Trees = p.Resources.Trees with { ClearingPermille = 0 },
-                Veins = p.Resources.Veins with { MinGuaranteedRegionTiles = 0 }, // no region guarantee (P-93, v7)
+                Veins = p.Resources.Veins with { MinGuaranteedRegionTiles = 0, StartRadius = 0 }, // no region guarantee (P-93, v7), no start vein (v8)
             },
         };
     }

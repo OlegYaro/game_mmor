@@ -40,7 +40,8 @@ public static class GameSettings
     /// <summary>
     /// Which set of review screenshots <c>-- --ui-shots-scene=NAME</c> asks for: <c>ui</c> (the default, every panel),
     /// <c>forts</c> (walls, gates, towers, stairs, a garrison on a tower, drilling guards; ADR 0010), <c>rotation</c> or
-    /// <c>atmo</c> (a town of a hundred residents in every look of the atmosphere, with frame times; ADR 0016).
+    /// <c>atmo</c> (a town of a hundred residents in every look of the atmosphere, with frame times; ADR 0016), <c>life</c>, <c>cinema</c>,
+    /// <c>war</c> or <c>winter</c> (the first winter, era limits, luxury, the caravan's market, cold houses; ADR 0024).
     /// </summary>
     public static string UiShotsScene => ArgValue(UiShotsSceneArgPrefix) is { Length: > 0 } scene ? scene : "ui";
 

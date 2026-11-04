@@ -147,9 +147,14 @@ public sealed class ChunkManager
         WorldMap map = world.Map;
         _marker = MarkerTile();
         Place(_marker.X, _marker.Y, WorldObject.StartMarker);
-        foreach (PointOfInterest poi in map.PointsOfInterest)
+        for (int i = 0; i < map.PointsOfInterest.Count; i++)
         {
-            Place(poi.X, poi.Y, WorldArt.ObjectOf(poi.Kind));
+            // Wave 4: a lair is a place of power of its kind (mine, quarry, grove, farmstead), each with its own art.
+            PointOfInterest poi = map.PointsOfInterest[i];
+            WorldObject sprite = poi.Kind == PoiKind.Lair && simulation is not null && Core.Loot.LairSites.IsLair(simulation, i)
+                ? WorldArt.LairObjectOf(Core.Loot.LairSites.KindOf(simulation, i).Id)
+                : WorldArt.ObjectOf(poi.Kind);
+            Place(poi.X, poi.Y, sprite);
         }
 
         foreach (SettlementSite site in map.SettlementSites)

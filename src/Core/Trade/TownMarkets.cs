@@ -10,12 +10,13 @@ using Core.Sim;
 namespace Core.Trade;
 
 /// <summary>
-/// What a town's market has left on one game day (M5 slice C3, FR-ECO-07; <see cref="FactionTable.Markets"/>, format v19).
-/// Written when the player trades there; a town without a record, or with one of an earlier day, has its full stock again
-/// (<see cref="TownMarkets.Today"/>). Immutable: a change replaces the record in the table.
+/// What a town's market had after the player's last deal there or with its caravan (M5 slice C3, FR-ECO-07;
+/// <see cref="FactionTable.Markets"/>, format v19; wave 3, К11: a memory, not a day's stock). A town without a record has its
+/// full stock; with one of an earlier day, the record moved back towards the normal by the days since
+/// (<see cref="TownMarkets.Today"/>, <see cref="MarketMemory"/>). Immutable: a change replaces the record in the table.
 /// </summary>
 /// <param name="Settlement">The town (a faction settlement number).</param>
-/// <param name="Day">Game day the record is of.</param>
+/// <param name="Day">Game day of the last deal (the numbers are that day's).</param>
 /// <param name="Purse">Gold the market has left to buy the player's goods with.</param>
 /// <param name="Goods">What it has left for sale, in the order of the trade data.</param>
 /// <param name="Specialists">The professions of the specialists it still offers for hire, in order.</param>
@@ -60,9 +61,11 @@ public sealed record MarketRecord(int Settlement, long Day, int Purse, IReadOnly
 /// <remarks>
 /// <para><b>Stock.</b> A town has what a caravan of its level carries (goods, purse; the trade data's levels) and, for hire,
 /// as many specialists as the level's most, chosen without random numbers: the <c>i</c>-th is the trade data's specialist
-/// <c>(settlement + day + i) mod n</c>, skipping a profession the town cannot spare (M5 slice C4, <see cref="Spare"/>). What the player buys, sells and hires changes the day's
-/// <see cref="MarketRecord"/>; the next game day the town has its full stock again (refilled once a day). A hire costs the
-/// price plus <see cref="TradeBalanceDef.TownSpecialistMarkupPercent"/> (the caravan's markup is for bringing it).</para>
+/// <c>(settlement + day + i) mod n</c>, skipping a profession the town cannot spare (M5 slice C4, <see cref="Spare"/>). What the
+/// player buys, sells and hires changes the town's <see cref="MarketRecord"/>; since wave 3 (К11) the market remembers it and
+/// comes back to the normal stock and purse a share a day (<see cref="MarketMemory"/>), and its caravans trade from the same
+/// record. A hire costs the price plus <see cref="TradeBalanceDef.TownSpecialistMarkupPercent"/> (the caravan's markup is for
+/// bringing it).</para>
 /// <para><b>Closed.</b> A town does not trade while the player's raid goes for it or it recovers from a plunder
 /// (<see cref="TradeRefusal.TownClosed"/>, checked first), nor while its faction is hostile or the relation is below
 /// <see cref="TradeBalanceDef.MinRelation"/> (<see cref="TradeRefusal.Relation"/>).</para>
@@ -138,7 +141,11 @@ public static class TownMarkets
         return hostile ? TradeRefusal.Relation : TradeRefusal.None;
     }
 
-    /// <summary>What the market of <paramref name="town"/> has today: the day's record, or the full stock (see the class remarks).</summary>
+    /// <summary>
+    /// What the market of <paramref name="town"/> has today (wave 3, <see cref="MarketMemory"/>): the record of its last deal,
+    /// moved back towards the normal stock and purse by the days since; the full stock without a record. The specialists are
+    /// today's (a record of an earlier day has the day's rotation).
+    /// </summary>
     public static MarketRecord Today(Simulation sim, GameWorld world, SettlementRecord town)
     {
         ArgumentNullException.ThrowIfNull(sim);
@@ -146,10 +153,18 @@ public static class TownMarkets
         long day = sim.Now.Day;
         foreach (MarketRecord record in world.Factions.Markets)
         {
-            if (record.Settlement == town.Id && record.Day == day)
+            if (record.Settlement != town.Id)
+            {
+                continue;
+            }
+
+            if (record.Day == day)
             {
                 return record;
             }
+
+            (int purse, IReadOnlyList<CaravanGoods> goods) = MarketMemory.Restore(sim, town.Level, record.Purse, record.Goods, day - record.Day);
+            return new MarketRecord(town.Id, day, purse, goods, SpecialistsOn(sim, town, day));
         }
 
         return Full(sim, town, day);
@@ -159,16 +174,15 @@ public static class TownMarkets
     public static MarketRecord Full(Simulation sim, SettlementRecord town, long day)
     {
         ArgumentNullException.ThrowIfNull(sim);
+        (int purse, IReadOnlyList<CaravanGoods> goods) = MarketMemory.Normal(sim, town.Level);
+        return new MarketRecord(town.Id, day, purse, goods, SpecialistsOn(sim, town, day));
+    }
+
+    // The specialists a town offers on `day`: the i-th of the rotation, skipping a profession it cannot spare.
+    private static List<DefId> SpecialistsOn(Simulation sim, SettlementRecord town, long day)
+    {
         TradeBalanceDef trade = sim.Content.Trade;
         TradeLevelDef level = trade.LevelAt(town.Level);
-        var goods = new List<CaravanGoods>(trade.Goods.Count);
-        foreach (TradeGoodDef good in trade.Goods)
-        {
-            if (good.MinLevel <= town.Level && sim.Content.TryGetId(good.Item, out DefId item))
-            {
-                goods.Add(new CaravanGoods(item, (int)((long)good.Stock * level.StockPermille / 1000)));
-            }
-        }
 
         // The i-th of the rotation, skipping a profession the town cannot spare (M5 slice C4: it keeps its last specialists).
         int count = trade.Specialists.Count == 0 ? 0 : level.MaxSpecialists;
@@ -183,7 +197,7 @@ public static class TownMarkets
             }
         }
 
-        return new MarketRecord(town.Id, day, level.Purse, goods, specialists);
+        return specialists;
     }
 
     /// <summary>
@@ -214,7 +228,7 @@ public static class TownMarkets
         return kept.Count == offered.Count ? offered : kept;
     }
 
-    /// <summary>Ticks until the markets are full again (the first tick of the next game day).</summary>
+    /// <summary>Ticks until the markets restock again (wave 3: a share of the normal every new game day; the first tick of the next day).</summary>
     public static long TicksToRefill(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);

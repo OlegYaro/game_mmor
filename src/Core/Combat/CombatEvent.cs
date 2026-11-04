@@ -50,6 +50,33 @@ public enum CombatEventKind : byte
     /// turned it off).
     /// </summary>
     CallToArmsChanged = 12,
+
+    /// <summary>
+    /// A thief was killed and its loot went back (wave 2, MOT-021; <see cref="CombatEvent.Subject"/> the dead raider,
+    /// <see cref="CombatEvent.Name"/> the item, <see cref="CombatEvent.Reason"/> the count kept, as text).
+    /// </summary>
+    LootReturned = 13,
+
+    /// <summary>
+    /// The militia changed (wave 2b, <see cref="Sim.CallMilitiaCommand"/>): <see cref="CombatEvent.Name"/> <c>on</c> (called;
+    /// <see cref="CombatEvent.X"/> how many, <see cref="CombatEvent.Y"/> the tick it ends by itself, as hours ahead are the game's
+    /// to tell), <c>off</c> (dismissed; <see cref="CombatEvent.Reason"/> <c>player</c>, <c>alarm_off</c>, <c>timer</c> or
+    /// <c>none_left</c>; <see cref="CombatEvent.X"/> how many came back, <see cref="CombatEvent.Y"/> how many were called) or
+    /// <c>withdrew</c> (<see cref="CombatEvent.Subject"/> the wounded member who left for the shelter).
+    /// </summary>
+    MilitiaChanged = 14,
+
+    /// <summary>
+    /// Wave 3 (К10): a player's shooter found no arrows (<see cref="Content.UnitDef.AmmoItem"/>) in the main storages and did not
+    /// shoot (<see cref="CombatEvent.Subject"/> the shooter, <see cref="CombatEvent.Name"/> the item). At most one a game hour.
+    /// </summary>
+    OutOfAmmo = 15,
+
+    /// <summary>
+    /// Wave 4 (ECO-039): a healer treated a wounded fighter this hour: <see cref="CombatEvent.Subject"/> the patient,
+    /// <see cref="CombatEvent.Other"/> the healer, <see cref="CombatEvent.Reason"/> the health regained.
+    /// </summary>
+    Treated = 16,
 }
 
 /// <summary>

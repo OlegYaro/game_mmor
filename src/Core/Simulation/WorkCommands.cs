@@ -163,18 +163,17 @@ public sealed record SetWorkshopRecipeCommand(EntityId Building, string Recipe) 
 }
 
 /// <summary>
-/// Turns the settlement's gathering of one resource item on or off (24.10.2026, P-77, the storage's "Gathering"
-/// toggles): with <paramref name="Enabled"/> false no resident chops, quarries, forages, farms or mines that item any more
-/// (a job of it in hand ends at once, the load is delivered) and the residents take other work; true allows it again.
-/// The item must be one the settlement gathers (<see cref="Economy.GatherToggles.Items"/>); anything else is ignored with
-/// a warning. The hero gathers by hand regardless. Saved (format v13) and hashed with the food state.
+/// Sets the hold of one stock limit "hold N" (wave 1b, ECO-003, CTRL-006; replaces the gathering toggles of P-77): while the
+/// stock of the limit's items reaches the hold nobody gathers, farms or mines them, and their people do hands work. -1 is "no
+/// limit", 0 "gather none", at most the limit's <see cref="Content.StockLimitDef.Max"/>; a food limit counts days of food.
+/// Unknown limits and holds out of range are ignored with a warning. Saved (format v22) and hashed with the food state.
 /// </summary>
-/// <param name="Item">Item id, e.g. <c>wood</c>.</param>
-/// <param name="Enabled">False to stop gathering it, true to allow it again.</param>
-public sealed record SetGatherEnabledCommand(string Item, bool Enabled) : ISimCommand
+/// <param name="Limit">Stock limit id (<see cref="Content.LaborBalanceDef.StockLimits"/>), e.g. <c>wood</c>.</param>
+/// <param name="Hold">The new hold.</param>
+public sealed record SetStockLimitCommand(string Limit, int Hold) : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "set_gather_enabled";
+    public const string KindName = "set_stock_limit";
 
     /// <inheritdoc />
     public string Kind => KindName;
@@ -183,15 +182,47 @@ public sealed record SetGatherEnabledCommand(string Item, bool Enabled) : ISimCo
     public void Execute(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        Economy.GatherToggles.OrderSet(sim, Item, Enabled);
+        Economy.StockLimits.OrderSet(sim, Limit, Hold);
     }
 
-    /// <summary>Writes the item id and the flag.</summary>
+    /// <summary>Writes the limit id and the hold.</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
-        writer.WriteString(Item);
-        writer.WriteBool(Enabled);
+        writer.WriteString(Limit);
+        writer.WriteInt32(Hold);
+    }
+}
+
+/// <summary>
+/// Sets the player's "want N" of one trade (wave 1b, ECO-001, CTRL-001): free laborers take the trade while fewer residents
+/// have it, the trade whose stock is furthest below its limit first; residents beyond the want go back to the laborers (or
+/// straight to a trade that is short). <paramref name="Count"/> 0..<see cref="Content.LaborBalanceDef.MaxWant"/>; unknown trades
+/// and counts out of range are ignored with a warning. Saved (format v22) and hashed with the food state.
+/// </summary>
+/// <param name="Profession">Profession id of a trade of <see cref="Content.LaborBalanceDef.Wants"/>, e.g. <c>stonemason</c>.</param>
+/// <param name="Count">The new want.</param>
+public sealed record SetWantCommand(string Profession, int Count) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "set_want";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Residents.Wants.OrderSet(sim, Profession, Count);
+    }
+
+    /// <summary>Writes the profession id and the count.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteString(Profession);
+        writer.WriteInt32(Count);
     }
 }
 
@@ -223,15 +254,16 @@ public sealed record DepositHeroItemsCommand(EntityId Storage) : ISimCommand
 
 /// <summary>
 /// Assigns a worker to a building where residents work, or takes one off (FR-NPC-06, FR-ECO-02, window "Building": the
-/// "+" and "−" next to the workers). <paramref name="Delta"/> +1 takes the free resident nearest to the building (see
-/// <see cref="Jobs.WorkCrew"/>; one whose profession already does the work first, then one without a job, then by walking
-/// distance to the building, ties to the lower entity id) and gives it the profession of the building's work if it has
-/// another one (<see cref="Jobs.WorkCrews.TryGetProfessionFor"/>). The resident leaves other work in the same tick: a job
-/// at another building or node ends, a load is delivered first (a delivery under way goes on), then it goes to its
-/// building; −1 takes the last
-/// assigned resident off (its profession stays). The outcome, a refusal with its reason included
+/// "+" and "−" next to the workers). Wave 1b (CTRL-002, SIM-010): <paramref name="Delta"/> +1 takes a free laborer only
+/// (<see cref="Content.LaborBalanceDef.LaborerProfession"/>; the best at the work first, then one that can walk to the building,
+/// then one without a job, then by walking distance, ties to the lower entity id), never silently another trade's resident: without a free laborer it is refused
+/// with <see cref="Buildings.BuildResult.NoFreeLaborer"/> and the player picks someone with <see cref="AssignResidentCommand"/>.
+/// The laborer takes the building's profession (<see cref="Jobs.WorkCrews.TryGetProfessionFor"/>) and the trade's want grows
+/// to cover it. The resident leaves other work in the same tick: a job at another building or node ends, a load is delivered
+/// first (a delivery under way goes on), then it goes to its building; −1 takes the last assigned resident off and it goes
+/// back to the laborers (the trade's want drops by one). The outcome, a refusal with its reason included
 /// (<see cref="Buildings.BuildResult.NotAWorkplace"/>, <see cref="Buildings.BuildResult.SlotsFull"/>,
-/// <see cref="Buildings.BuildResult.NoFreeResident"/>, <see cref="Buildings.BuildResult.NoAssignedWorker"/>,
+/// <see cref="Buildings.BuildResult.NoFreeLaborer"/>, <see cref="Buildings.BuildResult.NoAssignedWorker"/>,
 /// <see cref="Buildings.BuildResult.NotABuilding"/>), is a <see cref="Buildings.BuildingEvent"/> of this kind. Ignored
 /// (logged) without a world or for a delta other than ±1.
 /// </summary>
@@ -258,5 +290,39 @@ public sealed record AssignWorkerCommand(EntityId Building, int Delta) : ISimCom
         ArgumentNullException.ThrowIfNull(writer);
         Building.WriteState(writer);
         writer.WriteInt32(Delta);
+    }
+}
+
+/// <summary>
+/// Assigns the resident the player picked to a building where residents work (wave 1b, CTRL-026: "+" without a free laborer
+/// asks whom, listing the candidates by skill). An ordinary resident who is no soldier and not leaving; one of another trade
+/// takes the building's profession (a <see cref="Residents.ResidentEventKind.ProfessionChanged"/> event names it) and leaves
+/// another building's crew. Refused like <see cref="AssignWorkerCommand"/> with the reason in a building event
+/// (<see cref="Buildings.BuildResult.SlotsFull"/>, <see cref="Buildings.BuildResult.NoFreeResident"/> for a resident that may not
+/// work there).
+/// </summary>
+/// <param name="Building">The building.</param>
+/// <param name="Resident">The resident.</param>
+public sealed record AssignResidentCommand(EntityId Building, EntityId Resident) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "assign_resident";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Jobs.JobRules.OrderAssignResident(sim, Building, Resident);
+    }
+
+    /// <summary>Writes the building and the resident.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        Building.WriteState(writer);
+        Resident.WriteState(writer);
     }
 }

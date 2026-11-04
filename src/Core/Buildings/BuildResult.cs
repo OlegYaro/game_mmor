@@ -192,6 +192,36 @@ public enum BuildResult : byte
     /// soldier of the garrison's profession and none in a barracks. A tower's refusal is <see cref="NoArcher"/>.
     /// </summary>
     NoSoldier = 47,
+
+    /// <summary>
+    /// "+" at a workplace (wave 1b, CTRL-002, SIM-010): there is no free laborer. "+" never takes another trade's resident by
+    /// itself; the player picks one (<see cref="Sim.AssignResidentCommand"/>), or raises a want so a newcomer joins.
+    /// </summary>
+    NoFreeLaborer = 48,
+
+    /// <summary>
+    /// A wall, gate or tower placed here would close the settlement's center off from the land outside the territory
+    /// (wave 1b, SIM-017): the residents could not walk out to the forests and fields. Leave a gap or put a gate in the line.
+    /// </summary>
+    SealsCenter = 49,
+
+    /// <summary>
+    /// A barracks recruits nobody while the alarm is on (wave 2, BUG-2): a new recruit would walk out of the shelter into the
+    /// fight unarmed and untrained. Recruit after the alarm; a post still takes soldiers that have their weapon.
+    /// </summary>
+    RecruitInAlarm = 50,
+
+    /// <summary>
+    /// The settlement has as many buildings of this type as its era allows (wave 3, MOT-003; <see cref="Content.BuildingDef.EraLimits"/>):
+    /// the next era raises the limit.
+    /// </summary>
+    EraLimit = 51,
+
+    /// <summary>
+    /// <see cref="Sim.RecruitSoldierCommand"/> of an ordinary resident into a post (wave 4, SIM-009: «в гарнизон поста можно
+    /// нанять из казармы по выбору»): the recruit is hired through a barracks, which keeps its place, and no barracks has one free.
+    /// </summary>
+    NoBarracksPlace = 52,
 }
 
 /// <summary>Result of <see cref="Construction.CheckPlacement"/>: the reason and, for tile reasons, the first offending tile.</summary>

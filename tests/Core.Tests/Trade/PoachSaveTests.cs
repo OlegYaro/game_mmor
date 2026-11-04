@@ -93,9 +93,9 @@ public sealed class PoachSaveTests
         Assert.Equal(sim.World!.Factions.CaptureState(), migrated.World!.Factions.CaptureState());
         Assert.Null(migrated.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
         Assert.Empty(migrated.World.Factions.Specialists);
-        Assert.True(sim.Content.TryGetId("armorer", out DefId armorer));
-        Assert.Equal(3, SettlementSpecialists.CountOf(migrated, town, armorer)); // a castle's stock from the data
-        Assert.Equal(TradeRefusal.None, PoachRules.Check(migrated, "armorer", out _, out _));
+        Assert.True(sim.Content.TryGetId("blacksmith", out DefId blacksmith));
+        Assert.Equal(4, SettlementSpecialists.CountOf(migrated, town, blacksmith)); // a castle's stock from the data
+        Assert.Equal(TradeRefusal.None, PoachRules.Check(migrated, "blacksmith", out _, out _));
     }
 
     [Fact]
@@ -114,16 +114,17 @@ public sealed class PoachSaveTests
         [
             new(t0 + 1, new PoachCommand("healer")),
             new(t0 + 3, new HireSpecialistCommand(offered)),
-            new(t0 + 5, new PoachCommand("armorer")),
-            new(t0 + 15, new PoachCommand("blacksmith")),
+            new(t0 + 5, new PoachCommand("blacksmith")),
+            new(t0 + 15, new PoachCommand("healer")),
         ];
         var replay = ReplayFile.Parse(new ReplayFile(sim.Seed, sim.Content.ContentHash, t0 + 60, commands, sim.World!.Size, sim.Difficulty).ToJson());
         Assert.Contains(replay.Commands, c => c.Command is PoachCommand { Profession: "blacksmith" });
+        Assert.Equal(2, replay.Commands.Count(c => c.Command is PoachCommand { Profession: "healer" }));
 
         var straight = new ReplayPlayer(replay, SaveGame.Read(start, sim.Content).Simulation!);
         straight.RunToEnd();
         GameWorld world = straight.Simulation.World!;
-        Assert.Equal(2, world.TradeEvents.Count(e => e.Kind == TradeEventKind.Poached)); // healer, armorer; blacksmith over the limit
+        Assert.Equal(2, world.TradeEvents.Count(e => e.Kind == TradeEventKind.Poached)); // healer, blacksmith; the second healer over the limit
         Assert.Equal("poach_limit", world.TradeEvents.Single(e => e.Kind == TradeEventKind.Refused).Reason);
         Assert.Equal(2, Assert.Single(world.Factions.Specialists).PoachTicks.Count);
 

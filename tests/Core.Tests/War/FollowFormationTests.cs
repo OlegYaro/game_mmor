@@ -88,7 +88,13 @@ public sealed class FollowFormationTests
         Settle(sim, squad);
 
         CombatBalanceDef balance = sim.Content.Combat;
-        int keep = balance.FollowTiles + balance.FollowRepathTiles;
+
+        // Wave 2b: the march is a column behind the hero; its last rank is as far as the formation is deep, and when the hero
+        // sets off sideways the column turns after it (the old ring had the same leeway of FollowTiles around the hero).
+        (int X, int Y)[] facings = [(0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1)];
+        int depth = facings.Max(f => Formations.Slots(Formations.Parse(balance.FormationRules.Follow), squad.Length, f.X, f.Y, balance.FormationRules, firstRank: 1)
+            .Max(o => Math.Max(Math.Abs(o.Dx), Math.Abs(o.Dy))));
+        int keep = depth + balance.FollowTiles + balance.FollowRepathTiles;
         sim.Enqueue(new MoveHeroCommand(goal.X, goal.Y, Sprint: true));
         sim.Step();
         int worst = 0;
@@ -105,9 +111,9 @@ public sealed class FollowFormationTests
         Assert.True(worst <= keep, $"a follower fell {worst} tiles behind (at most {keep}) over {ticks} ticks");
         Assert.Equal(goal, TileOf(sim, hero));
 
-        // At the goal the squad closes up around the hero.
+        // At the goal the squad closes up behind the hero.
         Settle(sim, squad);
-        Assert.All(squad, s => Assert.InRange(Distance(TileOf(sim, s), goal), 1, balance.FollowTiles));
+        Assert.All(squad, s => Assert.InRange(Distance(TileOf(sim, s), goal), 1, Math.Max(balance.FollowTiles, depth)));
     }
 
     [Fact]
@@ -126,14 +132,18 @@ public sealed class FollowFormationTests
         Settle(sim, squad);
         AssertOwnTiles();
 
-        // The cells are those of the formation: the n-th follower by entity index on the n-th free cell around the hero.
+        // The cells are those of the march (wave 2b, a column by default): every follower behind the hero, facing from the
+        // squad's middle towards it, the swordsmen in front of the archers.
         int heroTile = (goal.Y * size) + goal.X;
         int[] cells = squad.Select(s => CommandOrders.FollowCell(sim, world, s, heroTile)).ToArray();
         Assert.Equal(cells, squad.Select(s => (TileOf(sim, s).Y * size) + TileOf(sim, s).X));
         Assert.All(squad, s => Assert.Equal(heroTile, world.CombatOrders.Get(s).Tile));
-        int[] byIndex = [.. squad.OrderBy(s => s.Index).Select(s => CommandOrders.FollowCell(sim, world, s, heroTile))];
-        int[] order = [.. byIndex.Select(c => CommandOrders.FormationOffsets.ToList().IndexOf(((c % size) - goal.X, (c / size) - goal.Y)))];
-        Assert.Equal(order.Order(), order);
+        (int cx, int cy) = (squad.Sum(s => TileOf(sim, s).X) / squad.Length, squad.Sum(s => TileOf(sim, s).Y) / squad.Length);
+        (int fx, int fy) = Formations.Facing(cx, cy, goal.X, goal.Y);
+        int Back(EntityId s) => -(((TileOf(sim, s).X - goal.X) * fx) + ((TileOf(sim, s).Y - goal.Y) * fy));
+        Assert.All(squad, s => Assert.True(Back(s) >= 1, $"{s} stands beside or ahead of the hero"));
+        bool Archer(EntityId s) => world.Residents.Get(s).Profession == Id(sim, "archer");
+        Assert.True(squad.Where(Archer).Average(Back) > squad.Where(s => !Archer(s)).Average(Back), "the archers do not march behind the swordsmen");
 
         void AssertOwnTiles()
         {

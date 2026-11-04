@@ -210,6 +210,47 @@ internal static class BuildingRules
     }
 
     /// <summary>
+    /// Wave 5b (the setback of the soft mode, <see cref="Heroes.PartyRules"/>): the building falls with no refund — its stock and a
+    /// workshop's waiting inputs are lost (ledger), a house's residents lose their home. Only a building that could be demolished
+    /// (<see cref="Construction.CheckDemolish"/>: never the center, the last storage or an outpost that holds buildings). True when it
+    /// fell.
+    /// </summary>
+    internal static bool Raze(Simulation sim, EntityId entity)
+    {
+        if (Construction.CheckDemolish(sim, entity) != BuildResult.Ok)
+        {
+            return false;
+        }
+
+        GameWorld world = sim.World!;
+        Building building = world.Buildings.Get(entity);
+        BuildingDef def = Construction.DefOf(sim.Content, building);
+        var lost = new List<ItemAmountDef>();
+        if (world.Inventories.TryGet(entity, out Inventory stock))
+        {
+            AddSlots(sim, lost, stock);
+        }
+
+        if (world.Workshops.TryGet(entity, out Workshop workshop))
+        {
+            AddSlots(sim, lost, workshop.Buffer);
+        }
+
+        foreach (ItemAmountDef entry in lost)
+        {
+            sim.Content.TryGetId(entry.Item, out DefId item);
+            world.Ledger.Add(LedgerFlow.Lost, item, entry.Count);
+        }
+
+        Remove(sim, world, entity, building, def);
+        RefreshWalls(sim, world, def);
+        Residents.ResidentRules.Evict(sim, entity);
+        sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "{building} at {x},{y} falls in the setback", LogField.Of("building", def.Id),
+            LogField.Of("x", building.X), LogField.Of("y", building.Y));
+        return true;
+    }
+
+    /// <summary>
     /// Executes <see cref="CancelBuildingCommand"/>: a construction is removed and its level-1 cost refunded at
     /// <see cref="ConstructionBalanceDef.CancelRefundPermille"/>; an upgrade goes back to the previous level with the
     /// same refund of the upgrade's cost; a move ends at the old place and frees the reserved new one.
@@ -292,7 +333,9 @@ internal static class BuildingRules
                 continue;
             }
 
-            building = building with { TicksLeft = building.TicksLeft - 1 };
+            // The builder's extra ticks never carry a site past its last tick (it ends at 0 as without the talent).
+            int extra = Math.Min(ExtraBuildTicks(sim, building), Math.Max(0, building.TicksLeft - 1));
+            building = building with { TicksLeft = building.TicksLeft - 1 - extra };
             if (building.TicksLeft == 0)
             {
                 Complete(sim, world, owners[i], ref building);
@@ -446,7 +489,7 @@ internal static class BuildingRules
         WorkshopRules.OnCompleted(sim, world, entity, def);
         if (was != BuildingState.Moving)
         {
-            Siege.Fortifications.OnCompleted(world, entity, level);
+            Siege.Fortifications.OnCompleted(sim, world, entity, level);
         }
 
         building = building with { State = BuildingState.Active, TicksLeft = 0 };
@@ -463,14 +506,34 @@ internal static class BuildingRules
             LogField.Of("state", Construction.NameOf(was)));
     }
 
+    // Wave 5a: the builder's talent (TalentEffects.BuildPermille) takes extra ticks off the player's sites: over the ticks, value
+    // thousandths of a tick more, spread evenly (deterministic, no fractions kept).
+    private static int ExtraBuildTicks(Simulation sim, in Building building)
+    {
+        if (building.Settlement != Building.PlayerSettlement)
+        {
+            return 0;
+        }
+
+        int extra = Heroes.ChiefRules.Effect(sim, TalentEffects.BuildPermille);
+        return extra <= 0 ? 0 : (int)(((sim.Tick + 1) * extra / 1000) - (sim.Tick * extra / 1000));
+    }
+
     // Takes a cost that Construction.CanPay accepted: the backpack first, then the available storages in entity order.
-    private static void Spend(Simulation sim, IReadOnlyList<ItemAmountDef> cost)
+    internal static void Spend(Simulation sim, IReadOnlyList<ItemAmountDef> cost)
     {
         GameWorld world = sim.World!;
         EntityId hero = world.HeroEntity;
         foreach (ItemAmountDef entry in cost)
         {
             sim.Content.TryGetId(entry.Item, out DefId item);
+            if (Treasury.IsGold(sim.Content, item))
+            {
+                // Wave 3 (К13): a gold cost comes out of the treasury (it books the ledger itself).
+                Treasury.Pay(sim, entry.Count);
+                continue;
+            }
+
             world.Ledger.Add(LedgerFlow.Spent, item, entry.Count);
             int left = entry.Count;
             if (hero != EntityId.None && world.Inventories.Has(hero))
@@ -526,6 +589,13 @@ internal static class BuildingRules
         foreach (ItemAmountDef entry in items)
         {
             sim.Content.TryGetId(entry.Item, out DefId item);
+            if (Treasury.IsGold(sim.Content, item))
+            {
+                // Wave 3: refunded gold goes back into the treasury, never into a storage.
+                Treasury.Restore(sim, entry.Count);
+                continue;
+            }
+
             int stackSize = sim.Content.Get<ItemDef>(item).StackSize;
             int left = entry.Count - Storages.DeliverToStorages(sim, item, entry.Count);
             if (left > 0 && hero != EntityId.None && world.Inventories.Has(hero))

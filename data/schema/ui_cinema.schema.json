@@ -189,7 +189,32 @@
                   "player_raid_ended",
                   "settlement_grew",
                   "food_shortage",
-                  "found"
+                  "found",
+                  "raid_rumour",
+                  "militia_called",
+                  "militia_dismissed",
+                  "winter_came",
+                  "spring_came",
+                  "feast",
+                  "grumbling",
+                  "cold_houses",
+                  "lair_taken",
+                  "lair_captive",
+                  "lair_threat",
+                  "lair_defended",
+                  "lair_plundered",
+                  "chief_rose",
+                  "talent_chosen",
+                  "gear_found",
+                  "blueprint_found",
+                  "edict_issued",
+                  "edict_ended",
+                  "goal_chosen",
+                  "milestone_reached",
+                  "party_won",
+                  "party_lost",
+                  "setback",
+                  "deserted"
                 ]
               },
               "value": {
@@ -264,7 +289,32 @@
               "player_raid_ended",
               "settlement_grew",
               "food_shortage",
-              "found"
+              "found",
+              "raid_rumour",
+              "militia_called",
+              "militia_dismissed",
+              "winter_came",
+              "spring_came",
+              "feast",
+              "grumbling",
+              "cold_houses",
+              "lair_taken",
+              "lair_captive",
+              "lair_threat",
+              "lair_defended",
+              "lair_plundered",
+              "chief_rose",
+              "talent_chosen",
+              "gear_found",
+              "blueprint_found",
+              "edict_issued",
+              "edict_ended",
+              "goal_chosen",
+              "milestone_reached",
+              "party_won",
+              "party_lost",
+              "setback",
+              "deserted"
             ]
           },
           "level": {
@@ -356,6 +406,16 @@
       ],
       "additionalProperties": false
     },
+    "raidRumourHours": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 240
+    },
+    "sentinelHours": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 48
+    },
     "$schema": {
       "type": [
         "string",
@@ -372,7 +432,9 @@
     "moments",
     "fonts",
     "chronicleLimit",
-    "menu"
+    "menu",
+    "raidRumourHours",
+    "sentinelHours"
   ],
   "additionalProperties": false
 }

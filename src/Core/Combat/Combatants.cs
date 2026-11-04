@@ -45,7 +45,7 @@ public static class Combatants
             return 0;
         }
 
-        return world.Heroes.TryGet(entity, out Hero hero) ? hero.Health : sim.Content.Get<UnitDef>(combatant.Unit).Hp;
+        return world.Heroes.TryGet(entity, out Hero hero) ? Heroes.ChiefRules.HeroMaxHealth(sim, hero) : sim.Content.Get<UnitDef>(combatant.Unit).Hp;
     }
 
     /// <summary>The fresh combatant of the hero: its unit, the player's faction, full health.</summary>
@@ -80,7 +80,8 @@ public static class Combatants
                 throw new ArgumentException($"Combatant of {entry.Entity} is invalid: {c}.", nameof(state));
             }
 
-            int max = world.Heroes.TryGet(entry.Entity, out Hero hero) ? hero.Health : content.Get<UnitDef>(c.Unit).Hp;
+            // Wave 5a: the chief (restored before the combatants) adds to the hero's health.
+            int max = world.Heroes.TryGet(entry.Entity, out Hero hero) ? Heroes.ChiefRules.HeroMaxHealth(sim, hero) : content.Get<UnitDef>(c.Unit).Hp;
             if (c.Hp > max || ((world.Heroes.Has(entry.Entity) || world.Residents.Has(entry.Entity)) && c.Faction != FactionIds.Player))
             {
                 throw new ArgumentException($"Combatant of {entry.Entity} has more than {max} health or the hero or a resident fights for another faction.", nameof(state));
@@ -113,6 +114,35 @@ public static class Combatants
             if (!state.Factions.Parties.Any(p => p.Id == entry.Value.Party))
             {
                 throw new ArgumentException($"Party member {entry.Entity} names party {entry.Value.Party}, which is not in the table.", nameof(state));
+            }
+        }
+
+        // Format v23 (frame K-2): a burning building and a campaign's wagon are living entities of the right kind.
+        foreach (BurningRecord burning in state.Combat.BurningList)
+        {
+            if (!world.Buildings.Has(burning.Building))
+            {
+                throw new ArgumentException($"Burning building {burning.Building} is no building.", nameof(state));
+            }
+        }
+
+        foreach (PartyRecord p in state.Factions.Parties)
+        {
+            if (p.Wagon != EntityId.None && !world.Combatants.Has(p.Wagon))
+            {
+                throw new ArgumentException($"The wagon {p.Wagon} of party {p.Id} is no fighter.", nameof(state));
+            }
+        }
+
+        // Wave 2b: every member of the militia is a living resident of the player that fights.
+        if (state.Combat.Militia is { } militia)
+        {
+            foreach (EntityId member in militia.Members)
+            {
+                if (!world.Residents.Has(member) || !world.Combatants.TryGet(member, out Combatant c) || c.Faction != FactionIds.Player)
+                {
+                    throw new ArgumentException($"Militia member {member} is no resident fighter of the player.", nameof(state));
+                }
             }
         }
 

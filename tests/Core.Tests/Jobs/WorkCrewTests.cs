@@ -83,15 +83,20 @@ public sealed class WorkCrewTests
     [Fact]
     [Trait("Req", "FR-NPC-06")]
     [Trait("Req", "FR-ECO-02")]
-    public void PlusTakesTheNearestFreeOrdinaryResidentAndGivesItTheProfessionOfTheWork()
+    public void PlusTakesTheNearestFreeLaborerAndGivesItTheProfessionOfTheWork()
     {
+        // Wave 1b (CTRL-002): "+" takes a laborer only, never another trade's resident or a specialist.
         (Simulation sim, _) = NewSettlement();
         EntityId sawmill = Build(sim, "sawmill");
         EntityId smith = SpawnIdle(sim, "blacksmith");
-        EntityId far = SpawnIdle(sim, "lumberjack");
-        EntityId near = SpawnIdle(sim, "stonemason");
+        EntityId mason = SpawnIdle(sim, "stonemason");
+        EntityId far = SpawnIdle(sim, Laborer);
+        EntityId near = SpawnIdle(sim, Laborer);
         Settle(sim);
+        SetSkills(sim, far, 3);
+        SetSkills(sim, near, 3);
         PutAt(sim, smith, sawmill, 1); // a specialist is never taken
+        PutAt(sim, mason, sawmill, 1); // nor another trade's resident
         PutAt(sim, near, sawmill, 2);
         PutAt(sim, far, sawmill, 6);
 
@@ -101,7 +106,20 @@ public sealed class WorkCrewTests
         Assert.Equal([near], CrewOf(sim, sawmill));
         Assert.Equal(sawmill, WorkCrews.WorkplaceOf(sim.World!, near));
         Assert.Equal(EntityId.None, WorkCrews.WorkplaceOf(sim.World!, far));
-        Assert.Equal(("craftsman", "lumberjack", "blacksmith"), (ProfessionOf(sim, near), ProfessionOf(sim, far), ProfessionOf(sim, smith)));
+        Assert.Equal(("craftsman", Laborer, "blacksmith", "stonemason"), (ProfessionOf(sim, near), ProfessionOf(sim, far), ProfessionOf(sim, smith), ProfessionOf(sim, mason)));
+        Core.Residents.ResidentEvent changed = sim.World!.ResidentEvents[^1];
+        Assert.Equal((Core.Residents.ResidentEventKind.ProfessionChanged, near, Laborer, "craftsman", Core.Residents.ProfessionChange.Assigned),
+            (changed.Kind, changed.Resident, changed.FormerProfession, changed.Profession, changed.Change));
+
+        // The best at the work's skill goes first, before the nearer.
+        SetSkills(sim, far, 9);
+        EntityId field = Build(sim, "field");
+        EntityId closer = SpawnIdle(sim, Laborer);
+        SetSkills(sim, closer, 0);
+        PutAt(sim, closer, field, 1);
+        PutAt(sim, far, field, 8);
+        Assign(sim, field);
+        Assert.Equal([far], CrewOf(sim, field));
         Assert.Equal(WorkPriorities.ForProfession(sim.Content.Get<ProfessionDef>(sim.World!.Residents.Get(near).Profession)),
             sim.World.Residents.Get(near).Priorities); // the new profession's defaults
 
@@ -119,10 +137,12 @@ public sealed class WorkCrewTests
         // A field: two slots (a workshop has one worker since 25.10.2026).
         (Simulation sim, _) = NewSettlement();
         EntityId field = Build(sim, "field");
-        EntityId first = SpawnIdle(sim, "lumberjack");
-        EntityId second = SpawnIdle(sim, "stonemason");
+        EntityId first = SpawnIdle(sim, Laborer);
+        EntityId second = SpawnIdle(sim, Laborer);
         EntityId farmer = SpawnIdle(sim, "farmer");
         Settle(sim);
+        SetSkills(sim, first, 2);
+        SetSkills(sim, second, 2);
         PutAt(sim, second, field, 1);
         PutAt(sim, first, field, 1);
         PutAt(sim, farmer, field, 7);
@@ -136,8 +156,8 @@ public sealed class WorkCrewTests
 
         Assign(sim, field);
 
-        Assert.Equal([farmer, first], CrewOf(sim, field)); // the same distance: the lower id
-        Assert.Equal(("farmer", "stonemason"), (ProfessionOf(sim, first), ProfessionOf(sim, second)));
+        Assert.Equal([farmer, first], CrewOf(sim, field)); // the same skill and distance: the lower id
+        Assert.Equal(("farmer", Laborer), (ProfessionOf(sim, first), ProfessionOf(sim, second)));
     }
 
     [Fact]
@@ -147,10 +167,10 @@ public sealed class WorkCrewTests
         (Simulation sim, _) = NewSettlement();
         EntityId field = Build(sim, "field");
         EntityId sawmill = Build(sim, "sawmill");
-        EntityId a = SpawnIdle(sim, "lumberjack");
-        EntityId b = SpawnIdle(sim, "lumberjack");
-        EntityId c = SpawnIdle(sim, "lumberjack");
-        EntityId d = SpawnIdle(sim, "lumberjack");
+        EntityId a = SpawnIdle(sim, Laborer);
+        EntityId b = SpawnIdle(sim, Laborer);
+        EntityId c = SpawnIdle(sim, Laborer);
+        EntityId d = SpawnIdle(sim, Laborer);
         Assert.Equal(2, FieldDef(sim).Levels[0].Work!.Slots);
 
         Assert.Equal(BuildResult.Ok, Assign(sim, field).Result);
@@ -164,11 +184,13 @@ public sealed class WorkCrewTests
         Assert.Equal(BuildResult.Ok, Assign(sim, sawmill).Result);
         Assert.Equal(BuildResult.SlotsFull, Assign(sim, sawmill).Result);
         EntityId free = new[] { a, b, c, d }.Single(r => !crew.Contains(r) && !CrewOf(sim, sawmill).Contains(r));
-        Assert.Equal("lumberjack", ProfessionOf(sim, free));
+        Assert.Equal(Laborer, ProfessionOf(sim, free));
+        Assert.Equal(2, sim.World!.Wants[sim.Content.Labor.WantIndexOf("farmer")]); // "+" made the want cover them
 
         Assert.Equal(BuildResult.Ok, Assign(sim, field, -1).Result);
         Assert.Equal([crew[0]], CrewOf(sim, field));
-        Assert.Equal("farmer", ProfessionOf(sim, crew[1])); // the profession stays
+        Assert.Equal(Laborer, ProfessionOf(sim, crew[1])); // wave 1b: back to the laborers, and the want follows
+        Assert.Equal(1, sim.World.Wants[sim.Content.Labor.WantIndexOf("farmer")]);
         Assert.Equal(BuildResult.Ok, Assign(sim, field, -1).Result);
         Assert.False(sim.World!.Crews.Has(field));
         Assert.Equal(BuildResult.NoAssignedWorker, Assign(sim, field, -1).Result);
@@ -183,15 +205,18 @@ public sealed class WorkCrewTests
 
         Assert.Equal(BuildResult.NotAWorkplace, Assign(sim, storage).Result);
         Assert.Equal(BuildResult.NotAWorkplace, Assign(sim, Construction.FindCenter(sim), -1).Result);
-        Assert.Equal(BuildResult.NoFreeResident, Assign(sim, field).Result); // nobody lives here
+        Assert.Equal(BuildResult.NoFreeLaborer, Assign(sim, field).Result); // nobody lives here
         EntityId smith = SpawnIdle(sim, "blacksmith");
-        Assert.Equal(BuildResult.NoFreeResident, Assign(sim, field).Result); // a specialist does not count
+        Assert.Equal(BuildResult.NoFreeLaborer, Assign(sim, field).Result); // a specialist does not count
+        EntityId mason = SpawnIdle(sim, "stonemason");
+        Assert.Equal(BuildResult.NoFreeLaborer, Assign(sim, field).Result); // nor another trade's resident (wave 1b, CTRL-002)
+        Assert.Equal("stonemason", ProfessionOf(sim, mason));
         BuildingEvent stranger = Assign(sim, smith);
         Assert.Equal((BuildResult.NotABuilding, smith, string.Empty, -1, -1), (stranger.Result, stranger.Building, stranger.BuildingId, stranger.X, stranger.Y));
 
-        EntityId lumberjack = SpawnIdle(sim, "lumberjack");
+        EntityId lumberjack = SpawnIdle(sim, Laborer);
         Assert.Equal(BuildResult.Ok, Assign(sim, field).Result);
-        Assert.Equal(BuildResult.NoFreeResident, Assign(sim, field).Result); // the only one is assigned already
+        Assert.Equal(BuildResult.NoFreeLaborer, Assign(sim, field).Result); // the only one is assigned already
 
         long events = sim.World!.LastBuildingEventSequence;
         foreach (int delta in new[] { 0, 2, -2, int.MinValue })
@@ -244,7 +269,7 @@ public sealed class WorkCrewTests
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId sawmill = Build(sim, "sawmill");
-        EntityId worker = SpawnIdle(sim, "lumberjack");
+        EntityId worker = SpawnIdle(sim, Laborer);
         Assert.Equal(BuildResult.Ok, Assign(sim, sawmill).Result);
         Assert.Equal("craftsman", ProfessionOf(sim, worker));
 
@@ -293,14 +318,13 @@ public sealed class WorkCrewTests
         sim.Enqueue(new SetWorkPriorityCommand(outsider, "farm", 1));
         world.Jobs.Get(outsider) = JobOf(sim, outsider) with { NextThinkTick = sim.Tick + 1 };
         sim.Step(50);
-        Assert.Equal(JobKind.None, JobOf(sim, outsider).Kind);
+        Assert.NotEqual(JobKind.Farm, JobOf(sim, outsider).Kind); // hands work at most (wave 1b: berries while food is short)
         Assert.Equal((5, 5), (JobOf(sim, a).CarryCount, JobOf(sim, b).CarryCount));
 
-        // With one member left, one slot is free for anybody.
+        // With one member left, one slot is free for anybody (the outsider takes it once its hands work is done).
         Assign(sim, field, -1);
         world.Jobs.Get(outsider) = JobOf(sim, outsider) with { NextThinkTick = sim.Tick + 1 };
-        sim.Step();
-        Assert.Equal((JobKind.Farm, field), (JobOf(sim, outsider).Kind, JobOf(sim, outsider).Building));
+        StepUntil(sim, () => JobOf(sim, outsider) is { Kind: JobKind.Farm } job && job.Building == field, limit: 5000);
     }
 
     [Fact]
@@ -312,7 +336,7 @@ public sealed class WorkCrewTests
         EntityId field = Build(sim, "field");
         for (int i = 0; i < 3; i++)
         {
-            SpawnIdle(sim, "lumberjack");
+            SpawnIdle(sim, Laborer);
         }
 
         Assign(sim, field);
@@ -338,7 +362,10 @@ public sealed class WorkCrewTests
         Assert.Equal(EntityId.None, WorkCrews.WorkplaceOf(sim.World, crew[1]));
         Assert.Equal("farmer", ProfessionOf(sim, crew[1]));
 
-        // A building under construction takes a crew; cancelling it ends the crew too.
+        // A building under construction takes a crew; cancelling it ends the crew too. (The farmer that left was refilled from
+        // the laborers, as the want of two farmers asks, wave 1b; one more laborer is needed for the sawmill.)
+        Assert.Equal(2, sim.World.Wants[sim.Content.Labor.WantIndexOf("farmer")]);
+        SpawnIdle(sim, Laborer);
         GiveCost(sim, "sawmill", 1);
         (int sx, int sy) = FindSpot(sim, "sawmill");
         EntityId site = Place(sim, "sawmill", sx, sy, give: false);
@@ -385,8 +412,8 @@ public sealed class WorkCrewTests
         ContentCatalog content = _growingField.Value;
         (Simulation sim, _) = NewSettlement(content);
         EntityId field = Build(sim, "test_field");
-        EntityId a = SpawnIdle(sim, "lumberjack");
-        EntityId b = SpawnIdle(sim, "lumberjack");
+        EntityId a = SpawnIdle(sim, Laborer);
+        EntityId b = SpawnIdle(sim, Laborer);
         Assert.Equal(BuildResult.Ok, Assign(sim, field).Result);
         Assert.Equal(BuildResult.SlotsFull, Assign(sim, field).Result);
 
@@ -441,7 +468,7 @@ public sealed class WorkCrewTests
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId sawmill = Build(sim, "sawmill");
         Fill(sim, storage, "wood", 12);
-        EntityId worker = SpawnIdle(sim, "lumberjack");
+        EntityId worker = SpawnIdle(sim, Laborer);
         Assign(sim, sawmill);
         sim.World!.Residents.Get(worker) = sim.World.Residents.Get(worker) with { Priorities = default(WorkPriorities).With(JobKind.Craft, 1) };
 
@@ -481,9 +508,9 @@ public sealed class WorkCrewTests
             EntityId sawmill = Build(sim, "sawmill");
             EntityId field = Build(sim, "field");
             Fill(sim, storage, "wood", 30);
-            Spawn(sim, "lumberjack");
+            Spawn(sim, Laborer);
             Spawn(sim, "farmer");
-            Spawn(sim, "lumberjack");
+            Spawn(sim, Laborer);
             sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
             sim.Enqueue(new AssignWorkerCommand(sawmill, 1)); // refused: one worker per workshop
             sim.Enqueue(new AssignWorkerCommand(field, 1));
@@ -535,7 +562,7 @@ public sealed class WorkCrewTests
 
         for (int i = 0; i < 3; i++)
         {
-            recorder.Enqueue(new SpawnResidentCommand("lumberjack"));
+            recorder.Enqueue(new SpawnResidentCommand(Laborer));
         }
 
         sim.Step();
@@ -633,7 +660,8 @@ public sealed class WorkCrewTests
         Assert.Equal(first, before.Building); // a farmer at the first field, a lumberjack at a tree
         int stored = Stored(sim, storage, "vegetable") + Stored(sim, storage, "wood");
 
-        Assert.Equal(BuildResult.Ok, Assign(sim, field).Result);
+        // Wave 1b: a farmer is taken by "+" (its own trade); a lumberjack only when the player picks it.
+        Assert.Equal(BuildResult.Ok, (profession == "farmer" ? Assign(sim, field) : Order(sim, new AssignResidentCommand(field, worker))).Result);
 
         Assert.Equal([worker], CrewOf(sim, field));
         ResidentJob now = JobOf(sim, worker);

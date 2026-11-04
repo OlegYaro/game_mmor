@@ -77,7 +77,7 @@ public partial class Main : Node2D
         _menu = LoadScene<MainMenu>(MenuScenePath, _screens);
         _menu.Theme = UiTheme.Shared;
         _menu.Bind(_host);
-        _menu.NewGameRequested += options => _ = StartNewAsync(options);
+        _menu.NewGameRequested += (options, party) => _ = StartNewAsync(options, party);
         _menu.LoadRequested += OnLoadRequested;
         _menu.QuitRequested += () => GetTree().Quit();
     }
@@ -106,12 +106,12 @@ public partial class Main : Node2D
     }
 
     // World generation blocks the main thread; one frame is given to the menu to show "generating" first.
-    private async Task StartNewAsync(NewGameOptions options)
+    private async Task StartNewAsync(NewGameOptions options, PartyChoice party)
     {
         MainMenu? menu = _menu;
         menu?.SetBusy(true);
         await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
-        string? error = _host.StartNew(options);
+        string? error = _host.StartNew(options, party);
         if (error is null)
         {
             ShowGame();

@@ -89,8 +89,13 @@ public static class WorldGenerator
     /// <c>veins.minGuaranteedRegionTiles</c> tiles without a vein gets one after the main vein pass. The veins of that
     /// pass stay, but the new veins replace nodes and move the points of interest, the start and the settlement sites
     /// on some maps (most 2048² maps get a few). A save of a v6 world is rejected at the header the same way.</para>
+    /// <para>v8 (wave 1b, frame K-1 with save format v22, SIM-009): on a map of at least <c>veins.startMinMapSize</c> (512) the
+    /// start prefers a candidate with ore within <c>veins.startRadius</c> (100) tiles (a vein, or vein land for one), which moves
+    /// the start on some maps; when the start has no vein centre that close, one more vein goes on the vein land nearest to it
+    /// (<see cref="Placement.VeinStep.PlaceNearStart"/>), as the last step. Smaller maps (the test maps and the save samples) keep their worlds; a save of a v7 world is rejected at the
+    /// header the same way (the one break of old saves the plan allows).</para>
     /// </remarks>
-    public const int Version = 7;
+    public const int Version = 8;
 
     /// <summary>True when this build can reproduce worlds of generator <paramref name="version"/>.</summary>
     public static bool IsSupportedVersion(int version) => version == Version;
@@ -115,7 +120,7 @@ public static class WorldGenerator
 
     /// <summary>
     /// The whole pipeline, ADR 0006 steps 1–9: the terrain (<see cref="GenerateTerrain"/>, unchanged), then resources,
-    /// veins, points of interest, the start and the settlement sites. Hash the result with
+    /// veins, points of interest, the start, the settlement sites and the vein near the start (v8). Hash the result with
     /// <see cref="WorldMap.ComputeHash"/>.
     /// </summary>
     /// <exception cref="ArgumentException">Invalid request or placement parameters (unknown names).</exception>
@@ -130,8 +135,9 @@ public static class WorldGenerator
         VeinStep.Run(world, p.Resources);
         PoiStep.Run(world, p.PointsOfInterest, buildable);
         var settlements = new SettlementStep(world, p.Settlements, buildable);
-        StartStep.Run(world, p.Start, buildable, settlements);
+        StartStep.Run(world, p.Start, p.Resources.Veins, buildable, settlements);
         settlements.Run(world.Start);
+        VeinStep.PlaceNearStart(world, p.Resources, p.Settlements.SiteSize);
         return world;
     }
 }

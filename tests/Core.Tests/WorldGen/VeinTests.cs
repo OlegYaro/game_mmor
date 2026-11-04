@@ -154,7 +154,9 @@ public sealed class VeinTests
     [MemberData(nameof(VeinlessSeeds))]
     public void TheGuaranteeOnlyAddsVeinsToLargeRegionsWithoutOne(int seed)
     {
-        WorldMap world = WorldGenTestData.InvariantWorld(seed);
+        // Without the start's vein (v8, StartVeinTests): this is about the regions only.
+        WorldGenParamsDef regionsOnly = WithGuarantee(P.Resources.Veins.MinGuaranteedRegionTiles, P.Resources.Veins.GuaranteedMinSpacing);
+        WorldMap world = WorldGenTestData.GenerateWorld((ulong)seed, WorldGenTestData.InvariantSize, regionsOnly);
         WorldMap natural = WorldGenTestData.GenerateWorld((ulong)seed, WorldGenTestData.InvariantSize, WithGuarantee(0, P.Resources.Veins.GuaranteedMinSpacing));
         var before = new VeinRegions(natural, P.Resources.Veins);
         var after = new VeinRegions(world, P.Resources.Veins);
@@ -165,10 +167,10 @@ public sealed class VeinTests
         Assert.NotEmpty(added);
         Assert.Equal(before.Large.Where(r => before.Veins[r] == 0).Order(), added.Select(after.RegionOf).Order());
         Assert.All(added, v => Assert.True(after.IsGuaranteedCandidate(v), $"{v} is not alone in a large region."));
-        WorldInvariants.AssertAll(world, P);
+        WorldInvariants.AssertAll(world, regionsOnly);
 
         // The same seed gives the same guaranteed veins, tiles and map.
-        WorldMap again = WorldGenTestData.GenerateWorld((ulong)seed, WorldGenTestData.InvariantSize);
+        WorldMap again = WorldGenTestData.GenerateWorld((ulong)seed, WorldGenTestData.InvariantSize, regionsOnly);
         Assert.Equal(world.Veins, again.Veins);
         Assert.True(world.ResourceKinds.SequenceEqual(again.ResourceKinds));
         Assert.True(world.ResourceAmounts.SequenceEqual(again.ResourceAmounts));
@@ -207,8 +209,9 @@ public sealed class VeinTests
         WorldInvariants.AssertAll(world, p);
     }
 
+    // The region guarantee with these numbers and without the start's vein (generator v8).
     private static WorldGenParamsDef WithGuarantee(int regionTiles, int spacing) =>
-        P with { Resources = P.Resources with { Veins = P.Resources.Veins with { MinGuaranteedRegionTiles = regionTiles, GuaranteedMinSpacing = spacing } } };
+        P with { Resources = P.Resources with { Veins = P.Resources.Veins with { MinGuaranteedRegionTiles = regionTiles, GuaranteedMinSpacing = spacing, StartRadius = 0 } } };
 
     [Fact]
     [Trait("Req", "FR-WORLD-04")]

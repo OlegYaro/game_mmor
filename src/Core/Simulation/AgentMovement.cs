@@ -263,7 +263,7 @@ internal static class AgentMovement
 
         if (world.Heroes.TryGet(entity, out Hero hero))
         {
-            rate = HeroRules.WalkRate(heroBalance, hero, mover);
+            rate = HeroRules.WalkRate(sim, heroBalance, hero, mover);
         }
         else
         {

@@ -36,6 +36,11 @@ public sealed class SaveWorkshopCrewTests
         EntityId idle = Spawn(sim, "craftsman");
         EntityId chopper = Spawn(sim, "lumberjack");
         ForbidAllWork(sim, idle);
+        foreach (EntityId craftsman in pair.Append(idle))
+        {
+            SetSkills(sim, craftsman, 4); // "+" goes by skill before the distance (wave 1b): equal, the lower id
+        }
+
         EntityId first = AssignOne(sim, new AssignWorkerCommand(sawmill, 1));
         EntityId second = pair.Single(r => r != first);
         sim.Enqueue(new SetWorkshopOrderCommand(sawmill, Workshop.Unlimited));

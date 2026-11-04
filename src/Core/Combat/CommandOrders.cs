@@ -66,7 +66,8 @@ public readonly record struct SquadMember(
 /// <para>The player commands its fighters: the hero (unless it is down or sheltered) and every combatant of the player's
 /// faction whose unit fights (a resident guard or archer, a garrison soldier, a fighter spawned for the player), whether
 /// it works or stands at its post. Villagers (<see cref="Combatants.IsVillager"/>) only while everyone is called to arms
-/// (<see cref="Sim.CallToArmsCommand"/>), and residents arriving or leaving never, cannot be ordered.</para>
+/// (<see cref="Sim.CallToArmsCommand"/>) or while they stand in the militia (<see cref="Sim.CallMilitiaCommand"/>, wave 2b), and
+/// residents arriving or leaving never, cannot be ordered.</para>
 /// <para>A move gives every fighter its own cell: the free passable tiles around the goal that it can reach, nearest first
 /// (<see cref="FormationOffsets"/>), in the order of the selection; a tile another fighter of the player holds or walks to
 /// under an order is not free. The orders go through <see cref="CombatRules.SetOrder"/> and
@@ -238,13 +239,15 @@ public static class CommandOrders
     }
 
     // Every fighter of the selection (but `except`, skipped as the hero) walks to its own free cell around (x, y) and holds
-    // there; returns how many took the order.
+    // there; returns how many took the order. Wave 2b: the cells follow the move's formation (FormationsDef.Move) facing from
+    // the fighters towards the goal — melee in front when the shooters go behind, squad by squad, then in selection order; a slot
+    // that is blocked or taken gives the nearest free cell around it. The blob keeps the ring around the goal of before.
     private static int MoveTo(Simulation sim, GameWorld world, string kind, UnitSelection units, int x, int y, EntityId except)
     {
         HashSet<int> taken = _taken ??= [];
         taken.Clear();
         ReserveHeldTiles(world, units, taken);
-        int given = 0;
+        var moving = new List<EntityId>(units.Count);
         for (int i = 0; i < units.Count; i++)
         {
             EntityId unit = units[i];
@@ -254,12 +257,33 @@ public static class CommandOrders
                 continue;
             }
 
-            if (!Check(sim, world, kind, units, i))
+            if (Check(sim, world, kind, units, i))
             {
-                continue;
+                moving.Add(unit);
+            }
+        }
+
+        FormationsDef rules = sim.Content.Combat.FormationRules;
+        IReadOnlyList<(int Dx, int Dy)> slots = [];
+        FormationKind shape = Formations.Parse(rules.Move);
+        if (shape != FormationKind.Blob && moving.Count > 1)
+        {
+            int melee = OrderForFormation(sim, world, moving, rules.RangedBehind, byIndex: false);
+            (int cx, int cy) = Centroid(sim, moving);
+            (int fx, int fy) = Formations.Facing(cx, cy, x, y);
+            slots = Formations.Layout(shape, melee, moving.Count - melee, fx, fy, rules);
+        }
+
+        int given = 0;
+        for (int i = 0; i < moving.Count; i++)
+        {
+            EntityId unit = moving[i];
+            int cell = i < slots.Count ? FindCell(sim, world, unit, x + slots[i].Dx, y + slots[i].Dy, taken) : -1;
+            if (cell < 0)
+            {
+                cell = FindCell(sim, world, unit, x, y, taken);
             }
 
-            int cell = FindCell(sim, world, unit, x, y, taken);
             if (cell < 0)
             {
                 Skip(sim, world, kind, unit, NoCell);
@@ -376,7 +400,7 @@ public static class CommandOrders
     // A villager of the player that holds an order out of a call to arms (a save written before P-125): release takes it,
     // though the villager takes no other orders now.
     private static bool IsStrandedVillager(Simulation sim, GameWorld world, EntityId unit) =>
-        !world.Combat.Alarm.CallToArms && sim.Entities.IsAlive(unit) && world.CombatOrders.Has(unit)
+        !world.Combat.Alarm.CallToArms && !AlarmRules.IsMilitia(world, unit) && sim.Entities.IsAlive(unit) && world.CombatOrders.Has(unit)
         && world.Combatants.TryGet(unit, out Combatant c) && c.Faction == FactionIds.Player && Combatants.IsVillager(sim, unit);
 
     /// <summary>
@@ -679,9 +703,10 @@ public static class CommandOrders
         }
 
         if (sim.Content.Get(c.Unit) is not UnitDef { Flees: false, StructuresOnly: false } || !sim.Positions.Has(entity) || !world.Movers.Has(entity)
-            || (!world.Combat.Alarm.CallToArms && Combatants.IsVillager(sim, entity)))
+            || (!world.Combat.Alarm.CallToArms && Combatants.IsVillager(sim, entity) && !AlarmRules.IsMilitia(world, entity)))
         {
-            // Villagers fight with a club since 24.10.2026, but the player orders them only while everyone is called to arms.
+            // Villagers fight with a club since 24.10.2026, but the player orders them only while everyone is called to arms or
+            // while they stand in the militia (wave 2b).
             return NotAFighter;
         }
 
@@ -832,7 +857,10 @@ public static class CommandOrders
     /// (27.10.2026): the followers of its faction that can fight, ranked by entity index, the n-th takes the n-th of the
     /// passable tiles around the hero that can be reached from where the hero stands (<see cref="FormationOffsets"/>, nearest
     /// first, the hero's own tile left out). So followers counted around the same hero tile get different cells, and a
-    /// follower keeps its place in the formation while the others do. -1 when there is none.
+    /// follower keeps its place in the formation while the others do. Wave 2b: with a follow formation
+    /// (<see cref="FormationsDef.Follow"/>, a column by default) the followers march behind the hero instead — the formation
+    /// faces from their middle towards the hero and starts one rank behind it; melee first when the shooters go behind, then by
+    /// entity index; a blocked slot gives the nearest free cell around it. -1 when there is none.
     /// </summary>
     internal static int FollowCell(Simulation sim, GameWorld world, EntityId unit, int heroTile)
     {
@@ -851,6 +879,13 @@ public static class CommandOrders
         if (from < 0)
         {
             return -1;
+        }
+
+        FormationsDef rules = sim.Content.Combat.FormationRules;
+        FormationKind march = Formations.Parse(rules.Follow);
+        if (march != FormationKind.Blob)
+        {
+            return MarchCell(sim, world, unit, heroTile, march, rules);
         }
 
         int rank = FollowRank(world, unit);
@@ -874,6 +909,149 @@ public static class CommandOrders
 
         return -1;
     }
+
+    // Wave 2b: the cell of `unit` in the march behind the hero. The whole march is laid out at once (one pass over the
+    // followers, in rank order, each slot to its nearest free reachable cell) and kept for the tick, the hero tile and the
+    // followers, so every follower asking in one tick gets a cell of the same plan and no two share one.
+    private static int MarchCell(Simulation sim, GameWorld world, EntityId unit, int heroTile, FormationKind shape, FormationsDef rules)
+    {
+        List<EntityId> followers = _march ??= [];
+        followers.Clear();
+        byte faction = world.Combatants.TryGet(unit, out Combatant own) ? own.Faction : FactionIds.Player;
+        EntityId hero = world.HeroEntity;
+        long key = 17;
+        ReadOnlySpan<EntityId> owners = world.CombatOrders.Entities;
+        Span<CombatOrder> orders = world.CombatOrders.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            EntityId other = owners[i];
+            if (orders[i].Kind == CombatOrderKind.Follow && other != hero && world.Combatants.TryGet(other, out Combatant c) && c.Faction == faction && c.Hp > 0
+                && (c.Flags & (CombatantConditions.Downed | CombatantConditions.Sheltered)) == 0 && sim.Positions.Has(other))
+            {
+                followers.Add(other);
+                key = (key * 1_000_003) + other.Index;
+            }
+        }
+
+        if (!followers.Contains(unit))
+        {
+            followers.Add(unit);
+            key = (key * 1_000_003) + unit.Index;
+        }
+
+        if (_marchPlan is { } plan && plan.World.TryGetTarget(out GameWorld? planWorld) && ReferenceEquals(planWorld, world) && plan.Tick == sim.Tick
+            && plan.HeroTile == heroTile && plan.Key == key && plan.Followers.SequenceEqual(followers) && plan.Cells.TryGetValue(unit, out int planned))
+        {
+            return planned;
+        }
+
+        EntityId[] asked = [.. followers];
+
+        int melee = OrderForFormation(sim, world, followers, rules.RangedBehind, byIndex: true);
+        int size = world.Size;
+        int hx = heroTile % size;
+        int hy = heroTile / size;
+        (int cx, int cy) = Centroid(sim, followers);
+        (int fx, int fy) = Formations.Facing(cx, cy, hx, hy);
+        IReadOnlyList<(int Dx, int Dy)> slots = Formations.Layout(shape, melee, followers.Count - melee, fx, fy, rules, firstRank: 1);
+        var cells = new Dictionary<EntityId, int>(followers.Count);
+        var taken = new HashSet<int> { heroTile };
+        foreach (EntityId follower in followers)
+        {
+            (int dx, int dy) = slots[cells.Count];
+            int cell = MarchSlot(world, follower, heroTile, hx + dx, hy + dy, taken);
+            cells[follower] = cell;
+            if (cell >= 0)
+            {
+                taken.Add(cell);
+            }
+        }
+
+        _marchPlan = new MarchPlan(new WeakReference<GameWorld>(world), sim.Tick, heroTile, key, asked, cells);
+        return cells[unit];
+    }
+
+    // The nearest free passable cell around (x, y) that can be reached from where the hero stands; -1 when none.
+    private static int MarchSlot(GameWorld world, EntityId unit, int heroTile, int x, int y, HashSet<int> taken)
+    {
+        Pathfinder pathfinder = world.PathfinderFor(AgentMovement.SideOf(world, unit));
+        PassabilityGrid grid = pathfinder.Grid;
+        int from = StandingTile(grid, heroTile % world.Size, heroTile / world.Size);
+        IReadOnlyList<(int Dx, int Dy)> offsets = FormationOffsets;
+        for (int k = 0; k < offsets.Count; k++)
+        {
+            int tx = x + offsets[k].Dx;
+            int ty = y + offsets[k].Dy;
+            if (!grid.Contains(tx, ty) || !grid.IsPassable(tx, ty))
+            {
+                continue;
+            }
+
+            int cell = grid.Index(tx, ty);
+            if (!taken.Contains(cell) && pathfinder.IsReachable(from, cell))
+            {
+                return cell;
+            }
+        }
+
+        return -1;
+    }
+
+    // Wave 2b: the order fighters take the slots of a formation in — melee before shooters when the shooters go behind, then
+    // squad by squad (a fighter in no squad last) and in the given order (or by entity index with `byIndex`). Stable. Returns
+    // how many come before the shooters (all of them when the shooters do not go behind).
+    private static int OrderForFormation(Simulation sim, GameWorld world, List<EntityId> fighters, bool rangedBehind, bool byIndex)
+    {
+        var keyed = new List<(EntityId Unit, int Ranged, int Squad, int Index, int Position)>(fighters.Count);
+        for (int i = 0; i < fighters.Count; i++)
+        {
+            EntityId unit = fighters[i];
+            bool ranged = world.Combatants.TryGet(unit, out Combatant c) && sim.Content.Get<UnitDef>(c.Unit).IsRanged;
+            int squad = Squads.NumberOf(sim, unit);
+            keyed.Add((unit, rangedBehind && ranged ? 1 : 0, squad == 0 ? int.MaxValue : squad, unit.Index, i));
+        }
+
+        keyed.Sort((a, b) => a.Ranged != b.Ranged ? a.Ranged.CompareTo(b.Ranged)
+            : a.Squad != b.Squad ? a.Squad.CompareTo(b.Squad)
+            : byIndex ? a.Index.CompareTo(b.Index) : a.Position.CompareTo(b.Position));
+        int front = 0;
+        for (int i = 0; i < keyed.Count; i++)
+        {
+            fighters[i] = keyed[i].Unit;
+            front += keyed[i].Ranged == 0 ? 1 : 0;
+        }
+
+        return front;
+    }
+
+    // The middle of the fighters' tiles (integer mean, rounded towards zero).
+    private static (int X, int Y) Centroid(Simulation sim, List<EntityId> fighters)
+    {
+        long sx = 0;
+        long sy = 0;
+        int n = 0;
+        foreach (EntityId unit in fighters)
+        {
+            if (sim.Positions.TryGet(unit, out Position p))
+            {
+                sx += p.TileX;
+                sy += p.TileY;
+                n++;
+            }
+        }
+
+        return n == 0 ? (0, 0) : ((int)(sx / n), (int)(sy / n));
+    }
+
+    // The march laid out for one tick (see MarchCell).
+    // The world is held weakly: the cache must not keep a finished game alive.
+    private sealed record MarchPlan(WeakReference<GameWorld> World, long Tick, int HeroTile, long Key, EntityId[] Followers, Dictionary<EntityId, int> Cells);
+
+    [ThreadStatic]
+    private static List<EntityId>? _march;
+
+    [ThreadStatic]
+    private static MarchPlan? _marchPlan;
 
     // How many followers of the hero of `unit`'s faction that can fight come before it in entity index order.
     private static int FollowRank(GameWorld world, EntityId unit)

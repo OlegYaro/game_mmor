@@ -231,12 +231,11 @@ ui.inspector.work.order_none,Заказа нет,No order
 ui.inspector.work.cycle,Единица: осталось {0} с,One unit: {0} s left
 ui.inspector.work.buffer,В мастерской,At the workshop
 ui.inspector.work.vein,"Жила: {0}, запас {1}","Vein: {0}, {1} left"
-ui.inspector.work.idle.no_order,Нет заказа,No order
-ui.inspector.work.idle.no_workers,Нет работников,No workers
-ui.inspector.work.idle.no_inputs,Нет сырья на складах,No inputs in the storages
-ui.inspector.work.idle.storage_full,Склады полны — некуда деть изделие,Storages are full: nowhere to put the product
-ui.inspector.work.idle.vein_empty,Жила пуста,The vein is empty
-ui.inspector.work.idle.gather_disabled,Добыча выключена на складе,Gathering is switched off at the storage
+ui.inspector.work.idle.no_order,Стоит: нет заказа,Standing: no order
+ui.inspector.work.idle.no_workers,Стоит: нет работников — нажмите «+»,Standing: no workers — press «+»
+ui.inspector.work.idle.no_inputs,Ждёт: нет сырья на складах,Waiting: no inputs in the storages
+ui.inspector.work.idle.storage_full,Стоит: склад полон — некуда деть изделие,Standing: the storage is full — nowhere to put the product
+ui.inspector.work.idle.vein_empty,Стоит: жила пуста,Standing: the vein is empty
 ui.build.result.no_world,Нет мира,There is no world
 ui.build.result.unknown_building,Неизвестное здание,Unknown building
 ui.build.result.invalid_rotation,Недопустимый поворот,Invalid rotation
@@ -302,7 +301,7 @@ ui.residents.priority.no_training,Учатся только солдаты,Only 
 ui.residents.priority.farmer_only,Поле обрабатывают только фермеры,Only farmers work fields
 ui.residents.profession.tooltip,Сменить профессию (специалистов сменить нельзя),Change the profession (specialists cannot be changed)
 ui.residents.state.arriving,Идёт в поселение,Arriving
-ui.residents.state.idle,Ждёт работы,Waiting for work
+ui.residents.state.idle,Ждёт работы: своё дело пока занято или не найдено рядом,Waiting for work: its own work is taken or not found nearby
 ui.residents.state.walking,Идёт,Walking
 ui.residents.state.working,Работает,Working
 ui.residents.state.leaving,Уходит,Leaving
@@ -313,7 +312,6 @@ ui.residents.state.load_unreachable,Некуда деть {0}: не дойти �
 ui.residents.state.idle_full,Нет места на складе,No room in the storages
 ui.residents.state.idle_filtered,Склады не принимают добычу,No storage takes the yield
 ui.residents.state.idle_no_storage,Нет склада,There is no storage
-ui.residents.state.idle_gather_disabled,Добыча выключена,Gathering disabled
 ui.residents.work.deliver,Несёт груз,Delivering
 ui.residents.work.chop,Рубит деревья,Chopping trees
 ui.residents.work.plant,Сажает деревья,Planting trees
@@ -323,12 +321,12 @@ ui.residents.work.farm,Работает в поле,Farming
 ui.residents.work.craft,Работает в мастерской,Working in a workshop
 ui.residents.work.mine,Работает в руднике,Working in a mine
 ui.residents.work.train,Учится,Drilling
-ui.residents.work_format,{0} - {1},{0} - {1}
+ui.residents.work_format,{0}: {1},{0}: {1}
 ui.residents.phase.none,ждёт,waiting
-ui.residents.phase.to_target,идёт к цели,going to the target
-ui.residents.phase.working,работает,working
-ui.residents.phase.to_storage,несёт на склад,carrying to storage
-ui.residents.phase.to_source,идёт за сырьём,fetching an input
+ui.residents.phase.to_target,идёт на место,on the way there
+ui.residents.phase.working,за работой,at work
+ui.residents.phase.to_storage,несёт добычу на склад,carrying the yield to a storage
+ui.residents.phase.to_source,идёт за сырьём,fetching the materials
 ui.residents.phase.waiting,ждёт конвой,waiting for the convoy
 ui.residents.home.yes,Есть,Yes
 ui.residents.home.no,Бездомный,Homeless
@@ -352,13 +350,12 @@ ui.storage.category.resource,Ресурсы,Resources
 ui.storage.category.food,Еда,Food
 ui.storage.category.material,Материалы,Materials
 ui.storage.category.currency,Деньги,Currency
+ui.storage.treasury,Золото (казна),Gold (treasury)
 ui.storage.deposit,Сдать рюкзак героя,Deposit hero backpack
 ui.storage.deposit.tooltip,Герой должен стоять рядом со складом,The hero must stand next to the storage
 ui.storage.food,Еды на {0} дн. (запас {1}; нужно {2} в день),Food for {0} days (stock {1}; {2} needed per day)
 ui.storage.food_none,Еда: некому есть,Food: nobody to feed
-ui.storage.gather,Добыча,Gathering
-ui.storage.gather.tooltip,"Снятая галочка: жители не добывают этот ресурс (лесорубы, каменотёсы, сборщики, поля, рудники)","Unchecked: residents do not gather this resource (lumberjacks, stonemasons, foragers, fields, mines)"
-profession.builder.name,Строитель,Builder
+profession.builder.name,Разнорабочий,Laborer
 profession.lumberjack.name,Лесоруб,Lumberjack
 profession.stonemason.name,Каменотёс,Stonemason
 profession.miner.name,Шахтёр,Miner
@@ -516,6 +513,7 @@ ui.player_raid.refused.busy,Отряд уже идёт на другое пос�
 ui.player_raid.refused.no_raid,Похода на это поселение нет,No raid goes for this settlement
 ui.player_raid.refused.already_plundered,Лагерь ещё не оправился после грабежа,The camp has not recovered from the plunder
 ui.player_raid.refused.no_fighters,"Нет бойцов: прикажите хотя бы одному «за мной» (G), один герой в поход не идёт","No fighters: order at least one to follow you (G); the hero does not march alone"
+ui.player_raid.refused.unpaid,"Солдаты ропщут: жалованье не заплачено или нет еды — в поход не пойдут, пока казна и склад не наполнятся","The soldiers grumble: unpaid or unfed, they will not march until the treasury and the larder are filled"
 ui.player_raid.confirm.friendly_plunder,"Вы нападаете на дружественное поселение ({0}, отношение {1}): грабёж даст {2} к отношению, город закроет рынок. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a plunder costs {2} relation and closes its market. Go on?"
 ui.player_raid.confirm.friendly_destroy,"Вы нападаете на дружественное поселение ({0}, отношение {1}): уничтожение даст {2} к отношению и вызовет ответный поход. Продолжить?","You are attacking a friendly settlement ({0}, relation {1}): a destruction costs {2} relation and brings a retaliation. Go on?"
 ui.player_raid.confirm.destroy,"Уничтожить поселение ({0})? Это {1} к отношению и ответный поход через несколько дней. Продолжить?","Destroy the settlement ({0})? It costs {1} relation and brings a retaliation within days. Go on?"
@@ -528,9 +526,9 @@ event.faction.player_raid_ended.beaten,Отряд разбит,The party is beat
 event.faction.player_raid_ended.gone,Цели похода больше нет,The raid's target is gone
 event.faction.player_raid_ended.timed_out,"Отряд отступил: штурм слишком затянулся","The party falls back: the assault has dragged on too long"
 event.faction.player_raid_ended.no_hall,"Поход окончен: в поселении нет главного здания, жечь нечего","The raid is over: the settlement has no hall to burn"
-ui.hud.hints,"B — стройка · M — карта · ЛКМ по бойцу — выбрать, ПКМ — приказ · Ctrl+1…9 — отряд · F2 — язык · Esc — меню · H — летопись · F — к герою · Пробел — пауза · 1/2/3 — скорость","B — build · M — map · LMB on a fighter — select, RMB — order · Ctrl+1…9 — squad · F2 — language · Esc — menu · H — chronicle · F — to the hero · Space — pause · 1/2/3 — speed"
+ui.hud.hints,"WASD — герой · стрелки, край экрана, средняя кнопка — камера · колесо — масштаб · F — к герою · B — стройка · M — карта · ЛКМ по бойцу — выбрать, ПКМ — приказ · Ctrl+1…9 — запомнить отряд, 1…9 — выбрать · Пробел — пауза · [ ] — медленнее и быстрее · H — летопись · F2 — язык · Esc — меню","WASD — hero · arrows, screen edge, middle button — camera · wheel — zoom · F — to the hero · B — build · M — map · LMB on a fighter — select, RMB — order · Ctrl+1…9 — remember a squad, 1…9 — select it · Space — pause · [ ] — slower and faster · H — chronicle · F2 — language · Esc — menu"
 ui.hud.pause_tooltip,Пауза (Пробел),Pause (Space)
-ui.hud.speed_tooltip,Скорость игры (клавиши 1/2/3),Game speed (keys 1/2/3)
+ui.hud.speed_tooltip,Скорость игры (клавиши [ и ]),Game speed (keys [ and ])
 ui.res.group.food,Еда,Food
 ui.res.group.wood,Дерево,Wood
 ui.res.group.stone,Камень,Stone
@@ -605,12 +603,12 @@ ui.map.site.human,Поселение людей,Human settlement
 ui.map.site.orc,Лагерь орков,Orc camp
 ui.map.poi.chest,Сундук,Chest
 ui.map.poi.ruins,Руины,Ruins
-ui.map.poi.lair,Логово,Lair
+ui.map.poi.lair,Место силы,Place of power
 ui.map.start,Ваше поселение,Your settlement
 ui.map.legend.raid,Набег,Raid
 ui.map.legend.view,Обзор камеры,Camera view
 building.campfire.desc,"Центр первого лагеря. Задаёт территорию поселения: остальные здания ставятся вокруг него. Позже его заменит ратуша.","The heart of the first camp. It sets the settlement territory: every other building goes around it. Later a town hall replaces it."
-building.house.desc,"Дом для жителей. Бездомные работают хуже и могут уйти; новые жители приходят, только если есть свободные места.","A home for residents. The homeless work worse and may leave; newcomers arrive only while there are free places."
+building.house.desc,"Дом для жителей. Новые жители приходят, только если в домах есть свободные места. Зимой каждый житель сжигает полено дров в два дня.",A home for residents. Newcomers come only while the houses have free places. In winter every resident burns a log of firewood every two days.
 building.storage.desc,"Склад: сюда жители относят добычу и изделия, отсюда берут материалы для стройки и сырьё для мастерских. Фильтр выбирает, что он принимает.","A storage: residents bring their yield and goods here and take building materials and workshop inputs from it. Its filter chooses what it accepts."
 building.field.desc,"Огород. Фермеры выращивают на нём овощи — основную еду поселения.","A vegetable plot. Farmers grow vegetables on it, the settlement's staple food."
 building.wheat_field.desc,"Поле пшеницы. Зерно идёт на мельницу, мука — в пекарню.","A wheat field. The grain goes to the mill, the flour to the bakery."
@@ -621,13 +619,13 @@ building.mine.desc,"Рудник ставят на жилу руды: шахтё
 building.smelter.desc,"Плавильня выплавляет слитки металла из руды и дерева.","The smelter turns ore and wood into metal ingots."
 building.forge.desc,"Кузница куёт из слитков оружие для стражников, а из досок делает луки.","The forge makes weapons for the guards out of ingots and bows out of lumber."
 building.mill.desc,"Мельница мелет пшеницу в муку.","The mill grinds wheat into flour."
-building.bakery.desc,"Пекарня печёт из муки хлеб — сытную еду для жителей.","The bakery bakes bread from flour, a filling food for the residents."
+building.bakery.desc,Пекарня печёт из муки хлеб: он кормит вдвое сытнее овощей и не портится зимой.,The bakery bakes bread from flour: it feeds twice as well as vegetables and does not spoil in winter.
 building.wall.desc,"Участок стены. Тянется линией: зажмите мышь и проведите. По стене ходят защитники, враги ломают её тараном.","A wall section. Drag with the mouse to build a line. Defenders walk on top; enemies break it with a ram."
 building.gate.desc,"Ворота в линии стены: свои проходят, враги должны их выбить.","A gate in the wall line: your people pass, enemies have to break it."
 building.tower.desc,"Башня у стены. Лучники в ней стреляют дальше и прячутся за зубцами.","A tower by the wall. Archers in it shoot farther and take cover behind the battlements."
 building.wall_stairs.desc,"Лестница вплотную к стене: по ней защитники поднимаются наверх.","Stairs right next to a wall: defenders climb up the wall by them."
 building.barracks.desc,"Казарма. Кнопкой «+» нанимается мечник (меч со склада) или лучник (лук со склада); солдат не распускают. Солдаты тренируются, патрулируют и защищают поселение по тревоге.","Barracks. “+” recruits a swordsman (a sword from a storage) or an archer (a bow from a storage); soldiers are never disbanded. Soldiers drill, patrol and defend the settlement on alarm."
-building.outpost.desc,"Аванпост за пределами территории: закрепляет за поселением дальний участок земли и его ресурсы.","An outpost beyond the territory: it claims a distant piece of land and its resources for the settlement."
+building.outpost.desc,"Аванпост за пределами территории: закрепляет за поселением дальний участок земли и его ресурсы. Склад — только для шахты на его земле; руду домой везёт конвой с охраной: солдат гарнизона или, без него, солдат казармы.","An outpost beyond the territory: it claims a distant piece of land and its resources. Its stock is for the mine on its land only; a convoy with an escort carries the ore home: a soldier of its garrison or, without one, a soldier of a barracks."
 building.orc_hall.desc,Шатёр вождя в лагере орков.,The chieftain's hall of an orc camp.
 building.orc_hut.desc,Хижина в лагере орков.,A hut of an orc camp.
 building.human_hall.desc,"Ратуша деревни, города или замка людей: при уничтожении поселение исчезает.","The hall of a human village, town or castle: when it falls, the settlement is gone."
@@ -717,13 +715,13 @@ ui.inspector.garrison.away,на посту: {0},on a post: {0}
 ui.inspector.garrison.add_post,Поставить солдата из казармы (слот в казарме остаётся за ним),Station a soldier of the barracks (its place in the barracks stays)
 ui.inspector.garrison.remove_post,Вернуть последнего солдата в его казарму,Send the last soldier back to its barracks
 ui.recruit.title_post,Поставить солдата,Station a soldier
-ui.recruit.hint_post,"Выберите роль и солдата из казармы; его место в казарме остаётся за ним","Choose a role and a soldier of the barracks; its place in the barracks stays"
-ui.recruit.empty_post,"Некого поставить: нет свободных солдат этой роли в казармах","Nobody to station: no free soldier of this role in the barracks"
+ui.recruit.hint_post,Выберите роль и солдата из казармы (его место в казарме остаётся за ним) или жителя — он наймётся через казарму,Choose a role and a soldier of the barracks (its place there stays) or a resident — hired through a barracks
+ui.recruit.empty_post,Некого поставить: нет солдат этой роли в казармах и свободных жителей,Nobody to station: no soldier of this role in the barracks and no free resident
 ui.recruit.post_note,"«−» на здании вернёт солдата в казарму","«−» on the building sends the soldier back to its barracks"
 ui.recruit.from_barracks,из казармы,from the barracks
 ui.recruit.confirm_post,Поставить {0} сюда как {1}?,Station {0} here as {1}?
 ui.outpost.full.title,Аванпост полон,Outpost full
-ui.outpost.full.text,"Склад аванпоста полон ({0} стопок): шахтёры ждут вывоза. Гарнизон и шахтёры аванпоста вывезут руду конвоем, когда соберутся вместе.","The outpost's stock is full ({0} stacks): its miners wait for pickup. The garrison and the outpost's miners will carry the ore away in a convoy once they gather."
+ui.outpost.full.text,"Склад аванпоста полон ({0} стопок): шахтёры ждут вывоза. Руду вывезет конвой с охраной — солдат гарнизона или, без него, солдат казармы; без солдат вывоза нет.","The outpost's stock is full ({0} stacks): its miners wait for pickup. A convoy with an escort carries the ore away — a soldier of the garrison or, without one, a soldier of a barracks; without soldiers there is no convoy."
 ui.outpost.full.toast,"Аванпост полон: шахтёры ждут вывоза","Outpost full: the miners wait for pickup"
 ui.window.factions_button,Фракции (O),Factions (O)
 ui.factions.title,Фракции,Factions
@@ -754,12 +752,12 @@ ui.factions.level.orc_stronghold,Твердыня,Stronghold
 ui.window.trade_button,Торговля (T),Trade (T)
 ui.trade.title,Торговля,Trade
 ui.trade.caravan,"Караван ({0}) стоит у склада, уйдёт через {1}. Ваше золото: {2}, золото каравана: {3}.","A caravan ({0}) stands at the storage and leaves in {1}. Your gold: {2}, the caravan's gold: {3}."
-ui.trade.town,"Рынок ({0}): запас пополнится через {1}. Ваше золото: {2}, золото рынка: {3}.","Market ({0}): the stock refills in {1}. Your gold: {2}, the market's gold: {3}."
+ui.trade.town,"Рынок ({0}): пополняется на четверть через {1}. Ваше золото: {2}, золото рынка: {3}.","Market ({0}): a quarter comes back in {1}. Your gold: {2}, the market's gold: {3}."
 ui.trade.quantity,Количество:,Quantity:
 ui.trade.buy,Купить,Buy
 ui.trade.sell,Продать,Sell
-ui.trade.buy_row,"{0}: {1} зол., в караване {2} — купить ×{3} = {4} зол.","{0}: {1} gold, the caravan has {2} — buy ×{3} = {4} gold"
-ui.trade.sell_row,"{0}: {1} зол., у вас {2} — продать ×{3} = {4} зол.","{0}: {1} gold, you have {2} — sell ×{3} = {4} gold"
+ui.trade.buy_row,"{0}: {1} зол.{5}, в продаже {2} — купить ×{3} = {4} зол.","{0}: {1} gold{5}, {2} for sale — buy ×{3} = {4} gold"
+ui.trade.sell_row,"{0}: {1} зол.{5}, у вас {2} — продать ×{3} = {4} зол.","{0}: {1} gold{5}, you have {2} — sell ×{3} = {4} gold"
 ui.trade.specialists,Специалисты,Specialists
 ui.trade.specialists.none,Специалистов для найма нет,No specialists to hire
 ui.trade.hire_button,Нанять: {0} — {1} зол.,Hire: {0} — {1} gold
@@ -905,7 +903,11 @@ herald.raid_warning,Дозорный: {0} идут {1}! Будут через {2
 chronicle.raid_warning,Дозорный принёс весть: {0} идут {1}.,The watchman brought word: {0} are coming {1}.
 letter.raid_warning.title,Дым на горизонте,Smoke on the horizon
 letter.retaliation.title,Идут мстить,They come for revenge
-letter.raid_warning.body,"{0}, {1} тянет дымом. {2} идут, и их много. Будут через {3} ч. Вели звонить в колокол и запирать ворота.","{0}, smoke rises {1}. {2} are coming, and they are many. They will be here in {3} h. Bid them ring the bell and bar the gates."
+letter.raid_warning.body,"{0}, {1} тянет дымом. {2} идут, и их много. Будут через {3} ч. Я насчитал: {4}. {5} Вели звонить в колокол и запирать ворота.","{0}, smoke rises {1}. {2} are coming, and they are many. They will be here in {3} h. I counted: {4}. {5} Bid them ring the bell and bar the gates."
+cinema.habit.direct,Идут прямо на ворота.,They are heading straight for the gate.
+cinema.habit.weak_wall,"Несут лестницы и высматривают, где стена слабее.",They carry ladders and look for where the wall is weakest.
+cinema.habit.none,"Чего замышляют, не разобрать.","What they are up to, I cannot tell."
+cinema.force.unknown,не счесть,too many to count
 letter.raid_warning.sign,Дозорный {0},Watchman {0}
 letter.raid_warning.sign_anon,Дозорный,The watchman
 herald.raid_arrived,Протрубил рог! {0} у {1} дороги!,The horn! {0} on the {1} road!
@@ -967,3 +969,612 @@ chronicle.food_shortage,"Закрома опустели, люди голода�
 chronicle.found,"Найден клад: {0}, {1}.","A hoard was found: {0}, {1}."
 letter.era.body_upgrades_only,"{0}, люди готовы к новому делу. Отныне можно улучшить: {1}.","{0}, the people are ready for new work. You may now improve: {1}."
 letter.era.body_none,"{0}, люди готовы к новому делу. Слава о нас идёт по округе.","{0}, the people are ready for new work. Word of us travels far."
+ui.command.group_select_first,"Отряд {0}: сначала выберите бойцов (щелчок или рамка), потом Ctrl+{0}","Squad {0}: select fighters first (a click or a box), then Ctrl+{0}"
+ui.hint.hero_hands_off,"Герой в укрытии и ждёт: WASD снова поведут его, когда он выйдет. Камера — стрелки, край экрана, средняя кнопка мыши","The hero is in the shelter and waits: WASD will steer him again once he is out. Camera: the arrows, the screen edge, the middle mouse button"
+ui.factions.action.trade,Торговать,Trade
+ui.factions.action.poach,Переманить мастеров,Poach specialists
+ui.factions.action.hint,С людьми торгуют и переманивают у них мастеров: у рынка их города (подойдите героем) или с караваном у вашего склада. Набегов от друзей нет; поход — только на врагов.,People trade and you can poach their specialists: at their town's market (walk the hero there) or with a caravan at your storage. Friends never raid; marches go against enemies only.
+ui.goals.title,Цели,Goals
+ui.goals.fold,Свернуть цели,Fold the goals
+ui.goals.unfold,Развернуть цели,Unfold the goals
+ui.goals.tag.short,Сейчас,Now
+ui.goals.tag.medium,Дальше,Next
+ui.goals.tag.long,Цель партии,Goal of the game
+ui.goals.tag.party,Цель партии: {0} · веха {1} из {2},Goal of the game: {0} · milestone {1} of {2}
+ui.goals.count.population,жители,residents
+ui.goals.count.soldiers,бойцы,fighters
+ui.goals.count.freeplaces,свободные места,free places
+ui.goals.count.storagebelow,склад,storage
+ui.goals.count.fooddays,"еда, дней","food, days"
+ui.goals.count.raidsbeaten,набеги отбиты,raids beaten
+ui.goals.count.campsplundered,лагеря разграблены,camps plundered
+ui.goals.count.campsdestroyed,лагеря сожжены,camps destroyed
+ui.goals.today,сегодня,today
+ui.goals.tomorrow,завтра,tomorrow
+ui.goals.in_days,через {0} дн.,in {0} d
+ui.goals.in_hours,через {0} ч,in {0} h
+ui.goals.arrival.no_center,"Странники придут, когда загорится костёр",Wanderers come once a campfire burns
+ui.goals.arrival.max,Поселение полно: больше никто не придёт,The settlement is full: nobody else will come
+ui.goals.arrival.no_places,Странники не придут: нет мест — нужен дом,No wanderer will come: no free place — build a house
+ui.goals.arrival.next,"Следующий странник: {0} в {1}, шанс {2}%","Next wanderer: {0} at {1}, chance {2}%"
+ui.goals.arrival.rule,"Странник приходит раз в день, утром, на свободное место в доме. Шанс складывается так:","A wanderer comes once a day, in the morning, to a free place in a house. The chance adds up like this:"
+ui.goals.arrival.places,"места: {0} (свободно {1}, считается не больше {2})","places: {0} ({1} free, at most {2} count)"
+ui.goals.arrival.food,"еда: {0} (на складах {1} из {2}, нужных на {3} дн. для всех)","food: {0} ({1} of {2} in the storages, needed for {3} days for everyone)"
+ui.goals.arrival.no_raids,без набегов {1} дн.: {0},no raid for {1} days: {0}
+ui.goals.arrival.era,эпоха: {0},era: {0}
+ui.goals.arrival.total,итого {0} очков → шанс {1}% (не больше {2}%),{0} points in all → chance {1}% (at most {2}%)
+ui.goals.threat.rule,"Орки решают набег сами: их злость растёт каждый час — быстрее от вашего богатства и плохих отношений. Перед набегом придут слухи, а потом гонец.","The orcs decide a raid themselves: their anger grows every hour — faster with your wealth and bad relations. Before a raid come rumours, then a messenger."
+ui.goals.threat.on_map,{0} у стен! Бейте в колокол,{0} at the walls! Ring the bell
+ui.goals.threat.coming,{0} идут в набег: {1},{0} are marching on you: {1}
+ui.goals.threat.brewing,{0} злятся: набег примерно {1} (злость {2}%),{0} grow angry: a raid about {1} (anger {2}%)
+ui.goals.threat.small,{0} пока не замечают вас: поселение мало (ещё {1} жит.),{0} do not notice you yet: the settlement is small ({1} more residents)
+ui.goals.threat.grace,"{0} пока не замечают вас: набег не раньше, чем {1}",{0} do not notice you yet: no raid before {1}
+ui.goals.threat.calm,Орки сейчас не злятся на вас,The orcs are not angry with you now
+ui.goals.threat.peaceful,Мирная игра: набегов нет,Peaceful game: no raids
+ui.res.group.storage,Склады,Storages
+ui.res.storage.none,Склада ещё нет: добыча остаётся у героя.,No storage yet: the yield stays with the hero.
+ui.res.storage.total,Ячеек занято: {0} из {1} ({2}%),Stacks used: {0} of {1} ({2}%)
+ui.res.storage.one,Склад {0}: {1} из {2},Storage {0}: {1} of {2}
+ui.res.storage.full,"Склады полны: жители встанут с грузом. Постройте склад, улучшите его или продайте лишнее.","The storages are full: the residents will stand with their loads. Build a storage, upgrade one or sell the surplus."
+ui.res.storage.almost,Склады почти полны: скоро некуда будет класть добычу.,The storages are almost full: soon there will be nowhere to put the yield.
+ui.res.storage.rule,"Каждый вид предмета занимает свою ячейку, в ячейку входит одна стопка; размеры стопок — в окне склада.","Each kind of item takes a stack of its own, one pile per stack; the pile sizes are in the storage window."
+ui.res.storage.toast_almost,Склады почти полны: {0} из {1} ячеек — пора строить склад,The storages are almost full: {0} of {1} stacks — time to build a storage
+ui.res.storage.toast_full,Склады полны ({0} из {1}): добыча встанет — постройте склад или продайте лишнее,The storages are full ({0} of {1}): the work will stop — build a storage or sell the surplus
+goal.gather_wood.title,Нарубите дерева для костра,Chop wood for a campfire
+goal.gather_wood.why,Щёлкните по дереву — герой подойдёт и срубит его.,Click a tree: the hero walks up and chops it.
+goal.gather_wood.opens,Откроет: костёр,Opens: the campfire
+goal.light_fire.title,Разожгите костёр (B → Центр → Костёр),Light a campfire (B → Center → Campfire)
+goal.light_fire.why,"Костёр — центр поселения: вокруг него ваша земля, к нему идут странники.","The campfire is the heart of the settlement: your land lies around it, wanderers walk to it."
+goal.light_fire.opens,Откроет: стройку вокруг и приход странников,Opens: building around it and the wanderers
+goal.build_house.title,Постройте дом,Build a house
+goal.build_house.why,"Странник приходит, только если в доме есть свободное место.",A wanderer comes only to a free place in a house.
+goal.build_house.opens,Откроет: первых жителей — они приходят утром,Opens: the first residents — they come in the morning
+goal.build_storage.title,Постройте склад,Build a storage
+goal.build_storage.why,Жители носят добычу на склад; без склада нет налога и торговли.,Residents carry their yield to a storage; without one there is no tax and no trade.
+goal.build_storage.opens,"Откроет: работу жителей, налог, караваны","Opens: the residents' work, the tax, the caravans"
+goal.plant_field.title,Заложите поле,Lay out a field
+goal.plant_field.why,Жители едят каждый день; ягод вокруг надолго не хватит.,Residents eat every day; the berries around will not last.
+goal.plant_field.opens,"Откроет: запас еды — странники охотнее идут туда, где сыто",Opens: a food stock — wanderers come more readily where there is food
+goal.need_food.title,Еды мало — нужно поле,Food runs short — lay out a field
+goal.need_food.why,"Голод замедляет работу, потом жители уходят. Пока поле растёт, герой может собрать ягоды и сдать их на склад (K).","Hunger slows the work, then residents leave. While the field grows, the hero can pick berries and hand them in at a storage (K)."
+goal.need_food.opens,"Что делать: поле с фермером, ягоды от героя","What to do: a field with a farmer, berries from the hero"
+goal.need_house.title,Нет мест — нужен дом,No free place — build a house
+goal.need_house.why,Странники приходят только на свободные места в домах.,Wanderers come only to free places in the houses.
+goal.need_house.opens,Откроет: новых жителей,Opens: new residents
+goal.need_room.title,Склады почти полны — нужен склад,The storages are almost full — build a storage
+goal.need_room.why,"Когда свободных ячеек не останется, жители встанут с грузом.","Once no stack is free, the residents stand still with their loads."
+goal.need_room.opens,"Что делать: ещё склад, склад II или продажа каравану","What to do: another storage, storage II or a sale to a caravan"
+goal.become_village.title,Станьте деревней,Become a village
+goal.become_village.why,"Нужны жители, слава вождя (уровень 2) и ратуша — она заменит костёр. Слава — за сундуки и руины, новых жителей, отбитые набеги.","You need residents, the chief's fame (level 2) and a town hall — it replaces the campfire. Fame comes from chests and ruins, newcomers and repelled raids."
+goal.become_village.opens,Откроет: {0},Opens: {0}
+goal.prepare_raid.title,Подготовьтесь к набегу орков,Get ready for the orcs' raid
+goal.prepare_raid.why,Орки придут за добычей. Бойцу нужно оружие (меч из кузницы или лук); нанимают в казарме кнопкой «+».,The orcs will come for loot. A fighter needs a weapon (a sword from the forge or a bow); recruit at the barracks with «+».
+goal.prepare_raid.opens,Откроет: оборону и свой поход на орков,Opens: the defence and your own march on the orcs
+goal.become_town.title,Станьте городом,Become a town
+goal.become_town.why,"Нужны жители, слава вождя (уровень 4) и ратуша II. Отныне вас зовут господином.","You need residents, the chief's fame (level 4) and town hall II. From then on you are called lord."
+goal.become_town.opens,Откроет: {0},Opens: {0}
+goal.become_fortress.title,Станьте крепостью,Become a fortress
+goal.become_fortress.why,"Нужны жители, слава вождя (уровень 6) и замок — ратуша III. Замок держит свой гарнизон, крепость открывает казарму III.","You need residents, the chief's fame (level 6) and the castle — town hall III. The castle holds a garrison of its own, the fortress opens the barracks III."
+goal.become_fortress.opens,Откроет: {0},Opens: {0}
+goal.beat_raid.title,Отбейте набег орков,Beat off an orc raid
+goal.beat_raid.why,"Набег отбит, когда пали все налётчики. Помогут стены, башни и бойцы у ворот.","A raid is beaten when every raider has fallen. Walls, towers and fighters at the gate help."
+goal.beat_raid.opens,Откроет: поход на лагерь орков,Opens: the march on the orc camp
+goal.plunder_camp.title,Разграбьте лагерь орков,Plunder an orc camp
+goal.plunder_camp.why,Соберите бойцов за героем (выберите их и нажмите G) и нажмите «В поход: грабёж» в панели похода.,"Gather fighters behind the hero (select them and press G), then press «March: plunder» in the raid panel."
+goal.plunder_camp.opens,Откроет: добычу из их казны,Opens: the loot of their treasury
+goal.destroy_camp.title,Сожгите лагерь орков,Burn down an orc camp
+goal.destroy_camp.why,Сломайте ворота и сожгите их зал: «В поход: уничтожить».,Break the gate and burn their hall: «March: destroy».
+goal.destroy_camp.opens,Дальше: остальные лагеря края,Next: the other camps of the land
+goal.party.conquer_orcs.title,Покорить орков,Conquer the orcs
+goal.party.conquer_orcs.reached,Орки покорены! Цель партии достигнута — игра продолжается.,The orcs are conquered! The goal of the game is reached — play on.
+herald.raid_rumour,Слух с границы: {0} собираются в набег — дня через {1},Word from the border: {0} gather for a raid — in about {1} days
+chronicle.raid_rumour,С границы пришли слухи: {0} собираются в набег.,Rumours came from the border: {0} gather for a raid.
+letter.raid_rumour.title,Слухи с границы,Rumours from the border
+letter.raid_rumour.body,"{0}, охотники видели у границы костры: {1} собираются в набег. Ждать их дня через {2}. Успей поставить казарму и вооружить хотя бы двоих; стена и башня у ворот тоже не помешают.","{0}, the hunters saw fires at the border: {1} gather for a raid. Expect them in about {2} days. Build a barracks and arm at least two in time; a wall and a tower at the gate will not hurt either."
+letter.raid_rumour.sign,Охотник с границы,A hunter from the border
+goal.need_farmer.title,Поле стоит без работника,The field has no worker
+goal.need_farmer.why,Поле само не растёт: щёлкните по полю и нажмите «+» — житель станет фермером.,A field does not tend itself: click the field and press «+» — a resident becomes its farmer.
+goal.need_farmer.opens,Откроет: урожай — еду для всех,Opens: a harvest — food for everyone
+goal.need_farmers.title,Мало фермеров — добавьте «хочу»,Too few farmers — raise the «want»
+goal.need_farmers.why,"Новички остаются разнорабочими, пока вы не скажете, кто нужен. Окно «Жители» → «Хочу»: фермеров хотя бы пятая часть жителей (так стоит «авто») — свободные разнорабочие сами станут фермерами.",Newcomers stay laborers until you say whom you need. Residents window → «Want»: at least a fifth of the residents as farmers (that is what «auto» keeps) — free laborers become farmers by themselves.
+goal.need_farmers.opens,Откроет: еду для растущей деревни,Opens: food for a growing village
+goal.need_fields.title,Фермерам не хватает полей,The farmers need more fields
+goal.need_fields.why,"На поле работают двое. Фермер без поля собирает ягоды, а кусты у деревни кончаются — постройте ещё поле.","Two work on a field. A farmer without one picks berries, and the bushes near the village run out — lay out another field."
+goal.need_fields.opens,Откроет: урожай для всех фермеров,Opens: a harvest for every farmer
+ui.goals.count.workers,работники,workers
+ui.goals.count.places,места работы,work places
+ui.goals.count.guarded,стража,guard
+goal.spare_house.title,Ещё один дом — и странники пойдут охотнее,One more house — and wanderers will come more readily
+goal.spare_house.why,Шанс странника растёт с каждым свободным местом (до двух мест).,A wanderer's chance grows with each free place (up to two places).
+goal.spare_house.opens,Откроет: быстрее рост поселения,Opens: faster growth of the settlement
+ui.goals.missing,— нет,— none yet
+ui.residents.idle.no_workplace.farm,Ждёт работы: нет поля — постройте поле,Waiting for work: no field — build one
+ui.residents.idle.no_workplace.mine,Ждёт работы: нет рудника — поставьте его на жилу,Waiting for work: no mine — put one on a vein
+ui.residents.idle.no_workplace.craft,Ждёт работы: нет мастерской,Waiting for work: no workshop
+ui.residents.idle.full.farm,Ждёт работы: на полях нет мест — нужно ещё поле,Waiting for work: the fields are full — another field is needed
+ui.residents.idle.full.mine,Ждёт работы: в рудниках нет мест,Waiting for work: the mines are full
+ui.residents.idle.full.craft,Ждёт работы: в мастерских нет мест,Waiting for work: the workshops are full
+ui.residents.idle.no_order.craft,Ждёт работы: нет заказа — откройте мастерскую и нажмите «Заказать»,Waiting for work: no order — open the workshop and press «Order»
+ui.inspector.work.slots_full,Все места заняты: улучшите здание или постройте ещё одно,Every place is taken: upgrade the building or build another one
+ui.goals.and_upgrades, и улучшения: {0} зд., and upgrades: {0} buildings
+ui.goals.only_upgrades,улучшения: {0} зд.,upgrades: {0} buildings
+profession.builder.plural,Разнорабочие,Laborers
+profession.farmer.plural,Фермеры,Farmers
+profession.lumberjack.plural,Лесорубы,Lumberjacks
+profession.stonemason.plural,Каменотёсы,Stonemasons
+profession.miner.plural,Шахтёры,Miners
+ui.residents.work.build,Помогает строить,Helping to build
+ui.residents.work.tidy,Разгружает склад,Unloading a storage
+build.reason.no_free_laborer,Нет свободного разнорабочего,No free laborer
+ui.build.result.no_free_laborer,Нет свободного разнорабочего: «+» не забирает людей у других ремёсел. Выберите жителя из списка или поднимите «хочу» в окне «Жители» (J),No free laborer: «+» never takes people from another trade. Pick a resident from the list or raise a «want» in the Residents window (J)
+build.reason.seals_center,Замурует поселение или героя,Would wall the settlement or the hero in
+ui.build.result.seals_center,Нельзя: стена замкнёт центр или героя — никто не выйдет к лесу и полям. Оставьте проход или поставьте ворота,Not here: the wall would close the center or the hero in — nobody could walk out to the forests and fields. Leave a gap or put a gate in
+build.reason.recruit_in_alarm,Тревога: найм после отбоя,Alarm: recruit after the all-clear
+ui.build.result.recruit_in_alarm,Тревога: в казарму не набирают — новобранец выйдет из укрытия прямо в бой без выучки. Наймите после отбоя; на пост и башню идут готовые солдаты,Alarm: the barracks recruits nobody — a recruit would walk out of the shelter into the fight untrained. Recruit after the all-clear; posts and towers take soldiers who have their weapon
+ui.residents.state.idle_limit,Отдыхает: запаса хватает (лимит склада),Resting: there is enough in stock (storage limit)
+ui.residents.idle.limit.chop,Отдыхает: дерева хватает — лимит «держать» в окне «Склад» (K),Resting: enough wood — the «hold» limit in the Storage window (K)
+ui.residents.idle.limit.quarry,Отдыхает: камня хватает — лимит «держать» в окне «Склад» (K),Resting: enough stone — the «hold» limit in the Storage window (K)
+ui.residents.idle.limit.forage,Отдыхает: еды хватает — лимит «держать» в окне «Склад» (K),Resting: enough food — the «hold» limit in the Storage window (K)
+ui.residents.idle.limit.farm,Отдыхает: урожая хватает — лимит «держать» в окне «Склад» (K),Resting: enough harvest — the «hold» limit in the Storage window (K)
+ui.residents.idle.limit.mine,Отдыхает: руды хватает — лимит «держать» в окне «Склад» (K),Resting: enough ore — the «hold» limit in the Storage window (K)
+ui.residents.idle.no_hands_work,"Отдыхает: нечего строить и разгружать, еды хватает","Resting: nothing to build or unload, food is enough"
+ui.inspector.work.idle.limit_reached,Стоит: запас на лимите склада — работники помогают по хозяйству,Standing: the stock is at its limit — the workers help with other work
+ui.storage.limits,Держать на складе,Hold in stock
+ui.storage.limits.tooltip,"Лимит запаса «держать N»: пока на складах столько или больше, добытчики этого ресурса не добывают его, а помогают по хозяйству (стройка, разгрузка, поле). Еда считается в днях. ∞ — без лимита, 0 — не добывать","Stock limit «hold N»: while the storages hold this much or more, the gatherers of this resource do not gather it but help with other work (building, unloading, fields). Food counts in days. ∞ — no limit, 0 — do not gather"
+ui.storage.limit.wood,Дерево,Wood
+ui.storage.limit.stone,Камень,Stone
+ui.storage.limit.food,Еда,Food
+ui.storage.limit.wheat,Зерно,Wheat
+ui.storage.limit.ore,Руда,Ore
+ui.storage.limit.none,не добывать,gather none
+ui.storage.limit.days,{0} дн.,{0} d.
+ui.storage.limit.food_stock,{0} из {1} ед.,{0} of {1} units
+ui.storage.limit.reached,Лимит достигнут: добытчики помогают по хозяйству,Limit reached: the gatherers help with other work
+ui.storage.limit.gathering,Ниже лимита: добыча идёт,Below the limit: gathering goes on
+ui.storage.limit.minus,Держать меньше,Hold less
+ui.storage.limit.plus,Держать больше,Hold more
+ui.storage.limit.infinite,Без лимита,No limit
+ui.storage.yard,Ждут места у склада: {0},Waiting at the storage: {0}
+ui.residents.want.title,Хочу:,Want:
+ui.residents.want.tooltip,"Сколько людей вы хотите в каждом ремесле. Свободные разнорабочие сами берут ремесло, которого не хватает (сначала то, чего на складе меньше всего); лишние возвращаются в разнорабочие. Новые жители без «хочу» — разнорабочие",How many people you want in each trade. Free laborers take a trade that is short by themselves (the one the storages lack most first); people beyond a want go back to the laborers. Newcomers without a want are laborers
+ui.residents.want.count,{0} / хочу {1},{0} / want {1}
+ui.residents.want.count_auto,{0} / хочу {1} (авто),{0} / want {1} (auto)
+ui.residents.want.auto.tooltip,"Авто: 1 на {0} жителей (и ещё половина, пока еды меньше чем на 3 дня), растёт вместе с деревней. «−» или «+» ставят своё число, «A» возвращает авто","Auto: 1 per {0} residents (half as many again while food lasts under 3 days), it grows with the village. «−» or «+» set your own number, «A» goes back to auto"
+ui.residents.want.auto.button,Снова авто: число растёт вместе с деревней,Back to auto: the number grows with the village
+ui.residents.idle.limit.craft,Отдыхает: изделий хватает — лимит «держать» в окне «Склад» (K),Resting: enough products — the «hold» limit in the Storage window (K)
+ui.storage.limit.lumber,Доски,Lumber
+ui.storage.limit.stone_block,Каменные блоки,Stone blocks
+ui.storage.limit.flour,Мука,Flour
+ui.storage.limit.ingot,Слитки,Ingots
+ui.storage.limit.weapons,Оружие,Weapons
+ui.residents.want.stock,{0}: {1} из {2},{0}: {1} of {2}
+ui.residents.want.stock_free,"{0}: {1}, без лимита","{0}: {1}, no limit"
+ui.residents.want.stock_reached,Лимит запаса достигнут: люди этого ремесла отдыхают или помогают по хозяйству,Stock limit reached: the people of this trade rest or help with other work
+ui.residents.want.pool,Разнорабочие: {0},Laborers: {0}
+ui.residents.want.pool.tooltip,"Разнорабочие строят, разгружают склады, сажают деревья, а пока еды мало — помогают на поле и собирают ягоды. «+» у здания берёт только разнорабочего","Laborers help to build, unload storages, plant trees and, while food is short, help on the fields and pick berries. «+» at a building takes a laborer only"
+ui.residents.want.button,Изменить «хочу»,Change the want
+ui.event.trade.want,{0} {1} — теперь {2} (по вашему «хочу»),{0} {1} is a {2} now (as you wanted)
+ui.event.trade.auto,{0} {1} — теперь {2} (авто: «хочу» растёт вместе с деревней),{0} {1} is a {2} now (auto: the «want» grows with the village)
+ui.event.trade.assigned,{0} {1} — теперь {2} («+» у здания),{0} {1} is a {2} now («+» at the building)
+ui.event.trade.released,{0} {1} — снова {2} («−» у здания),{0} {1} is a {2} again («−» at the building)
+ui.picker.title,Кого поставить?,Whom to assign?
+ui.picker.ok,Поставить,Assign
+ui.picker.hint,Свободных разнорабочих нет. «+» не забирает людей у других ремёсел молча — выберите сами (лучшие по умению сверху):,No free laborer. «+» never takes people from another trade silently — pick one yourself (the most skilled on top):
+ui.picker.none,Некого поставить: нет свободных жителей. Поднимите «хочу» в окне «Жители» или дождитесь новичков,Nobody to assign: no free residents. Raise a «want» in the Residents window or wait for newcomers
+ui.picker.skill,  ·  умение {0},  ·  skill {0}
+ui.picker.ask,"{0} {1} сменит ремесло; на старое место встанет свободный разнорабочий, если он есть. Поставить?","{0} {1} will change trade; a free laborer takes the old place, if there is one. Assign?"
+ui.inspector.status.helpers,помогают {0},{0} helping
+ui.inspector.status.no_helpers,помощников нет — свободные разнорабочие придут сами,no helpers — free laborers come by themselves
+ui.inspector.status.yard,Ждут места у склада: {0} — разнорабочие перенесут,Waiting at the storage: {0} — laborers will carry it
+ui.inspector.work.idle.no_input_item,Ждёт: нет «{0}» на складах,Waiting: no «{0}» in the storages
+ui.raid.militia,Ополчение,Militia
+ui.raid.militia_tooltip,"Созвать ополчение: треть жителей возьмёт вилы и встанет к постам рядом со стражниками, на время. Цену покажем до созыва.","Call the militia: a third of the villagers take up pitchforks and stand at the posts beside the guards, for a while. The price is shown before the call."
+ui.raid.militia_dismiss,Распустить ({0}),Dismiss ({0})
+ui.raid.militia_dismiss_tooltip,Отпустить ополчение: жители вернутся к работе (по тревоге — в укрытия),Dismiss the militia: the villagers go back to work (to the shelters while the alarm lasts)
+ui.raid.militia_question,"Созвать ополчение?
+• −{0} работников на время (из {1} жителей; созывают не больше {2}).
+• ≈{3} ч до возврата: разойдутся сами после тревоги.
+• Риск гибели: жители слабее стражников. Раненые уходят в укрытие, когда здоровья меньше {4} %.
+• Стражники и лучники служат, как прежде.","Call the militia?
+• −{0} workers for a while (of {1} residents; at most {2} are called).
+• About {3} h until they are back: they go home by themselves after the alarm.
+• Risk of death: villagers are weaker than guards. The wounded go to the shelter below {4}% health.
+• Guards and archers serve as before."
+ui.raid.militia_question_raid,"
+• Идут: {0} налётчиков.","
+• Coming: {0} raiders."
+ui.raid.militia_too_few,Ополчение не собрать: мало здоровых жителей.,No militia to call: too few healthy villagers.
+ui.raid.militia_line,"Ополчение у постов: {0} из {1}, до {2}","Militia at the posts: {0} of {1}, until {2}"
+ui.raid.force,Состав: {0},Force: {0}
+ui.raid.habit.direct,идут на ворота,heading for the gate
+ui.raid.habit.weak_wall,ищут слабое место в стене,looking for a weak stretch of wall
+ui.raid.sentinel,Дозорный: орки высматривают место у {0} стены — там меньше всего защитников. Поставьте туда стражников или лучников на башню.,Sentinel: the orcs eye a spot by the {0} wall — it has the fewest defenders. Put guards there or archers on a tower.
+ui.raid.sentinel_mark,слабое место,weak spot
+event.combat.militia_on,Ополчение созвано: {0} жителей у постов,The militia is called: {0} villagers at the posts
+event.combat.militia_off,Ополчение разошлось: вернулись {0} из {1},The militia went home: {0} of {1} came back
+herald.militia_called,Ополчение! {0} жителей взяли вилы и встали к постам (не дольше {1} ч).,"To arms, neighbours! {0} villagers took up pitchforks and stand at the posts (for {1} h at most)."
+chronicle.militia_called,Созвано ополчение: {0} жителей у постов.,The militia was called: {0} villagers at the posts.
+herald.militia_home,Ополчение разошлось по домам: вернулись {0} из {1}.,The militia went home: {0} of {1} came back.
+herald.militia_home_all,Ополчение разошлось по домам: вернулись все {0}.,The militia went home: all {0} came back.
+chronicle.militia_home,Ополчение разошлось: вернулись {0} из {1}.,The militia went home: {0} of {1} came back.
+title.horde.sub_force,{0} выходят из тумана у {1} дороги: {2}. {3},{0} come out of the mist on the {1} road: {2}. {3}
+chronicle.raid_arrived_force,Протрубил рог: {0} вышли к {1} дороге — {2}.,The horn sounded: {0} came out on the {1} road — {2}.
+building.tavern.name,Таверна,Tavern
+building.tavern.desc,"Таверна манит странников, а раз в неделю, в седьмой день, устраивает пир за золото из казны (3 зол. на жителя): в тот вечер может прийти ещё один странник.","The tavern draws wanderers, and once a week, on the seventh day, it holds a feast paid in gold from the treasury (3 gold per resident): that evening one more wanderer may come."
+building.chapel.name,Часовня,Chapel
+building.chapel.desc,"Часовня манит странников; раз в неделю, в четвёртый день, праздник за золото из казны (4 зол. на жителя) может позвать ещё одного странника.","The chapel draws wanderers; once a week, on the fourth day, a holiday paid in gold from the treasury (4 gold per resident) may call one more wanderer."
+ui.build.category.luxury,Роскошь,Luxury
+build.reason.era_limit,Предел эпохи,Era limit
+ui.build.result.era_limit,Нельзя: эпоха не позволяет больше таких зданий — следующая эпоха поднимет предел,Not now: the era allows no more buildings of this kind — the next era raises the limit
+goal.need_harvest.title,Урожая не хватает — новые жители не придут,The harvest is short — no newcomers will come
+goal.need_harvest.why,"В деревню идут туда, где поля кормят всех. Пока фермеры с полей дают меньше, чем едят все с новичком (солдаты едят вдвое), странников не будет: запас в амбаре их не зовёт.","Wanderers come where the fields feed everyone. While the farmers bring less than all with a newcomer eat (soldiers eat twice), nobody comes: food in the barn does not call them."
+goal.need_harvest.opens,Что делать: «хочу» фермеров в окне «Жители» и поля для них; пекарня тоже кормит,What to do: more farmers wanted in the residents window and fields for them; a bakery feeds too
+goal.winter_food.title,Запасите еду на зиму,Store food for the winter
+goal.winter_food.why,"Зимой поля спят, ягод нет, овощи и ягоды подгнивают (3 % в день). Хлеб не портится и кормит вдвое.","In winter the fields sleep, there are no berries, vegetables and berries rot (3 % a day). Bread keeps and feeds twice."
+goal.winter_food.opens,"Что делать: больше фермеров до зимы, держать еды на 10 дней, мельница и пекарня","What to do: more farmers before the winter, a ten-day food hold, a mill and a bakery"
+goal.winter_wood.title,Запасите дрова на зиму,Store firewood for the winter
+goal.winter_wood.why,"Зимой каждый житель сжигает полено в два дня. Без дров дома холодные: работа идёт медленнее, и странники не приходят.",In winter every resident burns a log every two days. Without firewood the houses are cold: the work is slower and no wanderer comes.
+goal.winter_wood.opens,Что делать: лесорубы и лимит дерева повыше в окне «Склад»,What to do: lumberjacks and a higher wood hold in the storage window
+goal.house_limit.title,"Домов столько, сколько позволяет эпоха",As many houses as the era allows
+goal.house_limit.why,Новых домов эпоха не даёт: улучшайте дома (дом II и III — по месту больше) или растите до следующей эпохи — она поднимет предел.,"The era allows no more houses: upgrade the houses (levels II and III add a place each) or grow to the next era, which raises the limit."
+goal.house_limit.opens,Что делать: дом → «Улучшить»; следующая эпоха — ратуша,"What to do: a house → ""Upgrade""; the next era — the town hall"
+goal.guard_after_raid.title,Странники боятся: в поселении нет стражи,Wanderers are afraid: the settlement has no guard
+goal.guard_after_raid.why,"После набега, не встретившего ни одного солдата, странники неделю обходят поселение стороной (шанс прихода ниже). Хватит одного стражника или лучника.","After a raid that met not one soldier, the wanderers keep away for a week (a lower chance of a newcomer). One guard or archer is enough."
+goal.guard_after_raid.opens,"Что делать: казарма → «+», боец с мечом или луком (лук — кузница из досок)","What to do: the barracks → ""+"", a fighter with a sword or a bow (a bow — the forge, from boards)"
+ui.hud.cold,холодно,cold
+ui.hud.season.left,До смены сезона: {0} дн.,Days to the next season: {0}
+ui.hud.winter.rules,"Зима: поля спят, ягод нет; дома жгут {0} дров в день; овощи и ягоды портятся на {1} % в день, хлеб — нет; орки сидят в лагерях; походы на {2} % дольше.","Winter: the fields sleep, no berries; the houses burn {0} firewood a day; vegetables and berries spoil {1} % a day, bread keeps; the orcs stay in their camps; journeys take {2} % longer."
+ui.hud.winter.cold,"Дров нет: дома холодные, работа идёт медленнее, странники не приходят.","No firewood: the houses are cold, the work is slower, no wanderer comes."
+ui.hud.winter.coming,Зима через {0} дн.: на неё нужно ≈{1} дров и ≈{2} еды (поля зимой спят).,Winter in {0} days: it needs about {1} firewood and {2} food (the fields sleep in winter).
+ui.res.wages,Жалованье: −{0} в день ({1} солдат; жалованье больше их налога),Wages: −{0} per day ({1} soldiers; the wage is more than their tax)
+ui.res.grumbling,"Солдаты ропщут: казна не платит жалованье — не встают на посты, в поход не идут, слабее в бою","The soldiers grumble: the treasury does not pay them — no posts, no raid, weaker in a fight"
+ui.res.wages_for,Казны на жалованье: {0} дн.,The treasury pays the wages for {0} days
+ui.res.feasts,Праздники в таверне и часовне: −{0} в неделю,Feasts at the tavern and chapel: −{0} per week
+ui.res.balance,Итого в день: {0} (без торговли и строек),Net per day: {0} (before trade and building)
+ui.res.harvest,Урожай полей и пекарен: ≈{0} в день,Harvest of the fields and bakeries: about {0} per day
+ui.res.army_food,"Армия ест сверх жителей: {0} в день ({1} солдат, вдвое)","The army eats on top: {0} per day ({1} soldiers, twice)"
+ui.res.winter_now,"Сейчас зима: урожая нет, живём запасом.","It is winter: no harvest, the stock feeds everyone."
+ui.res.winter_in,До зимы {0} дн.: запасите еду (хлеб не портится).,Winter in {0} days: store food (bread keeps).
+ui.build.card.limit,Предел {0}/{1},Limit {0}/{1}
+ui.build.reason.era_limit,Предел эпохи: {0} из {1} — в эпохе «{2}» больше нельзя. Эпоха «{3}» позволит {4}.,Era limit: {0} of {1} — no more in the {2} era. The {3} era allows {4}.
+ui.build.reason.era_limit_max,Предел: {0} из {1} — больше таких зданий не бывает.,Limit: {0} of {1} — there can be no more of these.
+ui.build.details.limit,в эпохе {0}/{1},in this era {0}/{1}
+ui.trade.per_lot, за {0}, per {0}
+ui.trade.not_yet,{0}: продают только городу (эпоха «Город»),{0}: sold only to a town (the Town era)
+ui.trade.cheap,▼ дёшево здесь,▼ cheap here
+ui.trade.wanted,▲ здесь нужно,▲ wanted here
+ui.trade.dear,▲ раскуплено,▲ bought up
+ui.trade.glut,▼ завалено,▼ glutted
+ui.trade.memory,"Рынок помнит сделки: каждый купленный десяток дорожает на 10 %, проданный — дешевеет; товар и золото рынка возвращаются на четверть в день. Караваны везут товар своего города.","The market remembers: each ten bought is 10 % dearer, each ten sold cheaper; its goods and gold come back a quarter a day. Caravans carry their town's goods."
+event.trade.refused.not_yet,Ещё рано: этот товар продают только городу,Too early: this is sold only to a town
+ui.build.gives.luxury,"Странники: +{0} ‰ к шансу; пир каждый {2}-й день недели — {1} зол. на жителя, зовёт ещё одного","Wanderers: +{0} ‰ chance; a feast on day {2} of every week — {1} gold per resident, it calls one more"
+ui.inspector.feast,"Пир через {0} дн. (в 15:00): {1} зол. из казны, в казне {2}","A feast in {0} days (at 15:00): {1} gold from the treasury, {2} in it"
+ui.inspector.feast_today,"Пир сегодня в 15:00: {1} зол. из казны, в казне {2}","A feast today at 15:00: {1} gold from the treasury, {2} in it"
+ui.inspector.feast_short,Золота на пир не хватит — праздника не будет.,Not enough gold for the feast — there will be none.
+herald.winter,Пришла зима — {0} дней холода,Winter has come — {0} days of cold
+chronicle.winter,Пришла зима.,The winter came.
+letter.winter.title,Зима,Winter
+letter.winter.body,"{0}, пришла зима, и продлится она {1} дней. Поля уснули, ягод в лесу нет, овощи и ягоды в амбарах подгнивают; хлеб лежит и не портится. Каждый дом жжёт дрова — без них люди мёрзнут и работают вполсилы, и странник в холодную деревню не придёт. Орки тоже сидят у своих костров: до весны набегов не будет, но и дороги в снегу — походы дольше.","{0}, the winter has come and will last {1} days. The fields sleep, there are no berries in the woods, vegetables and berries rot in the barns; bread keeps. Every house burns firewood — without it people freeze and work at half strength, and no wanderer comes to a cold village. The orcs sit by their fires too: no raids until the spring, but the roads are deep in snow — journeys take longer."
+herald.spring,Весна! Поля снова растут,Spring! The fields grow again
+chronicle.spring,Пришла весна.,The spring came.
+herald.feast,Пир: {0} угостила округу за {1} зол.,A feast: the {0} treated the land for {1} gold
+chronicle.feast,Пир в постройке «{0}».,A feast at the {0}.
+herald.grumbling,"Солдаты ропщут ({0}): жалованье не заплачено — не встают на посты, в поход не идут","The soldiers grumble ({0}): the wages are unpaid — no posts, no raid"
+chronicle.grumbling,"Жалованья не хватило, и {0} солдат роптали, пока казна не наполнилась.","The wages fell short, and {0} soldiers grumbled until the treasury filled."
+herald.cold,Дров нет — дома холодные,No firewood — the houses are cold
+ui.residents.toast.wages_short,Казны на жалованье хватит на {0} дн.: потом солдаты будут роптать — не встанут на посты и не пойдут в поход,"The treasury pays the soldiers for {0} more days: then they grumble — no posts, no raid"
+ui.residents.toast.cold,"Дров не хватило ({0}): дома холодные — работа медленнее, странники не придут","Firewood ran short ({0}): the houses are cold — slower work, no wanderers"
+ui.residents.toast.no_feast,{0}: на пир не хватило золота (нужно {1}),{0}: not enough gold for the feast ({1} needed)
+ui.residents.toast.feast,{0}: пир за {1} зол. — вечером может прийти странник,{0}: a feast for {1} gold — a wanderer may come tonight
+ui.residents.toast.winter,"Пришла зима на {0} дн.: поля спят, дома жгут дрова, орков не будет до весны","Winter has come for {0} days: the fields sleep, the houses burn firewood, no orcs until the spring"
+ui.residents.toast.autumn,Осень: через {0} дн. зима — запасите еду и дрова,Autumn: winter in {0} days — store food and firewood
+ui.residents.toast.unpaid,"Казна пуста: солдатам не доплатили {0} зол. — ропщут: не встают на посты, в поход не идут и слабее в бою, пока не будет золота","The treasury is empty: the soldiers are {0} gold short — they grumble: no posts, no raid, weaker in a fight until the gold comes"
+ui.residents.toast.no_arrows,Лучникам нечем стрелять: нужны доски на складе (стрелы),The archers have nothing to shoot: boards are needed in the storage (arrows)
+hero.order.no_berries_season,Здесь нечего добывать — а зимой и ягод нет: кусты голые до весны,Nothing to gather here — and in winter no berries either: the bushes are bare until the spring
+building.town_hall.name.l3,Замок,Castle
+build.reason.no_barracks_place,Нет места в казарме,No place in a barracks
+ui.build.result.no_barracks_place,"Нельзя: жителя нанимают на пост через казарму, а свободного места ни в одной казарме нет — постройте или улучшите казарму","Not now: a resident is hired into a post through a barracks, and no barracks has a free place — build or upgrade one"
+unit.wolf.name,Волк,Wolf
+lair.kind.old_mine,Старая штольня,Old mine
+lair.kind.quarry,Каменоломня,Quarry
+lair.kind.grove,Священная роща,Sacred grove
+lair.kind.farmstead,Разорённый хутор,Ruined farmstead
+lair.guard.pack,Стая волков,Wolf pack
+lair.guard.squad,Отряд орков,Orc band
+lair.guard_short.pack,Стая,Pack
+lair.guard_short.squad,Отряд,Band
+lair.estimate.easy,по силам: справитесь легко,within reach: an easy fight
+lair.estimate.even,равный бой,an even fight
+lair.estimate.hard,опасно: можно проиграть,dangerous: you may lose
+lair.estimate.deadly,"не по силам тем, кто рядом с героем: приведите отряд",beyond the force near the hero: bring a squad
+ui.lair.guard,{0}: {1},{0}: {1}
+ui.lair.income,+{0} зол. в день,+{0} gold a day
+ui.lair.wanderers,", странники охотнее (+{0})",", wanderers come more readily (+{0})"
+ui.lair.card.guarded,{0} · {1} — {2}. Возьмёте: {3}.,{0} · {1} — {2}. Take it: {3}.
+ui.lair.card.captive,"В плену: {0} — придёт к вам, если в доме есть место.",Held captive: {0} — joins you if a house has room.
+ui.lair.card.held,{0} — ваше место: {1}.,{0} — your place: {1}.
+ui.lair.card.occupied,"{0}: на месте орки ({1}) — дохода нет, пока их не прогнать.",{0}: orcs hold it ({1}) — no income until they are driven off.
+ui.lair.map.guarded,{0} · {1} ({2}),{0} · {1} ({2})
+ui.lair.map.held,{0} · ваше,{0} · yours
+ui.lair.map.occupied,{0} · орки!,{0} · orcs!
+ui.lair.toast.seen,{0}: {1} — {2},{0}: {1} — {2}
+ui.lair.toast.taken,Место «{0}» — ваше! Доход +{1} зол. в день,{0} is yours! Income +{1} gold a day
+ui.lair.toast.captive_freed,Освобождён пленник: {0} — идёт в поселение,A captive is free: the {0} walks to the settlement
+ui.lair.toast.captive_left,Пленник ({0}) ушёл к людям: свободного места в домах не было. Люди благодарны,The captive ({0}) went to the people: no house had room. The people are grateful
+ui.lair.toast.warned,Гонец: орки идут к месту «{0}» ({1} бойцов),Messenger: orcs march on {0} ({1} fighters)
+ui.lair.toast.attacked,Орки у места «{0}»: {1} бойцов. Пока они там — дохода нет,Orcs at {0}: {1} fighters. While they stay there is no income
+ui.lair.toast.defended,Место «{0}» отбито!,{0} is held!
+ui.lair.toast.plundered,Орки ушли от места «{0}» и унесли {1} зол.,The orcs left {0} with {1} gold
+herald.found,Найдено: {0} — {1},Found: {0} — {1}
+herald.lair_taken,Место «{0}» — наше: +{1} зол. в день,{0} is ours: +{1} gold a day
+chronicle.lair_taken,Взято место силы: {0}.,A place of power is taken: {0}.
+letter.lair_taken.title,Найдено: {0},Found: {0}
+letter.lair_taken.body,"{0}! Охрана пала, и место «{1}» теперь наше. Что хранила стража, отдано в казну и на склады; отныне место приносит {2} зол. каждое утро. Берегите его: орки вернутся за своим — аванпост с гарнизоном рядом их встретит.",{0}! The guard has fallen and {1} is ours. What it kept went to the treasury and the storages; from now on the place pays {2} gold every morning. Guard it: the orcs will come back for it — an outpost with a garrison nearby will meet them.
+letter.lair_taken.body_grove,"{0}! Охрана пала, и место «{1}» теперь наше. Что хранила стража, отдано на склады; место приносит {2} зол. в день, а слух о святой роще зовёт странников. Берегите его: орки вернутся.","{0}! The guard has fallen and {1} is ours. What it kept went to the storages; the place pays {2} gold a day, and the word of the sacred grove draws wanderers. Guard it: the orcs will be back."
+letter.lair_taken.sign,Ваш верный разведчик,Your faithful scout
+herald.lair_captive_freed,Освобождён пленник: {0} из места «{1}»,A captive is free: the {0} of {1}
+chronicle.lair_captive_freed,Из плена в месте «{1}» освобождён: {0}.,Freed from captivity at {1}: the {0}.
+herald.lair_captive_left,Пленник ({0}) ушёл к людям: в домах не было места,The captive ({0}) went to the people: no house had room
+chronicle.lair_captive_left,Пленник ({0}) из места «{1}» ушёл к людям.,The captive ({0}) of {1} went to the people.
+herald.lair_warned,"Гонец: орки идут к месту «{0}» — через {1} ч, {2} бойцов","Messenger: orcs march on {0} — in {1} h, {2} fighters"
+herald.lair_attacked,Орки у места «{0}»: {1} бойцов,Orcs at {0}: {1} fighters
+chronicle.lair_attacked,Орки напали на место «{0}».,The orcs fell on {0}.
+herald.lair_defended,Место «{0}» отбито,{0} is held
+chronicle.lair_defended,Отбито место «{0}».,{0} was held.
+herald.lair_plundered,"Орки ушли от места «{0}», унеся {1} зол.",The orcs left {0} with {1} gold
+chronicle.lair_plundered,Орки разорили место «{0}» и унесли {1} зол.,The orcs plundered {0} and took {1} gold.
+ui.inspector.status.outpost_no_escort,Конвой не выйдет: нужен 1 стражник или лучник — назначьте «+» (солдата казармы или жителя через казарму),"The convoy cannot leave: it needs 1 guard or archer — assign one with «+» (a soldier of a barracks, or a resident through a barracks)"
+ui.inspector.status.outpost_barracks_escort,Своего гарнизона нет: конвой поведёт солдат казармы,No garrison of its own: a soldier of the barracks escorts the convoy
+ui.inspector.status.no_smith,Без кузнеца — оружие уровня {1}. {0} в кузнице поднимет его до уровня кузницы,Without a smith — weapons of tier {1}. A {0} at the forge lifts them to the forge's level
+ui.residents.state.healer_treats,Лечит раненых,Treats the wounded
+ui.residents.state.healer_waits,Ждёт раненых: лечит после боя,Waits for the wounded: treats them after a fight
+ui.residents.state.smith_no_forge,Кузнец без кузницы: поставьте его в кузницу («Кого поставить?»),A smith without a forge: put it in a forge («Whom?»)
+ui.recruit.via_barracks,наймётся через казарму,hired through a barracks
+ui.recruit.confirm_post_hire,"Нанять {0} как {1} и поставить сюда? Место в казарме останется за ним. Назад вернуть нельзя: солдат не распускают, оружие не вернётся.","Recruit {0} as {1} and station them here? Their place in a barracks stays. There is no way back: soldiers are not disbanded, the weapon does not come back."
+ui.trade.none_no_center,"Пока нет костра (центра), караваны не ходят и рынки людей с вами не торгуют: поставьте костёр.","Until there is a campfire (a center), no caravan comes and the human markets do not trade with you: build a campfire."
+ui.res.places,места силы: +{0},places of power: +{0}
+ui.goals.arrival.luxury,"таверна, часовня, пир: {0}","tavern, chapel, feast: {0}"
+ui.goals.arrival.lairs,места силы: {0},places of power: {0}
+ui.build.req.hero_level,Слава вождя: уровень {0},Chief's fame: level {0}
+ui.build.reason.need_hero_level,"Нужна слава: уровень вождя {0} (сейчас {1}). Слава — за отбитые набеги, места силы, сундуки и руины, новых жителей и большие сделки","Needs fame: chief level {0} (now {1}). Fame comes from repelled raids, places of power, chests and ruins, newcomers and big deals"
+ui.goals.count.herolevel,слава вождя (уровень),chief's fame (level)
+goal.need_fame.title,Нужна слава вождя — без неё ратушу не поставить,The chief needs fame — no town hall without it
+goal.need_fame.why,"Лагерь вырос до предела: дальше людей примет только деревня, а ратуше нужна слава вождя (уровень 2). Откройте сундук или руины, возьмите место силы, отбейте набег; каждый новый житель тоже прибавляет славы.","The camp has grown to its limit: only a village takes more people, and the town hall needs the chief's fame (level 2). Open a chest or ruins, take a place of power, repel a raid; each newcomer adds fame too."
+goal.need_fame.opens,"Что делать: отправьте героя к сундуку или руинам на карте (клик)","What to do: send the hero to a chest or ruins on the map (click)"
+ui.goals.arrival.era_cap,"Предел эпохи: {0} жителей — больше примет {1}","The era's limit: {0} residents — {1} will take more"
+ui.goals.arrival.era_cap_tip,"Эпоха «{0}» держит рост: новых жителей примет только «{1}» — её центр открывается славой вождя и числом жителей.","The era «{0}» holds the growth: only «{1}» takes newcomers — its center opens with the chief's fame and the residents."
+ui.goals.arrival.fame,"слава вождя: {0} (слава {1})","the chief's fame: {0} (fame {1})"
+ui.window.hero_button,Вождь (C),Chief (C)
+ui.window.hero_level,Вождь · ур. {0} (C),Chief · lv {0} (C)
+ui.window.hero_talent,Вождь: талант! (C),Chief: talent! (C)
+ui.hero.title,Вождь,Chief
+ui.hero.header,{0} · уровень {1} из {2},{0} · level {1} of {2}
+ui.hero.fame,Слава: {0} — до следующего уровня {1},Fame: {0} — next level at {1}
+ui.hero.fame_top,Слава: {0} — высший уровень,Fame: {0} — the highest level
+ui.hero.fame_rule,Слава — опыт вождя. Её приносят дела поселения и его вождя:,Fame is the chief's experience. The deeds of the settlement and its chief bring it:
+ui.hero.deed.raid,отбитый набег: +{0},a repelled raid: +{0}
+ui.hero.deed.place,взятое место силы: +{0},a place of power taken: +{0}
+ui.hero.deed.place_defended,отбитое у орков место силы: +{0},a place of power held against the orcs: +{0}
+ui.hero.deed.point,открытый сундук или руины: +{0},a chest or ruins opened: +{0}
+ui.hero.deed.resident,новый житель: +{0},a newcomer: +{0}
+ui.hero.deed.camp_plundered,разграбленный лагерь: +{0},a camp plundered: +{0}
+ui.hero.deed.camp_destroyed,сожжённый лагерь: +{0},a camp destroyed: +{0}
+ui.hero.deed.deal,"большая сделка ({1} зол. и больше): +{0}, не чаще {2} в день","a big deal ({1} gold or more): +{0}, at most {2} a day"
+ui.hero.stats,Атака {0} · Защита {1} · Здоровье {2} · Обзор {3} · Шаг {4}%,Attack {0} · Defense {1} · Health {2} · Sight {3} · Pace {4}%
+ui.hero.tip.base,"Свои: атака {0}, защита {1}, здоровье {2}","His own: attack {0}, defense {1}, health {2}"
+ui.hero.tip.levels,"Уровни ({0}): атака +{1}, защита +{2}, здоровье +{3}","Levels ({0}): attack +{1}, defense +{2}, health +{3}"
+ui.hero.tip.talents,"Таланты: атака +{0}, защита +{1}, здоровье +{2} (обзор и шаг — тоже таланты и снаряжение)","Talents: attack +{0}, defense +{1}, health +{2} (sight and pace come from talents and gear too)"
+ui.hero.tip.gear,"Снаряжение: атака +{0}, защита +{1}, здоровье +{2}","Gear: attack +{0}, defense +{1}, health +{2}"
+ui.hero.talents,Таланты,Talents
+ui.hero.offer,"Новый уровень — выберите один талант из двух (ещё выборов: {0}). Таланты меняют то, как вы играете, а не только числа.","A new level — choose one talent of two (choices left: {0}). Talents change how you play, not only the numbers."
+ui.hero.offer_next,Следующий талант — на уровне {0}: нужно ещё {1} славы.,The next talent comes at level {0}: {1} more fame needed.
+ui.hero.offer_none,Все таланты этого пути выбраны.,Every talent of this way is chosen.
+ui.hero.talents_none,Талантов пока нет: первый — на уровне 2.,No talents yet: the first comes at level 2.
+ui.hero.branch.warlord,Полководец,Warlord
+ui.hero.branch.steward,Хозяин,Steward
+ui.hero.branch.wanderer,Странник,Wanderer
+ui.hero.gear,Снаряжение (девять мест),Gear (nine slots)
+ui.hero.armory,Оружейная,Armory
+ui.hero.armory_empty,Запасных вещей нет: найденное лучше надетого вождь надевает сам.,No spare pieces: the chief puts on anything better than what he wears himself.
+ui.hero.armory_put_on,Щелчок — надеть (на место похуже),Click — put on (in place of the weaker piece)
+ui.hero.slot_empty,пусто,empty
+ui.hero.slot_empty_tip,"Вещи приходят из сундуков и руин, с мест силы, трофеями с отбитых набегов и из кузницы по чертежу.","Pieces come from chests and ruins, places of power, as trophies of repelled raids and from the forge by a blueprint."
+ui.hero.slot_take_off,Щелчок — снять в оружейную,Click — take off into the armory
+ui.hero.slot.head,Голова,Head
+ui.hero.slot.body,Тело,Body
+ui.hero.slot.hands,Руки,Hands
+ui.hero.slot.legs,Ноги,Legs
+ui.hero.slot.weapon,Оружие,Weapon
+ui.hero.slot.shield,Щит,Shield
+ui.hero.slot.ring1,Кольцо,Ring
+ui.hero.slot.ring2,Кольцо,Ring
+ui.hero.slot.amulet,Оберег,Amulet
+ui.hero.gear.attack,атака +{0},attack +{0}
+ui.hero.gear.defense,защита +{0},defense +{0}
+ui.hero.gear.health,здоровье +{0},health +{0}
+ui.hero.gear.sight,обзор +{0},sight +{0}
+ui.hero.gear.speed,шаг +{0}%,pace +{0}%
+ui.hero.forge,Кузница: чертежи,The forge: blueprints
+ui.hero.forge_none,Чертежей нет: их находят в руинах и местах силы.,No blueprints: they are found in ruins and places of power.
+ui.hero.forge_idle,"Кузнец свободен: выберите, что выковать.",The smith is free: choose what to forge.
+ui.hero.forge_working,Кузнец куёт «{0}»: ещё {1} ч.,The smith forges {0}: {1} h more.
+ui.hero.forge_order,"Выковать «{0}» — {1}, {2} ч.","Forge {0} — {1}, {2} h"
+ui.hero.forge_ready,Щелчок — отдать кузнецу: цена спишется со складов и казны.,Click — give it to the smith: the cost comes from the storages and the treasury.
+ui.hero.forge_refusal.unknown,Эту вещь не выковать.,This piece cannot be forged.
+ui.hero.forge_refusal.no_blueprint,Нет чертежа.,No blueprint.
+ui.hero.forge_refusal.owned,Эта вещь у вождя уже есть или в работе.,"The chief has this piece already, or it is being forged."
+ui.hero.forge_refusal.busy,Кузнец занят другой вещью.,The smith works on another piece.
+ui.hero.forge_refusal.no_forge,Нужна кузница.,A forge is needed.
+ui.hero.forge_refusal.no_smith,В кузнице нет кузнеца: наймите его у каравана или освободите из плена.,No smith at the forge: hire one at a caravan or free one from captivity.
+ui.hero.forge_refusal.no_materials,Не хватает слитков или золота.,Not enough ingots or gold.
+talent.warlord_banner.name,Знамя вождя,The chief's banner
+talent.warlord_banner.desc,"Бойцы и ополчение в 6 клетках от вождя: атака +2, защита +2.","Fighters and militia within 6 tiles of the chief: attack +2, defense +2."
+talent.warlord_banner.style,"Вождь ведёт строй сам: выходите героем к воротам и к лестницам — там, где знамя, бой крепче.","The chief leads the line himself: take the hero to the gate and the ladders — where the banner stands, the fight is harder."
+talent.warlord_front.name,В первых рядах,In the front ranks
+talent.warlord_front.desc,"По тревоге вождь не прячется, а остаётся в поле; его атака +2, защита +2.","At the alarm the chief does not take shelter but stays in the field; his attack +2, defense +2."
+talent.warlord_front.style,Оборона с вождём: он сам встречает набег — и сам рискует пасть.,A defence with the chief: he meets the raid himself — and risks falling himself.
+talent.warlord_drill.name,Муштра,Drill
+talent.warlord_drill.desc,Солдаты учатся вдвое быстрее: за каждую тренировку — два занятия.,Soldiers learn twice as fast: two lessons for each drill.
+talent.warlord_drill.style,Небольшая армия ветеранов вместо толпы новобранцев.,A small army of veterans instead of a crowd of recruits.
+talent.warlord_horn.name,Рог сбора,The horn of muster
+talent.warlord_horn.desc,"Ополчение берёт ещё пятую часть жителей; ополченцы: атака +1, защита +1.","The militia takes another fifth of the residents; militiamen: attack +1, defense +1."
+talent.warlord_horn.style,"Всё поселение — войско: меньше солдат, больше рук у ворот.","The whole settlement is the army: fewer soldiers, more hands at the gate."
+talent.steward_tax.name,Подати,Levies
+talent.steward_tax.desc,С каждого платящего жителя полмонеты в день сверх налога.,Half a coin a day from every paying resident on top of the tax.
+talent.steward_tax.style,"Растите поселение — растёт казна: жалованье, наём и пиры за счёт людей.","Grow the settlement and the treasury grows: wages, hires and feasts paid by the people."
+talent.steward_builder.name,Зодчий,Builder
+talent.steward_builder.desc,"Стройка, улучшение и перенос зданий идут в полтора раза быстрее.","Building, upgrades and moves go one and a half times faster."
+talent.steward_builder.style,"Быстрые ратуши, стены и мастерские: рывок к следующей эпохе.","Quick town halls, walls and workshops: a dash to the next era."
+talent.steward_granary.name,Закрома,Granaries
+talent.steward_granary.desc,"Зимой еда портится втрое меньше, дров уходит на две пятых меньше.",In winter food spoils a third as much and the houses burn two fifths less firewood.
+talent.steward_granary.style,Зима без голода: можно жить шире и держать больше жителей.,A winter without hunger: you can live wider and keep more residents.
+talent.steward_herald.name,Глашатай,Herald
+talent.steward_herald.desc,Шанс странника +12 очков каждый день.,The wanderer's chance +12 points every day.
+talent.steward_herald.style,Люди идут сами: рост без набегов и походов.,People come by themselves: growth without raids or marches.
+talent.wanderer_eye.name,Зоркий глаз,Keen eye
+talent.wanderer_eye.desc,Вождь видит на 8 клеток дальше.,The chief sees 8 tiles farther.
+talent.wanderer_eye.style,"Разведка одним героем: сундуки, руины и места силы видны издалека.","Scouting with the hero alone: chests, ruins and places of power show from afar."
+talent.wanderer_stride.name,Скороход,Strider
+talent.wanderer_stride.desc,Вождь ходит на треть быстрее; переходы по карте мира короче на 30%.,The chief walks a third faster; travels across the world map take 30% less.
+talent.wanderer_stride.style,"Вождь в пути: дальние походы, торг в городах, возвращение до набега.","The chief on the road: far journeys, trade in towns, back home before the raid."
+talent.wanderer_trader.name,Торговый гость,Merchant guest
+talent.wanderer_trader.desc,"Караваны и рынки: покупка на 20% дешевле, продажа на 20% дороже.","Caravans and markets: buying 20% cheaper, selling 20% dearer."
+talent.wanderer_trader.style,"Торговля как путь: недостающее — у каравана, лишнее — на рынок.","Trade as a way: what you lack from the caravan, the surplus to the market."
+talent.wanderer_seeker.name,Кладоискатель,Treasure seeker
+talent.wanderer_seeker.desc,"Золота в сундуках, руинах и тайниках мест силы вдвое больше.","Twice the gold in chests, ruins and the caches of places of power."
+talent.wanderer_seeker.style,Карта кормит: каждый сундук и каждое логово стоят похода.,The map feeds you: every chest and every lair is worth the trip.
+gear.gear_boar_spear.name,Рогатина,Boar spear
+gear.gear_chief_sword.name,Меч вождя,The chief's sword
+gear.gear_fur_hat.name,Меховая шапка,Fur hat
+gear.gear_grove_charm.name,Оберег рощи,Charm of the grove
+gear.gear_iron_helm.name,Железный шлем,Iron helm
+gear.gear_leather_gloves.name,Кожаные рукавицы,Leather gloves
+gear.gear_mail_shirt.name,Кольчуга,Mail shirt
+gear.gear_oak_shield.name,Дубовый щит,Oak shield
+gear.gear_orc_cleaver.name,Орочий тесак,Orc cleaver
+gear.gear_orc_fang.name,Клык вождя орков,Orc chieftain's fang
+gear.gear_road_boots.name,Дорожные сапоги,Road boots
+gear.gear_seal_ring.name,Перстень с печатью,Seal ring
+gear.gear_silver_ring.name,Серебряное кольцо,Silver ring
+gear.gear_wolf_cloak.name,Волчий плащ,Wolf cloak
+herald.chief_rose,"Слава о вожде растёт: {0}, уровень {1}","The chief's fame grows: {0}, level {1}"
+chronicle.chief_rose,Вождь достиг уровня {0}.,The chief reached level {0}.
+letter.chief_rose.title,{0} возвысился,The {0} has risen
+letter.chief_rose.body,"{0}! Молва о ваших делах дошла до дальних деревень: вы — вождь уровня {1}. Люди ждут вашего слова: выберите новый талант в окне вождя (C) — он изменит то, как вы правите.",{0}! Word of your deeds has reached the far villages: you are a chief of level {1}. The people await your word: choose a new talent in the chief's window (C) — it will change how you rule.
+letter.chief_rose.sign,Ваш летописец,Your chronicler
+chronicle.talent_chosen,Вождь избрал путь: «{0}».,The chief chose a way: {0}.
+herald.gear_worn,{0} надевает: {1},The {0} puts on: {1}
+herald.gear_armory,В оружейную: {1},To the armory: {1}
+chronicle.gear_found,У вождя новая вещь: {0}.,The chief has a new piece: {0}.
+herald.blueprint_found,Найден чертёж: {0} — кузнец выкует его,A blueprint found: {0} — the smith will forge it
+chronicle.blueprint_found,Найден чертёж: {0}.,A blueprint was found: {0}.
+ui.hero.edicts,Указы вождя,The chief's decrees
+ui.hero.edicts_rule,"Указ стоит золота из казны, действует несколько часов и потом отдыхает. Одновременно в силе не больше {0}. Указ объявляется от костра или ратуши.","A decree costs gold from the treasury, lasts a few hours and then rests. At most {0} are in force at once. A decree is proclaimed from the campfire or the town hall."
+ui.hero.edict_card,"{0} · {1} зол. · {2} ч
+{3}","{0} · {1} gold · {2} h
+{3}"
+ui.hero.edict_in_force,В силе ещё {0} ч,In force for {0} more h
+ui.hero.edict_resting,Отдыхает ещё {0} ч,Rests for {0} more h
+ui.hero.edict_ready,"Нажмите, чтобы объявить: золото спишется сразу.",Click to proclaim it: the gold is paid at once.
+ui.hero.edict_refusal.unknown,Такого указа нет.,There is no such decree.
+ui.hero.edict_refusal.in_force,Указ уже действует.,The decree is in force already.
+ui.hero.edict_refusal.resting,"Указ отдыхает: люди не любят, когда одно и то же объявляют каждый день.",The decree rests: people do not like the same thing proclaimed every day.
+ui.hero.edict_refusal.limit,"Уже действуют все указы, какие можно разом.",As many decrees as may be at once are in force already.
+ui.hero.edict_refusal.no_gold,В казне не хватает золота.,Not enough gold in the treasury.
+ui.hero.edict_refusal.no_center,"Нужен костёр или ратуша, чтобы объявить указ.",A campfire or a town hall is needed to proclaim a decree.
+ui.hero.edict_refusal.over,Партия окончена.,The game is over.
+ui.hero.edict_militia,"Ополчение · без золота
+Жители берут вилы и встают к постам на время. Цену в людях покажем до созыва.","Militia · no gold
+The villagers take up pitchforks and stand at the posts for a while. The price in people is shown before the call."
+ui.hero.edict_militia_dismiss,"Ополчение у постов: {0}. Нажмите, чтобы распустить.",Militia at the posts: {0}. Click to dismiss it.
+edict.feast.name,Праздник,Feast
+edict.feast.desc,"Столы на площади и музыка: странники идут охотнее (+10 к шансу), стройка спорится (+25 %).","Tables on the square and music: wanderers come more willingly (+10 to the chance), the building goes faster (+25 %)."
+edict.call_wanderers.name,Призыв странников,Call of the wanderers
+edict.call_wanderers.desc,Гонцы по дорогам зовут людей в ваш край: +20 к шансу странника.,Messengers on the roads call people to your land: +20 to the wanderer's chance.
+edict.martial_law.name,Военное положение,Martial law
+edict.martial_law.desc,"Муштра каждый день: обучение солдат вдвое быстрее, ополчение больше и крепче (+15 % жителей, +1/+1). Налог меньше на полмонеты с человека.","Drill every day: soldiers train twice as fast, the militia is larger and sturdier (+15 % of the villagers, +1/+1). The tax is half a coin less a head."
+edict.watch.name,Дозор,Watch
+edict.watch.desc,"Вождь сам обходит посты: обзор +6, бойцы в 10 клетках от него крепче (Защита +2).","The chief walks the posts himself: sight +6, fighters within 10 tiles of him are sturdier (Defense +2)."
+ui.hero.party,Цель партии,Goal of the game
+ui.hero.party_line,{0} · режим: {1},{0} · mode: {1}
+ui.hero.milestone_done,✓ {0},✓ {0}
+ui.hero.milestone_next,→ {0}{1},→ {0}{1}
+ui.hero.milestone_later,· {0},· {0}
+ui.hero.party_won,Цель достигнута на {0}-й день. Игра продолжается: край ваш.,The goal was reached on day {0}. The game goes on: the land is yours.
+ui.hero.party_lost,Партия проиграна на {0}-й день.,The game was lost on day {0}.
+ui.hero.goal_choose,Сменить цель: {0},Change the goal: {0}
+ui.hero.goal_choose_tip,"Цель можно сменить, пока не достигнута её первая веха.",The goal can be changed until its first milestone is reached.
+ui.hero.ruin,"В поселении никого нет: если за {0} дн. никто не поселится, партия окончится.","Nobody lives in the settlement: if nobody settles within {0} days, the game ends."
+ui.hero.setbacks,Поселение отбрасывали: {0} раз.,The settlement was set back: {0} times.
+party.mode.soft.name,Мягкий,Soft
+party.mode.soft.desc,"Если ратуша пала и жителей не осталось, поселение отброшено: половина запасов и зданий пропадает, но игра идёт дальше. Конец — только если поселение пустует несколько дней.","If the town hall falls with nobody left, the settlement is set back: half the stores and buildings are lost, but the game goes on. It ends only if the settlement stays empty for several days."
+party.mode.hard.name,Железный,Iron
+party.mode.hard.desc,Ратуша пала и жителей не осталось — конец партии. Вождь пал в бою — конец партии: наследника нет.,The town hall falls with nobody left — the game ends. The chief falls in a fight — the game ends: there is no heir.
+goal.party.conquer_orcs.desc,"Сожгите все лагеря орков в крае. Сначала отбейтесь, потом ослабьте лагерь грабежом и сожгите его зал.","Burn every orc camp in the land. First hold them off, then weaken a camp by plunder and burn its hall."
+goal.party.become_king.title,Стать государем,Become the sovereign
+goal.party.become_king.desc,"Вырастите лагерь в крепость: деревня, город, крепость. Титул — это эпоха.","Grow the camp into a fortress: village, town, fortress. The title is the era."
+goal.party.become_king.reached,Вы — государь! Цель партии достигнута — игра продолжается.,You are the sovereign! The goal of the game is reached — play on.
+goal.destroy_all_camps.title,Сожгите все лагеря орков,Burn every orc camp
+goal.destroy_all_camps.why,"Пока стоит хоть один лагерь, орки придут снова. Разведайте край: лагеря стоят в пустошах.","While one camp stands, the orcs will come again. Scout the land: the camps stand in the wastelands."
+goal.destroy_all_camps.opens,Это конец партии: орки покорены,This ends the game's goal: the orcs are conquered
+goal.king_village.title,Станьте деревней,Become a village
+goal.king_village.why,"Четыре жителя, слава вождя и ратуша — и вас назовут старостой.","Four residents, the chief's fame and a town hall — and they will call you headman."
+goal.king_village.opens,Титул: староста,Title: headman
+goal.king_town.title,Станьте городом,Become a town
+goal.king_town.why,"Ратуша II, шестнадцать жителей и слава вождя четвёртого уровня.","Town hall II, sixteen residents and the chief's fame of the fourth level."
+goal.king_town.opens,Титул: господин,Title: lord
+goal.king_fortress.title,Станьте крепостью,Become a fortress
+goal.king_fortress.why,"Замок (ратуша III), сорок жителей и слава вождя шестого уровня.","A castle (town hall III), forty residents and the chief's fame of the sixth level."
+goal.king_fortress.opens,Это конец партии: вы — государь,This ends the game's goal: you are the sovereign
+ui.newgame.goal,Цель партии,Goal of the game
+ui.newgame.mode,Режим,Mode
+ui.outcome.victory.title,Победа!,Victory!
+ui.outcome.victory.body,{0}. День {1}-й. Край помнит своего вождя.,{0}. Day {1}. The land remembers its chief.
+ui.outcome.defeat.title,Поражение,Defeat
+ui.outcome.defeat.ruin,Поселение опустело и никто не вернулся. День {0}-й.,The settlement stood empty and nobody came back. Day {0}.
+ui.outcome.defeat.fallen,"Ратуша пала, и защищать её было некому. День {0}-й.",The town hall fell and there was nobody to defend it. Day {0}.
+ui.outcome.defeat.hero,"Вождь пал в бою, а наследника нет. День {0}-й.","The chief fell in a fight, and there is no heir. Day {0}."
+ui.outcome.defeat.other,Партия окончена. День {0}-й.,The game is over. Day {0}.
+ui.outcome.stats,"Жителей: {0} · зданий: {1} · казна: {2} зол.
+{3}: уровень {4}, слава {5}
+Лагерей орков сожжено: {6} из {7} · вех цели: {8} из {9}
+Режим: {10} · поселение отбрасывали: {11}","Residents: {0} · buildings: {1} · treasury: {2} gold
+{3}: level {4}, fame {5}
+Orc camps burnt: {6} of {7} · milestones: {8} of {9}
+Mode: {10} · set back: {11} times"
+ui.outcome.continue,Продолжить,Continue
+ui.outcome.continue_tip,"Игра идёт дальше: поселение ваше, новые цели — по желанию.","The game goes on: the settlement is yours, new aims are up to you."
+ui.outcome.load,Загрузить сохранение,Load a save
+ui.outcome.menu,В главное меню,To the main menu
+ui.outcome.watch,Остаться и посмотреть,Stay and look
+herald.edict_issued,{0} объявляет указ: {1},The {0} proclaims a decree: {1}
+chronicle.edict_issued,Объявлен указ «{0}».,The decree «{0}» was proclaimed.
+herald.edict_ended,Указ «{0}» больше не действует,The decree «{0}» is no longer in force
+chronicle.goal_chosen,Цель партии: {0}.,The goal of the game: {0}.
+herald.milestone,Веха цели: {0},A milestone of the goal: {0}
+chronicle.milestone,Веха цели «{0}»: {1}.,A milestone of «{0}»: {1}.
+letter.milestone.title,{0},{0}
+letter.milestone.body,{0}! Свершилось: {1}. До цели «{2}» осталось вех: {3}. Дальше: {4}.,{0}! It is done: {1}. Milestones left to «{2}»: {3}. Next: {4}.
+letter.milestone.sign,Ваш летописец,Your chronicler
+herald.party_won,Цель партии достигнута: {0}!,The goal of the game is reached: {0}!
+chronicle.party_won,Цель партии достигнута: {0}.,The goal of the game was reached: {0}.
+herald.party_lost,Партия проиграна,The game is lost
+chronicle.party_lost,Партия проиграна.,The game was lost.
+herald.setback,"Поселение отброшено: пропало {0} вещей и {1} зол., рухнуло зданий: {2}","The settlement is set back: {0} goods and {1} gold lost, {2} buildings fell"
+chronicle.setback,"Ратуша пала, поселение отброшено: рухнуло зданий — {0}.","The town hall fell, the settlement was set back: {0} buildings fell."
+letter.setback.title,Поселение отброшено,The settlement is set back
+letter.setback.body,"{0}! Налётчики заняли пустую ратушу. Со складов пропало {1} вещей, из казны — {2} золота, рухнуло зданий: {3}. Но край ещё ваш: стройте дом и кормите странников — если за {4} дн. никто не поселится, это конец.","{0}! The raiders took the empty town hall. {1} goods are gone from the storages, {2} gold from the treasury, {3} buildings fell. But the land is still yours: build a house and feed the wanderers — if nobody settles within {4} days, it is the end."
+letter.setback.sign,Уцелевший писарь,The surviving scribe
+herald.deserted,"В поселении никого не осталось: {0} дн., чтобы кто-то пришёл",Nobody is left in the settlement: {0} days for someone to come
+chronicle.deserted,Поселение опустело.,The settlement stood empty.
+letter.deserted.title,Поселение опустело,The settlement stands empty
+letter.deserted.body,"{0}! В домах никого: ни жителей, ни солдат. Если за {1} дн. никто не поселится — партия окончена. Нужны свободный дом и еда: тогда странники придут.","{0}! The houses are empty: no residents, no soldiers. If nobody settles within {1} days, the game is over. A free house and food are needed: then wanderers come."
+letter.deserted.sign,Ветер над пустой площадью,The wind over the empty square
+ui.goals.arrival.edicts,указы вождя: {0},the chief's decrees: {0}
+goal.beat_raid.done,Набег орков отбит,An orc raid is beaten off
+goal.plunder_camp.done,Лагерь орков разграблен,An orc camp is plundered
+goal.destroy_camp.done,Лагерь орков сожжён,An orc camp is burnt
+goal.destroy_all_camps.done,Все лагеря орков сожжены,Every orc camp is burnt
+goal.king_village.done,Поселение стало деревней,The settlement became a village
+goal.king_town.done,Поселение стало городом,The settlement became a town
+goal.king_fortress.done,Поселение стало крепостью,The settlement became a fortress

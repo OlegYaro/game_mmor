@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LaborBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "laborerProfession": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Profession of the laborers' pool: an ordinary profession without job types of its own."
+          },
+          "wants": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "profession": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "limit": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*)?$",
+                  "description": "Stock limit id of what the trade brings in, or empty."
+                },
+                "default": {
+                  "type": "integer",
+                  "minimum": -1,
+                  "maximum": 1000,
+                  "description": "The want of a new game, -1 for the automatic one of perResidents (provisional)."
+                },
+                "perResidents": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "Automatic want: one of the trade per this many residents, rounded up; 0 for none (provisional)."
+                }
+              },
+              "required": [
+                "profession",
+                "limit",
+                "default",
+                "perResidents"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Trades the player sets 'want N' for, in tie order; every profession at most once."
+          },
+          "maxWant": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Largest 'want N' of one trade."
+          },
+          "stockLimits": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "unit": {
+                  "type": "string",
+                  "pattern": "^(items|food_days)$",
+                  "description": "items: the hold counts items; food_days: the hold is days of the settlement's food need."
+                },
+                "hold": {
+                  "type": "integer",
+                  "minimum": -1,
+                  "maximum": 1000000,
+                  "description": "The hold of a new game: -1 no limit, 0 gather none (provisional)."
+                },
+                "step": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "Step of the window's - and + buttons."
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000,
+                  "description": "Largest hold the player may set."
+                }
+              },
+              "required": [
+                "id",
+                "items",
+                "unit",
+                "hold",
+                "step",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Stock limits 'hold N', in the storage window's order; every item in at most one limit."
+          },
+          "buildHelpersPerSite": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "description": "Laborers that may help at one construction site at once (provisional)."
+          },
+          "buildActionTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "Work ticks at base speed of one helper's action at a construction site (provisional)."
+          },
+          "buildHelpPermille": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "Construction ticks one finished helper's action takes off the site, in thousandths of buildActionTicks (provisional)."
+          },
+          "fieldHelp": {
+            "type": "boolean",
+            "description": "Laborers help on the food fields while the food is below its hold (false: fields are the farmers' only)."
+          }
+        },
+        "required": [
+          "id",
+          "laborerProfession",
+          "wants",
+          "maxWant",
+          "stockLimits",
+          "buildHelpersPerSite",
+          "buildActionTicks",
+          "buildHelpPermille",
+          "fieldHelp"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

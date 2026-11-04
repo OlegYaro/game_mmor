@@ -28,7 +28,7 @@ namespace Core.Content;
 /// </param>
 public sealed record BuildingDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
-    [property: RegularExpression("^(housing|storage|settlement_center|food|extraction|crafting|defense|military|trade)$")] string Category,
+    [property: RegularExpression("^(housing|storage|settlement_center|food|extraction|crafting|defense|military|trade|luxury)$")] string Category,
     BuildingFootprint Footprint,
     bool OutsideTerritory,
     [property: RegularExpression("^(flat)$")] string Placement,
@@ -40,7 +40,14 @@ public sealed record BuildingDef(
     [property: Description("Settlement centers only: id of the center type this one replaces (placed while that center stands finished; the old one is taken down with the demolition refund).")]
     string? Replaces = null,
     [property: Description("False for buildings the player cannot place (faction camp buildings, M4 buildings before their slice): hidden in the build menu, placement refused. Default true.")]
-    bool PlayerBuildable = true) : IContentDef;
+    bool PlayerBuildable = true,
+    [property: Description("Wave 3 (MOT-003, CON-010): most buildings of this type the player's settlement may have in each era, in era order (camp, village, town, fortress); finished and unfinished ones count. Omitted: no limit.")]
+    IReadOnlyList<int>? EraLimits = null) : IContentDef
+{
+    /// <summary>Most buildings of this type in the era of order <paramref name="eraOrder"/> (1-based); -1 without a limit.</summary>
+    public int LimitIn(int eraOrder) =>
+        EraLimits is { Count: > 0 } limits ? limits[Math.Clamp(eraOrder, 1, limits.Count) - 1] : -1;
+}
 
 /// <summary>Size of a building in tiles.</summary>
 /// <param name="Width">Width in tiles.</param>
@@ -84,7 +91,25 @@ public sealed record BuildingLevelDef(
     GarrisonDef? Garrison = null,
     [property: Range(0, 4096)]
     [property: Description("Outposts only (P-58): radius in tiles of the territory around the building; other buildings may stand in it. 0 for every other building. Provisional.")]
-    int TerritoryRadius = 0) : IContentSection;
+    int TerritoryRadius = 0,
+    [property: Description("Wave 3 (К13): a luxury building (tavern, chapel) at this level: its pull on newcomers and its weekly feast paid in gold. Provisional.")]
+    LuxuryDef? Luxury = null) : IContentSection;
+
+/// <summary>
+/// A luxury building's level (wave 3, К13, plan §2.E п. 5; <see cref="Economy.Luxury"/>): while it stands finished it adds
+/// <paramref name="ArrivalPoints"/> to the newcomers' chance; once a week, on <paramref name="FeastDayOfWeek"/>, at the second
+/// arrival hour it holds a feast for <paramref name="FeastGoldPerResident"/> × residents gold out of the treasury (not held
+/// without the gold), which opens that roll and adds <paramref name="FeastArrivalPoints"/> to it.
+/// </summary>
+/// <param name="ArrivalPoints">Arrival chance points while it stands.</param>
+/// <param name="FeastGoldPerResident">Gold a feast costs per resident.</param>
+/// <param name="FeastArrivalPoints">Arrival chance points of the feast's roll.</param>
+/// <param name="FeastDayOfWeek">Day of the week of the feast (0-based, <see cref="TimeBalanceDef.DaysPerWeek"/>).</param>
+public sealed record LuxuryDef(
+    [property: Range(0, 100)] [property: Description("Arrival chance points while the building stands (provisional).")] int ArrivalPoints,
+    [property: Range(0, 10000)] [property: Description("Gold a feast costs per resident (provisional).")] int FeastGoldPerResident,
+    [property: Range(0, 100)] [property: Description("Arrival chance points of the feast day's second roll, which the feast opens (provisional).")] int FeastArrivalPoints,
+    [property: Range(0, 99)] [property: Description("Day of the week (0-based) of the feast (provisional).")] int FeastDayOfWeek) : IContentSection;
 
 /// <summary>
 /// Fortification of a building level (M4, ADR 0014, <c>docs/research/siege-walls.md</c>). A raised tile is a surface
@@ -219,15 +244,16 @@ public sealed record ItemAmountDef(
 /// <c>era</c> (value is an era id; the settlement must have reached it), <c>population</c> (value is an era id; the
 /// settlement must have at least that era's minimum population, whatever its center), <c>specialist</c> (value is a
 /// specialist profession id) or <c>building</c> (M4, question P6: value is a building id, <paramref name="Count"/> of
-/// them must stand finished; evaluated from slice C4 on, no data uses it before).
+/// them must stand finished; evaluated from slice C4 on, no data uses it before) or <c>hero_level</c> (wave 5a, the fame
+/// gate of an era: value is the hero balance id, the chief must have reached level <paramref name="Count"/>).
 /// </param>
 /// <param name="Value">Id the kind refers to.</param>
-/// <param name="Count">For <c>building</c> only (required there): how many finished buildings of that type are needed.</param>
+/// <param name="Count">For <c>building</c> and <c>hero_level</c> only (required there): how many finished buildings of that type, or the chief's level.</param>
 public sealed record RequirementDef(
-    [property: RegularExpression("^(era|population|specialist|building)$")] string Kind,
+    [property: RegularExpression("^(era|population|specialist|building|hero_level)$")] string Kind,
     [property: RegularExpression(ContentId.Pattern)] string Value,
     [property: Range(1, 10000)]
-    [property: Description("For kind building only (required there): how many finished buildings of the type named by value are needed.")]
+    [property: Description("For kinds building and hero_level only (required there): finished buildings of the type named by value, or the chief's level.")]
     int? Count = null) : IContentSection;
 
 /// <summary>File envelope for <c>data/buildings/*.json</c>.</summary>

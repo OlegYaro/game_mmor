@@ -109,7 +109,7 @@ public static class RaidRules
     /// fighters (archers by <see cref="TestRaidDef.ArcherPermille"/>, rounded down, the rest warriors; a ram with
     /// <paramref name="ram"/>) from <paramref name="side"/>, announced now and on the map after its warning time (<see cref="RaidParty.TryLaunchTest"/>).
     /// </summary>
-    internal static void DevTestRaid(Simulation sim, int count, string side, bool ram)
+    internal static void DevTestRaid(Simulation sim, int count, string side, bool ram, string habit = "")
     {
         if (sim.World is not { } world || !world.Factions.IsSetUp)
         {
@@ -147,7 +147,14 @@ public static class RaidRules
             _ => null,
         };
 
-        if (!RaidParty.TryLaunchTest(sim, world, faction, composition, direction, out _, out string? reason))
+        RaidHabit chosen = RaidHabit.None;
+        if (habit.Length > 0 && (!RaidHabits.TryParse(habit, out chosen) || chosen == RaidHabit.None))
+        {
+            Refuse(sim, DevTestRaidCommand.KindName, $"'{habit}' is no habit: direct or weak_wall");
+            return;
+        }
+
+        if (!RaidParty.TryLaunchTest(sim, world, faction, composition, direction, out _, out string? reason, chosen))
         {
             Refuse(sim, DevTestRaidCommand.KindName, reason ?? "no test raid is possible");
         }

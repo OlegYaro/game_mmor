@@ -214,7 +214,8 @@ internal sealed record BotRaidDemand(ulong Seed, int MapSize, Difficulty Difficu
 /// <param name="Stacks">Stacks carried off.</param>
 /// <param name="Beaten">True when no fighter got away.</param>
 /// <param name="SoldiersAtEnd">The player's soldiers (guards and archers) alive when it ended; -1 while it lasts.</param>
-internal sealed record BotRaid(long Warned, long Arrived, int Fighters, int Points, long Ended, int Stacks, bool Beaten, int SoldiersAtEnd = -1);
+/// <param name="Looted">Times a raider took loot (a stack or gold), whether it got away with it or the loot came back (wave 2).</param>
+internal sealed record BotRaid(long Warned, long Arrived, int Fighters, int Points, long Ended, int Stacks, bool Beaten, int SoldiersAtEnd = -1, int Looted = 0);
 
 /// <summary>Residents the bot gives a profession and the job types they do (every other job type gets priority 0).</summary>
 /// <param name="Profession">Profession id.</param>
@@ -464,6 +465,10 @@ internal static class BotSimulation
     // given), then the barracks next to the center (its cost given), swords and bows handed in at the storage, and the bot
     // recruits `guards` swordsmen and `archers` archers. Without a barracks: the first residents are made guards by hand, as
     // before (refused since 24.10.2026). Returns the barracks (None without one).
+    // Gold and boards the raid scenarios start with (wave 3): 100 days of wages for a garrison of six, and arrows.
+    private const int RaidWagesGold = 1500;
+    private const int RaidArrowBoards = 40;
+
     private static EntityId SetupGuards(Simulation sim, BotRaidDemand raid)
     {
         GameWorld world = sim.World!;
@@ -483,6 +488,10 @@ internal static class BotSimulation
             sim.Enqueue(new SpawnResidentCommand());
         }
 
+        // Wave 3: a farmer more for each extra field — the soldiers eat twice (К8) and the winter grows nothing (К15).
+        int farmers = Wants.WantOf(sim, sim.Content.Labor.WantIndexOf("farmer"));
+        sim.Enqueue(new SetWantCommand("farmer", farmers + raid.ExtraFields));
+
         Building center = world.Buildings.Get(Construction.FindCenter(sim));
         BuildingDef field = sim.Content.Get<BuildingDef>(Jobs.JobTestWorld.Item(sim, "field"));
         for (int i = 0; i < raid.ExtraFields; i++)
@@ -495,25 +504,26 @@ internal static class BotSimulation
         Place(sim, barracksId, (center.X, center.Y), WorkshopDistance);
         EntityId barracks = world.BuildingEvents[^1].Building;
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Buildings.Values.ToArray().All(b => b.State == BuildingState.Active), limit: 3000);
-        if (raid.Swords + raid.Bows > 0)
+        // Wave 3: the soldiers' wages for the run (К8: a soldier pays no tax and costs 1 + 1 per center level a day; unpaid, one
+        // leaves a day) — the savings a player's trade would bring — and the archers' arrows, boards in the storage (К10).
+        sim.Enqueue(new GiveItemCommand("gold", RaidWagesGold));
+        sim.Enqueue(new GiveItemCommand("lumber", RaidArrowBoards));
+        if (raid.Swords > 0)
         {
-            if (raid.Swords > 0)
-            {
-                sim.Enqueue(new GiveItemCommand(sim.Content.Combat.SoldierRules.WeaponFor("guard")!, raid.Swords));
-            }
-
-            if (raid.Bows > 0)
-            {
-                sim.Enqueue(new GiveItemCommand(sim.Content.Combat.SoldierRules.WeaponFor("archer")!, raid.Bows));
-            }
-
-            EntityId storage = M3aScenario.Find(sim, "storage");
-            sim.Enqueue(M3aScenario.WalkNextTo(sim, storage));
-            sim.Step();
-            Heroes.HeroTestWorld.StepUntil(sim, () => !world.Movers.Get(world.HeroEntity).IsMoving, limit: 2000);
-            sim.Enqueue(new DepositHeroItemsCommand(storage));
-            sim.Step();
+            sim.Enqueue(new GiveItemCommand(sim.Content.Combat.SoldierRules.WeaponFor("guard")!, raid.Swords));
         }
+
+        if (raid.Bows > 0)
+        {
+            sim.Enqueue(new GiveItemCommand(sim.Content.Combat.SoldierRules.WeaponFor("archer")!, raid.Bows));
+        }
+
+        EntityId storage = M3aScenario.Find(sim, "storage");
+        sim.Enqueue(M3aScenario.WalkNextTo(sim, storage));
+        sim.Step();
+        Heroes.HeroTestWorld.StepUntil(sim, () => !world.Movers.Get(world.HeroEntity).IsMoving, limit: 2000);
+        sim.Enqueue(new DepositHeroItemsCommand(storage));
+        sim.Step();
 
         Recruit(sim, barracks, raid);
         sim.Step();
@@ -588,6 +598,14 @@ internal static class BotSimulation
                     break;
             }
         }
+
+        foreach (Core.Combat.CombatEvent e in world.CombatEvents)
+        {
+            if (e.Tick == tick && e.Kind == Core.Combat.CombatEventKind.LootTaken && raids.Count > 0)
+            {
+                raids[^1] = raids[^1] with { Looted = raids[^1].Looted + 1 };
+            }
+        }
     }
 
     /// <summary>
@@ -600,7 +618,8 @@ internal static class BotSimulation
         var held = new long[sim.Content.Count + 1];
         foreach (Inventory inventory in world.Inventories.Values.ToArray().Concat(world.Workshops.Values.ToArray().Select(w => w.Buffer)))
         {
-            foreach (ItemSlot slot in inventory.Backpack.Concat(inventory.Equipment))
+            // Wave 5a: the equipment holds the hero's gear, which is no good of the ledger (it is never stored, sold or spent).
+            foreach (ItemSlot slot in inventory.Backpack)
             {
                 held[slot.Item.Value] += slot.IsEmpty ? 0 : slot.Count;
             }
@@ -609,6 +628,17 @@ internal static class BotSimulation
         foreach (ResidentJob job in world.Jobs.Values)
         {
             held[job.CarryItem.Value] += job.CarryCount;
+        }
+
+        // Wave 1b: the goods waiting in the storages' yards and the gold of the treasury.
+        foreach (YardEntry entry in world.Yard)
+        {
+            held[entry.Item.Value] += entry.Count;
+        }
+
+        if (sim.Content.TryGetId(Core.Economy.FoodSupply.TaxItem, out DefId gold))
+        {
+            held[gold.Value] += world.Treasury;
         }
 
         return held;
@@ -624,10 +654,16 @@ internal static class BotSimulation
         GameWorld world = sim.World!;
         foreach (Inventory inventory in world.Inventories.Values)
         {
-            foreach (ItemSlot slot in inventory.Backpack.Concat(inventory.Equipment))
+            foreach (ItemSlot slot in inventory.Backpack)
             {
                 Assert.True(slot.IsEmpty || (slot.Count > 0 && slot.Count <= sim.Content.Get<ItemDef>(slot.Item).StackSize),
                     $"Day {sim.Now.Day}: slot {slot} is negative or above its stack.");
+            }
+
+            // Wave 5a: an equipment slot holds one piece of gear.
+            foreach (ItemSlot slot in inventory.Equipment)
+            {
+                Assert.True(slot.IsEmpty || (slot.Count == 1 && sim.Content.Get(slot.Item) is GearDef), $"Day {sim.Now.Day}: equipment slot {slot} is not one piece of gear.");
             }
 
             Assert.InRange(inventory.UsedStacks, 0, inventory.Backpack.Count);
@@ -651,14 +687,17 @@ internal static class BotSimulation
             Assert.InRange(job.CarryCount, 0, sim.Content.Economy.CarryCapacity);
         }
 
-        // 27.10.2026: fields are worked by farmers only.
+        // 27.10.2026: fields are worked by farmers only; wave 1b: and by laborers as hands work (helping while food is short;
+        // a helper finishes its cycle, so the food may just have reached its limit).
         ReadOnlySpan<EntityId> workers = world.Jobs.Entities;
         for (int i = 0; i < workers.Length; i++)
         {
             if (world.Jobs.Values[i].Kind == JobKind.Farm)
             {
-                ProfessionDef profession = sim.Content.Get<ProfessionDef>(world.Residents.Get(workers[i]).Profession);
-                Assert.True(WorkPriorities.IsFarmer(profession), $"Day {sim.Now.Day}: {workers[i]}, a {profession.Id}, works a field.");
+                Resident worker = world.Residents.Get(workers[i]);
+                ProfessionDef profession = sim.Content.Get<ProfessionDef>(worker.Profession);
+                Assert.True(WorkPriorities.IsFarmer(profession) || Core.Residents.Wants.IsLaborer(sim.Content, worker.Profession),
+                    $"Day {sim.Now.Day}: {workers[i]}, a {profession.Id}, works a field.");
             }
         }
 
@@ -834,11 +873,15 @@ internal static class BotSimulation
         Heroes.HeroTestWorld.StepUntil(sim, () => workshops.All(w => world.Workshops.Has(w)) && world.Buildings.Get(products).State == BuildingState.Active,
             limit: 2000);
         sim.Enqueue(new SetStorageFilterCommand(products, ItemCategories.BitOf(craft.StorageCategory)));
+        // Wave 1b: "+" takes laborers only, and every resident here has a trade; the player picks the workers (the first free
+        // residents in entity order), who become craftsmen.
+        EntityId[] free = [.. world.Residents.Entities.ToArray()];
+        int next = 0;
         foreach (EntityId workshop in workshops)
         {
             for (int i = 0; i < craft.WorkersPerWorkshop; i++)
             {
-                sim.Enqueue(new AssignWorkerCommand(workshop, 1));
+                sim.Enqueue(new AssignResidentCommand(workshop, free[next++]));
             }
         }
 
@@ -1018,6 +1061,14 @@ internal static class BotSimulation
         sim.Step();
         Heroes.HeroTestWorld.StepUntil(sim, () => !world.Movers.Get(world.HeroEntity).IsMoving, limit: 2000);
         sim.Enqueue(new DepositHeroItemsCommand(storage));
+
+        // Wave 1b: the old automatic pattern (lumberjack, farmer, stonemason in turn) as the player's wants, so the newcomers
+        // take the same trades; the stock limits are the data's.
+        foreach ((string trade, int offset) in new[] { ("lumberjack", 0), ("farmer", 1), ("stonemason", 2) })
+        {
+            sim.Enqueue(new SetWantCommand(trade, (residents + 2 - offset) / 3));
+        }
+
         for (int i = 0; i < residents; i++)
         {
             sim.Enqueue(new SpawnResidentCommand());
@@ -1033,12 +1084,13 @@ internal static class BotSimulation
 
     // The new center goes a few tiles from the campfire, clear of the residents waiting around it, and is upgraded while
     // the population allows its next level; each level's cost is given just before it is ordered. A level the population
-    // does not allow yet stays for later (the run gives no more orders).
+    // does not allow yet stays for later (the run gives no more orders). Wave 5a: a level the population allows also gets the
+    // chief's fame it asks for (the fame gate of the era, ADR 0026), as a settlement that grew to it would have.
     private static void SetupCenter(Simulation sim, string id)
     {
         GameWorld world = sim.World!;
         BuildingDef def = sim.Content.Get<BuildingDef>(Jobs.JobTestWorld.Item(sim, id));
-        if (!Construction.MeetsRequirements(sim, def.Levels[0]))
+        if (!Allows(sim, def.Levels[0]))
         {
             return;
         }
@@ -1049,7 +1101,7 @@ internal static class BotSimulation
         EntityId center = world.BuildingEvents[^1].Building;
         Assert.Equal(center, Construction.FindCenter(sim));
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Buildings.Get(center).State == BuildingState.Active, limit: 2000);
-        for (int level = 2; level <= def.Levels.Count && Construction.MeetsRequirements(sim, def.Levels[level - 1]); level++)
+        for (int level = 2; level <= def.Levels.Count && Allows(sim, def.Levels[level - 1]); level++)
         {
             GiveLevel(sim, def, level);
             sim.Enqueue(new UpgradeBuildingCommand(center));
@@ -1059,6 +1111,22 @@ internal static class BotSimulation
         }
 
         Assert.Equal(Construction.EraFor(sim.Content, Construction.SettlementPopulation(sim)).Id, Construction.CurrentEra(sim).Id);
+    }
+
+    // True when the settlement may build the level: its requirements hold once the chief has the fame it asks for (given
+    // then); without the other requirements (the population) the fame stays as it was.
+    private static bool Allows(Simulation sim, BuildingLevelDef level)
+    {
+        GameWorld world = sim.World!;
+        int fame = world.Chief.Fame;
+        GrantHeroLevelOf(sim, level);
+        if (Construction.MeetsRequirements(sim, level))
+        {
+            return true;
+        }
+
+        world.Chief.Fame = fame;
+        return false;
     }
 
     private static void GiveLevel(Simulation sim, BuildingDef def, int level)

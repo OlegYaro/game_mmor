@@ -70,6 +70,11 @@ internal static class LootTestWorld
     /// <summary>Count of <paramref name="item"/> in the hero's backpack.</summary>
     public static int Backpack(Simulation sim, string item)
     {
+        if (Jobs.JobTestWorld.IsGold(item))
+        {
+            return sim.World!.Treasury; // wave 1b: found gold goes into the treasury
+        }
+
         Assert.True(sim.Content.TryGetId(item, out Core.Content.DefId id));
         return HeroTestWorld.InventoryOf(sim).Count(id);
     }

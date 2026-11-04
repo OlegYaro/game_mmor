@@ -60,11 +60,11 @@
           "cost": [
             {
               "item": "wood",
-              "count": 30
+              "count": 55
             },
             {
               "item": "stone",
-              "count": 10
+              "count": 15
             }
           ],
           "buildTicks": 100,
@@ -76,11 +76,15 @@
           "cost": [
             {
               "item": "wood",
-              "count": 40
+              "count": 80
             },
             {
               "item": "stone",
-              "count": 20
+              "count": 30
+            },
+            {
+              "item": "gold",
+              "count": 15
             }
           ],
           "buildTicks": 120,
@@ -88,7 +92,8 @@
           "requirements": [],
           "capacity": 4
         }
-      ]
+      ],
+      "eraLimits": [ 4, 10, 24, 50 ]
     },
     {
       "id": "storage",
@@ -123,7 +128,7 @@
           "cost": [
             {
               "item": "wood",
-              "count": 40
+              "count": 55
             },
             {
               "item": "stone",
@@ -144,11 +149,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 40
+              "count": 60
             },
             {
               "item": "stone_block",
               "count": 30
+            },
+            {
+              "item": "gold",
+              "count": 100
             }
           ],
           "buildTicks": 150,
@@ -159,9 +168,10 @@
               "value": "town"
             }
           ],
-          "storage": 60
+          "storage": 80
         }
-      ]
+      ],
+      "eraLimits": [ 2, 3, 5, 8 ]
     },
     {
       "id": "field",
@@ -193,7 +203,8 @@
             "yield": 4
           }
         }
-      ]
+      ],
+      "eraLimits": [ 2, 6, 12, 20 ]
     },
     {
       "id": "sawmill",
@@ -231,11 +242,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 15
+              "count": 25
             },
             {
               "item": "stone",
               "count": 15
+            },
+            {
+              "item": "gold",
+              "count": 60
             }
           ],
           "buildTicks": 120,
@@ -256,11 +271,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 30
+              "count": 45
             },
             {
               "item": "stone_block",
               "count": 15
+            },
+            {
+              "item": "gold",
+              "count": 150
             }
           ],
           "buildTicks": 150,
@@ -277,7 +296,8 @@
             "craftSpeedPercent": 200
           }
         }
-      ]
+      ],
+      "eraLimits": [ 1, 2, 3, 4 ]
     },
     {
       "id": "stonecutter",
@@ -304,7 +324,12 @@
           ],
           "buildTicks": 100,
           "moveTicks": 33,
-          "requirements": [],
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
           "work": {
             "job": "craft",
             "slots": 1,
@@ -315,11 +340,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 20
+              "count": 30
             },
             {
               "item": "stone",
               "count": 20
+            },
+            {
+              "item": "gold",
+              "count": 60
             }
           ],
           "buildTicks": 120,
@@ -340,11 +369,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 20
+              "count": 30
             },
             {
               "item": "stone_block",
               "count": 20
+            },
+            {
+              "item": "gold",
+              "count": 150
             }
           ],
           "buildTicks": 150,
@@ -361,7 +394,8 @@
             "craftSpeedPercent": 200
           }
         }
-      ]
+      ],
+      "eraLimits": [ 1, 2, 3, 4 ]
     },
     {
       "id": "town_hall",
@@ -392,6 +426,11 @@
             {
               "kind": "population",
               "value": "village"
+            },
+            {
+              "kind": "hero_level",
+              "value": "hero",
+              "count": 2
             }
           ],
           "era": "village"
@@ -400,11 +439,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 40
+              "count": 60
             },
             {
               "item": "stone_block",
               "count": 20
+            },
+            {
+              "item": "gold",
+              "count": 200
             }
           ],
           "buildTicks": 200,
@@ -413,6 +456,11 @@
             {
               "kind": "population",
               "value": "town"
+            },
+            {
+              "kind": "hero_level",
+              "value": "hero",
+              "count": 4
             }
           ],
           "era": "town"
@@ -421,11 +469,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 80
+              "count": 120
             },
             {
               "item": "stone_block",
               "count": 60
+            },
+            {
+              "item": "gold",
+              "count": 600
             }
           ],
           "buildTicks": 300,
@@ -434,9 +486,18 @@
             {
               "kind": "population",
               "value": "fortress"
+            },
+            {
+              "kind": "hero_level",
+              "value": "hero",
+              "count": 6
             }
           ],
-          "era": "fortress"
+          "era": "fortress",
+          "garrison": {
+            "professions": [ "guard", "archer" ],
+            "slots": 8
+          }
         }
       ],
       "replaces": "campfire"
@@ -466,7 +527,12 @@
           ],
           "buildTicks": 100,
           "moveTicks": 33,
-          "requirements": [],
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
           "work": {
             "job": "mine",
             "slots": 2,
@@ -474,7 +540,8 @@
             "yield": 2
           }
         }
-      ]
+      ],
+      "eraLimits": [ 1, 2, 3, 4 ]
     },
     {
       "id": "smelter",
@@ -501,7 +568,12 @@
           ],
           "buildTicks": 100,
           "moveTicks": 33,
-          "requirements": [],
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
           "work": {
             "job": "craft",
             "slots": 1,
@@ -512,11 +584,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 10
+              "count": 15
             },
             {
               "item": "stone",
               "count": 25
+            },
+            {
+              "item": "gold",
+              "count": 60
             }
           ],
           "buildTicks": 120,
@@ -542,6 +618,10 @@
             {
               "item": "ingot",
               "count": 5
+            },
+            {
+              "item": "gold",
+              "count": 150
             }
           ],
           "buildTicks": 150,
@@ -558,7 +638,8 @@
             "craftSpeedPercent": 200
           }
         }
-      ]
+      ],
+      "eraLimits": [ 1, 2, 3, 4 ]
     },
     {
       "id": "forge",
@@ -585,7 +666,12 @@
           ],
           "buildTicks": 100,
           "moveTicks": 33,
-          "requirements": [],
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
           "work": {
             "job": "craft",
             "slots": 1,
@@ -596,7 +682,7 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 15
+              "count": 25
             },
             {
               "item": "stone_block",
@@ -605,6 +691,10 @@
             {
               "item": "ingot",
               "count": 5
+            },
+            {
+              "item": "gold",
+              "count": 60
             }
           ],
           "buildTicks": 150,
@@ -625,7 +715,7 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 30
+              "count": 45
             },
             {
               "item": "stone_block",
@@ -634,6 +724,10 @@
             {
               "item": "ingot",
               "count": 15
+            },
+            {
+              "item": "gold",
+              "count": 150
             }
           ],
           "buildTicks": 200,
@@ -650,7 +744,8 @@
             "craftSpeedPercent": 200
           }
         }
-      ]
+      ],
+      "eraLimits": [ 1, 2, 3, 4 ]
     },
     {
       "id": "mill",
@@ -677,7 +772,12 @@
           ],
           "buildTicks": 100,
           "moveTicks": 33,
-          "requirements": [],
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
           "work": {
             "job": "craft",
             "slots": 1,
@@ -688,11 +788,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 15
+              "count": 25
             },
             {
               "item": "stone",
               "count": 10
+            },
+            {
+              "item": "gold",
+              "count": 60
             }
           ],
           "buildTicks": 120,
@@ -713,11 +817,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 20
+              "count": 30
             },
             {
               "item": "stone_block",
               "count": 15
+            },
+            {
+              "item": "gold",
+              "count": 150
             }
           ],
           "buildTicks": 150,
@@ -734,7 +842,8 @@
             "craftSpeedPercent": 200
           }
         }
-      ]
+      ],
+      "eraLimits": [ 1, 1, 2, 3 ]
     },
     {
       "id": "bakery",
@@ -761,7 +870,12 @@
           ],
           "buildTicks": 100,
           "moveTicks": 33,
-          "requirements": [],
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
           "work": {
             "job": "craft",
             "slots": 1,
@@ -772,11 +886,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 15
+              "count": 25
             },
             {
               "item": "stone",
               "count": 10
+            },
+            {
+              "item": "gold",
+              "count": 60
             }
           ],
           "buildTicks": 120,
@@ -797,11 +915,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 20
+              "count": 30
             },
             {
               "item": "stone_block",
               "count": 15
+            },
+            {
+              "item": "gold",
+              "count": 150
             }
           ],
           "buildTicks": 150,
@@ -818,7 +940,8 @@
             "craftSpeedPercent": 200
           }
         }
-      ]
+      ],
+      "eraLimits": [ 1, 2, 3, 4 ]
     },
     {
       "id": "wheat_field",
@@ -841,7 +964,12 @@
           ],
           "buildTicks": 100,
           "moveTicks": 33,
-          "requirements": [],
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
           "work": {
             "job": "farm",
             "slots": 2,
@@ -850,7 +978,8 @@
             "yield": 4
           }
         }
-      ]
+      ],
+      "eraLimits": [ 1, 2, 4, 8 ]
     },
     {
       "id": "wall",
@@ -912,7 +1041,8 @@
             "rangeBonus": 0
           }
         }
-      ]
+      ],
+      "eraLimits": [ 0, 100, 250, 500 ]
     },
     {
       "id": "gate",
@@ -954,7 +1084,7 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 10
+              "count": 15
             },
             {
               "item": "ingot",
@@ -963,6 +1093,10 @@
             {
               "item": "stone_block",
               "count": 10
+            },
+            {
+              "item": "gold",
+              "count": 40
             }
           ],
           "buildTicks": 180,
@@ -982,7 +1116,8 @@
             "rangeBonus": 0
           }
         }
-      ]
+      ],
+      "eraLimits": [ 0, 2, 4, 6 ]
     },
     {
       "id": "tower",
@@ -1032,7 +1167,11 @@
             },
             {
               "item": "lumber",
-              "count": 10
+              "count": 15
+            },
+            {
+              "item": "gold",
+              "count": 40
             }
           ],
           "buildTicks": 210,
@@ -1056,7 +1195,8 @@
             "slots": 3
           }
         }
-      ]
+      ],
+      "eraLimits": [ 0, 4, 8, 16 ]
     },
     {
       "id": "wall_stairs",
@@ -1094,7 +1234,8 @@
             "rangeBonus": 0
           }
         }
-      ]
+      ],
+      "eraLimits": [ 0, 4, 8, 16 ]
     },
     {
       "id": "barracks",
@@ -1136,11 +1277,15 @@
           "cost": [
             {
               "item": "lumber",
-              "count": 20
+              "count": 30
             },
             {
               "item": "stone_block",
               "count": 20
+            },
+            {
+              "item": "gold",
+              "count": 150
             }
           ],
           "buildTicks": 300,
@@ -1155,8 +1300,37 @@
             "professions": [ "guard", "archer" ],
             "slots": 12
           }
+        },
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 60
+            },
+            {
+              "item": "stone_block",
+              "count": 40
+            },
+            {
+              "item": "gold",
+              "count": 300
+            }
+          ],
+          "buildTicks": 300,
+          "moveTicks": 100,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "fortress"
+            }
+          ],
+          "garrison": {
+            "professions": [ "guard", "archer" ],
+            "slots": 18
+          }
         }
-      ]
+      ],
+      "eraLimits": [ 0, 1, 2, 3 ]
     },
     {
       "id": "outpost",
@@ -1196,7 +1370,98 @@
           },
           "territoryRadius": 14
         }
-      ]
+      ],
+      "eraLimits": [ 0, 1, 2, 3 ]
+    },
+    {
+      "id": "tavern",
+      "category": "luxury",
+      "footprint": {
+        "width": 3,
+        "height": 2
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": true,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "wood",
+              "count": 40
+            },
+            {
+              "item": "stone",
+              "count": 20
+            },
+            {
+              "item": "gold",
+              "count": 50
+            }
+          ],
+          "buildTicks": 200,
+          "moveTicks": 66,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "village"
+            }
+          ],
+          "luxury": {
+            "arrivalPoints": 5,
+            "feastGoldPerResident": 3,
+            "feastArrivalPoints": 30,
+            "feastDayOfWeek": 6
+          }
+        }
+      ],
+      "eraLimits": [ 0, 1, 1, 2 ]
+    },
+    {
+      "id": "chapel",
+      "category": "luxury",
+      "footprint": {
+        "width": 3,
+        "height": 3
+      },
+      "outsideTerritory": false,
+      "placement": "flat",
+      "rotatable": false,
+      "provisional": true,
+      "levels": [
+        {
+          "cost": [
+            {
+              "item": "lumber",
+              "count": 30
+            },
+            {
+              "item": "stone_block",
+              "count": 40
+            },
+            {
+              "item": "gold",
+              "count": 150
+            }
+          ],
+          "buildTicks": 300,
+          "moveTicks": 100,
+          "requirements": [
+            {
+              "kind": "era",
+              "value": "town"
+            }
+          ],
+          "luxury": {
+            "arrivalPoints": 5,
+            "feastGoldPerResident": 4,
+            "feastArrivalPoints": 30,
+            "feastDayOfWeek": 3
+          }
+        }
+      ],
+      "eraLimits": [ 0, 0, 1, 1 ]
     },
     {
       "id": "orc_hall",

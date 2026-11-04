@@ -35,6 +35,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 4096
+          },
+          "enclosureRadius": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 1024
           }
         },
         "required": [
@@ -42,7 +47,8 @@
           "provisional",
           "demolishRefundPermille",
           "cancelRefundPermille",
-          "wallLineMaxSegments"
+          "wallLineMaxSegments",
+          "enclosureRadius"
         ],
         "additionalProperties": false
       }

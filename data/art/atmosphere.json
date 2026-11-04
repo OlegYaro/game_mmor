@@ -46,22 +46,13 @@
     "alarm": { "tint": "#DCE4F4", "saturation": 0.85, "brightness": 0.96, "vignette": 0.22, "vignetteColor": "#5A0E0E", "pulse": 0.35, "pulseSeconds": 2.0, "glowScale": 1.5 },
     "siege": { "tint": "#C8D2EA", "saturation": 0.72, "brightness": 0.92, "vignette": 0.32, "vignetteColor": "#3A0A0A", "pulse": 0.2, "pulseSeconds": 3.0, "glowScale": 2.2 },
     "victory": { "tint": "#FFE9B8", "saturation": 1.12, "brightness": 1.05, "vignette": 0.12, "vignetteColor": "#6A4A10", "pulse": 0.0, "pulseSeconds": 2.0, "glowScale": 1.4 },
-    "hunger": { "tint": "#E6E2DA", "saturation": 0.45, "brightness": 0.95, "vignette": 0.12, "vignetteColor": "#1C1C1C", "pulse": 0.0, "pulseSeconds": 2.0, "glowScale": 0.6 }
+    "hunger": { "tint": "#E6E2DA", "saturation": 0.45, "brightness": 0.95, "vignette": 0.12, "vignetteColor": "#1C1C1C", "pulse": 0.0, "pulseSeconds": 2.0, "glowScale": 0.6 },
+    "militia": { "tint": "#F4E2C8", "saturation": 0.92, "brightness": 0.97, "vignette": 0.2, "vignetteColor": "#4A2A0E", "pulse": 0.25, "pulseSeconds": 1.6, "glowScale": 1.9 },
+    "winter": { "tint": "#C8D6EA", "saturation": 0.52, "brightness": 1.05, "vignette": 0.16, "vignetteColor": "#0C1826", "pulse": 0.0, "pulseSeconds": 2.0, "glowScale": 1.6 }
   },
   "clouds": { "strength": 0.2, "scale": 640.0, "coverage": 0.42, "softness": 0.18, "speedX": 9.0, "speedY": 4.5, "tint": "#5A6A9A", "pixel": 2.0 },
   "shadows": { "color": "#1A1426", "alpha": 0.34, "length": 0.7, "directionX": -1.0, "directionY": 0.5, "contactAlpha": 0.32, "contactGrow": 2.0 },
-  "glow": {
-    "windowLevel": 0.5,
-    "haloColor": "#FF9A3C",
-    "haloRadius": 26.0,
-    "haloAlpha": 0.45,
-    "poolColor": "#FFB45A",
-    "poolRadius": 34.0,
-    "poolAlpha": 0.22,
-    "steps": 4,
-    "flicker": 0.12,
-    "flickerHz": 4.0
-  },
+  "glow": { "windowLevel": 0.5, "haloColor": "#FF9A3C", "haloRadius": 26.0, "haloAlpha": 0.45, "poolColor": "#FFB45A", "poolRadius": 34.0, "poolAlpha": 0.22, "steps": 4, "flicker": 0.12, "flickerHz": 4.0 },
   "particles": {
     "maxParticles": 900,
     "dustColor": "#B89A72",
@@ -71,7 +62,7 @@
     "sparkCool": "#E0521E",
     "sparksPerSecond": 3.0,
     "sparkLife": 0.8,
-    "leafColors": ["#7FA83E", "#B8A23A", "#C77A2E", "#5E8C34"],
+    "leafColors": [ "#7FA83E", "#B8A23A", "#C77A2E", "#5E8C34" ],
     "leavesPerSecond": 2.5,
     "leafLife": 5.0,
     "birdIntervalMin": 18.0,
@@ -81,18 +72,14 @@
     "birdSpeed": 70.0,
     "birdHeight": 60.0,
     "birdColor": "#2A2430",
-    "birdShadowAlpha": 0.22
+    "birdShadowAlpha": 0.22,
+    "snowColor": "#FFFFFF",
+    "snowPerSecond": 160.0,
+    "snowLife": 7.0,
+    "snowDrift": -9.0
   },
   "wind": { "amplitude": 1.0, "gustSpeed": 90.0, "gustLength": 520.0, "calm": 0.35 },
-  "water": {
-    "deep": "#2E5F99",
-    "shallow": "#5A9AD0",
-    "foam": "#D8ECF4",
-    "glint": "#E8F6FF",
-    "glintDensity": 0.04,
-    "glintSpeed": 14.0,
-    "foamDensity": 0.35
-  },
+  "water": { "deep": "#2E5F99", "shallow": "#5A9AD0", "foam": "#D8ECF4", "glint": "#E8F6FF", "glintDensity": 0.04, "glintSpeed": 14.0, "foamDensity": 0.35 },
   "mist": { "color": "#D4DCE4", "alpha": 0.42, "startHour": 0.0, "peakHour": 1.5, "endHour": 4.5, "maxHeight": 2, "scale": 220.0, "speed": 6.0 },
   "quality": {
     "low": { "colorGrade": false, "clouds": false, "shadows": true, "glow": false, "particles": 0.0, "wind": false, "water": false, "mist": false },

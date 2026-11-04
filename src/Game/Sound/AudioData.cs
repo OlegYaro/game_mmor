@@ -555,6 +555,9 @@ public static class AudioEventKeys
     public const string ResidentArrived = "resident.arrived";
     public const string ResidentLeft = "resident.left";
     public const string ResidentKilled = "resident.killed";
+
+    /// <summary>Wave 1b: a resident changed its trade (the player's want, "+", a pick by hand).</summary>
+    public const string ResidentTrade = "resident.trade";
     public const string HeroDowned = "combat.hero_downed";
     public const string EnemyKilled = "combat.enemy_killed";
     public const string GateBroken = "combat.gate_broken";
@@ -574,6 +577,86 @@ public static class AudioEventKeys
     public const string BuildingDone = "building.done";
     public const string EraReached = "era.reached";
     public const string UiClick = "ui.click";
+    public const string GoalStep = "goal.step";
+    public const string GoalDone = "goal.done";
+    public const string OrderTarget = "order.target";
+    public const string StorageWarning = "storage.warning";
+    public const string RaidRumour = "raid.rumour";
+
+    /// <summary>Wave 2: a killed thief's loot went back to the storages (coins on the spot).</summary>
+    public const string LootReturned = "raid.loot_returned";
+
+    /// <summary>Wave 2: a raid was broken and left trophies (the herald's chime; the victory stinger is the raid's end).</summary>
+    public const string Trophies = "raid.trophies";
+
+    /// <summary>Wave 2b: the militia is called to the posts (the village horn and the gathering drum).</summary>
+    public const string MilitiaCalled = "militia.called";
+
+    /// <summary>Wave 2b: the militia goes home (one long falling note of the horn).</summary>
+    public const string MilitiaDismissed = "militia.dismissed";
+
+    /// <summary>Wave 3 (К15): the winter came (a cold gust with a crack of frost).</summary>
+    public const string WinterCame = "season.winter";
+
+    /// <summary>Wave 3: the houses had no firewood this morning (a low gust, an ember going out).</summary>
+    public const string ColdHouses = "season.cold";
+
+    /// <summary>Wave 3 (К13): a luxury building's feast (a frame drum and a pipe).</summary>
+    public const string Feast = "luxury.feast";
+
+    /// <summary>Wave 3 (К8): an unpaid soldier left.</summary>
+    public const string Grumbling = "army.grumbling";
+
+    /// <summary>Wave 3 (К10): an archer has no arrows (boards) in the storages.</summary>
+    public const string NoArrows = "army.no_arrows";
+
+    /// <summary>Wave 4: a place of power's guard came onto the map (a wolf's howl or the orcs' far drums).</summary>
+    public const string LairGuard = "lair.guard";
+
+    /// <summary>Wave 4: the player took a place of power (a short horn call over a drum).</summary>
+    public const string LairTaken = "lair.taken";
+
+    /// <summary>Wave 4: a captive freed at a place of power joins the settlement.</summary>
+    public const string LairCaptive = "lair.captive";
+
+    /// <summary>Wave 4: the herald's word of the orcs coming for a held place, and their arrival.</summary>
+    public const string LairThreat = "lair.threat";
+
+    /// <summary>Wave 4: the band at a held place was beaten.</summary>
+    public const string LairDefended = "lair.defended";
+
+    /// <summary>Wave 4: the band went home with the place's gold.</summary>
+    public const string LairPlundered = "lair.plundered";
+
+    /// <summary>Wave 5a: the chief rose to a new level (a fanfare of two horns over a deep bell).</summary>
+    public const string ChiefRose = "chief.rose";
+
+    /// <summary>Wave 5a: the hero put on a piece of gear (a buckle, a clink of mail).</summary>
+    public const string GearWorn = "chief.gear";
+
+    /// <summary>Wave 5a: a blueprint or a piece for the armory was found.</summary>
+    public const string ChiefFound = "chief.found";
+
+    /// <summary>Wave 5a: a talent was taken.</summary>
+    public const string TalentChosen = "chief.talent";
+
+    /// <summary>Wave 5b: a decree was proclaimed (the seal pressed, a herald's horn).</summary>
+    public const string EdictIssued = "party.edict";
+
+    /// <summary>Wave 5b: a milestone of the party's goal was reached.</summary>
+    public const string Milestone = "party.milestone";
+
+    /// <summary>Wave 5b: the goal of the party is reached (the long fanfare; the triumph mood).</summary>
+    public const string PartyWon = "party.won";
+
+    /// <summary>Wave 5b: the party is lost (a slow knell).</summary>
+    public const string PartyLost = "party.lost";
+
+    /// <summary>Wave 5b: the soft mode set the settlement back (timbers falling, a dull bell).</summary>
+    public const string Setback = "party.setback";
+
+    /// <summary>Wave 5b: the settlement has no resident left (the knell, softer).</summary>
+    public const string Deserted = "party.deserted";
 
     /// <summary>All keys.</summary>
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
@@ -581,7 +664,10 @@ public static class AudioEventKeys
         RaidWarning, RaidArrived, RaidDefeated, RaidRetreated, PlayerRaidStarted, PlayerRaidWon, PlayerRaidLost, AlarmOn, AlarmOff,
         CallToArms, ResidentArrived, ResidentLeft, ResidentKilled, HeroDowned, EnemyKilled, GateBroken, LadderPlaced, CommandRejected,
         Hit, ArrowShot, FoodLow, Tax, Found, CaravanArrived, Deal, TradeRefused, BuildingPlaced, BuildingRemoved, BuildingRefused,
-        BuildingDone, EraReached, UiClick,
+        BuildingDone, EraReached, UiClick, GoalStep, GoalDone, OrderTarget, StorageWarning, RaidRumour, ResidentTrade, LootReturned, Trophies,
+        MilitiaCalled, MilitiaDismissed, WinterCame, ColdHouses, Feast, Grumbling, NoArrows, LairGuard, LairTaken, LairCaptive, LairThreat,
+        LairDefended, LairPlundered, ChiefRose, GearWorn, ChiefFound, TalentChosen, EdictIssued, Milestone, PartyWon, PartyLost, Setback,
+        Deserted,
     };
 }
 

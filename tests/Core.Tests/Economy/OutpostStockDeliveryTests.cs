@@ -38,29 +38,52 @@ public sealed class OutpostStockDeliveryTests
 
     private static int Total(Simulation sim, EntityId storage) => Storages.TotalStored(sim.World!, storage);
 
+    // Wave 3 (ECO-010): the outpost's ore is for its convoy, not for sale: the trade counts and takes the main storages only.
+    [Fact]
+    [Trait("Req", "FR-BUILD-10")]
+    [Trait("Req", "FR-ECO-07")]
+    public void TheTradeNeverSellsTheOutpostsStock()
+    {
+        (Simulation sim, EntityId first, EntityId outpost, EntityId second) = NewSettlement(ItemCategories.Currency);
+        Core.Tests.Jobs.JobTestWorld.Fill(sim, outpost, "ore", 20);
+        Core.Tests.Jobs.JobTestWorld.Fill(sim, second, "ore", 5);
+        DefId ore = Item(sim, "ore");
+        Assert.Equal(25, Construction.CountAvailable(sim, ore)); // a building may still be paid from it
+        Assert.Equal(5, Core.Trade.TradeRules.CountTradable(sim, ore));
+        Core.Tests.Trade.TradeTestWorld.ArriveNow(sim);
+        Assert.Equal(Core.Trade.TradeRefusal.NoItems, Core.Trade.TradeRules.CheckSell(sim, "ore", 6, out _));
+        Assert.Equal(Core.Trade.TradeRefusal.None, Core.Trade.TradeRules.CheckSell(sim, "ore", 5, out _));
+        sim.Enqueue(new Core.Sim.TradeSellCommand("ore", 5));
+        sim.Step();
+        Assert.Equal((20, 0), (Core.Tests.Jobs.JobTestWorld.Stored(sim, outpost, "ore"), Core.Tests.Jobs.JobTestWorld.Stored(sim, second, "ore")));
+        _ = first;
+    }
+
     [Fact]
     [Trait("Req", "FR-BUILD-10")]
     [Trait("Req", "FR-ECO-01")]
     public void DeliverToStoragesSkipsTheOutpost()
     {
-        (Simulation sim, _, EntityId outpost, EntityId second) = NewSettlement(ItemCategories.Currency);
-        DefId gold = Item(sim, FoodSupply.TaxItem);
+        (Simulation sim, _, EntityId outpost, EntityId second) = NewSettlement("material");
+        DefId lumber = Item(sim, "lumber");
 
-        Assert.Equal(30, Storages.DeliverToStorages(sim, gold, 30));
+        Assert.Equal(30, Storages.DeliverToStorages(sim, lumber, 30));
         Assert.Equal(0, Total(sim, outpost));
-        Assert.Equal(30, Stored(sim, second, FoodSupply.TaxItem));
+        Assert.Equal(30, Stored(sim, second, "lumber"));
 
-        // With no main storage taking it, nothing goes in, not even into the outpost's free stacks.
+        // With no main storage taking it, nothing goes in, not even into the outpost's free stacks; gold never goes into a
+        // storage at all (wave 1b, the treasury).
         sim.Enqueue(new SetStorageFilterCommand(second, ItemCategories.BitOf(ItemCategories.Food)));
         sim.Step();
-        Assert.Equal(0, Storages.DeliverToStorages(sim, gold, 30));
+        Assert.Equal(0, Storages.DeliverToStorages(sim, lumber, 30));
+        Assert.Equal(0, Storages.DeliverToStorages(sim, Item(sim, FoodSupply.TaxItem), 30));
         Assert.Equal(0, Total(sim, outpost));
     }
 
     [Fact]
     [Trait("Req", "FR-BUILD-10")]
     [Trait("Req", "FR-ECO-06")]
-    public void TheTaxGoesToTheMainStorages()
+    public void TheTaxGoesToTheTreasuryNeverToTheOutpost()
     {
         (Simulation sim, EntityId first, EntityId outpost, EntityId second) = NewSettlement(ItemCategories.Currency);
         for (int i = 0; i < 3; i++)
@@ -73,7 +96,7 @@ public sealed class OutpostStockDeliveryTests
         Assert.True(tax > 0);
         StepToDay(sim, sim.Calendar.At(sim.Tick).Day + 1);
         Assert.Equal(0, Total(sim, outpost));
-        Assert.Equal(tax, Stored(sim, second, FoodSupply.TaxItem));
+        Assert.Equal(tax, sim.World!.Treasury);
     }
 
     [Fact]
@@ -110,7 +133,7 @@ public sealed class OutpostStockDeliveryTests
     [Fact]
     [Trait("Req", "FR-BUILD-10")]
     [Trait("Req", "FR-WORLD-07")]
-    public void LootThatDoesNotFitTheBackpackGoesToTheMainStorages()
+    public void LootThatDoesNotFitTheBackpackGoesToTheMainStoragesAndTheGoldToTheTreasury()
     {
         // The loot tests' map (it has chests and ruins): the same order of storages, the outpost near the ruins.
         Simulation sim = Loot.LootTestWorld.NewGame();
@@ -134,15 +157,14 @@ public sealed class OutpostStockDeliveryTests
         DefId stone = Item(sim, "stone");
         ref Inventory backpack = ref world.Inventories.Get(world.HeroEntity);
         backpack = backpack.Add(stone, int.MaxValue / 2, sim.Content.Get<ItemDef>(stone).StackSize, out _);
-        int goldBefore = Stored(sim, second, FoodSupply.TaxItem);
+        int goldBefore = world.Treasury;
 
         sim.Enqueue(new OpenPointOfInterestCommand(point.X, point.Y));
         sim.Step();
         Assert.Contains(world.EconomyEvents, e => e.Kind == EconomyEventKind.Found);
-        Assert.Equal(0, Stored(sim, outpost, FoodSupply.TaxItem));
         int found = world.EconomyEvents.Where(e => e.Kind == EconomyEventKind.Found && e.Item == FoodSupply.TaxItem).Sum(e => e.Amount - e.Lost);
         Assert.True(found > 0, "the ruins gave gold");
-        Assert.Equal(goldBefore + found, Stored(sim, second, FoodSupply.TaxItem));
+        Assert.Equal(goldBefore + found, world.Treasury);
         Assert.Equal(0, Total(sim, outpost));
     }
 }

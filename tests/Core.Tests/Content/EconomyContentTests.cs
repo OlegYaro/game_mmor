@@ -122,18 +122,23 @@ public sealed class EconomyContentTests
     [Trait("Req", "FR-NPC-06")]
     public void JobTypesMustBeKnownAndUnique()
     {
+        // The hunter (no job types in the data); the builder is the laborers' pool since wave 1b and must stay without any.
         AssertSingleError(
-            LoadWith("professions/professions.json", items => Item(items, "builder")["jobTypes"] = new JsonArray("fly")),
-            ContentErrorKind.Validation, "professions/professions.json", "$.items[0].jobTypes[0]");
+            LoadWith("professions/professions.json", items => Item(items, "hunter")["jobTypes"] = new JsonArray("fly")),
+            ContentErrorKind.Validation, "professions/professions.json", "$.items[5].jobTypes[0]");
         AssertSingleError(
-            LoadWith("professions/professions.json", items => Item(items, "builder")["jobTypes"] = new JsonArray("chop", "chop")),
-            ContentErrorKind.Validation, "professions/professions.json", "$.items[0].jobTypes[1]");
-        foreach (string notABoardJob in new[] { "haul", "deliver" })
+            LoadWith("professions/professions.json", items => Item(items, "hunter")["jobTypes"] = new JsonArray("chop", "chop")),
+            ContentErrorKind.Validation, "professions/professions.json", "$.items[5].jobTypes[1]");
+        foreach (string notABoardJob in new[] { "haul", "deliver", "build", "tidy" })
         {
             AssertSingleError(
-                LoadWith("professions/professions.json", items => Item(items, "builder")["jobTypes"] = new JsonArray(notABoardJob)),
-                ContentErrorKind.Validation, "professions/professions.json", "$.items[0].jobTypes[0]");
+                LoadWith("professions/professions.json", items => Item(items, "hunter")["jobTypes"] = new JsonArray(notABoardJob)),
+                ContentErrorKind.Validation, "professions/professions.json", "$.items[5].jobTypes[0]");
         }
+
+        AssertSingleError(
+            LoadWith("professions/professions.json", items => Item(items, "builder")["jobTypes"] = new JsonArray("chop")),
+            ContentErrorKind.Reference, "balance/labor.json", "$.items[0].laborerProfession");
 
         ContentLoadResult all = LoadWith("professions/professions.json", items =>
             Item(items, "hunter")["jobTypes"] = new JsonArray("chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train"));
@@ -163,7 +168,7 @@ public sealed class EconomyContentTests
         Assert.Equal(2, economy.DaysWithoutFoodUntilFirstLeaves);
         Assert.Equal(1, economy.LeaveIntervalDays);
         Assert.Equal(2, economy.WarnDaysBeforeEmpty);
-        Assert.Equal(2, economy.TaxPerResidentPerDay);
+        Assert.Equal(1, economy.TaxPerResidentPerDay); // wave 3 (К8, К13): halved, the gold has to go somewhere first
         Assert.Equal(100, economy.MaxResidents);
         Assert.Equal(3, economy.ResidentStepTicks);
         Assert.Equal(6, economy.ArrivalHour);
@@ -173,17 +178,25 @@ public sealed class EconomyContentTests
         Assert.Equal(3, economy.ArrivalFoodDays);
         Assert.Equal(20, economy.ArrivalNoRaidPoints);
         Assert.Equal(2, economy.ArrivalNoRaidDays);
-        Assert.Equal(5, economy.ArrivalFamePointsDivisor);
+        Assert.Equal(25, economy.ArrivalFamePointsDivisor); // wave 5a: fame is earned now (60 fame for a wanderer's +2 points)
         Assert.Equal([0, 10, 20, 30], economy.ArrivalEraPoints);
         Assert.Equal(800, economy.ArrivalChanceCapPermille);
         Assert.Equal(10, economy.CarryCapacity);
-        Assert.Equal(250, economy.ResidentGatherYieldPermille);
+        Assert.Equal(200, economy.ResidentGatherYieldPermille); // wave 3 (ECO-018): a fifth of the hero, exact for wood, stone and berries
         Assert.Equal(600, economy.JobRetryCooldownTicks);
         Assert.Equal(10, economy.ThinkIntervalTicks);
         Assert.Equal(25, economy.SkillSpeedPermillePerPoint);
         Assert.Equal(6, economy.InitialSkillMax);
-        Assert.Equal(["lumberjack", "farmer", "stonemason"], economy.AutoAssignPattern);
+        Assert.Equal(15, economy.ArrivalExtraHour);
+        Assert.Equal(600, economy.ArrivalExtraMinPermille);
         Assert.Equal(RealCatalog().Eras.Count, economy.ArrivalEraPoints.Count);
+
+        // Wave 3 (AL9, К8, К35, P-78, AO14): past the camp the harvest decides the newcomers, and a week after a raid that met no
+        // soldier they come at 600 ‰; a soldier eats twice, pays a resident's tax and is paid one gold plus one per center level
+        // (always more than the tax); unpaid it grumbles (−2 Attack and Defense, no posts, no raid) but stays.
+        Assert.Equal(4, economy.ArrivalHarvestFromPopulation);
+        Assert.Equal((7, 600), (economy.ArrivalFearDays, economy.ArrivalFearPermille));
+        Assert.Equal(new ArmyUpkeepDef(4, 1, 1, PaysTax: true, GrumbleAttackMalus: 2, GrumbleDefenseMalus: 2, WarnDays: 3), economy.Army);
     }
 
     [Fact]
@@ -219,21 +232,6 @@ public sealed class EconomyContentTests
         AssertSingleError(
             LoadWith("balance/economy.json", items => First(items)["arrivalEraPoints"] = new JsonArray(0, 10, 20, 101)),
             ContentErrorKind.Validation, "balance/economy.json", "$.items[0].arrivalEraPoints[3]");
-        AssertSingleError(
-            LoadWith("balance/economy.json", items => First(items)["autoAssignPattern"] = new JsonArray()),
-            ContentErrorKind.Validation, "balance/economy.json", "$.items[0].autoAssignPattern");
-        AssertSingleError(
-            LoadWith("balance/economy.json", items => First(items)["autoAssignPattern"] = new JsonArray("Bad Id")),
-            ContentErrorKind.Reference, "balance/economy.json", "$.items[0].autoAssignPattern[0]");
-        AssertSingleError(
-            LoadWith("balance/economy.json", items => First(items)["autoAssignPattern"] = new JsonArray("lumberjack", "wizard")),
-            ContentErrorKind.Reference, "balance/economy.json", "$.items[0].autoAssignPattern[1]");
-        AssertSingleError(
-            LoadWith("balance/economy.json", items => First(items)["autoAssignPattern"] = new JsonArray("wood")),
-            ContentErrorKind.Reference, "balance/economy.json", "$.items[0].autoAssignPattern[0]");
-        AssertSingleError(
-            LoadWith("balance/economy.json", items => First(items)["autoAssignPattern"] = new JsonArray("blacksmith")),
-            ContentErrorKind.Reference, "balance/economy.json", "$.items[0].autoAssignPattern[0]");
 
         // An extra era needs an extra points entry.
         ContentLoadResult extraEra = LoadWith("balance/economy.json", items => First(items)["arrivalEraPoints"] = new JsonArray(0, 10, 20, 30, 40));

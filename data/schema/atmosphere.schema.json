@@ -362,6 +362,118 @@
             "glowScale"
           ],
           "additionalProperties": false
+        },
+        "militia": {
+          "type": "object",
+          "properties": {
+            "tint": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "saturation": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1.5
+            },
+            "vignette": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "vignetteColor": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "pulse": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "pulseSeconds": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 10
+            },
+            "glowScale": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4
+            }
+          },
+          "required": [
+            "tint",
+            "saturation",
+            "brightness",
+            "vignette",
+            "vignetteColor",
+            "pulse",
+            "pulseSeconds",
+            "glowScale"
+          ],
+          "additionalProperties": false
+        },
+        "winter": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "tint": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "saturation": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1.5
+            },
+            "vignette": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "vignetteColor": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "pulse": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "pulseSeconds": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 10
+            },
+            "glowScale": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 4
+            }
+          },
+          "required": [
+            "tint",
+            "saturation",
+            "brightness",
+            "vignette",
+            "vignetteColor",
+            "pulse",
+            "pulseSeconds",
+            "glowScale"
+          ],
+          "additionalProperties": false,
+          "default": null
         }
       },
       "required": [
@@ -369,7 +481,8 @@
         "alarm",
         "siege",
         "victory",
-        "hunger"
+        "hunger",
+        "militia"
       ],
       "additionalProperties": false
     },
@@ -640,6 +753,29 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "snowColor": {
+          "type": "string",
+          "default": "#F2F6FA",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "snowPerSecond": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 400
+        },
+        "snowLife": {
+          "type": "number",
+          "default": 6,
+          "minimum": 0.5,
+          "maximum": 30
+        },
+        "snowDrift": {
+          "type": "number",
+          "default": -8,
+          "minimum": -60,
+          "maximum": 60
         }
       },
       "required": [

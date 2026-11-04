@@ -92,6 +92,14 @@ public static class TradePartners
 
         if (CaravanRules.Standing(world) is { } caravan)
         {
+            // Wave 3 (К11): a caravan sells and buys from its town's stock and purse (one memory per town).
+            if (caravan.Source > 0 && StrategicSettlements.TryGet(world, caravan.Source, out SettlementRecord source))
+            {
+                MarketRecord market = TownMarkets.Today(sim, world, source);
+                return new TradePartner(TradePartnerKind.Caravan, caravan.Faction, caravan.Source, source.Level, caravan.Tile, market.Purse, market.Goods,
+                    caravan.Specialists, Math.Max(0, caravan.LeaveTick - sim.Tick), caravan.Id, TradeRefusal.None);
+            }
+
             return new TradePartner(TradePartnerKind.Caravan, caravan.Faction, caravan.Source, caravan.Level, caravan.Tile, caravan.Purse, caravan.Goods,
                 caravan.Specialists, Math.Max(0, caravan.LeaveTick - sim.Tick), caravan.Id, TradeRefusal.None);
         }
@@ -103,7 +111,8 @@ public static class TradePartners
     public static bool IsAvailable(Simulation sim) => Current(sim) is not null;
 
     /// <summary>
-    /// Writes what is left after a deal back to the partner: the caravan's record, or the town's record of today.
+    /// Writes what is left after a deal back to the partner: the town's record of today; for a caravan its record and, when it
+    /// came from a town, that town's record too (wave 3: one memory per town; the town keeps its own specialists).
     /// </summary>
     internal static void Apply(Simulation sim, GameWorld world, TradePartner partner, int purse, IReadOnlyList<CaravanGoods> goods, IReadOnlyList<DefId> specialists)
     {
@@ -111,6 +120,12 @@ public static class TradePartners
         {
             TownMarkets.Write(world, new MarketRecord(partner.Settlement, sim.Now.Day, purse, goods, specialists));
             return;
+        }
+
+        if (partner.Settlement > 0 && StrategicSettlements.TryGet(world, partner.Settlement, out SettlementRecord source))
+        {
+            MarketRecord market = TownMarkets.Today(sim, world, source);
+            TownMarkets.Write(world, market with { Purse = purse, Goods = goods });
         }
 
         List<CaravanRecord> caravans = world.Factions.CaravansList;

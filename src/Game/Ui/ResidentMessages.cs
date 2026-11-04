@@ -3,6 +3,7 @@ using Core.Combat;
 using Core.Economy;
 using Core.Residents;
 using Core.Sim;
+using Game.Cinema;
 using Game.Sim;
 using Godot;
 
@@ -76,6 +77,7 @@ public partial class ResidentMessages : Node
     private long _lastResident;
     private long _lastEconomy;
     private long _lastCombat;
+    private long _lastLair;
     private long _lastTaxTick = NoTaxToast;
 
     /// <summary>Connects the node to the host; messages are shown with <see cref="SimulationHost.ShowToast"/>.</summary>
@@ -117,16 +119,20 @@ public partial class ResidentMessages : Node
             _lastResident = world.LastResidentEventSequence;
             _lastEconomy = world.LastEconomyEventSequence;
             _lastCombat = world.LastCombatEventSequence;
+            _lastLair = world.LastLairEventSequence;
             _lastTaxTick = NoTaxToast;
             _queue.Clear();
             _cooldown = 0;
             return;
         }
 
-        if (world.LastResidentEventSequence == _lastResident && world.LastEconomyEventSequence == _lastEconomy && world.LastCombatEventSequence == _lastCombat)
+        if (world.LastResidentEventSequence == _lastResident && world.LastEconomyEventSequence == _lastEconomy && world.LastCombatEventSequence == _lastCombat
+            && world.LastLairEventSequence == _lastLair)
         {
             return;
         }
+
+        CollectLairs(sim, world);
 
         foreach (ResidentEvent entry in world.ResidentEvents)
         {
@@ -135,9 +141,17 @@ public partial class ResidentMessages : Node
                 continue;
             }
 
+            // Wave 1a: what the director heralds (newcomers, a hungry departure, the hero down, hunger) is not toasted twice.
             if (entry.Kind == ResidentEventKind.LeftHungry)
             {
-                Enqueue(LeftHungryKey);
+                if (!MomentDirector.Covers(MomentKind.ResidentLeftHungry))
+                {
+                    Enqueue(LeftHungryKey);
+                }
+            }
+            else if (entry.Kind == ResidentEventKind.Arrived && MomentDirector.Covers(MomentKind.ResidentArrived))
+            {
+                // The director heralds it, or toasts it itself once the herald keeps quiet about newcomers.
             }
             else if (entry.Kind is ResidentEventKind.Arrived or ResidentEventKind.Spawned)
             {
@@ -146,6 +160,19 @@ public partial class ResidentMessages : Node
             else if (entry.Kind == ResidentEventKind.Killed)
             {
                 Enqueue(string.Format(CultureInfo.InvariantCulture, Tr(ResidentKilledKey), string.IsNullOrEmpty(entry.Name) ? "?" : entry.Name));
+            }
+            else if (entry.Kind == ResidentEventKind.ProfessionChanged && entry.Change is ProfessionChange.Want or ProfessionChange.Assigned or ProfessionChange.Released)
+            {
+                // Wave 1b: "Farmer Eilin is a stonemason now (as you wanted)". A change the player made by hand in the residents
+                // window or the picker is not toasted again.
+                // A trade on its automatic want (farmers: one per six residents) says so instead of "as you wanted".
+                int trade = sim.Content.Labor.WantIndexOf(entry.Profession);
+                string key = entry.Change == ProfessionChange.Want && trade >= 0 && Core.Residents.Wants.IsAuto(sim, trade)
+                    ? "ui.event.trade.auto"
+                    : "ui.event.trade." + entry.Change.ToString().ToLowerInvariant();
+                Enqueue(string.Format(CultureInfo.InvariantCulture, Tr(key),
+                    Tr("profession." + entry.FormerProfession + ".name"), string.IsNullOrEmpty(entry.Name) ? "?" : entry.Name,
+                    Tr("profession." + entry.Profession + ".name").ToLowerInvariant()));
             }
         }
 
@@ -158,11 +185,20 @@ public partial class ResidentMessages : Node
 
             if (entry.Kind == CombatEventKind.HeroDowned)
             {
-                Enqueue(HeroDownedKey);
+                if (!MomentDirector.Covers(MomentKind.HeroDowned))
+                {
+                    Enqueue(HeroDownedKey);
+                }
             }
             else if (entry.Kind == CombatEventKind.HeroRevived)
             {
                 Enqueue(HeroRevivedKey);
+            }
+            else if (entry.Kind == CombatEventKind.OutOfAmmo && entry.Tick - _lastNoArrowsTick >= TicksPerDay(sim) / 4)
+            {
+                // Wave 3 (К10): the archers stand without boards for arrows; at most every six game hours.
+                _lastNoArrowsTick = entry.Tick;
+                Enqueue("ui.residents.toast.no_arrows");
             }
         }
 
@@ -175,7 +211,7 @@ public partial class ResidentMessages : Node
 
             switch (entry.Kind)
             {
-                case EconomyEventKind.FoodShortage:
+                case EconomyEventKind.FoodShortage when !MomentDirector.Covers(MomentKind.FoodShortage):
                     Enqueue(FoodShortageKey);
                     break;
                 case EconomyEventKind.FoodLow:
@@ -184,20 +220,47 @@ public partial class ResidentMessages : Node
                 case EconomyEventKind.ItemRefused:
                     Enqueue(FormatItem(sim, ItemRefusedKey, entry.Item));
                     break;
-                case EconomyEventKind.StoragesFull:
+                case EconomyEventKind.StoragesFull when !AllStoragesFull(sim):
+                    // Wave 1a (UI-007): when every stack is in use the storage slot is red and its own toast said so; the
+                    // per-item toast stays for the rest (a full storage of one kind while others have room).
                     Enqueue(FormatItem(sim, StoragesFullKey, entry.Item));
                     break;
                 case EconomyEventKind.Found:
-                    Enqueue(entry.Item == FoodSupply.TaxItem ? Format(FoundGoldKey, entry.Amount) : FormatItem(sim, FoundItemKey, entry.Item, entry.Amount));
+                    if (!MomentDirector.Covers(MomentKind.Found))
+                    {
+                        Enqueue(entry.Item == FoodSupply.TaxItem ? Format(FoundGoldKey, entry.Amount) : FormatItem(sim, FoundItemKey, entry.Item, entry.Amount));
+                    }
+
                     if (entry.Lost > 0)
                     {
                         Enqueue(FormatItem(sim, FoundLostKey, entry.Item, entry.Lost));
                     }
 
                     break;
+                case EconomyEventKind.Firewood when entry.Lost > 0 && !MomentDirector.Covers(MomentKind.ColdHouses):
+                    Enqueue(Format("ui.residents.toast.cold", entry.Lost));
+                    break;
+                case EconomyEventKind.Feast when entry.Amount == 0 && entry.Lost > 0:
+                    // Wave 3 (К13): a feast the treasury could not pay is not held: say why.
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.residents.toast.no_feast"), Tr("building." + entry.Item + ".name"), entry.Lost));
+                    break;
+                case EconomyEventKind.Feast when entry.Amount > 0 && !MomentDirector.Covers(MomentKind.Feast):
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.residents.toast.feast"), Tr("building." + entry.Item + ".name"), entry.Amount));
+                    break;
+                case EconomyEventKind.SeasonBegan when entry.Item == "winter" && !MomentDirector.Covers(MomentKind.WinterCame):
+                    Enqueue(Format("ui.residents.toast.winter", entry.DaysLeft));
+                    break;
+                case EconomyEventKind.SeasonBegan when entry.Item == "autumn":
+                    // A season ahead: the winter is coming (no herald for the autumn itself).
+                    Enqueue(Format("ui.residents.toast.autumn", entry.DaysLeft));
+                    break;
+                case EconomyEventKind.Wages when entry.Lost > 0:
+                    Enqueue(Format("ui.residents.toast.unpaid", entry.Lost));
+                    break;
                 case EconomyEventKind.Tax when entry.Amount > 0 && entry.Tick - _lastTaxTick >= TicksPerDay(sim):
                     _lastTaxTick = entry.Tick;
                     Enqueue(Format(TaxKey, entry.Amount));
+                    WarnOfWages(sim);
                     break;
             }
         }
@@ -207,11 +270,76 @@ public partial class ResidentMessages : Node
         _lastCombat = world.LastCombatEventSequence;
     }
 
+    // Wave 4 (Q9): the places of power. The guard coming out is always toasted (the player walked into it); the rest only when
+    // the director does not speak of it (herald, letter).
+    private void CollectLairs(Simulation sim, GameWorld world)
+    {
+        foreach (Core.Loot.LairEvent e in world.LairEvents)
+        {
+            if (e.Sequence <= _lastLair)
+            {
+                continue;
+            }
+
+            string name = e.Point >= 0 && Core.Loot.LairSites.IsLair(sim, e.Point) ? LairText.KindName(this, Core.Loot.LairSites.KindOf(sim, e.Point).Id) : string.Empty;
+            switch (e.Kind)
+            {
+                case Core.Loot.LairEventKind.GuardSeen when e.Point >= 0 && Core.Loot.LairSites.IsLair(sim, e.Point):
+                    Core.Loot.LairInfo info = Core.Loot.LairSites.Describe(sim, e.Point);
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.seen"), name, LairText.Guard(this, info), LairText.Estimate(this, info.Estimate)));
+                    break;
+                case Core.Loot.LairEventKind.Taken when !MomentDirector.Covers(MomentKind.LairTaken):
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.taken"), name, e.Amount));
+                    break;
+                case Core.Loot.LairEventKind.CaptiveFreed when !MomentDirector.Covers(MomentKind.LairCaptive):
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.captive_freed"), Tr("profession." + e.Name + ".name")));
+                    break;
+                case Core.Loot.LairEventKind.CaptiveLeft when !MomentDirector.Covers(MomentKind.LairCaptive):
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.captive_left"), Tr("profession." + e.Name + ".name")));
+                    break;
+                case Core.Loot.LairEventKind.AttackWarned when !MomentDirector.Covers(MomentKind.LairThreat):
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.warned"), name, e.Amount));
+                    break;
+                case Core.Loot.LairEventKind.Attacked when !MomentDirector.Covers(MomentKind.LairThreat):
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.attacked"), name, e.Amount));
+                    break;
+                case Core.Loot.LairEventKind.Defended when !MomentDirector.Covers(MomentKind.LairDefended):
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.defended"), name));
+                    break;
+                case Core.Loot.LairEventKind.Plundered when !MomentDirector.Covers(MomentKind.LairPlundered):
+                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.lair.toast.plundered"), name, e.Amount));
+                    break;
+            }
+        }
+
+        _lastLair = world.LastLairEventSequence;
+    }
+
+    // True when every stack of the main storages holds something (the top bar's storage slot is red then).
+    private static bool AllStoragesFull(Simulation sim)
+    {
+        StorageFill fill = StorageFill.Capture(sim);
+        return fill.Capacity > 0 && fill.Used >= fill.Capacity;
+    }
+
     // Ticks in one game day, from the time balance.
     private static long TicksPerDay(Simulation sim) => (long)sim.Content.Time.TicksPerSecond * sim.Content.Time.RealMinutesPerGameDay * 60;
 
     // The toast host translates what it is given; a text with a number is translated and filled in here (it is a few seconds old at most).
     private string Format(string key, int value) => string.Format(CultureInfo.InvariantCulture, Tr(key), value);
+
+    // Wave 3: the tick of the last "no arrows" toast (archers shoot every few ticks; one word is enough).
+    private long _lastNoArrowsTick = long.MinValue / 2;
+
+    // Wave 3 (К8, P-78): a morning's warning that the treasury will not pay the soldiers in a few days (they would grumble).
+    private void WarnOfWages(Core.Sim.Simulation sim)
+    {
+        int days = ArmyMorale.DaysUntilUnpaid(sim);
+        if (days > 0 && sim.Content.Economy.Army is { } army && days <= army.WarnDays)
+        {
+            Enqueue(Format("ui.residents.toast.wages_short", days));
+        }
+    }
 
     // Fills the item name (and a count) into the text; Core already limits the refusal events to one per item per game day.
     private string FormatItem(Simulation sim, string key, string itemId, int count = 0)

@@ -25,7 +25,8 @@ namespace Core.Factions;
 /// <para><b>Materialization.</b> A settlement that is not destroyed and has a camp layout
 /// (<see cref="SettlementTemplateDef"/> of its race, the highest level at or below its own) is materialized when the hero,
 /// outside the player's territory, stands within <see cref="FactionBalanceDef.MaterializeTiles"/> of its center
-/// (Euclidean), or when the player's raid targets it.
+/// (Euclidean), or when the player's raid targets it; a settlement that is not hostile to the player and whose site lies in
+/// the player's territory also when the hero is that near at home (wave 2, SIM-018).
 /// The layout faces south; it is turned by quarter turns so the gate faces the player's settlement center (the map start
 /// without one): south or north when the vertical distance is at least the horizontal one, else west or east. The layout is
 /// fitted to the ground (slice 1d, see <c>SettlementMaterializer.Layout.cs</c>): a building takes only dry tiles (no water,
@@ -97,8 +98,11 @@ public static partial class SettlementMaterializer
         Position at = hasHero ? sim.Positions.Get(hero) : default;
 
         // The hero brings camps onto the map only while it travels outside the player's land (question R: a settlement
-        // without a center and the home territory never do; the player's raid always does).
-        bool abroad = hasHero && Construction.GetTerritory(sim) is { } territory && !territory.Contains(at.TileX, at.TileY);
+        // without a center and the home territory never do; the player's raid always does). Wave 2, SIM-018: a settlement that
+        // is not hostile and whose site the player's territory has grown over comes onto the map near the hero at home too, so
+        // the town, its market and its specialists do not vanish when the player's land reaches them.
+        Territory? territory = hasHero ? Construction.GetTerritory(sim) : null;
+        bool abroad = territory is { } land && !land.Contains(at.TileX, at.TileY);
         long near = (long)balance.MaterializeTiles * balance.MaterializeTiles;
         long far = (long)balance.DematerializeTiles * balance.DematerializeTiles;
         for (int i = 0; i < settlements.Count; i++)
@@ -113,7 +117,8 @@ public static partial class SettlementMaterializer
             bool targeted = Raids.PlayerRaidRules.IsTargeted(world, s.Id);
             if (s.State != SettlementState.Active)
             {
-                if (((abroad && distance <= near) || targeted) && TemplateOf(sim.Content, s) is not null)
+                bool home = territory is { } own && own.Contains(s.X, s.Y) && !FactionRules.IsHostile(sim, FactionIds.Player, s.Faction);
+                if ((((abroad || home) && distance <= near) || targeted) && TemplateOf(sim.Content, s) is not null)
                 {
                     Materialize(sim, world, i);
                 }
@@ -186,9 +191,10 @@ public static partial class SettlementMaterializer
         {
             Combatant c = values[i];
             if (c.Faction != settlement.Faction || c.Hp <= 0 || (c.Flags & CombatantConditions.Downed) != 0 || world.PartyMembers.Has(owners[i])
-                || sim.Content.Get<UnitDef>(c.Unit).Flees != civilians || world.Residents.Has(owners[i]) || !sim.Positions.TryGet(owners[i], out Position p))
+                || sim.Content.Get<UnitDef>(c.Unit).Flees != civilians || world.Residents.Has(owners[i]) || !sim.Positions.TryGet(owners[i], out Position p)
+                || Loot.LairSites.IsOccupant(sim, owners[i], out _))
             {
-                continue;
+                continue; // wave 4: the guard of a place of power is no part of a camp's garrison
             }
 
             long distance = Squared(p.TileX - settlement.X, p.TileY - settlement.Y);

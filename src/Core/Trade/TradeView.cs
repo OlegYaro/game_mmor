@@ -7,12 +7,18 @@ namespace Core.Trade;
 
 /// <summary>One kind of goods as the trade window shows it.</summary>
 /// <param name="Item">Item id.</param>
-/// <param name="BuyPrice">Gold the player pays for one.</param>
-/// <param name="SellPrice">Gold the player gets for one (0: the caravan does not buy it).</param>
+/// <param name="BuyPrice">Gold the player pays for one lot now (wave 3: the market's price).</param>
+/// <param name="SellPrice">Gold the player gets for one lot now (0: the caravan does not buy it).</param>
 /// <param name="Carried">True when the caravan carries it (it may be sold out).</param>
 /// <param name="Stock">How many the caravan has for sale (0 when it carries none).</param>
-/// <param name="Owned">How many the player has (backpack and storages).</param>
-public sealed record TradeGoodView(string Item, int BuyPrice, int SellPrice, bool Carried, int Stock, int Owned);
+/// <param name="Owned">How many the player can sell (backpack and main storages; no outpost).</param>
+/// <param name="Lot">Items the prices are for (bulk goods per ten).</param>
+/// <param name="PricePermille">Today's price against the normal, in thousandths (the market's stock and the town's mark).</param>
+/// <param name="Regional">-1 cheap in this town, +1 wanted, 0 neither.</param>
+/// <param name="NotYet">True when it is not offered before a later era of the player's settlement.</param>
+/// <param name="Normal">The normal stock the market comes back to.</param>
+public sealed record TradeGoodView(string Item, int BuyPrice, int SellPrice, bool Carried, int Stock, int Owned, int Lot = 1, int PricePermille = 1000,
+    int Regional = 0, bool NotYet = false, int Normal = 0);
 
 /// <summary>A specialist the caravan brings, as the trade window shows it.</summary>
 /// <param name="Profession">Profession id.</param>
@@ -64,8 +70,17 @@ public static class TradeView
                 continue;
             }
 
-            bool carried = caravan.Goods.Any(g => g.Item == item);
-            goods.Add(new TradeGoodView(good.Item, good.Buy, good.Sell, carried, caravan.StockOf(item), Construction.CountAvailable(sim, item)));
+            // Wave 3 (К11): today's price of one lot at the market's stock, its factor and the town's cheap or wanted mark.
+            bool offered = MarketMemory.Offered(sim, good, caravan.Level);
+            bool carried = offered && caravan.Goods.Any(g => g.Item == item);
+            int normal = MarketMemory.NormalStock(sim, good, caravan.Level);
+            int stock = caravan.StockOf(item);
+            int regional = MarketMemory.RegionalPermille(trade, caravan.Settlement, good.Item);
+            int lotBuy = MarketMemory.BuyGold(MarketMemory.BuyMilli(trade, caravan.Settlement, good, normal, stock, good.Lot));
+            int lotSell = MarketMemory.SellGold(MarketMemory.SellMilli(trade, caravan.Settlement, good, normal, stock, good.Lot));
+            goods.Add(new TradeGoodView(good.Item, lotBuy, good.Sell > 0 ? Math.Max(1, lotSell) : 0, carried, offered ? stock : 0, TradeRules.CountTradable(sim, item), good.Lot,
+                MarketMemory.PricePermille(trade, caravan.Settlement, good, normal, stock), Math.Sign(regional - 1000),
+                good.MinLevel <= caravan.Level && !offered, normal));
         }
 
         var specialists = new List<TradeSpecialistView>(caravan.Specialists.Count);

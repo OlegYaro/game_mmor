@@ -44,7 +44,7 @@ public static class Construction
         "not_a_workplace", "slots_full", "no_free_resident", "no_assigned_worker", "not_buildable", "not_next_to_wall",
         "not_in_wall_line", "foreign_territory", "too_far_from_center", "inside_outpost", "sapling_in_the_way", "no_weapon",
         "disband_forbidden", "not_skilled", "level_too_low", "no_archer", "no_bow", "not_recruitable", "no_disband",
-        "not_a_wall", "no_soldier",
+        "not_a_wall", "no_soldier", "no_free_laborer", "seals_center", "recruit_in_alarm", "era_limit", "no_barracks_place",
     ];
 
     private static readonly string[] _stateNames = ["constructing", "active", "upgrading", "moving"];
@@ -134,6 +134,18 @@ public static class Construction
         }
 
         return eras[0];
+    }
+
+    /// <summary>
+    /// Most residents the settlement may grow to now (wave 5a, К9, SIM-015: the era is a gate): the resident limit of the data
+    /// (<see cref="EconomyBalanceDef.MaxResidents"/>), and below it the current era's <see cref="EraDef.PopulationCap"/>. Wanderers,
+    /// captives, hires and poached specialists stop there; the center of the next era lifts it.
+    /// </summary>
+    public static int PopulationLimit(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        int limit = sim.Content.Economy.MaxResidents;
+        return CurrentEra(sim).PopulationCap is { } cap ? Math.Min(limit, cap) : limit;
     }
 
     /// <summary>
@@ -337,6 +349,12 @@ public static class Construction
             return 0;
         }
 
+        // Wave 3 (К13): gold is spent out of the treasury (wave 1b), never out of a storage.
+        if (Economy.Treasury.IsGold(sim.Content, item))
+        {
+            return world.Treasury;
+        }
+
         long total = 0;
         EntityId hero = world.HeroEntity;
         if (hero != EntityId.None && world.Inventories.TryGet(hero, out Inventory backpack))
@@ -412,6 +430,9 @@ public static class Construction
     /// <summary>Requirement kind: at least <see cref="RequirementDef.Count"/> finished buildings of the type in <see cref="RequirementDef.Value"/> (M4, P6).</summary>
     public const string BuildingRequirement = "building";
 
+    /// <summary>Requirement kind: the chief has reached level <see cref="RequirementDef.Count"/> (wave 5a: the fame gate of an era).</summary>
+    public const string HeroLevelRequirement = "hero_level";
+
     /// <summary>
     /// True when the settlement meets every requirement of <paramref name="level"/>: an <c>era</c> requirement needs the
     /// current era's order to be at least the required era's; a <c>population</c> requirement needs at least the required
@@ -433,6 +454,7 @@ public static class Construction
                 PopulationRequirement => sim.Content.TryGet(requirement.Value, out EraDef era) && SettlementPopulation(sim) >= era.MinPopulation,
                 SpecialistRequirement => HasResidentOf(sim, requirement.Value),
                 BuildingRequirement => CountFinished(sim, requirement.Value) >= (requirement.Count ?? 1),
+                HeroLevelRequirement => Heroes.ChiefRules.Level(sim) >= (requirement.Count ?? 1),
                 _ => false,
             };
             if (!met)
@@ -460,6 +482,57 @@ public static class Construction
         foreach (Building building in world.Buildings.Values)
         {
             count += building.Def == id && building.Settlement == Building.PlayerSettlement && building.State != BuildingState.Constructing ? 1 : 0;
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// Most buildings of type <paramref name="def"/> the player's settlement may have in its current era (wave 3,
+    /// <see cref="BuildingDef.EraLimits"/>); -1 without a limit.
+    /// </summary>
+    public static int EraLimitOf(Simulation sim, BuildingDef def)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(def);
+        return def.LimitIn(CurrentEra(sim).Order);
+    }
+
+    /// <summary>
+    /// The first era (by order) whose limit for <paramref name="def"/> is above <paramref name="count"/>, or null when none is
+    /// (the UI says which era raises the limit).
+    /// </summary>
+    public static EraDef? EraRaisingLimit(ContentCatalog content, BuildingDef def, int count)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(def);
+        foreach (EraDef era in content.Eras)
+        {
+            int limit = def.LimitIn(era.Order);
+            if (limit < 0 || limit > count)
+            {
+                return era;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Buildings of type <paramref name="buildingId"/> the player's settlement has, finished or not (what an era limit counts).
+    /// </summary>
+    public static int CountOwned(Simulation sim, string buildingId)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !sim.Content.TryGetId(buildingId, out DefId id))
+        {
+            return 0;
+        }
+
+        int count = 0;
+        foreach (Building building in world.Buildings.Values)
+        {
+            count += building.Def == id && building.Settlement == Building.PlayerSettlement ? 1 : 0;
         }
 
         return count;
@@ -716,12 +789,24 @@ public static class Construction
             return PlacementResult.Refuse(fortification);
         }
 
+        // Wave 1b (SIM-017): a wall may not close the center off from the land outside the territory.
+        if (Enclosure.SealsCenter(sim, def, x, y, width, height))
+        {
+            return PlacementResult.Refuse(BuildResult.SealsCenter);
+        }
+
         if (!isMove)
         {
             BuildingLevelDef first = def.Levels[0];
             if (!MeetsRequirements(sim, first))
             {
                 return PlacementResult.Refuse(BuildResult.RequirementNotMet);
+            }
+
+            // Wave 3 (MOT-003): the era's limit of buildings of this type.
+            if (EraLimitOf(sim, def) is >= 0 and var limit && CountOwned(sim, def.Id) >= limit)
+            {
+                return PlacementResult.Refuse(BuildResult.EraLimit);
             }
 
             if (!CanPay(sim, first.Cost))

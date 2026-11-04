@@ -126,6 +126,10 @@ public sealed class SaveGarrisonHomeTests
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(barracks, guard, "guard")).Result);
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(barracks, archer, "archer")).Result);
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(tower, 1)).Result);
+
+        // The farmers' want stays at 2 after the recruiting (wave 1b); a v15 game had no wants and the migration gives every
+        // trade the residents it has, so the player lowers it to compare the same state.
+        sim.Enqueue(new SetWantCommand("farmer", 0));
         sim.Step(20);
 
         byte[] v15 = AsV15(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true)));

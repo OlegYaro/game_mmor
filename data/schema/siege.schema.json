@@ -95,6 +95,49 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1000000
+          },
+          "wallDurability": {
+            "type": "boolean",
+            "default": false,
+            "description": "Walls and towers keep their health like the gates (frame K-2; false: only gates and halls, v1 breaks walls)."
+          },
+          "fire": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "burnTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "intervalTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              "damagePermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "enabled",
+              "burnTicks",
+              "intervalTicks",
+              "damagePermille"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Fire on the buildings (frame K-2, v1 «огонь-lite»); omitted or enabled false: nothing burns."
+          },
+          "fireEnabled": {
+            "type": "boolean"
           }
         },
         "required": [

@@ -9,22 +9,26 @@ using Core.Sim;
 namespace Core.Raids;
 
 /// <summary>
-/// The raid decision (FR-WAR-05, <c>docs/research/raid-decision.md</c>, ADR 0014; slice C3): every game hour each evil
-/// faction gathers anger towards the player, and once it reaches the threshold of the cycle a raid party sets out
-/// (<see cref="RaidParty"/>). Also the settlement's wealth, the raid points, the grace period and the retaliation that a
-/// destroyed settlement plans (e2).
+/// The raid decision (FR-WAR-05, <c>docs/research/raid-decision.md</c>, ADR 0014; slice C3; model V1-C of wave 2, ADR 0022):
+/// every game hour each evil faction gathers anger towards the player, and once it reaches the threshold of the cycle a raid
+/// party sets out (<see cref="RaidParty"/>). Also the player's goods wealth (what calls the raids, V1-C: how often), the raid
+/// points of a camp (how big), the habit, the grace period, the adaptation and the retaliation that a destroyed settlement
+/// plans (e2).
 /// </summary>
 /// <remarks>
 /// <para>In the first tick of an hour (after the settlements grew) a faction whose race raids gains no anger while the
-/// difficulty is peaceful, during the grace period (<see cref="FactionTable.GraceUntilTick"/>, fewer residents than
-/// <see cref="FactionBalanceDef.GraceResidents"/>), during its cooldown, while a party of its own is out or while any
-/// retaliation is planned or on its way, nor while it has no settlement left on the map (nobody to raid with). Above the
-/// hostile line its anger falls by
+/// difficulty has no raids (<see cref="RaidDifficultyDef.IntervalPermille"/> 0), during the grace period
+/// (<see cref="IsInGrace"/>: before <see cref="FactionTable.GraceUntilTick"/>, below <see cref="FactionBalanceDef.GraceResidents"/>
+/// residents, and before the first raid of a settlement below <see cref="FirstRaidDef.BelowResidents"/> residents until
+/// <see cref="FirstRaidDef.MinDay"/>), during its cooldown, while a party of its own is out or while any retaliation is planned or
+/// on its way, nor while it has no settlement left on the map (nobody to raid with). Above the hostile line its anger falls by
 /// <see cref="RaidBalanceDef.AngerDecayPerHour"/>; at or below it the anger grows by <see cref="AngerGain"/>. The cycle's
 /// threshold is rolled from the <c>factions</c> stream when the anger first grows in a cycle, so nothing is rolled in the
 /// grace period or in peace. A faction at its threshold sets out only while no other party is on its way to the player
-/// (one raid at a time); otherwise it waits with its anger.</para>
-/// <para>Wealth is counted once per hour and only when a faction needs it.</para>
+/// (one raid at a time); otherwise it waits with its anger. In a season without raids (<see cref="SeasonDef.Raids"/>, winter,
+/// wave 3) nothing of this runs: the anger stands still and nobody sets out until the season ends.</para>
+/// <para>The goods wealth is counted once per hour and only when a faction needs it. The player's soldiers, walls, gates and
+/// towers count neither in the wealth nor in the raid's size (SIM-001, ECO-031): they fight the raid instead.</para>
 /// </remarks>
 public static class RaidDecision
 {
@@ -40,11 +44,13 @@ public static class RaidDecision
     internal static void RunHour(Simulation sim, GameWorld world)
     {
         ContentCatalog content = sim.Content;
-        RaidBalanceDef raids = content.Raids;
         FactionTable table = world.Factions;
-        int difficulty = raids.DifficultyPermille(sim.Difficulty);
+        int interval = content.Raids.DifficultyOf(sim.Difficulty).IntervalPermille;
         bool grace = IsInGrace(sim, world);
         bool retaliation = RetaliationPending(world);
+
+        // Wave 3 (К15, V3 = A): in a season without raids the camps sit still: no anger grows, nobody sets out.
+        bool quiet = !Economy.Seasons.RaidsAllowed(sim, sim.Tick);
         long wealth = -1;
         for (int i = 0; i < table.StatesList.Count; i++)
         {
@@ -54,7 +60,7 @@ public static class RaidDecision
                 continue;
             }
 
-            if (difficulty == 0 || grace || retaliation || sim.Tick < state.CooldownUntilTick || HasPartyOut(world, state.Faction)
+            if (interval == 0 || grace || retaliation || quiet || sim.Tick < state.CooldownUntilTick || HasPartyOut(world, state.Faction)
                 || !HasSettlement(world, state.Faction))
             {
                 continue;
@@ -65,7 +71,7 @@ public static class RaidDecision
             {
                 if (state.Anger > 0)
                 {
-                    table.StatesList[i] = state with { Anger = Math.Max(0, state.Anger - raids.AngerDecayPerHour) };
+                    table.StatesList[i] = state with { Anger = Math.Max(0, state.Anger - content.Raids.AngerDecayPerHour) };
                 }
 
                 continue;
@@ -78,10 +84,10 @@ public static class RaidDecision
 
             if (wealth < 0)
             {
-                wealth = Wealth(sim);
+                wealth = GoodsWealth(sim);
             }
 
-            long anger = state.Anger + AngerGain(content, relation, wealth, difficulty);
+            long anger = state.Anger + AngerGain(content, relation, wealth, interval);
             state = state with { Anger = (int)Math.Min(int.MaxValue, anger) };
             table.StatesList[i] = state;
             if (state.Anger >= state.CycleThreshold && !RaidUnderway(world)
@@ -93,31 +99,32 @@ public static class RaidDecision
     }
 
     /// <summary>
-    /// Anger gained in one hour at <paramref name="relation"/> with <paramref name="wealth"/> on a difficulty of
-    /// <paramref name="difficultyPermille"/>: <c>(base + (hostile − relation) × relationAngerPermille / 1000 + wealth /
-    /// wealthPerAnger) × difficulty / 1000</c>, the fraction dropped once at the end; 0 above the hostile line.
+    /// Anger gained in one hour at <paramref name="relation"/> with goods wealth <paramref name="wealth"/> on a difficulty whose
+    /// raids come every <paramref name="intervalPermille"/> thousandths of the normal time: <c>(base × 1000 + (hostile −
+    /// relation) × relationAngerPermille + wealth × 1000 / wealthPerAnger) / interval</c>, the fraction dropped once at the end;
+    /// 0 above the hostile line and on a difficulty without raids (interval 0).
     /// </summary>
-    public static long AngerGain(ContentCatalog content, int relation, long wealth, int difficultyPermille)
+    public static long AngerGain(ContentCatalog content, int relation, long wealth, int intervalPermille)
     {
         ArgumentNullException.ThrowIfNull(content);
         RaidBalanceDef raids = content.Raids;
         int below = content.Factions.HostileRelation - relation;
-        if (below < 0)
+        if (below < 0 || intervalPermille <= 0)
         {
             return 0;
         }
 
         long milli = ((long)raids.BaseAngerPerHour * Permille) + ((long)below * raids.RelationAngerPermille)
             + (Math.Max(0, wealth) * Permille / raids.WealthPerAnger);
-        return milli * difficultyPermille / ((long)Permille * Permille);
+        return milli / intervalPermille;
     }
 
     /// <summary>
-    /// The player's wealth in points (<c>docs/research/raid-decision.md</c>): every item in the storages of the settlement
-    /// by the weight of its category, plus the paid cost of every level of every building of the settlement by the same
-    /// weights, plus <see cref="RaidBalanceDef.WealthPerResident"/> per resident. 0 without a world.
+    /// The player's goods wealth (V1-C, 03_plan §C, ECO-030): every finished good in the storages of the settlement by its value
+    /// (<see cref="RaidBalanceDef.Goods"/> with <see cref="RaidGoodsDef.Finished"/>), plus <see cref="RaidBalanceDef.GoldWealthPermille"/>
+    /// of the treasury. Raw goods, the buildings, the residents, the soldiers, walls, gates and towers do not count. 0 without a world.
     /// </summary>
-    public static long Wealth(Simulation sim)
+    public static long GoodsWealth(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (sim.World is not { } world)
@@ -126,35 +133,23 @@ public static class RaidDecision
         }
 
         ContentCatalog content = sim.Content;
-        WealthWeightsDef weights = content.Raids.WealthWeights;
-        long wealth = (long)world.Residents.Count * content.Raids.WealthPerResident;
+        RaidBalanceDef raids = content.Raids;
+        long wealth = (long)world.Treasury * raids.GoldWealthPermille / Permille;
         ReadOnlySpan<Entities.EntityId> owners = world.Buildings.Entities;
         Span<Building> buildings = world.Buildings.Values;
         for (int i = 0; i < owners.Length; i++)
         {
-            Building building = buildings[i];
-            if (building.Settlement != Building.PlayerSettlement)
+            if (buildings[i].Settlement != Building.PlayerSettlement || !Construction.IsStorage(Construction.DefOf(content, buildings[i]))
+                || !world.Inventories.TryGet(owners[i], out Inventory stock))
             {
                 continue;
             }
 
-            BuildingDef def = Construction.DefOf(content, building);
-            for (int level = 0; level < building.Level && level < def.Levels.Count; level++)
+            foreach (ItemSlot slot in stock.Backpack)
             {
-                foreach (ItemAmountDef cost in def.Levels[level].Cost)
+                if (!slot.IsEmpty && raids.GoodsOf(content.Get(slot.Item).Id) is { Finished: true } goods)
                 {
-                    wealth += (long)cost.Count * (content.TryGet(cost.Item, out ItemDef item) ? WeightOf(weights, item) : 1);
-                }
-            }
-
-            if (Construction.IsStorage(def) && world.Inventories.TryGet(owners[i], out Inventory stock))
-            {
-                foreach (ItemSlot slot in stock.Backpack)
-                {
-                    if (!slot.IsEmpty)
-                    {
-                        wealth += (long)slot.Count * WeightOf(weights, content.Get<ItemDef>(slot.Item));
-                    }
+                    wealth += (long)slot.Count * goods.Value;
                 }
             }
         }
@@ -163,128 +158,149 @@ public static class RaidDecision
     }
 
     /// <summary>
-    /// Raid points of a party against a settlement of <paramref name="residents"/> residents and <paramref name="wealth"/>
-    /// on <paramref name="day"/>: <c>(wealth / wealthPerPoint + pointsPerResident × residents) × difficulty / 1000</c>,
-    /// at least <see cref="RaidBalanceDef.MinPoints"/> and at most <c>min(capBase + capPerDay × day, capMax)</c>; a
-    /// retaliation has both the points and the cap times <see cref="RaidBalanceDef.RetaliationPermille"/>. The garrison of the
-    /// source is not looked at here (<see cref="RaidParty"/> does that).
+    /// Raid points of a party of <paramref name="race"/> from <paramref name="source"/> against a settlement of
+    /// <paramref name="residents"/> residents (V1-C: the size comes from the camp): the raid points of the source's level times
+    /// the difficulty's size and <paramref name="adaptPermille"/>, at most the population cap (К7, times the difficulty's size)
+    /// and at most <see cref="RaidBalanceDef.MaxGarrisonSharePermille"/> of the source's garrison (К17), at least
+    /// <see cref="RaidBalanceDef.MinPoints"/> while those limits allow it. A retaliation has the points and the cap times
+    /// <see cref="RaidBalanceDef.RetaliationPermille"/> and is not held by the garrison (the settlement is gone). 0 on a
+    /// difficulty without raids.
     /// </summary>
-    public static int RaidPoints(ContentCatalog content, long wealth, int residents, long day, int difficultyPermille, bool retaliation) =>
-        RaidPoints(content, wealth, residents, day, difficultyPermille, retaliation, Permille);
-
-    /// <summary>
-    /// <see cref="RaidPoints(ContentCatalog, long, int, long, int, bool)"/> with the garrison's weight (24.10.2026, P-67):
-    /// those points are then multiplied by <paramref name="garrisonPermille"/> / 1000 (<see cref="GarrisonPermille"/>) and
-    /// held between the same floor and <c>max(day's cap, capMax)</c> (a retaliation's times its share): the day's cap binds
-    /// most of the time, so the weight comes after it — an empty town draws a raid above the cap, a strong garrison one below.
-    /// </summary>
-    public static int RaidPoints(ContentCatalog content, long wealth, int residents, long day, int difficultyPermille, bool retaliation, int garrisonPermille)
+    public static int RaidPoints(ContentCatalog content, RaceDef race, SettlementRecord source, int residents, Difficulty difficulty, int adaptPermille,
+        bool retaliation)
     {
         ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(race);
         RaidBalanceDef raids = content.Raids;
-        long raw = ((Math.Max(0, wealth) / raids.WealthPerPoint) + ((long)raids.PointsPerResident * residents)) * difficultyPermille / Permille;
-        long cap = Math.Min(raids.CapBase + ((long)raids.CapPerDay * Math.Max(0, day)), raids.CapMax);
-        long most = raids.CapMax;
+        int size = raids.DifficultyOf(difficulty).SizePermille;
+        SettlementLevelDef level = race.SettlementLevels[Math.Clamp(source.Level, 0, race.SettlementLevels.Count - 1)];
+        long points = (long)level.RaidPoints * size / Permille * Math.Max(0, adaptPermille) / Permille;
+        long limit = (long)raids.PopulationCap(residents) * size / Permille;
         if (retaliation)
         {
-            raw = raw * raids.RetaliationPermille / Permille;
-            cap = cap * raids.RetaliationPermille / Permille;
-            most = most * raids.RetaliationPermille / Permille;
+            points = points * raids.RetaliationPermille / Permille;
+            limit = limit * raids.RetaliationPermille / Permille;
         }
-
-        long floor = Math.Min(raids.MinPoints, cap);
-        long points = Math.Clamp(raw, floor, cap);
-
-        // The garrison's weight comes after the day's cap, which binds most of the time (else it would rarely matter): an
-        // empty town draws a raid above the cap (never above capMax), a strong garrison one below it.
-        return (int)Math.Clamp(points * Math.Max(0, garrisonPermille) / Permille, floor, Math.Max(cap, most));
-    }
-
-    /// <summary>
-    /// <see cref="RaidPoints(ContentCatalog, long, int, long, int, bool, int)"/> that keeps up with the player (27.10.2026,
-    /// <see cref="EnemyScalingDef"/>): at least <c>playerStrength × raidPermille × difficulty / 1 000 000</c> (a
-    /// retaliation's times <see cref="RaidBalanceDef.RetaliationPermille"/>), never above the cap's top
-    /// (<see cref="RaidBalanceDef.CapMax"/>, a retaliation's times its share). The day's cap and the garrison's weight still
-    /// rule a town weaker than its days; a town that outgrew them draws a raid a little weaker than itself.
-    /// </summary>
-    public static int RaidPoints(ContentCatalog content, long wealth, int residents, long day, int difficultyPermille, bool retaliation, int garrisonPermille,
-        int playerStrength)
-    {
-        ArgumentNullException.ThrowIfNull(content);
-        RaidBalanceDef raids = content.Raids;
-        long points = RaidPoints(content, wealth, residents, day, difficultyPermille, retaliation, garrisonPermille);
-        long most = raids.CapMax;
-        long byStrength = (long)Math.Max(0, playerStrength) * raids.ScalingRules.RaidPermille * difficultyPermille / ((long)Permille * Permille);
-        if (retaliation)
+        else
         {
-            most = most * raids.RetaliationPermille / Permille;
-            byStrength = byStrength * raids.RetaliationPermille / Permille;
+            limit = Math.Min(limit, (long)source.Garrison * raids.MaxGarrisonSharePermille / Permille);
         }
 
-        return (int)Math.Max(points, Math.Min(byStrength, most));
+        long floor = Math.Min(raids.MinPoints, limit);
+        return (int)Math.Clamp(points, Math.Max(0, floor), Math.Max(0, limit));
     }
 
     /// <summary>
     /// The least garrison a settlement sends a raid with: <see cref="RaidBalanceDef.MinSourceGarrison"/> or
-    /// <see cref="EnemyScalingDef.MinSourceGarrisonPermille"/> of its level's garrison, whichever is more (27.10.2026: a
-    /// settlement that just sent a raid rests until its garrison regrows).
+    /// <see cref="RaidBalanceDef.MinSourceGarrisonPermille"/> of its level's garrison, whichever is more (a settlement that just
+    /// sent a raid rests until its garrison regrows).
     /// </summary>
     public static int MinSourceGarrison(ContentCatalog content, SettlementRecord settlement)
     {
         ArgumentNullException.ThrowIfNull(content);
         RaidBalanceDef raids = content.Raids;
-        long byLevel = (long)StrategicSettlements.LevelOf(content, settlement).Garrison * raids.ScalingRules.MinSourceGarrisonPermille / Permille;
+        long byLevel = (long)StrategicSettlements.LevelOf(content, settlement).Garrison * raids.MinSourceGarrisonPermille / Permille;
         return (int)Math.Max(raids.MinSourceGarrison, byLevel);
     }
 
     /// <summary>
-    /// The garrison's weight in a raid's strength, in thousandths (24.10.2026, P-67, <see cref="RaidGarrisonDef"/>):
-    /// <c>clamp(emptyPermille − soldierPermille × soldiers − skillPermille × Σ skill, minPermille, emptyPermille)</c>, where the
-    /// soldiers are the residents of a soldier's profession that are not leaving and the skill is their profession's. A town
-    /// without soldiers lures stronger raids, a strong garrison weaker ones. 1000 without a world.
+    /// The habit of a new raid (03_plan §C п. 3, chosen by seed): one of <see cref="RaidBalanceDef.Habits"/> by weight, rolled
+    /// from the <c>factions</c> stream (one draw).
     /// </summary>
-    public static int GarrisonPermille(Simulation sim)
+    internal static RaidHabit RollHabit(Simulation sim)
     {
-        ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world)
+        IReadOnlyList<RaidHabitDef> habits = sim.Content.Raids.Habits;
+        int total = habits.Sum(h => h.Weight);
+        int roll = sim.Rng[RngStreamId.Factions].NextInt(Math.Max(1, total));
+        foreach (RaidHabitDef habit in habits)
         {
-            return Permille;
-        }
-
-        RaidGarrisonDef weight = sim.Content.Raids.GarrisonWeight;
-        long soldiers = 0;
-        long skills = 0;
-        ReadOnlySpan<Entities.EntityId> owners = world.Residents.Entities;
-        Span<Residents.Resident> residents = world.Residents.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            Residents.Resident resident = residents[i];
-            ProfessionDef profession = sim.Content.Get<ProfessionDef>(resident.Profession);
-            if (resident.State == Residents.ResidentState.Leaving || !Jobs.WorkPriorities.IsSoldier(profession))
+            if (roll < habit.Weight && RaidHabits.TryParse(habit.Id, out RaidHabit parsed))
             {
-                continue;
+                return parsed;
             }
 
-            int skill = IndexOf(SkillNames.All, profession.Skill);
-            soldiers++;
-            skills += skill < 0 ? 0 : resident.Skills.Get(skill);
+            roll -= habit.Weight;
         }
 
-        long permille = weight.EmptyPermille - (soldiers * weight.SoldierPermille) - (skills * weight.SkillPermille);
-        return (int)Math.Clamp(permille, weight.MinPermille, weight.EmptyPermille);
+        return RaidHabit.Direct;
     }
 
     /// <summary>
-    /// True during the grace period (FR-WAR-05): before <see cref="FactionTable.GraceUntilTick"/> (day 10 of a new game) or
-    /// while the settlement has fewer than <see cref="FactionBalanceDef.GraceResidents"/> residents. Always true before the
-    /// table is set up.
+    /// The adaptation after a raid of <paramref name="party"/> ended (К6, <see cref="RaidAdaptationDef"/>): the new multiplier of
+    /// the faction's raids and the extra rest. A raid the player broke (its fallen reached the retreat line) adds
+    /// <see cref="RaidAdaptationDef.StepUpPermille"/>; one the player fought (killed <see cref="RaidAdaptationDef.FoughtPermille"/>
+    /// of it or lost a soldier) but did not break takes off <see cref="RaidAdaptationDef.StepDownPermille"/> and rests
+    /// <see cref="RaidAdaptationDef.ReliefTicks"/> longer; a raid let in without a fight changes nothing.
+    /// </summary>
+    public static (int AdaptPermille, long ExtraRest) Adapt(ContentCatalog content, int adaptPermille, PartyRecord party)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(party);
+        RaidAdaptationDef adaptation = content.Raids.Adaptation;
+        int fallen = RaidParty.CountOf(party.FallenList);
+        if (party.InitialCount <= 0)
+        {
+            return (adaptPermille, 0);
+        }
+
+        bool broken = (long)fallen * Permille >= (long)party.InitialCount * (Permille - content.Raids.RetreatAtPermille);
+        bool fought = (long)fallen * Permille >= (long)party.InitialCount * adaptation.FoughtPermille || party.SoldiersLost > 0;
+        if (broken)
+        {
+            return (Math.Min(adaptation.MaxPermille, adaptPermille + adaptation.StepUpPermille), 0);
+        }
+
+        return fought ? (Math.Max(adaptation.MinPermille, adaptPermille - adaptation.StepDownPermille), adaptation.ReliefTicks) : (adaptPermille, 0);
+    }
+
+    /// <summary>
+    /// True during the grace period (FR-WAR-05): before <see cref="FactionTable.GraceUntilTick"/> (day 10 of a new game), while
+    /// the settlement has fewer than <see cref="FactionBalanceDef.GraceResidents"/> residents, or before <see cref="FirstRaidTick"/>
+    /// (wave 2: a small settlement waits for its first raid until day 14). Always true before the table is set up.
     /// </summary>
     public static bool IsInGrace(Simulation sim, GameWorld world)
     {
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(world);
         return !world.Factions.IsSetUp || sim.Tick < world.Factions.GraceUntilTick
-            || Construction.SettlementPopulation(sim) < sim.Content.Factions.GraceResidents;
+            || Construction.SettlementPopulation(sim) < sim.Content.Factions.GraceResidents || sim.Tick < FirstRaidTick(sim, world);
+    }
+
+    /// <summary>
+    /// The first raid's floor (03_plan §C п. 6): the first tick of day <see cref="FirstRaidDef.MinDay"/> while no raid has come yet
+    /// (none ended, none on its way) and the settlement has fewer than <see cref="FirstRaidDef.BelowResidents"/> residents; 0
+    /// otherwise.
+    /// </summary>
+    public static long FirstRaidTick(Simulation sim, GameWorld world)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        FirstRaidDef first = sim.Content.Raids.FirstRaid;
+        if (Construction.SettlementPopulation(sim) >= first.BelowResidents || world.Factions.States.Any(s => s.LastRaidEndTick != FactionTable.Never)
+            || world.Factions.Parties.Any(p => p.Target == Building.PlayerSettlement))
+        {
+            return 0;
+        }
+
+        return first.MinDay * sim.Calendar.TicksPerDay;
+    }
+
+    /// <summary>A raid on the player ended within the last <paramref name="days"/> game days (wave 3: the wanderers' fear, AO14).</summary>
+    public static bool RaidEndedWithin(Simulation sim, int days)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return false;
+        }
+
+        long lastEnd = FactionTable.Never;
+        foreach (FactionState state in world.Factions.States)
+        {
+            lastEnd = Math.Max(lastEnd, state.LastRaidEndTick);
+        }
+
+        return lastEnd != FactionTable.Never && sim.Tick - lastEnd < (long)days * sim.Calendar.TicksPerDay;
     }
 
     /// <summary>
@@ -329,7 +345,7 @@ public static class RaidDecision
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (sim.World is not { } world || !world.Factions.IsSetUp || !FactionIds.IsAi(sim.Content, faction)
-            || !FactionIds.RaceOf(sim.Content, faction).Retaliates || sim.Content.Raids.DifficultyPermille(sim.Difficulty) == 0)
+            || !FactionIds.RaceOf(sim.Content, faction).Retaliates || sim.Content.Raids.DifficultyOf(sim.Difficulty).IntervalPermille == 0)
         {
             return false;
         }
@@ -414,26 +430,4 @@ public static class RaidDecision
         int r = sim.Rng[RngStreamId.Factions].NextInt((2 * spread) + 1) - spread;
         return (int)Math.Max(1, (long)raids.AngerThreshold * (Permille + r) / Permille);
     }
-
-    private static int IndexOf(IReadOnlyList<string> names, string name)
-    {
-        for (int i = 0; i < names.Count; i++)
-        {
-            if (string.Equals(names[i], name, StringComparison.Ordinal))
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
-    private static int WeightOf(WealthWeightsDef weights, ItemDef item) => item.Category switch
-    {
-        "resource" => weights.Resource,
-        ItemCategories.Food => weights.Food,
-        "material" => weights.Material,
-        ItemCategories.Currency => weights.Currency,
-        _ => 1,
-    };
 }

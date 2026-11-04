@@ -43,6 +43,9 @@ public sealed class SaveGoldenTests
     private const string V19Sample = "save_v19.sav";
     private const string V20Sample = "save_v20.sav";
     private const string V21Sample = "save_v21.sav";
+    private const string V22Sample = "save_v22.sav";
+    private const string V23Sample = "save_v23.sav";
+    private const string V24Sample = "save_v24.sav";
 
     [Fact]
     [Trait("Req", "FR-SAVE-02")]
@@ -117,7 +120,7 @@ public sealed class SaveGoldenTests
 
         Assert.True(result.Succeeded, result.Error?.Message);
         Assert.Equal(2, result.SourceFormatVersion);
-        Assert.Equal(7, result.Header!.WorldGenVersion);
+        Assert.Equal(8, result.Header!.WorldGenVersion);
         Assert.Equal(SaveTestData.V2SampleSeed, result.Header.Seed);
 
         Simulation sim = result.Simulation!;
@@ -608,14 +611,11 @@ public sealed class SaveGoldenTests
         Assert.Equal(V8Frozen.StoredWheat, world.Inventories.Get(storage).Count(wheat));
         Assert.Equal([new PendingCommand(V8Frozen.Tick + 1, V8Frozen.PendingSequence, new AssignWorkerCommand(field, 1))], sim.PendingCommands);
 
-        // It keeps running: the second worker leaves its work for the wheat field at once (a load goes to the storage first),
-        // and the mill goes on grinding.
+        // It keeps running: the pending "+" finds no free laborer (wave 1b, CTRL-002: it no longer takes another trade's
+        // resident), and the mill goes on grinding.
         sim.Step();
-        Assert.Equal(2, WorkCrews.Of(world, field).Count);
-        EntityId second = WorkCrews.Of(world, field)[1];
-        Assert.Equal("farmer", sim.Content.Get(world.Residents.Get(second).Profession).Id);
-        Assert.Contains(world.Jobs.Get(second).Kind, new[] { JobKind.Deliver, JobKind.Farm });
-        Heroes.HeroTestWorld.StepUntil(sim, () => world.Jobs.Get(second) is { Kind: JobKind.Farm } j && j.Building == field, limit: 20_000);
+        Assert.Single(WorkCrews.Of(world, field));
+        Assert.Equal((AssignWorkerCommand.KindName, BuildResult.NoFreeLaborer), (world.BuildingEvents[^1].Command, world.BuildingEvents[^1].Result));
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Inventories.Get(storage).Count(flour) >= 4, limit: 100_000);
         Assert.Equal(Workshop.Unlimited, world.Workshops.Get(mill).Remaining);
     }
@@ -668,7 +668,9 @@ public sealed class SaveGoldenTests
         Assert.Equal(V9Frozen.MapHash, ContentHash.Format(world.MapHash));
         Assert.Equal([(83 * 192) + 79], world.Pois.CopyOpenedTiles());
         Assert.True(SimTestData.Real.TryGetId("gold", out DefId gold));
-        Assert.Equal(V9Frozen.ChestGold, world.Inventories.Get(world.HeroEntity).Count(gold));
+        // v22 (wave 1b): the chest's gold moved from the backpack into the treasury.
+        Assert.Equal(0, world.Inventories.Get(world.HeroEntity).Count(gold));
+        Assert.Equal(V9Frozen.ChestGold, world.Treasury);
         Hero hero = world.Heroes.Get(world.HeroEntity);
         Assert.Equal((HeroActivity.Opening, 151, 119), (hero.Activity, hero.TargetX, hero.TargetY));
         Assert.Equal(new Xoshiro256State(V9Frozen.Loot0, V9Frozen.Loot1, V9Frozen.Loot2, V9Frozen.Loot3), sim.Rng[RngStreamId.Loot].GetState());
@@ -679,7 +681,7 @@ public sealed class SaveGoldenTests
         Assert.Equal((HeroActivity.Opening, HeroOrderResult.AlreadyOpened), (world.Heroes.Get(world.HeroEntity).Activity, world.Heroes.Get(world.HeroEntity).LastOrder));
         Heroes.HeroTestWorld.StepUntil(sim, () => world.Pois.OpenedCount == 2, limit: 2000);
         Assert.True(world.Pois.IsOpenedAt(151, 119));
-        Assert.True(world.Inventories.Get(world.HeroEntity).Count(gold) > V9Frozen.ChestGold);
+        Assert.True(world.Treasury > V9Frozen.ChestGold);
     }
 
     [Fact]
@@ -856,8 +858,8 @@ public sealed class SaveGoldenTests
             sim.PendingCommands);
 
         // It keeps running: everyone to the defence (the soldiers stop training). Since 25.10.2026 nobody is ever disbanded,
-        // so the lower target is refused and the crew stays, and "+" finds no sword in the storages for a farmer; it saves
-        // the same again.
+        // so the lower target is refused and the crew stays, and since wave 2 (BUG-2) the barracks recruits nobody while the
+        // alarm is on; it saves the same again.
         sim.Step(5);
         Assert.Empty(sim.PendingCommands);
         Assert.True(world.Combat.Alarm is { On: true, CallToArms: true });
@@ -866,7 +868,7 @@ public sealed class SaveGoldenTests
         Assert.Equal(new GarrisonOrder(2, true), world.GarrisonOrders.Get(barracks));
         Assert.Equal(1, world.Residents.Get(crew[0]).TrainCycles);
         Assert.Contains(world.BuildingEvents, e => e.Command == SetGarrisonCommand.KindName && e.Result == BuildResult.NoDisband);
-        Assert.Contains(world.BuildingEvents, e => e.Command == AssignWorkerCommand.KindName && e.Result == BuildResult.NoWeapon);
+        Assert.Contains(world.BuildingEvents, e => e.Command == AssignWorkerCommand.KindName && e.Result == BuildResult.RecruitInAlarm);
         Assert.All(world.Residents.Entities.ToArray(), r => Assert.NotEqual(JobKind.Train, world.Jobs.Get(r).Kind));
         byte[] again = SaveGame.ToBytes(sim);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
@@ -876,7 +878,7 @@ public sealed class SaveGoldenTests
     private static class V11Frozen
     {
         public const long Tick = 1270;
-        public const string MapHash = "72b8fac241e46726";
+        public const string MapHash = "533c6b72f2153764";
         public const long PendingSequence = 10;
         public const int Barracks = 6;                       // the town hall took the campfire's slot (#1v2)
         public static readonly int[] Crew = [4, 5];          // two of the four farmers (#2..#5), in the order they joined
@@ -985,7 +987,9 @@ public sealed class SaveGoldenTests
         GameWorld world = sim.World!;
         Assert.Equal(V13Frozen.Tick, sim.Tick);
         Assert.Equal(V13Frozen.MapHash, ContentHash.Format(world.MapHash));
-        Assert.Equal(["berries", "wood"], world.DisabledGather.Select(d => sim.Content.Get(d).Id));
+        // v22 (wave 1b): the toggles became holds; wood off is hold 0, berries alone off leave the food limit at its default.
+        Assert.Equal(0, world.StockHolds[sim.Content.Labor.LimitIndexOf("wood")]);
+        Assert.Equal(sim.Content.Labor.StockLimits[sim.Content.Labor.LimitIndexOf("food")].Hold, world.StockHolds[sim.Content.Labor.LimitIndexOf("food")]);
         var sawmill = new EntityId(V13Frozen.Sawmill, 1);
         Workshop shop = world.Workshops.Get(sawmill);
         // The bow moved to the forge (27.10.2026): the sawmill makes boards again from the load, without an order.
@@ -995,14 +999,14 @@ public sealed class SaveGoldenTests
         Assert.Equal(StorageRefusal.None, JobBoard.IdleRefusal(sim, lumberjack));
         Assert.Equal(
             [
-                new PendingCommand(V13Frozen.Tick + 1, V13Frozen.PendingSequence, new SetGatherEnabledCommand("wood", true)),
+                new PendingCommand(V13Frozen.Tick + 1, V13Frozen.PendingSequence, new SetStockLimitCommand("wood", -1)),
                 new PendingCommand(V13Frozen.Tick + 1, V13Frozen.PendingSequence + 1, new SetWorkshopRecipeCommand(sawmill, "recipe_lumber")),
             ],
             sim.PendingCommands);
 
-        // It keeps running: wood is on again, the sawmill makes boards, the lumberjack chops again; it saves the same again.
+        // It keeps running: wood is on again (no limit), the sawmill makes boards, the lumberjack chops again; it saves the same again.
         sim.Step();
-        Assert.Equal(["berries"], world.DisabledGather.Select(d => sim.Content.Get(d).Id));
+        Assert.Equal(-1, world.StockHolds[sim.Content.Labor.LimitIndexOf("wood")]);
         Assert.Equal(("recipe_lumber", 0), (sim.Content.Get(world.Workshops.Get(sawmill).Recipe).Id, world.Workshops.Get(sawmill).Ordered));
         Jobs.JobTestWorld.StepUntil(sim, () => world.Jobs.Get(lumberjack).Kind == JobKind.Chop, 5000);
         byte[] again = SaveGame.ToBytes(sim);
@@ -1173,14 +1177,14 @@ public sealed class SaveGoldenTests
             ],
             sim.PendingCommands);
 
-        // It keeps running: the archer goes home to the barracks, the swordsman's haul ends (it serves no outpost) with its
-        // reservations, the ore stays in the outpost; it saves the same again.
+        // It keeps running: the archer goes home to the barracks; wave 4 (SIM-009): the outpost has no soldier of its own, so the
+        // swordsman of the barracks is its convoy's escort and its haul goes on with its reservations; it saves the same again.
         sim.Step();
         Assert.Equal([swordsman, archer], WorkCrews.Of(world, barracks));
         Assert.Empty(WorkCrews.Of(world, tower));
-        Assert.NotEqual(JobKind.Haul, world.Jobs.Get(swordsman).Kind);
-        Assert.Empty(world.Reservations.HeldBy(swordsman));
-        Assert.Equal(25, Jobs.JobTestWorld.Stored(sim, outpost, "ore"));
+        Assert.Equal(swordsman, JobRules.BarracksEscortOf(sim, world, outpost));
+        Assert.Equal((JobKind.Haul, outpost), (world.Jobs.Get(swordsman).Kind, world.Jobs.Get(swordsman).Building));
+        Assert.NotEmpty(world.Reservations.HeldBy(swordsman));
         byte[] again = SaveGame.ToBytes(sim);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
     }
@@ -1189,7 +1193,7 @@ public sealed class SaveGoldenTests
     private static class V16Frozen
     {
         public const long Tick = 206;
-        public const string MapHash = "a29140170f1a414f";
+        public const string MapHash = "3d17eb601e2afbd8";
         public const long PendingSequence = 10;
         public const int Barracks = 3;           // after the hero, the campfire and the storage
         public const int Tower = 4;
@@ -1252,15 +1256,15 @@ public sealed class SaveGoldenTests
             ],
             sim.PendingCommands);
 
-        // It keeps running: both soldiers go home to the barracks, the swordsman's haul ends with its reservations (it no
-        // longer serves the outpost), the ore stays in the outpost; it saves the same again.
+        // It keeps running: both soldiers go home to the barracks; wave 4 (SIM-009): the outpost is left without a soldier of its
+        // own, so the swordsman goes on with its haul as the escort of the convoy from the barracks; it saves the same again.
         sim.Step();
         Assert.Equal([swordsman, archer], WorkCrews.Of(world, barracks).OrderBy(e => e.Index).ToArray());
         Assert.Empty(WorkCrews.Of(world, tower));
         Assert.Empty(WorkCrews.Of(world, outpost));
-        Assert.NotEqual(JobKind.Haul, world.Jobs.Get(swordsman).Kind);
-        Assert.Empty(world.Reservations.HeldBy(swordsman));
-        Assert.Equal(25, Jobs.JobTestWorld.Stored(sim, outpost, "ore"));
+        Assert.Equal(swordsman, JobRules.BarracksEscortOf(sim, world, outpost));
+        Assert.Equal((JobKind.Haul, outpost), (world.Jobs.Get(swordsman).Kind, world.Jobs.Get(swordsman).Building));
+        Assert.NotEmpty(world.Reservations.HeldBy(swordsman));
         byte[] again = SaveGame.ToBytes(sim);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
     }
@@ -1475,11 +1479,11 @@ public sealed class SaveGoldenTests
         Assert.Equal(V20Frozen.Gold, Jobs.JobTestWorld.Stored(sim, storage, "gold"));
         Assert.Equal([new PendingCommand(V20Frozen.Tick + 1, V20Frozen.PendingSequence, new PoachCommand("blacksmith"))], sim.PendingCommands);
 
-        // It keeps running: the blacksmith is poached at the raised price (200 × 2 × 125 / 100); it saves the same again.
+        // It keeps running: the blacksmith is poached at the raised price (wave 4, ECO-040: 200 × 70 % × 125 %); it saves the same again.
         long before = world.LastTradeEventSequence;
         sim.Step();
         Core.Trade.TradeEvent poached = Assert.Single(world.TradeEvents, e => e.Sequence > before);
-        Assert.Equal((Core.Trade.TradeEventKind.Poached, V20Frozen.Town, 500), (poached.Kind, poached.Settlement, poached.Gold));
+        Assert.Equal((Core.Trade.TradeEventKind.Poached, V20Frozen.Town, 175), (poached.Kind, poached.Settlement, poached.Gold));
         Assert.Equal(2, Core.Factions.SettlementSpecialists.CountOf(sim, town, blacksmith));
         byte[] again = SaveGame.ToBytes(sim);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
@@ -1489,7 +1493,7 @@ public sealed class SaveGoldenTests
     private static class V20Frozen
     {
         public const long Tick = 331;
-        public const string MapHash = "6f51503a33725bfd";
+        public const string MapHash = "c95ee8ff66600156";
         public const long PendingSequence = 6;
         public const int Storage = 2;           // after the hero and the campfire
         public const int Town = 2;
@@ -1572,11 +1576,243 @@ public sealed class SaveGoldenTests
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
     }
 
+    // v22 (wave 1b, frame K-1): the treasury, the stock limits, the wants and a yard load and keep going; the pending commands
+    // change the limits, the wants and the field's crew.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-ECO-01")]
+    [Trait("Req", "FR-NPC-06")]
+    public void SaveV22SampleLoads()
+    {
+        CreateV22SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V22Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(22, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V22SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V22Frozen.Tick, sim.Tick);
+        Assert.Equal(V22Frozen.MapHash, ContentHash.Format(world.MapHash));
+        Assert.Equal(120, world.Treasury);
+        Assert.Equal(60, world.StockHolds[sim.Content.Labor.LimitIndexOf("wood")]);
+        Assert.Equal(1, world.Wants[sim.Content.Labor.WantIndexOf("farmer")]);
+        var storage = new EntityId(V22Frozen.Storage, 1);
+        Assert.Equal(V22Frozen.YardStone, world.YardCount(storage, sim.Content.TryGetId("stone", out DefId stone) ? stone : default));
+        // The laborer better at farming took the wanted farmer's trade; the other one helped to build.
+        Assert.Equal(["builder", "lumberjack", "farmer"], world.Residents.Values.ToArray().Select(r => sim.Content.Get(r.Profession).Id));
+        Assert.Equal(3, sim.PendingCommands.Count);
+
+        // It keeps running: the lumberjack goes to the field as a farmer, the lumberjacks' want stays (a trade the player took
+        // somebody from is filled up from the laborers), so the laborer becomes the lumberjack — wood is further below its limit
+        // than stone, which fills the storage — before a stonemason; it saves the same again.
+        sim.Step();
+        Assert.Equal(0, world.StockHolds[sim.Content.Labor.LimitIndexOf("ore")]);
+        Assert.Equal(["lumberjack", "farmer", "farmer"], world.Residents.Values.ToArray().Select(r => sim.Content.Get(r.Profession).Id));
+        Assert.Contains(world.ResidentEvents, e => e.Kind == ResidentEventKind.ProfessionChanged && e.Change == ProfessionChange.Picked);
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV22SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV23 = SaveGame.Read(GoldenFiles.ReadBytes(V22Sample), SimTestData.Real, null,
+            [.. SaveMigrations.All.Where(m => m.FromVersion != 22)]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV23.Error!.Kind);
+        Assert.Contains("v22 to v23", withoutV23.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The v22 -> v23 migration (frame K-2) gives the v22 sample's factions the defaults: no adaptation, no might, no tribute, no
+    // captive, nothing burning; its state hash is the one it had before the frame (the v23 part enters the hash only when used).
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-WAR-05")]
+    public void SaveV22SampleGetsTheDefaultsOfTheWarFrame()
+    {
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V22Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        GameWorld world = result.Simulation!.World!;
+        Assert.All(world.Factions.States, st => Assert.Equal((1000, 0, -1L), (st.AdaptPermille, st.TributePerDay, st.TributeSinceTick)));
+        Assert.All(world.Factions.Settlements, st => Assert.Equal((0, -1L), (st.Might, st.RazedUntilTick)));
+        Assert.Empty(world.Factions.Captives);
+        Assert.Equal(Core.Factions.FactionTable.FirstCaptiveId, world.Factions.NextCaptiveId);
+        Assert.Empty(world.Combat.Burning);
+    }
+
+    // v23 (wave 2, frame K-2): a raid of the model V1-C retreats with loot after its first fallen; its habit, fallen, losses and
+    // loot, the faction's adaptation and the camp's might load and keep going; it saves the same again.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-WAR-05")]
+    public void SaveV23SampleLoads()
+    {
+        CreateV23SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V23Sample), SimTestData.NoFirstRaidFloor);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(23, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V23SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V23Frozen.Tick, sim.Tick);
+        Assert.Equal(V23Frozen.MapHash, ContentHash.Format(world.MapHash));
+        Core.Factions.PartyRecord party = Assert.Single(world.Factions.Parties);
+        Assert.Equal(Core.Factions.PartyState.Retreating, party.State);
+        Assert.Equal(V23Frozen.Habit, party.Habit);
+        Assert.Equal(V23Frozen.Fallen, Core.Raids.RaidParty.CountOf(party.FallenList));
+        Assert.Equal(1050, world.Factions.States.First(st => st.Faction == War.RaidTestWorld.Orc).AdaptPermille);
+        Assert.Equal(12, world.Factions.Settlements.Single().Might);
+        Assert.Contains(Core.Raids.RaidTactics.MembersOf(world, party.Id), m => world.Inventories.TryGet(m, out Core.Heroes.Inventory pack) && pack.UsedStacks > 0);
+        Assert.Single(sim.PendingCommands);
+
+        // It keeps running: the raiders walk off with their loot; it saves the same again.
+        sim.Step(20);
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.NoFirstRaidFloor).Simulation!));
+    }
+
+    // The shipped chain without the v23 -> v24 step (frame K-3) cannot read the v23 sample.
+    [Fact]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV23SampleIsUpgradedByTheShippedMigrationOnly()
+    {
+        SaveLoadResult withoutV24 = SaveGame.Read(GoldenFiles.ReadBytes(V23Sample), SimTestData.NoFirstRaidFloor, null,
+            [.. SaveMigrations.All.Where(m => m.FromVersion != 23)]);
+
+        Assert.Equal(SaveErrorKind.MissingMigration, withoutV24.Error!.Kind);
+        Assert.Contains("v23 to v24", withoutV24.Error.Message, StringComparison.Ordinal);
+    }
+
+    // The v23 -> v24 migration (frame K-3) gives the v23 sample a chief with nothing earned: level 1, no talent, no gear, no
+    // blueprint, nothing on the forge, no captive waiting, no wound, the party's frame at its defaults; the chief enters the state
+    // hash only once it is used.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-HERO-05")]
+    public void SaveV23SampleGetsAChiefWithNothingEarned()
+    {
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V23Sample), SimTestData.NoFirstRaidFloor);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Simulation sim = result.Simulation!;
+        Assert.True(sim.World!.Chief.IsDefault);
+        Assert.Equal(1, Core.Heroes.ChiefRules.Level(sim));
+        Assert.Empty(Core.Heroes.GearRules.Worn(sim));
+        Assert.Equal(Core.Heroes.ChiefState.DefaultMode, sim.World.Chief.Mode);
+
+        // A body that has the chief already is not a v23 body.
+        System.Text.Json.Nodes.JsonObject header = [];
+        System.Text.Json.Nodes.JsonObject body = new() { ["chief"] = new System.Text.Json.Nodes.JsonObject() };
+        Assert.Throws<InvalidOperationException>(() => SaveMigrations.All.Single(m => m.FromVersion == 23).Migrate(header, body));
+    }
+
+    // v24 (wave 5a, frame K-3 «вождь»): the chief's fame, talents, worn gear and armory, blueprint, forge order, waiting captive and
+    // wound load and keep going; the pending talent is chosen after the load; it saves the same again.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "FR-HERO-05")]
+    public void SaveV24SampleLoads()
+    {
+        CreateV24SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V24Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(24, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V24SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        GameWorld world = sim.World!;
+        Assert.Equal(V24Frozen.Tick, sim.Tick);
+        Assert.Equal(V24Frozen.MapHash, ContentHash.Format(world.MapHash));
+        Core.Heroes.ChiefState chief = world.Chief;
+        Assert.True(chief.Fame >= 160); // the farmers' arrival is not fame (they were spawned), the deeds after it may be
+        Assert.Equal(["warlord_banner", "wanderer_eye"], chief.Talents.Select(t => sim.Content.Get(t).Id));
+        Assert.Equal(["gear_boar_spear"], chief.Armory.Select(g => sim.Content.Get(g).Id));
+        Assert.Contains(Core.Heroes.GearRules.Worn(sim), g => g.Id == "gear_chief_sword");
+        Assert.Contains(Core.Heroes.GearRules.Worn(sim), g => g.Id == "gear_silver_ring");
+        Assert.Equal(["gear_mail_shirt"], chief.Blueprints.Select(g => sim.Content.Get(g).Id));
+        Assert.Single(chief.ForgeOrders);
+        Assert.Single(chief.WaitingCaptives);
+        Assert.Equal(12, Assert.Single(chief.Wounds).LostPoints);
+        Assert.Single(sim.PendingCommands);
+
+        // It keeps running: the third talent is chosen; it saves the same again.
+        sim.Step(20);
+        Assert.Equal(3, chief.Talents.Count);
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    // Frozen together with save_v24.sav (values read once from the generated file on 03.11.2026, never from today's code).
+    private static class V24Frozen
+    {
+        public const long Tick = 357;
+        public const string MapHash = "19b0114fc36d854f";
+    }
+
+    private static void CreateV24SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V24Sample);
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 24)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV24Sample()));
+        }
+    }
+
+    // Frozen together with save_v23.sav (values read once from the generated file on 03.11.2026, never from today's code).
+    private static class V23Frozen
+    {
+        public const long Tick = 2352;
+        public const string MapHash = "2ad677a80e35648d";
+        public const Core.Raids.RaidHabit Habit = Core.Raids.RaidHabit.Direct;
+        public const int Fallen = 1;
+    }
+
+    private static void CreateV23SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V23Sample);
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 23)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV23Sample()));
+        }
+    }
+
+    // Frozen together with save_v22.sav (values read once from the generated file on 02.11.2026, never from today's code).
+    private static class V22Frozen
+    {
+        public const long Tick = 342;
+        public const string MapHash = "9a8333a3bc28b61d";
+        public const int Storage = 2;           // after the hero and the campfire
+        public const int YardStone = 7;
+    }
+
+    private static void CreateV22SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V22Sample);
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 22)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV22Sample()));
+        }
+    }
+
     // Frozen together with save_v21.sav (values read once from the generated file on 29.10.2026, never from today's code).
     private static class V21Frozen
     {
         public const long Tick = 224;
-        public const string MapHash = "4ed3d6f203e1194e";
+        public const string MapHash = "abcef0f3f1696d56";
         public const long PendingSequence = 15;
         public const int Guard = 3;             // after the hero, the campfire and the storage
         public const long StartTick = 204;
@@ -1599,7 +1835,7 @@ public sealed class SaveGoldenTests
     private static class V19Frozen
     {
         public const long Tick = 231;
-        public const string MapHash = "25e13ea611f7d939";
+        public const string MapHash = "e68c5110a6361743";
         public const long PendingSequence = 6;
         public const int Storage = 2;           // after the hero and the campfire
         public const int Town = 2;
@@ -1624,7 +1860,7 @@ public sealed class SaveGoldenTests
     private static class V18Frozen
     {
         public const long Tick = 252;
-        public const string MapHash = "b56c054f7d7443b8";
+        public const string MapHash = "4a7ff65461f39d09";
         public const long PendingSequence = 8;
         public const int Storage = 2;           // after the hero and the campfire
         public const int Healer = 3;
@@ -1650,7 +1886,7 @@ public sealed class SaveGoldenTests
     private static class V17Frozen
     {
         public const long Tick = 210;
-        public const string MapHash = "1170719b4ec414bc";
+        public const string MapHash = "292dd1bd799ef5a7";
         public const long PendingSequence = 10;
         public const int Barracks = 3;           // after the hero, the campfire and the storage
         public const int Tower = 4;
@@ -1673,7 +1909,7 @@ public sealed class SaveGoldenTests
     private static class V15Frozen
     {
         public const long Tick = 442;
-        public const string MapHash = "127709d1fb43b92a";
+        public const string MapHash = "84a77979c7b83e3c";
         public const long PendingSequence = 11;
         public const int Sawmill = 3;           // after the hero, the campfire and the storage
         public const int Craftsman = 4;
@@ -1693,7 +1929,7 @@ public sealed class SaveGoldenTests
     private static class V14Frozen
     {
         public const long Tick = 404;
-        public const string MapHash = "901be4762d250f21";
+        public const string MapHash = "efad1fe3897f105b";
         public const long PendingSequence = 11;
         public const int Barracks = 3;           // after the hero, the campfire and the storage
         public const int Swordsman = 4;
@@ -1714,7 +1950,7 @@ public sealed class SaveGoldenTests
     private static class V13Frozen
     {
         public const long Tick = 501;
-        public const string MapHash = "fc716fbf26f7e20c";
+        public const string MapHash = "f78680c155350f05";
         public const long PendingSequence = 10;
         public const int Sawmill = 3;           // after the hero, the campfire and the storage
         public const int Lumberjack = 4;
@@ -1734,7 +1970,7 @@ public sealed class SaveGoldenTests
     private static class V12Frozen
     {
         public const long Tick = 24513;
-        public const string MapHash = "b76c7b0a88324694";
+        public const string MapHash = "fd797e3d6e0690ed";
         public const long PendingSequence = 5;
         public const int Lumberjack = 3;        // after the hero, the campfire and the storage
         public const int FelledTile = 2203;     // (27, 34)
@@ -1759,7 +1995,7 @@ public sealed class SaveGoldenTests
     private static class V10Frozen
     {
         public const long Tick = 221;
-        public const string MapHash = "56df45bb221a56ce";
+        public const string MapHash = "b626bc308b73cfa4";
         public const long PendingSequence = 6;
         public const int HeroX = 32;            // the hero's tile when the save was taken
         public const int HeroY = 32;
@@ -1786,7 +2022,7 @@ public sealed class SaveGoldenTests
     private static class V9Frozen
     {
         public const long Tick = 82;
-        public const string MapHash = "4dc8121222dd509c";
+        public const string MapHash = "666e01407b7848d2";
         public const long PendingSequence = 3;
         public const int ChestGold = 46;           // the chest's gold (the start backpack is empty)
         public const ulong Loot0 = 0x98DE30A0A1BF397AUL;
@@ -1809,7 +2045,7 @@ public sealed class SaveGoldenTests
     private static class V8Frozen
     {
         public const long Tick = 5374;
-        public const string MapHash = "e58e63a0309be199";
+        public const string MapHash = "4aa3a91914636bd3";
         public const long PendingSequence = 15;
         public const int Miller = 1;               // index among the residents: the first lumberjack became the craftsman
         public const int BufferWheat = 2;          // one set of 2 wheat for the second cycle
@@ -1834,7 +2070,7 @@ public sealed class SaveGoldenTests
     private static class V7Frozen
     {
         public const long Tick = 6246;
-        public const string MapHash = "125d7ccab13e5417";
+        public const string MapHash = "a74f824c29d9302d";
         public const long PendingSequence = 15;
         public const int Craftsman = 0;            // index among the residents: the first lumberjack, the nearest to the sawmill
         public const int BufferWood = 2;           // one set of 2 wood for the second cycle
@@ -1875,7 +2111,7 @@ public sealed class SaveGoldenTests
     private static class V6Frozen
     {
         public const long Tick = 2814;
-        public const string MapHash = "413f2a3524d6f374";
+        public const string MapHash = "acc5ed1316813ac1";
         public const long PendingSequence = 12;
         public const int BufferWood = 2;           // one set of 2 wood for the second cycle
         public const int CraftsmanGoal = 2146;     // tile (34, 33), the sawmill's nearest tile
@@ -1903,7 +2139,7 @@ public sealed class SaveGoldenTests
     private static class V5Frozen
     {
         public const long Tick = 2022;
-        public const string MapHash = "412c3ba6598dd665";
+        public const string MapHash = "1e0e33311a95d34b";
         public const long PendingSequence = 9;
         public const int Farmer = 0;               // index among the residents
         public const int FarmerGoal = 2082;        // tile (34, 32), the field's nearest tile
@@ -1939,7 +2175,7 @@ public sealed class SaveGoldenTests
     private static class V4Frozen
     {
         public const long Tick = 2253;             // day 0, 06:00 + 3 ticks: the first morning brought the newcomer
-        public const string MapHash = "36fbc564549e1832";
+        public const string MapHash = "c099b66b0d0a24db";
         public const long PendingSequence = 17;
         public const int CampfireX = 30;
         public const int CampfireY = 30;
@@ -1978,7 +2214,7 @@ public sealed class SaveGoldenTests
     private static class V3Frozen
     {
         public const long Tick = 103;
-        public const string MapHash = "5508812655f40bad";
+        public const string MapHash = "4d60bf0976d4d97e";
         public const int Stamina = 98;   // one sprinting tick
         public const int Goal = 1698;    // tile (34, 26)
         public const int Gathered = 5;   // one tree action
@@ -2010,7 +2246,7 @@ public sealed class SaveGoldenTests
         // generator v3 (ragged clusters, lone stones, clearings; made the same way as save_v3.sav, from
         // SaveTestData.BuildV2Sample without what the v2 -> v3 and v3 -> v4 migrations add): only the map hash and the
         // header's worldGenVersion changed; the start and the fog counts stayed the same.
-        public const string MapHash = "be102e269029f6a8";
+        public const string MapHash = "2b0d09a770d898dd";
         public const int StartX = 32;
         public const int StartY = 32;
 

@@ -82,6 +82,7 @@ public static class BuildingText
             Construction.SpecialistRequirement => Format(owner, "ui.build.reason.need_specialist", owner.Tr("profession." + requirement.Value + ".name")),
             Construction.BuildingRequirement => Format(owner, "ui.build.reason.need_building", owner.Tr(NameKey(requirement.Value)),
                 requirement.Count ?? 1, Construction.CountFinished(sim, requirement.Value)),
+            Construction.HeroLevelRequirement => Format(owner, "ui.build.reason.need_hero_level", requirement.Count ?? 1, Core.Heroes.ChiefRules.Level(sim)),
             _ => owner.Tr("ui.build.reason.requirement"),
         };
     }
@@ -99,6 +100,7 @@ public static class BuildingText
                 Format(owner, "ui.build.req.population", era.MinPopulation),
             Construction.SpecialistRequirement => Format(owner, "ui.build.req.specialist", owner.Tr("profession." + requirement.Value + ".name")),
             Construction.BuildingRequirement => Format(owner, "ui.build.req.building", owner.Tr(NameKey(requirement.Value)), requirement.Count ?? 1),
+            Construction.HeroLevelRequirement => Format(owner, "ui.build.req.hero_level", requirement.Count ?? 1),
             _ => owner.Tr("ui.build.reason.requirement"),
         };
     }
@@ -159,6 +161,12 @@ public static class BuildingText
         if (level.Era is { } eraId)
         {
             lines.Add(Format(owner, "ui.build.gives.era", owner.Tr(EraKey(eraId))));
+        }
+
+        if (level.Luxury is { } luxury)
+        {
+            // Wave 3 (К13): the pull on the newcomers and the weekly feast in gold.
+            lines.Add(Format(owner, "ui.build.gives.luxury", luxury.ArrivalPoints * 10, luxury.FeastGoldPerResident, luxury.FeastDayOfWeek + 1));
         }
 
         if (Construction.IsCenter(def))

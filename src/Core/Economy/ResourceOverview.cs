@@ -129,7 +129,8 @@ public sealed class ResourceOverview
 
             ItemTrend trend = TrendOf(sim, id);
             int carried = hasBackpack ? backpack.Count(id) : 0;
-            int total = world is null ? 0 : Construction.CountAvailable(sim, id);
+            // Wave 1b (ECO-012): gold is the treasury's, never a stored item.
+            int total = world is null ? 0 : Treasury.IsGold(content, id) ? world.Treasury : Construction.CountAvailable(sim, id);
             items[ItemUiGroups.IndexOf(def.UiGroup)].Add(new ItemStock(id, def.Id, carried, total, def.UiDetailOnly, trend));
             if (def.FoodValue > 0)
             {

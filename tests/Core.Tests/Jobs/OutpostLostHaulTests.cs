@@ -22,7 +22,7 @@ public sealed class OutpostLostHaulTests
     private static (Simulation Sim, EntityId Storage, EntityId Outpost, EntityId Guard, EntityId GoneMine) NewHaul()
     {
         (Simulation sim, EntityId storage, EntityId outpost, EntityId mine) = OutpostTests.NewOutpostMine();
-        sim.Enqueue(new SetGatherEnabledCommand("ore", false));
+        sim.Enqueue(new SetStockLimitCommand("ore", 0));
         sim.Step();
         // A free guard (no barracks: a barracks near the hero could stand on the outpost's land and keep it from going).
         EntityId guard = JobTestWorld.SpawnIdle(sim, "guard");

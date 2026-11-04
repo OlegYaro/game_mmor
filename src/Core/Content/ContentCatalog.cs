@@ -46,6 +46,11 @@ public sealed class ContentCatalog
         Siege = defs.OfType<SiegeBalanceDef>().Single();
         Trade = defs.OfType<TradeBalanceDef>().Single();
         Travel = defs.OfType<TravelBalanceDef>().Single();
+        Labor = defs.OfType<LaborBalanceDef>().Single();
+        Campaign = defs.OfType<CampaignBalanceDef>().Single();
+        Chief = defs.OfType<ChiefBalanceDef>().Single();
+        Talents = [.. defs.OfType<TalentDef>().OrderBy(t => t.Rank).ThenBy(t => t.Id, StringComparer.Ordinal)];
+        Gear = defs.OfType<GearDef>().ToArray();
         Units = defs.OfType<UnitDef>().ToArray();
         Weapons = defs.OfType<WeaponDef>().ToArray();
         SettlementTemplates = defs.OfType<SettlementTemplateDef>().ToArray();
@@ -109,6 +114,21 @@ public sealed class ContentCatalog
 
     /// <summary>Travel across the world map (data/balance/travel.json, M5 slice C5).</summary>
     public TravelBalanceDef Travel { get; }
+
+    /// <summary>The laborers' pool, the "want N" per trade and the stock limits (data/balance/labor.json, wave 1b).</summary>
+    public LaborBalanceDef Labor { get; }
+
+    /// <summary>The player's campaign (data/balance/campaign.json, frame K-2 of wave 2; switched off until wave 5b-2).</summary>
+    public CampaignBalanceDef Campaign { get; }
+
+    /// <summary>The chief: fame, levels, talents' rotation, gear's score (data/balance/chief.json, wave 5a, frame K-3).</summary>
+    public ChiefBalanceDef Chief { get; }
+
+    /// <summary>The chief's talents by rank, then id (data/heroes/talents.json, wave 5a).</summary>
+    public IReadOnlyList<TalentDef> Talents { get; }
+
+    /// <summary>The hero's gear, ordered by id (data/heroes/gear.json, wave 5a).</summary>
+    public IReadOnlyList<GearDef> Gear { get; }
 
     /// <summary>All fighter types, ordered by id (data/combat/units.json, M4).</summary>
     public IReadOnlyList<UnitDef> Units { get; }
@@ -258,6 +278,9 @@ public sealed class ContentCatalog
         RequireExactlyOne<SiegeBalanceDef>(loaded, errors, "data/balance/siege.json");
         RequireExactlyOne<TradeBalanceDef>(loaded, errors, "data/balance/trade.json");
         RequireExactlyOne<TravelBalanceDef>(loaded, errors, "data/balance/travel.json");
+        RequireExactlyOne<LaborBalanceDef>(loaded, errors, "data/balance/labor.json");
+        RequireExactlyOne<CampaignBalanceDef>(loaded, errors, "data/balance/campaign.json");
+        RequireExactlyOne<ChiefBalanceDef>(loaded, errors, "data/balance/chief.json");
         if (!loaded.Any(l => l.Def is NameListDef))
         {
             errors.Add(new ContentError(ContentErrorKind.Missing, string.Empty, string.Empty, "No NameListDef found (data/names/*.json)."));
@@ -351,6 +374,11 @@ public sealed class ContentCatalog
                 SettlementTemplateFile f => f.Items,
                 TradeBalanceFile f => f.Items,
                 TravelBalanceFile f => f.Items,
+                LaborBalanceFile f => f.Items,
+                CampaignBalanceFile f => f.Items,
+                ChiefBalanceFile f => f.Items,
+                TalentFile f => f.Items,
+                GearFile f => f.Items,
                 _ => throw new JsonException("Unexpected file content."),
             };
         }
@@ -473,10 +501,48 @@ public sealed class ContentCatalog
             {
                 AddConsistency(file, index, consistentItem.CheckConsistency(), errors);
             }
+            else if (def is TimeBalanceDef time)
+            {
+                AddConsistency(file, index, time.CheckConsistency(), errors);
+                if (time.Seasons is not null && !(byId.TryGetValue(time.FirewoodItem, out IContentDef? firewood) && firewood is ItemDef))
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Reference, file, $"$.items[{index}].firewoodItem", $"Firewood item '{time.FirewoodItem}' is not an item."));
+                }
+            }
             else if (def is EconomyBalanceDef economy)
             {
                 AddConsistency(file, index, economy.CheckConsistency(), errors);
-                CheckEconomy(file, index, economy, loaded.Count(l => l.Def is EraDef), byId, errors);
+                CheckEconomy(file, index, economy, loaded.Count(l => l.Def is EraDef), errors);
+            }
+            else if (def is LaborBalanceDef labor)
+            {
+                AddConsistency(file, index, labor.CheckConsistency(), errors);
+                CheckLabor(file, index, labor, byId, errors);
+            }
+            else if (def is CampaignBalanceDef campaign)
+            {
+                AddConsistency(file, index, campaign.CheckConsistency(), errors);
+            }
+            else if (def is ChiefBalanceDef chief)
+            {
+                AddConsistency(file, index, chief.CheckConsistency(), errors);
+                for (int i = 0; i < chief.Trophies.Count; i++)
+                {
+                    CheckTarget<GearDef>(file, $"$.items[{index}].trophies[{i}]", chief.Id, chief.Trophies[i], "gear", byId, errors);
+                }
+
+                CheckGoals(file, index, chief, loaded, byId, errors);
+            }
+            else if (def is TalentDef talent)
+            {
+                CheckTalent(file, index, talent, loaded, errors);
+            }
+            else if (def is GearDef gear && gear.Forge is { } forge)
+            {
+                for (int i = 0; i < forge.Cost.Count; i++)
+                {
+                    CheckTarget<ItemDef>(file, $"$.items[{index}].forge.cost[{i}].item", gear.Id, forge.Cost[i].Item, "item", byId, errors);
+                }
             }
             else if (def is ProfessionDef profession)
             {
@@ -584,8 +650,130 @@ public sealed class ContentCatalog
         {
             for (int k = 0; k < loot.Tables[i].Items.Count; k++)
             {
-                CheckTarget<ItemDef>(file, $"$.items[{index}].tables[{i}].items[{k}].item", loot.Id, loot.Tables[i].Items[k].Item, "item", byId, errors);
+                CheckItemOrGear(file, $"$.items[{index}].tables[{i}].items[{k}].item", loot.Id, loot.Tables[i].Items[k].Item, byId, errors);
             }
+
+            IReadOnlyList<string> blueprints = loot.Tables[i].Blueprints ?? [];
+            for (int k = 0; k < blueprints.Count; k++)
+            {
+                CheckBlueprint(file, $"$.items[{index}].tables[{i}].blueprints[{k}]", loot.Id, blueprints[k], byId, errors);
+            }
+        }
+
+        if (loot.Lairs is not { } lairs)
+        {
+            return;
+        }
+
+        // Wave 4: the places of power name a race, units with health of their own, specialists that are not hidden, a relation
+        // reason and items.
+        CheckTarget<RaceDef>(file, $"$.items[{index}].lairs.faction", loot.Id, lairs.Faction, "race", byId, errors);
+        CheckTarget<RelationModifierDef>(file, $"$.items[{index}].lairs.captiveReason", loot.Id, lairs.CaptiveReason, "relation reason", byId, errors);
+        for (int g = 0; g < lairs.Guards.Count; g++)
+        {
+            for (int u = 0; u < lairs.Guards[g].Units.Count; u++)
+            {
+                string path = $"$.items[{index}].lairs.guards[{g}].units[{u}].unit";
+                CheckTarget<UnitDef>(file, path, loot.Id, lairs.Guards[g].Units[u].Unit, "unit", byId, errors);
+                if (byId.TryGetValue(lairs.Guards[g].Units[u].Unit, out IContentDef? unit) && unit is UnitDef { Power: <= 0 })
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{loot.Id}': a guard's unit needs power (the units of the player have none)."));
+                }
+            }
+        }
+
+        for (int i = 0; i < lairs.Captives.Count; i++)
+        {
+            string path = $"$.items[{index}].lairs.captives[{i}]";
+            CheckTarget<ProfessionDef>(file, path, loot.Id, lairs.Captives[i], "profession", byId, errors);
+            if (byId.TryGetValue(lairs.Captives[i], out IContentDef? found) && found is ProfessionDef profession
+                && (!string.Equals(profession.Kind, "specialist", StringComparison.Ordinal) || profession.Hidden))
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{loot.Id}': a captive is a specialist of the game (not hidden)."));
+            }
+        }
+
+        for (int i = 0; i < lairs.Kinds.Count; i++)
+        {
+            for (int k = 0; k < lairs.Kinds[i].Cache.Items.Count; k++)
+            {
+                CheckItemOrGear(file, $"$.items[{index}].lairs.kinds[{i}].cache.items[{k}].item", loot.Id, lairs.Kinds[i].Cache.Items[k].Item, byId, errors);
+            }
+
+            if (lairs.Kinds[i].Cache.Gear is { } gear)
+            {
+                CheckTarget<GearDef>(file, $"$.items[{index}].lairs.kinds[{i}].cache.gear", loot.Id, gear, "gear", byId, errors);
+            }
+
+            if (lairs.Kinds[i].Cache.Blueprint is { } blueprint)
+            {
+                CheckBlueprint(file, $"$.items[{index}].lairs.kinds[{i}].cache.blueprint", loot.Id, blueprint, byId, errors);
+            }
+        }
+    }
+
+    // Wave 5a: a loot line names an item or a piece of gear (it goes to the hero).
+    private static void CheckItemOrGear(string file, string path, string owner, string target, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        if (byId.TryGetValue(target, out IContentDef? found) && found is GearDef)
+        {
+            return;
+        }
+
+        CheckTarget<ItemDef>(file, path, owner, target, "item", byId, errors);
+    }
+
+    // Wave 5a (AP11): a blueprint names a piece of gear the forge can make.
+    private static void CheckBlueprint(string file, string path, string owner, string target, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        CheckTarget<GearDef>(file, path, owner, target, "gear", byId, errors);
+        if (byId.TryGetValue(target, out IContentDef? found) && found is GearDef { Forge: null })
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{owner}': the blueprint of '{target}' is useless, the forge cannot make it (no forge)."));
+        }
+    }
+
+    // Wave 5b: a milestone's era is an era, and its side is the side of some race (the camps of that side count).
+    private static void CheckGoals(string file, int index, ChiefBalanceDef chief, List<(string File, int Index, IContentDef Def)> loaded,
+        Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        HashSet<string> sides = [.. loaded.Select(l => l.Def).OfType<RaceDef>().Select(r => r.Side)];
+        for (int g = 0; g < chief.Goals.Count; g++)
+        {
+            for (int k = 0; k < chief.Goals[g].Milestones.Count; k++)
+            {
+                MilestoneDef milestone = chief.Goals[g].Milestones[k];
+                string path = $"$.items[{index}].goals[{g}].milestones[{k}]";
+                if (milestone.Era is { } era)
+                {
+                    CheckTarget<EraDef>(file, path + ".era", chief.Id, era, "era", byId, errors);
+                }
+
+                if (milestone.Side is { } side && !sides.Contains(side))
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Reference, file, path + ".side", $"'{chief.Id}': no race is of the side '{side}'."));
+                }
+            }
+        }
+    }
+
+    // Wave 5a: a talent's branch is one of the chief's branches, and no two talents of a branch share a rank.
+    private static void CheckTalent(string file, int index, TalentDef talent, List<(string File, int Index, IContentDef Def)> loaded, List<ContentError> errors)
+    {
+        ChiefBalanceDef? chief = loaded.Select(l => l.Def).OfType<ChiefBalanceDef>().FirstOrDefault();
+        if (chief is not null && !chief.Branches.Contains(talent.Branch))
+        {
+            errors.Add(new ContentError(ContentErrorKind.Reference, file, $"$.items[{index}].branch", $"Talent '{talent.Id}': unknown branch '{talent.Branch}'."));
+        }
+
+        if (loaded.Select(l => l.Def).OfType<TalentDef>().Any(t => t != talent && t.Branch == talent.Branch && t.Rank == talent.Rank))
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].rank", $"Talent '{talent.Id}': another talent of '{talent.Branch}' has rank {talent.Rank}."));
+        }
+
+        if (talent.Effects.Count == 0)
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].effects", $"Talent '{talent.Id}' changes nothing."));
         }
     }
 
@@ -607,6 +795,24 @@ public sealed class ContentCatalog
             {
                 errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{trade.Id}': the currency '{item.Id}' is what goods are paid with, not goods."));
             }
+
+            if (trade.Goods[i].MinEra is { } era)
+            {
+                CheckTarget<EraDef>(file, $"$.items[{index}].goods[{i}].minEra", trade.Id, era, "era", byId, errors);
+            }
+        }
+
+        if (trade.Market is { } memory)
+        {
+            for (int i = 0; i < memory.CheapGoods.Count; i++)
+            {
+                CheckTarget<ItemDef>(file, $"$.items[{index}].market.cheapGoods[{i}]", trade.Id, memory.CheapGoods[i], "item", byId, errors);
+            }
+
+            for (int i = 0; i < memory.WantedGoods.Count; i++)
+            {
+                CheckTarget<ItemDef>(file, $"$.items[{index}].market.wantedGoods[{i}]", trade.Id, memory.WantedGoods[i], "item", byId, errors);
+            }
         }
 
         for (int i = 0; i < trade.Specialists.Count; i++)
@@ -616,6 +822,10 @@ public sealed class ContentCatalog
             if (byId.TryGetValue(trade.Specialists[i].Profession, out IContentDef? found) && found is ProfessionDef { Kind: not "specialist" })
             {
                 errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{trade.Id}': '{found.Id}' is not a specialist profession."));
+            }
+            else if (found is ProfessionDef { Hidden: true })
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{trade.Id}': '{found.Id}' is hidden (cut from the game) and cannot be hired."));
             }
         }
 
@@ -648,25 +858,67 @@ public sealed class ContentCatalog
         }
     }
 
-    private static void CheckEconomy(string file, int index, EconomyBalanceDef economy, int eraCount, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    private static void CheckEconomy(string file, int index, EconomyBalanceDef economy, int eraCount, List<ContentError> errors)
     {
         if (economy.ArrivalEraPoints.Count != eraCount)
         {
             errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].arrivalEraPoints",
                 $"arrivalEraPoints has {economy.ArrivalEraPoints.Count} entries but there are {eraCount} eras."));
         }
+    }
 
-        for (int i = 0; i < economy.AutoAssignPattern.Count; i++)
+    // Wave 2 (V1-C): the goods and the trophies name items, the trophies units.
+    private static void CheckRaids(string file, int index, RaidBalanceDef raids, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        string root = $"$.items[{index}]";
+        for (int i = 0; i < (raids.Goods?.Count ?? 0); i++)
         {
-            string path = $"$.items[{index}].autoAssignPattern[{i}]";
-            string id = economy.AutoAssignPattern[i];
-            if (byId.TryGetValue(id, out IContentDef? found) && found is ProfessionDef { Kind: not "ordinary" })
+            CheckTarget<ItemDef>(file, $"{root}.goods[{i}].item", raids.Id, raids.Goods![i].Item, "item", byId, errors);
+        }
+
+        for (int i = 0; i < (raids.Trophies?.PerUnit.Count ?? 0); i++)
+        {
+            TrophyDef trophy = raids.Trophies!.PerUnit[i];
+            CheckTarget<UnitDef>(file, $"{root}.trophies.perUnit[{i}].unit", raids.Id, trophy.Unit, "unit", byId, errors);
+            CheckTarget<ItemDef>(file, $"{root}.trophies.perUnit[{i}].item", raids.Id, trophy.Item, "item", byId, errors);
+        }
+    }
+
+    // Wave 1b: the laborers' profession is ordinary and has no job types of its own; a want names an ordinary profession with
+    // job types (no soldier, no craftsman); a stock limit names items.
+    private static void CheckLabor(string file, int index, LaborBalanceDef labor, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        string root = $"$.items[{index}]";
+        if (byId.TryGetValue(labor.LaborerProfession, out IContentDef? pool) && pool is ProfessionDef { Kind: not "ordinary" } or ProfessionDef { JobTypes.Count: > 0 })
+        {
+            errors.Add(new ContentError(ContentErrorKind.Reference, file, $"{root}.laborerProfession",
+                $"'{labor.LaborerProfession}' must be an ordinary profession without job types."));
+        }
+        else
+        {
+            CheckTarget<ProfessionDef>(file, $"{root}.laborerProfession", labor.Id, labor.LaborerProfession, "profession", byId, errors);
+        }
+
+        for (int i = 0; i < labor.Wants.Count; i++)
+        {
+            string path = $"{root}.wants[{i}].profession";
+            string id = labor.Wants[i].Profession;
+            if (byId.TryGetValue(id, out IContentDef? found) && found is ProfessionDef profession
+                && (profession.Kind != "ordinary" || profession.JobTypes.Count == 0 || Jobs.WorkPriorities.IsSoldier(profession) || Jobs.WorkPriorities.IsCraftsman(profession)))
             {
-                errors.Add(new ContentError(ContentErrorKind.Reference, file, path, $"'{economy.Id}' assigns '{id}', which is not an ordinary profession."));
+                errors.Add(new ContentError(ContentErrorKind.Reference, file, path, $"'{id}' is no gathering trade: an ordinary profession with job types, no soldier, no craftsman."));
             }
             else
             {
-                CheckTarget<ProfessionDef>(file, path, economy.Id, id, "profession", byId, errors);
+                CheckTarget<ProfessionDef>(file, path, labor.Id, id, "profession", byId, errors);
+            }
+        }
+
+        for (int i = 0; i < labor.StockLimits.Count; i++)
+        {
+            for (int k = 0; k < labor.StockLimits[i].Items.Count; k++)
+            {
+                CheckTarget<ItemDef>(file, $"{root}.stockLimits[{i}].items[{k}]", labor.Id, labor.StockLimits[i].Items[k], "item", byId, errors);
             }
         }
     }
@@ -709,6 +961,11 @@ public sealed class ContentCatalog
         {
             case UnitDef unit:
                 CheckUnit(file, index, unit, byId, errors);
+                if (unit.AmmoItem is { } ammo)
+                {
+                    CheckTarget<ItemDef>(file, $"$.items[{index}].ammoItem", unit.Id, ammo, "item", byId, errors);
+                }
+
                 break;
             case WeaponDef weapon:
                 AddConsistency(file, index, weapon.CheckConsistency(), errors);
@@ -732,6 +989,38 @@ public sealed class ContentCatalog
                     CheckRecruits(file, index, combat, byId, errors);
                 }
 
+                if (combat.Militia is null)
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].militia", $"'{combat.Id}': the militia's rules are missing."));
+                }
+                else
+                {
+                    foreach ((string path, string message) in combat.Militia.CheckConsistency())
+                    {
+                        errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].militia.{path}", $"'{combat.Id}': {message}"));
+                    }
+
+                    IReadOnlyList<string> order = combat.Militia.ProfessionOrder ?? [];
+                    for (int i = 0; i < order.Count; i++)
+                    {
+                        CheckTarget<ProfessionDef>(file, $"$.items[{index}].militia.professionOrder[{i}]", combat.Id, order[i], "profession", byId, errors);
+                    }
+                }
+
+                // Wave 4: the smith and the healer are specialists of the game.
+                if (combat.Specialists is { } work)
+                {
+                    foreach ((string field, string id) in new[] { ("smith", work.Smith), ("healer", work.Healer) })
+                    {
+                        string path = $"$.items[{index}].specialists.{field}";
+                        CheckTarget<ProfessionDef>(file, path, combat.Id, id, "profession", byId, errors);
+                        if (byId.TryGetValue(id, out IContentDef? found) && found is ProfessionDef { Kind: not "specialist" } or ProfessionDef { Hidden: true })
+                        {
+                            errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{combat.Id}': '{id}' is not a specialist of the game."));
+                        }
+                    }
+                }
+
                 break;
             case SiegeBalanceDef siege:
                 AddConsistency(file, index, siege.CheckConsistency(), errors);
@@ -752,6 +1041,7 @@ public sealed class ContentCatalog
                     CheckTarget<UnitDef>(file, $"$.items[{index}].testRaid.ram", raids.Id, test.Ram, "unit", byId, errors);
                 }
 
+                CheckRaids(file, index, raids, byId, errors);
                 break;
             case SettlementTemplateDef template:
                 AddConsistency(file, index, template.CheckConsistency(), errors);
@@ -871,6 +1161,25 @@ public sealed class ContentCatalog
 
         CheckCenter(file, index, building, byId, errors);
         CheckOutpost(file, index, building, errors);
+        if (building.EraLimits is { } limits)
+        {
+            // Wave 3: one limit per era, never falling with the era (a later era never takes a building away).
+            int eras = byId.Values.Count(d => d is EraDef);
+            if (limits.Count != eras)
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].eraLimits",
+                    $"Building '{building.Id}' gives {limits.Count} era limits for {eras} eras: one per era."));
+            }
+
+            for (int i = 0; i < limits.Count; i++)
+            {
+                if (limits[i] < 0 || (i > 0 && limits[i] < limits[i - 1]))
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].eraLimits[{i}]",
+                        $"Building '{building.Id}': an era limit must be 0 or more and not below the previous era's."));
+                }
+            }
+        }
         for (int level = 0; level < building.Levels.Count; level++)
         {
             BuildingLevelDef levelDef = building.Levels[level];
@@ -934,13 +1243,17 @@ public sealed class ContentCatalog
             {
                 RequirementDef requirement = levelDef.Requirements[i];
                 string path = $"$.items[{index}].levels[{level}].requirements[{i}].value";
-                if ((requirement.Kind == "building") != (requirement.Count is not null))
+                if ((requirement.Kind is "building" or "hero_level") != (requirement.Count is not null))
                 {
                     errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].levels[{level}].requirements[{i}].count",
-                        $"'{building.Id}': a requirement has a count exactly when its kind is building."));
+                        $"'{building.Id}': a requirement has a count exactly when its kind is building or hero_level."));
                 }
 
-                if (requirement.Kind == "building")
+                if (requirement.Kind == "hero_level")
+                {
+                    CheckTarget<HeroBalanceDef>(file, path, building.Id, requirement.Value, "hero balance", byId, errors);
+                }
+                else if (requirement.Kind == "building")
                 {
                     CheckTarget<BuildingDef>(file, path, building.Id, requirement.Value, "building", byId, errors);
                 }

@@ -63,6 +63,16 @@ public static class CreatureArt
         ("animal_splash", AnimalArt.SplashFrames, 130),
     ];
 
+    /// <summary>The wolf's animations (wave 4): the game's set suffix, the pose, frames and frame time.</summary>
+    public static readonly IReadOnlyList<(string Anim, string Pose, int Frames, int FrameMs)> WolfAnims =
+    [
+        ("walk", "run", AnimalArt.WolfRunFrames, 110),
+        ("work", "bite", AnimalArt.WolfBiteFrames, 130),
+        ("strike", "bite", AnimalArt.WolfBiteFrames, 110),
+        ("idle", "idle", AnimalArt.WolfIdleFrames, 600),
+        ("death", "death", AnimalArt.WolfDeathFrames, 200),
+    ];
+
     /// <summary>All cells in atlas order: the dolls (hero, residents, others), the shadow, the animals, the caravan, the sails.</summary>
     public static readonly IReadOnlyList<Spec> Specs = BuildSpecs();
 
@@ -134,6 +144,16 @@ public static class CreatureArt
             }
 
             AddLife(specs, set, style, DollPoses.Cast.Others);
+        }
+
+        // Wave 4: the wolf of a lair's pack (enemy_wolf_*): a quadruped, drawn facing right and mirrored for the west facings.
+        foreach (string dir in DollArt.Directions)
+        {
+            bool west = dir is "sw" or "nw";
+            foreach ((string anim, string pose, int frames, int ms) in WolfAnims)
+            {
+                specs.Add(Doll($"enemy_wolf_{anim}_{dir}", frames, ms, f => west ? AnimalArt.Wolf(pose, f).FlippedX() : AnimalArt.Wolf(pose, f)));
+            }
         }
 
         specs.Add(new Spec(ShadowId, AnimalArt.ShadowWidth, AnimalArt.ShadowHeight, new Pt(AnimalArt.ShadowWidth / 2, AnimalArt.ShadowHeight / 2), 1, 0, _ => AnimalArt.CreatureShadow()));

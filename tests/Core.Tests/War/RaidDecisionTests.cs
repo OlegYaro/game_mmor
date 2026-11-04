@@ -22,88 +22,108 @@ public sealed class RaidDecisionTests
 
     private static int Hour => Factions.FactionTestWorld.TicksPerHour;
 
-    // raid-decision.md, table "Примеры" (normal difficulty).
+    // Wave 2 (V1-C, ADR 0022): how often follows the goods wealth; (2000 + 30 × 200 + wealth × 1000 / 500) / interval.
     [Theory]
     [Trait("Req", "FR-WAR-05")]
-    [InlineData(-80, 1700, 9)]
-    [InlineData(-80, 6000, 14)]
-    [InlineData(-100, 1700, 13)]
-    [InlineData(-55, 1700, 4)]
-    [InlineData(-50, 0, 2)]
-    [InlineData(-49, 100_000, 0)]
-    [InlineData(20, 1700, 0)]
-    public void AngerGrowsByTheTableOfTheResearch(int relation, long wealth, long gain) =>
-        Assert.Equal(gain, RaidDecision.AngerGain(Data, relation, wealth, Data.Raids.NormalPermille));
+    [InlineData(-80, 0, 1000, 8)]
+    [InlineData(-80, 1000, 1000, 10)]
+    [InlineData(-80, 1000, 750, 13)] // hard: −25 % interval, the fraction dropped once at the end
+    [InlineData(-100, 0, 1000, 12)]
+    [InlineData(-50, 0, 1000, 2)]
+    [InlineData(-49, 100_000, 1000, 0)] // above the hostile line
+    [InlineData(-80, 1000, 0, 0)] // peaceful
+    public void AngerGrowsWithTheGoodsWealthAndTheDifficultysRhythm(int relation, long wealth, int interval, long gain) =>
+        Assert.Equal(gain, RaidDecision.AngerGain(Data, relation, wealth, interval));
 
-    [Theory]
+    // ECO-030, SIM-001: only finished goods and the treasury call the raids; raw goods, buildings, residents and soldiers do not.
+    [Fact]
     [Trait("Req", "FR-WAR-05")]
-    [InlineData(1000, 9)]
-    [InlineData(1500, 14)] // 9.7 × 1.5 = 14.55: the fraction is dropped once, at the end
-    [InlineData(0, 0)]
-    public void TheDifficultyScalesTheAnger(int permille, long gain) =>
-        Assert.Equal(gain, RaidDecision.AngerGain(Data, -80, 1700, permille));
-
-    [Theory]
-    [Trait("Req", "FR-WAR-05")]
-    [InlineData(0, 0, 10, 60)] // the floor
-    [InlineData(0, 0, 0, 30)] // the floor is never above the day's cap (30 + 5 × 0)
-    [InlineData(1000, 3, 30, 145)] // 100 + 45, under the cap of 30 + 5 × 30 = 180
-    [InlineData(2900, 12, 12, 90)] // 290 + 180 = 470, capped at 30 + 5 × 12
-    [InlineData(6000, 30, 40, 230)] // 600 + 450 = 1050, capped at 30 + 5 × 40
-    [InlineData(100_000, 100, 300, 1500)] // the cap's top
-    public void RaidPointsHaveAFloorAndACapGrowingWithTheDay(long wealth, int residents, int day, int points) =>
-        Assert.Equal(points, RaidDecision.RaidPoints(Data, wealth, residents, day, Data.Raids.NormalPermille, retaliation: false));
-
-    // 27.10.2026: a raid keeps up with the player: at least strength × 800‰ (the difficulty applied), never above capMax.
-    [Theory]
-    [Trait("Req", "FR-WAR-05")]
-    [InlineData(0, 1000, false, 60)] // the floor
-    [InlineData(70, 1000, false, 60)] // 56 < the floor
-    [InlineData(100, 1000, false, 80)] // above the day's cap of 30 + 5 × 10 = 80 only by the strength's share
-    [InlineData(500, 1000, false, 400)]
-    [InlineData(500, 1500, false, 600)] // hard
-    [InlineData(500, 0, false, 60)] // peaceful: nothing from the strength, the formula's floor stays
-    [InlineData(10_000, 1000, false, 1500)] // capMax
-    [InlineData(500, 1000, true, 600)] // a retaliation: ×1.5
-    [InlineData(10_000, 1000, true, 2250)]
-    public void RaidPointsKeepUpWithThePlayerStrengthButNotAboveTheCapsTop(int strength, int difficulty, bool retaliation, int points)
+    public void TheGoodsWealthCountsTheFinishedGoodsAndTheTreasuryOnly()
     {
-        Assert.Equal(800, Data.Raids.ScalingRules.RaidPermille);
-        Assert.Equal(points, RaidDecision.RaidPoints(Data, 0, 0, 10, difficulty, retaliation, 1000, strength));
+        (Simulation sim, EntityId storage) = NewTown(villagers: 3);
+        long before = RaidDecision.GoodsWealth(sim);
+        Assert.Equal((long)sim.World!.Treasury * Data.Raids.GoldWealthPermille / 1000, before); // berries and the buildings count nothing
+        JobTestWorld.Fill(sim, storage, "wood", 50);
+        JobTestWorld.Fill(sim, storage, "stone", 30);
+        JobTestWorld.SpawnIdle(sim, "farmer");
+        JobTestWorld.Spawn(sim, "guard");
+        Assert.Equal(before, RaidDecision.GoodsWealth(sim));
+        JobTestWorld.Fill(sim, storage, "lumber", 10);
+        JobTestWorld.Fill(sim, storage, "sword", 2);
+        Assert.Equal(before + (10 * Data.Raids.GoodsOf("lumber")!.Value) + (2 * Data.Raids.GoodsOf("sword")!.Value), RaidDecision.GoodsWealth(sim));
+        sim.World.Treasury += 4000;
+        Assert.Equal(before + 30 + 80 + 1000, RaidDecision.GoodsWealth(sim)); // 250 ‰ of the gold
+    }
+
+    // Wave 2 (V1-C): how big follows the camp: its level's raid points × the difficulty's size × the adaptation, at most 600 ‰ of
+    // its garrison (К17) and the population cap (К7, × the size), at least the floor while those allow.
+    [Theory]
+    [Trait("Req", "FR-WAR-05")]
+    [InlineData(0, 240, 10, Difficulty.Normal, 1000, false, 120)] // the camp's 120
+    [InlineData(1, 480, 10, Difficulty.Normal, 1000, false, 150)] // a war camp on ten residents: the population cap (К7)
+    [InlineData(1, 480, 20, Difficulty.Normal, 1000, false, 210)]
+    [InlineData(1, 200, 20, Difficulty.Normal, 1000, false, 120)] // a weakened camp: 600 ‰ of its garrison (К17)
+    [InlineData(0, 240, 10, Difficulty.Hard, 1000, false, 144)] // 156 by the size, 144 by the garrison
+    [InlineData(2, 900, 50, Difficulty.Hard, 1000, false, 429)] // 330 × 1.3
+    [InlineData(1, 480, 20, Difficulty.Normal, 1150, false, 241)] // adapted up
+    [InlineData(1, 480, 20, Difficulty.Normal, 850, false, 178)] // adapted down
+    [InlineData(0, 50, 10, Difficulty.Normal, 1000, false, 30)] // below the floor, the garrison binds
+    [InlineData(0, 240, 0, Difficulty.Normal, 1000, false, 90)] // the smallest settlement's cap
+    [InlineData(0, 0, 10, Difficulty.Normal, 1000, true, 180)] // a retaliation: × 1.5, its garrison does not bind
+    [InlineData(2, 900, 50, Difficulty.Peaceful, 1000, false, 0)]
+    public void RaidPointsComeFromTheCampWithinTheGarrisonAndThePopulationCap(int level, int garrison, int residents, Difficulty difficulty, int adapt,
+        bool retaliation, int points)
+    {
+        RaceDef orc = FactionIds.RaceOf(Data, Orc);
+        var camp = new SettlementRecord(2, Orc, 0, 0, level, garrison, 0, SettlementState.Strategic, FactionTable.Never, AssaultMode.None, FactionTable.Never);
+        Assert.Equal(points, RaidDecision.RaidPoints(Data, orc, camp, residents, difficulty, adapt, retaliation));
+    }
+
+    // К6: the adaptation never rewards giving up — a raid let in without a fight changes nothing.
+    [Theory]
+    [Trait("Req", "FR-WAR-05")]
+    [InlineData(10, 5, 0, 1000, 1050, 0)] // broken (half fell): up
+    [InlineData(10, 10, 3, 1150, 1150, 0)] // beaten, at the top
+    [InlineData(10, 3, 0, 1000, 950, 9000)] // fought (a quarter fell) and lost: down, a day's relief
+    [InlineData(10, 0, 1, 1000, 950, 9000)] // a soldier fell: fought
+    [InlineData(10, 2, 0, 1000, 1000, 0)] // hid: nothing changes
+    [InlineData(10, 0, 0, 850, 850, 0)]
+    [InlineData(10, 4, 0, 850, 850, 9000)] // at the bottom
+    [InlineData(0, 0, 0, 1000, 1000, 0)] // nobody came
+    public void TheAdaptationAnswersTheFightNotTheSurrender(int came, int fell, int soldiersLost, int adapt, int expected, long rest)
+    {
+        DefId warrior = Id("orc_warrior");
+        var party = new PartyRecord(1, Orc, PartyKind.Raid, 2, 1, 300, [], PartyState.Retreating, 0, 0, 0, 0, 0, came, FactionTable.Never,
+            SoldiersLost: soldiersLost, ResidentsLost: soldiersLost, Fallen: fell > 0 ? [new PartyUnitCount(warrior, fell)] : []);
+        Assert.Equal((expected, rest), RaidDecision.Adapt(Data, adapt, party));
     }
 
     [Fact]
     [Trait("Req", "FR-WAR-05")]
-    public void TheStrengthsShareNeverLowersTheFormulasPoints()
+    public void ARaidCarriesTheCampsPointsOutOfItsGarrisonWithAHabitRolledBySeed()
     {
-        int formula = RaidDecision.RaidPoints(Data, 6000, 30, 40, 1000, retaliation: false, 1300);
-        Assert.Equal(formula, RaidDecision.RaidPoints(Data, 6000, 30, 40, 1000, retaliation: false, 1300, 0));
-        Assert.Equal(formula, RaidDecision.RaidPoints(Data, 6000, 30, 40, 1000, retaliation: false, 1300, formula));
-        Assert.Equal(formula + 1, RaidDecision.RaidPoints(Data, 6000, 30, 40, 1000, retaliation: false, 1300, (formula + 1) * 1000 / 800 + 1));
-    }
+        (Simulation sim, _) = NewTown(villagers: 6, garrison: 240);
+        int expected = RaidDecision.RaidPoints(Data, FactionIds.RaceOf(Data, Orc), sim.World!.Factions.Settlements[0], 6, Difficulty.Normal, 1000, false);
+        Assert.Equal(120, expected);
+        PartyRecord party = ForceRaid(sim);
+        Assert.InRange(party.Points, expected - 29, expected); // the cheapest unit of the camp is 30 points
+        Assert.Equal(240 - party.Points, sim.World.Factions.Settlements[0].Garrison);
+        Assert.NotEqual(RaidHabit.None, party.Habit);
 
-    [Fact]
-    [Trait("Req", "FR-WAR-05")]
-    public void AStrongTownDrawsARaidALittleWeakerThanItself()
-    {
-        (Simulation sim, _) = NewTown(villagers: 3, guards: 12, garrison: 900);
-        GameWorld world = sim.World!;
-        int melee = SkillNames.All.ToList().IndexOf("melee");
-        foreach (EntityId entity in world.Residents.Entities.ToArray())
+        // The same seed rolls the same habit; over many seeds both habits come (raids.json habits: 1 and 1).
+        var habits = new HashSet<RaidHabit>();
+        for (int seed = 0; seed < 12; seed++)
         {
-            ref Resident r = ref world.Residents.Get(entity);
-            r = r with { Skills = r.Skills.With(melee, 20) };
+            (Simulation other, _) = NewTown(villagers: 6, garrison: 240);
+            for (int draw = 0; draw < seed; draw++)
+            {
+                other.Rng[RngStreamId.Factions].NextUInt64();
+            }
+
+            habits.Add(ForceRaid(other).Habit);
         }
 
-        int strength = PlayerStrength.Compute(sim);
-        int target = strength * Data.Raids.ScalingRules.RaidPermille / 1000;
-        int formula = RaidDecision.RaidPoints(Data, RaidDecision.Wealth(sim), world.Residents.Count, sim.Now.Day, 1000, retaliation: false, RaidDecision.GarrisonPermille(sim));
-        Assert.True(target > formula + 60, $"strength {strength}, target {target}, formula {formula}");
-        Assert.True(target <= 900 * Data.Raids.MaxGarrisonSharePermille / 1000, $"target {target} does not fit the camp");
-
-        PartyRecord party = ForceRaid(sim);
-        Assert.InRange(party.Points, target - 30, target); // the cheapest unit of the camp is 30 points
-        Assert.True(party.Points < strength);
+        Assert.Equal([RaidHabit.Direct, RaidHabit.WeakWall], habits.Order());
     }
 
     [Fact]
@@ -112,7 +132,7 @@ public sealed class RaidDecisionTests
     {
         (Simulation sim, _) = NewTown(villagers: 3, garrison: 240);
         SettlementRecord camp = sim.World!.Factions.Settlements[0];
-        Assert.Equal(500, Data.Raids.ScalingRules.MinSourceGarrisonPermille);
+        Assert.Equal(500, Data.Raids.MinSourceGarrisonPermille);
         Assert.Equal(120, RaidDecision.MinSourceGarrison(Data, camp));
         Assert.Equal(450, RaidDecision.MinSourceGarrison(Data, camp with { Level = 2 }));
         Assert.Equal(60, Data.Raids.MinSourceGarrison); // the absolute floor; half the level's garrison binds at every level
@@ -124,38 +144,32 @@ public sealed class RaidDecisionTests
         Assert.True(RaidParty.TryLaunch(sim, sim.World, Orc, PartyKind.Raid, 0, 0, out _, out _));
     }
 
+    // 03_plan §C п. 6: a settlement of fewer than five residents gets its first raid not before day 14 (after it, the usual grace).
     [Fact]
     [Trait("Req", "FR-WAR-05")]
-    public void ARetaliationIsHalfAgainAsStrongAndSoIsItsCap()
+    public void ASmallSettlementGetsItsFirstRaidNotBeforeDayFourteen()
     {
-        Assert.Equal(90, RaidDecision.RaidPoints(Data, 6000, 30, 12, 1000, retaliation: false));
-        Assert.Equal(135, RaidDecision.RaidPoints(Data, 6000, 30, 12, 1000, retaliation: true));
-        Assert.Equal(1500 * 3 / 2, RaidDecision.RaidPoints(Data, 1_000_000, 100, 300, 1000, retaliation: true));
-    }
+        (Simulation sim, _) = NewTown(villagers: 4, content: Data);
+        GameWorld world = sim.World!;
+        EndGrace(sim);
+        Assert.Equal(14L * sim.Calendar.TicksPerDay, RaidDecision.FirstRaidTick(sim, world));
+        Assert.True(RaidDecision.IsInGrace(sim, world));
+        StepHours(sim, 3);
+        Assert.Equal(0, OrcState(sim).Anger);
 
-    [Fact]
-    [Trait("Req", "FR-WAR-05")]
-    public void WealthCountsTheStoragesTheBuildingsAndTheResidents()
-    {
-        (Simulation sim, EntityId storage) = NewTown(villagers: 3);
-        long before = RaidDecision.Wealth(sim);
-        JobTestWorld.Fill(sim, storage, "wood", 10);
-        Assert.Equal(before + (10 * Data.Raids.WealthWeights.Resource), RaidDecision.Wealth(sim));
-        JobTestWorld.SpawnIdle(sim, "farmer");
-        Assert.Equal(before + 10 + Data.Raids.WealthPerResident, RaidDecision.Wealth(sim));
+        JobTestWorld.SpawnIdle(sim, "farmer"); // the fifth resident: the usual grace (over) rules
+        Assert.Equal(0, RaidDecision.FirstRaidTick(sim, world));
+        Assert.False(RaidDecision.IsInGrace(sim, world));
+        StepHours(sim, 1);
+        Assert.True(OrcState(sim).Anger > 0);
 
-        // The campfire and the storage: their paid costs by weight, plus the food of the town and three residents.
-        long buildings = 0;
-        foreach (string id in new[] { "campfire", "storage" })
-        {
-            foreach (ItemAmountDef cost in Data.Get<BuildingDef>(Id(id)).Levels[0].Cost)
-            {
-                buildings += cost.Count * (Data.Get<ItemDef>(Id(cost.Item)).Category == "material" ? Data.Raids.WealthWeights.Material : 1);
-            }
-        }
-
-        long food = JobTestWorld.Stored(sim, storage, "berries") * Data.Raids.WealthWeights.Food;
-        Assert.Equal(buildings + food + (3 * Data.Raids.WealthPerResident), before);
+        // After a first raid ended the floor is gone even for a small settlement.
+        (Simulation small, _) = NewTown(villagers: 3, content: Data);
+        EndGrace(small);
+        int orc = small.World!.Factions.StatesList.FindIndex(st => st.Faction == Orc);
+        small.World.Factions.StatesList[orc] = small.World.Factions.StatesList[orc] with { LastRaidEndTick = 1 };
+        Assert.Equal(0, RaidDecision.FirstRaidTick(small, small.World));
+        Assert.False(RaidDecision.IsInGrace(small, small.World));
     }
 
     [Fact]
@@ -219,7 +233,7 @@ public sealed class RaidDecisionTests
         EndGrace(sim);
         StepHours(sim, 1);
         int first = OrcState(sim).Anger;
-        long expected = RaidDecision.AngerGain(Data, -80, RaidDecision.Wealth(sim), 1000);
+        long expected = RaidDecision.AngerGain(Data, -80, RaidDecision.GoodsWealth(sim), 1000);
         Assert.Equal(expected, first);
         StepHours(sim, 1);
         Assert.Equal(2 * expected, OrcState(sim).Anger);
@@ -300,7 +314,7 @@ public sealed class RaidDecisionTests
 
         StepUntil(sim, null);
         long ended = OrcState(sim).LastRaidEndTick;
-        Assert.Equal(ended + Data.Raids.CooldownTicks, OrcState(sim).CooldownUntilTick);
+        Assert.Equal(ended + Data.Raids.CooldownTicks, OrcState(sim).CooldownUntilTick); // beaten: no extra rest (К6)
         Factions.FactionTestWorld.StepTo(sim, ended + Data.Raids.CooldownTicks - 1);
         Assert.Equal(0, OrcState(sim).Anger);
         Assert.Equal(FactionTable.NoThreshold, OrcState(sim).CycleThreshold);
@@ -347,8 +361,9 @@ public sealed class RaidDecisionTests
         Factions.FactionTestWorld.StepTo(sim, planned.DecisionTick);
         PartyRecord decided = Party(sim);
         Assert.Equal((planned.Id, PartyState.Gathering, camp), (decided.Id, decided.State, decided.Source));
-        int raw = RaidDecision.RaidPoints(Data, RaidDecision.Wealth(sim), sim.World.Residents.Count, sim.Now.Day, 1000, retaliation: true,
-            RaidDecision.GarrisonPermille(sim)); // a town without soldiers draws a stronger one (24.10.2026, P-67)
+        SettlementRecord source = sim.World.Factions.Settlements.First(s => s.Id == camp);
+        int raw = RaidDecision.RaidPoints(Data, FactionIds.RaceOf(Data, Orc), source, Core.Buildings.Construction.SettlementPopulation(sim), Difficulty.Normal,
+            1000, retaliation: true);
         Assert.True(decided.Points <= raw && decided.Points > raw - 60, $"{decided.Points} vs {raw}");
         StepUntil(sim, PartyState.Engaged);
         Assert.Contains(sim.World.FactionEvents, e => e.Kind == FactionEventKind.RetaliationWarning);

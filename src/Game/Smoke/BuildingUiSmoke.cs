@@ -149,8 +149,12 @@ public static class BuildingUiSmoke
             return "building ui: a finished house without materials must have a grey Upgrade and active Move and Demolish";
         }
 
-        Give(host, "wood", 30);
-        Give(host, "stone", 10);
+        // The second level's cost from the data (wave 3, К14: 40 wood and 15 stone).
+        foreach (ItemAmountDef part in sim.Content.Get<BuildingDef>(sim.World!.Buildings.Get(home).Def).Levels[1].Cost)
+        {
+            Give(host, part.Item, part.Count);
+        }
+
         bar.RefreshNow();
         inspector.Refresh();
         if (inspector.UpgradeButton.Disabled || bar.ShownText.Length == 0)
@@ -195,6 +199,13 @@ public static class BuildingUiSmoke
         if (recruit is not null)
         {
             return recruit;
+        }
+
+        string? picker = CheckWorkerPicker(host, inspector);
+        inspector.Hide();
+        if (picker is not null)
+        {
+            return picker;
         }
 
         string? wallLine = CheckWallLine(host, inspector, messages);
@@ -298,6 +309,56 @@ public static class BuildingUiSmoke
         }
 
         GD.Print("Smoke building ui: recruit picker (list, roles, second question, swordsman, no bow) OK");
+        return null;
+    }
+
+    // Wave 1b (CTRL-002, CTRL-026): "+" on a workshop with no free laborer never takes anybody silently: it opens "whom?" (the
+    // residents who may work there), picking another trade's resident asks again, and the yes makes it the workshop's craftsman.
+    private static string? CheckWorkerPicker(SimulationHost host, InspectorPanel inspector)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        var made = new List<EntityId>();
+        if (!BuildingRenderSmoke.TryFreeArea(sim, 4, 4, out int x, out int y))
+        {
+            return "worker picker: no free area for a sawmill";
+        }
+
+        EntityId sawmill = BuildingRenderSmoke.PutFinished(sim, "sawmill", x + 1, y + 1, 0, made);
+        host.Send(new SpawnResidentCommand("lumberjack"));
+        host.Send(new SetWantCommand("lumberjack", sim.Content.Labor.MaxWant));
+        sim.Step(30);
+        if (Core.Jobs.JobBoard.FreeWorkerFor(sim, sawmill) != EntityId.None || Core.Jobs.JobBoard.Candidates(sim, sawmill).Count == 0)
+        {
+            return "worker picker: a free laborer is left or nobody may work at the sawmill";
+        }
+
+        inspector.Show(sawmill);
+        inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
+        WorkerPicker picker = inspector.Picker;
+        if (!picker.Visible || picker.Building != sawmill || picker.Candidates.Count == 0 || Core.Jobs.WorkCrews.Of(world, sawmill).Count != 0)
+        {
+            return $"worker picker: '+' without a free laborer opened {picker.Visible} with {picker.Candidates.Count} residents and crew {Core.Jobs.WorkCrews.Of(world, sawmill).Count}";
+        }
+
+        EntityId chosen = picker.Candidates[0];
+        picker.Pick(0);
+        if (picker.LastQuestion is not { } question || picker.Visible)
+        {
+            return "worker picker: picking a lumberjack did not ask again";
+        }
+
+        question.EmitSignal(AcceptDialog.SignalName.Confirmed);
+        question.Hide();
+        sim.Step();
+        if (Core.Jobs.WorkCrews.Of(world, sawmill) is not [var worker] || worker != chosen || sim.Content.Get(world.Residents.Get(worker).Profession).Id != "craftsman")
+        {
+            return "worker picker: the picked resident is not the sawmill's craftsman";
+        }
+
+        host.Send(new SetWantCommand("lumberjack", 0));
+        sim.Step();
+        GD.Print("Smoke building ui: worker picker (no free laborer, whom?, second question, craftsman) OK");
         return null;
     }
 

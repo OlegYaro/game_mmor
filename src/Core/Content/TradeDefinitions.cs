@@ -32,6 +32,7 @@ namespace Core.Content;
 /// <param name="MarketRadiusTiles">The hero trades with a town on the map while it stands within this many tiles (Chebyshev) of its market's footprint.</param>
 /// <param name="TownSpecialistMarkupPercent">A specialist costs its price plus this share at a town's market (a caravan adds <paramref name="SpecialistMarkupPercent"/>).</param>
 /// <param name="Poaching">Poaching specialists from a town (M5 slice C4); omitted: no poaching.</param>
+/// <param name="Market">How a town's market remembers deals and prices move (wave 3, К11, V2 = A); omitted: fixed prices, full stock every day.</param>
 public sealed record TradeBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -61,7 +62,9 @@ public sealed record TradeBalanceDef(
     [property: Range(0, 1000)] [property: Description("Markup of a specialist at a town's market in percent (provisional: none).")]
     int TownSpecialistMarkupPercent = 0,
     [property: Description("Poaching specialists from a town on the map (M5 slice C4, FR-NPC-14, FR-FAC-04); omitted: no poaching.")]
-    PoachingDef? Poaching = null) : IContentDef
+    PoachingDef? Poaching = null,
+    [property: Description("Wave 3 (К11, V2 = A): the market's memory (stock and purse come back a share a day), the price's move with each lot and the towns' cheap and wanted goods. Omitted: fixed prices, full stock every day.")]
+    MarketDef? Market = null) : IContentDef
 {
     /// <summary>The level entry of a source settlement at level <paramref name="level"/> (0-based): the last entry beyond the list.</summary>
     public TradeLevelDef LevelAt(int level) => Levels[Math.Clamp(level, 0, Levels.Count - 1)];
@@ -143,6 +146,12 @@ public sealed record TradeBalanceDef(
                 yield return ($"goods[{i}].sell", $"'{good.Item}' would be sold dearer than bought: sell must not be above buy.");
             }
 
+            // Wave 3 (К11): no deal round the markets pays: the dearest sale stays below the cheapest purchase.
+            else if (Market is { } market && (long)good.Sell * market.MaxPricePermille >= (long)good.Buy * market.MinPricePermille)
+            {
+                yield return ($"goods[{i}].sell", $"'{good.Item}': sell × maxPricePermille must stay below buy × minPricePermille, or buying cheap and selling dear pays.");
+            }
+
             if (good.MinLevel >= Math.Max(1, Levels.Count) && Levels.Count > 0)
             {
                 yield return ($"goods[{i}].minLevel", $"'{good.Item}' needs level {good.MinLevel}, but there are only {Levels.Count} level entries.");
@@ -166,6 +175,19 @@ public sealed record TradeBalanceDef(
         {
             yield return ("poaching.limitDays", "limitDays must not be above recentDays: the hourly pass forgets poachings older than recentDays.");
         }
+
+        if (Market is { } m)
+        {
+            if (m.MinPricePermille > 1000 || m.MaxPricePermille < 1000)
+            {
+                yield return ("market", "minPricePermille must be at most 1000 and maxPricePermille at least 1000.");
+            }
+
+            if (m.CheapGoods.Intersect(m.WantedGoods, StringComparer.Ordinal).Any())
+            {
+                yield return ("market.wantedGoods", "A good cannot be cheap and wanted: give the two lists different goods.");
+            }
+        }
     }
 }
 
@@ -178,18 +200,58 @@ public sealed record TradeLevelDef(
     [property: Range(0, 100000)] [property: Description("Stock multiplier in thousandths (provisional).")] int StockPermille,
     [property: Range(0, 8)] [property: Description("Most specialists the caravan brings: 0 to this, uniform (provisional: 0-2).")] int MaxSpecialists) : IContentSection;
 
-/// <summary>One kind of goods: the player buys at <paramref name="Buy"/> and sells at <paramref name="Sell"/> gold apiece.</summary>
+/// <summary>
+/// One kind of goods: the player buys at <paramref name="Buy"/> and sells at <paramref name="Sell"/> gold per
+/// <paramref name="Lot"/> items at the normal price (wave 3: prices come from the work an item takes, buying ×2–3 and selling
+/// ×0.3–0.4 of it, <c>tools/analysis/economy_calc.py</c>; the market moves them, <see cref="MarketDef"/>).
+/// </summary>
 /// <param name="Item">Item definition id (not the currency).</param>
-/// <param name="Buy">Gold the player pays for one.</param>
-/// <param name="Sell">Gold the player gets for one (0: the caravan does not buy it).</param>
+/// <param name="Buy">Gold the player pays for a lot.</param>
+/// <param name="Sell">Gold the player gets for a lot (0: the caravan does not buy it).</param>
 /// <param name="Stock">How many a caravan of the first level carries (times the level's stock multiplier).</param>
 /// <param name="MinLevel">Least source settlement level (0-based) whose caravans carry it; they buy it at any level.</param>
+/// <param name="Lot">Items the prices are for (bulk goods are priced per ten); the market moves the price per lot.</param>
+/// <param name="MinEra">Least era of the player's settlement in which it is offered (wave 3: no swords and bows before the town); omitted: any.</param>
 public sealed record TradeGoodDef(
     [property: RegularExpression(ContentId.Pattern)] string Item,
-    [property: Range(1, 100000)] [property: Description("Gold the player pays for one (provisional).")] int Buy,
-    [property: Range(0, 100000)] [property: Description("Gold the player gets for one; 0 when caravans do not buy it (provisional).")] int Sell,
+    [property: Range(1, 100000)] [property: Description("Gold the player pays for a lot (provisional).")] int Buy,
+    [property: Range(0, 100000)] [property: Description("Gold the player gets for a lot; 0 when caravans do not buy it (provisional).")] int Sell,
     [property: Range(0, 100000)] [property: Description("Stock of a first-level caravan (provisional).")] int Stock,
-    [property: Range(0, 16)] [property: Description("Least source level (0-based) whose caravans carry it (provisional).")] int MinLevel) : IContentSection;
+    [property: Range(0, 16)] [property: Description("Least source level (0-based) whose caravans carry it (provisional).")] int MinLevel,
+    [property: Range(1, 1000)] [property: Description("Items the prices are for (wave 3: bulk goods per ten). Default 1.")] int Lot = 1,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Least era of the player's settlement in which it is offered for sale (wave 3); it is bought from the player in any era. Omitted: any era.")]
+    string? MinEra = null) : IContentSection;
+
+/// <summary>
+/// The memory of a town's market (wave 3, К11, V2 = A, ECO-009, SIM-019; <see cref="Trade.MarketMemory"/>). A town and the
+/// caravans it sends share one stock and purse: what the player buys is gone and what the player sells stays there; both
+/// come back to the normal amount by <paramref name="RestorePermillePerDay"/> of the normal a day (not at once). The price
+/// of an item moves with its stock: each lot below the normal makes it <paramref name="StepPermille"/> dearer, each lot above
+/// it that much cheaper, times the town's cheap or wanted factor, held within <paramref name="MinPricePermille"/> and
+/// <paramref name="MaxPricePermille"/>.
+/// </summary>
+/// <param name="RestorePermillePerDay">Share of the normal stock and purse that comes back a day.</param>
+/// <param name="StepPermille">Price change per lot away from the normal stock, in thousandths.</param>
+/// <param name="MinPricePermille">Lowest price, in thousandths of the normal.</param>
+/// <param name="MaxPricePermille">Highest price, in thousandths of the normal.</param>
+/// <param name="CheapPermille">Price factor of a town's cheap goods.</param>
+/// <param name="WantedPermille">Price factor of a town's wanted goods.</param>
+/// <param name="CheapGoods">Goods a town may have cheap; each town picks <paramref name="CheapCount"/> by its number.</param>
+/// <param name="WantedGoods">Goods a town may want; each town picks <paramref name="WantedCount"/> by its number.</param>
+/// <param name="CheapCount">Cheap goods per town.</param>
+/// <param name="WantedCount">Wanted goods per town.</param>
+public sealed record MarketDef(
+    [property: Range(1, 1000)] [property: Description("Share of the normal stock and purse that comes back a day, in thousandths (К11: 250).")] int RestorePermillePerDay,
+    [property: Range(0, 1000)] [property: Description("Price change per lot away from the normal stock, in thousandths (К11: 100).")] int StepPermille,
+    [property: Range(1, 1000)] [property: Description("Lowest price in thousandths of the normal (К11: 500).")] int MinPricePermille,
+    [property: Range(1000, 100000)] [property: Description("Highest price in thousandths of the normal (К11: 2000).")] int MaxPricePermille,
+    [property: Range(1, 1000)] [property: Description("Price factor of a town's cheap goods, in thousandths (provisional).")] int CheapPermille,
+    [property: Range(1000, 10000)] [property: Description("Price factor of a town's wanted goods, in thousandths (provisional).")] int WantedPermille,
+    [property: Description("Goods a town may have cheap (each town picks cheapCount of them by its number).")] IReadOnlyList<string> CheapGoods,
+    [property: Description("Goods a town may want (each town picks wantedCount of them by its number).")] IReadOnlyList<string> WantedGoods,
+    [property: Range(0, 8)] [property: Description("Cheap goods per town.")] int CheapCount = 1,
+    [property: Range(0, 8)] [property: Description("Wanted goods per town.")] int WantedCount = 1) : IContentSection;
 
 /// <summary>A specialist a caravan may bring, a town offers for hire and the hero may poach (M5 slices C2-C4).</summary>
 /// <param name="Profession">Profession id (a profession of kind <c>specialist</c>).</param>
@@ -225,6 +287,11 @@ public sealed record TradeSpecialistDef(
 /// <param name="LimitCount">Most poachings from one settlement in <paramref name="LimitDays"/> days.</param>
 /// <param name="KeepAtLeast">A settlement keeps at least this many of each profession (the last one stays).</param>
 /// <param name="RefillDays">A settlement below its stock gets one specialist back every this many days.</param>
+/// <param name="PricePercent">
+/// Wave 4 (ECO-040): the poaching price before the steps, in percent of the specialist's price. Below the town's hire, so
+/// poaching is the cheaper way to any specialist the town has (not only today's offer) paid for with the relation.
+/// </param>
+/// <param name="LevelStepPercent">Wave 4: the price rises by this share of itself per level of the town (100: ×(level + 1) as before).</param>
 public sealed record PoachingDef(
     [property: RegularExpression(ContentId.Pattern)] string Reason,
     [property: Range(FactionBalanceDef.RelationMin, FactionBalanceDef.RelationMax)]
@@ -235,7 +302,11 @@ public sealed record PoachingDef(
     [property: Range(1, 1000)] [property: Description("Window of the per-settlement limit in days (provisional: 10).")] int LimitDays,
     [property: Range(1, 100)] [property: Description("Most poachings per settlement in the window (provisional: 2).")] int LimitCount,
     [property: Range(0, 100)] [property: Description("Specialists of a profession a settlement always keeps (provisional: 1, never the last).")] int KeepAtLeast,
-    [property: Range(1, 1000)] [property: Description("Days per specialist a settlement gets back (provisional: 10).")] int RefillDays) : IContentSection;
+    [property: Range(1, 1000)] [property: Description("Days per specialist a settlement gets back (provisional: 10).")] int RefillDays,
+    [property: Range(1, 1000)] [property: Description("Wave 4 (ECO-040): the price in percent of the specialist's price (provisional: 70, below the town's hire).")]
+    int PricePercent = 100,
+    [property: Range(0, 1000)] [property: Description("Wave 4: the price rise per level of the town, percent (100: ×(level + 1); provisional: 0).")]
+    int LevelStepPercent = 100) : IContentSection;
 
 /// <summary>File envelope for <c>data/balance/trade.json</c>.</summary>
 /// <param name="Items">Definitions in the file.</param>

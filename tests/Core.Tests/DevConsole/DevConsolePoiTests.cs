@@ -60,4 +60,25 @@ public sealed class DevConsolePoiTests
         Assert.False(console.Execute("open").Success);
         Assert.False(console.Execute("open 3 4").Success);
     }
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-WORLD-07")]
+    public void LairListsTheExploredPlacesOfPower()
+    {
+        Simulation sim = LootTestWorld.NewGame();
+        ConsoleType console = Console(sim);
+        Assert.False(console.Execute("lair x").Success);
+        ConsoleResult none = console.Execute("lair");
+        Assert.True(none.Success, none.Text);
+        Assert.StartsWith($"places of power: {Core.Loot.LairSites.All(sim).Count}, 0 explored, 0 held; income 0 gold a day", none.Lines[0], StringComparison.Ordinal);
+
+        sim.Enqueue(new RevealAllCommand());
+        sim.Step();
+        ConsoleResult list = console.Execute("lair");
+        Assert.True(list.Success, list.Text);
+        PointOfInterest lair = LootTestWorld.First(PoiKind.Lair);
+        string kind = Core.Loot.LairSites.KindOf(sim, 0 + sim.World!.Map.PointsOfInterest.ToList().IndexOf(lair)).Id;
+        Assert.Contains(list.Lines, l => l.StartsWith($"  {kind} at {lair.X},{lair.Y}", StringComparison.Ordinal) && l.Contains("guarded", StringComparison.Ordinal));
+    }
 }

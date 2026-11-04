@@ -20,7 +20,9 @@ internal static class AuditReport
         "stonecutter", "barracks", "outpost", "mine", "made_ore", "smelter", "forge", "made_ingot", "made_sword", "have_sword", "guard1",
         "archer1", "tower", "wall", "gate", "caravan", "first_sale", "first_purchase", "starvation", "departure_hungry", "raid_warning",
         "raid_arrived", "raid_beaten", "raid_repelled", "raid_lost", "resident_killed", "hero_downed", "player_raid", "plunder_started",
-        "camp_plundered", "camp_destroyed", "settlement_empty",
+        "camp_plundered", "camp_destroyed", "settlement_empty", "lair_taken", "captive_freed", "smith_at_forge", "healer_busy",
+        "fortress", "level2", "level3", "level4", "level5", "level6", // wave 5a: the third era and the chief's levels
+        "milestone1", "milestone2", "milestone3", "milestone4", "victory", "defeat", "setback", "edict", // wave 5b: the party
     ];
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
@@ -52,7 +54,7 @@ internal static class AuditReport
             AuditRaid r = run.Raids[i];
             Add("raid", i.ToString(CultureInfo.InvariantCulture),
                 string.Create(CultureInfo.InvariantCulture,
-                    $"{F(r.Warned / (double)AuditRun.TicksPerDay)};{(r.Arrived < 0 ? "-" : F(r.Arrived / (double)AuditRun.TicksPerDay))};{r.Fighters};{(r.Ended < 0 ? "-" : F(r.Ended / (double)AuditRun.TicksPerDay))};{r.Stacks};{r.Beaten};{r.SoldiersAtWarning};{r.PopulationAtWarning}"));
+                    $"{F(r.Warned / (double)AuditRun.TicksPerDay)};{(r.Arrived < 0 ? "-" : F(r.Arrived / (double)AuditRun.TicksPerDay))};{r.Fighters};{(r.Ended < 0 ? "-" : F(r.Ended / (double)AuditRun.TicksPerDay))};{r.Stacks};{r.Beaten};{r.SoldiersAtWarning};{r.PopulationAtWarning};{r.Repelled};{r.Fallen};{r.CiviliansKilled};{r.Hunger}"));
         }
 
         foreach ((string building, int count, long cost, long output, double day) in run.Payback)
@@ -99,6 +101,9 @@ internal static class AuditReport
             ("buildings", last.Get("buildings_total")),
             ("soldiers", last.Get("soldiers")),
             ("idle_permille", Avg("idle_permille").ToString(CultureInfo.InvariantCulture)),
+            ("idle_laborer_permille", Avg("idle_laborer_permille").ToString(CultureInfo.InvariantCulture)),
+            ("idle_limit_permille", Avg("idle_limit_permille").ToString(CultureInfo.InvariantCulture)),
+            ("idle_real_permille", Avg("idle_real_permille").ToString(CultureInfo.InvariantCulture)),
             ("no_option_permille", Avg("no_option_permille").ToString(CultureInfo.InvariantCulture)),
             ("options_avg_x10", Avg("options_avg_x10").ToString(CultureInfo.InvariantCulture)),
             ("hero_idle_permille", Avg("hero_idle_permille").ToString(CultureInfo.InvariantCulture)),
@@ -109,6 +114,12 @@ internal static class AuditReport
             ("raids_warned", last.Get("raids_warned")),
             ("raids_arrived", last.Get("raids_arrived")),
             ("raids_beaten", last.Get("raids_beaten")),
+            ("raids_ended", last.Get("raids_ended")),
+            ("raids_repelled", last.Get("raids_repelled")),
+            ("raids_hunger", last.Get("raids_hunger")),
+            ("raid_civilians_killed", last.Get("raid_civilians_killed")),
+            ("militia_calls", last.Get("militia_calls")),
+            ("militia_called", last.Get("militia_called")),
             ("stacks_lost", last.Get("stacks_lost")),
             ("taxed_gold", Sum("taxed_gold").ToString(CultureInfo.InvariantCulture)),
             ("found_gold", Sum("found_gold").ToString(CultureInfo.InvariantCulture)),
@@ -119,6 +130,28 @@ internal static class AuditReport
             ("made_sword", Sum("made_sword").ToString(CultureInfo.InvariantCulture)),
             ("relation_orc", last.Get("relation_orc")),
             ("relation_human", last.Get("relation_human")),
+
+            // Wave 4: what the map gave by day 20 and by the end, the places of power, the specialists at work.
+            ("found_20", (rows.Count >= 20 ? rows[19] : last).Get("found_value")),
+            ("found_value", last.Get("found_value")),
+            ("worth_20", (rows.Count >= 20 ? rows[19] : last).Get("net_worth")),
+            ("pois_opened", last.Get("pois_opened")),
+            ("pois_empty", last.Get("pois_empty")),
+            ("lairs_taken", last.Get("lairs_taken")),
+            ("lair_income", last.Get("lair_income")),
+            ("lair_attacks", last.Get("lair_attacks")),
+            ("lair_plundered", last.Get("lair_plundered")),
+            ("lair_defended", last.Get("lair_defended")),
+            ("specialists", last.Get("specialists")),
+            ("healer_busy", last.Get("healer_busy")),
+            ("healer_treated", last.Get("healer_treated")),
+
+            // Wave 5b: the party (the goal, the milestones reached, the outcome, the setbacks, the decrees proclaimed).
+            ("goal", last.Get("goal")),
+            ("milestone", last.Get("milestone")),
+            ("outcome", last.Get("outcome")),
+            ("setbacks", last.Get("setbacks")),
+            ("edicts_issued", last.Get("edicts_issued")),
             ("actions", Sum("actions").ToString(CultureInfo.InvariantCulture)),
             ("refusals", Sum("refusals").ToString(CultureInfo.InvariantCulture)),
             ("bugs", run.Bugs.Count.ToString(CultureInfo.InvariantCulture)),
@@ -186,7 +219,7 @@ internal static class AuditReport
 
         File.WriteAllText(Path.Combine(dir, "summary.csv"), csv.ToString());
         WriteSection(dir, all, "milestone", "milestones.csv", "run,milestone,day");
-        WriteSection(dir, all, "raid", "raids.csv", "run,raid,warned_day;arrived_day;fighters;ended_day;stacks_lost;beaten;soldiers;population");
+        WriteSection(dir, all, "raid", "raids.csv", "run,raid,warned_day;arrived_day;fighters;ended_day;stacks_lost;beaten;soldiers;population;repelled;fallen;civilians_killed;hunger");
         WriteSection(dir, all, "payback", "payback.csv", "run,building,count;cost_value;output_value;payback_day");
         WriteSection(dir, all, "bug", "bugs.csv", "run,kind,message");
         WriteSection(dir, all, "note", "notes.csv", "run,day,note");
@@ -197,9 +230,11 @@ internal static class AuditReport
             .OrderBy(g => StrategyOrder(g.Key.Item1)).ThenBy(g => g.Key.Item2, StringComparer.Ordinal).ToList();
         string[] numeric =
         [
-            "population", "max_population", "net_worth", "gold", "buildings", "soldiers", "idle_permille", "no_option_permille",
-            "options_avg_x10", "hero_idle_permille", "starving_days", "left_hungry", "killed", "killed_soldiers", "raids_arrived", "raids_beaten", "stacks_lost",
-            "taxed_gold", "found_gold", "sold_gold", "bought_gold", "made_ingot", "made_sword", "relation_orc", "actions", "refusals", "bugs", "seconds",
+            "population", "max_population", "net_worth", "gold", "buildings", "soldiers", "idle_permille", "idle_real_permille", "idle_laborer_permille", "idle_limit_permille", "no_option_permille",
+            "options_avg_x10", "hero_idle_permille", "starving_days", "left_hungry", "killed", "killed_soldiers", "raids_arrived", "raids_ended", "raids_beaten", "raids_repelled",
+            "raids_hunger", "raid_civilians_killed", "militia_calls", "militia_called", "stacks_lost", "taxed_gold", "found_gold", "sold_gold", "bought_gold", "made_ingot", "made_sword", "relation_orc", "actions", "refusals", "bugs", "seconds",
+            "found_20", "found_value", "worth_20", "pois_opened", "pois_empty", "lairs_taken", "lair_income", "lair_attacks", "lair_plundered", "lair_defended",
+            "specialists", "healer_busy", "healer_treated",
         ];
         var agg = new StringBuilder("strategy,difficulty,runs,eras," + string.Join(',', numeric) + "," + string.Join(',', KeyMilestones.Select(k => "d_" + k)) + "\n");
         foreach (var g in groups)
@@ -267,19 +302,41 @@ internal static class AuditReport
 
         md.Append('\n');
         md.Append("Средние по seed. Время в игровых днях от начала; `—` — не достигнуто ни в одном прогоне; `(k/n)` — в скольких прогонах достигнуто.\n\n");
-        md.Append("| стратегия | слож. | прогонов | эпоха в конце | жителей (конец / макс) | ценность ₲ | золото | зданий | солдат | простой жителей ‰ | «нечего делать» ‰ | дней голода | ушли с голоду | набегов / отбито | стеков украдено | багов |\n");
-        md.Append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        md.Append("| стратегия | слож. | прогонов | эпоха в конце | жителей (конец / макс) | ценность ₲ | золото | зданий | солдат | простой ‰: реальный (из них разнорабочие) | отдых по лимиту ‰ | «нечего делать» ‰ | дней голода | ушли с голоду | набегов / отбито (без добычи, сломлены или перебиты) / перебиты целиком | мирных убито в набегах | набегов с голодом после | стеков украдено | багов |\n");
+        md.Append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         foreach (var g in groups)
         {
             double A(string c) => g.Average(m => double.Parse(m.Summary.GetValueOrDefault(c, "0"), CultureInfo.InvariantCulture));
             md.Append(string.Create(CultureInfo.InvariantCulture,
-                $"| {g.Key.Item1} | {g.Key.Item2} | {g.Count()} | {string.Join(' ', g.GroupBy(m => m.Summary["era"]).Select(e => e.Key + "×" + e.Count()))} | {A("population"):0.#} / {A("max_population"):0.#} | {A("net_worth"):0} | {A("gold"):0} | {A("buildings"):0.#} | {A("soldiers"):0.#} | {A("idle_permille"):0} | {A("no_option_permille"):0} | {A("starving_days"):0.#} | {A("left_hungry"):0.#} | {A("raids_arrived"):0.#} / {A("raids_beaten"):0.#} | {A("stacks_lost"):0.#} | {A("bugs"):0.#} |\n"));
+                $"| {g.Key.Item1} | {g.Key.Item2} | {g.Count()} | {string.Join(' ', g.GroupBy(m => m.Summary["era"]).Select(e => e.Key + "×" + e.Count()))} | {A("population"):0.#} / {A("max_population"):0.#} | {A("net_worth"):0} | {A("gold"):0} | {A("buildings"):0.#} | {A("soldiers"):0.#} | {A("idle_real_permille"):0} ({A("idle_laborer_permille"):0}) | {A("idle_limit_permille"):0} | {A("no_option_permille"):0} | {A("starving_days"):0.#} | {A("left_hungry"):0.#} | {A("raids_arrived"):0.#} / {A("raids_repelled"):0.#} / {A("raids_beaten"):0.#} | {A("raid_civilians_killed"):0.#} | {A("raids_hunger"):0.#} | {A("stacks_lost"):0.#} | {A("bugs"):0.#} |\n"));
+        }
+
+        // Wave 5b: the party's goal, its outcome, the setbacks and the decrees.
+        md.Append("\n## Цель партии, указы (волна 5b)\n\n| стратегия | слож. | цель | вех (средн.) | победа: день (k/n) | поражение: день (k/n) | отброшено раз | указов объявлено |\n");
+        md.Append("|---|---|---|---|---|---|---|---|\n");
+        foreach (var g in groups)
+        {
+            double P(string c) => g.Average(m => double.Parse(m.Summary.GetValueOrDefault(c, "0") is { Length: > 0 } v ? v : "0", CultureInfo.InvariantCulture));
+            string goal = string.Join(' ', g.GroupBy(m => m.Summary.GetValueOrDefault("goal", "-")).Select(e => e.Key));
+            md.Append(string.Create(CultureInfo.InvariantCulture,
+                $"| {g.Key.Item1} | {g.Key.Item2} | {goal} | {P("milestone"):0.#} | {MilestoneCell(g, "victory")} | {MilestoneCell(g, "defeat")} | {P("setbacks"):0.#} | {P("edicts_issued"):0.#} |\n"));
+        }
+
+        // Wave 4: the map, the places of power and the specialists.
+        md.Append("\n## Карта, места силы, специалисты (волна 4)\n\n| стратегия | слож. | с карты к 20-му дню ₲ | ценность к 20-му дню ₲ | с карты всего ₲ | точек открыто / пустых | мест силы взято | доход мест ₲ | нападений / разорено / отбито | специалистов | лекарь за работой (замеров) | лечений |\n");
+        md.Append("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        foreach (var g in groups)
+        {
+            double B(string c) => g.Average(m => double.Parse(m.Summary.GetValueOrDefault(c, "0") is { Length: > 0 } v ? v : "0", CultureInfo.InvariantCulture));
+            md.Append(string.Create(CultureInfo.InvariantCulture,
+                $"| {g.Key.Item1} | {g.Key.Item2} | {B("found_20"):0} | {B("worth_20"):0} | {B("found_value"):0} | {B("pois_opened"):0.#} / {B("pois_empty"):0.#} | {B("lairs_taken"):0.#} | {B("lair_income"):0} | {B("lair_attacks"):0.#} / {B("lair_plundered"):0.#} / {B("lair_defended"):0.#} | {B("specialists"):0.#} | {B("healer_busy"):0} | {B("healer_treated"):0.#} |\n"));
         }
 
         string[] shown =
         [
             "house", "resident1", "pop5", "pop10", "pop20", "village", "town", "mine", "made_ingot", "made_sword", "guard1", "tower", "raid_arrived",
-            "raid_beaten", "raid_lost", "camp_plundered", "camp_destroyed", "settlement_empty",
+            "raid_beaten", "raid_lost", "camp_plundered", "camp_destroyed", "settlement_empty", "lair_taken", "smith_at_forge", "healer_busy", "victory",
+            "defeat",
         ];
         md.Append("\n## Вехи (день)\n\n| стратегия | слож. | ").Append(string.Join(" | ", shown)).Append(" |\n|---|---|").Append(string.Concat(shown.Select(_ => "---|"))).Append('\n');
         foreach (var g in groups)

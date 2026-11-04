@@ -1,0 +1,449 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChiefBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "fame": {
+            "type": "object",
+            "properties": {
+              "residentArrived": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "raidRepelled": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "placeTaken": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "placeDefended": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "pointOpened": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "campPlundered": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "campDestroyed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "bigDealGold": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "bigDeal": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "bigDealsPerDay": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "residentArrived",
+              "raidRepelled",
+              "placeTaken",
+              "placeDefended",
+              "pointOpened",
+              "campPlundered",
+              "campDestroyed",
+              "bigDealGold",
+              "bigDeal",
+              "bigDealsPerDay"
+            ],
+            "additionalProperties": false
+          },
+          "levelFame": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Fame for levels 1, 2, …: the first is 0, each next is higher (provisional)."
+          },
+          "perLevel": {
+            "type": "object",
+            "properties": {
+              "attack": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "defense": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "health": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              }
+            },
+            "required": [
+              "attack",
+              "defense",
+              "health"
+            ],
+            "additionalProperties": false
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": "Talent branches in offer order: a level offers the next talent of two branches in turn."
+          },
+          "gearScore": {
+            "type": "object",
+            "properties": {
+              "attack": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "defense": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "health": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "sight": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "speedPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "attack",
+              "defense",
+              "health",
+              "sight",
+              "speedPermille"
+            ],
+            "additionalProperties": false
+          },
+          "captiveWaitDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "Days a freed captive waits at its place for a free house (AP6)."
+          },
+          "placeRecoverDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "Days a place of power's guard needs to make up the fighters it lost (AP5)."
+          },
+          "forgeSmith": {
+            "type": "boolean",
+            "description": "True: the forge works a blueprint only with a smith in its crew."
+          },
+          "trophies": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": "Gear a repelled raid leaves for the chief, one piece per repelled raid in this order."
+          },
+          "duplicateGearGold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Gold for a piece of gear the chief owns already."
+          },
+          "edictsInForce": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "description": "Decrees that may be in force at once (wave 5b, К28)."
+          },
+          "edicts": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "gold": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000
+                },
+                "hours": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 720
+                },
+                "restHours": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2400
+                },
+                "effects": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "pattern": "^(hero_attack|hero_defense|hero_health|hero_sight|hero_speed|banner_attack|banner_defense|banner_radius|stand_in_alarm|train_cycles|militia_share|militia_attack|militia_defense|tax_per_resident|build_permille|spoil_permille|firewood_permille|arrival_points|travel_permille|buy_permille|sell_permille|find_permille|place_cache_permille)$"
+                      },
+                      "value": {
+                        "type": "integer",
+                        "minimum": -100000,
+                        "maximum": 100000
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "gold",
+                "hours",
+                "restHours",
+                "effects"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The chief's decrees (wave 5b, К28): price from the treasury, hours in force, hours of rest, effects."
+          },
+          "defaultGoal": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "The goal of a party that chose none (wave 5b, Q1)."
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "milestones": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "pattern": "^(raid_repelled|camp_plundered|camps_destroyed|camps_all_destroyed|era|chief_level|population)$"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "default": 1,
+                        "minimum": 1,
+                        "maximum": 100000
+                      },
+                      "side": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null,
+                        "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                      },
+                      "era": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null,
+                        "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "milestones"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Goals of the party with their milestones in order; the last one wins it (wave 5b, Q1)."
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "setback": {
+                  "type": "boolean"
+                },
+                "heroFallEnds": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "setback",
+                "heroFallEnds"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Modes of the party (wave 5b, Q2); 'soft' is the default."
+          },
+          "defeat": {
+            "type": "object",
+            "properties": {
+              "graceDays": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 365
+              },
+              "ruinDays": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 365
+              },
+              "setbackStockPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "setbackGoldPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "setbackBuildingsPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "graceDays",
+              "ruinDays",
+              "setbackStockPermille",
+              "setbackGoldPermille",
+              "setbackBuildingsPermille"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "fame",
+          "levelFame",
+          "perLevel",
+          "branches",
+          "gearScore",
+          "captiveWaitDays",
+          "placeRecoverDays",
+          "forgeSmith",
+          "trophies",
+          "duplicateGearGold",
+          "edictsInForce",
+          "edicts",
+          "defaultGoal",
+          "goals",
+          "modes",
+          "defeat"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

@@ -21,7 +21,7 @@
           "kind": {
             "type": "string",
             "pattern": "^(ordinary|specialist)$",
-            "description": "ordinary or specialist. The specialist list (blacksmith, healer, armorer) is proposal A7, not yet confirmed by the owner."
+            "description": "ordinary or specialist (wave 4: the blacksmith works at the forge, the healer treats the wounded; the armorer is hidden, v1)."
           },
           "skill": {
             "type": "string",
@@ -36,6 +36,11 @@
               ]
             },
             "description": "Job types this profession takes: chop, plant, quarry, forage, farm, craft, mine or train (a soldier's profession: no other work). No repeats; may be empty."
+          },
+          "hidden": {
+            "type": "boolean",
+            "default": false,
+            "description": "Wave 4: cut from the MVP (v1); kept for old saves, offered nowhere in the game."
           }
         },
         "required": [

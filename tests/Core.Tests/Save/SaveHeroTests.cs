@@ -27,7 +27,7 @@ public sealed class SaveHeroTests
     [Trait("Req", "FR-WORLD-05")]
     [InlineData(1)]   // walking (sprint) towards the node, mid-step
     [InlineData(25)]  // walking or arrived
-    [InlineData(140)] // gathering, the node already lowered
+    [InlineData(420)] // gathering, the node already lowered (wave 5a: 320 ticks an action)
     public void SaveLoadSaveIsByteIdenticalAndContinuesLikeTheUninterruptedRun(int ticks)
     {
         Simulation sim = SaveTestData.BuildHeroGame(ticks);
@@ -45,7 +45,7 @@ public sealed class SaveHeroTests
         Assert.Equal(sim.World.Tiles.OccupiedTiles, restored.World.Tiles.OccupiedTiles);
         Assert.Equal(sim.World.Tiles.ChangedResourceTiles, restored.World.Tiles.ChangedResourceTiles);
 
-        for (int i = 0; i < 300; i++)
+        for (int i = 0; i < 700; i++) // wave 5a: two of the chief's slower actions
         {
             sim.Step();
             restored.Step();
@@ -61,7 +61,7 @@ public sealed class SaveHeroTests
     [Trait("Req", "FR-HERO-01")]
     public void BodyHoldsThePathTheInventoryAndTheTileChanges()
     {
-        Simulation sim = SaveTestData.BuildHeroGame(140);
+        Simulation sim = SaveTestData.BuildHeroGame(420); // wave 5a: the chief gathers at gatherPermille 250 (320 ticks an action)
         JsonObject body = JsonNode.Parse(Encoding.UTF8.GetString(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true))
             .AsSpan()[(Array.IndexOf(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true)), (byte)'\n') + 1)..]))!.AsObject();
 

@@ -51,6 +51,27 @@ public enum EconomyEventKind : byte
     /// up, and again only after it has been emptied below one load (<see cref="Content.EconomyBalanceDef.CarryCapacity"/>).
     /// </summary>
     OutpostFull = 7,
+
+    /// <summary>A season began (wave 3): <see cref="EconomyEvent.Item"/> is its id, <see cref="EconomyEvent.Amount"/> its index, <see cref="EconomyEvent.DaysLeft"/> its length.</summary>
+    SeasonBegan = 8,
+
+    /// <summary>Perishable food spoilt at the day's start (wave 3, winter): <see cref="EconomyEvent.Amount"/> of <see cref="EconomyEvent.Item"/>.</summary>
+    Spoiled = 9,
+
+    /// <summary>The houses burnt firewood (wave 3, winter): <see cref="EconomyEvent.Amount"/> burnt, <see cref="EconomyEvent.Lost"/> missing (cold houses).</summary>
+    Firewood = 10,
+
+    /// <summary>The soldiers' pay (wave 3, К8): <see cref="EconomyEvent.Amount"/> paid, <see cref="EconomyEvent.Lost"/> unpaid.</summary>
+    Wages = 11,
+
+    /// <summary>The wages fell short and the soldiers grumble (wave 3): <see cref="EconomyEvent.Amount"/> soldiers, <see cref="EconomyEvent.Lost"/> gold unpaid.</summary>
+    Grumbling = 12,
+
+    /// <summary>A luxury building held its feast (wave 3): <see cref="EconomyEvent.Amount"/> gold, <see cref="EconomyEvent.Building"/> the building, <see cref="EconomyEvent.Item"/> its id.</summary>
+    Feast = 13,
+
+    /// <summary>The luxury buildings were kept (wave 3): <see cref="EconomyEvent.Amount"/> gold paid, <see cref="EconomyEvent.Lost"/> unpaid.</summary>
+    Upkeep = 14,
 }
 
 /// <summary>

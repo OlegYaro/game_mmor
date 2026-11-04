@@ -305,7 +305,7 @@ internal static partial class JobRules
             return;
         }
 
-        int cycles = resident.TrainCycles + 1;
+        int cycles = resident.TrainCycles + 1 + Math.Max(0, Heroes.ChiefRules.Effect(sim, TalentEffects.TrainCycles)); // wave 5a: drill
         int perLevel = atPost ? balance.PostCyclesPerLevel : balance.TrainCyclesPerLevel;
         if (cycles >= perLevel)
         {

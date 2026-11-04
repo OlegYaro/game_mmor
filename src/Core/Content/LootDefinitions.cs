@@ -5,19 +5,23 @@ using System.Text.Json.Serialization;
 namespace Core.Content;
 
 /// <summary>
-/// Loot of the points of interest the hero can open (FR-WORLD-07, open question K1), <c>data/balance/loot.json</c>: how
-/// close the hero must stand and one loot table per openable kind (chest, ruins; the lair is M4). The gold item is the
-/// tax item (<see cref="Economy.FoodSupply.TaxItem"/>). Exactly one definition; all numbers are provisional.
+/// Loot of the points of interest (FR-WORLD-07, open question K1), <c>data/balance/loot.json</c>: how close the hero must
+/// stand, one loot table per openable kind (chest, ruins) and the guarded places of power (wave 4, Q9: the lairs,
+/// <see cref="LairBalanceDef"/>). The gold item is the tax item (<see cref="Economy.FoodSupply.TaxItem"/>). Exactly one
+/// definition; all numbers are provisional.
 /// </summary>
 /// <param name="Id">Definition id.</param>
 /// <param name="OpenRange">Chebyshev distance in tiles from the hero's tile to the point within which it opens the point.</param>
 /// <param name="Tables">One table per openable point of interest kind.</param>
+/// <param name="Lairs">The places of power (wave 4); null: a lair is an empty point, as before the wave.</param>
 public sealed record LootBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(0, 16)] [property: Description("Chebyshev distance in tiles from the hero to a chest or ruins within which the hero opens it (provisional).")]
     int OpenRange,
     [property: Description("One loot table per point of interest kind the hero can open (chest, ruins), each kind at most once.")]
-    IReadOnlyList<LootTableDef> Tables) : IContentDef
+    IReadOnlyList<LootTableDef> Tables,
+    [property: Description("Wave 4 (Q9, MOT-016): the guarded places of power on the lairs; absent: a lair stays an empty point.")]
+    LairBalanceDef? Lairs = null) : IContentDef
 {
     /// <summary>Pattern of the kinds that can have a loot table: the lair is fought, not opened (M4).</summary>
     public const string OpenablePoiPattern = "^(chest|ruins)$";
@@ -81,6 +85,14 @@ public sealed record LootBalanceDef(
                 }
             }
         }
+
+        if (Lairs is not null)
+        {
+            foreach ((string path, string message) in Lairs.CheckConsistency())
+            {
+                yield return ($"lairs.{path}", message);
+            }
+        }
     }
 }
 
@@ -93,15 +105,30 @@ public sealed record LootBalanceDef(
 /// <param name="GoldMax">Most gold found (inclusive).</param>
 /// <param name="ItemChancePermille">Chance in thousandths that one item entry is found as well.</param>
 /// <param name="Items">The item entries, picked by weight.</param>
+/// <param name="GoldPerHundredTiles">
+/// Wave 4 (ECO-029: the reward grows with the distance): gold added per 100 tiles (Chebyshev) from the settlement center (the
+/// map's start without one), rounded down.
+/// </param>
+/// <param name="BlueprintChancePermille">
+/// Wave 5a (AP11): chance in thousandths that the point also holds a blueprint: the first of <paramref name="Blueprints"/> the
+/// chief does not know yet (none when it knows them all).
+/// </param>
+/// <param name="Blueprints">Gear ids whose blueprints the point may hold, in the order they are found.</param>
 public sealed record LootTableDef(
     [property: RegularExpression(LootBalanceDef.OpenablePoiPattern)] string Poi,
     [property: Range(0, 100000)] [property: Description("Least gold found (inclusive, provisional).")] int GoldMin,
     [property: Range(0, 100000)] [property: Description("Most gold found (inclusive, provisional).")] int GoldMax,
     [property: Range(0, 1000)] [property: Description("Chance in thousandths that one of the items is found as well (provisional).")] int ItemChancePermille,
-    IReadOnlyList<LootItemDef> Items) : IContentSection;
+    IReadOnlyList<LootItemDef> Items,
+    [property: Range(0, 10000)] [property: Description("Wave 4 (ECO-029): gold added per 100 tiles from the settlement center (provisional).")]
+    int GoldPerHundredTiles = 0,
+    [property: Range(0, 1000)] [property: Description("Wave 5a (AP11): chance in thousandths of a blueprint as well (provisional).")]
+    int BlueprintChancePermille = 0,
+    [property: Description("Wave 5a: gear ids whose blueprints the point may hold, the first one not known yet is found.")]
+    IReadOnlyList<string>? Blueprints = null) : IContentSection;
 
 /// <summary>One item entry of a loot table.</summary>
-/// <param name="Item">Item definition id.</param>
+/// <param name="Item">Item definition id, or (wave 5a) a gear id: the piece goes to the hero (count 1).</param>
 /// <param name="Weight">Relative weight among the table's entries.</param>
 /// <param name="Min">Least count found (inclusive).</param>
 /// <param name="Max">Most count found (inclusive).</param>

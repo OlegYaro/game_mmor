@@ -368,10 +368,17 @@ public static class CombatRules
     }
 
     // At the first tick of an hour: every fighter that took no damage for the heal delay regains a share of its maximum; a
-    // resting one (Resting) RestHealPermille of that share.
+    // resting one (Resting) RestHealPermille of that share; wave 4: one a healer stands by is treated on top (Healing).
     private static void Heal(Simulation sim, GameWorld world)
     {
         CombatBalanceDef balance = sim.Content.Combat;
+        var healers = new List<(EntityId Healer, int X, int Y)>();
+        foreach (EntityId healer in Healing.Healers(sim))
+        {
+            Position at = sim.Positions.Get(healer);
+            healers.Add((healer, at.TileX, at.TileY));
+        }
+
         ReadOnlySpan<EntityId> owners = world.Combatants.Entities;
         Span<Combatant> values = world.Combatants.Values;
         for (int i = 0; i < owners.Length; i++)
@@ -386,7 +393,13 @@ public static class CombatRules
             int max = Combatants.MaxHp(sim, owners[i]);
             if (c.Hp < max)
             {
-                values[i] = c with { Hp = Math.Min(max, c.Hp + HealPerHour(sim, owners[i], c, max)) };
+                int treated = Healing.TreatPerHour(sim, owners[i], max, healers, out EntityId by);
+                values[i] = c with { Hp = Math.Min(max, c.Hp + HealPerHour(sim, owners[i], c, max) + treated) };
+                if (treated > 0 && sim.Positions.TryGet(owners[i], out Position treatedAt))
+                {
+                    world.AddCombatEvent(sim.Tick, CombatEventKind.Treated, owners[i], by, string.Empty,
+                        treated.ToString(System.Globalization.CultureInfo.InvariantCulture), treatedAt.TileX, treatedAt.TileY);
+                }
             }
         }
     }
@@ -674,9 +687,17 @@ public static class CombatRules
 
         if (stats.IsRanged)
         {
+            // Wave 3 (К10): a player's archer shoots arrows out of the storages; without any it cannot shoot.
+            UnitDef shooter = sim.Content.Get<UnitDef>(values[slot].Unit);
+            if (!Ammo.HasFor(sim, world, self, shooter))
+            {
+                return;
+            }
+
             if (Projectiles.TryFire(sim, world, self, target, ownTile, distance, stats))
             {
                 values[slot] = values[slot] with { Cooldown = stats.CooldownTicks };
+                Ammo.Spend(sim, world, self, shooter);
             }
 
             return;
@@ -848,13 +869,15 @@ public static class CombatRules
 
         if (world.Residents.TryGet(entity, out Resident resident))
         {
+            Raids.RaidTactics.OnResidentKilled(sim, world, killer, WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)));
             Report(sim, world, CombatEventKind.ResidentKilled, entity, killer, ResidentRules.NameOf(sim.Content, resident));
             ResidentRules.Die(sim, entity);
             return;
         }
 
         Report(sim, world, CombatEventKind.EnemyKilled, entity, killer, sim.Content.Get(c.Unit).Id);
-        Raids.RaidTactics.LoseLoot(sim, world, entity); // a raider's loot is lost with it (slice C3)
+        Raids.RaidTactics.OnFighterKilled(sim, world, entity); // wave 2: a raider counts among its party's fallen, its loot goes back
+        Loot.LairRules.OnFighterKilled(sim, world, entity); // wave 4: the last guard of a place of power hands it to the player
         sim.Buffer.Destroy(entity);
     }
 

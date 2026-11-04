@@ -379,7 +379,7 @@ public static class CommandSmoke
             return $"command: squad 2 recalled {mode.Selected.Count} fighters";
         }
 
-        // A digit without a squad is not a squad key (the game speed keeps it): the selection stays.
+        // A digit without a squad only says how to make one (wave 1a: the digits are squads only): the selection stays.
         Press(mode, Key.Key5);
         if (mode.Selected.Count != 1)
         {
@@ -503,13 +503,21 @@ public static class CommandSmoke
             return $"command: confirming left squad 2 with {mode.GroupSize(2)} fighters, {strip.BadgeCount} badges";
         }
 
-        // Ctrl+1 with nobody selected disbands squad 1 (only clear_squad is sent, no order).
+        // Wave 1a (CTRL-009): Ctrl+1 with nobody selected disbands nothing and sends nothing; the badge's confirmed right click does.
         mode.ClearSelection();
+        int before = mode.GroupSize(1);
+        int queued = sim.PendingCommands.Count;
         Press(mode, Key.Key1, ctrl: true);
+        if (before == 0 || mode.GroupSize(1) != before || sim.PendingCommands.Count != queued)
+        {
+            return $"command: Ctrl+1 with nobody selected changed squad 1 ({before} -> {mode.GroupSize(1)}) or sent a command";
+        }
+
+        mode.DisbandGroup(1);
         strip.Refresh();
         if (mode.GroupSize(1) != 0 || strip.Visible || !OnlySquadCommands(sim, pending, 1) || guards.Any(g => mode.GroupOf(g.Entity) != 0))
         {
-            return $"command: Ctrl+1 with nobody selected left squad 1 with {mode.GroupSize(1)} (strip visible {strip.Visible})";
+            return $"command: disbanding left squad 1 with {mode.GroupSize(1)} (strip visible {strip.Visible})";
         }
 
         return null;

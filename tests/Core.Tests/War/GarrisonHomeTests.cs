@@ -33,6 +33,32 @@ public sealed class GarrisonHomeTests
         return resident;
     }
 
+    // BUG-2 (wave 2): while the alarm is on nobody is recruited into the barracks — not by "+" nor by the automatic recruiting;
+    // a recruit would walk out of the shelter into the fight. After the alarm, the same order is taken.
+    [Fact]
+    [Trait("Req", "FR-NPC-09")]
+    [Trait("Req", "FR-WAR-03")]
+    public void NobodyIsRecruitedIntoTheBarracksWhileTheAlarmIsOn()
+    {
+        (Simulation sim, EntityId barracks, _) = Fortified();
+        Arm(sim, 1);
+        EntityId resident = JobTestWorld.SpawnIdle(sim, "farmer");
+        sim.Enqueue(new SetAlarmCommand(true));
+        sim.Step();
+        Assert.True(sim.World!.Combat.Alarm.On);
+
+        Assert.Equal(BuildResult.RecruitInAlarm, JobBoard.RecruitCheck(sim, barracks, resident, "guard"));
+        Assert.Equal(BuildResult.RecruitInAlarm, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(barracks, resident, "guard")).Result);
+        sim.Step(50);
+        Assert.Equal(0, JobBoard.GarrisonCount(sim, barracks));
+
+        sim.Enqueue(new SetAlarmCommand(false));
+        sim.Step();
+        Assert.False(sim.World.Combat.Alarm.On);
+        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(barracks, resident, "guard")).Result);
+        Assert.Equal(1, JobBoard.GarrisonCount(sim, barracks));
+    }
+
     [Fact]
     [Trait("Req", "FR-NPC-09")]
     public void ARecruitWithoutAResidentIsRefusedNotThrown()
@@ -65,12 +91,14 @@ public sealed class GarrisonHomeTests
         Assert.Equal(BuildResult.SlotsFull, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(barracks, spare, "guard")).Result);
         Assert.Equal(BuildResult.SlotsFull, Buildings.BuildingTestWorld.Order(sim, new AssignWorkerCommand(barracks, 1)).Result);
 
-        // The tower's picker offers the barracks' archer (never a resident); up there it keeps its place: still full.
+        // The tower's picker offers the barracks' archer first; wave 4 (SIM-009): then a resident, hired through a barracks with a
+        // free place — the full barracks has none. Up there the archer keeps its place: still full.
         Assert.True(JobBoard.IsPostGarrison(sim, tower));
         Assert.False(JobBoard.IsPostGarrison(sim, barracks));
-        RecruitCandidate candidate = Assert.Single(JobBoard.RecruitCandidates(sim, tower));
+        RecruitCandidate candidate = JobBoard.RecruitCandidates(sim, tower)[0];
         Assert.Equal((archer, true, barracks), (candidate.Resident, candidate.IsSoldier, candidate.Workplace));
-        Assert.Equal(BuildResult.NotRecruitable, JobBoard.RecruitCheck(sim, tower, spare, "archer"));
+        Assert.All(JobBoard.RecruitCandidates(sim, tower).Skip(1), c => Assert.False(c.IsSoldier));
+        Assert.Equal(BuildResult.NoBarracksPlace, JobBoard.RecruitCheck(sim, tower, spare, "archer"));
         Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(tower, archer, "archer")).Result);
         Assert.Equal([archer], WorkCrews.Of(world, tower));
         Assert.Equal(guards, WorkCrews.Of(world, barracks));

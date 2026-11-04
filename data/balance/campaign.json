@@ -1,0 +1,21 @@
+{
+  "$schema": "../schema/campaign.schema.json",
+  "items": [
+    {
+      "id": "campaign",
+      "provisional": true,
+      "enabled": false,
+      "maxFighters": 40,
+      "musterTicks": 375,
+      "walkTiles": 70,
+      "foodPerFighterPerDay": 4,
+      "supplyDays": 3,
+      "campHealPermille": 500,
+      "autoRetreatPermille": 600,
+      "razeTicks": 750,
+      "razeRegenPermille": 500,
+      "razeDays": 3,
+      "campSortieHours": 6
+    }
+  ]
+}

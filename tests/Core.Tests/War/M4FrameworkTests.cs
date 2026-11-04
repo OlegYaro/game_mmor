@@ -86,7 +86,7 @@ public sealed class M4FrameworkTests
     {
         string[] names = NewGame().Systems.Select(s => s.Name).ToArray();
 
-        Assert.Equal(["clock", "commands", "construction", "tiles", "economy", "factions", "travel", "residents", "raid", "movement", "combat", "jobs", "gather", "fog"], names);
+        Assert.Equal(["clock", "commands", "construction", "tiles", "economy", "factions", "travel", "residents", "raid", "movement", "combat", "lairs", "jobs", "gather", "fog", "chief"], names);
         Assert.Equal(
             [Simulation.CalendarHashName, Simulation.RngHashName, Simulation.EntitiesHashName, Simulation.ComponentsHashName, Simulation.CommandsHashName,
                 Simulation.GameHashName, Simulation.FogHashName, Simulation.TilesHashName, Simulation.ResidentsHashName, Simulation.JobsHashName,

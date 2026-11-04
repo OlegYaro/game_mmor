@@ -440,7 +440,7 @@ public static partial class SettlementMaterializer
             world.Inventories.Add(entity, Heroes.Inventory.Create(level.Storage, 0));
         }
 
-        Fortifications.OnCompleted(world, entity, level);
+        Fortifications.OnCompleted(sim, world, entity, level);
         WorkshopRules.AddFinished(sim, world, entity, spot.Def);
     }
 

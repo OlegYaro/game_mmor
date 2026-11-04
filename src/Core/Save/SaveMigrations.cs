@@ -28,7 +28,8 @@ public static class SaveMigrations
         new SaveMigrationV5ToV6(), new SaveMigrationV6ToV7(), new SaveMigrationV7ToV8(), new SaveMigrationV8ToV9(), new SaveMigrationV9ToV10(),
         new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13(), new SaveMigrationV13ToV14(), new SaveMigrationV14ToV15(),
         new SaveMigrationV15ToV16(), new SaveMigrationV16ToV17(), new SaveMigrationV17ToV18(), new SaveMigrationV18ToV19(),
-        new SaveMigrationV19ToV20(), new SaveMigrationV20ToV21()];
+        new SaveMigrationV19ToV20(), new SaveMigrationV20ToV21(), new SaveMigrationV21ToV22(), new SaveMigrationV22ToV23(),
+        new SaveMigrationV23ToV24()];
 }
 
 /// <summary>
@@ -1455,6 +1456,263 @@ internal sealed class SaveMigrationV20ToV21 : ISaveMigration
         }
 
         factions["travels"] = new JsonArray();
+    }
+}
+
+/// <summary>
+/// v21 → v22 (wave 1b, frame K-1, 02.11.2026, ADR 0021). Changes:
+/// <list type="bullet">
+/// <item>The settlement gets <c>treasury</c>: every gold stack of every inventory (the storages and the hero's backpack) moves
+/// into it (gold is no stored item any more, ECO-012), and the stacks are removed.</item>
+/// <item>The gathering toggles <c>disabledGather</c> become the stock limits <c>stockLimits</c>: a switched-off wood, stone,
+/// wheat or ore gets hold 0; food gets hold 0 only when both berries and vegetables were off; every other limit keeps the
+/// data's default (written as nothing).</item>
+/// <item><c>wants</c>: each trade (farmer, lumberjack, stonemason, miner) wants the residents it has, leaving ones not counted,
+/// so loading changes nobody's trade (the farmers' automatic want of a new game is the player's to choose again); <c>yard</c> is empty.</item>
+/// <item>Each resident loses the priority 4 of the job types that are not its profession's own (the old default for "foreign
+/// work"; v22's default is 0 and a resident without work of its own does hands work, CTRL-005).</item>
+/// <item>A waiting <c>set_gather_enabled</c> becomes <c>set_stock_limit</c> of the item's limit (off: hold 0; on: no limit, -1).</item>
+/// </list>
+/// The world generator also went from v7 to v8 with this format (a vein near the start): a v21 save of a v7 world is still
+/// rejected at the header (<see cref="SaveErrorKind.UnsupportedWorldGenVersion"/>), which is the one break of the old saves
+/// the plan allows (K-1). A body without <c>settlement</c>, <c>components.inventory</c>, <c>components.resident</c> or
+/// <c>commands.pending</c>, or whose settlement already has <c>treasury</c>, is rejected. The header is unchanged. Frozen:
+/// never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV21ToV22 : ISaveMigration
+{
+    private const string Gold = "gold";
+
+    // The gathered item -> its v22 stock limit; food is one limit for berries and vegetables.
+    private static readonly Dictionary<string, string> _limits = new(StringComparer.Ordinal)
+    {
+        ["wood"] = "wood", ["stone"] = "stone", ["wheat"] = "wheat", ["ore"] = "ore", ["berries"] = "food", ["vegetable"] = "food",
+    };
+
+    private static readonly string[] _trades = ["farmer", "lumberjack", "stonemason", "miner"];
+
+    // The own job types of the ordinary professions in v21 (data/professions/professions.json of 02.11.2026).
+    private static readonly Dictionary<string, string[]> _own = new(StringComparer.Ordinal)
+    {
+        ["builder"] = [], ["lumberjack"] = ["chop", "plant"], ["stonemason"] = ["quarry"], ["miner"] = ["mine"],
+        ["farmer"] = ["farm", "forage"], ["hunter"] = [],
+    };
+
+    /// <inheritdoc />
+    public int FromVersion => 21;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["settlement"] is not JsonObject settlement || body["components"] is not JsonObject components
+            || components["inventory"] is not JsonArray inventories || components["resident"] is not JsonArray residents
+            || body["commands"] is not JsonObject commands || commands["pending"] is not JsonArray pending)
+        {
+            throw new InvalidOperationException("v21 body has no 'settlement', 'components.inventory', 'components.resident' or 'commands.pending'.");
+        }
+
+        if (settlement.ContainsKey("treasury"))
+        {
+            throw new InvalidOperationException("v21 body already has the v22 member 'settlement.treasury'.");
+        }
+
+        long treasury = 0;
+        foreach (JsonObject inventory in inventories.OfType<JsonObject>())
+        {
+            if (inventory["backpack"] is JsonArray backpack)
+            {
+                for (int i = backpack.Count - 1; i >= 0; i--)
+                {
+                    if (backpack[i] is JsonObject slot && (string?)slot["item"] == Gold)
+                    {
+                        treasury += (long?)slot["count"] ?? 0;
+                        backpack.RemoveAt(i);
+                    }
+                }
+            }
+        }
+
+        var off = new HashSet<string>(((settlement["disabledGather"] as JsonArray) ?? []).Select(n => (string?)n ?? string.Empty), StringComparer.Ordinal);
+        var limits = new JsonArray();
+        foreach (string limit in new[] { "wood", "stone", "food", "wheat", "ore" })
+        {
+            bool allOff = _limits.Where(p => p.Value == limit).All(p => off.Contains(p.Key));
+            if (allOff)
+            {
+                limits.Add(new JsonObject { ["limit"] = limit, ["hold"] = 0 });
+            }
+        }
+
+        // A game without a world (mapSize 0) has no settlement state: no wants.
+        var wants = new JsonArray();
+        bool hasWorld = body["game"] is JsonObject game && (int?)game["mapSize"] is > 0;
+        foreach (string trade in hasWorld ? _trades : [])
+        {
+            int count = residents.OfType<JsonObject>().Count(r => (string?)r["profession"] == trade && (string?)r["state"] != "leaving");
+            wants.Add(new JsonObject { ["profession"] = trade, ["count"] = count });
+        }
+
+        settlement.Remove("disabledGather");
+        settlement["treasury"] = (int)Math.Min(treasury, 1_000_000_000);
+        settlement["stockLimits"] = limits;
+        settlement["wants"] = wants;
+        settlement["yard"] = new JsonArray();
+
+        foreach (JsonObject resident in residents.OfType<JsonObject>())
+        {
+            if (_own.TryGetValue((string?)resident["profession"] ?? string.Empty, out string[]? own) && resident["priorities"] is JsonArray priorities)
+            {
+                for (int i = priorities.Count - 1; i >= 0; i--)
+                {
+                    if (priorities[i] is JsonObject entry && (int?)entry["priority"] == 4 && !own.Contains((string?)entry["job"] ?? string.Empty))
+                    {
+                        priorities.RemoveAt(i);
+                    }
+                }
+            }
+        }
+
+        foreach (JsonObject entry in pending.OfType<JsonObject>())
+        {
+            if (entry["command"] is JsonObject command && (string?)command[CommandDto.KindProperty] == "set_gather_enabled")
+            {
+                string item = (string?)command["item"] ?? string.Empty;
+                bool enabled = (bool?)command["enabled"] ?? true;
+                entry["command"] = new JsonObject
+                {
+                    [CommandDto.KindProperty] = "set_stock_limit",
+                    ["limit"] = _limits.TryGetValue(item, out string? limit) ? limit : item,
+                    ["hold"] = enabled ? -1 : 0,
+                };
+            }
+        }
+    }
+}
+
+/// <summary>
+/// v22 → v23 (wave 2, frame K-2 «война и мир», 03.11.2026, ADR 0022). The whole shape of the war records at once, so the
+/// waves up to K-3 add no format of their own (07_critic_siege С9):
+/// <list type="bullet">
+/// <item>every faction state gets <c>adaptPermille = 1000</c> (no adaptation yet), <c>tributePerDay = 0</c> and
+/// <c>tributeSinceTick = -1</c> (no tribute);</item>
+/// <item>every settlement gets <c>might = 0</c> (no event has made it grow) and <c>razedUntilTick = -1</c> (its huts stand);</item>
+/// <item>every party gets <c>habit = "none"</c> (it storms as before: straight at the nearest gate), <c>assaultTile = -1</c>,
+/// <c>soldiersLost = 0</c>, <c>residentsLost = 0</c>, <c>goldTaken = 0</c>, <c>stacksTaken = 0</c>, <c>fallen = []</c> (what it did before the load is not known, so
+/// its adaptation counts only what follows), <c>phase = "none"</c>, <c>phaseTick = -1</c>, <c>campTile = -1</c>,
+/// <c>supplies = []</c>, <c>wagonIndex = -1</c>, <c>wagonGeneration = 0</c> (no campaign);</item>
+/// <item>the table gets <c>captives = []</c> and <c>nextCaptiveId = 1</c>;</item>
+/// <item>every projectile gets <c>targetTile = -1</c> and <c>splash = 0</c> (an arrow at its target); the combat state gets
+/// <c>burning = []</c>.</item>
+/// </list>
+/// Nothing else changes. A body without <c>factions</c> or <c>combat</c>, or whose table already has <c>captives</c>, is
+/// rejected. The header is unchanged. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV22ToV23 : ISaveMigration
+{
+    /// <inheritdoc />
+    public int FromVersion => 22;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["factions"] is not JsonObject factions || body["combat"] is not JsonObject combat)
+        {
+            throw new InvalidOperationException("v22 body has no 'factions' or 'combat'.");
+        }
+
+        if (factions.ContainsKey("captives"))
+        {
+            throw new InvalidOperationException("v22 body already has the v23 member 'factions.captives'.");
+        }
+
+        foreach (JsonObject state in Objects(factions["states"]))
+        {
+            state["adaptPermille"] = 1000;
+            state["tributePerDay"] = 0;
+            state["tributeSinceTick"] = -1;
+        }
+
+        foreach (JsonObject settlement in Objects(factions["settlements"]))
+        {
+            settlement["might"] = 0;
+            settlement["razedUntilTick"] = -1;
+        }
+
+        foreach (JsonObject party in Objects(factions["parties"]))
+        {
+            party["habit"] = "none";
+            party["assaultTile"] = -1;
+            party["soldiersLost"] = 0;
+            party["residentsLost"] = 0;
+            party["goldTaken"] = 0;
+            party["stacksTaken"] = 0;
+            party["fallen"] = new JsonArray();
+            party["phase"] = "none";
+            party["phaseTick"] = -1;
+            party["campTile"] = -1;
+            party["supplies"] = new JsonArray();
+            party["wagonIndex"] = -1;
+            party["wagonGeneration"] = 0;
+        }
+
+        factions["captives"] = new JsonArray();
+        factions["nextCaptiveId"] = 1;
+        foreach (JsonObject projectile in Objects(combat["projectiles"]))
+        {
+            projectile["targetTile"] = -1;
+            projectile["splash"] = 0;
+        }
+
+        combat["burning"] = new JsonArray();
+    }
+
+    private static IEnumerable<JsonObject> Objects(JsonNode? node) => (node as JsonArray ?? []).OfType<JsonObject>();
+}
+
+/// <summary>
+/// v23 → v24 (wave 5a, frame K-3 «вождь», 03.11.2026, ADR 0026): the body gets <c>chief</c> with nothing earned — <c>fame = 0</c>,
+/// <c>talents = []</c>, <c>armory = []</c>, <c>blueprints = []</c>, <c>forge = []</c>, <c>captives = []</c>, <c>wounds = []</c>,
+/// <c>bigDealDay = -1</c>, <c>bigDeals = 0</c>, <c>trophies = 0</c>, <c>edicts = []</c>, <c>goal = ""</c>, <c>mode = "soft"</c>,
+/// <c>milestone = 0</c>, <c>outcome = "none"</c>, <c>outcomeTick = -1</c>. The deeds before the load are not known, so the chief
+/// starts at level 1 (whatever the settlement did before, it earns fame from the load on). A v23 save holds no gear (its
+/// equipment slots were always empty). Nothing else changes; the header is unchanged. A body that already has <c>chief</c> is
+/// rejected. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV23ToV24 : ISaveMigration
+{
+    /// <inheritdoc />
+    public int FromVersion => 23;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body.ContainsKey("chief"))
+        {
+            throw new InvalidOperationException("v23 body already has the v24 member 'chief'.");
+        }
+
+        body["chief"] = new JsonObject
+        {
+            ["fame"] = 0,
+            ["talents"] = new JsonArray(),
+            ["armory"] = new JsonArray(),
+            ["blueprints"] = new JsonArray(),
+            ["forge"] = new JsonArray(),
+            ["captives"] = new JsonArray(),
+            ["wounds"] = new JsonArray(),
+            ["bigDealDay"] = -1,
+            ["bigDeals"] = 0,
+            ["trophies"] = 0,
+            ["edicts"] = new JsonArray(),
+            ["goal"] = string.Empty,
+            ["mode"] = "soft",
+            ["milestone"] = 0,
+            ["outcome"] = "none",
+            ["outcomeTick"] = -1,
+        };
     }
 }
 

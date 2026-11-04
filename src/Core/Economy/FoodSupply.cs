@@ -3,6 +3,7 @@ using Core.Content;
 using Core.Entities;
 using Core.Heroes;
 using Core.Residents;
+using Core.Jobs;
 using Core.Sim;
 
 namespace Core.Economy;
@@ -33,7 +34,108 @@ public static class FoodSupply
     public static long DailyNeed(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return sim.World is { } world ? (long)sim.Content.Economy.FoodPerResidentPerDay * Eaters(world) : 0;
+        return sim.World is { } world ? NeedOf(sim, Eaters(world), Soldiers(sim)) : 0;
+    }
+
+    /// <summary>
+    /// Food units <paramref name="eaters"/> residents eat a day, <paramref name="soldiers"/> of them soldiers who eat
+    /// <see cref="ArmyUpkeepDef.ExtraFoodPerDay"/> more (wave 3, К35).
+    /// </summary>
+    public static long NeedOf(Simulation sim, int eaters, int soldiers)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        EconomyBalanceDef economy = sim.Content.Economy;
+        return ((long)economy.FoodPerResidentPerDay * eaters) + ((long)(economy.Army?.ExtraFoodPerDay ?? 0) * soldiers);
+    }
+
+    /// <summary>Soldiers (guards, archers: <see cref="Jobs.WorkPriorities.IsSoldier"/>) among the <see cref="Eaters"/> (wave 3).</summary>
+    public static int Soldiers(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return 0;
+        }
+
+        int count = 0;
+        foreach (Resident resident in world.Residents.Values)
+        {
+            count += resident.State != ResidentState.Leaving && Jobs.WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)) ? 1 : 0;
+        }
+
+        return count;
+    }
+
+    /// <summary>Gold one soldier is paid a day now: <see cref="ArmyUpkeepDef.WageBase"/> + <see cref="ArmyUpkeepDef.WagePerCenterLevel"/> × <see cref="CenterLevel"/> (wave 3, К8).</summary>
+    public static int WagePerSoldier(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.Content.Economy.Army is { } army ? army.WageBase + (army.WagePerCenterLevel * CenterLevel(sim)) : 0;
+    }
+
+    /// <summary>Gold the soldiers are paid a day now (wave 3).</summary>
+    public static int WagesPerDay(Simulation sim) => WagePerSoldier(sim) * Soldiers(sim);
+
+    /// <summary>Food units the soldiers eat a day beyond a resident's share (wave 3; the top bar shows it).</summary>
+    public static long ArmyFoodPerDay(Simulation sim) => (long)(sim.Content.Economy.Army?.ExtraFoodPerDay ?? 0) * Soldiers(sim);
+
+    /// <summary>
+    /// Food units a day the staffed food fields and bakeries give now at base speed (wave 3, AL9): the farmers (at most the
+    /// food fields' slots) times a food field's yield a day, plus each bakery's crew times its food a day; 0 for the fields in a
+    /// season without harvest. An estimate of the harvest, not a promise: walking and skills change it.
+    /// </summary>
+    public static long HarvestPerDay(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return 0;
+        }
+
+        int farmers = 0;
+        foreach (Resident resident in world.Residents.Values)
+        {
+            farmers += resident.State != ResidentState.Leaving && Jobs.WorkPriorities.IsFarmer(sim.Content.Get<ProfessionDef>(resident.Profession)) ? 1 : 0;
+        }
+
+        long ticksPerDay = sim.Calendar.TicksPerDay;
+        bool grow = Seasons.FieldsGrow(sim);
+        long fieldFood = 0;
+        int slots = 0;
+        long craftFood = 0;
+        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Building b = buildings[i];
+            if (b.Settlement != Building.PlayerSettlement || b.State == BuildingState.Constructing)
+            {
+                continue;
+            }
+
+            BuildingLevelDef level = Construction.LevelOf(sim.Content, b);
+            if (level.Work is not { } work)
+            {
+                continue;
+            }
+
+            if (grow && string.Equals(work.Job, JobTypes.Farm, StringComparison.Ordinal) && work.Item is { } crop
+                && sim.Content.TryGet(crop, out ItemDef cropDef) && cropDef.FoodValue > 0 && work.CycleTicks is { } cycle && work.Yield is { } yield)
+            {
+                // Per worker a day: yield × value per cycle; the best field's rate stands for all (fields of one kind are alike).
+                fieldFood = Math.Max(fieldFood, (long)yield * cropDef.FoodValue * ticksPerDay / Math.Max(1, cycle));
+                slots += work.Slots;
+            }
+            else if (work.IsCraft && world.Workshops.TryGet(owners[i], out Workshop shop) && shop.Ordered != 0 && sim.Content.Get(shop.Recipe) is RecipeDef recipe
+                && sim.Content.TryGet(recipe.Output.Item, out ItemDef product) && product.FoodValue > 0)
+            {
+                int crew = Jobs.WorkCrews.Of(world, owners[i]).Count;
+                int percent = work.CraftSpeedPercent ?? 100;
+                craftFood += (long)crew * recipe.Output.Count * product.FoodValue * ticksPerDay * percent / (100L * recipe.CycleTicks);
+            }
+        }
+
+        return (Math.Min(farmers, slots) * fieldFood) + craftFood;
     }
 
     /// <summary>Food units in the available storages: Σ <see cref="ItemDef.FoodValue"/> × count.</summary>
@@ -95,6 +197,17 @@ public static class FoodSupply
     public static int TaxPerDay(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return sim.World is { } world ? sim.Content.Economy.TaxPerResidentPerDay * Eaters(world) * CenterLevel(sim) : 0;
+        if (sim.World is not { } world)
+        {
+            return 0;
+        }
+
+        // Wave 3 (К8): a soldier on service pays no tax.
+        int payers = Eaters(world) - (sim.Content.Economy.Army is { PaysTax: false } ? Soldiers(sim) : 0);
+        // Wave 5a: the steward's levy adds thousandths of a coin a payer whatever the center (rounded down over all payers); wave 5b: a
+        // decree may take some off (martial law), never below nothing.
+        int paying = Math.Max(0, payers);
+        long levy = (long)paying * Heroes.ChiefRules.Effect(sim, TalentEffects.TaxPerResident) / 1000;
+        return (int)Math.Clamp(((long)sim.Content.Economy.TaxPerResidentPerDay * paying * CenterLevel(sim)) + levy, 0, int.MaxValue);
     }
 }

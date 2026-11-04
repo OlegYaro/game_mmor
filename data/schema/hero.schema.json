@@ -153,6 +153,20 @@
               ],
               "additionalProperties": false
             }
+          },
+          "gatherPermille": {
+            "type": "integer",
+            "default": 1000,
+            "minimum": 100,
+            "maximum": 1000,
+            "description": "Wave 3 (К19): the hero's gathering pace in thousandths of the gathering table's (each action takes ticksPerAction × 1000 / this); the residents' pace stays a share of the table (provisional)."
+          },
+          "foundingDays": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 365,
+            "description": "Wave 5a (К19): game days of the founding, in which the hero gathers at the table's own pace (the camp is built by hand); gatherPermille from then on."
           }
         },
         "required": [

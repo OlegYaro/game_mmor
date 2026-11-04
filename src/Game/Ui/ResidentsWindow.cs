@@ -13,7 +13,8 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Ui;
 
 /// <summary>
-/// Window "Residents" (J; FR-UI-04, FR-NPC-05, FR-NPC-06): one row per resident with the name, the profession (a drop-down
+/// Window "Residents" (J; FR-UI-04, FR-NPC-05, FR-NPC-06): on top the "want N" of every trade and the laborers' pool (wave 1b,
+/// <see cref="WantStrip"/>); then one row per resident with the name, the profession (a drop-down
 /// of the ordinary professions; specialists are only shown), what the resident is doing, the home, the health (a bar from
 /// <see cref="GameWorld.Combatants"/>) and the fighting skill (the better of melee and shooting), and a priority button
 /// 0 to 4 for every job type (a click goes to the next value). A summary row shows residents and places, food days and the
@@ -47,6 +48,7 @@ public partial class ResidentsWindow : ToggleWindow
     private ScrollContainer _scroll = null!;
     private Label _summary = null!;
     private Label _empty = null!;
+    private WantStrip _wants = null!;
     private string _summaryShown = string.Empty;
     private EntityId _focus = EntityId.None;
     private bool _scrollToFocus;
@@ -54,6 +56,9 @@ public partial class ResidentsWindow : ToggleWindow
 
     /// <summary>Number of rows currently shown (for the smoke test).</summary>
     public int ShownRows { get; private set; }
+
+    /// <summary>The "want N" strip (wave 1b).</summary>
+    public WantStrip WantStrip => _wants;
 
     /// <summary>The summary line under the table.</summary>
     public string SummaryText => _summary.Text;
@@ -100,7 +105,9 @@ public partial class ResidentsWindow : ToggleWindow
 
     protected override void BuildContent(VBoxContainer column)
     {
-
+        _wants = WantStrip.Create(() => Host);
+        column.AddChild(_wants);
+        column.AddChild(new HSeparator());
         var header = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         header.AddThemeConstantOverride("separation", 8);
         header.AddChild(Cell("ui.residents.col.name", NameWidth));
@@ -150,7 +157,8 @@ public partial class ResidentsWindow : ToggleWindow
         foreach (ProfessionDef profession in Host!.Content.Professions)
         {
             // Soldiers are recruited in a garrison (25.10.2026), never chosen here.
-            if (string.Equals(profession.Kind, OrdinaryKind, StringComparison.Ordinal) && !WorkPriorities.IsSoldier(profession))
+            // Wave 4: a profession cut from the game (the hunter) is offered nowhere.
+            if (string.Equals(profession.Kind, OrdinaryKind, StringComparison.Ordinal) && !WorkPriorities.IsSoldier(profession) && !profession.Hidden)
             {
                 _ordinary.Add(profession.Id);
             }
@@ -176,6 +184,7 @@ public partial class ResidentsWindow : ToggleWindow
         }
 
         ContentCatalog content = sim.Content;
+        _wants.Update(sim);
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
         Span<Resident> residents = world.Residents.Values;
         while (_rows.Count < owners.Length)
@@ -193,7 +202,8 @@ public partial class ResidentsWindow : ToggleWindow
             housed += residents[i].Home != EntityId.None ? 1 : 0;
             StorageRefusal load = JobBoard.LoadRefusal(sim, owners[i]);
             StorageRefusal idle = load == StorageRefusal.None ? JobBoard.IdleRefusal(sim, owners[i]) : StorageRefusal.None;
-            row.Show(this, content, _names, owners[i], residents[i], world.Jobs.Get(owners[i]), load, idle, owners[i] == _focus, _languageDirty);
+            IdleReason why = load == StorageRefusal.None && idle == StorageRefusal.None ? JobBoard.IdleReasonOf(sim, owners[i]) : default;
+            row.Show(this, content, _names, owners[i], residents[i], world.Jobs.Get(owners[i]), load, idle, why, owners[i] == _focus, _languageDirty);
             bool fights = world.Combatants.TryGet(owners[i], out Core.Combat.Combatant fighter);
             int skill = Math.Max(residents[i].Skills.Get(MeleeSkill), residents[i].Skills.Get(ShootingSkill));
             row.ShowHealth(fights ? fighter.Hp : -1, fights ? Core.Combat.Combatants.MaxHp(sim, owners[i]) : 0, skill);
@@ -376,7 +386,7 @@ public partial class ResidentsWindow : ToggleWindow
         // Displayed priorities: Core's value, or the value just sent while Core has not confirmed it.
         private int[] Shown { get; }
 
-        internal void Show(ResidentsWindow window, ContentCatalog content, IReadOnlyList<string> names, EntityId entity, Resident resident, ResidentJob job, StorageRefusal refusal, StorageRefusal idle, bool focused, bool languageDirty)
+        internal void Show(ResidentsWindow window, ContentCatalog content, IReadOnlyList<string> names, EntityId entity, Resident resident, ResidentJob job, StorageRefusal refusal, StorageRefusal idle, IdleReason why, bool focused, bool languageDirty)
         {
             if (entity != Entity)
             {
@@ -417,12 +427,29 @@ public partial class ResidentsWindow : ToggleWindow
                 // An idle resident with empty hands whose own work no storage has room for: "no room in the storages".
                 stateKey = (1 << 29) | (int)idle;
             }
+            else if (why.Cause != IdleCause.None)
+            {
+                // Wave 1a (UI-016): its trade has no place for it — no field, all fields taken, no order in the workshop; wave 1b:
+                // its stock is at the limit, a laborer without hands work.
+                stateKey = (1 << 28) | ((int)why.Cause << 8) | (int)why.Kind;
+            }
 
-            if (stateKey != _stateKey)
+            // Wave 4 (ECO-039): what a specialist does — the healer treats the wounded or waits for them, the smith wants a forge.
+            int special = refusal == StorageRefusal.None && idle == StorageRefusal.None && job.Kind == JobKind.None && window.Host is { } host
+                ? SpecialistDuty(host.Simulation, content, entity, resident)
+                : 0;
+            if (special != 0)
+            {
+                stateKey = (1 << 27) | special;
+            }
+
+            if (stateKey != _stateKey || languageDirty)
             {
                 _stateKey = stateKey;
                 _state.Text = refusal != StorageRefusal.None ? DescribeRefusal(window, content, refusal, job)
                     : idle != StorageRefusal.None ? window.Tr(IdleRefusalKey(idle))
+                    : special != 0 ? window.Tr(SpecialistKeys[special])
+                    : why.Cause != IdleCause.None ? window.Tr(IdleReasonKey(why))
                     : DescribeState(window, resident.State, job);
             }
 
@@ -480,14 +507,46 @@ public partial class ResidentsWindow : ToggleWindow
             }
         }
 
+        // Wave 4: the status keys of a specialist's duty (SpecialistDuty), by its number.
+        private static readonly string[] SpecialistKeys =
+            [string.Empty, "ui.residents.state.healer_treats", "ui.residents.state.healer_waits", "ui.residents.state.smith_no_forge"];
+
+        // 1 a healer by the wounded, 2 a healer with nobody to treat, 3 a smith at no forge; 0 for anyone else.
+        private static int SpecialistDuty(Simulation sim, ContentCatalog content, EntityId entity, Resident resident)
+        {
+            if (content.Combat.Specialists is not { } work)
+            {
+                return 0;
+            }
+
+            string id = content.Get(resident.Profession).Id;
+            if (string.Equals(id, work.Healer, StringComparison.Ordinal))
+            {
+                return Core.Combat.Healing.PatientOf(sim, entity) != EntityId.None ? 1 : 2;
+            }
+
+            return string.Equals(id, work.Smith, StringComparison.Ordinal) && WorkCrews.WorkplaceOf(sim.World!, entity) == EntityId.None ? 3 : 0;
+        }
+
         internal static string IdleRefusalKey(StorageRefusal idle) => idle switch
         {
             StorageRefusal.Full => "ui.residents.state.idle_full",
             StorageRefusal.OutpostFull => "ui.residents.state.idle_outpost_full",
             StorageRefusal.Filtered => "ui.residents.state.idle_filtered",
-            StorageRefusal.GatherDisabled => "ui.residents.state.idle_gather_disabled",
+            StorageRefusal.LimitReached => "ui.residents.state.idle_limit",
             _ => "ui.residents.state.idle_no_storage",
         };
+
+        // "ui.residents.idle.no_workplace.farm", "ui.residents.idle.full.craft", "ui.residents.idle.no_order.craft"…; wave 1b:
+        // "ui.residents.idle.limit.chop" (its stock is at the limit: it rests or does hands work), "ui.residents.idle.no_hands_work".
+        internal static string IdleReasonKey(IdleReason why) => why.Cause == IdleCause.NoHandsWork ? "ui.residents.idle.no_hands_work"
+            : "ui.residents.idle." + why.Cause switch
+            {
+                IdleCause.NoWorkplace => "no_workplace",
+                IdleCause.WorkplacesFull => "full",
+                IdleCause.LimitReached => "limit",
+                _ => "no_order",
+            } + "." + JobKinds.Names[(int)why.Kind];
 
         private static string DescribeRefusal(ResidentsWindow window, ContentCatalog content, StorageRefusal refusal, ResidentJob job)
         {

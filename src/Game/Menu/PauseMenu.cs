@@ -113,6 +113,16 @@ public partial class PauseMenu : Control
         Visible = true;
     }
 
+    /// <summary>Opens the menu on its load page (wave 5b: «load a save» on the card of a lost party).</summary>
+    public void OpenLoad()
+    {
+        Open();
+        if (Visible)
+        {
+            ShowPage(_load);
+        }
+    }
+
     /// <summary>Closes the menu and restores the pause state from before it opened.</summary>
     public void Close()
     {

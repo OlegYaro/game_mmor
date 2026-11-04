@@ -21,8 +21,8 @@ public sealed class SaveCrewTests
     private static readonly Lazy<byte[]> _assigned = new(() => SaveGame.ToBytes(BuildAssigned(), new SaveWriteOptions(Indented: true)));
 
     /// <summary>
-    /// A sawmill with an unlimited order and one assigned craftsman (a workshop has one worker, 25.10.2026), a field with two
-    /// assigned farmers and a lumberjack nobody assigned; run until the craftsman runs a cycle and a farmer works the field.
+    /// A sawmill with an unlimited order and one assigned craftsman (a workshop has one worker, 25.10.2026; "+" took a laborer,
+    /// wave 1b), a field with two assigned farmers and a lumberjack nobody assigned; run until the craftsman runs a cycle and a farmer works the field.
     /// </summary>
     internal static Simulation BuildAssigned()
     {
@@ -30,7 +30,7 @@ public sealed class SaveCrewTests
         EntityId sawmill = Build(sim, "sawmill");
         EntityId field = Build(sim, "field");
         Fill(sim, storage, "wood", 30);
-        EntityId[] residents = [Spawn(sim, "lumberjack"), Spawn(sim, "farmer"), Spawn(sim, "farmer"), Spawn(sim, "lumberjack")];
+        EntityId[] residents = [Spawn(sim, "builder"), Spawn(sim, "farmer"), Spawn(sim, "farmer"), Spawn(sim, "lumberjack")];
         sim.Enqueue(new AssignWorkerCommand(field, 1));
         sim.Enqueue(new AssignWorkerCommand(field, 1));
         sim.Enqueue(new AssignWorkerCommand(sawmill, 1));
@@ -191,7 +191,7 @@ public sealed class SaveCrewTests
         Assert.Equal((2, 2), (copy.World!.Workshops.Get(sawmill).Ordered, copy.World.Workshops.Get(sawmill).Remaining));
         Assert.Equal(0, copy.World.Crews.Count);
 
-        copy.Enqueue(new AssignWorkerCommand(sawmill, 1));
+        copy.Enqueue(new AssignResidentCommand(sawmill, lumberjack)); // "+" takes no lumberjack since wave 1b: the player picks it
         StepUntil(copy, () => Stored(copy, storage, "lumber") == 2, limit: 40_000);
         Assert.Equal([lumberjack], WorkCrews.Of(copy.World, sawmill));
     }

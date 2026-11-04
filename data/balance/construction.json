@@ -6,7 +6,8 @@
       "provisional": true,
       "demolishRefundPermille": 750,
       "cancelRefundPermille": 1000,
-      "wallLineMaxSegments": 64
+      "wallLineMaxSegments": 64,
+      "enclosureRadius": 96
     }
   ]
 }

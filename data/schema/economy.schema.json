@@ -72,6 +72,30 @@
             "maximum": 23,
             "description": "Hour of the day when a newcomer may arrive (provisional)."
           },
+          "arrivalExtraHour": {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 23,
+            "description": "Hour of the day of a second arrival roll, -1 for none; it rolls only at a good chance (provisional)."
+          },
+          "arrivalExtraMinPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Least chance in thousandths at which the second roll of the day happens (provisional)."
+          },
+          "arrivalExtraMaxResidents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "The second roll of the day happens only below this many residents (provisional)."
+          },
+          "arrivalExtraFoodDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The second roll of the day needs food for this many days for everyone including the newcomer (provisional)."
+          },
           "arrivalFreeSlotPoints": {
             "type": "integer",
             "minimum": 0,
@@ -181,16 +205,6 @@
             "maximum": 100000,
             "description": "Ticks the first member of an outpost's convoy waits at the outpost with its load for the others before the convoy leaves without them (provisional)."
           },
-          "autoAssignPattern": {
-            "type": "array",
-            "items": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "description": "Profession ids handed to newcomers in turn, wrapping around. Ordinary professions only; at least one."
-          },
           "trendWindowDays": {
             "type": "integer",
             "minimum": 1,
@@ -208,6 +222,87 @@
             "minimum": 0,
             "maximum": 100,
             "description": "The top bar marks a slot as low while its daily trend empties it in fewer days than this; an empty slot is 'none'."
+          },
+          "arrivalHarvestFromPopulation": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Wave 3 (AL9): from this many residents on a newcomer comes only while the harvest of the staffed fields and bakeries feeds everyone with it (in a season without harvest: while the stock lasts to the season's end); below it the stock for arrivalFoodDays is enough. 0: the stock rule always (provisional)."
+          },
+          "arrivalFearDays": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Wave 3 (AO14): for this many days after a raid the wanderers fear a settlement without a single soldier (0: never; provisional)."
+          },
+          "arrivalFearPermille": {
+            "type": "integer",
+            "default": 1000,
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Wave 3 (AO14): the newcomer's chance, in thousandths, in a feared settlement (see arrivalFearDays; provisional)."
+          },
+          "army": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "extraFoodPerDay": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Food units a soldier eats a day on top of a resident's share (provisional)."
+              },
+              "wageBase": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Gold a soldier is paid a day at any center level (provisional)."
+              },
+              "wagePerCenterLevel": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Gold a day per settlement center level on top of the base (provisional)."
+              },
+              "paysTax": {
+                "type": "boolean",
+                "default": false,
+                "description": "True: a soldier pays a resident's tax; its wage stays higher (К8)."
+              },
+              "grumbleAttackMalus": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Attack a grumbling soldier (unpaid or unfed) loses (provisional)."
+              },
+              "grumbleDefenseMalus": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Defense a grumbling soldier (unpaid or unfed) loses (provisional)."
+              },
+              "warnDays": {
+                "type": "integer",
+                "default": 3,
+                "minimum": 0,
+                "maximum": 30,
+                "description": "Days ahead the player is warned that the treasury runs short of the wages (provisional)."
+              }
+            },
+            "required": [
+              "extraFoodPerDay",
+              "wageBase",
+              "wagePerCenterLevel"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Wave 3 (К8, К35): what a soldier costs a day; omitted: soldiers cost nothing beyond a resident."
           }
         },
         "required": [
@@ -221,6 +316,10 @@
           "maxResidents",
           "residentStepTicks",
           "arrivalHour",
+          "arrivalExtraHour",
+          "arrivalExtraMinPermille",
+          "arrivalExtraMaxResidents",
+          "arrivalExtraFoodDays",
           "arrivalFreeSlotPoints",
           "arrivalMaxSlots",
           "arrivalFoodPoints",
@@ -239,7 +338,6 @@
           "initialSkillMax",
           "jobSearchMarginTiles",
           "convoyWaitTicks",
-          "autoAssignPattern",
           "trendWindowDays",
           "lowFoodDays",
           "lowStockDays"

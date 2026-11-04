@@ -15,9 +15,9 @@ namespace Core.Tests.War;
 internal static class SiegeTestWorld
 {
     /// <summary>The settlement of the fight tests with the hero sent far away (out of every fighter's sight).</summary>
-    public static Simulation NewSiege()
+    public static Simulation NewSiege(ContentCatalog? content = null)
     {
-        Simulation sim = CombatTestWorld.NewSettlement();
+        Simulation sim = Core.Tests.Jobs.JobTestWorld.NewSettlement(content).Sim;
         SendHeroAway(sim);
         return sim;
     }
@@ -76,7 +76,7 @@ internal static class SiegeTestWorld
 
         world.Buildings.Add(entity, new Building(defId, level, BuildingState.Active, 0, x, y, rotation, Building.NoTarget, Building.NoTarget,
             Building.NoTarget, Building.PlayerSettlement));
-        Fortifications.OnCompleted(world, entity, def.Levels[level - 1]);
+        Fortifications.OnCompleted(sim, world, entity, def.Levels[level - 1]);
         world.Walls.Refresh(sim);
         return entity;
     }

@@ -25,7 +25,7 @@ public partial class MainMenu : Control
     private Control[] _pages = null!;
 
     /// <summary>The player started a new game from the form.</summary>
-    public event Action<NewGameOptions>? NewGameRequested;
+    public event Action<NewGameOptions, PartyChoice>? NewGameRequested;
 
     /// <summary>The player asked to load a slot (Continue picks the newest one).</summary>
     public event Action<SaveSlotId>? LoadRequested;
@@ -68,7 +68,7 @@ public partial class MainMenu : Control
         _mainPage.AddChild(_busy);
 
         _newGame = new NewGamePanel();
-        _newGame.StartRequested += options => NewGameRequested?.Invoke(options);
+        _newGame.StartRequested += (options, party) => NewGameRequested?.Invoke(options, party);
         _newGame.BackPressed += () => ShowPage(_mainPage);
         _load = new SlotListPanel(SlotListMode.Load);
         _load.SlotChosen += id => LoadRequested?.Invoke(id);
@@ -101,6 +101,11 @@ public partial class MainMenu : Control
         {
             _load.Bind(host);
             RefreshContinue();
+        }
+
+        if (_newGame is not null && host.IsInitialized)
+        {
+            _newGame.SetParty(host.Content.Chief); // wave 5b: the goals and modes of the content
         }
     }
 

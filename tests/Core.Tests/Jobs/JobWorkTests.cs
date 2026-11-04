@@ -77,40 +77,40 @@ public sealed class JobWorkTests
 
     [Fact]
     [Trait("Req", "FR-ECO-01")]
-    public void AFullStorageOrAFilterThatRefusesTheItemKeepsTheLoadWithTheResident()
+    public void AFullStorageTakesTheLoadIntoItsYardAndAFilterThatRefusesItKeepsItWaitingThere()
     {
+        // Wave 1b (ECO-053): a load that fits no stack waits in the storage's yard, not in the resident's hands.
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId lumberjack = Spawn(sim, "lumberjack");
         SetPriorities(sim, lumberjack, (JobKind.Chop, 1));
         StepUntil(sim, () => JobOf(sim, lumberjack).Phase == JobPhase.Working);
         Fill(sim, storage, "stone", 50 * 19);
         Fill(sim, storage, "berries", 100); // the last stack, filled while it chops: no room for wood
-        StepUntil(sim, () => JobOf(sim, lumberjack).Kind == JobKind.None && JobOf(sim, lumberjack).IsCarrying);
-        Assert.Equal(0, Storages.RoomFor(sim, storage, Item(sim, "wood")));
+        DefId wood = Item(sim, "wood");
+        StepUntil(sim, () => sim.World!.YardCount(storage, wood) > 0);
+        Assert.Equal(0, Storages.RoomFor(sim, storage, wood));
+        Assert.Equal(sim.Content.Economy.CarryCapacity, sim.World!.YardCount(storage, wood));
+        Assert.False(JobOf(sim, lumberjack).IsCarrying);
+        Assert.Equal(new Core.Jobs.BuildingStatus(Core.Jobs.BuildingStatusKind.YardWaiting, Count: 10), Core.Jobs.BuildingStatuses.Of(sim, storage));
 
-        // Room for wood, but the storage takes only food now.
-        ref Core.Heroes.Inventory stock = ref sim.World!.Inventories.Get(storage);
+        // Room for wood, but the storage takes only food now: the wood waits in the yard.
+        ref Core.Heroes.Inventory stock = ref sim.World.Inventories.Get(storage);
         stock = stock.Remove(Item(sim, "stone"), 50, out _);
         int food = ItemCategories.BitOf(ItemCategories.Food);
         sim.Enqueue(new SetStorageFilterCommand(storage, food));
         sim.Step();
         Assert.Equal(new StorageFilter(food), sim.World.StorageFilters.Get(storage));
-        Assert.False(Storages.Accepts(sim, storage, Item(sim, "wood")));
-        Assert.True(Storages.Accepts(sim, storage, Item(sim, "berries")));
+        Assert.False(Storages.Accepts(sim, storage, wood));
         sim.Step(100);
         Assert.Equal(0, Stored(sim, storage, "wood"));
-        Assert.True(JobOf(sim, lumberjack).IsCarrying);
+        Assert.Equal(sim.Content.Economy.CarryCapacity, sim.World.YardCount(storage, wood));
 
-        // Everything allowed again: the filter component goes away and the wood goes in; the delivery is a deliver job of
-        // the resident's own load, and then it chops again.
+        // Everything allowed again: the yard empties into the stack by itself.
         sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.AllMask));
-        sim.Step();
+        sim.Step(2);
         Assert.False(sim.World.StorageFilters.Has(storage));
-        StepUntil(sim, () => JobOf(sim, lumberjack).Kind == JobKind.Deliver);
-        Assert.Equal((JobPhase.ToStorage, EntityId.None), (JobOf(sim, lumberjack).Phase, JobOf(sim, lumberjack).Building));
-        StepUntil(sim, () => Stored(sim, storage, "wood") > 0);
-        Assert.Equal(sim.Content.Economy.CarryCapacity, Stored(sim, storage, "wood"));
-        StepUntil(sim, () => JobOf(sim, lumberjack).Kind == JobKind.Chop);
+        Assert.Equal(0, sim.World.YardCount(storage, wood));
+        Assert.True(Stored(sim, storage, "wood") >= sim.Content.Economy.CarryCapacity);
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class JobWorkTests
     [Fact]
     [Trait("Req", "FR-NPC-06")]
     [Trait("Req", "FR-ECO-01")]
-    public void AFarmerWhoseHarvestNoStorageTakesKeepsItFreesTheFieldAndDeliversItLater()
+    public void AFarmerWhoseHarvestNoStackTakesLeavesItInTheYardAndTheYardEmptiesWhenThereIsRoom()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId field = Build(sim, "field");
@@ -193,18 +193,21 @@ public sealed class JobWorkTests
         SetPriorities(sim, farmer, (JobKind.Farm, 1));
         StepUntil(sim, () => JobOf(sim, farmer).Phase == JobPhase.Working);
         Fill(sim, storage, "stone", 50 * 19);
-        Fill(sim, storage, "berries", 100); // the last stack: no room for vegetables
+        Fill(sim, storage, "lumber", 100); // the last stack: no room for vegetables (not food: the food stays short)
+        DefId vegetable = Item(sim, "vegetable");
 
-        StepUntil(sim, () => JobOf(sim, farmer).Kind == JobKind.None && JobOf(sim, farmer).IsCarrying);
-        Assert.Equal(full, JobOf(sim, farmer).CarryCount);
-        Assert.Empty(sim.World.Reservations.HeldBy(farmer));
-        Assert.Equal(StorageRefusal.Full, JobBoard.LoadRefusal(sim, farmer));
-        sim.Step(200);
-        Assert.Equal(JobKind.None, JobOf(sim, farmer).Kind); // with a load it takes no field
+        // The harvest goes to the yard; the farmer's hands are free and the field slot too.
+        StepUntil(sim, () => sim.World.YardCount(storage, vegetable) > 0);
+        Assert.Equal(full, sim.World.YardCount(storage, vegetable));
+        Assert.False(JobOf(sim, farmer).IsCarrying);
+        Assert.Equal(StorageRefusal.None, JobBoard.LoadRefusal(sim, farmer));
+        Assert.DoesNotContain(sim.World.Reservations.HeldBy(farmer), r => r.Target == ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, field));
 
+        // A stack frees: the yard puts its vegetables there by itself.
         ref Core.Heroes.Inventory stock = ref sim.World.Inventories.Get(storage);
         stock = stock.Remove(Item(sim, "stone"), 50, out _);
-        StepUntil(sim, () => Stored(sim, storage, "vegetable") > 0);
+        sim.Step(2);
+        Assert.Equal(0, sim.World.YardCount(storage, vegetable));
         Assert.Equal(full, Stored(sim, storage, "vegetable"));
     }
 

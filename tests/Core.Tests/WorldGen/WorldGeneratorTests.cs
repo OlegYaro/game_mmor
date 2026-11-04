@@ -104,7 +104,8 @@ public sealed class WorldGeneratorTests
     [InlineData(4)] // v4 had lone ore and coal nodes and guaranteed veins near the start (dropped 22.10.2026)
     [InlineData(5)] // v5 had coal veins (dropped 24.10.2026, P-74)
     [InlineData(6)] // v6 had no vein guarantee for large mountain regions (P-93)
-    [InlineData(8)]
+    [InlineData(7)] // v7 had no vein near the start (wave 1b, SIM-009)
+    [InlineData(9)]
     public void OtherGeneratorVersionsAreNotSupported(int version)
     {
         Assert.False(WorldGenerator.IsSupportedVersion(version));

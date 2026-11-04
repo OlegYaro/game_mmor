@@ -42,6 +42,14 @@ public sealed class DevConsoleRaidTests
         Assert.False(console.Execute("raidtest 6 up").Success);
         Assert.False(console.Execute("raidtest 6 w ram more").Success);
 
+        // Wave 2b: a habit for the test raid (the sentinel's hint can be tried at will).
+        Assert.True(console.Execute("raidtest 4 n weak_wall").Success);
+        Assert.Equal(new DevTestRaidCommand(4, "n", false, "weak_wall"), sim.PendingCommands[^1].Command);
+        Assert.True(console.Execute("raidtest 4 ram direct").Success);
+        Assert.Equal(new DevTestRaidCommand(4, "auto", true, "direct"), sim.PendingCommands[^1].Command);
+        Assert.False(console.Execute("raidtest 4 n none").Success);
+        Assert.False(console.Execute("raidtest 4 n weak_wall ram").Success);
+
         // 25.10.2026: «promote» is gone; «recruit» recruits a chosen resident for a role.
         Core.Entities.EntityId storage = sim.World!.Buildings.Entities[0];
         Core.Entities.EntityId resident = sim.World.Residents.Entities[0];
@@ -70,9 +78,10 @@ public sealed class DevConsoleRaidTests
 
         string[] lines = [.. console.Execute("raids").Lines];
         Assert.StartsWith("alarm: off", lines[0], StringComparison.Ordinal);
-        Assert.StartsWith("wealth ", lines[1], StringComparison.Ordinal);
+        Assert.StartsWith("goods wealth ", lines[1], StringComparison.Ordinal);
         Assert.Contains(lines, l => l.StartsWith("  orc: anger 0/-", StringComparison.Ordinal));
-        Assert.Contains(lines, l => l.Contains("party 1 raid of orc: gathering, 2 fighters (60 points)", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.Contains("party 1 raid of orc: gathering, 2 fighters (60 points, habit ", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("  settlement 2 (orc_camp): garrison 180, might 0, next raid ", StringComparison.Ordinal));
 
         Assert.True(console.Execute("raid").Success);
         Assert.False(console.Execute("raid elf").Success);
@@ -109,6 +118,33 @@ public sealed class DevConsoleRaidTests
 
     [Fact]
     [Trait("Req", "NFR-07")]
+    [Trait("Req", "FR-WAR-02")]
+    public void MilitiaTellsThePriceCallsAndDismisses()
+    {
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 10);
+        ConsoleType console = Console(sim);
+
+        ConsoleResult price = console.Execute("militia price");
+        Assert.True(price.Success, price.Text);
+        Assert.StartsWith("militia: 3 of 10 villagers (cap 3 of 10 residents)", price.Text, StringComparison.Ordinal);
+        Assert.Empty(sim.PendingCommands);
+        Assert.Equal($"militia on queued for tick {sim.Tick + 1}", console.Execute("militia").Text);
+        Assert.Equal(new CallMilitiaCommand(true), Assert.Single(sim.PendingCommands).Command);
+        sim.Step();
+        Assert.NotNull(sim.World!.Combat.Militia);
+        Assert.Contains(", militia 3 of 3 until tick", console.Execute("raids").Lines[0], StringComparison.Ordinal);
+        Assert.EndsWith("refused: already_called", console.Execute("militia price").Text, StringComparison.Ordinal);
+        Assert.True(console.Execute("militia").Success); // switches it off
+        sim.Step();
+        Assert.Null(sim.World.Combat.Militia);
+        Assert.True(console.Execute("militia on").Success);
+        Assert.True(console.Execute("militia off").Success);
+        Assert.False(console.Execute("militia maybe").Success);
+        Assert.False(console.Execute("militia on now").Success);
+    }
+
+    [Fact]
+    [Trait("Req", "NFR-07")]
     [Trait("Req", "FR-NPC-10")]
     public void AlarmArmsCallsEveryoneToTheDefenceAndResidentsShowHealthAndFightingSkills()
     {
@@ -127,6 +163,11 @@ public sealed class DevConsoleRaidTests
         Assert.False(AlarmRules.IsCallToArms(sim));
         Assert.False(console.Execute("alarm arms maybe").Success);
         Assert.False(console.Execute("alarm arms on now").Success);
+
+        // Wave 1a: the player is not offered "everyone to arms" any more; the argument is hidden from the usage and the help.
+        Assert.DoesNotMatch(@"\barms\b", console.Execute("help").Text);
+        Assert.DoesNotMatch(@"\barms\b", console.Execute("help alarm").Text);
+        Assert.DoesNotMatch(@"\barms\b", console.Execute("alarm maybe").Text);
 
         string line = console.Execute("residents").Lines[2];
         Assert.Contains(" | hp 40/40", line, StringComparison.Ordinal);

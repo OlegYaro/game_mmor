@@ -50,7 +50,11 @@ namespace Core.Sim;
 /// <param name="Factions">The factions' table (<see cref="FactionTable.Empty"/> in saves from before format v10).</param>
 /// <param name="Combat">The alarm and the projectiles in flight (<see cref="CombatState.Empty"/> before format v10).</param>
 /// <param name="GarrisonOrders">Garrison order components in ascending entity index order (empty before format v11).</param>
-/// <param name="DisabledGather">Items whose gathering is switched off, ascending by definition value (<see cref="GameWorld.DisabledGather"/>; empty before format v13).</param>
+/// <param name="Labor">
+/// The settlement's treasury, stock limits, wants and storage yards (<see cref="LaborState"/>, format v22, wave 1b);
+/// <see cref="LaborState.Empty"/> keeps the defaults of the data.
+/// </param>
+/// <param name="Chief">The hero as chief (format v24, frame K-3); null: the defaults (a save before v24, a test state).</param>
 public sealed record WorldState(
     int MapSize,
     int GeneratorVersion,
@@ -80,7 +84,34 @@ public sealed record WorldState(
     FactionTableState Factions,
     CombatSnapshot Combat,
     IReadOnlyList<ComponentEntry<GarrisonOrder>> GarrisonOrders,
-    IReadOnlyList<DefId> DisabledGather);
+    LaborState Labor,
+    Heroes.ChiefSnapshot? Chief = null);
+
+/// <summary>
+/// The settlement state of wave 1b (format v22, ADR 0021): gold outside the storages, the stock limits "hold N", the
+/// "want N" per trade and the goods waiting in the storages' yards.
+/// </summary>
+/// <param name="Treasury">Gold of the settlement (<see cref="GameWorld.Treasury"/>).</param>
+/// <param name="Holds">
+/// The hold of every stock limit of <see cref="Content.LaborBalanceDef.StockLimits"/>, in its order, or empty for the data's
+/// defaults (a v21 save that switched nothing off).
+/// </param>
+/// <param name="Wants">The want of every trade of <see cref="Content.LaborBalanceDef.Wants"/>, in its order, or empty for the defaults.</param>
+/// <param name="Yard">The yards' goods, by storage entity index, then item value.</param>
+public sealed record LaborState(int Treasury, IReadOnlyList<int> Holds, IReadOnlyList<int> Wants, IReadOnlyList<YardEntry> Yard)
+{
+    /// <summary>No gold, the data's defaults, empty yards.</summary>
+    public static LaborState Empty { get; } = new(0, [], [], []);
+}
+
+/// <summary>
+/// Goods that wait in the yard of a storage (wave 1b, ECO-053): a load that did not fit into its stacks. They go into the
+/// stacks by themselves as soon as there is room, and laborers carry them to a storage with room.
+/// </summary>
+/// <param name="Storage">The storage.</param>
+/// <param name="Item">The item.</param>
+/// <param name="Count">How many (at least 1).</param>
+public readonly record struct YardEntry(EntityId Storage, DefId Item, int Count);
 
 /// <summary>
 /// The world of a game simulation (<see cref="Simulation.CreateNewGame"/>): the generated map, the tile changes, the
@@ -136,6 +167,9 @@ public sealed class GameWorld
     /// <summary>How many of the latest <see cref="TravelEvents"/> are kept.</summary>
     public const int TravelEventCapacity = 32;
 
+    /// <summary>How many of the latest <see cref="LairEvents"/> are kept.</summary>
+    public const int LairEventCapacity = 32;
+
     private readonly List<RevealSource> _sources = [];
     private readonly List<BuildingEvent> _buildingEvents = [];
     private readonly List<ResidentEvent> _residentEvents = [];
@@ -144,9 +178,13 @@ public sealed class GameWorld
     private readonly List<CombatEvent> _combatEvents = [];
     private readonly List<Trade.TradeEvent> _tradeEvents = [];
     private readonly List<Travel.TravelEvent> _travelEvents = [];
+    private readonly List<Loot.LairEvent> _lairEvents = [];
+    private readonly List<Heroes.ChiefEvent> _chiefEvents = [];
 
-    // The switched-off gathering, ascending by definition value (DisabledGather).
-    private readonly List<DefId> _disabledGather = [];
+    // Wave 1b (format v22): the stock limits and wants in data order, the yards by (storage index, item value).
+    private readonly List<int> _holds = [];
+    private readonly List<int> _wants = [];
+    private readonly List<YardEntry> _yard = [];
 
     // Day of the last "nowhere to put" warning per item (presentation, like the events: not saved, not hashed).
     private readonly Dictionary<DefId, long> _refusalWarningDays = [];
@@ -284,6 +322,15 @@ public sealed class GameWorld
     public long LastFactionEventSequence { get; private set; }
 
     /// <summary>
+    /// The latest events of the places of power (wave 4: taken, captive freed, income, attacks), oldest first (at most
+    /// <see cref="LairEventCapacity"/>). Presentation only: not part of the state, not saved, not hashed.
+    /// </summary>
+    public IReadOnlyList<Loot.LairEvent> LairEvents => _lairEvents;
+
+    /// <summary>Sequence of the latest lair event; 0 before the first.</summary>
+    public long LastLairEventSequence { get; private set; }
+
+    /// <summary>
     /// The latest combat events (deaths, gates, ladders, loot, orders, alarm), oldest first (at most
     /// <see cref="CombatEventCapacity"/>). Presentation only: not part of the state, not saved, not hashed.
     /// </summary>
@@ -344,6 +391,13 @@ public sealed class GameWorld
     /// </summary>
     public PoiStates Pois { get; }
 
+    /// <summary>
+    /// The hero as chief (wave 5a, frame K-3, format v24): fame, talents, the armory, blueprints, the forge's orders, waiting
+    /// captives, the places' wounds and the frame of wave 5b. Hashed at the end of the <see cref="Simulation.PoisHashName"/>
+    /// subsystem, only once it differs from its defaults (<see cref="ChiefState.WriteStateIfUsed"/>).
+    /// </summary>
+    public Heroes.ChiefState Chief { get; } = new();
+
     /// <summary>Reservations and banned targets of the job board (subsystem <see cref="Simulation.JobsHashName"/>).</summary>
     public ReservationManager Reservations { get; } = new();
 
@@ -361,27 +415,120 @@ public sealed class GameWorld
     public const long NoLeaveDay = -1;
 
     /// <summary>
-    /// The items whose gathering the player switched off (24.10.2026, P-77, <see cref="SetGatherEnabledCommand"/>), ascending
-    /// by definition value; empty in a new game. Saved (format v13) and hashed with the food state (subsystem
-    /// <see cref="Simulation.EconomyHashName"/>). Rules: <see cref="Economy.GatherToggles"/>.
+    /// Gold of the settlement (wave 1b, ECO-012, format v22): kept outside the storages, so it takes no stack, the tax never
+    /// goes lost for want of room and a raid cannot carry a stack of it away. Saved and hashed with the food state. Rules:
+    /// <see cref="Economy.Treasury"/>.
     /// </summary>
-    public IReadOnlyList<DefId> DisabledGather => _disabledGather;
+    public int Treasury { get; internal set; }
 
-    /// <summary>True when the gathering of <paramref name="item"/> is switched off.</summary>
-    internal bool IsGatherDisabled(DefId item) => _disabledGather.BinarySearch(item, DefIdOrder.Instance) >= 0;
+    /// <summary>
+    /// Tick of the last answer of <see cref="Economy.Seasons.IsCold"/> (wave 3): a cache of a pure function of the state at the
+    /// tick's first question; not saved, not hashed (-1: ask again).
+    /// </summary>
+    internal long ColdTick { get; set; } = -1;
 
-    /// <summary>Switches the gathering of <paramref name="item"/> off (<paramref name="disabled"/>) or on, keeping the order.</summary>
-    internal void SetGatherDisabled(DefId item, bool disabled)
+    /// <summary>The cached answer of <see cref="Economy.Seasons.IsCold"/> for <see cref="ColdTick"/>.</summary>
+    internal bool ColdNow { get; set; }
+
+    /// <summary>Tick of the last answer of <see cref="Economy.ArmyMorale.IsGrumbling"/> (wave 3): a cache like <see cref="ColdTick"/>.</summary>
+    internal long GrumbleTick { get; set; } = -1;
+
+    /// <summary>The cached answer of <see cref="Economy.ArmyMorale.IsGrumbling"/> for <see cref="GrumbleTick"/>.</summary>
+    internal bool GrumbleNow { get; set; }
+
+    /// <summary>
+    /// The hold of every stock limit (<see cref="Content.LaborBalanceDef.StockLimits"/> order; -1 no limit); set by
+    /// <see cref="SetStockLimitCommand"/>. Saved (format v22) and hashed. Rules: <see cref="Economy.StockLimits"/>.
+    /// </summary>
+    public IReadOnlyList<int> StockHolds => _holds;
+
+    /// <summary>
+    /// The player's "want N" of every trade (<see cref="Content.LaborBalanceDef.Wants"/> order), set by <see cref="SetWantCommand"/>.
+    /// Saved (format v22) and hashed. Rules: <see cref="Residents.Wants"/>.
+    /// </summary>
+    public IReadOnlyList<int> Wants => _wants;
+
+    /// <summary>
+    /// Goods waiting in the storages' yards (wave 1b, ECO-053), by storage entity index then item value. Saved (format v22) and
+    /// hashed. Rules: <see cref="Economy.Yards"/>.
+    /// </summary>
+    public IReadOnlyList<YardEntry> Yard => _yard;
+
+    /// <summary>Sets the holds and the wants to <paramref name="holds"/> and <paramref name="wants"/> (new game, load).</summary>
+    internal void SetLabor(IReadOnlyList<int> holds, IReadOnlyList<int> wants)
     {
-        int index = _disabledGather.BinarySearch(item, DefIdOrder.Instance);
-        if (disabled && index < 0)
+        _holds.Clear();
+        _holds.AddRange(holds);
+        _wants.Clear();
+        _wants.AddRange(wants);
+    }
+
+    /// <summary>Sets the hold of stock limit <paramref name="index"/>.</summary>
+    internal void SetHold(int index, int hold) => _holds[index] = hold;
+
+    /// <summary>Sets the want of trade <paramref name="index"/>.</summary>
+    internal void SetWant(int index, int want) => _wants[index] = want;
+
+    /// <summary>How many <paramref name="item"/> wait in the yard of <paramref name="storage"/>.</summary>
+    public int YardCount(EntityId storage, DefId item)
+    {
+        int index = YardIndex(storage, item);
+        return index >= 0 ? _yard[index].Count : 0;
+    }
+
+    /// <summary>Adds <paramref name="count"/> (may be negative) <paramref name="item"/> to the yard of <paramref name="storage"/>, keeping the order; an entry at 0 goes.</summary>
+    internal void AddToYard(EntityId storage, DefId item, int count)
+    {
+        int index = YardIndex(storage, item);
+        if (index >= 0)
         {
-            _disabledGather.Insert(~index, item);
+            int left = _yard[index].Count + count;
+            if (left > 0)
+            {
+                _yard[index] = _yard[index] with { Count = left };
+            }
+            else
+            {
+                _yard.RemoveAt(index);
+            }
+
+            return;
         }
-        else if (!disabled && index >= 0)
+
+        if (count > 0)
         {
-            _disabledGather.RemoveAt(index);
+            _yard.Insert(~index, new YardEntry(storage, item, count));
         }
+    }
+
+    // Binary search of the yard by (storage index, storage generation, item value); ~insertion point when absent.
+    private int YardIndex(EntityId storage, DefId item)
+    {
+        int lo = 0;
+        int hi = _yard.Count - 1;
+        while (lo <= hi)
+        {
+            int mid = (lo + hi) >>> 1;
+            YardEntry e = _yard[mid];
+            int order = e.Storage.Index != storage.Index ? e.Storage.Index.CompareTo(storage.Index)
+                : e.Storage.Generation != storage.Generation ? e.Storage.Generation.CompareTo(storage.Generation)
+                : e.Item.Value.CompareTo(item.Value);
+            if (order == 0)
+            {
+                return mid;
+            }
+
+            if (order < 0)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid - 1;
+            }
+        }
+
+        return ~lo;
     }
 
     /// <summary>
@@ -476,6 +623,41 @@ public sealed class GameWorld
         return added;
     }
 
+    /// <summary>
+    /// What happened to the chief lately (wave 5a: fame, levels, talents, gear, blueprints; the latest <see cref="LairEventCapacity"/>).
+    /// Presentation only: not part of the state, not saved, not hashed.
+    /// </summary>
+    public IReadOnlyList<Heroes.ChiefEvent> ChiefEvents => _chiefEvents;
+
+    /// <summary>Sequence number of the latest chief event; 0 before the first.</summary>
+    public long LastChiefEventSequence { get; private set; }
+
+    /// <summary>Appends a chief event (dropping the oldest beyond <see cref="LairEventCapacity"/>) and returns it.</summary>
+    internal Heroes.ChiefEvent AddChiefEvent(long tick, Heroes.ChiefEventKind kind, string name, string reason, int amount)
+    {
+        var added = new Heroes.ChiefEvent(++LastChiefEventSequence, tick, kind, name, reason, amount);
+        if (_chiefEvents.Count == LairEventCapacity)
+        {
+            _chiefEvents.RemoveAt(0);
+        }
+
+        _chiefEvents.Add(added);
+        return added;
+    }
+
+    /// <summary>Appends a lair event (dropping the oldest beyond <see cref="LairEventCapacity"/>) and returns it.</summary>
+    internal Loot.LairEvent AddLairEvent(long tick, Loot.LairEventKind kind, int point, int x, int y, string name, int amount, long atTick)
+    {
+        var added = new Loot.LairEvent(++LastLairEventSequence, tick, kind, point, x, y, name, amount, atTick);
+        if (_lairEvents.Count == LairEventCapacity)
+        {
+            _lairEvents.RemoveAt(0);
+        }
+
+        _lairEvents.Add(added);
+        return added;
+    }
+
     /// <summary>Appends a combat event (dropping the oldest beyond <see cref="CombatEventCapacity"/>) and returns it.</summary>
     internal CombatEvent AddCombatEvent(long tick, CombatEventKind kind, EntityId subject, EntityId other, string name, string reason, int x, int y)
     {
@@ -504,9 +686,10 @@ public sealed class GameWorld
     }
 
     /// <summary>Appends a resident event (dropping the oldest beyond <see cref="ResidentEventCapacity"/>) and returns it.</summary>
-    internal ResidentEvent AddResidentEvent(long tick, ResidentEventKind kind, EntityId resident, string name, string profession, EntityId home, int x, int y)
+    internal ResidentEvent AddResidentEvent(long tick, ResidentEventKind kind, EntityId resident, string name, string profession, EntityId home, int x, int y,
+        string formerProfession = "", ProfessionChange change = ProfessionChange.None)
     {
-        var added = new ResidentEvent(++LastResidentEventSequence, tick, kind, resident, name, profession, home, x, y);
+        var added = new ResidentEvent(++LastResidentEventSequence, tick, kind, resident, name, profession, home, x, y, formerProfession, change);
         if (_residentEvents.Count == ResidentEventCapacity)
         {
             _residentEvents.RemoveAt(0);
@@ -577,24 +760,34 @@ public sealed class GameWorld
     /// </summary>
     internal Dictionary<int, Factions.SettlementSpots> SettlementSpots { get; } = [];
 
-    /// <summary>Writes the food state (days without food, the last leave day), then the switched-off gathering (count, then each item's definition value).</summary>
+    /// <summary>
+    /// Writes the food state (days without food, the last leave day), then wave 1b's state: the treasury, the holds and the
+    /// wants (count, then each), the yards (count, then storage, item value and count of each).
+    /// </summary>
     internal void WriteEconomyState(StateWriter writer)
     {
         writer.WriteInt32(DaysWithoutFood);
         writer.WriteInt64(LastLeaveDay);
-        writer.WriteInt32(_disabledGather.Count);
-        foreach (DefId item in _disabledGather)
+        writer.WriteInt32(Treasury);
+        writer.WriteInt32(_holds.Count);
+        foreach (int hold in _holds)
         {
-            writer.WriteInt32(item.Value);
+            writer.WriteInt32(hold);
         }
-    }
 
-    // Orders definition ids by value (the gathering toggles' list).
-    private sealed class DefIdOrder : IComparer<DefId>
-    {
-        public static readonly DefIdOrder Instance = new();
+        writer.WriteInt32(_wants.Count);
+        foreach (int want in _wants)
+        {
+            writer.WriteInt32(want);
+        }
 
-        public int Compare(DefId x, DefId y) => x.Value.CompareTo(y.Value);
+        writer.WriteInt32(_yard.Count);
+        foreach (YardEntry entry in _yard)
+        {
+            entry.Storage.WriteState(writer);
+            writer.WriteInt32(entry.Item.Value);
+            writer.WriteInt32(entry.Count);
+        }
     }
 
     /// <summary>Writes the residents' settlement state: the reached era, then the resident components.</summary>
@@ -609,7 +802,7 @@ public sealed class GameWorld
     /// day and updates the fog; it recomputes only when a circle changed.
     /// </summary>
     /// <returns>True when the fog was recomputed.</returns>
-    internal bool RefreshFog(FogBalanceDef balance, ComponentStore<Position> positions, bool night)
+    internal bool RefreshFog(FogBalanceDef balance, ComponentStore<Position> positions, bool night, int heroSight = 0)
     {
         _sources.Clear();
         ReadOnlySpan<EntityId> owners = Revealers.Entities;
@@ -622,6 +815,10 @@ public sealed class GameWorld
             }
 
             int radius = Revealer.RadiusOf(balance, values[i].Kind, night);
+            if (values[i].Kind == RevealerKind.Hero && radius > 0)
+            {
+                radius += Math.Max(0, heroSight); // wave 5a: the chief's sight (talent, gear)
+            }
             if (radius > 0)
             {
                 _sources.Add(new RevealSource(position.TileX, position.TileY, radius));

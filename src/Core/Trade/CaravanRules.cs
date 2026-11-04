@@ -244,13 +244,13 @@ public static class CaravanRules
     {
         TradeBalanceDef trade = sim.Content.Trade;
         TradeLevelDef level = trade.LevelAt(source.Level);
-        var goods = new List<CaravanGoods>(trade.Goods.Count);
-        foreach (TradeGoodDef good in trade.Goods)
+
+        // Wave 3 (К11): it carries what its town's market has now (a developer's caravan without a town: the normal stock).
+        (int purse, IReadOnlyList<CaravanGoods> goods) = MarketMemory.Normal(sim, source.Level);
+        if (source.Id > 0)
         {
-            if (good.MinLevel <= source.Level && sim.Content.TryGetId(good.Item, out DefId item))
-            {
-                goods.Add(new CaravanGoods(item, (int)((long)good.Stock * level.StockPermille / 1000)));
-            }
+            MarketRecord market = TownMarkets.Today(sim, world, source);
+            (purse, goods) = (market.Purse, market.Goods);
         }
 
         Xoshiro256StarStar rng = sim.Rng[RngStreamId.Events];
@@ -264,7 +264,7 @@ public static class CaravanRules
         FactionTable table = world.Factions;
         int id = table.NextCaravanId;
         table.NextCaravanId = id + 1;
-        return new CaravanRecord(id, source.Faction, source.Id, source.Level, CaravanState.Coming, sim.Tick, arriveTick, FactionTable.Never, -1, level.Purse,
+        return new CaravanRecord(id, source.Faction, source.Id, source.Level, CaravanState.Coming, sim.Tick, arriveTick, FactionTable.Never, -1, purse,
             goods, specialists);
     }
 

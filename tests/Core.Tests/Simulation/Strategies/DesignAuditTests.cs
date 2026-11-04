@@ -141,6 +141,38 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
                 failures.Add($"{run.Key}: doing nothing brought {run.Last.Get("population")} residents");
             }
 
+            if (run.Strategy.StartsWith("design", StringComparison.Ordinal) || run.Strategy is "novice_hints" or "max_pop")
+            {
+                int streak = 0;
+                int longest = 0;
+                foreach (AuditDay day in run.Rows)
+                {
+                    streak = day.Long("storage_used_permille") >= 1000 ? streak + 1 : 0;
+                    longest = Math.Max(longest, streak);
+                }
+
+                if (longest > DesignAuditThresholds.MaxFullStorageDaysInARow)
+                {
+                    failures.Add($"{run.Key}: the storages were full {longest} days in a row");
+                }
+            }
+
+            if (run.Strategy == "design_naive")
+            {
+                int starving = 0;
+                for (int i = 0; i < run.Rows.Count; i++)
+                {
+                    // A raid's theft shows as lost items that day (the stolen stacks are counted when the raid ends).
+                    bool theft = run.Rows[i].Long("lost_items") > 0 || (i > 0 && run.Rows[i - 1].Long("lost_items") > 0);
+                    starving += run.Rows[i].Long("days_without_food") > 0 && !theft ? 1 : 0;
+                }
+
+                if (starving > DesignAuditThresholds.NaiveMaxStarvingDaysWithoutTheft)
+                {
+                    failures.Add($"{run.Key}: {starving} days without food that no raid explains");
+                }
+            }
+
             if (run.Strategy != "design")
             {
                 continue;
@@ -166,6 +198,12 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
                 goals.Add($"{run.Key}: {run.Rows[29].Get("population")} residents on day 30");
             }
 
+            double idle = run.Rows.Average(r => r.Long("idle_real_permille"));
+            if (run.Difficulty == Difficulty.Normal && idle > DesignAuditThresholds.DesignMaxRealIdlePermille)
+            {
+                failures.Add($"{run.Key}: residents have nothing to do {idle:0}‰ of the time (rest at the stock limits not counted)");
+            }
+
             long hungry = run.Rows.Sum(r => r.Long("left_hungry"));
             if (hungry > DesignAuditThresholds.GoalDesignMaxHungryDepartures)
             {
@@ -188,13 +226,21 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
                 goals.Add($"{run.Key}: {run.Last.Get("population")} residents against {peaceful.Last.Get("population")} without any army");
             }
 
-            if (runs.FirstOrDefault(r => r.Strategy == "hero_solo" && r.Seed == run.Seed) is { } solo
-                && solo.Last.Long("net_worth") * 1000 > run.Last.Long("net_worth") * DesignAuditThresholds.GoalHeroSoloWorthVsDesignPermille)
+            if (runs.FirstOrDefault(r => r.Strategy == "max_pop" && r.Seed == run.Seed && r.Difficulty == run.Difficulty) is { } noArmy
+                && run.Last.Long("net_worth") * 1000 < noArmy.Last.Long("net_worth") * DesignAuditThresholds.DesignWorthVsNoArmyFloorPermille)
             {
-                goals.Add($"{run.Key}: the hero alone is worth {solo.Last.Get("net_worth")} against the settlement's {run.Last.Get("net_worth")}");
+                failures.Add($"{run.Key}: worth {run.Last.Get("net_worth")} against {noArmy.Last.Get("net_worth")} without any army");
             }
+
         }
 
+        CheckRaids(runs, failures, goals);
+        CheckMilitia(runs, failures, goals);
+        CheckIronAndPlaces(runs, failures, goals);
+        CheckChief(runs, failures, goals);
+        CheckParty(runs, failures, goals);
+        CheckEconomy(runs, failures);
+        CheckArmyPays(runs, failures);
         foreach (string goal in goals)
         {
             output.WriteLine("GOAL MISSED " + goal);
@@ -203,5 +249,364 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
         bool strict = Environment.GetEnvironmentVariable("DESIGN_AUDIT_STRICT") == "1";
         Assert.True(failures.Count == 0 && (!strict || goals.Count == 0),
             "Design invariants broken:\n" + string.Join("\n", failures) + (strict ? "\nGoals missed:\n" + string.Join("\n", goals) : string.Empty));
+    }
+
+    // Wave 5b (ADR 0027, plan §2.K): doing nothing loses the party to the ruin; design wins it on enough seeds; no design variant in the
+    // soft mode loses; the decrees are used and none decides the game.
+    private static void CheckParty(IReadOnlyList<AuditRun> runs, List<string> failures, List<string> goals)
+    {
+        foreach (AuditRun run in runs)
+        {
+            if (run.Rows.Count == 0 || !run.Rows[0].Cells.Any(c => c.Column == "outcome"))
+            {
+                continue;
+            }
+
+            if (run.Strategy == "idle" && run.Rows.Count >= DesignAuditThresholds.IdleDefeatByDay
+                && (run.DayOf("defeat") is not { } lost || lost > DesignAuditThresholds.IdleDefeatByDay))
+            {
+                failures.Add($"{run.Key}: doing nothing did not lose the party by day {DesignAuditThresholds.IdleDefeatByDay} (defeat: {run.DayOf("defeat")?.ToString("0.#", CultureInfo.InvariantCulture) ?? "never"})");
+            }
+
+            if (DesignAuditThresholds.DesignNeverLosesSoft && run.Strategy.StartsWith("design", StringComparison.Ordinal) && run.Strategy != "design_iron"
+                && run.Last.Get("outcome") == Core.Heroes.PartyRules.Defeat)
+            {
+                failures.Add($"{run.Key}: the party was lost in the soft mode on day {run.DayOf("defeat")?.ToString("0.#", CultureInfo.InvariantCulture)}");
+            }
+        }
+
+        foreach (IGrouping<Difficulty, AuditRun> group in runs.Where(r => r.Strategy == "design" && r.Difficulty == Difficulty.Normal).GroupBy(r => r.Difficulty))
+        {
+            AuditRun[] seeds = [.. group];
+            int won = seeds.Count(r => r.DayOf("victory") is { } day && day <= DesignAuditThresholds.DesignVictoryByDay);
+            if (seeds.Length > 0 && won * 1000 < seeds.Length * DesignAuditThresholds.DesignVictorySeedsPermille)
+            {
+                failures.Add($"design ({group.Key}): the party won on {won} of {seeds.Length} seeds by day {DesignAuditThresholds.DesignVictoryByDay}");
+            }
+        }
+
+        AuditRun[] design = [.. runs.Where(r => r.Strategy == "design" && r.Difficulty == Difficulty.Normal)];
+        AuditRun[] edicts = [.. runs.Where(r => r.Strategy == "design_edicts" && r.Difficulty == Difficulty.Normal)];
+        if (design.Length > 0 && edicts.Length > 0)
+        {
+            long issued = edicts.Sum(r => r.Last.Long("edicts_issued"));
+            if (issued == 0)
+            {
+                failures.Add("design_edicts: no decree proclaimed in any run");
+            }
+
+            foreach (string column in new[] { "population", "net_worth" })
+            {
+                long mine = edicts.Sum(r => r.Last.Long(column));
+                long theirs = design.Sum(r => r.Last.Long(column));
+                if (theirs > 0 && Math.Abs(mine - theirs) * 1000 > theirs * DesignAuditThresholds.GoalEdictsSpreadPermille)
+                {
+                    goals.Add($"design_edicts: {column} {mine} against design's {theirs} (more than {DesignAuditThresholds.GoalEdictsSpreadPermille}‰ apart)");
+                }
+            }
+        }
+    }
+
+    // Wave 5a (ADR 0026, the plan's measures of wave 5a): fame never falls; the strategy that never builds a town hall stays at the
+    // camp's cap; design takes its talents; the hero alone stays below a quarter of design; design's eras come on their days (К9);
+    // no branch of talents dominates.
+    private static void CheckChief(IReadOnlyList<AuditRun> runs, List<string> failures, List<string> goals)
+    {
+        foreach (AuditRun run in runs)
+        {
+            if (run.Rows.Count == 0 || !run.Rows[0].Cells.Any(c => c.Column == "fame"))
+            {
+                continue;
+            }
+
+            for (int i = 1; i < run.Rows.Count; i++)
+            {
+                if (run.Rows[i].Long("fame") < run.Rows[i - 1].Long("fame"))
+                {
+                    failures.Add($"{run.Key}: fame fell on day {run.Rows[i].Get("day")}");
+                    break;
+                }
+            }
+
+            if (run.Strategy == "greedy" && run.Rows.Max(r => r.Long("population")) > DesignAuditThresholds.GreedyCampMaxPopulation)
+            {
+                failures.Add($"{run.Key}: {run.Rows.Max(r => r.Long("population"))} residents in the camp (its cap is {DesignAuditThresholds.GreedyCampMaxPopulation})");
+            }
+
+            if (run.Strategy == "design" && run.Last.Long("hero_level") - 1 - run.Last.Long("talents") > DesignAuditThresholds.DesignMaxPendingTalents)
+            {
+                failures.Add($"{run.Key}: level {run.Last.Get("hero_level")} with {run.Last.Get("talents")} talents chosen");
+            }
+        }
+
+        List<AuditRun> design = [.. runs.Where(r => r.Strategy == "design" && r.Difficulty == Difficulty.Normal)];
+        if (design.Count == 0)
+        {
+            return;
+        }
+
+        foreach (AuditRun run in design)
+        {
+            if (runs.FirstOrDefault(r => r.Strategy == "hero_solo" && r.Seed == run.Seed) is { } solo
+                && solo.Last.Long("net_worth") * 1000 > run.Last.Long("net_worth") * DesignAuditThresholds.GoalHeroSoloWorthVsDesignPermille)
+            {
+                failures.Add($"{run.Key}: the hero alone is worth {solo.Last.Get("net_worth")} against the settlement's {run.Last.Get("net_worth")}");
+            }
+        }
+
+        double[] villages = [.. design.Select(r => r.DayOf("village") ?? double.MaxValue)];
+        if (villages.Average() > DesignAuditThresholds.DesignVillageMeanByDay)
+        {
+            failures.Add($"design normal: the village on day {villages.Average():0.0} on the mean");
+        }
+
+        double[] towns = [.. design.Select(r => r.DayOf("town")).OfType<double>()];
+        if (design[0].Rows.Count >= 60 && (towns.Length < design.Count || towns.Average() < DesignAuditThresholds.GoalDesignTownMeanFromDay
+            || towns.Average() > DesignAuditThresholds.GoalDesignTownMeanByDay))
+        {
+            goals.Add($"design normal: the town on day {(towns.Length == 0 ? 0 : towns.Average()):0.0} on the mean ({towns.Length} of {design.Count} seeds)");
+        }
+
+        double[] forts = [.. design.Select(r => r.DayOf("fortress")).OfType<double>()];
+        if (design[0].Rows.Count >= 60 && (forts.Length == 0 || forts.Average() > DesignAuditThresholds.GoalDesignFortressMeanByDay))
+        {
+            goals.Add($"design normal: the fortress on day {(forts.Length == 0 ? 0 : forts.Average()):0.0} on the mean ({forts.Length} of {design.Count} seeds)");
+        }
+
+        foreach (string branch in new[] { "design_warlord", "design_steward", "design_wanderer" })
+        {
+            List<AuditRun> variant = [.. runs.Where(r => r.Strategy == branch && r.Difficulty == Difficulty.Normal)];
+            if (variant.Count != design.Count)
+            {
+                continue;
+            }
+
+            foreach (string column in new[] { "population", "net_worth", "raids_repelled" })
+            {
+                long mine = variant.Sum(r => r.Last.Long(column));
+                long theirs = Math.Max(1, design.Sum(r => r.Last.Long(column)));
+                if (Math.Abs(mine - theirs) * 1000 > theirs * DesignAuditThresholds.GoalBranchSpreadPermille)
+                {
+                    goals.Add($"{branch} normal: {column} {mine} against design's {theirs}");
+                }
+            }
+        }
+    }
+
+    // Wave 4 (SIM-009, SIM-021, MOT-016, ECO-039, the plan's measures of wave 4): the iron chain makes ingots on every seed and
+    // a sword of its own by day 22 — also behind an outpost without a garrison (design_nopost) and on bought ore (ore_trade); the
+    // map pays the explorer more in 20 days than the forest pays the hero alone; no point of interest is ever empty; the design
+    // puts a smith at its forge and keeps a healer at work.
+    private static void CheckIronAndPlaces(IReadOnlyList<AuditRun> runs, List<string> failures, List<string> goals)
+    {
+        foreach (AuditRun run in runs)
+        {
+            if (run.Last.Long("pois_empty") > DesignAuditThresholds.MaxEmptyPointsOfInterest)
+            {
+                failures.Add($"{run.Key}: {run.Last.Get("pois_empty")} points of interest opened without a find");
+            }
+
+            if (run.Difficulty != Difficulty.Normal || run.Rows.Count < 60 || run.Strategy is not ("design" or "design_nopost" or "ore_trade"))
+            {
+                continue;
+            }
+
+            if (!run.Milestones.ContainsKey("made_ingot"))
+            {
+                failures.Add($"{run.Key}: no ingot in {run.Rows.Count} days");
+            }
+
+            if (run.DayOf("made_sword") is not { } sword || sword > DesignAuditThresholds.FirstOwnSwordByDay)
+            {
+                failures.Add($"{run.Key}: the first own sword on day {run.DayOf("made_sword")?.ToString("0.#", CultureInfo.InvariantCulture) ?? "never"}");
+            }
+
+            if (run.Strategy == "design" && !run.Milestones.ContainsKey("smith_at_forge"))
+            {
+                goals.Add($"{run.Key}: no smith at the forge in {run.Rows.Count} days (no caravan offered one the gold could pay)");
+            }
+
+            if (run.Strategy == "design" && !run.Milestones.ContainsKey("healer_busy"))
+            {
+                goals.Add($"{run.Key}: no healer at work in {run.Rows.Count} days");
+            }
+        }
+
+        // The smith is a find (a caravan's offer, a town, a captive): most seeds of the design get one to its forge.
+        List<AuditRun> designs = [.. runs.Where(r => r.Strategy == "design" && r.Difficulty == Difficulty.Normal && r.Rows.Count >= 60)];
+        int smiths = designs.Count(r => r.Milestones.ContainsKey("smith_at_forge"));
+        if (designs.Count > 0 && smiths * 1000 < designs.Count * DesignAuditThresholds.DesignSmithSeedsPermille)
+        {
+            failures.Add($"design normal: a smith at the forge on {smiths} of {designs.Count} seeds");
+        }
+
+        // The healer works where there are wounded: over the design and its defending variants at least one run keeps it at work.
+        List<AuditRun> defenders = [.. runs.Where(r => r.Strategy is "design" or "design_call" or "defend_militia" && r.Difficulty == Difficulty.Normal && r.Rows.Count >= 60)];
+        if (defenders.Count > 0 && defenders.Sum(r => r.Last.Long("healer_busy")) <= 0)
+        {
+            failures.Add("design, design_call, defend_militia: no healer ever at work");
+        }
+
+        List<AuditRun> hunter = [.. runs.Where(r => r.Strategy == "poi_hunter" && r.Difficulty == Difficulty.Normal && r.Rows.Count >= DesignAuditThresholds.MapVsForestDays)];
+        List<AuditRun> solo = [.. runs.Where(r => r.Strategy == "hero_solo" && r.Difficulty == Difficulty.Normal && r.Rows.Count >= DesignAuditThresholds.MapVsForestDays)];
+        if (hunter.Count > 0 && solo.Count > 0)
+        {
+            int day = DesignAuditThresholds.MapVsForestDays - 1;
+            double map = hunter.Average(r => r.Rows[day].Long("found_value"));
+            double forest = solo.Average(r => r.Rows[day].Long("net_worth"));
+            if (map <= forest)
+            {
+                failures.Add($"poi_hunter: the map gave {map:0} in {DesignAuditThresholds.MapVsForestDays} days, the forest {forest:0} (hero_solo)");
+            }
+        }
+    }
+
+    // Wave 3 (AO14, 03_plan §4 "max_pop не лучше дизайна"): over the seeds of a difficulty, the design ends with at least the worth
+    // and the residents of the same seed's settlement without any army on most of them (an army pays: the raids rob the defenceless
+    // and scare the wanderers off), and never far below on worth (DesignWorthVsNoArmyFloorPermille, per run above).
+    private static void CheckArmyPays(IReadOnlyList<AuditRun> runs, List<string> failures)
+    {
+        // On the peaceful difficulty nobody raids: the army has nothing to pay for.
+        foreach (IGrouping<Difficulty, AuditRun> difficulty in runs.Where(r => r.Strategy == "design" && r.Difficulty != Difficulty.Peaceful).GroupBy(r => r.Difficulty))
+        {
+            var pairs = difficulty.Select(d => (Design: d, NoArmy: runs.FirstOrDefault(r => r.Strategy == "max_pop" && r.Seed == d.Seed && r.Difficulty == d.Difficulty)))
+                .Where(p => p.NoArmy is not null).ToList();
+            if (pairs.Count == 0)
+            {
+                continue;
+            }
+
+            int ahead = pairs.Count(p => p.Design.Last.Long("net_worth") >= p.NoArmy!.Last.Long("net_worth") && p.Design.Last.Long("population") >= p.NoArmy.Last.Long("population"));
+            if (ahead * 1000 < pairs.Count * DesignAuditThresholds.DesignAheadOfNoArmySeedsPermille)
+            {
+                failures.Add($"design {DifficultyNames.ToName(difficulty.Key)}: worth and residents at least max_pop's on {ahead} of {pairs.Count} seeds");
+            }
+        }
+    }
+
+    // Wave 3 (ECO-008, ECO-013, SIM-006, SIM-019, К8, К11, К13): no trade exploit pays and the gold goes somewhere — ore bought
+    // and swords sold do not beat the design to its first guard, the design spends its gold at the market and ends 60 days
+    // poorer than 5000, arbitrage loses, and selling everything earns a fraction of what it did before the market remembered.
+    private static void CheckEconomy(IReadOnlyList<AuditRun> runs, List<string> failures)
+    {
+        List<AuditRun> Normal(string strategy) => [.. runs.Where(r => r.Strategy == strategy && r.Difficulty == Difficulty.Normal)];
+        List<AuditRun> design = Normal("design");
+        List<AuditRun> ore = Normal("ore_trade");
+        double[] designGuard = [.. design.Select(r => r.DayOf("guard1") ?? r.Rows.Count)];
+        double[] oreGuard = [.. ore.Select(r => r.DayOf("guard1") ?? r.Rows.Count)];
+        if (designGuard.Length > 0 && oreGuard.Length > 0
+            && oreGuard.Average() * 1000 < designGuard.Average() * DesignAuditThresholds.OreTradeFirstGuardVsDesignPermille)
+        {
+            failures.Add($"ore_trade normal: the first guard on day {oreGuard.Average():0.0} against the design's {designGuard.Average():0.0}");
+        }
+
+        // The trade columns are a day's deals: summed over the days.
+        static long Total(AuditRun run, string column, int days) => run.Rows.Take(days).Sum(r => r.Long(column));
+        foreach (AuditRun run in design.Where(r => r.Rows.Count >= 60))
+        {
+            long gold = run.Rows[59].Long("gold");
+            long bought = Total(run, "bought_gold", 60);
+            if (gold >= DesignAuditThresholds.DesignMaxGoldDay60 || bought <= 0)
+            {
+                failures.Add($"{run.Key}: {gold} gold on day 60, {bought} spent at the market");
+            }
+        }
+
+        List<AuditRun> arbitrage = Normal("arbitrage");
+        long sold = arbitrage.Sum(r => Total(r, "sold_gold", r.Rows.Count));
+        long paid = arbitrage.Sum(r => Total(r, "bought_gold", r.Rows.Count));
+        if (arbitrage.Count > 0 && sold >= paid)
+        {
+            failures.Add($"arbitrage normal: sold for {sold}, bought for {paid}");
+        }
+
+        List<AuditRun> seller = [.. Normal("market_seller").Where(r => r.Rows.Count >= 60)];
+        if (seller.Count > 0 && seller.Average(r => r.Rows[59].Long("gold")) * 1000
+            > (double)DesignAuditThresholds.MarketSellerGoldBeforeWave3 * DesignAuditThresholds.MarketSellerGoldVsBeforePermille)
+        {
+            failures.Add($"market_seller normal: {seller.Average(r => r.Rows[59].Long("gold")):0} gold on day 60");
+        }
+    }
+
+    // Wave 2b (SIM-011, the brief): the militia helps and does not kill — design_call (the design's army and the militia) loses
+    // few villagers in the raids and does no worse than design (invariants) and loses none (a goal); defend_militia (half the
+    // army, the militia at every warning) loses few villagers (a goal).
+    private static void CheckMilitia(IReadOnlyList<AuditRun> runs, List<string> failures, List<string> goals)
+    {
+        foreach (string strategy in new[] { "design_call", "defend_militia" })
+        {
+            List<AuditRun> called = [.. runs.Where(r => r.Strategy == strategy && r.Difficulty == Difficulty.Normal)];
+            long ended = called.Sum(r => r.Last.Long("raids_ended"));
+            long civilians = called.Sum(r => r.Last.Long("raid_civilians_killed"));
+            if (ended > 0 && civilians * 1000 > ended * DesignAuditThresholds.MilitiaMaxCiviliansKilledPerRaidPermille)
+            {
+                // design_call has the design's army: an invariant; defend_militia (half the army) is a goal.
+                (strategy == "design_call" ? failures : goals).Add($"{strategy} normal: the militia lost {civilians} villagers in {ended} raids");
+            }
+
+            if (strategy == "design_call" && called.Count > 0 && civilians > DesignAuditThresholds.GoalMilitiaCiviliansKilled)
+            {
+                goals.Add($"{strategy} normal: {civilians} villagers killed in {ended} raids (goal {DesignAuditThresholds.GoalMilitiaCiviliansKilled})");
+            }
+        }
+
+        List<AuditRun> militia = [.. runs.Where(r => r.Strategy == "design_call" && r.Difficulty == Difficulty.Normal)];
+        List<AuditRun> design = [.. runs.Where(r => r.Strategy == "design" && r.Difficulty == Difficulty.Normal && militia.Any(m => m.Seed == r.Seed))];
+        if (militia.Count == 0 || design.Count != militia.Count)
+        {
+            return;
+        }
+
+        long repelled = militia.Sum(r => r.Last.Long("raids_repelled"));
+        long designRepelled = design.Sum(r => r.Last.Long("raids_repelled"));
+        long population = militia.Sum(r => r.Last.Long("population"));
+        long designPopulation = design.Sum(r => r.Last.Long("population"));
+        if (repelled * 1000 < designRepelled * DesignAuditThresholds.MilitiaVsDesignPermille
+            || population * 1000 < designPopulation * DesignAuditThresholds.MilitiaVsDesignPermille)
+        {
+            failures.Add($"design_call normal: {repelled} raids repelled and {population} residents against design's {designRepelled} and {designPopulation}");
+        }
+    }
+
+    // Wave 2 (SIM-001, 03_plan §4): the raids of the design on normal over all its seeds — the share repelled and the share
+    // followed by hunger are invariants (reached on 03.11.2026), the civilians lost and the spread between seeds are goals.
+    private static void CheckRaids(IReadOnlyList<AuditRun> runs, List<string> failures, List<string> goals)
+    {
+        List<AuditRun> design = [.. runs.Where(r => r.Strategy == "design" && r.Difficulty == Difficulty.Normal)];
+        long ended = design.Sum(r => r.Last.Long("raids_ended"));
+        if (ended == 0)
+        {
+            return;
+        }
+
+        long repelled = design.Sum(r => r.Last.Long("raids_repelled"));
+        if (repelled * 1000 < ended * DesignAuditThresholds.DesignMinRepelledPermille)
+        {
+            failures.Add($"design normal: {repelled} of {ended} raids repelled");
+        }
+
+        long hunger = design.Sum(r => r.Last.Long("raids_hunger"));
+        if (hunger * 1000 > ended * DesignAuditThresholds.DesignMaxRaidHungerPermille)
+        {
+            failures.Add($"design normal: {hunger} of {ended} raids left hunger");
+        }
+
+        long civilians = design.Sum(r => r.Last.Long("raid_civilians_killed"));
+        if (civilians * 1000 > ended * DesignAuditThresholds.GoalDesignCiviliansKilledPerRaidPermille)
+        {
+            goals.Add($"design normal: {civilians} civilians killed in {ended} raids");
+        }
+
+        List<long> shares = [.. design.Where(r => r.Last.Long("raids_ended") > 0).Select(r => r.Last.Long("raids_repelled") * 1000 / r.Last.Long("raids_ended"))];
+        if (shares.Count > 1 && shares.Max() - shares.Min() > DesignAuditThresholds.GoalDesignSeedSpreadPermille)
+        {
+            goals.Add($"design normal: repelled {shares.Min()}‰–{shares.Max()}‰ between the seeds");
+        }
+
+        List<long> population = [.. design.Select(r => r.Last.Long("population"))];
+        if (population.Count > 1 && (population.Max() - population.Min()) * 1000 > population.Max() * DesignAuditThresholds.GoalDesignSeedSpreadPermille)
+        {
+            goals.Add($"design normal: {population.Min()}–{population.Max()} residents between the seeds");
+        }
     }
 }

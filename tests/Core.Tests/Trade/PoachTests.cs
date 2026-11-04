@@ -22,15 +22,23 @@ public sealed class PoachTests
 
     [Fact]
     [Trait("Req", "FR-NPC-14")]
-    public void ThePriceIsTheBaseTimesTheLevelAndGrowsByAQuarterPerRecentPoaching()
+    public void ThePriceIsSeventyPercentOfTheBaseAndGrowsByAQuarterPerRecentPoaching()
     {
         TradeSpecialistDef healer = SimTestData.Real.Trade.SpecialistOf("healer")!;
         var village = new SettlementRecord(2, Human, 0, 0, 0, 0, 0, SettlementState.Active, FactionTable.Never, AssaultMode.None, FactionTable.Never);
 
-        Assert.Equal(150, PoachRules.Price(Poaching, healer, village, 0));
-        Assert.Equal(187, PoachRules.Price(Poaching, healer, village, 1)); // 150 × 125 / 100, rounded down
-        Assert.Equal(300, PoachRules.Price(Poaching, healer, village with { Level = 1 }, 0));
-        Assert.Equal(675, PoachRules.Price(Poaching, healer, village with { Level = 2 }, 2));
+        // Wave 4 (ECO-040): 70 % of the base at any level of the town, below its hire (100 %) and the caravan's (120 %).
+        Assert.Equal(105, PoachRules.Price(Poaching, healer, village, 0));
+        Assert.Equal(131, PoachRules.Price(Poaching, healer, village, 1)); // 150 × 70 % × 125 %, rounded down once
+        Assert.Equal(105, PoachRules.Price(Poaching, healer, village with { Level = 1 }, 0));
+        Assert.Equal(157, PoachRules.Price(Poaching, healer, village with { Level = 2 }, 2));
+
+        // The formula of M5 C4 is the case of 100 % and a full step per level.
+        PoachingDef before = Poaching with { PricePercent = 100, LevelStepPercent = 100 };
+        Assert.Equal(150, PoachRules.Price(before, healer, village, 0));
+        Assert.Equal(187, PoachRules.Price(before, healer, village, 1));
+        Assert.Equal(300, PoachRules.Price(before, healer, village with { Level = 1 }, 0));
+        Assert.Equal(675, PoachRules.Price(before, healer, village with { Level = 2 }, 2));
     }
 
     [Fact]
@@ -42,14 +50,14 @@ public sealed class PoachTests
         DefId healer = TradeTestWorld.Id(sim, "healer");
         Assert.Equal(3, SettlementSpecialists.CountOf(sim, town, healer));
         PoachOffer offer = PoachRules.Offers(sim).Single(o => o.Profession == "healer");
-        Assert.Equal(new PoachOffer("healer", 300, 3, TradeRefusal.None), offer);
+        Assert.Equal(new PoachOffer("healer", 105, 3, TradeRefusal.None), offer);
         int residents = sim.World!.Residents.Count;
         int relation = TradeTestWorld.Relation(sim);
 
         TradeEvent poached = Assert.Single(TradeTestWorld.Run(sim, new PoachCommand("healer")));
 
-        Assert.Equal((TradeEventKind.Poached, town.Id, "healer", 2, 300), (poached.Kind, poached.Settlement, poached.Item, poached.Count, poached.Gold));
-        Assert.Equal(900 - 300, JobTestWorld.Stored(sim, storage, "gold"));
+        Assert.Equal((TradeEventKind.Poached, town.Id, "healer", 2, 105), (poached.Kind, poached.Settlement, poached.Item, poached.Count, poached.Gold));
+        Assert.Equal(900 - 105, JobTestWorld.Stored(sim, storage, "gold"));
         Assert.Equal(residents + 1, sim.World.Residents.Count);
         Assert.Contains(sim.World.Residents.Values.ToArray(), r => r.Profession == healer);
         Assert.Equal(2, SettlementSpecialists.CountOf(sim, town, healer));
@@ -63,8 +71,8 @@ public sealed class PoachTests
         Assert.Equal((town.Id, -5), (part.Param, part.Delta));
         Assert.DoesNotContain(RelationRules.Breakdown(sim, FactionIds.Player, Human), p => p.Reason == sim.Content.Trade.TradeReason);
 
-        // The next one costs a quarter more: 200 × 2 × 125 / 100.
-        Assert.Equal(500, PoachRules.Offers(sim).Single(o => o.Profession == "blacksmith").Price);
+        // The next one costs a quarter more: 200 × 70 % × 125 %.
+        Assert.Equal(175, PoachRules.Offers(sim).Single(o => o.Profession == "blacksmith").Price);
     }
 
     [Fact]
@@ -86,12 +94,13 @@ public sealed class PoachTests
     [Trait("Req", "FR-NPC-14")]
     public void TheTownKeepsItsLastSpecialistOfAProfession()
     {
-        (Simulation sim, _, SettlementRecord town) = PoachTown(level: 0); // a village: 2 healers, 2 blacksmiths, 1 armorer
-        Assert.Equal(TradeRefusal.LastSpecialist, PoachRules.Check(sim, "armorer", out int price, out _));
-        Assert.Equal(250, price); // the price is still shown
+        (Simulation sim, _, SettlementRecord town) = PoachTown(level: 0); // a village: 2 healers, 2 blacksmiths (wave 4: no armorer)
+        Assert.Equal(TradeRefusal.None, PoachRules.Check(sim, "healer", out int price, out _));
+        Assert.Equal(105, price);
 
         Assert.Equal(TradeEventKind.Poached, Assert.Single(TradeTestWorld.Run(sim, new PoachCommand("healer"))).Kind);
-        Assert.Equal(TradeRefusal.LastSpecialist, PoachRules.Check(sim, "healer", out _, out _));
+        Assert.Equal(TradeRefusal.LastSpecialist, PoachRules.Check(sim, "healer", out price, out _));
+        Assert.Equal(131, price); // the price is still shown
         TradeEvent refused = Assert.Single(TradeTestWorld.Run(sim, new PoachCommand("healer")));
         Assert.Equal((TradeEventKind.Refused, "last_specialist"), (refused.Kind, refused.Reason));
         Assert.Equal(1, SettlementSpecialists.CountOf(sim, town, TradeTestWorld.Id(sim, "healer")));
@@ -104,18 +113,18 @@ public sealed class PoachTests
         (Simulation sim, _, SettlementRecord town) = PoachTown(level: 2, gold: 5000, houses: 2);
         TradeTestWorld.Run(sim, new PoachCommand("healer"));
         TradeTestWorld.Run(sim, new PoachCommand("blacksmith"));
-        Assert.Equal(TradeRefusal.PoachLimit, PoachRules.Check(sim, "armorer", out int price, out _));
-        Assert.Equal(250 * 3 * 150 / 100, price);
+        Assert.Equal(TradeRefusal.PoachLimit, PoachRules.Check(sim, "healer", out int price, out _));
+        Assert.Equal(150 * 70 * 150 / 10_000, price);
 
         // Ten days later the limit lets one more go, but both still raise the price (20 days).
         ShiftPoachings(sim, town, -10L * sim.Calendar.TicksPerDay);
-        Assert.Equal(TradeRefusal.None, PoachRules.Check(sim, "armorer", out price, out _));
-        Assert.Equal(250 * 3 * 150 / 100, price);
+        Assert.Equal(TradeRefusal.None, PoachRules.Check(sim, "healer", out price, out _));
+        Assert.Equal(150 * 70 * 150 / 10_000, price);
 
         // Twenty days later they no longer count, and the hourly pass forgets them.
         ShiftPoachings(sim, town, -10L * sim.Calendar.TicksPerDay);
-        Assert.Equal(TradeRefusal.None, PoachRules.Check(sim, "armorer", out price, out _));
-        Assert.Equal(250 * 3, price);
+        Assert.Equal(TradeRefusal.None, PoachRules.Check(sim, "healer", out price, out _));
+        Assert.Equal(150 * 70 / 100, price);
         Factions.FactionTestWorld.StepTo(sim, sim.Calendar.FirstTickOf(sim.Now.Day, sim.Now.Hour + 1));
         Assert.Empty(SettlementSpecialists.RecordOf(sim.World!, town.Id)!.PoachTicks);
     }
@@ -161,7 +170,7 @@ public sealed class PoachTests
         Assert.Equal(TradeRefusal.NoSpecialist, PoachRules.Check(sim, "farmer", out _, out _));
         Assert.Equal(TradeRefusal.NoSpecialist, PoachRules.Check(sim, "no_such_profession", out _, out _));
         TradeEvent refused = Assert.Single(TradeTestWorld.Run(sim, new PoachCommand("healer")));
-        Assert.Equal((TradeEventKind.Refused, "no_gold", 300), (refused.Kind, refused.Reason, refused.Gold));
+        Assert.Equal((TradeEventKind.Refused, "no_gold", 105), (refused.Kind, refused.Reason, refused.Gold));
         Assert.Equal(100, JobTestWorld.Stored(sim, storage, "gold"));
         Assert.Null(SettlementSpecialists.RecordOf(sim.World!, town.Id));
 
@@ -189,7 +198,7 @@ public sealed class PoachTests
     {
         (Simulation sim, _, _) = PoachTown(level: 1, houses: 0);
         Assert.Equal(TradeRefusal.NoHousing, PoachRules.Check(sim, "healer", out int price, out _));
-        Assert.Equal(300, price);
+        Assert.Equal(105, price);
         Assert.Equal("no_housing", Assert.Single(TradeTestWorld.Run(sim, new PoachCommand("healer"))).Reason);
     }
 
@@ -199,7 +208,6 @@ public sealed class PoachTests
     {
         (Simulation sim, _, SettlementRecord town) = PoachTown(level: 0);
         TradeSpecialistView offered = Assert.Single(TradeView.Build(sim)!.Specialists);
-        Assert.NotEqual("armorer", offered.Profession); // a village has one armorer: never for hire
         DefId profession = TradeTestWorld.Id(sim, offered.Profession);
 
         Assert.Equal(TradeEventKind.Hired, Assert.Single(TradeTestWorld.Run(sim, new HireSpecialistCommand(offered.Profession))).Kind);
@@ -228,20 +236,22 @@ public sealed class PoachTests
     [Trait("Req", "FR-NPC-14")]
     public void HiringAtACaravanTakesOneFromItsSourceSettlement()
     {
-        (Simulation sim, _, int village) = TradeTestWorld.NewTradeTown(gold: 500);
+        (Simulation sim, _, int village) = TradeTestWorld.NewTradeTown(gold: 900);
+        Buildings.BuildingTestWorld.Build(sim, "house"); // places for the hired specialists (wave 2, BUG-1)
         TradeTestWorld.ArriveNow(sim);
-        TradeTestWorld.WithSpecialists(sim, "armorer", "armorer");
+        TradeTestWorld.WithSpecialists(sim, "healer", "healer", "healer");
         Assert.True(StrategicSettlements.TryGet(sim.World!, village, out SettlementRecord source));
-        DefId armorer = TradeTestWorld.Id(sim, "armorer");
-        int stock = SettlementSpecialists.CountOf(sim, source, armorer);
-        Assert.Equal(1, stock);
+        DefId healer = TradeTestWorld.Id(sim, "healer");
+        Assert.Equal(2, SettlementSpecialists.CountOf(sim, source, healer));
 
-        TradeTestWorld.Run(sim, new HireSpecialistCommand("armorer"));
-        Assert.Equal(0, SettlementSpecialists.CountOf(sim, source, armorer));
+        TradeTestWorld.Run(sim, new HireSpecialistCommand("healer"));
+        Assert.Equal(1, SettlementSpecialists.CountOf(sim, source, healer));
+        TradeTestWorld.Run(sim, new HireSpecialistCommand("healer"));
+        Assert.Equal(0, SettlementSpecialists.CountOf(sim, source, healer));
 
-        // The caravan left before the count fell: a second one stays at 0, never below.
-        TradeTestWorld.Run(sim, new HireSpecialistCommand("armorer"));
-        Assert.Equal(0, SettlementSpecialists.CountOf(sim, source, armorer));
+        // The caravan left before the count fell: a third one stays at 0, never below.
+        TradeTestWorld.Run(sim, new HireSpecialistCommand("healer"));
+        Assert.Equal(0, SettlementSpecialists.CountOf(sim, source, healer));
         Assert.Equal(TradeRefusal.NotInTown, PoachRules.Check(sim, "healer", out _, out _)); // a caravan is no town
     }
 

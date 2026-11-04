@@ -5,6 +5,7 @@ using Core.Content;
 using Core.Entities;
 using Core.Factions;
 using Core.Heroes;
+using Core.Jobs;
 using Core.Sim;
 using Game.Sim;
 using Godot;
@@ -14,7 +15,7 @@ namespace Game.Ui;
 /// <summary>
 /// Panel of the selected building, right above the minimap (FR-BUILD-09, FR-BUILD-12, FR-BUILD-13): a title bar with the
 /// building's picture, name and a close cross, level, state
-/// with progress, a storage's stock and the settlement's gathering toggles (<see cref="GatherToggleList"/>, P-77), and the
+/// with progress, a storage's stock and the settlement's stock limits (<see cref="StockLimitList"/>, wave 1b), and the
 /// orders upgrade (for a wall segment also "upgrade the line", <see cref="WallLines.Plan"/>), move, demolish (with a confirmation that shows the refund)
 /// and cancel, and for a building where residents work the "Work" block (<c>InspectorPanel.Work.cs</c>). Whether an order is possible is answered by Core (<see cref="Construction.CheckUpgrade"/>,
 /// <see cref="Construction.CheckDemolish"/>); this panel only shows the answer and sends the command through
@@ -37,7 +38,7 @@ public partial class InspectorPanel : PanelContainer
     private Label _info = null!;
     private Label _progress = null!;
     private Label _stock = null!;
-    private GatherToggleList _gather = null!;
+    private StockLimitList _gather = null!;
     private Label _upgradeInfo = null!;
     private Label _upgradeLineInfo = null!;
     private Label _demolishInfo = null!;
@@ -72,7 +73,7 @@ public partial class InspectorPanel : PanelContainer
     public Button CancelButton { get; private set; } = null!;
 
     /// <summary>The gathering toggles shown for a storage (24.10.2026, P-77).</summary>
-    public GatherToggleList GatherList => _gather;
+    public StockLimitList LimitList => _gather;
 
     /// <summary>The translated title (building name).</summary>
     public string TitleText => _title.Text;
@@ -123,7 +124,7 @@ public partial class InspectorPanel : PanelContainer
         _stock = Wrapped();
         column.AddChild(_progress);
         column.AddChild(_stock);
-        _gather = GatherToggleList.Create(() => _host, 130);
+        _gather = StockLimitList.Create(() => _host);
         column.AddChild(_gather);
         column.AddChild(BuildWork());
         column.AddChild(new HSeparator());
@@ -228,7 +229,10 @@ public partial class InspectorPanel : PanelContainer
         Simulation sim = _host.Simulation;
         ContentCatalog content = sim.Content;
         BuildingDef def = Construction.DefOf(content, building);
-        SetText(_title, Tr(BuildingText.NameKey(def.Id)));
+        // Wave 3 (CON-010): a level may have its own name (the town hall III is the castle of the fortress).
+        string levelKey = BuildingText.NameKey(def.Id) + ".l" + building.Level.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string levelName = Tr(levelKey);
+        SetText(_title, levelName != levelKey ? levelName : Tr(BuildingText.NameKey(def.Id)));
         // A building of another settlement is shown for information only: no order of the player reaches it (Core refuses them all).
         bool own = building.Settlement == Building.PlayerSettlement;
         string status = BuildingText.Format(this, "ui.inspector.level", building.Level, def.Levels.Count) + "  ·  " + Tr(BuildingText.StateKey(building.State));
@@ -238,6 +242,14 @@ public partial class InspectorPanel : PanelContainer
                 ? Tr("faction." + FactionIds.NameOf(content, record.Faction) + ".name")
                 : "?";
             status += "\n" + BuildingText.Format(this, "ui.inspector.foreign", owner);
+        }
+        else if (building.State != BuildingState.Constructing && def.Levels[Math.Max(0, building.Level - 1)].Luxury is { } luxury)
+        {
+            // Wave 3 (К13): when the next feast is, what it costs at today's population and whether the treasury has it.
+            int cost = Core.Economy.Luxury.FeastCost(sim, luxury);
+            int days = Core.Economy.Luxury.DaysToFeast(sim, luxury);
+            status += "\n" + BuildingText.Format(this, days == 0 ? "ui.inspector.feast_today" : "ui.inspector.feast", days, cost, world.Treasury)
+                + (world.Treasury < cost ? "\n" + Tr("ui.inspector.feast_short") : string.Empty);
         }
 
         SetText(_info, status);
@@ -301,7 +313,15 @@ public partial class InspectorPanel : PanelContainer
 
         _bar.Value = Construction.ProgressPermille(content, building);
         int percent = Construction.ProgressPermille(content, building) / (PermilleOfWhole / 100);
-        SetText(_progress, BuildingText.Format(this, "ui.inspector.progress", percent, BuildingText.Seconds(content, building.TicksLeft)));
+        string text = BuildingText.Format(this, "ui.inspector.progress", percent, BuildingText.Seconds(content, building.TicksLeft));
+
+        // Wave 1b (К12): how many laborers help at the site.
+        if (_host is { IsRunning: true } host && BuildingStatuses.Of(host.Simulation, Selected) is { Kind: BuildingStatusKind.Building } site)
+        {
+            text += "  ·  " + (site.Count == 0 ? Tr("ui.inspector.status.no_helpers") : BuildingText.Format(this, "ui.inspector.status.helpers", site.Count));
+        }
+
+        SetText(_progress, text);
     }
 
     private void ShowStock(GameWorld world, ContentCatalog content, BuildingDef def, Building building)
@@ -338,6 +358,19 @@ public partial class InspectorPanel : PanelContainer
         }
 
         _text.Append('\n').Append(BuildingText.Format(this, "ui.inspector.stacks", stock.UsedStacks, def.Levels[building.Level - 1].Storage));
+
+        // Wave 1b (ECO-053): goods waiting in the yard for a free stack.
+        int waiting = 0;
+        foreach (YardEntry entry in world.Yard)
+        {
+            waiting += entry.Storage == Selected ? entry.Count : 0;
+        }
+
+        if (waiting > 0)
+        {
+            _text.Append('\n').Append(BuildingText.Format(this, "ui.inspector.status.yard", waiting));
+        }
+
         SetText(_stock, _text.ToString());
     }
 

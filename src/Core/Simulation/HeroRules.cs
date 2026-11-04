@@ -41,6 +41,17 @@ internal static partial class HeroRules
     };
 
     /// <summary>The gathering rule for <paramref name="kind"/>, or null when the hero cannot gather it.</summary>
+    /// <summary>
+    /// The gathering rule for <paramref name="kind"/> now: none for berries in a season without them (wave 3, К15; the hero's
+    /// order is refused as <see cref="HeroOrderResult.NoResource"/>, the game names the season).
+    /// </summary>
+    public static GatherDef? FindSeasonalGatherDef(Simulation sim, HeroBalanceDef balance, ResourceKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return kind == ResourceKind.BerryBush && !Seasons.CanForage(sim) ? null : FindGatherDef(balance, kind);
+    }
+
+    /// <summary>The gathering rule for <paramref name="kind"/> regardless of the season, or null when the hero cannot gather it.</summary>
     public static GatherDef? FindGatherDef(HeroBalanceDef balance, ResourceKind kind)
     {
         string? source = GatherSourceOf(kind);
@@ -119,11 +130,15 @@ internal static partial class HeroRules
         foreach (ComponentEntry<Inventory> entry in state.Inventories)
         {
             CheckAlive(sim, entry.Entity, "Inventory");
-            foreach (ItemSlot slot in entry.Value.Backpack.Concat(entry.Value.Equipment))
+            int backpack = entry.Value.Backpack.Count;
+            foreach ((ItemSlot slot, int i) in entry.Value.Backpack.Concat(entry.Value.Equipment).Select((slot, i) => (slot, i)))
             {
+                // Wave 5a: an equipment slot holds one piece of gear.
                 bool valid = slot.IsEmpty
                     ? slot.Item == default
-                    : slot.Count > 0 && slot.Item.Value <= sim.Content.Count && sim.Content.Get(slot.Item) is ItemDef def && slot.Count <= def.StackSize;
+                    : i >= backpack
+                        ? slot.Count == 1 && slot.Item.Value >= 1 && slot.Item.Value <= sim.Content.Count && sim.Content.Get(slot.Item) is GearDef
+                        : slot.Count > 0 && slot.Item.Value <= sim.Content.Count && sim.Content.Get(slot.Item) is ItemDef def && slot.Count <= def.StackSize;
                 if (!valid)
                 {
                     throw new ArgumentException($"Inventory of {entry.Entity} has an invalid slot {slot}.", nameof(state));
@@ -203,7 +218,7 @@ internal static partial class HeroRules
 
         HeroBalanceDef balance = sim.Content.Hero;
         HeroOrderResult result = CheckTarget(world, x, y);
-        if (result == HeroOrderResult.Accepted && FindGatherDef(balance, world.Tiles.GetEffectiveResource(x, y)) is null)
+        if (result == HeroOrderResult.Accepted && FindSeasonalGatherDef(sim, balance, world.Tiles.GetEffectiveResource(x, y)) is null)
         {
             result = HeroOrderResult.NoResource;
         }
@@ -256,9 +271,19 @@ internal static partial class HeroRules
         }
 
         (DefId id, int stackSize) = ItemOf(sim.Content, item);
-        ref Inventory inventory = ref world.Inventories.Get(entity);
-        inventory = inventory.Add(id, count, stackSize, out int added);
-        world.Ledger.Add(LedgerFlow.Given, id, added);
+        int added;
+        if (Economy.Treasury.IsGold(sim.Content, id))
+        {
+            // Wave 1b (ECO-012): gold goes into the settlement's treasury, never into a backpack or a storage.
+            added = Economy.Treasury.Add(sim, count, LedgerFlow.Given);
+        }
+        else
+        {
+            ref Inventory inventory = ref world.Inventories.Get(entity);
+            inventory = inventory.Add(id, count, stackSize, out added);
+            world.Ledger.Add(LedgerFlow.Given, id, added);
+        }
+
         sim.Log.Write(sim.Tick, added == count ? LogLevel.Info : LogLevel.Warning, LogCategory, "Gave {added} of {count} {item}",
             LogField.Of("added", added), LogField.Of("count", count), LogField.Of("item", item));
     }
@@ -275,7 +300,7 @@ internal static partial class HeroRules
         bool sprinting = sprintOrder && hero.Stamina > 0;
         if (moving)
         {
-            WalkOutcome outcome = AgentMovement.Advance(sim, world, entity, ref mover, balance.StepTicks, WalkRate(balance, hero, mover), LogCategory);
+            WalkOutcome outcome = AgentMovement.Advance(sim, world, entity, ref mover, balance.StepTicks, WalkRate(sim, balance, hero, mover), LogCategory);
             if (outcome == WalkOutcome.Arrived && hero.Activity == HeroActivity.Walking)
             {
                 hero = hero.Stop(HeroStopReason.Arrived);
@@ -305,6 +330,18 @@ internal static partial class HeroRules
     /// </summary>
     public static int WalkRate(HeroBalanceDef balance, Hero hero, Mover mover) =>
         mover.Sprint && hero.Stamina > 0 ? balance.SprintPermille : Mover.ProgressPerTick;
+
+    /// <summary>
+    /// The hero's walk rate as <see cref="WalkRate(HeroBalanceDef, Hero, Mover)"/>, faster by the chief's speed (wave 5a: the strider's
+    /// talent and the boots, <see cref="Heroes.HeroBonus.SpeedPermille"/>).
+    /// </summary>
+    public static int WalkRate(Simulation sim, HeroBalanceDef balance, Hero hero, Mover mover)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        int rate = WalkRate(balance, hero, mover);
+        int speed = Heroes.ChiefRules.Bonus(sim).SpeedPermille;
+        return speed <= 0 ? rate : (int)((long)rate * (1000 + speed) / 1000);
+    }
 
     /// <summary>
     /// Gathering system body: heroes next to their node work on it and fill the backpack; heroes that walked up to a chest
@@ -344,7 +381,7 @@ internal static partial class HeroRules
             return;
         }
 
-        GatherDef? def = FindGatherDef(balance, world.Tiles.GetEffectiveResource(x, y));
+        GatherDef? def = FindSeasonalGatherDef(sim, balance, world.Tiles.GetEffectiveResource(x, y));
         if (def is null)
         {
             // Worked out: a map node whose stock ran out, or a stump, which a tree grown off the map's trees also leaves
@@ -375,7 +412,7 @@ internal static partial class HeroRules
             return;
         }
 
-        if (hero.ActionTicks + 1 < def.TicksPerAction)
+        if (hero.ActionTicks + 1 < sim.Content.Hero.ActionTicksOf(def, sim.Now.Day))
         {
             hero = hero with { ActionTicks = hero.ActionTicks + 1 };
             return;

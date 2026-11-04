@@ -41,6 +41,7 @@ public partial class TradeWindow : ToggleWindow
     private VBoxContainer _poachColumn = null!;
     private Label _poachHint = null!;
     private Label _header = null!;
+    private Label _note = null!;
     private Label _none = null!;
     private Control _body = null!;
     private VBoxContainer _buyColumn = null!;
@@ -154,6 +155,12 @@ public partial class TradeWindow : ToggleWindow
         _header = UiKit.Label(string.Empty);
         _header.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_header);
+
+        // Wave 3 (К11): how the market's prices move, in one line under the header.
+        _note = UiKit.Label("ui.trade.memory");
+        _note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _note.ThemeTypeVariation = UiTheme.Muted;
+        column.AddChild(_note);
         _none = UiKit.Label("ui.trade.none");
         _none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_none);
@@ -280,6 +287,7 @@ public partial class TradeWindow : ToggleWindow
         }
 
         _header.Visible = view is not null;
+        _note.Visible = view is not null;
         _body.Visible = view is not null;
         if (view is null)
         {
@@ -309,14 +317,17 @@ public partial class TradeWindow : ToggleWindow
         int sellRows = 0;
         foreach (TradeGoodView good in view.Goods)
         {
-            string name = ItemName(sim.Content, good.Item);
+            // Wave 3 (К11): the market's price of a lot now (dearer as its stock runs low, cheaper as it fills), the town's mark and
+            // what the chosen quantity really costs or brings (each unit moves the price).
+            string name = ItemName(sim.Content, good.Item) + Mark(good);
+            string lot = good.Lot > 1 ? BuildingText.Format(this, "ui.trade.per_lot", good.Lot) : string.Empty;
             Button buy = RowButton(_buy, _buyColumn, good.Item, true);
-            buy.Visible = good.Carried;
+            buy.Visible = good.Carried || good.NotYet;
             if (good.Carried)
             {
                 buyRows++;
-                string row = BuildingText.Format(this, "ui.trade.buy_row", name, good.BuyPrice, good.Stock, Quantity, (long)good.BuyPrice * Quantity);
                 TradeRefusal buyRefusal = TradeRules.CheckBuy(sim, good.Item, Quantity, out int buyTotal);
+                string row = BuildingText.Format(this, "ui.trade.buy_row", name, good.BuyPrice, good.Stock, Quantity, buyTotal, lot);
                 if (buyRefusal == TradeRefusal.NoGold)
                 {
                     row += "\n" + BuildingText.Format(this, "ui.trade.short_gold", buyTotal - view.Gold);
@@ -325,14 +336,21 @@ public partial class TradeWindow : ToggleWindow
                 SetText(buy, row);
                 Dim(buy, buyRefusal != TradeRefusal.None);
             }
+            else if (good.NotYet)
+            {
+                buyRows++;
+                SetText(buy, BuildingText.Format(this, "ui.trade.not_yet", name));
+                Dim(buy, true);
+            }
 
             Button sell = RowButton(_sell, _sellColumn, good.Item, false);
             sell.Visible = good.SellPrice > 0;
             if (good.SellPrice > 0)
             {
                 sellRows++;
-                SetText(sell, BuildingText.Format(this, "ui.trade.sell_row", name, good.SellPrice, good.Owned, Quantity, (long)good.SellPrice * Quantity));
-                Dim(sell, TradeRules.CheckSell(sim, good.Item, Quantity, out _) != TradeRefusal.None);
+                TradeRefusal sellRefusal = TradeRules.CheckSell(sim, good.Item, Quantity, out int sellTotal);
+                SetText(sell, BuildingText.Format(this, "ui.trade.sell_row", name, good.SellPrice, good.Owned, Quantity, sellTotal, lot));
+                Dim(sell, sellRefusal != TradeRefusal.None);
             }
         }
 
@@ -357,7 +375,10 @@ public partial class TradeWindow : ToggleWindow
                 TradeSpecialistView specialist = view.Specialists[i];
                 _hireProfessions[i] = specialist.Profession;
                 SetText(_hire[i], BuildingText.Format(this, "ui.trade.hire_button", Tr("profession." + specialist.Profession + ".name"), specialist.Price));
-                Dim(_hire[i], TradeRules.CheckHire(sim, specialist.Profession, out _) != TradeRefusal.None);
+                // Wave 4 (BUG-1, SIM-007): the button says why it is shut, a full house first of all.
+                TradeRefusal refusal = TradeRules.CheckHire(sim, specialist.Profession, out _);
+                Dim(_hire[i], refusal != TradeRefusal.None);
+                _hire[i].TooltipText = refusal == TradeRefusal.None ? string.Empty : Tr("event.trade.refused." + TradeRefusals.NameOf(refusal));
             }
         }
 
@@ -378,7 +399,9 @@ public partial class TradeWindow : ToggleWindow
             : outlook.Why.Length == 0
                 ? BuildingText.Format(this, "ui.trade.next", day, time)
                 : BuildingText.Format(this, "ui.trade.blocked", day, time, Tr("ui.trade.why." + outlook.Why));
-        return text + "\n" + Tr("ui.trade.none");
+        // Wave 4 (SIM-020): without a center no caravan comes and no town's market deals with the hero — say so, not "go to the market".
+        bool center = Core.Buildings.Construction.FindCenter(sim) != Core.Entities.EntityId.None;
+        return text + "\n" + Tr(center ? "ui.trade.none" : "ui.trade.none_no_center");
     }
 
     // The poaching rows: one per specialist of the trade data, with the price, how many the town has and why not (grey).
@@ -473,6 +496,13 @@ public partial class TradeWindow : ToggleWindow
     // A deal Core would refuse now stays pressable (the toast says why), but looks faded.
     private static void Dim(Button button, bool refused) => button.Modulate = refused ? new Color(1, 1, 1, 0.55f) : Colors.White;
 
+    // "▼ cheap" or "▲ wanted" after a good the town has cheap or wants, or its price off the normal by a tenth or more.
+    private string Mark(TradeGoodView good) =>
+        good.Regional < 0 ? " " + Tr("ui.trade.cheap")
+        : good.Regional > 0 ? " " + Tr("ui.trade.wanted")
+        : good.PricePermille >= 1100 ? " " + Tr("ui.trade.dear")
+        : good.PricePermille <= 900 ? " " + Tr("ui.trade.glut") : string.Empty;
+
     private string ItemName(ContentCatalog content, string item) =>
         content.TryGet(item, out ItemDef def) ? Tr(def.EffectiveNameKey) : item;
 
@@ -547,7 +577,10 @@ public partial class TradeWindow : ToggleWindow
                 _refusal.Visible = false;
             }
 
-            if (Describe(sim, e) is { } text)
+            // Wave 1a: the director heralds a caravan on its way and writes the letter of one at the gate; no second toast then.
+            bool covered = (e.Kind == TradeEventKind.CaravanSetOut && Cinema.MomentDirector.Covers(Cinema.MomentKind.CaravanSetOut))
+                || (e.Kind == TradeEventKind.CaravanArrived && Cinema.MomentDirector.Covers(Cinema.MomentKind.CaravanArrived));
+            if (!covered && Describe(sim, e) is { } text)
             {
                 host.ShowToast(text);
             }

@@ -10,7 +10,7 @@ namespace ArtGen;
 /// margins come from <see cref="UiAtlasLayout"/>, which the game reads too. Deterministic: noise comes from
 /// <see cref="TileArt.Hash"/>, never from a random generator.
 /// </summary>
-public static class UiArt
+public static partial class UiArt
 {
     /// <summary>Repo-relative path of the atlas.</summary>
     public const string AtlasPath = "src/Game/" + UiAtlasLayout.ResourcePath;
@@ -197,6 +197,12 @@ public static class UiArt
                 break;
             case "mark_fire":
                 Flame(c);
+                break;
+            case var gear when gear.StartsWith(UiAtlasLayout.GearPrefix, StringComparison.Ordinal):
+                Gear(c, gear[UiAtlasLayout.GearPrefix.Length..]); // wave 5a: the hero's gear
+                break;
+            case var banner when banner.StartsWith("banner_", StringComparison.Ordinal):
+                Banner(c, int.Parse(banner["banner_".Length..], System.Globalization.CultureInfo.InvariantCulture));
                 break;
             default:
                 throw new InvalidOperationException($"UiArt has no drawing for '{id}'.");
@@ -535,6 +541,27 @@ public static class UiArt
         c.Line(11, 3, 13, 8, Gold);
         c.FillRect(0, 9, 2, 3, Brass);
         c.Line(3, 10, 8, 10, ivory.Scale(80));
+    }
+
+    // Wave 2b: a squad's banner (12×20): a pole with a brass finial, a crossbar and a swallow-tailed cloth of the squad's colour
+    // (shaded on its fold side) with the squad's number in pale ink; the game draws it over the formation's bearer.
+    private static void Banner(Canvas c, int number)
+    {
+        int rgb = UiAtlasLayout.SquadColors[Math.Clamp(number - 1, 0, UiAtlasLayout.SquadColors.Count - 1)];
+        Rgba cloth = Rgba.Hex(rgb);
+        c.FillRect(1, 1, 1, 19, Plank);
+        c.Set(1, 0, GoldLight);
+        c.Set(0, 1, Gold);
+        c.Set(2, 1, Gold);
+        c.FillRect(1, 2, 10, 1, Brass);
+        Pt[] flag = [new(2, 3), new(11, 3), new(11, 15), new(7, 12), new(2, 15)];
+        c.FillPolygon(flag, cloth);
+        c.Line(3, 4, 3, 13, cloth.Scale(80));
+        c.Line(10, 4, 10, 12, cloth.Scale(115));
+        c.Outline(flag, Outline);
+        string digit = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        BitmapFont.Draw(c, digit, 4, 5, Rgba.Hex(0x1A120C));
+        c.Line(1, 19, 1, 19, Outline);
     }
 
     // The raid arrow, pointing right (the game turns it): a red-and-gold arrowhead with a short shaft.

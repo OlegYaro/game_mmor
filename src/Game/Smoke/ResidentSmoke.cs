@@ -105,6 +105,8 @@ public static class ResidentSmoke
         messages.Poll(ResidentMessages.GapSeconds);
         toasts.Clear();
 
+        // One farmer wanted (not the automatic want, which would make the laborer a farmer while the food is short).
+        host.Send(new SetWantCommand("farmer", 1));
         host.Send(new SpawnResidentCommand("farmer"));
         host.Send(new SpawnResidentCommand("blacksmith"));
         host.Send(new SpawnResidentCommand("builder"));
@@ -282,10 +284,12 @@ public static class ResidentSmoke
         return null;
     }
 
-    // Residents fall back to any work at the lowest tier, so without this they would forage berries and feed themselves;
-    // the hunger check below needs them idle.
+    // Without this the residents would forage berries and feed themselves (a trade's resident with priorities left, a laborer as
+    // hands work while food is short, wave 1b); the hunger check below needs them idle: every priority 0 benches a trade, the
+    // food limit 0 gives the laborer no food help.
     private static void ForbidAllWork(SimulationHost host, CoreSimulation sim)
     {
+        host.Send(new SetStockLimitCommand("food", 0));
         foreach (EntityId resident in sim.World!.Residents.Entities.ToArray())
         {
             foreach (Core.Jobs.JobKind kind in Core.Jobs.JobKinds.TierOrder)

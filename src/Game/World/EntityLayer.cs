@@ -446,7 +446,21 @@ public partial class EntityLayer : Node2D
                 c + new Vector2(-IsoProjection.HalfWidth, 0),
                 c + new Vector2(0, -IsoProjection.HalfHeight),
             ];
-            DrawPolyline(ring, _gather ? new Color(1f, 0.85f, 0.3f, 0.9f) : new Color(1f, 1f, 1f, 0.8f), 1f);
+            if (!_gather)
+            {
+                DrawPolyline(ring, new Color(1f, 1f, 1f, 0.8f), 1f);
+                return;
+            }
+
+            // Wave 1a: what the hero goes to gather or open is marked plainly — a gold diamond and a cross-hair around it.
+            var gold = new Color(1f, 0.85f, 0.3f, 0.95f);
+            DrawPolyline(ring, gold, 2f);
+            float r = IsoProjection.HalfWidth + 6;
+            float s = IsoProjection.HalfHeight + 4;
+            DrawLine(c + new Vector2(-r, 0), c + new Vector2(-r + 7, 0), gold, 2f);
+            DrawLine(c + new Vector2(r, 0), c + new Vector2(r - 7, 0), gold, 2f);
+            DrawLine(c + new Vector2(0, -s), c + new Vector2(0, -s + 4), gold, 2f);
+            DrawLine(c + new Vector2(0, s), c + new Vector2(0, s - 4), gold, 2f);
         }
     }
 }

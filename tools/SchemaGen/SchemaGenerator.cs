@@ -44,6 +44,11 @@ public static class SchemaGenerator
             JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Cinema.CinemaFile)), options),
             nameof(Game.Cinema.CinemaFile));
 
+        // The goals panel and the storage alerts (data/ui/goals.json, wave 1a): the same strict options.
+        result[Game.Goals.GoalsFile.SchemaFileName] = Write(
+            JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Goals.GoalsFile)), options),
+            nameof(Game.Goals.GoalsFile));
+
         return result;
     }
 

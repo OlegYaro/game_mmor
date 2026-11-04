@@ -128,6 +128,20 @@
                       "null"
                     ]
                   }
+                },
+                "raidPoints": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "description": "Raid points of a raid of this level, before the difficulty, the adaptation, the garrison's share and the population cap (wave 2, V1-C; provisional)."
+                },
+                "might": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "description": "Might gathered from events at which the settlement reaches this level before its day; 0 for the first level (wave 2; provisional)."
                 }
               },
               "required": [

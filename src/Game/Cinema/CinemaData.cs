@@ -118,6 +118,81 @@ public enum MomentKind
 
     /// <summary>A chest or ruins were opened.</summary>
     Found = 20,
+
+    /// <summary>A rumour from the border days before a raid (wave 1a, critic K1): the orcs gather.</summary>
+    RaidRumour = 21,
+
+    /// <summary>The militia is called to the posts (wave 2b): the herald counts the villagers who took up pitchforks.</summary>
+    MilitiaCalled = 22,
+
+    /// <summary>The militia goes home (wave 2b): how many came back of how many were called.</summary>
+    MilitiaDismissed = 23,
+
+    /// <summary>Wave 3 (К15, CON-012): the winter begins: a letter says what it does (firewood, fields asleep, no orcs).</summary>
+    WinterCame = 24,
+
+    /// <summary>Wave 3: the spring after a winter: the fields grow again, the orcs leave their camps.</summary>
+    SpringCame = 25,
+
+    /// <summary>Wave 3 (К13): a luxury building held its feast for gold (the herald names it).</summary>
+    Feast = 26,
+
+    /// <summary>Wave 3 (К8): an unpaid soldier left the settlement.</summary>
+    Grumbling = 27,
+
+    /// <summary>Wave 3 (К15): the houses had no firewood this morning: they are cold.</summary>
+    ColdHouses = 28,
+
+    /// <summary>Wave 4 (Q9): the player took a place of power (the letter «Найдено…»: what it holds and pays).</summary>
+    LairTaken = 29,
+
+    /// <summary>Wave 4: a captive of a place of power is free (joins the settlement, or goes to the people without a house).</summary>
+    LairCaptive = 30,
+
+    /// <summary>Wave 4: the herald's word of the orcs coming for a held place, or their arrival there.</summary>
+    LairThreat = 31,
+
+    /// <summary>Wave 4: the band at a held place was beaten.</summary>
+    LairDefended = 32,
+
+    /// <summary>Wave 4: the band held the place and went home with its gold.</summary>
+    LairPlundered = 33,
+
+    /// <summary>Wave 5a: the chief rose to a new level (the letter «Вождь возвысился»: a talent waits to be chosen).</summary>
+    ChiefRose = 34,
+
+    /// <summary>Wave 5a: the chief took a talent (the herald and the chronicle).</summary>
+    TalentChosen = 35,
+
+    /// <summary>Wave 5a: a piece of gear came to the chief (worn at once or to the armory).</summary>
+    GearFound = 36,
+
+    /// <summary>Wave 5a (AP11): a blueprint was found: the smith can forge its piece.</summary>
+    BlueprintFound = 37,
+
+    /// <summary>Wave 5b (К28): the chief proclaimed a decree (the herald and the chronicle).</summary>
+    EdictIssued = 38,
+
+    /// <summary>Wave 5b: a decree is no longer in force (the herald).</summary>
+    EdictEnded = 39,
+
+    /// <summary>Wave 5b (Q1): the party's goal was chosen (the chronicle).</summary>
+    GoalChosen = 40,
+
+    /// <summary>Wave 5b (Q1): a milestone of the party's goal is reached (a letter: what is done and what is next).</summary>
+    MilestoneReached = 41,
+
+    /// <summary>Wave 5b: the goal of the party is reached (the herald and the chronicle; the outcome screen shows the rest).</summary>
+    PartyWon = 42,
+
+    /// <summary>Wave 5b (Q2): the party is lost (the chronicle; the outcome screen shows the rest).</summary>
+    PartyLost = 43,
+
+    /// <summary>Wave 5b (Q2): the soft mode set the settlement back (a letter: what was lost and how long nobody may live there).</summary>
+    Setback = 44,
+
+    /// <summary>Wave 5b (Q2): the settlement has no resident left: the ruin clock runs (a letter).</summary>
+    Deserted = 45,
 }
 
 /// <summary>The file <c>data/ui/cinema.json</c>.</summary>
@@ -129,6 +204,14 @@ public enum MomentKind
 /// <param name="Fonts">The font files of the parchment look.</param>
 /// <param name="ChronicleLimit">Most entries the chronicle keeps (the oldest go first).</param>
 /// <param name="Menu">The living world behind the main menu.</param>
+/// <param name="RaidRumourHours">
+/// Game hours before a raid's earliest arrival when the rumour from the border comes (wave 1a, critic K1: days before the
+/// messenger, at least 5–10 real minutes even at ×4).
+/// </param>
+/// <param name="SentinelHours">
+/// Game hours before an announced «weak wall» raid arrives when the sentinel names the stretch it looks at (wave 2b: a hint in the
+/// raid panel and a marker on the wall, never an order).
+/// </param>
 /// <param name="Schema">Optional <c>$schema</c> reference.</param>
 public sealed record CinemaFile(
     CinemaDefaults Defaults,
@@ -139,6 +222,8 @@ public sealed record CinemaFile(
     IReadOnlyList<FontSetting> Fonts,
     [property: Range(16, 10000)] int ChronicleLimit,
     MenuBackdropSettings Menu,
+    [property: Range(0, 240)] int RaidRumourHours,
+    [property: Range(0, 48)] int SentinelHours,
     [property: JsonPropertyName("$schema")] string? Schema = null)
 {
     /// <summary>Folder of the file under <c>data/</c>: not content (Core never reads it, it is not in the content hash).</summary>

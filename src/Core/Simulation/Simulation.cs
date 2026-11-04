@@ -160,6 +160,7 @@ public sealed class Simulation : IStateHashable
     private readonly StateWriterAdapter _gameState;
     private readonly StateWriterAdapter _residentState;
     private readonly StateWriterAdapter _economyState;
+    private readonly StateWriterAdapter _poisState;
     private long _nextSequence;
     private bool _stepping;
 
@@ -193,6 +194,7 @@ public sealed class Simulation : IStateHashable
         if (map is not null)
         {
             World = new GameWorld(map, mapHash, Entities, ResidentRules.FirstEra(content), content.Roads, content.Count);
+            World.SetLabor(Economy.StockLimits.DefaultHolds(content), Residents.Wants.DefaultWants(content));
         }
 
         _systems = systems.ToArray();
@@ -205,6 +207,11 @@ public sealed class Simulation : IStateHashable
         _gameState = new StateWriterAdapter(WriteGameState);
         _residentState = new StateWriterAdapter(w => World?.WriteResidentState(w));
         _economyState = new StateWriterAdapter(w => World?.WriteEconomyState(w));
+        _poisState = new StateWriterAdapter(w =>
+        {
+            World?.Pois.WriteState(w);
+            World?.Chief.WriteStateIfUsed(w);
+        });
     }
 
     /// <summary>World seed.</summary>
@@ -340,13 +347,15 @@ public sealed class Simulation : IStateHashable
             BuildingRules.Restore(sim, state.World);
             ResidentRules.Restore(sim, state.World);
             Economy.EconomyRules.Restore(sim, state.World);
-            Economy.GatherToggles.Restore(sim, state.World);
+            Economy.StockLimits.Restore(sim, state.World);
             Economy.WorkshopRules.Restore(sim, state.World);
             Jobs.JobRules.Restore(sim, state.World);
             Loot.LootRules.Restore(sim, state.World);
+            Heroes.ChiefRules.Restore(sim, state.World); // before the combatants: the chief adds to the hero's health
             Combat.Combatants.Restore(sim, state.World);
             Economy.WorkshopRules.AfterLoad(sim);
             Factions.FactionRules.AfterLoad(sim);
+            Siege.Fortifications.AfterLoad(sim); // frame K-2: the walls' durability, when the data switches it on
         }
 
         long previousTick = state.Tick + 1;
@@ -453,7 +462,7 @@ public sealed class Simulation : IStateHashable
                     World.LastLeaveDay, World.Workshops.GetEntries(), World.Crews.GetEntries(), World.Pois.CopyOpenedTiles(),
                     World.Combatants.GetEntries(), World.CombatOrders.GetEntries(), World.PartyMembers.GetEntries(), World.Durabilities.GetEntries(),
                     World.Ladders.GetEntries(), World.Factions.CaptureState(), World.Combat.CaptureState(), World.GarrisonOrders.GetEntries(),
-                    World.DisabledGather.ToArray()));
+                    new LaborState(World.Treasury, World.StockHolds.ToArray(), World.Wants.ToArray(), World.Yard.ToArray()), World.Chief.Snapshot()));
     }
 
     /// <summary>Queues a command for tick <c><see cref="Tick"/> + 1</c> (also when called from inside a step).</summary>
@@ -536,7 +545,7 @@ public sealed class Simulation : IStateHashable
             (ResidentsHashName, _residentState),
             (JobsHashName, World.Reservations),
             (EconomyHashName, _economyState),
-            (PoisHashName, World.Pois),
+            (PoisHashName, _poisState),
             (FactionsHashName, World.Factions),
             (CombatHashName, World.Combat));
 
@@ -557,14 +566,14 @@ public sealed class Simulation : IStateHashable
             World.WriteResidentState(writer);
             World.Reservations.WriteState(writer);
             World.WriteEconomyState(writer);
-            World.Pois.WriteState(writer);
+            _poisState.WriteState(writer);
             World.Factions.WriteState(writer);
             World.Combat.WriteState(writer);
         }
     }
 
     // Called by FogSystem, after a restore and at new game.
-    internal void RefreshFog() => World?.RefreshFog(Content.Fog, Positions, Now.IsNight);
+    internal void RefreshFog() => World?.RefreshFog(Content.Fog, Positions, Now.IsNight, World is null ? 0 : Heroes.ChiefRules.Bonus(this).Sight);
 
     // Called by CommandSystem.
     internal void ExecuteDueCommands()
@@ -608,9 +617,11 @@ public sealed class Simulation : IStateHashable
         new RaidSystem(),
         new MovementSystem(),
         new CombatSystem(),
+        new LairSystem(),
         new JobSystem(),
         new GatherSystem(),
         new FogSystem(),
+        new ChiefSystem(),
     ];
 
     private static void CheckSystemNames(ISimSystem[] systems)

@@ -109,6 +109,13 @@ public partial class ResourceIcon : Control
                 DrawArc(Vector2.Zero, 5.5f, 0, Mathf.Tau, 20, fill.Darkened(0.35f), 1.4f);
                 DrawLine(new Vector2(0, -3), new Vector2(0, 3), fill.Darkened(0.35f), 1.6f);
                 break;
+            case "storage":
+                // A crate: the box, its lid and two planks (wave 1a, the storage fill).
+                Shape([new(-9, -3), new(9, -3), new(9, 9), new(-9, 9)], fill, line);
+                Shape([new(-10, -7), new(10, -7), new(10, -3), new(-10, -3)], fill.Lightened(0.2f), line);
+                DrawLine(new Vector2(-9, 3), new Vector2(9, 3), line, 1f);
+                DrawLine(new Vector2(0, -3), new Vector2(0, 9), line, 1f);
+                break;
             default:
                 DrawCircle(new Vector2(0, -4.5f), 4.2f, fill);
                 DrawArc(new Vector2(0, -4.5f), 4.2f, 0, Mathf.Tau, 16, line, 1.2f);

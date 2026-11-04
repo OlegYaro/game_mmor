@@ -45,8 +45,31 @@ public sealed record HeroBalanceDef(
     [property: Range(1, 1000)] int BackpackStacks,
     [property: Description("Slot names; each of head, body, hands, legs, weapon, shield, ring1, ring2 and amulet at most once.")]
     IReadOnlyList<string> EquipmentSlots,
-    IReadOnlyList<ItemAmountDef> StartItems) : IContentDef
+    IReadOnlyList<ItemAmountDef> StartItems,
+    [property: Range(100, 1000)]
+    [property: Description("Wave 3 (К19): the hero's gathering pace in thousandths of the gathering table's (each action takes ticksPerAction × 1000 / this); the residents' pace stays a share of the table (provisional).")]
+    int GatherPermille = 1000,
+    [property: Range(0, 365)]
+    [property: Description("Wave 5a (К19): game days of the founding, in which the hero gathers at the table's own pace (the camp is built by hand); gatherPermille from then on.")]
+    int FoundingDays = 0) : IContentDef
 {
+    /// <summary>Ticks one gathering action of the hero takes at <see cref="GatherPermille"/> (wave 3, К19).</summary>
+    /// <summary>
+    /// Ticks of one gathering action on game day <paramref name="day"/>: the table's own in the founding days (<see cref="FoundingDays"/>,
+    /// К19: the first minutes are the hero's own work), <see cref="ActionTicksOf(GatherDef)"/> after them.
+    /// </summary>
+    public int ActionTicksOf(GatherDef def, long day)
+    {
+        ArgumentNullException.ThrowIfNull(def);
+        return day < FoundingDays ? Math.Max(1, def.TicksPerAction) : ActionTicksOf(def);
+    }
+
+    public int ActionTicksOf(GatherDef def)
+    {
+        ArgumentNullException.ThrowIfNull(def);
+        return (int)Math.Max(1, (long)def.TicksPerAction * 1000 / Math.Max(1, GatherPermille));
+    }
+
     /// <summary>The allowed equipment slot names.</summary>
     public static IReadOnlyList<string> AllSlots { get; } = ["head", "body", "hands", "legs", "weapon", "shield", "ring1", "ring2", "amulet"];
 
@@ -98,12 +121,18 @@ public sealed record GatherDef(
 /// Most wall segments one "upgrade the wall line" order takes (<see cref="Sim.UpgradeWallLineCommand"/>), the chosen one
 /// included; the nearest ones along the line come first.
 /// </param>
+/// <param name="EnclosureRadius">
+/// Wave 1b (SIM-017): a wall or tower may not be placed where walks from the center could no longer get further than this many
+/// tiles (Chebyshev) from its footprint, past the territory or near the map's edge, whichever comes first
+/// (<see cref="Buildings.Enclosure"/>). A cap of the search: a ring wider than this leaves the settlement land enough.
+/// </param>
 public sealed record ConstructionBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
     [property: Range(0, 1000)] int DemolishRefundPermille,
     [property: Range(0, 1000)] int CancelRefundPermille,
-    [property: Range(1, 4096)] int WallLineMaxSegments) : IContentDef;
+    [property: Range(1, 4096)] int WallLineMaxSegments,
+    [property: Range(4, 1024)] int EnclosureRadius) : IContentDef;
 
 /// <summary>File envelope for <c>data/balance/hero.json</c>.</summary>
 /// <param name="Items">Definitions in the file.</param>

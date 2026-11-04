@@ -115,6 +115,21 @@ public enum WorldObject : byte
 
     /// <summary>A sapling in its second stage, a young tree (flora <see cref="FloraState.Young"/>, P-70).</summary>
     SaplingYoung = 35,
+
+    /// <summary>Wave 4: a place of power on an ore vein, guarded (the old mine: a timbered adit, orc banners, smoke).</summary>
+    PoiLairMine = 36,
+
+    /// <summary>Wave 4: a guarded quarry (cut stone, a wolf den, bones).</summary>
+    PoiLairQuarry = 37,
+
+    /// <summary>Wave 4: a guarded sacred grove (a ring of standing stones, a wolf den).</summary>
+    PoiLairGrove = 38,
+
+    /// <summary>Wave 4: a guarded ruined farmstead (a burnt hut, an orc banner, a cage, smoke).</summary>
+    PoiLairFarmstead = 39,
+
+    /// <summary>Wave 4: a place of power the player holds (the player's banner over it).</summary>
+    PoiLairTaken = 40,
 }
 
 /// <summary>
@@ -157,6 +172,7 @@ public sealed class WorldArt
             "decor_pebbles_v0", "decor_pebbles_v1", "decor_mushroom", "decor_log", "decor_bush", "decor_dirt_v0", "decor_dirt_v1", "decor_fern",
             "decor_drygrass_v0", "decor_drygrass_v1", "decor_sand_drift_p0", "decor_sand_drift_p1", "decor_sand_drift_p2",
             "decor_butterfly_v0", "decor_butterfly_v1", "poi_chest_open", "poi_ruins_open", "sapling_young",
+            "poi_lair_old_mine", "poi_lair_quarry", "poi_lair_grove", "poi_lair_farmstead", "poi_lair_taken",
         ];
 
     // Tree tiles per species (TreeSpecies order) × sway phase copy, and the matching shake and fall cells (sprites).
@@ -501,11 +517,26 @@ public sealed class WorldArt
         _ => WorldObject.PoiChest,
     };
 
-    /// <summary>Object drawn for a point of interest the hero has opened (K1); a lair never opens.</summary>
+    /// <summary>
+    /// Object drawn for a place of power of kind <paramref name="kindId"/> (wave 4, <see cref="Core.Loot.LairSites.KindOf"/>);
+    /// an unknown kind is drawn as the plain lair.
+    /// </summary>
+    public static WorldObject LairObjectOf(string kindId) => kindId switch
+    {
+        "old_mine" => WorldObject.PoiLairMine,
+        "quarry" => WorldObject.PoiLairQuarry,
+        "grove" => WorldObject.PoiLairGrove,
+        "farmstead" => WorldObject.PoiLairFarmstead,
+        _ => WorldObject.PoiLair,
+    };
+
+    /// <summary>Object drawn for a point of interest the hero has opened (K1); wave 4: a place of power the player holds.</summary>
     public static WorldObject OpenedObjectOf(WorldObject closed) => closed switch
     {
         WorldObject.PoiChest => WorldObject.PoiChestOpen,
         WorldObject.PoiRuins => WorldObject.PoiRuinsOpen,
+        WorldObject.PoiLair or WorldObject.PoiLairMine or WorldObject.PoiLairQuarry or WorldObject.PoiLairGrove or WorldObject.PoiLairFarmstead
+            => WorldObject.PoiLairTaken,
         _ => closed,
     };
 

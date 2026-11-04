@@ -1,4 +1,5 @@
 using Core.Buildings;
+using Core.Combat;
 using Core.Content;
 using Core.Entities;
 using Core.Factions;
@@ -292,9 +293,13 @@ public sealed class SiegeHooks : ISiegeHooks
     /// <remarks>
     /// The wall and tower tops of <paramref name="settlement"/> that its defenders can walk to (in the component of the
     /// ground around its center), the ones facing <paramref name="direction"/> first: by the projection of the tile on the
-    /// direction from the center (largest first), then by tile index. Empty without a reachable wall: the center.
+    /// direction from the center (largest first), then by tile index. With a known <paramref name="threatTile"/> and a gate
+    /// (wave 2): the tops nearest to the gate nearest to the threat first (Chebyshev), the projection breaking ties — the
+    /// defenders expect the raid where a raid that storms straight («direct») strikes; one of the habit «weak wall» puts its
+    /// ladders elsewhere. With a <paramref name="breachTile"/> (an enemy ladder stands): the tops nearest to it first. Empty
+    /// without a reachable wall: the center.
     /// </remarks>
-    public IReadOnlyList<int> DefenderPosts(Simulation sim, int settlement, CompassDirection direction)
+    public IReadOnlyList<int> DefenderPosts(Simulation sim, int settlement, CompassDirection direction, int threatTile = -1, int breachTile = -1)
     {
         ArgumentNullException.ThrowIfNull(sim);
         Bind(sim);
@@ -321,8 +326,48 @@ public sealed class SiegeHooks : ISiegeHooks
             posts.Add(((((tile % size) - cx) * vx) + (((tile / size) - cy) * vy), tile));
         }
 
-        posts.Sort((a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score) : a.Tile.CompareTo(b.Tile));
+        int gate = breachTile >= 0 && breachTile < size * size ? breachTile
+            : threatTile >= 0 && threatTile < size * size ? NearestGate(settlement, threatTile % size, threatTile / size) : -1;
+        if (gate >= 0)
+        {
+            int gx = gate % size;
+            int gy = gate / size;
+            posts.Sort((a, b) =>
+            {
+                int da = AgentMovement.Distance(a.Tile % size, a.Tile / size, gx, gy);
+                int db = AgentMovement.Distance(b.Tile % size, b.Tile / size, gx, gy);
+                return da != db ? da.CompareTo(db) : a.Score != b.Score ? b.Score.CompareTo(a.Score) : a.Tile.CompareTo(b.Tile);
+            });
+        }
+        else
+        {
+            posts.Sort((a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score) : a.Tile.CompareTo(b.Tile));
+        }
+
         return posts.Select(p => p.Tile).ToArray();
+    }
+
+    // The gate tile of `settlement` nearest to (x, y) (Chebyshev, then entity order, then tile index); -1 without a gate.
+    private int NearestGate(int settlement, int x, int y)
+    {
+        int size = _world.Size;
+        int best = -1;
+        (int Distance, int Owner) bestKey = (int.MaxValue, int.MaxValue);
+        foreach ((int tile, WallTile entry) in LayerRaw.Tiles)
+        {
+            if (entry.Kind != WallTileKind.Gate || SettlementOf(entry.Owner) != settlement)
+            {
+                continue;
+            }
+
+            (int, int) key = (AgentMovement.Distance(x, y, tile % size, tile / size), entry.Owner.Index);
+            if (key.CompareTo(bestKey) < 0 || (key == bestKey && tile < best))
+            {
+                (best, bestKey) = (tile, key);
+            }
+        }
+
+        return best;
     }
 
     /// <inheritdoc />
@@ -333,7 +378,9 @@ public sealed class SiegeHooks : ISiegeHooks
     /// nearest to the entry first, each with a free ground tile outside at its foot and at least
     /// <see cref="SiegeBalanceDef.LadderSpacingTiles"/> from the others. No random roll: the keys are total.
     /// Without a gate the objective is the foot of the first ladder. <see cref="AssaultPlan.None"/> against a settlement
-    /// without fortifications.
+    /// without fortifications. A party of the habit «weak wall» (wave 2) with its stretch chosen
+    /// (<see cref="PartyRecord.AssaultTile"/>, <see cref="WeakestWall"/>) and ladders to carry takes the walls nearest to that
+    /// stretch instead and heads for the foot of the first ladder, not the gate.
     /// </remarks>
     public AssaultPlan PlanAssault(Simulation sim, int party, int entryTile)
     {
@@ -368,7 +415,14 @@ public sealed class SiegeHooks : ISiegeHooks
             }
         }
 
-        List<int> ladders = PlacesLadders(sim, record) ? LadderWalls(sim, record, ex, ey, cx, cy) : [];
+        bool weak = record.Habit == RaidHabit.WeakWall && record.AssaultTile >= 0 && PlacesLadders(sim, record);
+        (int rx, int ry) = weak ? (record.AssaultTile % size, record.AssaultTile / size) : (ex, ey);
+        List<int> ladders = PlacesLadders(sim, record) ? LadderWalls(sim, record, rx, ry, cx, cy) : [];
+        if (weak && ladders.Count > 0)
+        {
+            return new AssaultPlan(LadderRules.FootTileOf(sim, ladders[0], cx, cy), EntityId.None, ladders);
+        }
+
         if (gate == EntityId.None && ladders.Count == 0)
         {
             bool walled = LayerRaw.Tiles.Any(t => t.Value.Kind == WallTileKind.Wall && SettlementOf(t.Value.Owner) == record.Target);
@@ -377,6 +431,76 @@ public sealed class SiegeHooks : ISiegeHooks
 
         int objective = gateTile >= 0 ? gateTile : LadderRules.FootTileOf(sim, ladders[0], cx, cy);
         return new AssaultPlan(objective, gate, ladders);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Every wall tile of the settlement with a free ground tile at its foot is rated (<see cref="WeakWallDef"/>): the soldiers of
+    /// the settlement's side within <see cref="WeakWallDef.DefenderRadiusTiles"/> of the foot (fighters that do not flee, no
+    /// villager), the towers (by building) within <see cref="WeakWallDef.TowerRadiusTiles"/>, the wall's raise, and the distance
+    /// from the entry; the lowest wins, ties to the lower tile index. No random roll.
+    /// </remarks>
+    public int WeakestWall(Simulation sim, int settlement, int entryTile)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Bind(sim);
+        EnsureSynced();
+        int size = _world.Size;
+        if (entryTile < 0 || entryTile >= size * size || !TryCenterOf(sim, settlement, out int cx, out int cy))
+        {
+            return -1;
+        }
+
+        WeakWallDef rules = sim.Content.Raids.WeakWall;
+        byte side = settlement == Building.PlayerSettlement ? FactionIds.Player
+            : StrategicSettlements.TryGet(_world, settlement, out SettlementRecord record) ? record.Faction : FactionIds.Player;
+        List<(int X, int Y)> defenders = Defenders(sim, side);
+        var towers = new List<(EntityId Owner, int X, int Y)>();
+        foreach ((int tile, WallTile entry) in LayerRaw.Tiles)
+        {
+            if (entry.Kind == WallTileKind.Tower && SettlementOf(entry.Owner) == settlement && !towers.Exists(t => t.Owner == entry.Owner))
+            {
+                towers.Add((entry.Owner, tile % size, tile / size));
+            }
+        }
+
+        int ex = entryTile % size;
+        int ey = entryTile / size;
+        int best = -1;
+        long bestScore = long.MaxValue;
+        foreach ((int tile, WallTile entry) in LayerRaw.Tiles)
+        {
+            if (entry.Kind != WallTileKind.Wall || SettlementOf(entry.Owner) != settlement)
+            {
+                continue;
+            }
+
+            int foot = LadderRules.FootTileOf(sim, tile, cx, cy);
+            if (foot < 0)
+            {
+                continue;
+            }
+
+            int fx = foot % size;
+            int fy = foot / size;
+            long score = ((long)entry.Raise * rules.RaisePoints) + (AgentMovement.Distance(ex, ey, fx, fy) / rules.TilesPerPoint);
+            foreach ((int x, int y) in defenders)
+            {
+                score += AgentMovement.Distance(fx, fy, x, y) <= rules.DefenderRadiusTiles ? rules.DefenderPoints : 0;
+            }
+
+            foreach ((_, int x, int y) in towers)
+            {
+                score += AgentMovement.Distance(fx, fy, x, y) <= rules.TowerRadiusTiles ? rules.TowerPoints : 0;
+            }
+
+            if (score < bestScore || (score == bestScore && tile < best))
+            {
+                (best, bestScore) = (tile, score);
+            }
+        }
+
+        return best;
     }
 
     /// <summary>The level whose numbers a building works with now (the old one while upgrading); null while it is built or moved.</summary>
@@ -556,6 +680,28 @@ public sealed class SiegeHooks : ISiegeHooks
 
         components.Remove(ConnectivityMap.NoComponent);
         return components;
+    }
+
+    // Where the fighters of `faction` that defend stand: alive, on the map, not sheltered or down, a unit that does not flee
+    // and no villager (a soldier, a guard of a camp).
+    private List<(int X, int Y)> Defenders(Simulation sim, byte faction)
+    {
+        var defenders = new List<(int X, int Y)>();
+        ReadOnlySpan<EntityId> owners = _world.Combatants.Entities;
+        Span<Combatant> values = _world.Combatants.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Combatant c = values[i];
+            if (c.Faction != faction || c.Hp <= 0 || (c.Flags & (CombatantConditions.Downed | CombatantConditions.Sheltered)) != 0
+                || sim.Content.Get<UnitDef>(c.Unit).Flees || Combatants.IsVillager(sim, owners[i]) || !_positions.TryGet(owners[i], out Position p))
+            {
+                continue;
+            }
+
+            defenders.Add((p.TileX, p.TileY));
+        }
+
+        return defenders;
     }
 
     private static bool PlacesLadders(Simulation sim, PartyRecord record) =>

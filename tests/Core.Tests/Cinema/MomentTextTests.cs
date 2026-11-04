@@ -19,15 +19,56 @@ public sealed partial class MomentTextTests
     // Every variant of every moment: each kind, both raid kinds, the ends of the player's raid, with and without the fallen.
     private static IEnumerable<Moment> Variants()
     {
-        foreach (MomentKind kind in Enum.GetValues<MomentKind>().Where(k => k != MomentKind.Found))
+        // Wave 5a: the chief's moments name a talent or a piece of gear (their own variants below); wave 5b: a decree, a goal, a
+        // milestone of a goal or the numbers of a setback.
+        MomentKind[] chief =
+        [
+            MomentKind.TalentChosen, MomentKind.GearFound, MomentKind.BlueprintFound, MomentKind.EdictIssued, MomentKind.EdictEnded, MomentKind.GoalChosen,
+            MomentKind.MilestoneReached, MomentKind.PartyWon, MomentKind.Setback,
+        ];
+        foreach (MomentKind kind in Enum.GetValues<MomentKind>().Where(k => k != MomentKind.Found && !chief.Contains(k)))
         {
             yield return new Moment(kind, 10, 3, 4) { Faction = "orc", Name = "Bram", Profession = "lumberjack", EraId = "village", Watchman = "Ann", AtTick = 900, Amount = 3 };
         }
 
         yield return new Moment(MomentKind.RaidWarning, 10) { Faction = "orc", Reason = "retaliation", AtTick = 50 };
+        foreach (string habit in RaidHabits.Names)
+        {
+            // Wave 2: the letter names the force counted and the habit seen.
+            yield return new Moment(MomentKind.RaidWarning, 10) { Faction = "orc", Reason = "raid", AtTick = 50, Habit = habit,
+                Force = [.. Content.Units.Where(u => u.Id.StartsWith("orc_", StringComparison.Ordinal) || u.Id == "wolf_rider").Select(u => $"3*unit.{u.Id}.name")] };
+        }
         yield return new Moment(MomentKind.RaidDefeated, 10) { Faction = "orc", Fallen = ["Ann", "Bram"] };
         yield return new Moment(MomentKind.RaidRetreated, 10) { Faction = "orc", Fallen = ["Ann"], Amount = 2 };
         yield return new Moment(MomentKind.Found, 10) { Name = "gold", Amount = 40 };
+        foreach (TalentDef talent in Content.Talents)
+        {
+            yield return new Moment(MomentKind.TalentChosen, 10) { Name = talent.Id, Reason = talent.Branch };
+        }
+
+        foreach (GearDef gear in Content.Gear)
+        {
+            yield return new Moment(MomentKind.GearFound, 10) { Name = gear.Id, Reason = "chest", Amount = 1 };
+            yield return new Moment(MomentKind.GearFound, 10) { Name = gear.Id, Reason = "trophy", Amount = 0 };
+            yield return new Moment(MomentKind.BlueprintFound, 10) { Name = gear.Id, Reason = "ruins" };
+        }
+        foreach (EdictDef edict in Content.Chief.Edicts)
+        {
+            yield return new Moment(MomentKind.EdictIssued, 10) { Name = edict.Id, Amount = edict.Hours };
+            yield return new Moment(MomentKind.EdictEnded, 10) { Name = edict.Id };
+        }
+
+        foreach (PartyGoalDef goal in Content.Chief.Goals)
+        {
+            yield return new Moment(MomentKind.GoalChosen, 10) { Name = goal.Id };
+            yield return new Moment(MomentKind.PartyWon, 10) { Name = goal.Id, Amount = 40 };
+            for (int i = 0; i < goal.Milestones.Count; i++)
+            {
+                yield return new Moment(MomentKind.MilestoneReached, 10) { Name = goal.Milestones[i].Id, Reason = goal.Id, Amount = i + 1 };
+            }
+        }
+
+        yield return new Moment(MomentKind.Setback, 10) { Name = "120", Reason = "340", Amount = 5 };
         foreach (string reason in new[] { "plundered", "destroyed", "beaten", "called_off", "gone" })
         {
             yield return new Moment(MomentKind.PlayerRaidEnded, 10) { Faction = "human", Reason = reason };
@@ -56,9 +97,10 @@ public sealed partial class MomentTextTests
                     foreach (TextArg arg in line.Args.Where(a => a.Kind != TextArgKind.Plain))
                     {
                         Assert.False(string.IsNullOrEmpty(arg.Value), $"{line.Key} gets an empty list"); // «можно строить: .»
-                        foreach (string key in arg.Value.Split('|', StringSplitOptions.RemoveEmptyEntries))
+                        foreach (string entry in arg.Value.Split('|', StringSplitOptions.RemoveEmptyEntries))
                         {
-                            AssertTranslated(key);
+                            // An entry of a list may be counted: «3*unit.orc_warrior.name» (the force of a raid).
+                            AssertTranslated(entry[(entry.IndexOf('*', StringComparison.Ordinal) + 1)..]);
                         }
                     }
                 }
@@ -87,6 +129,33 @@ public sealed partial class MomentTextTests
         Assert.Equal("letter.raid_warning.sign_anon", warning.Signature!.Key);
         Assert.True(MomentText.For(new Moment(MomentKind.RaidArrived, 0), "camp", 100, Content).HasTitle);
         Assert.True(MomentText.For(new Moment(MomentKind.FirstDawn, 0), "camp", 100, Content).HasTitle);
+    }
+
+    [Fact]
+    public void AMilestoneLetterSaysWhatIsDoneAndWhatIsNextAndTheLastOneLeavesTheLetterToTheOutcomeScreen()
+    {
+        PartyGoalDef goal = Content.Chief.GoalOf(null)!;
+        MomentCard first = MomentText.For(new Moment(MomentKind.MilestoneReached, 0) { Name = goal.Milestones[0].Id, Reason = goal.Id, Amount = 1 }, "camp", 100, Content);
+        MomentCard last = MomentText.For(new Moment(MomentKind.MilestoneReached, 0) { Name = goal.Milestones[^1].Id, Reason = goal.Id, Amount = goal.Milestones.Count },
+            "camp", 100, Content);
+
+        Assert.True(first.HasLetter);
+        Assert.Equal(SealKind.Good, first.Seal);
+        Assert.Equal("goal." + goal.Milestones[1].Id + ".title", first.LetterBody!.Args[4].Value);
+        Assert.Equal((goal.Milestones.Count - 1).ToString(System.Globalization.CultureInfo.InvariantCulture), first.LetterBody.Args[3].Value);
+        Assert.False(last.HasLetter);
+        Assert.NotNull(last.Chronicle);
+        Assert.Equal("goal." + goal.Milestones[0].Id + ".done", first.LetterTitle!.Args[0].Value);
+
+        // Milestones reached together: the overtaken one keeps only its chronicle entry.
+        MomentCard quiet = MomentText.For(new Moment(MomentKind.MilestoneReached, 0) { Name = goal.Milestones[1].Id, Reason = goal.Id, Amount = 2, Quiet = true }, "camp", 100, Content);
+        Assert.Null(quiet.Herald);
+        Assert.False(quiet.HasLetter);
+        Assert.NotNull(quiet.Chronicle);
+
+        MomentCard setback = MomentText.For(new Moment(MomentKind.Setback, 0) { Name = "12", Reason = "30", Amount = 2 }, "village", 100, Content);
+        Assert.Equal(SealKind.Threat, setback.Seal);
+        Assert.Equal(Content.Chief.Defeat.RuinDays.ToString(System.Globalization.CultureInfo.InvariantCulture), setback.LetterBody!.Args[4].Value);
     }
 
     [Fact]

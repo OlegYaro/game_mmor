@@ -11,13 +11,16 @@ namespace Core.WorldGen.Placement;
 /// <item>start zone: enough tree, stone and water/river tiles within the zone radius;</item>
 /// <item>room for every evil settlement site at its start distance (<see cref="SettlementStep.HasRoomForEvil"/>).</item>
 /// </list>
+/// Generator v8 (wave 1b, SIM-009): at every level a candidate with ore near it — a vein centre or enough open vein land
+/// within <see cref="VeinParams.StartRadius"/> for <see cref="VeinStep.PlaceNearStart"/> — goes before the others; only when
+/// no candidate of that level has one do the others count.
 /// When no candidate passes, the checks are relaxed in B1's order (water, then the evil room) and a warning is
 /// recorded. Beyond B1, a fallback keeps generation total: the first candidate whose tile qualifies, else the land
 /// tile nearest to the map centre.
 /// </summary>
 internal static class StartStep
 {
-    public static void Run(WorldMap world, StartParams p, bool[] buildable, SettlementStep settlements)
+    public static void Run(WorldMap world, StartParams p, VeinParams veins, bool[] buildable, SettlementStep settlements)
     {
         TerrainMap map = world.Terrain;
         int size = map.Size;
@@ -71,22 +74,26 @@ internal static class StartStep
             grade[k] = !hard ? 0 : water.Count(x, y, zone) >= p.MinWaterTiles ? 2 : 1;
         }
 
+        bool[] nearOre = NearOre(world, veins, candidates);
         StartRelaxation[] levels = [StartRelaxation.None, StartRelaxation.Water, StartRelaxation.EvilDistance];
         foreach (StartRelaxation level in levels)
         {
             int needGrade = level == StartRelaxation.None ? 2 : 1;
-            for (int k = 0; k < candidates.Count; k++)
+            foreach (bool ore in new[] { true, false })
             {
-                if (grade[k] < needGrade)
+                for (int k = 0; k < candidates.Count; k++)
                 {
-                    continue;
-                }
+                    if (grade[k] < needGrade || (ore && !nearOre[k]))
+                    {
+                        continue;
+                    }
 
-                var start = new StartPoint(candidates[k] % size, candidates[k] / size);
-                if (level == StartRelaxation.EvilDistance || settlements.HasRoomForEvil(start))
-                {
-                    Choose(world, start, level, p);
-                    return;
+                    var start = new StartPoint(candidates[k] % size, candidates[k] / size);
+                    if (level == StartRelaxation.EvilDistance || settlements.HasRoomForEvil(start))
+                    {
+                        Choose(world, start, level, p);
+                        return;
+                    }
                 }
             }
         }
@@ -118,6 +125,31 @@ internal static class StartStep
         {
             world.WarningList.Add(warning);
         }
+    }
+
+    // Per candidate (v8): a vein centre within the start radius, or at least 4 × minTiles open vein land tiles in that disc.
+    // Every candidate counts as near ore when the guarantee is off (radius 0, or a map below startMinMapSize).
+    private static bool[] NearOre(WorldMap world, VeinParams veins, List<int> candidates)
+    {
+        int size = world.Terrain.Size;
+        bool[] near = new bool[candidates.Count];
+        if (veins.StartRadius <= 0 || size < veins.StartMinMapSize)
+        {
+            Array.Fill(near, true);
+            return near;
+        }
+
+        var land = new DiscCounter(VeinStep.OpenVeinLand(world, veins), size);
+        int[] disc = PlacementOps.DiscHalfWidths(veins.StartRadius);
+        long radius2 = (long)veins.StartRadius * veins.StartRadius;
+        for (int k = 0; k < candidates.Count; k++)
+        {
+            int x = candidates[k] % size;
+            int y = candidates[k] / size;
+            near[k] = world.Veins.Any(v => PlacementOps.DistanceSquared(v.X, v.Y, x, y) <= radius2) || land.Count(x, y, disc) >= 4 * veins.MinTiles;
+        }
+
+        return near;
     }
 
     private static bool[] Mask(WorldMap world, Func<int, bool> predicate)

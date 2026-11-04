@@ -34,7 +34,10 @@ public sealed class JobKindTests
         Assert.False(JobKinds.IsWorkType(JobKind.Deliver));
         Assert.False(JobKinds.IsWorkType(JobKind.None));
         Assert.Throws<ArgumentOutOfRangeException>(() => JobKinds.NameOf((JobKind)40));
-        Assert.Equal(JobKinds.Count - 2, JobKinds.WorkTypes.Distinct().Count());
+        Assert.Equal(JobKinds.Count - 4, JobKinds.WorkTypes.Distinct().Count()); // not deliver, haul and the hands work (wave 1b)
+        Assert.False(JobKinds.IsWorkType(JobKind.Build));
+        Assert.False(JobKinds.IsWorkType(JobKind.Tidy));
+        Assert.Equal(["build", "tidy"], new[] { JobKinds.NameOf(JobKind.Build), JobKinds.NameOf(JobKind.Tidy) });
         Assert.DoesNotContain(JobKind.Deliver, JobKinds.WorkTypes);
         Assert.DoesNotContain(JobKind.Haul, JobKinds.WorkTypes);
         Assert.Equal(JobKinds.WorkTypes, JobKinds.TierOrder);
@@ -99,17 +102,17 @@ public sealed class JobKindTests
         Assert.Equal(1, defaults.Get(JobKind.Farm));
         Assert.Equal(1, defaults.Get(JobKind.Forage));
         Assert.Equal(0, defaults.Get(JobKind.Deliver)); // not a board job
-        Assert.Equal(WorkPriorities.Max, WorkPriorities.OtherWorkDefault);
-        Assert.All(new[] { JobKind.Chop, JobKind.Plant, JobKind.Quarry, JobKind.Mine }, k => Assert.Equal(WorkPriorities.Max, defaults.Get(k)));
+        // Wave 1b (CTRL-005): no foreign work by default; a resident without work of its own does hands work.
+        Assert.Equal(0, WorkPriorities.OtherWorkDefault);
+        Assert.All(new[] { JobKind.Chop, JobKind.Plant, JobKind.Quarry, JobKind.Mine }, k => Assert.Equal(0, defaults.Get(k)));
         Assert.True(SimTestData.Real.TryGet("miner", out ProfessionDef miner));
         Assert.Equal(1, WorkPriorities.ForProfession(miner).Get(JobKind.Mine));
 
-        // A profession without job types (a specialist too) does everything at the lowest tier: nobody stands idle
-        // while there is work. Fields are the exception (27.10.2026): only farmers work them.
+        // A profession without job types (a specialist too) has no board work at all (wave 1b): a laborer does hands work.
         Assert.True(SimTestData.Real.TryGet("blacksmith", out ProfessionDef smith));
         Assert.Empty(smith.JobTypes);
         WorkPriorities any = WorkPriorities.ForProfession(smith);
-        Assert.All(JobKinds.TierOrder.Where(k => k is not (JobKind.Train or JobKind.Farm)), k => Assert.Equal(WorkPriorities.Max, any.Get(k)));
+        Assert.All(JobKinds.TierOrder, k => Assert.Equal(0, any.Get(k)));
         Assert.Equal(0, any.Get(JobKind.Train)); // nobody trains as foreign work
         Assert.Equal(0, any.Get(JobKind.Farm)); // nobody but a farmer works a field
         Assert.True(SimTestData.Real.TryGet("lumberjack", out ProfessionDef lumberjack));
@@ -120,7 +123,7 @@ public sealed class JobKindTests
             Assert.False(WorkPriorities.IsFarmer(other));
             Assert.False(WorkPriorities.Allows(other, JobKind.Farm));
             Assert.Equal(0, own.Get(JobKind.Farm));
-            Assert.Equal(WorkPriorities.Max, own.Get(JobKind.Forage)); // berries stay everybody's fallback
+            Assert.Equal(0, own.Get(JobKind.Forage)); // berries are hands work while the food is short (wave 1b)
         }
 
         Assert.True(WorkPriorities.IsFarmer(farmer));

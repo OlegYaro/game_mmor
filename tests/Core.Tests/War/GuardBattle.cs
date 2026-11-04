@@ -121,6 +121,62 @@ internal static class GuardBattle
     }
 
     /// <summary>
+    /// The exchange of <paramref name="archers"/> archers of the player (skill 0, no forge) holding a line against
+    /// <paramref name="orcs"/> walking at them, on a palisade (<paramref name="onWall"/>) or on the ground at the same tiles,
+    /// with the combat stream shifted by <paramref name="seed"/>: the health the orcs lost (the dead with all of theirs) and the
+    /// health the archers lost, after <paramref name="ticks"/> ticks or once one side is gone (wave 2, 03_plan §D п. 1).
+    /// </summary>
+    public static (long OrcsHpLost, long ArchersHpLost) Archers(int archers, OrcGroup orcs, int seed, bool onWall, int ticks = 1500)
+    {
+        Simulation sim = NewSiege();
+        Shift(sim, seed);
+        (int x0, int y0) = FlatArea(sim, 11, 11, level: false);
+        int front = y0 + 6;
+        if (onWall)
+        {
+            WallLine(sim, x0, x0 + 10, front);
+        }
+
+        var defenders = new List<EntityId>();
+        for (int i = 0; i < archers; i++)
+        {
+            int x = x0 + 4 + i;
+            EntityId archer = Soldier(sim, "archer", x, front);
+            SetSkill(sim, archer, 0);
+            Assert.True(CombatRules.SetOrder(sim, archer, new CombatOrder(CombatOrderKind.Hold, Tile(sim, x, front), EntityId.None, CombatStance.Hold, sim.Tick)));
+            defenders.Add(archer);
+        }
+
+        GameWorld world = sim.World!;
+        var raiders = new List<EntityId>();
+        string[] units = [.. Enumerable.Repeat("orc_warrior", orcs.Warriors), .. Enumerable.Repeat("orc_archer", orcs.Archers)];
+        for (int i = 0; i < units.Length; i++)
+        {
+            (int rx, int ry) = PassableNear(sim, x0 + 3 + (i % 5), Math.Min(world.Size - 2, front + 12 + (i / 5)));
+            raiders.Add(Spawn(sim, units[i], Orc, rx, ry));
+        }
+
+        int objective = Tile(sim, x0 + 5, front + 1);
+        foreach (EntityId raider in raiders)
+        {
+            Assert.True(CombatRules.SetOrder(sim, raider, new CombatOrder(CombatOrderKind.Objective, objective, EntityId.None, CombatStance.Aggressive, sim.Tick)));
+        }
+
+        Dictionary<EntityId, int> archerHp = MaxHp(sim, defenders);
+        Dictionary<EntityId, int> orcHp = MaxHp(sim, raiders);
+        for (int i = 0; i < ticks && Lost(sim, defenders) < defenders.Count && Lost(sim, raiders) < raiders.Count; i++)
+        {
+            sim.Step();
+        }
+
+        return (HpLost(sim, orcHp), HpLost(sim, archerHp));
+    }
+
+    // The health the fighters lost since the start (a dead one counts with all of its health).
+    private static long HpLost(Simulation sim, Dictionary<EntityId, int> maxHp) =>
+        maxHp.Sum(p => CombatRules.IsAlive(sim, p.Key) ? (long)Math.Max(0, p.Value - sim.World!.Combatants.Get(p.Key).Hp) : p.Value);
+
+    /// <summary>
     /// A test raid of <paramref name="orcs"/> on a village of the 512² test map defended by <paramref name="garrison"/>
     /// (guards of a barracks, archers of a tower next to it), with the combat stream shifted by <paramref name="seed"/>.
     /// The soldiers drill and patrol for <paramref name="settleTicks"/> before the raid comes; the raid comes like the console's

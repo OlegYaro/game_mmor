@@ -12,14 +12,151 @@ internal static class SaveTestData
     // The job types of format v10, in job kind order.
     private static readonly string[] _v10JobTypes = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine"];
 
+    // The members format v23 adds (wave 2, frame K-2) with the defaults its migration writes, per object.
+    private static readonly (string Name, string Json)[] _v23State = [("adaptPermille", "1000"), ("tributePerDay", "0"), ("tributeSinceTick", "-1")];
+    private static readonly (string Name, string Json)[] _v23Settlement = [("might", "0"), ("razedUntilTick", "-1")];
+    private static readonly (string Name, string Json)[] _v23Party =
+    [
+        ("habit", "\"none\""), ("assaultTile", "-1"), ("soldiersLost", "0"), ("residentsLost", "0"), ("goldTaken", "0"), ("stacksTaken", "0"),
+        ("fallen", "[]"), ("phase", "\"none\""), ("phaseTick", "-1"), ("campTile", "-1"), ("supplies", "[]"), ("wagonIndex", "-1"), ("wagonGeneration", "0"),
+    ];
+
+    /// <summary>
+    /// Takes out of today's save body what format v24 adds (wave 5a, frame K-3, 03.11.2026): the <c>chief</c>, which must have
+    /// earned nothing (the v23 -> v24 migration writes that back), so the round trip is exact.
+    /// </summary>
+    public static void UndoV23(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["chief"] is not System.Text.Json.Nodes.JsonObject chief)
+        {
+            return;
+        }
+
+        Assert.Equal(System.Text.Json.JsonSerializer.SerializeToNode(Core.Save.SaveMapper.DefaultChief, Core.Save.SaveJsonContext.Default.ChiefDto)!.ToJsonString(),
+            chief.ToJsonString());
+        body.Remove("chief");
+    }
+
+    /// <summary>
+    /// Takes out of today's save body what format v23 adds (wave 2, frame K-2, 03.11.2026): every member must hold the default
+    /// the v22 -> v23 migration writes back (a fresh faction's adaptation, no might, a party of no habit and no campaign, no
+    /// captive, an arrow at a fighter, nothing burning), so the round trip is exact.
+    /// </summary>
+    public static void UndoV22(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        UndoV23(body);
+        if (body["factions"] is not System.Text.Json.Nodes.JsonObject factions || !factions.ContainsKey("captives"))
+        {
+            return;
+        }
+
+        Strip(factions["states"], _v23State);
+        Strip(factions["settlements"], _v23Settlement);
+        Strip(factions["parties"], _v23Party);
+        Assert.Empty(factions["captives"]!.AsArray());
+        Assert.Equal(1, (int)factions["nextCaptiveId"]!);
+        factions.Remove("captives");
+        factions.Remove("nextCaptiveId");
+        if (body["combat"] is System.Text.Json.Nodes.JsonObject combat)
+        {
+            Strip(combat["projectiles"], [("targetTile", "-1"), ("splash", "0")]);
+            Assert.Empty(combat["burning"]!.AsArray());
+            combat.Remove("burning");
+        }
+    }
+
+    private static void Strip(System.Text.Json.Nodes.JsonNode? list, (string Name, string Json)[] members)
+    {
+        foreach (System.Text.Json.Nodes.JsonObject entry in (list as System.Text.Json.Nodes.JsonArray ?? []).OfType<System.Text.Json.Nodes.JsonObject>())
+        {
+            foreach ((string name, string json) in members)
+            {
+                Assert.Equal(json, entry[name]!.ToJsonString());
+                entry.Remove(name);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Takes out of today's save body what format v22 adds (wave 1b, frame K-1, 02.11.2026): the settlement's <c>treasury</c>
+    /// (back into the hero's backpack as gold stacks, which the v21 -> v22 migration sums up again), <c>stockLimits</c> (a
+    /// hold of 0 becomes the v21 toggles <c>disabledGather</c> of its items; any other hold is written back by the migration as
+    /// the data's default), <c>wants</c> (the migration wants the residents each trade has) and <c>yard</c> (it must be empty).
+    /// No <c>build</c> or <c>tidy</c> job, no <c>yard</c> reservation and no <c>set_stock_limit</c>, <c>set_want</c> or
+    /// <c>assign_resident</c> can be in a v21 body.
+    /// </summary>
+    public static void UndoV21(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        UndoV22(body);
+        if (body["settlement"] is not System.Text.Json.Nodes.JsonObject settlement || !settlement.ContainsKey("treasury"))
+        {
+            return;
+        }
+
+        // The treasury goes back into the hero's backpack as gold stacks of 1000 (the migration sums every gold stack again).
+        int treasury = (int)settlement["treasury"]!;
+        if (treasury > 0)
+        {
+            System.Text.Json.Nodes.JsonObject heroEntry = body["components"]!["hero"]!.AsArray()[0]!.AsObject();
+            System.Text.Json.Nodes.JsonObject backpack = body["components"]!["inventory"]!.AsArray()
+                .Single(i => (int)i!["index"]! == (int)heroEntry["index"]! && (int)i["generation"]! == (int)heroEntry["generation"]!)!.AsObject();
+            System.Text.Json.Nodes.JsonArray slots = backpack["backpack"]!.AsArray();
+            HashSet<int> used = [.. slots.Select(x => (int)x!["slot"]!)];
+            for (int slot = 0; treasury > 0; slot++)
+            {
+                if (used.Contains(slot))
+                {
+                    continue;
+                }
+
+                Assert.True(slot < (int)backpack["backpackSize"]!, "no free backpack slot for the treasury");
+                int count = Math.Min(1000, treasury);
+                slots.Add(new System.Text.Json.Nodes.JsonObject { ["slot"] = slot, ["item"] = "gold", ["count"] = count });
+                treasury -= count;
+            }
+
+            var sorted = slots.Select(x => x!.DeepClone()).OrderBy(x => (int)x["slot"]!).ToArray();
+            slots.Clear();
+            foreach (System.Text.Json.Nodes.JsonNode node in sorted)
+            {
+                slots.Add(node);
+            }
+        }
+
+        Assert.Empty(settlement["yard"]!.AsArray());
+        var off = new List<string>();
+        foreach (System.Text.Json.Nodes.JsonNode? limit in settlement["stockLimits"]!.AsArray())
+        {
+            if ((int)limit!["hold"]! == 0)
+            {
+                string id = (string)limit["limit"]!;
+                off.AddRange(id == "food" ? ["berries", "vegetable"] : [id]);
+            }
+        }
+
+        settlement.Remove("treasury");
+        settlement.Remove("stockLimits");
+        settlement.Remove("wants");
+        settlement.Remove("yard");
+        settlement["disabledGather"] = new System.Text.Json.Nodes.JsonArray([.. off.Order(StringComparer.Ordinal).Select(i => (System.Text.Json.Nodes.JsonNode)i)]);
+        Assert.DoesNotContain((body["components"]?["job"]?.AsArray() ?? []), j => (string?)j!["kind"] is "build" or "tidy");
+        Assert.DoesNotContain((body["jobs"]?["reservations"]?.AsArray() ?? []), r => (string?)r!["layer"] == "yard");
+        Assert.DoesNotContain((body["commands"]?["pending"]?.AsArray() ?? []),
+            c => (string?)c!["command"]?["kind"] is "set_stock_limit" or "set_want" or "assign_resident");
+    }
+
     /// <summary>
     /// Takes out of today's save body what format v21 adds (travel across the world map, M5 slice C5, 29.10.2026): the factions'
     /// <c>travels</c>, which must be what the v20 -> v21 migration writes back (no travelling party). No <c>travel</c> or
-    /// <c>travel_cancel</c> can be in a v20 queue.
+    /// <c>travel_cancel</c> can be in a v20 queue. Runs <see cref="UndoV21"/> first.
     /// </summary>
     public static void UndoV20(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV21(body);
         // A synthetic body may have lost its factions already (the v1 layout of SaveGameTests).
         if (body["factions"] is not System.Text.Json.Nodes.JsonObject factions)
         {
@@ -657,6 +794,141 @@ internal static class SaveTestData
         return sim;
     }
 
+    /// <summary>Seed of <see cref="BuildV24Sample"/>; part of the frozen save_v24.sav expectations.</summary>
+    public const ulong V24SampleSeed = 0x5A5E_0018;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v24.sav</c> (wave 5a, frame K-3 «вождь», 03.11.2026): a normal 128² game (it has points of interest); wood and stone given in
+    /// tick 1; a campfire, a storage and a house near the hero; two farmers spawned; the chief earns the fame of level 4 and ten
+    /// more (three choices) and takes the banner and the keen eye; the spear, the chief's sword and the silver ring come (the sword is worn,
+    /// the spear goes to the armory) and the ring a second time (gold instead); the mail shirt's blueprint is learnt and the smith
+    /// works on it; a captive waits at the first point of interest and a guard there is 12 points short; 50 ticks on, the save
+    /// is taken with one command pending: the third talent.
+    /// </summary>
+    public static Simulation BuildV24Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V24SampleSeed, 128, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 200));
+        sim.Enqueue(new GiveItemCommand("stone", 60));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        PlaceAndBuild(sim, "storage", 2);
+        PlaceAndBuild(sim, "house", 2);
+        Jobs.JobTestWorld.SpawnIdle(sim, "farmer");
+        Jobs.JobTestWorld.SpawnIdle(sim, "farmer");
+        GameWorld world = sim.World!;
+        Core.Heroes.ChiefRules.AddFame(sim, sim.Content.Chief.LevelFame[3] + 10, Core.Heroes.ChiefDeeds.Raid);
+        sim.Enqueue(new ChooseTalentCommand("warlord_banner"));
+        sim.Step();
+        sim.Enqueue(new ChooseTalentCommand("wanderer_eye"));
+        sim.Step();
+        foreach (string gear in new[] { "gear_boar_spear", "gear_chief_sword", "gear_silver_ring", "gear_silver_ring" })
+        {
+            Assert.True(Core.Heroes.GearRules.TryGive(sim, gear, "chest"));
+        }
+
+        Assert.True(Core.Heroes.GearRules.LearnBlueprint(sim, "gear_mail_shirt", "ruins"));
+        Assert.True(sim.Content.TryGetId("gear_mail_shirt", out Core.Content.DefId mail));
+        world.Chief.ForgeList.Add(new Core.Heroes.ForgeOrder(mail, sim.Tick + 900));
+        Assert.True(sim.Content.TryGetId("healer", out Core.Content.DefId healer));
+        Assert.True(world.Pois.Count > 0);
+        world.Chief.CaptiveList.Add(new Core.Heroes.WaitingCaptive(0, healer, sim.Tick + 5000));
+        world.Chief.WoundList.Add(new Core.Heroes.PlaceWound(0, 12, sim.Tick + 3000));
+        sim.Step(50);
+        sim.Enqueue(new ChooseTalentCommand(Core.Heroes.ChiefRules.Offer(sim)[0].Id));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV23Sample"/>; part of the frozen save_v23.sav expectations.</summary>
+    public const ulong V23SampleSeed = 0x5A5E_0017;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v23.sav</c> (wave 2, frame K-2 «война и мир», 03.11.2026): a normal 64² game without the first
+    /// raid's floor; wood and stone given in tick 1; a campfire, a storage and a house near the hero; four farmers and three
+    /// guards spawned; 40 boards and two swords put into the storage, 500 gold into the treasury; an orc camp in the far corner of the
+    /// map whose faction has adapted to 1050 and which has 12 might; the grace ended and a raid decided by the formula (it rolls
+    /// its habit); once it is on the map and its first fighter has fallen it is turned to retreat; the save is taken once a
+    /// retreating raider carries loot (or 3000 ticks after the arrival), with one command pending: wood held at 100.
+    /// </summary>
+    public static Simulation BuildV23Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.NoFirstRaidFloor, new NewGameOptions(V23SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 200));
+        sim.Enqueue(new GiveItemCommand("stone", 60));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        EntityId storage = PlaceAndBuild(sim, "storage", 2);
+        PlaceAndBuild(sim, "house", 2);
+        GameWorld world = sim.World!;
+        for (int i = 0; i < 4; i++)
+        {
+            Jobs.JobTestWorld.SpawnIdle(sim, "farmer");
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            Jobs.JobTestWorld.SpawnIdle(sim, "guard");
+        }
+
+        Jobs.JobTestWorld.Fill(sim, storage, "lumber", 40);
+        Jobs.JobTestWorld.Fill(sim, storage, "sword", 2);
+        world.Treasury += 500;
+        byte orc = War.RaidTestWorld.Orc;
+        int camp = War.RaidTestWorld.AddCamp(sim, orc);
+        int index = world.Factions.SettlementsList.FindIndex(s => s.Id == camp);
+        world.Factions.SettlementsList[index] = world.Factions.SettlementsList[index] with { Might = 12 };
+        int state = world.Factions.StatesList.FindIndex(s => s.Faction == orc);
+        world.Factions.StatesList[state] = world.Factions.StatesList[state] with { AdaptPermille = 1050 };
+        War.RaidTestWorld.EndGrace(sim);
+        Core.Factions.PartyRecord party = War.RaidTestWorld.ForceRaid(sim);
+        War.RaidTestWorld.StepUntil(sim, Core.Factions.PartyState.Engaged);
+        Heroes.HeroTestWorld.StepUntil(sim, () => world.Factions.Parties[0].FallenList.Count > 0 || world.Factions.Parties[0].State != Core.Factions.PartyState.Engaged, 3000);
+        Core.Raids.RaidRules.BeginRetreat(sim, party.Id);
+        Heroes.HeroTestWorld.StepUntil(sim, () => War.RaidTestWorld.Members(sim, party).Any(m => world.Inventories.TryGet(m, out Core.Heroes.Inventory pack) && pack.UsedStacks > 0)
+            || world.Factions.Parties.Count == 0 || world.Factions.Parties[0].State == Core.Factions.PartyState.Returning, 3000);
+        sim.Enqueue(new SetStockLimitCommand("wood", 100));
+        return sim;
+    }
+
+    /// <summary>Seed of <see cref="BuildV22Sample"/>; part of the frozen save_v22.sav expectations.</summary>
+    public const ulong V22SampleSeed = 0x5A5E_0016;
+
+    /// <summary>
+    /// Script of <c>Golden/save_v22.sav</c> (wave 1b, frame K-1, 02.11.2026): a normal 64² game; wood and stone given in tick 1;
+    /// a campfire, a storage and a field near the hero; 120 gold given (it goes to the treasury); the wood limit set to 60 and
+    /// the want of farmers to 1; a laborer and a lumberjack spawned (the laborer becomes the wanted farmer); the storage filled
+    /// with stone and 7 more stone left in its yard; a house placed and under construction (a laborer helps);
+    /// the save is taken 40 ticks later with three commands pending: the ore limit 0, two stonemasons wanted, and the
+    /// lumberjack picked for the field.
+    /// </summary>
+    public static Simulation BuildV22Sample()
+    {
+        Simulation sim = Simulation.CreateNewGame(SimTestData.Real, new NewGameOptions(V22SampleSeed, 64, Difficulty.Normal));
+        sim.Enqueue(new GiveItemCommand("wood", 200));
+        sim.Enqueue(new GiveItemCommand("stone", 60));
+        sim.Enqueue(new GiveItemCommand("gold", 120));
+        sim.Step();
+        PlaceAndBuild(sim, "campfire", 2);
+        EntityId storage = PlaceAndBuild(sim, "storage", 2);
+        EntityId field = PlaceAndBuild(sim, "field", 2);
+        sim.Enqueue(new SetStockLimitCommand("wood", 60));
+        sim.Enqueue(new SetWantCommand("farmer", 1));
+        sim.Enqueue(new SpawnResidentCommand("builder"));
+        sim.Enqueue(new SpawnResidentCommand("lumberjack"));
+        sim.Enqueue(new SpawnResidentCommand("builder"));
+        sim.Step();
+        Jobs.JobTestWorld.Fill(sim, storage, "stone", 50 * 20);
+        sim.World!.AddToYard(storage, Jobs.JobTestWorld.Item(sim, "stone"), 7);
+        (int x, int y) = Buildings.BuildingTestWorld.FindSpot(sim, "house", minDistance: 2);
+        sim.Enqueue(new PlaceBuildingCommand("house", x, y));
+        sim.Step(40);
+        EntityId lumberjack = sim.World.Residents.Entities.ToArray().Single(r => sim.Content.Get(sim.World.Residents.Get(r).Profession).Id == "lumberjack");
+        sim.Enqueue(new SetStockLimitCommand("ore", 0));
+        sim.Enqueue(new SetWantCommand("stonemason", 2));
+        sim.Enqueue(new AssignResidentCommand(field, lumberjack));
+        return sim;
+    }
+
     /// <summary>Seed of <see cref="BuildV20Sample"/>; part of the frozen save_v20.sav expectations.</summary>
     public const ulong V20SampleSeed = 0x5A5E_0014;
 
@@ -907,7 +1179,8 @@ internal static class SaveTestData
     /// Script of <c>Golden/save_v13.sav</c> (economy wave A, 24.10.2026): a normal 64² game; wood and stone given in tick 1; a
     /// campfire, a storage and a sawmill near the hero; the sawmill switched to bows (P-76) and ordered to make 2; wood and
     /// berries switched off (P-77); a lumberjack spawned, which quarries instead (its fallback work); the save is taken 200
-    /// ticks later with two commands pending: wood on again and the sawmill back to boards.
+    /// ticks later with two commands pending: wood on again and the sawmill back to boards. The frozen file was written by the
+    /// v13 code with <c>set_gather_enabled</c>; since format v22 (wave 1b) the script would use the stock limits instead.
     /// </summary>
     public static Simulation BuildV13Sample()
     {
@@ -920,11 +1193,11 @@ internal static class SaveTestData
         EntityId sawmill = PlaceAndBuild(sim, "sawmill", 2);
         sim.Enqueue(new SetWorkshopRecipeCommand(sawmill, "recipe_bow"));
         sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 2));
-        sim.Enqueue(new SetGatherEnabledCommand("wood", false));
-        sim.Enqueue(new SetGatherEnabledCommand("berries", false));
+        sim.Enqueue(new SetStockLimitCommand("wood", 0));
+        sim.Enqueue(new SetStockLimitCommand("food", 0));
         sim.Enqueue(new SpawnResidentCommand("lumberjack"));
         sim.Step(200);
-        sim.Enqueue(new SetGatherEnabledCommand("wood", true));
+        sim.Enqueue(new SetStockLimitCommand("wood", -1));
         sim.Enqueue(new SetWorkshopRecipeCommand(sawmill, "recipe_lumber"));
         return sim;
     }

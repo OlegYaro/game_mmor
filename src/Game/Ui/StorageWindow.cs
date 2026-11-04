@@ -17,7 +17,7 @@ namespace Game.Ui;
 /// (name, level, stacks used of capacity, state) and, for the chosen storage, a check box for every item category it takes
 /// (<see cref="SetStorageFilterCommand"/>; a category that is off shows a muted label) with an "accepts: …" line under them
 /// spelled out from the filter, the button that puts the hero's backpack into it (<see cref="DepositHeroItemsCommand"/>),
-/// the food supply in days and the settlement's gathering toggles (<see cref="GatherToggleList"/>, P-77). The window only
+/// the food supply in days and the settlement's stock limits "hold N" (<see cref="StockLimitList"/>, wave 1b). The window only
 /// shows Core state and sends commands; Core decides what is allowed.
 /// </summary>
 public partial class StorageWindow : ToggleWindow
@@ -47,7 +47,7 @@ public partial class StorageWindow : ToggleWindow
     private Label _accepts = null!;
     private int _acceptsMask = Unset;
     private Label _food = null!;
-    private GatherToggleList _gather = null!;
+    private StockLimitList _gather = null!;
     private Button _deposit = null!;
     private string _foodShown = string.Empty;
     private bool _languageDirty = true;
@@ -73,8 +73,8 @@ public partial class StorageWindow : ToggleWindow
     /// <summary>The "accepts: …" line under the category check boxes.</summary>
     public string AcceptsText => _accepts.Text;
 
-    /// <summary>The gathering toggles (24.10.2026, P-77).</summary>
-    public GatherToggleList GatherList => _gather;
+    /// <summary>The stock limits "hold N" (wave 1b; the gathering toggles of P-77 before).</summary>
+    public StockLimitList LimitList => _gather;
 
     /// <summary>The food line.</summary>
     public string FoodText => _food.Text;
@@ -110,7 +110,13 @@ public partial class StorageWindow : ToggleWindow
     }
 
     /// <summary>
-    /// The "accepts: …" line for filter <paramref name="mask"/>: the names of the accepted categories in
+    /// True for the category of the gold (<see cref="ItemCategories.Currency"/>): wave 1b put the gold into the treasury, no
+    /// storage takes it (<see cref="Storages.Accepts"/>), so the filter neither shows nor names it.
+    /// </summary>
+    public static bool IsTreasuryCategory(string category) => string.Equals(category, ItemCategories.Currency, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The "accepts: …" line for filter <paramref name="mask"/>: the names of the accepted categories (the gold's left out) in
     /// <see cref="ItemCategories.All"/> order, or the "accepts nothing" warning.
     /// </summary>
     public static string FormatAccepts(Node owner, int mask)
@@ -119,7 +125,7 @@ public partial class StorageWindow : ToggleWindow
         var names = new List<string>(ItemCategories.All.Count);
         foreach (string category in ItemCategories.All)
         {
-            if ((mask & ItemCategories.BitOf(category)) != 0)
+            if ((mask & ItemCategories.BitOf(category)) != 0 && !IsTreasuryCategory(category))
             {
                 names.Add(owner.Tr("ui.storage.category." + category).ToLowerInvariant());
             }
@@ -191,6 +197,7 @@ public partial class StorageWindow : ToggleWindow
             button.AddThemeColorOverride("font_pressed_color", _categoryOn);
             button.AddThemeColorOverride("font_hover_pressed_color", _categoryOn);
             button.Pressed += () => OnCategoryPressed(bit);
+            button.Visible = !IsTreasuryCategory(ItemCategories.All[i]);
             _categoryButtons.Add(button);
             _filterRow.AddChild(button);
         }
@@ -206,7 +213,7 @@ public partial class StorageWindow : ToggleWindow
         _food.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_food);
         column.AddChild(new HSeparator());
-        _gather = GatherToggleList.Create(() => Host);
+        _gather = StockLimitList.Create(() => Host);
         column.AddChild(_gather);
     }
 
@@ -268,8 +275,10 @@ public partial class StorageWindow : ToggleWindow
         bool hasBackpack = hero != EntityId.None && world.Inventories.TryGet(hero, out backpack);
         foreach (ItemRow row in _itemRows)
         {
-            int inBackpack = hasBackpack ? backpack.Count(row.Item) : 0;
-            int inStorages = Construction.CountAvailable(sim, row.Item) - inBackpack;
+            // The gold is in the treasury (wave 1b): its row shows the treasury in the storages' column.
+            bool gold = Treasury.IsGold(content, row.Item);
+            int inBackpack = hasBackpack && !gold ? backpack.Count(row.Item) : 0;
+            int inStorages = gold ? Treasury.GoldOf(sim) : Construction.CountAvailable(sim, row.Item) - inBackpack;
             ItemTrend trend = ResourceOverview.TrendOf(sim, row.Item);
             row.Set(inBackpack, inStorages, trend.Known ? ResourceBar.Signed(trend.NetPerDay) : "\u2026");
             if (_languageDirty)
@@ -313,7 +322,7 @@ public partial class StorageWindow : ToggleWindow
                 }
             }
 
-            var row = new ItemRow(id, item.EffectiveNameKey);
+            var row = new ItemRow(id, Treasury.IsGold(content, id) ? "ui.storage.treasury" : item.EffectiveNameKey);
             _totals.AddChild(row.Name);
             _totals.AddChild(row.Backpack);
             _totals.AddChild(row.Storages);

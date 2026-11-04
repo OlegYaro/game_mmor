@@ -60,7 +60,8 @@ internal sealed class SiegeAssault
         int warriors = DefaultWarriors, int archers = DefaultArchers, int forge = 2)
     {
         int group = warriors + archers;
-        Sim = sim ?? NewSiege();
+        // Wave 4: the stand's forge arms by its level, as if its smith were at it (JobTestWorld.QuietArmed).
+        Sim = sim ?? NewSiege(Core.Tests.Jobs.JobTestWorld.QuietArmed);
         Fortification = fortification;
         GameWorld world = Sim.World!;
         (int x0, int y0) = FlatArea(Sim, Side, Side, level: false);
@@ -100,6 +101,9 @@ internal sealed class SiegeAssault
 
         // The settlement's forge is at level 2 by default: the defenders' weapons of the research's example (siege-walls.md).
         Fort(Sim, "forge", x0 + 4, y0 + 2, level: forge);
+
+        // Wave 3 (К10): the archers' arrows are boards in the settlement's storage, a board for about twenty shots.
+        CombatTestWorld.StockArrows(Sim, 200);
 
         // Defenders: archers on the towers and the south wall, guards behind the gate (holding: no sally through the gate).
         (int X, int Y)[] archerPosts = [(gateX - 2, y1), (gateX + 3, y1), (x0 + 1, y1), (x1 - 1, y1)];

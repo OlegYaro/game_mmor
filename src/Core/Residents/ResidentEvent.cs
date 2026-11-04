@@ -28,6 +28,34 @@ public enum ResidentEventKind : byte
 
     /// <summary>The resident was killed in a fight (M4, slice C2): death is final, its home, job and assignment are free.</summary>
     Killed = 6,
+
+    /// <summary>
+    /// The resident changed its trade (wave 1b): <see cref="ResidentEvent.FormerProfession"/> is the old one,
+    /// <see cref="ResidentEvent.Change"/> says why ("Farmer Eilin is a stonemason now, as you wanted").
+    /// </summary>
+    ProfessionChanged = 7,
+}
+
+/// <summary>Why a resident changed its trade (<see cref="ResidentEventKind.ProfessionChanged"/>, wave 1b). Append only.</summary>
+public enum ProfessionChange : byte
+{
+    /// <summary>No change (every other event kind).</summary>
+    None = 0,
+
+    /// <summary>The player's "want N" (<see cref="Sim.SetWantCommand"/>): a laborer took a trade that was short, or a resident beyond the want went to another trade or back to the laborers.</summary>
+    Want = 1,
+
+    /// <summary>"+" at a building took a free laborer (<see cref="Sim.AssignWorkerCommand"/>).</summary>
+    Assigned = 2,
+
+    /// <summary>The player picked this resident for a building (<see cref="Sim.AssignResidentCommand"/>).</summary>
+    Picked = 3,
+
+    /// <summary>"−" at a building sent it back to the laborers.</summary>
+    Released = 4,
+
+    /// <summary>The player changed its profession in the residents window (<see cref="Sim.SetProfessionCommand"/>).</summary>
+    ByHand = 5,
 }
 
 /// <summary>
@@ -43,6 +71,8 @@ public enum ResidentEventKind : byte
 /// <param name="Home">The resident's home after the event; <see cref="EntityId.None"/> when homeless.</param>
 /// <param name="X">Tile column of the resident when it happened.</param>
 /// <param name="Y">Tile row of the resident when it happened.</param>
+/// <param name="FormerProfession">The profession before a <see cref="ResidentEventKind.ProfessionChanged"/>; empty otherwise.</param>
+/// <param name="Change">Why the profession changed; <see cref="ProfessionChange.None"/> for the other kinds.</param>
 public sealed record ResidentEvent(
     long Sequence,
     long Tick,
@@ -52,4 +82,6 @@ public sealed record ResidentEvent(
     string Profession,
     EntityId Home,
     int X,
-    int Y);
+    int Y,
+    string FormerProfession = "",
+    ProfessionChange Change = ProfessionChange.None);

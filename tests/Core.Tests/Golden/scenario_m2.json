@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "seed": 807579938,
-  "contentHash": "476464b4e3f9b093",
-  "endTick": 1861,
+  "contentHash": "6fa7c0ffc7cae1cc",
+  "endTick": 2381,
   "mapSize": 64,
   "difficulty": "normal",
   "commands": [
@@ -13,8 +13,8 @@
     {"tick":903,"command":{"kind":"place_building","building":"storage","x":23,"y":26,"rotation":0}},
     {"tick":1003,"command":{"kind":"upgrade_building","index":3,"generation":1}},
     {"tick":1221,"command":{"kind":"gather","x":24,"y":23}},
-    {"tick":1461,"command":{"kind":"gather","x":31,"y":24}},
-    {"tick":1708,"command":{"kind":"upgrade_building","index":2,"generation":1}},
-    {"tick":1808,"command":{"kind":"move_building","index":2,"generation":1,"x":17,"y":26,"rotation":1}}
+    {"tick":1861,"command":{"kind":"gather","x":31,"y":24}},
+    {"tick":2228,"command":{"kind":"upgrade_building","index":2,"generation":1}},
+    {"tick":2328,"command":{"kind":"move_building","index":2,"generation":1,"x":17,"y":26,"rotation":1}}
   ]
 }

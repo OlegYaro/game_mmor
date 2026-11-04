@@ -14,7 +14,15 @@ using Core.Trade;
 namespace Core.Tests.Sim.Strategies;
 
 /// <summary>One raid on the player's settlement, as the bot saw it.</summary>
-internal sealed record AuditRaid(long Warned, long Arrived, int Fighters, long Ended, int Stacks, bool Beaten, int SoldiersAtWarning, int PopulationAtWarning);
+internal sealed record AuditRaid(long Warned, long Arrived, int Fighters, long Ended, int Stacks, bool Beaten, int SoldiersAtWarning, int PopulationAtWarning,
+    bool Broken = false, int Fallen = 0, int CiviliansKilled = 0, bool Hunger = false)
+{
+    /// <summary>
+    /// Wave 2: the raid was repelled — beaten, broken (its fallen reached the retreat line, <see cref="FactionEventKind.RaidRepelled"/>)
+    /// or gone without any loot (no stack, no gold).
+    /// </summary>
+    public bool Repelled => Ended >= 0 && (Beaten || Broken || Stacks == 0);
+}
 
 /// <summary>A suspected bug of the game: an exception, a broken invariant, an impossible state.</summary>
 internal sealed record AuditBug(long Tick, string Kind, string Message);
@@ -60,6 +68,9 @@ internal sealed record AuditRun(
 /// </summary>
 internal sealed class RunMetrics
 {
+    // Ticks between two looks at why an idle resident stands (the limit sums the storages).
+    private const int LimitSampleTicks = 10;
+
     /// <summary>The stock columns of the CSV (backpack plus storages).</summary>
     public static readonly string[] Items =
         ["wood", "stone", "berries", "vegetable", "wheat", "flour", "bread", "lumber", "stone_block", "ore", "ingot", "sword", "bow"];
@@ -113,6 +124,8 @@ internal sealed class RunMetrics
     private int _killedSoldiers;
     private long _residentTicks;
     private long _idleTicks;
+    private long _idleLaborerTicks;
+    private long _idleLimitTicks;
     private int _samples;
     private int _noOptionSamples;
     private long _optionSum;
@@ -120,7 +133,26 @@ internal sealed class RunMetrics
     private long _heroIdle;
     private long _actionsAtDayStart;
     private int _refusals;
+
+    // Wave 2b: the militia's calls, villagers called and members who withdrew wounded (cumulative).
+    private int _militiaCalls;
+    private int _militiaCalled;
+    private int _militiaWithdrew;
     private int _caravans;
+
+    // Wave 4: the places of power (taken, income, attacks), the healers' treatments, the points opened without a find.
+    private long _lastLair;
+    private int _lairsTaken;
+    private int _captivesFreed;
+    private long _lairIncome;
+    private int _lairAttacks;
+    private int _lairPlundered;
+    private int _lairDefended;
+    private int _treated;
+    private int _healerBusy;
+    private int _openedSeen;
+    private int _emptyOpened;
+    private long _lastEconomy;
     private long _soldGold;
     private long _boughtGold;
     private readonly long _started;
@@ -134,10 +166,10 @@ internal sealed class RunMetrics
         _difficulty = difficulty;
         foreach (TradeGoodDef good in bot.Content.Trade.Goods)
         {
-            _sellPrice[good.Item] = good.Sell;
+            _sellPrice[good.Item] = good.Sell * 1000 / good.Lot; // wave 3: prices are per lot; thousandths of gold apiece
         }
 
-        _sellPrice["gold"] = 1;
+        _sellPrice["gold"] = 1000;
         _started = System.Diagnostics.Stopwatch.GetTimestamp();
         foreach ((string column, _, _) in _flows)
         {
@@ -156,6 +188,10 @@ internal sealed class RunMetrics
             _bugs.Add(new AuditBug(_bot.Tick, kind, message.Replace('\n', ' ').Replace('\r', ' ')));
         }
     }
+
+    // Wave 5b: the decrees proclaimed so far and the last chief's event read.
+    private int _edictsIssued;
+    private long _lastChiefEvent;
 
     private void Reach(string milestone)
     {
@@ -191,6 +227,45 @@ internal sealed class RunMetrics
         {
             Reach(era);
         }
+
+        // Wave 5a: the chief's levels.
+        int level = ChiefRules.Level(_bot.Sim);
+        for (int l = 2; l <= level; l++)
+        {
+            Reach("level" + l.ToString(CultureInfo.InvariantCulture));
+        }
+
+        // Wave 5b: the party's milestones, its outcome, the setbacks and the decrees proclaimed (from the chief's events, which keep
+        // the latest 32 — more than a decision's 50 ticks bring).
+        for (int m = 1; m <= world.Chief.Milestone; m++)
+        {
+            Reach("milestone" + m.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (world.Chief.Outcome == Core.Heroes.PartyRules.Victory)
+        {
+            Reach("victory");
+        }
+        else if (world.Chief.Outcome == Core.Heroes.PartyRules.Defeat)
+        {
+            Reach("defeat");
+        }
+
+        if (world.Chief.Setbacks > 0)
+        {
+            Reach("setback");
+        }
+
+        foreach (Core.Heroes.ChiefEvent e in world.ChiefEvents)
+        {
+            if (e.Sequence > _lastChiefEvent && e.Kind == Core.Heroes.ChiefEventKind.EdictIssued)
+            {
+                _edictsIssued++;
+                Reach("edict");
+            }
+        }
+
+        _lastChiefEvent = world.LastChiefEventSequence;
 
         foreach (BuildingDef def in _bot.Content.Buildings)
         {
@@ -278,8 +353,8 @@ internal sealed class RunMetrics
             foreach (TradeGoodDef good in _bot.Content.Trade.Goods)
             {
                 DefId item = _bot.Id(good.Item);
-                canSell |= good.Sell > 0 && partner.Purse >= good.Sell && Construction.CountAvailable(sim, item) > 0;
-                canBuy |= partner.StockOf(item) > 0 && gold >= good.Buy;
+                canSell |= good.Sell > 0 && TradeRules.CheckSell(sim, good.Item, 1, out _) == TradeRefusal.None;
+                canBuy |= TradeRules.CheckBuy(sim, good.Item, 1, out _) == TradeRefusal.None && gold > 0;
             }
 
             options += (canSell ? 1 : 0) + (canBuy ? 1 : 0);
@@ -321,7 +396,14 @@ internal sealed class RunMetrics
             if (values[i].State is not (ResidentState.Arriving or ResidentState.Leaving))
             {
                 _residentTicks++;
-                _idleTicks += world.Jobs.Get(residents[i]).Kind == JobKind.None && values[i].State == ResidentState.Idle ? 1 : 0;
+                if (world.Jobs.Get(residents[i]).Kind == JobKind.None && values[i].State == ResidentState.Idle)
+                {
+                    // Wave 1b: who stands — a laborer without hands work, or a trade resting at its stock limit. The limit is
+                    // asked on every tenth tick only (it sums the storages) and counted ten times.
+                    _idleTicks++;
+                    _idleLaborerTicks += Wants.IsLaborer(sim.Content, values[i].Profession) ? 1 : 0;
+                    _idleLimitTicks += sim.Tick % LimitSampleTicks == 0 && JobBoard.IdleReasonOf(sim, residents[i]).Cause == IdleCause.LimitReached ? LimitSampleTicks : 0;
+                }
             }
         }
 
@@ -362,6 +444,11 @@ internal sealed class RunMetrics
                     case ResidentEventKind.Killed:
                         _killed++;
                         _killedSoldiers += e.Profession is "guard" or "archer" ? 1 : 0;
+                        if (e.Profession is not ("guard" or "archer") && _raids.Count > 0 && _raids[^1].Ended < 0)
+                        {
+                            _raids[^1] = _raids[^1] with { CiviliansKilled = _raids[^1].CiviliansKilled + 1 }; // wave 2: peaceful losses in a raid
+                        }
+
                         Reach("resident_killed");
                         break;
                 }
@@ -402,6 +489,7 @@ internal sealed class RunMetrics
             }
         }
 
+        SampleLairs(world);
         foreach (Core.Combat.CombatEvent e in world.CombatEvents)
         {
             if (e.Sequence > _lastCombat)
@@ -410,6 +498,21 @@ internal sealed class RunMetrics
                 if (e.Kind == Core.Combat.CombatEventKind.HeroDowned)
                 {
                     Reach("hero_downed");
+                }
+                else if (e.Kind == Core.Combat.CombatEventKind.Treated)
+                {
+                    _treated++; // wave 4: a healer at work
+                    Reach("healer_treated");
+                }
+                else if (e.Kind == Core.Combat.CombatEventKind.MilitiaChanged && e.Name == "on")
+                {
+                    _militiaCalls++; // wave 2b
+                    _militiaCalled += e.X;
+                    Reach("militia_called");
+                }
+                else if (e.Kind == Core.Combat.CombatEventKind.MilitiaChanged && e.Name == "withdrew")
+                {
+                    _militiaWithdrew++;
                 }
             }
         }
@@ -431,6 +534,9 @@ internal sealed class RunMetrics
                 case FactionEventKind.RaidArrived when _raids.Count > 0:
                     _raids[^1] = _raids[^1] with { Arrived = e.Tick };
                     Reach("raid_arrived");
+                    break;
+                case FactionEventKind.RaidRepelled when _raids.Count > 0:
+                    _raids[^1] = _raids[^1] with { Broken = true, Fallen = e.Shift };
                     break;
                 case FactionEventKind.RaidRetreated or FactionEventKind.RaidDefeated when _raids.Count > 0:
                     bool beaten = e.Kind == FactionEventKind.RaidDefeated;
@@ -489,8 +595,35 @@ internal sealed class RunMetrics
         var cells = new List<(string, string)>();
         void Add(string column, object value) => cells.Add((column, Convert.ToString(value, CultureInfo.InvariantCulture)!));
 
+        // Wave 2 (03_plan §C): a raid that ended up to two days ago left the settlement hungry when a day without food follows.
+        for (int r = 0; r < _raids.Count; r++)
+        {
+            AuditRaid raid = _raids[r];
+            if (raid.Ended >= 0 && !raid.Hunger && world.DaysWithoutFood > 0 && sim.Tick - raid.Ended <= 2L * sim.Calendar.TicksPerDay)
+            {
+                _raids[r] = raid with { Hunger = true };
+            }
+        }
+
         Add("day", sim.Now.Day);
         Add("era", _bot.Era.Id);
+
+        // Wave 5a (frame K-3): the chief's fame, level, talents, gear and blueprints.
+        Add("fame", ChiefRules.Fame(sim));
+        Add("hero_level", ChiefRules.Level(sim));
+        Add("talents", world.Chief.Talents.Count);
+        Add("talent_branches", string.Concat(sim.Content.Chief.Branches.Select(b =>
+            b[..1].ToUpperInvariant() + world.Chief.Talents.Count(t => sim.Content.Get<TalentDef>(t).Branch == b).ToString(CultureInfo.InvariantCulture))));
+        Add("gear_worn", GearRules.Worn(sim).Count());
+        Add("gear_armory", world.Chief.Armory.Count);
+        Add("blueprints", world.Chief.Blueprints.Count);
+        // Wave 5b: the party.
+        Add("goal", Core.Heroes.PartyRules.Goal(sim).Id);
+        Add("milestone", world.Chief.Milestone);
+        Add("outcome", world.Chief.Outcome);
+        Add("setbacks", world.Chief.Setbacks);
+        Add("edicts_issued", _edictsIssued);
+        Add("edicts_in_force", Core.Heroes.EdictRules.InForceCount(sim));
         Add("population", _bot.Population);
         Add("arrivals", _arrivals);
         Add("left_hungry", _departures);
@@ -503,14 +636,14 @@ internal sealed class RunMetrics
         Add("food_need", _bot.FoodNeed);
         Add("days_without_food", world.DaysWithoutFood);
         // Raw counts (the bot's reservations of its last decision are not stock that is gone).
-        int gold = Construction.CountAvailable(sim, _bot.Id(FoodSupply.TaxItem));
+        int gold = Treasury.GoldOf(sim);
         Add("gold", gold);
         long worth = gold;
         foreach (string item in Items)
         {
             int stock = Construction.CountAvailable(sim, _bot.Id(item));
             Add(item, stock);
-            worth += (long)stock * _sellPrice.GetValueOrDefault(item);
+            worth += (long)stock * _sellPrice.GetValueOrDefault(item) / 1000;
         }
 
         Add("net_worth", worth);
@@ -541,6 +674,11 @@ internal sealed class RunMetrics
         }
 
         Add("idle_permille", _residentTicks == 0 ? 0 : _idleTicks * 1000 / _residentTicks);
+        Add("idle_laborer_permille", _residentTicks == 0 ? 0 : _idleLaborerTicks * 1000 / _residentTicks);
+        Add("idle_limit_permille", _residentTicks == 0 ? 0 : Math.Min(_idleTicks, _idleLimitTicks) * 1000 / _residentTicks);
+
+        // Wave 1b: the real idle — nothing to do — is the idle time without the rest at a stock limit (a chosen pause).
+        Add("idle_real_permille", _residentTicks == 0 ? 0 : Math.Max(0, _idleTicks - _idleLimitTicks) * 1000 / _residentTicks);
         Add("no_option_permille", _samples == 0 ? 0 : _noOptionSamples * 1000L / _samples);
         Add("options_avg_x10", _samples == 0 ? 0 : _optionSum * 10 / _samples);
         Add("hero_idle_permille", _heroSamples == 0 ? 0 : _heroIdle * 1000 / _heroSamples);
@@ -560,6 +698,27 @@ internal sealed class RunMetrics
 
         _flowByDay.Add(flows);
         Add("caravans", _caravans);
+
+        // Wave 4: what the map gave (gold and the found items at the caravan's selling price, the places' income included).
+        long found = 0;
+        foreach ((string item, int price) in _sellPrice)
+        {
+            found += world.Ledger.Get(LedgerFlow.Found, _bot.Id(item)) * price / 1000;
+        }
+
+        Add("found_value", found);
+        Add("pois_opened", world.Pois.OpenedCount);
+        Add("pois_empty", _emptyOpened);
+        Add("lairs_taken", _lairsTaken);
+        Add("captives_freed", _captivesFreed);
+        Add("lair_income", _lairIncome);
+        Add("lair_attacks", _lairAttacks);
+        Add("lair_plundered", _lairPlundered);
+        Add("lair_defended", _lairDefended);
+        Add("smith_at_forge", SmithAtForge(sim) ? 1 : 0);
+        Add("healer_treated", _treated);
+        Add("healer_busy", _healerBusy);
+        Add("specialists", _bot.CountProfession("blacksmith") + _bot.CountProfession("healer"));
         Add("caravan_why_not", Core.Trade.CaravanRules.WhyNoCaravan(sim, out _) is { Length: > 0 } why ? why : "-");
         Add("sold_gold", _soldGold);
         Add("bought_gold", _boughtGold);
@@ -568,13 +727,22 @@ internal sealed class RunMetrics
         Add("raids_warned", _raids.Count);
         Add("raids_arrived", _raids.Count(r => r.Arrived >= 0));
         Add("raids_beaten", _raids.Count(r => r.Beaten));
+        Add("raids_ended", _raids.Count(r => r.Ended >= 0));
+        Add("raids_repelled", _raids.Count(r => r.Repelled));
+        Add("raids_hunger", _raids.Count(r => r.Hunger));
+        Add("raid_civilians_killed", _raids.Sum(r => r.CiviliansKilled));
+        Add("militia_calls", _militiaCalls);
+        Add("militia_called", _militiaCalled);
+        Add("militia_withdrew", _militiaWithdrew);
         Add("stacks_lost", _raids.Sum(r => r.Stacks));
         Add("soldiers", _bot.Soldiers());
         Add("storage_used_permille", _bot.StorageUsedPermille());
         Add("relation_orc", RelationOf("orc"));
         Add("relation_human", RelationOf("human"));
-        Add("player_strength", Core.Raids.PlayerStrength.Compute(sim));
-        Add("wealth", Core.Raids.RaidDecision.Wealth(sim));
+        Add("next_raid_points", NextRaidPoints(sim));
+        Add("goods_wealth", Core.Raids.RaidDecision.GoodsWealth(sim));
+        Add("camp_level", CampOf(sim) is { } camp ? camp.Level : -1);
+        Add("camp_garrison", CampOf(sim) is { } garrison ? garrison.Garrison : -1);
         (int hx, int hy) = _bot.HeroTile;
         Add("hero_x", hx);
         Add("hero_y", hy);
@@ -586,7 +754,7 @@ internal sealed class RunMetrics
 
         (_arrivals, _departures, _otherLeft, _killed, _residentTicks, _idleTicks, _samples, _noOptionSamples, _optionSum, _heroSamples, _heroIdle, _refusals) =
             (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        (_soldGold, _boughtGold, _caravans, _killedSoldiers) = (0, 0, 0, 0);
+        (_soldGold, _boughtGold, _caravans, _killedSoldiers, _idleLaborerTicks, _idleLimitTicks) = (0, 0, 0, 0, 0, 0);
         _actionsAtDayStart = _bot.Actions;
 
         // Impossible states the ledger check does not see.
@@ -599,6 +767,33 @@ internal sealed class RunMetrics
     private int RelationOf(string race) =>
         FactionIds.TryOfRace(_bot.Content, race, out byte faction) ? RelationRules.Get(_bot.Sim, FactionIds.Player, faction) : 0;
 
+    // Wave 2 (V1-C): the orc camp nearest to the settlement (to the start without one) that is not destroyed, or null.
+    private static SettlementRecord? CampOf(Simulation sim)
+    {
+        GameWorld world = sim.World!;
+        if (!FactionIds.TryOfRace(sim.Content, "orc", out byte orc))
+        {
+            return null;
+        }
+
+        (int x, int y) = Construction.GetTerritory(sim) is { } t ? (t.CenterX, t.CenterY) : (world.Map.Start.X, world.Map.Start.Y);
+        return StrategicSettlements.TryGetNearest(world, orc, x, y, out SettlementRecord camp, s => s.State != SettlementState.Destroyed) ? camp : null;
+    }
+
+    // The raid points the nearest orc camp would send now (RaidDecision.RaidPoints: its level, the difficulty, the adaptation,
+    // the garrison's share and the population cap); 0 without a camp.
+    private static int NextRaidPoints(Simulation sim)
+    {
+        if (CampOf(sim) is not { } camp)
+        {
+            return 0;
+        }
+
+        int adapt = sim.World!.Factions.States.FirstOrDefault(s => s.Faction == camp.Faction).AdaptPermille;
+        return Core.Raids.RaidDecision.RaidPoints(sim.Content, FactionIds.RaceOf(sim.Content, camp.Faction), camp, Construction.SettlementPopulation(sim),
+            sim.Difficulty, adapt == 0 ? FactionState.NoAdaptation : adapt, retaliation: false);
+    }
+
     /// <summary>The run's outcome, with the payback of the producing building types.</summary>
     public AuditRun Finish(int days)
     {
@@ -610,6 +805,7 @@ internal sealed class RunMetrics
                 continue;
             }
 
+            // In thousandths of gold (the sale prices are, wave 3); reported in gold.
             long costValue = def.Levels[0].Cost.Sum(c => (long)c.Count * _sellPrice.GetValueOrDefault(c.Item));
             long cost = 0;
             long produced = 0;
@@ -652,7 +848,7 @@ internal sealed class RunMetrics
 
             if (previous > 0)
             {
-                payback.Add((building, previous, cost, produced, paybackDay));
+                payback.Add((building, previous, cost / 1000, produced / 1000, paybackDay));
             }
         }
 
@@ -676,5 +872,97 @@ internal sealed class RunMetrics
         }
 
         return text.ToString();
+    }
+
+    // Wave 4: the events of the places of power and the points opened since the last sample; a point opened in a sample
+    // without a single find counts as empty (the plan's «доля точек интереса с пустым содержимым»).
+    private void SampleLairs(GameWorld world)
+    {
+        foreach (Core.Loot.LairEvent e in world.LairEvents)
+        {
+            if (e.Sequence <= _lastLair)
+            {
+                continue;
+            }
+
+            _lastLair = e.Sequence;
+            switch (e.Kind)
+            {
+                case Core.Loot.LairEventKind.Taken:
+                    _lairsTaken++;
+                    Reach("lair_taken");
+                    break;
+                case Core.Loot.LairEventKind.CaptiveFreed:
+                    _captivesFreed++;
+                    Reach("captive_freed");
+                    break;
+                case Core.Loot.LairEventKind.Income:
+                    _lairIncome += e.Amount;
+                    break;
+                case Core.Loot.LairEventKind.Attacked:
+                    _lairAttacks++;
+                    break;
+                case Core.Loot.LairEventKind.Plundered:
+                    _lairPlundered++;
+                    break;
+                case Core.Loot.LairEventKind.Defended:
+                    _lairDefended++;
+                    break;
+            }
+        }
+
+        bool found = false;
+        foreach (EconomyEvent e in world.EconomyEvents)
+        {
+            if (e.Sequence > _lastEconomy)
+            {
+                _lastEconomy = e.Sequence;
+                found |= e.Kind == EconomyEventKind.Found;
+            }
+        }
+
+        int opened = world.Pois.OpenedCount;
+        if (opened > _openedSeen && !found)
+        {
+            _emptyOpened += opened - _openedSeen;
+            Bug("empty_poi", $"{opened - _openedSeen} point(s) of interest opened without a find by tick {_bot.Tick}");
+        }
+
+        _openedSeen = opened;
+        if (SmithAtForge(_bot.Sim))
+        {
+            Reach("smith_at_forge");
+        }
+
+        // A healer at work: it has a wounded to walk to or stands by one (samples, wave 4).
+        foreach (Core.Entities.EntityId healer in Core.Combat.Healing.Healers(_bot.Sim))
+        {
+            if (Core.Combat.Healing.PatientOf(_bot.Sim, healer) != Core.Entities.EntityId.None)
+            {
+                _healerBusy++;
+                Reach("healer_busy");
+            }
+        }
+    }
+
+    // True when a smith works in the crew of a forge of the player (wave 4).
+    private static bool SmithAtForge(Simulation sim)
+    {
+        if (sim.World is not { } world || sim.Content.Combat.Specialists is not { } work || !sim.Content.TryGetId(sim.Content.Combat.ForgeBuilding, out DefId forge))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<Core.Entities.EntityId> owners = world.Buildings.Entities;
+        Span<Building> buildings = world.Buildings.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (buildings[i].Def == forge && buildings[i].Settlement == Building.PlayerSettlement && Core.Combat.WeaponTiers.HasSmith(sim, world, owners[i], work))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

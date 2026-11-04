@@ -29,7 +29,8 @@ public readonly record struct ItemSlot(DefId Item, int Count)
 /// <remarks>
 /// Deterministic layout: <see cref="Add"/> first tops up the existing stacks of the item in slot order, then fills
 /// empty slots in slot order; <see cref="Remove"/> takes from the last stack of the item backwards. Stack sizes come
-/// from the item definitions (<see cref="ItemDef.StackSize"/>). Equipment is data only in M2: nothing equips yet.
+/// from the item definitions (<see cref="ItemDef.StackSize"/>). Equipment holds the hero's worn gear (wave 5a, <see cref="GearRules"/>): one
+/// piece of a <see cref="GearDef"/> per slot.
 /// </remarks>
 public readonly struct Inventory : IComponent, IEquatable<Inventory>
 {
@@ -176,6 +177,17 @@ public readonly struct Inventory : IComponent, IEquatable<Inventory>
 
         removed = count - left;
         return removed == 0 ? this : new Inventory(slots, EquipmentSlots);
+    }
+
+    /// <summary>The same inventory with equipment slot <paramref name="slot"/> holding <paramref name="worn"/> (wave 5a: gear).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The slot is not an equipment slot.</exception>
+    public Inventory WithEquipment(int slot, ItemSlot worn)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(slot);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(slot, EquipmentSlots.Count);
+        ItemSlot[] equipment = [.. EquipmentSlots];
+        equipment[slot] = worn;
+        return new Inventory(Slots, equipment);
     }
 
     /// <summary>Writes the backpack slot count and slots, then the equipment slot count and slots.</summary>

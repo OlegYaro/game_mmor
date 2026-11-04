@@ -1,5 +1,7 @@
 using Core.Content;
 using Core.Determinism;
+using Core.Entities;
+using Core.Raids;
 using Core.Trade;
 
 namespace Core.Factions;
@@ -68,6 +70,32 @@ public enum PartyState : byte
     Returning = 5,
 }
 
+/// <summary>
+/// The phase of the player's campaign (format v23, frame K-2; wave 5b-2: muster at the banner, march, field camp, assault,
+/// withdrawal). Every party of wave 2 is <see cref="None"/>: the campaign is switched off by the data
+/// (<c>data/balance/campaign.json enabled: false</c>). Append only.
+/// </summary>
+public enum CampaignPhase : byte
+{
+    /// <summary>No campaign: a raid of a faction, the player's raid of today.</summary>
+    None = 0,
+
+    /// <summary>Gathering at the banner.</summary>
+    Muster = 1,
+
+    /// <summary>On the way (the travel, then the last tiles on foot).</summary>
+    March = 2,
+
+    /// <summary>In the field camp before the target.</summary>
+    Camp = 3,
+
+    /// <summary>Storming.</summary>
+    Assault = 4,
+
+    /// <summary>Withdrawing home.</summary>
+    Withdraw = 5,
+}
+
 /// <summary>Save names of the faction table's enums (snake_case, indexed by value, append only).</summary>
 public static class FactionNames
 {
@@ -82,20 +110,47 @@ public static class FactionNames
 
     /// <summary>Names of <see cref="PartyState"/>.</summary>
     public static IReadOnlyList<string> PartyStates { get; } = ["scheduled", "gathering", "marching", "engaged", "retreating", "returning"];
+
+    /// <summary>Names of <see cref="CampaignPhase"/> (format v23).</summary>
+    public static IReadOnlyList<string> CampaignPhases { get; } = ["none", "muster", "march", "camp", "assault", "withdraw"];
 }
 
-/// <summary>The raid state of one AI faction (ADR 0014 a, <c>docs/research/raid-decision.md</c>).</summary>
+/// <summary>
+/// The parts of the faction table that format v23 (wave 2, frame K-2, ADR 0022) added. They enter the <c>factions</c> hash only
+/// when one of them differs from its default (<see cref="FactionTable.WriteState"/>), so a game that never uses them keeps the
+/// hash of the formats before.
+/// </summary>
+internal static class FactionTableV23
+{
+    /// <summary>Opens the v23 part of the <c>factions</c> hash (never a list count).</summary>
+    public const int HashMarker = -23;
+}
+
+/// <summary>The raid state of one AI faction (ADR 0014 a, <c>docs/research/raid-decision.md</c>; the adaptation and the tribute since format v23).</summary>
 /// <param name="Faction">The faction (1..N).</param>
 /// <param name="Anger">Anger gathered towards the player in this cycle.</param>
 /// <param name="CycleThreshold">Anger at which this cycle's raid sets out; <see cref="FactionTable.NoThreshold"/> while not rolled yet.</param>
 /// <param name="CooldownUntilTick">Anger does not grow before this tick.</param>
 /// <param name="LastRaidEndTick">Tick the faction's last raid ended; -1 before the first.</param>
-public readonly record struct FactionState(byte Faction, int Anger, int CycleThreshold, long CooldownUntilTick, long LastRaidEndTick) : IStateHashable
+/// <param name="AdaptPermille">
+/// The adaptation of the faction's raids (wave 2, К6, <see cref="RaidAdaptationDef"/>): their raid points times this, in
+/// thousandths; 1000 for a faction that has not raided.
+/// </param>
+/// <param name="TributePerDay">Gold the player pays the faction every day (wave 6, К16; frame K-2: always 0 today).</param>
+/// <param name="TributeSinceTick">Tick the player began to pay the tribute; -1 while no tribute is paid (frame K-2).</param>
+public readonly record struct FactionState(byte Faction, int Anger, int CycleThreshold, long CooldownUntilTick, long LastRaidEndTick,
+    int AdaptPermille = FactionState.NoAdaptation, int TributePerDay = 0, long TributeSinceTick = FactionTable.Never) : IStateHashable
 {
-    /// <summary>The state of a faction that has not raided yet: no anger, no threshold, no cooldown.</summary>
+    /// <summary>The adaptation of a faction that has not raided: its raids at their full points.</summary>
+    public const int NoAdaptation = 1000;
+
+    /// <summary>The state of a faction that has not raided yet: no anger, no threshold, no cooldown, no adaptation, no tribute.</summary>
     public static FactionState Fresh(byte faction) => new(faction, 0, FactionTable.NoThreshold, 0, FactionTable.Never);
 
-    /// <summary>Writes every field in declaration order.</summary>
+    /// <summary>True when the fields of format v23 have their defaults.</summary>
+    internal bool HasV23Defaults => AdaptPermille == NoAdaptation && TributePerDay == 0 && TributeSinceTick == FactionTable.Never;
+
+    /// <summary>Writes the fields before format v23 in declaration order (the v23 ones: <see cref="WriteV23"/>).</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -104,6 +159,14 @@ public readonly record struct FactionState(byte Faction, int Anger, int CycleThr
         writer.WriteInt32(CycleThreshold);
         writer.WriteInt64(CooldownUntilTick);
         writer.WriteInt64(LastRaidEndTick);
+    }
+
+    /// <summary>Writes the fields of format v23 in declaration order.</summary>
+    internal void WriteV23(StateWriter writer)
+    {
+        writer.WriteInt32(AdaptPermille);
+        writer.WriteInt32(TributePerDay);
+        writer.WriteInt64(TributeSinceTick);
     }
 }
 
@@ -174,6 +237,15 @@ public sealed record RelationPair(byte A, byte B, IReadOnlyList<RelationModifier
 /// <param name="StateUntilTick">End of a timed state (plundered); -1 otherwise.</param>
 /// <param name="AssaultMode">What the player's assault aims at.</param>
 /// <param name="PlunderEndTick">Tick the running plunder ends; -1 when none runs.</param>
+/// <param name="Might">
+/// Might gathered from events (format v23, wave 2, 03_plan §D п. 5): successful raids, captures, tribute
+/// (<see cref="CampGrowthDef"/>); the settlement reaches a level once its might reaches the level's
+/// <see cref="SettlementLevelDef.Might"/>, before the level's day. 0 for a settlement without such events.
+/// </param>
+/// <param name="RazedUntilTick">
+/// Its huts are razed until this tick (format v23, frame K-2, wave 5b-2 «разорение хижин»: the garrison regrows slower); -1
+/// while they stand (always today: the campaign is switched off by the data).
+/// </param>
 public readonly record struct SettlementRecord(
     int Id,
     byte Faction,
@@ -185,9 +257,21 @@ public readonly record struct SettlementRecord(
     SettlementState State,
     long StateUntilTick,
     AssaultMode AssaultMode,
-    long PlunderEndTick) : IStateHashable
+    long PlunderEndTick,
+    int Might = 0,
+    long RazedUntilTick = FactionTable.Never) : IStateHashable
 {
-    /// <summary>Writes every field in declaration order (enums as one byte).</summary>
+    /// <summary>True when the fields of format v23 have their defaults.</summary>
+    internal bool HasV23Defaults => Might == 0 && RazedUntilTick == FactionTable.Never;
+
+    /// <summary>Writes the fields of format v23 in declaration order.</summary>
+    internal void WriteV23(StateWriter writer)
+    {
+        writer.WriteInt32(Might);
+        writer.WriteInt64(RazedUntilTick);
+    }
+
+    /// <summary>Writes the fields before format v23 in declaration order, enums as one byte (the v23 ones: <see cref="WriteV23"/>).</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -238,6 +322,21 @@ public readonly record struct PartyUnitCount(DefId Unit, int Count) : IStateHash
 /// <param name="EntryTile">Tile index where it enters the map; -1 before it is chosen.</param>
 /// <param name="InitialCount">Fighters that entered the map (the retreat counts against it).</param>
 /// <param name="ReturnTick">Tick the survivors are home again; -1 before it leaves the map.</param>
+/// <param name="Habit">How it storms (format v23, wave 2, <see cref="RaidHabit"/>): chosen by seed when decided, announced in the warning.</param>
+/// <param name="AssaultTile">
+/// The wall tile its ladders aim at, chosen when it arrives (format v23; the habit «weak wall»), so the plan holds while the
+/// defenders move; -1 without one.
+/// </param>
+/// <param name="SoldiersLost">Soldiers of the player it killed while on the map (format v23; the adaptation reads it).</param>
+/// <param name="ResidentsLost">Residents of the player it killed while on the map, soldiers included (format v23).</param>
+/// <param name="GoldTaken">Gold of the player's treasury its raiders took (format v23, К5; the cap is a share of the treasury it found).</param>
+/// <param name="StacksTaken">Stacks its raiders carried off the map (format v23; the camp grows by them when the survivors are home).</param>
+/// <param name="Fallen">Its fighters killed on the map, by unit in unit order (format v23; the trophies and the report read it); null reads as empty.</param>
+/// <param name="Phase">The phase of the player's campaign (format v23, frame K-2, wave 5b-2); <see cref="CampaignPhase.None"/> today.</param>
+/// <param name="PhaseTick">Tick the phase began; -1 without a campaign (frame K-2).</param>
+/// <param name="CampTile">Tile of the campaign's field camp; -1 without one (frame K-2).</param>
+/// <param name="Supplies">Food and goods the campaign carries, in item order (frame K-2; empty today); null reads as empty.</param>
+/// <param name="Wagon">The campaign's wagon (frame K-2; v1: the wagon is a later decision); <see cref="EntityId.None"/> without one.</param>
 public sealed record PartyRecord(
     int Id,
     byte Faction,
@@ -253,9 +352,58 @@ public sealed record PartyRecord(
     long WarnTick,
     int EntryTile,
     int InitialCount,
-    long ReturnTick) : IStateHashable
+    long ReturnTick,
+    RaidHabit Habit = RaidHabit.None,
+    int AssaultTile = -1,
+    int SoldiersLost = 0,
+    int ResidentsLost = 0,
+    int GoldTaken = 0,
+    int StacksTaken = 0,
+    IReadOnlyList<PartyUnitCount>? Fallen = null,
+    CampaignPhase Phase = CampaignPhase.None,
+    long PhaseTick = FactionTable.Never,
+    int CampTile = -1,
+    IReadOnlyList<CaravanGoods>? Supplies = null,
+    EntityId Wagon = default) : IStateHashable
 {
-    /// <summary>Writes every field in declaration order (enums as one byte, the composition with its count first).</summary>
+    /// <summary>The campaign's supplies, never null.</summary>
+    public IReadOnlyList<CaravanGoods> SupplyList => Supplies ?? [];
+
+    /// <summary>The fighters killed on the map, never null.</summary>
+    public IReadOnlyList<PartyUnitCount> FallenList => Fallen ?? [];
+
+    /// <summary>True when the fields of format v23 have their defaults.</summary>
+    internal bool HasV23Defaults => Habit == RaidHabit.None && AssaultTile == -1 && SoldiersLost == 0 && ResidentsLost == 0 && GoldTaken == 0
+        && StacksTaken == 0 && FallenList.Count == 0 && Phase == CampaignPhase.None && PhaseTick == FactionTable.Never && CampTile == -1 && SupplyList.Count == 0 && Wagon == EntityId.None;
+
+    /// <summary>Writes the fields of format v23 in declaration order (enums as one byte, the supplies with their count first).</summary>
+    internal void WriteV23(StateWriter writer)
+    {
+        writer.WriteByte((byte)Habit);
+        writer.WriteInt32(AssaultTile);
+        writer.WriteInt32(SoldiersLost);
+        writer.WriteInt32(ResidentsLost);
+        writer.WriteInt32(GoldTaken);
+        writer.WriteInt32(StacksTaken);
+        writer.WriteInt32(FallenList.Count);
+        foreach (PartyUnitCount fallen in FallenList)
+        {
+            fallen.WriteState(writer);
+        }
+
+        writer.WriteByte((byte)Phase);
+        writer.WriteInt64(PhaseTick);
+        writer.WriteInt32(CampTile);
+        writer.WriteInt32(SupplyList.Count);
+        foreach (CaravanGoods supply in SupplyList)
+        {
+            supply.WriteState(writer);
+        }
+
+        Wagon.WriteState(writer);
+    }
+
+    /// <summary>Writes the fields before format v23 in declaration order, enums as one byte, the composition with its count first (the v23 ones: <see cref="WriteV23"/>).</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -286,10 +434,38 @@ public sealed record PartyRecord(
         other is not null && Id == other.Id && Faction == other.Faction && Kind == other.Kind && Source == other.Source && Target == other.Target
         && Points == other.Points && Composition.SequenceEqual(other.Composition) && State == other.State && DecisionTick == other.DecisionTick
         && DepartTick == other.DepartTick && ArriveTick == other.ArriveTick && WarnTick == other.WarnTick && EntryTile == other.EntryTile
-        && InitialCount == other.InitialCount && ReturnTick == other.ReturnTick;
+        && InitialCount == other.InitialCount && ReturnTick == other.ReturnTick && Habit == other.Habit && AssaultTile == other.AssaultTile
+        && SoldiersLost == other.SoldiersLost && ResidentsLost == other.ResidentsLost && GoldTaken == other.GoldTaken && StacksTaken == other.StacksTaken
+        && FallenList.SequenceEqual(other.FallenList) && Phase == other.Phase
+        && PhaseTick == other.PhaseTick && CampTile == other.CampTile && SupplyList.SequenceEqual(other.SupplyList) && Wagon == other.Wagon;
 
     /// <inheritdoc />
     public override int GetHashCode() => (((Id * 31) + Faction) * 31) + (int)State;
+}
+
+/// <summary>
+/// A captive (format v23, frame K-2; wave 6 «пленные»: ransom, relations or work for a time, never a permanent resident, К18).
+/// No captive is taken today: the table's list stays empty.
+/// </summary>
+/// <param name="Id">Captive number, from <see cref="FactionTable.FirstCaptiveId"/>.</param>
+/// <param name="Holder">The faction that holds the captive (0: the player).</param>
+/// <param name="Origin">The faction the captive belongs to.</param>
+/// <param name="Settlement">Where the captive is held (1: the player's settlement).</param>
+/// <param name="Unit">The captive's unit (<see cref="UnitDef"/>).</param>
+/// <param name="TakenTick">Tick the captive was taken.</param>
+public readonly record struct CaptiveRecord(int Id, byte Holder, byte Origin, int Settlement, DefId Unit, long TakenTick) : IStateHashable
+{
+    /// <summary>Writes every field in declaration order.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteInt32(Id);
+        writer.WriteByte(Holder);
+        writer.WriteByte(Origin);
+        writer.WriteInt32(Settlement);
+        writer.WriteInt32(Unit.Value);
+        writer.WriteInt64(TakenTick);
+    }
 }
 
 /// <summary>
@@ -307,9 +483,11 @@ public sealed record PartyRecord(
 /// <param name="NextCaravanTick">Tick the next caravan sets out; <see cref="FactionTable.Never"/>: on the first caravan day of the trade data.</param>
 /// <param name="TradeBonusDay">Game day of <paramref name="TradeBonusCount"/>; <see cref="FactionTable.Never"/> before the first deal.</param>
 /// <param name="TradeBonusCount">Deals that moved the relation on <paramref name="TradeBonusDay"/>.</param>
-/// <param name="Markets">What the towns' markets have left today, in settlement order (M5 slice C3, format v19; empty before).</param>
+/// <param name="Markets">What the towns' markets had after the last deal, in settlement order (M5 slice C3, format v19; empty before; wave 3: a memory read with the days since).</param>
 /// <param name="Specialists">The specialists of the settlements that lost some, in settlement order (M5 slice C4, format v20; empty before).</param>
 /// <param name="Travel">The player's travelling party, or null (M5 slice C5, format v21; null before).</param>
+/// <param name="Captives">The captives in number order (format v23, frame K-2; empty today and before).</param>
+/// <param name="NextCaptiveId">Number of the next captive (format v23).</param>
 public sealed record FactionTableState(
     long GraceUntilTick,
     IReadOnlyList<FactionState> States,
@@ -324,10 +502,15 @@ public sealed record FactionTableState(
     int TradeBonusCount = 0,
     IReadOnlyList<MarketRecord>? Markets = null,
     IReadOnlyList<SpecialistRecord>? Specialists = null,
-    Travel.TravelRecord? Travel = null)
+    Travel.TravelRecord? Travel = null,
+    IReadOnlyList<CaptiveRecord>? Captives = null,
+    int NextCaptiveId = FactionTable.FirstCaptiveId)
 {
     /// <summary>The caravans, never null.</summary>
     internal IReadOnlyList<CaravanRecord> CaravanList => Caravans ?? [];
+
+    /// <summary>The captives, never null.</summary>
+    internal IReadOnlyList<CaptiveRecord> CaptiveList => Captives ?? [];
 
     /// <summary>The towns' markets, never null.</summary>
     internal IReadOnlyList<MarketRecord> MarketList => Markets ?? [];
@@ -341,7 +524,8 @@ public sealed record FactionTableState(
         && Relations.SequenceEqual(other.Relations) && Settlements.SequenceEqual(other.Settlements) && Parties.SequenceEqual(other.Parties)
         && CaravanList.SequenceEqual(other.CaravanList) && NextCaravanId == other.NextCaravanId && NextCaravanTick == other.NextCaravanTick
         && TradeBonusDay == other.TradeBonusDay && TradeBonusCount == other.TradeBonusCount && MarketList.SequenceEqual(other.MarketList)
-        && SpecialistList.SequenceEqual(other.SpecialistList) && Equals(Travel, other.Travel);
+        && SpecialistList.SequenceEqual(other.SpecialistList) && Equals(Travel, other.Travel) && CaptiveList.SequenceEqual(other.CaptiveList)
+        && NextCaptiveId == other.NextCaptiveId;
 
     /// <inheritdoc />
     public override int GetHashCode() => (((NextPartyId * 31) + Settlements.Count) * 31) + Parties.Count;
@@ -372,6 +556,9 @@ public sealed class FactionTable : IStateHashable
     /// <summary>Number of the first caravan.</summary>
     public const int FirstCaravanId = 1;
 
+    /// <summary>Number of the first captive (format v23).</summary>
+    public const int FirstCaptiveId = 1;
+
     internal readonly List<FactionState> StatesList = [];
     internal readonly List<RelationPair> RelationsList = [];
     internal readonly List<SettlementRecord> SettlementsList = [];
@@ -379,6 +566,7 @@ public sealed class FactionTable : IStateHashable
     internal readonly List<CaravanRecord> CaravansList = [];
     internal readonly List<MarketRecord> MarketsList = [];
     internal readonly List<SpecialistRecord> SpecialistsList = [];
+    internal readonly List<CaptiveRecord> CaptivesList = [];
 
     /// <summary>The table of a new game before the factions are set up, and of every save from before format v10.</summary>
     public static FactionTableState Empty { get; } = new(NotSetUp, [], [], [], [], FirstPartyId);
@@ -420,8 +608,9 @@ public sealed class FactionTable : IStateHashable
     public int TradeBonusCount { get; internal set; }
 
     /// <summary>
-    /// What the towns' markets have left on the day the player last traded there, in settlement order (M5 slice C3,
-    /// <see cref="TownMarkets"/>): a town without a record, or with one of an earlier day, has its full stock.
+    /// What the towns' markets had after the player's last deal there or with their caravans, in settlement order (M5 slice C3,
+    /// <see cref="TownMarkets"/>; wave 3: a memory that comes back to the normal a share a day, <see cref="MarketMemory"/>): a town
+    /// without a record has its full stock.
     /// </summary>
     public IReadOnlyList<MarketRecord> Markets => MarketsList;
 
@@ -437,11 +626,17 @@ public sealed class FactionTable : IStateHashable
     /// </summary>
     public Travel.TravelRecord? Travel { get; internal set; }
 
+    /// <summary>The captives in number order (format v23, frame K-2; wave 6 takes them, today the list stays empty).</summary>
+    public IReadOnlyList<CaptiveRecord> Captives => CaptivesList;
+
+    /// <summary>Number the next captive gets (format v23).</summary>
+    public int NextCaptiveId { get; internal set; } = FirstCaptiveId;
+
     /// <summary>Snapshot for saving.</summary>
     public FactionTableState CaptureState() =>
         new(GraceUntilTick, StatesList.ToArray(), RelationsList.ToArray(), SettlementsList.ToArray(), PartiesList.ToArray(), NextPartyId,
             CaravansList.ToArray(), NextCaravanId, NextCaravanTick, TradeBonusDay, TradeBonusCount, MarketsList.ToArray(), SpecialistsList.ToArray(),
-            Travel);
+            Travel, CaptivesList.ToArray(), NextCaptiveId);
 
     /// <summary>Replaces the whole table with <paramref name="state"/> (checked by the caller).</summary>
     internal void Load(FactionTableState state)
@@ -468,12 +663,18 @@ public sealed class FactionTable : IStateHashable
         SpecialistsList.Clear();
         SpecialistsList.AddRange(state.SpecialistList);
         Travel = state.Travel;
+        CaptivesList.Clear();
+        CaptivesList.AddRange(state.CaptiveList);
+        NextCaptiveId = state.NextCaptiveId;
     }
 
     /// <summary>
     /// Writes the grace tick, the next party number, then each list with its count first; then (format v18) the next caravan's
     /// number and tick, the trade bonus day and count, and the caravans; then (format v19) the towns' markets; then (format v20)
-    /// the settlements' specialists; then (format v21) whether the player's party travels and, if so, its record.
+    /// the settlements' specialists; then (format v21) whether the player's party travels and, if so, its record; then, only when
+    /// a field of format v23 differs from its default (wave 2, frame K-2), <see cref="FactionTableV23.HashMarker"/>, the v23
+    /// fields of every faction state, settlement and party in their order, the captives with their count first and the next
+    /// captive's number. A game that never used them keeps the hash of the formats before.
     /// </summary>
     public void WriteState(StateWriter writer)
     {
@@ -493,7 +694,21 @@ public sealed class FactionTable : IStateHashable
         WriteList(writer, SpecialistsList);
         writer.WriteBool(Travel is not null);
         Travel?.WriteState(writer);
+        if (HasV23State())
+        {
+            writer.WriteInt32(FactionTableV23.HashMarker);
+            StatesList.ForEach(s => s.WriteV23(writer));
+            SettlementsList.ForEach(s => s.WriteV23(writer));
+            PartiesList.ForEach(p => p.WriteV23(writer));
+            WriteList(writer, CaptivesList);
+            writer.WriteInt32(NextCaptiveId);
+        }
     }
+
+    // True when a field of format v23 differs from its default.
+    private bool HasV23State() =>
+        CaptivesList.Count > 0 || NextCaptiveId != FirstCaptiveId || StatesList.Exists(s => !s.HasV23Defaults)
+        || SettlementsList.Exists(s => !s.HasV23Defaults) || PartiesList.Exists(p => !p.HasV23Defaults);
 
     /// <summary>
     /// Checks <paramref name="state"/> against the content and a map of <paramref name="mapSize"/>² tiles; the first
@@ -511,7 +726,8 @@ public sealed class FactionTable : IStateHashable
         int previous = 0;
         foreach (FactionState s in state.States)
         {
-            if (!FactionIds.IsAi(content, s.Faction) || s.Faction <= previous || s.Anger < 0 || s.CycleThreshold < NoThreshold)
+            if (!FactionIds.IsAi(content, s.Faction) || s.Faction <= previous || s.Anger < 0 || s.CycleThreshold < NoThreshold
+                || s.AdaptPermille < 1 || s.AdaptPermille > 10_000 || s.TributePerDay < 0 || s.TributeSinceTick < Never)
             {
                 return $"faction state {s} is invalid or out of order";
             }
@@ -547,7 +763,8 @@ public sealed class FactionTable : IStateHashable
         {
             bool ok = s.Id > previousId && FactionIds.IsAi(content, s.Faction) && s.X >= 0 && s.Y >= 0 && s.X < mapSize && s.Y < mapSize
                 && s.Level >= 0 && s.Level < FactionIds.RaceOf(content, s.Faction).SettlementLevels.Count && s.Garrison >= 0 && s.Treasury >= 0
-                && Enum.IsDefined(s.State) && Enum.IsDefined(s.AssaultMode) && s.StateUntilTick >= Never && s.PlunderEndTick >= Never;
+                && Enum.IsDefined(s.State) && Enum.IsDefined(s.AssaultMode) && s.StateUntilTick >= Never && s.PlunderEndTick >= Never
+                && s.Might >= 0 && s.RazedUntilTick >= Never;
             if (!ok)
             {
                 return $"settlement {s} is invalid or out of order";
@@ -561,7 +778,8 @@ public sealed class FactionTable : IStateHashable
         {
             if (p is null || p.Id <= previousId || p.Id >= state.NextPartyId || !FactionIds.IsValid(content, p.Faction) || !Enum.IsDefined(p.Kind)
                 || !Enum.IsDefined(p.State) || p.Points < 0 || p.InitialCount < 0 || p.EntryTile < -1 || p.EntryTile >= mapSize * mapSize
-                || p.Composition.Any(c => c.Count <= 0 || c.Unit.Value < 1 || c.Unit.Value > content.Count || content.Get(c.Unit) is not UnitDef))
+                || p.Composition.Any(c => c.Count <= 0 || c.Unit.Value < 1 || c.Unit.Value > content.Count || content.Get(c.Unit) is not UnitDef)
+                || !IsValidV23(p, content, mapSize))
             {
                 return $"party {p?.Id} is invalid or out of order";
             }
@@ -569,7 +787,57 @@ public sealed class FactionTable : IStateHashable
             previousId = p.Id;
         }
 
-        return CheckCaravans(state, content, mapSize) ?? CheckMarkets(state, content) ?? CheckSpecialists(state, content) ?? CheckTravel(state, mapSize);
+        return CheckCaravans(state, content, mapSize) ?? CheckMarkets(state, content) ?? CheckSpecialists(state, content) ?? CheckTravel(state, mapSize)
+            ?? CheckCaptives(state, content);
+    }
+
+    // The fields of format v23 of a party: a known habit and phase, tiles on the map or -1, nothing negative, the supplies of
+    // items in item order without an empty count.
+    private static bool IsValidV23(PartyRecord p, ContentCatalog content, int mapSize)
+    {
+        int tiles = mapSize * mapSize;
+        int previous = 0;
+        foreach (CaravanGoods supply in p.SupplyList)
+        {
+            if (supply.Count <= 0 || supply.Item.Value <= previous || supply.Item.Value > content.Count || content.Get(supply.Item) is not ItemDef)
+            {
+                return false;
+            }
+
+            previous = supply.Item.Value;
+        }
+
+        return Enum.IsDefined(p.Habit) && Enum.IsDefined(p.Phase) && p.AssaultTile >= -1 && p.AssaultTile < tiles && p.CampTile >= -1 && p.CampTile < tiles
+            && p.SoldiersLost >= 0 && p.ResidentsLost >= p.SoldiersLost && p.GoldTaken >= 0 && p.StacksTaken >= 0 && p.PhaseTick >= Never
+            && p.FallenList.All(f => f.Count > 0 && f.Unit.Value >= 1 && f.Unit.Value <= content.Count && content.Get(f.Unit) is UnitDef)
+            && p.FallenList.Zip(p.FallenList.Skip(1)).All(z => z.First.Unit.Value < z.Second.Unit.Value)
+            && (p.Phase == CampaignPhase.None) == (p.PhaseTick == Never);
+    }
+
+    // The captives (format v23): numbered below the next number in order, held by a valid faction (0: the player), of a valid
+    // faction, of a unit, taken at a tick.
+    private static string? CheckCaptives(FactionTableState state, ContentCatalog content)
+    {
+        if (state.NextCaptiveId < FirstCaptiveId)
+        {
+            return $"next captive {state.NextCaptiveId} is out of range";
+        }
+
+        int previous = FirstCaptiveId - 1;
+        foreach (CaptiveRecord c in state.CaptiveList)
+        {
+            bool ok = c.Id > previous && c.Id < state.NextCaptiveId && FactionIds.IsValid(content, c.Holder) && FactionIds.IsValid(content, c.Origin)
+                && c.Holder != c.Origin && c.Settlement >= Buildings.Building.PlayerSettlement && c.TakenTick >= 0 && c.Unit.Value >= 1
+                && c.Unit.Value <= content.Count && content.Get(c.Unit) is UnitDef;
+            if (!ok)
+            {
+                return $"captive {c.Id} is invalid or out of order";
+            }
+
+            previous = c.Id;
+        }
+
+        return null;
     }
 
     // The travelling party (format v21): set out at a tick of its own, arrives later; tiles on the map; at least the hero, each

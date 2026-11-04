@@ -54,6 +54,9 @@ public partial class InspectorPanel
     /// <summary>The recruit picker "+" opens on a barracks or an outpost.</summary>
     public RecruitPicker Recruit { get; private set; } = null!;
 
+    /// <summary>The "whom?" picker of "+" at a workplace without a free laborer (wave 1b, CTRL-026).</summary>
+    public WorkerPicker Picker { get; private set; } = null!;
+
     /// <summary>The "-" button: frees the resident assigned last.</summary>
     public Button RemoveWorkerButton { get; private set; } = null!;
 
@@ -77,6 +80,9 @@ public partial class InspectorPanel
 
     /// <summary>The order status of a workshop.</summary>
     public string OrderText => _order.Text;
+
+    /// <summary>The status line of the work block (why it stands; wave 4: the outpost's convoy rule, the forge without its smith), empty when hidden.</summary>
+    public string WorkStatusText => _idle.Visible ? _idle.Text : string.Empty;
 
     /// <summary>The work speed of a workshop's level (25.10.2026: an upgrade makes it faster); empty for other buildings.</summary>
     public string SpeedText => _speed.Visible ? _speed.Text : string.Empty;
@@ -115,6 +121,8 @@ public partial class InspectorPanel
         _work.AddChild(workersRow);
         Recruit = new RecruitPicker();
         AddChild(Recruit);
+        Picker = new WorkerPicker();
+        AddChild(Picker);
 
         _recipe = Wrapped();
         _work.AddChild(_recipe);
@@ -187,7 +195,8 @@ public partial class InspectorPanel
         RemoveWorkerButton.Disabled = crew.Count == 0;
         RemoveWorkerButton.Visible = !garrison || post;
         RemoveWorkerButton.TooltipText = post ? "ui.inspector.garrison.remove_post" : string.Empty;
-        AddWorkerButton.TooltipText = garrison ? (IsTower(content, building) ? "ui.inspector.garrison.add_tower" : post ? "ui.inspector.garrison.add_post" : "ui.inspector.garrison.add") : string.Empty;
+        AddWorkerButton.TooltipText = count >= slots ? "ui.inspector.work.slots_full" // wave 1a: a shut "+" says why
+            : garrison ? (IsTower(content, building) ? "ui.inspector.garrison.add_tower" : post ? "ui.inspector.garrison.add_post" : "ui.inspector.garrison.add") : string.Empty;
         ShowWorkers(world, content, crew, slots, garrison ? "ui.inspector.garrison.soldiers" : "ui.inspector.work.workers",
             garrison && !post ? JobBoard.SoldiersAway(sim, Selected) : []);
 
@@ -222,12 +231,47 @@ public partial class InspectorPanel
 
         ShowResource(world, content, building, kind);
         string? reason = garrison ? null : IdleReason(sim, world, building, kind, crew, recipe, shop);
+
+        // Wave 4: the outpost's convoy rule (SIM-009) and the forge without its smith (ECO-039) are said on the building.
+        string? status = BuildingStatuses.Of(sim, Selected) switch
+        {
+            { Kind: BuildingStatusKind.OutpostNoEscort } => Tr("ui.inspector.status.outpost_no_escort"),
+            { Kind: BuildingStatusKind.OutpostBarracksEscort } => Tr("ui.inspector.status.outpost_barracks_escort"),
+            { Kind: BuildingStatusKind.NoSmith } smith => BuildingText.Format(this, "ui.inspector.status.no_smith", Tr("profession." + smith.Item + ".name"), smith.Count),
+            _ => null,
+        };
+        if (reason is null && status is not null)
+        {
+            _idle.Visible = true;
+            SetText(_idle, status);
+            return;
+        }
+
         _idle.Visible = reason is not null;
         if (reason is not null)
         {
-            SetText(_idle, Tr("ui.inspector.work.idle." + reason));
+            // Wave 1b: a workshop names the input it waits for ("Waits: no stone").
+            string text = reason == "no_inputs" && BuildingStatuses.Of(sim, Selected) is { Kind: BuildingStatusKind.WaitsForInput } waits
+                && content.TryGet(waits.Item, out ItemDef missing)
+                ? BuildingText.Format(this, "ui.inspector.work.idle.no_input_item", Tr(missing.EffectiveNameKey))
+                : Tr("ui.inspector.work.idle." + reason);
+
+            // Wave 4: a forge without its smith says so under any other reason (the status line names only the first).
+            if (SmithNote(sim, content, building, def) is { } smithNote)
+            {
+                text += "\n" + smithNote;
+            }
+
+            SetText(_idle, text);
         }
     }
+
+    // Wave 4 (ECO-039): the note of a forge above the base tier without the smith at it, or null.
+    private string? SmithNote(Simulation sim, ContentCatalog content, Building building, BuildingDef def) =>
+        content.Combat.Specialists is { } work && string.Equals(def.Id, content.Combat.ForgeBuilding, StringComparison.Ordinal) && building.Level > work.BaseTier
+        && !Core.Combat.WeaponTiers.HasSmith(sim, sim.World!, Selected, work)
+            ? BuildingText.Format(this, "ui.inspector.status.no_smith", Tr("profession." + work.Smith + ".name"), work.BaseTier)
+            : null;
 
     // "Garrison 3/6 (on a post: 1)" and the names: the crew, then the soldiers away on a post in brackets.
     private void ShowWorkers(GameWorld world, ContentCatalog content, IReadOnlyList<EntityId> crew, int slots, string key, IReadOnlyList<EntityId> away)
@@ -407,6 +451,12 @@ public partial class InspectorPanel
             }
 
             output = recipe.Output.Item;
+
+            // Wave 1b (CTRL-022): the product reached its "hold N".
+            if (content.TryGetId(output, out DefId product) && !StockLimits.IsWanted(sim, product))
+            {
+                return "limit_reached";
+            }
         }
         else if (kind == JobKind.Mine)
         {
@@ -423,10 +473,10 @@ public partial class InspectorPanel
             output = Construction.LevelOf(content, building).Work?.Item;
         }
 
-        // A field or a mine whose item the player switched off in the storage (P-77).
-        if (kind != JobKind.Craft && output is not null && content.TryGetId(output, out DefId gathered) && !GatherToggles.IsEnabled(world, gathered))
+        // A field or a mine whose item reached its stock limit (wave 1b): its people rest or do hands work.
+        if (kind != JobKind.Craft && output is not null && content.TryGetId(output, out DefId gathered) && !StockLimits.IsWanted(sim, gathered))
         {
-            return "gather_disabled";
+            return "limit_reached";
         }
 
         if (crew.Count == 0)
@@ -485,6 +535,15 @@ public partial class InspectorPanel
             && Construction.LevelOf(host.Simulation.Content, building).Garrison is not null && !IsTower(host.Simulation.Content, building))
         {
             Recruit.Open(host, Selected);
+            return;
+        }
+
+        // Wave 1b (CTRL-002): "+" takes a free laborer (or a free resident of the building's own trade); without one it asks
+        // whom to take instead of taking anybody silently.
+        if (delta > 0 && host.IsRunning && JobBoard.FreeWorkerFor(host.Simulation, Selected) == EntityId.None
+            && JobBoard.Candidates(host.Simulation, Selected).Count > 0)
+        {
+            Picker.Open(host, Selected);
             return;
         }
 

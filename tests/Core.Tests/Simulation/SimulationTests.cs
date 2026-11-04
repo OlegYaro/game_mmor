@@ -29,7 +29,7 @@ public sealed class SimulationTests
     {
         var sim = new Simulation(Seed, SimTestData.Real);
 
-        Assert.Equal(["clock", "commands", "construction", "tiles", "economy", "factions", "travel", "residents", "raid", "movement", "combat", "jobs", "gather", "fog"], sim.Systems.Select(s => s.Name));
+        Assert.Equal(["clock", "commands", "construction", "tiles", "economy", "factions", "travel", "residents", "raid", "movement", "combat", "lairs", "jobs", "gather", "fog", "chief"], sim.Systems.Select(s => s.Name));
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public sealed class SimulationTests
 
         sim.Step(sim.Calendar.TicksPerDay * sim.Calendar.DaysPerYear);
 
-        Assert.Equal(["Year 1 begins", "Season 0 begins", "Day 60 begins"], // no night in data/ since MVP wave 3: no dawn
+        Assert.Equal(["Year 1 begins", "Season 0 begins", "Day 28 begins"], // no night in data/ since MVP wave 3: no dawn; a year of 28 days since wave 3
             sim.Log.GetEvents().Where(e => e.Tick == sim.Tick).Select(e => e.Render()));
         Assert.Equal(SimTestData.Real.Time.SeasonsPerYear,
             sim.Log.GetEvents().Count(e => e.Template.StartsWith("Season", StringComparison.Ordinal)));

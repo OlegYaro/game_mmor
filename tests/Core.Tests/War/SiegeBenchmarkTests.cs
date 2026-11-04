@@ -30,6 +30,7 @@ public sealed class SiegeBenchmarkTests(ITestOutputHelper output)
     {
         Simulation sim = Simulation.CreateNewGame(JobTestWorld.Quiet, new NewGameOptions(0x51E6E, 512));
         Core.Tests.Buildings.BuildingTestWorld.Build(sim, "campfire");
+        Core.Tests.Buildings.BuildingTestWorld.Build(sim, "storage"); // the archers' arrows (wave 3, К10)
         SiegeTestWorld.SendHeroAway(sim);
         var assault = new SiegeAssault(Fortification.Palisade, raidScale: 6, defenderScale: 5, sim: sim, maxLadders: 4);
         Assert.Equal(60, assault.Defenders.Count);

@@ -29,8 +29,11 @@ namespace Core.Raids;
 /// with <see cref="CombatantConditions.Sheltered"/>: off the map for the fight; without a way there it shelters where it
 /// stands). A soldier leaves its job (<see cref="ResidentState.Defending"/>) and, while it has no order, gets a
 /// <see cref="CombatOrderKind.Hold"/> order with the <see cref="CombatStance.Defend"/> stance at its post: the posts of
-/// <see cref="Siege.ISiegeHooks.DefenderPosts"/> for the direction of the threat, or without walls the meeting tiles next
-/// to the center nearest to the threat; the k-th soldier takes post k modulo their number. A soldier of an outpost's garrison
+/// <see cref="Siege.ISiegeHooks.DefenderPosts"/> for the direction of the threat and, with a gate, nearest to the gate the
+/// threat would storm (wave 2), or without walls the meeting tiles next to the center nearest to the threat; once an enemy
+/// ladder stands (wave 2, the habit «weak wall»), the soldiers on the alarm's wall posts run to the posts nearest to it, and
+/// once a raid turns back with its loot, the guards on the alarm's posts chase its raiders within the territory (wave 2: the
+/// loot of a killed thief goes back); the k-th soldier takes post k modulo their number. A soldier of an outpost's garrison
 /// holds a post next to its outpost instead (P-58). The job board leaves residents
 /// in these three states alone.</para>
 /// <para><b>Off.</b> The alarm ends by itself once nothing threatens the settlement for
@@ -65,7 +68,12 @@ public static partial class AlarmRules
 
         world.Combat.Alarm = new AlarmState(true, reason, sim.Tick, -1);
         Report(sim, world, "on", CombatNames.AlarmReasons[(int)reason]);
-        ShelterHero(sim, world, onlyInTerritory: true);
+
+        // Wave 5a: a chief who fights in the front ranks stays where he stands (the player leads him into the fight).
+        if (!Heroes.ChiefRules.HasEffect(sim, TalentEffects.StandInAlarm))
+        {
+            ShelterHero(sim, world, onlyInTerritory: true);
+        }
         return true;
     }
 
@@ -88,6 +96,9 @@ public static partial class AlarmRules
         {
             ReportArms(sim, world, "off", "alarm_off");
         }
+
+        // Wave 2b: the militia goes home with the alarm (with the alarm off its members return to work).
+        DismissMilitia(sim, world, "alarm_off");
 
         foreach (EntityId entity in world.Residents.Entities.ToArray())
         {
@@ -144,9 +155,11 @@ public static partial class AlarmRules
     /// <summary>The alarm's part of the <c>raid</c> system (see the class remarks).</summary>
     internal static void Update(Simulation sim, GameWorld world)
     {
+        UpdateMilitia(sim, world);
         if (world.Combat.Alarm.On)
         {
-            ShelterAndPost(sim, world);
+            ShelterAndPost(sim, world, militiaOnly: false);
+            ChaseThieves(sim, world);
             KeepOrEnd(sim, world);
         }
 
@@ -162,7 +175,7 @@ public static partial class AlarmRules
 
     /// <summary>True when the <c>raid</c> system has alarm work: the alarm is on, or the hero walks to a shelter.</summary>
     internal static bool HasWork(GameWorld world) =>
-        world.Combat.Alarm.On || (world.HeroEntity != EntityId.None && world.Heroes.Get(world.HeroEntity).Activity == HeroActivity.Sheltering);
+        world.Combat.Alarm.On || world.Combat.Militia is not null || (world.HeroEntity != EntityId.None && world.Heroes.Get(world.HeroEntity).Activity == HeroActivity.Sheltering);
 
     /// <summary>Executes <see cref="SetAlarmCommand"/>: the bell raises the alarm, or ends it at once.</summary>
     internal static void SetManual(Simulation sim, bool on)
@@ -207,12 +220,14 @@ public static partial class AlarmRules
         sim.Log.Write(sim.Tick, LogLevel.Info, CombatRules.LogCategory, "The hero leaves the shelter");
     }
 
-    // Villagers to the shelters, soldiers to their posts.
-    private static void ShelterAndPost(Simulation sim, GameWorld world)
+    // Villagers to the shelters, soldiers and the militia to their posts; with `militiaOnly` (the alarm is off) only the militia.
+    private static void ShelterAndPost(Simulation sim, GameWorld world, bool militiaOnly)
     {
         ContentCatalog content = sim.Content;
         IReadOnlyList<int>? posts = null;
         int soldier = 0;
+        int breach = BreachTile(world);
+        MilitiaState? militia = world.Combat.Militia;
 
         // Nothing below adds or removes residents, so the store can be walked in place.
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
@@ -225,8 +240,15 @@ public static partial class AlarmRules
                 continue;
             }
 
-            // Villagers take shelter unless everyone is called to arms (24.10.2026); a unit that never fights always does.
-            if (content.Get<UnitDef>(c.Unit).Flees || (!world.Combat.Alarm.CallToArms && Combatants.IsVillager(sim, entity)))
+            // Villagers take shelter unless everyone is called to arms (24.10.2026) or they stand in the militia (wave 2b); a unit
+            // that never fights always does.
+            bool member = militia is not null && militia.Contains(entity);
+            if (militiaOnly && !member)
+            {
+                continue;
+            }
+
+            if (content.Get<UnitDef>(c.Unit).Flees || (!world.Combat.Alarm.CallToArms && !member && Combatants.IsVillager(sim, entity)))
             {
                 ShelterResident(sim, world, entity, resident);
                 continue;
@@ -239,7 +261,18 @@ public static partial class AlarmRules
                 SetSheltered(world, entity, false);
             }
 
-            if (!world.CombatOrders.Has(entity) && CombatRules.IsAlive(sim, entity))
+            // Wave 2: an enemy ladder stands — the defenders on the alarm's wall posts (not the player's posts, not a tower's
+            // archers, not an outpost's garrison) run to the posts nearest to it; the k-th takes post k as before.
+            CombatStance stance = CombatStance.Defend;
+            if (breach >= 0 && world.CombatOrders.TryGet(entity, out CombatOrder held) && held is { ByPlayer: false, Kind: CombatOrderKind.Hold } && held.Stance == stance
+                && CombatRules.IsAlive(sim, entity) && OutpostPost(sim, world, entity) < 0 && (posts ??= Posts(sim, world, breach)).Count > 0
+                && held.Tile != posts[soldier % posts.Count])
+            {
+                CombatRules.SetOrder(sim, entity, held with { Tile = posts[soldier % posts.Count], IssuedTick = sim.Tick });
+            }
+
+            // Wave 3 (К8, P-78): unpaid or unfed soldiers grumble — they defend where they stand and take no post.
+            if (!world.CombatOrders.Has(entity) && CombatRules.IsAlive(sim, entity) && (member || !Economy.ArmyMorale.IsGrumblingSoldier(sim, entity)))
             {
                 // An archer of a tower holds on top of it, shooting what comes within reach (P-65, 24.10.2026); a soldier
                 // of an outpost's garrison holds its post at the outpost (P-58).
@@ -253,14 +286,85 @@ public static partial class AlarmRules
                 {
                     CombatRules.SetOrder(sim, entity, new CombatOrder(CombatOrderKind.Hold, outpostPost, EntityId.None, CombatStance.Defend, sim.Tick));
                 }
-                else if ((posts ??= Posts(sim, world)).Count > 0)
+                else if ((posts ??= Posts(sim, world, breach)).Count > 0)
                 {
-                    CombatRules.SetOrder(sim, entity, new CombatOrder(CombatOrderKind.Hold, posts[soldier % posts.Count], EntityId.None,
-                        CombatStance.Defend, sim.Tick));
+                    CombatRules.SetOrder(sim, entity, new CombatOrder(CombatOrderKind.Hold, posts[soldier % posts.Count], EntityId.None, stance, sim.Tick));
                 }
             }
 
             soldier++;
+        }
+    }
+
+    // Wave 2 (MOT-021, К5: the loot of a killed thief goes back): a raider of a retreating party within the territory that carries
+    // loot is chased
+    // by the nearest guard on an alarm post (a melee defender holding a post the alarm gave, not the player's, not on a tower,
+    // not of an outpost) that chases nobody yet: an attack order, which ends at the raider's death in holding where the guard
+    // stands. Raiders in entity order, guards by distance then entity order; retreating raiders do not fight back.
+    private static void ChaseThieves(Simulation sim, GameWorld world)
+    {
+        if (Construction.GetTerritory(sim) is not { } territory || !world.Factions.Parties.Any(p => p.Target == Building.PlayerSettlement && p.State == PartyState.Retreating))
+        {
+            return;
+        }
+
+        var hunted = new HashSet<EntityId>();
+        var hunters = new List<(EntityId Guard, int X, int Y)>();
+        ReadOnlySpan<EntityId> owners = world.Residents.Entities;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            EntityId entity = owners[i];
+            if (!world.CombatOrders.TryGet(entity, out CombatOrder order) || order.ByPlayer || !CombatRules.IsAlive(sim, entity)
+                || world.Residents.Get(entity).State != ResidentState.Defending || !sim.Positions.TryGet(entity, out Position at))
+            {
+                continue;
+            }
+
+            if (order.Kind == CombatOrderKind.Attack)
+            {
+                hunted.Add(order.Target);
+            }
+            else if (order is { Kind: CombatOrderKind.Hold, Stance: CombatStance.Defend or CombatStance.Aggressive } && !sim.Content.Get<UnitDef>(world.Combatants.Get(entity).Unit).IsRanged
+                && OutpostPost(sim, world, entity) < 0)
+            {
+                hunters.Add((entity, at.TileX, at.TileY));
+            }
+        }
+
+        foreach (PartyRecord party in world.Factions.Parties)
+        {
+            if (party.Target != Building.PlayerSettlement || party.State != PartyState.Retreating)
+            {
+                continue;
+            }
+
+            foreach (EntityId raider in RaidTactics.MembersOf(world, party.Id))
+            {
+                if (hunters.Count == 0)
+                {
+                    return;
+                }
+
+                if (hunted.Contains(raider) || !CombatRules.IsAlive(sim, raider) || !world.Inventories.TryGet(raider, out Inventory pack) || pack.UsedStacks == 0
+                    || !sim.Positions.TryGet(raider, out Position p) || !territory.Contains(p.TileX, p.TileY))
+                {
+                    continue;
+                }
+
+                int best = 0;
+                for (int k = 1; k < hunters.Count; k++)
+                {
+                    int d = AgentMovement.Distance(hunters[k].X, hunters[k].Y, p.TileX, p.TileY);
+                    int b = AgentMovement.Distance(hunters[best].X, hunters[best].Y, p.TileX, p.TileY);
+                    if (d < b || (d == b && hunters[k].Guard.Index < hunters[best].Guard.Index))
+                    {
+                        best = k;
+                    }
+                }
+
+                CombatRules.SetOrder(sim, hunters[best].Guard, new CombatOrder(CombatOrderKind.Attack, -1, raider, CombatStance.Aggressive, sim.Tick));
+                hunters.RemoveAt(best);
+            }
         }
     }
 
@@ -374,12 +478,13 @@ public static partial class AlarmRules
         return best;
     }
 
-    // The posts of the defenders: the siege hooks' for the threat's direction, or the meeting tiles nearest to the threat.
-    private static IReadOnlyList<int> Posts(Simulation sim, GameWorld world)
+    // The posts of the defenders: the siege hooks' for the threat's direction (at the breach of a standing enemy ladder, wave
+    // 2), or the meeting tiles nearest to the threat.
+    private static IReadOnlyList<int> Posts(Simulation sim, GameWorld world, int breach)
     {
         int threat = ThreatTile(world);
         CompassDirection direction = threat >= 0 ? RaidParty.DirectionFromCenter(sim, world, threat) : CompassDirection.North;
-        IReadOnlyList<int> posts = world.SiegeHooks.DefenderPosts(sim, Building.PlayerSettlement, direction);
+        IReadOnlyList<int> posts = world.SiegeHooks.DefenderPosts(sim, Building.PlayerSettlement, direction, threat, breach);
         if (posts.Count > 0)
         {
             return posts;
@@ -400,6 +505,30 @@ public static partial class AlarmRules
         }
 
         return tiles;
+    }
+
+    // The wall tile of the first standing ladder (entity order) of a party on the player's map against the player's settlement;
+    // -1 for none (wave 2: the defenders answer a breach).
+    private static int BreachTile(GameWorld world)
+    {
+        if (world.Ladders.Count == 0)
+        {
+            return -1;
+        }
+
+        ReadOnlySpan<EntityId> owners = world.Ladders.Entities;
+        Span<Siege.Ladder> values = world.Ladders.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Siege.Ladder ladder = values[i];
+            if (ladder.State == Siege.LadderState.Up && world.Factions.Parties.Any(p => p.Id == ladder.Party && p.Target == Building.PlayerSettlement
+                && p.State is PartyState.Engaged or PartyState.Retreating))
+            {
+                return ladder.WallTile;
+            }
+        }
+
+        return -1;
     }
 
     // The entry tile of the first party (by number) against the player that has been announced or is on the map; -1 for none.
@@ -473,9 +602,10 @@ public static partial class AlarmRules
             Combatant c = values[i];
             if (c.Faction == FactionIds.Player || c.Faction >= hostile.Length || c.Hp <= 0 || (c.Flags & CombatantConditions.Downed) != 0
                 || !sim.Positions.TryGet(owners[i], out Position p)
-                || Squared(p.TileX - territory.CenterX, p.TileY - territory.CenterY) > reach * reach)
+                || Squared(p.TileX - territory.CenterX, p.TileY - territory.CenterY) > reach * reach
+                || Loot.LairSites.IsOccupant(sim, owners[i], out _))
             {
-                continue;
+                continue; // wave 4: a place of power's guard or band keeps to its place and raises no alarm
             }
 
             if (hostile[c.Faction] < 0)

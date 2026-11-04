@@ -200,6 +200,7 @@ public sealed class OwnerRequestsEndToEndTests
         Simulation sim = FactionTestWorld.NewRealGame();
         var recorder = new ReplayRecorder(sim);
         recorder.Enqueue(new RevealAllCommand());
+        recorder.Enqueue(new SetWantCommand("farmer", 0)); // the test world's farmers' want (no automatic one), for the replay too
         foreach (string id in new[] { "campfire", "storage" })
         {
             BuildingDef def = sim.Content.Get<BuildingDef>(Item(sim, id));
@@ -227,12 +228,12 @@ public sealed class OwnerRequestsEndToEndTests
         recorder.Enqueue(new SetWorkPriorityCommand(lumberjack, "chop", 1));
         StepUntil(sim, () => Flow(sim, LedgerFlow.Gathered, "wood") > 0, 5000);
 
-        // Off: no more chopping, also after a save and load in the middle.
-        recorder.Enqueue(new SetGatherEnabledCommand("wood", false));
+        // Hold 0 (wave 1b, the stock limit that replaced the toggle): no more chopping, also after a save and load in the middle.
+        recorder.Enqueue(new SetStockLimitCommand("wood", 0));
         sim.Step(300);
         long chopped = Flow(sim, LedgerFlow.Gathered, "wood");
         Simulation twin = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content).Simulation!;
-        Assert.Equal([Item(twin, "wood")], twin.World!.DisabledGather);
+        Assert.Equal(0, twin.World!.StockHolds[twin.Content.Labor.LimitIndexOf("wood")]);
         for (int i = 0; i < 2000; i++)
         {
             sim.Step();
@@ -243,11 +244,12 @@ public sealed class OwnerRequestsEndToEndTests
 
         Assert.Equal(chopped, Flow(sim, LedgerFlow.Gathered, "wood"));
         Assert.Equal(sim.ComputeHashes().Entries, twin.ComputeHashes().Entries);
-        Assert.Equal(StorageRefusal.GatherDisabled, JobBoard.IdleRefusal(sim, lumberjack));
+        // Idle, it names the limit; otherwise it does hands work, never chopping.
+        Assert.True(JobOf(sim, lumberjack).Kind != JobKind.None || JobBoard.IdleRefusal(sim, lumberjack) == StorageRefusal.LimitReached);
 
-        // On again: it chops again, the same way in the twin.
-        recorder.Enqueue(new SetGatherEnabledCommand("wood", true));
-        twin.Enqueue(new SetGatherEnabledCommand("wood", true));
+        // No limit again: it chops again, the same way in the twin.
+        recorder.Enqueue(new SetStockLimitCommand("wood", -1));
+        twin.Enqueue(new SetStockLimitCommand("wood", -1));
         StepUntil(sim, () => Flow(sim, LedgerFlow.Gathered, "wood") > chopped, 5000);
         sim.Step(200);
         while (twin.Tick < sim.Tick)
@@ -332,7 +334,9 @@ public sealed class OwnerRequestsEndToEndTests
         Run(console, sim, $"setpriority {craftsmen[0].Index} forage 1");
         Assert.Equal(0, world.Residents.Get(craftsmen[0]).Priorities.Get(JobKind.Forage));
 
-        // Two game days: soldiers only train, craftsmen never gather, the lumberjack chops.
+        // Two game days: soldiers only train, craftsmen never gather, the lumberjack chops. Wave 3 (К8): the soldiers are paid
+        // their wages from the treasury, or one leaves a day.
+        world.Treasury = 1000;
         long chopped = Flow(sim, LedgerFlow.Gathered, "wood");
         int days = 2 * FactionTestWorld.TicksPerDay;
         var duties = new HashSet<SoldierDuty>();

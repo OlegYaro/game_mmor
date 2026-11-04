@@ -21,8 +21,8 @@ namespace Core.Tests.Replay;
 /// </summary>
 internal static class M3aScenario
 {
-    /// <summary>Newcomers the scenario waits for.</summary>
-    public const int Newcomers = 5;
+    /// <summary>Newcomers the scenario waits for (wave 5a: the camp's population cap, data/eras camp populationCap 4).</summary>
+    public const int Newcomers = 4;
 
     /// <summary>Game days the residents must feed themselves after the last newcomer.</summary>
     public const int FedDays = 3;
@@ -33,11 +33,14 @@ internal static class M3aScenario
     /// <summary>Ticks recorded after the last fed day began.</summary>
     public const long TailTicks = 20;
 
-    /// <summary>Wood for the campfire, two houses, the storage, the field and the house upgrade (5 + 2 × 20 + 30 + 15 + 30), with some to spare.</summary>
-    public const int Wood = 140;
+    /// <summary>
+    /// Wood for the campfire, two houses, the storage, the field and the house upgrade (5 + 2 × 20 + 30 + 15 + 40 since wave 3), with
+    /// some to spare.
+    /// </summary>
+    public const int Wood = 150;
 
-    /// <summary>Stone for the house upgrade.</summary>
-    public const int Stone = 10;
+    /// <summary>Stone for the house upgrade (15 since wave 3, К14).</summary>
+    public const int Stone = 15;
 
     /// <summary>Berries: a first food stock, handed in at the storage.</summary>
     public const int Berries = 30;
@@ -50,6 +53,13 @@ internal static class M3aScenario
     {
         Simulation sim = Simulation.CreateNewGame(SimTestData.Real, Options);
         var recorder = new ReplayRecorder(sim);
+
+        // Wave 1b: the old automatic pattern for five (lumberjack, farmer, stonemason, lumberjack, farmer) as the player's wants.
+        foreach ((string trade, int want) in new[] { ("lumberjack", 2), ("farmer", 2), ("stonemason", 1) })
+        {
+            recorder.Enqueue(new SetWantCommand(trade, want));
+        }
+
         var script = new Script(sim);
         long doneTick = -1;
         while (doneTick < 0 || sim.Tick < doneTick + TailTicks)

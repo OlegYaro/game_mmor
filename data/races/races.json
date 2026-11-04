@@ -13,9 +13,9 @@
         { "unit": "human_archer", "weight": 3, "minLevel": 1 }
       ],
       "settlementLevels": [
-        { "id": "human_village", "fromDay": 0, "population": 12, "garrison": 300, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 25, "technologies": [] },
-        { "id": "human_town", "fromDay": 10, "population": 25, "garrison": 600, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 50, "technologies": [] },
-        { "id": "human_castle", "fromDay": 22, "population": 45, "garrison": 1100, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 100, "technologies": [] }
+        { "id": "human_village", "fromDay": 0, "population": 12, "garrison": 300, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 25, "technologies": [], "raidPoints": 120, "might": 0 },
+        { "id": "human_town", "fromDay": 10, "population": 25, "garrison": 600, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 50, "technologies": [], "raidPoints": 210, "might": 60 },
+        { "id": "human_castle", "fromDay": 22, "population": 45, "garrison": 1100, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 100, "technologies": [], "raidPoints": 330, "might": 150 }
       ],
       "maxSettlements": 3,
       "raids": false,
@@ -35,9 +35,9 @@
         { "unit": "orc_ram", "weight": 1, "minLevel": 3 }
       ],
       "settlementLevels": [
-        { "id": "orc_camp", "fromDay": 0, "population": 10, "garrison": 240, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 20, "technologies": [] },
-        { "id": "orc_warcamp", "fromDay": 10, "population": 20, "garrison": 480, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 40, "technologies": [] },
-        { "id": "orc_stronghold", "fromDay": 22, "population": 40, "garrison": 900, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 80, "technologies": ["siege_ram"] }
+        { "id": "orc_camp", "fromDay": 0, "population": 10, "garrison": 240, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 20, "technologies": [], "raidPoints": 120, "might": 0 },
+        { "id": "orc_warcamp", "fromDay": 32, "population": 20, "garrison": 480, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 40, "technologies": [], "raidPoints": 210, "might": 60 },
+        { "id": "orc_stronghold", "fromDay": 55, "population": 40, "garrison": 900, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 80, "technologies": ["siege_ram"], "raidPoints": 330, "might": 150 }
       ],
       "maxSettlements": 3,
       "raids": true,

@@ -230,6 +230,7 @@ public sealed class OutpostTests
         Assert.True(Construction.CheckPlacement(sim, "outpost", FindSpot(sim, "outpost", near: (territory.CenterX, territory.CenterY)).X,
             FindSpot(sim, "outpost", near: (territory.CenterX, territory.CenterY)).Y, 0).IsOk);
         EntityId outpost = PlaceOutpost(sim);
+        UnlockEraOf(sim, "outpost"); // wave 3: the village allows one outpost, the town a second
 
         // Not with the middle tile on its land; next to its rim (middle outside the disc) again allowed.
         OutpostZone zone = Assert.Single(Outposts.Zones(sim));
@@ -351,10 +352,11 @@ public sealed class OutpostTests
         EntityId farmer = Jobs.JobTestWorld.SpawnIdle(sim, "farmer");
         Assert.Equal(EntityId.None, Outposts.HomeOf(sim, world, farmer, out _));
 
-        // 27.10.2026: an outpost is a post, it takes no resident, only a soldier of a barracks (or a free one); the soldier
-        // keeps its place in the barracks.
+        // 27.10.2026: an outpost is a post, "+" takes no resident, only a soldier of a barracks (or a free one); the soldier
+        // keeps its place in the barracks. Wave 4 (SIM-009): by choice a resident is hired into it through a barracks with room,
+        // and there is none yet.
         Assert.Equal(BuildResult.NoSoldier, Order(sim, new AssignWorkerCommand(outpost, 1)).Result);
-        Assert.Equal(BuildResult.NotRecruitable, Order(sim, new RecruitSoldierCommand(outpost, farmer, "guard")).Result);
+        Assert.Equal(BuildResult.NoBarracksPlace, Order(sim, new RecruitSoldierCommand(outpost, farmer, "guard")).Result);
         EntityId barracks = Build(sim, "barracks");
         War.CombatTestWorld.Arm(sim, 1);
         Assert.Equal(BuildResult.Ok, Order(sim, new RecruitSoldierCommand(barracks, farmer, "guard")).Result);

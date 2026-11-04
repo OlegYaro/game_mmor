@@ -32,7 +32,7 @@ public sealed class FactionSaveTests
         StepTo(loaded, (11L * TicksPerDay) + 77);
         Assert.Null(loaded.ComputeHashes().FindFirstMismatch(direct.ComputeHashes()));
         Assert.Equal(direct.World.Factions.CaptureState(), loaded.World.Factions.CaptureState());
-        Assert.All(loaded.World.Factions.Settlements, s => Assert.Equal(1, s.Level));
+        Assert.All(loaded.World.Factions.Settlements, s => Assert.Equal(s.Faction == Orc ? 0 : 1, s.Level)); // wave 2: the camp grows on day 32
         Assert.Equal(-80 - 2 + 30, RelationRules.Get(loaded, FactionIds.Player, Orc));   // the poach is at 86/180 of its −5
         Assert.Equal(20 - 15, RelationRules.Get(loaded, FactionIds.Player, Human));
     }

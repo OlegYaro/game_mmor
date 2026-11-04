@@ -1,6 +1,7 @@
 using Core.Buildings;
 using Core.Content;
 using Core.Determinism;
+using Core.Economy;
 using Core.Entities;
 using Core.Fog;
 using Core.Heroes;
@@ -32,8 +33,9 @@ internal static class ResidentRules
     public static DefId FirstEra(ContentCatalog content) => IdOf(content, Construction.EraFor(content, 0).Id);
 
     /// <summary>
-    /// Resident system body: homeless residents move into free places, and at the arrival hour (once a day) a newcomer
-    /// may arrive (<see cref="Arrivals"/>).
+    /// Resident system body: homeless residents move into free places, at an arrival hour (once or twice a day) a newcomer
+    /// may arrive (<see cref="Arrivals"/>), and the trades are balanced against the player's wants (<see cref="Wants.Balance"/>,
+    /// wave 1b).
     /// </summary>
     public static void Update(Simulation sim)
     {
@@ -47,6 +49,8 @@ internal static class ResidentRules
         {
             TryArrive(sim, world);
         }
+
+        Wants.Balance(sim);
     }
 
     /// <summary>One tick of a resident's walking (the movement system calls it for each resident in entity order).</summary>
@@ -77,8 +81,8 @@ internal static class ResidentRules
     }
 
     /// <summary>
-    /// Executes <see cref="SpawnResidentCommand"/>: a resident of <paramref name="profession"/> (empty: the next one of
-    /// the automatic pattern) appears next to the center, waiting for work, in the nearest house with a free place or
+    /// Executes <see cref="SpawnResidentCommand"/>: a resident of <paramref name="profession"/> (empty: as a newcomer, the
+    /// trade that is short of the player's want or a laborer, <see cref="Wants.ProfessionForNewcomer"/>) appears next to the center, waiting for work, in the nearest house with a free place or
     /// homeless. Refused (logged) without a center, at the resident limit or for an unknown profession.
     /// </summary>
     public static void OrderSpawn(Simulation sim, string profession)
@@ -99,7 +103,7 @@ internal static class ResidentRules
         DefId professionId;
         if (string.IsNullOrEmpty(profession))
         {
-            professionId = AutoProfession(sim);
+            professionId = Wants.ProfessionForNewcomer(sim);
         }
         else if (!sim.Content.TryGetId(profession, out professionId) || sim.Content.Get(professionId) is not ProfessionDef)
         {
@@ -118,6 +122,10 @@ internal static class ResidentRules
         PassabilityGrid grid = world.Pathfinder.Grid;
         EntityId home = Housing.FindHome(sim, grid.XOf(tile), grid.YOf(tile));
         Spawn(sim, world, tile, Mover.Idle, ResidentState.Idle, professionId, home, ResidentEventKind.Spawned);
+
+        // Wave 1b: a resident of a trade asked for by name counts as the player's hand: the trade's want covers it, so the
+        // balance does not send it back to the laborers.
+        Wants.FollowHand(sim, world, Wants.LaborerId(sim.Content), professionId);
     }
 
     /// <summary>
@@ -254,19 +262,32 @@ internal static class ResidentRules
     /// <summary>The first name of <paramref name="resident"/>.</summary>
     public static string NameOf(ContentCatalog content, Resident resident) => NameList(content).Names[resident.Name];
 
-    // At the arrival hour: roll the odds, and on success a newcomer appears and walks to the center.
+    // At an arrival hour: roll the odds, and on success a newcomer appears and walks to the center. The second hour of the
+    // day rolls only at a good chance (wave 1b, К9), and then without drawing from the stream otherwise.
     private static void TryArrive(Simulation sim, GameWorld world)
     {
-        ArrivalOdds odds = Arrivals.ComputeOdds(sim);
+        // Wave 3 (К13): the feasts of the luxury buildings are held at the day's second roll; a feast opens that roll whatever
+        // the population and the chance (then at the feast's own, weak chance), and its points count in it.
+        int feast = Arrivals.IsExtraArrivalTick(sim) ? Luxury.HoldFeasts(sim, world) : 0;
+        ArrivalOdds odds = Arrivals.ComputeOdds(sim, feast);
         if (odds.ChancePermille == 0)
         {
             Log(sim, LogLevel.Info, $"Nobody arrives today (center {odds.HasCenter}, free places {odds.FreePlaces}, population {odds.Population})");
             return;
         }
 
-        if (!sim.Rng[RngStreamId.Events].ChancePermille(odds.ChancePermille))
+        bool extraOpen = !Arrivals.IsExtraArrivalTick(sim) || Arrivals.IsExtraRollOpen(sim, odds);
+        if (!extraOpen && feast == 0)
         {
-            Log(sim, LogLevel.Info, $"Nobody arrives today (chance {odds.ChancePermille}‰)");
+            Log(sim, LogLevel.Info, $"No second wanderer today (chance {odds.ChancePermille}‰, needs {sim.Content.Economy.ArrivalExtraMinPermille}‰; residents {odds.Population}, below {sim.Content.Economy.ArrivalExtraMaxResidents} only)");
+            return;
+        }
+
+        // A roll that only the feast opened is a weak pull: the feast's own points, at most the day's chance.
+        int chance = extraOpen ? odds.ChancePermille : Math.Min(odds.ChancePermille, Arrivals.FeastChancePermille(feast));
+        if (!sim.Rng[RngStreamId.Events].ChancePermille(chance))
+        {
+            Log(sim, LogLevel.Info, $"Nobody arrives today (chance {chance}‰)");
             return;
         }
 
@@ -282,7 +303,7 @@ internal static class ResidentRules
         PassabilityGrid grid = world.Pathfinder.Grid;
         EntityId home = Housing.FindHome(sim, grid.XOf(goal), grid.YOf(goal));
         ResidentState state = mover.IsMoving ? ResidentState.Arriving : ResidentState.Idle;
-        Spawn(sim, world, spawn, mover, state, AutoProfession(sim), home, ResidentEventKind.Arrived);
+        Spawn(sim, world, spawn, mover, state, Wants.ProfessionForNewcomer(sim), home, ResidentEventKind.Arrived);
     }
 
     /// <summary>
@@ -338,6 +359,11 @@ internal static class ResidentRules
         world.Combatants.Add(entity, Combat.Combatants.ForResident(sim.Content, profession));
         world.ReachedEra = IdOf(sim.Content, Construction.CurrentEra(sim).Id);
         Report(sim, world, kind, entity, resident);
+        if (kind == ResidentEventKind.Arrived)
+        {
+            Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.Resident); // wave 5a: the settlement's growth is its chief's fame
+        }
+
         return entity;
     }
 
@@ -373,13 +399,6 @@ internal static class ResidentRules
         }
     }
 
-    // The automatic profession of the next resident: the pattern entry at the current population, wrapping around.
-    private static DefId AutoProfession(Simulation sim)
-    {
-        IReadOnlyList<string> pattern = sim.Content.Economy.AutoAssignPattern;
-        return IdOf(sim.Content, pattern[Construction.SettlementPopulation(sim) % pattern.Count]);
-    }
-
     private static NameListDef NameList(ContentCatalog content) =>
         content.TryGet(NameListId, out NameListDef list)
             ? list
@@ -399,6 +418,20 @@ internal static class ResidentRules
             LogField.Of("name", name), LogField.Of("entity", entity.ToString()), LogField.Of("profession", profession),
             LogField.Of("kind", kind.ToString()), LogField.Of("x", position.TileX), LogField.Of("y", position.TileY),
             LogField.Of("home", resident.Home.ToString()));
+    }
+
+    /// <summary>Reports a change of trade (<see cref="ResidentEventKind.ProfessionChanged"/>, wave 1b) from <paramref name="former"/>.</summary>
+    internal static void ReportChange(Simulation sim, GameWorld world, EntityId entity, DefId former, ProfessionChange change)
+    {
+        Resident resident = world.Residents.Get(entity);
+        Position position = sim.Positions.Get(entity);
+        string name = NameOf(sim.Content, resident);
+        string profession = sim.Content.Get(resident.Profession).Id;
+        string from = sim.Content.Get(former).Id;
+        world.AddResidentEvent(sim.Tick, ResidentEventKind.ProfessionChanged, entity, name, profession, resident.Home, position.TileX, position.TileY, from, change);
+        sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{name} ({entity}) {from} -> {profession} ({change})",
+            LogField.Of("name", name), LogField.Of("entity", entity.ToString()), LogField.Of("from", from), LogField.Of("profession", profession),
+            LogField.Of("change", change.ToString()));
     }
 
     private static void Refuse(Simulation sim, string reason) =>

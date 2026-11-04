@@ -4,8 +4,8 @@
     { "id": "wood", "stackSize": 100, "weight": 2000, "category": "resource", "uiGroup": "wood" },
     { "id": "stone", "stackSize": 50, "weight": 5000, "category": "resource", "uiGroup": "stone" },
     { "id": "wheat", "stackSize": 200, "weight": 100, "category": "resource", "foodValue": 0, "uiGroup": "food", "uiDetailOnly": true },
-    { "id": "berries", "stackSize": 100, "weight": 50, "category": "food", "foodValue": 1, "uiGroup": "food" },
-    { "id": "vegetable", "stackSize": 100, "weight": 300, "category": "food", "foodValue": 1, "uiGroup": "food" },
+    { "id": "berries", "stackSize": 100, "weight": 50, "category": "food", "foodValue": 1, "uiGroup": "food", "perishable": true },
+    { "id": "vegetable", "stackSize": 100, "weight": 300, "category": "food", "foodValue": 1, "uiGroup": "food", "perishable": true },
     { "id": "gold", "stackSize": 1000, "weight": 10, "category": "currency", "uiGroup": "money" },
     { "id": "lumber", "stackSize": 100, "weight": 1000, "category": "material", "uiGroup": "wood", "uiDetailOnly": true },
     { "id": "stone_block", "stackSize": 50, "weight": 2500, "category": "material", "uiGroup": "stone", "uiDetailOnly": true },
@@ -14,6 +14,6 @@
     { "id": "sword", "stackSize": 10, "weight": 2000, "category": "material", "uiGroup": "weapon" },
     { "id": "bow", "stackSize": 10, "weight": 1000, "category": "material", "uiGroup": "weapon" },
     { "id": "flour", "stackSize": 100, "weight": 100, "category": "material", "uiGroup": "food", "uiDetailOnly": true },
-    { "id": "bread", "stackSize": 100, "weight": 200, "category": "food", "foodValue": 1, "uiGroup": "food" }
+    { "id": "bread", "stackSize": 100, "weight": 200, "category": "food", "foodValue": 2, "uiGroup": "food" }
   ]
 }

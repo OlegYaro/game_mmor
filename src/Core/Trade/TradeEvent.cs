@@ -90,6 +90,9 @@ public enum TradeRefusal : byte
 
     /// <summary>Poaching: the town's faction is hostile or the relation is below the poaching data's least (M5 slice C4).</summary>
     PoachRelation = 17,
+
+    /// <summary>Not offered in the settlement's era yet (wave 3: swords and bows only from the town on).</summary>
+    NotYet = 18,
 }
 
 /// <summary>Save, event and translation names of <see cref="TradeRefusal"/>.</summary>
@@ -98,7 +101,7 @@ public static class TradeRefusals
     /// <summary>Names indexed by value.</summary>
     public static IReadOnlyList<string> Names { get; } =
         ["none", "no_caravan", "bad_count", "not_traded", "no_stock", "no_gold", "no_room", "no_items", "caravan_no_gold", "no_specialist", "population_cap",
-            "relation", "town_closed", "not_in_town", "last_specialist", "poach_limit", "no_housing", "poach_relation"];
+            "relation", "town_closed", "not_in_town", "last_specialist", "poach_limit", "no_housing", "poach_relation", "not_yet"];
 
     /// <summary>The name of <paramref name="refusal"/>.</summary>
     public static string NameOf(TradeRefusal refusal) => Names[(int)refusal];

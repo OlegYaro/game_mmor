@@ -21,7 +21,7 @@
       "dematerializeQuietTicks": 375,
       "friendOfEvilReason": "friend_of_evil",
       "debugReason": "debug",
-      "playerRaidFighters": 12,
+      "playerRaidFighters": 40,
       "playerRaidMaxEngagedHours": 24,
       "playerRaidAloneHours": 1,
       "plunderReason": "raid_loot",

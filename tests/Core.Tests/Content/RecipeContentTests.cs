@@ -161,12 +161,12 @@ public sealed class RecipeContentTests
         BuildingLevelDef stonecutterLevel = stonecutter.Levels[0];
         Assert.Equal([new ItemAmountDef("wood", 20), new ItemAmountDef("stone", 10)], stonecutterLevel.Cost);
         Assert.Equal((100, 33, 0, 0), (stonecutterLevel.BuildTicks, stonecutterLevel.MoveTicks, stonecutterLevel.Capacity, stonecutterLevel.Storage));
-        Assert.Empty(stonecutterLevel.Requirements);
+        Assert.Equal([new RequirementDef("era", "village")], stonecutterLevel.Requirements); // wave 3 (MOT-003): the village opens it
         Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100), stonecutterLevel.Work);
 
         // Level 2 (village era, 23.10.2026): paid in boards; since 25.10.2026 still one worker, but half as fast again.
         BuildingLevelDef stonecutter2 = stonecutter.Levels[1];
-        Assert.Equal([new ItemAmountDef("lumber", 20), new ItemAmountDef("stone", 20)], stonecutter2.Cost);
+        Assert.Equal([new ItemAmountDef("lumber", 30), new ItemAmountDef("stone", 20), new ItemAmountDef("gold", 60)], stonecutter2.Cost); // wave 3 (К13, К14): gold, and half as many boards again
         Assert.Equal([new RequirementDef("era", "village")], stonecutter2.Requirements);
         Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 150), stonecutter2.Work);
 

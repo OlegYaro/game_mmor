@@ -76,7 +76,7 @@ public sealed class WarContentTests
         ContentCatalog catalog = Real();
 
         Assert.Equal(
-            ["human_archer", "human_militia", "human_townsfolk", "orc_archer", "orc_peon", "orc_ram", "orc_warrior", "unit_archer", "unit_guard", "unit_hero", "unit_villager", "wolf_rider"],
+            ["human_archer", "human_militia", "human_townsfolk", "orc_archer", "orc_peon", "orc_ram", "orc_warrior", "unit_archer", "unit_guard", "unit_hero", "unit_villager", "wolf", "wolf_rider"],
             catalog.Units.Select(u => u.Id));
         UnitDef Unit(string id) => catalog.Units.Single(u => u.Id == id);
         Assert.Equal((40, 0, 0, 1, 2), (Unit("unit_villager").Hp, Unit("unit_villager").Attack, Unit("unit_villager").Defense, Unit("unit_villager").DamageMin, Unit("unit_villager").DamageMax));
@@ -84,10 +84,16 @@ public sealed class WarContentTests
         Assert.Equal((70, 2, 5, "weapon_sword", "guard"), (Unit("unit_guard").Hp, Unit("unit_guard").Attack, Unit("unit_guard").Defense, Unit("unit_guard").Weapon, Unit("unit_guard").Profession));
         Assert.Equal((50, 10, "weapon_bow", "archer"), (Unit("unit_archer").Hp, Unit("unit_archer").Range, Unit("unit_archer").Weapon, Unit("unit_archer").Profession));
         Assert.Equal((0, "weapon_sword", (int?)1), (Unit("unit_hero").Hp, Unit("unit_hero").Weapon, Unit("unit_hero").WeaponTier));
-        Assert.Equal((77, 4, 3, 5, 9, 30), (Unit("orc_warrior").Hp, Unit("orc_warrior").Attack, Unit("orc_warrior").Defense, Unit("orc_warrior").DamageMin, Unit("orc_warrior").DamageMax, Unit("orc_warrior").Power));
+        // Wave 2 (03_plan §D п. 1, combat_calibration): a guard without forge and skill beats an orc warrior one on one in 55–60 %.
+        Assert.Equal((73, 2, 2, 5, 9, 30), (Unit("orc_warrior").Hp, Unit("orc_warrior").Attack, Unit("orc_warrior").Defense, Unit("orc_warrior").DamageMin, Unit("orc_warrior").DamageMax, Unit("orc_warrior").Power));
         Assert.Equal((9, 30, 2, 4, 15), (Unit("orc_archer").Range, Unit("orc_archer").Power, Unit("orc_archer").DamageMin, Unit("orc_archer").DamageMax, Unit("orc_archer").CooldownTicks));
         Assert.Equal((90, 2, 60), (Unit("wolf_rider").Hp, Unit("wolf_rider").StepTicks, Unit("wolf_rider").Power));
+        // Wave 4 (Q9): the wolf of a lair's pack, weaker than the hero one on one (LairCalibrationTests).
+        Assert.Equal((30, 1, 0, 2, 4, 2, 12), (Unit("wolf").Hp, Unit("wolf").Attack, Unit("wolf").Defense, Unit("wolf").DamageMin, Unit("wolf").DamageMax,
+            Unit("wolf").StepTicks, Unit("wolf").Power));
         Assert.Equal((400, true, 5000, 120), (Unit("orc_ram").Hp, Unit("orc_ram").StructuresOnly, Unit("orc_ram").StructureDamagePermille, Unit("orc_ram").Power));
+        Assert.Equal("ram", Unit("orc_ram").Engine); // frame K-2: the engine fields, read by the waves 5b-1 and v1
+        Assert.All(catalog.Units.Where(u => u.Id != "orc_ram"), u => Assert.Equal((null, 0, 0, 0, 0, 0), (u.Engine, u.CrewMin, u.MinRange, u.SplashTiles, u.PackTicks, u.ArrowCoverPermille)));
         Assert.Equal([25, 25], new[] { Unit("human_militia").Power, Unit("human_archer").Power });
         Assert.True(Unit("orc_archer").IsRanged);
         Assert.False(Unit("orc_warrior").IsRanged);
@@ -117,7 +123,7 @@ public sealed class WarContentTests
 
         CombatBalanceDef combat = catalog.Combat;
         Assert.Equal((50, 300, 3000, 5, 8, 256), (combat.AttackSlopePermille, combat.MinMultiplierPermille, combat.MaxMultiplierPermille, combat.ThinkIntervalTicks, combat.BucketTiles, combat.MaxProjectiles));
-        Assert.Equal((125, 250, 2250, 500, 1), (combat.HealDelayTicks, combat.HealPermillePerHour, combat.HeroDownedTicks, combat.HeroLossPermille, combat.SkillDivisor)); // 25.10.2026: skill 1:1
+        Assert.Equal((125, 120, 2250, 500, 1), (combat.HealDelayTicks, combat.HealPermillePerHour, combat.HeroDownedTicks, combat.HeroLossPermille, combat.SkillDivisor)); // 25.10.2026: skill 1:1; wave 4: the wounds heal slower, a healer speeds them up
         Assert.Equal((2000, 2), (combat.RestHealPermille, combat.RestRadiusTiles)); // 24.10.2026: healing that shows
         Assert.Equal((600, 5, 10, 10), (combat.TrainCycleTicks, combat.TrainCyclesPerLevel, combat.PostCyclesPerLevel, combat.TrainSkillCap));
         Assert.Equal((6, 3, 4, 750, 64), (combat.LeashTiles, combat.FollowTiles, combat.ContactTiles, combat.AlarmQuietTicks, combat.MaxCommandUnits));
@@ -129,21 +135,33 @@ public sealed class WarContentTests
         Assert.Equal((10, 3, 20, 96, 128), (factions.GraceDays, factions.GraceResidents, factions.PlunderRecoveryDays, factions.MaterializeTiles, factions.DematerializeTiles));
 
         RaidBalanceDef raids = catalog.Raids;
-        Assert.Equal((2, 200, 1000, 5, 1000, 200), (raids.BaseAngerPerHour, raids.RelationAngerPermille, raids.WealthPerAnger, raids.AngerDecayPerHour, raids.AngerThreshold, raids.ThresholdSpreadPermille));
+        Assert.Equal((2, 200, 500, 5, 1000, 200), (raids.BaseAngerPerHour, raids.RelationAngerPermille, raids.WealthPerAnger, raids.AngerDecayPerHour, raids.AngerThreshold, raids.ThresholdSpreadPermille));
         Assert.Equal((27_000, 18_000), (raids.CooldownTicks, raids.MinArrivalGapTicks)); // 27.10.2026: three days and two days
-        Assert.Equal(new EnemyScalingDef(20, 70, 150, 1, 10, 30, 500, 2, 100, 800, 800, 500, 1000), raids.ScalingRules); // 27.10.2026: enemies a little behind the player
-        Assert.Equal([0, 1000, 1500], new[] { Core.Sim.Difficulty.Peaceful, Core.Sim.Difficulty.Normal, Core.Sim.Difficulty.Hard }.Select(raids.DifficultyPermille));
-        Assert.Equal((10, 15, 60, 30, 5, 1500, 600, 40), (raids.WealthPerPoint, raids.PointsPerResident, raids.MinPoints, raids.CapBase, raids.CapPerDay, raids.CapMax, raids.MaxGarrisonSharePermille, raids.MaxFighters));
+        // Wave 2 (V1-C, ADR 0022): the size from the camp (the garrison's share, К17; the population cap, К7), no mirror of the player.
+        Assert.Equal((60, 600, 60, 500, 0, 40), (raids.MinPoints, raids.MaxGarrisonSharePermille, raids.MinSourceGarrison, raids.MinSourceGarrisonPermille, raids.GarrisonRegenDepletedPermille, raids.MaxFighters));
+        Assert.Equal([(0, 0), (1000, 1000), (1300, 750)], new[] { Core.Sim.Difficulty.Peaceful, Core.Sim.Difficulty.Normal, Core.Sim.Difficulty.Hard }
+            .Select(d => (raids.DifficultyOf(d).SizePermille, raids.DifficultyOf(d).IntervalPermille)));
+        Assert.Equal(new FirstRaidDef(14, 5), raids.FirstRaid);
+        Assert.Equal([90, 90, 150, 150, 300, 300, 600], _residents.Select(raids.PopulationCap));
+        Assert.Equal(new RaidAdaptationDef(850, 1150, 50, 50, 250, 9000), raids.Adaptation); // К6: 0.85…1.15
+        Assert.Equal(new TreasuryLootDef(200, 40), raids.TreasuryLoot); // К5: at most a fifth of the treasury
+        Assert.Equal(3, raids.Trophies.MaxPerRaid); // К18: one sword for four warriors, one bow for three archers
+        Assert.Equal([("orc_warrior", "sword", 4), ("orc_archer", "bow", 3)], raids.Trophies.PerUnit.Select(t => (t.Unit, t.Item, t.PerKilled)));
+        Assert.Equal(["direct", "weak_wall"], raids.Habits.Select(h => h.Id));
         Assert.Equal((750, 4, 24, 1125), (raids.GatherTicks, raids.StrategicTicksPerTile, raids.EntryMarginTiles, raids.WarningTicks));
         Assert.Equal((500, 2250, 40, 1), (raids.RetreatAtPermille, raids.MaxSiegeTicks, raids.LootRadiusTiles, raids.StacksPerFighter));
         Assert.Equal((3, 7, 1500), (raids.RetaliationMinDays, raids.RetaliationMaxDays, raids.RetaliationPermille));
-        Assert.Equal(new WealthWeightsDef(1, 1, 3, 1), raids.WealthWeights);
+        Assert.True(raids.Goods.Where(g => g.Finished).All(g => g.Item is "lumber" or "stone_block" or "flour" or "bread" or "ingot" or "bow" or "sword"),
+            "only finished goods call the raids (ECO-030: no raw goods)");
 
         SiegeBalanceDef siege = catalog.Siege;
         Assert.Equal((40, 30, 4000, 10, 1, 6, 4), (siege.LadderHp, siege.LadderPlaceTicks, siege.ClimbStepPermille, siege.FightersPerLadder, siege.MinLadders, siege.MaxLadders, siege.LadderSpacingTiles));
         Assert.Equal((20, 250, 2, 3), (siege.PushTicks, siege.FallDamagePermille, siege.HeightDefenseBonus, siege.ClimbDefensePenalty));
         Assert.Equal((10, 5, 1000, 2250), (siege.BreachBaseCost, siege.BreachHpDivisor, siege.BreachMaxCost, siege.GateRestoreTicks));
     }
+
+    // Residents at the steps of the population cap (raids.json populationCaps).
+    private static readonly int[] _residents = [0, 4, 5, 15, 16, 39, 40];
 
     [Fact]
     [Trait("Req", "FR-WAR-09")]
@@ -196,7 +214,18 @@ public sealed class WarContentTests
 
         const string Raids = "balance/raids.json";
         AssertSingleError(LoadWith(Raids, i => i[0]!["retaliationMinDays"] = 8), ContentErrorKind.Validation, Raids, "$.items[0].retaliationMinDays");
-        AssertSingleError(LoadWith(Raids, i => i[0]!["minPoints"] = 2000), ContentErrorKind.Validation, Raids, "$.items[0].minPoints");
+        AssertSingleError(LoadWith(Raids, i => i[0]!["adaptation"]!["minPermille"] = 1001), ContentErrorKind.Validation, Raids, "$.items[0].adaptation.minPermille");
+        AssertSingleError(LoadWith(Raids, i => i[0]!["populationCaps"]![0]!["residents"] = 1), ContentErrorKind.Validation, Raids, "$.items[0].populationCaps[0].residents");
+        AssertSingleError(LoadWith(Raids, i => i[0]!["difficulty"]!["hard"]!["sizePermille"] = 0), ContentErrorKind.Validation, Raids, "$.items[0].difficulty.hard");
+        AssertSingleError(LoadWith(Raids, i => i[0]!["habits"]![1]!["id"] = "barrage"), ContentErrorKind.Validation, Raids, "$.items[0].habits[1].id");
+        AssertSingleError(LoadWith(Raids, i => i[0]!["habits"]![1]!["id"] = "direct"), ContentErrorKind.Validation, Raids, "$.items[0].habits[1].id");
+        AssertSingleError(LoadWith(Raids, i => i[0]!["goods"]![0]!["item"] = "silk"), ContentErrorKind.Reference, Raids, "$.items[0].goods[0].item");
+        AssertSingleError(LoadWith(Raids, i => i[0]!["trophies"]!["perUnit"]![0]!["unit"] = "troll"), ContentErrorKind.Reference, Raids, "$.items[0].trophies.perUnit[0].unit");
+
+        const string Campaign = "balance/campaign.json";
+        AssertSingleError(LoadWith(Campaign, i => i[0]!["campHealPermille"] = 600), ContentErrorKind.Validation, Campaign, "$.items[0].campHealPermille");
+        AssertSingleError(LoadWith(Units, i => Item(i, "orc_warrior")["crewMin"] = 2), ContentErrorKind.Validation, Units, "$.items[4].engine");
+        AssertSingleError(LoadWith(Units, i => Item(i, "orc_archer")["minRange"] = 9), ContentErrorKind.Validation, Units, "$.items[5].minRange");
 
         const string Siege = "balance/siege.json";
         AssertSingleError(LoadWith(Siege, i => i[0]!["minLadders"] = 7), ContentErrorKind.Validation, Siege, "$.items[0].minLadders");

@@ -89,6 +89,18 @@ public partial class MomentDirector : Node
     /// <summary>The planner (the editing rules), or null without data.</summary>
     public MomentPlanner? Planner => _planner;
 
+    /// <summary>The director of the running game, or null (none, or it is switched off).</summary>
+    public static MomentDirector? Active { get; private set; }
+
+    /// <summary>
+    /// True when the running director tells the player about <paramref name="kind"/> itself — by the herald, a letter or a scene
+    /// (wave 1a: the toasts of the same event step aside, so nothing is said twice). False without a director, when it is off
+    /// or when the data keeps the kind to the chronicle; newcomers past the first few are only chronicled, so the director
+    /// toasts them itself (<see cref="Take"/>).
+    /// </summary>
+    public static bool Covers(MomentKind kind) =>
+        Active is { Enabled: true, _data: { } data } && data.LevelOf(kind) >= CinemaFile.HeraldLevel;
+
     /// <summary>Remembers the host and the game; returns itself, to be added to the game.</summary>
     public MomentDirector Attach(SimulationHost host, GameRoot root)
     {
@@ -108,6 +120,7 @@ public partial class MomentDirector : Node
         }
 
         UserSettings.CinemaChanged += OnSettingsChanged;
+        Active = this;
         Screen = new CinemaScreen();
         AddChild(Screen);
         CanvasLayer? ui = _root?.GetNodeOrNull<CanvasLayer>("Ui");
@@ -154,6 +167,11 @@ public partial class MomentDirector : Node
     public override void _ExitTree()
     {
         UserSettings.CinemaChanged -= OnSettingsChanged;
+        if (Active == this)
+        {
+            Active = null;
+        }
+
         if (_scene is not null)
         {
             FinishScene(skipped: true);
@@ -267,6 +285,7 @@ public partial class MomentDirector : Node
 
         SaveChronicle();
         _seen = sim;
+        _watcher.RumourTicks = (_data?.RaidRumourHours ?? 0) * TicksPerHour(sim);
         _pending.Clear();
         Letter.Close();
         Herald.Clear();
@@ -309,6 +328,16 @@ public partial class MomentDirector : Node
         }
 
         Presentation how = _planner.Plan(card, _now);
+        if (m.Kind == MomentKind.RaidRumour && how >= Presentation.Herald)
+        {
+            Sound.UiSounds.Play(Sound.AudioEventKeys.RaidRumour); // far war drums under the rumour (wave 1a)
+        }
+        else if (m.Kind == MomentKind.ResidentArrived && how == Presentation.Chronicle)
+        {
+            // Past the first newcomers the herald keeps quiet; the toast still says somebody came (the toasts step aside for the director).
+            _host!.ShowToast(ResidentMessages.ArrivedKey);
+        }
+
         switch (how)
         {
             case Presentation.Herald:

@@ -259,10 +259,11 @@ public sealed class EconomyTrendTests
         SpawnIdle(sim, "blacksmith");
         Assert.Equal(StockLevel.None, ResourceOverview.Capture(sim).Group(ItemUiGroups.Food)!.Level);
         long need = FoodSupply.DailyNeed(sim);
-        Fill(sim, storage, "bread", (int)(need * Math.Max(1, balance.LowFoodDays - 1)));
+        int value = sim.Content.Get<ItemDef>(Item(sim, "bread")).FoodValue; // wave 3: a loaf feeds twice
+        Fill(sim, storage, "bread", (int)(need * Math.Max(1, balance.LowFoodDays - 1) / value));
         ResourceGroup food = ResourceOverview.Capture(sim).Group(ItemUiGroups.Food)!;
         Assert.Equal(balance.LowFoodDays > 1 ? StockLevel.Low : StockLevel.Normal, food.Level);
-        Fill(sim, storage, "bread", (int)(need * balance.LowFoodDays));
+        Fill(sim, storage, "bread", (int)(need * balance.LowFoodDays / value));
         Assert.Equal(StockLevel.Normal, ResourceOverview.Capture(sim).Group(ItemUiGroups.Food)!.Level);
 
         ResidentCounts residents = ResourceOverview.Capture(sim).Residents;

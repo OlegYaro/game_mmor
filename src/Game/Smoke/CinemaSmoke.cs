@@ -215,6 +215,13 @@ public static class CinemaSmoke
             return $"cinema: the raid warning brought no letter with the pause and the arrow (letter {director.Letter.Visible}, paused {host.Scheduler.IsPaused}, arrow {director.Screen.ArrowShown})";
         }
 
+        // Wave 2: the messenger counted the force («N × unit») and saw the habit.
+        if (!director.Letter.BodyText.Contains(" × ", StringComparison.Ordinal) || director.Letter.Card.Moment.Force.Count == 0
+            || director.Letter.Card.Moment.Habit.Length == 0)
+        {
+            return $"cinema: the raid letter names no force or habit ('{director.Letter.BodyText}')";
+        }
+
         director.Letter.Close();
         if (host.Scheduler.IsPaused)
         {

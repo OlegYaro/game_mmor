@@ -46,11 +46,21 @@ public interface ISiegeHooks
     /// <summary>Tiles of range a shooter <paramref name="shooter"/> gains from where it stands (a tower).</summary>
     int RangeBonus(EntityId shooter);
 
-    /// <summary>Tiles where the defenders of <paramref name="settlement"/> stand against a threat from <paramref name="direction"/>; empty: the settlement center.</summary>
-    IReadOnlyList<int> DefenderPosts(Simulation sim, int settlement, CompassDirection direction);
+    /// <summary>
+    /// Tiles where the defenders of <paramref name="settlement"/> stand against a threat from <paramref name="direction"/>
+    /// entering at <paramref name="threatTile"/> (-1: unknown), or gathering at a breach — an enemy ladder standing at
+    /// <paramref name="breachTile"/> (-1: none); empty: the settlement center.
+    /// </summary>
+    IReadOnlyList<int> DefenderPosts(Simulation sim, int settlement, CompassDirection direction, int threatTile = -1, int breachTile = -1);
 
     /// <summary>Where party <paramref name="party"/>, entering at tile <paramref name="entryTile"/>, attacks its target.</summary>
     AssaultPlan PlanAssault(Simulation sim, int party, int entryTile);
+
+    /// <summary>
+    /// The wall tile of <paramref name="settlement"/> defended least, as a raid entering at <paramref name="entryTile"/> rates it
+    /// (wave 2, the habit «weak wall», <see cref="Content.WeakWallDef"/>); -1 without a wall a ladder can stand at.
+    /// </summary>
+    int WeakestWall(Simulation sim, int settlement, int entryTile);
 }
 
 /// <summary>
@@ -89,8 +99,11 @@ public sealed class NoWallsSiegeHooks : ISiegeHooks
     public int RangeBonus(EntityId shooter) => 0;
 
     /// <inheritdoc />
-    public IReadOnlyList<int> DefenderPosts(Simulation sim, int settlement, CompassDirection direction) => [];
+    public IReadOnlyList<int> DefenderPosts(Simulation sim, int settlement, CompassDirection direction, int threatTile = -1, int breachTile = -1) => [];
 
     /// <inheritdoc />
     public AssaultPlan PlanAssault(Simulation sim, int party, int entryTile) => AssaultPlan.None;
+
+    /// <inheritdoc />
+    public int WeakestWall(Simulation sim, int settlement, int entryTile) => -1;
 }

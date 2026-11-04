@@ -23,27 +23,31 @@ public sealed class TradeDealTests
 
         List<TradeEvent> events = Run(sim, new TradeBuyCommand("wood", 10));
 
+        // Wave 3 (К11): 28 gold a lot of ten at the normal stock, each unit a tenth of a lot dearer than the one before (+1 % of
+        // the price): 2.8 × (1.00 + 1.01 + … + 1.09) = 29.26, rounded up to 30.
         TradeEvent done = Assert.Single(events);
-        Assert.Equal((TradeEventKind.Bought, "wood", 10, 20), (done.Kind, done.Item, done.Count, done.Gold));
-        Assert.Equal(480, JobTestWorld.Stored(sim, storage, "gold"));
+        Assert.Equal((TradeEventKind.Bought, "wood", 10, 30), (done.Kind, done.Item, done.Count, done.Gold));
+        Assert.Equal(470, JobTestWorld.Stored(sim, storage, "gold"));
         Assert.Equal(10, JobTestWorld.Stored(sim, storage, "wood"));
         CaravanRecord after = Caravan(sim);
-        Assert.Equal((stock - 10, before.Purse + 20), (after.StockOf(Id(sim, "wood")), after.Purse));
+        Assert.Equal((stock - 10, before.Purse + 30), (after.StockOf(Id(sim, "wood")), after.Purse));
     }
 
     [Fact]
     [Trait("Req", "FR-ECO-07")]
-    public void TheHerosGoldIsSpentFirst()
+    public void TheTreasuryPaysAndTheGoodsGoIntoTheStorage()
     {
+        // Wave 1b (ECO-012): gold lives in the treasury; a found or given coin goes there too.
         (Simulation sim, EntityId storage, _) = NewTradeTown(gold: 100);
-        BuildingTestWorld.Give(sim, "gold", 15);
+        sim.Enqueue(new GiveItemCommand("gold", 15));
+        sim.Step();
         ArriveNow(sim);
         Assert.Equal(115, Gold(sim));
-
-        Run(sim, new TradeBuyCommand("stone", 10)); // 30 gold
-
         Assert.Equal(0, BuildingTestWorld.BackpackCount(sim, "gold"));
-        Assert.Equal(85, JobTestWorld.Stored(sim, storage, "gold"));
+
+        Run(sim, new TradeBuyCommand("stone", 10)); // 4 × 10.45 = 41.8, so 42 gold (wave 3)
+
+        Assert.Equal(73, sim.World!.Treasury);
         Assert.Equal(10, JobTestWorld.Stored(sim, storage, "stone"));
     }
 
@@ -57,12 +61,14 @@ public sealed class TradeDealTests
 
         List<TradeEvent> events = Run(sim, new TradeSellCommand("lumber", 30));
 
+        // Wave 3 (К11): 26 gold a lot of ten, each unit sold a tenth of a lot cheaper (−1 %): 2.6 × (1.00 + 0.99 + … + 0.71) =
+        // 66.69, rounded down to 66; the boards stay at the market (its stock grows, its price falls).
         TradeEvent done = Assert.Single(events);
-        Assert.Equal((TradeEventKind.Sold, "lumber", 30, 60), (done.Kind, done.Item, done.Count, done.Gold));
+        Assert.Equal((TradeEventKind.Sold, "lumber", 30, 66), (done.Kind, done.Item, done.Count, done.Gold));
         Assert.Equal(0, JobTestWorld.Stored(sim, storage, "lumber"));
-        Assert.Equal(60, JobTestWorld.Stored(sim, storage, "gold"));
-        Assert.Equal(before.Purse - 60, Caravan(sim).Purse);
-        Assert.Equal(before.Goods, Caravan(sim).Goods); // what it buys does not go back on sale
+        Assert.Equal(66, JobTestWorld.Stored(sim, storage, "gold"));
+        Assert.Equal(before.Purse - 66, Caravan(sim).Purse);
+        Assert.Equal(before.StockOf(Id(sim, "lumber")) + 30, Caravan(sim).StockOf(Id(sim, "lumber")));
     }
 
     [Theory]
@@ -74,15 +80,16 @@ public sealed class TradeDealTests
     [InlineData("buy", "ingot", 1, TradeRefusal.NoStock)] // a village's caravan carries no ingots
     [InlineData("buy", "wood", 61, TradeRefusal.NoStock)]
     [InlineData("buy", "sword", 1, TradeRefusal.NoStock)]
-    [InlineData("buy", "bread", 21, TradeRefusal.NoGold)] // 105 gold, 100 there
+    [InlineData("buy", "bread", 21, TradeRefusal.NoGold)] // over 500 gold (wanted in this town, dearer with each loaf), 100 there
     [InlineData("sell", "stone", 5, TradeRefusal.NoItems)]
     [InlineData("sell", "wheat", 0, TradeRefusal.BadCount)]
     [InlineData("sell", "gold", 1, TradeRefusal.NotTraded)]
-    [InlineData("sell", "sword", 9, TradeRefusal.CaravanNoGold)] // 225 gold, the purse holds 200
+    [InlineData("sell", "lumber", 200, TradeRefusal.CaravanNoGold)] // 293 gold, the purse holds 200
     public void ARefusedDealChangesNothing(string verb, string item, int count, TradeRefusal expected)
     {
         (Simulation sim, EntityId storage, _) = NewTradeTown(gold: 100);
         JobTestWorld.Fill(sim, storage, "sword", 9);
+        JobTestWorld.Fill(sim, storage, "lumber", 200);
         CaravanRecord caravan = ArriveNow(sim);
         Core.Factions.FactionTableState table = sim.World!.Factions.CaptureState();
         int gold = Gold(sim);
@@ -112,9 +119,26 @@ public sealed class TradeDealTests
         JobTestWorld.Fill(sim, storage, "stone", free);
         ArriveNow(sim);
         Assert.Equal(TradeRefusal.NoRoom, TradeRules.CheckBuy(sim, "wood", 1, out int total));
-        Assert.Equal(2, total);
+        Assert.Equal(3, total); // 2.8 rounded up (wave 3)
         Assert.Equal(TradeRefusals.NameOf(TradeRefusal.NoRoom), Assert.Single(Run(sim, new TradeBuyCommand("wood", 1))).Reason);
         Assert.Equal(100, Gold(sim));
+    }
+
+    // Wave 2, BUG-1: hiring at a caravan checks the places in the houses, as poaching in a town does (PoachRules): no homeless
+    // specialist who counts in the population and the era.
+    [Fact]
+    [Trait("Req", "FR-NPC-14")]
+    public void HiringAtACaravanNeedsAFreePlaceInTheHouses()
+    {
+        (Simulation sim, _, _) = NewTradeTown(gold: 500);
+        ArriveNow(sim);
+        WithSpecialists(sim, "healer");
+        Assert.Equal(TradeRefusal.NoHousing, TradeRules.CheckHire(sim, "healer", out _));
+        TradeEvent refused = Assert.Single(Run(sim, new HireSpecialistCommand("healer")));
+        Assert.Equal((TradeEventKind.Refused, TradeRefusals.Names[(int)TradeRefusal.NoHousing]), (refused.Kind, refused.Reason));
+
+        BuildingTestWorld.Build(sim, "house");
+        Assert.Equal(TradeRefusal.None, TradeRules.CheckHire(sim, "healer", out _));
     }
 
     [Fact]
@@ -122,6 +146,7 @@ public sealed class TradeDealTests
     public void AHiredSpecialistBecomesAResidentAndLeavesTheCaravan()
     {
         (Simulation sim, EntityId storage, _) = NewTradeTown(gold: 500);
+        BuildingTestWorld.Build(sim, "house"); // a place for the specialist (wave 2, BUG-1)
         ArriveNow(sim);
         CaravanRecord caravan = WithSpecialists(sim, "healer", "blacksmith");
         int price = TradeData.HirePrice(TradeData.SpecialistOf("healer")!);
@@ -170,29 +195,29 @@ public sealed class TradeDealTests
     [Fact]
     [Trait("Req", "FR-FAC-04")]
     [Trait("Req", "FR-ECO-07")]
-    public void ADealWorthEnoughBringsTheTradeModifierAtMostTwiceADay()
+    public void ADealWorthEnoughBringsTheTradeModifierOnceADay()
     {
+        // Wave 3 (К11): the trade's pull on the relation has a daily bound: one deal of 30 gold or more a day.
         (Simulation sim, _, int village) = NewTradeTown(gold: 1000);
         ArriveNow(sim);
         Assert.Equal(20, Relation(sim));
+        Assert.Equal((1, 30), (TradeData.BonusesPerDay, TradeData.MinBonusGold));
 
-        Run(sim, new TradeBuyCommand("wood", 5)); // 10 gold: too small
+        Run(sim, new TradeBuyCommand("wood", 5)); // 15 gold: too small
         Assert.Equal(20, Relation(sim));
-        Run(sim, new TradeBuyCommand("wood", 10)); // 20 gold
+        Run(sim, new TradeBuyCommand("wood", 10)); // 31 gold: the stock is five short, so dearer
         Assert.Equal(21, Relation(sim));
         RelationPart part = Assert.Single(RelationRules.Breakdown(sim, FactionIds.Player, Human));
         Assert.Equal(("trade", village, 1), (part.Reason, part.Param, part.Delta));
-        Run(sim, new TradeBuyCommand("stone", 10));
-        Assert.Equal(22, Relation(sim));
-        Run(sim, new TradeBuyCommand("berries", 20)); // the third of the day moves nothing
-        Assert.Equal(22, Relation(sim));
+        Run(sim, new TradeBuyCommand("stone", 10)); // the second of the day moves nothing
+        Assert.Equal(21, Relation(sim));
         Assert.Equal(TradeData.BonusesPerDay, sim.World!.Factions.TradeBonusCount);
 
         // The next day counts afresh.
         ResidentTestWorld.StepTo(sim, sim.Calendar.FirstTickOf(sim.Now.Day + 1, 0));
         ArriveNow(sim);
-        Run(sim, new TradeBuyCommand("wheat", 10));
-        Assert.Equal(23, Relation(sim));
+        Run(sim, new TradeBuyCommand("wheat", 10)); // cheap in this town, still 51 gold
+        Assert.Equal(22, Relation(sim));
         Assert.Equal((sim.Now.Day, 1), (sim.World.Factions.TradeBonusDay, sim.World.Factions.TradeBonusCount));
     }
 
@@ -204,16 +229,19 @@ public sealed class TradeDealTests
         JobTestWorld.Fill(sim, storage, "lumber", 7);
         Assert.Null(TradeView.Build(sim));
         ArriveNow(sim);
-        WithSpecialists(sim, "armorer");
+        WithSpecialists(sim, "blacksmith");
 
         CaravanView view = Assert.IsType<CaravanView>(TradeView.Build(sim));
 
         Assert.Equal(("human", village, 300, TradeData.Levels[0].Purse, (long)TradeData.StandTicks), (view.RaceId, view.Source, view.Gold, view.Purse, view.TicksLeft));
         Assert.Equal(TradeData.Goods.Select(g => g.Item), view.Goods.Select(g => g.Item));
         TradeGoodView lumber = view.Goods.Single(g => g.Item == "lumber");
-        Assert.Equal((5, 2, true, 40, 7), (lumber.BuyPrice, lumber.SellPrice, lumber.Carried, lumber.Stock, lumber.Owned));
+        // Wave 3: the price of a lot of ten at today's stock (190 × 1.045 and 26 × 0.955), the normal stock and the town's marks.
+        Assert.Equal((199, 24, true, 40, 7, 10), (lumber.BuyPrice, lumber.SellPrice, lumber.Carried, lumber.Stock, lumber.Owned, lumber.Lot));
+        Assert.Equal((1000, 0, 40, false), (lumber.PricePermille, lumber.Regional, lumber.Normal, lumber.NotYet));
+        Assert.Equal((-1, 1), (view.Goods.Single(g => g.Item == "wheat").Regional, view.Goods.Single(g => g.Item == "bread").Regional));
         TradeGoodView sword = view.Goods.Single(g => g.Item == "sword");
-        Assert.Equal((false, 0), (sword.Carried, sword.Stock));
-        Assert.Equal([new TradeSpecialistView("armorer", 300)], view.Specialists);
+        Assert.Equal((false, 0, false), (sword.Carried, sword.Stock, sword.NotYet)); // a village carries none (its level), not the era
+        Assert.Equal([new TradeSpecialistView("blacksmith", 240)], view.Specialists);
     }
 }

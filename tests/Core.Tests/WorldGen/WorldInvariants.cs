@@ -189,15 +189,29 @@ internal static class WorldInvariants
                 if (d2 < spacing2)
                 {
                     regions ??= new VeinRegions(world, v);
-                    Assert.True(regions.IsGuaranteedCandidate(veins[a]) || regions.IsGuaranteedCandidate(veins[b]),
-                        $"{veins[a]} and {veins[b]} are closer than {v.MinSpacing}, and neither is the only vein of a region of {v.MinGuaranteedRegionTiles}+ tiles.");
+                    Assert.True(regions.IsGuaranteedCandidate(veins[a]) || regions.IsGuaranteedCandidate(veins[b]) || IsStartVein(world, v, veins[a])
+                        || IsStartVein(world, v, veins[b]),
+                        $"{veins[a]} and {veins[b]} are closer than {v.MinSpacing}, and neither is the only vein of a region of {v.MinGuaranteedRegionTiles}+ tiles or the start's.");
                 }
             }
         }
 
         int[] counts = world.CountResources();
         Assert.Equal(listedTiles, counts[(int)ResourceKind.OreVein]);
+
+        // Generator v8: on a map wide enough a vein centre lies within the start radius.
+        if (v.StartRadius > 0 && world.Terrain.Size >= v.StartMinMapSize && !world.Warnings.Any(w => w.Contains("v8 guarantee", StringComparison.Ordinal))
+            && world.StartRelaxation != StartRelaxation.Fallback)
+        {
+            Assert.Contains(veins, q => IsStartVein(world, v, q));
+        }
     }
+
+    // A vein whose centre lies within the start radius (generator v8): the start's guaranteed vein may come as close to another
+    // as the guaranteed spacing.
+    private static bool IsStartVein(WorldMap world, VeinParams v, Vein vein) =>
+        v.StartRadius > 0 && world.Terrain.Size >= v.StartMinMapSize
+        && Distance2(vein.X, vein.Y, world.Start.X, world.Start.Y) <= (long)v.StartRadius * v.StartRadius;
 
     public static void PointsOfInterestAreValid(WorldMap world, PoiParams p)
     {

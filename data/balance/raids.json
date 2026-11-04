@@ -6,23 +6,17 @@
       "provisional": true,
       "baseAngerPerHour": 2,
       "relationAngerPermille": 200,
-      "wealthPerAnger": 1000,
+      "wealthPerAnger": 500,
       "angerDecayPerHour": 5,
       "angerThreshold": 1000,
       "thresholdSpreadPermille": 200,
       "cooldownTicks": 27000,
       "minArrivalGapTicks": 18000,
-      "peacefulPermille": 0,
-      "normalPermille": 1000,
-      "hardPermille": 1500,
-      "wealthPerPoint": 10,
-      "pointsPerResident": 15,
       "minPoints": 60,
-      "capBase": 30,
-      "capPerDay": 5,
-      "capMax": 1500,
       "maxGarrisonSharePermille": 600,
       "minSourceGarrison": 60,
+      "minSourceGarrisonPermille": 500,
+      "garrisonRegenDepletedPermille": 0,
       "maxFighters": 40,
       "gatherTicks": 750,
       "strategicTicksPerTile": 4,
@@ -35,17 +29,51 @@
       "retaliationMinDays": 3,
       "retaliationMaxDays": 7,
       "retaliationPermille": 1500,
-      "wealthPerResident": 50,
-      "wealthWeights": { "resource": 1, "food": 1, "material": 3, "currency": 1 },
-      "garrison": { "emptyPermille": 1300, "soldierPermille": 50, "skillPermille": 5, "minPermille": 700 },
-      "testRaid": { "count": 6, "distanceTiles": 40, "archerPermille": 340, "warrior": "orc_warrior", "archer": "orc_archer", "ram": "orc_ram", "warningTicks": 300 },
-      "scaling": {
-        "pointsPerSoldier": 20, "skillPermille": 70, "weaponTierPermille": 150,
-        "wallPoints": 1, "gatePoints": 10, "towerPoints": 30,
-        "wealthPerPoint": 500, "pointsPerResident": 2, "eraPermille": 100,
-        "raidPermille": 800, "settlementPermille": 800,
-        "minSourceGarrisonPermille": 500, "garrisonRegenDepletedPermille": 1000
-      }
+      "goldWealthPermille": 250,
+      "difficulty": {
+        "peaceful": { "sizePermille": 0, "intervalPermille": 0 },
+        "normal": { "sizePermille": 1000, "intervalPermille": 1000 },
+        "hard": { "sizePermille": 1300, "intervalPermille": 750 }
+      },
+      "firstRaid": { "minDay": 14, "belowResidents": 5 },
+      "populationCaps": [
+        { "residents": 0, "points": 90 },
+        { "residents": 5, "points": 150 },
+        { "residents": 16, "points": 300 },
+        { "residents": 40, "points": 600 }
+      ],
+      "adaptation": { "minPermille": 850, "maxPermille": 1150, "stepUpPermille": 50, "stepDownPermille": 50, "foughtPermille": 250, "reliefTicks": 9000 },
+      "goods": [
+        { "item": "wood", "value": 1, "finished": false },
+        { "item": "stone", "value": 1, "finished": false },
+        { "item": "wheat", "value": 1, "finished": false },
+        { "item": "ore", "value": 2, "finished": false },
+        { "item": "berries", "value": 1, "finished": false },
+        { "item": "vegetable", "value": 1, "finished": false },
+        { "item": "lumber", "value": 3, "finished": true },
+        { "item": "stone_block", "value": 4, "finished": true },
+        { "item": "flour", "value": 3, "finished": true },
+        { "item": "bread", "value": 2, "finished": true },
+        { "item": "ingot", "value": 10, "finished": true },
+        { "item": "bow", "value": 25, "finished": true },
+        { "item": "sword", "value": 40, "finished": true },
+        { "item": "gold", "value": 1, "finished": false }
+      ],
+      "treasuryLoot": { "maxPermille": 200, "perRaiderPermille": 40 },
+      "trophies": {
+        "maxPerRaid": 3,
+        "perUnit": [
+          { "unit": "orc_warrior", "item": "sword", "perKilled": 4 },
+          { "unit": "orc_archer", "item": "bow", "perKilled": 3 }
+        ]
+      },
+      "campGrowth": { "perStolenStack": 3, "perKilledResident": 10, "perCapture": 10, "tributeGoldPerMight": 20 },
+      "habits": [
+        { "id": "direct", "weight": 1 },
+        { "id": "weak_wall", "weight": 1 }
+      ],
+      "weakWall": { "defenderRadiusTiles": 8, "defenderPoints": 10, "towerRadiusTiles": 6, "towerPoints": 12, "raisePoints": 2, "tilesPerPoint": 8 },
+      "testRaid": { "count": 6, "distanceTiles": 40, "archerPermille": 340, "warrior": "orc_warrior", "archer": "orc_archer", "ram": "orc_ram", "warningTicks": 300 }
     }
   ]
 }

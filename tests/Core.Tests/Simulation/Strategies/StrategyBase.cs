@@ -15,13 +15,165 @@ namespace Core.Tests.Sim.Strategies;
 /// </summary>
 internal abstract class StrategyBase : IStrategy
 {
+    // Wave 2b: the alarm (its start tick) the militia was last called for.
+    private long _militiaAlarm = -1;
+
     public abstract string Name { get; }
 
     public abstract string Description { get; }
 
+    /// <summary>
+    /// Wave 5a: the talent branch this strategy prefers (null: the first talent offered); the bot takes a talent as soon as a level
+    /// offers one, the preferred branch when it is in the offer.
+    /// </summary>
+    protected virtual string? TalentBranch => null;
+
     public void Act(BotContext bot)
     {
+        ChooseTalent(bot, TalentBranch);
         Decide(bot);
+    }
+
+    /// <summary>
+    /// Wave 5a (AP11): orders the first blueprint's gear the forge takes now, while the storages keep twice its ingots over (the
+    /// soldiers' weapons come first) and the treasury its gold and a reserve of 100.
+    /// </summary>
+    protected static void ForgeGear(BotContext bot)
+    {
+        Core.Sim.GameWorld world = bot.World;
+        if (world.Chief.ForgeOrders.Count > 0)
+        {
+            return;
+        }
+
+        foreach (Core.Content.DefId id in world.Chief.Blueprints)
+        {
+            Core.Content.GearDef gear = bot.Content.Get<Core.Content.GearDef>(id);
+            bool spare = gear.Forge!.Cost.All(c => c.Item == Core.Economy.FoodSupply.TaxItem
+                ? world.Treasury >= c.Count + 100
+                : bot.Stored(c.Item) >= c.Count * 2);
+            if (spare && Core.Heroes.GearRules.CheckForge(bot.Sim, gear.Id) == Core.Heroes.ForgeRefusal.None)
+            {
+                bot.Enqueue(new Core.Sim.ForgeGearCommand(gear.Id));
+                return;
+            }
+        }
+    }
+
+    // Wave 5a: the chests and ruins the hero gave up on (unreachable) or opened, per bot.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BotContext, HashSet<int>> _sought = [];
+
+    /// <summary>
+    /// Wave 5a (the fame gate of an era): the hero, free, explores for fame — it goes to the nearest unopened chest or ruins (through
+    /// the fog) and opens it. False when it is busy, none is left within <paramref name="maxTiles"/> of the center, the food is short
+    /// or a raid is announced (then a walk out is called off: the chief stays home).
+    /// </summary>
+    protected static bool SeekFame(BotContext bot, int maxTiles = 160)
+    {
+        // Not while the settlement needs its chief at home: food short (the hero forages), a raid announced or on the map.
+        Core.Raids.RaidForecast threat = Core.Raids.RaidForecast.Of(bot.Sim);
+        if (bot.AlarmOn || threat.Outlook is Core.Raids.RaidOutlook.Coming or Core.Raids.RaidOutlook.OnMap
+            || (bot.Population > 0 && bot.Food < bot.FoodNeed * 3))
+        {
+            if (bot.Task is HeroTaskKind.Explore or HeroTaskKind.Open)
+            {
+                bot.CancelTask();
+            }
+
+            return false;
+        }
+
+        if (bot.Task is HeroTaskKind.Explore or HeroTaskKind.Open)
+        {
+            return true;
+        }
+
+        // The chief's fame comes first: gathering (a fifth of a resident's yield since wave 5a) waits.
+        if (bot.Task == HeroTaskKind.Gather)
+        {
+            bot.CancelTask();
+        }
+
+        if (bot.Task != HeroTaskKind.None || !bot.HeroFree)
+        {
+            return false;
+        }
+
+        HashSet<int> given = _sought.GetValue(bot, _ => []);
+        (int hx, int hy) = bot.HeroTile;
+        (int cx, int cy) = Core.Buildings.Construction.GetTerritory(bot.Sim) is { } land ? (land.CenterX, land.CenterY) : (hx, hy);
+        int best = -1;
+        int bestDistance = int.MaxValue;
+        for (int i = 0; i < bot.World.Pois.Count; i++)
+        {
+            Core.WorldGen.PointOfInterest poi = bot.World.Pois.Get(i);
+            if (bot.World.Pois.IsOpened(i) || given.Contains(i) || poi.Kind == Core.WorldGen.PoiKind.Lair
+                || Math.Max(Math.Abs(poi.X - cx), Math.Abs(poi.Y - cy)) > maxTiles)
+            {
+                continue;
+            }
+
+            int d = Math.Max(Math.Abs(poi.X - hx), Math.Abs(poi.Y - hy));
+            if (d < bestDistance)
+            {
+                (best, bestDistance) = (i, d);
+            }
+        }
+
+        if (best < 0)
+        {
+            return false;
+        }
+
+        Core.WorldGen.PointOfInterest target = bot.World.Pois.Get(best);
+        if (bestDistance > 3 || !bot.World.Fog.IsExplored(target.X, target.Y))
+        {
+            int failures = bot.ExploreFailures;
+            bot.ExploreTo(target.X, target.Y, 2);
+            if (bot.ExploreFailures > failures)
+            {
+                given.Add(best);
+            }
+
+            return true;
+        }
+
+        bot.Open(target.X, target.Y);
+        given.Add(best);
+        return true;
+    }
+
+    /// <summary>
+    /// Wave 5a: true when the next center of the settlement waits for the chief's fame alone — its other requirements hold (the
+    /// residents are there) and the chief's level is short of what it asks.
+    /// </summary>
+    protected static bool WaitsForFame(BotContext bot)
+    {
+        Core.Content.BuildingDef hall = bot.Def("town_hall");
+        int next = bot.Count("town_hall") == 0 ? 0 : bot.World.Buildings.Get(bot.Own("town_hall")[0]).Level;
+        if (next >= hall.Levels.Count)
+        {
+            return false;
+        }
+
+        // Only the fame is short: every other requirement of the next center level holds (the residents are there).
+        Core.Content.BuildingLevelDef target = hall.Levels[next];
+        Core.Content.RequirementDef? level = target.Requirements.FirstOrDefault(r => r.Kind == Core.Buildings.Construction.HeroLevelRequirement);
+        return level is not null && Core.Heroes.ChiefRules.Level(bot.Sim) < (level.Count ?? 1)
+            && Core.Buildings.Construction.FirstUnmetRequirement(bot.Sim, target with { Requirements = [.. target.Requirements.Where(r => r != level)] }) is null;
+    }
+
+    /// <summary>Takes the offered talent of <paramref name="branch"/>, else the first offered (none without an offer).</summary>
+    protected static void ChooseTalent(BotContext bot, string? branch)
+    {
+        IReadOnlyList<Core.Content.TalentDef> offer = Core.Heroes.ChiefRules.Offer(bot.Sim);
+        if (offer.Count == 0)
+        {
+            return;
+        }
+
+        Core.Content.TalentDef pick = offer.FirstOrDefault(t => t.Branch == branch) ?? offer[0];
+        bot.Enqueue(new Core.Sim.ChooseTalentCommand(pick.Id));
     }
 
     protected abstract void Decide(BotContext bot);
@@ -76,7 +228,10 @@ internal abstract class StrategyBase : IStrategy
         string? item = bot.ShortItems.FirstOrDefault(i => i is "wood" or "stone");
         if (item is null)
         {
-            // Nothing short: keep stocks up to the caps, stone first when it is the scarcer; above both the hero rests.
+            // Nothing short: keep stocks up to the caps, stone first when it is the scarcer; above both the hero rests. Wave 1b:
+            // never above the settlement's "hold N" (the residents gather up to it; more only fills the storage).
+            woodCap = CapAtHold(bot.Hold("wood"), woodCap);
+            stoneCap = CapAtHold(bot.Hold("stone"), stoneCap);
             item = bot.Stock("stone") < stoneCap && bot.Stock("stone") * 3 < bot.Stock("wood") ? "stone"
                 : bot.Stock("wood") < woodCap ? "wood"
                 : bot.Stock("stone") < stoneCap ? "stone"
@@ -91,6 +246,8 @@ internal abstract class StrategyBase : IStrategy
 
         Grind(bot, item, item == "stone" ? amount / 2 : amount);
     }
+
+    private static int CapAtHold(int hold, int cap) => hold < 0 ? cap : Math.Min(hold, cap);
 
     /// <summary>Hands berries (and anything else) in once the hero carries some: food in the backpack feeds nobody.</summary>
     protected static void HandInFood(BotContext bot, int atLeast = 15)
@@ -113,6 +270,23 @@ internal abstract class StrategyBase : IStrategy
             || UnderConstruction(bot, "house") > 0)
         {
             return false;
+        }
+
+        // Wave 3 (MOT-003): at the era's house limit a player upgrades the lowest house instead (one more place each level).
+        if (Construction.EraLimitOf(bot.Sim, bot.Def("house")) is >= 0 and var limit && Construction.CountOwned(bot.Sim, "house") >= limit)
+        {
+            EntityId lowest = EntityId.None;
+            int level = int.MaxValue;
+            foreach (EntityId h in bot.Own("house"))
+            {
+                Building b = bot.World.Buildings.Get(h);
+                if (b.State == BuildingState.Active && b.Level < bot.Def("house").Levels.Count && b.Level < level)
+                {
+                    (lowest, level) = (h, b.Level);
+                }
+            }
+
+            return lowest != EntityId.None && bot.Upgrade(lowest);
         }
 
         return bot.TryPlace("house", 3, 30);
@@ -164,6 +338,16 @@ internal abstract class StrategyBase : IStrategy
             if (!bot.Upgrade(hall))
             {
                 bot.Wait("materials:town_hall_up");
+
+                // Wave 5a: a player who saves up for the next center raises the holds "hold N" its cost needs (the castle's boards).
+                foreach (Core.Content.ItemAmountDef c in bot.Def("town_hall").Levels[b.Level].Cost)
+                {
+                    int index = bot.Content.Labor.LimitIndexOf(c.Item);
+                    if (index >= 0 && bot.World.StockHolds[index] >= 0 && bot.World.StockHolds[index] < c.Count)
+                    {
+                        bot.SetHold(c.Item, c.Count);
+                    }
+                }
             }
         }
     }
@@ -199,36 +383,32 @@ internal abstract class StrategyBase : IStrategy
     }
 
     /// <summary>
-    /// The residents window: one profession change per decision towards the targets (lumberjacks give the residents first,
-    /// then any profession above its target); the rest stay lumberjacks.
+    /// A player who does not plan the trades (wave 1b): wants a third of the residents each as lumberjacks, farmers and
+    /// stonemasons (what the automatic pattern gave before), rounded up, and leaves the rest to the laborers.
     /// </summary>
-    protected static bool KeepProfessions(BotContext bot, int farmers, int stonemasons, int miners, int craftsmen)
+    protected static void KeepNaiveWants(BotContext bot)
     {
-        // Lumberjacks are the rest of the working residents (not soldiers, not specialists): the hero's wood is not counted on.
-        int working = _ordinary.Sum(bot.CountProfession);
-        int lumberjacks = Math.Max(0, working - farmers - stonemasons - miners - craftsmen);
-        (string Profession, int Count)[] want =
-            [("farmer", farmers), ("miner", miners), ("craftsman", craftsmen), ("stonemason", stonemasons), ("lumberjack", lumberjacks)];
-        foreach ((string profession, int count) in want)
-        {
-            if (bot.CountProfession(profession) >= count)
-            {
-                continue;
-            }
-
-            // Donors: whoever is above its target, the largest surplus first.
-            string[] donors = [.. want.Where(w => w.Profession != profession && bot.CountProfession(w.Profession) > w.Count)
-                .OrderByDescending(w => bot.CountProfession(w.Profession) - w.Count).Select(w => w.Profession)];
-            if (donors.Length > 0 && bot.Reassign(profession, donors))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        int third = (bot.Population + 2) / 3;
+        bot.SetWant("lumberjack", third);
+        bot.SetWant("farmer", third);
+        bot.SetWant("stonemason", third);
     }
 
-    private static readonly string[] _ordinary = ["lumberjack", "farmer", "stonemason", "miner", "craftsman"];
+    /// <summary>
+    /// The residents window's "want N" (wave 1b): farmers, stonemasons, miners and lumberjacks (by default one in six of the
+    /// residents, at least one) as targets; free laborers take a short trade by themselves, the rest of the residents stay
+    /// laborers (they build, unload, help on the fields while food is short). Craftsmen come from the workshops' "+".
+    /// </summary>
+    protected static bool KeepProfessions(BotContext bot, int farmers, int stonemasons, int miners, int craftsmen, int lumberjacks = -1)
+    {
+        _ = craftsmen;
+        int lumber = lumberjacks >= 0 ? lumberjacks : Math.Max(1, bot.Population / 6);
+        bool changed = bot.SetWant("farmer", farmers);
+        changed |= bot.SetWant("stonemason", stonemasons);
+        changed |= bot.SetWant("miner", miners);
+        changed |= bot.SetWant("lumberjack", lumber);
+        return changed;
+    }
 
     /// <summary>Calls everyone to arms once raiders are on the map (villagers fight with clubs then).</summary>
     protected static void CallToArmsOnRaid(BotContext bot)
@@ -240,14 +420,39 @@ internal abstract class StrategyBase : IStrategy
         }
     }
 
+    /// <summary>
+    /// Wave 2b: calls the militia once raiders are on the map (with <paramref name="atWarning"/> already at the raid's warning),
+    /// unless one stands or the price says it cannot be called. It goes home by itself with the alarm.
+    /// </summary>
+    protected void CallMilitiaOnRaid(BotContext bot, bool atWarning)
+    {
+        GameWorld world = bot.World;
+        if (world.Combat.Militia is not null || !world.Combat.Alarm.On)
+        {
+            return;
+        }
+
+        bool due = world.Factions.Parties.Any(p => p.Target == Building.PlayerSettlement
+            && (p.State == PartyState.Engaged || (atWarning && p.State is PartyState.Gathering or PartyState.Marching && bot.Sim.Tick >= p.WarnTick)));
+        if (due && Core.Raids.AlarmRules.QuoteMilitia(bot.Sim).Refusal is null && _militiaAlarm != world.Combat.Alarm.SinceTick)
+        {
+            // One call per alarm: a militia that went home (all wounded) is not called again into the same fight.
+            _militiaAlarm = world.Combat.Alarm.SinceTick;
+            bot.Enqueue(new CallMilitiaCommand(true));
+        }
+    }
+
     /// <summary>Active workshops of the given types.</summary>
     protected static int ActiveCount(BotContext bot, params string[] ids) =>
         ids.Sum(id => bot.Own(id).Count(b => bot.World.Buildings.Get(b).State == BuildingState.Active));
 
     // ------------------------------------------------------------ mine
 
-    /// <summary>The vein (with stock) nearest to the center, or null.</summary>
-    protected static Vein? NearestVein(BotContext bot)
+    /// <summary>
+    /// The vein (with stock) nearest to the center, or null; wave 4: only one farther than <paramref name="beyond"/> tiles when
+    /// asked (a mine behind an outpost even once the town's land has grown).
+    /// </summary>
+    protected static Vein? NearestVein(BotContext bot, int beyond = 0)
     {
         (int cx, int cy) = bot.CenterTile;
         Vein? best = null;
@@ -255,7 +460,7 @@ internal abstract class StrategyBase : IStrategy
         foreach (Vein v in bot.World.Map.Veins)
         {
             int d = Math.Max(Math.Abs(v.X - cx), Math.Abs(v.Y - cy));
-            if (d < bestDistance)
+            if (d > beyond && d < bestDistance)
             {
                 bestDistance = d;
                 best = v;
@@ -269,7 +474,7 @@ internal abstract class StrategyBase : IStrategy
     /// A mine on the nearest vein, staffed with miners: the hero explores the vein first; outside the territory an outpost
     /// goes next to it first (village era). False while it is not there yet.
     /// </summary>
-    protected bool KeepMine(BotContext bot, int maxDistance = 220, bool staff = true, bool postSoldier = true)
+    protected bool KeepMine(BotContext bot, int maxDistance = 220, bool staff = true, bool postSoldier = true, int beyond = 0)
     {
         // The crew by the mine's "+": with miners made in the residents window first, "+" takes a miner (its profession does
         // the work). An outpost's convoy hauls the ore home only with crews and a soldier in the outpost's garrison.
@@ -300,7 +505,7 @@ internal abstract class StrategyBase : IStrategy
             return true;
         }
 
-        if (NearestVein(bot) is not { } vein)
+        if ((beyond > 0 ? NearestVein(bot, beyond) ?? NearestVein(bot) : NearestVein(bot)) is not { } vein)
         {
             bot.Note("mine: the map has no vein");
             return false;
@@ -421,6 +626,12 @@ internal abstract class StrategyBase : IStrategy
     private int _ringRadius;
 
     /// <summary>
+    /// Wave 2: the first tile of the wall ring a tree or a rock keeps open, or null (the hero clears it: a careful player closes
+    /// the gaps raiders walk through).
+    /// </summary>
+    protected (int X, int Y)? RingGap { get; private set; }
+
+    /// <summary>
     /// A square wall ring around the center with towers at the corners and a gate on the south side: radius = the farthest
     /// building + 3 when it starts; a few segments per decision as wood allows. Tiles that cannot take a wall (trees, rocks,
     /// water, slopes) stay open. Returns the ring radius (0 before the village era).
@@ -460,6 +671,11 @@ internal abstract class StrategyBase : IStrategy
         }
 
         int placed = 0;
+        if (RingGap is { } gap && (bot.World.Tiles.GetEffectiveResource(gap.X, gap.Y) == ResourceKind.None || bot.Unclearable.Contains((gap.Y * bot.World.Size) + gap.X)))
+        {
+            RingGap = null;
+        }
+
         for (int i = -r; i <= r && placed < segmentsPerDecision; i++)
         {
             foreach ((int x, int y) in new[] { (cx + i, cy - r), (cx + i, cy + r), (cx - r, cy + i), (cx + r, cy + i) })
@@ -476,10 +692,15 @@ internal abstract class StrategyBase : IStrategy
                     return r;
                 }
 
-                if (Construction.CheckPlacement(bot.Sim, "wall", x, y, 0).IsOk)
+                PlacementResult placement = Construction.CheckPlacement(bot.Sim, "wall", x, y, 0);
+                if (placement.IsOk)
                 {
                     bot.PlaceAt("wall", x, y);
                     placed++;
+                }
+                else if (placement.Reason == BuildResult.ResourceInTheWay && RingGap is null && !bot.Unclearable.Contains((y * bot.World.Size) + x))
+                {
+                    RingGap = (x, y);
                 }
             }
         }
@@ -712,10 +933,14 @@ internal abstract class StrategyBase : IStrategy
     /// <summary>Where the own raid stands (the strategies' report).</summary>
     protected RaidStage RaidState => _raid;
 
+    /// <summary>Tick the last own raid was done (the fighters back home and released); -1 before the first.</summary>
+    protected long RaidDoneTick { get; private set; } = -1;
+
     /// <summary>
     /// The player's own raid on the nearest orc camp (FR-WAR-09/10): every fighter follows the hero, the raid sets out
-    /// (plunder), the hero walks to the camp through the fog; after the plunder the aim becomes destroy; afterwards the hero
-    /// walks home and the fighters are released. Call it every decision once the strategy wants to raid.
+    /// (plunder; wave 5b: destroy when the camp is still plundered from the raid before — «ослабить, потом штурм», the goal's
+    /// milestones), the hero walks to the camp through the fog; afterwards the hero walks home and the fighters are released.
+    /// Call it every decision once the strategy wants to raid.
     /// </summary>
     protected void RunRaid(BotContext bot, bool destroy = true)
     {
@@ -727,6 +952,7 @@ internal abstract class StrategyBase : IStrategy
                 {
                     bot.Note("raid: no orc camp left on the map");
                     _raid = RaidStage.Done;
+                    RaidDoneTick = bot.Tick;
                     return;
                 }
 
@@ -744,7 +970,7 @@ internal abstract class StrategyBase : IStrategy
 
                 bot.CancelTask();
                 bot.Enqueue(new CommandFollowCommand(new UnitSelection(fighters.Take(bot.Content.Factions.PlayerRaidFighters))));
-                bot.Enqueue(new SetRaidModeCommand(camp.Id, "plunder"));
+                bot.Enqueue(new SetRaidModeCommand(camp.Id, destroy && camp.State == SettlementState.Plundered ? "destroy" : "plunder"));
                 _raidCamp = camp.Id;
                 _raid = RaidStage.Marching;
                 _raidSince = bot.Tick;
@@ -808,6 +1034,7 @@ internal abstract class StrategyBase : IStrategy
                 }
 
                 _raid = RaidStage.Done;
+                RaidDoneTick = bot.Tick;
                 return;
         }
     }

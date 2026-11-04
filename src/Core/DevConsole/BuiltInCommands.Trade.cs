@@ -116,8 +116,10 @@ internal static partial class BuiltInCommands
         ];
         foreach (TradeGoodView good in view.Goods)
         {
-            string stock = good.Carried ? string.Create(inv, $"{good.Stock} for sale") : "not carried";
-            lines.Add(string.Create(inv, $"  {good.Item}: buy {good.BuyPrice}, sell {good.SellPrice}; {stock}; you have {good.Owned}"));
+            string stock = good.Carried ? string.Create(inv, $"{good.Stock} for sale") : good.NotYet ? "not before a later era" : "not carried";
+            string lot = good.Lot > 1 ? string.Create(inv, $" per {good.Lot}") : string.Empty;
+            string mark = good.Regional < 0 ? " (cheap here)" : good.Regional > 0 ? " (wanted here)" : string.Empty;
+            lines.Add(string.Create(inv, $"  {good.Item}: buy {good.BuyPrice}, sell {good.SellPrice}{lot}, price {good.PricePermille}‰{mark}; {stock}; you have {good.Owned}"));
         }
 
         foreach (TradeSpecialistView specialist in view.Specialists)

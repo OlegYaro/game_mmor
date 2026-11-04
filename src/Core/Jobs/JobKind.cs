@@ -71,6 +71,23 @@ public enum JobKind : byte
     /// <c>haul</c> (the name of v4's <c>deliver</c>, which no save after v4 holds).
     /// </summary>
     Haul = 10,
+
+    /// <summary>
+    /// Hands work "build" (wave 1b, К12, save format v22): a resident without work of its own (a laborer, or a trade whose stock
+    /// reached its limit) helps at a construction or upgrade site of the player (<see cref="Buildings.BuildingState.Constructing"/>,
+    /// <see cref="Buildings.BuildingState.Upgrading"/>), holding one of its <see cref="Content.LaborBalanceDef.BuildHelpersPerSite"/>
+    /// work slots; every finished action (<see cref="Content.LaborBalanceDef.BuildActionTicks"/> at its construction speed) takes
+    /// construction ticks off the site. Not a board job (no priority).
+    /// </summary>
+    Build = 11,
+
+    /// <summary>
+    /// Hands work "unload" (wave 1b, К12, ECO-053, save format v22): a resident without work of its own takes goods waiting in a
+    /// storage's yard (<see cref="Sim.GameWorld.Yard"/>; <see cref="JobPhase.ToSource"/>, holding a <see cref="ReservationLayer.Yard"/>
+    /// reservation on them and a <see cref="ReservationLayer.Storage"/> one on the room elsewhere) and carries them to a storage
+    /// with room (<see cref="JobPhase.ToStorage"/>). Not a board job (no priority).
+    /// </summary>
+    Tidy = 12,
 }
 
 /// <summary>Where a resident is in its job (ADR 0009: the linear job body). Values are hashed; save names are <see cref="JobKinds.PhaseNames"/>. Append only.</summary>
@@ -105,15 +122,15 @@ public enum JobPhase : byte
 /// <summary>Names, order and data links of the job types.</summary>
 public static class JobKinds
 {
-    /// <summary>Number of job kinds (every <see cref="JobKind"/> but <see cref="JobKind.None"/>, <see cref="JobKind.Deliver"/> and <see cref="JobKind.Haul"/> included).</summary>
-    public const int Count = 10;
+    /// <summary>Number of job kinds (every <see cref="JobKind"/> but <see cref="JobKind.None"/>; <see cref="JobKind.Deliver"/>, <see cref="JobKind.Haul"/> and the hands work included).</summary>
+    public const int Count = 12;
 
     /// <summary>
     /// Stable names indexed by <see cref="JobKind"/> value (index 0 is <see cref="JobKind.None"/>); the job type names of
     /// the data and the saves. Append only; index 1 was <c>haul</c> up to save format v4 (the v4 → v5 migration renames
     /// it, so the name is free for the soldiers' haul of v16 at index 10).
     /// </summary>
-    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train", "haul"];
+    public static IReadOnlyList<string> Names { get; } = ["none", "deliver", "chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train", "haul", "build", "tidy"];
 
     /// <summary>Stable save names of <see cref="JobPhase"/>, indexed by value. Append only.</summary>
     public static IReadOnlyList<string> PhaseNames { get; } = ["none", "to_target", "working", "to_storage", "to_source", "waiting"];
@@ -194,11 +211,17 @@ public static class JobKinds
 
     /// <summary>
     /// The skill (index in <see cref="SkillNames.All"/>) that speeds up <paramref name="kind"/>: the skill of the first
-    /// profession in the data that lists the job type; -1 when none does.
+    /// profession in the data that lists the job type (hands work: the laborers' profession's skill); -1 when none does.
     /// </summary>
     public static int SkillOf(ContentCatalog content, JobKind kind)
     {
         ArgumentNullException.ThrowIfNull(content);
+        if (kind is JobKind.Build or JobKind.Tidy)
+        {
+            // Wave 1b: hands work goes at the skill of the laborers' profession (construction).
+            return content.TryGet(content.Labor.LaborerProfession, out ProfessionDef laborer) ? IndexOf(SkillNames.All, laborer.Skill) : -1;
+        }
+
         string name = NameOf(kind);
         foreach (ProfessionDef profession in content.Professions)
         {
@@ -227,3 +250,34 @@ public static class JobKinds
         return -1;
     }
 }
+
+/// <summary>Why an idle resident's own building work has no place for it (<see cref="JobBoard.IdleReasonOf"/>, wave 1a, UI-016).</summary>
+public enum IdleCause : byte
+{
+    /// <summary>Nothing to say: gathering work, or a place exists and the resident waits for its next look.</summary>
+    None = 0,
+
+    /// <summary>No finished building of that work stands (no field, no mine, no workshop).</summary>
+    NoWorkplace = 1,
+
+    /// <summary>Every such building has all its work slots taken.</summary>
+    WorkplacesFull = 2,
+
+    /// <summary>A workshop has room, but none it may run has an order.</summary>
+    NoOrder = 3,
+
+    /// <summary>
+    /// Wave 1b: the stock limit of what its trade brings in is reached ("resting: wood enough, 200 of 200"); the resident does
+    /// hands work when there is some. <see cref="IdleReason.Limit"/> names the limit.
+    /// </summary>
+    LimitReached = 4,
+
+    /// <summary>Wave 1b: a laborer without hands work: nothing to build, nothing waits in a yard, the food is not short.</summary>
+    NoHandsWork = 5,
+}
+
+/// <summary>The cause and the work it is about.</summary>
+/// <param name="Cause">Why.</param>
+/// <param name="Kind">The work type (<see cref="JobKind.Farm"/>, <see cref="JobKind.Mine"/> or <see cref="JobKind.Craft"/>); a gathering type for <see cref="IdleCause.LimitReached"/>.</param>
+/// <param name="Limit">The stock limit index for <see cref="IdleCause.LimitReached"/> (<see cref="Content.LaborBalanceDef.StockLimits"/>); -1 otherwise.</param>
+public readonly record struct IdleReason(IdleCause Cause, JobKind Kind, int Limit = -1);

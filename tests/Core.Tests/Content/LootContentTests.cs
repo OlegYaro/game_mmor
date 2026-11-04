@@ -67,7 +67,7 @@ public sealed class LootContentTests
         AssertSingleError(LoadWith(l => Table(l, 0)["items"] = new JsonArray()), ContentErrorKind.Validation, "$.items[0].tables[0].items");
         AssertSingleError(LoadWith(l => Table(l, 0)["items"]![0]!["max"] = 0), ContentErrorKind.Validation, "$.items[0].tables[0].items[0].max");
         AssertSingleError(LoadWith(l => Table(l, 0)["items"]![1]!["min"] = 5), ContentErrorKind.Validation, "$.items[0].tables[0].items[1].max");
-        AssertSingleError(LoadWith(l => Table(l, 0)["items"]![1]!["item"] = "sword"), ContentErrorKind.Validation, "$.items[0].tables[0].items[1].item");
+        AssertSingleError(LoadWith(l => Table(l, 0)["items"]![1]!["item"] = "ingot"), ContentErrorKind.Validation, "$.items[0].tables[0].items[1].item");
         AssertSingleError(LoadWith(l => Table(l, 1)["items"]![0]!["item"] = "dragon_egg"), ContentErrorKind.Reference, "$.items[0].tables[1].items[0].item");
         AssertSingleError(LoadWith(l => Table(l, 1)["items"]![0]!["item"] = "storage"), ContentErrorKind.Reference, "$.items[0].tables[1].items[0].item");
         AssertSingleError(LoadWith(l =>
@@ -102,5 +102,49 @@ public sealed class LootContentTests
             using JsonDocument doc = JsonDocument.Parse(json);
             Assert.False(schema.Evaluate(doc.RootElement, new EvaluationOptions { OutputFormat = OutputFormat.Flag }).IsValid, json);
         }
+    }
+
+    private static JsonObject Lairs(JsonObject loot) => loot["lairs"]!.AsObject();
+
+    private static JsonObject Kind(JsonObject loot, int index) => Lairs(loot)["kinds"]![index]!.AsObject();
+
+    [Fact]
+    [Trait("Req", "FR-WORLD-07")]
+    public void ThePlacesOfPowerAreChecked()
+    {
+        const string L = "$.items[0].lairs.";
+        AssertSingleError(LoadWith(l => Lairs(l)["dematerializeTiles"] = 4), ContentErrorKind.Validation, "$.items[0].lairs.dematerializeTiles");
+        AssertSingleError(LoadWith(l => Lairs(l)["guards"]![0]!["units"] = new JsonArray()), ContentErrorKind.Validation, L + "guards[0].units");
+        Assert.Contains(LoadWith(l => Lairs(l)["guards"]![1]!["id"] = "pack").Errors, e => e.JsonPath == L + "guards[1].id"); // and the kinds lose their squad
+        AssertSingleError(LoadWith(l => Lairs(l)["guards"]![0]!["maxPoints"] = 10), ContentErrorKind.Validation, L + "guards[0].maxPoints");
+        AssertSingleError(LoadWith(l => Kind(l, 3)["near"] = "tree"), ContentErrorKind.Validation, L + "kinds");
+        AssertSingleError(LoadWith(l => Kind(l, 0)["near"] = "none"), ContentErrorKind.Validation, L + "kinds[0].near");
+        AssertSingleError(LoadWith(l => Kind(l, 1)["id"] = "old_mine"), ContentErrorKind.Validation, L + "kinds[1].id");
+        AssertSingleError(LoadWith(l => Kind(l, 1)["guard"] = "dragons"), ContentErrorKind.Validation, L + "kinds[1].guard");
+        AssertSingleError(LoadWith(l => Kind(l, 2)["cache"]!["goldMax"] = 1), ContentErrorKind.Validation, L + "kinds[2].cache.goldMax");
+        AssertSingleError(LoadWith(l =>
+        {
+            Kind(l, 2)["cache"]!["goldMin"] = 0;
+            Kind(l, 2)["cache"]!["goldMax"] = 0;
+            Kind(l, 2)["cache"]!["items"] = new JsonArray();
+        }), ContentErrorKind.Validation, L + "kinds[2].cache");
+        AssertSingleError(LoadWith(l => Kind(l, 2)["cache"]!["items"]![0]!["max"] = 1), ContentErrorKind.Validation, L + "kinds[2].cache.items[0].max");
+        AssertSingleError(LoadWith(l =>
+        {
+            Kind(l, 2)["incomeGold"] = 0;
+            Kind(l, 2)["arrivalPoints"] = 0;
+        }), ContentErrorKind.Validation, L + "kinds[2]");
+        AssertSingleError(LoadWith(l => Lairs(l)["captives"] = new JsonArray("healer", "healer")), ContentErrorKind.Validation, L + "captives[1]");
+        Assert.Equal([L + "kinds[0].captivePermille", L + "kinds[3].captivePermille"], LoadWith(l => Lairs(l)["captives"] = new JsonArray()).Errors.Select(e => e.JsonPath));
+        AssertSingleError(LoadWith(l => Lairs(l)["attacks"]!["warnHours"] = 20), ContentErrorKind.Validation, L + "attacks.warnHours");
+        AssertSingleError(LoadWith(l => Lairs(l)["captives"] = new JsonArray("blacksmith", "armorer")), ContentErrorKind.Validation, L + "captives[1]");
+        AssertSingleError(LoadWith(l => Lairs(l)["guards"]![0]!["units"]![0]!["unit"] = "unit_villager"), ContentErrorKind.Validation, L + "guards[0].units[0].unit");
+        AssertSingleError(LoadWith(l => Lairs(l)["faction"] = "dwarf"), ContentErrorKind.Reference, L + "faction");
+        AssertSingleError(LoadWith(l => Kind(l, 0)["cache"]!["items"]![0]!["item"] = "dragon_egg"), ContentErrorKind.Reference, L + "kinds[0].cache.items[0].item");
+        AssertSingleError(LoadWith(l => Lairs(l)["captiveReason"] = "trade_war"), ContentErrorKind.Reference, L + "captiveReason");
+
+        // Without the section a lair stays an empty point, as before the wave.
+        ContentLoadResult without = LoadWith(l => l.Remove("lairs"));
+        Assert.Null(Assert.IsType<ContentCatalog>(without.Catalog).Loot.Lairs);
     }
 }

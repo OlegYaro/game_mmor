@@ -90,6 +90,34 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "goldPerHundredTiles": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 10000,
+                  "description": "Wave 4 (ECO-029): gold added per 100 tiles from the settlement center (provisional)."
+                },
+                "blueprintChancePermille": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "Wave 5a (AP11): chance in thousandths of a blueprint as well (provisional)."
+                },
+                "blueprints": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "default": null,
+                  "description": "Wave 5a: gear ids whose blueprints the point may hold, the first one not known yet is found."
                 }
               },
               "required": [
@@ -102,6 +130,351 @@
               "additionalProperties": false
             },
             "description": "One loot table per point of interest kind the hero can open (chest, ruins), each kind at most once."
+          },
+          "lairs": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "faction": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "materializeTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 256
+              },
+              "dematerializeTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 512
+              },
+              "quietTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "guardRings": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 6
+              },
+              "approachRange": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16
+              },
+              "guards": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "units": {
+                      "type": "array",
+                      "items": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "unit": {
+                            "type": "string",
+                            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                          },
+                          "weight": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          }
+                        },
+                        "required": [
+                          "unit",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "basePoints": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10000
+                    },
+                    "pointsPerWeek": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "maxPoints": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 10000
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "units",
+                    "basePoints",
+                    "pointsPerWeek",
+                    "maxPoints"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "near": {
+                      "type": "string",
+                      "pattern": "^(none|tree|stone|ore_vein|berry_bush)$"
+                    },
+                    "radius": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 64
+                    },
+                    "minCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "guard": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "incomeGold": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "arrivalPoints": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "captivePermille": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "cache": {
+                      "type": "object",
+                      "properties": {
+                        "goldMin": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "goldMax": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/properties/items/items/properties/tables/items/properties/items/items"
+                          }
+                        },
+                        "gear": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null,
+                          "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                        },
+                        "blueprint": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null,
+                          "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                        }
+                      },
+                      "required": [
+                        "goldMin",
+                        "goldMax",
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "near",
+                    "radius",
+                    "minCount",
+                    "guard",
+                    "incomeGold",
+                    "arrivalPoints",
+                    "captivePermille",
+                    "cache"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "captives": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "captiveReason": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "assess": {
+                "type": "object",
+                "properties": {
+                  "heroPoints": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "guardPoints": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "archerPoints": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "forceTiles": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 256
+                  },
+                  "easyPermille": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  },
+                  "evenPermille": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  },
+                  "hardPermille": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  }
+                },
+                "required": [
+                  "heroPoints",
+                  "guardPoints",
+                  "archerPoints",
+                  "forceTiles",
+                  "easyPermille",
+                  "evenPermille",
+                  "hardPermille"
+                ],
+                "additionalProperties": false
+              },
+              "attacks": {
+                "type": "object",
+                "properties": {
+                  "fromDay": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "chancePermillePerWeek": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                  },
+                  "hour": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 23
+                  },
+                  "warnHours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 23
+                  },
+                  "holdHours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 240
+                  },
+                  "campPointsPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "minPoints": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "spawnTiles": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 64
+                  },
+                  "plunderDaysOfIncome": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "fromDay",
+                  "chancePermillePerWeek",
+                  "hour",
+                  "warnHours",
+                  "holdHours",
+                  "campPointsPermille",
+                  "minPoints",
+                  "spawnTiles",
+                  "plunderDaysOfIncome"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "faction",
+              "materializeTiles",
+              "dematerializeTiles",
+              "quietTicks",
+              "guardRings",
+              "approachRange",
+              "guards",
+              "kinds",
+              "captives",
+              "captiveReason",
+              "assess",
+              "attacks"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Wave 4 (Q9, MOT-016): the guarded places of power on the lairs; absent: a lair stays an empty point."
           }
         },
         "required": [

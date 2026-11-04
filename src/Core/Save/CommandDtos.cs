@@ -53,10 +53,10 @@ namespace Core.Save;
 [JsonDerivedType(typeof(DevKillCommandDto), DevKillCommand.KindName)]
 [JsonDerivedType(typeof(SetGarrisonCommandDto), SetGarrisonCommand.KindName)]
 [JsonDerivedType(typeof(CallToArmsCommandDto), CallToArmsCommand.KindName)]
+[JsonDerivedType(typeof(CallMilitiaCommandDto), CallMilitiaCommand.KindName)]
 
 [JsonDerivedType(typeof(DevTestRaidCommandDto), DevTestRaidCommand.KindName)]
 [JsonDerivedType(typeof(SetWorkshopRecipeCommandDto), SetWorkshopRecipeCommand.KindName)]
-[JsonDerivedType(typeof(SetGatherEnabledCommandDto), SetGatherEnabledCommand.KindName)]
 [JsonDerivedType(typeof(RecruitSoldierCommandDto), RecruitSoldierCommand.KindName)]
 [JsonDerivedType(typeof(CommandStationCommandDto), CommandStationCommand.KindName)]
 [JsonDerivedType(typeof(SetSquadCommandDto), SetSquadCommand.KindName)]
@@ -68,6 +68,19 @@ namespace Core.Save;
 [JsonDerivedType(typeof(PoachCommandDto), PoachCommand.KindName)]
 [JsonDerivedType(typeof(TravelCommandDto), TravelCommand.KindName)]
 [JsonDerivedType(typeof(TravelCancelCommandDto), TravelCancelCommand.KindName)]
+[JsonDerivedType(typeof(SetStockLimitCommandDto), SetStockLimitCommand.KindName)]
+[JsonDerivedType(typeof(SetWantCommandDto), SetWantCommand.KindName)]
+[JsonDerivedType(typeof(AssignResidentCommandDto), AssignResidentCommand.KindName)]
+[JsonDerivedType(typeof(ChooseTalentCommandDto), ChooseTalentCommand.KindName)]
+[JsonDerivedType(typeof(EquipGearCommandDto), EquipGearCommand.KindName)]
+[JsonDerivedType(typeof(UnequipGearCommandDto), UnequipGearCommand.KindName)]
+[JsonDerivedType(typeof(ForgeGearCommandDto), ForgeGearCommand.KindName)]
+[JsonDerivedType(typeof(DevFameCommandDto), DevFameCommand.KindName)]
+[JsonDerivedType(typeof(DevGearCommandDto), DevGearCommand.KindName)]
+[JsonDerivedType(typeof(IssueEdictCommandDto), IssueEdictCommand.KindName)]
+[JsonDerivedType(typeof(ChooseGoalCommandDto), ChooseGoalCommand.KindName)]
+[JsonDerivedType(typeof(ChooseModeCommandDto), ChooseModeCommand.KindName)]
+[JsonDerivedType(typeof(DevPartyCommandDto), DevPartyCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -119,10 +132,10 @@ public abstract record CommandDto
             DevKillCommand c => new DevKillCommandDto(c.Entity.Index, c.Entity.Generation),
             SetGarrisonCommand c => new SetGarrisonCommandDto(c.Building.Index, c.Building.Generation, c.Target, c.AutoRecruit),
             CallToArmsCommand c => new CallToArmsCommandDto(c.On),
+            CallMilitiaCommand c => new CallMilitiaCommandDto(c.On),
 
-            DevTestRaidCommand c => new DevTestRaidCommandDto(c.Count, c.Side, c.Ram),
+            DevTestRaidCommand c => new DevTestRaidCommandDto(c.Count, c.Side, c.Ram, string.IsNullOrEmpty(c.Habit) ? null : c.Habit),
             SetWorkshopRecipeCommand c => new SetWorkshopRecipeCommandDto(c.Building.Index, c.Building.Generation, c.Recipe),
-            SetGatherEnabledCommand c => new SetGatherEnabledCommandDto(c.Item, c.Enabled),
             RecruitSoldierCommand c => new RecruitSoldierCommandDto(c.Building.Index, c.Building.Generation, c.Resident.Index, c.Resident.Generation, c.Profession),
             CommandStationCommand c => new CommandStationCommandDto(Indices(c.Units), Generations(c.Units), c.Building.Index, c.Building.Generation),
             SetSquadCommand c => new SetSquadCommandDto(c.Number, Indices(c.Units), Generations(c.Units)),
@@ -134,6 +147,19 @@ public abstract record CommandDto
             PoachCommand c => new PoachCommandDto(c.Profession),
             TravelCommand c => new TravelCommandDto(c.X, c.Y, Indices(c.Companions), Generations(c.Companions)),
             TravelCancelCommand => new TravelCancelCommandDto(),
+            SetStockLimitCommand c => new SetStockLimitCommandDto(c.Limit, c.Hold),
+            SetWantCommand c => new SetWantCommandDto(c.Profession, c.Count),
+            AssignResidentCommand c => new AssignResidentCommandDto(c.Building.Index, c.Building.Generation, c.Resident.Index, c.Resident.Generation),
+            ChooseTalentCommand c => new ChooseTalentCommandDto(c.Talent),
+            EquipGearCommand c => new EquipGearCommandDto(c.Gear, c.Slot),
+            UnequipGearCommand c => new UnequipGearCommandDto(c.Slot),
+            ForgeGearCommand c => new ForgeGearCommandDto(c.Gear),
+            DevFameCommand c => new DevFameCommandDto(c.Amount),
+            DevGearCommand c => new DevGearCommandDto(c.Gear, c.Blueprint),
+            IssueEdictCommand c => new IssueEdictCommandDto(c.Edict),
+            ChooseGoalCommand c => new ChooseGoalCommandDto(c.Goal),
+            ChooseModeCommand c => new ChooseModeCommandDto(c.Mode),
+            DevPartyCommand c => new DevPartyCommandDto(c.Action),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -486,15 +512,25 @@ public sealed record CallToArmsCommandDto(bool On) : CommandDto
     public override ISimCommand ToCommand() => new CallToArmsCommand(On);
 }
 
+/// <summary>DTO of <see cref="CallMilitiaCommand"/> (format v23, added in wave 2b without a bump: older saves never hold it).</summary>
+/// <param name="On">True to call the militia, false to dismiss it.</param>
+public sealed record CallMilitiaCommandDto(bool On) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CallMilitiaCommand(On);
+}
+
 
 /// <summary>DTO of <see cref="DevTestRaidCommand"/> (format v11, added 24.10.2026 without a bump: older saves never hold it).</summary>
 /// <param name="Count">Fighters.</param>
 /// <param name="Side">n, e, s, w or auto.</param>
 /// <param name="Ram">True to add a ram.</param>
-public sealed record DevTestRaidCommandDto(int Count, string Side, bool Ram) : CommandDto
+/// <param name="Habit">The raid's habit (wave 2b, added without a bump: written only when given, absent reads as none).</param>
+public sealed record DevTestRaidCommandDto(int Count, string Side, bool Ram,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Habit = null) : CommandDto
 {
     /// <inheritdoc />
-    public override ISimCommand ToCommand() => new DevTestRaidCommand(Count, Side, Ram);
+    public override ISimCommand ToCommand() => new DevTestRaidCommand(Count, Side, Ram, Habit ?? string.Empty);
 }
 
 /// <summary>DTO of <see cref="SetWorkshopRecipeCommand"/> (since format v13, 24.10.2026).</summary>
@@ -507,13 +543,33 @@ public sealed record SetWorkshopRecipeCommandDto(int Index, int Generation, stri
     public override ISimCommand ToCommand() => new SetWorkshopRecipeCommand(new EntityId(Index, Generation), Recipe);
 }
 
-/// <summary>DTO of <see cref="SetGatherEnabledCommand"/> (since format v13, 24.10.2026).</summary>
-/// <param name="Item">Item id.</param>
-/// <param name="Enabled">False to stop gathering it, true to allow it again.</param>
-public sealed record SetGatherEnabledCommandDto(string Item, bool Enabled) : CommandDto
+/// <summary>DTO of <see cref="SetStockLimitCommand"/> (since format v22, wave 1b; it replaced v13's <c>set_gather_enabled</c>).</summary>
+/// <param name="Limit">Stock limit id.</param>
+/// <param name="Hold">The hold: -1 no limit, 0 gather none.</param>
+public sealed record SetStockLimitCommandDto(string Limit, int Hold) : CommandDto
 {
     /// <inheritdoc />
-    public override ISimCommand ToCommand() => new SetGatherEnabledCommand(Item, Enabled);
+    public override ISimCommand ToCommand() => new SetStockLimitCommand(Limit, Hold);
+}
+
+/// <summary>DTO of <see cref="SetWantCommand"/> (since format v22, wave 1b).</summary>
+/// <param name="Profession">Profession id of the trade.</param>
+/// <param name="Count">The want.</param>
+public sealed record SetWantCommandDto(string Profession, int Count) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new SetWantCommand(Profession, Count);
+}
+
+/// <summary>DTO of <see cref="AssignResidentCommand"/> (since format v22, wave 1b).</summary>
+/// <param name="Index">Building slot index.</param>
+/// <param name="Generation">Building generation.</param>
+/// <param name="ResidentIndex">Slot index of the resident.</param>
+/// <param name="ResidentGeneration">Generation of the resident.</param>
+public sealed record AssignResidentCommandDto(int Index, int Generation, int ResidentIndex, int ResidentGeneration) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new AssignResidentCommand(new EntityId(Index, Generation), new EntityId(ResidentIndex, ResidentGeneration));
 }
 
 /// <summary>DTO of <see cref="RecruitSoldierCommand"/> (since format v14, 25.10.2026).</summary>
@@ -615,4 +671,86 @@ public sealed record TravelCancelCommandDto : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new TravelCancelCommand();
+}
+
+/// <summary>DTO of <see cref="ChooseTalentCommand"/> (since format v24, wave 5a).</summary>
+/// <param name="Talent">Talent id.</param>
+public sealed record ChooseTalentCommandDto(string Talent) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new ChooseTalentCommand(Talent ?? string.Empty);
+}
+
+/// <summary>DTO of <see cref="EquipGearCommand"/> (since format v24, wave 5a).</summary>
+/// <param name="Gear">Gear id.</param>
+/// <param name="Slot">Equipment slot index.</param>
+public sealed record EquipGearCommandDto(string Gear, int Slot) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new EquipGearCommand(Gear ?? string.Empty, Slot);
+}
+
+/// <summary>DTO of <see cref="UnequipGearCommand"/> (since format v24, wave 5a).</summary>
+/// <param name="Slot">Equipment slot index.</param>
+public sealed record UnequipGearCommandDto(int Slot) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new UnequipGearCommand(Slot);
+}
+
+/// <summary>DTO of <see cref="ForgeGearCommand"/> (since format v24, wave 5a).</summary>
+/// <param name="Gear">Gear id.</param>
+public sealed record ForgeGearCommandDto(string Gear) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new ForgeGearCommand(Gear ?? string.Empty);
+}
+
+/// <summary>DTO of <see cref="DevFameCommand"/> (since format v24, wave 5a).</summary>
+/// <param name="Amount">Fame.</param>
+public sealed record DevFameCommandDto(int Amount) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new DevFameCommand(Amount);
+}
+
+/// <summary>DTO of <see cref="DevGearCommand"/> (since format v24, wave 5a).</summary>
+/// <param name="Gear">Gear id.</param>
+/// <param name="Blueprint">True: the blueprint.</param>
+public sealed record DevGearCommandDto(string Gear, bool Blueprint) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new DevGearCommand(Gear ?? string.Empty, Blueprint);
+}
+
+/// <summary>DTO of <see cref="IssueEdictCommand"/> (format v24, wave 5b: a new command kind, no new format).</summary>
+/// <param name="Edict">Decree id.</param>
+public sealed record IssueEdictCommandDto(string Edict) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new IssueEdictCommand(Edict ?? string.Empty);
+}
+
+/// <summary>DTO of <see cref="ChooseGoalCommand"/> (format v24, wave 5b).</summary>
+/// <param name="Goal">Goal id.</param>
+public sealed record ChooseGoalCommandDto(string Goal) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new ChooseGoalCommand(Goal ?? string.Empty);
+}
+
+/// <summary>DTO of <see cref="ChooseModeCommand"/> (format v24, wave 5b).</summary>
+/// <param name="Mode">Mode id.</param>
+public sealed record ChooseModeCommandDto(string Mode) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new ChooseModeCommand(Mode ?? string.Empty);
+}
+
+/// <summary>DTO of <see cref="DevPartyCommand"/> (format v24, wave 5b).</summary>
+/// <param name="Action">Action.</param>
+public sealed record DevPartyCommandDto(string Action) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new DevPartyCommand(Action ?? string.Empty);
 }

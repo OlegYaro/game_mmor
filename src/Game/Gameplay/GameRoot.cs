@@ -37,6 +37,7 @@ public partial class GameRoot : Node
     private ResidentMessages? _residentMessages;
     private OutpostFullPanel? _outpostFull;
     private RaidPanel? _raidPanel;
+    private PartyOutcomePanel? _outcome;
     private CommandMode? _commandMode;
     private SelectionBar? _selectionBar;
     private CommandOverlay? _commandOverlay;
@@ -66,6 +67,9 @@ public partial class GameRoot : Node
 
     /// <summary>The raid part of the HUD (alarm, bell, announced raid); null before <see cref="_Ready"/>.</summary>
     public RaidPanel? RaidPanel => _raidPanel;
+
+    /// <summary>The card of the party's outcome (wave 5b), or null before <c>_Ready</c>.</summary>
+    public PartyOutcomePanel? Outcome => _outcome;
 
     /// <summary>The "outpost full" window (27.10.2026); smoke tests read it.</summary>
     public OutpostFullPanel? OutpostFull => _outpostFull;
@@ -176,10 +180,15 @@ public partial class GameRoot : Node
             _overlay = overlay;
             var trees = new TreeEffects { Name = "TreeEffects" };
             _floatingText = new FloatingText { Name = "FloatingText" };
+            var pulse = new OrderPulse { Name = "OrderPulse" };
             AddChild(buildings);
             AddChild(trees);
             _worldView.AddChild(overlay);
             _worldView.AddChild(_floatingText);
+            _worldView.AddChild(pulse);
+            // Wave 1a: a click on a tree is answered at once (the ring, the shake, the knock).
+            _playerInput.Pulse = pulse;
+            _playerInput.Trees = trees;
             buildings.Attach(_worldView);
             trees.Attach(_worldView);
             overlay.Attach(_worldView, Selection);
@@ -229,6 +238,14 @@ public partial class GameRoot : Node
         _errorPanel = GetNode<Control>("Ui/ErrorPanel");
         _errorPanel.Visible = _worldView is null || _minimapView is null;
         GetNode<PauseMenu>("Ui/PauseMenu").ExitToMenuRequested += () => ExitToMenuRequested?.Invoke();
+
+        // Wave 5b: the outcome of the party pauses the game under its card (over the windows, under the pause menu).
+        _outcome = new PartyOutcomePanel { Name = PartyOutcomePanel.NodeName };
+        GetNode<Node>("Ui").AddChild(_outcome);
+        GetNode<Node>("Ui").MoveChild(_outcome, GetNode<PauseMenu>("Ui/PauseMenu").GetIndex());
+        UiTheme.ApplyTo(_outcome);
+        _outcome.LoadRequested += () => GetNode<PauseMenu>("Ui/PauseMenu").OpenLoad();
+        _outcome.MenuRequested += () => ExitToMenuRequested?.Invoke();
     }
 
     public override void _Process(double delta)
@@ -247,6 +264,12 @@ public partial class GameRoot : Node
         }
 
         GetNodeOrNull<Hud>("Ui/Hud")?.Buttons.SetCaravanHere(partner is not null, hours);
+
+        // Wave 5a: the chief's button names his level and glows while a talent waits.
+        if (_host is { IsRunning: true } running && running.Simulation.World is not null)
+        {
+            GetNodeOrNull<Hud>("Ui/Hud")?.Buttons.SetChief(Core.Heroes.ChiefRules.Level(running.Simulation), Core.Heroes.ChiefRules.PendingChoices(running.Simulation) > 0);
+        }
     }
 
     public override void _ExitTree()
@@ -367,6 +390,7 @@ public partial class GameRoot : Node
         AddChild(Director);
         _outpostFull?.Bind(host);
         _raidPanel?.Bind(host);
+        _outcome?.Bind(host);
         if (_commandMode is not null)
         {
             _selectionBar?.Bind(host, _commandMode);
@@ -461,6 +485,7 @@ public partial class GameRoot : Node
         var storage = GetNode<StorageWindow>("Ui/StorageWindow");
         var factions = GetNode<FactionsWindow>("Ui/FactionsWindow");
         var trade = GetNode<TradeWindow>("Ui/TradeWindow");
+        var hero = GetNode<HeroWindow>("Ui/HeroWindow");
         WindowButtons buttons = Hud.Buttons;
         ResourceBar resources = Hud.Resources;
         residents.Bind(host);
@@ -475,19 +500,28 @@ public partial class GameRoot : Node
         storage.Bind(host);
         factions.Bind(host);
         trade.Bind(host);
+        hero.Bind(host);
+        buttons.HeroRequested += hero.Toggle;
         buttons.ResidentsRequested += residents.Toggle;
         buttons.StorageRequested += storage.Toggle;
         buttons.FactionsRequested += factions.Toggle;
         buttons.TradeRequested += trade.Toggle;
+        // Wave 1a (ONB-007): the factions window's actions for a friendly faction open the trade window on goods or specialists.
+        factions.TradeRequested += specialists =>
+        {
+            trade.Open();
+            trade.ShowTab(specialists);
+        };
         buttons.BuildRequested += GetNode<BuildMenu>("Ui/BuildMenu").ToggleVisible;
         buttons.MapRequested += () => _minimapView?.ToggleExpanded();
         // A click on a resource slot opens the storage window (the residents slot: the residents window), never closes it.
         resources.StorageRequested += storage.Open;
         resources.ResidentsRequested += residents.Open;
-        residents.Opened += () => { storage.Close(); factions.Close(); trade.Close(); };
-        storage.Opened += () => { residents.Close(); factions.Close(); trade.Close(); };
-        factions.Opened += () => { residents.Close(); storage.Close(); trade.Close(); };
-        trade.Opened += () => { residents.Close(); storage.Close(); factions.Close(); };
+        residents.Opened += () => { storage.Close(); factions.Close(); trade.Close(); hero.Close(); };
+        storage.Opened += () => { residents.Close(); factions.Close(); trade.Close(); hero.Close(); };
+        factions.Opened += () => { residents.Close(); storage.Close(); trade.Close(); hero.Close(); };
+        trade.Opened += () => { residents.Close(); storage.Close(); factions.Close(); hero.Close(); };
+        hero.Opened += () => { residents.Close(); storage.Close(); factions.Close(); trade.Close(); };
     }
 
     private void OnSimulationChanged()
@@ -522,9 +556,11 @@ public partial class GameRoot : Node
 
         if (_entities is { HasHero: true } entities && _worldView is not null)
         {
-            // Follow the hero (F returns to it); WASD steers the hero instead of panning.
+            // Follow the hero (F returns to it). Wave 1a (CTRL-011): WASD always belong to the hero and never pan; the arrows,
+            // the screen edge, the middle button and the wheel move the camera.
             _worldView.Camera.FollowProvider = () => entities.HeroFollowPoint;
-            _worldView.Camera.KeyPanEnabled = false;
+            _worldView.Camera.KeyPanEnabled = true;
+            _worldView.Camera.WasdPanEnabled = false;
             _worldView.Camera.Recenter();
         }
     }
@@ -541,6 +577,7 @@ public partial class GameRoot : Node
         _floatingText?.Unbind();
         _worldView.Camera.FollowProvider = null;
         _worldView.Camera.KeyPanEnabled = true;
+        _worldView.Camera.WasdPanEnabled = true;
         if (WorldArt.TryGetShared(out WorldArt art, out _))
         {
             _entities.Bind(_host.Simulation, art);
@@ -639,7 +676,8 @@ public partial class GameRoot : Node
     }
 
     // The hero went out of the player's hands (the shelter, commanding its raid from afar): the camera stops following it and
-    // WASD pans it; back in the player's hands the camera follows the hero again and WASD steers it.
+    // pans with the arrows, the edge and the middle button (wave 1a, CTRL-011: WASD never pan, they wait for the hero); back
+    // in the player's hands the camera follows the hero again.
     private void ApplyHandsOff(bool off)
     {
         if (_worldView is null || _entities is not { HasHero: true })
@@ -647,7 +685,6 @@ public partial class GameRoot : Node
             return;
         }
 
-        _worldView.Camera.KeyPanEnabled = off;
         if (off)
         {
             _worldView.Camera.Release();

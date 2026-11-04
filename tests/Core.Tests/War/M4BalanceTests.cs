@@ -61,8 +61,10 @@ public sealed class M4BalanceTests(ITestOutputHelper output)
         }
 
         output.WriteLine(text.ToString());
-        Assert.InRange(ratios[("unit_guardorc_warrior", 0)], 0.6, 0.8);
-        Assert.InRange(ratios[("unit_guardorc_warrior", 2)], 0.95, 1.25);
+        // Wave 2 (03_plan §D п. 1): a guard without forge and skill is about even with an orc warrior (it wins 55–60 % of the
+        // duels, CombatCalibrationTests), the forge II makes it clearly stronger.
+        Assert.InRange(ratios[("unit_guardorc_warrior", 0)], 0.9, 1.1);
+        Assert.InRange(ratios[("unit_guardorc_warrior", 2)], 1.1, 1.4);
     }
 
     /// <summary>

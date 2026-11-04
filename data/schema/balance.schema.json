@@ -47,6 +47,84 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 100
+          },
+          "seasons": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "winter": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "True for the cold season (the game greys the picture and plays the wind)."
+                },
+                "fieldsGrow": {
+                  "type": "boolean",
+                  "default": true,
+                  "description": "False: fields give nothing this season. Default true."
+                },
+                "forage": {
+                  "type": "boolean",
+                  "default": true,
+                  "description": "False: no berries on the bushes this season. Default true."
+                },
+                "firewoodPerResidentPermille": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 100000,
+                  "description": "Firewood each resident's house burns a day, in thousandths (rounded up for the whole settlement). Default 0."
+                },
+                "spoilPermille": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "Share of each perishable food in the storages that spoils at a day's start, in thousandths (rounded up). Default 0."
+                },
+                "travelPermille": {
+                  "type": "integer",
+                  "default": 1000,
+                  "minimum": 1,
+                  "maximum": 10000,
+                  "description": "Speed of travel and marches across the map, in thousandths of the usual. Default 1000."
+                },
+                "raids": {
+                  "type": "boolean",
+                  "default": true,
+                  "description": "False: no faction decides a new raid this season. Default true."
+                },
+                "coldSlowdownPermille": {
+                  "type": "integer",
+                  "default": 1000,
+                  "minimum": 1,
+                  "maximum": 1000,
+                  "description": "Work speed in thousandths while the houses have no firewood left. Default 1000."
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "default": null,
+            "description": "What each season does (wave 3, V3 = A), in calendar order from spring; one entry per season of the year. Omitted: the seasons are only names."
+          },
+          "firewoodItem": {
+            "type": "string",
+            "default": "wood",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Item the houses burn while a season asks for firewood (wave 3). Default wood."
           }
         },
         "required": [

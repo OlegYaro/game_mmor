@@ -190,7 +190,7 @@ public sealed class MoveAndDemolishTests
 
         Assert.Equal(BuildResult.Ok, demolished.Result);
         Assert.Empty(demolished.Lost);
-        Assert.Equal((37, 7), (BackpackCount(sim, "wood"), BackpackCount(sim, "stone"))); // 750 ‰ of 50 and 10, rounded down
+        Assert.Equal((56, 11), (BackpackCount(sim, "wood"), BackpackCount(sim, "stone"))); // 750 ‰ of 75 and 15, rounded down (wave 3 costs)
         Assert.False(sim.Entities.IsAlive(house));
         Assert.All(FootprintTiles(built.X, built.Y, 2, 2), t => Assert.False(sim.World!.Tiles.IsOccupied(t.X, t.Y)));
         Assert.Equal(BuildResult.NotABuilding, Order(sim, new DemolishBuildingCommand(house)).Result);

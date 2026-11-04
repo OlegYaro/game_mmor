@@ -35,6 +35,10 @@ public partial class CommandOverlay : Control
     private readonly HashSet<Vector2> _queuedLabels = [];
     private readonly List<Rect2> _nameRects = [];
     private readonly List<(int Group, Vector2 At)> _badges = [];
+    private readonly List<(Rect2 Rect, int Group)> _banners = [];
+    private readonly Dictionary<int, Texture2D?> _bannerArt = [];
+    private readonly List<SquadMember> _cluster = [];
+    private readonly List<SquadMember> _linked = [];
     private CommandMode? _mode;
     private PanelContainer _hint = null!;
     private Label _hintText = null!;
@@ -57,8 +61,32 @@ public partial class CommandOverlay : Control
         AddChild(_hint);
     }
 
-    /// <summary>Connects the overlay to the mode it shows.</summary>
-    public void Bind(CommandMode mode) => _mode = mode;
+    /// <summary>Connects the overlay to the mode it shows; a click on a banner selects its squad.</summary>
+    public void Bind(CommandMode mode)
+    {
+        _mode = mode;
+        mode.BannerAt = BannerAt;
+    }
+
+    /// <summary>The squad whose banner is drawn at <paramref name="screen"/> (the topmost), or 0.</summary>
+    public int BannerAt(Vector2 screen)
+    {
+        for (int i = _banners.Count - 1; i >= 0; i--)
+        {
+            if (_banners[i].Rect.Grow(2).HasPoint(screen))
+            {
+                return _banners[i].Group;
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>The banners drawn last frame (screen rectangle, squad), for the smoke tests.</summary>
+    public IReadOnlyList<(Rect2 Rect, int Group)> Banners => _banners;
+
+    /// <summary>True when the sentinel's marker on the weak wall was drawn last frame (wave 2b).</summary>
+    public bool SentinelShown { get; private set; }
 
     public override void _Process(double delta)
     {
@@ -127,10 +155,13 @@ public partial class CommandOverlay : Control
 
         float zoom = mode.Zoom;
         EntityId hovered = mode.MouseOverWorld is { } mouse && mode.DragRect is null && mode.InputAllowed ? mode.PickFighter(mouse) : EntityId.None;
+        DrawSentinel(mode);
         if (!mode.MarkersShown)
         {
-            // Peace and nobody selected: only the fighter at the mouse (a click selects it), the box and the last order's flash.
+            // Peace and nobody selected: only the fighter at the mouse (a click selects it), the squads' banners, the box and the
+            // last order's flash.
             _ghosts.Clear();
+            DrawSquadBadges(mode, GetThemeDefaultFont(), zoom);
             if (mode.TryGetMember(hovered, out SquadMember h))
             {
                 DrawRing(mode.WorldToScreen(mode.FeetOf(h)), Math.Clamp(11f * zoom, 17f, 46f), _hoverColor, 2f);
@@ -299,48 +330,166 @@ public partial class CommandOverlay : Control
         }
     }
 
-    /// <summary>The colour of squad <paramref name="number"/> (1 to 9): its badges over the fighters and in the strip by the minimap.</summary>
-    public static Color SquadColor(int number) => _squadColors[Math.Clamp(number - 1, 0, _squadColors.Length - 1)];
+    /// <summary>
+    /// The colour of squad <paramref name="number"/> (1 to 9): its banner over the formation and its badge in the strip by the
+    /// minimap (<see cref="UiAtlasLayout.SquadColors"/>, shared with ArtGen).
+    /// </summary>
+    public static Color SquadColor(int number)
+    {
+        int rgb = UiAtlasLayout.SquadColors[Math.Clamp(number - 1, 0, UiAtlasLayout.SquadColors.Count - 1)];
+        return Color.Color8((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+    }
 
-    private static readonly Color[] _squadColors =
-    [
-        new(1f, 0.8f, 0.3f), new(0.45f, 0.8f, 1f), new(1f, 0.55f, 0.75f), new(0.6f, 1f, 0.5f), new(0.8f, 0.65f, 1f),
-        new(1f, 0.6f, 0.35f), new(0.4f, 1f, 0.9f), new(0.95f, 0.95f, 0.55f), new(0.85f, 0.85f, 0.85f),
-    ];
-
-    /// <summary>Number of squad badges drawn over fighters last frame (smoke tests read it).</summary>
+    /// <summary>Number of squad banners drawn over the formations last frame (smoke tests read it).</summary>
     public int BadgeCount { get; private set; }
 
-    // A small disc with the squad's number over each member's head, left of its health bar (24.10.2026). Members of one squad
-    // bunched together share one disc, so a crowd does not turn into a pile of digits.
+    /// <summary>
+    /// Members of one squad linked within this many screen pixels of one another (at the middle zoom; it scales with the zoom)
+    /// march under one banner.
+    /// </summary>
+    public const float BannerReach = 70f;
+
+    // Wave 2b (06_siege_research §4.1, 07_critic_siege С23): the squad's banner — its colour and number, drawn by ArtGen — over its
+    // formation, always, not only while something is selected. The members of a squad standing together share one banner, carried
+    // by the member nearest to their middle; a squad split up gets one over each group. A click on a banner selects the squad
+    // (CommandMode.SelectAt). Before the wave: a small disc with the number over every bunch.
     private void DrawSquadBadges(CommandMode mode, Font font, float zoom)
     {
+        foreach ((int group, Vector2 head) in PlanBanners(mode))
+        {
+            DrawBanner(group, head, font);
+        }
+    }
+
+    /// <summary>
+    /// Lays the squads' banners out for this frame (and for <see cref="BannerAt"/>): for each squad, each group of its members
+    /// linked within <see cref="BannerReach"/> pixels of one another gets one banner over the member nearest to the group's middle. Returns
+    /// (squad, the bearer's head on screen); smoke tests call it without drawing.
+    /// </summary>
+    public IReadOnlyList<(int Group, Vector2 Head)> PlanBanners(CommandMode mode)
+    {
+        ArgumentNullException.ThrowIfNull(mode);
         BadgeCount = 0;
         _badges.Clear();
-        foreach (SquadMember m in mode.Squad)
+        _banners.Clear();
+        float zoom = mode.Zoom;
+        for (int group = 1; group <= CommandMode.GroupCount; group++)
         {
-            int group = mode.GroupOf(m.Entity);
-            if (group == 0)
+            _cluster.Clear();
+            foreach (SquadMember m in mode.Squad)
             {
-                continue;
+                if (mode.GroupOf(m.Entity) == group)
+                {
+                    _cluster.Add(m);
+                }
             }
 
-            Vector2 at = HeadOf(mode, m, zoom) + new Vector2(-35, -3);
-            if (_badges.Any(b => b.Group == group && b.At.DistanceSquaredTo(at) < 18f * 18f))
+            // Members linked within the reach of one another (a line, a column) march under one banner.
+            float reach = BannerReach * Math.Clamp(zoom / 3f, 0.5f, 1.5f);
+            while (_cluster.Count > 0)
             {
-                continue;
-            }
+                _linked.Clear();
+                _linked.Add(_cluster[0]);
+                _cluster.RemoveAt(0);
+                for (int k = 0; k < _linked.Count; k++)
+                {
+                    Vector2 at = mode.WorldToScreen(mode.FeetOf(_linked[k]));
+                    for (int j = _cluster.Count - 1; j >= 0; j--)
+                    {
+                        if (mode.WorldToScreen(mode.FeetOf(_cluster[j])).DistanceTo(at) <= reach)
+                        {
+                            _linked.Add(_cluster[j]);
+                            _cluster.RemoveAt(j);
+                        }
+                    }
+                }
 
-            _badges.Add((group, at));
-            DrawCircle(at, 11.5f, new Color(0, 0, 0, 0.85f));
-            DrawCircle(at, 10f, SquadColor(group));
-            string digit = group.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            float width = font.GetStringSize(digit, HorizontalAlignment.Left, -1, UiTheme.FontSmall).X;
-            // The baseline sits about a third of the ascent under the middle, so the digit's middle is the disc's.
-            float baseline = at.Y + (0.36f * font.GetAscent(UiTheme.FontSmall));
-            DrawString(font, new Vector2(at.X - (width / 2), baseline), digit, HorizontalAlignment.Left, -1, UiTheme.FontSmall, new Color(0.05f, 0.05f, 0.08f));
-            BadgeCount++;
+                Vector2 sum = Vector2.Zero;
+                foreach (SquadMember m in _linked)
+                {
+                    sum += mode.WorldToScreen(mode.FeetOf(m));
+                }
+
+                Vector2 middle = sum / _linked.Count;
+                SquadMember bearer = _linked[0];
+                float best = float.MaxValue;
+                foreach (SquadMember m in _linked)
+                {
+                    float d = mode.WorldToScreen(mode.FeetOf(m)).DistanceSquaredTo(middle);
+                    if (d < best || (d == best && m.Entity.Index < bearer.Entity.Index))
+                    {
+                        (best, bearer) = (d, m);
+                    }
+                }
+
+                Vector2 head = HeadOf(mode, bearer, zoom);
+                Vector2 size = BannerArt(group)?.GetSize() ?? new Vector2(24, 40);
+                _banners.Add((new Rect2(head + new Vector2(-3, -size.Y - 2), size), group));
+                _badges.Add((group, head));
+                BadgeCount++;
+            }
         }
+
+        return _badges;
+    }
+
+    private Texture2D? BannerArt(int group)
+    {
+        if (!_bannerArt.TryGetValue(group, out Texture2D? art))
+        {
+            art = UiTheme.Piece(UiAtlasLayout.BannerId(group));
+            _bannerArt[group] = art;
+        }
+
+        return art;
+    }
+
+    // One banner with its pole's foot just over `head`; the atlas piece when there is one, else a drawn flag with the number.
+    private void DrawBanner(int group, Vector2 head, Font font)
+    {
+        Texture2D? art = BannerArt(group);
+        Vector2 size = art?.GetSize() ?? new Vector2(24, 40);
+        var rect = new Rect2(head + new Vector2(-3, -size.Y - 2), size);
+        if (art is not null)
+        {
+            DrawTextureRect(art, rect, tile: false);
+            return;
+        }
+
+        DrawRect(new Rect2(rect.Position + new Vector2(2, 2), new Vector2(2, size.Y - 2)), new Color(0.3f, 0.2f, 0.12f));
+        DrawRect(new Rect2(rect.Position + new Vector2(4, 6), new Vector2(18, 22)), SquadColor(group));
+        string digit = group.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        DrawString(font, rect.Position + new Vector2(8, 22), digit, HorizontalAlignment.Left, -1, UiTheme.FontSmall, new Color(0.05f, 0.05f, 0.08f));
+    }
+
+    // Wave 2b: the sentinel's marker on the wall an announced «weak wall» raid looks at (RaidPanel.SentinelSpot): a pulsing amber
+    // diamond with «!» and a short word — a hint where guards would help, never an order.
+    private void DrawSentinel(CommandMode mode)
+    {
+        SentinelShown = false;
+        if (mode.Simulation is not { } sim || RaidPanel.SentinelSpot(sim) is not { } spot || sim.World is not { } world)
+        {
+            return;
+        }
+
+        int half = Core.Entities.Position.UnitsPerTile / 2;
+        var tile = new Core.Entities.Position(((spot.WallTile % world.Size) * Core.Entities.Position.UnitsPerTile) + half,
+            ((spot.WallTile / world.Size) * Core.Entities.Position.UnitsPerTile) + half);
+        Vector2 at = mode.WorldToScreen(mode.FeetOf(tile)) + new Vector2(0, -26);
+        float pulse = 0.65f + (0.35f * Mathf.Sin((float)Time.GetTicksMsec() / 260f));
+        var amber = new Color(UiTheme.Warn, pulse);
+        Vector2[] diamond = [at + new Vector2(0, -14), at + new Vector2(14, 0), at + new Vector2(0, 14), at + new Vector2(-14, 0), at + new Vector2(0, -14)];
+        DrawColoredPolygon(diamond[..4], new Color(0, 0, 0, 0.55f));
+        DrawPolyline(diamond, _rimColor, 5f);
+        DrawPolyline(diamond, amber, 2.5f);
+        Font font = GetThemeDefaultFont();
+        DrawString(font, at + new Vector2(-3, 6), "!", HorizontalAlignment.Left, -1, UiTheme.FontNormal, amber);
+        string word = Tr("ui.raid.sentinel_mark");
+        float width = font.GetStringSize(word, HorizontalAlignment.Left, -1, UiTheme.FontSmall).X;
+        Vector2 label = at + new Vector2(-width / 2, -20);
+        DrawStringOutline(font, label, word, HorizontalAlignment.Left, -1, UiTheme.FontSmall, 5, new Color(0, 0, 0, 0.9f));
+        DrawString(font, label, word, HorizontalAlignment.Left, -1, UiTheme.FontSmall, UiTheme.Warn);
+        SentinelShown = true;
     }
 
     private static Vector2 HeadOf(CommandMode mode, SquadMember m, float zoom) =>

@@ -37,10 +37,10 @@ public readonly record struct OrderGhost(Vector2 From, Vector2 To, CombatOrderKi
 /// sends them back to duty, the ground (or a building) is the goal of a move. Without a selection the right click is the
 /// hero's (<see cref="PlayerInput"/>).</item>
 /// <item>H holds, R releases, G follows the hero (only with a selection), Esc drops the selection.</item>
-/// <item>Squads: Ctrl+digit (Cmd+digit on macOS) stores the selection as squad N (with nobody selected it disbands it), the
-/// digit selects squad N (twice within <see cref="DoubleTapMs"/>: the camera goes there), Shift+digit adds squad N to the
-/// selection. A digit without a squad keeps its old meaning (the game speed). The squad badges by the minimap do the same
-/// with clicks (<see cref="Ui.SquadStrip"/>).</item>
+/// <item>Squads: Ctrl+digit (Cmd+digit on macOS) stores the selection as squad N (with nobody selected it only says to
+/// select fighters first, wave 1a), the digit selects squad N (twice within <see cref="DoubleTapMs"/>: the camera goes there),
+/// Shift+digit adds squad N to the selection. Digits mean squads only (<see cref="InputRules.Digit"/>); a digit without a squad
+/// says how to make one. The squad badges by the minimap do the same with clicks (<see cref="Ui.SquadStrip"/>).</item>
 /// </list>
 /// The alarm calls everyone to the defence by itself (Core); while the hero sits in the shelter, or the player commands its
 /// own raid from afar (<see cref="RaidCommands"/>), the hero is out of the player's hands (<see cref="HandsOff"/>): the camera
@@ -124,6 +124,9 @@ public partial class CommandMode : Node
     /// hero input, which never saw the press (this mode held it back while it could still become a box).
     /// </summary>
     public Action<Vector2, bool>? GroundClick { get; set; }
+
+    /// <summary>The squad whose banner is drawn at a viewport position, or 0 (set by the army overlay, wave 2b).</summary>
+    public Func<Vector2, int>? BannerAt { get; set; }
 
     /// <summary>The fighters the player can order now, the hero left out (refreshed every tick, see <see cref="Refresh"/>).</summary>
     public IReadOnlyList<SquadMember> Squad => _squad;
@@ -412,6 +415,12 @@ public partial class CommandMode : Node
     /// <returns>True when a fighter was picked (false: nothing changed).</returns>
     public bool SelectAt(Vector2 screen, ClickModifier modifier = ClickModifier.Replace)
     {
+        // Wave 2b: a click on a squad's banner selects the squad (with a modifier it joins or leaves the selection).
+        if (BannerAt?.Invoke(screen) is int banner and > 0)
+        {
+            return modifier == ClickModifier.Replace ? RecallGroup(banner) : ToggleGroup(banner);
+        }
+
         EntityId best = PickFighter(screen);
         if (best == EntityId.None)
         {
@@ -482,8 +491,8 @@ public partial class CommandMode : Node
     /// <summary>
     /// Ctrl+digit (Cmd+digit): remembers the selection as squad <paramref name="number"/> (1 to 9) — in Core since 25.10.2026
     /// (<see cref="SetSquadCommand"/>: kept in the save and the replay). A fighter belongs to one squad only, so the selected
-    /// fighters leave the squads they were in (a squad left without anyone is gone). With nobody selected the squad is
-    /// disbanded (<see cref="DisbandGroup"/>).
+    /// fighters leave the squads they were in (a squad left without anyone is gone). With nobody selected nothing changes and
+    /// a toast says to select fighters first (wave 1a, CTRL-009).
     /// </summary>
     public void SaveGroup(int number)
     {
@@ -494,7 +503,8 @@ public partial class CommandMode : Node
 
         if (_selected.Count == 0)
         {
-            DisbandGroup(number);
+            // Wave 1a (CTRL-009): nothing to save, and nothing is disbanded by accident.
+            _host?.ShowToast(string.Format(CultureInfo.InvariantCulture, Tr("ui.command.group_select_first"), number));
             return;
         }
 
@@ -586,7 +596,7 @@ public partial class CommandMode : Node
     }
 
     /// <summary>
-    /// Disbands squad <paramref name="number"/> (Ctrl+digit with nobody selected, the confirmed right click on its badge): the
+    /// Disbands squad <paramref name="number"/> (the confirmed right click on its badge): the
     /// squad is forgotten, its fighters keep their orders and stay where they are. A toast says so. False when there was no such squad.
     /// </summary>
     public bool DisbandGroup(int number)
@@ -1332,27 +1342,29 @@ public partial class CommandMode : Node
                 return true;
         }
 
+        // Wave 1a (CTRL-009): digits are squads only; the game speed has its own keys ([ ] and Space), and Ctrl+digit with
+        // nobody selected only says what to do (a squad is disbanded by the confirmed right click on its badge).
         int digit = DigitOf(key.PhysicalKeycode);
-        if (digit == 0)
+        switch (InputRules.Digit(digit, key.CtrlPressed || key.MetaPressed, key.ShiftPressed, _selected.Count, digit == 0 ? 0 : GroupSize(digit)))
         {
-            return false;
+            case DigitAction.Save:
+                SaveGroup(digit);
+                return true;
+            case DigitAction.Add:
+                AddGroup(digit);
+                return true;
+            case DigitAction.Select:
+                PressGroup(digit);
+                return true;
+            case DigitAction.EmptyHint:
+                _host?.ShowToast(string.Format(CultureInfo.InvariantCulture, Tr("ui.command.group_empty"), digit));
+                return true;
+            case DigitAction.SelectFirstHint:
+                _host?.ShowToast(string.Format(CultureInfo.InvariantCulture, Tr("ui.command.group_select_first"), digit));
+                return true;
+            default:
+                return false;
         }
-
-        if (key.CtrlPressed || key.MetaPressed)
-        {
-            // With nobody selected Ctrl+digit disbands that squad.
-            SaveGroup(digit);
-            return true;
-        }
-
-        if (key.ShiftPressed)
-        {
-            AddGroup(digit);
-            return true;
-        }
-
-        // A digit without a squad keeps its old meaning: the game speed (the host reads it next).
-        return GroupSize(digit) > 0 && PressGroup(digit);
     }
 
     /// <summary>A group key or button: selects the group; the same group twice in a row moves the camera to it.</summary>

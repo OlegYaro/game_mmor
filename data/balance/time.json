@@ -7,8 +7,25 @@
       "realMinutesPerGameDay": 15,
       "nightPermille": 0,
       "daysPerWeek": 7,
-      "daysPerSeason": 15,
-      "seasonsPerYear": 4
+      "daysPerSeason": 7,
+      "seasonsPerYear": 4,
+      "seasons": [
+        { "id": "spring" },
+        { "id": "summer" },
+        { "id": "autumn" },
+        {
+          "id": "winter",
+          "winter": true,
+          "fieldsGrow": false,
+          "forage": false,
+          "firewoodPerResidentPermille": 500,
+          "spoilPermille": 30,
+          "travelPermille": 700,
+          "raids": false,
+          "coldSlowdownPermille": 700
+        }
+      ],
+      "firewoodItem": "wood"
     }
   ]
 }

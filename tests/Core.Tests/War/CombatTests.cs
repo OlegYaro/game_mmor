@@ -85,6 +85,12 @@ public sealed class CombatTests
 
         EntityId forge = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "forge");
         Building built = world.Buildings.Get(forge);
+
+        // Wave 4 (ECO-039): above the base tier only with the smith at the forge.
+        world.Buildings.Get(forge) = built with { Level = 3 };
+        Assert.Equal(1, WeaponTiers.ForgeLevel(sim, Building.PlayerSettlement));
+        EntityId smith = JobTestWorld.SpawnIdle(sim, "blacksmith");
+        Assert.Equal(BuildResult.Ok, Core.Tests.Buildings.BuildingTestWorld.Order(sim, new AssignResidentCommand(forge, smith)).Result);
         WeaponDef sword = sim.Content.Get<WeaponDef>(Id(sim, "weapon_sword"));
         UnitDef guardUnit = sim.Content.Get<UnitDef>(Id(sim, "unit_guard"));
         Resident resident = world.Residents.Get(guard);
@@ -646,6 +652,7 @@ public sealed class CombatTests
         // M4 balance: the post's leash (6 tiles) must not shorten the bow (10), command-mode.md "в пределах дальности".
         Simulation sim = SiegeTestWorld.NewSiege();
         GameWorld world = sim.World!;
+        StockArrows(sim, 10); // wave 3 (К10): an archer shoots boards out of the storages
         (int x, int y) = MeetingTile(sim);
         EntityId archer = Soldier(sim, "archer", x, y);
         Assert.True(CombatRules.SetOrder(sim, archer, new CombatOrder(CombatOrderKind.Hold, (y * world.Size) + x, EntityId.None, CombatStance.Defend, sim.Tick)));

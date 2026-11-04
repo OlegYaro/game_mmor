@@ -60,10 +60,12 @@ public sealed class GuardBalanceTests(ITestOutputHelper output)
 
         output.WriteLine(text.ToString());
         double Guard(int tier, int skill) => GuardBattle.Duel(content, "unit_guard", tier, skill, "orc_warrior");
-        Assert.InRange(Guard(0, 0), 0.6, 0.8);
-        Assert.InRange(Guard(0, 5), 0.85, 1.05);
-        Assert.InRange(Guard(0, 10), 1.05, 1.35);
-        Assert.InRange(Guard(2, 0), 0.95, 1.25);
+        // Wave 2 (03_plan §D п. 1): about even without forge and skill (the guard wins 55–60 % of the duels), stronger with every
+        // step of training and of the forge.
+        Assert.InRange(Guard(0, 0), 0.9, 1.1);
+        Assert.InRange(Guard(0, 5), 1.05, 1.3);
+        Assert.InRange(Guard(0, 10), 1.3, 1.6);
+        Assert.InRange(Guard(2, 0), 1.1, 1.4);
         int[] skills = [0, 3, 5, 10];
         for (int tier = 0; tier <= Combat.WeaponTiers.MaxTier; tier++)
         {
@@ -77,15 +79,16 @@ public sealed class GuardBalanceTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Open field, defenders on posts with the alarm's stance, orcs storming them, a raid's retreat at half: an early raid
-    /// (2 warriors, an archer) loses to four recruits; six recruits against six orcs is roughly even (both sides lose about
-    /// half), six trained guards win clearly; skill tells against eight orcs; ten orcs of a late raid beat six trained guards.
+    /// Open field, defenders on posts with the alarm's stance, orcs storming them, a raid's retreat at half (wave 2, the
+    /// calibration 1:1): an early raid (2 warriors, an archer) loses to four recruits; six recruits hold six orcs with moderate
+    /// losses, six trained guards win clearly; eight orcs cost six recruits dearly, veterans less; ten orcs of a late raid are no
+    /// easy win for six veterans in the open.
     /// </summary>
     [Fact]
     [Trait("Req", "FR-WAR-01")]
     [Trait("Req", "FR-WAR-05")]
     [Trait("Category", "Simulation")]
-    public void InTheOpenTrainedGuardsBeatAnEqualRaidAndALateRaidBeatsThem()
+    public void InTheOpenRecruitsHoldAnEqualRaidAndALateRaidCostsThemDearly()
     {
         List<BattleOutcome> early = Field(new(4, 0, 0), _earlyRaid);
         List<BattleOutcome> recruits = Field(new(6, 0, 0), _testRaid);
@@ -95,17 +98,19 @@ public sealed class GuardBalanceTests(ITestOutputHelper output)
         List<BattleOutcome> outnumberedVeterans = Field(new(6, 0, 10), _biggerRaid);
         List<BattleOutcome> late = Field(new(6, 0, 10), _lateRaid);
 
+        // Wave 2 (03_plan §D п. 1, the calibration 1:1): recruits hold an equal raid, an outnumbering one costs them dearly, a
+        // late raid of ten is a coin toss for six veterans in the open (walls, towers and more soldiers are for that).
         Assert.Equal(FieldSeeds, GuardBattle.Wins(early));
         Assert.InRange(GuardBattle.MeanLost(early), 0, 300);
-        Assert.True(GuardBattle.Wins(recruits) >= FieldSeeds - 2, "six recruits hold six orcs most of the time");
-        Assert.InRange(GuardBattle.MeanLost(recruits), 300, 600);
+        Assert.True(GuardBattle.Wins(recruits) >= FieldSeeds - 1, "six recruits hold six orcs");
+        Assert.InRange(GuardBattle.MeanLost(recruits), 100, 350);
         Assert.Equal(FieldSeeds, GuardBattle.Wins(trained));
-        Assert.InRange(GuardBattle.MeanLost(trained), 0, 250);
-        Assert.True(GuardBattle.MeanLost(veterans) < GuardBattle.MeanLost(trained) && GuardBattle.MeanLost(trained) < GuardBattle.MeanLost(recruits),
+        Assert.InRange(GuardBattle.MeanLost(trained), 0, 150);
+        Assert.True(GuardBattle.MeanLost(veterans) <= GuardBattle.MeanLost(trained) && GuardBattle.MeanLost(trained) < GuardBattle.MeanLost(recruits),
             "more skill, fewer losses");
-        Assert.True(GuardBattle.Wins(outnumberedRecruits) <= 1, "six recruits lose to eight orcs");
-        Assert.True(GuardBattle.Wins(outnumberedVeterans) >= FieldSeeds - 1, "six veterans beat eight orcs");
-        Assert.True(GuardBattle.Wins(late) <= 1, "a late raid of ten beats six guards in the open");
+        Assert.True(GuardBattle.MeanLost(outnumberedRecruits) >= 300, "eight orcs cost six recruits dearly");
+        Assert.True(GuardBattle.MeanLost(outnumberedVeterans) < GuardBattle.MeanLost(outnumberedRecruits), "veterans lose fewer");
+        Assert.True(GuardBattle.Wins(late) <= FieldSeeds - 2 && GuardBattle.MeanLost(late) >= 600, "a late raid of ten is no easy win for six guards in the open");
     }
 
     /// <summary>
@@ -134,49 +139,46 @@ public sealed class GuardBalanceTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The real raids' strength by day and garrison (raids.json: cap <c>30 + 5 × day</c> times the garrison's weight, 30
-    /// points an orc warrior or archer, 60 a wolf rider): from day 10 to 30 a raid on a town of six trained guards is two to
-    /// five orcs, so it is an early raid of the table above; it outgrows six guards only after day 50.
+    /// The real raids' size (wave 2, V1-C, raids.json and races.json; 30 points an orc warrior or archer, 60 a wolf rider): it
+    /// comes from the camp — four orcs of a camp (days 0–31), seven of a war camp (from day 32), eleven of a stronghold (from day
+    /// 55) — and never from the player's soldiers; the population cap (К7) keeps it to three orcs on a hamlet and five on a
+    /// village of fewer than sixteen residents; hard adds 30 %.
     /// </summary>
     [Fact]
     [Trait("Req", "FR-WAR-05")]
     [Trait("Category", "Simulation")]
-    public void AnEarlyRealRaidIsNoBiggerThanAGarrisonOfSix()
+    public void TheRealRaidsGrowWithTheCampAndStayWithinThePopulationCap()
     {
         ContentCatalog content = SimTestData.Real;
+        RaceDef orc = Core.Factions.FactionIds.RaceOf(content, CombatTestWorld.Orc);
         var text = new StringBuilder();
-        var weights = new (string Garrison, int Permille)[]
+        int[] residents = [3, 8, 20, 45];
+        foreach (Core.Sim.Difficulty difficulty in new[] { Core.Sim.Difficulty.Normal, Core.Sim.Difficulty.Hard })
         {
-            ("no soldiers", content.Raids.GarrisonWeight.EmptyPermille),
-            ("2 guards skill 0", Weight(content, 2, 0)),
-            ("4 guards skill 3", Weight(content, 4, 3)),
-            ("6 guards skill 5", Weight(content, 6, 5)),
-            ("6 guards skill 10", Weight(content, 6, 10)),
-        };
-        int[] days = [10, 15, 20, 25, 30, 40, 50, 60, 100];
-        foreach ((string garrison, int permille) in weights)
-        {
-            text.Append(CultureInfo.InvariantCulture, $"{garrison} ({permille}‰):");
-            foreach (int day in days)
+            for (int level = 0; level < orc.SettlementLevels.Count; level++)
             {
-                int points = RaidDecision.RaidPoints(content, 1_000_000, 12, day, 1000, false, permille);
-                text.Append(CultureInfo.InvariantCulture, $" d{day} {points} (~{points / 30})");
-            }
+                var camp = new Core.Factions.SettlementRecord(2, CombatTestWorld.Orc, 0, 0, level, orc.SettlementLevels[level].Garrison, 0, Core.Factions.SettlementState.Strategic, -1,
+                    Core.Factions.AssaultMode.None, -1);
+                text.Append(CultureInfo.InvariantCulture, $"{difficulty} {orc.SettlementLevels[level].Id}:");
+                foreach (int r in residents)
+                {
+                    int points = RaidDecision.RaidPoints(content, orc, camp, r, difficulty, 1000, false);
+                    text.Append(CultureInfo.InvariantCulture, $" {r} residents {points} (~{points / 30})");
+                }
 
-            text.AppendLine();
+                text.AppendLine();
+            }
         }
 
         output.WriteLine(text.ToString());
-        int six = Weight(content, 6, 5);
-        Assert.True(RaidDecision.RaidPoints(content, 1_000_000, 12, 30, 1000, false, six) <= 6 * 30, "a raid of day 30 on six trained guards has at most six orcs");
-        Assert.True(RaidDecision.RaidPoints(content, 1_000_000, 12, 60, 1000, false, six) >= 8 * 30, "a raid of day 60 outnumbers six guards");
-    }
-
-    // The garrison's weight of `soldiers` soldiers of skill `skill` (RaidDecision.GarrisonPermille).
-    private static int Weight(ContentCatalog content, int soldiers, int skill)
-    {
-        RaidGarrisonDef g = content.Raids.GarrisonWeight;
-        return Math.Clamp(g.EmptyPermille - (g.SoldierPermille * soldiers) - (g.SkillPermille * soldiers * skill), g.MinPermille, g.EmptyPermille);
+        int Points(int level, int people) => RaidDecision.RaidPoints(content, orc,
+            new Core.Factions.SettlementRecord(2, CombatTestWorld.Orc, 0, 0, level, orc.SettlementLevels[level].Garrison, 0, Core.Factions.SettlementState.Strategic, -1, Core.Factions.AssaultMode.None, -1),
+            people, Core.Sim.Difficulty.Normal, 1000, false);
+        Assert.Equal(90, Points(0, 3)); // three orcs on a hamlet
+        Assert.Equal(120, Points(0, 20)); // a camp's raid: four orcs, an early raid of the table above
+        Assert.Equal(150, Points(1, 8)); // a war camp on a village: five (К7)
+        Assert.Equal(210, Points(1, 20));
+        Assert.Equal(330, Points(2, 45));
     }
 
     private List<BattleOutcome> Field(Garrison garrison, OrcGroup orcs)

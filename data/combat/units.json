@@ -62,7 +62,9 @@
       "structuresOnly": false,
       "flees": false,
       "profession": "archer",
-      "weapon": "weapon_bow"
+      "weapon": "weapon_bow",
+      "ammoItem": "lumber",
+      "shotsPerAmmo": 20
     },
     {
       "id": "unit_hero",
@@ -88,9 +90,9 @@
     {
       "id": "orc_warrior",
       "provisional": true,
-      "hp": 77,
-      "attack": 4,
-      "defense": 3,
+      "hp": 73,
+      "attack": 2,
+      "defense": 2,
       "damageMin": 5,
       "damageMax": 9,
       "cooldownTicks": 10,
@@ -143,6 +145,25 @@
       "flees": false
     },
     {
+      "id": "wolf",
+      "provisional": true,
+      "hp": 30,
+      "attack": 1,
+      "defense": 0,
+      "damageMin": 2,
+      "damageMax": 4,
+      "cooldownTicks": 10,
+      "range": 1,
+      "sightTiles": 9,
+      "stepTicks": 2,
+      "power": 12,
+      "canClimb": false,
+      "placesLadders": false,
+      "structureDamagePermille": 0,
+      "structuresOnly": false,
+      "flees": false
+    },
+    {
       "id": "orc_ram",
       "provisional": true,
       "hp": 400,
@@ -159,7 +180,8 @@
       "placesLadders": false,
       "structureDamagePermille": 5000,
       "structuresOnly": true,
-      "flees": false
+      "flees": false,
+      "engine": "ram"
     },
     {
       "id": "human_militia",

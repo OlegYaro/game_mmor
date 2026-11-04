@@ -50,19 +50,21 @@ public static partial class BuildingArt
         new("field", 3, 3, 1, 8),
         new("sawmill", 3, 2, 3, 22),
         new("stonecutter", 2, 2, 3, 22),
-        new("town_hall", 3, 3, 3, 56),
+        new("town_hall", 3, 3, 3, 72), // wave 5a: the castle's turrets and banner rise higher
         new("mine", 2, 2, 1, 30),
         new("smelter", 2, 2, 3, 36),
         new("forge", 2, 2, 3, 40),
         new("mill", 2, 2, 3, 50),
         new("bakery", 2, 2, 3, 32),
         new("wheat_field", 3, 3, 1, 8),
-        new("barracks", 3, 2, 2, 40),
+        new("barracks", 3, 2, 3, 44), // wave 5a: the barracks III of the fortress
         new("wall", 1, 1, 2, 24),
         new("gate", 2, 1, 2, 40),
         new("tower", 2, 2, 2, 64),
         new("wall_stairs", 1, 1, 1, 14),
         new("outpost", 2, 2, 1, 52),
+        new("tavern", 3, 2, 1, 44),
+        new("chapel", 3, 3, 1, 58),
         new("human_hall", 3, 3, 3, 64),
         new("market", 2, 2, 1, 30),
         new("well", 1, 1, 1, 30),
@@ -363,6 +365,7 @@ public static partial class BuildingArt
             case "storage": Storage(s, g, level); break;
             case "sawmill": Sawmill(s, g, level); break;
             case "stonecutter": Stonecutter(s, g, level); break;
+            case "town_hall" when level == 3: Castle(s, g); break; // wave 5a (CON-010): the fortress's castle
             case "town_hall": TownHall(s, g, level); break;
             case "mine": Mine(s, g); break;
             case "smelter": Smelter(s, g, level); break;
@@ -375,6 +378,8 @@ public static partial class BuildingArt
             case "tower": Tower(s, g, level); break;
             case "wall_stairs": Stairs(s, g, true); break;
             case "outpost": Outpost(s, g); break;
+            case "tavern": Tavern(s, g); break;
+            case "chapel": Chapel(s, g); break;
             case "human_hall": HumanHall(s, g, level); break;
             case "market": Market(s, g); break;
             case "well": Well(s.C, g); break;

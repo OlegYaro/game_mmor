@@ -26,6 +26,12 @@ public enum ReservationLayer : byte
     /// never plan on the same items.
     /// </summary>
     Stock = 4,
+
+    /// <summary>
+    /// Goods in a storage's yard a laborer is on its way to take (wave 1b, hands work "unload", <see cref="JobKind.Tidy"/>,
+    /// format v22): an amount of one item, so two laborers never plan on the same goods.
+    /// </summary>
+    Yard = 5,
 }
 
 /// <summary>A reservable target: a tile index (<see cref="ReservationLayer.Tile"/>) or a building entity.</summary>
@@ -117,10 +123,13 @@ public sealed class ReservationManager : IStateHashable
     /// Stable save names of <see cref="ReservationLayer"/>, indexed by value. Append only. Index 2 (<c>output</c>) is the
     /// retired layer of format v4: the v5 migration drops its entries, and a save that still names it fails to load.
     /// </summary>
-    public static IReadOnlyList<string> LayerNames { get; } = ["tile", "work_slot", "output", "storage", "stock"];
+    public static IReadOnlyList<string> LayerNames { get; } = ["tile", "work_slot", "output", "storage", "stock", "yard"];
 
-    /// <summary>True for the layers whose reservations carry an item and an amount (<see cref="ReservationLayer.Storage"/>, <see cref="ReservationLayer.Stock"/>).</summary>
-    public static bool IsCounted(ReservationLayer layer) => layer is ReservationLayer.Storage or ReservationLayer.Stock;
+    /// <summary>
+    /// True for the layers whose reservations carry an item and an amount (<see cref="ReservationLayer.Storage"/>,
+    /// <see cref="ReservationLayer.Stock"/>, <see cref="ReservationLayer.Yard"/>).
+    /// </summary>
+    public static bool IsCounted(ReservationLayer layer) => layer is ReservationLayer.Storage or ReservationLayer.Stock or ReservationLayer.Yard;
 
     /// <summary>All reservations, by target then holder.</summary>
     public IReadOnlyList<Reservation> Reservations => _reservations;

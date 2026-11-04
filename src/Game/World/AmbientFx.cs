@@ -19,6 +19,7 @@ public sealed partial class AmbientFx : Node2D
     private const byte Dust = 1;
     private const byte Leaf = 2;
     private const byte Bird = 3;
+    private const byte Snow = 4;
 
     // A leaf spawn tries this many random tiles in view for a tree before giving up.
     private const int LeafTries = 6;
@@ -42,6 +43,8 @@ public sealed partial class AmbientFx : Node2D
     private Color[] _leafColors = [];
     private double _sparkBudget;
     private double _leafBudget;
+    private double _snowBudget;
+    private Color _snowColor = Colors.White;
     private double _nextFlock = -1;
     private WorldView? _view;
 
@@ -70,7 +73,7 @@ public sealed partial class AmbientFx : Node2D
             {
                 case Spark: sparks++; break;
                 case Dust: dust++; break;
-                case Leaf: leaves++; break;
+                case Leaf or Snow: leaves++; break;
                 default: birds++; break;
             }
         }
@@ -110,6 +113,7 @@ public sealed partial class AmbientFx : Node2D
             _sparkCool = Color.FromHtml(p.SparkCool);
             _birdColor = Color.FromHtml(p.BirdColor);
             _leafColors = [.. p.LeafColors.Select(c => Color.FromHtml(c))];
+            _snowColor = Color.FromHtml(p.SnowColor);
         }
 
         Visible = capacity > 0;
@@ -160,8 +164,23 @@ public sealed partial class AmbientFx : Node2D
         Rect2 view = _view.Camera.VisibleWorldRect;
         SpawnSparks(p, view, dt);
         SpawnDust(p, view);
-        SpawnLeaves(p, view, dt);
-        if (_nextFlock < 0)
+        // Wave 3 (К15): in winter snow falls over the whole view instead of leaves from the crowns, and no flock flies.
+        bool winter = _view.Simulation is { } sim && Core.Economy.Seasons.IsWinter(sim);
+        Winter = winter;
+        if (winter)
+        {
+            SpawnSnow(p, view, dt);
+        }
+        else
+        {
+            SpawnLeaves(p, view, dt);
+        }
+
+        if (winter)
+        {
+            _nextFlock = Math.Max(_nextFlock, 1);
+        }
+        else if (_nextFlock < 0)
         {
             _nextFlock = Mathf.Lerp(p.BirdIntervalMin, p.BirdIntervalMax, GD.Randf()) * 0.3;
         }
@@ -203,6 +222,11 @@ public sealed partial class AmbientFx : Node2D
                     break;
                 case Bird:
                     DrawBird(this, at, q, _birdColor);
+                    break;
+                case Snow:
+                    // A flake: two pixels square, one for the far ones (a third), fading in and out.
+                    float alpha = Mathf.Min(1f, Mathf.Min(t * 6f, (1f - t) * 4f)) * 0.95f;
+                    DrawRect(new Rect2(at, q.Variant % 3 == 2 ? Vector2.One : new Vector2(2, 2)), _snowColor with { A = alpha });
                     break;
             }
         }
@@ -254,6 +278,11 @@ public sealed partial class AmbientFx : Node2D
             {
                 // Falling and swaying from side to side.
                 q.Position += new Vector2(Mathf.Sin(q.Phase + (q.Age * 2.2f)) * 9f * dt, q.Velocity.Y * dt);
+            }
+            else if (q.Kind == Snow)
+            {
+                // Drifting down with the wind, wavering a little.
+                q.Position += new Vector2(q.Velocity.X + (Mathf.Sin(q.Phase + (q.Age * 1.6f)) * 6f), q.Velocity.Y) * dt;
             }
             else
             {
@@ -346,6 +375,28 @@ public sealed partial class AmbientFx : Node2D
             {
                 _lastPuff.Remove(id);
             }
+        }
+    }
+
+    /// <summary>True while the season is winter (snow instead of leaves; the review log reads it).</summary>
+    public bool Winter { get; private set; }
+
+    // Wave 3: snowflakes start over the view and a little above it, drift down and sideways with the wind.
+    private void SpawnSnow(ParticleSettings p, Rect2 view, float dt)
+    {
+        _snowBudget += p.SnowPerSecond * dt * Math.Clamp(view.Size.X * view.Size.Y / (1920f * 1080f), 0.1f, 4f);
+        while (_snowBudget >= 1)
+        {
+            _snowBudget -= 1;
+            Add(new Particle
+            {
+                Kind = Snow,
+                Position = view.Position + new Vector2(GD.Randf() * view.Size.X, (GD.Randf() * view.Size.Y * 0.9f) - 40f),
+                Velocity = new Vector2(p.SnowDrift * (0.6f + (0.4f * GD.Randf())), (float)GD.RandRange(10.0, 22.0)),
+                Life = p.SnowLife * (0.6f + (0.4f * GD.Randf())),
+                Phase = GD.Randf() * Mathf.Tau,
+                Variant = (byte)GD.RandRange(0, 255),
+            });
         }
     }
 

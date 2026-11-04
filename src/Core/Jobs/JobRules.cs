@@ -53,6 +53,7 @@ internal static partial class JobRules
         }
 
         world.Reservations.Prune(sim.Tick, sim.Entities.Registry);
+        Yards.Update(sim);
         PruneCrews(sim, world);
         ReconcileGarrisons(sim, world);
         RecruitGarrisons(sim, world);
@@ -150,21 +151,26 @@ internal static partial class JobRules
             return;
         }
 
+        DefId former = world.Residents.Get(entity).Profession;
         ChangeProfession(sim, world, entity, def);
         Unassign(sim, world, entity, "its profession was changed by hand");
         StepOffTower(sim, world, entity);
+        sim.Content.TryGetId(def.Id, out DefId now);
+        Residents.Wants.FollowHand(sim, world, former, now);
+        ResidentRules.ReportChange(sim, world, entity, former, ProfessionChange.ByHand);
         Log(sim, LogLevel.Info, $"{entity} is now a {profession}");
     }
 
-    // A new profession: its default priorities, a running job ends (the load stays with the resident). The former profession
-    // and the training cycles belong to the old one (a garrison sets the former profession again after this).
+    // A new profession: its default priorities, a running job ends (the load stays with the resident; a delivery under way goes
+    // on, wave 1b). The former profession and the training cycles belong to the old one (a garrison sets the former profession
+    // again after this).
     private static void ChangeProfession(Simulation sim, GameWorld world, EntityId entity, ProfessionDef def)
     {
         sim.Content.TryGetId(def.Id, out DefId id);
         ref Resident resident = ref world.Residents.Get(entity);
         resident = resident with { Profession = id, Priorities = WorkPriorities.ForProfession(def), FormerProfession = default, TrainCycles = 0 };
         ref ResidentJob job = ref world.Jobs.Get(entity);
-        if (job.Kind != JobKind.None)
+        if (job.Kind is not (JobKind.None or JobKind.Deliver))
         {
             End(sim, world, entity, ref job, "its profession changed");
         }
@@ -172,7 +178,8 @@ internal static partial class JobRules
 
     /// <summary>
     /// Ends the job and the assignment of a resident that leaves the settlement and takes its load from it: the load goes
-    /// into the storages that accept it; what does not fit is lost (returned for the log).
+    /// into the storages that accept it, what does not fit into a yard (wave 1b); what no storage takes is lost (returned for
+    /// the log).
     /// </summary>
     public static int CancelForLeaving(Simulation sim, GameWorld world, EntityId entity)
     {
@@ -186,7 +193,16 @@ internal static partial class JobRules
         int lost = 0;
         if (job.IsCarrying)
         {
+            // Wave 1b (ECO-053): what fits no stack waits in the yard of the first main storage that takes it; only without one
+            // is it lost.
             lost = job.CarryCount - Storages.DeliverToStorages(sim, job.CarryItem, job.CarryCount);
+            EntityId yard = lost > 0 ? Yards.FirstYard(sim, world, job.CarryItem) : EntityId.None;
+            if (yard != EntityId.None)
+            {
+                Yards.Leave(world, yard, job.CarryItem, lost);
+                lost = 0;
+            }
+
             world.Ledger.Add(Economy.LedgerFlow.Lost, job.CarryItem, lost);
         }
 
@@ -259,7 +275,7 @@ internal static partial class JobRules
     // A running job: target check, then the step of its phase.
     private static void Advance(Simulation sim, GameWorld world, EntityId entity, Resident resident, ref ResidentJob job)
     {
-        if (!IsTargetValid(sim, world, job))
+        if (!IsTargetValid(sim, world, entity, job))
         {
             EndHaulOrJob(sim, world, entity, ref job, "its target is gone");
             return;
@@ -324,11 +340,17 @@ internal static partial class JobRules
             case JobPhase.ToSource when !walking:
                 if (!IsNear(sim, world, entity, job.GoalTile))
                 {
-                    Fail(sim, world, entity, ref job, ReservationTarget.OfBuilding(ReservationLayer.Stock, job.Kind == JobKind.Haul ? job.Building : job.Storage));
+                    Fail(sim, world, entity, ref job, job.Kind == JobKind.Tidy
+                        ? ReservationTarget.OfBuilding(ReservationLayer.Yard, job.Building)
+                        : ReservationTarget.OfBuilding(ReservationLayer.Stock, job.Kind == JobKind.Haul ? job.Building : job.Storage));
                 }
                 else if (job.Kind == JobKind.Haul)
                 {
                     TakeHaulLoad(sim, world, entity, ref job);
+                }
+                else if (job.Kind == JobKind.Tidy)
+                {
+                    TakeYardLoad(sim, world, entity, ref job);
                 }
                 else
                 {
@@ -357,8 +379,11 @@ internal static partial class JobRules
             case JobKind.Train:
                 ArriveTrain(sim, world, entity, ref job);
                 return;
+            case JobKind.Build:
+                job = job with { Phase = JobPhase.Working, WorkLeft = sim.Content.Labor.BuildActionTicks * JobBoard.BaseSpeedPermille };
+                return;
             default:
-                job = job with { Phase = JobPhase.Working, WorkLeft = GatherWorkLeft(GatherDefOf(sim, job.Kind)) };
+                job = job with { Phase = JobPhase.Working, WorkLeft = GatherWorkLeft(sim, GatherDefOf(sim, job.Kind)) };
                 return;
         }
     }
@@ -366,6 +391,21 @@ internal static partial class JobRules
     // One tick of work at the resident's speed; at the end of an action or cycle its yield.
     private static void Work(Simulation sim, GameWorld world, EntityId entity, Resident resident, ref ResidentJob job)
     {
+        // Wave 3 (К15): when the season stops the fields, a field cycle in progress gives nothing; the farmer takes its load home.
+        if (job.Kind == JobKind.Farm && !Economy.Seasons.FieldsGrow(sim))
+        {
+            if (job.IsCarrying)
+            {
+                LeaveToDeliver(sim, world, entity, ref job, "the fields sleep this season");
+            }
+            else
+            {
+                End(sim, world, entity, ref job, "the fields sleep this season");
+            }
+
+            return;
+        }
+
         int speed = job.Kind switch
         {
             JobKind.Craft => CraftSpeedPermille(sim, world, resident, job.Building),
@@ -382,6 +422,12 @@ internal static partial class JobRules
         if (job.Kind == JobKind.Train)
         {
             FinishTrainCycle(sim, world, entity, ref job);
+            return;
+        }
+
+        if (job.Kind == JobKind.Build)
+        {
+            FinishBuildAction(sim, world, ref job);
             return;
         }
 
@@ -430,9 +476,9 @@ internal static partial class JobRules
             job = job with { FelledTrees = Math.Min(job.FelledTrees + 1, sim.Content.Regrowth.MaxFelledTrees), ReplantTile = job.TargetTile };
         }
 
-        if (taken > 0 && job.CarryCount < capacity && world.Tiles.GetEffectiveAmount(x, y) > 0)
+        if (taken > 0 && job.CarryCount < capacity && world.Tiles.GetEffectiveAmount(x, y) > 0 && StillWanted(sim, world, entity, job.Kind, job.CarryItem))
         {
-            job = job with { WorkLeft = GatherWorkLeft(def) };
+            job = job with { WorkLeft = GatherWorkLeft(sim, def) };
         }
         else if (!TryHeadToStorage(sim, world, entity, ref job))
         {
@@ -452,7 +498,7 @@ internal static partial class JobRules
         int harvested = Math.Min(work.Yield, Math.Max(0, capacity - job.CarryCount));
         job = job with { CarryItem = work.Item, CarryCount = job.CarryCount + harvested, WorkLeft = 0 };
         world.Ledger.Add(Economy.LedgerFlow.Harvested, work.Item, harvested);
-        if (job.CarryCount + work.Yield <= capacity)
+        if (job.CarryCount + work.Yield <= capacity && StillWanted(sim, world, entity, JobKind.Farm, work.Item))
         {
             job = job with { WorkLeft = work.CycleTicks * JobBoard.BaseSpeedPermille };
             return;
@@ -480,7 +526,7 @@ internal static partial class JobRules
         }
 
         (WorldGen.ResourceKind next, _) = Mines.VeinUnder(sim.Content, world, building);
-        if (next == vein && job.CarryItem == item && job.CarryCount + yield <= capacity)
+        if (next == vein && job.CarryItem == item && job.CarryCount + yield <= capacity && StillWanted(sim, world, entity, JobKind.Mine, item))
         {
             job = job with { WorkLeft = work.CycleTicks!.Value * JobBoard.BaseSpeedPermille };
             return;
@@ -506,6 +552,13 @@ internal static partial class JobRules
     {
         int added = Storages.Deposit(sim, job.Storage, job.CarryItem, job.CarryCount);
         int left = job.CarryCount - added;
+        if (left > 0 && job.Kind != JobKind.Haul && Yards.TakesIntoYard(sim, job.Storage, job.CarryItem))
+        {
+            // Wave 1b (ECO-053): what does not fit waits in the storage's yard, not in the resident's hands.
+            Yards.Leave(world, job.Storage, job.CarryItem, left);
+            left = 0;
+        }
+
         job = left == 0 ? job with { CarryItem = default, CarryCount = 0 } : job with { CarryCount = left };
         EndHaulOrJob(sim, world, entity, ref job, left == 0 ? "the load is stored" : "the storage was full");
     }
@@ -534,8 +587,10 @@ internal static partial class JobRules
             }
             else
             {
-                // The resident stands idle with its load; the residents window shows why (JobBoard.LoadRefusal).
+                // No storage takes the load at all (none built, every filter refuses it, or the outpost waits for its convoy):
+                // the residents window shows why (JobBoard.LoadRefusal). It keeps the load and still builds or plants (wave 1b).
                 EconomyRules.WarnIfNowhereToPut(sim, world, job.CarryItem, job.CarryCount);
+                started = TryStartHandsWork(sim, world, entity, resident, ref job, ref checkedTiles);
             }
         }
         else
@@ -558,10 +613,46 @@ internal static partial class JobRules
         // 3: dozens of residents without work re-scanning the whole territory every few ticks cost the bot simulation most
         // of its time).
         EconomyBalanceDef economy = sim.Content.Economy;
+        if (TendWounded(sim, world, entity))
+        {
+            // Wave 4 (ECO-039): a healer with someone to treat looks again soon, as the wounded move and heal.
+            job = job with { NextThinkTick = sim.Tick + economy.ThinkIntervalTicks, IdleLooks = 0 };
+            return;
+        }
+
         int looks = Math.Min(job.IdleLooks + 1, ResidentJob.MaxIdleLooks);
         long wait = Math.Min((long)economy.ThinkIntervalTicks << (looks - 1), economy.IdleThinkMaxIntervalTicks);
         job = job with { NextThinkTick = sim.Tick + wait, IdleLooks = looks };
         Park(sim, world, entity);
+    }
+
+    // Wave 4 (ECO-039, Combat.Healing): an idle healer walks to the most wounded and stands within reach of it; false when it is
+    // no healer or nobody is wounded (it parks like anyone).
+    private static bool TendWounded(Simulation sim, GameWorld world, EntityId entity)
+    {
+        if (sim.Content.Combat.Specialists is not { } work || !Combat.Healing.IsHealer(sim, entity))
+        {
+            return false;
+        }
+
+        EntityId patient = Combat.Healing.PatientOf(sim, entity);
+        if (patient == EntityId.None)
+        {
+            return false;
+        }
+
+        Position at = sim.Positions.Get(entity);
+        Position to = sim.Positions.Get(patient);
+        ref Mover mover = ref world.Movers.Get(entity);
+        if (AgentMovement.Distance(at.TileX, at.TileY, to.TileX, to.TileY) > work.HealRangeTiles
+            && (!mover.IsMoving || AgentMovement.Distance(world.Pathfinder.Grid.XOf(mover.Goal), world.Pathfinder.Grid.YOf(mover.Goal), to.TileX, to.TileY) > work.HealRangeTiles)
+            && AgentMovement.TryPlan(sim, world, entity, world.Pathfinder.Grid.Index(to.TileX, to.TileY), Math.Max(1, work.HealRangeTiles - 1), sprint: false,
+                out Mover planned))
+        {
+            mover = planned;
+        }
+
+        return true;
     }
 
     private static bool TryTakeJob(Simulation sim, GameWorld world, EntityId entity, Resident resident, ref ResidentJob job, ref int checkedTiles)
@@ -623,16 +714,17 @@ internal static partial class JobRules
             }
         }
 
-        return false;
+        // Wave 1b (К12): nothing of its own (no work, or its stock reached the limit): hands work, not another trade's.
+        return TryStartHandsWork(sim, world, entity, resident, ref job, ref checkedTiles);
     }
 
     private static bool TryStartGather(Simulation sim, GameWorld world, EntityId entity, JobKind kind, Spot at, ref ResidentJob job, ref int checkedTiles)
     {
         // Nothing is gathered that no storage could take: the load would stay with the resident and block it (decision of
-        // M3a wave 3, found by the bot simulation); nor what the player switched off (P-77). An outpost's resident counts
+        // M3a wave 3, found by the bot simulation); nor what reached its stock limit (wave 1b, ECO-003). An outpost's resident counts
         // the storages on the outpost's land only (27.10.2026).
         DefId item = ItemId(sim.Content, GatherDefOf(sim, kind).Item);
-        if (!GatherToggles.IsEnabled(world, item) || WorkTerritory(sim, world, entity) is not { } territory
+        if ((kind == JobKind.Forage && !Economy.Seasons.CanForage(sim)) || !StockLimits.IsWanted(sim, item) || WorkTerritory(sim, world, entity) is not { } territory
             || Storages.FindNearest(sim, at.X, at.Y, item, entity, DeliveryScope(sim, world, entity, world.Residents.Get(entity), item), out _) == EntityId.None)
         {
             return false;
@@ -663,8 +755,8 @@ internal static partial class JobRules
     }
 
     /// <summary>
-    /// The gathering of <paramref name="item"/> was switched off (P-77): every chop, quarry, forage, farm and mine job of it
-    /// ends now. A worker with a load leaves to deliver it (or keeps it when no storage takes it), one without looks for
+    /// The stock of <paramref name="item"/> reached the hold the player just set (wave 1b, <see cref="StockLimits.OrderSet"/>):
+    /// every chop, quarry, forage, farm and mine job of it ends now. A worker with a load leaves to deliver it (or keeps it when no storage takes it), one without looks for
     /// other work at once.
     /// </summary>
     internal static void StopGathering(Simulation sim, GameWorld world, DefId item)
@@ -680,11 +772,11 @@ internal static partial class JobRules
 
             if (job.IsCarrying)
             {
-                LeaveToDeliver(sim, world, owners[i], ref job, "its gathering was switched off and no storage takes the load");
+                LeaveToDeliver(sim, world, owners[i], ref job, "its stock limit is reached and no storage takes the load");
             }
             else
             {
-                End(sim, world, owners[i], ref job, "its gathering was switched off");
+                End(sim, world, owners[i], ref job, "its stock limit is reached");
             }
         }
     }
@@ -740,7 +832,7 @@ internal static partial class JobRules
     // A field or a mine (`kind`): the building with a free slot and something to yield that is nearest by weight; `only`:
     // the building the resident is assigned to (its crew looks there first), or None for every building.
     private static bool TryStartCycleWork(Simulation sim, GameWorld world, EntityId entity, Resident resident, JobKind kind, Spot at, ref ResidentJob job,
-        EntityId only = default)
+        EntityId only = default, bool foodOnly = false)
     {
         EntityId best = EntityId.None;
         int bestGoal = -1;
@@ -751,7 +843,8 @@ internal static partial class JobRules
         {
             if ((only != EntityId.None && owners[i] != only)
                 || !TryGetWorkplace(sim, world, owners[i], kind, out Building building, out WorkDef? work)
-                || !TryCycleOf(sim, world, building, work, out FieldCycle cycle) || !GatherToggles.IsEnabled(world, cycle.Item))
+                || !TryCycleOf(sim, world, building, work, out FieldCycle cycle) || !StockLimits.IsWanted(sim, cycle.Item)
+                || (foodOnly && sim.Content.Get<ItemDef>(cycle.Item).FoodValue <= 0))
             {
                 continue;
             }
@@ -818,6 +911,14 @@ internal static partial class JobRules
         Position position = sim.Positions.Get(entity);
         StorageScope scope = job.Kind == JobKind.Haul ? StorageScope.Main : DeliveryScope(sim, world, entity, world.Residents.Get(entity), job.CarryItem);
         EntityId storage = Storages.FindNearest(sim, position.TileX, position.TileY, job.CarryItem, entity, scope, out int room);
+        if (storage == EntityId.None && job.Kind != JobKind.Haul && scope.Within is null)
+        {
+            // Wave 1b (ECO-053): no stack has room, so the load goes to the yard of the nearest main storage that takes it and
+            // waits there; an outpost's people wait for their convoy instead (28.10.2026).
+            storage = Yards.FindNearest(sim, position.TileX, position.TileY, job.CarryItem, entity);
+            room = job.CarryCount;
+        }
+
         if (storage == EntityId.None)
         {
             return false;
@@ -983,7 +1084,7 @@ internal static partial class JobRules
         EndHaulOrJob(sim, world, entity, ref job, "the target cannot be reached");
     }
 
-    private static bool IsTargetValid(Simulation sim, GameWorld world, ResidentJob job)
+    private static bool IsTargetValid(Simulation sim, GameWorld world, EntityId entity, ResidentJob job)
     {
         if (job.Phase == JobPhase.ToStorage)
         {
@@ -1016,6 +1117,19 @@ internal static partial class JobRules
         if (job.Kind == JobKind.Train)
         {
             return TryGetTrainingGround(sim, world, job.Building, out _);
+        }
+
+        if (job.Kind == JobKind.Build)
+        {
+            return IsBuildSite(world, job.Building);
+        }
+
+        if (job.Kind == JobKind.Tidy)
+        {
+            // On the way to the yard: the goods still wait there and the storage it carries them to still takes them.
+            return world.Buildings.TryGet(job.Building, out Building yard) && Construction.IsAvailableStorage(world, job.Building, yard)
+                && world.Reservations.TryGet(entity, ReservationTarget.OfBuilding(ReservationLayer.Yard, job.Building), out Reservation held)
+                && world.YardCount(job.Building, held.Item) > 0 && Storages.Accepts(sim, job.Storage, held.Item);
         }
 
         if (job.Kind == JobKind.Haul)
@@ -1053,7 +1167,7 @@ internal static partial class JobRules
 
     private static ReservationTarget TargetOf(ResidentJob job) => job.Kind switch
     {
-        JobKind.Farm or JobKind.Craft or JobKind.Mine or JobKind.Train => ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, job.Building),
+        JobKind.Farm or JobKind.Craft or JobKind.Mine or JobKind.Train or JobKind.Build => ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, job.Building),
         _ => ReservationTarget.OfTile(job.TargetTile),
     };
 
@@ -1064,7 +1178,7 @@ internal static partial class JobRules
         {
             yield return ReservationTarget.OfTile(job.TargetTile);
         }
-        else if (job.Kind is JobKind.Farm or JobKind.Craft or JobKind.Mine)
+        else if (job.Kind is JobKind.Farm or JobKind.Craft or JobKind.Mine or JobKind.Build)
         {
             yield return ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, job.Building);
         }
@@ -1073,6 +1187,11 @@ internal static partial class JobRules
         // to take; a hauler on its way to the outpost holds both the outpost's stock and the room at the main storage.
         if (job.Phase is JobPhase.ToStorage or JobPhase.Waiting)
         {
+            yield return ReservationTarget.OfBuilding(ReservationLayer.Storage, job.Storage);
+        }
+        else if (job.Phase == JobPhase.ToSource && job.Kind == JobKind.Tidy)
+        {
+            yield return ReservationTarget.OfBuilding(ReservationLayer.Yard, job.Building);
             yield return ReservationTarget.OfBuilding(ReservationLayer.Storage, job.Storage);
         }
         else if (job.Phase == JobPhase.ToSource && job.Kind == JobKind.Haul)
@@ -1134,6 +1253,12 @@ internal static partial class JobRules
             JobKind.Deliver => job.Phase == JobPhase.ToStorage && job.Building == EntityId.None && job.TargetTile == -1,
             JobKind.Train => IsTrainShapeValid(sim, world, job, resident),
             JobKind.Haul => IsHaulShapeValid(sim, world, job),
+            // A site may have been finished in the tick of the save; the job ends in the next tick then.
+            JobKind.Build => job.Phase is JobPhase.ToTarget or JobPhase.Working && job.TargetTile == -1 && world.Buildings.TryGet(job.Building, out Building site)
+                && site.Settlement == Building.PlayerSettlement,
+            JobKind.Tidy => job.TargetTile == -1 && (job.Phase == JobPhase.ToSource
+                ? IsStorageBuilding(sim, world, job.Building)
+                : job.Phase == JobPhase.ToStorage && job.Building == EntityId.None),
             _ => false,
         };
         bool leavingOk = resident.State != ResidentState.Leaving || (job.Kind == JobKind.None && job.CarryCount == 0);
@@ -1167,8 +1292,9 @@ internal static partial class JobRules
     {
         if (!work.IsMine)
         {
+            // Wave 3 (К15): a season without harvest has no field work.
             cycle = FieldCycleOf(sim, work);
-            return true;
+            return Economy.Seasons.FieldsGrow(sim);
         }
 
         (WorldGen.ResourceKind vein, _) = Mines.VeinUnder(sim.Content, world, building);
@@ -1180,9 +1306,9 @@ internal static partial class JobRules
     private static int CycleTicksOf(WorkDef work) =>
         work.CycleTicks ?? throw new InvalidOperationException($"Work '{work.Job}' takes its cycle from a recipe.");
 
-    // Work left at the start of one resident gathering action: the hero's ticks per action (the yield is scaled instead,
-    // JobBoard.ResidentGatherYield).
-    private static int GatherWorkLeft(GatherDef def) => def.TicksPerAction * JobBoard.BaseSpeedPermille;
+    // Work left at the start of one resident gathering action (JobBoard.ResidentGatherTicks: the hero's ticks, longer where the
+    // scaled yield rounds up to one item, wave 3).
+    private static int GatherWorkLeft(Simulation sim, GatherDef def) => JobBoard.ResidentGatherTicks(sim, def) * JobBoard.BaseSpeedPermille;
 
     private static GatherDef GatherDefOf(Simulation sim, JobKind kind) =>
         HeroRules.FindGatherDef(sim.Content.Hero, JobKinds.ResourceOf(kind))

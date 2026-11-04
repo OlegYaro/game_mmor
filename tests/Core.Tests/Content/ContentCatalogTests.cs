@@ -42,8 +42,12 @@ public sealed class ContentCatalogTests
         Assert.Equal(15, catalog.Time.RealMinutesPerGameDay);
         Assert.Equal(0, catalog.Time.NightPermille); // night off since MVP wave 3 (the mechanism stays, see SimTestData.WithNight)
         Assert.Equal(7, catalog.Time.DaysPerWeek);
-        Assert.Equal(15, catalog.Time.DaysPerSeason);
+        Assert.Equal(7, catalog.Time.DaysPerSeason); // wave 3 (К15): short seasons, so winter comes twice in the first 60 days
         Assert.Equal(4, catalog.Time.SeasonsPerYear);
+        Assert.Equal(["spring", "summer", "autumn", "winter"], catalog.Time.Seasons!.Select(z => z.Id));
+        Assert.Equal(new SeasonDef("winter", Winter: true, FieldsGrow: false, Forage: false, FirewoodPerResidentPermille: 500, SpoilPermille: 30, TravelPermille: 700,
+            Raids: false, ColdSlowdownPermille: 700), catalog.Time.SeasonAt(3));
+        Assert.Equal("wood", catalog.Time.FirewoodItem);
         Assert.Equal(["berries", "bow", "bread", "flour", "gold", "ingot", "lumber", "ore", "stone", "stone_block", "sword", "vegetable", "wheat", "wood"], catalog.Items.Select(i => i.Id));
         Assert.Equal(["recipe_bow", "recipe_bread", "recipe_flour", "recipe_ingot", "recipe_lumber", "recipe_stone_block", "recipe_sword"], catalog.Recipes.Select(r => r.Id));
         Assert.Equal(new FogBalanceDef("fog", HeroDay: 24, HeroNight: 12, VillagerDay: 16, VillagerNight: 8, TowerDay: 32, TowerNight: 32), catalog.Fog);
@@ -56,25 +60,27 @@ public sealed class ContentCatalogTests
     {
         ContentCatalog catalog = ContentCatalog.Load(TestPaths.LoadDataSource()).Catalog!;
 
-        // Sorted ordinal over all 108 ids (balance, items, world, eras, races, professions, relation reasons, buildings, recipes;
+        // Sorted ordinal over all ids (balance, items, world, eras, races, professions, relation reasons, buildings, recipes;
         // the loot tables since K1; units, weapons, the combat, faction, raid and siege balances and the camp layouts since M4;
         // the outpost since P-58; the bow and its recipe in, coal out since 24.10.2026; the trade balance "trading" since M5 C2;
         // the human hall, the market, the townsperson and the three human layouts since M5 C3; the travel balance since M5 C5;
-        // the well, the orc bonfire, the peon and the orc war camp and stronghold layouts since slice 1d).
+        // the well, the orc bonfire, the peon and the orc war camp and stronghold layouts since slice 1d; the labor balance since wave 1b; the campaign balance since wave 2;
+        // the tavern and the chapel since wave 3; the wolf and the relation reason "freed_captive" since wave 4; the chief balance, 14
+        // pieces of gear and 12 talents since wave 5a: 141 ids).
         Assert.True(catalog.TryGetId("fog", out DefId fog));
         Assert.True(catalog.TryGetId("loot", out DefId loot));
         Assert.True(catalog.TryGetId("stone", out DefId stone));
         Assert.True(catalog.TryGetId("time", out DefId time));
         Assert.True(catalog.TryGetId("wood", out DefId wood));
         Assert.True(catalog.TryGetId("world", out DefId world));
-        Assert.Equal(new DefId(21), fog);
+        Assert.Equal(new DefId(24), fog);
         Assert.Equal(catalog.Loot, catalog.Get(loot));
-        Assert.Equal(new DefId(73), stone);
-        Assert.Equal(new DefId(85), time);
-        Assert.Equal(new DefId(107), wood);
-        Assert.Equal(new DefId(108), world);
+        Assert.Equal(new DefId(96), stone);
+        Assert.Equal(new DefId(109), time);
+        Assert.Equal(new DefId(140), wood);
+        Assert.Equal(new DefId(141), world);
         Assert.Equal("wood", catalog.Get(wood).Id);
-        Assert.Equal(108, catalog.Count);
+        Assert.Equal(141, catalog.Count);
         Assert.False(catalog.TryGetId("nope", out _));
         Assert.Throws<KeyNotFoundException>(() => catalog.Get(new DefId(0)));
         Assert.Throws<InvalidCastException>(() => catalog.Get<ItemDef>(time));

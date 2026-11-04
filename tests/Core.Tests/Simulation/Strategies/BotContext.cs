@@ -33,6 +33,9 @@ internal enum HeroTaskKind
 
     /// <summary>Opening a chest or ruins.</summary>
     Open,
+
+    /// <summary>Clearing one node (a tree, a rock) off a tile, e.g. a gap in the wall ring (wave 2).</summary>
+    Clear,
 }
 
 /// <summary>
@@ -48,6 +51,8 @@ internal sealed class BotContext
     private readonly Dictionary<string, int> _reserved = new(StringComparer.Ordinal);
     private readonly List<(int X, int Y, int W, int H)> _pendingRects = [];
     private readonly HashSet<int> _bannedNodes = [];
+    private readonly HashSet<int> _farNodes = [];
+    private long _farNodesDay = -1;
     private readonly HashSet<long> _visitedCells = [];
     private readonly Dictionary<string, long> _noSpaceUntil = new(StringComparer.Ordinal);
     private readonly HashSet<EntityId> _pendingRecruits = [];
@@ -120,7 +125,7 @@ internal sealed class BotContext
     }
 
     /// <summary>What the player can spend: backpack plus available storages, minus what this decision reserved.</summary>
-    public int Stock(string item) => Construction.CountAvailable(Sim, Id(item)) - _reserved.GetValueOrDefault(item);
+    public int Stock(string item) => (item == FoodSupply.TaxItem ? Treasury.GoldOf(Sim) : Construction.CountAvailable(Sim, Id(item))) - _reserved.GetValueOrDefault(item);
 
     /// <summary>The hero's backpack count of <paramref name="item"/>.</summary>
     public int Backpack(string item) => World.Inventories.TryGet(World.HeroEntity, out Inventory backpack) ? backpack.Count(Id(item)) : 0;
@@ -457,8 +462,9 @@ internal sealed class BotContext
             return 0;
         }
 
+        // Wave 3: the market's price moves with each unit; the most the purse (less this decision's sales) pays for.
         int purse = partner.Purse - _pendingPurse;
-        count = Math.Min(count, Math.Min(Stock(item), purse / good.Sell));
+        count = Largest(Math.Min(count, Stock(item)), n => TradeRules.CheckSell(Sim, item, n, out int t) == TradeRefusal.None && t <= purse);
         if (count <= 0 || TradeRules.CheckSell(Sim, item, count, out int total) != TradeRefusal.None)
         {
             return 0;
@@ -478,7 +484,9 @@ internal sealed class BotContext
             return 0;
         }
 
-        count = Math.Min(count, Math.Min(partner.StockOf(Id(item)), Gold / good.Buy));
+        // Wave 3: the market's price moves with each unit; the most the gold (less this decision's spending) pays for.
+        int gold = Gold;
+        count = Largest(Math.Min(count, partner.StockOf(Id(item))), n => TradeRules.CheckBuy(Sim, item, n, out int t) == TradeRefusal.None && t <= gold);
         if (count <= 0 || TradeRules.CheckBuy(Sim, item, count, out int total) != TradeRefusal.None)
         {
             return 0;
@@ -487,6 +495,27 @@ internal sealed class BotContext
         Enqueue(new TradeBuyCommand(item, count));
         Reserve(FoodSupply.TaxItem, total);
         return count;
+    }
+
+    // The largest n in 0..max for which `ok` holds (ok is monotone: true up to some n, false above).
+    private static int Largest(int max, Func<int, bool> ok)
+    {
+        int low = 0;
+        int high = Math.Max(0, max);
+        while (low < high)
+        {
+            int mid = (low + high + 1) / 2;
+            if (ok(mid))
+            {
+                low = mid;
+            }
+            else
+            {
+                high = mid - 1;
+            }
+        }
+
+        return low;
     }
 
     /// <summary>Hires a specialist of <paramref name="profession"/> from the partner when it offers one and the gold is there.</summary>
@@ -512,15 +541,74 @@ internal sealed class BotContext
         return b.State == BuildingState.Constructing ? 0 : Construction.LevelOf(Content, b).Work?.Slots ?? 0;
     }
 
+    /// <summary>
+    /// False for a player who does not plan the trades (the naive design): "+" takes the picker's first line, farmers aside only
+    /// while the fields lack them; true: only a hand its trade can spare.
+    /// </summary>
+    public bool Plans { get; set; } = true;
+
     /// <summary>Fills the building's work slots up to <paramref name="target"/> (assign_worker +1, one per call).</summary>
-    public bool Staff(EntityId building, int target)
+    public bool Staff(EntityId building, int target, bool planned = true)
     {
+        planned &= Plans;
         if (World.Buildings.Get(building).State != BuildingState.Active || Crew(building) >= Math.Min(target, WorkSlots(building)))
         {
             return false;
         }
 
+        // A planning player fills the farmers the food needs first (wave 3: past the camp the harvest decides the newcomers): no
+        // workshop takes a hand while the farmers are short of their want, nor a farmer the want needs. A player who only presses
+        // "+" (planned: false, the novice of the goals panel) takes the free laborer whatever the fields need.
+        int farmerWant = Core.Residents.Wants.WantOf(Sim, Content.Labor.WantIndexOf("farmer"));
+        if (planned && CountProfession("farmer") < farmerWant)
+        {
+            return false;
+        }
+
+        // Wave 1b: "+" takes a free laborer; without one it opens the picker, and the player takes its first line (the best at
+        // the work) and confirms the question.
+        if (JobBoard.FreeWorkerFor(Sim, building) == EntityId.None)
+        {
+            // Only a hand its trade can spare: a trade of the residents window above its want, or one without a want (wave 3: taking
+            // the only lumberjack while the wood ran out freed a laborer who became the lumberjack the next workshop took, forever).
+            bool spareFarmer = CountProfession("farmer") > farmerWant;
+            DefId farmer = Id("farmer");
+            EntityId pick = JobBoard.Candidates(Sim, building).FirstOrDefault(c => planned
+                ? Spare(World.Residents.Get(c).Profession)
+                : spareFarmer || World.Residents.Get(c).Profession != farmer);
+            if (pick == EntityId.None)
+            {
+                return false;
+            }
+
+            Enqueue(new AssignResidentCommand(building, pick));
+            return true;
+        }
+
         Enqueue(new AssignWorkerCommand(building, 1));
+        return true;
+    }
+
+    // True when a resident of `profession` can leave it: its trade has no want or more residents than the want.
+    private bool Spare(DefId profession)
+    {
+        string id = Content.Get(profession).Id;
+        int index = Content.Labor.WantIndexOf(id);
+        return index < 0 || CountProfession(id) > Core.Residents.Wants.WantOf(Sim, index);
+    }
+
+    /// <summary>Assigns <paramref name="resident"/> to <paramref name="building"/> by the "whom?" picker (wave 4: the smith at the forge).</summary>
+    public void Assign(EntityId building, EntityId resident) => Enqueue(new AssignResidentCommand(building, resident));
+
+    /// <summary>Takes one worker off <paramref name="building"/> by its "−" (it becomes a laborer); false without a crew.</summary>
+    public bool Unstaff(EntityId building)
+    {
+        if (Crew(building) == 0)
+        {
+            return false;
+        }
+
+        Enqueue(new AssignWorkerCommand(building, -1));
         return true;
     }
 
@@ -551,6 +639,33 @@ internal sealed class BotContext
         else if (!starving && workshop.Ordered != Workshop.Unlimited)
         {
             Enqueue(new SetWorkshopOrderCommand(building, Workshop.Unlimited));
+        }
+    }
+
+    /// <summary>
+    /// Like <see cref="KeepWorkshop"/>, but the workshop makes only <paramref name="want"/> more (wave 2: the bows for the archers
+    /// the towers need, not the whole lumber of the town); 0 pauses it.
+    /// </summary>
+    public void KeepWorkshopUpTo(EntityId building, string recipe, int want)
+    {
+        if (!World.Workshops.TryGet(building, out Workshop workshop))
+        {
+            return;
+        }
+
+        if (Content.Get(workshop.Recipe).Id != recipe)
+        {
+            Enqueue(new SetWorkshopRecipeCommand(building, recipe));
+            return;
+        }
+
+        RecipeDef current = Content.Get<RecipeDef>(workshop.Recipe);
+        int order = current.Inputs.Any(i => ShortItems.Contains(i.Item)) ? 0 : Math.Max(0, want);
+        // A finished order of the same size is placed again (wave 3: one bow made, the archer fell, the next bow was never ordered).
+        if ((workshop.Ordered != order && (order == 0 || workshop.Remaining == 0 || workshop.Ordered == Workshop.Unlimited))
+            || (order > 0 && workshop.Remaining == 0 && workshop.Ordered == order))
+        {
+            Enqueue(new SetWorkshopOrderCommand(building, order));
         }
     }
 
@@ -592,6 +707,43 @@ internal sealed class BotContext
         }
 
         return false;
+    }
+
+    /// <summary>The "hold N" of limit <paramref name="limit"/> now (-1: no limit or no such limit).</summary>
+    public int Hold(string limit)
+    {
+        int index = Content.Labor.LimitIndexOf(limit);
+        return index < 0 ? -1 : World.StockHolds[index];
+    }
+
+    /// <summary>The storage window's "hold N" of limit <paramref name="limit"/> (-1: no limit); false when it is set already.</summary>
+    public bool SetHold(string limit, int hold)
+    {
+        int index = Content.Labor.LimitIndexOf(limit);
+        if (index < 0 || World.StockHolds[index] == hold)
+        {
+            return false;
+        }
+
+        Enqueue(new SetStockLimitCommand(limit, hold));
+        return true;
+    }
+
+    /// <summary>
+    /// The residents window's "want N" (wave 1b): sets the want of <paramref name="profession"/> to <paramref name="count"/>
+    /// (set_want) when it is another; true when a command went out.
+    /// </summary>
+    public bool SetWant(string profession, int count)
+    {
+        int index = Content.Labor.WantIndexOf(profession);
+        int clamped = Math.Clamp(count, 0, Content.Labor.MaxWant);
+        if (index < 0 || World.Wants[index] == clamped)
+        {
+            return false;
+        }
+
+        Enqueue(new SetWantCommand(profession, clamped));
+        return true;
     }
 
     private readonly HashSet<EntityId> _pendingProfession = [];
@@ -660,8 +812,16 @@ internal sealed class BotContext
     // ---------------------------------------------------------------- the hero
 
     /// <summary>Gathers <paramref name="item"/> (wood, stone, berries) until the backpack holds <paramref name="backpackTarget"/>.</summary>
+
     public void GatherUntil(string item, int backpackTarget)
     {
+        // Wave 3 (К15): no berries in a season without them; a player does not walk from bare bush to bare bush.
+        if (item == "berries" && !Core.Economy.Seasons.CanForage(Sim))
+        {
+            Wait("no_berries_season");
+            return;
+        }
+
         if (Task == HeroTaskKind.Gather && _gatherItem == item)
         {
             _gatherTarget = backpackTarget;
@@ -704,6 +864,18 @@ internal sealed class BotContext
         _arriveWithin = within;
         _stuck = 0;
         _visitedCells.Clear();
+    }
+
+    /// <summary>Tiles whose node the hero failed to clear (rejected or stuck): no clearing task goes there again.</summary>
+    public HashSet<int> Unclearable { get; } = [];
+
+    /// <summary>Clears the node on (<paramref name="x"/>, <paramref name="y"/>) by gathering it until it is gone (wave 2: a gap in the wall ring).</summary>
+    public void Clear(int x, int y)
+    {
+        Task = HeroTaskKind.Clear;
+        _goal = (x, y);
+        _stuck = 0;
+        _orderTick = -1;
     }
 
     /// <summary>Opens the chest or ruins at (<paramref name="x"/>, <paramref name="y"/>).</summary>
@@ -754,6 +926,27 @@ internal sealed class BotContext
             case HeroTaskKind.Explore:
                 UpdateExplore(moving);
                 break;
+            case HeroTaskKind.Clear:
+                (int used, int size) = BackpackStacks();
+                if (World.Tiles.GetEffectiveResource(_goal.X, _goal.Y) == ResourceKind.None)
+                {
+                    Task = HeroTaskKind.None;
+                }
+                else if (lastRejected || ++_stuck > 600)
+                {
+                    Unclearable.Add((_goal.Y * World.Size) + _goal.X); // the hero cannot gather it: never again
+                    Task = HeroTaskKind.None;
+                }
+                else if (used >= size && size > 0 && hero.Activity != HeroActivity.Gathering)
+                {
+                    DepositAll(); // a full backpack first; the strategy clears the tile again after
+                }
+                else if (!moving && hero.Activity is not (HeroActivity.Gathering or HeroActivity.Walking))
+                {
+                    Order(new GatherCommand(_goal.X, _goal.Y), _goal);
+                }
+
+                break;
             case HeroTaskKind.Open:
                 if (World.Pois.IsOpenedAt(_goal.X, _goal.Y) || lastRejected || ++_stuck > 400)
                 {
@@ -781,6 +974,12 @@ internal sealed class BotContext
         if (Backpack(_gatherItem) >= _gatherTarget || (used >= size && size > 0 && hero.Activity != HeroActivity.Gathering))
         {
             Task = HeroTaskKind.None;
+            return;
+        }
+
+        if (_gatherItem == "berries" && !Core.Economy.Seasons.CanForage(Sim))
+        {
+            Task = HeroTaskKind.None; // the winter came while the hero picked berries
             return;
         }
 
@@ -830,6 +1029,9 @@ internal sealed class BotContext
 
         Order(new GatherCommand(node.X, node.Y), node);
     }
+
+    /// <summary>Failed path searches one <see cref="NearestNode"/> call allows before it gives up for now.</summary>
+    public const int MaxFailedSearches = 8;
 
     /// <summary>How far from the center the hero gathers; farther it walks home first.</summary>
     public const int HomeRadius = 40;
@@ -950,6 +1152,13 @@ internal sealed class BotContext
     public (int X, int Y)? NearestNode(ResourceKind kind, int radius)
     {
         (int hx, int hy) = HeroTile;
+        if (Sim.Now.Day != _farNodesDay)
+        {
+            _farNodes.Clear();
+            _farNodesDay = Sim.Now.Day;
+        }
+
+        int failed = 0;
         for (int ring = 1; ring <= radius; ring++)
         {
             for (int y = hy - ring; y <= hy + ring; y++)
@@ -961,10 +1170,23 @@ internal sealed class BotContext
                         continue;
                     }
 
-                    if (World.Tiles.GetEffectiveResource(x, y) == kind && World.Fog.IsExplored(x, y) && !_bannedNodes.Contains((y * World.Size) + x)
-                        && World.Pathfinder.TryFindApproachTile(World.Pathfinder.Grid.Index(hx, hy), World.Pathfinder.Grid.Index(x, y), 4000, out _))
+                    int node = (y * World.Size) + x;
+                    if (World.Tiles.GetEffectiveResource(x, y) != kind || !World.Fog.IsExplored(x, y) || _bannedNodes.Contains(node) || _farNodes.Contains(node))
+                    {
+                        continue;
+                    }
+
+                    if (World.Pathfinder.TryFindApproachTile(World.Pathfinder.Grid.Index(hx, hy), World.Pathfinder.Grid.Index(x, y), 4000, out _))
                     {
                         return (x, y);
+                    }
+
+                    // Behind a wall or a river the search runs out: skip the tile for the rest of the day and give up after a few, or
+                    // a hero boxed in by walls searches every tree around ten times a second (seed 3003, wave 3).
+                    _farNodes.Add(node);
+                    if (++failed >= MaxFailedSearches)
+                    {
+                        return null;
                     }
                 }
             }

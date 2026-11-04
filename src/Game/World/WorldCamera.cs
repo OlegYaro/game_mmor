@@ -5,7 +5,8 @@ using Godot;
 namespace Game.World;
 
 /// <summary>
-/// World camera (FR-UI-05): WASD/arrows, the screen edge and middle-drag pan; the wheel and +/- step through
+/// World camera (FR-UI-05): the arrows (and WASD where no hero takes them, <see cref="WasdPanEnabled"/>), the screen edge and
+/// middle-drag pan; the wheel and +/- step through
 /// <see cref="ZoomLevels"/> with smooth zoom towards the cursor; <c>F</c> returns to the follow target or the home
 /// tile; the centre stays inside the map diamond. Keys are read as physical keys, so the Russian layout works the same.
 /// Input is ignored while a text field has focus. The cinema tools (ADR 0019): <see cref="BeginShots"/>,
@@ -69,8 +70,14 @@ public partial class WorldCamera : Camera2D
     /// <summary>When false the mouse at the window edge does not pan.</summary>
     public bool EdgePanEnabled { get; set; } = true;
 
-    /// <summary>When false WASD and the arrows do not pan (they steer the hero); the edge and middle-drag still pan.</summary>
+    /// <summary>When false the arrow keys do not pan; the edge and middle-drag still pan.</summary>
     public bool KeyPanEnabled { get; set; } = true;
+
+    /// <summary>
+    /// When false W, A, S and D do not pan (wave 1a, CTRL-011: in a game with a hero they belong to the hero alone, the arrows,
+    /// the edge, the middle button and the wheel move the camera); the menu backdrop and the benchmarks keep them.
+    /// </summary>
+    public bool WasdPanEnabled { get; set; } = true;
 
     /// <summary>Tile <c>F</c> returns to when there is no follow target (the start tile).</summary>
     public Vector2I HomeTile { get; set; }
@@ -223,6 +230,19 @@ public partial class WorldCamera : Camera2D
         }
 
         CenterOnTile(HomeTile.X, HomeTile.Y);
+    }
+
+    /// <summary>
+    /// Follows the target again, gliding back to it (wave 1a: the hero is steered while the camera looks elsewhere, so the hero
+    /// never walks off the screen). Does nothing without a follow target or while following already.
+    /// </summary>
+    public void ResumeFollow()
+    {
+        if (!IsFollowing && (FollowTarget is not null || FollowProvider is not null) && _shot is null && _saved is null)
+        {
+            _following = true;
+            _zoomAnchorScreen = null;
+        }
     }
 
     /// <summary>
@@ -434,24 +454,25 @@ public partial class WorldCamera : Camera2D
         }
 
         Vector2 dir = Vector2.Zero;
+        bool wasd = WasdPanEnabled;
         if (KeyPanEnabled)
         {
-            if (Input.IsPhysicalKeyPressed(Key.A) || Input.IsPhysicalKeyPressed(Key.Left))
+            if ((wasd && Input.IsPhysicalKeyPressed(Key.A)) || Input.IsPhysicalKeyPressed(Key.Left))
             {
                 dir.X -= 1;
             }
 
-            if (Input.IsPhysicalKeyPressed(Key.D) || Input.IsPhysicalKeyPressed(Key.Right))
+            if ((wasd && Input.IsPhysicalKeyPressed(Key.D)) || Input.IsPhysicalKeyPressed(Key.Right))
             {
                 dir.X += 1;
             }
 
-            if (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.Up))
+            if ((wasd && Input.IsPhysicalKeyPressed(Key.W)) || Input.IsPhysicalKeyPressed(Key.Up))
             {
                 dir.Y -= 1;
             }
 
-            if (Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.Down))
+            if ((wasd && Input.IsPhysicalKeyPressed(Key.S)) || Input.IsPhysicalKeyPressed(Key.Down))
             {
                 dir.Y += 1;
             }

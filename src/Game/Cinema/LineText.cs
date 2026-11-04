@@ -39,10 +39,17 @@ public static class LineText
         return string.Format(CultureInfo.InvariantCulture, TranslationServer.Translate(DateKey).ToString(), name, year + 1, dayOfSeason + 1);
     }
 
+    // One entry of a key list: a key, or «count*key» shown as «count × name» (wave 2: the announced force of a raid).
+    private static string Entry(string entry)
+    {
+        int star = entry.IndexOf('*', StringComparison.Ordinal);
+        return star > 0 ? $"{entry[..star]} × {TranslationServer.Translate(entry[(star + 1)..])}" : TranslationServer.Translate(entry).ToString();
+    }
+
     private static string Arg(TextArg arg) => arg.Kind switch
     {
         TextArgKind.Key => TranslationServer.Translate(arg.Value).ToString(),
-        TextArgKind.KeyList => string.Join(", ", arg.Value.Split('|', StringSplitOptions.RemoveEmptyEntries).Select(k => TranslationServer.Translate(k).ToString())),
+        TextArgKind.KeyList => string.Join(", ", arg.Value.Split('|', StringSplitOptions.RemoveEmptyEntries).Select(Entry)),
         _ => arg.Value,
     };
 }

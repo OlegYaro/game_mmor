@@ -18,6 +18,9 @@ public sealed class CivilizationContentTests
         "settlements/templates.json", // M4 (ADR 0014): required balances; the races' armies name units, the templates buildings
         "balance/trade.json", // M5 slice C2: required; it names items, specialists, a race and a relation reason
         "balance/travel.json", // M5 slice C5: required
+        "balance/labor.json", // wave 1b: required; it names professions and items
+        "balance/campaign.json", // wave 2, frame K-2: required
+        "balance/chief.json", "heroes/gear.json", "heroes/talents.json", // wave 5a, frame K-3: required; loot and the chief name gear
     ];
 
     private static string Read(string path) => File.ReadAllText(Path.Combine(TestPaths.Data, path));
@@ -112,7 +115,10 @@ public sealed class CivilizationContentTests
         // M4 (ADR 0014 д, raid-decision.md): the armies, the settlement levels by day, three settlements each; only orcs raid.
         Assert.Equal([("human_militia", 5, 1), ("human_archer", 3, 1)], races[0].Army.Select(a => (a.Unit, a.Weight, a.MinLevel)));
         Assert.Equal([("orc_warrior", 5, 1), ("orc_archer", 3, 1), ("wolf_rider", 2, 2), ("orc_ram", 1, 3)], races[1].Army.Select(a => (a.Unit, a.Weight, a.MinLevel)));
-        Assert.Equal([0, 10, 22], races[1].SettlementLevels.Select(l => l.FromDay));
+        Assert.Equal([0, 32, 55], races[1].SettlementLevels.Select(l => l.FromDay)); // wave 2: stretched, the calendar is the floor (03_plan §D п. 5)
+        Assert.Equal([0, 10, 22], races[0].SettlementLevels.Select(l => l.FromDay));
+        Assert.Equal([120, 210, 330], races[1].SettlementLevels.Select(l => l.RaidPoints)); // wave 2, V1-C: the raid's size from the camp
+        Assert.Equal([0, 60, 150], races[1].SettlementLevels.Select(l => l.Might)); // wave 2: the might of events reaches a level earlier
         Assert.Equal([10, 20, 40], races[1].SettlementLevels.Select(l => l.Population));
         Assert.Equal([240, 480, 900], races[1].SettlementLevels.Select(l => l.Garrison));
         Assert.Equal([20, 40, 80], races[1].SettlementLevels.Select(l => l.TreasuryPerDay));
@@ -176,8 +182,8 @@ public sealed class CivilizationContentTests
         // The orc camp's buildings are data only (M4BuildingsAreDataUntilTheirSlice); the barracks came with slice C2, the
         // walls, gates, towers and wall stairs with slice C4.
         Assert.Equal(
-            ["bakery", "barracks", "campfire", "field", "forge", "gate", "house", "mill", "mine", "outpost", "sawmill", "smelter", "stonecutter",
-                "storage", "tower", "town_hall", "wall", "wall_stairs", "wheat_field"],
+            ["bakery", "barracks", "campfire", "chapel", "field", "forge", "gate", "house", "mill", "mine", "outpost", "sawmill", "smelter", "stonecutter",
+                "storage", "tavern", "tower", "town_hall", "wall", "wall_stairs", "wheat_field"],
             catalog.Buildings.Where(b => b.PlayerBuildable).Select(b => b.Id).Order(StringComparer.Ordinal));
         Assert.All(catalog.Buildings, b => Assert.True(b.Provisional));
         BuildingDef campfire = catalog.Buildings.Single(b => b.Id == "campfire");
@@ -195,12 +201,12 @@ public sealed class CivilizationContentTests
         Assert.All(house.Levels, l => Assert.Empty(l.Requirements)); // the era requirement is lifted for M2 (no residents before M3)
         Assert.Equal(["camp", "village", "town"], storage.Levels.Select(l => l.Requirements.Single().Value));
         Assert.Equal(
-            ["bakery", "barracks", "forge", "gate", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage"],
+            ["bakery", "barracks", "forge", "gate", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage", "tavern"],
             catalog.Buildings.Where(b => b.Rotatable && b.PlayerBuildable).Select(b => b.Id).Order(StringComparer.Ordinal));
         Assert.All(catalog.Buildings.SelectMany(b => b.Levels), l => Assert.Equal(Math.Max(1, l.BuildTicks / 3), l.MoveTicks));
 
         Assert.Equal(3, storage.Levels.Count);
-        Assert.Equal([20, 40, 60], storage.Levels.Select(l => l.Storage));
+        Assert.Equal([20, 40, 80], storage.Levels.Select(l => l.Storage)); // wave 1b (ECO-002): doubling at every level
 
         foreach (BuildingDef building in catalog.Buildings.Where(b => b.PlayerBuildable))
         {
@@ -236,7 +242,7 @@ public sealed class CivilizationContentTests
         Assert.Equal([new ItemAmountDef("wood", 4)], wall.Levels[0].Cost);
         Assert.Equal([(500, 5), (1500, 10)], gate.Levels.Select(l => (l.Defense!.Hp, l.Defense.Defense)));
         Assert.Equal([(2, 2, 500), (3, 3, 650)], tower.Levels.Select(l => (l.Garrison!.Slots, l.Defense!.RangeBonus, l.Defense.CoverPermille)));
-        Assert.Equal([("guard", 6), ("guard", 12)], barracks.Levels.Select(l => (l.Garrison!.Profession, l.Garrison.Slots)));
+        Assert.Equal([("guard", 6), ("guard", 12), ("guard", 18)], barracks.Levels.Select(l => (l.Garrison!.Profession, l.Garrison.Slots))); // III: wave 5a, fortress
         Assert.All(barracks.Levels, l => Assert.Equal(["guard", "archer"], l.Garrison!.Professions)); // 25.10.2026: the archer belongs to the barracks
         Assert.All(tower.Levels, l => Assert.Equal(["archer"], l.Garrison!.Professions));
         Assert.Equal(1, catalog.Buildings.Single(b => b.Id == "wall_stairs").Levels[0].Defense!.Raise);
@@ -255,9 +261,15 @@ public sealed class CivilizationContentTests
         Assert.Equal(new RequirementDef("building", "wall", 10), needsWalls.Catalog!.Buildings.Single(b => b.Id == "town_hall").Levels[1].Requirements[^1]);
         AssertSingleError(LoadWith("buildings/buildings.json", items =>
             Item(items, "town_hall")["levels"]![1]!["requirements"]!.AsArray().Add(new JsonObject { ["kind"] = "building", ["value"] = "wall" })),
-            ContentErrorKind.Validation, "buildings/buildings.json", "$.items[6].levels[1].requirements[1].count");
+            ContentErrorKind.Validation, "buildings/buildings.json", "$.items[6].levels[1].requirements[2].count");
         AssertSingleError(LoadWith("buildings/buildings.json", items =>
             Item(items, "town_hall")["levels"]![1]!["requirements"]!.AsArray().Add(new JsonObject { ["kind"] = "building", ["value"] = "wood", ["count"] = 1 })),
+            ContentErrorKind.Reference, "buildings/buildings.json", "$.items[6].levels[1].requirements[2].value");
+
+        // Wave 5a: the fame gate names the hero balance and has a count.
+        AssertSingleError(LoadWith("buildings/buildings.json", items => Item(items, "town_hall")["levels"]![1]!["requirements"]![1]!.AsObject().Remove("count")),
+            ContentErrorKind.Validation, "buildings/buildings.json", "$.items[6].levels[1].requirements[1].count");
+        AssertSingleError(LoadWith("buildings/buildings.json", items => Item(items, "town_hall")["levels"]![1]!["requirements"]![1]!["value"] = "wood"),
             ContentErrorKind.Reference, "buildings/buildings.json", "$.items[6].levels[1].requirements[1].value");
     }
 
@@ -465,10 +477,11 @@ public sealed class CivilizationContentTests
 
         // A9 (ADR 0014 д): penalties fade (20, 60 and 120 days of 9000 ticks), friendship stays; friend_of_evil and debug
         // have their shift computed.
-        Assert.Equal(["debug", "friend_of_evil", "poach_resident", "raid_loot", "settlement_destroyed", "trade"], reasons.Select(r => r.Id));
-        Assert.Equal([0, 0, -5, -50, -80, 1], reasons.Select(r => r.Delta));
-        Assert.Equal(["none", "none", "fading", "fading", "fading", "none"], reasons.Select(r => r.DecayKind));
-        Assert.Equal([0, 0, 180_000, 540_000, 1_080_000, 0], reasons.Select(r => r.DecayTicks));
+        // Wave 4: a freed captive that finds no house goes to the people, who are grateful for 20 days.
+        Assert.Equal(["debug", "freed_captive", "friend_of_evil", "poach_resident", "raid_loot", "settlement_destroyed", "trade"], reasons.Select(r => r.Id));
+        Assert.Equal([0, 5, 0, -5, -50, -80, 1], reasons.Select(r => r.Delta));
+        Assert.Equal(["none", "fading", "none", "fading", "fading", "fading", "none"], reasons.Select(r => r.DecayKind));
+        Assert.Equal([0, 180_000, 0, 180_000, 540_000, 1_080_000, 0], reasons.Select(r => r.DecayTicks));
     }
 
     [Fact]
@@ -517,6 +530,11 @@ public sealed class CivilizationContentTests
         Assert.Equal([("campfire", 1, "camp"), ("town_hall", 1, "village"), ("town_hall", 2, "town"), ("town_hall", 3, "fortress")], chain);
         Assert.Equal(catalog.Eras.Select(e => e.Id), chain.Select(c => c.Era));
         Assert.Equal(["village", "town", "fortress"], townHall.Levels.Select(l => Assert.Single(l.Requirements, r => r.Kind == "population").Value));
+
+        // Wave 5a (К32: the title is the era): each era also needs the chief's level, the fame gate — 2, 4, 6 — and the castle (the
+        // town hall III) holds a garrison of its own (CON-010).
+        Assert.Equal([2, 4, 6], townHall.Levels.Select(l => Assert.Single(l.Requirements, r => r.Kind == "hero_level").Count!.Value));
+        Assert.Equal([0, 0, 8], townHall.Levels.Select(l => l.Garrison?.Slots ?? 0));
         Assert.All(catalog.Buildings.Where(b => b.Category != "settlement_center").SelectMany(b => b.Levels), l => Assert.Null(l.Era));
 
         // Boards and blocks are paid only for the town hall II and III, the workshops II and III (25.10.2026: every workshop
@@ -524,8 +542,8 @@ public sealed class CivilizationContentTests
         // tiers) and the town's fortifications: stone wall, banded gate, stone tower (slice C4; the orc camp's buildings are
         // left out: M4BuildingsAreDataUntilTheirSlice).
         Assert.Equal(
-            ["bakery 2", "bakery 3", "barracks 2", "forge 2", "forge 3", "gate 2", "mill 2", "mill 3", "sawmill 2", "sawmill 3", "smelter 2", "smelter 3",
-                "stonecutter 2", "stonecutter 3", "storage 3", "tower 2", "town_hall 2", "town_hall 3", "wall 2"],
+            ["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "mill 2", "mill 3", "sawmill 2", "sawmill 3", "smelter 2",
+                "smelter 3", "stonecutter 2", "stonecutter 3", "storage 3", "tower 2", "town_hall 2", "town_hall 3", "wall 2"],
             catalog.Buildings.Where(b => b.PlayerBuildable).SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
                 .Where(x => x.Cost.Any(c => c.Item is "lumber" or "stone_block")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal));
 
@@ -536,12 +554,49 @@ public sealed class CivilizationContentTests
             .Where(x => x.Requirements.Any(r => r.Kind == "era" && r.Value == e.Id))
             .Select(x => $"{x.Id} {x.Level}").ToArray());
         Assert.Equal(["storage 1"], unlocks["camp"]);
-        Assert.Equal(["bakery 2", "barracks 1", "forge 2", "gate 1", "mill 2", "outpost 1", "sawmill 2", "smelter 2", "stonecutter 2", "storage 2", "tower 1", "wall 1",
-                "wall_stairs 1"],
+        // Wave 3 (MOT-003): the village opens the mine, the smelter, the forge, the stonecutter, the mill, the bakery, the wheat
+        // field and the tavern; the town the chapel.
+        Assert.Equal(["bakery 1", "bakery 2", "barracks 1", "forge 1", "forge 2", "gate 1", "mill 1", "mill 2", "mine 1", "outpost 1", "sawmill 2", "smelter 1",
+                "smelter 2", "stonecutter 1", "stonecutter 2", "storage 2", "tavern 1", "tower 1", "wall 1", "wall_stairs 1", "wheat_field 1"],
             unlocks["village"].Order(StringComparer.Ordinal));
-        Assert.Equal(["bakery 3", "barracks 2", "forge 3", "gate 2", "mill 3", "sawmill 3", "smelter 3", "stonecutter 3", "storage 3", "tower 2", "wall 2"],
+        Assert.Equal(["bakery 3", "barracks 2", "chapel 1", "forge 3", "gate 2", "mill 3", "sawmill 3", "smelter 3", "stonecutter 3", "storage 3", "tower 2", "wall 2"],
             unlocks["town"].Order(StringComparer.Ordinal));
-        Assert.Empty(unlocks["fortress"]); // the castle's walls and elite troops come with M4 (open question)
+        // Wave 5a (CON-010): the fortress opens the barracks III (its walls and machines are v1).
+        Assert.Equal(["barracks 3"], unlocks["fortress"]);
+    }
+
+    /// <summary>
+    /// Wave 3 (MOT-003, К13, К14): each era limits how many of a type stand (the fortress raises them all), the houses' limits are
+    /// the plan's 4 / 10 / 24 / 50, the levels II–III of the center and the workshops cost gold, the luxury buildings feast in gold;
+    /// a limit list of the wrong length or falling with the era is rejected.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-TECH-03")]
+    [Trait("Req", "FR-BUILD-09")]
+    public void EraLimitsGrowWithTheErasAndUpperLevelsCostGold()
+    {
+        ContentCatalog catalog = RealCatalog();
+        BuildingDef house = catalog.Buildings.Single(b => b.Id == "house");
+        Assert.Equal([4, 10, 24, 50], house.EraLimits);
+        Assert.Equal([4, 10, 24, 50], catalog.Eras.Select(e => house.LimitIn(e.Order)));
+        Assert.Equal(-1, catalog.Buildings.Single(b => b.Id == "campfire").LimitIn(1));
+        foreach (BuildingDef limited in catalog.Buildings.Where(b => b.EraLimits is not null))
+        {
+            Assert.Equal(catalog.Eras.Count, limited.EraLimits!.Count);
+            Assert.True(limited.EraLimits[^1] > limited.EraLimits[1] || limited.Category == "luxury", $"{limited.Id}: a later era raises the village's limit");
+        }
+
+        string[] goldLevels = [.. catalog.Buildings.Where(b => b.PlayerBuildable).SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
+            .Where(x => x.Cost.Any(c => c.Item == "gold")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal)];
+        Assert.Equal(["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "house 3", "mill 2", "mill 3", "sawmill 2",
+            "sawmill 3", "smelter 2", "smelter 3", "stonecutter 2", "stonecutter 3", "storage 3", "tavern 1", "tower 2", "town_hall 2", "town_hall 3"], goldLevels);
+        Assert.All(catalog.Buildings.Where(b => b.Category == "luxury"), b => Assert.NotNull(b.Levels[0].Luxury));
+
+        const string BuildingsFile = "buildings/buildings.json";
+        AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "house")["eraLimits"] = JsonNode.Parse("[ 4, 10, 24 ]")),
+            ContentErrorKind.Validation, BuildingsFile, "$.items[1].eraLimits");
+        AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "house")["eraLimits"] = JsonNode.Parse("[ 4, 10, 8, 50 ]")),
+            ContentErrorKind.Validation, BuildingsFile, "$.items[1].eraLimits[2]");
     }
 
     [Fact]

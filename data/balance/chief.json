@@ -1,0 +1,78 @@
+{
+  "$schema": "../schema/chief.schema.json",
+  "items": [
+    {
+      "id": "chief",
+      "provisional": true,
+      "fame": {
+        "residentArrived": 3,
+        "raidRepelled": 40,
+        "placeTaken": 30,
+        "placeDefended": 15,
+        "pointOpened": 3,
+        "campPlundered": 60,
+        "campDestroyed": 100,
+        "bigDealGold": 100,
+        "bigDeal": 5,
+        "bigDealsPerDay": 1
+      },
+      "levelFame": [0, 20, 60, 150, 230, 330, 460, 610, 800],
+      "perLevel": { "attack": 1, "defense": 1, "health": 10 },
+      "branches": ["warlord", "steward", "wanderer"],
+      "gearScore": { "attack": 50, "defense": 50, "health": 2, "sight": 10, "speedPermille": 1 },
+      "captiveWaitDays": 10,
+      "placeRecoverDays": 4,
+      "forgeSmith": true,
+      "trophies": ["gear_orc_fang", "gear_orc_cleaver"],
+      "duplicateGearGold": 25,
+      "edictsInForce": 2,
+      "edicts": [
+        {
+          "id": "feast", "gold": 40, "hours": 48, "restHours": 168,
+          "effects": [{ "kind": "arrival_points", "value": 10 }, { "kind": "build_permille", "value": 250 }]
+        },
+        {
+          "id": "call_wanderers", "gold": 60, "hours": 72, "restHours": 240,
+          "effects": [{ "kind": "arrival_points", "value": 20 }]
+        },
+        {
+          "id": "martial_law", "gold": 0, "hours": 72, "restHours": 144,
+          "effects": [
+            { "kind": "train_cycles", "value": 2 }, { "kind": "militia_share", "value": 150 },
+            { "kind": "militia_attack", "value": 1 }, { "kind": "militia_defense", "value": 1 },
+            { "kind": "tax_per_resident", "value": -500 }
+          ]
+        },
+        {
+          "id": "watch", "gold": 20, "hours": 48, "restHours": 96,
+          "effects": [{ "kind": "hero_sight", "value": 6 }, { "kind": "banner_radius", "value": 10 }, { "kind": "banner_defense", "value": 2 }]
+        }
+      ],
+      "defaultGoal": "conquer_orcs",
+      "goals": [
+        {
+          "id": "conquer_orcs",
+          "milestones": [
+            { "id": "beat_raid", "kind": "raid_repelled" },
+            { "id": "plunder_camp", "kind": "camp_plundered", "side": "evil" },
+            { "id": "destroy_camp", "kind": "camps_destroyed", "count": 1, "side": "evil" },
+            { "id": "destroy_all_camps", "kind": "camps_all_destroyed", "side": "evil" }
+          ]
+        },
+        {
+          "id": "become_king",
+          "milestones": [
+            { "id": "king_village", "kind": "era", "era": "village" },
+            { "id": "king_town", "kind": "era", "era": "town" },
+            { "id": "king_fortress", "kind": "era", "era": "fortress" }
+          ]
+        }
+      ],
+      "modes": [
+        { "id": "soft", "setback": true, "heroFallEnds": false },
+        { "id": "hard", "setback": false, "heroFallEnds": true }
+      ],
+      "defeat": { "graceDays": 4, "ruinDays": 4, "setbackStockPermille": 500, "setbackGoldPermille": 500, "setbackBuildingsPermille": 500 }
+    }
+  ]
+}

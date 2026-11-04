@@ -68,6 +68,8 @@ public sealed class FoodAndTaxTests
         Build(sim, "field");
         EntityId farmer = Spawn(sim, "farmer");
         SetPriorities(sim, farmer, (JobKind.Farm, 1));
+        sim.Enqueue(new SetStockLimitCommand("food", -1)); // a full day's harvest, not the stock limit (wave 1b)
+        sim.Step();
         int farming = SkillNames.All.ToList().IndexOf("farming");
         ref Resident r = ref sim.World!.Residents.Get(farmer);
         int[] skills = r.Skills.ToArray();
@@ -92,11 +94,12 @@ public sealed class FoodAndTaxTests
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         Assert.True(sim.Content.TryGet("bread", out ItemDef bread));
-        Assert.Equal((ItemCategories.Food, 1), (bread.Category, bread.FoodValue)); // from the data
+        Assert.Equal((ItemCategories.Food, 2), (bread.Category, bread.FoodValue)); // from the data: wave 3 (V3 = A), bread feeds twice
+        Assert.False(bread.Perishable); // and keeps all winter
         Assert.True(sim.Content.TryGet("flour", out ItemDef flour));
         Assert.Equal(0, flour.FoodValue); // flour is not eaten
         EntityId[] residents = [SpawnIdle(sim, "blacksmith"), SpawnIdle(sim, "blacksmith"), SpawnIdle(sim, "blacksmith")];
-        Fill(sim, storage, "bread", 40);
+        Fill(sim, storage, "bread", 20);
         Fill(sim, storage, "flour", 10);
         Assert.Equal(40, FoodSupply.Stored(sim));
 
@@ -104,7 +107,7 @@ public sealed class FoodAndTaxTests
         {
             StepToDay(sim, day);
             Assert.Equal(0, sim.World!.DaysWithoutFood);
-            Assert.Equal(40 - (int)(day * 3 * sim.Content.Economy.FoodPerResidentPerDay), Stored(sim, storage, "bread"));
+            Assert.Equal(20 - (int)(day * 3 * sim.Content.Economy.FoodPerResidentPerDay / 2), Stored(sim, storage, "bread"));
         }
 
         Assert.Equal(10, Stored(sim, storage, "flour"));
@@ -185,7 +188,7 @@ public sealed class FoodAndTaxTests
 
     [Fact]
     [Trait("Req", "FR-ECO-06")]
-    public void TheTaxIsPaidEveryDayInGoldIntoTheStoragesThatTakeIt()
+    public void TheTaxIsPaidEveryDayInGoldIntoTheTreasury()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         for (int i = 0; i < 3; i++)
@@ -199,16 +202,18 @@ public sealed class FoodAndTaxTests
         Assert.Equal(tax, FoodSupply.TaxPerDay(sim));
 
         StepToDay(sim, 1);
-        Assert.Equal(tax, Stored(sim, storage, FoodSupply.TaxItem));
-        EconomyEvent paid = sim.World!.EconomyEvents.Single(e => e.Kind == EconomyEventKind.Tax);
+        Assert.Equal(tax, sim.World!.Treasury);
+        Assert.Equal(0, sim.World.Inventories.Get(storage).Count(Item(sim, FoodSupply.TaxItem)));
+        EconomyEvent paid = sim.World.EconomyEvents.Single(e => e.Kind == EconomyEventKind.Tax);
         Assert.Equal((FoodSupply.TaxItem, tax, 0), (paid.Item, paid.Amount, paid.Lost));
 
-        // A storage that refuses money: the gold is lost and reported.
-        sim.Enqueue(new SetStorageFilterCommand(storage, ItemCategories.AllMask & ~ItemCategories.BitOf(ItemCategories.Currency)));
+        // Wave 1b (ECO-012): a full storage, or one that refuses everything, loses no tax: it goes to the treasury.
+        Fill(sim, storage, "stone", 50 * 19);
+        sim.Enqueue(new SetStorageFilterCommand(storage, 0));
         StepToDay(sim, 2);
-        EconomyEvent lost = sim.World.EconomyEvents.Last(e => e.Kind == EconomyEventKind.Tax);
-        Assert.Equal((0, tax), (lost.Amount, lost.Lost));
-        Assert.Equal(tax, Stored(sim, storage, FoodSupply.TaxItem));
+        EconomyEvent again = sim.World.EconomyEvents.Last(e => e.Kind == EconomyEventKind.Tax);
+        Assert.Equal((tax, 0), (again.Amount, again.Lost));
+        Assert.Equal(2 * tax, sim.World.Treasury);
     }
 
     [Fact]

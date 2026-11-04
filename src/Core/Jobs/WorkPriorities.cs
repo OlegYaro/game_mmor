@@ -20,39 +20,37 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     public const int ProfessionDefault = 1;
 
     /// <summary>
-    /// The priority of every other job type (<see cref="ForProfession"/>): the lowest tier, so a resident does foreign
-    /// work only when none of its own is there, instead of standing idle.
+    /// The priority of every other job type (<see cref="ForProfession"/>): 0 since wave 1b (CTRL-005: a lumberjack whose wood
+    /// reached its limit no longer quarries stone or mines, it does hands work, <see cref="JobRules"/>). The player may still
+    /// give a resident foreign work in the residents window.
     /// </summary>
-    public const int OtherWorkDefault = Max;
+    public const int OtherWorkDefault = 0;
+
+    /// <summary>
+    /// The job kinds that have bits in the packed word: values 1 to this (<see cref="JobKind.Deliver"/> to <see cref="JobKind.Haul"/>,
+    /// whose bits stay 0 but for the work types). The hands work of wave 1b (<see cref="JobKind.Build"/>, <see cref="JobKind.Tidy"/>)
+    /// has no priority and no bits.
+    /// </summary>
+    public const int PackedKinds = 10;
 
     private const int BitsPerKind = 3;
     private const int KindMask = (1 << BitsPerKind) - 1;
 
     /// <summary>
     /// The defaults of <paramref name="profession"/>: <see cref="ProfessionDefault"/> for each of its
-    /// <see cref="ProfessionDef.JobTypes"/>, <see cref="OtherWorkDefault"/> for every other job type (a profession
-    /// without job types does everything at the lowest tier). The job board goes through the tiers strictly, so a
-    /// resident takes foreign work only in a look that found none of its own.
+    /// <see cref="ProfessionDef.JobTypes"/>, <see cref="OtherWorkDefault"/> (0) for every other job type. A resident without
+    /// work of its own does hands work (wave 1b, <see cref="JobRules"/>), not another trade's.
     /// </summary>
     /// <remarks>
-    /// Only the job types the profession may take at all (<see cref="Allows"/>) get a priority; the others are 0. Soldiers
-    /// (24.10.2026) train and do nothing else; nobody else trains. Craftsmen (25.10.2026, owner's decision) only craft: when
-    /// their own workshop has nothing to do they go to another workshop, never to gathering, farming or mining. Fields
-    /// (27.10.2026, owner's decision) are worked by farmers only: a lumberjack or stonemason without work of its own goes
-    /// foraging, crafting or mining, never to a field.
+    /// Only the job types the profession may take at all (<see cref="Allows"/>) get a priority. Soldiers (24.10.2026) train and
+    /// do nothing else; nobody else trains. Craftsmen (25.10.2026, owner's decision) only craft: when their own workshop has
+    /// nothing to do they go to another workshop, never to gathering, farming or mining. Fields (27.10.2026, owner's decision)
+    /// are worked by farmers only; the one exception is a laborer's hands work while the food is short of its limit (wave 1b, К12).
     /// </remarks>
     public static WorkPriorities ForProfession(ProfessionDef profession)
     {
         ArgumentNullException.ThrowIfNull(profession);
         var priorities = default(WorkPriorities);
-        foreach (JobKind kind in JobKinds.WorkTypes)
-        {
-            if (Allows(profession, kind))
-            {
-                priorities = priorities.With(kind, OtherWorkDefault);
-            }
-        }
-
         foreach (string job in profession.JobTypes)
         {
             if (JobKinds.TryParseWorkType(job, out JobKind kind) && Allows(profession, kind))
@@ -122,12 +120,12 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
     /// <summary>True when every priority is 0..<see cref="Max"/> and the unused bits (<see cref="JobKind.Deliver"/>'s and <see cref="JobKind.Haul"/>'s included) are 0.</summary>
     public bool IsValid()
     {
-        if (Bits < 0 || Bits >> (JobKinds.Count * BitsPerKind) != 0)
+        if (Bits < 0 || Bits >> (PackedKinds * BitsPerKind) != 0)
         {
             return false;
         }
 
-        for (int k = 1; k <= JobKinds.Count; k++)
+        for (int k = 1; k <= PackedKinds; k++)
         {
             int priority = Get((JobKind)k);
             if (priority > Max || (priority != 0 && !JobKinds.IsWorkType((JobKind)k)))
@@ -162,7 +160,7 @@ public readonly record struct WorkPriorities(int Bits) : IStateHashable
 
     private static int Shift(JobKind kind)
     {
-        if (kind is JobKind.None || (int)kind > JobKinds.Count)
+        if (kind is JobKind.None || (int)kind > PackedKinds)
         {
             throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a job type.");
         }

@@ -241,11 +241,13 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
 
     [Fact]
     [Trait("Req", "FR-WAR-09")]
-    public void AtMostTwelveFightersJoinTheHerosRaidAndNoneCalledOff()
+    public void AtMostTheDataCapOfFightersJoinTheHerosRaidAndNoneCalledOff()
     {
+        // Wave 5a (К32): the raid takes the soldiers there are, up to the data's ceiling (40), no third scale of growth.
         (Simulation sim, _, SettlementRecord camp) = NewGame();
         GameWorld world = sim.World!;
-        Followers(sim, 14);
+        Assert.Equal(40, sim.Content.Factions.PlayerRaidFighters);
+        Followers(sim, sim.Content.Factions.PlayerRaidFighters + 2);
         Aim(sim, camp.Id, "plunder");
         Assert.Equal(sim.Content.Factions.PlayerRaidFighters + 1, PlayerRaidRules.Members(world).Count);
         Assert.Contains(world.HeroEntity, PlayerRaidRules.Members(world));

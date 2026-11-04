@@ -25,14 +25,71 @@ internal static class SimTestData
     /// </summary>
     public static ContentCatalog WithNight => _withNight.Value;
 
+    // Wave 2: the real data without the first raid's floor (raids.json firstRaid.minDay 0): the raid tests of a small town end the
+    // grace with RaidTestWorld.EndGrace and expect the anger at once; the floor itself is tested with the real data.
+    private static readonly Lazy<ContentCatalog> _noFirstRaidFloor = new(() => WithFile("balance/raids.json", json => json.Replace(
+        "\"firstRaid\": { \"minDay\": 14,", "\"firstRaid\": { \"minDay\": 0,", StringComparison.Ordinal)));
+
+    /// <summary>The real data without the first raid's floor of a small settlement (wave 2, <c>raids.json firstRaid.minDay</c> 0).</summary>
+    public static ContentCatalog NoFirstRaidFloor => _noFirstRaidFloor.Value;
+
+    // Wave 3: the real seasons turned so that the year begins with the winter (days 0-6), so a test meets it at once.
+    private static readonly Lazy<ContentCatalog> _winterFirst = new(() => WithTime(WinterFirstEdit));
+
+    // Wave 3: the same, without the first raid's floor (the winter's raid tests).
+    private static readonly Lazy<ContentCatalog> _winterFirstNoFloor = new(() => WithFiles(("balance/time.json", WinterFirstEdit),
+        ("balance/raids.json", json => json.Replace("\"firstRaid\": { \"minDay\": 14,", "\"firstRaid\": { \"minDay\": 0,", StringComparison.Ordinal))));
+
+    /// <summary>The real data with the winter as the first season of the year (wave 3): days 0-6 are winter, then spring.</summary>
+    public static ContentCatalog WinterFirst => _winterFirst.Value;
+
+    /// <summary><see cref="WinterFirst"/> without the first raid's floor (<see cref="NoFirstRaidFloor"/>).</summary>
+    public static ContentCatalog WinterFirstNoFirstRaidFloor => _winterFirstNoFloor.Value;
+
+    private static string WinterFirstEdit(string json)
+    {
+        System.Text.Json.Nodes.JsonNode root = System.Text.Json.Nodes.JsonNode.Parse(json)!;
+        System.Text.Json.Nodes.JsonArray seasons = root["items"]![0]!["seasons"]!.AsArray();
+        System.Text.Json.Nodes.JsonNode winter = seasons[^1]!;
+        seasons.RemoveAt(seasons.Count - 1);
+        seasons.Insert(0, winter);
+        return root.ToJsonString();
+    }
+
     /// <summary>The real data with <c>data/balance/time.json</c> edited by <paramref name="edit"/> (the edit must change it).</summary>
-    public static ContentCatalog WithTime(Func<string, string> edit)
+    public static ContentCatalog WithTime(Func<string, string> edit) => WithFile("balance/time.json", edit);
+
+    /// <summary>The real data with several files (below data/) edited (each edit must change its file).</summary>
+    public static ContentCatalog WithFiles(params (string Path, Func<string, string> Edit)[] edits)
     {
         InMemoryContentSource source = new();
         foreach (ContentFile file in TestPaths.LoadDataSource().GetFiles())
         {
             string text = file.Text;
-            if (file.Path == "balance/time.json")
+            foreach ((string path, Func<string, string> edit) in edits)
+            {
+                if (file.Path == path)
+                {
+                    text = edit(text);
+                    Assert.NotEqual(file.Text, text);
+                }
+            }
+
+            source.Add(file.Path, text);
+        }
+
+        ContentLoadResult result = ContentCatalog.Load(source);
+        return result.Catalog ?? throw new InvalidOperationException(string.Join("\n", result.Errors));
+    }
+
+    /// <summary>The real data with the file <paramref name="path"/> (below data/) edited by <paramref name="edit"/> (the edit must change it).</summary>
+    public static ContentCatalog WithFile(string path, Func<string, string> edit)
+    {
+        InMemoryContentSource source = new();
+        foreach (ContentFile file in TestPaths.LoadDataSource().GetFiles())
+        {
+            string text = file.Text;
+            if (file.Path == path)
             {
                 text = edit(text);
                 Assert.NotEqual(file.Text, text);

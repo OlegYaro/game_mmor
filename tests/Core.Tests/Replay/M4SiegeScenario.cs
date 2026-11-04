@@ -118,6 +118,9 @@ internal static class M4SiegeScenario
 
                     _stage++;
                     return _orders.Dequeue();
+                case 3 when Core.Heroes.ChiefRules.Level(sim) < 2:
+                    Stage = "fame";
+                    return new DevFameCommand(sim.Content.Chief.LevelFame[1]); // wave 5a: the town hall needs the chief's fame
                 case 3:
                     Stage = "town hall";
                     _hall = HallSpot();

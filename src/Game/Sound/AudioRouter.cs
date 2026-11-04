@@ -39,6 +39,8 @@ public sealed class AudioRouter
     private long _lastFaction;
     private long _lastTrade;
     private long _lastBuilding;
+    private long _lastLair;
+    private long _lastChief;
     private long _lastTick;
     private DefId _era;
 
@@ -74,6 +76,8 @@ public sealed class AudioRouter
         ReadResidents(world, cues);
         ReadEconomy(world, cues);
         ReadTrade(world, cues);
+        ReadLairs(world, cues);
+        ReadChief(world, cues);
         ReadBuildingOrders(world, cues);
         CompareBuildings(sim, world, cues);
         CompareArrows(world, cues);
@@ -96,6 +100,8 @@ public sealed class AudioRouter
         _lastFaction = world.LastFactionEventSequence;
         _lastTrade = world.LastTradeEventSequence;
         _lastBuilding = world.LastBuildingEventSequence;
+        _lastLair = world.LastLairEventSequence;
+        _lastChief = world.LastChiefEventSequence;
         _lastTick = sim.Tick;
         _era = world.ReachedEra;
         _sites.Clear();
@@ -128,6 +134,7 @@ public sealed class AudioRouter
                 FactionEventKind.RaidArrived => AudioEventKeys.RaidArrived,
                 FactionEventKind.RaidDefeated => AudioEventKeys.RaidDefeated,
                 FactionEventKind.RaidRetreated => AudioEventKeys.RaidRetreated,
+                FactionEventKind.RaidRepelled when e.Total > 0 => AudioEventKeys.Trophies,
                 FactionEventKind.PlayerRaidStarted => AudioEventKeys.PlayerRaidStarted,
                 FactionEventKind.PlayerRaidEnded when e.Reason is "plundered" or "destroyed" => AudioEventKeys.PlayerRaidWon,
                 FactionEventKind.PlayerRaidEnded when e.Reason == "beaten" => AudioEventKeys.PlayerRaidLost,
@@ -157,9 +164,16 @@ public sealed class AudioRouter
                 CombatEventKind.GateBroken => AudioEventKeys.GateBroken,
                 CombatEventKind.LadderPlaced => AudioEventKeys.LadderPlaced,
                 CombatEventKind.CommandRejected => AudioEventKeys.CommandRejected,
+                CombatEventKind.LootReturned => AudioEventKeys.LootReturned,
+                CombatEventKind.OutOfAmmo => AudioEventKeys.NoArrows,
+                CombatEventKind.MilitiaChanged when e.Name == "on" => AudioEventKeys.MilitiaCalled,
+                CombatEventKind.MilitiaChanged when e.Name == "off" => AudioEventKeys.MilitiaDismissed,
                 _ => null,
             };
-            Add(cues, key, e.X, e.Y);
+
+            // The militia's X and Y are counts, not a tile.
+            bool placed = e.Kind != CombatEventKind.MilitiaChanged;
+            Add(cues, key, placed ? e.X : -1, placed ? e.Y : -1);
         }
 
         _lastCombat = world.LastCombatEventSequence;
@@ -179,6 +193,7 @@ public sealed class AudioRouter
                 ResidentEventKind.Arrived or ResidentEventKind.Spawned => AudioEventKeys.ResidentArrived,
                 ResidentEventKind.LeftHungry or ResidentEventKind.Left => AudioEventKeys.ResidentLeft,
                 ResidentEventKind.Killed => AudioEventKeys.ResidentKilled,
+                ResidentEventKind.ProfessionChanged => AudioEventKeys.ResidentTrade,
                 _ => null,
             };
             Add(cues, key, e.X, e.Y);
@@ -201,12 +216,74 @@ public sealed class AudioRouter
                 EconomyEventKind.FoodLow or EconomyEventKind.FoodShortage => AudioEventKeys.FoodLow,
                 EconomyEventKind.Tax when e.Amount > 0 => AudioEventKeys.Tax,
                 EconomyEventKind.Found => AudioEventKeys.Found,
+                EconomyEventKind.SeasonBegan when e.Item == "winter" => AudioEventKeys.WinterCame,
+                EconomyEventKind.Firewood when e.Lost > 0 => AudioEventKeys.ColdHouses,
+                EconomyEventKind.Feast when e.Amount > 0 => AudioEventKeys.Feast,
+                EconomyEventKind.Grumbling => AudioEventKeys.Grumbling,
                 _ => null,
             };
             Add(cues, key);
         }
 
         _lastEconomy = world.LastEconomyEventSequence;
+    }
+
+    // Wave 4: the places of power (the daily income is silent: the tax has its coins already).
+    private void ReadLairs(GameWorld world, List<AudioCue> cues)
+    {
+        foreach (Core.Loot.LairEvent e in world.LairEvents)
+        {
+            if (e.Sequence <= _lastLair)
+            {
+                continue;
+            }
+
+            string? key = e.Kind switch
+            {
+                Core.Loot.LairEventKind.GuardSeen => AudioEventKeys.LairGuard,
+                Core.Loot.LairEventKind.Taken => AudioEventKeys.LairTaken,
+                Core.Loot.LairEventKind.CaptiveFreed => AudioEventKeys.LairCaptive,
+                Core.Loot.LairEventKind.AttackWarned or Core.Loot.LairEventKind.Attacked => AudioEventKeys.LairThreat,
+                Core.Loot.LairEventKind.Defended => AudioEventKeys.LairDefended,
+                Core.Loot.LairEventKind.Plundered => AudioEventKeys.LairPlundered,
+                _ => null,
+            };
+            Add(cues, key);
+        }
+
+        _lastLair = world.LastLairEventSequence;
+    }
+
+    // Wave 5a: the chief's rise, gear, finds and talents (the fame itself is silent: it comes with its deed's own sound). Wave 5b: the
+    // decrees, the milestones, the outcome of the party, the setback and the empty settlement.
+    private void ReadChief(GameWorld world, List<AudioCue> cues)
+    {
+        foreach (Core.Heroes.ChiefEvent e in world.ChiefEvents)
+        {
+            if (e.Sequence <= _lastChief)
+            {
+                continue;
+            }
+
+            string? key = e.Kind switch
+            {
+                Core.Heroes.ChiefEventKind.LevelUp => AudioEventKeys.ChiefRose,
+                Core.Heroes.ChiefEventKind.GearFound when e.Amount == 1 => AudioEventKeys.GearWorn,
+                Core.Heroes.ChiefEventKind.GearChanged => AudioEventKeys.GearWorn,
+                Core.Heroes.ChiefEventKind.GearFound or Core.Heroes.ChiefEventKind.BlueprintFound => AudioEventKeys.ChiefFound,
+                Core.Heroes.ChiefEventKind.TalentChosen => AudioEventKeys.TalentChosen,
+                Core.Heroes.ChiefEventKind.EdictIssued => AudioEventKeys.EdictIssued,
+                Core.Heroes.ChiefEventKind.MilestoneReached => AudioEventKeys.Milestone,
+                Core.Heroes.ChiefEventKind.Victory => AudioEventKeys.PartyWon,
+                Core.Heroes.ChiefEventKind.Defeat => AudioEventKeys.PartyLost,
+                Core.Heroes.ChiefEventKind.Setback => AudioEventKeys.Setback,
+                Core.Heroes.ChiefEventKind.Deserted => AudioEventKeys.Deserted,
+                _ => null,
+            };
+            Add(cues, key);
+        }
+
+        _lastChief = world.LastChiefEventSequence;
     }
 
     private void ReadTrade(GameWorld world, List<AudioCue> cues)

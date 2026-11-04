@@ -19,6 +19,8 @@ namespace Game.Ui;
 /// hero out of the player's hands (<see cref="HeroCommandsChanged"/>; since 30.10.2026 there is no command mode: the army
 /// control frees the camera and the fighters are ordered with clicks as always, <c>CommandMode.RaidCommands</c>). Toasts for the
 /// raid's events. Fighters join the party by following the hero (<c>command_follow</c>, up to 12).
+/// <para>Wave 1a (ONB-007): the target is the nearest explored camp of a hostile faction only (with a friendly town the player
+/// trades and poaches, from the factions window), and the panel shows once the player has a soldier or a raid is out.</para>
 /// <para>30.10.2026 (correctness audit item 8, P-127): a march on a settlement that is not hostile, and every destruction,
 /// asks first (the relation now and what the raid costs); a refused march (no fighters, …) shows its reason in a toast and
 /// in the status line, not only in the button's tooltip. A march with no fighter is refused by Core
@@ -124,7 +126,9 @@ public partial class PlayerRaidPanel : PanelContainer
         bool raiding = PlayerRaidRules.TryGetParty(world, out PartyRecord party);
         _target = raiding ? party.Target : NearestCamp(sim, world);
         Collect(sim, world);
-        Visible = _target != 0;
+        // Wave 1a (ONB-007): only a hostile camp is a target, and the panel waits until the player has somebody to march with
+        // (the goals panel says what the army is for before that).
+        Visible = _target != 0 && (raiding || HasArmy(sim, world));
         if (!Visible || !StrategicSettlements.TryGet(world, _target, out SettlementRecord camp))
         {
             return;
@@ -155,7 +159,22 @@ public partial class PlayerRaidPanel : PanelContainer
         _status.Text = raiding ? PartyLines(sim, world, party, camp) : hint;
     }
 
-    // The nearest camp (to the hero) whose center the player has explored and that can be raided; 0 for none.
+    // True when the settlement has at least one soldier (a guard or an archer): before that a march has nobody to go with.
+    private static bool HasArmy(Simulation sim, GameWorld world)
+    {
+        foreach (Core.Residents.Resident resident in world.Residents.Values)
+        {
+            if (Core.Jobs.WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The nearest camp (to the hero) whose center the player has explored, that can be raided and whose faction is hostile
+    // (wave 1a, ONB-007: a peaceful human town is a partner to trade with and to poach from, not a target); 0 for none.
     private static int NearestCamp(Simulation sim, GameWorld world)
     {
         EntityId hero = world.HeroEntity;
@@ -169,7 +188,7 @@ public partial class PlayerRaidPanel : PanelContainer
         foreach (SettlementRecord s in world.Factions.Settlements)
         {
             if (s.State == SettlementState.Destroyed || SettlementMaterializer.TemplateOf(sim.Content, s) is null
-                || world.Fog.GetState(s.X, s.Y) == Core.Fog.FogState.Unknown)
+                || world.Fog.GetState(s.X, s.Y) == Core.Fog.FogState.Unknown || !FactionRules.IsHostile(sim, FactionIds.Player, s.Faction))
             {
                 continue;
             }
@@ -343,6 +362,13 @@ public partial class PlayerRaidPanel : PanelContainer
         foreach (FactionEvent e in world.FactionEvents)
         {
             if (e.Sequence <= _lastFaction)
+            {
+                continue;
+            }
+
+            // Wave 1a: the director heralds the march and writes its outcome; no second toast then.
+            if ((e.Kind == FactionEventKind.PlayerRaidStarted && Cinema.MomentDirector.Covers(Cinema.MomentKind.PlayerRaidStarted))
+                || (e.Kind == FactionEventKind.PlayerRaidEnded && Cinema.MomentDirector.Covers(Cinema.MomentKind.PlayerRaidEnded)))
             {
                 continue;
             }

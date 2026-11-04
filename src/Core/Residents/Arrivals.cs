@@ -20,12 +20,23 @@ namespace Core.Residents;
 /// <param name="FoodNeeded">Food units for <see cref="EconomyBalanceDef.ArrivalFoodDays"/> days for everyone including the newcomer.</param>
 /// <param name="FoodPoints"><see cref="EconomyBalanceDef.ArrivalFoodPoints"/> when <paramref name="Food"/> reaches <paramref name="FoodNeeded"/>, else 0.</param>
 /// <param name="NoRaidPoints"><see cref="EconomyBalanceDef.ArrivalNoRaidPoints"/> when there was no raid for <see cref="EconomyBalanceDef.ArrivalNoRaidDays"/> days.</param>
-/// <param name="FamePoints">The hero's fame divided by <see cref="EconomyBalanceDef.ArrivalFamePointsDivisor"/>.</param>
+/// <param name="FamePoints">The chief's fame divided by <see cref="EconomyBalanceDef.ArrivalFamePointsDivisor"/>, plus the herald's talent (wave 5a).</param>
 /// <param name="EraPoints">Points of the current era (<see cref="EconomyBalanceDef.ArrivalEraPoints"/>).</param>
 /// <param name="ChancePermille">
 /// The chance in permille: the points × 10, at most <see cref="EconomyBalanceDef.ArrivalChanceCapPermille"/>; 0 without a
-/// built center, without free places, or at <see cref="EconomyBalanceDef.MaxResidents"/>.
+/// built center, without free places, at <see cref="EconomyBalanceDef.MaxResidents"/>, or while <paramref name="Gate"/> is closed.
 /// </param>
+/// <param name="Harvest">Food units a day the staffed fields and bakeries give now (<see cref="FoodSupply.HarvestPerDay"/>, wave 3).</param>
+/// <param name="NeedPerDay">Food units a day everyone including the newcomer eats (soldiers eat more, wave 3).</param>
+/// <param name="Gate">Whether the food lets a newcomer come at all (wave 3, AL9; <see cref="ArrivalGate"/>).</param>
+/// <param name="LuxuryPoints">Points of the luxury buildings that stand (<see cref="Luxury.ArrivalPoints"/>, wave 3).</param>
+/// <param name="FeastPoints">Points of today's feasts, only in the main roll that holds them (wave 3).</param>
+/// <param name="Feared">
+/// True when the wanderers fear the settlement (wave 3, AO14): a raid ended within <see cref="EconomyBalanceDef.ArrivalFearDays"/>
+/// days and not one soldier stands guard; the chance is then <see cref="EconomyBalanceDef.ArrivalFearPermille"/> of itself.
+/// </param>
+/// <param name="PlacePoints">Points of the places of power the player holds (wave 4, <see cref="Loot.LairSites.ArrivalPoints"/>).</param>
+/// <param name="EdictPoints">Points of the decrees in force (wave 5b, <see cref="Heroes.EdictRules"/>).</param>
 public sealed record ArrivalOdds(
     bool HasCenter,
     int Population,
@@ -37,15 +48,55 @@ public sealed record ArrivalOdds(
     int NoRaidPoints,
     int FamePoints,
     int EraPoints,
-    int ChancePermille)
+    int ChancePermille,
+    long Harvest = 0,
+    long NeedPerDay = 0,
+    ArrivalGate Gate = ArrivalGate.Open,
+    int LuxuryPoints = 0,
+    int FeastPoints = 0,
+    bool Feared = false,
+    int PlacePoints = 0,
+    int EdictPoints = 0)
 {
     /// <summary>The sum of all points (percent) before the cap.</summary>
-    public int Points => SlotPoints + FoodPoints + NoRaidPoints + FamePoints + EraPoints;
+    public int Points => SlotPoints + FoodPoints + NoRaidPoints + FamePoints + EraPoints + LuxuryPoints + FeastPoints + PlacePoints + EdictPoints;
+}
+
+/// <summary>
+/// Whether the food and warmth let a newcomer come (wave 3, AL9: the harvest, not the stock, decides once the settlement is
+/// past the camp, so a village living on berries stops growing instead of starving). Append only.
+/// </summary>
+public enum ArrivalGate : byte
+{
+    /// <summary>Below <see cref="EconomyBalanceDef.ArrivalHarvestFromPopulation"/>: the stock only gives points, as before.</summary>
+    Open = 0,
+
+    /// <summary>The harvest of the staffed fields and bakeries feeds everyone with the newcomer.</summary>
+    Harvest = 1,
+
+    /// <summary>The harvest is short of everyone's need with the newcomer: nobody comes until more farmers or fields work.</summary>
+    NoHarvest = 2,
+
+    /// <summary>In a season without harvest the stock lasts everyone with the newcomer to the season's end.</summary>
+    WinterStock = 3,
+
+    /// <summary>In a season without harvest the stock does not last to the season's end: nobody comes.</summary>
+    WinterShort = 4,
+
+    /// <summary>The houses have no firewood (<see cref="Seasons.IsCold"/>): nobody comes to a cold village.</summary>
+    Cold = 5,
+
+    /// <summary>
+    /// Wave 5a (К9, SIM-015): the settlement has as many residents as its era allows (<see cref="EraDef.PopulationCap"/>): nobody
+    /// comes until the center of the next era stands.
+    /// </summary>
+    EraCap = 6,
 }
 
 /// <summary>
 /// Newcomers (FR-NPC-01, gdd-issues E2 recalculated for P-08 and P-10): once a game day at
-/// <see cref="EconomyBalanceDef.ArrivalHour"/> the settlement may attract one wanderer. The odds come from free house
+/// <see cref="EconomyBalanceDef.ArrivalHour"/> the settlement may attract one wanderer, and at a good chance a second one at
+/// <see cref="EconomyBalanceDef.ArrivalExtraHour"/> (wave 1b, К9). The odds come from free house
 /// places, food for everyone, days without raids, the hero's fame and the era; the roll uses the
 /// <see cref="Determinism.RngStreamId.Events"/> stream. The newcomer appears at the site of good people nearest to the
 /// center (or, when there is none it can walk from, where the map edge nearest to the center meets reachable land) and
@@ -54,26 +105,86 @@ public sealed record ArrivalOdds(
 public static class Arrivals
 {
     /// <summary>
-    /// The hero's fame. The hero earns no fame before quests and battles (M4), so it is 0 and the fame term adds nothing
-    /// yet; the formula already divides it by <see cref="EconomyBalanceDef.ArrivalFamePointsDivisor"/>.
-    /// </summary>
-    public const int HeroFame = 0;
-
-    /// <summary>
     /// Points (percent) to permille: the chance is points / 100, expressed in thousandths. A unit conversion, not a
     /// balance number.
     /// </summary>
     private const int PermillePerPoint = 10;
 
-    /// <summary>True when <see cref="Simulation.Tick"/> is the first tick of the arrival hour of its day (once a day).</summary>
+    /// <summary>
+    /// True when <see cref="Simulation.Tick"/> is the first tick of an arrival hour of its day: <see cref="EconomyBalanceDef.ArrivalHour"/>
+    /// every day, and <see cref="EconomyBalanceDef.ArrivalExtraHour"/> (wave 1b, К9: up to two wanderers a day), where the roll
+    /// happens only at a good chance (<see cref="IsExtraRollOpen"/>).
+    /// </summary>
     public static bool IsArrivalTick(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return sim.Tick == sim.Calendar.FirstTickOf(sim.Now.Day, sim.Content.Economy.ArrivalHour);
+        EconomyBalanceDef economy = sim.Content.Economy;
+        return sim.Tick == sim.Calendar.FirstTickOf(sim.Now.Day, economy.ArrivalHour) || IsExtraArrivalTick(sim);
+    }
+
+    /// <summary>True when <see cref="Simulation.Tick"/> is the first tick of <see cref="EconomyBalanceDef.ArrivalExtraHour"/> (never when it is -1).</summary>
+    public static bool IsExtraArrivalTick(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        int extra = sim.Content.Economy.ArrivalExtraHour;
+        return extra >= 0 && sim.Tick == sim.Calendar.FirstTickOf(sim.Now.Day, extra);
+    }
+
+    /// <summary>
+    /// True when the second roll of the day may happen at <paramref name="odds"/>: the chance is at least
+    /// <see cref="EconomyBalanceDef.ArrivalExtraMinPermille"/>, the stored food lasts
+    /// <see cref="EconomyBalanceDef.ArrivalExtraFoodDays"/> days for everyone including the newcomer (no second mouth for a
+    /// settlement living from hand to mouth) and the settlement is still young (fewer residents than <see cref="EconomyBalanceDef.ArrivalExtraMaxResidents"/>).
+    /// </summary>
+    public static bool IsExtraRollOpen(Simulation sim, ArrivalOdds odds)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(odds);
+        EconomyBalanceDef economy = sim.Content.Economy;
+        return odds.ChancePermille > 0 && odds.ChancePermille >= economy.ArrivalExtraMinPermille && odds.Population < economy.ArrivalExtraMaxResidents
+            && odds.Food * economy.ArrivalFoodDays >= odds.FoodNeeded * economy.ArrivalExtraFoodDays;
+    }
+
+    /// <summary>
+    /// The tick of the next arrival roll (wave 1a, ONB-003: the top bar says "next wanderer tomorrow at 06:00"): the first tick of
+    /// <see cref="EconomyBalanceDef.ArrivalHour"/> or, while the odds now are good enough for it (<see cref="IsExtraRollOpen"/>),
+    /// of <see cref="EconomyBalanceDef.ArrivalExtraHour"/> that is still ahead (today, else tomorrow). The roll happens at that
+    /// tick with the odds of that moment (<see cref="ComputeOdds"/>).
+    /// </summary>
+    public static long NextArrivalTick(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        EconomyBalanceDef economy = sim.Content.Economy;
+        long next = NextOf(sim, economy.ArrivalHour);
+        if (economy.ArrivalExtraHour >= 0 && (IsExtraRollOpen(sim, ComputeOdds(sim)) || Luxury.FeastDue(sim, sim.Calendar.At(NextOf(sim, economy.ArrivalExtraHour)).Day)))
+        {
+            next = Math.Min(next, NextOf(sim, economy.ArrivalExtraHour));
+        }
+
+        return next;
+    }
+
+    // The first tick of `hour` today when it is still ahead, else tomorrow's.
+    private static long NextOf(Simulation sim, int hour)
+    {
+        long today = sim.Calendar.FirstTickOf(sim.Now.Day, hour);
+        return sim.Tick < today ? today : sim.Calendar.FirstTickOf(sim.Now.Day + 1, hour);
     }
 
     /// <summary>The odds of a newcomer right now, with every term of the formula.</summary>
-    public static ArrivalOdds ComputeOdds(Simulation sim)
+    public static ArrivalOdds ComputeOdds(Simulation sim) => ComputeOdds(sim, 0);
+
+    /// <summary>
+    /// The chance of a second roll that only a feast opened (wave 3, К13: a weak pull): the feasts' points × 10 ‰, never above the
+    /// day's chance.
+    /// </summary>
+    public static int FeastChancePermille(int feastPoints) => Math.Max(0, feastPoints) * PermillePerPoint;
+
+    /// <summary>
+    /// The odds as <see cref="ComputeOdds(Simulation)"/>, with <paramref name="feastPoints"/> of the feasts the main roll holds
+    /// today (<see cref="Luxury.HoldFeasts"/>).
+    /// </summary>
+    public static ArrivalOdds ComputeOdds(Simulation sim, int feastPoints)
     {
         ArgumentNullException.ThrowIfNull(sim);
         EconomyBalanceDef economy = sim.Content.Economy;
@@ -84,18 +195,66 @@ public static class Arrivals
         int freePlaces = world is null ? 0 : Math.Max(0, Housing.TotalFreePlaces(sim) - Housing.CountHomeless(world));
         int slotPoints = economy.ArrivalFreeSlotPoints * Math.Min(freePlaces, economy.ArrivalMaxSlots);
         long food = FoodSupply.Stored(sim);
-        long foodNeeded = (long)economy.FoodPerResidentPerDay * (population + 1) * economy.ArrivalFoodDays;
-        int foodPoints = food >= foodNeeded ? economy.ArrivalFoodPoints : 0;
+        int eaters = world is null ? 0 : FoodSupply.Eaters(world);
+        long needPerDay = FoodSupply.NeedOf(sim, eaters + 1, FoodSupply.Soldiers(sim));
+        long harvest = FoodSupply.HarvestPerDay(sim);
+        ArrivalGate gate = population >= Construction.PopulationLimit(sim) && population < economy.MaxResidents
+            ? ArrivalGate.EraCap
+            : GateOf(sim, population, food, needPerDay, harvest);
+        long foodNeeded = gate is ArrivalGate.WinterStock or ArrivalGate.WinterShort
+            ? needPerDay * Seasons.DaysLeft(sim)
+            : (long)economy.FoodPerResidentPerDay * (population + 1) * economy.ArrivalFoodDays;
+        int foodPoints = gate is ArrivalGate.Harvest or ArrivalGate.WinterStock || (gate == ArrivalGate.Open && food >= foodNeeded) ? economy.ArrivalFoodPoints : 0;
+        int luxuryPoints = Luxury.ArrivalPoints(sim);
+
+        // Wave 4 (Q9): a held place of power such as a sacred grove draws wanderers.
+        int placePoints = Loot.LairSites.ArrivalPoints(sim);
 
         // M4 (slice C3): no raid on the map now and none for ArrivalNoRaidDays days.
         int noRaidPoints = Raids.RaidDecision.RaidFreeFor(sim, economy.ArrivalNoRaidDays) ? economy.ArrivalNoRaidPoints : 0;
-        int famePoints = HeroFame / economy.ArrivalFamePointsDivisor;
+        // Wave 5a: the chief's fame draws wanderers (word of the deeds), and the herald's talent calls them.
+        // Wave 5b: a decree (the feast, the call of the wanderers) calls them too; shown as its own term.
+        int edictPoints = Heroes.ChiefRules.EdictEffect(sim, TalentEffects.ArrivalPoints);
+        int famePoints = (Heroes.ChiefRules.Fame(sim) / economy.ArrivalFamePointsDivisor) + Heroes.ChiefRules.Effect(sim, TalentEffects.ArrivalPoints) - edictPoints;
         int eraOrder = Construction.CurrentEra(sim).Order;
         int eraPoints = economy.ArrivalEraPoints[Math.Min(eraOrder, economy.ArrivalEraPoints.Count) - 1];
-        int points = slotPoints + foodPoints + noRaidPoints + famePoints + eraPoints;
-        bool possible = hasCenter && freePlaces > 0 && population < economy.MaxResidents;
+        int points = slotPoints + foodPoints + noRaidPoints + famePoints + eraPoints + luxuryPoints + feastPoints + placePoints + edictPoints;
+        bool fed = gate is ArrivalGate.Open or ArrivalGate.Harvest or ArrivalGate.WinterStock;
+        bool possible = hasCenter && freePlaces > 0 && population < economy.MaxResidents && fed;
         int chance = possible ? Math.Min(points * PermillePerPoint, economy.ArrivalChanceCapPermille) : 0;
-        return new ArrivalOdds(hasCenter, population, freePlaces, slotPoints, food, foodNeeded, foodPoints, noRaidPoints, famePoints, eraPoints, chance);
+
+        // Wave 3 (AO14): word of a raid that met no soldier keeps the wanderers away for a while.
+        bool feared = economy.ArrivalFearDays > 0 && population >= economy.ArrivalHarvestFromPopulation && FoodSupply.Soldiers(sim) == 0
+            && Raids.RaidDecision.RaidEndedWithin(sim, economy.ArrivalFearDays);
+        if (feared)
+        {
+            chance = (int)((long)chance * economy.ArrivalFearPermille / 1000);
+        }
+
+        return new ArrivalOdds(hasCenter, population, freePlaces, slotPoints, food, foodNeeded, foodPoints, noRaidPoints, famePoints, eraPoints, chance,
+            harvest, needPerDay, gate, luxuryPoints, feastPoints, feared, placePoints, edictPoints);
+    }
+
+    // Wave 3 (AL9): the cold closes the door; past the camp the harvest (or, without one, the stock to the season's end) decides.
+    private static ArrivalGate GateOf(Simulation sim, int population, long food, long needPerDay, long harvest)
+    {
+        if (Seasons.IsCold(sim))
+        {
+            return ArrivalGate.Cold;
+        }
+
+        int from = sim.Content.Economy.ArrivalHarvestFromPopulation;
+        if (from == 0 || population < from)
+        {
+            return ArrivalGate.Open;
+        }
+
+        if (!Seasons.FieldsGrow(sim))
+        {
+            return food >= needPerDay * Seasons.DaysLeft(sim) ? ArrivalGate.WinterStock : ArrivalGate.WinterShort;
+        }
+
+        return harvest >= needPerDay ? ArrivalGate.Harvest : ArrivalGate.NoHarvest;
     }
 
     /// <summary>

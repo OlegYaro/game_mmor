@@ -177,13 +177,13 @@ public sealed class WorkshopLevelTests
             bool soldier = WorkPriorities.IsSoldier(profession);
             foreach (JobKind kind in JobKinds.WorkTypes)
             {
-                // Soldiers train only; everybody else does any work but training (their own first), and fields only
-                // as a farmer (27.10.2026).
+                // Soldiers train only; everybody else may take any work but training, and fields only as a farmer (27.10.2026);
+                // by default only its own (wave 1b: no foreign work, hands work instead).
                 bool farmer = profession.Id == "farmer";
                 Assert.Equal(farmer, WorkPriorities.IsFarmer(profession));
                 Assert.Equal(soldier ? kind == JobKind.Train : kind != JobKind.Train && (kind != JobKind.Farm || farmer),
                     WorkPriorities.Allows(profession, kind));
-                Assert.Equal(WorkPriorities.Allows(profession, kind), own.Get(kind) > 0);
+                Assert.Equal(WorkPriorities.Allows(profession, kind) && profession.JobTypes.Contains(JobKinds.NameOf(kind)), own.Get(kind) > 0);
             }
         }
     }

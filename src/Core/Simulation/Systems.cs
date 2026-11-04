@@ -211,6 +211,63 @@ internal sealed class CombatSystem : ISimSystem
 }
 
 /// <summary>
+/// The places of power (wave 4, Q9, <see cref="Loot.LairRules"/>): a lair's guard comes onto the map near the player's
+/// fighters and leaves it far from them, a place whose last guard fell in this tick's fight becomes the player's, and the
+/// orcs' bands come for the held places. Runs right after the fight, in the tick of the death. Simulations without a world or
+/// without places in the content skip it.
+/// </summary>
+internal sealed class LairSystem : ISimSystem
+{
+    public const string SystemName = "lairs";
+
+    public string Name => SystemName;
+
+    public void Update(Simulation sim) => Core.Loot.LairRules.Update(sim);
+}
+
+/// <summary>
+/// Last system (wave 5a, frame K-3): the chief's clock: the smith hands over the gear that is ready, and every game hour the freed
+/// captives waiting at their places join once a house has room or go to the people when their time is up. Fame itself is added
+/// where the deeds happen. Wave 5b: the decrees end and finish their rest (<see cref="Core.Heroes.EdictRules"/>), and every game hour
+/// the party counts its state milestones and its ruin clock (<see cref="Core.Heroes.PartyRules"/>). Simulations without a world skip it.
+/// </summary>
+internal sealed class ChiefSystem : ISimSystem
+{
+    public const string SystemName = "chief";
+
+    public string Name => SystemName;
+
+    public void Update(Simulation sim)
+    {
+        if (sim.World is not { } world)
+        {
+            return;
+        }
+
+        if (world.Chief.ForgeOrders.Count > 0)
+        {
+            Core.Heroes.GearRules.CompleteForge(sim, world);
+        }
+
+        int ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
+        if (world.Chief.WaitingCaptives.Count > 0 && sim.Tick % ticksPerHour == 0)
+        {
+            Core.Loot.LairRules.UpdateWaitingCaptives(sim, world);
+        }
+
+        if (world.Chief.Edicts.Count > 0)
+        {
+            Core.Heroes.EdictRules.Update(sim, world);
+        }
+
+        if (sim.Tick % ticksPerHour == 0)
+        {
+            Core.Heroes.PartyRules.Update(sim, world);
+        }
+    }
+}
+
+/// <summary>
 /// Twelfth system: residents work (FR-NPC-06, FR-NPC-07, ADR 0009): a resident with a job checks it and moves it on
 /// (arrived, a work cycle done, the load handed in), an idle one whose think tick has come looks for a job on the board
 /// or walks to a free tile next to the center. Runs after the movement, so work starts in the tick a resident arrives.

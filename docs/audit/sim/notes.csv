@@ -1,297 +1,353 @@
 run,day,note
-arbitrage_normal_s1001,8.45,arbitrage: bought 5 wood at 2; sold back at 1: -5 gold per round
-arbitrage_normal_s1001,8.45,arbitrage: bought 5 stone at 3; sold back at 1: -10 gold per round
-arbitrage_normal_s1001,8.45,arbitrage: bought 5 wheat at 2; sold back at 1: -5 gold per round
-arbitrage_normal_s1001,8.45,arbitrage: bought 5 berries at 2; sold back at 1: -5 gold per round
-arbitrage_normal_s1001,8.45,arbitrage: bought 5 vegetable at 3; sold back at 1: -10 gold per round
-arbitrage_normal_s1001,8.45,arbitrage: bought 5 bread at 5; sold back at 2: -15 gold per round
-arbitrage_normal_s1001,8.45,arbitrage: bought 5 flour at 4; sold back at 2: -10 gold per round
-arbitrage_normal_s1001,8.45,arbitrage: bought 5 lumber at 5; sold back at 2: -15 gold per round
-arbitrage_normal_s1001,8.45,arbitrage: bought 5 stone_block at 6; sold back at 3: -15 gold per round
-arbitrage_normal_s2002,9.03,arbitrage: bought 5 wood at 2; sold back at 1: -5 gold per round
-arbitrage_normal_s2002,9.03,arbitrage: bought 5 stone at 3; sold back at 1: -10 gold per round
-arbitrage_normal_s2002,9.03,arbitrage: bought 5 wheat at 2; sold back at 1: -5 gold per round
-arbitrage_normal_s2002,9.03,arbitrage: bought 5 berries at 2; sold back at 1: -5 gold per round
-arbitrage_normal_s2002,9.03,arbitrage: bought 5 vegetable at 3; sold back at 1: -10 gold per round
-arbitrage_normal_s2002,9.03,arbitrage: bought 5 bread at 5; sold back at 2: -15 gold per round
-arbitrage_normal_s2002,9.03,arbitrage: bought 5 flour at 4; sold back at 2: -10 gold per round
-arbitrage_normal_s2002,9.03,arbitrage: bought 5 lumber at 5; sold back at 2: -15 gold per round
-arbitrage_normal_s2002,9.03,arbitrage: bought 5 stone_block at 6; sold back at 3: -15 gold per round
-arbitrage_normal_s3003,10.36,arbitrage: bought 5 wood at 2; sold back at 1: -5 gold per round
-arbitrage_normal_s3003,10.36,arbitrage: bought 5 stone at 3; sold back at 1: -10 gold per round
-arbitrage_normal_s3003,10.36,arbitrage: bought 5 vegetable at 3; sold back at 1: -10 gold per round
-arbitrage_normal_s4004,9.89,arbitrage: bought 5 vegetable at 3; sold back at 1: -10 gold per round
-arbitrage_normal_s4004,17.57,arbitrage: bought 5 stone at 3; sold back at 1: -10 gold per round
-bow_archers_normal_s1001,49.47,raid: ended on day 49 (beaten)
-bow_archers_normal_s3003,50.54,raid: ended on day 50 (timed_out)
-bow_archers_normal_s4004,46.97,raid: ended on day 46 (timed_out)
-design_call_normal_s1001,9.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
-design_call_normal_s1001,20.81,raid: ended on day 20 (beaten)
-design_call_normal_s2002,13.32,mine: the vein is outside the territory (197 tiles); an outpost goes first
-design_call_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
-design_call_normal_s3003,30.66,raid: ended on day 30 (timed_out)
-design_call_normal_s3003,31.69,hero: no reachable Tree within 48 tiles
-design_call_normal_s4004,28.47,raid: ended on day 28 (beaten)
-design_call_normal_s4004,29.54,hero: no reachable Tree within 48 tiles
-design_hard_s1001,9.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
-design_hard_s1001,20.54,raid: ended on day 20 (beaten)
-design_hard_s2002,14.31,mine: the vein is outside the territory (197 tiles); an outpost goes first
-design_hard_s2002,58.49,raid: ended on day 58 (beaten)
-design_hard_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
-design_hard_s3003,32.66,raid: ended on day 32 (timed_out)
-design_hard_s3003,34.64,hero: no reachable Tree within 48 tiles
-design_hard_s4004,28.51,raid: ended on day 28 (beaten)
-design_naive_normal_s1001,11.31,mine: the vein is outside the territory (173 tiles); an outpost goes first
-design_naive_normal_s1001,22.79,raid: ended on day 22 (beaten)
-design_naive_normal_s2002,13.32,mine: the vein is outside the territory (186 tiles); an outpost goes first
-design_naive_normal_s2002,43.26,raid: called off after three days
-design_naive_normal_s2002,50.05,hero: no reachable BerryBush within 48 tiles
-design_naive_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
-design_naive_normal_s3003,18.17,hero: no reachable BerryBush within 48 tiles
-design_naive_normal_s4004,34.48,raid: ended on day 34 (beaten)
-design_naive_normal_s4004,40,hero: no reachable BerryBush within 48 tiles
-design_nohero_normal_s1001,9.31,mine: the vein is outside the territory (173 tiles); an outpost goes first
-design_nohero_normal_s1001,29.55,raid: ended on day 29 (beaten)
-design_nohero_normal_s1001,31.27,caravan turned back: alarm
-design_nohero_normal_s2002,13.31,mine: the vein is outside the territory (193 tiles); an outpost goes first
-design_nohero_normal_s2002,33.73,raid: ended on day 33 (timed_out)
-design_nohero_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
-design_nohero_normal_s3003,28.92,raid: ended on day 28 (beaten)
-design_nohero_normal_s4004,28.46,raid: ended on day 28 (beaten)
-design_nohero_peaceful_s1001,9.31,mine: the vein is outside the territory (173 tiles); an outpost goes first
-design_nohero_peaceful_s1001,28.39,raid: ended on day 28 (beaten)
-design_nohero_peaceful_s2002,13.31,mine: the vein is outside the territory (193 tiles); an outpost goes first
-design_nohero_peaceful_s2002,33.73,raid: ended on day 33 (timed_out)
-design_nohero_peaceful_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
-design_nohero_peaceful_s3003,31.66,raid: ended on day 31 (timed_out)
-design_nohero_peaceful_s4004,28.48,raid: ended on day 28 (beaten)
-design_nopost_normal_s1001,9.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
-design_nopost_normal_s2002,13.32,mine: the vein is outside the territory (197 tiles); an outpost goes first
-design_nopost_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
-design_nopost_normal_s3003,51.53,raid: ended on day 51 (beaten)
-design_nopost_normal_s4004,28.48,raid: ended on day 28 (beaten)
-design_nopost_normal_s4004,59.23,caravan turned back: alarm
-design_normal_s1001,9.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
-design_normal_s1001,20.33,raid: ended on day 20 (beaten)
-design_normal_s2002,13.32,mine: the vein is outside the territory (197 tiles); an outpost goes first
-design_normal_s2002,32.67,raid: ended on day 32 (timed_out)
-design_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
-design_normal_s3003,27.55,raid: ended on day 27 (timed_out)
-design_normal_s3003,29.69,hero: no reachable Tree within 48 tiles
-design_normal_s4004,28.48,raid: ended on day 28 (beaten)
-design_normal_s4004,59.23,caravan turned back: alarm
-design_peaceful_s1001,9.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
-design_peaceful_s1001,20.25,raid: ended on day 20 (beaten)
-design_peaceful_s2002,13.32,mine: the vein is outside the territory (197 tiles); an outpost goes first
-design_peaceful_s2002,27.67,raid: ended on day 27 (timed_out)
-design_peaceful_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
-design_peaceful_s3003,22.53,raid: ended on day 22 (timed_out)
-design_peaceful_s4004,28.46,raid: ended on day 28 (beaten)
-early_raid_normal_s1001,11.17,raid: ended on day 11 (beaten)
-early_raid_normal_s2002,14.44,raid: ended on day 14 (beaten)
-early_raid_normal_s3003,10.51,raid: ended on day 10 (beaten)
-early_raid_normal_s3003,24.23,hero: no reachable Tree within 48 tiles
-early_raid_normal_s3003,27.17,caravan turned back: alarm
-early_raid_normal_s4004,14,raid: ended on day 14 (beaten)
-greedy_normal_s2002,53.62,caravan turned back: alarm
-greedy_peaceful_s2002,48.07,trade refused: no_room (wheat)
-greedy_peaceful_s3003,55.13,trade refused: no_room (wheat)
-market_seller_normal_s1001,9.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
-market_seller_normal_s1001,43.48,raid: ended on day 43 (beaten)
-market_seller_normal_s2002,13.59,mine: the vein is outside the territory (189 tiles); an outpost goes first
-market_seller_normal_s2002,28.89,raid: ended on day 28 (timed_out)
-market_seller_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
-market_seller_normal_s3003,30.54,raid: ended on day 30 (timed_out)
-market_seller_normal_s3003,40.97,hero: no reachable Tree within 48 tiles
-market_seller_normal_s4004,20.03,town: no reachable market tile at settlement 2 (state Strategic; level 1; 101 tiles from the center; the hero inside the own territory: True); markets on the map 0; its buildings 0
-market_seller_normal_s4004,22,town: no reachable market tile at settlement 2 (state Strategic; level 2; 101 tiles from the center; the hero inside the own territory: True); markets on the map 0; its buildings 0
-market_seller_normal_s4004,22.01,town: the trip took two days; the hero turns back
-market_seller_normal_s4004,28.5,raid: ended on day 28 (beaten)
-max_pop_normal_s2002,13.61,caravan turned back: alarm
-max_pop_normal_s3003,19.24,caravan turned back: alarm
-no_farms_normal_s1001,9.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
-no_farms_normal_s1001,24.49,raid: ended on day 24 (beaten)
-no_farms_normal_s2002,13.32,mine: the vein is outside the territory (190 tiles); an outpost goes first
-no_farms_normal_s2002,29.57,raid: ended on day 29 (timed_out)
-no_farms_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
-no_farms_normal_s3003,27.54,raid: ended on day 27 (timed_out)
-no_farms_normal_s3003,52.87,caravan turned back: alarm
-ore_trade_normal_s1001,24.64,raid: ended on day 24 (beaten)
-ore_trade_normal_s2002,13.61,caravan turned back: alarm
-ore_trade_normal_s2002,39.26,raid: called off after three days
-ore_trade_normal_s3003,23,raid: ended on day 23 (timed_out)
-ore_trade_normal_s3003,28.86,hero: no reachable Tree within 48 tiles
-ore_trade_normal_s4004,22.52,raid: ended on day 22 (timed_out)
-random_normal_s1001,0.27,trade refused: no_caravan (armorer)
-random_normal_s1001,0.73,trade refused: no_caravan (blacksmith)
-random_normal_s1001,0.81,trade refused: no_caravan (stone)
-random_normal_s1001,1.08,trade refused: no_items (stone_block)
-random_normal_s1001,1.22,trade refused: no_caravan (ore)
-random_normal_s1001,1.65,trade refused: no_caravan (flour)
-random_normal_s1001,1.73,trade refused: no_caravan (vegetable)
-random_normal_s1001,1.98,trade refused: no_caravan (healer)
-random_normal_s1001,2.56,trade refused: no_caravan (stone_block)
-random_normal_s1001,3.96,trade refused: no_caravan (bow)
-random_normal_s1001,3.99,trade refused: no_caravan (berries)
-random_normal_s1001,5.69,trade refused: no_specialist (healer)
-random_normal_s1001,6.47,trade refused: no_caravan (wheat)
-random_normal_s1001,9.21,trade refused: no_specialist (blacksmith)
-random_normal_s1001,9.67,trade refused: no_items (bow)
-random_normal_s1001,10.48,trade refused: no_caravan (sword)
-random_normal_s1001,10.63,trade refused: no_caravan (bread)
-random_normal_s1001,12.09,trade refused: no_caravan (ingot)
-random_normal_s1001,12.51,trade refused: no_items (vegetable)
-random_normal_s1001,12.81,trade refused: no_items (bread)
-random_normal_s1001,13.01,trade refused: no_items (ore)
-random_normal_s1001,13.06,trade refused: no_specialist (armorer)
-random_normal_s1001,15.19,trade refused: no_caravan (wood)
-random_normal_s1001,15.93,trade refused: no_gold (bread)
-random_normal_s1001,16.02,trade refused: no_gold (healer)
-random_normal_s1001,16.91,hero: no reachable BerryBush within 48 tiles
-random_normal_s1001,23.42,trade refused: no_gold (blacksmith)
-random_normal_s1001,23.9,trade refused: no_gold (bow)
-random_normal_s1001,23.94,trade refused: no_items (ingot)
-random_normal_s1001,24.47,trade refused: no_caravan (lumber)
-random_normal_s1001,35.85,trade refused: no_gold (stone_block)
-random_normal_s1001,40.48,trade refused: no_gold (armorer)
-random_normal_s1001,46.18,hero: cannot reach a storage to hand the backpack in
-random_normal_s1001,46.26,hero: no reachable Tree within 48 tiles
-random_normal_s1001,48.18,hero: no reachable Stone within 48 tiles
-random_normal_s1001,51.99,trade refused: no_stock (ingot)
-random_normal_s1001,52.8,trade refused: no_items (flour)
+arbitrage_normal_s1001,7.74,arbitrage: bought 10 wood for 25; sold back for 3: -22 gold per round
+arbitrage_normal_s1001,19.32,arbitrage: bought 10 stone for 42; sold back for 5: -37 gold per round
+arbitrage_normal_s1001,29.56,arbitrage: bought 10 wheat for 51; sold back for 6: -45 gold per round
+arbitrage_normal_s1001,50.87,arbitrage: bought 10 vegetable for 84; sold back for 10: -74 gold per round
+arbitrage_normal_s2002,13.05,arbitrage: bought 10 wood for 30; sold back for 3: -27 gold per round
+arbitrage_normal_s2002,20.99,arbitrage: bought 10 stone for 42; sold back for 5: -37 gold per round
+arbitrage_normal_s2002,32.52,arbitrage: bought 10 wheat for 51; sold back for 6: -45 gold per round
+arbitrage_normal_s2002,51.92,arbitrage: bought 10 vegetable for 84; sold back for 10: -74 gold per round
+arbitrage_normal_s3003,10.33,arbitrage: bought 10 wood for 20; sold back for 3: -17 gold per round
+arbitrage_normal_s3003,19.19,arbitrage: bought 10 stone for 42; sold back for 5: -37 gold per round
+arbitrage_normal_s3003,27.87,arbitrage: bought 10 wheat for 51; sold back for 6: -45 gold per round
+arbitrage_normal_s3003,48.4,arbitrage: bought 10 vegetable for 84; sold back for 10: -74 gold per round
+arbitrage_normal_s3003,56,hero: no reachable BerryBush within 48 tiles
+arbitrage_normal_s4004,9.37,arbitrage: bought 10 wood for 24; sold back for 3: -21 gold per round
+arbitrage_normal_s4004,17.4,arbitrage: bought 10 stone for 42; sold back for 5: -37 gold per round
+arbitrage_normal_s4004,27.91,arbitrage: bought 10 wheat for 51; sold back for 6: -45 gold per round
+arbitrage_normal_s4004,32.35,caravan turned back: alarm
+arbitrage_normal_s4004,41.85,hero: no reachable BerryBush within 48 tiles
+arbitrage_normal_s4004,47.48,arbitrage: bought 10 vegetable for 84; sold back for 10: -74 gold per round
+bow_archers_normal_s2002,35.84,raid: ended on day 35 (beaten)
+bow_archers_normal_s3003,29.55,caravan turned back: alarm
+bow_archers_normal_s3003,30.52,raid: ended on day 30 (beaten)
+defend_militia_normal_s1001,30.8,caravan turned back: alarm
+defend_militia_normal_s1001,31.76,raid: ended on day 31 (plundered)
+defend_militia_normal_s1001,33.38,raid: ended on day 33 (destroyed)
+defend_militia_normal_s2002,29.99,raid: ended on day 29 (plundered)
+defend_militia_normal_s2002,31.34,raid: ended on day 31 (destroyed)
+defend_militia_normal_s2002,36.13,caravan turned back: alarm
+defend_militia_normal_s3003,28.92,raid: ended on day 28 (plundered)
+defend_militia_normal_s3003,30.27,raid: ended on day 30 (destroyed)
+defend_militia_normal_s3003,34.07,hero: no reachable Tree within 48 tiles
+defend_militia_normal_s4004,21.5,raid: ended on day 21 (plundered)
+defend_militia_normal_s4004,22.92,raid: ended on day 22 (destroyed)
+design_arms_normal_s1001,31.07,raid: ended on day 31 (plundered)
+design_arms_normal_s1001,32.64,raid: ended on day 32 (destroyed)
+design_arms_normal_s2002,30.11,raid: ended on day 30 (plundered)
+design_arms_normal_s2002,31.46,raid: ended on day 31 (destroyed)
+design_arms_normal_s3003,28.94,raid: ended on day 28 (plundered)
+design_arms_normal_s3003,30.33,raid: ended on day 30 (destroyed)
+design_arms_normal_s3003,39.02,hero: no reachable Tree within 48 tiles
+design_arms_normal_s4004,28.09,raid: ended on day 28 (?)
+design_arms_normal_s4004,29.13,raid: ended on day 29 (?)
+design_arms_normal_s4004,30.16,raid: ended on day 30 (?)
+design_arms_normal_s4004,33.75,hero: no reachable BerryBush within 48 tiles
+design_arms_normal_s4004,34.64,raid: ended on day 34 (?)
+design_call_normal_s1001,30.31,raid: ended on day 30 (plundered)
+design_call_normal_s1001,31.74,raid: ended on day 31 (destroyed)
+design_call_normal_s2002,29.99,raid: ended on day 29 (plundered)
+design_call_normal_s2002,31.3,raid: ended on day 31 (destroyed)
+design_call_normal_s3003,28.94,raid: ended on day 28 (plundered)
+design_call_normal_s3003,30.34,raid: ended on day 30 (destroyed)
+design_call_normal_s3003,41.42,hero: no reachable Tree within 48 tiles
+design_call_normal_s4004,21.62,raid: ended on day 21 (plundered)
+design_call_normal_s4004,23.34,raid: ended on day 23 (destroyed)
+design_edicts_normal_s1001,30.98,raid: ended on day 30 (plundered)
+design_edicts_normal_s1001,32.52,raid: ended on day 32 (destroyed)
+design_edicts_normal_s2002,30.11,raid: ended on day 30 (plundered)
+design_edicts_normal_s2002,31.47,raid: ended on day 31 (destroyed)
+design_edicts_normal_s3003,28.83,raid: ended on day 28 (plundered)
+design_edicts_normal_s3003,30.23,raid: ended on day 30 (destroyed)
+design_edicts_normal_s4004,29.22,raid: ended on day 29 (plundered)
+design_edicts_normal_s4004,30.7,raid: ended on day 30 (destroyed)
+design_hard_s1001,20.92,raid: ended on day 20 (plundered)
+design_hard_s1001,22.32,raid: ended on day 22 (destroyed)
+design_hard_s2002,31.99,raid: ended on day 31 (plundered)
+design_hard_s2002,33.32,raid: ended on day 33 (destroyed)
+design_hard_s3003,20.85,raid: ended on day 20 (plundered)
+design_hard_s3003,22.26,raid: ended on day 22 (destroyed)
+design_iron_normal_s1001,30.97,raid: ended on day 30 (plundered)
+design_iron_normal_s1001,32.39,raid: ended on day 32 (destroyed)
+design_iron_normal_s2002,30.19,raid: ended on day 30 (plundered)
+design_iron_normal_s2002,31.55,raid: ended on day 31 (destroyed)
+design_iron_normal_s3003,28.99,raid: ended on day 28 (plundered)
+design_iron_normal_s3003,30.37,raid: ended on day 30 (destroyed)
+design_iron_normal_s3003,39.11,hero: no reachable Tree within 48 tiles
+design_iron_normal_s4004,29.14,raid: ended on day 29 (beaten)
+design_iron_normal_s4004,30.62,raid: ended on day 30 (plundered)
+design_iron_normal_s4004,32.02,raid: ended on day 32 (destroyed)
+design_naive_normal_s1001,30.2,raid: ended on day 30 (plundered)
+design_naive_normal_s1001,31.65,raid: ended on day 31 (destroyed)
+design_naive_normal_s2002,30.91,raid: ended on day 30 (plundered)
+design_naive_normal_s2002,32.32,raid: ended on day 32 (destroyed)
+design_naive_normal_s3003,28.67,raid: ended on day 28 (plundered)
+design_naive_normal_s3003,30.01,raid: ended on day 30 (destroyed)
+design_naive_normal_s4004,21.63,raid: ended on day 21 (plundered)
+design_naive_normal_s4004,23.06,raid: ended on day 23 (destroyed)
+design_nohero_normal_s1001,32.29,raid: ended on day 32 (plundered)
+design_nohero_normal_s1001,33.88,raid: ended on day 33 (destroyed)
+design_nohero_normal_s1001,37.19,caravan turned back: alarm
+design_nohero_normal_s2002,30.72,raid: ended on day 30 (plundered)
+design_nohero_normal_s2002,32.16,raid: ended on day 32 (destroyed)
+design_nohero_normal_s2002,37.36,caravan turned back: alarm
+design_nohero_normal_s3003,15.21,caravan turned back: alarm
+design_nohero_normal_s3003,31.56,raid: ended on day 31 (plundered)
+design_nohero_normal_s3003,33.34,raid: ended on day 33 (destroyed)
+design_nohero_normal_s4004,28.76,raid: ended on day 28 (plundered)
+design_nohero_normal_s4004,30.36,raid: ended on day 30 (destroyed)
+design_nopost_normal_s1001,5.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
+design_nopost_normal_s1001,29.92,raid: ended on day 29 (plundered)
+design_nopost_normal_s1001,31.39,raid: ended on day 31 (destroyed)
+design_nopost_normal_s2002,7.31,mine: the vein is outside the territory (189 tiles); an outpost goes first
+design_nopost_normal_s2002,29.54,raid: ended on day 29 (plundered)
+design_nopost_normal_s2002,31.88,raid: ended on day 31 (destroyed)
+design_nopost_normal_s3003,4.68,mine: the vein is outside the territory (198 tiles); an outpost goes first
+design_nopost_normal_s3003,30.01,raid: ended on day 30 (plundered)
+design_nopost_normal_s3003,31.41,raid: ended on day 31 (destroyed)
+design_nopost_normal_s4004,29.14,raid: ended on day 29 (beaten)
+design_nopost_normal_s4004,30.62,raid: ended on day 30 (plundered)
+design_nopost_normal_s4004,32.02,raid: ended on day 32 (destroyed)
+design_normal_s1001,30.97,raid: ended on day 30 (plundered)
+design_normal_s1001,32.39,raid: ended on day 32 (destroyed)
+design_normal_s2002,30.19,raid: ended on day 30 (plundered)
+design_normal_s2002,31.55,raid: ended on day 31 (destroyed)
+design_normal_s3003,28.99,raid: ended on day 28 (plundered)
+design_normal_s3003,30.37,raid: ended on day 30 (destroyed)
+design_normal_s3003,39.11,hero: no reachable Tree within 48 tiles
+design_normal_s4004,29.14,raid: ended on day 29 (beaten)
+design_normal_s4004,30.62,raid: ended on day 30 (plundered)
+design_normal_s4004,32.02,raid: ended on day 32 (destroyed)
+design_steward_normal_s1001,30.97,raid: ended on day 30 (plundered)
+design_steward_normal_s1001,32.41,raid: ended on day 32 (destroyed)
+design_steward_normal_s2002,30.19,raid: ended on day 30 (plundered)
+design_steward_normal_s2002,31.56,raid: ended on day 31 (destroyed)
+design_steward_normal_s3003,28.96,raid: ended on day 28 (plundered)
+design_steward_normal_s3003,30.38,raid: ended on day 30 (destroyed)
+design_steward_normal_s4004,29.14,raid: ended on day 29 (beaten)
+design_steward_normal_s4004,30.62,raid: ended on day 30 (plundered)
+design_steward_normal_s4004,32.03,raid: ended on day 32 (destroyed)
+design_wanderer_normal_s1001,31.28,raid: ended on day 31 (plundered)
+design_wanderer_normal_s1001,32.8,raid: ended on day 32 (destroyed)
+design_wanderer_normal_s2002,29.85,raid: ended on day 29 (plundered)
+design_wanderer_normal_s2002,31.19,raid: ended on day 31 (destroyed)
+design_wanderer_normal_s3003,28.87,raid: ended on day 28 (plundered)
+design_wanderer_normal_s3003,30.26,raid: ended on day 30 (destroyed)
+design_wanderer_normal_s4004,29.24,raid: ended on day 29 (plundered)
+design_wanderer_normal_s4004,31.48,raid: ended on day 31 (destroyed)
+design_warlord_normal_s1001,30.97,raid: ended on day 30 (plundered)
+design_warlord_normal_s1001,32.38,raid: ended on day 32 (destroyed)
+design_warlord_normal_s2002,29.6,raid: ended on day 29 (plundered)
+design_warlord_normal_s2002,30.98,raid: ended on day 30 (destroyed)
+design_warlord_normal_s3003,28.99,raid: ended on day 28 (plundered)
+design_warlord_normal_s3003,30.37,raid: ended on day 30 (destroyed)
+design_warlord_normal_s3003,39.02,hero: no reachable Tree within 48 tiles
+design_warlord_normal_s4004,29.14,raid: ended on day 29 (beaten)
+design_warlord_normal_s4004,30.62,raid: ended on day 30 (plundered)
+design_warlord_normal_s4004,32.01,raid: ended on day 32 (destroyed)
+design_warlord_normal_s4004,38.49,caravan turned back: alarm
+early_raid_normal_s1001,11.71,raid: ended on day 11 (timed_out)
+early_raid_normal_s1001,13.06,raid: ended on day 13 (plundered)
+early_raid_normal_s1001,15.21,raid: ended on day 15 (timed_out)
+early_raid_normal_s1001,17.28,raid: ended on day 17 (destroyed)
+early_raid_normal_s2002,15.33,raid: ended on day 15 (timed_out)
+early_raid_normal_s2002,17.48,raid: ended on day 17 (timed_out)
+early_raid_normal_s2002,19.61,raid: ended on day 19 (timed_out)
+early_raid_normal_s2002,21.69,raid: ended on day 21 (timed_out)
+early_raid_normal_s2002,22.95,raid: ended on day 22 (plundered)
+early_raid_normal_s2002,24.76,raid: ended on day 24 (destroyed)
+early_raid_normal_s3003,11.31,raid: ended on day 11 (timed_out)
+early_raid_normal_s3003,12.69,raid: ended on day 12 (plundered)
+early_raid_normal_s3003,14.2,raid: ended on day 14 (destroyed)
+early_raid_normal_s4004,13.4,raid: ended on day 13 (beaten)
+early_raid_normal_s4004,16.49,raid: ended on day 16 (timed_out)
+early_raid_normal_s4004,17.82,raid: ended on day 17 (plundered)
+early_raid_normal_s4004,19.97,raid: ended on day 19 (timed_out)
+early_raid_normal_s4004,21.44,raid: ended on day 21 (destroyed)
+market_seller_normal_s1001,30.99,raid: ended on day 30 (plundered)
+market_seller_normal_s1001,32.36,raid: ended on day 32 (destroyed)
+market_seller_normal_s2002,29.58,raid: ended on day 29 (plundered)
+market_seller_normal_s2002,32.83,raid: ended on day 32 (timed_out)
+market_seller_normal_s2002,34.14,raid: ended on day 34 (destroyed)
+market_seller_normal_s3003,26.71,hero: no reachable Tree within 48 tiles
+market_seller_normal_s3003,29.27,raid: ended on day 29 (plundered)
+market_seller_normal_s3003,30.58,raid: ended on day 30 (destroyed)
+market_seller_normal_s4004,21.62,raid: ended on day 21 (plundered)
+market_seller_normal_s4004,22.96,raid: ended on day 22 (destroyed)
+max_pop_normal_s3003,26.02,hero: no reachable Tree within 48 tiles
+max_pop_peaceful_s3003,24.7,hero: no reachable Tree within 48 tiles
+no_farms_normal_s3003,32.27,caravan turned back: alarm
+novice_hints_normal_s1001,28,hero: no reachable BerryBush within 48 tiles
+novice_hints_normal_s2002,28,hero: no reachable BerryBush within 48 tiles
+novice_hints_normal_s3003,28,hero: no reachable BerryBush within 48 tiles
+novice_hints_normal_s4004,28,hero: no reachable BerryBush within 48 tiles
+ore_trade_normal_s1001,32.59,raid: ended on day 32 (plundered)
+ore_trade_normal_s1001,33.88,raid: ended on day 33 (destroyed)
+ore_trade_normal_s2002,29.83,raid: ended on day 29 (plundered)
+ore_trade_normal_s2002,31.12,raid: ended on day 31 (destroyed)
+ore_trade_normal_s3003,30.87,raid: ended on day 30 (plundered)
+ore_trade_normal_s3003,32.15,raid: ended on day 32 (destroyed)
+ore_trade_normal_s4004,29.16,raid: ended on day 29 (plundered)
+ore_trade_normal_s4004,30.48,raid: ended on day 30 (destroyed)
+random_normal_s1001,0.11,trade refused: no_caravan (flour)
+random_normal_s1001,0.34,trade refused: no_caravan (healer)
+random_normal_s1001,0.49,trade refused: no_caravan (blacksmith)
+random_normal_s1001,1.02,trade refused: no_caravan (ore)
+random_normal_s1001,1.04,trade refused: no_caravan (stone)
+random_normal_s1001,1.04,trade refused: no_caravan (stone_block)
+random_normal_s1001,2.78,trade refused: no_caravan (berries)
+random_normal_s1001,3.23,trade refused: no_caravan (wood)
+random_normal_s1001,4.39,trade refused: no_caravan (sword)
+random_normal_s1001,4.69,trade refused: no_caravan (vegetable)
+random_normal_s1001,4.86,trade refused: no_stock (bow)
+random_normal_s1001,5.15,trade refused: no_specialist (blacksmith)
+random_normal_s1001,5.17,trade refused: no_gold (wheat)
+random_normal_s1001,5.65,trade refused: no_specialist (healer)
+random_normal_s1001,5.73,trade refused: no_gold (stone)
+random_normal_s1001,8.39,trade refused: no_items (bow)
+random_normal_s1001,11.06,trade refused: no_caravan (bread)
+random_normal_s1001,12.27,trade refused: no_caravan (ingot)
+random_normal_s1001,12.65,trade refused: no_items (wheat)
+random_normal_s1001,12.71,trade refused: no_gold (blacksmith)
+random_normal_s1001,15.39,trade refused: no_caravan (wheat)
+random_normal_s1001,20.14,trade refused: no_items (bread)
+random_normal_s1001,20.49,trade refused: no_caravan (bow)
+random_normal_s1001,27.37,trade refused: no_gold (berries)
+random_normal_s1001,30.44,trade refused: not_yet (sword)
+random_normal_s1001,34.56,trade refused: no_caravan (lumber)
+random_normal_s1001,36.73,trade refused: no_gold (flour)
+random_normal_s1001,37.21,trade refused: no_items (sword)
+random_normal_s1001,37.31,trade refused: not_yet (ingot)
+random_normal_s1001,37.36,trade refused: no_items (ingot)
+random_normal_s1001,41.49,trade refused: no_gold (lumber)
+random_normal_s1001,47.04,trade refused: no_gold (healer)
+random_normal_s1001,47.18,trade refused: no_items (ore)
+random_normal_s1001,56.18,hero: no reachable BerryBush within 48 tiles
 random_normal_s2002,0.08,trade refused: no_caravan (berries)
 random_normal_s2002,0.08,trade refused: no_caravan (blacksmith)
 random_normal_s2002,0.23,trade refused: no_caravan (bow)
-random_normal_s2002,0.69,trade refused: no_caravan (healer)
-random_normal_s2002,0.74,trade refused: no_caravan (flour)
-random_normal_s2002,1,trade refused: no_caravan (ore)
-random_normal_s2002,1.01,trade refused: no_caravan (ingot)
-random_normal_s2002,1.15,trade refused: no_specialist (healer)
-random_normal_s2002,1.21,trade refused: no_specialist (blacksmith)
-random_normal_s2002,1.51,trade refused: no_caravan (armorer)
-random_normal_s2002,1.87,trade refused: no_caravan (stone_block)
-random_normal_s2002,2.17,trade refused: no_caravan (vegetable)
-random_normal_s2002,3.02,trade refused: no_caravan (bread)
-random_normal_s2002,3.41,trade refused: no_caravan (lumber)
-random_normal_s2002,3.94,trade refused: no_caravan (stone)
-random_normal_s2002,4.44,trade refused: no_specialist (armorer)
-random_normal_s2002,4.76,trade refused: no_items (sword)
-random_normal_s2002,6.16,trade refused: no_caravan (wood)
-random_normal_s2002,6.79,trade refused: no_caravan (wheat)
-random_normal_s2002,8.69,trade refused: no_items (ore)
-random_normal_s2002,8.8,trade refused: no_gold (blacksmith)
-random_normal_s2002,9.12,trade refused: no_items (bow)
-random_normal_s2002,12.6,trade refused: no_room (vegetable)
-random_normal_s2002,13.4,trade refused: no_caravan (sword)
-random_normal_s2002,14.21,hero: no reachable BerryBush within 48 tiles
-random_normal_s2002,17.51,trade refused: no_gold (ingot)
-random_normal_s2002,17.85,trade refused: no_gold (berries)
-random_normal_s2002,17.93,trade refused: no_gold (lumber)
-random_normal_s2002,25.33,hero: no reachable Tree within 48 tiles
-random_normal_s2002,27.11,trade refused: no_items (berries)
-random_normal_s2002,30.51,trade refused: no_stock (bow)
-random_normal_s2002,42.92,trade refused: no_items (ingot)
-random_normal_s2002,46.31,trade refused: no_stock (sword)
-random_normal_s2002,50.31,trade refused: no_gold (healer)
-random_normal_s2002,50.42,trade refused: no_items (flour)
-random_normal_s2002,53.47,hero: cannot reach a storage to hand the backpack in
-random_normal_s3003,0.02,trade refused: no_caravan (armorer)
-random_normal_s3003,0.29,trade refused: no_caravan (stone_block)
-random_normal_s3003,0.33,trade refused: no_caravan (stone)
-random_normal_s3003,0.36,trade refused: no_caravan (wood)
-random_normal_s3003,0.65,trade refused: no_caravan (lumber)
-random_normal_s3003,0.72,trade refused: no_caravan (blacksmith)
-random_normal_s3003,0.97,trade refused: no_caravan (healer)
-random_normal_s3003,0.99,trade refused: no_caravan (bread)
-random_normal_s3003,1.1,caravan turned back: alarm
-random_normal_s3003,1.24,trade refused: no_caravan (vegetable)
-random_normal_s3003,2.87,trade refused: no_caravan (flour)
-random_normal_s3003,3.99,trade refused: no_caravan (wheat)
-random_normal_s3003,5.36,trade refused: no_caravan (sword)
-random_normal_s3003,5.53,trade refused: no_gold (blacksmith)
-random_normal_s3003,5.62,trade refused: no_specialist (armorer)
-random_normal_s3003,8.48,trade refused: no_caravan (berries)
-random_normal_s3003,10.65,trade refused: no_specialist (blacksmith)
-random_normal_s3003,10.66,trade refused: no_stock (stone_block)
-random_normal_s3003,10.93,trade refused: no_gold (stone)
-random_normal_s3003,11.62,trade refused: no_caravan (bow)
-random_normal_s3003,14.85,trade refused: no_gold (lumber)
-random_normal_s3003,16.43,trade refused: no_caravan (ore)
-random_normal_s3003,19.29,trade refused: no_caravan (ingot)
-random_normal_s3003,20,trade refused: no_items (lumber)
-random_normal_s3003,20.04,trade refused: no_stock (bow)
-random_normal_s3003,20.22,trade refused: no_items (stone_block)
-random_normal_s3003,22.87,hero: no reachable BerryBush within 48 tiles
-random_normal_s3003,27.99,trade refused: no_items (ore)
-random_normal_s3003,28.24,trade refused: no_gold (ore)
-random_normal_s3003,28.62,trade refused: no_items (ingot)
-random_normal_s3003,28.73,trade refused: no_gold (armorer)
-random_normal_s3003,41.38,trade refused: no_specialist (healer)
-random_normal_s3003,49.02,trade refused: no_items (sword)
-random_normal_s3003,52.09,trade refused: no_items (bow)
-random_normal_s3003,56.63,hero: no reachable Tree within 48 tiles
-random_normal_s3003,59.76,hero: no reachable Stone within 48 tiles
+random_normal_s2002,0.77,trade refused: no_caravan (flour)
+random_normal_s2002,1.05,hero: no reachable BerryBush within 48 tiles
+random_normal_s2002,1.93,trade refused: no_caravan (vegetable)
+random_normal_s2002,2.28,trade refused: no_caravan (ingot)
+random_normal_s2002,2.44,trade refused: no_caravan (lumber)
+random_normal_s2002,2.71,trade refused: no_caravan (stone)
+random_normal_s2002,3.58,trade refused: no_caravan (healer)
+random_normal_s2002,4.62,trade refused: no_caravan (wood)
+random_normal_s2002,4.98,trade refused: no_gold (vegetable)
+random_normal_s2002,5.05,trade refused: no_gold (bread)
+random_normal_s2002,5.34,trade refused: no_gold (wheat)
+random_normal_s2002,5.38,trade refused: no_specialist (healer)
+random_normal_s2002,5.94,trade refused: no_stock (ingot)
+random_normal_s2002,7.49,trade refused: no_caravan (ore)
+random_normal_s2002,8.37,trade refused: no_gold (blacksmith)
+random_normal_s2002,8.48,trade refused: no_items (wheat)
+random_normal_s2002,9.64,trade refused: no_caravan (bread)
+random_normal_s2002,10.38,trade refused: no_caravan (stone_block)
+random_normal_s2002,10.63,trade refused: no_caravan (sword)
+random_normal_s2002,10.84,trade refused: no_caravan (wheat)
+random_normal_s2002,13.06,trade refused: not_yet (ingot)
+random_normal_s2002,13.22,trade refused: no_items (ore)
+random_normal_s2002,13.26,trade refused: no_gold (berries)
+random_normal_s2002,13.35,trade refused: no_gold (lumber)
+random_normal_s2002,13.38,trade refused: no_specialist (blacksmith)
+random_normal_s2002,16.89,trade refused: no_gold (healer)
+random_normal_s2002,16.91,trade refused: no_gold (flour)
+random_normal_s2002,23.71,trade refused: no_gold (stone)
+random_normal_s2002,30.53,trade refused: no_room (stone)
+random_normal_s2002,39.86,trade refused: no_items (sword)
+random_normal_s2002,57.99,trade refused: no_items (bow)
+random_normal_s2002,58.21,trade refused: not_yet (bow)
+random_normal_s3003,0.02,trade refused: no_caravan (healer)
+random_normal_s3003,0.17,trade refused: no_caravan (blacksmith)
+random_normal_s3003,0.42,trade refused: no_caravan (stone)
+random_normal_s3003,0.45,trade refused: no_caravan (wood)
+random_normal_s3003,0.79,trade refused: no_caravan (lumber)
+random_normal_s3003,1.06,trade refused: no_caravan (ore)
+random_normal_s3003,1.28,trade refused: no_gold (blacksmith)
+random_normal_s3003,1.31,trade refused: no_items (bread)
+random_normal_s3003,1.33,trade refused: no_specialist (healer)
+random_normal_s3003,1.59,trade refused: no_caravan (sword)
+random_normal_s3003,1.81,trade refused: no_caravan (ingot)
+random_normal_s3003,2.84,trade refused: no_caravan (bread)
+random_normal_s3003,4.01,trade refused: no_caravan (wheat)
+random_normal_s3003,6.1,trade refused: no_caravan (flour)
+random_normal_s3003,6.26,trade refused: no_caravan (berries)
+random_normal_s3003,9.81,trade refused: no_caravan (stone_block)
+random_normal_s3003,10.33,trade refused: no_gold (wheat)
+random_normal_s3003,10.38,trade refused: no_items (ore)
+random_normal_s3003,10.47,trade refused: no_specialist (blacksmith)
+random_normal_s3003,10.72,trade refused: no_items (bow)
+random_normal_s3003,10.86,trade refused: no_items (flour)
+random_normal_s3003,11,trade refused: no_items (sword)
+random_normal_s3003,13.76,trade refused: no_caravan (vegetable)
+random_normal_s3003,14.81,hero: no reachable BerryBush within 48 tiles
+random_normal_s3003,17.04,trade refused: no_caravan (bow)
+random_normal_s3003,19.44,trade refused: no_stock (ore)
+random_normal_s3003,28.74,trade refused: no_gold (bread)
+random_normal_s3003,34.11,trade refused: no_gold (ore)
+random_normal_s3003,37.95,trade refused: no_room (stone)
+random_normal_s3003,45.87,trade refused: no_gold (healer)
+random_normal_s3003,50.96,trade refused: not_yet (ingot)
+random_normal_s3003,55.02,trade refused: not_yet (bow)
 random_normal_s4004,0.01,trade refused: no_caravan (healer)
 random_normal_s4004,0.05,trade refused: no_caravan (blacksmith)
-random_normal_s4004,0.22,trade refused: no_caravan (sword)
-random_normal_s4004,0.56,trade refused: no_caravan (vegetable)
-random_normal_s4004,0.61,trade refused: no_caravan (armorer)
-random_normal_s4004,1.56,trade refused: no_specialist (blacksmith)
-random_normal_s4004,1.57,trade refused: no_items (stone_block)
-random_normal_s4004,2.72,trade refused: no_caravan (ingot)
-random_normal_s4004,2.99,trade refused: no_caravan (wheat)
-random_normal_s4004,3.66,trade refused: no_caravan (stone)
-random_normal_s4004,4.19,trade refused: no_caravan (berries)
-random_normal_s4004,4.68,trade refused: no_gold (wheat)
-random_normal_s4004,4.72,trade refused: no_stock (sword)
-random_normal_s4004,6.04,trade refused: no_caravan (stone_block)
-random_normal_s4004,8.08,trade refused: no_specialist (armorer)
-random_normal_s4004,8.34,trade refused: no_gold (wood)
-random_normal_s4004,8.73,trade refused: no_caravan (ore)
-random_normal_s4004,9.84,hero: no reachable BerryBush within 48 tiles
-random_normal_s4004,11.25,trade refused: no_caravan (bread)
-random_normal_s4004,12.05,trade refused: no_specialist (healer)
-random_normal_s4004,12.31,trade refused: no_items (lumber)
-random_normal_s4004,19.23,trade refused: no_items (bread)
-random_normal_s4004,19.67,trade refused: no_caravan (wood)
-random_normal_s4004,26.54,trade refused: no_caravan (bow)
-random_normal_s4004,28.01,trade refused: no_stock (bow)
-random_normal_s4004,31.76,trade refused: no_gold (blacksmith)
-random_normal_s4004,32.18,trade refused: no_items (vegetable)
-random_normal_s4004,32.37,trade refused: no_items (ingot)
-random_normal_s4004,32.38,trade refused: no_items (bow)
-random_normal_s4004,35.61,trade refused: no_caravan (lumber)
-random_normal_s4004,40.56,trade refused: no_items (ore)
-random_normal_s4004,44.06,trade refused: no_caravan (flour)
-random_normal_s4004,50.01,hero: cannot reach a storage to hand the backpack in
-random_normal_s4004,57.22,trade refused: no_gold (ore)
-random_normal_s4004,57.26,trade refused: no_items (sword)
-sell_all_normal_s1001,9.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
-sell_all_normal_s1001,20.32,raid: ended on day 20 (beaten)
-sell_all_normal_s2002,13.32,mine: the vein is outside the territory (197 tiles); an outpost goes first
-sell_all_normal_s2002,38.67,raid: ended on day 38 (timed_out)
-sell_all_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
-sell_all_normal_s3003,27.55,raid: ended on day 27 (timed_out)
-sell_all_normal_s3003,29.69,hero: no reachable Tree within 48 tiles
-sell_all_normal_s4004,28.43,raid: ended on day 28 (beaten)
-spam_guards_normal_s1001,43.24,hero: no reachable Stone within 48 tiles
-spam_guards_normal_s3003,34.23,hero: no reachable Stone within 48 tiles
-spam_house_normal_s2002,24.89,caravan turned back: alarm
-spam_sawmill_normal_s1001,29.32,caravan turned back: alarm
-spam_sawmill_normal_s3003,23.24,caravan turned back: alarm
-spam_tower_normal_s3003,29.33,hero: no reachable Tree within 48 tiles
-spam_wall_normal_s1001,15.02,hero: no reachable Tree within 48 tiles
-spam_wall_normal_s2002,17.19,hero: no reachable Tree within 48 tiles
-spam_wall_normal_s3003,33.92,hero: no reachable Tree within 48 tiles
-spam_wall_normal_s4004,7.56,hero: no reachable Tree within 48 tiles
-specialists_normal_s1001,7.32,mine: the vein is outside the territory (173 tiles); an outpost goes first
-specialists_normal_s1001,20.6,raid: ended on day 20 (beaten)
-specialists_normal_s2002,10.32,mine: the vein is outside the territory (193 tiles); an outpost goes first
-specialists_normal_s2002,25.87,raid: ended on day 25 (beaten)
-specialists_normal_s3003,8.29,mine: the vein is outside the territory (134 tiles); an outpost goes first
-specialists_normal_s3003,22.74,raid: ended on day 22 (timed_out)
-specialists_normal_s3003,24.29,hero: no reachable Tree within 48 tiles
-specialists_normal_s4004,24.54,raid: ended on day 24 (beaten)
+random_normal_s4004,0.16,trade refused: no_caravan (berries)
+random_normal_s4004,0.59,trade refused: no_caravan (vegetable)
+random_normal_s4004,1.23,trade refused: no_stock (bow)
+random_normal_s4004,1.79,trade refused: no_caravan (sword)
+random_normal_s4004,2.4,trade refused: no_caravan (wheat)
+random_normal_s4004,2.96,trade refused: no_caravan (flour)
+random_normal_s4004,3.01,trade refused: no_caravan (stone)
+random_normal_s4004,3.92,trade refused: no_caravan (stone_block)
+random_normal_s4004,4.22,trade refused: no_items (sword)
+random_normal_s4004,4.47,trade refused: no_specialist (blacksmith)
+random_normal_s4004,4.47,trade refused: no_specialist (healer)
+random_normal_s4004,4.54,trade refused: no_items (ingot)
+random_normal_s4004,4.69,trade refused: no_gold (stone_block)
+random_normal_s4004,4.76,trade refused: no_gold (vegetable)
+random_normal_s4004,4.94,trade refused: no_caravan (bow)
+random_normal_s4004,5.75,trade refused: no_caravan (ingot)
+random_normal_s4004,6.81,trade refused: no_caravan (ore)
+random_normal_s4004,7.08,trade refused: no_caravan (wood)
+random_normal_s4004,7.57,trade refused: no_caravan (lumber)
+random_normal_s4004,13.46,trade refused: no_gold (stone)
+random_normal_s4004,13.69,trade refused: no_gold (healer)
+random_normal_s4004,15.27,trade refused: no_caravan (bread)
+random_normal_s4004,16.83,trade refused: no_gold (blacksmith)
+random_normal_s4004,17.09,trade refused: no_items (flour)
+random_normal_s4004,20.24,trade refused: not_yet (sword)
+random_normal_s4004,23.22,caravan turned back: alarm
+random_normal_s4004,28.04,hero: no reachable BerryBush within 48 tiles
+random_normal_s4004,30.48,trade refused: no_items (wheat)
+random_normal_s4004,35.78,trade refused: no_gold (bread)
+random_normal_s4004,44.35,trade refused: no_items (ore)
+random_normal_s4004,44.56,trade refused: no_gold (ore)
+random_normal_s4004,44.59,trade refused: no_items (stone_block)
+random_normal_s4004,44.77,trade refused: no_items (wood)
+random_normal_s4004,49.18,trade refused: no_items (bow)
+random_normal_s4004,49.47,trade refused: not_yet (bow)
+random_normal_s4004,49.77,trade refused: no_items (bread)
+sell_all_normal_s1001,30.72,raid: ended on day 30 (plundered)
+sell_all_normal_s1001,32.01,raid: ended on day 32 (destroyed)
+sell_all_normal_s2002,29.79,raid: ended on day 29 (plundered)
+sell_all_normal_s2002,31.07,raid: ended on day 31 (destroyed)
+sell_all_normal_s3003,29.84,raid: ended on day 29 (plundered)
+sell_all_normal_s3003,30.88,hero: no reachable Tree within 48 tiles
+sell_all_normal_s3003,31.12,raid: ended on day 31 (destroyed)
+sell_all_normal_s3003,34.89,caravan turned back: alarm
+sell_all_normal_s4004,29.01,raid: ended on day 29 (plundered)
+sell_all_normal_s4004,31.54,raid: ended on day 31 (destroyed)
+specialists_normal_s1001,31.04,raid: ended on day 31 (plundered)
+specialists_normal_s1001,32.37,raid: ended on day 32 (destroyed)
+specialists_normal_s2002,29.14,raid: ended on day 29 (plundered)
+specialists_normal_s2002,30.38,raid: ended on day 30 (destroyed)
+specialists_normal_s3003,28.77,caravan turned back: alarm
+specialists_normal_s3003,28.91,raid: ended on day 28 (plundered)
+specialists_normal_s3003,30.23,raid: ended on day 30 (destroyed)
+specialists_normal_s3003,42.14,hero: no reachable Tree within 48 tiles
+specialists_normal_s4004,21.45,raid: ended on day 21 (plundered)
+specialists_normal_s4004,22.77,raid: ended on day 22 (destroyed)
 trade_only_normal_s1001,1.37,town: no reachable market tile at settlement 2 (state Strategic; level 0; 11 tiles from the center; the hero inside the own territory: False); markets on the map 0; its buildings 0
 trade_only_normal_s1001,1.38,town: no reachable market tile at settlement 2 (state Strategic; level 0; 8 tiles from the center; the hero inside the own territory: False); markets on the map 0; its buildings 0
 trade_only_normal_s1001,3.33,town: the trip took two days; the hero turns back
@@ -305,9 +361,3 @@ trade_only_normal_s3003,10,town: no reachable market tile at settlement 2 (state
 trade_only_normal_s4004,1.21,town: no reachable market tile at settlement 2 (state Strategic; level 0; 1 tiles from the center; the hero inside the own territory: False); markets on the map 0; its buildings 0
 trade_only_normal_s4004,3.18,town: the trip took two days; the hero turns back
 trade_only_normal_s4004,10,town: no reachable market tile at settlement 2 (state Strategic; level 1; 1 tiles from the center; the hero inside the own territory: False); markets on the map 0; its buildings 0
-turtle_hard_s2002,33.85,caravan turned back: alarm
-turtle_hard_s3003,25.87,hero: no reachable Tree within 48 tiles
-turtle_normal_s1001,52.05,caravan turned back: alarm
-turtle_normal_s2002,26.08,caravan turned back: alarm
-turtle_normal_s3003,28.47,hero: no reachable Tree within 48 tiles
-turtle_normal_s4004,45.95,caravan turned back: alarm

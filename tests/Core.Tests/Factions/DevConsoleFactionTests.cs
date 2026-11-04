@@ -93,8 +93,8 @@ public sealed class DevConsoleFactionTests
         Assert.Equal(
             [
                 "settlements: 2 (day 10)",
-                $"  #{village.Id} human human_town (level 2 of 3) at {village.X},{village.Y}, {Distance(village)} tiles from the start: population 25, garrison 308/600, treasury 253/500, strategic", // 305 and 244 before the depleted boost (27.10.2026)
-                $"  #{camp.Id} orc orc_warcamp (level 2 of 3) at {camp.X},{camp.Y}, {Distance(camp)} tiles from the start: population 20, garrison 246/480, treasury 202/400, strategic",
+                $"  #{village.Id} human human_town (level 2 of 3) at {village.X},{village.Y}, {Distance(village)} tiles from the start: population 25, garrison 305/600, treasury 253/500, strategic", // no depleted boost (wave 2)
+                $"  #{camp.Id} orc orc_camp (level 1 of 3) at {camp.X},{camp.Y}, {Distance(camp)} tiles from the start: population 10, garrison 240/240, treasury 200/200, strategic", // the camp grows on day 32 (wave 2)
             ],
             list.Lines);
     }

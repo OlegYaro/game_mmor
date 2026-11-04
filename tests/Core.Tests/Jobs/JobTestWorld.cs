@@ -28,6 +28,20 @@ internal static class JobTestWorld
     /// <summary>The real data, except that nobody arrives on their own.</summary>
     public static ContentCatalog Quiet => _quiet.Value;
 
+    private static readonly Lazy<ContentCatalog> _quietArmed = new(() => Core.Tests.Sim.SimTestData.WithFiles(
+        ("balance/economy.json", json => json
+            .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
+            .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
+            .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
+            .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)),
+        ("balance/combat.json", json => json.Replace("\"baseTier\": 1,", "\"baseTier\": 3,", StringComparison.Ordinal))));
+
+    /// <summary>
+    /// <see cref="Quiet"/> where every forge arms by its level (wave 4: as if its smith were at it): the combat stands measure the
+    /// weapon tier of a forge level, the smith's rule is the business of <c>SpecialistWorkTests</c>.
+    /// </summary>
+    public static ContentCatalog QuietArmed => _quietArmed.Value;
+
     /// <summary>A new 64² game of the hero test seed with a built campfire and storage near the hero (no residents).</summary>
     public static (Simulation Sim, EntityId Storage) NewSettlement(ContentCatalog? content = null, bool storage = true)
     {
@@ -41,19 +55,31 @@ internal static class JobTestWorld
 
     public static ResidentJob JobOf(Simulation sim, EntityId resident) => sim.World!.Jobs.Get(resident);
 
+    /// <summary>True for the gold item, which lives in the treasury since wave 1b.</summary>
+    public static bool IsGold(string item) => string.Equals(item, Core.Economy.FoodSupply.TaxItem, StringComparison.Ordinal);
+
     public static DefId Item(Simulation sim, string id)
     {
         Assert.True(sim.Content.TryGetId(id, out DefId item));
         return item;
     }
 
-    /// <summary>How many <paramref name="item"/> lie in <paramref name="storage"/>.</summary>
-    public static int Stored(Simulation sim, EntityId storage, string item) => sim.World!.Inventories.Get(storage).Count(Item(sim, item));
+    /// <summary>
+    /// How many <paramref name="item"/> lie in <paramref name="storage"/>; for gold (wave 1b: no stored item any more) the
+    /// settlement's treasury.
+    /// </summary>
+    public static int Stored(Simulation sim, EntityId storage, string item) =>
+        IsGold(item) ? sim.World!.Treasury : sim.World!.Inventories.Get(storage).Count(Item(sim, item));
 
-    /// <summary>How many <paramref name="item"/> lie in every storage together.</summary>
+    /// <summary>How many <paramref name="item"/> lie in every storage together; for gold the treasury (wave 1b).</summary>
     public static int StoredEverywhere(Simulation sim, string item)
     {
         GameWorld world = sim.World!;
+        if (IsGold(item))
+        {
+            return world.Treasury;
+        }
+
         int total = 0;
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         for (int i = 0; i < owners.Length; i++)
@@ -74,9 +100,15 @@ internal static class JobTestWorld
         return sim.World!.Jobs.Values.ToArray().Where(j => j.CarryItem == id).Sum(j => j.CarryCount);
     }
 
-    /// <summary>Puts items straight into a storage (no command, no tick).</summary>
+    /// <summary>Puts items straight into a storage (no command, no tick); gold into the treasury (wave 1b).</summary>
     public static void Fill(Simulation sim, EntityId storage, string item, int count)
     {
+        if (IsGold(item))
+        {
+            sim.World!.Treasury += count;
+            return;
+        }
+
         DefId id = Item(sim, item);
         ref Inventory stock = ref sim.World!.Inventories.Get(storage);
         stock = stock.Add(id, count, sim.Content.Get<ItemDef>(id).StackSize, out int added);
@@ -111,12 +143,32 @@ internal static class JobTestWorld
         Assert.Equal(JobKind.None, JobOf(sim, resident).Kind);
     }
 
-    /// <summary>Spawns a resident of <paramref name="profession"/> that never works (<see cref="ForbidAllWork"/>).</summary>
+    /// <summary>
+    /// Spawns a resident of <paramref name="profession"/> that never works (<see cref="ForbidAllWork"/>). A laborer (wave 1b,
+    /// <c>builder</c>) has no priorities to forbid; it stays idle while it finds no hands work, so the settlement's food limit is
+    /// set to 0 first (no help on the fields, no berries) — set it back for a test that farms.
+    /// </summary>
     public static EntityId SpawnIdle(Simulation sim, string profession)
     {
+        if (profession == Laborer)
+        {
+            sim.Enqueue(new SetStockLimitCommand("food", 0));
+            sim.Step();
+        }
+
         EntityId resident = Spawn(sim, profession);
         ForbidAllWork(sim, resident);
         return resident;
+    }
+
+    /// <summary>The laborers' profession id (wave 1b): the pool "+" takes from.</summary>
+    public const string Laborer = "builder";
+
+    /// <summary>Sets every skill of <paramref name="resident"/> to <paramref name="level"/> (ties of "+" go to the distance, then the id).</summary>
+    public static void SetSkills(Simulation sim, EntityId resident, int level)
+    {
+        ref Core.Residents.Resident r = ref sim.World!.Residents.Get(resident);
+        r = r with { Skills = Core.Residents.SkillSet.From(Enumerable.Repeat(level, Core.Residents.SkillSet.Count).ToArray()) };
     }
 
     /// <summary>The tile index of (x, y).</summary>

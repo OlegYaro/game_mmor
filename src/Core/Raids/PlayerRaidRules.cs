@@ -74,6 +74,9 @@ public static class PlayerRaidRules
     /// <summary>Refusal of <c>plunder</c>: the settlement is still recovering from the last plunder.</summary>
     public const string AlreadyPlundered = "already_plundered";
 
+    /// <summary>Refusal (wave 3, К8): the soldiers grumble — unpaid or unfed, they march nowhere until the gold or the food is there.</summary>
+    public const string Unpaid = "unpaid";
+
     /// <summary>Refusal: no fighter follows the hero, a raid of the hero alone does not set out (P-126).</summary>
     public const string NoFighters = "no_fighters";
 
@@ -157,6 +160,11 @@ public static class PlayerRaidRules
             return party.Target != settlement ? Busy : null;
         }
 
+        if (Economy.ArmyMorale.IsGrumbling(sim))
+        {
+            return Unpaid;
+        }
+
         return CountFollowers(sim, world) == 0 ? NoFighters : null;
     }
 
@@ -183,8 +191,10 @@ public static class PlayerRaidRules
         return count;
     }
 
+    // Wave 2b: a member of the militia follows the hero at home but never joins the own raid (the militia defends; whether a
+    // campaign takes it is the owner's question, 07_critic_siege С18, open-questions AN1).
     private static bool IsFollower(Simulation sim, GameWorld world, EntityId hero, EntityId owner, CombatOrder order) =>
-        order.Kind == CombatOrderKind.Follow && owner != hero && !world.PartyMembers.Has(owner)
+        order.Kind == CombatOrderKind.Follow && owner != hero && !world.PartyMembers.Has(owner) && !AlarmRules.IsMilitia(world, owner)
         && world.Combatants.TryGet(owner, out Combatant c) && c.Faction == FactionIds.Player && CombatRules.IsAlive(sim, owner);
 
     /// <summary>Executes <see cref="SetRaidModeCommand"/> (see the class remarks).</summary>

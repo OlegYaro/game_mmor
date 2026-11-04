@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Core.Save;
 
 // Save format DTOs (ADR 0007; current version in SaveFormat.CurrentVersion). They describe ONLY the current format version: older files are brought up to
@@ -37,6 +39,7 @@ public sealed record SaveHeader(int FormatVersion, string GameVersion, int World
 /// <param name="Pois">Opened chests and ruins (since v9).</param>
 /// <param name="Factions">The factions' table (since v10).</param>
 /// <param name="Combat">The alarm and the projectiles in flight (since v10).</param>
+/// <param name="Chief">The hero as chief (since v24, frame K-3 «вождь»): fame, talents, armory, blueprints, the forge, waiting captives, wounds of the places, the frame of wave 5b.</param>
 public sealed record SaveBodyDto(
     long Tick,
     IReadOnlyList<RngStreamDto> Rng,
@@ -50,7 +53,64 @@ public sealed record SaveBodyDto(
     JobsDto Jobs,
     PoisDto Pois,
     FactionsDto Factions,
-    CombatDto Combat);
+    CombatDto Combat,
+    ChiefDto Chief);
+
+/// <summary>
+/// The hero as chief (format v24, frame K-3 «вождь», wave 5a, ADR 0026). Without a world, and in a v23 save, it is
+/// <c>{fame: 0, talents: [], armory: [], blueprints: [], forge: [], captives: [], wounds: [], bigDealDay: -1, bigDeals: 0,
+/// trophies: 0, edicts: [], goal: "", mode: "soft", milestone: 0, outcome: "none", outcomeTick: -1}</c>. The worn gear is the
+/// hero's inventory equipment.
+/// </summary>
+/// <param name="Fame">Fame (the level follows from it).</param>
+/// <param name="Talents">Talent ids in the order they were chosen.</param>
+/// <param name="Armory">Spare gear ids in the order they came.</param>
+/// <param name="Blueprints">Gear ids of the known blueprints, in content order.</param>
+/// <param name="Forge">The forge's orders.</param>
+/// <param name="Captives">Freed captives waiting for a house (AP6).</param>
+/// <param name="Wounds">Guard points the places of power lost (AP5), by point.</param>
+/// <param name="BigDealDay">Day of <paramref name="BigDeals"/>; -1 before the first big deal.</param>
+/// <param name="BigDeals">Big deals that brought fame that day.</param>
+/// <param name="Trophies">Repelled raids that left a trophy.</param>
+/// <param name="Edicts">Decrees in force or at rest, in issue order (wave 5b).</param>
+/// <param name="Goal">The party's goal id (wave 5b; empty: the data's default).</param>
+/// <param name="Mode">The party's mode (wave 5b; <c>soft</c> by default).</param>
+/// <param name="Milestone">Milestones of the goal reached (wave 5b).</param>
+/// <param name="Outcome">The party's outcome: <c>none</c>, <c>victory</c> or <c>defeat</c> (wave 5b).</param>
+/// <param name="OutcomeTick">Tick of the outcome; -1 without one.</param>
+/// <param name="RuinTick">
+/// Wave 5b, a v24 field with a natural default (ADR 0014 «добавочное поле»): the tick since which the settlement has had no resident;
+/// written only while the ruin clock runs, a file without it reads as -1.
+/// </param>
+/// <param name="Setbacks">Wave 5b, a v24 field with a natural default: times the settlement was set back; written only when above 0.</param>
+public sealed record ChiefDto(int Fame, IReadOnlyList<string> Talents, IReadOnlyList<string> Armory, IReadOnlyList<string> Blueprints,
+    IReadOnlyList<ForgeOrderDto> Forge, IReadOnlyList<WaitingCaptiveDto> Captives, IReadOnlyList<PlaceWoundDto> Wounds, long BigDealDay, int BigDeals,
+    int Trophies, IReadOnlyList<EdictDto> Edicts, string Goal, string Mode, int Milestone, string Outcome, long OutcomeTick,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? RuinTick = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Setbacks = null);
+
+/// <summary>A piece of gear on the forge (format v24).</summary>
+/// <param name="Gear">Gear id.</param>
+/// <param name="ReadyTick">Tick it is ready.</param>
+public sealed record ForgeOrderDto(string Gear, long ReadyTick);
+
+/// <summary>A freed captive waiting at its place (format v24).</summary>
+/// <param name="Point">Index of the place of power.</param>
+/// <param name="Profession">Profession id.</param>
+/// <param name="UntilTick">Tick it goes to the people.</param>
+public sealed record WaitingCaptiveDto(int Point, string Profession, long UntilTick);
+
+/// <summary>Guard points a place of power lost (format v24).</summary>
+/// <param name="Point">Index of the place of power.</param>
+/// <param name="LostPoints">Points lost.</param>
+/// <param name="UntilTick">Tick the guard is whole again.</param>
+public sealed record PlaceWoundDto(int Point, int LostPoints, long UntilTick);
+
+/// <summary>A decree in force or at rest (format v24, wave 5b).</summary>
+/// <param name="Edict">Decree id.</param>
+/// <param name="StartTick">Tick it was issued.</param>
+/// <param name="UntilTick">First tick it is no longer in force (it rests from then on).</param>
+public sealed record EdictDto(string Edict, long StartTick, long UntilTick);
 
 /// <summary>
 /// The factions' table (M4, ADR 0014 a, format v10; the caravans and the trade bonus since v18, the towns' markets since v19,
@@ -72,6 +132,8 @@ public sealed record SaveBodyDto(
 /// <param name="Markets">What the towns' markets have left on the day the player traded there, in settlement order (since v19, M5 slice C3).</param>
 /// <param name="Specialists">The specialists of the settlements that lost some or were poached from lately, in settlement order (since v20, M5 slice C4).</param>
 /// <param name="Travels">The player's travelling party across the world map: none or one (since v21, M5 slice C5).</param>
+/// <param name="Captives">The captives in number order (since v23, frame K-2; empty today).</param>
+/// <param name="NextCaptiveId">Number of the next captive (since v23).</param>
 public sealed record FactionsDto(
     long GraceUntilTick,
     IReadOnlyList<FactionStateDto> States,
@@ -86,7 +148,18 @@ public sealed record FactionsDto(
     int TradeBonusCount,
     IReadOnlyList<MarketDto> Markets,
     IReadOnlyList<SpecialistsDto> Specialists,
-    IReadOnlyList<TravelDto> Travels);
+    IReadOnlyList<TravelDto> Travels,
+    IReadOnlyList<CaptiveDto> Captives,
+    int NextCaptiveId);
+
+/// <summary>A captive (format v23, frame K-2; wave 6).</summary>
+/// <param name="Id">Captive number, from 1.</param>
+/// <param name="Holder">Name of the faction that holds the captive (<c>player</c> or a race id).</param>
+/// <param name="Origin">Name of the faction the captive belongs to.</param>
+/// <param name="Settlement">Where the captive is held (1: the player's settlement).</param>
+/// <param name="Unit">The captive's unit id.</param>
+/// <param name="TakenTick">Tick the captive was taken.</param>
+public sealed record CaptiveDto(int Id, string Holder, string Origin, int Settlement, string Unit, long TakenTick);
 
 /// <summary>The player's travelling party across the world map (format v21, M5 slice C5).</summary>
 /// <param name="StartTick">Tick it set out.</param>
@@ -146,7 +219,11 @@ public sealed record CaravanGoodsDto(string Item, int Count);
 /// <param name="CycleThreshold">The cycle's threshold; -1 while not rolled.</param>
 /// <param name="CooldownUntilTick">Anger does not grow before this tick.</param>
 /// <param name="LastRaidEndTick">Tick the last raid ended; -1 before the first.</param>
-public sealed record FactionStateDto(string Faction, int Anger, int CycleThreshold, long CooldownUntilTick, long LastRaidEndTick);
+/// <param name="AdaptPermille">The adaptation of its raids in thousandths (since v23, wave 2; 1000 before).</param>
+/// <param name="TributePerDay">Gold the player pays it every day (since v23, frame K-2; 0).</param>
+/// <param name="TributeSinceTick">Tick the tribute began; -1 without one (since v23).</param>
+public sealed record FactionStateDto(string Faction, int Anger, int CycleThreshold, long CooldownUntilTick, long LastRaidEndTick, int AdaptPermille,
+    int TributePerDay, long TributeSinceTick);
 
 /// <summary>The relation modifiers of a pair of factions.</summary>
 /// <param name="A">The lower faction's name (<c>player</c> or a race id).</param>
@@ -173,8 +250,10 @@ public sealed record RelationModifierDto(string Reason, int Param, int Delta, lo
 /// <param name="StateUntilTick">End of a timed state; -1 otherwise.</param>
 /// <param name="AssaultMode"><c>none</c>, <c>plunder</c> or <c>destroy</c>.</param>
 /// <param name="PlunderEndTick">Tick the running plunder ends; -1 when none runs.</param>
+/// <param name="Might">Might gathered from events (since v23, wave 2; 0 before).</param>
+/// <param name="RazedUntilTick">Its huts are razed until this tick; -1 while they stand (since v23, frame K-2).</param>
 public sealed record SettlementRecordDto(int Id, string Faction, int X, int Y, string Level, int Garrison, int Treasury, string State,
-    long StateUntilTick, string AssaultMode, long PlunderEndTick);
+    long StateUntilTick, string AssaultMode, long PlunderEndTick, int Might, long RazedUntilTick);
 
 /// <summary>A party.</summary>
 /// <param name="Id">Party number, from 1.</param>
@@ -192,8 +271,23 @@ public sealed record SettlementRecordDto(int Id, string Faction, int X, int Y, s
 /// <param name="EntryTile">Tile index where it enters the map; -1 before it is chosen.</param>
 /// <param name="InitialCount">Fighters that entered the map.</param>
 /// <param name="ReturnTick">Tick the survivors are home; -1 before it leaves the map.</param>
+/// <param name="Habit"><c>none</c>, <c>direct</c> or <c>weak_wall</c> (since v23, wave 2).</param>
+/// <param name="AssaultTile">The wall tile its ladders aim at; -1 without one (since v23).</param>
+/// <param name="SoldiersLost">Soldiers of the player it killed on the map (since v23).</param>
+/// <param name="ResidentsLost">Residents of the player it killed on the map, soldiers included (since v23).</param>
+/// <param name="GoldTaken">Gold its raiders took from the treasury (since v23).</param>
+/// <param name="StacksTaken">Stacks its raiders carried off the map (since v23).</param>
+/// <param name="Fallen">Its fighters killed on the map, by unit in unit id order (since v23).</param>
+/// <param name="Phase">The campaign's phase: <c>none</c>, <c>muster</c>, <c>march</c>, <c>camp</c>, <c>assault</c> or <c>withdraw</c> (since v23, frame K-2).</param>
+/// <param name="PhaseTick">Tick the phase began; -1 without a campaign (since v23).</param>
+/// <param name="CampTile">Tile of the field camp; -1 without one (since v23).</param>
+/// <param name="Supplies">What the campaign carries, in item order (since v23).</param>
+/// <param name="WagonIndex">Slot index of the campaign's wagon; -1 without one (since v23).</param>
+/// <param name="WagonGeneration">Generation of the wagon; 0 without one (since v23).</param>
 public sealed record PartyDto(int Id, string Faction, string Kind, int Source, int Target, int Points, IReadOnlyList<UnitCountDto> Composition,
-    string State, long DecisionTick, long DepartTick, long ArriveTick, long WarnTick, int EntryTile, int InitialCount, long ReturnTick);
+    string State, long DecisionTick, long DepartTick, long ArriveTick, long WarnTick, int EntryTile, int InitialCount, long ReturnTick, string Habit,
+    int AssaultTile, int SoldiersLost, int ResidentsLost, int GoldTaken, int StacksTaken, IReadOnlyList<UnitCountDto> Fallen, string Phase, long PhaseTick, int CampTile, IReadOnlyList<CaravanGoodsDto> Supplies,
+    int WagonIndex, int WagonGeneration);
 
 /// <summary>Fighters of one unit in a party.</summary>
 /// <param name="Unit">Unit id.</param>
@@ -208,7 +302,29 @@ public sealed record UnitCountDto(string Unit, int Count);
 /// <param name="Projectiles">Projectiles in number order.</param>
 /// <param name="NextProjectileId">Number of the next projectile.</param>
 /// <param name="Squads">The player's squads by ascending number (since v14, 25.10.2026).</param>
-public sealed record CombatDto(AlarmDto Alarm, IReadOnlyList<ProjectileDto> Projectiles, int NextProjectileId, IReadOnlyList<SquadDto> Squads);
+/// <param name="Burning">The burning buildings in entity order (since v23, frame K-2; empty today).</param>
+/// <param name="Militia">
+/// The militia at the posts (wave 2b): a v23 field with a natural default (ADR 0014 «добавочное поле»), written only while a
+/// militia is called; a v23 file without it reads as none.
+/// </param>
+public sealed record CombatDto(AlarmDto Alarm, IReadOnlyList<ProjectileDto> Projectiles, int NextProjectileId, IReadOnlyList<SquadDto> Squads,
+    IReadOnlyList<BurningDto> Burning,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MilitiaDto? Militia = null);
+
+/// <summary>The militia at the posts (wave 2b, format v23 with a defaulting field); members as two parallel arrays, as in <c>workCrew</c>.</summary>
+/// <param name="StartTick">Tick of the call.</param>
+/// <param name="UntilTick">Tick the call ends by itself.</param>
+/// <param name="Called">How many villagers were called.</param>
+/// <param name="MemberIndices">Slot index of each member still at the posts, ascending.</param>
+/// <param name="MemberGenerations">Generation of each member, aligned with <paramref name="MemberIndices"/>.</param>
+public sealed record MilitiaDto(long StartTick, long UntilTick, int Called, IReadOnlyList<int> MemberIndices, IReadOnlyList<int> MemberGenerations);
+
+/// <summary>A burning building (format v23, frame K-2).</summary>
+/// <param name="Index">Slot index of the building.</param>
+/// <param name="Generation">Generation of the building.</param>
+/// <param name="StartTick">Tick it caught fire.</param>
+/// <param name="UntilTick">Tick the fire goes out.</param>
+public sealed record BurningDto(int Index, int Generation, long StartTick, long UntilTick);
 
 /// <summary>A squad of the player (format v14): its number and its fighters as two parallel arrays, as in <c>workCrew</c>.</summary>
 /// <param name="Number">1 to 9.</param>
@@ -235,8 +351,10 @@ public sealed record AlarmDto(bool On, string Reason, long SinceTick, long Quiet
 /// <param name="Attack">The shooter's Attack.</param>
 /// <param name="DamageMin">Least damage.</param>
 /// <param name="DamageMax">Most damage.</param>
+/// <param name="TargetTile">The tile a shot at the ground falls on; -1 for an arrow at a fighter (since v23, frame K-2).</param>
+/// <param name="Splash">Tiles around the target tile it hits (since v23; 0).</param>
 public sealed record ProjectileDto(int Id, int ShooterIndex, int ShooterGeneration, int TargetIndex, int TargetGeneration, int FromTile, long ImpactTick,
-    int Attack, int DamageMin, int DamageMax);
+    int Attack, int DamageMin, int DamageMax, int TargetTile, int Splash);
 
 /// <summary>The points of interest the hero has opened (K1, format v9). Empty without a world.</summary>
 /// <param name="Opened">Tile indices (<c>y * mapSize + x</c>) of the opened chests and ruins, ascending.</param>
@@ -248,11 +366,29 @@ public sealed record PoisDto(IReadOnlyList<int> Opened);
 /// </param>
 /// <param name="DaysWithoutFood">Days in a row the settlement could not eat its fill; 0 without a shortage.</param>
 /// <param name="LastLeaveDay">Day the last hungry resident left in the current shortage; -1 when none did.</param>
-/// <param name="DisabledGather">
-/// Ids of the items whose gathering the player switched off (format v13, 24.10.2026, P-77), ascending; empty without a
-/// world and in older saves.
-/// </param>
-public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long LastLeaveDay, IReadOnlyList<string> DisabledGather);
+/// <param name="Treasury">The settlement's gold outside the storages (format v22, wave 1b); 0 without a world.</param>
+/// <param name="StockLimits">The holds of the stock limits "hold N" in data order (format v22; the gathering toggles of v13–v21 before); empty without a world.</param>
+/// <param name="Wants">The "want N" of the trades in data order (format v22); empty without a world.</param>
+/// <param name="Yard">Goods waiting in the storages' yards by storage then item (format v22); empty without a world.</param>
+public sealed record SettlementDto(string ReachedEra, int DaysWithoutFood, long LastLeaveDay, int Treasury, IReadOnlyList<StockLimitDto> StockLimits,
+    IReadOnlyList<WantDto> Wants, IReadOnlyList<YardEntryDto> Yard);
+
+/// <summary>A stock limit "hold N" (format v22).</summary>
+/// <param name="Limit">Stock limit id.</param>
+/// <param name="Hold">The hold: -1 no limit, 0 gather none; a food limit counts days.</param>
+public sealed record StockLimitDto(string Limit, int Hold);
+
+/// <summary>A trade's "want N" (format v22).</summary>
+/// <param name="Profession">Profession id of the trade.</param>
+/// <param name="Count">The want.</param>
+public sealed record WantDto(string Profession, int Count);
+
+/// <summary>Goods waiting in a storage's yard (format v22).</summary>
+/// <param name="Index">Storage slot index.</param>
+/// <param name="Generation">Storage generation.</param>
+/// <param name="Item">Item id.</param>
+/// <param name="Count">How many.</param>
+public sealed record YardEntryDto(int Index, int Generation, string Item, int Count);
 
 /// <summary>The job board's reservations and bans (FR-NPC-07, ADR 0009), both in key order.</summary>
 /// <param name="Reservations">Reservations by (layer, target index, target generation, holder index, holder generation).</param>

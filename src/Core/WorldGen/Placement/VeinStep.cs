@@ -26,6 +26,7 @@ internal static class VeinStep
     private const int EdgeLayer = 2;
     private const int GuaranteedVeinLayer = 3;
     private const int GuaranteedPickLayer = 4;
+    private const int StartVeinLayer = 5;
 
     public static void Run(WorldMap world, ResourceParams p)
     {
@@ -224,6 +225,119 @@ internal static class VeinStep
                 return true;
             }
         }
+    }
+
+    /// <summary>
+    /// The start guarantee (generator v8, wave 1b, SIM-009): on a map at least <see cref="VeinParams.StartMinMapSize"/> wide,
+    /// when no vein centre lies within <see cref="VeinParams.StartRadius"/> tiles (straight line) of the start, one more vein is
+    /// placed on the open vein land (the main pass's mask: a listed biome at its height, no water, river or vein) whose centre
+    /// is nearest to the start, keeps <see cref="VeinParams.StartClearance"/> from the start and every settlement site's centre,
+    /// <see cref="VeinParams.GuaranteedMinSpacing"/> from every vein, has no point of interest in its disc and whose ragged disc
+    /// keeps at least <see cref="VeinParams.MinTiles"/> open tiles; centres beyond the radius (up to three radii) count only when
+    /// none within it qualifies (the nearest then, a warning is recorded). Ties go to the per-tile hash, then the tile index. Its kind, radius and stock come from a hash of the start tile. Runs last, after the
+    /// settlement sites, so nothing placed before it moves; it replaces the resource nodes on its tiles.
+    /// </summary>
+    public static void PlaceNearStart(WorldMap world, ResourceParams p, int siteSize)
+    {
+        VeinParams v = p.Veins;
+        TerrainMap map = world.Terrain;
+        int size = map.Size;
+        VeinKind[] kinds = ParseKinds(v);
+        if (v.StartRadius <= 0 || size < v.StartMinMapSize || kinds.Length == 0)
+        {
+            return;
+        }
+
+        StartPoint start = world.Start;
+        long radius2 = (long)v.StartRadius * v.StartRadius;
+        if (world.Veins.Any(q => PlacementOps.DistanceSquared(q.X, q.Y, start.X, start.Y) <= radius2))
+        {
+            return;
+        }
+
+        bool[] open = OpenVeinLand(world, v);
+        bool[] poiMask = new bool[map.TileCount];
+        foreach (PointOfInterest poi in world.PointsOfInterest)
+        {
+            poiMask[(poi.Y * size) + poi.X] = true;
+        }
+
+        ulong veinSalt = WorldGenSeeds.Derive(map.Seed, WorldGenStep.Veins, StartVeinLayer, SaltRow);
+        ulong edgeSalt = WorldGenSeeds.Derive(map.Seed, WorldGenStep.Veins, EdgeLayer, SaltRow);
+        ulong vh = PlacementOps.Hash(veinSalt, (start.Y * size) + start.X);
+        int veinRadius = PlacementOps.InRange(vh >> 16, v.RadiusMin, v.RadiusMax);
+        int[] halfWidths = PlacementOps.DiscHalfWidths(veinRadius);
+        var openCount = new DiscCounter(open, size);
+        var pois = new DiscCounter(poiMask, size);
+        long clearance2 = (long)v.StartClearance * v.StartClearance;
+        long guaranteed2 = (long)Math.Min(v.MinSpacing, v.GuaranteedMinSpacing) * Math.Min(v.MinSpacing, v.GuaranteedMinSpacing);
+        long siteClearance2 = clearance2 + ((long)siteSize * siteSize / 4);
+
+        // Candidates nearest to the start first, then by the per-tile hash and the tile index; the first whose ragged disc keeps
+        // MinTiles open tiles wins.
+        List<(long Distance, ulong Roll, int Tile)> ranked = [];
+        for (int t = 0; t < open.Length; t++)
+        {
+            if (!open[t])
+            {
+                continue;
+            }
+
+            int x = t % size;
+            int y = t / size;
+            long d = PlacementOps.DistanceSquared(x, y, start.X, start.Y);
+            if (d < clearance2 || d > 9 * radius2 || openCount.Count(x, y, halfWidths) < v.MinTiles || pois.Count(x, y, halfWidths) > 0
+                || world.Veins.Any(q => PlacementOps.DistanceSquared(q.X, q.Y, x, y) < guaranteed2)
+                || world.SettlementSites.Any(site => PlacementOps.DistanceSquared(x, y, site.X, site.Y) < siteClearance2))
+            {
+                continue;
+            }
+
+            ranked.Add((d, PlacementOps.Hash(veinSalt, t), t));
+        }
+
+        ranked.Sort();
+        List<int> tiles = [];
+        int best = -1;
+        foreach ((long _, ulong _, int t) in ranked)
+        {
+            CollectTiles(size, t % size, t / size, veinRadius, edgeSalt, v.EdgeJitterPermille, i => open[i], tiles);
+            if (tiles.Count >= v.MinTiles)
+            {
+                best = t;
+                break;
+            }
+        }
+
+        if (best < 0)
+        {
+            world.WarningList.Add("Veins: no vein land for a vein near the start (v8 guarantee).");
+            return;
+        }
+
+        int totalWeight = kinds.Sum(k => k.Weight);
+        VeinKind kind = kinds[PickKind(kinds, PlacementOps.InRange(vh, 0, totalWeight - 1))];
+        List<Vein> placed = [.. world.Veins, Fill(world, kind, vh, best % size, best / size, veinRadius, tiles)];
+        placed.Sort((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X));
+        world.Veins = placed;
+    }
+
+    /// <summary>
+    /// The open vein land (v8): tiles of a listed biome at its height, without water, a river or a vein — the main pass's mask.
+    /// </summary>
+    internal static bool[] OpenVeinLand(WorldMap world, VeinParams v)
+    {
+        TerrainMap map = world.Terrain;
+        int[] minHeight = ResourceStep.BiomeTable(v.Biomes, b => b.Biome, b => b.MinHeight, "Veins");
+        bool[] open = new bool[map.TileCount];
+        for (int i = 0; i < open.Length; i++)
+        {
+            int b = (int)map.BiomeArray[i];
+            open[i] = (map.FeatureArray[i] & (TileFeatures.Water | TileFeatures.River)) == 0 && minHeight[b] >= 0 && map.HeightArray[i] >= minHeight[b]
+                && !WorldNames.IsVein(world.ResourceKindArray[i]);
+        }
+
+        return open;
     }
 
     /// <summary>

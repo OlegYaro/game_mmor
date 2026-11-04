@@ -8,7 +8,8 @@
     "raid.defeated",
     "raid.retreated",
     "player_raid.won",
-    "era.reached"
+    "era.reached",
+    "party.won"
   ],
   "moods": [
     {

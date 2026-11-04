@@ -137,8 +137,7 @@ internal static class SaveMapper
             new GameDto(DifficultyNames.ToName(state.Difficulty), world?.MapSize ?? 0, world?.MapHash ?? 0),
             new FogDto(exploredRuns),
             ToDto(world?.Tiles ?? TileChangesState.Empty),
-            new SettlementDto(world is null ? string.Empty : content.Get(world.ReachedEra).Id, world?.DaysWithoutFood ?? 0,
-                world?.LastLeaveDay ?? Sim.GameWorld.NoLeaveDay, world is null ? [] : world.DisabledGather.Select(i => content.Get(i).Id).ToArray()),
+            ToDto(world, content),
             new JobsDto(
                 reservations.Reservations.Select(r => new ReservationDto(NameOf(ReservationManager.LayerNames, (int)r.Target.Layer, "reservation layer"),
                     r.Target.Index, r.Target.Generation, r.Holder.Index, r.Holder.Generation, ItemName(content, r.Item), r.Amount)).ToArray(),
@@ -146,7 +145,74 @@ internal static class SaveMapper
                     NameOf(ReservationManager.LayerNames, (int)b.Target.Layer, "reservation layer"), b.Target.Index, b.Target.Generation, b.UntilTick)).ToArray()),
             new PoisDto(world is null ? [] : world.OpenedPois.ToArray()),
             ToDto(world?.Factions ?? FactionTable.Empty, content),
-            ToDto(world?.Combat ?? CombatState.Empty));
+            ToDto(world?.Combat ?? CombatState.Empty),
+            ToDto(world?.Chief ?? new Heroes.ChiefState().Snapshot(), content));
+    }
+
+    /// <summary>The chief with nothing earned: what a v23 save and a save without a world hold (format v24).</summary>
+    public static ChiefDto DefaultChief { get; } = new(0, [], [], [], [], [], [], -1, 0, 0, [], string.Empty, Heroes.ChiefState.DefaultMode, 0, "none", -1);
+
+    // Frame K-3 (format v24): the chief by ids.
+    private static ChiefDto ToDto(Heroes.ChiefSnapshot chief, ContentCatalog content) => new(
+        chief.Fame,
+        chief.Talents.Select(t => content.Get(t).Id).ToArray(),
+        chief.Armory.Select(g => content.Get(g).Id).ToArray(),
+        chief.Blueprints.Select(g => content.Get(g).Id).ToArray(),
+        chief.ForgeOrders.Select(o => new ForgeOrderDto(content.Get(o.Gear).Id, o.ReadyTick)).ToArray(),
+        chief.WaitingCaptives.Select(c => new WaitingCaptiveDto(c.Point, content.Get(c.Profession).Id, c.UntilTick)).ToArray(),
+        chief.Wounds.Select(w => new PlaceWoundDto(w.Point, w.LostPoints, w.UntilTick)).ToArray(),
+        chief.BigDealDay,
+        chief.BigDeals,
+        chief.TrophiesGiven,
+        chief.Edicts.Select(e => new EdictDto(e.Edict, e.StartTick, e.UntilTick)).ToArray(),
+        chief.Goal,
+        chief.Mode,
+        chief.Milestone,
+        chief.Outcome,
+        chief.OutcomeTick,
+        chief.RuinSinceTick == -1 ? null : chief.RuinSinceTick,
+        chief.Setbacks == 0 ? null : chief.Setbacks);
+
+    // The saved chief: ids must name the content's kinds (the simulation checks the rest on restore).
+    private static Heroes.ChiefSnapshot ToChief(ChiefDto? dto, ContentCatalog content)
+    {
+        NotNull(dto, "chief");
+        DefId Id(string? id, string what) => id is not null && content.TryGetId(id, out DefId found) ? found : throw new InvalidDataException($"Unknown {what} '{id}'.");
+        return new Heroes.ChiefSnapshot(
+            dto.Fame,
+            (dto.Talents ?? throw new InvalidDataException("The chief has no talents list.")).Select(t => Id(t, "talent")).ToArray(),
+            (dto.Armory ?? throw new InvalidDataException("The chief has no armory.")).Select(g => Id(g, "gear")).ToArray(),
+            (dto.Blueprints ?? throw new InvalidDataException("The chief has no blueprints.")).Select(g => Id(g, "gear")).ToArray(),
+            (dto.Forge ?? throw new InvalidDataException("The chief has no forge list.")).Select(o =>
+            {
+                NotNull(o, "forge order");
+                return new Heroes.ForgeOrder(Id(o.Gear, "gear"), o.ReadyTick);
+            }).ToArray(),
+            (dto.Captives ?? throw new InvalidDataException("The chief has no captives list.")).Select(c =>
+            {
+                NotNull(c, "waiting captive");
+                return new Heroes.WaitingCaptive(c.Point, Id(c.Profession, "profession"), c.UntilTick);
+            }).ToArray(),
+            (dto.Wounds ?? throw new InvalidDataException("The chief has no wounds list.")).Select(w =>
+            {
+                NotNull(w, "place wound");
+                return new Heroes.PlaceWound(w.Point, w.LostPoints, w.UntilTick);
+            }).ToArray(),
+            dto.BigDealDay,
+            dto.BigDeals,
+            dto.Trophies,
+            (dto.Edicts ?? throw new InvalidDataException("The chief has no edicts list.")).Select(e =>
+            {
+                NotNull(e, "edict");
+                return new Heroes.EdictRecord(e.Edict ?? throw new InvalidDataException("An edict has no id."), e.StartTick, e.UntilTick);
+            }).ToArray(),
+            dto.Goal ?? throw new InvalidDataException("The chief has no goal."),
+            dto.Mode ?? throw new InvalidDataException("The chief has no mode."),
+            dto.Milestone,
+            dto.Outcome ?? throw new InvalidDataException("The chief has no outcome."),
+            dto.OutcomeTick,
+            dto.RuinTick ?? -1,
+            dto.Setbacks ?? 0);
     }
 
     private static CombatantEntryDto ToDto(ComponentEntry<Combatant> entry, ContentCatalog content)
@@ -159,18 +225,22 @@ internal static class SaveMapper
 
     private static FactionsDto ToDto(FactionTableState table, ContentCatalog content) => new(
         table.GraceUntilTick,
-        table.States.Select(s => new FactionStateDto(FactionIds.NameOf(content, s.Faction), s.Anger, s.CycleThreshold, s.CooldownUntilTick, s.LastRaidEndTick))
-            .ToArray(),
+        table.States.Select(s => new FactionStateDto(FactionIds.NameOf(content, s.Faction), s.Anger, s.CycleThreshold, s.CooldownUntilTick, s.LastRaidEndTick,
+            s.AdaptPermille, s.TributePerDay, s.TributeSinceTick)).ToArray(),
         table.Relations.Select(r => new RelationPairDto(FactionIds.NameOf(content, r.A), FactionIds.NameOf(content, r.B),
             r.Modifiers.Select(m => new RelationModifierDto(content.Get(m.Reason).Id, m.Param, m.Delta, m.CreatedTick)).ToArray())).ToArray(),
         table.Settlements.Select(s => new SettlementRecordDto(s.Id, FactionIds.NameOf(content, s.Faction), s.X, s.Y,
             FactionIds.RaceOf(content, s.Faction).SettlementLevels[s.Level].Id, s.Garrison, s.Treasury,
             NameOf(FactionNames.SettlementStates, (int)s.State, "settlement state"), s.StateUntilTick,
-            NameOf(FactionNames.AssaultModes, (int)s.AssaultMode, "assault mode"), s.PlunderEndTick)).ToArray(),
+            NameOf(FactionNames.AssaultModes, (int)s.AssaultMode, "assault mode"), s.PlunderEndTick, s.Might, s.RazedUntilTick)).ToArray(),
         table.Parties.Select(p => new PartyDto(p.Id, FactionIds.NameOf(content, p.Faction), NameOf(FactionNames.PartyKinds, (int)p.Kind, "party kind"),
             p.Source, p.Target, p.Points, p.Composition.Select(c => new UnitCountDto(content.Get(c.Unit).Id, c.Count)).ToArray(),
             NameOf(FactionNames.PartyStates, (int)p.State, "party state"), p.DecisionTick, p.DepartTick, p.ArriveTick, p.WarnTick, p.EntryTile,
-            p.InitialCount, p.ReturnTick)).ToArray(),
+            p.InitialCount, p.ReturnTick, NameOf(Raids.RaidHabits.Names, (int)p.Habit, "raid habit"), p.AssaultTile, p.SoldiersLost, p.ResidentsLost,
+            p.GoldTaken, p.StacksTaken, p.FallenList.Select(c => new UnitCountDto(content.Get(c.Unit).Id, c.Count)).ToArray(),
+            NameOf(FactionNames.CampaignPhases, (int)p.Phase, "campaign phase"), p.PhaseTick, p.CampTile,
+            p.SupplyList.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray(), p.Wagon == EntityId.None ? -1 : p.Wagon.Index,
+            p.Wagon.Generation)).ToArray(),
         table.NextPartyId,
         table.CaravanList.Select(c => new CaravanDto(c.Id, FactionIds.NameOf(content, c.Faction), c.Source, c.Level,
             NameOf(CaravanNames.States, (int)c.State, "caravan state"), c.DepartTick, c.ArriveTick, c.LeaveTick, c.Tile, c.Purse,
@@ -187,15 +257,22 @@ internal static class SaveMapper
         table.Travel is { } t
             ? [new TravelDto(t.StartTick, t.ArriveTick, t.StartTile, t.TargetTile, t.Members.Select(m => m.Index).ToArray(),
                 t.Members.Select(m => m.Generation).ToArray(), t.Route.ToArray())]
-            : []);
+            : [],
+        table.CaptiveList.Select(c => new CaptiveDto(c.Id, FactionIds.NameOf(content, c.Holder), FactionIds.NameOf(content, c.Origin), c.Settlement,
+            content.Get(c.Unit).Id, c.TakenTick)).ToArray(),
+        table.NextCaptiveId);
 
     private static CombatDto ToDto(CombatSnapshot combat) => new(
         new AlarmDto(combat.Alarm.On, NameOf(CombatNames.AlarmReasons, (int)combat.Alarm.Reason, "alarm reason"), combat.Alarm.SinceTick, combat.Alarm.QuietSinceTick,
             combat.Alarm.CallToArms),
         combat.Projectiles.Select(p => new ProjectileDto(p.Id, p.Shooter.Index, p.Shooter.Generation, p.Target.Index, p.Target.Generation, p.FromTile,
-            p.ImpactTick, p.Attack, p.DamageMin, p.DamageMax)).ToArray(),
+            p.ImpactTick, p.Attack, p.DamageMin, p.DamageMax, p.TargetTile, p.Splash)).ToArray(),
         combat.NextProjectileId,
-        combat.SquadList.Select(s => new SquadDto(s.Number, s.Units.Select(u => u.Index).ToArray(), s.Units.Select(u => u.Generation).ToArray())).ToArray());
+        combat.SquadList.Select(s => new SquadDto(s.Number, s.Units.Select(u => u.Index).ToArray(), s.Units.Select(u => u.Generation).ToArray())).ToArray(),
+        combat.BurningList.Select(b => new BurningDto(b.Building.Index, b.Building.Generation, b.StartTick, b.UntilTick)).ToArray(),
+        combat.Militia is { } m
+            ? new MilitiaDto(m.StartTick, m.UntilTick, m.Called, m.Members.Select(e => e.Index).ToArray(), m.Members.Select(e => e.Generation).ToArray())
+            : null);
 
     private static ResidentEntryDto ToDto(ComponentEntry<Resident> entry, ContentCatalog content)
     {
@@ -350,10 +427,11 @@ internal static class SaveMapper
                 || components.Job.Count != 0 || components.StorageFilter.Count != 0 || components.Workshop.Count != 0
                 || components.WorkCrew.Count != 0
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
-                || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Settlement.DisabledGather.Count != 0 || body.Pois.Opened.Count != 0
+                || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Settlement.Treasury != 0 || body.Settlement.StockLimits.Count != 0
+                || body.Settlement.Wants.Count != 0 || body.Settlement.Yard.Count != 0 || body.Pois.Opened.Count != 0
                 || components.Combatant.Count != 0 || components.CombatOrder.Count != 0 || components.PartyMember.Count != 0
                 || components.Durability.Count != 0 || components.Ladder.Count != 0 || components.GarrisonOrder.Count != 0 || !IsEmpty(body.Factions)
-                || !IsEmpty(body.Combat))
+                || !IsEmpty(body.Combat) || !IsDefault(body.Chief))
             {
                 throw new InvalidDataException(
                     "A save without a world (mapSize 0) must have mapHash 0, no fog runs, components of the world, tile changes, reached era, jobs, food state, opened points, factions or combat.");
@@ -406,7 +484,60 @@ internal static class SaveMapper
             ToFactions(body.Factions, content),
             ToCombat(body.Combat),
             components.GarrisonOrder.Select(ToGarrisonOrder).ToArray(),
-            body.Settlement.DisabledGather.Select(id => ToItem(id ?? string.Empty, content)).ToArray());
+            ToLabor(body.Settlement, content),
+            ToChief(body.Chief, content));
+    }
+
+    // A chief with nothing earned (a save without a world holds only this).
+    private static bool IsDefault(ChiefDto? chief) =>
+        chief is not null && chief.Fame == 0 && (chief.Talents?.Count ?? 0) == 0 && (chief.Armory?.Count ?? 0) == 0 && (chief.Blueprints?.Count ?? 0) == 0
+        && (chief.Forge?.Count ?? 0) == 0 && (chief.Captives?.Count ?? 0) == 0 && (chief.Wounds?.Count ?? 0) == 0 && chief.BigDealDay == -1 && chief.BigDeals == 0
+        && chief.Trophies == 0 && (chief.Edicts?.Count ?? 0) == 0 && chief.Goal == string.Empty && chief.Mode == Heroes.ChiefState.DefaultMode && chief.Milestone == 0
+        && chief.Outcome == "none" && chief.OutcomeTick == -1 && chief.RuinTick is null && chief.Setbacks is null;
+
+    // Wave 1b (format v22): the treasury, the holds and wants in data order, the yards.
+    private static SettlementDto ToDto(WorldState? world, ContentCatalog content)
+    {
+        if (world is null)
+        {
+            return new SettlementDto(string.Empty, 0, Sim.GameWorld.NoLeaveDay, 0, [], [], []);
+        }
+
+        LaborBalanceDef labor = content.Labor;
+        LaborState state = world.Labor;
+        return new SettlementDto(content.Get(world.ReachedEra).Id, world.DaysWithoutFood, world.LastLeaveDay, state.Treasury,
+            state.Holds.Select((hold, i) => new StockLimitDto(labor.StockLimits[i].Id, hold)).ToArray(),
+            state.Wants.Select((count, i) => new WantDto(labor.Wants[i].Profession, count)).ToArray(),
+            state.Yard.Select(e => new YardEntryDto(e.Storage.Index, e.Storage.Generation, content.Get(e.Item).Id, e.Count)).ToArray());
+    }
+
+    // The saved holds and wants in data order: a limit or trade the file does not name keeps the data's default (a limit added
+    // to the data after the save); one the data does not know is rejected.
+    private static LaborState ToLabor(SettlementDto settlement, ContentCatalog content)
+    {
+        LaborBalanceDef labor = content.Labor;
+        int[] holds = labor.StockLimits.Select(l => l.Hold).ToArray();
+        foreach (StockLimitDto? limit in settlement.StockLimits)
+        {
+            NotNull(limit, "stock limit");
+            int index = labor.LimitIndexOf(limit.Limit ?? string.Empty);
+            holds[index >= 0 ? index : throw new InvalidDataException($"Unknown stock limit '{limit.Limit}'.")] = limit.Hold;
+        }
+
+        int[] wants = labor.Wants.Select(w => w.Default).ToArray();
+        foreach (WantDto? want in settlement.Wants)
+        {
+            NotNull(want, "want");
+            int index = labor.WantIndexOf(want.Profession ?? string.Empty);
+            wants[index >= 0 ? index : throw new InvalidDataException($"Unknown trade '{want.Profession}'.")] = want.Count;
+        }
+
+        YardEntry[] yard = settlement.Yard.Select(e =>
+        {
+            NotNull(e, "yard entry");
+            return new YardEntry(new EntityId(e.Index, e.Generation), ToItem(e.Item ?? string.Empty, content), e.Count);
+        }).ToArray();
+        return new LaborState(settlement.Treasury, holds, wants, yard);
     }
 
     private static ComponentEntry<GarrisonOrder> ToGarrisonOrder(GarrisonOrderEntryDto? dto)
@@ -420,11 +551,13 @@ internal static class SaveMapper
         factions.GraceUntilTick == FactionTable.NotSetUp && factions.States.Count == 0 && factions.Relations.Count == 0 && factions.Settlements.Count == 0
         && factions.Parties.Count == 0 && factions.NextPartyId == FactionTable.FirstPartyId && factions.Caravans.Count == 0
         && factions.NextCaravanId == FactionTable.FirstCaravanId && factions.NextCaravanTick == FactionTable.Never && factions.TradeBonusDay == FactionTable.Never
-        && factions.TradeBonusCount == 0 && factions.Markets.Count == 0 && factions.Specialists.Count == 0 && factions.Travels.Count == 0;
+        && factions.TradeBonusCount == 0 && factions.Markets.Count == 0 && factions.Specialists.Count == 0 && factions.Travels.Count == 0
+        && factions.Captives.Count == 0 && factions.NextCaptiveId == FactionTable.FirstCaptiveId;
 
     private static bool IsEmpty(CombatDto combat) =>
         combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1, CallToArms: false } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
-        && combat.Projectiles.Count == 0 && combat.NextProjectileId == CombatState.FirstProjectileId && combat.Squads.Count == 0;
+        && combat.Projectiles.Count == 0 && combat.NextProjectileId == CombatState.FirstProjectileId && combat.Squads.Count == 0 && combat.Burning.Count == 0
+        && combat.Militia is null;
 
     private static ComponentEntry<Combatant> ToCombatant(CombatantEntryDto? dto, ContentCatalog content)
     {
@@ -483,7 +616,8 @@ internal static class SaveMapper
         {
             FactionStateDto? s = dto.States[i];
             NotNull(s, "faction state");
-            states[i] = new FactionState(ToFaction(s.Faction, content), s.Anger, s.CycleThreshold, s.CooldownUntilTick, s.LastRaidEndTick);
+            states[i] = new FactionState(ToFaction(s.Faction, content), s.Anger, s.CycleThreshold, s.CooldownUntilTick, s.LastRaidEndTick, s.AdaptPermille,
+                s.TributePerDay, s.TributeSinceTick);
         }
 
         var relations = new RelationPair[dto.Relations.Count];
@@ -512,7 +646,7 @@ internal static class SaveMapper
 
             settlements[i] = new SettlementRecord(s.Id, faction, s.X, s.Y, level, s.Garrison, s.Treasury,
                 (SettlementState)ValueOf(FactionNames.SettlementStates, s.State, "settlement state"), s.StateUntilTick,
-                (AssaultMode)ValueOf(FactionNames.AssaultModes, s.AssaultMode, "assault mode"), s.PlunderEndTick);
+                (AssaultMode)ValueOf(FactionNames.AssaultModes, s.AssaultMode, "assault mode"), s.PlunderEndTick, s.Might, s.RazedUntilTick);
         }
 
         var parties = new PartyRecord[dto.Parties.Count];
@@ -527,7 +661,20 @@ internal static class SaveMapper
                     return new PartyUnitCount(ToDef<UnitDef>(c.Unit, content, "unit"), c.Count);
                 }).ToArray(),
                 (PartyState)ValueOf(FactionNames.PartyStates, p.State, "party state"), p.DecisionTick, p.DepartTick, p.ArriveTick, p.WarnTick, p.EntryTile,
-                p.InitialCount, p.ReturnTick);
+                p.InitialCount, p.ReturnTick, (Raids.RaidHabit)ValueOf(Raids.RaidHabits.Names, p.Habit, "raid habit"), p.AssaultTile, p.SoldiersLost,
+                p.ResidentsLost, p.GoldTaken, p.StacksTaken,
+                (p.Fallen ?? throw new InvalidDataException("Party has no fallen list.")).Select(c =>
+                {
+                    NotNull(c, "party fallen");
+                    return new PartyUnitCount(ToDef<UnitDef>(c.Unit, content, "unit"), c.Count);
+                }).ToArray(),
+                (CampaignPhase)ValueOf(FactionNames.CampaignPhases, p.Phase, "campaign phase"), p.PhaseTick, p.CampTile,
+                (p.Supplies ?? throw new InvalidDataException("Party has no supplies list.")).Select(g =>
+                {
+                    NotNull(g, "party supply");
+                    return new CaravanGoods(ToDef<ItemDef>(g.Item, content, "item"), g.Count);
+                }).ToArray(),
+                p.WagonIndex < 0 ? EntityId.None : new EntityId(p.WagonIndex, p.WagonGeneration));
         }
 
         NotNull(dto.Caravans, "caravans");
@@ -605,8 +752,18 @@ internal static class SaveMapper
                 t.MemberIndices.Select((index, i) => new EntityId(index, t.MemberGenerations[i])).ToArray(), t.Route.ToArray());
         }
 
+        NotNull(dto.Captives, "captives");
+        var captives = new CaptiveRecord[dto.Captives.Count];
+        for (int i = 0; i < captives.Length; i++)
+        {
+            CaptiveDto? c = dto.Captives[i];
+            NotNull(c, "captive");
+            captives[i] = new CaptiveRecord(c.Id, ToFaction(c.Holder, content), ToFaction(c.Origin, content), c.Settlement, ToDef<UnitDef>(c.Unit, content, "unit"),
+                c.TakenTick);
+        }
+
         return new FactionTableState(dto.GraceUntilTick, states, relations, settlements, parties, dto.NextPartyId, caravans, dto.NextCaravanId,
-            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets, specialists, travel);
+            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets, specialists, travel, captives, dto.NextCaptiveId);
     }
 
     private static CombatSnapshot ToCombat(CombatDto dto)
@@ -618,7 +775,7 @@ internal static class SaveMapper
             ProjectileDto? p = dto.Projectiles[i];
             NotNull(p, "projectile");
             projectiles[i] = new Projectile(p.Id, new EntityId(p.ShooterIndex, p.ShooterGeneration), new EntityId(p.TargetIndex, p.TargetGeneration),
-                p.FromTile, p.ImpactTick, p.Attack, p.DamageMin, p.DamageMax);
+                p.FromTile, p.ImpactTick, p.Attack, p.DamageMin, p.DamageMax, p.TargetTile, p.Splash);
         }
 
         var alarm = new AlarmState(dto.Alarm.On, (AlarmReason)ValueOf(CombatNames.AlarmReasons, dto.Alarm.Reason, "alarm reason"), dto.Alarm.SinceTick,
@@ -639,7 +796,29 @@ internal static class SaveMapper
             squads[i] = new Squad(s.Number, s.UnitIndices.Select((index, k) => new EntityId(index, s.UnitGenerations[k])).ToArray());
         }
 
-        return new CombatSnapshot(alarm, projectiles, dto.NextProjectileId, squads);
+        NotNull(dto.Burning, "burning buildings");
+        var burning = new BurningRecord[dto.Burning.Count];
+        for (int i = 0; i < burning.Length; i++)
+        {
+            BurningDto? b = dto.Burning[i];
+            NotNull(b, "burning building");
+            burning[i] = new BurningRecord(new EntityId(b.Index, b.Generation), b.StartTick, b.UntilTick);
+        }
+
+        MilitiaState? militia = null;
+        if (dto.Militia is { } m)
+        {
+            NotNull(m.MemberIndices, "militia member indices");
+            NotNull(m.MemberGenerations, "militia member generations");
+            if (m.MemberIndices.Count != m.MemberGenerations.Count)
+            {
+                throw new InvalidDataException($"The militia names {m.MemberIndices.Count} member indices but {m.MemberGenerations.Count} generations.");
+            }
+
+            militia = new MilitiaState(m.StartTick, m.UntilTick, m.Called, m.MemberIndices.Select((index, k) => new EntityId(index, m.MemberGenerations[k])).ToArray());
+        }
+
+        return new CombatSnapshot(alarm, projectiles, dto.NextProjectileId, squads, burning, militia);
     }
 
     private static byte ToFaction(string name, ContentCatalog content) =>
@@ -828,10 +1007,11 @@ internal static class SaveMapper
     {
         NotNull(dto, "inventory entry");
         return new ComponentEntry<Inventory>(new EntityId(dto.Index, dto.Generation),
-            new Inventory(ToSlots(dto.BackpackSize, dto.Backpack, content), ToSlots(dto.EquipmentSize, dto.Equipment, content)));
+            new Inventory(ToSlots(dto.BackpackSize, dto.Backpack, content), ToSlots(dto.EquipmentSize, dto.Equipment, content, gear: true)));
     }
 
-    private static ItemSlot[] ToSlots(int size, IReadOnlyList<ItemSlotDto> saved, ContentCatalog content)
+    // Backpack and buffer slots hold items; equipment slots (wave 5a, format v24) hold one piece of gear each.
+    private static ItemSlot[] ToSlots(int size, IReadOnlyList<ItemSlotDto> saved, ContentCatalog content, bool gear = false)
     {
         if (size < 0 || size > MaxInventorySlots)
         {
@@ -848,9 +1028,9 @@ internal static class SaveMapper
                 throw new InvalidDataException($"Inventory slot {slot.Slot} ({slot.Count} {slot.Item}) is out of order, out of range or empty.");
             }
 
-            if (!content.TryGetId(slot.Item, out DefId item) || content.Get(item) is not ItemDef)
+            if (!content.TryGetId(slot.Item, out DefId item) || (gear ? content.Get(item) is not GearDef || slot.Count != 1 : content.Get(item) is not ItemDef))
             {
-                throw new InvalidDataException($"Unknown item '{slot.Item}'.");
+                throw new InvalidDataException(gear ? $"Unknown gear '{slot.Item}' or more than one piece in a slot." : $"Unknown item '{slot.Item}'.");
             }
 
             previous = slot.Slot;

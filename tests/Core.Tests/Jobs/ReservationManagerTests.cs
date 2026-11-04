@@ -165,7 +165,7 @@ public sealed class ReservationManagerTests
         Assert.Equal(_field, ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, _field).Building);
         Assert.Equal("tile 12", ReservationTarget.OfTile(12).ToString());
         Assert.Equal("storage #7v4", ReservationTarget.OfBuilding(ReservationLayer.Storage, _storage).ToString());
-        Assert.Equal(["tile", "work_slot", "output", "storage", "stock"], ReservationManager.LayerNames); // "output" is retired (format v4)
+        Assert.Equal(["tile", "work_slot", "output", "storage", "stock", "yard"], ReservationManager.LayerNames); // "output" is retired (format v4); "yard" since v22
         Assert.Equal("stock #7v4", ReservationTarget.OfBuilding(ReservationLayer.Stock, _storage).ToString());
         Assert.Equal([false, false, false, true, true], Enumerable.Range(0, 5).Select(l => ReservationManager.IsCounted((ReservationLayer)l)));
         Assert.False(Enum.IsDefined((ReservationLayer)2));

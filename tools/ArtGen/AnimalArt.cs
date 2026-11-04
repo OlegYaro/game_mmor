@@ -339,4 +339,94 @@ public static class AnimalArt
             }
         }
     }
+
+    /// <summary>Frames of the wolf's lope (legs stretched and gathered).</summary>
+    public const int WolfRunFrames = 4;
+
+    /// <summary>Frames of the wolf's bite (crouch, lunge, back).</summary>
+    public const int WolfBiteFrames = 3;
+
+    /// <summary>Frames of the wolf standing (breathing, ears turned).</summary>
+    public const int WolfIdleFrames = 2;
+
+    /// <summary>Frames of the wolf falling (stagger, on its side, still).</summary>
+    public const int WolfDeathFrames = 3;
+
+    /// <summary>
+    /// A grey wolf of a lair's pack (wave 4): facing right, 32x32 with the feet on (16, 24); <paramref name="pose"/> is
+    /// <c>run</c>, <c>bite</c>, <c>idle</c> or <c>death</c>.
+    /// </summary>
+    public static Canvas Wolf(string pose, int frame)
+    {
+        Rgba coat = Rgba.Hex(0x6E6A66);
+        Rgba back = Rgba.Hex(0x4C4945);
+        Rgba belly = Rgba.Hex(0xB8B0A4);
+        Rgba eye = Rgba.Hex(0xF2C230);
+        Canvas c = new(32, 32);
+        c.FillEllipse(6, 23, 20, 3, Shade);
+        if (pose == "death")
+        {
+            // Stagger (0), on its side (1, 2): the body low and long, the legs out, the eye shut.
+            if (frame == 0)
+            {
+                c.FillAndOutline([new Pt(8, 15), new Pt(21, 14), new Pt(24, 18), new Pt(10, 21), new Pt(7, 19)], coat, coat.Scale(50));
+                c.FillAndOutline([new Pt(21, 15), new Pt(27, 16), new Pt(27, 20), new Pt(22, 20)], coat, coat.Scale(50));
+                c.Line(11, 20, 9, 24, coat.Scale(70));
+                c.Line(19, 19, 21, 24, coat.Scale(70));
+                return c;
+            }
+
+            c.FillAndOutline([new Pt(6, 19), new Pt(22, 18), new Pt(27, 20), new Pt(25, 23), new Pt(7, 23)], coat, coat.Scale(50));
+            c.FillRect(9, 21, 12, 2, belly);
+            c.Line(10, 23, 8, 25, coat.Scale(70));
+            c.Line(20, 23, 22, 25, coat.Scale(70));
+            c.Line(4, 20, 6, 20, back);
+            c.Set(24, 20, Black);
+            if (frame == 2)
+            {
+                c.FillRect(12, 24, 6, 1, Rgba.Hex(0x6A1D1A));
+            }
+
+            return c;
+        }
+
+        bool run = pose == "run";
+        int rise = run && frame is 1 or 2 ? 1 : 0;
+        int crouch = pose == "bite" && frame == 0 ? 1 : 0;
+        int lunge = pose == "bite" && frame == 1 ? 3 : 0;
+
+        // Legs: stretched (0, 2) and gathered (1, 3) in the lope, straight otherwise.
+        (int Front, int Back)[] spread = run ? [(3, -3), (1, -1), (4, -4), (0, 0)] : [(0, 0), (0, 0), (0, 0), (0, 0)];
+        (int front, int back2) = spread[Math.Min(frame, 3)];
+        foreach ((int x, int dx) in new[] { (20 + lunge, front), (18 + lunge, front - 1), (11, back2), (9, back2 + 1) })
+        {
+            c.Line(x, 18 - rise + crouch, x + dx, 24 - rise, coat.Scale(70));
+            c.Set(x + dx, 24 - rise, Black);
+        }
+
+        // Body with the darker back, the pale belly and the bushy tail (up in the lope, down when standing).
+        int y = crouch - rise;
+        c.FillAndOutline([new Pt(8, 14 + y), new Pt(21 + lunge, 13 + y), new Pt(23 + lunge, 16 + y), new Pt(21 + lunge, 19 + y), new Pt(9, 19 + y), new Pt(7, 16 + y)],
+            coat, coat.Scale(50));
+        c.FillRect(10, 13 + y, 10, 2, back);
+        c.FillRect(11, 17 + y, 9, 2, belly);
+        int tail = run ? -2 : 2;
+        c.FillAndOutline([new Pt(8, 15 + y), new Pt(3, 14 + y + tail), new Pt(2, 16 + y + tail), new Pt(7, 18 + y)], back, back.Scale(60));
+
+        // Head: pointed muzzle, ears up (one turned in the idle), the bite opens the jaw.
+        int hx = 21 + lunge;
+        int hy = 11 + y + (pose == "bite" && frame != 2 ? 2 : 0);
+        c.FillAndOutline([new Pt(hx, hy + 2), new Pt(hx + 4, hy), new Pt(hx + 9, hy + 3), new Pt(hx + 8, hy + 5), new Pt(hx + 2, hy + 6)], coat, coat.Scale(50));
+        int ear = pose == "idle" && frame == 1 ? 1 : 0;
+        c.FillAndOutline([new Pt(hx + 2, hy + 1), new Pt(hx + 3 + ear, hy - 3), new Pt(hx + 5, hy)], back, back.Scale(60));
+        c.Set(hx + 5, hy + 2, eye);
+        c.Set(hx + 9, hy + 3, Black);
+        if (pose == "bite" && frame == 1)
+        {
+            c.Line(hx + 5, hy + 6, hx + 9, hy + 7, Rgba.Hex(0x3A1414));
+            c.Set(hx + 8, hy + 5, Rgba.Hex(0xF2EEE4));
+        }
+
+        return c;
+    }
 }

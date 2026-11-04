@@ -11,7 +11,7 @@
       "bucketTiles": 8,
       "maxProjectiles": 256,
       "healDelayTicks": 125,
-      "healPermillePerHour": 250,
+      "healPermillePerHour": 120,
       "restHealPermille": 2000,
       "restRadiusTiles": 2,
       "heroDownedTicks": 2250,
@@ -43,6 +43,31 @@
         "patrolStopsPerCycle": 4,
         "patrolInsetTiles": 4,
         "patrolBorderPoints": 8
+      },
+      "militia": {
+        "sharePermille": 300,
+        "minHpPermille": 750,
+        "withdrawHpPermille": 600,
+        "durationTicks": 3000,
+        "fightTicks": 750,
+        "attackBonus": 2,
+        "defenseBonus": 3,
+        "professionOrder": ["builder", "lumberjack", "stonemason", "hunter", "miner", "farmer"]
+      },
+      "formations": {
+        "move": "line",
+        "follow": "column",
+        "lineWidth": 5,
+        "columnWidth": 2,
+        "rangedBehind": true
+      },
+      "specialists": {
+        "smith": "blacksmith",
+        "baseTier": 1,
+        "healer": "healer",
+        "healRangeTiles": 2,
+        "treatPermillePerHour": 400,
+        "woundedPermille": 900
       }
     }
   ]

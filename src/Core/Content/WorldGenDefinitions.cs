@@ -373,6 +373,12 @@ public sealed record ClusterBiomeDef(
 /// <param name="GuaranteedMinSpacing">Smallest distance from a guaranteed vein to any other vein when <paramref name="MinSpacing"/> leaves no room (more than 2 * radiusMax, at most minSpacing).</param>
 /// <param name="Biomes">Biomes that hold veins, with the chance per candidate and the lowest height step.</param>
 /// <param name="Kinds">Vein kinds with their weights and stock ranges; an empty list places no veins.</param>
+/// <param name="StartRadius">
+/// Generator v8 (wave 1b, SIM-009): the start has a vein whose centre lies within this many tiles (straight line); when the
+/// other passes left none that close, one is placed on the vein land nearest to the start. 0 turns the guarantee off.
+/// </param>
+/// <param name="StartMinMapSize">The start guarantee applies on maps at least this wide (the small test maps keep their worlds).</param>
+/// <param name="StartClearance">Least distance (tiles, straight line) from a start vein's centre to the start and to a settlement site's centre.</param>
 public sealed record VeinParams(
     [property: Range(16, 256)] int CellSize,
     [property: Range(1, 512)] int MinSpacing,
@@ -383,7 +389,10 @@ public sealed record VeinParams(
     [property: Range(0, 4194304)] int MinGuaranteedRegionTiles,
     [property: Range(1, 512)] int GuaranteedMinSpacing,
     IReadOnlyList<VeinBiomeDef> Biomes,
-    IReadOnlyList<VeinKindDef> Kinds) : IContentSection;
+    IReadOnlyList<VeinKindDef> Kinds,
+    [property: Range(0, 1024)] int StartRadius,
+    [property: Range(64, 2048)] int StartMinMapSize,
+    [property: Range(0, 256)] int StartClearance) : IContentSection;
 
 /// <summary>How veins appear in one biome.</summary>
 /// <param name="Biome">Land biome name.</param>

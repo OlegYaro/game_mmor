@@ -22,7 +22,9 @@
       ],
       "backpackStacks": 30,
       "equipmentSlots": [ "head", "body", "hands", "legs", "weapon", "shield", "ring1", "ring2", "amulet" ],
-      "startItems": []
+      "startItems": [],
+      "gatherPermille": 200,
+      "foundingDays": 3
     }
   ]
 }

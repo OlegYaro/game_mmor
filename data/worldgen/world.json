@@ -98,7 +98,10 @@
           ],
           "kinds": [
             { "kind": "ore", "weight": 100, "stockMin": 2250, "stockMax": 4500 }
-          ]
+          ],
+          "startRadius": 100,
+          "startMinMapSize": 512,
+          "startClearance": 24
         }
       },
       "pointsOfInterest": {

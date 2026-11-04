@@ -38,7 +38,9 @@ public sealed class OwnSettlementTests
         BuildingEvent assign = Order(sim, new AssignWorkerCommand(field, 1));
         Assert.Equal(BuildResult.ForeignTerritory, assign.Result);
         Hand(sim, field, Building.PlayerSettlement);
-        JobTestWorld.StepUntil(sim, () => JobTestWorld.JobOf(sim, farmer).Kind == JobKind.Farm, 600);
+
+        // Meanwhile it picked berries (food short); a load of ten takes a third of a day since wave 3 (ECO-018), then it farms.
+        JobTestWorld.StepUntil(sim, () => JobTestWorld.JobOf(sim, farmer).Kind == JobKind.Farm, 4000);
         Assert.Equal(field, JobTestWorld.JobOf(sim, farmer).Building);
     }
 

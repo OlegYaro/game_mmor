@@ -15,6 +15,7 @@ public sealed class AtlasTests
         ["tree", "rock", "berry_bush", "poi_chest", "poi_ruins", "poi_lair", "settlement_site", "start_marker", "hero",
          "resident_lumberjack", "resident_stonemason", "resident_farmer", "resident_miner", "resident_guard", "resident_specialist", "resident_unemployed",
          "sapling", "stump", "rock_v1", "rock_v2", "poi_chest_open", "poi_ruins_open", "sapling_young",
+         "poi_lair_old_mine", "poi_lair_quarry", "poi_lair_grove", "poi_lair_farmstead", "poi_lair_taken",
          "tree_sway", "tree_shake", "tree_fall", "tree_sway_p1", "tree_sway_b", "tree_sway_b_p1", "tree_shake_b", "tree_fall_b",
          "tree_fir_sway", "tree_fir_sway_p1", "tree_fir_shake", "tree_fir_fall", "campfire_fire",
          "decor_tuft_v0", "decor_tuft_v1", "decor_tuft_v2", "decor_flower_v0", "decor_flower_v1", "decor_flower_v2", "decor_flower_v3", "decor_flower_v4",
@@ -31,7 +32,7 @@ public sealed class AtlasTests
     // Still objects 23 (the opened chest and ruins since K1, the young tree since P-70), trees 12, campfire flame 1, decor 21,
     // chimney smoke, dust and flour 3, butterflies 2, load icons 14 (the bundle and 13 items), assault ladders 4 (one per lean
     // direction). The hero, the residents and the enemy fighters live in the creature atlas since ADR 0018 (CreatureAtlasTests).
-    private const int ObjectCellCount = 80;
+    private const int ObjectCellCount = 85; // wave 4: the four kinds of places of power and a taken place
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "archer", "specialist", "unemployed"];
@@ -664,7 +665,7 @@ public sealed class AtlasTests
     }
 
     // Finished frames (s3) of these buildings have a chimney anchor, all other frames none.
-    private static readonly string[] _chimneyBuildings = ["house", "town_hall", "smelter", "forge", "bakery", "barracks", "human_hall"];
+    private static readonly string[] _chimneyBuildings = ["house", "town_hall", "smelter", "forge", "bakery", "barracks", "human_hall", "tavern"];
 
     [Fact]
     public void FinishedBuildingsWithAChimneyCarryAnAnchorOnTheChimney()
@@ -674,7 +675,8 @@ public sealed class AtlasTests
         Dictionary<string, JsonElement> json = doc.RootElement.GetProperty("cells").EnumerateArray().ToDictionary(c => c.GetProperty("id").GetString()!, c => c.Clone(), StringComparer.Ordinal);
         foreach (AtlasCell cell in art.Cells.Where(c => c.Kind == "building"))
         {
-            bool house = cell.Variant == 3 && _chimneyBuildings.Any(b => cell.Id.StartsWith(b + "_l", StringComparison.Ordinal));
+            // Wave 5a (CON-010): the town hall III is the castle, a stone keep without a chimney.
+            bool house = cell.Variant == 3 && _chimneyBuildings.Any(b => cell.Id.StartsWith(b + "_l", StringComparison.Ordinal)) && !cell.Id.StartsWith("town_hall_l3", StringComparison.Ordinal);
             bool dust = cell.Variant == 3 && BuildingArt.DustBuildings.Any(b => cell.Id.StartsWith(b + "_l", StringComparison.Ordinal));
             bool deck = cell.Id is "tower_l1_s3" or "tower_l2_s3";
             bool sails = cell.Variant == 3 && BuildingArt.SailBuildings.Any(b => cell.Id.StartsWith(b + "_l", StringComparison.Ordinal));

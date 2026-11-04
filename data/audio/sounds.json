@@ -551,6 +551,245 @@
       "positional": true,
       "loop": false,
       "duck": false
+    },
+    {
+      "id": "goal_tick",
+      "bus": "ui",
+      "files": [
+        "goal_tick.ogg"
+      ],
+      "volumeDb": -10,
+      "pitchJitter": 0.03,
+      "maxVoices": 1,
+      "cooldownMs": 300,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "goal_chime",
+      "bus": "ui",
+      "files": [
+        "goal_chime.ogg"
+      ],
+      "volumeDb": -8,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 1500,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "order_ack",
+      "bus": "ui",
+      "files": [
+        "order_ack.ogg"
+      ],
+      "volumeDb": -14,
+      "pitchJitter": 0.05,
+      "maxVoices": 1,
+      "cooldownMs": 120,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "militia_muster",
+      "bus": "ui",
+      "files": [
+        "militia_muster.ogg"
+      ],
+      "volumeDb": -5,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": true
+    },
+    {
+      "id": "militia_home",
+      "bus": "ui",
+      "files": [
+        "militia_home.ogg"
+      ],
+      "volumeDb": -9,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "rumour_drums",
+      "bus": "ui",
+      "files": [
+        "rumour_drums.ogg"
+      ],
+      "volumeDb": -6,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 5000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "winter_gust",
+      "bus": "ui",
+      "files": [
+        "winter_gust.ogg"
+      ],
+      "volumeDb": -6,
+      "pitchJitter": 0,
+      "maxVoices": 1,
+      "cooldownMs": 10000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "cold_shiver",
+      "bus": "ui",
+      "files": [
+        "cold_shiver.ogg"
+      ],
+      "volumeDb": -9,
+      "pitchJitter": 0,
+      "maxVoices": 1,
+      "cooldownMs": 20000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "feast",
+      "bus": "ui",
+      "files": [
+        "feast.ogg"
+      ],
+      "volumeDb": -7,
+      "pitchJitter": 0,
+      "maxVoices": 1,
+      "cooldownMs": 5000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "wolf_howl",
+      "bus": "sfx",
+      "files": [
+        "wolf_howl.ogg"
+      ],
+      "volumeDb": -8,
+      "pitchJitter": 0.05,
+      "maxVoices": 1,
+      "cooldownMs": 6000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "place_taken",
+      "bus": "ui",
+      "files": [
+        "place_taken.ogg"
+      ],
+      "volumeDb": -6,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": true
+    }
+,
+    {
+      "id": "chief_rise",
+      "bus": "ui",
+      "files": [
+        "chief_rise.ogg"
+      ],
+      "volumeDb": -5,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": true
+    },
+    {
+      "id": "gear_on",
+      "bus": "ui",
+      "files": [
+        "gear_on.ogg"
+      ],
+      "volumeDb": -8,
+      "pitchJitter": 0.04,
+      "maxVoices": 1,
+      "cooldownMs": 600,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "edict_seal",
+      "bus": "ui",
+      "files": [
+        "edict_seal.ogg"
+      ],
+      "volumeDb": -7,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 1500,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "party_victory",
+      "bus": "ui",
+      "files": [
+        "party_victory.ogg"
+      ],
+      "volumeDb": -3,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 10000,
+      "positional": false,
+      "loop": false,
+      "duck": true
+    },
+    {
+      "id": "party_defeat",
+      "bus": "ui",
+      "files": [
+        "party_defeat.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 10000,
+      "positional": false,
+      "loop": false,
+      "duck": true
+    },
+    {
+      "id": "setback_crash",
+      "bus": "ui",
+      "files": [
+        "setback_crash.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 5000,
+      "positional": false,
+      "loop": false,
+      "duck": true
     }
   ],
   "events": [
@@ -591,6 +830,14 @@
       "sound": "horn_raid"
     },
     {
+      "event": "militia.called",
+      "sound": "militia_muster"
+    },
+    {
+      "event": "militia.dismissed",
+      "sound": "militia_home"
+    },
+    {
       "event": "resident.arrived",
       "sound": "resident_arrived"
     },
@@ -601,6 +848,10 @@
     {
       "event": "resident.killed",
       "sound": "resident_killed"
+    },
+    {
+      "event": "resident.trade",
+      "sound": "goal_tick"
     },
     {
       "event": "combat.hero_downed",
@@ -643,6 +894,14 @@
       "sound": "coins"
     },
     {
+      "event": "raid.loot_returned",
+      "sound": "coins"
+    },
+    {
+      "event": "raid.trophies",
+      "sound": "goal_chime"
+    },
+    {
       "event": "trade.caravan_arrived",
       "sound": "caravan_bells"
     },
@@ -677,6 +936,110 @@
     {
       "event": "ui.click",
       "sound": "ui_click"
+    },
+    {
+      "event": "goal.step",
+      "sound": "goal_tick"
+    },
+    {
+      "event": "goal.done",
+      "sound": "goal_chime"
+    },
+    {
+      "event": "order.target",
+      "sound": "order_ack"
+    },
+    {
+      "event": "storage.warning",
+      "sound": "food_warning"
+    },
+    {
+      "event": "raid.rumour",
+      "sound": "rumour_drums"
+    },
+    {
+      "event": "season.winter",
+      "sound": "winter_gust"
+    },
+    {
+      "event": "season.cold",
+      "sound": "cold_shiver"
+    },
+    {
+      "event": "luxury.feast",
+      "sound": "feast"
+    },
+    {
+      "event": "army.grumbling",
+      "sound": "food_warning"
+    },
+    {
+      "event": "army.no_arrows",
+      "sound": "order_ack"
+    },
+    {
+      "event": "lair.guard",
+      "sound": "wolf_howl"
+    },
+    {
+      "event": "lair.taken",
+      "sound": "place_taken"
+    },
+    {
+      "event": "lair.captive",
+      "sound": "resident_arrived"
+    },
+    {
+      "event": "lair.threat",
+      "sound": "rumour_drums"
+    },
+    {
+      "event": "lair.defended",
+      "sound": "goal_chime"
+    },
+    {
+      "event": "lair.plundered",
+      "sound": "food_warning"
+    },
+    {
+      "event": "chief.rose",
+      "sound": "chief_rise"
+    },
+    {
+      "event": "chief.gear",
+      "sound": "gear_on"
+    },
+    {
+      "event": "chief.found",
+      "sound": "coins"
+    },
+    {
+      "event": "chief.talent",
+      "sound": "goal_chime"
+    },
+    {
+      "event": "party.edict",
+      "sound": "edict_seal"
+    },
+    {
+      "event": "party.milestone",
+      "sound": "goal_chime"
+    },
+    {
+      "event": "party.won",
+      "sound": "party_victory"
+    },
+    {
+      "event": "party.lost",
+      "sound": "party_defeat"
+    },
+    {
+      "event": "party.setback",
+      "sound": "setback_crash"
+    },
+    {
+      "event": "party.deserted",
+      "sound": "party_defeat"
     }
   ]
 }
