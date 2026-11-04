@@ -1,4 +1,5 @@
 using Core.Buildings;
+using Core.Combat;
 using Core.Content;
 using Core.Entities;
 using Core.Factions;
@@ -942,7 +943,7 @@ internal abstract class StrategyBase : IStrategy
     /// milestones), the hero walks to the camp through the fog; afterwards the hero walks home and the fighters are released.
     /// Call it every decision once the strategy wants to raid.
     /// </summary>
-    protected void RunRaid(BotContext bot, bool destroy = true)
+    protected void RunRaid(BotContext bot, bool destroy = true, bool ram = false, bool ladders = false)
     {
         GameWorld world = bot.World;
         switch (_raid)
@@ -960,6 +961,14 @@ internal abstract class StrategyBase : IStrategy
                 {
                     return;
                 }
+
+                // Wave 5b-1: a ram first, built at the barracks while the wood and the lumber are there (a day at most, then without).
+                if (ram && !PrepareRam(bot))
+                {
+                    return;
+                }
+
+                _siegeOrdered = false;
 
                 List<EntityId> fighters = bot.Fighters();
                 if (fighters.Count == 0)
@@ -1001,6 +1010,11 @@ internal abstract class StrategyBase : IStrategy
                 }
 
                 MarchWithTheSquad(bot, target);
+                if (_raid == RaidStage.Assault && !_siegeOrdered && (ram || ladders))
+                {
+                    OrderTheStorm(bot, target, ram, ladders);
+                }
+
                 if (bot.Tick - _raidSince > bot.TicksPerDay * 3)
                 {
                     bot.Note("raid: called off after three days");
@@ -1040,6 +1054,82 @@ internal abstract class StrategyBase : IStrategy
     }
 
     private int _waited;
+    private bool _siegeOrdered;
+    private long _ramWaitSince = -1;
+
+    /// <summary>Wave 5b-1: rams the bot built for its raids.</summary>
+    protected int RamsBuilt { get; private set; }
+
+    /// <summary>Wave 5b-1: ladder orders the bot gave at a camp's wall.</summary>
+    protected int LadderOrders { get; private set; }
+
+    // Wave 5b-1: a ram of the player stands (true: march), or one is on order or is ordered now (false: wait for it); without wood,
+    // lumber or a barracks, or after a day of waiting, the raid goes without one (true).
+    private bool PrepareRam(BotContext bot)
+    {
+        GameWorld world = bot.World;
+        if (world.Combatants.Entities.ToArray().Any(e => Core.Siege.SiegeWorks.IsEngine(bot.Sim, e) && world.Combatants.Get(e).Faction == FactionIds.Player))
+        {
+            _ramWaitSince = -1;
+            return true;
+        }
+
+        _ramWaitSince = _ramWaitSince < 0 ? bot.Tick : _ramWaitSince;
+        if (bot.Tick - _ramWaitSince > bot.TicksPerDay)
+        {
+            return true;
+        }
+
+        EntityId barracks = world.Buildings.Entities.ToArray().FirstOrDefault(b => world.Buildings.Get(b) is { Settlement: Building.PlayerSettlement, State: BuildingState.Active } bb
+            && Construction.DefOf(bot.Content, bb).Id == "barracks");
+        if (barracks == EntityId.None)
+        {
+            return true;
+        }
+
+        if (Core.Siege.SiegeWorks.TryGetOrder(world, barracks, out _))
+        {
+            bot.Wait("raid_ram_building");
+            return false;
+        }
+
+        if (Core.Siege.SiegeWorks.WhyNotBuild(bot.Sim, barracks, "orc_ram") is null)
+        {
+            bot.Enqueue(new BuildEngineCommand(barracks, "orc_ram"));
+            RamsBuilt++;
+            bot.Note($"raid: a ram is ordered at the barracks on day {bot.Day}");
+            return false;
+        }
+
+        return true;
+    }
+
+    // Wave 5b-1: at the camp the ram storms the gate and half the swordsmen carry a ladder to the weakest stretch of wall.
+    private void OrderTheStorm(BotContext bot, SettlementRecord camp, bool ram, bool ladders)
+    {
+        _siegeOrdered = true;
+        GameWorld world = bot.World;
+        List<EntityId> members = Core.Raids.PlayerRaidRules.Members(world);
+        EntityId engine = world.Combatants.Entities.ToArray().FirstOrDefault(e => Core.Siege.SiegeWorks.IsEngine(bot.Sim, e) && world.Combatants.Get(e).Faction == FactionIds.Player
+            && bot.Sim.Positions.TryGet(e, out Position p) && Math.Max(Math.Abs(p.TileX - camp.X), Math.Abs(p.TileY - camp.Y)) <= 40);
+        EntityId gate = SettlementMaterializer.BuildingsOf(world, camp.Id).FirstOrDefault(b => Construction.DefOf(bot.Content, world.Buildings.Get(b)).Levels[0].Defense?.Kind == "gate");
+        if (ram && engine != EntityId.None && gate != EntityId.None)
+        {
+            bot.Enqueue(new CommandBreachCommand(new UnitSelection([engine]), gate));
+        }
+
+        List<EntityId> swords = [.. members.Where(m => m != world.HeroEntity && world.Combatants.TryGet(m, out Combatant c)
+            && bot.Content.Get<UnitDef>(c.Unit) is { IsRanged: false, Engine: null })];
+        if (ladders && swords.Count >= 2 && bot.Sim.Positions.TryGet(world.HeroEntity, out Position hero))
+        {
+            int wall = world.SiegeHooks.WeakestWall(bot.Sim, camp.Id, (hero.TileY * world.Size) + hero.TileX);
+            if (wall >= 0 && CommandOrders.WhyNotLadder(bot.Sim, new UnitSelection(swords.Take(swords.Count / 2)), wall) is null)
+            {
+                bot.Enqueue(new CommandLadderCommand(new UnitSelection(swords.Take(swords.Count / 2)), wall));
+                LadderOrders++;
+            }
+        }
+    }
 
     /// <summary>Hops the hero waited for the squad to catch up during the own raid.</summary>
     protected int SquadWaits { get; private set; }
@@ -1095,6 +1185,156 @@ internal abstract class StrategyBase : IStrategy
     /// <summary>Starts a new raid later (after <see cref="RaidStage.Done"/>).</summary>
     protected void ResetRaid() => _raid = RaidStage.None;
 
+    // ------------------------------------------------------------ the campaign (wave 5b-2, ADR 0029)
+
+    private bool _stormOrdered;
+    private bool _fellBack;
+
+    /// <summary>Wave 5b-2: «в лагерь» orders the kiting campaign gave (a strike, back to heal, again).</summary>
+    protected int KiteCycles { get; private set; }
+
+    /// <summary>
+    /// Wave 5b-2: the player's campaign on the nearest orc camp «одним действием» (06_siege_research §3, 07_critic_siege С22): the hero
+    /// scouts the camp first when it is still unknown, then the campaign is called with the default fighters (plunder; destroy when
+    /// the camp is still plundered from the campaign before) and, once the field camp stands, the storm is sounded the
+    /// <paramref name="tactic"/>'s way; the campaign comes home by itself. Uses the raid's stages (<see cref="RaidState"/>).
+    /// </summary>
+    protected void RunCampaign(BotContext bot, CampaignTactic tactic)
+    {
+        GameWorld world = bot.World;
+        switch (_raid)
+        {
+            case RaidStage.None:
+                if (!TryNearestCamp(bot, out SettlementRecord camp))
+                {
+                    bot.Note("campaign: no orc camp left on the map");
+                    _raid = RaidStage.Done;
+                    RaidDoneTick = bot.Tick;
+                    return;
+                }
+
+                if (bot.AlarmOn || !bot.HeroFree)
+                {
+                    return;
+                }
+
+                if (world.Fog.GetState(camp.X, camp.Y) == Core.Fog.FogState.Unknown)
+                {
+                    bot.ExploreTo(camp.X, camp.Y, 20); // a campaign goes for an explored camp: the hero scouts it first
+                    bot.Wait("campaign_scouting");
+                    return;
+                }
+
+                string mode = camp.State == SettlementState.Plundered ? "destroy" : "plunder";
+                if (Core.Raids.CampaignRules.WhyNot(bot.Sim, camp.Id, mode, default) is { } why)
+                {
+                    bot.Wait("campaign_" + why);
+                    return;
+                }
+
+                bot.CancelTask();
+                bot.Enqueue(new CampaignSetCommand(camp.Id, mode, default));
+                _raidCamp = camp.Id;
+                _raid = RaidStage.Marching;
+                _raidSince = bot.Tick;
+                _stormOrdered = false;
+                _fellBack = false;
+                return;
+            case RaidStage.Marching or RaidStage.Assault:
+                if (!Core.Raids.CampaignRules.TryGet(world, out PartyRecord party))
+                {
+                    if (bot.Tick - _raidSince < StrategyRunner.DecisionTicks * 2)
+                    {
+                        return; // the call executes in the next tick
+                    }
+
+                    _raid = RaidStage.Done;
+                    RaidDoneTick = bot.Tick;
+                    bot.Note($"campaign: home on day {bot.Day} ({LastRaidEnd(world)})");
+                    return;
+                }
+
+                if (party.Phase != CampaignPhase.Muster)
+                {
+                    bot.CancelTask(); // the campaign leads the hero; the bot's chores wait
+                }
+
+                if (party.Phase == CampaignPhase.Camp)
+                {
+                    StormFromTheCamp(bot, party, tactic);
+                }
+                else if (party.Phase == CampaignPhase.Assault)
+                {
+                    _raid = RaidStage.Assault;
+                    if (tactic == CampaignTactic.Kite && TooManyWounded(bot, party, 400) && bot.Tick - party.PhaseTick >= 300)
+                    {
+                        bot.Enqueue(new CampaignOrderCommand(Core.Raids.CampaignRules.CampOrder));
+                        _fellBack = true;
+                        KiteCycles++;
+                    }
+                }
+
+                return;
+        }
+    }
+
+    // In the field camp: the first storm, the ladders first for «campaign_ladders»; the kiting one storms again once healed (or hungry, or
+    // after half a day).
+    private void StormFromTheCamp(BotContext bot, PartyRecord party, CampaignTactic tactic)
+    {
+        GameWorld world = bot.World;
+        if (_stormOrdered && !(tactic == CampaignTactic.Kite && _fellBack))
+        {
+            return;
+        }
+
+        if (_fellBack && !TooManyWounded(bot, party, 100) && party.HungryTick == FactionTable.Never && bot.Tick - party.PhaseTick < bot.TicksPerDay / 2)
+        {
+            return; // healing in the camp
+        }
+
+        if (tactic == CampaignTactic.Ladders && !_stormOrdered && StrategicSettlements.TryGet(world, party.Target, out SettlementRecord camp)
+            && bot.Sim.Positions.TryGet(world.HeroEntity, out Position hero))
+        {
+            // 06_siege_research §7.3 campaign_ladders as a player plays it (the way of assault_ladders, wave 5b-1): half the swordsmen up a
+            // ladder at the weakest stretch, the rest storm the gate — the ladder splits the defence (all of them up one ladder is a trap).
+            List<EntityId> swords = [.. Core.Raids.PlayerRaidRules.Members(world).Where(m => m != world.HeroEntity && world.Combatants.TryGet(m, out Combatant c)
+                && CombatRules.IsAlive(bot.Sim, m) && bot.Content.Get<UnitDef>(c.Unit) is { IsRanged: false, Engine: null })];
+            int wall = world.SiegeHooks.WeakestWall(bot.Sim, camp.Id, (hero.TileY * world.Size) + hero.TileX);
+            var half = new UnitSelection(swords.Take(Math.Max(1, swords.Count / 2)));
+            if (swords.Count >= 2 && wall >= 0 && CommandOrders.WhyNotLadder(bot.Sim, half, wall) is null)
+            {
+                bot.Enqueue(new CommandLadderCommand(half, wall));
+                LadderOrders++;
+            }
+        }
+
+        bot.Enqueue(new CampaignOrderCommand(Core.Raids.CampaignRules.AssaultOrder));
+        _stormOrdered = true;
+        _fellBack = false;
+    }
+
+    // True when at least `permille` of the campaign's fighters on the map have less than half their health.
+    private static bool TooManyWounded(BotContext bot, PartyRecord party, int permille)
+    {
+        GameWorld world = bot.World;
+        int count = 0;
+        int wounded = 0;
+        foreach (EntityId member in Core.Raids.RaidTactics.MembersOf(world, party.Id))
+        {
+            if (member == world.HeroEntity || !CombatRules.IsAlive(bot.Sim, member) || !bot.Sim.Positions.Has(member))
+            {
+                continue;
+            }
+
+            count++;
+            Combatant c = world.Combatants.Get(member);
+            wounded += (long)c.Hp * 2 < Combatants.MaxHp(bot.Sim, member) ? 1 : 0;
+        }
+
+        return count > 0 && (long)wounded * 1000 >= (long)permille * count;
+    }
+
     private static string LastRaidEnd(GameWorld world) =>
         world.FactionEvents.LastOrDefault(e => e.Kind == FactionEventKind.PlayerRaidEnded)?.Reason ?? "?";
 
@@ -1119,6 +1359,22 @@ internal enum TownStage
     Going,
     AtMarket,
     Returning,
+}
+
+/// <summary>How a campaign bot storms (wave 5b-2, 06_siege_research §7.3, 07_critic_siege С22, С27).</summary>
+internal enum CampaignTactic
+{
+    /// <summary>No campaign: the raid of slice C6 (<see cref="StrategyBase.RunRaid"/>).</summary>
+    None,
+
+    /// <summary>«Выступить» and «Штурм!» only, the default roles (С22).</summary>
+    Auto,
+
+    /// <summary>Half the swordsmen carry a ladder to the weakest stretch of wall and climb it, the rest storm the gate.</summary>
+    Ladders,
+
+    /// <summary>Strike, fall back to the field camp to heal, strike again (С27).</summary>
+    Kite,
 }
 
 /// <summary>Stages of the own raid (<see cref="StrategyBase.RunRaid"/>).</summary>

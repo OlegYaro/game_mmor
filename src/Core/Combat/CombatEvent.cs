@@ -17,13 +17,13 @@ public enum CombatEventKind : byte
     /// <summary>The hero rose again at the settlement center.</summary>
     HeroRevived = 3,
 
-    /// <summary>A gate was broken.</summary>
+    /// <summary>A gate was broken (wave 5b-1: <see cref="CombatEvent.Reason"/> <c>enemy</c> for a gate of another settlement than the player's).</summary>
     GateBroken = 4,
 
     /// <summary>A broken gate is whole again.</summary>
     GateRestored = 5,
 
-    /// <summary>An assault ladder went up.</summary>
+    /// <summary>An assault ladder went up (wave 5b-1: <see cref="CombatEvent.Reason"/> <c>player</c> for the player's own).</summary>
     LadderPlaced = 6,
 
     /// <summary>A defender pushed a ladder off.</summary>
@@ -77,6 +77,44 @@ public enum CombatEventKind : byte
     /// <see cref="CombatEvent.Other"/> the healer, <see cref="CombatEvent.Reason"/> the health regained.
     /// </summary>
     Treated = 16,
+
+    /// <summary>
+    /// Wave 5b-1: a defender on a wall dropped a stone on a climber (<see cref="CombatEvent.Subject"/> the defender,
+    /// <see cref="CombatEvent.Other"/> the climber, <see cref="CombatEvent.X"/>/<see cref="CombatEvent.Y"/> the ladder's foot).
+    /// </summary>
+    StoneThrown = 17,
+
+    /// <summary>
+    /// Wave 5b-1: a gate's cauldron poured boiling oil (<see cref="CombatEvent.Subject"/> the gate, <see cref="CombatEvent.Other"/> the
+    /// defender who tipped it, <see cref="CombatEvent.Reason"/> how many it hit, as text, <see cref="CombatEvent.X"/>/<see cref="CombatEvent.Y"/>
+    /// the middle tile in front of the gate).
+    /// </summary>
+    OilPoured = 18,
+
+    /// <summary>
+    /// Wave 5b-1: a siege engine of the player stands ready (<see cref="CombatEvent.Subject"/> the engine, <see cref="CombatEvent.Other"/>
+    /// the building that built it, <see cref="CombatEvent.Name"/> its unit); <see cref="CombatEvent.Reason"/> <c>cancelled</c> when the
+    /// building was gone and the cost came back (no engine then).
+    /// </summary>
+    EngineBuilt = 19,
+
+    /// <summary>
+    /// Wave 5b-1: a siege engine was destroyed (<see cref="CombatEvent.Subject"/> the engine, <see cref="CombatEvent.Other"/> who did it,
+    /// <see cref="CombatEvent.Name"/> its unit, <see cref="CombatEvent.Reason"/> <c>player</c> for the player's own, <c>enemy</c> otherwise).
+    /// </summary>
+    EngineDestroyed = 20,
+
+    /// <summary>
+    /// Wave 5b-1: the player fitted a cauldron to a gate (<see cref="CombatEvent.Subject"/> the gate; <see cref="CombatEvent.Name"/>
+    /// <c>ordered</c> when the work begins, <c>ready</c> when it can pour).
+    /// </summary>
+    CauldronFitted = 21,
+
+    /// <summary>
+    /// Wave 5b-1: a faction camp sortied against an engine at its gate (<see cref="CombatEvent.Subject"/> the engine,
+    /// <see cref="CombatEvent.Reason"/> how many went out, as text, <see cref="CombatEvent.X"/>/<see cref="CombatEvent.Y"/> the engine's tile).
+    /// </summary>
+    Sortie = 22,
 }
 
 /// <summary>

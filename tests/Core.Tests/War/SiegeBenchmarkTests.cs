@@ -56,4 +56,42 @@ public sealed class SiegeBenchmarkTests(ITestOutputHelper output)
         Assert.InRange(average, 0.0, MaxAverageMilliseconds);
         Assert.InRange(p99, 0.0, MaxP99Milliseconds);
     }
+
+    /// <summary>
+    /// М13 of 06_siege_research §7.3 (wave 5b-1): 40 raiders with 4 rams and ladders against 36 defenders, a cauldron over the gate and
+    /// the active defense (sorties against the rams) keep the same budget.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "NFR-02")]
+    [Trait("Req", "FR-WAR-15")]
+    [Trait("Category", "Benchmark")]
+    public void FortyAgainstFortyWithRamsAndACauldronKeepTheTickBudget()
+    {
+        Simulation sim = Simulation.CreateNewGame(JobTestWorld.Quiet, new NewGameOptions(0x5B1, 512));
+        Core.Tests.Buildings.BuildingTestWorld.Build(sim, "campfire");
+        Core.Tests.Buildings.BuildingTestWorld.Build(sim, "storage");
+        SiegeTestWorld.SendHeroAway(sim);
+        var assault = new SiegeAssault(Fortification.Palisade, raidScale: 4, defenderScale: 3, sim: sim, maxLadders: 4, rams: 4, cauldron: true, active: true);
+        Assert.Equal(40, assault.Raiders.Count);
+        Assert.Equal(4, assault.Rams.Count);
+
+        assault.Step();
+        double[] ticks = new double[Ticks];
+        int maxProjectiles = 0;
+        for (int i = 0; i < Ticks; i++)
+        {
+            long start = Stopwatch.GetTimestamp();
+            assault.Step();
+            ticks[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            maxProjectiles = Math.Max(maxProjectiles, sim.World!.Combat.Projectiles.Count);
+        }
+
+        double average = ticks.Average();
+        double p99 = ticks.Order().ElementAt((Ticks * 99 / 100) - 1);
+        int pours = sim.World!.CombatEvents.Count(e => e.Kind == CombatEventKind.OilPoured);
+        output.WriteLine($"40 v 36 with 4 rams and a cauldron, {Ticks} ticks: average {average:F3} ms, p99 {p99:F2} ms, worst {ticks.Max():F2} ms; "
+            + $"most projectiles in flight {maxProjectiles}, last events {pours} pours");
+        Assert.InRange(average, 0.0, MaxAverageMilliseconds);
+        Assert.InRange(p99, 0.0, MaxP99Milliseconds);
+    }
 }

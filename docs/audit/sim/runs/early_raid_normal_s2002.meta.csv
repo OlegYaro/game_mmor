@@ -3,46 +3,46 @@ summary,strategy,early_raid
 summary,difficulty,normal
 summary,seed,2002
 summary,days,60
-summary,population,54
-summary,max_population,54
+summary,population,16
+summary,max_population,25
 summary,era,town
-summary,net_worth,4626
-summary,gold,289
-summary,buildings,46
-summary,soldiers,6
-summary,idle_permille,358
-summary,idle_laborer_permille,51
-summary,idle_limit_permille,157
-summary,idle_real_permille,200
+summary,net_worth,2573
+summary,gold,90
+summary,buildings,26
+summary,soldiers,3
+summary,idle_permille,351
+summary,idle_laborer_permille,34
+summary,idle_limit_permille,98
+summary,idle_real_permille,252
 summary,no_option_permille,1
-summary,options_avg_x10,201
-summary,hero_idle_permille,99
+summary,options_avg_x10,195
+summary,hero_idle_permille,195
 summary,starving_days,0
 summary,left_hungry,0
-summary,killed,6
-summary,killed_soldiers,6
-summary,raids_warned,2
-summary,raids_arrived,2
-summary,raids_beaten,1
-summary,raids_ended,2
-summary,raids_repelled,1
+summary,killed,73
+summary,killed_soldiers,72
+summary,raids_warned,3
+summary,raids_arrived,3
+summary,raids_beaten,0
+summary,raids_ended,3
+summary,raids_repelled,0
 summary,raids_hunger,0
 summary,raid_civilians_killed,0
 summary,militia_calls,0
 summary,militia_called,0
-summary,stacks_lost,4
-summary,taxed_gold,4010
-summary,found_gold,771
-summary,sold_gold,4986
-summary,bought_gold,7637
-summary,gathered_wood,19188
+summary,stacks_lost,12
+summary,taxed_gold,1845
+summary,found_gold,509
+summary,sold_gold,2731
+summary,bought_gold,4112
+summary,gathered_wood,11930
 summary,made_ingot,0
 summary,made_sword,0
-summary,relation_orc,-100
-summary,relation_human,47
+summary,relation_orc,-80
+summary,relation_human,44
 summary,found_20,530
-summary,found_value,851
-summary,worth_20,2905
+summary,found_value,530
+summary,worth_20,2844
 summary,pois_opened,9
 summary,pois_empty,0
 summary,lairs_taken,0
@@ -50,18 +50,27 @@ summary,lair_income,0
 summary,lair_attacks,0
 summary,lair_plundered,0
 summary,lair_defended,0
-summary,specialists,1
-summary,healer_busy,0
-summary,healer_treated,0
+summary,specialists,2
+summary,healer_busy,355
+summary,healer_treated,1
 summary,goal,conquer_orcs
-summary,milestone,4
-summary,outcome,victory
+summary,milestone,0
+summary,outcome,none
 summary,setbacks,0
 summary,edicts_issued,0
-summary,actions,2644
-summary,refusals,4
+summary,campaigns,0
+summary,campaigns_home,0
+summary,campaign_storms,0
+summary,campaign_fallbacks,0
+summary,campaign_lost,0
+summary,campaign_slain,0
+summary,campaign_huts,0
+summary,campaign_hours,0
+summary,campaign_last,
+summary,actions,2930
+summary,refusals,5
 summary,bugs,0
-summary,seconds,15.98
+summary,seconds,12.59
 summary,d_campfire,0.03
 summary,d_storage,0.08
 summary,d_house,0.12
@@ -69,9 +78,9 @@ summary,d_resident1,0.25
 summary,d_pop5,5.63
 summary,d_pop10,8.25
 summary,d_pop20,15.63
-summary,d_pop40,42.25
+summary,d_pop40,
 summary,d_village,5.28
-summary,d_town,22.97
+summary,d_town,30.06
 summary,d_field,0.26
 summary,d_sawmill,5.29
 summary,d_stonecutter,5.29
@@ -84,7 +93,7 @@ summary,d_forge,7.26
 summary,d_made_ingot,
 summary,d_made_sword,
 summary,d_have_sword,5.26
-summary,d_guard1,23.01
+summary,d_guard1,34.4
 summary,d_archer1,7.57
 summary,d_tower,
 summary,d_wall,
@@ -96,34 +105,38 @@ summary,d_starvation,
 summary,d_departure_hungry,
 summary,d_raid_warning,14.29
 summary,d_raid_arrived,14.42
-summary,d_raid_beaten,31.62
+summary,d_raid_beaten,
 summary,d_raid_repelled,
 summary,d_raid_lost,14.71
 summary,d_resident_killed,14.82
-summary,d_hero_downed,18.77
+summary,d_hero_downed,27.71
 summary,d_player_raid,14.26
-summary,d_plunder_started,22.78
-summary,d_camp_plundered,22.95
-summary,d_camp_destroyed,24.76
+summary,d_plunder_started,
+summary,d_camp_plundered,
+summary,d_camp_destroyed,
 summary,d_settlement_empty,
 summary,d_lair_taken,
 summary,d_captive_freed,
-summary,d_smith_at_forge,
-summary,d_healer_busy,
+summary,d_smith_at_forge,19.57
+summary,d_healer_busy,49.46
 summary,d_fortress,
 summary,d_level2,5.26
 summary,d_level3,12.68
-summary,d_level4,22.95
-summary,d_level5,24.76
-summary,d_level6,31.63
-summary,d_milestone1,22.95
-summary,d_milestone2,22.95
-summary,d_milestone3,24.76
-summary,d_milestone4,24.76
-summary,d_victory,24.76
+summary,d_level4,28.25
+summary,d_level5,42.63
+summary,d_level6,58.25
+summary,d_milestone1,
+summary,d_milestone2,
+summary,d_milestone3,
+summary,d_milestone4,
+summary,d_victory,
 summary,d_defeat,
 summary,d_setback,
 summary,d_edict,
+summary,d_campaign_set_out,
+summary,d_campaign_camped,
+summary,d_campaign_storm,
+summary,d_campaign_took_camp,
 milestone,campfire,0.03
 milestone,storage,0.08
 milestone,house,0.12
@@ -157,46 +170,55 @@ milestone,resident_killed,14.82
 milestone,first_purchase,15.29
 milestone,player_raid_ended:timed_out,15.33
 milestone,pop20,15.63
-milestone,hero_downed,18.77
-milestone,plunder_started,22.78
-milestone,camp_plundered,22.95
-milestone,player_raid_ended:plundered,22.95
-milestone,level4,22.95
-milestone,milestone1,22.95
-milestone,milestone2,22.95
-milestone,town,22.97
-milestone,chapel,22.99
-milestone,guard1,23.01
-milestone,camp_destroyed,24.76
-milestone,player_raid_ended:destroyed,24.76
-milestone,level5,24.76
-milestone,milestone3,24.76
-milestone,milestone4,24.76
-milestone,victory,24.76
-milestone,retaliation_warning,31.43
-milestone,raid_beaten,31.62
-milestone,level6,31.63
-milestone,first_hire,40.72
-milestone,pop40,42.25
-milestone,level7,54.25
+milestone,first_hire,19.56
+milestone,smith_at_forge,19.57
+milestone,player_raid_ended:beaten,25.19
+milestone,hero_downed,27.71
+milestone,level4,28.25
+milestone,town,30.06
+milestone,guard1,34.4
+milestone,level5,42.63
+milestone,healer_busy,49.46
+milestone,healer_treated,49.5
+milestone,level6,58.25
 raid,0,14.29;14.42;4;14.71;4;False;3;18;False;0;0;False
-raid,1,31.43;31.56;6;31.62;0;True;6;31;True;6;0;False
-payback,field,8;48;8360;1
-payback,wheat_field,1;6;1372;9
-payback,sawmill,1;13;669;7
-payback,stonecutter,1;14;459;7
-payback,mill,1;13;1087;11
-payback,bakery,1;14;1263;11
-payback,forge,1;23;42;17
-payback,house,24;192;4010;11
+raid,1,38.92;39.04;3;39.15;3;False;2;15;False;0;0;False
+raid,2,47.04;47.17;5;47.47;5;False;2;15;False;0;0;False
+payback,field,4;24;3584;1
+payback,wheat_field,1;6;1139;9
+payback,sawmill,1;13;1288;7
+payback,stonecutter,1;14;642;7
+payback,mill,1;13;843;11
+payback,bakery,1;14;953;11
+payback,forge,1;23;243;17
+payback,house,10;80;1845;11
 note,15.33,raid: ended on day 15 (timed_out)
 note,17.48,raid: ended on day 17 (timed_out)
-note,19.61,raid: ended on day 19 (timed_out)
-note,21.69,raid: ended on day 21 (timed_out)
-note,22.95,raid: ended on day 22 (plundered)
-note,24.76,raid: ended on day 24 (destroyed)
-wait,hero_rests_stock_full,4483
-wait,materials:town_hall_up,3195
+note,19.62,raid: ended on day 19 (timed_out)
+note,21.76,raid: ended on day 21 (timed_out)
+note,23.89,raid: ended on day 23 (timed_out)
+note,25.19,raid: ended on day 25 (beaten)
+note,26.47,raid: ended on day 26 (beaten)
+note,27.8,raid: ended on day 27 (beaten)
+note,29.23,raid: ended on day 29 (beaten)
+note,31.48,raid: ended on day 31 (timed_out)
+note,32.74,raid: ended on day 32 (beaten)
+note,34.17,raid: ended on day 34 (beaten)
+note,35.57,raid: ended on day 35 (beaten)
+note,36.92,raid: ended on day 36 (beaten)
+note,38.41,raid: ended on day 38 (beaten)
+note,39.74,raid: ended on day 39 (beaten)
+note,43.16,raid: ended on day 43 (beaten)
+note,44.79,raid: ended on day 44 (beaten)
+note,46.73,raid: ended on day 46 (beaten)
+note,49.43,raid: ended on day 49 (beaten)
+note,51.42,raid: ended on day 51 (beaten)
+note,52.77,raid: ended on day 52 (beaten)
+note,54.18,raid: ended on day 54 (beaten)
+note,56.34,raid: ended on day 56 (beaten)
+note,58.78,raid: ended on day 58 (beaten)
+wait,hero_rests_stock_full,1616
+wait,materials:town_hall_up,321
 wait,materials:storage:wood,8
 wait,materials:house:wood,6
 wait,food_low,1

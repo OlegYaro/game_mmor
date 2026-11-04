@@ -4,18 +4,40 @@
     {
       "id": "campaign",
       "provisional": true,
-      "enabled": false,
-      "maxFighters": 40,
+      "enabled": true,
       "musterTicks": 375,
+      "bannerTiles": 6,
       "walkTiles": 70,
-      "foodPerFighterPerDay": 4,
+      "campDistanceTiles": 22,
+      "campRadiusTiles": 5,
+      "foodPerFighterPerDay": 8,
       "supplyDays": 3,
       "campHealPermille": 500,
+      "hungerWithdrawHours": 24,
       "autoRetreatPermille": 600,
+      "withdrawTicks": 750,
+      "hornTicks": 125,
+      "awayWarnHours": 24,
       "razeTicks": 750,
       "razeRegenPermille": 500,
       "razeDays": 3,
-      "campSortieHours": 6
+      "razeBuildings": [ "orc_hut" ],
+      "campSortieHours": 6,
+      "estimate": {
+        "powers": [
+          { "unit": "unit_guard", "power": 30 },
+          { "unit": "unit_archer", "power": 30 },
+          { "unit": "unit_hero", "power": 45 }
+        ],
+        "wallPermille": 1600,
+        "ramWallPermille": 1250,
+        "towerPermille": 150,
+        "cauldronPermille": 200,
+        "spreadPermille": 250,
+        "advantagePermille": 1400,
+        "evenPermille": 1000,
+        "riskyPermille": 650
+      }
     }
   ]
 }

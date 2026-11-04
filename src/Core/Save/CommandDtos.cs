@@ -81,6 +81,13 @@ namespace Core.Save;
 [JsonDerivedType(typeof(ChooseGoalCommandDto), ChooseGoalCommand.KindName)]
 [JsonDerivedType(typeof(ChooseModeCommandDto), ChooseModeCommand.KindName)]
 [JsonDerivedType(typeof(DevPartyCommandDto), DevPartyCommand.KindName)]
+[JsonDerivedType(typeof(CommandLadderCommandDto), CommandLadderCommand.KindName)]
+[JsonDerivedType(typeof(CommandBreachCommandDto), CommandBreachCommand.KindName)]
+[JsonDerivedType(typeof(FitCauldronCommandDto), FitCauldronCommand.KindName)]
+[JsonDerivedType(typeof(BuildEngineCommandDto), BuildEngineCommand.KindName)]
+[JsonDerivedType(typeof(CampaignSetCommandDto), CampaignSetCommand.KindName)]
+[JsonDerivedType(typeof(CampaignOrderCommandDto), CampaignOrderCommand.KindName)]
+[JsonDerivedType(typeof(CommandRazeCommandDto), CommandRazeCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -160,6 +167,13 @@ public abstract record CommandDto
             ChooseGoalCommand c => new ChooseGoalCommandDto(c.Goal),
             ChooseModeCommand c => new ChooseModeCommandDto(c.Mode),
             DevPartyCommand c => new DevPartyCommandDto(c.Action),
+            CommandLadderCommand c => new CommandLadderCommandDto(Indices(c.Units), Generations(c.Units), c.WallTile),
+            CommandBreachCommand c => new CommandBreachCommandDto(Indices(c.Units), Generations(c.Units), c.Gate.Index, c.Gate.Generation),
+            FitCauldronCommand c => new FitCauldronCommandDto(c.Gate.Index, c.Gate.Generation),
+            BuildEngineCommand c => new BuildEngineCommandDto(c.Building.Index, c.Building.Generation, c.Unit),
+            CampaignSetCommand c => new CampaignSetCommandDto(c.Settlement, c.Mode, Indices(c.Units), Generations(c.Units)),
+            CampaignOrderCommand c => new CampaignOrderCommandDto(c.Order, c.Tile),
+            CommandRazeCommand c => new CommandRazeCommandDto(Indices(c.Units), Generations(c.Units), c.Building.Index, c.Building.Generation),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -753,4 +767,75 @@ public sealed record DevPartyCommandDto(string Action) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new DevPartyCommand(Action ?? string.Empty);
+}
+
+/// <summary>DTO of <see cref="CommandLadderCommand"/> (format v24, wave 5b-1, without a bump: older saves never hold it).</summary>
+/// <param name="UnitIndices">Slot index of each fighter.</param>
+/// <param name="UnitGenerations">Generation of each fighter.</param>
+/// <param name="WallTile">Tile index of the enemy wall.</param>
+public sealed record CommandLadderCommandDto(IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations, int WallTile) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CommandLadderCommand(Units(UnitIndices, UnitGenerations), WallTile);
+}
+
+/// <summary>DTO of <see cref="CommandBreachCommand"/> (format v24, wave 5b-1, without a bump).</summary>
+/// <param name="UnitIndices">Slot index of each fighter.</param>
+/// <param name="UnitGenerations">Generation of each fighter.</param>
+/// <param name="Index">Gate slot index.</param>
+/// <param name="Generation">Gate generation.</param>
+public sealed record CommandBreachCommandDto(IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations, int Index, int Generation) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CommandBreachCommand(Units(UnitIndices, UnitGenerations), new EntityId(Index, Generation));
+}
+
+/// <summary>DTO of <see cref="FitCauldronCommand"/> (format v24, wave 5b-1, without a bump).</summary>
+/// <param name="Index">Gate slot index.</param>
+/// <param name="Generation">Gate generation.</param>
+public sealed record FitCauldronCommandDto(int Index, int Generation) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new FitCauldronCommand(new EntityId(Index, Generation));
+}
+
+/// <summary>DTO of <see cref="BuildEngineCommand"/> (format v24, wave 5b-1, without a bump).</summary>
+/// <param name="Index">Building slot index.</param>
+/// <param name="Generation">Building generation.</param>
+/// <param name="Unit">The engine's unit id.</param>
+public sealed record BuildEngineCommandDto(int Index, int Generation, string Unit) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new BuildEngineCommand(new EntityId(Index, Generation), Unit ?? string.Empty);
+}
+
+/// <summary>DTO of <see cref="CampaignSetCommand"/> (format v24, wave 5b-2, without a bump: older saves never hold it).</summary>
+/// <param name="Settlement">Settlement number.</param>
+/// <param name="Mode"><c>plunder</c> or <c>destroy</c>.</param>
+/// <param name="UnitIndices">Slot index of each fighter (empty: the default ones).</param>
+/// <param name="UnitGenerations">Generation of each fighter.</param>
+public sealed record CampaignSetCommandDto(int Settlement, string Mode, IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CampaignSetCommand(Settlement, Mode ?? string.Empty, Units(UnitIndices, UnitGenerations));
+}
+
+/// <summary>DTO of <see cref="CampaignOrderCommand"/> (format v24, wave 5b-2, without a bump).</summary>
+/// <param name="Order"><c>assault</c>, <c>camp</c> or <c>withdraw</c>.</param>
+/// <param name="Tile">Tile index for <c>camp</c>; -1 otherwise.</param>
+public sealed record CampaignOrderCommandDto(string Order, int Tile) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CampaignOrderCommand(Order ?? string.Empty, Tile);
+}
+
+/// <summary>DTO of <see cref="CommandRazeCommand"/> (format v24, wave 5b-2, without a bump).</summary>
+/// <param name="UnitIndices">Slot index of each fighter.</param>
+/// <param name="UnitGenerations">Generation of each fighter.</param>
+/// <param name="Index">Hut slot index.</param>
+/// <param name="Generation">Hut generation.</param>
+public sealed record CommandRazeCommandDto(IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations, int Index, int Generation) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CommandRazeCommand(Units(UnitIndices, UnitGenerations), new EntityId(Index, Generation));
 }

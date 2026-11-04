@@ -156,12 +156,40 @@ public static class TravelRules
         }
 
         EntityId[] members = [hero, .. companions];
+        return new TravelPlan(TravelRefusal.None, near[0], TicksOf(sim, world, cost, members), route, members);
+    }
+
+    /// <summary>
+    /// A trip of <paramref name="members"/> off the map from tile <paramref name="start"/> to the free tile nearest
+    /// <paramref name="target"/> in the start's component (wave 5b-2: the campaign's march and its way home): the tile reached and
+    /// the time, by the rules of a travel (see the class remarks). False when no tile near the target can be reached.
+    /// </summary>
+    internal static bool TryTrip(Simulation sim, GameWorld world, int start, int target, IReadOnlyList<EntityId> members, out int arrival, out long ticks)
+    {
+        arrival = -1;
+        ticks = 0;
+        TravelBalanceDef balance = sim.Content.Travel;
+        int component = world.Pathfinder.Connectivity.GetComponent(start);
+        List<int> near = component == ConnectivityMap.NoComponent ? [] : TravelRoute.FreeTilesAround(world, target, component, 1, balance.PlaceRadiusTiles);
+        if (near.Count == 0 || members.Count == 0 || !TravelRoute.TryPlan(world, start, near[0], balance.CellTiles, out _, out long cost))
+        {
+            return false;
+        }
+
+        arrival = near[0];
+        ticks = TicksOf(sim, world, cost, members);
+        return true;
+    }
+
+    // The time of a trip of route cost `cost` at the pace of the slowest member (see the class remarks).
+    private static long TicksOf(Simulation sim, GameWorld world, long cost, IReadOnlyList<EntityId> members)
+    {
+        TravelBalanceDef balance = sim.Content.Travel;
         int stepTicks = members.Max(m => StepTicksOf(sim, world, m));
         // Wave 3 (К15): the season slows the way across the map (winter: snow on the roads).
         long denominator = (long)PathCosts.Straight * Economy.Seasons.TravelPermille(sim);
         long ticks = Math.Max(balance.MinTicks, ((cost * stepTicks * balance.TimePermille) + denominator - 1) / denominator);
-        ticks = Math.Max(balance.MinTicks, Heroes.ChiefRules.Scale(sim, TalentEffects.TravelPermille, ticks, up: true)); // wave 5a: the strider
-        return new TravelPlan(TravelRefusal.None, near[0], ticks, route, members);
+        return Math.Max(balance.MinTicks, Heroes.ChiefRules.Scale(sim, TalentEffects.TravelPermille, ticks, up: true)); // wave 5a: the strider
     }
 
     /// <summary>
@@ -190,7 +218,19 @@ public static class TravelRules
             }
         }
 
-        return [.. soldiers, .. others];
+        // Wave 5b-1 (07_critic_siege С30): the player's siege engines near the hero come along too, after the soldiers.
+        var engines = new List<EntityId>();
+        ReadOnlySpan<EntityId> fighters = world.Combatants.Entities;
+        for (int i = 0; i < fighters.Length; i++)
+        {
+            if (!world.Residents.Has(fighters[i]) && Siege.SiegeWorks.IsEngine(sim, fighters[i])
+                && CheckCompanions(sim, world, world.HeroEntity, heroAt, [fighters[i]], sim.Content.Travel) == TravelRefusal.None)
+            {
+                engines.Add(fighters[i]);
+            }
+        }
+
+        return [.. soldiers, .. engines, .. others];
     }
 
     /// <summary>Executes <see cref="TravelCommand"/>: the party sets out, or the command is refused with an event.</summary>
@@ -300,7 +340,7 @@ public static class TravelRules
 
     /// <summary>
     /// Checks the members of a loaded travel against the restored entities: alive, the hero first and travelling, the others
-    /// residents in the travelling state. The first problem, or null.
+    /// residents in the travelling state or (wave 5b-1) siege engines off the map. The first problem, or null.
     /// </summary>
     internal static string? CheckMembers(Simulation sim, TravelRecord? travel)
     {
@@ -322,7 +362,8 @@ public static class TravelRules
             bool ok = sim.Entities.IsAlive(member) && sim.Positions.Has(member) && world.Movers.Has(member)
                 && (i == 0
                     ? world.Heroes.TryGet(member, out Hero hero) && hero.Activity == HeroActivity.Travelling
-                    : world.Residents.TryGet(member, out Resident resident) && resident.State == ResidentState.Travelling);
+                    : world.Residents.TryGet(member, out Resident resident) ? resident.State == ResidentState.Travelling
+                    : Siege.SiegeWorks.IsEngine(sim, member) && (world.Combatants.Get(member).Flags & CombatantConditions.Sheltered) != 0);
             if (!ok)
             {
                 return $"member {member} is not alive, not the hero or not travelling";
@@ -361,15 +402,18 @@ public static class TravelRules
         }
     }
 
-    // The member leaves the map: an idle mover, the travelling activity or state, out of the fight; a resident's job ends.
-    private static void TakeOff(Simulation sim, GameWorld world, EntityId member)
+    /// <summary>
+    /// The member leaves the map (a travel, wave 5b-2: the campaign's trips): an idle mover, the travelling activity or state, out
+    /// of the fight; a resident's job ends.
+    /// </summary>
+    internal static void TakeOff(Simulation sim, GameWorld world, EntityId member)
     {
         if (world.Heroes.Has(member))
         {
             ref Hero hero = ref world.Heroes.Get(member);
             hero = hero with { Activity = HeroActivity.Travelling, TargetX = -1, TargetY = -1, ActionTicks = 0 };
         }
-        else
+        else if (world.Residents.Has(member))
         {
             JobRules.HoldForCombat(sim, world, member, sim.Tick);
             ref Resident resident = ref world.Residents.Get(member);
@@ -399,25 +443,37 @@ public static class TravelRules
     private static int PutDown(Simulation sim, GameWorld world, TravelRecord travel, int center, HeroStopReason reason)
     {
         world.Factions.Travel = null;
+        return PutDownAround(sim, world, travel.Members, center, travel.TargetTile, travel.StartTile, reason);
+    }
+
+    /// <summary>
+    /// The living <paramref name="members"/> come back onto the map on the free tiles around <paramref name="center"/> (of the
+    /// component of <paramref name="targetTile"/>, else of <paramref name="startTile"/>), nearest first; they share the last one
+    /// when there are too few; with none at all they stand on the start tile. Returns the hero's tile (the first tile without a
+    /// hero among them).
+    /// </summary>
+    internal static int PutDownAround(Simulation sim, GameWorld world, IReadOnlyList<EntityId> members, int center, int targetTile, int startTile,
+        HeroStopReason reason)
+    {
         ConnectivityMap connectivity = world.Pathfinder.Connectivity;
-        int component = connectivity.GetComponent(travel.TargetTile);
+        int component = connectivity.GetComponent(targetTile);
         if (component == ConnectivityMap.NoComponent)
         {
-            component = connectivity.GetComponent(travel.StartTile);
+            component = connectivity.GetComponent(startTile);
         }
 
         TravelBalanceDef balance = sim.Content.Travel;
-        List<EntityId> living = [.. travel.Members.Where(m => sim.Entities.IsAlive(m) && sim.Positions.Has(m))];
+        List<EntityId> living = [.. members.Where(m => sim.Entities.IsAlive(m) && sim.Positions.Has(m))];
         List<int> tiles = component == ConnectivityMap.NoComponent ? [] : TravelRoute.FreeTilesAround(world, center, component, living.Count, balance.PlaceRadiusTiles);
         if (tiles.Count == 0 && component != ConnectivityMap.NoComponent)
         {
             // Nothing free near the point (a lake under the route): the nearest free tiles around the target, then the start.
-            tiles = TravelRoute.FreeTilesAround(world, travel.TargetTile, component, living.Count, balance.PlaceRadiusTiles);
+            tiles = TravelRoute.FreeTilesAround(world, targetTile, component, living.Count, balance.PlaceRadiusTiles);
         }
 
         if (tiles.Count == 0)
         {
-            tiles = [travel.StartTile];
+            tiles = [startTile];
         }
 
         int size = world.Size;
@@ -468,9 +524,14 @@ public static class TravelRules
         for (int i = 0; i < companions.Count; i++)
         {
             EntityId companion = companions[i];
-            bool ok = companion != hero && sim.Entities.IsAlive(companion) && world.Residents.TryGet(companion, out Resident resident)
+            bool person = world.Residents.TryGet(companion, out Resident resident)
                 && resident.State is not (ResidentState.Arriving or ResidentState.Leaving or ResidentState.Sheltering or ResidentState.Sheltered
-                    or ResidentState.Defending or ResidentState.Travelling)
+                    or ResidentState.Defending or ResidentState.Travelling);
+
+            // Wave 5b-1 (07_critic_siege С30): a siege engine of the player (no resident) travels with the hero like a companion.
+            bool engine = !world.Residents.Has(companion) && Siege.SiegeWorks.IsEngine(sim, companion)
+                && (world.Combatants.Get(companion).Flags & CombatantConditions.Sheltered) == 0;
+            bool ok = companion != hero && sim.Entities.IsAlive(companion) && (person || engine)
                 && CombatRules.IsAlive(sim, companion) && world.Combatants.Get(companion).Faction == FactionIds.Player && sim.Positions.Has(companion)
                 && world.Movers.Has(companion);
             for (int j = 0; ok && j < i; j++)

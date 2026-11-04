@@ -57,6 +57,22 @@ public static partial class Recipes
         new("party_defeat", 1, false, 5.5, 8.5, PartyDefeat, -2),
         new("setback_crash", 1, false, 3.2, 5, SetbackCrash, -2),
 
+        // The assault both ways (wave 5b-1).
+        new("ram_hit", 3, false, 1.5, 1.9, RamHit, -2),
+        new("stone_drop", 3, false, 0.7, 1.2, StoneDrop, -3),
+        new("oil_pour", 1, false, 2.2, 3.0, OilPour, -3),
+        new("ladder_fall", 2, false, 1.4, 2.0, LadderFall, -3),
+        new("ram_ready", 1, false, 2.2, 3.0, RamReady, -3),
+        new("ram_break", 1, false, 2.0, 2.8, RamBreak, -2),
+
+        // The thin campaign (wave 5b-2).
+        new("campaign_muster", 1, false, 3.2, 4.2, CampaignMuster, -2),
+        new("campaign_march", 1, false, 3.0, 3.8, CampaignMarch, -3),
+        new("campaign_camp", 1, false, 2.6, 3.3, CampaignCamp, -4),
+        new("campaign_storm", 1, false, 2.4, 3.3, CampaignStorm, -1),
+        new("campaign_retreat", 1, false, 2.6, 3.7, CampaignRetreat, -3),
+        new("hut_collapse", 2, false, 2.2, 3.0, HutCollapse, -3),
+
         // Work.
         new("chop_wood", 4, false, 0.4, 0.8, ChopWood),
         new("pick_stone", 4, false, 0.5, 0.9, PickStone),

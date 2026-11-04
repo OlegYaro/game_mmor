@@ -177,6 +177,10 @@ public sealed record ArmyEntryDef(
 /// <param name="CivilianUnit">Unit of the peaceful figures: one that flees and never fights (required when <paramref name="Civilians"/> is above 0).</param>
 /// <param name="CivilianWanderTicks">A peaceful figure standing still walks to the next spot once in this many ticks.</param>
 /// <param name="CivilianHome">Building the peaceful figures live in (houses, huts): they go home now and then and at night (slice 1d; none: the hall).</param>
+/// <param name="GateCauldrons">
+/// Wave 5b-1: every gate of the layout has a ready cauldron of boiling oil (<see cref="OilDef"/>) while the settlement is on the map;
+/// false (the default): none.
+/// </param>
 public sealed record SettlementTemplateDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -197,7 +201,9 @@ public sealed record SettlementTemplateDef(
     int CivilianWanderTicks = 200,
     [property: RegularExpression(ContentId.Pattern)]
     [property: Description("Building the peaceful figures live in: they go home now and then and at night (omitted: the hall).")]
-    string? CivilianHome = null) : IContentDef
+    string? CivilianHome = null,
+    [property: Description("Wave 5b-1: every gate of the layout has a ready cauldron of boiling oil while the settlement is on the map (default false).")]
+    bool GateCauldrons = false) : IContentDef
 {
     /// <summary>Half the side of the clearing the world generator keeps for a settlement site (17×17).</summary>
     public const int HalfSite = 8;
@@ -257,11 +263,14 @@ public sealed record TemplateBuildingDef(
 /// <summary>A garrison post of a camp layout.</summary>
 /// <param name="Dx">Column relative to the site center.</param>
 /// <param name="Dy">Row relative to the site center.</param>
-/// <param name="Role"><c>melee</c> (at the gate and in the camp) or <c>ranged</c> (on the wall).</param>
+/// <param name="Role">
+/// <c>melee</c> (in the camp: it defends the ground within the leash of its post), <c>ranged</c> (on the wall) or <c>gate</c> (wave 5b-1:
+/// a melee fighter right behind the gate that holds there and does not run out through it).
+/// </param>
 public sealed record TemplatePostDef(
     [property: Range(-16, 16)] int Dx,
     [property: Range(-16, 16)] int Dy,
-    [property: RegularExpression("^(melee|ranged)$")] string Role) : IContentSection;
+    [property: RegularExpression("^(melee|ranged|gate)$")] string Role) : IContentSection;
 
 /// <summary>What a plunder of a camp yields of one item (a uniform count in the range).</summary>
 /// <param name="Item">Item definition id.</param>

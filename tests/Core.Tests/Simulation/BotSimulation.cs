@@ -641,6 +641,15 @@ internal static class BotSimulation
             held[gold.Value] += world.Treasury;
         }
 
+        // Wave 5b-2: the food the player's campaign carries (07_critic_siege С28: a field of its party record, still the settlement's).
+        foreach (Core.Factions.PartyRecord party in world.Factions.Parties.Where(p => p.Kind == Core.Factions.PartyKind.Player))
+        {
+            foreach (Core.Trade.CaravanGoods supply in party.SupplyList)
+            {
+                held[supply.Item.Value] += supply.Count;
+            }
+        }
+
         return held;
     }
 

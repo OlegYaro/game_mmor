@@ -284,10 +284,24 @@ public sealed record SettlementRecordDto(int Id, string Faction, int X, int Y, s
 /// <param name="Supplies">What the campaign carries, in item order (since v23).</param>
 /// <param name="WagonIndex">Slot index of the campaign's wagon; -1 without one (since v23).</param>
 /// <param name="WagonGeneration">Generation of the wagon; 0 without one (since v23).</param>
+/// <param name="Campaign">
+/// The player's campaign of wave 5b-2: a v24 field with a natural default, written only while a campaign uses it; a file without
+/// it reads as none.
+/// </param>
 public sealed record PartyDto(int Id, string Faction, string Kind, int Source, int Target, int Points, IReadOnlyList<UnitCountDto> Composition,
     string State, long DecisionTick, long DepartTick, long ArriveTick, long WarnTick, int EntryTile, int InitialCount, long ReturnTick, string Habit,
     int AssaultTile, int SoldiersLost, int ResidentsLost, int GoldTaken, int StacksTaken, IReadOnlyList<UnitCountDto> Fallen, string Phase, long PhaseTick, int CampTile, IReadOnlyList<CaravanGoodsDto> Supplies,
-    int WagonIndex, int WagonGeneration);
+    int WagonIndex, int WagonGeneration,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CampaignDto? Campaign = null);
+
+/// <summary>The campaign's fields of a party (wave 5b-2, format v24 with a defaulting field).</summary>
+/// <param name="Outcome">Why it turns home: <c>none</c> while it goes on (<c>FactionNames.CampaignOutcomes</c>).</param>
+/// <param name="FoodTaken">Food units it took from the storages.</param>
+/// <param name="HutsRazed">Huts of the camp it razed.</param>
+/// <param name="Slain">Fighters of the target's faction killed while it was out.</param>
+/// <param name="AutoRetreatOff">True once the player called off the horn that sounded by itself.</param>
+/// <param name="HungryTick">Tick its food ran out; -1 while it has food.</param>
+public sealed record CampaignDto(string Outcome, int FoodTaken, int HutsRazed, int Slain, bool AutoRetreatOff, long HungryTick);
 
 /// <summary>Fighters of one unit in a party.</summary>
 /// <param name="Unit">Unit id.</param>
@@ -307,9 +321,30 @@ public sealed record UnitCountDto(string Unit, int Count);
 /// The militia at the posts (wave 2b): a v23 field with a natural default (ADR 0014 «добавочное поле»), written only while a
 /// militia is called; a v23 file without it reads as none.
 /// </param>
+/// <param name="Cauldrons">
+/// The gates' cauldrons of boiling oil (wave 5b-1): a v24 field with a natural default, written only while a gate has one; a file
+/// without it reads as none.
+/// </param>
+/// <param name="EngineOrders">The siege engines on order (wave 5b-1): a v24 field with a natural default, written only while one is.</param>
 public sealed record CombatDto(AlarmDto Alarm, IReadOnlyList<ProjectileDto> Projectiles, int NextProjectileId, IReadOnlyList<SquadDto> Squads,
     IReadOnlyList<BurningDto> Burning,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MilitiaDto? Militia = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MilitiaDto? Militia = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CauldronDto>? Cauldrons = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<EngineOrderDto>? EngineOrders = null);
+
+/// <summary>A gate's cauldron of boiling oil (wave 5b-1, format v24 with a defaulting field).</summary>
+/// <param name="Index">Slot index of the gate.</param>
+/// <param name="Generation">Generation of the gate.</param>
+/// <param name="ReadyTick">Tick the cauldron is ready.</param>
+/// <param name="LastPourTick">Tick of its last pour; -1 never.</param>
+public sealed record CauldronDto(int Index, int Generation, long ReadyTick, long LastPourTick);
+
+/// <summary>A siege engine on order (wave 5b-1, format v24 with a defaulting field).</summary>
+/// <param name="Index">Slot index of the building that builds it.</param>
+/// <param name="Generation">Generation of the building.</param>
+/// <param name="Unit">The engine's unit id.</param>
+/// <param name="ReadyTick">Tick it is ready.</param>
+public sealed record EngineOrderDto(int Index, int Generation, string Unit, long ReadyTick);
 
 /// <summary>The militia at the posts (wave 2b, format v23 with a defaulting field); members as two parallel arrays, as in <c>workCrew</c>.</summary>
 /// <param name="StartTick">Tick of the call.</param>

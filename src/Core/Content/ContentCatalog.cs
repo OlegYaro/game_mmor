@@ -522,6 +522,18 @@ public sealed class ContentCatalog
             else if (def is CampaignBalanceDef campaign)
             {
                 AddConsistency(file, index, campaign.CheckConsistency(), errors);
+
+                // Wave 5b-2: the huts that can be razed are buildings, the estimate's units are units.
+                for (int i = 0; i < (campaign.RazeBuildings ?? []).Count; i++)
+                {
+                    CheckTarget<BuildingDef>(file, $"$.items[{index}].razeBuildings[{i}]", campaign.Id, campaign.RazeBuildings![i], "building", byId, errors);
+                }
+
+                IReadOnlyList<UnitPowerDef> powers = campaign.Estimate?.Powers ?? [];
+                for (int i = 0; i < powers.Count; i++)
+                {
+                    CheckTarget<UnitDef>(file, $"$.items[{index}].estimate.powers[{i}].unit", campaign.Id, powers[i].Unit, "unit", byId, errors);
+                }
             }
             else if (def is ChiefBalanceDef chief)
             {
@@ -1024,6 +1036,7 @@ public sealed class ContentCatalog
                 break;
             case SiegeBalanceDef siege:
                 AddConsistency(file, index, siege.CheckConsistency(), errors);
+                CheckSiege(file, index, siege, byId, errors);
                 break;
             case FactionBalanceDef factions:
                 AddConsistency(file, index, factions.CheckConsistency(), errors);
@@ -1452,6 +1465,38 @@ public sealed class ContentCatalog
 
     // Reports a Reference error when `target` is missing or is not a definition of type T.
     // The roles of recruiting (25.10.2026): each names a profession (once) and an item.
+    // Wave 5b-1: the items of the ladder, the cauldron and the engines exist; an engine is a unit with an engine kind built at a building.
+    private static void CheckSiege(string file, int index, SiegeBalanceDef siege, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        void Items(string path, IReadOnlyList<ItemAmountDef>? cost)
+        {
+            for (int i = 0; cost is not null && i < cost.Count; i++)
+            {
+                CheckTarget<ItemDef>(file, $"$.items[{index}].{path}[{i}].item", siege.Id, cost[i].Item, "item", byId, errors);
+            }
+        }
+
+        Items("ladderCost", siege.LadderCost);
+        if (siege.Oil is { } oil)
+        {
+            Items("oil.fitCost", oil.FitCost);
+            Items("oil.pourCost", oil.PourCost);
+        }
+
+        for (int i = 0; i < siege.EngineList.Count; i++)
+        {
+            EngineDef engine = siege.EngineList[i];
+            string path = $"$.items[{index}].engines[{i}]";
+            CheckTarget<UnitDef>(file, $"{path}.unit", siege.Id, engine.Unit, "unit", byId, errors);
+            CheckTarget<BuildingDef>(file, $"{path}.building", siege.Id, engine.Building, "building", byId, errors);
+            Items($"engines[{i}].cost", engine.Cost);
+            if (byId.TryGetValue(engine.Unit, out IContentDef? unit) && unit is UnitDef { Engine: null })
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{path}.unit", $"'{siege.Id}': '{engine.Unit}' is no siege engine (it has no engine kind)."));
+            }
+        }
+    }
+
     private static void CheckRecruits(string file, int index, CombatBalanceDef combat, Dictionary<string, IContentDef> byId, List<ContentError> errors)
     {
         IReadOnlyList<RecruitDef> recruits = combat.Soldiers!.Recruits ?? [];

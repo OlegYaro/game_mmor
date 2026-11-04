@@ -118,6 +118,15 @@ internal sealed record SettlerOptions
     /// </summary>
     public bool RaidAgain { get; init; } = true;
 
+    /// <summary>Wave 5b-1: the own raid takes a ram built at the barracks and storms the camp's gate with it.</summary>
+    public bool RaidRam { get; init; }
+
+    /// <summary>Wave 5b-1: at the camp half the raid's swordsmen carry a ladder to the weakest stretch of wall.</summary>
+    public bool RaidLadders { get; init; }
+
+    /// <summary>Wave 5b-2: the own raid is a campaign «одним действием», stormed the tactic's way (none: the raid of slice C6).</summary>
+    public CampaignTactic Campaign { get; init; }
+
     /// <summary>Wave 5b (К28): the chief proclaims decrees when they pay (see <see cref="SettlerStrategy"/>).</summary>
     public bool Edicts { get; init; }
 
@@ -273,7 +282,15 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
         if (_o.Raid && (raiding || (RaidState == RaidStage.None && bot.Day >= _o.RaidDay && bot.Soldiers() >= _o.RaidSoldiers && !bot.AlarmOn
             && CampWeakEnough(bot))))
         {
-            RunRaid(bot);
+            if (_o.Campaign == CampaignTactic.None)
+            {
+                RunRaid(bot, ram: _o.RaidRam, ladders: _o.RaidLadders);
+            }
+            else
+            {
+                RunCampaign(bot, _o.Campaign);
+            }
+
             raiding = RaidState is not RaidStage.None and not RaidStage.Done;
         }
 
@@ -330,8 +347,22 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
 
     // Wave 2 (03_plan §D п. 4, К17, «сначала ослабить, потом штурм»): the design's own raid waits until its soldiers outnumber
     // the camp's garrison (30 points an orc), which beaten raids bring down; the early raid of «early_raid» does not wait.
-    private bool CampWeakEnough(BotContext bot) =>
-        !_o.WaitForAWeakCamp || !TryNearestCamp(bot, out Core.Factions.SettlementRecord camp) || camp.Garrison <= bot.Soldiers() * 30;
+    // Wave 5b-2: a campaign counts the fighters it would take (the archers of the towers stay home), and a camp standing on the map is
+    // judged by the garrison the player sees there, not by the points left in its record (AS1: after a plunder the camp stayed on the map
+    // with a whole garrison, its record said «weak», and the bot stormed it again and again).
+    private bool CampWeakEnough(BotContext bot)
+    {
+        if (!_o.WaitForAWeakCamp || !TryNearestCamp(bot, out Core.Factions.SettlementRecord camp))
+        {
+            return true;
+        }
+
+        int fighters = _o.Campaign == CampaignTactic.None ? bot.Soldiers() : Core.Raids.CampaignRules.DefaultFighters(bot.Sim).Count;
+        long garrison = camp.State == Core.Factions.SettlementState.Active
+            ? Core.Factions.SettlementMaterializer.GarrisonOf(bot.Sim, bot.World, camp).Sum(f => (long)bot.Content.Get<UnitDef>(bot.World.Combatants.Get(f).Unit).Power)
+            : camp.Garrison;
+        return garrison <= fighters * 30L;
+    }
 
     // Wave 1b, the storage window's "hold N": twice the trade reserve, so the surplus goes to the caravans (gold for weapons).
     private static void KeepHolds(BotContext bot)

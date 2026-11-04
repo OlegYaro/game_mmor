@@ -142,6 +142,12 @@ public sealed class SiegeHooks : ISiegeHooks
     public bool CanEnter(PathSide side, int fromTile, int toTile)
     {
         WallLayer layer = Layer;
+        if (layer.LadderTiles != 0 && layer.LadderAt(fromTile) is { } ladder && ladder != EntityId.None && _world.Ladders.TryGet(ladder, out Ladder l)
+            && l.WallTile == toTile && IsHeldBy(side, toTile))
+        {
+            return false; // wave 5b-1: a defender stands on the top of the ladder: the climber waits on the rungs
+        }
+
         if (layer.GateTiles == 0 || !layer.TryGetGate(toTile, out EntityId gate, out PathSide gateSide) || gateSide == side)
         {
             return true;
@@ -149,6 +155,28 @@ public sealed class SiegeHooks : ISiegeHooks
 
         // Already inside the gate (a 2-wide gate is crossed along its line), or it is broken or open to the side: go on.
         return (layer.TryGetGate(fromTile, out EntityId fromGate, out _) && fromGate == gate) || !Bars(side, gate, gateSide);
+    }
+
+    // Wave 5b-1: a fighter of the other side than `side` (alive, standing, a unit that fights) stands on `tile`.
+    private bool IsHeldBy(PathSide side, int tile)
+    {
+        int size = _world.Size;
+        int x = tile % size;
+        int y = tile / size;
+        ReadOnlySpan<EntityId> owners = _world.Combatants.Entities;
+        Span<Combatant> values = _world.Combatants.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Combatant c = values[i];
+            if (PathSides.Of(c.Faction) != side && c.Hp > 0 && (c.Flags & (CombatantConditions.Downed | CombatantConditions.Sheltered)) == 0
+                && _positions.TryGet(owners[i], out Position p) && p.TileX == x && p.TileY == y
+                && (_content is null || _content.Get(c.Unit) is UnitDef { Flees: false, StructuresOnly: false }))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>True when <paramref name="gate"/> still stands (health above 0; a gate without durability counts as whole).</summary>
@@ -373,7 +401,9 @@ public sealed class SiegeHooks : ISiegeHooks
     /// <inheritdoc />
     /// <remarks>
     /// Against a settlement with a finished gate or wall: the objective is the gate nearest to the entry tile (Chebyshev,
-    /// then entity order); a party with a unit that places ladders also gets one wall tile per
+    /// then entity order) — for a faction's raid (wave 5b-1) the weakest gate instead: the lowest sum of the
+    /// <see cref="WeakWallDef"/> points of the soldiers, towers and cauldrons near it and its distance from the entry, ties to the
+    /// nearer, then entity order; a party with a unit that places ladders also gets one wall tile per
     /// <see cref="SiegeBalanceDef.FightersPerLadder"/> fighters (<see cref="SiegeBalanceDef.MinLadders"/>..<see cref="SiegeBalanceDef.MaxLadders"/>),
     /// nearest to the entry first, each with a free ground tile outside at its foot and at least
     /// <see cref="SiegeBalanceDef.LadderSpacingTiles"/> from the others. No random roll: the keys are total.
@@ -398,7 +428,9 @@ public sealed class SiegeHooks : ISiegeHooks
         int ey = entryTile / size;
         EntityId gate = EntityId.None;
         int gateTile = -1;
-        int best = int.MaxValue;
+        long best = long.MaxValue;
+        int bestDistance = int.MaxValue;
+        GateRating? rating = record.Kind == PartyKind.Player ? null : RateGates(sim, record.Target);
         foreach ((int tile, WallTile entry) in LayerRaw.Tiles)
         {
             if (entry.Kind != WallTileKind.Gate || SettlementOf(entry.Owner) != record.Target)
@@ -406,10 +438,13 @@ public sealed class SiegeHooks : ISiegeHooks
                 continue;
             }
 
+            // Wave 5b-1: a faction's raid takes the weakest gate (defenders, towers, a cauldron, then the distance), the player's the nearest.
             int distance = AgentMovement.Distance(ex, ey, tile % size, tile / size);
-            if (distance < best || (distance == best && entry.Owner.Index < gate.Index))
+            long score = rating is null ? distance : rating.Score(tile, distance);
+            if (score < best || (score == best && (distance < bestDistance || (distance == bestDistance && entry.Owner.Index < gate.Index))))
             {
-                best = distance;
+                best = score;
+                bestDistance = distance;
                 gate = entry.Owner;
                 gateTile = tile;
             }
@@ -437,8 +472,9 @@ public sealed class SiegeHooks : ISiegeHooks
     /// <remarks>
     /// Every wall tile of the settlement with a free ground tile at its foot is rated (<see cref="WeakWallDef"/>): the soldiers of
     /// the settlement's side within <see cref="WeakWallDef.DefenderRadiusTiles"/> of the foot (fighters that do not flee, no
-    /// villager), the towers (by building) within <see cref="WeakWallDef.TowerRadiusTiles"/>, the wall's raise, and the distance
-    /// from the entry; the lowest wins, ties to the lower tile index. No random roll.
+    /// villager), the towers (by building) within <see cref="WeakWallDef.TowerRadiusTiles"/>, the gates with a ready cauldron within
+    /// <see cref="WeakWallDef.CauldronRadiusTiles"/> (wave 5b-1), the wall's raise, and the distance from the entry; the lowest wins,
+    /// ties to the lower tile index. No random roll.
     /// </remarks>
     public int WeakestWall(Simulation sim, int settlement, int entryTile)
     {
@@ -464,6 +500,7 @@ public sealed class SiegeHooks : ISiegeHooks
             }
         }
 
+        List<(int X, int Y)> cauldrons = CauldronTiles(sim, settlement);
         int ex = entryTile % size;
         int ey = entryTile / size;
         int best = -1;
@@ -494,6 +531,11 @@ public sealed class SiegeHooks : ISiegeHooks
                 score += AgentMovement.Distance(fx, fy, x, y) <= rules.TowerRadiusTiles ? rules.TowerPoints : 0;
             }
 
+            foreach ((int x, int y) in cauldrons)
+            {
+                score += AgentMovement.Distance(fx, fy, x, y) <= rules.CauldronRadiusTiles ? rules.CauldronPoints : 0;
+            }
+
             if (score < bestScore || (score == bestScore && tile < best))
             {
                 (best, bestScore) = (tile, score);
@@ -501,6 +543,65 @@ public sealed class SiegeHooks : ISiegeHooks
         }
 
         return best;
+    }
+
+    // Wave 5b-1: one tile of every gate of `settlement` that has a ready cauldron.
+    private List<(int X, int Y)> CauldronTiles(Simulation sim, int settlement)
+    {
+        var tiles = new List<(int X, int Y)>();
+        var seen = new HashSet<EntityId>();
+        int size = _world.Size;
+        foreach ((int tile, WallTile entry) in LayerRaw.Tiles)
+        {
+            if (entry.Kind == WallTileKind.Gate && SettlementOf(entry.Owner) == settlement && SiegeWorks.HasReadyCauldron(_world, entry.Owner, sim.Tick)
+                && seen.Add(entry.Owner))
+            {
+                tiles.Add((tile % size, tile / size));
+            }
+        }
+
+        return tiles;
+    }
+
+    // Wave 5b-1: what makes a gate of `settlement` strong for a faction's raid (the weak-wall numbers, read once per plan).
+    private GateRating RateGates(Simulation sim, int settlement)
+    {
+        byte side = settlement == Building.PlayerSettlement ? FactionIds.Player
+            : StrategicSettlements.TryGet(_world, settlement, out SettlementRecord record) ? record.Faction : FactionIds.Player;
+        var towers = new List<(int X, int Y)>();
+        int size = _world.Size;
+        foreach ((int tile, WallTile entry) in LayerRaw.Tiles)
+        {
+            if (entry.Kind == WallTileKind.Tower && SettlementOf(entry.Owner) == settlement)
+            {
+                towers.Add((tile % size, tile / size));
+            }
+        }
+
+        return new GateRating(sim.Content.Raids.WeakWall, size, Defenders(sim, side), towers, CauldronTiles(sim, settlement));
+    }
+
+    // The weak-wall rating of a gate tile: soldiers, tower tiles and cauldron gates near it, plus the distance from the entry.
+    private sealed class GateRating(WeakWallDef rules, int size, List<(int X, int Y)> defenders, List<(int X, int Y)> towers, List<(int X, int Y)> cauldrons)
+    {
+        public long Score(int tile, int distance)
+        {
+            int gx = tile % size;
+            int gy = tile / size;
+            long score = distance / rules.TilesPerPoint;
+            foreach ((int x, int y) in defenders)
+            {
+                score += AgentMovement.Distance(gx, gy, x, y) <= rules.DefenderRadiusTiles ? rules.DefenderPoints : 0;
+            }
+
+            score += towers.Exists(t => AgentMovement.Distance(gx, gy, t.X, t.Y) <= rules.TowerRadiusTiles) ? rules.TowerPoints : 0;
+            foreach ((int x, int y) in cauldrons)
+            {
+                score += AgentMovement.Distance(gx, gy, x, y) <= rules.CauldronRadiusTiles ? rules.CauldronPoints : 0;
+            }
+
+            return score;
+        }
     }
 
     /// <summary>The level whose numbers a building works with now (the old one while upgrading); null while it is built or moved.</summary>

@@ -83,6 +83,7 @@ public partial class CommandMode : Node
     [
         CommandMoveCommand.KindName, CommandAttackCommand.KindName, CommandHoldCommand.KindName, CommandReleaseCommand.KindName,
         CommandFollowCommand.KindName, HeroShelterCommand.KindName, CommandStationCommand.KindName, SetSquadCommand.KindName, ClearSquadCommand.KindName,
+        CommandLadderCommand.KindName, CommandBreachCommand.KindName, BuildEngineCommand.KindName, FitCauldronCommand.KindName, CommandRazeCommand.KindName,
     ];
 
     private readonly List<SquadMember> _squad = [];
@@ -726,10 +727,56 @@ public partial class CommandMode : Node
 
         enemy = PickEnemy(screen);
         bool hero = enemy == EntityId.None && IsHeroAt(screen);
+        bool gate = enemy == EntityId.None && !hero && TryEnemyGateAt(screen, out _);
+        bool wall = enemy == EntityId.None && !hero && !gate && TryEnemyWallAt(screen, out _);
+        bool hut = enemy == EntityId.None && !hero && !gate && !wall && TryEnemyHutAt(screen, out _);
         bool station = enemy == EntityId.None && !hero && TryPlanStation(screen, out plan);
         bool garrison = enemy == EntityId.None && !hero && !station && TryGarrisonAt(screen, out _);
         bool ground = WorldPicker.TryPickStandTile(_view, screen, out _, out _);
-        return CommandSelection.TargetOf(true, enemy != EntityId.None, hero, station, garrison, ground);
+        return CommandSelection.TargetOf(true, enemy != EntityId.None, hero, station, garrison, ground, gate, wall, hut);
+    }
+
+    /// <summary>Wave 5b-2: a hut of a hostile camp drawn at a viewport position (a right click there razes it, <c>command_raze</c>).</summary>
+    public bool TryEnemyHutAt(Vector2 screen, out EntityId hut)
+    {
+        hut = EntityId.None;
+        if (_view is null || !Running || _host!.Simulation is not { World: { } world } sim || !WorldPicker.TryPickStandTile(_view, screen, out int tx, out int ty))
+        {
+            return false;
+        }
+
+        EntityId occupant = world.Tiles.GetOccupant(tx, ty);
+        hut = Core.Raids.RazeRules.IsRazable(sim, occupant) ? occupant : EntityId.None;
+        return hut != EntityId.None;
+    }
+
+    /// <summary>Wave 5b-1: the gate of an enemy settlement drawn at a viewport position (a right click there storms it).</summary>
+    public bool TryEnemyGateAt(Vector2 screen, out EntityId gate)
+    {
+        gate = EntityId.None;
+        if (_view is null || !Running || _host!.Simulation is not { World: { } world } || !WorldPicker.TryPickStandTile(_view, screen, out int tx, out int ty))
+        {
+            return false;
+        }
+
+        Core.Siege.WallTile tile = world.Walls.Layer.At((ty * world.Size) + tx);
+        gate = tile.Kind == Core.Siege.WallTileKind.Gate && tile.Side == Core.Pathfinding.PathSide.Ai ? tile.Owner : EntityId.None;
+        return gate != EntityId.None;
+    }
+
+    /// <summary>Wave 5b-1: the wall or tower tile of an enemy settlement drawn at a viewport position (a right click there sets a ladder).</summary>
+    public bool TryEnemyWallAt(Vector2 screen, out int wallTile)
+    {
+        wallTile = -1;
+        if (_view is null || !Running || _host!.Simulation is not { World: { } world } || !WorldPicker.TryPickStandTile(_view, screen, out int tx, out int ty))
+        {
+            return false;
+        }
+
+        Core.Siege.WallTile tile = world.Walls.Layer.At((ty * world.Size) + tx);
+        wallTile = tile.Kind is Core.Siege.WallTileKind.Wall or Core.Siege.WallTileKind.Tower && tile.Raise >= 2 && tile.Side == Core.Pathfinding.PathSide.Ai
+            ? (ty * world.Size) + tx : -1;
+        return wallTile >= 0;
     }
 
     /// <summary>
@@ -759,9 +806,69 @@ public partial class CommandMode : Node
                 return done;
             case CommandTarget.Move:
                 return MoveTo(screen);
+            case CommandTarget.Breach:
+                return Breach(screen);
+            case CommandTarget.Ladder:
+                return Ladder(screen);
+            case CommandTarget.Raze:
+                return Raze(screen);
             default:
                 return false;
         }
+    }
+
+    // Wave 5b-2: the selection razes the hut under the cursor; a refusal is said at once (the reason from Core).
+    private bool Raze(Vector2 screen)
+    {
+        if (!TryEnemyHutAt(screen, out EntityId hut) || _host!.Simulation is not { } sim)
+        {
+            return false;
+        }
+
+        if (CommandOrders.WhyNotRaze(sim, new UnitSelection(_selected), hut) is { } why)
+        {
+            _host.ShowToast(Tr("ui.command.rejected") + ": " + Tr("ui.command.reason." + why));
+            return true;
+        }
+
+        _host.Send(new CommandRazeCommand(new UnitSelection(_selected), hut));
+        Flash(_view!.Camera.ScreenToWorld(screen), CombatOrderKind.Attack);
+        OrderSent?.Invoke();
+        return true;
+    }
+
+    // Wave 5b-1: the selection storms the enemy gate under the cursor.
+    private bool Breach(Vector2 screen)
+    {
+        if (!TryEnemyGateAt(screen, out EntityId gate))
+        {
+            return false;
+        }
+
+        _host!.Send(new CommandBreachCommand(new UnitSelection(_selected), gate));
+        Flash(_view!.Camera.ScreenToWorld(screen), CombatOrderKind.Attack);
+        OrderSent?.Invoke();
+        return true;
+    }
+
+    // Wave 5b-1: the selection carries a ladder to the enemy wall under the cursor; a refusal is said at once (the reason from Core).
+    private bool Ladder(Vector2 screen)
+    {
+        if (!TryEnemyWallAt(screen, out int wall) || _host!.Simulation is not { } sim)
+        {
+            return false;
+        }
+
+        if (CommandOrders.WhyNotLadder(sim, new UnitSelection(_selected), wall) is { } why)
+        {
+            _host.ShowToast(Tr("ui.command.rejected") + ": " + Tr("ui.command.reason." + why));
+            return true;
+        }
+
+        _host.Send(new CommandLadderCommand(new UnitSelection(_selected), wall));
+        Flash(_view!.Camera.ScreenToWorld(screen), CombatOrderKind.Move);
+        OrderSent?.Invoke();
+        return true;
     }
 
     private bool Attack(EntityId enemy)
@@ -1059,10 +1166,32 @@ public partial class CommandMode : Node
             return _selected.Contains(fighter) ? "ui.command.hint.fighter_selected" : "ui.command.hint.fighter";
         }
 
-        switch (TargetAt(screen, out _, out StationPlan? plan))
+        switch (TargetAt(screen, out EntityId enemy, out StationPlan? plan))
         {
             case CommandTarget.Attack:
-                return "ui.command.hint.attack";
+                // Wave 5b-1: an enemy engine at the walls is the target of a sortie.
+                return _host!.Simulation is { } attacked && Core.Siege.SiegeWorks.IsEngine(attacked, enemy) ? "ui.command.hint.sortie" : "ui.command.hint.attack";
+            case CommandTarget.Breach:
+                return "ui.command.hint.breach";
+            case CommandTarget.Raze:
+                if (_host!.Simulation is { } razing && TryEnemyHutAt(screen, out EntityId hutAt)
+                    && CommandOrders.WhyNotRaze(razing, new UnitSelection(_selected), hutAt) is { } razeWhy)
+                {
+                    _hintArgs = [Tr("ui.command.reason." + razeWhy)];
+                    return "ui.command.hint.raze_refused";
+                }
+
+                return "ui.command.hint.raze";
+            case CommandTarget.Ladder:
+                if (_host!.Simulation is { } sim && TryEnemyWallAt(screen, out int wall)
+                    && CommandOrders.WhyNotLadder(sim, new UnitSelection(_selected), wall) is { } why)
+                {
+                    _hintArgs = [Tr("ui.command.reason." + why)];
+                    return "ui.command.hint.ladder_refused";
+                }
+
+                _hintArgs = [LadderCostText()];
+                return "ui.command.hint.ladder";
             case CommandTarget.Follow:
                 return "ui.command.hint.follow";
             case CommandTarget.Station:
@@ -1077,6 +1206,13 @@ public partial class CommandMode : Node
             default:
                 return null;
         }
+    }
+
+    // Wave 5b-1: what one ladder costs, in words of the item names (for the hint).
+    private string LadderCostText()
+    {
+        IReadOnlyList<Core.Content.ItemAmountDef> cost = _host?.Simulation?.Content.Siege.LadderCost ?? [];
+        return string.Join(", ", cost.Select(c => $"{Tr("item." + c.Item + ".name")} {c.Count}"));
     }
 
     /// <summary>The words of a hint key from <see cref="HintAt"/>, with the numbers of the last call filled in (the tower's free places, the squad).</summary>

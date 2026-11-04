@@ -346,10 +346,14 @@ public sealed record RaidHabitDef(
 /// <param name="TowerPoints">Points per tower.</param>
 /// <param name="RaisePoints">Points per level of the wall's raise.</param>
 /// <param name="TilesPerPoint">Tiles of distance from the entry per point.</param>
+/// <param name="CauldronRadiusTiles">Wave 5b-1: a gate with a cauldron (<see cref="OilDef"/>) this near counts (0: never).</param>
+/// <param name="CauldronPoints">Wave 5b-1: points per gate with a cauldron that near; the habit «direct» also rates the gates by these numbers.</param>
 public sealed record WeakWallDef(
     [property: Range(0, 64)] int DefenderRadiusTiles,
     [property: Range(0, 10000)] int DefenderPoints,
     [property: Range(0, 64)] int TowerRadiusTiles,
     [property: Range(0, 10000)] int TowerPoints,
     [property: Range(0, 10000)] int RaisePoints,
-    [property: Range(1, 1000)] int TilesPerPoint) : IContentSection;
+    [property: Range(1, 1000)] int TilesPerPoint,
+    [property: Range(0, 64)] [property: Description("Wave 5b-1: a gate with a cauldron this near counts (0: never).")] int CauldronRadiusTiles = 0,
+    [property: Range(0, 10000)] [property: Description("Wave 5b-1: points per gate with a cauldron that near; the habit direct rates the gates by the same numbers.")] int CauldronPoints = 0) : IContentSection;

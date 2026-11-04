@@ -22,6 +22,9 @@ public enum SquadRole : byte
 
     /// <summary>A ranged fighter (an archer).</summary>
     Ranged = 2,
+
+    /// <summary>Wave 5b-1: a siege engine (a ram): it walks, follows the hero, storms a gate, and strikes only structures.</summary>
+    Engine = 3,
 }
 
 /// <summary>
@@ -74,7 +77,7 @@ public readonly record struct SquadMember(
 /// <see cref="CombatRules.ClearOrder"/> (slice C2), which plan the walk at once, so the fighters set off on the tick the
 /// order is carried out. Nothing here rolls.</para>
 /// </remarks>
-public static class CommandOrders
+public static partial class CommandOrders
 {
     /// <summary>Log category of the orders.</summary>
     public const string LogCategory = "command";
@@ -85,7 +88,7 @@ public static class CommandOrders
     /// <summary>Skip reason: the entity fights for another faction.</summary>
     public const string Foreign = "foreign";
 
-    /// <summary>Skip reason: the entity is not a fighter (no combatant, a villager, a ram, a resident arriving or leaving, off the map).</summary>
+    /// <summary>Skip reason: the entity is not a fighter (no combatant, a villager, a resident arriving or leaving, off the map).</summary>
     public const string NotAFighter = "not_a_fighter";
 
     /// <summary>Skip reason: the fighter is dead (its removal is still pending).</summary>
@@ -99,6 +102,9 @@ public static class CommandOrders
 
     /// <summary>Skip reason: the selection names the fighter twice (the later one is skipped).</summary>
     public const string Duplicate = "duplicate";
+
+    /// <summary>Skip reason (wave 5b-1): a siege engine strikes only structures — it takes no attack, no post and no ladder.</summary>
+    public const string Engine = "engine";
 
     /// <summary>Skip reason of a move: no free passable tile around the goal that the fighter can reach.</summary>
     public const string NoCell = "no_cell";
@@ -238,6 +244,13 @@ public static class CommandOrders
         return Done(sim, Kind, units, MoveTo(sim, world, Kind, units, x, y, EntityId.None));
     }
 
+    /// <summary>
+    /// Wave 5b-2: the campaign forms <paramref name="units"/> up at cells around (<paramref name="x"/>, <paramref name="y"/>) as a move
+    /// does (the field camp when the hero is down); returns how many took the order.
+    /// </summary>
+    internal static int FormUp(Simulation sim, UnitSelection units, int x, int y) =>
+        sim.World is { } world && (uint)x < (uint)world.Size && (uint)y < (uint)world.Size ? MoveTo(sim, world, CampaignOrderCommand.KindName, units, x, y, EntityId.None) : 0;
+
     // Every fighter of the selection (but `except`, skipped as the hero) walks to its own free cell around (x, y) and holds
     // there; returns how many took the order. Wave 2b: the cells follow the move's formation (FormationsDef.Move) facing from
     // the fighters towards the goal — melee in front when the shooters go behind, squad by squad, then in selection order; a slot
@@ -320,8 +333,18 @@ public static class CommandOrders
         int given = 0;
         for (int i = 0; i < units.Count; i++)
         {
-            if (Check(sim, world, Kind, units, i)
-                && CombatRules.SetOrder(sim, units[i], new CombatOrder(CombatOrderKind.Attack, -1, target, CombatStance.Aggressive, sim.Tick, ByPlayer: true)))
+            if (!Check(sim, world, Kind, units, i))
+            {
+                continue;
+            }
+
+            if (IsEngineUnit(sim, world, units[i]))
+            {
+                Skip(sim, world, Kind, units[i], Engine);
+                continue;
+            }
+
+            if (CombatRules.SetOrder(sim, units[i], new CombatOrder(CombatOrderKind.Attack, -1, target, CombatStance.Aggressive, sim.Tick, ByPlayer: true)))
             {
                 given++;
             }
@@ -495,6 +518,12 @@ public static class CommandOrders
         {
             if (Check(sim, world, Kind, units, i))
             {
+                if (IsEngineUnit(sim, world, units[i]))
+                {
+                    Skip(sim, world, Kind, units[i], Engine);
+                    continue;
+                }
+
                 valid.Add(units[i]);
             }
         }
@@ -545,7 +574,7 @@ public static class CommandOrders
         var valid = new List<EntityId>(units.Count);
         foreach (EntityId unit in units)
         {
-            if (WhyNot(sim, world, unit) is null && !valid.Contains(unit))
+            if (WhyNot(sim, world, unit) is null && !valid.Contains(unit) && !IsEngineUnit(sim, world, unit))
             {
                 valid.Add(unit);
             }
@@ -702,7 +731,9 @@ public static class CommandOrders
             return Sheltered;
         }
 
-        if (sim.Content.Get(c.Unit) is not UnitDef { Flees: false, StructuresOnly: false } || !sim.Positions.Has(entity) || !world.Movers.Has(entity)
+        // Wave 5b-1: a siege engine of the player (a ram) takes orders, though it strikes only structures.
+        if (sim.Content.Get(c.Unit) is not UnitDef { Flees: false } fighter || (fighter.StructuresOnly && fighter.Engine is null) || !sim.Positions.Has(entity)
+            || !world.Movers.Has(entity)
             || (!world.Combat.Alarm.CallToArms && Combatants.IsVillager(sim, entity) && !AlarmRules.IsMilitia(world, entity)))
         {
             // Villagers fight with a club since 24.10.2026, but the player orders them only while everyone is called to arms or
@@ -1100,12 +1131,16 @@ public static class CommandOrders
     {
         Combatant c = world.Combatants.Get(entity);
         UnitDef unit = sim.Content.Get<UnitDef>(c.Unit);
-        SquadRole role = world.Heroes.Has(entity) ? SquadRole.Hero : unit.IsRanged ? SquadRole.Ranged : SquadRole.Melee;
+        SquadRole role = world.Heroes.Has(entity) ? SquadRole.Hero : unit.Engine is not null ? SquadRole.Engine : unit.IsRanged ? SquadRole.Ranged : SquadRole.Melee;
         bool hasOrder = world.CombatOrders.TryGet(entity, out CombatOrder order);
         Mover mover = world.Movers.Get(entity);
         return new SquadMember(entity, sim.Positions.Get(entity), c.Hp, Combatants.MaxHp(sim, entity), c.Unit, role, hasOrder, order, c.Target,
             mover.IsMoving, mover.IsMoving ? mover.Goal : -1);
     }
+
+    // Wave 5b-1: the fighter is a siege engine (its unit has an engine kind).
+    private static bool IsEngineUnit(Simulation sim, GameWorld world, EntityId unit) =>
+        world.Combatants.TryGet(unit, out Combatant c) && sim.Content.Get(c.Unit) is UnitDef { Engine: not null };
 
     private static int Done(Simulation sim, string kind, UnitSelection units, int given)
     {

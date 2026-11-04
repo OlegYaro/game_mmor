@@ -23,19 +23,19 @@
           },
           "enabled": {
             "type": "boolean",
-            "description": "False until wave 5b-2 builds the campaign (frame K-2)."
-          },
-          "maxFighters": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 64,
-            "description": "Most soldiers of one campaign (the tick budget's ceiling, 07_critic_siege С5)."
+            "description": "False: the campaign command is refused (the raid of slice C6 only)."
           },
           "musterTicks": {
             "type": "integer",
             "minimum": 0,
             "maximum": 100000,
-            "description": "Ticks the soldiers gather at the banner."
+            "description": "Longest wait at the banner; who is not by the hero then stays home."
+          },
+          "bannerTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "Tiles from the settlement center to the banner, towards the target."
           },
           "walkTiles": {
             "type": "integer",
@@ -43,11 +43,23 @@
             "maximum": 512,
             "description": "The last tiles before the target walked on the map in formation."
           },
+          "campDistanceTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 256,
+            "description": "Tiles from the target's center to the field camp (outside its towers' reach)."
+          },
+          "campRadiusTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32,
+            "description": "Tiles around the field camp where the soldiers rest."
+          },
           "foodPerFighterPerDay": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1000,
-            "description": "Food one soldier eats a day on the campaign."
+            "description": "Food units one soldier eats a day on the campaign (a soldier's meal at home)."
           },
           "supplyDays": {
             "type": "integer",
@@ -61,17 +73,41 @@
             "maximum": 1000,
             "description": "Healing in the field camp, in thousandths of the barracks' rest (at most 500, С27)."
           },
+          "hungerWithdrawHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Game hours without food before the campaign turns home by itself."
+          },
           "autoRetreatPermille": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1000,
             "description": "Share of the soldiers fallen at which the horn sounds by itself."
           },
+          "withdrawTicks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Longest wait at the field camp before the way home."
+          },
+          "hornTicks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "The horn sounds at least this long before the way home (it may be called off)."
+          },
+          "awayWarnHours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "A raid decided while the campaign is out is announced at least this many game hours ahead."
+          },
           "razeTicks": {
             "type": "integer",
             "minimum": 1,
             "maximum": 100000,
-            "description": "Ticks a squad needs at a hut to raze it."
+            "description": "Ticks a fighter needs at a hut to raze it."
           },
           "razeRegenPermille": {
             "type": "integer",
@@ -85,28 +121,128 @@
             "maximum": 100,
             "description": "Days the razing slows the regrowth; it neither adds up nor prolongs."
           },
+          "razeBuildings": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": "Buildings of a hostile camp that can be razed (huts only)."
+          },
           "campSortieHours": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1000,
-            "description": "Game hours after which the camp sorties against a near field camp."
+            "description": "Game hours of camping after which the camp sorties against the field camp."
+          },
+          "estimate": {
+            "type": "object",
+            "properties": {
+              "powers": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "unit": {
+                      "type": "string"
+                    },
+                    "power": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    }
+                  },
+                  "required": [
+                    "unit",
+                    "power"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "wallPermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 10000
+              },
+              "ramWallPermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 10000
+              },
+              "towerPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5000
+              },
+              "cauldronPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5000
+              },
+              "spreadPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "advantagePermille": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "evenPermille": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "riskyPermille": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              }
+            },
+            "required": [
+              "powers",
+              "wallPermille",
+              "ramWallPermille",
+              "towerPermille",
+              "cauldronPermille",
+              "spreadPermille",
+              "advantagePermille",
+              "evenPermille",
+              "riskyPermille"
+            ],
+            "additionalProperties": false,
+            "description": "How the strength is told in words."
           }
         },
         "required": [
           "id",
           "provisional",
           "enabled",
-          "maxFighters",
           "musterTicks",
+          "bannerTiles",
           "walkTiles",
+          "campDistanceTiles",
+          "campRadiusTiles",
           "foodPerFighterPerDay",
           "supplyDays",
           "campHealPermille",
+          "hungerWithdrawHours",
           "autoRetreatPermille",
+          "withdrawTicks",
+          "hornTicks",
+          "awayWarnHours",
           "razeTicks",
           "razeRegenPermille",
           "razeDays",
-          "campSortieHours"
+          "razeBuildings",
+          "campSortieHours",
+          "estimate"
         ],
         "additionalProperties": false
       }

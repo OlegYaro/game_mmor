@@ -107,7 +107,7 @@
                 },
                 "role": {
                   "type": "string",
-                  "pattern": "^(melee|ranged)$"
+                  "pattern": "^(melee|ranged|gate)$"
                 }
               },
               "required": [
@@ -180,6 +180,11 @@
             "default": null,
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
             "description": "Building the peaceful figures live in: they go home now and then and at night (omitted: the hall)."
+          },
+          "gateCauldrons": {
+            "type": "boolean",
+            "default": false,
+            "description": "Wave 5b-1: every gate of the layout has a ready cauldron of boiling oil while the settlement is on the map (default false)."
           }
         },
         "required": [

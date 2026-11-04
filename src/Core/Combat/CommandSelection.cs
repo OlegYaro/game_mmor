@@ -38,6 +38,15 @@ public enum CommandTarget : byte
 
     /// <summary>Back to duty at the player's barracks: <c>command_release</c>.</summary>
     Release = 5,
+
+    /// <summary>Wave 5b-1: storm the enemy gate (a ram strikes it, the others go with it): <c>command_breach</c>.</summary>
+    Breach = 6,
+
+    /// <summary>Wave 5b-1: carry an assault ladder to the enemy wall, set it up and climb it: <c>command_ladder</c>.</summary>
+    Ladder = 7,
+
+    /// <summary>Wave 5b-2: raze the hut of a hostile camp (07_critic_siege С13, no fire): <c>command_raze</c>.</summary>
+    Raze = 8,
 }
 
 /// <summary>How much of a squad the selection holds (the badge of the squad strip shows it).</summary>
@@ -164,10 +173,12 @@ public static class CommandSelection
 
     /// <summary>
     /// What a right click orders the selected fighters, from what lies under the cursor. The first match wins: an enemy (attack),
-    /// the hero (follow it), the player's tower or wall (go up there), the player's barracks (back to duty), the ground or a
-    /// building standing on it (go there). Nobody selected or nothing under the cursor: <see cref="CommandTarget.None"/>.
+    /// the hero (follow it), an enemy gate (storm it, wave 5b-1), an enemy wall or tower (a ladder against it, wave 5b-1), a hut of a
+    /// hostile camp (raze it, wave 5b-2), the player's tower or wall (go up there), the player's barracks (back to duty), the ground or a building standing on it (go
+    /// there). Nobody selected or nothing under the cursor: <see cref="CommandTarget.None"/>.
     /// </summary>
-    public static CommandTarget TargetOf(bool anySelected, bool enemy, bool hero, bool station, bool garrison, bool ground)
+    public static CommandTarget TargetOf(bool anySelected, bool enemy, bool hero, bool station, bool garrison, bool ground, bool enemyGate = false,
+        bool enemyWall = false, bool enemyHut = false)
     {
         if (!anySelected)
         {
@@ -176,6 +187,9 @@ public static class CommandSelection
 
         return enemy ? CommandTarget.Attack
             : hero ? CommandTarget.Follow
+            : enemyGate ? CommandTarget.Breach
+            : enemyWall ? CommandTarget.Ladder
+            : enemyHut ? CommandTarget.Raze
             : station ? CommandTarget.Station
             : garrison ? CommandTarget.Release
             : ground ? CommandTarget.Move

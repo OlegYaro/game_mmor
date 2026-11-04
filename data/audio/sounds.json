@@ -705,8 +705,7 @@
       "positional": false,
       "loop": false,
       "duck": true
-    }
-,
+    },
     {
       "id": "chief_rise",
       "bus": "ui",
@@ -790,6 +789,180 @@
       "positional": false,
       "loop": false,
       "duck": true
+    },
+    {
+      "id": "ram_hit",
+      "bus": "sfx",
+      "files": [
+        "ram_hit_1.ogg",
+        "ram_hit_2.ogg",
+        "ram_hit_3.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.05,
+      "maxVoices": 3,
+      "cooldownMs": 250,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "stone_drop",
+      "bus": "sfx",
+      "files": [
+        "stone_drop_1.ogg",
+        "stone_drop_2.ogg",
+        "stone_drop_3.ogg"
+      ],
+      "volumeDb": -6,
+      "pitchJitter": 0.08,
+      "maxVoices": 4,
+      "cooldownMs": 120,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "oil_pour",
+      "bus": "sfx",
+      "files": [
+        "oil_pour.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.03,
+      "maxVoices": 2,
+      "cooldownMs": 800,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "ladder_fall",
+      "bus": "sfx",
+      "files": [
+        "ladder_fall_1.ogg",
+        "ladder_fall_2.ogg"
+      ],
+      "volumeDb": -5,
+      "pitchJitter": 0.06,
+      "maxVoices": 2,
+      "cooldownMs": 300,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "ram_ready",
+      "bus": "sfx",
+      "files": [
+        "ram_ready.ogg"
+      ],
+      "volumeDb": -5,
+      "pitchJitter": 0,
+      "maxVoices": 1,
+      "cooldownMs": 1000,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "ram_break",
+      "bus": "sfx",
+      "files": [
+        "ram_break.ogg"
+      ],
+      "volumeDb": -3,
+      "pitchJitter": 0.03,
+      "maxVoices": 2,
+      "cooldownMs": 500,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "campaign_muster",
+      "bus": "sfx",
+      "files": [
+        "campaign_muster.ogg"
+      ],
+      "volumeDb": -3,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "campaign_march",
+      "bus": "sfx",
+      "files": [
+        "campaign_march.ogg"
+      ],
+      "volumeDb": -5,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "campaign_camp",
+      "bus": "sfx",
+      "files": [
+        "campaign_camp.ogg"
+      ],
+      "volumeDb": -6,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 2000,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "campaign_storm",
+      "bus": "sfx",
+      "files": [
+        "campaign_storm.ogg"
+      ],
+      "volumeDb": -2,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "campaign_retreat",
+      "bus": "sfx",
+      "files": [
+        "campaign_retreat.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "hut_collapse",
+      "bus": "sfx",
+      "files": [
+        "hut_collapse_1.ogg",
+        "hut_collapse_2.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.05,
+      "maxVoices": 2,
+      "cooldownMs": 500,
+      "positional": true,
+      "loop": false,
+      "duck": false
     }
   ],
   "events": [
@@ -1040,6 +1213,66 @@
     {
       "event": "party.deserted",
       "sound": "party_defeat"
+    },
+    {
+      "event": "combat.ram_hit",
+      "sound": "ram_hit"
+    },
+    {
+      "event": "combat.stone",
+      "sound": "stone_drop"
+    },
+    {
+      "event": "combat.oil",
+      "sound": "oil_pour"
+    },
+    {
+      "event": "combat.ladder_pushed",
+      "sound": "ladder_fall"
+    },
+    {
+      "event": "combat.engine_built",
+      "sound": "ram_ready"
+    },
+    {
+      "event": "combat.engine_destroyed",
+      "sound": "ram_break"
+    },
+    {
+      "event": "combat.sortie",
+      "sound": "rumour_drums"
+    },
+    {
+      "event": "combat.cauldron_ready",
+      "sound": "build_done"
+    },
+    {
+      "event": "campaign.muster",
+      "sound": "campaign_muster"
+    },
+    {
+      "event": "campaign.set_out",
+      "sound": "campaign_march"
+    },
+    {
+      "event": "campaign.camped",
+      "sound": "campaign_camp"
+    },
+    {
+      "event": "campaign.assault",
+      "sound": "campaign_storm"
+    },
+    {
+      "event": "campaign.withdraw",
+      "sound": "campaign_retreat"
+    },
+    {
+      "event": "campaign.home",
+      "sound": "goal_chime"
+    },
+    {
+      "event": "campaign.hut_razed",
+      "sound": "hut_collapse"
     }
   ]
 }

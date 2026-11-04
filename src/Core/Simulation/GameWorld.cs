@@ -170,6 +170,9 @@ public sealed class GameWorld
     /// <summary>How many of the latest <see cref="LairEvents"/> are kept.</summary>
     public const int LairEventCapacity = 32;
 
+    /// <summary>How many of the latest <see cref="CampaignEvents"/> are kept.</summary>
+    public const int CampaignEventCapacity = 32;
+
     private readonly List<RevealSource> _sources = [];
     private readonly List<BuildingEvent> _buildingEvents = [];
     private readonly List<ResidentEvent> _residentEvents = [];
@@ -178,6 +181,7 @@ public sealed class GameWorld
     private readonly List<CombatEvent> _combatEvents = [];
     private readonly List<Trade.TradeEvent> _tradeEvents = [];
     private readonly List<Travel.TravelEvent> _travelEvents = [];
+    private readonly List<Raids.CampaignEvent> _campaignEvents = [];
     private readonly List<Loot.LairEvent> _lairEvents = [];
     private readonly List<Heroes.ChiefEvent> _chiefEvents = [];
 
@@ -381,6 +385,29 @@ public sealed class GameWorld
         }
 
         _travelEvents.Add(added);
+        return added;
+    }
+
+    /// <summary>
+    /// The latest events of the player's campaign (wave 5b-2: mustered, set out, camped, storm, horn, home, report, refused), oldest
+    /// first (at most <see cref="CampaignEventCapacity"/>). Presentation only: not part of the state, not saved, not hashed.
+    /// </summary>
+    public IReadOnlyList<Raids.CampaignEvent> CampaignEvents => _campaignEvents;
+
+    /// <summary>Sequence of the latest campaign event; 0 before the first.</summary>
+    public long LastCampaignEventSequence { get; private set; }
+
+    /// <summary>Appends a campaign event (dropping the oldest beyond <see cref="CampaignEventCapacity"/>) and returns it.</summary>
+    internal Raids.CampaignEvent AddCampaignEvent(long tick, Raids.CampaignEventKind kind, int settlement, string reason, int tile, long ticks,
+        Raids.CampaignReport? report = null)
+    {
+        var added = new Raids.CampaignEvent(++LastCampaignEventSequence, tick, kind, settlement, reason, tile, ticks, report);
+        if (_campaignEvents.Count == CampaignEventCapacity)
+        {
+            _campaignEvents.RemoveAt(0);
+        }
+
+        _campaignEvents.Add(added);
         return added;
     }
 

@@ -38,10 +38,20 @@ public partial class PlayerRaidPanel : PanelContainer
     private Button _destroy = null!;
     private Button _callOff = null!;
     private Button _heroMode = null!;
+    private Button _storm = null!;
+    private Button _toCamp = null!;
+    private Button _horn = null!;
+    private long _lastCampaign;
     private Simulation? _seen;
     private long _lastFaction;
     private long _lastCombat;
     private int _target;
+
+    /// <summary>
+    /// Wave 5b-2: the fighters the player has selected now (the command mode sets it): a campaign takes them, or the default fighters
+    /// when none are selected.
+    /// </summary>
+    public static Func<IReadOnlyList<EntityId>>? SelectionSource { get; set; }
 
     /// <summary>Raised when the player switches the hero's part in the raid: true for "commands", false for "fights".</summary>
     public static event Action<bool>? HeroCommandsChanged;
@@ -93,8 +103,14 @@ public partial class PlayerRaidPanel : PanelContainer
         _destroy = Small("ui.player_raid.go_destroy", () => Order(FactionNames.AssaultModes[(int)AssaultMode.Destroy]));
         _callOff = Small("ui.player_raid.call_off", () => Order(FactionNames.AssaultModes[(int)AssaultMode.None]));
         _heroMode = Small("ui.player_raid.hero_fights", ToggleHero);
+        _storm = Small("ui.campaign.storm", () => Campaign(Core.Raids.CampaignRules.AssaultOrder));
+        _toCamp = Small("ui.campaign.to_camp", () => Campaign(Core.Raids.CampaignRules.CampOrder));
+        _horn = Small("ui.campaign.horn", () => Campaign(Core.Raids.CampaignRules.WithdrawOrder));
         row.AddChild(_plunder);
         row.AddChild(_destroy);
+        row.AddChild(_storm);
+        row.AddChild(_toCamp);
+        row.AddChild(_horn);
         row.AddChild(_callOff);
         row.AddChild(_heroMode);
         _status = new Label { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.Muted, CustomMinimumSize = new Vector2(380, 0), AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -113,6 +129,12 @@ public partial class PlayerRaidPanel : PanelContainer
     /// <summary>Presses a march button (smoke tests): <c>plunder</c>, <c>destroy</c> or <c>none</c>.</summary>
     public void Press(string mode) => Order(mode);
 
+    /// <summary>Wave 5b-2: presses a campaign button (smoke tests): <c>assault</c>, <c>camp</c> or <c>withdraw</c>.</summary>
+    public void PressCampaign(string order) => Campaign(order);
+
+    /// <summary>True while the campaign's buttons are shown (smoke tests).</summary>
+    public bool CampaignButtonsShown => _storm.Visible || _horn.Visible;
+
     /// <summary>Updates the target, the buttons, the status and the toasts (every frame; smoke tests call it directly).</summary>
     public void Refresh()
     {
@@ -124,6 +146,8 @@ public partial class PlayerRaidPanel : PanelContainer
 
         Simulation sim = _host.Simulation;
         bool raiding = PlayerRaidRules.TryGetParty(world, out PartyRecord party);
+        bool campaigns = sim.Content.Campaign.Enabled;
+        bool campaign = raiding && party.IsCampaign;
         _target = raiding ? party.Target : NearestCamp(sim, world);
         Collect(sim, world);
         // Wave 1a (ONB-007): only a hostile camp is a target, and the panel waits until the player has somebody to march with
@@ -135,29 +159,59 @@ public partial class PlayerRaidPanel : PanelContainer
         }
 
         string faction = Tr("faction." + FactionIds.NameOf(sim.Content, camp.Faction) + ".name");
-        _title.Text = Tr("ui.player_raid.title") + ": " + string.Format(CultureInfo.InvariantCulture, Tr("ui.player_raid.target"), faction,
-            Tr(StateKey(sim, camp)), DistanceFromHero(sim, world, camp));
-        _plunder.Text = Tr("ui.player_raid.go_plunder");
-        _destroy.Text = Tr("ui.player_raid.go_destroy");
+        _title.Text = Tr(sim.Content.Campaign.Enabled ? "ui.campaign.title" : "ui.player_raid.title") + ": "
+            + string.Format(CultureInfo.InvariantCulture, Tr("ui.player_raid.target"), faction, Tr(StateKey(sim, camp)), DistanceFromHero(sim, world, camp));
+        // Wave 5b-2: with the campaign on, the march buttons call a campaign (the selection, or the default fighters); while it is out
+        // they only change its aim, and «Штурм!», «В лагерь», «Отход» lead it.
+        _plunder.Text = Tr(campaign ? "ui.campaign.aim_plunder" : campaigns && !raiding ? "ui.campaign.go_plunder" : "ui.player_raid.go_plunder");
+        _destroy.Text = Tr(campaign ? "ui.campaign.aim_destroy" : campaigns && !raiding ? "ui.campaign.go_destroy" : "ui.player_raid.go_destroy");
         _callOff.Text = Tr("ui.player_raid.call_off");
         _plunder.Visible = !raiding || camp.AssaultMode != AssaultMode.Plunder;
         _destroy.Visible = !raiding || camp.AssaultMode != AssaultMode.Destroy;
-        _callOff.Visible = raiding;
-        _plunder.Disabled = IsShut(sim, AssaultMode.Plunder);
-        _destroy.Disabled = IsShut(sim, AssaultMode.Destroy);
-        _plunder.TooltipText = Why(sim, AssaultMode.Plunder);
-        _destroy.TooltipText = Why(sim, AssaultMode.Destroy);
+        _callOff.Visible = raiding && !campaign;
+        _plunder.Disabled = IsShut(sim, AssaultMode.Plunder, campaigns && !raiding);
+        _destroy.Disabled = IsShut(sim, AssaultMode.Destroy, campaigns && !raiding);
+        _plunder.TooltipText = Why(sim, AssaultMode.Plunder, campaigns && !raiding);
+        _destroy.TooltipText = Why(sim, AssaultMode.Destroy, campaigns && !raiding);
+        foreach ((Button button, string order, string key) in new[]
+        {
+            (_storm, Core.Raids.CampaignRules.AssaultOrder, "ui.campaign.storm"),
+            (_toCamp, Core.Raids.CampaignRules.CampOrder, "ui.campaign.to_camp"),
+            (_horn, Core.Raids.CampaignRules.WithdrawOrder, "ui.campaign.horn"),
+        })
+        {
+            string? refused = campaign ? Core.Raids.CampaignRules.WhyNotOrder(sim, order, -1) : Core.Raids.CampaignRules.NoCampaign;
+            button.Text = Tr(key);
+            button.Visible = campaign && refused != Core.Raids.CampaignRules.NotNow;
+            button.Disabled = refused is not null;
+            button.TooltipText = refused is null ? Tr(key + ".tip") : Tr("ui.campaign.refused." + refused);
+        }
+
+        if (campaign && party.Outcome == CampaignOutcome.Losses && party.Phase == CampaignPhase.Withdraw && party.ReturnTick == FactionTable.Never)
+        {
+            _storm.Text = Tr("ui.campaign.call_off_horn"); // the horn that sounded by itself may be called off
+        }
         _heroMode.Text = Tr(HeroCommands ? "ui.player_raid.hero_commands" : "ui.player_raid.hero_fights");
         // M5 slice C3: a raid on a settlement that is not hostile (a human town) is possible, but costs the relation.
         string hint = FactionRules.IsHostile(sim, FactionIds.Player, camp.Faction) ? Tr("ui.player_raid.hint")
             : Tr("ui.player_raid.hint") + "\n" + Tr("ui.player_raid.friendly");
-        if (!raiding && Why(sim, AssaultMode.Plunder) is { Length: > 0 } why && why == Why(sim, AssaultMode.Destroy))
+        if (campaigns && !raiding)
+        {
+            hint = CampaignText.Before(sim, camp, Fighters(sim), key => Tr(key));
+        }
+
+        if (!raiding && Why(sim, AssaultMode.Plunder, campaigns) is { Length: > 0 } why && why == Why(sim, AssaultMode.Destroy, campaigns))
         {
             hint += "\n" + why; // the reason both buttons are shut, not only in their tooltips
         }
 
-        _status.Text = raiding ? PartyLines(sim, world, party, camp) : hint;
+        _status.Text = campaign ? CampaignText.Out(sim, world, party, camp, key => Tr(key)) + "\n" + PartyLines(sim, world, party, camp, header: false)
+            : raiding ? PartyLines(sim, world, party, camp) : hint;
     }
+
+    // The fighters a campaign would take now: the selected ones, else the default ones (Core picks them again when it runs).
+    private static List<EntityId> Fighters(Simulation sim) =>
+        Core.Raids.CampaignRules.FightersFor(sim, new UnitSelection(SelectionSource?.Invoke() ?? []));
 
     // True when the settlement has at least one soldier (a guard or an archer): before that a march has nobody to go with.
     private static bool HasArmy(Simulation sim, GameWorld world)
@@ -225,13 +279,15 @@ public partial class PlayerRaidPanel : PanelContainer
     }
 
     // The party, the camp's defence and the plunder's time left.
-    private string PartyLines(Simulation sim, GameWorld world, PartyRecord party, SettlementRecord camp)
+    private string PartyLines(Simulation sim, GameWorld world, PartyRecord party, SettlementRecord camp, bool header = true)
     {
-        var lines = new List<string>
+        var lines = new List<string>();
+        if (header)
         {
-            Tr(party.State == PartyState.Engaged ? "ui.player_raid.engaged" : "ui.player_raid.marching")
-                + " — " + Tr("ui.player_raid.mode." + FactionNames.AssaultModes[(int)camp.AssaultMode]),
-        };
+            lines.Add(Tr(party.State == PartyState.Engaged ? "ui.player_raid.engaged" : "ui.player_raid.marching")
+                + " — " + Tr("ui.player_raid.mode." + FactionNames.AssaultModes[(int)camp.AssaultMode]));
+        }
+
         var units = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (EntityId member in PlayerRaidRules.Members(world))
         {
@@ -269,12 +325,26 @@ public partial class PlayerRaidPanel : PanelContainer
         return string.Join('\n', lines);
     }
 
-    private string Why(Simulation sim, AssaultMode mode) =>
-        PlayerRaidRules.WhyNot(sim, _target, mode) is { } why ? Tr("ui.player_raid.refused." + why) : string.Empty;
+    private string Why(Simulation sim, AssaultMode mode, bool campaign = false) =>
+        Refusal(sim, mode, campaign) is { } why ? Tr((campaign ? "ui.campaign.refused." : "ui.player_raid.refused.") + why) : string.Empty;
 
     // A shut button; a march without fighters stays pressable, Core refuses it and the toast says why.
-    private bool IsShut(Simulation sim, AssaultMode mode) =>
-        PlayerRaidRules.WhyNot(sim, _target, mode) is { } why && why != PlayerRaidRules.NoFighters;
+    private bool IsShut(Simulation sim, AssaultMode mode, bool campaign = false) =>
+        Refusal(sim, mode, campaign) is { } why && why != PlayerRaidRules.NoFighters;
+
+    // Why the march (a campaign, wave 5b-2, or the raid of slice C6) with `mode` would be refused now, or null.
+    private string? Refusal(Simulation sim, AssaultMode mode, bool campaign) => campaign
+        ? Core.Raids.CampaignRules.WhyNot(sim, _target, FactionNames.AssaultModes[(int)mode], new UnitSelection(SelectionSource?.Invoke() ?? []))
+        : PlayerRaidRules.WhyNot(sim, _target, mode);
+
+    // Wave 5b-2: an order to the campaign out.
+    private void Campaign(string order)
+    {
+        if (_host is { IsRunning: true } host)
+        {
+            host.Send(new CampaignOrderCommand(order));
+        }
+    }
 
     private void Order(string mode)
     {
@@ -285,13 +355,19 @@ public partial class PlayerRaidPanel : PanelContainer
         }
 
         int target = _target;
+        // Wave 5b-2: with the campaign on, a march at home calls the campaign (the selection or the default fighters); the aim of one out
+        // is changed as before.
+        bool call = host.Simulation.Content.Campaign.Enabled && !PlayerRaidRules.HasParty(world)
+            && mode != FactionNames.AssaultModes[(int)AssaultMode.None];
+        var selection = new UnitSelection(SelectionSource?.Invoke() ?? []);
+        ISimCommand command = call ? new CampaignSetCommand(target, mode, selection) : new SetRaidModeCommand(target, mode);
         if (Question(host.Simulation, world, camp, mode) is { } question)
         {
-            LastQuestion = UiKit.AskText(this, question, () => host.Send(new SetRaidModeCommand(target, mode)));
+            LastQuestion = UiKit.AskText(this, question, () => host.Send(command));
             return;
         }
 
-        host.Send(new SetRaidModeCommand(target, mode));
+        host.Send(command);
     }
 
     // What to ask before a march (P-127): a settlement that is not hostile (its relation and the cost), any destruction;
@@ -300,7 +376,8 @@ public partial class PlayerRaidPanel : PanelContainer
     {
         bool destroy = mode == FactionNames.AssaultModes[(int)AssaultMode.Destroy];
         bool plunder = mode == FactionNames.AssaultModes[(int)AssaultMode.Plunder];
-        if ((!destroy && !plunder) || PlayerRaidRules.WhyNot(sim, camp.Id, destroy ? AssaultMode.Destroy : AssaultMode.Plunder) is not null)
+        bool campaign = sim.Content.Campaign.Enabled && !PlayerRaidRules.HasParty(world);
+        if ((!destroy && !plunder) || Refusal(sim, destroy ? AssaultMode.Destroy : AssaultMode.Plunder, campaign) is not null)
         {
             return null;
         }
@@ -346,6 +423,7 @@ public partial class PlayerRaidPanel : PanelContainer
             _seen = sim;
             _lastFaction = world.LastFactionEventSequence;
             _lastCombat = world.LastCombatEventSequence;
+            _lastCampaign = world.LastCampaignEventSequence;
             return;
         }
 
@@ -358,6 +436,17 @@ public partial class PlayerRaidPanel : PanelContainer
         }
 
         _lastCombat = world.LastCombatEventSequence;
+
+        // Wave 5b-2: a refused campaign command says why (the rest of the campaign is told by the herald and the letters).
+        foreach (Core.Raids.CampaignEvent e in world.CampaignEvents)
+        {
+            if (e.Sequence > _lastCampaign && e.Kind == Core.Raids.CampaignEventKind.Refused)
+            {
+                _host?.ShowToast(Tr("ui.campaign.refused." + e.Reason));
+            }
+        }
+
+        _lastCampaign = world.LastCampaignEventSequence;
 
         foreach (FactionEvent e in world.FactionEvents)
         {

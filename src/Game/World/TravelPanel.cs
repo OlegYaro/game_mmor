@@ -174,9 +174,20 @@ public partial class TravelPanel : PanelContainer
         int limit = sim.Content.Travel.MaxCompanions;
         foreach (EntityId entity in TravelRules.Candidates(sim))
         {
-            Resident resident = world.Residents.Get(entity);
-            string name = resident.Name >= 0 && resident.Name < names.Count ? names[resident.Name] : entity.ToString();
-            string profession = Tr("profession." + sim.Content.Get(resident.Profession).Id + ".name");
+            string name;
+            string profession;
+            if (world.Residents.TryGet(entity, out Resident resident))
+            {
+                name = resident.Name >= 0 && resident.Name < names.Count ? names[resident.Name] : entity.ToString();
+                profession = Tr("profession." + sim.Content.Get(resident.Profession).Id + ".name");
+            }
+            else
+            {
+                // Wave 5b-1: a siege engine of the player travels with the hero too (07_critic_siege С30).
+                name = Tr("unit." + sim.Content.Get(world.Combatants.Get(entity).Unit).Id + ".name");
+                profession = Tr("ui.map.travel.engine");
+            }
+
             bool follows = world.CombatOrders.TryGet(entity, out CombatOrder order) && order.Kind == CombatOrderKind.Follow;
             var box = new CheckBox { Text = $"{name} — {profession}", FocusMode = FocusModeEnum.None, ButtonPressed = follows && ticked < limit };
             ticked += box.ButtonPressed ? 1 : 0;

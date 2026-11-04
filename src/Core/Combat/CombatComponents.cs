@@ -44,6 +44,19 @@ public enum CombatOrderKind : byte
 
     /// <summary>An AI party's retreat to its entry tile.</summary>
     Retreat = 5,
+
+    /// <summary>
+    /// Wave 5b-1: the player's assault ladder against the enemy wall tile <see cref="CombatOrder.Tile"/>: walk to its foot, set the
+    /// ladder up there (a fighter whose unit places ladders), climb it once it stands (<see cref="Siege.LadderOrders"/>).
+    /// </summary>
+    Ladder = 6,
+
+    /// <summary>
+    /// Wave 5b-2 (07_critic_siege С13, no fire): raze the hut <see cref="CombatOrder.Target"/> of an enemy camp — walk to the free
+    /// tile next to it in <see cref="CombatOrder.Tile"/> and work there <see cref="Content.CampaignBalanceDef.RazeTicks"/>, fighting only
+    /// what comes within reach; the time next to it runs from <see cref="CombatOrder.IssuedTick"/> (<see cref="Raids.RazeRules"/>).
+    /// </summary>
+    Raze = 7,
 }
 
 /// <summary>Stance of a fighter (<c>docs/research/command-mode.md</c>). Append only.</summary>
@@ -76,7 +89,7 @@ public static class CombatNames
     public static IReadOnlyList<string> CombatantFlags { get; } = ["climbing", "downed", "sheltered", "fleeing"];
 
     /// <summary>Names of <see cref="CombatOrderKind"/>.</summary>
-    public static IReadOnlyList<string> OrderKinds { get; } = ["move", "attack", "hold", "follow", "objective", "retreat"];
+    public static IReadOnlyList<string> OrderKinds { get; } = ["move", "attack", "hold", "follow", "objective", "retreat", "ladder", "raze"];
 
     /// <summary>Names of <see cref="CombatStance"/>.</summary>
     public static IReadOnlyList<string> Stances { get; } = ["defend", "hold", "aggressive"];

@@ -63,6 +63,9 @@ public sealed record Moment(MomentKind Kind, long Tick, int X = -1, int Y = -1)
     /// <summary>The announced habit of a raid (<c>direct</c>, <c>weak_wall</c>, <c>none</c>; wave 2), or empty.</summary>
     public string Habit { get; init; } = string.Empty;
 
+    /// <summary>Wave 5b-2: the numbers of a campaign's letter (the report, the strength at the camp), in the order its kind names; empty otherwise.</summary>
+    public IReadOnlyList<long> Numbers { get; init; } = [];
+
     /// <summary>True when the moment has a place on the map.</summary>
     public bool HasPlace => X >= 0 && Y >= 0;
 }
@@ -84,11 +87,16 @@ public sealed class MomentWatcher
     private Simulation? _seen;
     private long _lastFaction;
     private long _lastCombat;
+    private long _lastOilTick = long.MinValue / 2;
+
+    /// <summary>Wave 5b-1: ticks between two heralded pours of boiling oil (two game hours at the default calendar).</summary>
+    public const long OilMomentGapTicks = 750;
     private long _lastResident;
     private long _lastEconomy;
     private long _lastTrade;
     private long _lastChief;
     private long _lastLair;
+    private long _lastCampaign;
     private DefId _era;
     private bool _fireLit;
     private int _arrivals;
@@ -132,6 +140,7 @@ public sealed class MomentWatcher
         ReadTrade(sim, world, moments);
         ReadLairs(world, moments);
         ReadChief(world, moments);
+        ReadCampaign(sim, world, moments);
         if (world.ReachedEra != _era)
         {
             _era = world.ReachedEra;
@@ -253,6 +262,7 @@ public sealed class MomentWatcher
         _lastTrade = world.LastTradeEventSequence;
         _lastLair = world.LastLairEventSequence;
         _lastChief = world.LastChiefEventSequence;
+        _lastCampaign = world.LastCampaignEventSequence;
         _era = world.ReachedEra;
         _fireLit = FirstCentre(sim, world) is not null;
         _arrivals = 0;
@@ -341,7 +351,9 @@ public sealed class MomentWatcher
             case FactionEventKind.PlayerRaidStarted:
                 moments.Add(new Moment(MomentKind.PlayerRaidStarted, e.Tick) { Faction = faction, Reason = e.Reason, Amount = e.Total });
                 break;
-            case FactionEventKind.PlayerRaidEnded:
+            case FactionEventKind.PlayerRaidEnded when !world.CampaignEvents.Any(c => c.Tick == e.Tick && c.Settlement == e.Settlement
+                && c.Kind is CampaignEventKind.Report or CampaignEventKind.Withdraw):
+                // Wave 5b-2: a campaign tells its own end (the report, or the muster called off).
                 moments.Add(new Moment(MomentKind.PlayerRaidEnded, e.Tick) { Faction = faction, Reason = e.Reason });
                 break;
             case FactionEventKind.SettlementGrew:
@@ -363,10 +375,27 @@ public sealed class MomentWatcher
                 moments.Add(new Moment(MomentKind.HeroDowned, e.Tick, e.X, e.Y));
                 break;
             case CombatEventKind.GateBroken:
-                moments.Add(new Moment(MomentKind.GateBroken, e.Tick, e.X, e.Y));
+                moments.Add(new Moment(e.Reason == "enemy" ? MomentKind.EnemyGateBroken : MomentKind.GateBroken, e.Tick, e.X, e.Y));
                 break;
             case CombatEventKind.LadderPlaced:
-                moments.Add(new Moment(MomentKind.LadderPlaced, e.Tick, e.X, e.Y));
+                moments.Add(new Moment(e.Reason == "player" ? MomentKind.OwnLadder : MomentKind.LadderPlaced, e.Tick, e.X, e.Y));
+                break;
+            case CombatEventKind.OilPoured when e.Tick - _lastOilTick >= OilMomentGapTicks:
+                // Wave 5b-1: a cauldron pours every few seconds of a storm; the herald tells the first pour of a while.
+                _lastOilTick = e.Tick;
+                moments.Add(new Moment(MomentKind.OilPoured, e.Tick, e.X, e.Y));
+                break;
+            case CombatEventKind.EngineBuilt:
+                moments.Add(new Moment(MomentKind.EngineBuilt, e.Tick, e.X, e.Y) { Name = e.Name, Reason = e.Reason });
+                break;
+            case CombatEventKind.EngineDestroyed:
+                moments.Add(new Moment(MomentKind.EngineDestroyed, e.Tick, e.X, e.Y) { Name = e.Name, Reason = e.Reason });
+                break;
+            case CombatEventKind.Sortie:
+                moments.Add(new Moment(MomentKind.Sortie, e.Tick, e.X, e.Y));
+                break;
+            case CombatEventKind.CauldronFitted when e.Name == "ready":
+                moments.Add(new Moment(MomentKind.CauldronReady, e.Tick, e.X, e.Y));
                 break;
             case CombatEventKind.AlarmChanged when e.Name == "on":
                 moments.Add(new Moment(MomentKind.AlarmOn, e.Tick) { Reason = e.Reason });
@@ -500,6 +529,74 @@ public sealed class MomentWatcher
 
         _lastLair = world.LastLairEventSequence;
     }
+
+    // Wave 5b-2: the campaign. Faction: the target's; the place: the field camp, the hut, the gathering point.
+    private void ReadCampaign(Simulation sim, GameWorld world, List<Moment> moments)
+    {
+        foreach (CampaignEvent e in world.CampaignEvents)
+        {
+            if (e.Sequence <= _lastCampaign)
+            {
+                continue;
+            }
+
+            string faction = StrategicSettlementsFaction(sim, world, e.Settlement);
+            (int x, int y) = e.Tile >= 0 ? (e.Tile % world.Size, e.Tile / world.Size) : (-1, -1);
+            switch (e.Kind)
+            {
+                case CampaignEventKind.SetOut:
+                    moments.Add(new Moment(MomentKind.CampaignSetOut, e.Tick) { Faction = faction, Amount = ParseCount(e.Reason) });
+                    break;
+                case CampaignEventKind.Camped when CampaignRules.TryGet(world, out PartyRecord party):
+                    List<Core.Entities.EntityId> fighters = [.. RaidTactics.MembersOf(world, party.Id).Where(m => m != world.HeroEntity
+                        && Core.Combat.CombatRules.IsAlive(sim, m))];
+                    if (CampaignEstimate.Of(sim, e.Settlement, fighters) is { } estimate)
+                    {
+                        moments.Add(new Moment(MomentKind.CampaignCamped, e.Tick, x, y)
+                        {
+                            Faction = faction,
+                            Reason = Game.Ui.CampaignText.BandName(estimate.Band),
+                            Numbers = [estimate.GarrisonLow, estimate.GarrisonHigh, estimate.Seen ? 1 : 0],
+                        });
+                    }
+
+                    break;
+                case CampaignEventKind.Assault:
+                    moments.Add(new Moment(MomentKind.CampaignAssault, e.Tick, x, y) { Faction = faction });
+                    break;
+                case CampaignEventKind.Withdraw:
+                    moments.Add(new Moment(MomentKind.CampaignWithdraw, e.Tick) { Faction = faction, Reason = e.Reason });
+                    break;
+                case CampaignEventKind.Report when e.Report is { } r:
+                    moments.Add(new Moment(MomentKind.CampaignReport, e.Tick, x, y)
+                    {
+                        Faction = faction,
+                        Reason = r.Outcome,
+                        Numbers = [r.Out, r.Lost, r.Slain, r.HutsRazed, r.Gold, r.Goods, r.FoodEaten,
+                            r.Ticks / Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay)],
+                    });
+                    break;
+                case CampaignEventKind.HomeThreat:
+                    moments.Add(new Moment(MomentKind.CampaignHomeThreat, e.Tick) { Faction = e.Reason, AtTick = e.Ticks });
+                    break;
+                case CampaignEventKind.Hungry:
+                    moments.Add(new Moment(MomentKind.CampaignHungry, e.Tick, x, y) { Faction = faction });
+                    break;
+                case CampaignEventKind.HutRazed:
+                    moments.Add(new Moment(MomentKind.HutRazed, e.Tick, x, y) { Faction = faction, Reason = e.Reason });
+                    break;
+            }
+        }
+
+        _lastCampaign = world.LastCampaignEventSequence;
+    }
+
+    // The faction id of a settlement (empty when unknown).
+    private static string StrategicSettlementsFaction(Simulation sim, GameWorld world, int settlement) =>
+        StrategicSettlements.TryGet(world, settlement, out SettlementRecord record) ? FactionIds.NameOf(sim.Content, record.Faction) : string.Empty;
+
+    private static int ParseCount(string text) =>
+        int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int n) ? n : 0;
 
     // Wave 5a: the chief. Name: a talent or gear id; Amount: the level (a rise) or 1 when the piece was put on. Wave 5b: the decrees, the
     // party's goal and outcome, the setback and the empty settlement (the chief's events of the same names).

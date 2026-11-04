@@ -28,6 +28,8 @@ public partial class GameRoot : Node
     private PlayerInput? _playerInput;
     private ResidentLayer? _residents;
     private CombatLayer? _combat;
+    private SiegeLayer? _siege;
+    private CampaignLayer? _campaign;
     private CaravanLayer? _caravan;
     private Bodies? _bodies;
     private AmbientLife? _animals;
@@ -64,6 +66,12 @@ public partial class GameRoot : Node
 
     /// <summary>The enemy fighters, health bars and arrows drawn on the map, or null when the world view is missing.</summary>
     public CombatLayer? CombatLayer => _combat;
+
+    /// <summary>Wave 5b-1: the layer of the siege's sights (cauldrons, oil, stones, carried ladders).</summary>
+    public SiegeLayer? SiegeLayer => _siege;
+
+    /// <summary>Wave 5b-2: the field camp, the war banner and the rubble of razed huts (smoke tests read it).</summary>
+    public CampaignLayer? CampaignLayer => _campaign;
 
     /// <summary>The raid part of the HUD (alarm, bell, announced raid); null before <see cref="_Ready"/>.</summary>
     public RaidPanel? RaidPanel => _raidPanel;
@@ -165,6 +173,10 @@ public partial class GameRoot : Node
             _worldView.ObjectsRoot.AddChild(_residents);
             _combat = new CombatLayer { Name = "Combat" };
             _worldView.ObjectsRoot.AddChild(_combat);
+            _siege = new SiegeLayer { Name = "Siege", DrawnFeet = DrawnFeet };
+            _worldView.ObjectsRoot.AddChild(_siege);
+            _campaign = new CampaignLayer { Name = "Campaign" };
+            _worldView.ObjectsRoot.AddChild(_campaign);
             _caravan = new CaravanLayer { Name = "Caravan" };
             _worldView.ObjectsRoot.AddChild(_caravan);
             // Added after the hero input: unhandled input reaches the later node first, so a resident is picked before the hero walks.
@@ -354,6 +366,7 @@ public partial class GameRoot : Node
         host.SimulationChanged += OnSimulationChanged;
         PlayerRaidPanel.HeroCommandsChanged -= OnHeroCommandsChanged;
         PlayerRaidPanel.HeroCommandsChanged += OnHeroCommandsChanged;
+        PlayerRaidPanel.SelectionSource = () => _commandMode?.Selected ?? []; // wave 5b-2: a campaign takes the selected fighters
         if (_worldView is not null)
         {
             _playerInput?.Bind(host, _worldView, InputState);
@@ -612,10 +625,14 @@ public partial class GameRoot : Node
 
         _combat.Unbind();
         _caravan?.Unbind();
+        _siege?.Unbind();
+        _campaign?.Unbind();
         if (WorldArt.TryGetShared(out WorldArt art, out _))
         {
             _combat.Bind(_host.Simulation, art, _entities, _residents);
             _caravan?.Bind(_host.Simulation, art);
+            _siege?.Bind(_host.Simulation, art);
+            _campaign?.Bind(_host.Simulation, art);
         }
     }
 

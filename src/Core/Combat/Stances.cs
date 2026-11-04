@@ -43,14 +43,22 @@ internal static class Stances
     /// <summary>The conduct of <paramref name="entity"/> fighting as <paramref name="unit"/> with reach <paramref name="reach"/> and sight <paramref name="sight"/>.</summary>
     public static Conduct Of(Simulation sim, GameWorld world, EntityId entity, in Combatant combatant, UnitDef unit, int reach, int sight, int ownTile)
     {
-        // A ram only breaks structures; a peaceful figure of a faction settlement (a unit that flees, no resident) never fights
-        // (M5 slice C3).
-        if (unit.StructuresOnly || (unit.Flees && !world.Residents.Has(entity)))
+        // A peaceful figure of a faction settlement (a unit that flees, no resident) never fights (M5 slice C3).
+        if (unit.Flees && !world.Residents.Has(entity))
         {
             return Conduct.Passive;
         }
 
         CombatBalanceDef balance = sim.Content.Combat;
+        if (unit.StructuresOnly)
+        {
+            // Wave 5b-1: a ram only breaks structures. Under an order it walks the order's way (to its gate, after the hero) and
+            // strikes the gate in front of it, but it never picks a fighter as its target; without an order it stands.
+            return world.CombatOrders.TryGet(entity, out CombatOrder engineOrder)
+                ? OfOrder(sim, world, engineOrder, reach, sight, ownTile, balance) with { Radius = 0, Chases = false, Searches = false }
+                : Conduct.Passive;
+        }
+
         if (world.CombatOrders.TryGet(entity, out CombatOrder order))
         {
             Conduct ordered = OfOrder(sim, world, order, reach, sight, ownTile, balance);
@@ -109,6 +117,13 @@ internal static class Stances
                     : new Conduct(true, hero, balance.LeashTiles, true, hero, balance.FollowTiles);
             case CombatOrderKind.Attack:
                 return new Conduct(true, -1, sight, true, -1);
+            case CombatOrderKind.Raze:
+                // Wave 5b-2: to the hut and work there; it fights what comes within its reach and does not chase (a sortie meets it at
+                // the hut, it is not drawn into the camp's gate).
+                return new Conduct(true, -1, Math.Max(1, reach), false, order.Tile);
+            case CombatOrderKind.Ladder:
+                // Wave 5b-1: to the ladder's foot, up onto the wall once it stands; on the way it fights only what comes within reach.
+                return new Conduct(true, -1, Math.Max(1, reach), false, Siege.LadderOrders.StandTileOf(sim, world, order));
         }
 
         int post = order.Tile >= 0 ? order.Tile : ownTile;

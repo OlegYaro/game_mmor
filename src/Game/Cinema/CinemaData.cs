@@ -193,6 +193,57 @@ public enum MomentKind
 
     /// <summary>Wave 5b (Q2): the settlement has no resident left: the ruin clock runs (a letter).</summary>
     Deserted = 45,
+
+    /// <summary>Wave 5b-1: the player's own assault ladder stands against an enemy wall (the herald: «наши лезут»).</summary>
+    OwnLadder = 46,
+
+    /// <summary>Wave 5b-1: the player's storm broke the gate of an enemy settlement.</summary>
+    EnemyGateBroken = 47,
+
+    /// <summary>Wave 5b-1: a cauldron poured boiling oil (heralded at most once in a while, <see cref="MomentWatcher"/>).</summary>
+    OilPoured = 48,
+
+    /// <summary>Wave 5b-1: a siege engine of the player stands ready at its barracks (<see cref="Moment.Name"/> its unit; <c>cancelled</c> in <see cref="Moment.Reason"/> when the barracks was gone).</summary>
+    EngineBuilt = 49,
+
+    /// <summary>Wave 5b-1: a siege engine was destroyed (<see cref="Moment.Reason"/> <c>player</c> for the player's own, <c>enemy</c> otherwise).</summary>
+    EngineDestroyed = 50,
+
+    /// <summary>Wave 5b-1: a camp sortied against the player's ram at its gate.</summary>
+    Sortie = 51,
+
+    /// <summary>Wave 5b-1: the cauldron fitted over the player's gate is ready.</summary>
+    CauldronReady = 52,
+
+    /// <summary>Wave 5b-2: the campaign left the banner for its target (the herald, the war drums; <see cref="Moment.Amount"/> the soldiers).</summary>
+    CampaignSetOut = 53,
+
+    /// <summary>
+    /// Wave 5b-2: the field camp is pitched before the target (a letter: the strength in words in <see cref="Moment.Reason"/>, the garrison
+    /// told in <see cref="Moment.Numbers"/>: low, high, seen 1/0).
+    /// </summary>
+    CampaignCamped = 54,
+
+    /// <summary>Wave 5b-2: «Штурм!» — the campaign storms (the horn, a shake).</summary>
+    CampaignAssault = 55,
+
+    /// <summary>Wave 5b-2: the horn of the withdrawal (<see cref="Moment.Reason"/> the outcome).</summary>
+    CampaignWithdraw = 56,
+
+    /// <summary>
+    /// Wave 5b-2: the campaign is home (a letter, the report: <see cref="Moment.Reason"/> the outcome, <see cref="Moment.Numbers"/> out, lost,
+    /// slain, huts, gold, goods, food eaten, hours).
+    /// </summary>
+    CampaignReport = 57,
+
+    /// <summary>Wave 5b-2: a raid on the settlement is announced while the campaign is out (a letter: the messenger from home).</summary>
+    CampaignHomeThreat = 58,
+
+    /// <summary>Wave 5b-2: the campaign's food ran out.</summary>
+    CampaignHungry = 59,
+
+    /// <summary>Wave 5b-2: a hut of the camp was razed (<see cref="Moment.Reason"/> <c>slowed</c> when the camp regrows slower).</summary>
+    HutRazed = 60,
 }
 
 /// <summary>The file <c>data/ui/cinema.json</c>.</summary>

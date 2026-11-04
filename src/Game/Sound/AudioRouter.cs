@@ -41,6 +41,7 @@ public sealed class AudioRouter
     private long _lastBuilding;
     private long _lastLair;
     private long _lastChief;
+    private long _lastCampaign;
     private long _lastTick;
     private DefId _era;
 
@@ -78,10 +79,12 @@ public sealed class AudioRouter
         ReadTrade(world, cues);
         ReadLairs(world, cues);
         ReadChief(world, cues);
+        ReadCampaign(world, cues);
         ReadBuildingOrders(world, cues);
         CompareBuildings(sim, world, cues);
         CompareArrows(world, cues);
         CompareHits(sim, world, cues);
+        CompareGates(sim, world, cues);
         if (world.ReachedEra != _era)
         {
             _era = world.ReachedEra;
@@ -102,6 +105,7 @@ public sealed class AudioRouter
         _lastBuilding = world.LastBuildingEventSequence;
         _lastLair = world.LastLairEventSequence;
         _lastChief = world.LastChiefEventSequence;
+        _lastCampaign = world.LastCampaignEventSequence;
         _lastTick = sim.Tick;
         _era = world.ReachedEra;
         _sites.Clear();
@@ -117,6 +121,38 @@ public sealed class AudioRouter
         {
             _arrows.Add(arrow.Id);
         }
+    }
+
+    // Wave 5b-2: the campaign's horn, drums, camp, storm, withdrawal, homecoming and razed huts (at their place when they have one).
+    private void ReadCampaign(GameWorld world, List<AudioCue> cues)
+    {
+        foreach (Core.Raids.CampaignEvent e in world.CampaignEvents)
+        {
+            if (e.Sequence <= _lastCampaign)
+            {
+                continue;
+            }
+
+            string? key = e.Kind switch
+            {
+                Core.Raids.CampaignEventKind.Mustered => AudioEventKeys.CampaignMustered,
+                Core.Raids.CampaignEventKind.SetOut => AudioEventKeys.CampaignSetOut,
+                Core.Raids.CampaignEventKind.Camped => AudioEventKeys.CampaignCamped,
+                Core.Raids.CampaignEventKind.Assault => AudioEventKeys.CampaignAssault,
+                Core.Raids.CampaignEventKind.Withdraw => AudioEventKeys.CampaignWithdraw,
+                Core.Raids.CampaignEventKind.Report => AudioEventKeys.CampaignHome,
+                Core.Raids.CampaignEventKind.HutRazed => AudioEventKeys.HutRazed,
+                _ => null,
+            };
+            if (key is not null)
+            {
+                cues.Add(e.Tile >= 0 && e.Kind is Core.Raids.CampaignEventKind.Camped or Core.Raids.CampaignEventKind.HutRazed
+                    ? new AudioCue(key, e.Tile % world.Size, e.Tile / world.Size)
+                    : new AudioCue(key));
+            }
+        }
+
+        _lastCampaign = world.LastCampaignEventSequence;
     }
 
     private void ReadFactions(GameWorld world, List<AudioCue> cues)
@@ -168,6 +204,13 @@ public sealed class AudioRouter
                 CombatEventKind.OutOfAmmo => AudioEventKeys.NoArrows,
                 CombatEventKind.MilitiaChanged when e.Name == "on" => AudioEventKeys.MilitiaCalled,
                 CombatEventKind.MilitiaChanged when e.Name == "off" => AudioEventKeys.MilitiaDismissed,
+                CombatEventKind.StoneThrown => AudioEventKeys.StoneDropped,
+                CombatEventKind.OilPoured => AudioEventKeys.OilPoured,
+                CombatEventKind.LadderPushed => AudioEventKeys.LadderPushed,
+                CombatEventKind.EngineBuilt when e.Reason.Length == 0 => AudioEventKeys.EngineBuilt,
+                CombatEventKind.EngineDestroyed => AudioEventKeys.EngineDestroyed,
+                CombatEventKind.Sortie => AudioEventKeys.Sortie,
+                CombatEventKind.CauldronFitted when e.Name == "ready" => AudioEventKeys.CauldronReady,
                 _ => null,
             };
 
@@ -380,6 +423,22 @@ public sealed class AudioRouter
 
         _arrows.Clear();
         _arrows.UnionWith(_arrowsNow);
+    }
+
+    // Wave 5b-1: a gate struck since the last call (a ram's blow or a fighter's): the dull thud at the gate, at most one a gate.
+    private void CompareGates(Simulation sim, GameWorld world, List<AudioCue> cues)
+    {
+        ReadOnlySpan<EntityId> owners = world.Durabilities.Entities;
+        Span<Core.Siege.Durability> values = world.Durabilities.Values;
+        int hits = 0;
+        for (int i = 0; i < owners.Length && hits < MaxHitsPerCall; i++)
+        {
+            if (values[i].LastDamageTick > _lastTick && values[i].Hp > 0 && world.Buildings.TryGet(owners[i], out Building b))
+            {
+                cues.Add(new AudioCue(AudioEventKeys.RamHit, b.X, b.Y));
+                hits++;
+            }
+        }
     }
 
     // A fighter hurt since the last call was hit (melee or an arrow landing): the clash at its place.

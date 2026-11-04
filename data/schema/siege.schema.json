@@ -136,8 +136,259 @@
             "default": null,
             "description": "Fire on the buildings (frame K-2, v1 «огонь-lite»); omitted or enabled false: nothing burns."
           },
+          "stones": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "damageMin": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "damageMax": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "cooldownTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "ladderDamage": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              }
+            },
+            "required": [
+              "enabled",
+              "damageMin",
+              "damageMax",
+              "cooldownTicks",
+              "ladderDamage"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Wave 5b-1: stones dropped from a wall on a climber; omitted or enabled false: none."
+          },
+          "ladderCost": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "item": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                }
+              },
+              "required": [
+                "item",
+                "count"
+              ],
+              "additionalProperties": false
+            },
+            "default": null,
+            "description": "Wave 5b-1: the cost of one assault ladder of the player, taken from the storages when it is set up; omitted: the player sets no ladders."
+          },
+          "oil": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "fitCost": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/properties/items/items/properties/ladderCost/items"
+                },
+                "description": "What fitting a cauldron to a gate costs the player (lumber and wood, no ingots)."
+              },
+              "fitTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "pourCost": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/properties/items/items/properties/ladderCost/items"
+                },
+                "description": "What one pour of the player's cauldron burns; empty: free."
+              },
+              "damageMin": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "damageMax": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "depthTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "cooldownTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "ramPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "crewRadiusTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8
+              }
+            },
+            "required": [
+              "fitCost",
+              "fitTicks",
+              "pourCost",
+              "damageMin",
+              "damageMax",
+              "depthTiles",
+              "cooldownTicks",
+              "ramPermille",
+              "crewRadiusTiles"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Wave 5b-1: the cauldron of boiling oil over a gate; omitted: no cauldrons."
+          },
+          "engines": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "unit": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "building": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "cost": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/properties/items/items/properties/ladderCost/items"
+                  },
+                  "description": "What one engine costs (wood and lumber, no ingots)."
+                },
+                "buildTicks": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000
+                },
+                "maxCount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16
+                }
+              },
+              "required": [
+                "unit",
+                "building",
+                "cost",
+                "buildTicks",
+                "maxCount"
+              ],
+              "additionalProperties": false
+            },
+            "default": null,
+            "description": "Wave 5b-1: the siege engines the player builds; omitted or empty: none."
+          },
+          "sortie": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "radiusTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32
+              },
+              "sharePermille": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "maxFighters": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              "escortTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16,
+                "description": "The camp sorties only against an engine with fewer enemies than the sortie within this many tiles (an escorted ram is met at the gate)."
+              },
+              "ladderDefenders": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 16,
+                "description": "The camp's melee fighters that go up onto the wall tile an enemy ladder leans on and hold it (0: none)."
+              }
+            },
+            "required": [
+              "radiusTiles",
+              "sharePermille",
+              "maxFighters",
+              "escortTiles"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Wave 5b-1: a faction camp's sortie against an engine at its gate; omitted: no sorties."
+          },
           "fireEnabled": {
             "type": "boolean"
+          },
+          "stonesEnabled": {
+            "type": "boolean"
+          },
+          "playerLadders": {
+            "type": "boolean"
+          },
+          "engineList": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/properties/items/items/properties/engines/items"
+            }
           }
         },
         "required": [

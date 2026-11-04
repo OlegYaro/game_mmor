@@ -239,6 +239,8 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
         CheckIronAndPlaces(runs, failures, goals);
         CheckChief(runs, failures, goals);
         CheckParty(runs, failures, goals);
+        CheckSiege(runs, failures, goals);
+        CheckCampaign(runs, failures, goals);
         CheckEconomy(runs, failures);
         CheckArmyPays(runs, failures);
         foreach (string goal in goals)
@@ -249,6 +251,67 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
         bool strict = Environment.GetEnvironmentVariable("DESIGN_AUDIT_STRICT") == "1";
         Assert.True(failures.Count == 0 && (!strict || goals.Count == 0),
             "Design invariants broken:\n" + string.Join("\n", failures) + (strict ? "\nGoals missed:\n" + string.Join("\n", goals) : string.Empty));
+    }
+
+    // Wave 5b-1 (ADR 0028, 06_siege_research §7.3 М1): the own storm with a ram (assault_ram) and with ladders (assault_ladders) takes —
+    // plunders — an orc camp by the day of the threshold on enough seeds; the tools are used at all (a ram built, a ladder set up).
+    private static void CheckSiege(IReadOnlyList<AuditRun> runs, List<string> failures, List<string> goals)
+    {
+        foreach ((string strategy, string column, string milestone) in new[] { ("assault_ram", "rams_built", "ram_built"), ("assault_ladders", "own_ladders", "own_ladder") })
+        {
+            AuditRun[] seeds = [.. runs.Where(r => r.Strategy == strategy && r.Difficulty == Difficulty.Normal && r.Rows.Count > 0 && r.Rows[0].Cells.Any(c => c.Column == column))];
+            if (seeds.Length == 0)
+            {
+                continue;
+            }
+
+            int taken = seeds.Count(r => r.DayOf("camp_plundered") is { } day && day <= DesignAuditThresholds.SiegeOwnStormCampByDay);
+            if (taken * 1000 < seeds.Length * DesignAuditThresholds.SiegeOwnStormSeedsPermille)
+            {
+                failures.Add($"{strategy}: a camp plundered by day {DesignAuditThresholds.SiegeOwnStormCampByDay} on {taken} of {seeds.Length} seeds");
+            }
+
+            if (seeds.All(r => r.Rows.Count >= 40) && !seeds.Any(r => r.Milestones.ContainsKey(milestone)))
+            {
+                failures.Add($"{strategy}: the siege tool was never used ({milestone})");
+            }
+        }
+    }
+
+    // Wave 5b-2 (ADR 0029, 06_siege_research §7.3 М1, 07_critic_siege С22, С27): the campaign «одним действием» takes a camp by the day of the
+    // threshold on enough seeds (campaign_auto and campaign_ladders), the storm alone takes a weakened camp on at least one seed, and the
+    // strike-and-heal loop takes no more camps than the ladders (a goal: printed).
+    private static void CheckCampaign(IReadOnlyList<AuditRun> runs, List<string> failures, List<string> goals)
+    {
+        int TakenBy(string strategy, out int seeds)
+        {
+            AuditRun[] runsOf = [.. runs.Where(r => r.Strategy == strategy && r.Difficulty == Difficulty.Normal && r.Rows.Count > 0
+                && r.Rows[0].Cells.Any(c => c.Column == "campaigns"))];
+            seeds = runsOf.Length;
+            return runsOf.Count(r => r.DayOf("campaign_took_camp") is { } day && day <= DesignAuditThresholds.CampaignTakesCampByDay);
+        }
+
+        foreach (string strategy in new[] { "campaign_auto", "campaign_ladders" })
+        {
+            int taken = TakenBy(strategy, out int seeds);
+            if (seeds > 0 && taken * 1000 < seeds * DesignAuditThresholds.CampaignTakesCampSeedsPermille)
+            {
+                failures.Add($"{strategy}: the campaign took a camp by day {DesignAuditThresholds.CampaignTakesCampByDay} on {taken} of {seeds} seeds");
+            }
+        }
+
+        int auto = TakenBy("campaign_auto", out int autoSeeds);
+        if (autoSeeds > 0 && auto * 1000 < autoSeeds * DesignAuditThresholds.CampaignAutoSeedsPermille)
+        {
+            failures.Add($"campaign_auto: no micro took a weakened camp on {auto} of {autoSeeds} seeds");
+        }
+
+        int kite = TakenBy("campaign_kite", out int kiteSeeds);
+        int ladders = TakenBy("campaign_ladders", out int ladderSeeds);
+        if (DesignAuditThresholds.GoalCampaignKiteNoBetterThanLadders && kiteSeeds > 0 && ladderSeeds > 0 && kite > ladders)
+        {
+            goals.Add($"campaign_kite took a camp on {kite} of {kiteSeeds} seeds, campaign_ladders on {ladders} of {ladderSeeds} (С27)");
+        }
     }
 
     // Wave 5b (ADR 0027, plan §2.K): doing nothing loses the party to the ruin; design wins it on enough seeds; no design variant in the

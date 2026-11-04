@@ -26,6 +26,30 @@ public static class ObjectArt
          "sapling", "stump", "rock_v1", "rock_v2", "poi_chest_open", "poi_ruins_open", "sapling_young",
          "poi_lair_old_mine", "poi_lair_quarry", "poi_lair_grove", "poi_lair_farmstead", "poi_lair_taken"];
 
+    /// <summary>Wave 5b-1: art id of the cauldron of boiling oil over a gate (an animation: the steam).</summary>
+    public const string CauldronId = "gate_cauldron";
+
+    /// <summary>Wave 5b-1: art id of the oil's splash in front of a gate (an animation, played once).</summary>
+    public const string OilSplashId = "oil_splash";
+
+    /// <summary>Wave 5b-1: art id of a stone dropped from the wall.</summary>
+    public const string StoneId = "siege_stone";
+
+    /// <summary>Wave 5b-1: art id prefix of an assault ladder carried on the shoulder, by the direction of the walk.</summary>
+    public const string CarriedLadderPrefix = "ladder_carried_";
+
+    /// <summary>Wave 5b-2: the field camp's tents (<c>camp_tent_v0</c>, <c>camp_tent_v1</c>).</summary>
+    public const string CampTentPrefix = "camp_tent_v";
+
+    /// <summary>Wave 5b-2: the field camp's fire.</summary>
+    public const string CampFireId = "camp_fire";
+
+    /// <summary>Wave 5b-2: the campaign's war banner.</summary>
+    public const string WarBannerId = "war_banner";
+
+    /// <summary>Wave 5b-2: the rubble of a razed hut.</summary>
+    public const string HutRubbleId = "hut_rubble";
+
     /// <summary>Hero walk frame time.</summary>
     public const int HeroWalkMs = 140;
 
@@ -153,6 +177,25 @@ public static class ObjectArt
             specs.Add(new Spec($"assault_ladder_{dir}", CellSize, 1, 0, _ => BuildingArt.Ladder(dir)));
         }
 
+        // Wave 5b-1 (SiegeArt), appended last: the cauldron over a gate, the oil's splash, a dropped stone, a ladder carried on the shoulder.
+        specs.Add(new Spec(CauldronId, CellSize, SiegeArt.CauldronFrames, SiegeArt.CauldronMs, SiegeArt.Cauldron));
+        specs.Add(new Spec(OilSplashId, CellSize, SiegeArt.SplashFrames, SiegeArt.SplashMs, SiegeArt.OilSplash));
+        specs.Add(new Spec(StoneId, CellSize, 1, 0, _ => SiegeArt.Stone()));
+        foreach (string dir in BuildingArt.LadderDirs)
+        {
+            specs.Add(new Spec(CarriedLadderPrefix + dir, CellSize, 1, 0, _ => SiegeArt.CarriedLadder(dir)));
+        }
+
+        // Wave 5b-2 (CampaignArt), appended last: the field camp's tents and fire, the war banner, the rubble of a razed hut.
+        for (int v = 0; v < CampaignArt.TentVariants; v++)
+        {
+            int variant = v;
+            specs.Add(new Spec($"{CampTentPrefix}{v}", CellSize, 1, 0, _ => CampaignArt.Tent(variant)));
+        }
+
+        specs.Add(new Spec(CampFireId, CellSize, CampaignArt.FireFrames, CampaignArt.FireMs, CampaignArt.Fire));
+        specs.Add(new Spec(WarBannerId, CellSize, CampaignArt.BannerFrames, CampaignArt.BannerMs, CampaignArt.Banner));
+        specs.Add(new Spec(HutRubbleId, CellSize, 1, 0, _ => CampaignArt.HutRubble()));
         return specs;
     }
 

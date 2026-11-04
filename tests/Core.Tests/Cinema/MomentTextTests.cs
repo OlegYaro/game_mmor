@@ -24,7 +24,7 @@ public sealed partial class MomentTextTests
         MomentKind[] chief =
         [
             MomentKind.TalentChosen, MomentKind.GearFound, MomentKind.BlueprintFound, MomentKind.EdictIssued, MomentKind.EdictEnded, MomentKind.GoalChosen,
-            MomentKind.MilestoneReached, MomentKind.PartyWon, MomentKind.Setback,
+            MomentKind.MilestoneReached, MomentKind.PartyWon, MomentKind.Setback, MomentKind.EngineBuilt, MomentKind.EngineDestroyed,
         ];
         foreach (MomentKind kind in Enum.GetValues<MomentKind>().Where(k => k != MomentKind.Found && !chief.Contains(k)))
         {
@@ -69,6 +69,15 @@ public sealed partial class MomentTextTests
         }
 
         yield return new Moment(MomentKind.Setback, 10) { Name = "120", Reason = "340", Amount = 5 };
+
+        // Wave 5b-1: the engine moments name the engine's unit; built or not, the player's or the enemy's.
+        foreach (EngineDef engine in Content.Siege.EngineList)
+        {
+            yield return new Moment(MomentKind.EngineBuilt, 10, 3, 4) { Name = engine.Unit };
+            yield return new Moment(MomentKind.EngineBuilt, 10) { Name = engine.Unit, Reason = "cancelled" };
+            yield return new Moment(MomentKind.EngineDestroyed, 10, 3, 4) { Name = engine.Unit, Reason = "player" };
+            yield return new Moment(MomentKind.EngineDestroyed, 10, 3, 4) { Name = engine.Unit, Reason = "enemy" };
+        }
         foreach (string reason in new[] { "plundered", "destroyed", "beaten", "called_off", "gone" })
         {
             yield return new Moment(MomentKind.PlayerRaidEnded, 10) { Faction = "human", Reason = reason };
@@ -78,6 +87,24 @@ public sealed partial class MomentTextTests
         {
             yield return new Moment(MomentKind.EraReached, 10, 5, 5) { EraId = era.Id };
         }
+
+        // Wave 5b-2: the campaign — the camp's letter for every strength in words, guessed and counted; the withdrawal and the report for
+        // every outcome; the razed hut that slowed the camp.
+        foreach (Core.Raids.StrengthBand band in Enum.GetValues<Core.Raids.StrengthBand>())
+        {
+            string name = Game.Ui.CampaignText.BandName(band);
+            yield return new Moment(MomentKind.CampaignCamped, 10, 3, 4) { Faction = "orc", Reason = name, Numbers = [6, 10, 0] };
+            yield return new Moment(MomentKind.CampaignCamped, 10, 3, 4) { Faction = "orc", Reason = name, Numbers = [8, 8, 1] };
+        }
+
+        foreach (string outcome in Core.Factions.FactionNames.CampaignOutcomes.Skip(1))
+        {
+            yield return new Moment(MomentKind.CampaignWithdraw, 10) { Faction = "orc", Reason = outcome };
+            yield return new Moment(MomentKind.CampaignReport, 10, 3, 4) { Faction = "orc", Reason = outcome, Numbers = [10, 2, 7, 1, 120, 30, 48, 30] };
+            yield return new Moment(MomentKind.PlayerRaidEnded, 10) { Faction = "orc", Reason = outcome };
+        }
+
+        yield return new Moment(MomentKind.HutRazed, 10, 3, 4) { Faction = "orc", Reason = Core.Raids.CampaignRules.Slowed };
     }
 
     [Fact]

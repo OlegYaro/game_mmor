@@ -145,7 +145,7 @@ internal static class SaveMapper
                     NameOf(ReservationManager.LayerNames, (int)b.Target.Layer, "reservation layer"), b.Target.Index, b.Target.Generation, b.UntilTick)).ToArray()),
             new PoisDto(world is null ? [] : world.OpenedPois.ToArray()),
             ToDto(world?.Factions ?? FactionTable.Empty, content),
-            ToDto(world?.Combat ?? CombatState.Empty),
+            ToDto(world?.Combat ?? CombatState.Empty, content),
             ToDto(world?.Chief ?? new Heroes.ChiefState().Snapshot(), content));
     }
 
@@ -240,7 +240,9 @@ internal static class SaveMapper
             p.GoldTaken, p.StacksTaken, p.FallenList.Select(c => new UnitCountDto(content.Get(c.Unit).Id, c.Count)).ToArray(),
             NameOf(FactionNames.CampaignPhases, (int)p.Phase, "campaign phase"), p.PhaseTick, p.CampTile,
             p.SupplyList.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray(), p.Wagon == EntityId.None ? -1 : p.Wagon.Index,
-            p.Wagon.Generation)).ToArray(),
+            p.Wagon.Generation,
+            p.HasCampaignDefaults ? null : new CampaignDto(NameOf(FactionNames.CampaignOutcomes, (int)p.Outcome, "campaign outcome"), p.FoodTaken, p.HutsRazed,
+                p.Slain, p.AutoRetreatOff, p.HungryTick))).ToArray(),
         table.NextPartyId,
         table.CaravanList.Select(c => new CaravanDto(c.Id, FactionIds.NameOf(content, c.Faction), c.Source, c.Level,
             NameOf(CaravanNames.States, (int)c.State, "caravan state"), c.DepartTick, c.ArriveTick, c.LeaveTick, c.Tile, c.Purse,
@@ -262,7 +264,7 @@ internal static class SaveMapper
             content.Get(c.Unit).Id, c.TakenTick)).ToArray(),
         table.NextCaptiveId);
 
-    private static CombatDto ToDto(CombatSnapshot combat) => new(
+    private static CombatDto ToDto(CombatSnapshot combat, ContentCatalog content) => new(
         new AlarmDto(combat.Alarm.On, NameOf(CombatNames.AlarmReasons, (int)combat.Alarm.Reason, "alarm reason"), combat.Alarm.SinceTick, combat.Alarm.QuietSinceTick,
             combat.Alarm.CallToArms),
         combat.Projectiles.Select(p => new ProjectileDto(p.Id, p.Shooter.Index, p.Shooter.Generation, p.Target.Index, p.Target.Generation, p.FromTile,
@@ -272,7 +274,9 @@ internal static class SaveMapper
         combat.BurningList.Select(b => new BurningDto(b.Building.Index, b.Building.Generation, b.StartTick, b.UntilTick)).ToArray(),
         combat.Militia is { } m
             ? new MilitiaDto(m.StartTick, m.UntilTick, m.Called, m.Members.Select(e => e.Index).ToArray(), m.Members.Select(e => e.Generation).ToArray())
-            : null);
+            : null,
+        combat.CauldronList.Count == 0 ? null : combat.CauldronList.Select(c => new CauldronDto(c.Gate.Index, c.Gate.Generation, c.ReadyTick, c.LastPourTick)).ToArray(),
+        combat.EngineList.Count == 0 ? null : combat.EngineList.Select(o => new EngineOrderDto(o.Building.Index, o.Building.Generation, content.Get(o.Unit).Id, o.ReadyTick)).ToArray());
 
     private static ResidentEntryDto ToDto(ComponentEntry<Resident> entry, ContentCatalog content)
     {
@@ -482,7 +486,7 @@ internal static class SaveMapper
             components.Durability.Select(ToDurability).ToArray(),
             components.Ladder.Select(ToLadder).ToArray(),
             ToFactions(body.Factions, content),
-            ToCombat(body.Combat),
+            ToCombat(body.Combat, content),
             components.GarrisonOrder.Select(ToGarrisonOrder).ToArray(),
             ToLabor(body.Settlement, content),
             ToChief(body.Chief, content));
@@ -557,7 +561,7 @@ internal static class SaveMapper
     private static bool IsEmpty(CombatDto combat) =>
         combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1, CallToArms: false } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
         && combat.Projectiles.Count == 0 && combat.NextProjectileId == CombatState.FirstProjectileId && combat.Squads.Count == 0 && combat.Burning.Count == 0
-        && combat.Militia is null;
+        && combat.Militia is null && combat.Cauldrons is null && combat.EngineOrders is null;
 
     private static ComponentEntry<Combatant> ToCombatant(CombatantEntryDto? dto, ContentCatalog content)
     {
@@ -675,6 +679,18 @@ internal static class SaveMapper
                     return new CaravanGoods(ToDef<ItemDef>(g.Item, content, "item"), g.Count);
                 }).ToArray(),
                 p.WagonIndex < 0 ? EntityId.None : new EntityId(p.WagonIndex, p.WagonGeneration));
+            if (p.Campaign is { } campaign)
+            {
+                parties[i] = parties[i] with
+                {
+                    Outcome = (CampaignOutcome)ValueOf(FactionNames.CampaignOutcomes, campaign.Outcome, "campaign outcome"),
+                    FoodTaken = campaign.FoodTaken,
+                    HutsRazed = campaign.HutsRazed,
+                    Slain = campaign.Slain,
+                    AutoRetreatOff = campaign.AutoRetreatOff,
+                    HungryTick = campaign.HungryTick,
+                };
+            }
         }
 
         NotNull(dto.Caravans, "caravans");
@@ -766,7 +782,7 @@ internal static class SaveMapper
             dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets, specialists, travel, captives, dto.NextCaptiveId);
     }
 
-    private static CombatSnapshot ToCombat(CombatDto dto)
+    private static CombatSnapshot ToCombat(CombatDto dto, ContentCatalog content)
     {
         NotNull(dto.Alarm, "alarm");
         var projectiles = new Projectile[dto.Projectiles.Count];
@@ -818,7 +834,19 @@ internal static class SaveMapper
             militia = new MilitiaState(m.StartTick, m.UntilTick, m.Called, m.MemberIndices.Select((index, k) => new EntityId(index, m.MemberGenerations[k])).ToArray());
         }
 
-        return new CombatSnapshot(alarm, projectiles, dto.NextProjectileId, squads, burning, militia);
+        CauldronRecord[]? cauldrons = dto.Cauldrons?.Select(c =>
+        {
+            NotNull(c, "cauldron");
+            return new CauldronRecord(new EntityId(c.Index, c.Generation), c.ReadyTick, c.LastPourTick);
+        }).ToArray();
+        EngineOrder[]? engines = dto.EngineOrders?.Select(o =>
+        {
+            NotNull(o, "engine order");
+            return new EngineOrder(new EntityId(o.Index, o.Generation),
+                content.TryGetId(o.Unit, out DefId unit) && content.Get(unit) is UnitDef ? unit : throw new InvalidDataException($"Unknown engine unit '{o.Unit}'."), o.ReadyTick);
+        }).ToArray();
+        return new CombatSnapshot(alarm, projectiles, dto.NextProjectileId, squads, burning, militia, cauldrons is { Length: > 0 } ? cauldrons : null,
+            engines is { Length: > 0 } ? engines : null);
     }
 
     private static byte ToFaction(string name, ContentCatalog content) =>

@@ -54,6 +54,41 @@ internal static class StrategyCatalog
         }, _normal),
         Settler(new SettlerOptions
         {
+            Name = "assault_ram",
+            Description = "Как design, но перед своим походом строит таран у казармы (волна 5b-1), берёт его с собой и у лагеря шлёт на ворота.",
+            Bows = true,
+            RaidRam = true,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "assault_ladders",
+            Description = "Как design, но у лагеря половина мечников несёт лестницу к самому слабому участку стены (волна 5b-1), остальные штурмуют как обычно.",
+            Bows = true,
+            RaidLadders = true,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "campaign_auto",
+            Description = "Как design, но свой набег — поход одним действием (волна 5b-2): «Выступить» и, когда лагерь разбит, «Штурм!»; без лестниц, тарана и микро (07_critic_siege С22).",
+            Bows = true,
+            Campaign = CampaignTactic.Auto,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "campaign_ladders",
+            Description = "Как campaign_auto, но перед штурмом половина мечников похода несёт лестницу к самому слабому участку стены и лезет по ней, остальные штурмуют ворота (06_siege_research §7.3, как assault_ladders).",
+            Bows = true,
+            Campaign = CampaignTactic.Ladders,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "campaign_kite",
+            Description = "Как campaign_auto, но «ударить → отойти в лагерь → вылечиться → снова»: при 40 % раненых — в лагерь, обратно на штурм, когда раненых нет, кончилась еда или прошло полдня (07_critic_siege С27).",
+            Bows = true,
+            Campaign = CampaignTactic.Kite,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
             Name = "design_iron",
             Description = "Как design, но в железном режиме (волна 5b, Q2): падение ратуши без жителей и гибель вождя в бою кончают партию.",
             Bows = true,

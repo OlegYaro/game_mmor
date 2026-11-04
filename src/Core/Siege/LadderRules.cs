@@ -211,7 +211,8 @@ public static class LadderRules
                 if (l.State == LadderState.Up)
                 {
                     changed = true;
-                    world.AddCombatEvent(sim.Tick, CombatEventKind.LadderPlaced, owners[i], EntityId.None, string.Empty, string.Empty,
+                    // Wave 5b-1: the player's own ladder says so (the game tells «наши лезут» from «враг у стен»).
+                    world.AddCombatEvent(sim.Tick, CombatEventKind.LadderPlaced, owners[i], EntityId.None, string.Empty, attackers == PathSide.Player ? "player" : string.Empty,
                         l.FootTile % world.Size, l.FootTile / world.Size);
                 }
 
@@ -279,7 +280,8 @@ public static class LadderRules
         }
     }
 
-    // The side that set the ladder up: its party's faction; a ladder without a party belongs to the AI side.
+    // The side that set the ladder up: its party's faction; a ladder without a party (wave 5b-1: the player's fighters set ladders
+    // outside a raid too) belongs to the side the wall is not of, else to the AI side.
     private static PathSide SideOf(GameWorld world, Ladder ladder)
     {
         foreach (Factions.PartyRecord party in world.Factions.Parties)
@@ -290,7 +292,8 @@ public static class LadderRules
             }
         }
 
-        return PathSide.Ai;
+        WallTile wall = world.Walls.Layer.At(ladder.WallTile);
+        return wall.Kind is WallTileKind.Wall or WallTileKind.Tower && wall.Side == PathSide.Ai ? PathSide.Player : PathSide.Ai;
     }
 
     private static bool HasDefenderNextTo(Simulation sim, GameWorld world, int foot, PathSide attackers)

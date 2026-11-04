@@ -243,7 +243,11 @@ public static class PlayerRaidRules
             world.PartyMembers.Set(world.HeroEntity, new PartyMember(party.Id, PartyRole.Fighter));
         }
 
-        Admit(sim, world);
+        if (!party.IsCampaign)
+        {
+            Admit(sim, world); // a campaign takes the fighters it set out with, nobody joins on the way
+        }
+
         int s = IndexOfSettlement(world, settlement);
         SettlementRecord record = world.Factions.SettlementsList[s];
         world.Factions.SettlementsList[s] = record with
@@ -271,6 +275,12 @@ public static class PlayerRaidRules
         }
 
         PartyRecord party = world.Factions.PartiesList[index];
+        if (party.IsCampaign)
+        {
+            CampaignRules.Update(sim, world, index); // wave 5b-2: the campaign has its own phases around the same storm
+            return;
+        }
+
         int s = IndexOfSettlement(world, party.Target);
         if (s < 0 || world.Factions.SettlementsList[s].State == SettlementState.Destroyed)
         {
@@ -371,6 +381,13 @@ public static class PlayerRaidRules
         }
 
         PartyRecord party = world.Factions.PartiesList[index];
+        if (party.IsCampaign)
+        {
+            // Wave 5b-2: a campaign does not end where it stands — the horn sounds and it goes home (plundered, burnt, called off...).
+            CampaignRules.Withdraw(sim, world, index, CampaignRules.OutcomeOf(why));
+            return;
+        }
+
         List<EntityId> members = RaidTactics.MembersOf(world, party.Id);
         EntityId hero = world.HeroEntity;
         bool follow = hero != EntityId.None && CombatRules.IsAlive(sim, hero) && sim.Positions.Has(hero);
@@ -485,7 +502,7 @@ public static class PlayerRaidRules
     }
 
     // Fighters without an order or with an assault order that no longer fits get the current objective (within the budget).
-    private static void Assault(Simulation sim, GameWorld world, PartyRecord party, SettlementRecord camp, List<EntityId> members)
+    internal static void Assault(Simulation sim, GameWorld world, PartyRecord party, SettlementRecord camp, List<EntityId> members)
     {
         (IReadOnlyList<int> tiles, EntityId target) = ObjectiveOf(sim, world, party, camp);
         if (tiles.Count == 0)

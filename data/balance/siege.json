@@ -20,7 +20,24 @@
       "breachMaxCost": 1000,
       "gateRestoreTicks": 2250,
       "wallDurability": false,
-      "fire": { "enabled": false, "burnTicks": 600, "intervalTicks": 10, "damagePermille": 10 }
+      "fire": { "enabled": false, "burnTicks": 600, "intervalTicks": 10, "damagePermille": 10 },
+      "stones": { "enabled": true, "damageMin": 6, "damageMax": 10, "cooldownTicks": 15, "ladderDamage": 3 },
+      "ladderCost": [ { "item": "wood", "count": 6 } ],
+      "oil": {
+        "fitCost": [ { "item": "lumber", "count": 8 }, { "item": "wood", "count": 12 } ],
+        "fitTicks": 375,
+        "pourCost": [ { "item": "wood", "count": 1 } ],
+        "damageMin": 25,
+        "damageMax": 35,
+        "depthTiles": 3,
+        "cooldownTicks": 100,
+        "ramPermille": 2000,
+        "crewRadiusTiles": 3
+      },
+      "engines": [
+        { "unit": "orc_ram", "building": "barracks", "cost": [ { "item": "wood", "count": 40 }, { "item": "lumber", "count": 10 } ], "buildTicks": 750, "maxCount": 2 }
+      ],
+      "sortie": { "radiusTiles": 6, "sharePermille": 500, "maxFighters": 6, "escortTiles": 3, "ladderDefenders": 1 }
     }
   ]
 }

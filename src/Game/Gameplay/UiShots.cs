@@ -88,6 +88,20 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "siege")
+        {
+            await RunSiegeAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GameSettings.UiShotsScene == "campaign")
+        {
+            await RunCampaignAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "party")
         {
             await RunPartyAsync();

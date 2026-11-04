@@ -26,7 +26,6 @@ internal static class TestPaths
     [
         "balance/economy.json", "balance/roads.json", "balance/regrowth.json", "names/names.json", "eras/eras.json", "professions/professions.json",
         "balance/travel.json", // M5 slice C5: required, names nothing
-        "balance/campaign.json", // wave 2, frame K-2: required, names nothing
     ];
 
     /// <summary>The M4 files every catalog needs (ADR 0014): the combat, faction, raid and siege balances with the units and weapons they name and the relation reasons.</summary>
@@ -44,10 +43,24 @@ internal static class TestPaths
     public static InMemoryContentSource AddEconomyData(this InMemoryContentSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        foreach (string path in _economyFiles.Concat(WarFiles).Where(p => p != "balance/raids.json"))
+        foreach (string path in _economyFiles.Concat(WarFiles).Where(p => p is not ("balance/raids.json" or "balance/siege.json")))
         {
             source.Add(path, File.ReadAllText(Path.Combine(Data, path)));
         }
+
+        // The siege balance (wave 5b-1) without the ladder's, the cauldron's and the engines' costs: these sources hold no wood, lumber
+        // or barracks (the stones and the sortie name nothing).
+        System.Text.Json.Nodes.JsonObject siege = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/siege.json")))!.AsObject();
+        siege["items"]![0]!.AsObject().Remove("ladderCost");
+        siege["items"]![0]!.AsObject().Remove("oil");
+        siege["items"]![0]!.AsObject().Remove("engines");
+        source.Add("balance/siege.json", siege.ToJsonString());
+
+        // The campaign (frame K-2, wave 5b-2) without the huts it razes: these sources hold no buildings (its estimate names the war
+        // files' units).
+        System.Text.Json.Nodes.JsonObject campaign = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/campaign.json")))!.AsObject();
+        campaign["items"]![0]!["razeBuildings"] = new System.Text.Json.Nodes.JsonArray();
+        source.Add("balance/campaign.json", campaign.ToJsonString());
 
         // The raid balance (wave 2) without its goods: these sources hold only the soldiers' weapons as items.
         System.Text.Json.Nodes.JsonObject raids = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/raids.json")))!.AsObject();

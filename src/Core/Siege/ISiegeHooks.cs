@@ -25,7 +25,11 @@ public sealed record AssaultPlan(int ObjectiveTile, EntityId ObjectiveBuilding, 
 /// </summary>
 public interface ISiegeHooks
 {
-    /// <summary>True when a fighter of <paramref name="side"/> may step from tile <paramref name="fromTile"/> to <paramref name="toTile"/> (a whole enemy gate stops it).</summary>
+    /// <summary>
+    /// True when a fighter of <paramref name="side"/> may step from tile <paramref name="fromTile"/> to <paramref name="toTile"/> (a whole
+    /// enemy gate stops it; wave 5b-1: so does a fighter of the other side standing on the wall tile a ladder leans on, for whoever
+    /// climbs that ladder).
+    /// </summary>
     bool CanEnter(PathSide side, int fromTile, int toTile);
 
     /// <summary>True when nothing raised between the two tiles stops a shot from <paramref name="fromTile"/> at <paramref name="toTile"/>.</summary>

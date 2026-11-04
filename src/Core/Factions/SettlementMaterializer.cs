@@ -80,6 +80,9 @@ public static partial class SettlementMaterializer
     /// <summary>Role of a ranged post in a layout.</summary>
     public const string RangedRole = "ranged";
 
+    /// <summary>Role of a garrison post right behind the gate (wave 5b-1): a melee fighter that holds there.</summary>
+    public const string GateRole = "gate";
+
     // Rings around the center searched for tiles to put the fighters without a post on.
     private const int SpawnRings = 6;
 
@@ -326,6 +329,18 @@ public static partial class SettlementMaterializer
         }
 
         world.Walls.Refresh(sim);
+        if (template.GateCauldrons)
+        {
+            // Wave 5b-1: the layout's gates come with ready cauldrons of boiling oil.
+            foreach (EntityId building in BuildingsOf(world, s.Id))
+            {
+                if (Construction.DefOf(content, world.Buildings.Get(building)).Levels[0].Defense?.Kind == "gate")
+                {
+                    Siege.SiegeWorks.AddCampCauldron(sim, world, building);
+                }
+            }
+        }
+
         (List<DefId> units, int spent) = ComposeGarrison(content, FactionIds.RaceOf(content, s.Faction), s.Level, s.Garrison);
         int fighters = SpawnGarrison(sim, world, s, template, turns, cx, cy, units);
         int civilians = SpawnCivilians(sim, world, s, template, 0);
@@ -396,6 +411,26 @@ public static partial class SettlementMaterializer
         return garrison.Count + buildings.Count;
     }
 
+    /// <summary>
+    /// Wave 5b-2 (a hut razed, <see cref="Raids.RazeRules"/>): one building of a settlement on the map leaves it — its tiles are free, its
+    /// entity goes, the walking spots are worked out anew. It stands again when the settlement comes onto the map anew.
+    /// </summary>
+    internal static void RemoveBuilding(Simulation sim, GameWorld world, EntityId entity)
+    {
+        Building b = world.Buildings.Get(entity);
+        (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
+        for (int ty = b.Y; ty < b.Y + height; ty++)
+        {
+            for (int tx = b.X; tx < b.X + width; tx++)
+            {
+                world.Tiles.Release(tx, ty, entity);
+            }
+        }
+
+        sim.Entities.Destroy(entity);
+        world.SettlementSpots.Remove(b.Settlement);
+    }
+
     // The fighters on their posts (ranged on the ranged posts, melee on the others, in layout order), the rest on free
     // tiles around the center; returns how many stand.
     private static int SpawnGarrison(Simulation sim, GameWorld world, SettlementRecord s, SettlementTemplateDef template, int turns, int cx, int cy,
@@ -404,6 +439,7 @@ public static partial class SettlementMaterializer
         PassabilityGrid grid = world.PathfinderFor(PathSide.Ai).Grid;
         var ranged = new Queue<int>();
         var melee = new Queue<int>();
+        var holds = new HashSet<int>();
         var taken = new HashSet<int>();
         foreach (TemplatePostDef post in template.Posts)
         {
@@ -413,6 +449,10 @@ public static partial class SettlementMaterializer
             if (grid.Contains(x, y) && grid.IsPassable(x, y))
             {
                 (string.Equals(post.Role, RangedRole, StringComparison.Ordinal) ? ranged : melee).Enqueue(grid.Index(x, y));
+                if (string.Equals(post.Role, GateRole, StringComparison.Ordinal))
+                {
+                    holds.Add(grid.Index(x, y)); // wave 5b-1: right behind the gate it holds and does not run out through it
+                }
             }
         }
 
@@ -447,8 +487,8 @@ public static partial class SettlementMaterializer
                 continue;
             }
 
-            CombatRules.SetOrder(sim, fighter, new CombatOrder(CombatOrderKind.Hold, tile, EntityId.None, isRanged ? CombatStance.Hold : CombatStance.Defend,
-                sim.Tick));
+            CombatRules.SetOrder(sim, fighter, new CombatOrder(CombatOrderKind.Hold, tile, EntityId.None,
+                isRanged || holds.Contains(tile) ? CombatStance.Hold : CombatStance.Defend, sim.Tick));
             count++;
         }
 

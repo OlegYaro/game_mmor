@@ -2,6 +2,7 @@ using Core.Buildings;
 using Core.Combat;
 using Core.Entities;
 using Core.Factions;
+using Core.Heroes;
 using Core.Siege;
 using Core.Sim;
 using static Core.Tests.War.CombatTestWorld;
@@ -53,12 +54,16 @@ internal sealed class SiegeAssault
     private readonly List<EntityId> _defenders = [];
     private readonly List<EntityId> _raiders = [];
     private readonly List<Carrier> _carriers = [];
+    private readonly List<EntityId> _rams = [];
+    private readonly Dictionary<EntityId, int> _posts = [];
+    private readonly bool _active;
     private readonly int _center;
     private readonly EntityId _gate;
 
     public SiegeAssault(Fortification fortification, int raidScale = 1, int defenderScale = 1, Simulation? sim = null, int maxLadders = 6,
-        int warriors = DefaultWarriors, int archers = DefaultArchers, int forge = 2)
+        int warriors = DefaultWarriors, int archers = DefaultArchers, int forge = 2, int rams = 0, bool cauldron = false, bool active = false)
     {
+        _active = active;
         int group = warriors + archers;
         // Wave 4: the stand's forge arms by its level, as if its smith were at it (JobTestWorld.QuietArmed).
         Sim = sim ?? NewSiege(Core.Tests.Jobs.JobTestWorld.QuietArmed);
@@ -147,6 +152,26 @@ internal sealed class SiegeAssault
             }
         }
 
+        // Wave 5b-1: the raid's rams go for the gate with the warriors; the gate may have a ready cauldron (the active defense fits it).
+        for (int r = 0; r < rams; r++)
+        {
+            (int rx, int ry) = PassableNear(Sim, gateX + r, Math.Min(world.Size - 2, y1 + 9));
+            EntityId ram = Spawn(Sim, "orc_ram", Orc, rx, ry);
+            _rams.Add(ram);
+            Assert.True(CombatRules.SetOrder(Sim, ram, new CombatOrder(CombatOrderKind.Objective, Tile(Sim, gateX, y1), _gate, CombatStance.Aggressive, Sim.Tick)));
+        }
+
+        if (cauldron && _gate != EntityId.None)
+        {
+            world.Combat.CauldronsList.Add(new CauldronRecord(_gate, Sim.Tick, CauldronRecord.NeverPoured));
+            Core.Tests.Buildings.BuildingTestWorld.Give(Sim, "wood", 60); // the fire under the cauldron: a wood a pour
+        }
+
+        foreach (EntityId defender in _defenders)
+        {
+            _posts[defender] = world.CombatOrders.Get(defender).Tile;
+        }
+
         int size = world.Size;
         int gateTile = _gate != EntityId.None ? Tile(Sim, gateX, y1) : _center;
         for (int i = 0; i < _raiders.Count; i++)
@@ -176,10 +201,18 @@ internal sealed class SiegeAssault
 
     public IReadOnlyList<EntityId> Raiders => _raiders;
 
-    /// <summary>One tick of the stand-in raid tactics, then one simulation tick.</summary>
+    /// <summary>The raid's rams (wave 5b-1).</summary>
+    public IReadOnlyList<EntityId> Rams => _rams;
+
+    /// <summary>One tick of the stand-in raid tactics (and of the active defense, wave 5b-1), then one simulation tick.</summary>
     public void Step()
     {
         GameWorld world = Sim.World!;
+        if (_active)
+        {
+            Defend();
+        }
+
         foreach (Carrier carrier in _carriers)
         {
             if (carrier.Released || !CombatRules.IsAlive(Sim, carrier.Unit))
@@ -248,6 +281,52 @@ internal sealed class SiegeAssault
     }
 
     private int Lost(List<EntityId> fighters) => fighters.Count(f => !CombatRules.IsAlive(Sim, f));
+
+    // Wave 5b-1, the active defense (М4 of 06_siege_research §7.3) as a player gives it: the guards nearest a ram at the gate go out for
+    // it once its escort is thinned out (an attack order, the sortie) and back to their posts once it is gone; the gate has a cauldron.
+    // Orders are given only when they change.
+    private void Defend()
+    {
+        GameWorld world = Sim.World!;
+        int size = world.Size;
+        var busy = new HashSet<EntityId>();
+        List<EntityId> guards = [.. _defenders.Where(d => CombatRules.IsAlive(Sim, d) && !Sim.Content.Get<Core.Content.UnitDef>(world.Combatants.Get(d).Unit).IsRanged)];
+        Building gate = _gate != EntityId.None ? world.Buildings.Get(_gate) : default;
+        foreach (EntityId ram in _rams.Where(r => CombatRules.IsAlive(Sim, r)))
+        {
+            Position at = Sim.Positions.Get(ram);
+            int escort = _raiders.Count(r => CombatRules.IsAlive(Sim, r) && Distance(r, at.TileX, at.TileY) <= 3);
+            if (_gate == EntityId.None || AgentMovement.Distance(at.TileX, at.TileY, gate.X, gate.Y) > 3 || escort >= 4)
+            {
+                continue; // a sortie only against a ram its escort has left: an escorted one gets the oil
+            }
+
+            foreach (EntityId guard in guards.Where(g => !busy.Contains(g)).OrderBy(g => Distance(g, at.TileX, at.TileY)).ThenBy(g => g.Index).Take(4))
+            {
+                busy.Add(guard);
+                if (!world.CombatOrders.TryGet(guard, out CombatOrder o) || o.Kind != CombatOrderKind.Attack || o.Target != ram)
+                {
+                    CombatRules.SetOrder(Sim, guard, new CombatOrder(CombatOrderKind.Attack, -1, ram, CombatStance.Aggressive, Sim.Tick, ByPlayer: true));
+                }
+            }
+        }
+
+        foreach (EntityId guard in guards.Where(g => !busy.Contains(g)))
+        {
+            int post = _posts[guard];
+            if (world.CombatOrders.TryGet(guard, out CombatOrder o) && o.Tile != post && o.Kind is CombatOrderKind.Attack or CombatOrderKind.Move or CombatOrderKind.Hold
+                && (o.Kind == CombatOrderKind.Attack || o.Tile != post))
+            {
+                CombatRules.SetOrder(Sim, guard, new CombatOrder(CombatOrderKind.Move, post, EntityId.None, CombatStance.Hold, Sim.Tick, ByPlayer: true));
+            }
+        }
+    }
+
+    private int Distance(EntityId fighter, int x, int y)
+    {
+        Position p = Sim.Positions.Get(fighter);
+        return AgentMovement.Distance(p.TileX, p.TileY, x, y);
+    }
 
     private EntityId Post(EntityId fighter, CombatStance stance)
     {

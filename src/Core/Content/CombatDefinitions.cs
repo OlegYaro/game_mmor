@@ -438,6 +438,14 @@ public sealed record RecruitDef(
 /// (today): only gates and halls have it.
 /// </param>
 /// <param name="Fire">Fire on the buildings (frame K-2, «огонь-lite» of v1); switched off today.</param>
+/// <param name="Stones">Wave 5b-1: stones a defender on a wall drops on whoever climbs a ladder below it; omitted: none.</param>
+/// <param name="LadderCost">
+/// Wave 5b-1: what one assault ladder of the player costs (out of the storages when it is set up, <see cref="Siege.LadderOrders"/>);
+/// omitted: the player's fighters set no ladders.
+/// </param>
+/// <param name="Oil">Wave 5b-1: the cauldron of boiling oil a gate can be fitted with; omitted: no cauldrons.</param>
+/// <param name="Engines">Wave 5b-1: the siege engines the player builds (where, for what, how long); omitted or empty: none.</param>
+/// <param name="Sortie">Wave 5b-1: how a faction camp sorties against an engine at its gate; omitted: no sorties.</param>
 public sealed record SiegeBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -459,12 +467,31 @@ public sealed record SiegeBalanceDef(
     [property: Description("Walls and towers keep their health like the gates (frame K-2; false: only gates and halls, v1 breaks walls).")]
     bool WallDurability = false,
     [property: Description("Fire on the buildings (frame K-2, v1 «огонь-lite»); omitted or enabled false: nothing burns.")]
-    FireDef? Fire = null) : IContentDef
+    FireDef? Fire = null,
+    [property: Description("Wave 5b-1: stones dropped from a wall on a climber; omitted or enabled false: none.")]
+    StonesDef? Stones = null,
+    [property: Description("Wave 5b-1: the cost of one assault ladder of the player, taken from the storages when it is set up; omitted: the player sets no ladders.")]
+    IReadOnlyList<ItemAmountDef>? LadderCost = null,
+    [property: Description("Wave 5b-1: the cauldron of boiling oil over a gate; omitted: no cauldrons.")]
+    OilDef? Oil = null,
+    [property: Description("Wave 5b-1: the siege engines the player builds; omitted or empty: none.")]
+    IReadOnlyList<EngineDef>? Engines = null,
+    [property: Description("Wave 5b-1: a faction camp's sortie against an engine at its gate; omitted: no sorties.")]
+    SortieDef? Sortie = null) : IContentDef
 {
     /// <summary>True when fire is switched on by the data (never today).</summary>
     public bool FireEnabled => Fire is { Enabled: true };
 
-    /// <summary>Checks the ladder count range and the breach cost range.</summary>
+    /// <summary>True when the defenders drop stones on the climbers (wave 5b-1).</summary>
+    public bool StonesEnabled => Stones is { Enabled: true };
+
+    /// <summary>True when the player's fighters set assault ladders (wave 5b-1).</summary>
+    public bool PlayerLadders => LadderCost is { Count: > 0 };
+
+    /// <summary>The engines the player builds, never null.</summary>
+    public IReadOnlyList<EngineDef> EngineList => Engines ?? [];
+
+    /// <summary>Checks the ladder count range, the breach cost range and the ranges of the wave 5b-1 sections.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
     public IEnumerable<(string Path, string Message)> CheckConsistency()
     {
@@ -477,8 +504,123 @@ public sealed record SiegeBalanceDef(
         {
             yield return ("breachBaseCost", "breachBaseCost must not be above breachMaxCost.");
         }
+
+        if (Stones is { } stones && stones.DamageMax < stones.DamageMin)
+        {
+            yield return ("stones.damageMax", "stones.damageMax must not be below stones.damageMin.");
+        }
+
+        if (Oil is { } oil && oil.DamageMax < oil.DamageMin)
+        {
+            yield return ("oil.damageMax", "oil.damageMax must not be below oil.damageMin.");
+        }
+
+        for (int i = 0; i < EngineList.Count; i++)
+        {
+            for (int j = 0; j < i; j++)
+            {
+                if (string.Equals(EngineList[i].Building, EngineList[j].Building, StringComparison.Ordinal)
+                    && string.Equals(EngineList[i].Unit, EngineList[j].Unit, StringComparison.Ordinal))
+                {
+                    yield return ($"engines[{i}]", $"Engine '{EngineList[i].Unit}' at '{EngineList[i].Building}' is listed twice.");
+                }
+            }
+        }
     }
 }
+
+/// <summary>
+/// Stones from the wall (wave 5b-1, 06_siege_research §2.2 «Камни со стены»): a melee defender standing on a wall or a tower
+/// whose target climbs an assault ladder right below drops a stone instead of a blow — a roll of
+/// <paramref name="DamageMin"/>..<paramref name="DamageMax"/> by the common formula (the climber's Defense is already lowered),
+/// its cooldown is <paramref name="CooldownTicks"/>, and the ladder loses <paramref name="LadderDamage"/> health. Free: no
+/// stone leaves the storages (open question AS3).
+/// </summary>
+/// <param name="Enabled">True switches the stones on.</param>
+/// <param name="DamageMin">Least damage of a stone.</param>
+/// <param name="DamageMax">Most damage of a stone.</param>
+/// <param name="CooldownTicks">Ticks before the defender drops the next stone or strikes again.</param>
+/// <param name="LadderDamage">Health the ladder under the climber loses to every stone (it breaks at 0, even when someone is on it).</param>
+public sealed record StonesDef(
+    bool Enabled,
+    [property: Range(1, 100000)] int DamageMin,
+    [property: Range(1, 100000)] int DamageMax,
+    [property: Range(1, 1000)] int CooldownTicks,
+    [property: Range(0, 100000)] int LadderDamage) : IContentSection;
+
+/// <summary>
+/// The cauldron of boiling oil over a gate (wave 5b-1, 06_siege_research §2.2 «Кипящее масло»; 07_critic_siege С2: no ingots,
+/// lumber and wood only). The player fits one to a finished gate for <paramref name="FitCost"/> (out of the storages at once); it
+/// is ready after <paramref name="FitTicks"/>. A camp's layout may come with cauldrons (<see cref="SettlementTemplateDef.GateCauldrons"/>).
+/// A ready cauldron pours once in <paramref name="CooldownTicks"/> while a fighter of the gate's side stands on a wall or tower top
+/// within <paramref name="CrewRadiusTiles"/> of the gate and an enemy stands on the <paramref name="DepthTiles"/> rows in front of
+/// it (outside, one tile wider than the gate on each side): every enemy there takes a roll of
+/// <paramref name="DamageMin"/>..<paramref name="DamageMax"/> (no Defense: boiling oil), an engine
+/// <paramref name="RamPermille"/> thousandths of it. A pour of the player burns <paramref name="PourCost"/> (no pour without it).
+/// </summary>
+/// <param name="FitCost">What fitting a cauldron costs the player.</param>
+/// <param name="FitTicks">Ticks until a fitted cauldron is ready.</param>
+/// <param name="PourCost">What one pour of the player's cauldron burns (the fire under it).</param>
+/// <param name="DamageMin">Least damage of a pour.</param>
+/// <param name="DamageMax">Most damage of a pour.</param>
+/// <param name="DepthTiles">Rows of tiles in front of the gate the oil reaches.</param>
+/// <param name="CooldownTicks">Ticks between two pours.</param>
+/// <param name="RamPermille">Damage to an engine (<see cref="UnitDef.Engine"/>), in thousandths of the roll.</param>
+/// <param name="CrewRadiusTiles">Chebyshev distance from the gate within which a defender on the wall works the cauldron.</param>
+public sealed record OilDef(
+    [property: Description("What fitting a cauldron to a gate costs the player (lumber and wood, no ingots).")] IReadOnlyList<ItemAmountDef> FitCost,
+    [property: Range(0, 100000)] int FitTicks,
+    [property: Description("What one pour of the player's cauldron burns; empty: free.")] IReadOnlyList<ItemAmountDef> PourCost,
+    [property: Range(1, 100000)] int DamageMin,
+    [property: Range(1, 100000)] int DamageMax,
+    [property: Range(1, 8)] int DepthTiles,
+    [property: Range(1, 100000)] int CooldownTicks,
+    [property: Range(0, 100000)] int RamPermille,
+    [property: Range(0, 8)] int CrewRadiusTiles) : IContentSection;
+
+/// <summary>
+/// A siege engine the player builds (wave 5b-1, 06_siege_research §2.2 «Таран»; 07_critic_siege С2: wood and lumber, no ingots):
+/// a finished <paramref name="Building"/> of the player builds one <paramref name="Unit"/> for <paramref name="Cost"/> (out of the
+/// storages at once) in <paramref name="BuildTicks"/>, one at a time; the player has at most <paramref name="MaxCount"/> of the unit
+/// (standing and on order).
+/// </summary>
+/// <param name="Unit">The engine's unit (one with <see cref="UnitDef.Engine"/>).</param>
+/// <param name="Building">The building that builds it (the barracks).</param>
+/// <param name="Cost">What one costs.</param>
+/// <param name="BuildTicks">Ticks one takes.</param>
+/// <param name="MaxCount">Most of the unit the player has at once (a tick budget, 07_critic_siege С5).</param>
+public sealed record EngineDef(
+    [property: RegularExpression(ContentId.Pattern)] string Unit,
+    [property: RegularExpression(ContentId.Pattern)] string Building,
+    [property: Description("What one engine costs (wood and lumber, no ingots).")] IReadOnlyList<ItemAmountDef> Cost,
+    [property: Range(1, 1000000)] int BuildTicks,
+    [property: Range(1, 16)] int MaxCount) : IContentSection;
+
+/// <summary>
+/// A faction camp's sortie against a siege engine (wave 5b-1, 06_siege_research §2.2 «Вылазка»): while an engine of an enemy
+/// stands within <paramref name="RadiusTiles"/> of a gate of a camp on the map without its escort (<paramref name="EscortTiles"/>), up
+/// to <paramref name="SharePermille"/> of the camp's melee fighters (at most <paramref name="MaxFighters"/>, nearest first) go out
+/// after it; when it is gone or escorted they walk back to their posts. The player's own sortie is an order (right click on the engine).
+/// </summary>
+/// <param name="RadiusTiles">Chebyshev distance from a gate tile within which an engine draws the sortie.</param>
+/// <param name="SharePermille">Share of the camp's melee fighters that go out, in thousandths (at least one).</param>
+/// <param name="MaxFighters">Most fighters of one sortie.</param>
+/// <param name="EscortTiles">
+/// The camp sorties only against an engine with fewer enemy fighters within this many tiles of it than the sortie would have (an
+/// escorted ram is met at the gate, not outside); a sortie out comes back once the escort is there.
+/// </param>
+/// <param name="LadderDefenders">
+/// The camp's melee fighters at their posts that go up onto the wall tile an enemy ladder leans on (nearest first) and hold it — the
+/// same answer the player's alarm gives a ladder (<see cref="Raids.AlarmRules"/>); 0: none.
+/// </param>
+public sealed record SortieDef(
+    [property: Range(1, 32)] int RadiusTiles,
+    [property: Range(1, 1000)] int SharePermille,
+    [property: Range(1, 64)] int MaxFighters,
+    [property: Range(0, 16)] [property: Description("The camp sorties only against an engine with fewer enemies than the sortie within this many tiles (an escorted ram is met at the gate).")]
+    int EscortTiles,
+    [property: Range(0, 16)] [property: Description("The camp's melee fighters that go up onto the wall tile an enemy ladder leans on and hold it (0: none).")]
+    int LadderDefenders = 0) : IContentSection;
 
 /// <summary>
 /// Fire on the buildings (frame K-2, 06_siege_research §6.2 п. 6, «огонь-lite» of v1; 07_critic_siege С13: no fire system in

@@ -476,7 +476,8 @@ public static class RaidParty
         long decision = sim.Tick;
         long depart = decision + raids.GatherTicks;
         long travel = TravelTicks(sim, world, origin.Id, entry);
-        long arrive = Math.Max(depart + travel, depart + raids.WarningTicks);
+        long warning = Math.Max(raids.WarningTicks, CampaignRules.AwayWarnTicks(sim)); // wave 5b-2 (С19): longer while the campaign is out
+        long arrive = Math.Max(depart + travel, depart + warning);
         long lastEnd = world.Factions.States.Count == 0 ? FactionTable.Never : world.Factions.States.Max(s => s.LastRaidEndTick);
         if (lastEnd != FactionTable.Never)
         {
@@ -490,7 +491,7 @@ public static class RaidParty
         }
 
         party = new PartyRecord(id, faction, kind, origin.Id, Building.PlayerSettlement, spent, composition, PartyState.Gathering, decision, depart,
-            arrive, arrive - raids.WarningTicks, entry, 0, FactionTable.Never, habit);
+            arrive, arrive - warning, entry, 0, FactionTable.Never, habit);
         reason = null;
         sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory,
             "{faction} decides a {kind} ({id}): {fighters} fighters, {points} points from settlement {source}, habit {habit}; arrives at tick {arrive} from the {direction}",

@@ -1,0 +1,136 @@
+using Core.Buildings;
+using Core.Combat;
+using Core.Content;
+using Core.Determinism;
+using Core.Entities;
+using Core.Factions;
+using Core.Raids;
+using Core.Sim;
+
+namespace Core.Tests.War;
+
+/// <summary>How the campaign of a <see cref="CampaignStand"/> storms (06_siege_research §7.3; 07_critic_siege С22, С27).</summary>
+internal enum CampaignStandTactic
+{
+    /// <summary>«Штурм!» and nothing else (campaign_auto).</summary>
+    Storm,
+
+    /// <summary>Half the swordsmen carry a ladder to the weakest stretch of wall and climb it, the rest storm the gate (campaign_ladders).</summary>
+    Ladders,
+
+    /// <summary>Strike until a quarter is badly hurt, back to the field camp to heal, strike again (campaign_kite).</summary>
+    Kite,
+}
+
+/// <summary>What a <see cref="CampaignStand"/> came to.</summary>
+/// <param name="Taken">The camp was plundered.</param>
+/// <param name="Report">The campaign's report.</param>
+/// <param name="Strikes">Storms sounded.</param>
+/// <param name="Ticks">Ticks from the call to the way home.</param>
+/// <param name="CampSorties">Sorties of the camp's garrison while the campaign was out.</param>
+internal sealed record CampaignStandOutcome(bool Taken, CampaignReport Report, int Strikes, long Ticks, int CampSorties);
+
+/// <summary>
+/// A whole campaign of wave 5b-2 (ADR 0029) against the first orc camp of the 512² test map with a garrison of fixed points: called at
+/// home, marched, camped and stormed the tactic's way, home again with its report. The combat stream is shifted by the seed (as in
+/// <see cref="CampAssault"/>).
+/// </summary>
+internal sealed class CampaignStand
+{
+    private const int DrawsPerSeed = 11;
+
+    private readonly CampaignStandTactic _tactic;
+    private int _strikes;
+
+    public CampaignStand(CampaignStandTactic tactic, int seed, int guards, int archers, int garrisonPoints)
+    {
+        _tactic = tactic;
+        (Simulation sim, EntityId storage, SettlementRecord camp, _) = CampaignTestWorld.NewGame(guards, archers, food: 600);
+        Sim = sim;
+        GameWorld world = sim.World!;
+        int index = world.Factions.SettlementsList.FindIndex(s => s.Id == camp.Id);
+        world.Factions.SettlementsList[index] = world.Factions.SettlementsList[index] with { Garrison = garrisonPoints };
+        CampId = camp.Id;
+        Core.Tests.Jobs.JobTestWorld.Fill(sim, storage, "wood", 100);
+        CombatTestWorld.StockArrows(sim, 100);
+        Xoshiro256StarStar combat = sim.Rng[RngStreamId.Combat];
+        for (int i = 0; i < seed * DrawsPerSeed; i++)
+        {
+            combat.NextUInt64();
+        }
+    }
+
+    public Simulation Sim { get; }
+
+    public int CampId { get; }
+
+    /// <summary>Called after each step (probes).</summary>
+    public Action? OnStep { get; set; }
+
+    /// <summary>Runs the campaign to its end (at most <paramref name="limit"/> ticks).</summary>
+    public CampaignStandOutcome Run(int limit = 60000)
+    {
+        long start = Sim.Tick;
+        CampaignTestWorld.Start(Sim, CampId, "plunder");
+        int sorties = 0;
+        long seen = Sim.World!.CombatEvents.Count == 0 ? 0 : Sim.World.CombatEvents[^1].Sequence;
+        bool fellBack = false;
+        for (int i = 0; i < limit && CampaignRules.TryGet(Sim.World!, out PartyRecord party); i++)
+        {
+            foreach (CombatEvent e in Sim.World.CombatEvents.Where(e => e.Sequence > seen))
+            {
+                seen = e.Sequence;
+                sorties += e.Kind == CombatEventKind.Sortie ? 1 : 0;
+            }
+
+            if (party.Phase == CampaignPhase.Camp && (_strikes == 0 || (_tactic == CampaignStandTactic.Kite && fellBack && Healed(party))))
+            {
+                if (_tactic == CampaignStandTactic.Ladders && _strikes == 0)
+                {
+                    PlaceLadder();
+                }
+
+                Sim.Enqueue(new CampaignOrderCommand(CampaignRules.AssaultOrder));
+                _strikes++;
+                fellBack = false;
+            }
+            else if (party.Phase == CampaignPhase.Assault && _tactic == CampaignStandTactic.Kite && Sim.Tick - party.PhaseTick >= 100 && Wounded(250))
+            {
+                Sim.Enqueue(new CampaignOrderCommand(CampaignRules.CampOrder));
+                fellBack = true;
+            }
+
+            Sim.Step();
+            OnStep?.Invoke();
+        }
+
+        Assert.False(CampaignRules.TryGet(Sim.World!, out _), "the campaign did not come home");
+        CampaignReport report = Sim.World!.CampaignEvents.Last(e => e.Kind == CampaignEventKind.Report).Report!;
+        return new CampaignStandOutcome(report.Outcome == CampaignRules.NameOf(CampaignOutcome.Plundered), report, _strikes, Sim.Tick - start, sorties);
+    }
+
+    // The kite storms again once nobody is badly hurt, the food is out, or half a day went by in the camp.
+    private bool Healed(PartyRecord party) =>
+        !Wounded(1) || party.HungryTick != FactionTable.Never || Sim.Tick - party.PhaseTick >= Sim.Calendar.TicksPerDay / 2;
+
+    // True when at least `permille` of the campaign's fighters have less than half their health.
+    private bool Wounded(int permille)
+    {
+        List<EntityId> fighters = CampaignTestWorld.Fighters(Sim);
+        int hurt = fighters.Count(f => (long)Sim.World!.Combatants.Get(f).Hp * 2 < Combatants.MaxHp(Sim, f));
+        return fighters.Count > 0 && (long)hurt * 1000 >= (long)permille * fighters.Count;
+    }
+
+    private void PlaceLadder()
+    {
+        GameWorld world = Sim.World!;
+        List<EntityId> swords = [.. CampaignTestWorld.Fighters(Sim).Where(f => Sim.Content.Get<UnitDef>(world.Combatants.Get(f).Unit) is { IsRanged: false, Engine: null })];
+        (int hx, int hy) = CombatTestWorld.TileOf(Sim, world.HeroEntity);
+        int wall = world.SiegeHooks.WeakestWall(Sim, CampId, (hy * world.Size) + hx);
+        var half = new UnitSelection(swords.Take(Math.Max(1, swords.Count / 2)));
+        if (wall >= 0 && CommandOrders.WhyNotLadder(Sim, half, wall) is null)
+        {
+            Sim.Enqueue(new CommandLadderCommand(half, wall));
+        }
+    }
+}

@@ -191,6 +191,30 @@ internal sealed class RunMetrics
 
     // Wave 5b: the decrees proclaimed so far and the last chief's event read.
     private int _edictsIssued;
+
+    // Wave 5b-1: the assault both ways.
+    private int _ownLadders;
+    private int _enemyGatesBroken;
+    private int _ownPours;
+    private int _campPours;
+    private int _stones;
+    private int _ramsBuilt;
+    private int _ramsLost;
+    private int _enemyRamsLost;
+    private int _sorties;
+
+    // Wave 5b-2: the campaigns (ADR 0029).
+    private long _lastCampaign;
+    private int _campaigns;
+    private int _campaignsHome;
+    private int _campaignStorms;
+    private int _campaignFallbacks;
+    private int _campaignLost;
+    private int _campaignSlain;
+    private int _campaignHuts;
+    private int _campaignTaken;
+    private long _campaignTicks;
+    private string _campaignLast = string.Empty;
     private long _lastChiefEvent;
 
     private void Reach(string milestone)
@@ -490,6 +514,7 @@ internal sealed class RunMetrics
         }
 
         SampleLairs(world);
+        SampleCampaigns(world);
         foreach (Core.Combat.CombatEvent e in world.CombatEvents)
         {
             if (e.Sequence > _lastCombat)
@@ -513,6 +538,10 @@ internal sealed class RunMetrics
                 else if (e.Kind == Core.Combat.CombatEventKind.MilitiaChanged && e.Name == "withdrew")
                 {
                     _militiaWithdrew++;
+                }
+                else
+                {
+                    CountSiege(world, e);
                 }
             }
         }
@@ -624,6 +653,27 @@ internal sealed class RunMetrics
         Add("setbacks", world.Chief.Setbacks);
         Add("edicts_issued", _edictsIssued);
         Add("edicts_in_force", Core.Heroes.EdictRules.InForceCount(sim));
+        // Wave 5b-1: the assault both ways.
+        Add("own_ladders", _ownLadders);
+        Add("enemy_gates_broken", _enemyGatesBroken);
+        Add("own_pours", _ownPours);
+        Add("camp_pours", _campPours);
+        Add("stones", _stones);
+        Add("rams_built", _ramsBuilt);
+        Add("rams_lost", _ramsLost);
+        Add("enemy_rams_lost", _enemyRamsLost);
+        Add("sorties", _sorties);
+        // Wave 5b-2: the campaigns.
+        Add("campaigns", _campaigns);
+        Add("campaigns_home", _campaignsHome);
+        Add("campaign_storms", _campaignStorms);
+        Add("campaign_fallbacks", _campaignFallbacks);
+        Add("campaign_lost", _campaignLost);
+        Add("campaign_slain", _campaignSlain);
+        Add("campaign_huts", _campaignHuts);
+        Add("campaign_taken", _campaignTaken);
+        Add("campaign_hours", _campaignTicks / Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay));
+        Add("campaign_last", _campaignLast);
         Add("population", _bot.Population);
         Add("arrivals", _arrivals);
         Add("left_hungry", _departures);
@@ -876,6 +926,88 @@ internal sealed class RunMetrics
 
     // Wave 4: the events of the places of power and the points opened since the last sample; a point opened in a sample
     // without a single find counts as empty (the plan's «доля точек интереса с пустым содержимым»).
+    // Wave 5b-1: the siege's events (the player's ladders and storms, the cauldrons of both sides, the rams, the camps' sorties).
+    private void CountSiege(GameWorld world, Core.Combat.CombatEvent e)
+    {
+        switch (e.Kind)
+        {
+            case Core.Combat.CombatEventKind.LadderPlaced when e.Reason == "player":
+                _ownLadders++;
+                Reach("own_ladder");
+                break;
+            case Core.Combat.CombatEventKind.GateBroken when e.Reason == "enemy":
+                _enemyGatesBroken++;
+                Reach("enemy_gate_broken");
+                break;
+            case Core.Combat.CombatEventKind.OilPoured:
+                bool own = world.Buildings.TryGet(e.Subject, out Core.Buildings.Building gate) && gate.Settlement == Core.Buildings.Building.PlayerSettlement;
+                _ownPours += own ? 1 : 0;
+                _campPours += own ? 0 : 1;
+                break;
+            case Core.Combat.CombatEventKind.StoneThrown:
+                _stones++;
+                break;
+            case Core.Combat.CombatEventKind.EngineBuilt when e.Reason.Length == 0:
+                _ramsBuilt++;
+                Reach("ram_built");
+                break;
+            case Core.Combat.CombatEventKind.EngineDestroyed:
+                _ramsLost += e.Reason == "player" ? 1 : 0;
+                _enemyRamsLost += e.Reason == "player" ? 0 : 1;
+                break;
+            case Core.Combat.CombatEventKind.Sortie:
+                _sorties++;
+                break;
+        }
+    }
+
+    // Wave 5b-2: the campaign's events — set out, camp, storms, fallbacks, the report (losses, slain, huts, a camp taken).
+    private void SampleCampaigns(GameWorld world)
+    {
+        foreach (Core.Raids.CampaignEvent e in world.CampaignEvents)
+        {
+            if (e.Sequence <= _lastCampaign)
+            {
+                continue;
+            }
+
+            _lastCampaign = e.Sequence;
+            switch (e.Kind)
+            {
+                case Core.Raids.CampaignEventKind.SetOut:
+                    _campaigns++;
+                    Reach("campaign_set_out");
+                    break;
+                case Core.Raids.CampaignEventKind.Camped:
+                    Reach("campaign_camped");
+                    break;
+                case Core.Raids.CampaignEventKind.Assault:
+                    _campaignStorms++;
+                    Reach("campaign_storm");
+                    break;
+                case Core.Raids.CampaignEventKind.FellBack:
+                    _campaignFallbacks++;
+                    break;
+                case Core.Raids.CampaignEventKind.Report when e.Report is { } report:
+                    _campaignsHome++;
+                    _campaignLost += report.Lost;
+                    _campaignSlain += report.Slain;
+                    _campaignHuts += report.HutsRazed;
+                    _campaignTicks += report.Ticks;
+                    _campaignLast = report.Outcome;
+                    bool taken = report.Outcome is "plundered" or "destroyed";
+                    _campaignTaken += taken ? 1 : 0;
+                    Reach("campaign_home:" + report.Outcome);
+                    if (taken)
+                    {
+                        Reach("campaign_took_camp");
+                    }
+
+                    break;
+            }
+        }
+    }
+
     private void SampleLairs(GameWorld world)
     {
         foreach (Core.Loot.LairEvent e in world.LairEvents)

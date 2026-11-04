@@ -116,6 +116,8 @@ public sealed class CommandSelectionTests
         Assert.Equal(CommandTarget.Release, CommandSelection.TargetOf(true, false, false, false, true, true));
         Assert.Equal(CommandTarget.Move, CommandSelection.TargetOf(true, false, false, false, false, true));
         Assert.Equal(CommandTarget.None, CommandSelection.TargetOf(true, false, false, false, false, false));
+        Assert.Equal(CommandTarget.Raze, CommandSelection.TargetOf(true, false, false, true, true, true, enemyHut: true)); // wave 5b-2
+        Assert.Equal(CommandTarget.Ladder, CommandSelection.TargetOf(true, false, false, true, true, true, enemyWall: true, enemyHut: true));
     }
 
     [Fact]

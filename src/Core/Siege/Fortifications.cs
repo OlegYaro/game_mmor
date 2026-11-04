@@ -54,7 +54,9 @@ public static class Fortifications
         if (dealt > 0 && d.Hp == 0)
         {
             Building b = world.Buildings.Get(building);
-            world.AddCombatEvent(sim.Tick, CombatEventKind.GateBroken, building, source, Construction.DefOf(sim.Content, b).Id, string.Empty, b.X, b.Y);
+            // Wave 5b-1: a gate of another settlement (broken by the player's storm) says so.
+            world.AddCombatEvent(sim.Tick, CombatEventKind.GateBroken, building, source, Construction.DefOf(sim.Content, b).Id,
+                b.Settlement == Building.PlayerSettlement ? string.Empty : "enemy", b.X, b.Y);
             sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "{building} at {x},{y} is broken (by {source})",
                 LogField.Of("building", building.ToString()), LogField.Of("x", b.X), LogField.Of("y", b.Y), LogField.Of("source", source.ToString()));
         }
@@ -121,6 +123,27 @@ public static class Fortifications
         {
             world.Durabilities.Set(building, new Durability(defense.Hp, Durability.NeverDamaged));
         }
+    }
+
+    /// <summary>
+    /// Gives the finished fortification <paramref name="building"/> the full health of its working level when it keeps one (a gate, a
+    /// hall) and has none yet: for tools that put finished buildings straight into the world (the game's screenshots and smoke checks,
+    /// wave 5b-1). True when it has one afterwards.
+    /// </summary>
+    public static bool EnsureDurability(Simulation sim, EntityId building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !world.Buildings.TryGet(building, out Building b) || SiegeHooks.WorkingLevel(sim.Content, b) is not { } level)
+        {
+            return false;
+        }
+
+        if (!world.Durabilities.Has(building))
+        {
+            OnCompleted(sim, world, building, level);
+        }
+
+        return world.Durabilities.Has(building);
     }
 
     /// <summary>

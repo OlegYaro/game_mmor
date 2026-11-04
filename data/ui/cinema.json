@@ -33,7 +33,12 @@
       { "kind": "ladder_placed", "value": 0.2 },
       { "kind": "hero_downed", "value": 0.8 },
       { "kind": "raid_arrived", "value": 0.15 },
-      { "kind": "alarm_on", "value": 0.1 }
+      { "kind": "alarm_on", "value": 0.1 },
+      { "kind": "enemy_gate_broken", "value": 0.5 },
+      { "kind": "oil_poured", "value": 0.2 },
+      { "kind": "engine_destroyed", "value": 0.3 },
+      { "kind": "campaign_assault", "value": 0.25 },
+      { "kind": "hut_razed", "value": 0.15 }
     ]
   },
   "herald": {
@@ -86,7 +91,22 @@
     { "kind": "party_won", "level": 1 },
     { "kind": "party_lost", "level": 0 },
     { "kind": "setback", "level": 2 },
-    { "kind": "deserted", "level": 2 }
+    { "kind": "deserted", "level": 2 },
+    { "kind": "own_ladder", "level": 1 },
+    { "kind": "enemy_gate_broken", "level": 1 },
+    { "kind": "oil_poured", "level": 1 },
+    { "kind": "engine_built", "level": 1 },
+    { "kind": "engine_destroyed", "level": 1 },
+    { "kind": "sortie", "level": 1 },
+    { "kind": "cauldron_ready", "level": 0 },
+    { "kind": "campaign_set_out", "level": 1 },
+    { "kind": "campaign_camped", "level": 2 },
+    { "kind": "campaign_assault", "level": 1 },
+    { "kind": "campaign_withdraw", "level": 1 },
+    { "kind": "campaign_report", "level": 2 },
+    { "kind": "campaign_home_threat", "level": 2 },
+    { "kind": "campaign_hungry", "level": 1 },
+    { "kind": "hut_razed", "level": 1 }
   ],
   "fonts": [
     { "role": "body", "file": "art/fonts/AlegreyaSans-Regular.ttf", "pixel": false },

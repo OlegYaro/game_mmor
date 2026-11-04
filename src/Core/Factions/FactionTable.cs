@@ -96,6 +96,46 @@ public enum CampaignPhase : byte
     Withdraw = 5,
 }
 
+/// <summary>
+/// Why the player's campaign turns home (wave 5b-2, ADR 0029; a field with a natural default, format v24 without a bump):
+/// <see cref="None"/> while it goes on. Append only; save names in <see cref="FactionNames.CampaignOutcomes"/>.
+/// </summary>
+public enum CampaignOutcome : byte
+{
+    /// <summary>It goes on.</summary>
+    None = 0,
+
+    /// <summary>The camp was plundered.</summary>
+    Plundered = 1,
+
+    /// <summary>The camp was burnt down (destroyed).</summary>
+    Destroyed = 2,
+
+    /// <summary>The player sounded the horn.</summary>
+    Withdrew = 3,
+
+    /// <summary>The horn sounded by itself: too many fell (the player may call it off).</summary>
+    Losses = 4,
+
+    /// <summary>The hero went down: the soldiers bring the campaign home.</summary>
+    HeroDown = 5,
+
+    /// <summary>The food ran out long enough ago.</summary>
+    Hungry = 6,
+
+    /// <summary>The storm got nowhere for a day (P-126).</summary>
+    TimedOut = 7,
+
+    /// <summary>Nobody of the campaign is left on the map.</summary>
+    Beaten = 8,
+
+    /// <summary>The camp is gone (destroyed by someone else, or missing).</summary>
+    Gone = 9,
+
+    /// <summary>The aim was to burn the camp, but it has no hall to strike.</summary>
+    NoHall = 10,
+}
+
 /// <summary>Save names of the faction table's enums (snake_case, indexed by value, append only).</summary>
 public static class FactionNames
 {
@@ -113,6 +153,20 @@ public static class FactionNames
 
     /// <summary>Names of <see cref="CampaignPhase"/> (format v23).</summary>
     public static IReadOnlyList<string> CampaignPhases { get; } = ["none", "muster", "march", "camp", "assault", "withdraw"];
+
+    /// <summary>
+    /// Names of <see cref="CampaignOutcome"/> (format v24, wave 5b-2). The ones a raid of slice C6 ends with keep that raid's end
+    /// reasons (<c>plundered</c>, <c>destroyed</c>, <c>timed_out</c>, <c>beaten</c>, <c>gone</c>, <c>no_hall</c>).
+    /// </summary>
+    public static IReadOnlyList<string> CampaignOutcomes { get; } =
+        ["none", "plundered", "destroyed", "withdrew", "losses", "hero_down", "hungry", "timed_out", "beaten", "gone", "no_hall"];
+}
+
+/// <summary>The campaign's part of the <c>factions</c> hash (wave 5b-2, format v24 without a bump).</summary>
+internal static class FactionTableCampaign
+{
+    /// <summary>Opens the campaign's fields of the parties in the <c>factions</c> hash (never a list count), only while a campaign uses them.</summary>
+    public const int HashMarker = -252;
 }
 
 /// <summary>
@@ -337,6 +391,12 @@ public readonly record struct PartyUnitCount(DefId Unit, int Count) : IStateHash
 /// <param name="CampTile">Tile of the campaign's field camp; -1 without one (frame K-2).</param>
 /// <param name="Supplies">Food and goods the campaign carries, in item order (frame K-2; empty today); null reads as empty.</param>
 /// <param name="Wagon">The campaign's wagon (frame K-2; v1: the wagon is a later decision); <see cref="EntityId.None"/> without one.</param>
+/// <param name="Outcome">Why the player's campaign turns home (wave 5b-2, a field with a natural default); <see cref="CampaignOutcome.None"/> while it goes on.</param>
+/// <param name="FoodTaken">Food units the campaign took from the storages when it set out (wave 5b-2; the report tells what was eaten).</param>
+/// <param name="HutsRazed">Huts of the camp the campaign razed (wave 5b-2).</param>
+/// <param name="Slain">Fighters of the target's faction the campaign's war killed while it was out (wave 5b-2).</param>
+/// <param name="AutoRetreatOff">True once the player called off the horn that sounded by itself: it does not sound again in this campaign (wave 5b-2).</param>
+/// <param name="HungryTick">Tick the campaign's food ran out; <see cref="FactionTable.Never"/> while it has food (wave 5b-2).</param>
 public sealed record PartyRecord(
     int Id,
     byte Faction,
@@ -364,10 +424,34 @@ public sealed record PartyRecord(
     long PhaseTick = FactionTable.Never,
     int CampTile = -1,
     IReadOnlyList<CaravanGoods>? Supplies = null,
-    EntityId Wagon = default) : IStateHashable
+    EntityId Wagon = default,
+    CampaignOutcome Outcome = CampaignOutcome.None,
+    int FoodTaken = 0,
+    int HutsRazed = 0,
+    int Slain = 0,
+    bool AutoRetreatOff = false,
+    long HungryTick = FactionTable.Never) : IStateHashable
 {
     /// <summary>The campaign's supplies, never null.</summary>
     public IReadOnlyList<CaravanGoods> SupplyList => Supplies ?? [];
+
+    /// <summary>True while the record is the player's campaign (wave 5b-2), not a raid of slice C6 or a faction's.</summary>
+    public bool IsCampaign => Kind == PartyKind.Player && Phase != CampaignPhase.None;
+
+    /// <summary>True when the campaign's fields of wave 5b-2 have their defaults (they are written and hashed only otherwise).</summary>
+    internal bool HasCampaignDefaults => Outcome == CampaignOutcome.None && FoodTaken == 0 && HutsRazed == 0 && Slain == 0 && !AutoRetreatOff
+        && HungryTick == FactionTable.Never;
+
+    /// <summary>Writes the campaign's fields of wave 5b-2 in declaration order (the outcome as one byte).</summary>
+    internal void WriteCampaign(StateWriter writer)
+    {
+        writer.WriteByte((byte)Outcome);
+        writer.WriteInt32(FoodTaken);
+        writer.WriteInt32(HutsRazed);
+        writer.WriteInt32(Slain);
+        writer.WriteBool(AutoRetreatOff);
+        writer.WriteInt64(HungryTick);
+    }
 
     /// <summary>The fighters killed on the map, never null.</summary>
     public IReadOnlyList<PartyUnitCount> FallenList => Fallen ?? [];
@@ -437,7 +521,9 @@ public sealed record PartyRecord(
         && InitialCount == other.InitialCount && ReturnTick == other.ReturnTick && Habit == other.Habit && AssaultTile == other.AssaultTile
         && SoldiersLost == other.SoldiersLost && ResidentsLost == other.ResidentsLost && GoldTaken == other.GoldTaken && StacksTaken == other.StacksTaken
         && FallenList.SequenceEqual(other.FallenList) && Phase == other.Phase
-        && PhaseTick == other.PhaseTick && CampTile == other.CampTile && SupplyList.SequenceEqual(other.SupplyList) && Wagon == other.Wagon;
+        && PhaseTick == other.PhaseTick && CampTile == other.CampTile && SupplyList.SequenceEqual(other.SupplyList) && Wagon == other.Wagon
+        && Outcome == other.Outcome && FoodTaken == other.FoodTaken && HutsRazed == other.HutsRazed && Slain == other.Slain
+        && AutoRetreatOff == other.AutoRetreatOff && HungryTick == other.HungryTick;
 
     /// <inheritdoc />
     public override int GetHashCode() => (((Id * 31) + Faction) * 31) + (int)State;
@@ -703,6 +789,13 @@ public sealed class FactionTable : IStateHashable
             WriteList(writer, CaptivesList);
             writer.WriteInt32(NextCaptiveId);
         }
+
+        // Wave 5b-2: the campaign's fields, only while a campaign uses them (a game without one hashes as before).
+        if (PartiesList.Exists(p => !p.HasCampaignDefaults))
+        {
+            writer.WriteInt32(FactionTableCampaign.HashMarker);
+            PartiesList.ForEach(p => p.WriteCampaign(writer));
+        }
     }
 
     // True when a field of format v23 differs from its default.
@@ -811,7 +904,9 @@ public sealed class FactionTable : IStateHashable
             && p.SoldiersLost >= 0 && p.ResidentsLost >= p.SoldiersLost && p.GoldTaken >= 0 && p.StacksTaken >= 0 && p.PhaseTick >= Never
             && p.FallenList.All(f => f.Count > 0 && f.Unit.Value >= 1 && f.Unit.Value <= content.Count && content.Get(f.Unit) is UnitDef)
             && p.FallenList.Zip(p.FallenList.Skip(1)).All(z => z.First.Unit.Value < z.Second.Unit.Value)
-            && (p.Phase == CampaignPhase.None) == (p.PhaseTick == Never);
+            && (p.Phase == CampaignPhase.None) == (p.PhaseTick == Never)
+            && Enum.IsDefined(p.Outcome) && p.FoodTaken >= 0 && p.HutsRazed >= 0 && p.Slain >= 0 && p.HungryTick >= Never
+            && (p.IsCampaign || p.HasCampaignDefaults);
     }
 
     // The captives (format v23): numbered below the next number in order, held by a valid faction (0: the player), of a valid

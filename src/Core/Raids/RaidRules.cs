@@ -28,9 +28,27 @@ public static class RaidRules
 
         bool onMap = RaidTactics.AnyOnMap(world);
         bool playerRaid = PlayerRaidRules.HasParty(world);
-        if (!onMap && !playerRaid && !AlarmRules.HasWork(world))
+        bool siege = Siege.LadderOrders.HasWork(world);
+        bool raze = RazeRules.HasWork(world);
+        bool sortie = SortieRules.HasWork(sim, world);
+        if (!onMap && !playerRaid && !siege && !raze && !sortie && !AlarmRules.HasWork(world))
         {
             return;
+        }
+
+        if (siege)
+        {
+            Siege.LadderOrders.Update(sim, world); // wave 5b-1: the player's ladders and gate storms
+        }
+
+        if (raze)
+        {
+            RazeRules.Update(sim, world); // wave 5b-2: the huts of a camp razed
+        }
+
+        if (sortie)
+        {
+            SortieRules.Update(sim, world); // wave 5b-1: a camp sorties against an engine at its gate
         }
 
         if (playerRaid)

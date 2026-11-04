@@ -30,11 +30,20 @@ public static class FoodSupply
         return count;
     }
 
-    /// <summary>Food units the settlement eats per day: <see cref="EconomyBalanceDef.FoodPerResidentPerDay"/> × <see cref="Eaters"/>.</summary>
+    /// <summary>
+    /// Food units the settlement eats per day: <see cref="EconomyBalanceDef.FoodPerResidentPerDay"/> × <see cref="Eaters"/>; the residents
+    /// of a campaign that has set out eat from its supplies instead (wave 5b-2, <see cref="Raids.CampaignRules.AwayEaters"/>).
+    /// </summary>
     public static long DailyNeed(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return sim.World is { } world ? NeedOf(sim, Eaters(world), Soldiers(sim)) : 0;
+        if (sim.World is not { } world)
+        {
+            return 0;
+        }
+
+        int away = Raids.CampaignRules.AwayEaters(sim, out int awaySoldiers);
+        return NeedOf(sim, Eaters(world) - away, Soldiers(sim) - awaySoldiers);
     }
 
     /// <summary>

@@ -351,6 +351,7 @@ internal static class BuildingRules
         // Slice C4: damaged gates restore themselves, ladders are set up, pushed off and fall.
         Siege.Fortifications.Update(sim, world);
         Siege.LadderRules.Update(sim, world);
+        Siege.SiegeWorks.Update(sim, world); // wave 5b-1: the cauldrons pour, the engines on order are finished
     }
 
     /// <summary>

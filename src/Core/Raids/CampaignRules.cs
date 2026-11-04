@@ -1,0 +1,796 @@
+using Core.Buildings;
+using Core.Combat;
+using Core.Content;
+using Core.Entities;
+using Core.Factions;
+using Core.Fog;
+using Core.Heroes;
+using Core.Jobs;
+using Core.Logging;
+using Core.Pathfinding;
+using Core.Residents;
+using Core.Sim;
+using Core.Travel;
+
+namespace Core.Raids;
+
+/// <summary>
+/// The player's campaign «поход одним действием» (wave 5b-2, ADR 0029; <c>docs/audit/06_siege_research.md</c> §3,
+/// <c>07_critic_siege.md</c> С5, С13, С19, С21, С26–С28; <c>data/balance/campaign.json</c>): the soldiers gather at the banner, march
+/// off the map to a point near the target and walk the last tiles in formation, pitch a field camp, storm, fall back, withdraw and
+/// come home with a report. It is the player's raid of slice C6 (<see cref="PlayerRaidRules"/>, the same party record of kind
+/// <see cref="PartyKind.Player"/>) with a <see cref="PartyRecord.Phase"/>; the storm itself, the plunder and the burning are that
+/// raid's (<see cref="PlayerRaidRules"/>, <see cref="PlunderRules"/>).
+/// </summary>
+/// <remarks>
+/// <para><b>Setting out</b> (<see cref="CampaignSetCommand"/>, <see cref="WhyNot"/>): on an explored camp that can be raided, with the
+/// fighters named (the selection) or, with none named, every soldier of the barracks and every engine of the player
+/// (<see cref="DefaultFighters"/>: the archers of the towers and the soldiers of the outposts stay home); at most
+/// <see cref="FactionBalanceDef.PlayerRaidFighters"/>. The banner stands <see cref="CampaignBalanceDef.BannerTiles"/> from the
+/// settlement's center towards the target, the field camp <see cref="CampaignBalanceDef.CampDistanceTiles"/> from the target's
+/// center towards the banner (both on the nearest free tile the hero can reach).</para>
+/// <para><b>Muster</b> (<see cref="CampaignPhase.Muster"/>): the hero walks to the banner, the fighters follow it. Once every fighter
+/// stands within <see cref="TravelBalanceDef.CompanionRadiusTiles"/> of the hero at the banner — or after
+/// <see cref="CampaignBalanceDef.MusterTicks"/> — it sets out with those near (the others stay home): the composition is written,
+/// <see cref="CampaignBalanceDef.FoodPerFighterPerDay"/> × <see cref="CampaignBalanceDef.SupplyDays"/> food units per fighter move from
+/// the storages into <see cref="PartyRecord.Supplies"/> (С28: no wagon), and from now on the campaign's residents eat from it, not
+/// at home (<see cref="AwayEaters"/>).</para>
+/// <para><b>March</b> (<see cref="CampaignPhase.March"/>): farther than <see cref="CampaignBalanceDef.WalkTiles"/> from the target the
+/// campaign leaves the map (as a travel, <see cref="TravelRules.TryTrip"/>) and comes back onto it at a point that far from the target
+/// at <see cref="PartyRecord.ArriveTick"/>; then the hero walks to the field camp and the fighters follow in formation. Once the hero
+/// stands within <see cref="CampaignBalanceDef.CampRadiusTiles"/> of the camp's tile, the camp is pitched.</para>
+/// <para><b>Camp</b> (<see cref="CampaignPhase.Camp"/>): the fighters stand around the hero; a member within the camp's radius heals at
+/// <see cref="CampaignBalanceDef.CampHealPermille"/> of the barracks' rest, only while there is food, and nowhere else on the campaign
+/// (<see cref="HealsOnCampaign"/>, С27). After <see cref="CampaignBalanceDef.CampSortieHours"/> near the target its garrison sorties
+/// against the camp (<see cref="SortieRules"/>). Huts of the camp can be razed (<see cref="RazeRules"/>). The strength is told in
+/// words (<see cref="CampaignEstimate"/>).</para>
+/// <para><b>Storm</b> (<see cref="CampaignPhase.Assault"/>, the order <c>assault</c>): the raid's assault (objectives on the gate, then the
+/// hall), its plunder and burning. <c>camp</c> falls back to the field camp (or moves it), <c>withdraw</c> sounds the horn.</para>
+/// <para><b>Withdrawal</b> (<see cref="CampaignPhase.Withdraw"/>, <see cref="PartyRecord.Outcome"/>): the horn sounds when the player
+/// orders it, when the camp is plundered or burnt, when <see cref="CampaignBalanceDef.AutoRetreatPermille"/> of the fighters fell (the
+/// player may call it off once with <c>assault</c>), when the hero goes down, when the food has been out for
+/// <see cref="CampaignBalanceDef.HungerWithdrawHours"/>, when the storm gets nowhere for
+/// <see cref="FactionBalanceDef.PlayerRaidMaxEngagedHours"/>, when nobody is left or the camp is gone. The fighters gather at the field
+/// camp (the horn sounds at least <see cref="CampaignBalanceDef.HornTicks"/>, at most <see cref="CampaignBalanceDef.WithdrawTicks"/>),
+/// then leave the map for home; a campaign turned back on its way out
+/// goes home in the time it was out. At <see cref="PartyRecord.ReturnTick"/> they stand at the settlement's meeting tile, the food
+/// left goes back to the storages, the party ends and the report is told (<see cref="CampaignEventKind.Report"/>).</para>
+/// <para><b>Home</b> (С19): a camp on the map sends no raid (the raids leave strategic camps only); a raid decided while the campaign
+/// is out is announced at least <see cref="CampaignBalanceDef.AwayWarnHours"/> ahead (<see cref="AwayWarnTicks"/>) and told to the
+/// campaign (<see cref="CampaignEventKind.HomeThreat"/>); the horn brings it home. The soldiers out count as residents, so an empty
+/// town is not «set back» while they are away.</para>
+/// <para>Runs in the <c>raid</c> system (<see cref="PlayerRaidRules.Update"/>); integers only, nothing rolls.</para>
+/// </remarks>
+public static partial class CampaignRules
+{
+    /// <summary>Refusal: the campaign is switched off by the data.</summary>
+    public const string Disabled = "disabled";
+
+    /// <summary>Refusal: the target is still unknown in the fog (a campaign goes for an explored camp, 07_critic_siege С21).</summary>
+    public const string Unexplored = "unexplored";
+
+    /// <summary>Refusal: the hero is down, in a shelter or away.</summary>
+    public const string HeroBusy = "hero_busy";
+
+    /// <summary>Refusal: the alarm is on, or a raid on the settlement is announced or on the map.</summary>
+    public const string Threat = "threat";
+
+    /// <summary>Refusal: no tile near the target can be reached from home.</summary>
+    public const string Unreachable = "unreachable";
+
+    /// <summary>Refusal of an order: no campaign is out.</summary>
+    public const string NoCampaign = "no_campaign";
+
+    /// <summary>Refusal of an order: the campaign cannot do it in its phase now (muster, the trip, the way home).</summary>
+    public const string NotNow = "not_now";
+
+    /// <summary>Refusal: the order is not <c>assault</c>, <c>camp</c> or <c>withdraw</c>.</summary>
+    public const string UnknownOrder = "unknown_order";
+
+    /// <summary>Refusal of <c>camp</c> at a tile: the tile is unknown, blocked, unreachable, inside the target or far from it.</summary>
+    public const string BadTile = "bad_tile";
+
+    /// <summary>Refusal of <c>assault</c>: the hero is down (the campaign goes home without it).</summary>
+    public const string HeroDown = "hero_down";
+
+    /// <summary>Refusal of <c>assault</c>: the campaign has no aim (plundered; set «burn» first).</summary>
+    public const string NoAim = "no_aim";
+
+    /// <summary>Refusal of <c>assault</c> while withdrawing: this horn cannot be called off (hunger, the hero down, the camp gone).</summary>
+    public const string Final = "final";
+
+    /// <summary>The order «Штурм!».</summary>
+    public const string AssaultOrder = "assault";
+
+    /// <summary>The order «в лагерь»: fall back to the field camp, or move it to a tile.</summary>
+    public const string CampOrder = "camp";
+
+    /// <summary>The order «Отход»: the horn of the withdrawal.</summary>
+    public const string WithdrawOrder = "withdraw";
+
+    /// <summary>The orders of <see cref="CampaignOrderCommand"/>.</summary>
+    public static IReadOnlyList<string> Orders { get; } = [AssaultOrder, CampOrder, WithdrawOrder];
+
+    /// <summary><see cref="CampaignEventKind.HutRazed"/>'s reason when the razing slowed the camp's regrowth.</summary>
+    public const string Slowed = "slowed";
+
+    /// <summary>The player's campaign (a party of kind <see cref="PartyKind.Player"/> with a phase), or false.</summary>
+    public static bool TryGet(GameWorld world, out PartyRecord party)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        int index = IndexOf(world);
+        party = index >= 0 ? world.Factions.PartiesList[index] : null!;
+        return index >= 0;
+    }
+
+    /// <summary>True while a campaign has set out and not come home (its food is taken, its soldiers are away).</summary>
+    public static bool IsOut(GameWorld world) => TryGet(world, out PartyRecord party) && party.Phase is not CampaignPhase.Muster;
+
+    /// <summary>True while the campaign <paramref name="party"/> is off the map (its trip out or home).</summary>
+    public static bool IsOffMap(Simulation sim, PartyRecord party)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(party);
+        return (party.Phase == CampaignPhase.March && party.ArriveTick != FactionTable.Never && sim.Tick < party.ArriveTick)
+            || (party.Phase == CampaignPhase.Withdraw && party.ReturnTick != FactionTable.Never);
+    }
+
+    /// <summary>
+    /// The fighters a campaign without named fighters takes (see the class remarks): the player's soldiers that can be ordered, are
+    /// in no party and no militia, are no archer of a tower or soldier of an outpost, then the player's engines; in entity order, at
+    /// most <see cref="FactionBalanceDef.PlayerRaidFighters"/>.
+    /// </summary>
+    public static List<EntityId> DefaultFighters(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        var soldiers = new List<EntityId>();
+        var engines = new List<EntityId>();
+        if (sim.World is not { } world)
+        {
+            return soldiers;
+        }
+
+        ReadOnlySpan<EntityId> owners = world.Combatants.Entities;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            EntityId unit = owners[i];
+            if (!CanGo(sim, world, unit))
+            {
+                continue;
+            }
+
+            if (Siege.SiegeWorks.IsEngine(sim, unit))
+            {
+                engines.Add(unit);
+            }
+            else if (!IsPosted(sim, world, unit))
+            {
+                soldiers.Add(unit);
+            }
+        }
+
+        return [.. soldiers.Concat(engines).Take(sim.Content.Factions.PlayerRaidFighters)];
+    }
+
+    /// <summary>The player's soldiers that stay home when the campaign takes <paramref name="fighters"/> (the window says «в городе остаются»).</summary>
+    public static int StayHome(Simulation sim, IReadOnlyCollection<EntityId> fighters)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(fighters);
+        return Economy.FoodSupply.Soldiers(sim) - fighters.Count(f => sim.World!.Residents.Has(f));
+    }
+
+    /// <summary>
+    /// Why a campaign on settlement <paramref name="settlement"/> to <paramref name="mode"/> with <paramref name="units"/> (empty: the
+    /// default fighters) would be refused now, or null. Read only: the game greys its button out and tells why; the command checks it again.
+    /// </summary>
+    public static string? WhyNot(Simulation sim, int settlement, string mode, UnitSelection units)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return Plan(sim, settlement, mode, units, out _, out _, out _);
+    }
+
+    /// <summary>The fighters a campaign with <paramref name="units"/> would take (the default ones when none are named); empty without a world.</summary>
+    public static List<EntityId> FightersFor(Simulation sim, UnitSelection units)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return [];
+        }
+
+        if (units.Count == 0)
+        {
+            return DefaultFighters(sim);
+        }
+
+        var picked = new List<EntityId>();
+        foreach (EntityId unit in units)
+        {
+            if (!picked.Contains(unit) && CanGo(sim, world, unit) && picked.Count < sim.Content.Factions.PlayerRaidFighters)
+            {
+                picked.Add(unit);
+            }
+        }
+
+        return picked;
+    }
+
+    // The checks of a campaign's start, with the fighters, the banner and the field camp's tile it would have.
+    private static string? Plan(Simulation sim, int settlement, string mode, UnitSelection units, out List<EntityId> fighters, out int banner, out int campTile)
+    {
+        fighters = [];
+        banner = -1;
+        campTile = -1;
+        if (!sim.Content.Campaign.Enabled)
+        {
+            return Disabled;
+        }
+
+        if (sim.World is not { } world || !StrategicSettlements.TryGet(world, settlement, out SettlementRecord camp))
+        {
+            return PlayerRaidRules.NoSettlement;
+        }
+
+        if (camp.State == SettlementState.Destroyed || SettlementMaterializer.TemplateOf(sim.Content, camp) is null)
+        {
+            return PlayerRaidRules.NotAttackable;
+        }
+
+        AssaultMode aim = AimOf(mode);
+        if (aim == AssaultMode.None)
+        {
+            return PlayerRaidRules.UnknownMode;
+        }
+
+        if (aim == AssaultMode.Plunder && camp.StateUntilTick != FactionTable.Never && sim.Tick < camp.StateUntilTick)
+        {
+            return PlayerRaidRules.AlreadyPlundered;
+        }
+
+        if (world.Fog.GetState(camp.X, camp.Y) == FogState.Unknown)
+        {
+            return Unexplored;
+        }
+
+        EntityId hero = world.HeroEntity;
+        if (hero == EntityId.None || !sim.Positions.TryGet(hero, out Position heroAt))
+        {
+            return PlayerRaidRules.NoHero;
+        }
+
+        if (!CombatRules.IsAlive(sim, hero) || world.Factions.Travel is not null
+            || world.Heroes.Get(hero).Activity is HeroActivity.Downed or HeroActivity.Sheltering or HeroActivity.Sheltered or HeroActivity.Travelling)
+        {
+            return HeroBusy;
+        }
+
+        if (PlayerRaidRules.HasParty(world))
+        {
+            return PlayerRaidRules.Busy;
+        }
+
+        if (TravelRules.ThreatAtHome(sim, world) is not null)
+        {
+            return Threat;
+        }
+
+        if (Economy.ArmyMorale.IsGrumbling(sim))
+        {
+            return PlayerRaidRules.Unpaid;
+        }
+
+        if (units.Count > sim.Content.Combat.MaxCommandUnits)
+        {
+            return CommandOrders.TooManyUnits;
+        }
+
+        fighters = FightersFor(sim, units);
+        if (fighters.Count == 0)
+        {
+            return PlayerRaidRules.NoFighters;
+        }
+
+        int heroTile = (heroAt.TileY * world.Size) + heroAt.TileX;
+        int component = world.Pathfinder.Connectivity.GetComponent(heroTile);
+        if (component == ConnectivityMap.NoComponent)
+        {
+            return Unreachable;
+        }
+
+        CampaignBalanceDef rules = sim.Content.Campaign;
+        (int homeX, int homeY) = Construction.GetTerritory(sim) is { } land ? (land.CenterX, land.CenterY) : (heroAt.TileX, heroAt.TileY);
+        banner = FreeTileToward(sim, world, homeX, homeY, camp.X, camp.Y, rules.BannerTiles, component);
+        banner = banner >= 0 ? banner : heroTile;
+        campTile = FreeTileToward(sim, world, camp.X, camp.Y, banner % world.Size, banner / world.Size, rules.CampDistanceTiles, component);
+        return campTile < 0 ? Unreachable : null;
+    }
+
+    /// <summary>Executes <see cref="CampaignSetCommand"/>: the campaign is called (the muster), or the command is refused with an event.</summary>
+    internal static void Start(Simulation sim, int settlement, string mode, UnitSelection units)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (Plan(sim, settlement, mode, units, out List<EntityId> fighters, out int banner, out int campTile) is { } why)
+        {
+            Refuse(sim, settlement, why);
+            return;
+        }
+
+        GameWorld world = sim.World!;
+        FactionTable table = world.Factions;
+        int s = IndexOfSettlement(world, settlement);
+        SettlementRecord camp = table.SettlementsList[s];
+        var party = new PartyRecord(table.NextPartyId, FactionIds.Player, PartyKind.Player, Building.PlayerSettlement, settlement, 0, [],
+            PartyState.Marching, sim.Tick, FactionTable.Never, FactionTable.Never, FactionTable.Never, banner, 0, FactionTable.Never,
+            Phase: CampaignPhase.Muster, PhaseTick: sim.Tick, CampTile: campTile);
+        table.NextPartyId++;
+        table.PartiesList.Add(party);
+        world.PartyMembers.Set(world.HeroEntity, new PartyMember(party.Id, PartyRole.Fighter));
+        foreach (EntityId fighter in fighters)
+        {
+            world.PartyMembers.Set(fighter, new PartyMember(party.Id, PartyRole.Fighter));
+            CombatRules.SetOrder(sim, fighter, new CombatOrder(CombatOrderKind.Follow, -1, EntityId.None, CombatStance.Defend, sim.Tick));
+        }
+
+        table.SettlementsList[s] = camp with { AssaultMode = AimOf(mode), PlunderEndTick = FactionTable.Never };
+        HeroRules.LeadTo(sim, world, banner);
+        world.AddCampaignEvent(sim.Tick, CampaignEventKind.Mustered, settlement, mode, banner, fighters.Count);
+        world.AddFactionEvent(sim.Tick, FactionEventKind.PlayerRaidStarted, camp.Faction, settlement, mode, 0, fighters.Count, CompassDirection.North, 0);
+        sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The campaign ({id}) on settlement {settlement} to {mode} musters {fighters} fighters at {banner}",
+            LogField.Of("id", party.Id), LogField.Of("settlement", settlement), LogField.Of("mode", mode), LogField.Of("fighters", fighters.Count),
+            LogField.Of("banner", banner));
+    }
+
+    /// <summary>
+    /// Why <see cref="CampaignOrderCommand"/> with <paramref name="order"/> (and <paramref name="tile"/> for a camp moved) would be refused
+    /// now, or null (read only; the game greys out its buttons).
+    /// </summary>
+    public static string? WhyNotOrder(Simulation sim, string order, int tile)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !TryGet(world, out PartyRecord party))
+        {
+            return NoCampaign;
+        }
+
+        if (party.Phase == CampaignPhase.Muster || IsOffMap(sim, party))
+        {
+            // At the banner or on the trip only the horn: it calls the muster off, or turns the trip out back home.
+            if (!Orders.Contains(order))
+            {
+                return UnknownOrder;
+            }
+
+            return string.Equals(order, WithdrawOrder, StringComparison.Ordinal) && party.Phase != CampaignPhase.Withdraw ? null : NotNow;
+        }
+
+        switch (order)
+        {
+            case AssaultOrder:
+                if (!HeroStands(sim, world))
+                {
+                    return HeroDown;
+                }
+
+                if (party.Phase == CampaignPhase.Assault)
+                {
+                    return NotNow;
+                }
+
+                if (party.Phase == CampaignPhase.Withdraw && party.Outcome is not (CampaignOutcome.Withdrew or CampaignOutcome.Losses or CampaignOutcome.Plundered
+                    or CampaignOutcome.TimedOut))
+                {
+                    return Final;
+                }
+
+                return StrategicSettlements.TryGet(world, party.Target, out SettlementRecord camp) && camp.AssaultMode != AssaultMode.None ? null : NoAim;
+            case CampOrder:
+                if (party.Phase == CampaignPhase.Withdraw)
+                {
+                    return NotNow;
+                }
+
+                return tile < 0 ? (party.Phase == CampaignPhase.Camp ? NotNow : null) : CheckCampTile(sim, world, party, tile) < 0 ? BadTile : null;
+            case WithdrawOrder:
+                return party.Phase == CampaignPhase.Withdraw ? NotNow : null;
+            default:
+                return UnknownOrder;
+        }
+    }
+
+    /// <summary>Executes <see cref="CampaignOrderCommand"/> (see the class remarks), or refuses it with an event.</summary>
+    internal static void Order(Simulation sim, string order, int tile)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (WhyNotOrder(sim, order, tile) is { } why)
+        {
+            int target = sim.World is { } w && TryGet(w, out PartyRecord p) ? p.Target : 0;
+            Refuse(sim, target, why);
+            return;
+        }
+
+        GameWorld world = sim.World!;
+        int index = IndexOf(world);
+        switch (order)
+        {
+            case AssaultOrder:
+                BeginAssault(sim, world, index);
+                break;
+            case CampOrder:
+                FallBack(sim, world, index, tile);
+                break;
+            default:
+                Withdraw(sim, world, index, CampaignOutcome.Withdrew);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Wave 5b-2 (С27): how much <paramref name="entity"/> heals this hour when it is a member of a campaign that has set out — in the
+    /// field camp's radius while there is food, the barracks' rest times <see cref="CampaignBalanceDef.CampHealPermille"/> (at least 1);
+    /// elsewhere, off the map or hungry, nothing. False (and 0) for anybody else.
+    /// </summary>
+    internal static bool HealsOnCampaign(Simulation sim, EntityId entity, int max, out int heal)
+    {
+        heal = 0;
+        if (sim.World is not { } world || !world.PartyMembers.TryGet(entity, out PartyMember member) || !TryGet(world, out PartyRecord party)
+            || member.Party != party.Id || party.Phase == CampaignPhase.Muster)
+        {
+            return false;
+        }
+
+        if (IsOffMap(sim, party) || party.HungryTick != FactionTable.Never || party.CampTile < 0 || !sim.Positions.TryGet(entity, out Position p))
+        {
+            return true;
+        }
+
+        int size = world.Size;
+        if (AgentMovement.Distance(p.TileX, p.TileY, party.CampTile % size, party.CampTile / size) > sim.Content.Campaign.CampRadiusTiles)
+        {
+            return true;
+        }
+
+        CombatBalanceDef balance = sim.Content.Combat;
+        long rest = (long)max * balance.HealPermillePerHour / 1000 * balance.RestHealPermille / 1000;
+        heal = (int)Math.Max(1, rest * sim.Content.Campaign.CampHealPermille / 1000);
+        return true;
+    }
+
+    /// <summary>
+    /// Wave 5b-2: the residents of the campaign that has set out eat from its supplies, not at home: how many of them there are
+    /// (<paramref name="soldiers"/> of them soldiers). 0 without a campaign out.
+    /// </summary>
+    public static int AwayEaters(Simulation sim, out int soldiers)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        soldiers = 0;
+        if (sim.World is not { } world || !TryGet(world, out PartyRecord party) || party.Phase == CampaignPhase.Muster)
+        {
+            return 0;
+        }
+
+        int eaters = 0;
+        foreach (EntityId member in RaidTactics.MembersOf(world, party.Id))
+        {
+            if (world.Residents.TryGet(member, out Resident resident) && resident.State != ResidentState.Leaving)
+            {
+                eaters++;
+                soldiers += WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)) ? 1 : 0;
+            }
+        }
+
+        return eaters;
+    }
+
+    /// <summary>Wave 5b-2 (С19): the least warning of a raid decided now — the campaign's <see cref="CampaignBalanceDef.AwayWarnHours"/> while one is out, else 0.</summary>
+    public static long AwayWarnTicks(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && IsOut(world) ? sim.Content.Campaign.AwayWarnHours * HourTicks(sim) : 0;
+    }
+
+    /// <summary>
+    /// A fighter died (called by <see cref="CombatRules"/> before its removal; not the hero): a member of the campaign out counts
+    /// among its fallen (a resident also in its soldiers lost), a fighter of the target's faction (no peaceful figure) among the slain.
+    /// </summary>
+    internal static void OnKilled(Simulation sim, GameWorld world, EntityId entity, byte faction)
+    {
+        int index = IndexOf(world);
+        if (index < 0 || world.Factions.PartiesList[index] is not { Phase: not CampaignPhase.Muster } party)
+        {
+            return;
+        }
+
+        if (world.PartyMembers.TryGet(entity, out PartyMember member) && member.Party == party.Id && world.Combatants.TryGet(entity, out Combatant c))
+        {
+            bool resident = world.Residents.Has(entity);
+            world.Factions.PartiesList[index] = party with
+            {
+                Fallen = AddUnit(party.FallenList, c.Unit),
+                SoldiersLost = party.SoldiersLost + (resident ? 1 : 0),
+                ResidentsLost = party.ResidentsLost + (resident ? 1 : 0),
+            };
+            return;
+        }
+
+        // The peaceful figures of a camp (units that flee) are no foes slain.
+        if (faction != FactionIds.Player && StrategicSettlements.TryGet(world, party.Target, out SettlementRecord camp) && camp.Faction == faction
+            && world.Combatants.TryGet(entity, out Combatant foe) && sim.Content.Get<UnitDef>(foe.Unit) is { Flees: false })
+        {
+            world.Factions.PartiesList[index] = party with { Slain = party.Slain + 1 };
+        }
+    }
+
+    /// <summary>The campaign's plunder brought <paramref name="gold"/> gold and <paramref name="goods"/> units of goods home (for its report).</summary>
+    internal static void OnPlundered(GameWorld world, int gold, int goods)
+    {
+        int index = IndexOf(world);
+        if (index >= 0)
+        {
+            PartyRecord party = world.Factions.PartiesList[index];
+            world.Factions.PartiesList[index] = party with { GoldTaken = party.GoldTaken + gold, StacksTaken = party.StacksTaken + goods };
+        }
+    }
+
+    /// <summary>A hut of settlement <paramref name="settlement"/> was razed: the campaign on it counts it.</summary>
+    internal static void OnHutRazed(GameWorld world, int settlement)
+    {
+        int index = IndexOf(world);
+        if (index >= 0 && world.Factions.PartiesList[index] is { } party && party.Target == settlement)
+        {
+            world.Factions.PartiesList[index] = party with { HutsRazed = party.HutsRazed + 1 };
+        }
+    }
+
+    /// <summary>
+    /// Checks the campaign of a loaded game against the restored entities: while it is off the map every member is alive and away
+    /// (the hero travelling, a resident travelling, an engine out of the fight), and its trip ends after the save's tick. The first
+    /// problem, or null.
+    /// </summary>
+    internal static string? CheckOnLoad(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        GameWorld world = sim.World!;
+        if (!TryGet(world, out PartyRecord party))
+        {
+            return null;
+        }
+
+        if (party.Phase != CampaignPhase.Muster && party.CampTile < 0)
+        {
+            return "a campaign that has set out has no field camp";
+        }
+
+        if (!IsOffMap(sim, party))
+        {
+            return null;
+        }
+
+        if (party.Phase == CampaignPhase.Withdraw && party.ReturnTick <= sim.Tick)
+        {
+            return $"it comes home at {party.ReturnTick}, not after tick {sim.Tick}";
+        }
+
+        foreach (EntityId member in RaidTactics.MembersOf(world, party.Id))
+        {
+            bool away = sim.Entities.IsAlive(member) && sim.Positions.Has(member) && world.Movers.Has(member)
+                && (world.Heroes.TryGet(member, out Hero hero) ? hero.Activity == HeroActivity.Travelling
+                    : world.Residents.TryGet(member, out Resident resident) ? resident.State == ResidentState.Travelling
+                    : Siege.SiegeWorks.IsEngine(sim, member) && (world.Combatants.Get(member).Flags & CombatantConditions.Sheltered) != 0);
+            if (!away)
+            {
+                return $"member {member} of the campaign is not away";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Wave 5b-2 (С27): the target settlement and the member its garrison sorties against now — the campaign has camped before its
+    /// target for <see cref="CampaignBalanceDef.CampSortieHours"/>, stands in its field camp, and the garrison's melee fighters are at least
+    /// as many as the campaign's fighters able to fight (at half their health or more); the member nearest the target's center (then the
+    /// lower index). False otherwise.
+    /// </summary>
+    internal static bool TryGetCampSortie(Simulation sim, GameWorld world, out int settlement, out EntityId target)
+    {
+        settlement = 0;
+        target = EntityId.None;
+        if (!TryGet(world, out PartyRecord party) || party.Phase != CampaignPhase.Camp || party.ArriveTick == FactionTable.Never
+            || sim.Tick - party.ArriveTick < sim.Content.Campaign.CampSortieHours * HourTicks(sim)
+            || !StrategicSettlements.TryGet(world, party.Target, out SettlementRecord camp) || camp.State != SettlementState.Active)
+        {
+            return false;
+        }
+
+        // The garrison goes out only when its melee fighters are at least as many as the campaign's fighters able to fight (not badly
+        // hurt): against a stronger camp it keeps behind its wall — a sortie must not be a gift to the besiegers (AT6).
+        int able = 0;
+        foreach (EntityId member in RaidTactics.MembersOf(world, party.Id))
+        {
+            if (member != world.HeroEntity && CombatRules.IsAlive(sim, member) && sim.Positions.Has(member) && !Siege.SiegeWorks.IsEngine(sim, member)
+                && (long)world.Combatants.Get(member).Hp * 2 >= Combatants.MaxHp(sim, member))
+            {
+                able++;
+            }
+        }
+
+        int melee = SettlementMaterializer.GarrisonOf(sim, world, camp).Count(f => sim.Content.Get<UnitDef>(world.Combatants.Get(f).Unit) is { IsRanged: false, StructuresOnly: false });
+        if (melee < able)
+        {
+            return false;
+        }
+
+        long best = long.MaxValue;
+        foreach (EntityId member in RaidTactics.MembersOf(world, party.Id))
+        {
+            if (!CombatRules.IsAlive(sim, member) || !sim.Positions.TryGet(member, out Position p) || Siege.SiegeWorks.IsEngine(sim, member))
+            {
+                continue;
+            }
+
+            long dx = p.TileX - camp.X;
+            long dy = p.TileY - camp.Y;
+            long d = (dx * dx) + (dy * dy);
+            if (d < best || (d == best && member.Index < target.Index))
+            {
+                (best, target) = (d, member);
+            }
+        }
+
+        settlement = camp.Id;
+        return target != EntityId.None;
+    }
+
+    /// <summary>The outcome a raid's end reason means for a campaign (<see cref="PlayerRaidRules.End"/>).</summary>
+    internal static CampaignOutcome OutcomeOf(string why) => why switch
+    {
+        PlunderRules.Plundered => CampaignOutcome.Plundered,
+        PlunderRules.Destroyed => CampaignOutcome.Destroyed,
+        PlayerRaidRules.TimedOut => CampaignOutcome.TimedOut,
+        PlayerRaidRules.Beaten => CampaignOutcome.Beaten,
+        PlayerRaidRules.Gone => CampaignOutcome.Gone,
+        PlayerRaidRules.NoHall => CampaignOutcome.NoHall,
+        _ => CampaignOutcome.Withdrew,
+    };
+
+    /// <summary>The save and event name of <paramref name="outcome"/>.</summary>
+    public static string NameOf(CampaignOutcome outcome) => FactionNames.CampaignOutcomes[(int)outcome];
+
+    // A fighter of the player that a campaign may take: one the player can order, in no party and no militia, a soldier or an engine.
+    private static bool CanGo(Simulation sim, GameWorld world, EntityId unit) =>
+        unit != world.HeroEntity && CommandOrders.IsCommandable(sim, unit) && !world.PartyMembers.Has(unit) && !AlarmRules.IsMilitia(world, unit)
+        && (Siege.SiegeWorks.IsEngine(sim, unit)
+            || (world.Residents.TryGet(unit, out Resident resident) && WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession))));
+
+    // An archer of a tower's crew or a soldier of an outpost: the town keeps them (С19 «в городе остаются»).
+    private static bool IsPosted(Simulation sim, GameWorld world, EntityId unit)
+    {
+        EntityId post = WorkCrews.WorkplaceOf(world, unit);
+        return post != EntityId.None && world.Buildings.TryGet(post, out Building b)
+            && (JobRules.IsTowerPost(sim, b) || Outposts.IsOutpost(Construction.DefOf(sim.Content, b)));
+    }
+
+    private static AssaultMode AimOf(string mode) =>
+        string.Equals(mode, FactionNames.AssaultModes[(int)AssaultMode.Plunder], StringComparison.Ordinal) ? AssaultMode.Plunder
+        : string.Equals(mode, FactionNames.AssaultModes[(int)AssaultMode.Destroy], StringComparison.Ordinal) ? AssaultMode.Destroy
+        : AssaultMode.None;
+
+    // The free tile nearest the point `distance` tiles from (fromX, fromY) towards (toX, toY), in `component`; -1 when none is near.
+    private static int FreeTileToward(Simulation sim, GameWorld world, int fromX, int fromY, int toX, int toY, int distance, int component)
+    {
+        (int x, int y) = PointToward(world.Size, fromX, fromY, toX, toY, distance);
+        List<int> free = TravelRoute.FreeTilesAround(world, (y * world.Size) + x, component, 1, sim.Content.Travel.PlaceRadiusTiles);
+        return free.Count > 0 ? free[0] : -1;
+    }
+
+    /// <summary>The tile <paramref name="distance"/> tiles (Euclidean, rounded down) from (fromX, fromY) towards (toX, toY), on the map; the start itself when they meet.</summary>
+    internal static (int X, int Y) PointToward(int size, int fromX, int fromY, int toX, int toY, int distance)
+    {
+        long dx = toX - fromX;
+        long dy = toY - fromY;
+        long length = ISqrt((dx * dx) + (dy * dy));
+        if (length == 0)
+        {
+            return (fromX, fromY);
+        }
+
+        long step = Math.Min(distance, length);
+        int x = (int)Math.Clamp(fromX + (dx * step / length), 0, size - 1);
+        int y = (int)Math.Clamp(fromY + (dy * step / length), 0, size - 1);
+        return (x, y);
+    }
+
+    private static long ISqrt(long value)
+    {
+        if (value <= 0)
+        {
+            return 0;
+        }
+
+        long root = 0;
+        long bit = 1L << 62;
+        while (bit > value)
+        {
+            bit >>= 2;
+        }
+
+        while (bit != 0)
+        {
+            if (value >= root + bit)
+            {
+                value -= root + bit;
+                root = (root >> 1) + bit;
+            }
+            else
+            {
+                root >>= 1;
+            }
+
+            bit >>= 2;
+        }
+
+        return root;
+    }
+
+    private static PartyUnitCount[] AddUnit(IReadOnlyList<PartyUnitCount> list, DefId unit)
+    {
+        var counts = new List<PartyUnitCount>(list);
+        int at = counts.FindIndex(c => c.Unit == unit);
+        if (at >= 0)
+        {
+            counts[at] = counts[at] with { Count = counts[at].Count + 1 };
+        }
+        else
+        {
+            counts.Add(new PartyUnitCount(unit, 1));
+            counts.Sort((a, b) => a.Unit.Value.CompareTo(b.Unit.Value));
+        }
+
+        return [.. counts];
+    }
+
+    private static long HourTicks(Simulation sim) => Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
+
+    private static bool HeroStands(Simulation sim, GameWorld world)
+    {
+        EntityId hero = world.HeroEntity;
+        return hero != EntityId.None && CombatRules.IsAlive(sim, hero) && sim.Positions.Has(hero) && world.PartyMembers.Has(hero)
+            && world.Heroes.Get(hero).Activity is not (HeroActivity.Downed or HeroActivity.Travelling);
+    }
+
+    private static int IndexOf(GameWorld world)
+    {
+        List<PartyRecord> parties = world.Factions.PartiesList;
+        for (int i = 0; i < parties.Count; i++)
+        {
+            if (parties[i].IsCampaign)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int IndexOfSettlement(GameWorld world, int id)
+    {
+        List<SettlementRecord> settlements = world.Factions.SettlementsList;
+        for (int i = 0; i < settlements.Count; i++)
+        {
+            if (settlements[i].Id == id)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static void Refuse(Simulation sim, int settlement, string why)
+    {
+        sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "A campaign command for settlement {settlement} is refused: {why}",
+            LogField.Of("settlement", settlement), LogField.Of("why", why));
+        sim.World?.AddCampaignEvent(sim.Tick, CampaignEventKind.Refused, settlement, why, -1, 0);
+    }
+}

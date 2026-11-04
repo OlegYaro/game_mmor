@@ -30,6 +30,9 @@ public partial class CombatLayer : Node2D
     /// <summary>Art id of the set every unit without one of its own falls back to.</summary>
     public const string FallbackArtId = "enemy_orc_warrior";
 
+    /// <summary>Wave 5b-1: prefix of the cells of the player's own siege engines (<c>own_ram_walk_se</c>…), by the unit's engine kind.</summary>
+    public const string OwnEnginePrefix = "own_";
+
     /// <summary>Width of a health bar in pixels.</summary>
     public const float BarWidth = 14f;
 
@@ -236,7 +239,7 @@ public partial class CombatLayer : Node2D
     public int VariantOf(EntityId enemy) => _slots.TryGetValue(enemy, out Slot? slot) ? slot.Variant : -1;
 
     /// <summary>The ids of the enemy fighters shown, in no particular order.</summary>
-    public IEnumerable<EntityId> Enemies => _slots.Keys;
+    public IEnumerable<EntityId> Enemies => _slots.Keys.Where(IsForeign);
 
     // Reads every combatant at the current tick: enemy fighters get (or keep) a slot, hurt ones get a bar.
     private void Sample()
@@ -383,7 +386,11 @@ public partial class CombatLayer : Node2D
         slot.Fresh = false;
     }
 
-    // The animation set of a unit: its own cells, the orc rider for a wolf rider, else the orc warrior.
+    // Wave 5b-1: a fighter drawn here that is no enemy — the player's own siege engine (a ram is no resident).
+    private bool IsForeign(EntityId entity) =>
+        _sim?.World is not { } world || !world.Combatants.TryGet(entity, out Combatant c) || c.Faction != Core.Factions.FactionIds.Player;
+
+    // The animation set of a unit: its own cells, the orc rider for a wolf rider, the player's own engine (wave 5b-1), else the orc warrior.
     private AnimSet SetOf(Combatant combatant, out Color tint, out bool isHuman)
     {
         UnitDef unit = _sim!.Content.Get<UnitDef>(combatant.Unit);
@@ -393,6 +400,10 @@ public partial class CombatLayer : Node2D
         if (unit.Id == "wolf_rider")
         {
             id = ArtPrefix + "orc_rider";
+        }
+        else if (unit.Engine is { } engine && combatant.Faction == Core.Factions.FactionIds.Player)
+        {
+            id = OwnEnginePrefix + engine;
         }
 
         return TrySet(id) ?? TrySet(FallbackArtId)!;

@@ -282,9 +282,10 @@ internal static class AgentMovement
     /// </summary>
     public static void ApplyFollowPace(Simulation sim, GameWorld world, EntityId entity, ref int stepTicks, ref int rate)
     {
-        if (!world.CombatOrders.TryGet(entity, out Combat.CombatOrder order) || order.Kind != Combat.CombatOrderKind.Follow || world.Heroes.Has(entity))
+        if (!world.CombatOrders.TryGet(entity, out Combat.CombatOrder order) || order.Kind != Combat.CombatOrderKind.Follow || world.Heroes.Has(entity)
+            || (world.Combatants.TryGet(entity, out Combat.Combatant c) && sim.Content.Get(c.Unit) is UnitDef { Engine: not null }))
         {
-            return;
+            return; // wave 5b-1: a siege engine keeps its own slow pace behind the squad
         }
 
         HeroBalanceDef hero = sim.Content.Hero;

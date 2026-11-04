@@ -187,10 +187,15 @@ public static class PlunderRules
         }
 
         int total = 0;
+        int gold = 0;
         foreach ((string itemId, int count) in lines)
         {
-            total += Deliver(sim, world, itemId, count);
+            int delivered = Deliver(sim, world, itemId, count);
+            total += delivered;
+            gold += string.Equals(itemId, FoodSupply.TaxItem, StringComparison.Ordinal) ? delivered : 0;
         }
+
+        CampaignRules.OnPlundered(world, gold, total - gold); // wave 5b-2: the campaign's report
 
         if (content.TryGetId(content.Factions.PlunderReason, out DefId reason))
         {

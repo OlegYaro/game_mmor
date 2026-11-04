@@ -522,6 +522,20 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 1000
+              },
+              "cauldronRadiusTiles": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 64,
+                "description": "Wave 5b-1: a gate with a cauldron this near counts (0: never)."
+              },
+              "cauldronPoints": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Wave 5b-1: points per gate with a cauldron that near; the habit direct rates the gates by the same numbers."
               }
             },
             "required": [

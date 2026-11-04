@@ -10,7 +10,8 @@ namespace Core.Combat;
 /// Arrows and bolts (ADR 0014 b, GDD 11.1): a shot is a <see cref="Projectile"/> in <see cref="CombatState.Projectiles"/>
 /// that flies one tick per tile of Chebyshev distance (the weapon's <see cref="WeaponDef.ProjectileTicksPerTile"/>) and
 /// homes in on its target: it never misses, unless the target is gone when it arrives or the battlements in front of the
-/// target catch it (<see cref="Siege.ISiegeHooks.CoverPermille"/>, a roll of the <c>combat</c> stream). The damage is rolled
+/// target catch it (<see cref="Siege.ISiegeHooks.CoverPermille"/>, a roll of the <c>combat</c> stream) or a roof over it does (wave 5b-1:
+/// a ram's <see cref="UnitDef.ArrowCoverPermille"/>, another roll, only at such a target). The damage is rolled
 /// on impact with the Attack the shooter had when it shot. At most <see cref="CombatBalanceDef.MaxProjectiles"/> fly at
 /// once; a shooter waits while the limit is reached. There is no friendly fire.
 /// </summary>
@@ -80,6 +81,13 @@ internal static class Projectiles
                     LogField.Of("id", p.Id), LogField.Of("target", p.Target.ToString()));
             }
 
+            return;
+        }
+
+        // Wave 5b-1: a roof over the target (a ram's, UnitDef.ArrowCoverPermille) stops that share of the arrows; a roll only then.
+        int roof = sim.Content.Get<UnitDef>(world.Combatants.Get(p.Target).Unit).ArrowCoverPermille;
+        if (roof > 0 && rng.ChancePermille(roof))
+        {
             return;
         }
 

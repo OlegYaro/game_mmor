@@ -166,7 +166,7 @@ public static class CombatRules
         }
 
         world.CombatOrders.Set(entity, order);
-        if (order.Kind is CombatOrderKind.Move or CombatOrderKind.Objective or CombatOrderKind.Retreat && order.Tile >= 0
+        if (order.Kind is CombatOrderKind.Move or CombatOrderKind.Objective or CombatOrderKind.Retreat or CombatOrderKind.Raze && order.Tile >= 0
             && world.Movers.Has(entity) && sim.Positions.Has(entity))
         {
             world.Movers.Get(entity) = AgentMovement.TryPlan(sim, world, entity, order.Tile, 0, sprint: false, out Mover planned) ? planned : Mover.Idle;
@@ -283,7 +283,7 @@ public static class CombatRules
     }
 
     // The tile itself when passable, else the nearest passable tile ring by ring (row by row within a ring); -1 when none.
-    private static int FindStandingTile(GameWorld world, int x, int y, int radius)
+    internal static int FindStandingTile(GameWorld world, int x, int y, int radius)
     {
         Pathfinding.PassabilityGrid grid = world.Pathfinder.Grid;
         for (int r = 0; r <= radius; r++)
@@ -412,6 +412,11 @@ public static class CombatRules
     internal static int HealPerHour(Simulation sim, EntityId entity, in Combatant c, int max)
     {
         CombatBalanceDef balance = sim.Content.Combat;
+        if (Raids.CampaignRules.HealsOnCampaign(sim, entity, max, out int campaignHeal))
+        {
+            return campaignHeal; // wave 5b-2 (С27): a soldier of the campaign heals only in its field camp, and only while there is food
+        }
+
         long heal = (long)max * balance.HealPermillePerHour / DamageFormula.PermilleBase;
         if (IsResting(sim, entity, c))
         {
@@ -580,7 +585,13 @@ public static class CombatRules
             bool inReach = distance <= stats.Range && (stats.IsRanged
                 ? world.SiegeHooks.LineOfFire(ownTile, targetTile)
                 : Math.Abs(world.SiegeHooks.RaiseAt(ownTile) - world.SiegeHooks.RaiseAt(targetTile)) <= Pathfinding.PassabilityGrid.MaxClimb);
-            if (inReach)
+            if (inReach && !stats.IsRanged && world.SiegeHooks.IsClimbing(self))
+            {
+                // Wave 5b-1: a climber cannot strike from the ladder; it keeps climbing towards its way (it used to stop on the rungs,
+                // halted by the defender above, and wait there to die).
+                GoBack(sim, world, self, conduct, ownTile);
+            }
+            else if (inReach)
             {
                 Attack(sim, world, self, target, ownTile, distance, stats, forge, i);
             }
@@ -609,8 +620,11 @@ public static class CombatRules
                 return order.Target;
             }
 
-            // The attacked enemy is gone: hold where it stands (command-mode.md).
-            world.CombatOrders.Get(self) = order with { Kind = CombatOrderKind.Hold, Tile = (pos.TileY * size) + pos.TileX, Target = EntityId.None };
+            // The attacked enemy is gone: hold where it stands (command-mode.md). Wave 5b-1: an attack that remembers a post (a camp's
+            // sortie, Raids.SortieRules) goes back to hold that post.
+            world.CombatOrders.Get(self) = order.Tile >= 0 && !order.ByPlayer
+                ? order with { Kind = CombatOrderKind.Hold, Target = EntityId.None, Stance = CombatStance.Defend }
+                : order with { Kind = CombatOrderKind.Hold, Tile = (pos.TileY * size) + pos.TileX, Target = EntityId.None };
         }
 
         int anchorX = conduct.AnchorTile >= 0 ? conduct.AnchorTile % size : pos.TileX;
@@ -703,9 +717,22 @@ public static class CombatRules
             return;
         }
 
-        values[slot] = values[slot] with { Cooldown = stats.CooldownTicks };
         Xoshiro256StarStar rng = sim.Rng[RngStreamId.Combat];
         int defense = DefenseAgainst(sim, world, self, target, forge, melee: true);
+        if (sim.Content.Siege.Stones is { Enabled: true } stones && world.SiegeHooks.RaiseAt(ownTile) >= 2 && world.SiegeHooks.IsClimbing(target))
+        {
+            // Wave 5b-1: from the wall a defender drops a stone on the climber below instead of a blow; the ladder suffers too.
+            values[slot] = values[slot] with { Cooldown = stones.CooldownTicks };
+            int stone = DamageFormula.Roll(rng, stones.DamageMin, stones.DamageMax);
+            Position at = sim.Positions.Get(target);
+            int foot = (at.TileY * world.Size) + at.TileX;
+            world.AddCombatEvent(sim.Tick, CombatEventKind.StoneThrown, self, target, string.Empty, string.Empty, at.TileX, at.TileY);
+            Damage(sim, target, DamageFormula.Damage(sim.Content.Combat, stone, stats.Attack, defense), self);
+            Siege.LadderRules.Damage(sim, world.Walls.Layer.LadderAt(foot), stones.LadderDamage);
+            return;
+        }
+
+        values[slot] = values[slot] with { Cooldown = stats.CooldownTicks };
         int roll = DamageFormula.Roll(rng, stats.DamageMin, stats.DamageMax);
         Damage(sim, target, DamageFormula.Damage(sim.Content.Combat, roll, stats.Attack, defense), self);
     }
@@ -867,6 +894,7 @@ public static class CombatRules
             return;
         }
 
+        Raids.CampaignRules.OnKilled(sim, world, entity, c.Faction); // wave 5b-2: the campaign counts its fallen and the enemies slain
         if (world.Residents.TryGet(entity, out Resident resident))
         {
             Raids.RaidTactics.OnResidentKilled(sim, world, killer, WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(resident.Profession)));
@@ -875,7 +903,20 @@ public static class CombatRules
             return;
         }
 
-        Report(sim, world, CombatEventKind.EnemyKilled, entity, killer, sim.Content.Get(c.Unit).Id);
+        // Wave 5b-1: a siege engine is no enemy when it is the player's own; any engine's end is told apart.
+        UnitDef dead = sim.Content.Get<UnitDef>(c.Unit);
+        if (c.Faction != FactionIds.Player)
+        {
+            Report(sim, world, CombatEventKind.EnemyKilled, entity, killer, dead.Id);
+        }
+
+        if (dead.Engine is not null)
+        {
+            Position at = sim.Positions.TryGet(entity, out Position p) ? p : Position.FromTile(-1, -1);
+            world.AddCombatEvent(sim.Tick, CombatEventKind.EngineDestroyed, entity, killer, dead.Id, c.Faction == FactionIds.Player ? "player" : "enemy",
+                sim.Positions.Has(entity) ? at.TileX : -1, sim.Positions.Has(entity) ? at.TileY : -1);
+        }
+
         Raids.RaidTactics.OnFighterKilled(sim, world, entity); // wave 2: a raider counts among its party's fallen, its loot goes back
         Loot.LairRules.OnFighterKilled(sim, world, entity); // wave 4: the last guard of a place of power hands it to the player
         sim.Buffer.Destroy(entity);

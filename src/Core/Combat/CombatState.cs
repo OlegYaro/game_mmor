@@ -1,3 +1,4 @@
+using Core.Content;
 using Core.Determinism;
 using Core.Entities;
 
@@ -183,6 +184,47 @@ public sealed record MilitiaState(long StartTick, long UntilTick, int Called, IR
     }
 }
 
+/// <summary>
+/// A cauldron of boiling oil over a gate (wave 5b-1, <see cref="Siege.SiegeWorks"/>; a v24 field with a natural default, no new
+/// version): fitted to <paramref name="Gate"/>, it pours from <paramref name="ReadyTick"/> on, last at <paramref name="LastPourTick"/>.
+/// </summary>
+/// <param name="Gate">The gate building.</param>
+/// <param name="ReadyTick">Tick the cauldron is ready (the player's is fitted for a while; a camp's is ready at once).</param>
+/// <param name="LastPourTick">Tick of its last pour; -1 never.</param>
+public readonly record struct CauldronRecord(EntityId Gate, long ReadyTick, long LastPourTick) : IStateHashable
+{
+    /// <summary>Value of <see cref="LastPourTick"/> before the first pour.</summary>
+    public const long NeverPoured = -1;
+
+    /// <summary>Writes every field in declaration order.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        Gate.WriteState(writer);
+        writer.WriteInt64(ReadyTick);
+        writer.WriteInt64(LastPourTick);
+    }
+}
+
+/// <summary>
+/// A siege engine on order at a building of the player (wave 5b-1, <see cref="Siege.SiegeWorks"/>, a v24 field with a natural
+/// default): <paramref name="Unit"/> stands next to <paramref name="Building"/> at <paramref name="ReadyTick"/>.
+/// </summary>
+/// <param name="Building">The building that builds it (the barracks).</param>
+/// <param name="Unit">The engine's unit.</param>
+/// <param name="ReadyTick">Tick it is ready.</param>
+public readonly record struct EngineOrder(EntityId Building, DefId Unit, long ReadyTick) : IStateHashable
+{
+    /// <summary>Writes every field in declaration order.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        Building.WriteState(writer);
+        writer.WriteInt32(Unit.Value);
+        writer.WriteInt64(ReadyTick);
+    }
+}
+
 /// <summary>Saved form of the <see cref="CombatState"/> (format v10; the squads since v14; the burning buildings since v23).</summary>
 /// <param name="Alarm">The alarm.</param>
 /// <param name="Projectiles">Projectiles in flight, in number order.</param>
@@ -190,9 +232,18 @@ public sealed record MilitiaState(long StartTick, long UntilTick, int Called, IR
 /// <param name="Squads">The player's squads by ascending number (25.10.2026, format v14; empty before).</param>
 /// <param name="Burning">The burning buildings in entity order (format v23, frame K-2; empty today and before).</param>
 /// <param name="Militia">The militia at the posts (wave 2b, a v23 field defaulting to none); null when none is called.</param>
+/// <param name="Cauldrons">The gates' cauldrons by ascending gate index (wave 5b-1, a v24 field defaulting to none).</param>
+/// <param name="Engines">The engines on order by ascending building index (wave 5b-1, a v24 field defaulting to none).</param>
 public sealed record CombatSnapshot(AlarmState Alarm, IReadOnlyList<Projectile> Projectiles, int NextProjectileId, IReadOnlyList<Squad>? Squads = null,
-    IReadOnlyList<BurningRecord>? Burning = null, MilitiaState? Militia = null)
+    IReadOnlyList<BurningRecord>? Burning = null, MilitiaState? Militia = null, IReadOnlyList<CauldronRecord>? Cauldrons = null,
+    IReadOnlyList<EngineOrder>? Engines = null)
 {
+    /// <summary>The cauldrons, never null.</summary>
+    internal IReadOnlyList<CauldronRecord> CauldronList => Cauldrons ?? [];
+
+    /// <summary>The engines on order, never null.</summary>
+    internal IReadOnlyList<EngineOrder> EngineList => Engines ?? [];
+
     /// <summary>The squads, never null.</summary>
     internal IReadOnlyList<Squad> SquadList => Squads ?? [];
 
@@ -202,7 +253,8 @@ public sealed record CombatSnapshot(AlarmState Alarm, IReadOnlyList<Projectile> 
     /// <inheritdoc />
     public bool Equals(CombatSnapshot? other) =>
         other is not null && Alarm == other.Alarm && NextProjectileId == other.NextProjectileId && Projectiles.SequenceEqual(other.Projectiles)
-        && SquadList.SequenceEqual(other.SquadList) && BurningList.SequenceEqual(other.BurningList) && Equals(Militia, other.Militia);
+        && SquadList.SequenceEqual(other.SquadList) && BurningList.SequenceEqual(other.BurningList) && Equals(Militia, other.Militia)
+        && CauldronList.SequenceEqual(other.CauldronList) && EngineList.SequenceEqual(other.EngineList);
 
     /// <inheritdoc />
     public override int GetHashCode() => (NextProjectileId * 31) + Projectiles.Count;
@@ -224,11 +276,18 @@ public sealed class CombatState : IStateHashable
 
     internal readonly List<BurningRecord> BurningList = [];
 
+    internal readonly List<CauldronRecord> CauldronsList = [];
+
+    internal readonly List<EngineOrder> EnginesList = [];
+
     /// <summary>Opens the v23 part of the <c>combat</c> hash (never a squad count).</summary>
     private const int V23HashMarker = -23;
 
     /// <summary>Opens the militia's part of the <c>combat</c> hash (wave 2b; neither a squad count nor the v23 marker).</summary>
     private const int MilitiaHashMarker = -232;
+
+    /// <summary>Opens the siege works' part of the <c>combat</c> hash (wave 5b-1; no squad count and no other marker).</summary>
+    private const int SiegeWorksHashMarker = -251;
 
     /// <summary>The state of a new game and of every save from before format v10: alarm off, nothing in flight.</summary>
     public static CombatSnapshot Empty { get; } = new(AlarmState.Off, [], FirstProjectileId);
@@ -251,8 +310,15 @@ public sealed class CombatState : IStateHashable
     /// <summary>The militia at the posts (wave 2b, <see cref="Raids.AlarmRules"/>); null when none is called.</summary>
     public MilitiaState? Militia { get; internal set; }
 
+    /// <summary>The gates' cauldrons of boiling oil by ascending gate index (wave 5b-1, <see cref="Siege.SiegeWorks"/>).</summary>
+    public IReadOnlyList<CauldronRecord> Cauldrons => CauldronsList;
+
+    /// <summary>The siege engines on order by ascending building index (wave 5b-1, <see cref="Siege.SiegeWorks"/>).</summary>
+    public IReadOnlyList<EngineOrder> EngineOrders => EnginesList;
+
     /// <summary>Snapshot for saving.</summary>
-    public CombatSnapshot CaptureState() => new(Alarm, ProjectilesList.ToArray(), NextProjectileId, SquadsList.ToArray(), BurningList.ToArray(), Militia);
+    public CombatSnapshot CaptureState() => new(Alarm, ProjectilesList.ToArray(), NextProjectileId, SquadsList.ToArray(), BurningList.ToArray(), Militia,
+        CauldronsList.Count == 0 ? null : CauldronsList.ToArray(), EnginesList.Count == 0 ? null : EnginesList.ToArray());
 
     /// <summary>Replaces the whole state with <paramref name="state"/> (checked by the caller).</summary>
     internal void Load(CombatSnapshot state)
@@ -267,6 +333,10 @@ public sealed class CombatState : IStateHashable
         BurningList.Clear();
         BurningList.AddRange(state.BurningList);
         Militia = state.Militia;
+        CauldronsList.Clear();
+        CauldronsList.AddRange(state.CauldronList);
+        EnginesList.Clear();
+        EnginesList.AddRange(state.EngineList);
     }
 
     /// <summary>
@@ -274,7 +344,8 @@ public sealed class CombatState : IStateHashable
     /// (format v14), the number of squads and each: without squads the hash is the one of the formats before; then, only when a
     /// building burns or a projectile flies at a tile (format v23, frame K-2), the marker -23, each projectile's target tile and
     /// splash and the burning buildings with their count first; then, only while a militia is called (wave 2b), the marker -232
-    /// and the militia. A game that never calls one hashes as before.
+    /// and the militia. A game that never calls one hashes as before. Then, only while a gate has a cauldron or an engine is on
+    /// order (wave 5b-1), the marker -251, the cauldrons and the orders, each with its count first.
     /// </summary>
     public void WriteState(StateWriter writer)
     {
@@ -316,6 +387,22 @@ public sealed class CombatState : IStateHashable
         {
             writer.WriteInt32(MilitiaHashMarker);
             Militia.WriteState(writer);
+        }
+
+        if (CauldronsList.Count > 0 || EnginesList.Count > 0)
+        {
+            writer.WriteInt32(SiegeWorksHashMarker);
+            writer.WriteInt32(CauldronsList.Count);
+            foreach (CauldronRecord cauldron in CauldronsList)
+            {
+                cauldron.WriteState(writer);
+            }
+
+            writer.WriteInt32(EnginesList.Count);
+            foreach (EngineOrder order in EnginesList)
+            {
+                order.WriteState(writer);
+            }
         }
     }
 
@@ -366,6 +453,29 @@ public sealed class CombatState : IStateHashable
         if (state.Militia is not null && MilitiaState.Check(state.Militia, tick) is { } militia)
         {
             return militia;
+        }
+
+        EntityId gate = EntityId.None;
+        foreach (CauldronRecord c in state.CauldronList)
+        {
+            if (c.Gate == EntityId.None || (gate != EntityId.None && c.Gate.Index <= gate.Index) || c.ReadyTick < 0
+                || c.LastPourTick < CauldronRecord.NeverPoured || c.LastPourTick > tick || (c.LastPourTick != CauldronRecord.NeverPoured && c.LastPourTick < c.ReadyTick))
+            {
+                return $"cauldron {c} is invalid or out of order";
+            }
+
+            gate = c.Gate;
+        }
+
+        EntityId building = EntityId.None;
+        foreach (EngineOrder o in state.EngineList)
+        {
+            if (o.Building == EntityId.None || (building != EntityId.None && o.Building.Index <= building.Index) || !o.Unit.IsValid || o.ReadyTick < 0)
+            {
+                return $"engine order {o} is invalid or out of order";
+            }
+
+            building = o.Building;
         }
 
         return Combat.Squads.Check(state.SquadList, maxSquadUnits);

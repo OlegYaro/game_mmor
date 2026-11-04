@@ -197,6 +197,53 @@ public static class MomentText
                 return Card(m, herald: TextLine.Of("herald.gate_broken"), chronicle: TextLine.Of("chronicle.gate_broken"), mark: "mark_sword");
             case MomentKind.LadderPlaced:
                 return Card(m, herald: TextLine.Of("herald.ladder"), chronicle: TextLine.Of("chronicle.ladder"));
+            case MomentKind.OwnLadder:
+                return Card(m, herald: TextLine.Of("herald.own_ladder"), chronicle: TextLine.Of("chronicle.own_ladder"), mark: "mark_sword");
+            case MomentKind.EnemyGateBroken:
+                return Card(m, herald: TextLine.Of("herald.enemy_gate_broken"), chronicle: TextLine.Of("chronicle.enemy_gate_broken"), mark: "mark_sword");
+            case MomentKind.OilPoured:
+                return Card(m, herald: TextLine.Of("herald.oil_poured"), chronicle: TextLine.Of("chronicle.oil_poured"));
+            case MomentKind.EngineBuilt:
+                TextArg engine = TextArg.Key("unit." + (m.Name.Length == 0 ? "orc_ram" : m.Name) + ".name");
+                return m.Reason == "cancelled"
+                    ? Card(m, herald: TextLine.Of("herald.engine_cancelled", engine), chronicle: TextLine.Of("chronicle.engine_cancelled", engine))
+                    : Card(m, herald: TextLine.Of("herald.engine_built", engine), chronicle: TextLine.Of("chronicle.engine_built", engine), mark: "mark_hammer");
+            case MomentKind.EngineDestroyed:
+                TextArg lost = TextArg.Key("unit." + (m.Name.Length == 0 ? "orc_ram" : m.Name) + ".name");
+                return m.Reason == "player"
+                    ? Card(m, herald: TextLine.Of("herald.engine_lost", lost), chronicle: TextLine.Of("chronicle.engine_lost", lost), mark: "mark_cross")
+                    : Card(m, herald: TextLine.Of("herald.enemy_engine_lost", lost), chronicle: TextLine.Of("chronicle.enemy_engine_lost", lost), mark: "mark_sword");
+            case MomentKind.Sortie:
+                return Card(m, herald: TextLine.Of("herald.sortie"), chronicle: TextLine.Of("chronicle.sortie"));
+            case MomentKind.CauldronReady:
+                return Card(m, herald: TextLine.Of("herald.cauldron_ready"), chronicle: TextLine.Of("chronicle.cauldron_ready"));
+            case MomentKind.CampaignSetOut:
+                return Card(m, herald: TextLine.Of("herald.campaign_set_out", faction, Number(m.Amount)), chronicle: TextLine.Of("chronicle.campaign_set_out", faction),
+                    mark: "mark_sword");
+            case MomentKind.CampaignCamped:
+                return CampedCard(m, ruler, faction);
+            case MomentKind.CampaignAssault:
+                return Card(m, herald: TextLine.Of("herald.campaign_assault", faction), chronicle: TextLine.Of("chronicle.campaign_assault", faction), mark: "mark_sword");
+            case MomentKind.CampaignWithdraw:
+                TextArg why = TextArg.Key("cinema.campaign.outcome." + (m.Reason.Length == 0 ? "withdrew" : m.Reason));
+                return Card(m, herald: TextLine.Of("herald.campaign_withdraw", why), chronicle: TextLine.Of("chronicle.campaign_withdraw", faction, why));
+            case MomentKind.CampaignReport:
+                return ReportCard(m, ruler, faction);
+            case MomentKind.CampaignHomeThreat:
+                TextArg arrive = Hours(m.AtTick - m.Tick, ticksPerHour);
+                return Card(m, herald: TextLine.Of("herald.campaign_home_threat", faction, arrive), chronicle: TextLine.Of("chronicle.campaign_home_threat", faction),
+                    mark: "mark_sword") with
+                {
+                    LetterTitle = TextLine.Of("letter.campaign_home_threat.title"),
+                    LetterBody = TextLine.Of("letter.campaign_home_threat.body", ruler, faction, arrive),
+                    Signature = TextLine.Of("letter.campaign_home_threat.sign"),
+                    Seal = SealKind.Threat,
+                };
+            case MomentKind.CampaignHungry:
+                return Card(m, herald: TextLine.Of("herald.campaign_hungry"), chronicle: TextLine.Of("chronicle.campaign_hungry"), mark: "mark_sack");
+            case MomentKind.HutRazed:
+                return Card(m, herald: TextLine.Of(m.Reason == CampaignRules.Slowed ? "herald.hut_razed_slowed" : "herald.hut_razed", faction),
+                    chronicle: TextLine.Of("chronicle.hut_razed", faction), mark: "mark_hammer");
             case MomentKind.HeroDowned:
                 return Card(m, herald: TextLine.Of("herald.hero_downed", ruler), chronicle: TextLine.Of("chronicle.hero_downed", ruler), mark: "mark_cross");
             case MomentKind.RaidDefeated:
@@ -400,6 +447,47 @@ public static class MomentText
             Seal = SealKind.Good,
         };
     }
+
+    // Wave 5b-2: the field camp is pitched: the captain writes how the camp looks — the strength in words and the garrison as a range (or
+    // counted, when seen) — with no exact ratio (06_siege_research §3.5).
+    private static MomentCard CampedCard(Moment m, TextArg ruler, TextArg faction)
+    {
+        string band = m.Reason.Length == 0 ? "even" : m.Reason;
+        long low = m.Numbers.Count > 0 ? m.Numbers[0] : 0;
+        long high = m.Numbers.Count > 1 ? m.Numbers[1] : low;
+        bool seen = m.Numbers.Count > 2 && m.Numbers[2] == 1;
+        TextArg words = TextArg.Key("cinema.campaign.band." + band);
+        return Card(m, herald: TextLine.Of("herald.campaign_camped", faction, words), chronicle: TextLine.Of("chronicle.campaign_camped", faction), mark: "mark_sword") with
+        {
+            LetterTitle = TextLine.Of("letter.campaign_camped.title"),
+            LetterBody = seen
+                ? TextLine.Of("letter.campaign_camped.body_seen", ruler, faction, words, Number(low))
+                : TextLine.Of("letter.campaign_camped.body_guess", ruler, faction, words, Number(low), Number(high)),
+            Signature = TextLine.Of("letter.sign.captain"),
+            Seal = band is "advantage" or "even" ? SealKind.Good : SealKind.Threat,
+        };
+    }
+
+    // Wave 5b-2: the campaign is home — the report (06 §3.7): how it ended, who went and who fell, the foes slain, the huts razed, the
+    // plunder, the food eaten, the hours out.
+    private static MomentCard ReportCard(Moment m, TextArg ruler, TextArg faction)
+    {
+        string outcome = m.Reason.Length == 0 ? "withdrew" : m.Reason;
+        long N(int i) => i < m.Numbers.Count ? m.Numbers[i] : 0;
+        bool won = outcome is "plundered" or "destroyed";
+        TextArg how = TextArg.Key("cinema.campaign.outcome." + outcome);
+        return Card(m, herald: TextLine.Of(won ? "herald.campaign_home_won" : "herald.campaign_home", faction, how),
+            chronicle: TextLine.Of("chronicle.campaign_home", faction, how), mark: won ? "mark_crown" : N(1) > 0 ? "mark_cross" : "mark_sword") with
+        {
+            LetterTitle = TextLine.Of(won ? "letter.campaign_report.title_won" : "letter.campaign_report.title"),
+            LetterBody = TextLine.Of("letter.campaign_report.body", ruler, faction, how, Number(N(0)), Number(N(1)), Number(N(2)), Number(N(3)), Number(N(4)),
+                Number(N(5)), Number(N(6)), Number(N(7))),
+            Signature = TextLine.Of("letter.sign.captain"),
+            Seal = won ? SealKind.Good : SealKind.Threat,
+        };
+    }
+
+    private static TextArg Number(long value) => TextArg.Plain(value.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>The key of a place of power's name (wave 4): <c>lair.kind.&lt;id&gt;</c>.</summary>
     public static string LairKey(string kindId) => "lair.kind." + (kindId.Length == 0 ? "farmstead" : kindId);

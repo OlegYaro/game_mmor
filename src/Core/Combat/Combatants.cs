@@ -146,6 +146,26 @@ public static class Combatants
             }
         }
 
+        // Wave 5b-1: a cauldron hangs over a gate, an engine is on order at a building, and its unit is an engine. A gate or a building
+        // gone since the last construction tick (a camp left the map) is no error: the record goes in the next one, as it would have.
+        foreach (CauldronRecord cauldron in state.Combat.CauldronList)
+        {
+            if (sim.Entities.IsAlive(cauldron.Gate)
+                && (!world.Buildings.TryGet(cauldron.Gate, out Buildings.Building gate) || Buildings.Construction.DefOf(content, gate).Levels[0].Defense?.Kind != "gate"))
+            {
+                throw new ArgumentException($"Cauldron at {cauldron.Gate} hangs over no gate.", nameof(state));
+            }
+        }
+
+        foreach (EngineOrder order in state.Combat.EngineList)
+        {
+            if ((sim.Entities.IsAlive(order.Building) && !world.Buildings.Has(order.Building)) || order.Unit.Value > content.Count
+                || content.Get(order.Unit) is not UnitDef { Engine: not null })
+            {
+                throw new ArgumentException($"Engine order {order} names no building or no engine.", nameof(state));
+            }
+        }
+
         // A companion killed on the way by the rules before 30.10.2026 stayed in the party: such a save loads without it.
         Travel.TravelRecord? party = Travel.TravelRules.WithoutDeadCompanions(sim, state.Factions.Travel);
         if (Travel.TravelRules.CheckMembers(sim, party) is { } travel)
@@ -154,6 +174,11 @@ public static class Combatants
         }
 
         world.Factions.Load(ReferenceEquals(party, state.Factions.Travel) ? state.Factions : state.Factions with { Travel = party });
+        if (Raids.CampaignRules.CheckOnLoad(sim) is { } campaign)
+        {
+            throw new ArgumentException($"The campaign is invalid: {campaign}.", nameof(state));
+        }
+
         world.Combat.Load(state.Combat);
         FillMissing(sim, world);
     }

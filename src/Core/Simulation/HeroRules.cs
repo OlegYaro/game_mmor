@@ -440,6 +440,38 @@ internal static partial class HeroRules
     }
 
     // Plans a fresh path for an order (AgentMovement.TryPlan).
+    /// <summary>
+    /// Wave 5b-2: the campaign leads the hero (the muster at the banner, the last tiles to the field camp, the way back to it): the
+    /// hero walks to <paramref name="tile"/> as by a move order, unless it is down, sheltering or off the map. True when it walks there
+    /// or stands there already; false when it cannot.
+    /// </summary>
+    internal static bool LeadTo(Simulation sim, GameWorld world, int tile)
+    {
+        EntityId entity = world.HeroEntity;
+        if (entity == EntityId.None || !sim.Positions.TryGet(entity, out Position at) || !world.Movers.Has(entity) || !world.Heroes.Has(entity)
+            || IsDowned(world, entity) || Raids.AlarmRules.IsHeroSheltered(world, entity) || world.Heroes.Get(entity).Activity == HeroActivity.Travelling)
+        {
+            return false;
+        }
+
+        if ((at.TileY * world.Size) + at.TileX == tile)
+        {
+            return true;
+        }
+
+        if (Plan(sim, world, entity, tile, 0, sprint: false, out Mover mover) != HeroOrderResult.Accepted)
+        {
+            return false;
+        }
+
+        world.Movers.Get(entity) = mover;
+        ref Hero hero = ref world.Heroes.Get(entity);
+        hero = mover.IsMoving
+            ? hero with { Activity = HeroActivity.Walking, TargetX = -1, TargetY = -1, ActionTicks = 0 }
+            : hero.Stop(HeroStopReason.Arrived);
+        return true;
+    }
+
     private static HeroOrderResult Plan(Simulation sim, GameWorld world, EntityId entity, int goal, int range, bool sprint, out Mover planned) =>
         AgentMovement.TryPlan(sim, world, entity, goal, range, sprint, out planned) ? HeroOrderResult.Accepted : HeroOrderResult.Unreachable;
 

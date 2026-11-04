@@ -253,4 +253,91 @@ internal static class DesignAuditThresholds
     /// by residents, worth and repelled raids over the seeds on normal.
     /// </summary>
     public const int GoalBranchSpreadPermille = 100;
+
+    // ------------------------------------------------------------ wave 5b-1: the assault both ways (ADR 0028, 06_siege_research §7.3)
+
+    /// <summary>
+    /// М2, the anti-calculator in the form of 07_critic_siege С24 (<see cref="War.SiegeStandTests"/>): with the same forces against three
+    /// camps (palisade, war camp with towers and a cauldron, garrison away), the best tactic (storm the gate with the ram, ladders at the
+    /// weakest stretch, both) differs in at least this many camps — strict.
+    /// </summary>
+    public const int SiegeMinDistinctBestTactics = 2;
+
+    /// <summary>М2 (С24): no tactic trails the best one by more than this share of wins (permille) in every camp — strict.</summary>
+    public const int SiegeMaxTacticLagPermille = 400;
+
+    /// <summary>
+    /// М3: of the ladders the player sets up, at least this share (permille) is climbed (less: the ladders are useless)…
+    /// </summary>
+    public const int SiegeMinLadderClimbedPermille = 400;
+
+    /// <summary>…and at most this share (more: the stones and the push mean nothing) — strict.</summary>
+    public const int SiegeMaxLadderClimbedPermille = 800;
+
+    /// <summary>М6 (С29: measured where the camp has no cauldron): the ram strikes the gate in at least this share (permille) of the storms — strict.</summary>
+    public const int SiegeMinRamReachesGatePermille = 800;
+
+    /// <summary>
+    /// М1 at the stand (Q7-3 «взять ослабленный лагерь небольшим отрядом»): with the best tactic the camp whose war party is away is taken in at
+    /// least this share (permille) of the runs — strict.
+    /// </summary>
+    public const int SiegeWeakenedCampTakenPermille = 500;
+
+    /// <summary>
+    /// М4 (CON-032 «команды что-то меняют», <see cref="War.SiegeStandTests"/>): against the same raid with a ram and ladders the active defense
+    /// (a cauldron over the gate, a sortie against the ram, guards up to the ladders' tops) loses at most this share (permille) of the
+    /// defenders the passive one (posts only) loses — strict.
+    /// </summary>
+    public const int SiegeActiveDefenseMaxLossPermille = 600;
+
+    /// <summary>
+    /// М1 in the bot (06_siege_research §7.3, Q7-3): the own storm with a ram (assault_ram) and with ladders (assault_ladders) plunders an orc
+    /// camp by this day…
+    /// </summary>
+    public const int SiegeOwnStormCampByDay = 40;
+
+    /// <summary>…on at least this share (permille) of the seeds on normal — strict.</summary>
+    public const int SiegeOwnStormSeedsPermille = 500;
+
+    // ------------------------------------------------------------ wave 5b-2: the thin campaign (ADR 0029, 06_siege_research §7.3, 07_critic_siege)
+
+    /// <summary>
+    /// М1 for the campaign (06_siege_research §7.3): the campaign «одним действием» (campaign_auto, campaign_ladders) plunders an orc camp
+    /// by this day…
+    /// </summary>
+    public const int CampaignTakesCampByDay = 40;
+
+    /// <summary>…on at least this share (permille) of the seeds on normal, for each of the two — strict.</summary>
+    public const int CampaignTakesCampSeedsPermille = 500;
+
+    /// <summary>
+    /// 07_critic_siege С22: campaign_auto («Выступить» and «Штурм!» only, no micro) takes a weakened camp on at least this share (permille)
+    /// of the seeds on normal (≥ 1 of 4) — strict.
+    /// </summary>
+    public const int CampaignAutoSeedsPermille = 250;
+
+    /// <summary>
+    /// 07_critic_siege С27 at the stand (<see cref="War.CampaignStandTests"/>, 6 runs, the same forces against the same camp): the strike-and-heal
+    /// loop (campaign_kite) loses at least this share (permille) of the soldiers the plain storm (campaign_auto) loses — falling back to heal is
+    /// no free lunch — strict…
+    /// </summary>
+    public const int CampaignKiteMinLossPermille = 800;
+
+    /// <summary>…and takes the camp in at most this many runs more than the plain storm (printed as a goal: AT1).</summary>
+    public const int CampaignKiteMaxLeadRuns = 0;
+
+    /// <summary>
+    /// С27 as the plan words it (06_siege_research §7.3): campaign_kite takes no more camps than campaign_ladders — at the stand and in the bot
+    /// (printed as a goal: under the ladder rules of wave 5b-1 the ladders alone trail at a palisade, AS6).
+    /// </summary>
+    public const bool GoalCampaignKiteNoBetterThanLadders = true;
+
+    /// <summary>
+    /// С22 at the stand: «Штурм!» alone takes a camp whose garrison is halved (beaten raids, a war party away) in at least this share (permille)
+    /// of the runs — strict.
+    /// </summary>
+    public const int CampaignWeakenedStormPermille = 500;
+
+    /// <summary>М13 (NFR-02): a campaign of the most fighters storming a camp keeps the tick's 99th percentile at or under this many milliseconds (Release).</summary>
+    public const double CampaignTickP99Milliseconds = 8.0;
 }

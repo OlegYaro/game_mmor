@@ -3,7 +3,8 @@ namespace ArtGen;
 /// <summary>
 /// The creature atlas (ADR 0018, <c>art/atlas_creatures.png</c>): every animation of the doll (the hero, the residents, the
 /// fighters and townsfolk of other settlements: walk, work, the jobs, and the living-world animations of
-/// <see cref="DollPoses.Anims"/>), the shadow under a creature, the animals, the caravan and the mill's sails. The object
+/// <see cref="DollPoses.Anims"/>), the shadow under a creature, the animals, the caravan, the mill's sails and (wave 5b-1) the
+/// battering rams of <see cref="SiegeArt"/>. The object
 /// atlas keeps the trees, the decor and the load icons; the creature layers of the game load this one.
 /// </summary>
 public static class CreatureArt
@@ -168,6 +169,18 @@ public static class CreatureArt
         {
             int l = level;
             specs.Add(new Spec(SailsPrefix + level, BuildingArt.SailsSize, BuildingArt.SailsSize, BuildingArt.SailsOrigin, BuildingArt.SailPhases, SailsMs, f => BuildingArt.MillSails(l, f)));
+        }
+
+        // Wave 5b-1: the battering rams (the orcs' enemy_orc_ram_*, the player's own_ram_*), appended last so the cells before keep their places.
+        foreach ((string set, bool orc) in SiegeArt.RamSets)
+        {
+            foreach (string dir in DollArt.Directions)
+            {
+                foreach ((string anim, int frames, int ms) in SiegeArt.RamAnims)
+                {
+                    specs.Add(new Spec($"{set}_{anim}_{dir}", SiegeArt.RamWidth, SiegeArt.RamHeight, SiegeArt.RamOrigin, frames, ms, f => SiegeArt.Ram(orc, dir, anim, f)));
+                }
+            }
         }
 
         return specs;

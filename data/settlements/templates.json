@@ -449,12 +449,12 @@
         {
           "dx": 0,
           "dy": 5,
-          "role": "melee"
+          "role": "gate"
         },
         {
           "dx": 1,
           "dy": 5,
-          "role": "melee"
+          "role": "gate"
         },
         {
           "dx": 0,
@@ -512,6 +512,7 @@
     {
       "id": "template_orc_warcamp",
       "provisional": true,
+      "gateCauldrons": true,
       "race": "orc",
       "level": "orc_warcamp",
       "plunderTicks": 1500,
@@ -1083,12 +1084,12 @@
         {
           "dx": 0,
           "dy": 7,
-          "role": "melee"
+          "role": "gate"
         },
         {
           "dx": 1,
           "dy": 7,
-          "role": "melee"
+          "role": "gate"
         },
         {
           "dx": 0,
@@ -1156,6 +1157,7 @@
     {
       "id": "template_orc_stronghold",
       "provisional": true,
+      "gateCauldrons": true,
       "race": "orc",
       "level": "orc_stronghold",
       "plunderTicks": 1500,
@@ -1818,12 +1820,12 @@
         {
           "dx": 0,
           "dy": 9,
-          "role": "melee"
+          "role": "gate"
         },
         {
           "dx": 1,
           "dy": 9,
-          "role": "melee"
+          "role": "gate"
         },
         {
           "dx": 0,
@@ -2396,12 +2398,12 @@
         {
           "dx": 0,
           "dy": 5,
-          "role": "melee"
+          "role": "gate"
         },
         {
           "dx": 1,
           "dy": 5,
-          "role": "melee"
+          "role": "gate"
         },
         {
           "dx": 0,
@@ -3072,12 +3074,12 @@
         {
           "dx": 0,
           "dy": 7,
-          "role": "melee"
+          "role": "gate"
         },
         {
           "dx": 1,
           "dy": 7,
-          "role": "melee"
+          "role": "gate"
         },
         {
           "dx": 0,
@@ -3150,6 +3152,7 @@
     {
       "id": "template_human_castle",
       "provisional": true,
+      "gateCauldrons": true,
       "race": "human",
       "level": "human_castle",
       "plunderTicks": 1500,
@@ -3917,12 +3920,12 @@
         {
           "dx": 0,
           "dy": 9,
-          "role": "melee"
+          "role": "gate"
         },
         {
           "dx": 1,
           "dy": 9,
-          "role": "melee"
+          "role": "gate"
         },
         {
           "dx": 0,

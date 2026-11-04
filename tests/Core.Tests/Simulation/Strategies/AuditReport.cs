@@ -23,6 +23,7 @@ internal static class AuditReport
         "camp_plundered", "camp_destroyed", "settlement_empty", "lair_taken", "captive_freed", "smith_at_forge", "healer_busy",
         "fortress", "level2", "level3", "level4", "level5", "level6", // wave 5a: the third era and the chief's levels
         "milestone1", "milestone2", "milestone3", "milestone4", "victory", "defeat", "setback", "edict", // wave 5b: the party
+        "campaign_set_out", "campaign_camped", "campaign_storm", "campaign_took_camp", // wave 5b-2: the campaign
     ];
 
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
@@ -152,6 +153,17 @@ internal static class AuditReport
             ("outcome", last.Get("outcome")),
             ("setbacks", last.Get("setbacks")),
             ("edicts_issued", last.Get("edicts_issued")),
+
+            // Wave 5b-2: the campaigns.
+            ("campaigns", last.Get("campaigns")),
+            ("campaigns_home", last.Get("campaigns_home")),
+            ("campaign_storms", last.Get("campaign_storms")),
+            ("campaign_fallbacks", last.Get("campaign_fallbacks")),
+            ("campaign_lost", last.Get("campaign_lost")),
+            ("campaign_slain", last.Get("campaign_slain")),
+            ("campaign_huts", last.Get("campaign_huts")),
+            ("campaign_hours", last.Get("campaign_hours")),
+            ("campaign_last", last.Get("campaign_last")),
             ("actions", Sum("actions").ToString(CultureInfo.InvariantCulture)),
             ("refusals", Sum("refusals").ToString(CultureInfo.InvariantCulture)),
             ("bugs", run.Bugs.Count.ToString(CultureInfo.InvariantCulture)),
@@ -320,6 +332,22 @@ internal static class AuditReport
             string goal = string.Join(' ', g.GroupBy(m => m.Summary.GetValueOrDefault("goal", "-")).Select(e => e.Key));
             md.Append(string.Create(CultureInfo.InvariantCulture,
                 $"| {g.Key.Item1} | {g.Key.Item2} | {goal} | {P("milestone"):0.#} | {MilestoneCell(g, "victory")} | {MilestoneCell(g, "defeat")} | {P("setbacks"):0.#} | {P("edicts_issued"):0.#} |\n"));
+        }
+
+        // Wave 5b-2: the campaigns (only the strategies that went on one).
+        md.Append("\n## Походы (волна 5b-2)\n\n| стратегия | слож. | походов | вернулось | лагерь взят: день (k/n) | штурмов | отходов в лагерь | пало | сражено врагов | хижин разорено | часов в походе | последний исход |\n");
+        md.Append("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        foreach (var g in groups)
+        {
+            double C(string c) => g.Average(m => double.Parse(m.Summary.GetValueOrDefault(c, "0") is { Length: > 0 } v ? v : "0", CultureInfo.InvariantCulture));
+            if (C("campaigns") <= 0)
+            {
+                continue;
+            }
+
+            string last = string.Join(' ', g.GroupBy(m => m.Summary.GetValueOrDefault("campaign_last", "-") is { Length: > 0 } v ? v : "-").Select(e => e.Key + "×" + e.Count()));
+            md.Append(string.Create(CultureInfo.InvariantCulture,
+                $"| {g.Key.Item1} | {g.Key.Item2} | {C("campaigns"):0.#} | {C("campaigns_home"):0.#} | {MilestoneCell(g, "campaign_took_camp")} | {C("campaign_storms"):0.#} | {C("campaign_fallbacks"):0.#} | {C("campaign_lost"):0.#} | {C("campaign_slain"):0.#} | {C("campaign_huts"):0.#} | {C("campaign_hours"):0} | {last} |\n"));
         }
 
         // Wave 4: the map, the places of power and the specialists.

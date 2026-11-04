@@ -658,6 +658,51 @@ public static class AudioEventKeys
     /// <summary>Wave 5b: the settlement has no resident left (the knell, softer).</summary>
     public const string Deserted = "party.deserted";
 
+    /// <summary>Wave 5b-1: a gate took a blow (a ram's dull thud).</summary>
+    public const string RamHit = "combat.ram_hit";
+
+    /// <summary>Wave 5b-1: a defender dropped a stone on a climber.</summary>
+    public const string StoneDropped = "combat.stone";
+
+    /// <summary>Wave 5b-1: a cauldron poured boiling oil.</summary>
+    public const string OilPoured = "combat.oil";
+
+    /// <summary>Wave 5b-1: a ladder was pushed off or broke.</summary>
+    public const string LadderPushed = "combat.ladder_pushed";
+
+    /// <summary>Wave 5b-1: a siege engine of the player stands ready.</summary>
+    public const string EngineBuilt = "combat.engine_built";
+
+    /// <summary>Wave 5b-1: a siege engine was smashed.</summary>
+    public const string EngineDestroyed = "combat.engine_destroyed";
+
+    /// <summary>Wave 5b-1: a camp sortied against the player's ram.</summary>
+    public const string Sortie = "combat.sortie";
+
+    /// <summary>Wave 5b-1: the cauldron over the player's gate is ready.</summary>
+    public const string CauldronReady = "combat.cauldron_ready";
+
+    /// <summary>Wave 5b-2: the soldiers are called to the banner (the war horn).</summary>
+    public const string CampaignMustered = "campaign.muster";
+
+    /// <summary>Wave 5b-2: the campaign sets out (the marching drums).</summary>
+    public const string CampaignSetOut = "campaign.set_out";
+
+    /// <summary>Wave 5b-2: the field camp is pitched.</summary>
+    public const string CampaignCamped = "campaign.camped";
+
+    /// <summary>Wave 5b-2: «Штурм!».</summary>
+    public const string CampaignAssault = "campaign.assault";
+
+    /// <summary>Wave 5b-2: the horn of the withdrawal.</summary>
+    public const string CampaignWithdraw = "campaign.withdraw";
+
+    /// <summary>Wave 5b-2: the campaign is home (the report).</summary>
+    public const string CampaignHome = "campaign.home";
+
+    /// <summary>Wave 5b-2: a hut of a camp was razed.</summary>
+    public const string HutRazed = "campaign.hut_razed";
+
     /// <summary>All keys.</summary>
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -667,7 +712,8 @@ public static class AudioEventKeys
         BuildingDone, EraReached, UiClick, GoalStep, GoalDone, OrderTarget, StorageWarning, RaidRumour, ResidentTrade, LootReturned, Trophies,
         MilitiaCalled, MilitiaDismissed, WinterCame, ColdHouses, Feast, Grumbling, NoArrows, LairGuard, LairTaken, LairCaptive, LairThreat,
         LairDefended, LairPlundered, ChiefRose, GearWorn, ChiefFound, TalentChosen, EdictIssued, Milestone, PartyWon, PartyLost, Setback,
-        Deserted,
+        Deserted, RamHit, StoneDropped, OilPoured, LadderPushed, EngineBuilt, EngineDestroyed, Sortie, CauldronReady, CampaignMustered,
+        CampaignSetOut, CampaignCamped, CampaignAssault, CampaignWithdraw, CampaignHome, HutRazed,
     };
 }
 

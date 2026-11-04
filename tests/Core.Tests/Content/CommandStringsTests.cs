@@ -25,5 +25,13 @@ public sealed class CommandStringsTests
         Assert.Contains("ui.command.note." + CommandOrders.HeroSheltered, rows.Keys);
         Assert.Contains("ui.command.note." + CommandOrders.HeroDown, rows.Keys);
         Assert.Contains("ui.command.reason." + CombatEvent.NotImplementedYet, rows.Keys);
+
+        // Wave 5b-1: the refusals of the siege works (a ram at the barracks, a cauldron over the gate) are said the same way.
+        string[] siege = typeof(Core.Siege.SiegeWorks).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+            .Select(f => (string)f.GetRawConstantValue()!)
+            .ToArray();
+        Assert.Contains(Core.Siege.SiegeWorks.EngineLimit, siege);
+        Assert.All(siege, r => Assert.Contains("ui.command.reason." + r, rows.Keys));
     }
 }
