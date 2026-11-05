@@ -38,6 +38,8 @@ public sealed class TestWorldExport(ITestOutputHelper output)
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path!))!);
         AtomicFile.WriteAllBytes(path!, bytes);
         output.WriteLine($"Residents {run.Last.Long("population")}, hero level {run.Last.Long("hero_level")}, buildings {run.Last.Get("buildings")}.");
+        var factions = played.World!.Factions;
+        output.WriteLine($"Camps: {factions.Settlements.Count(c => c.IsSubjugated)} subjugated of {factions.Settlements.Count(c => c.State != Core.Factions.SettlementState.Destroyed && c.Faction != 0)} standing; captives {factions.Captives.Count}; orders {factions.Orders.Count}.");
         output.WriteLine($"Test world: {name}, seed {seed}, {size}x{size}, day {days}, {bytes.Length} bytes -> {path}");
     }
 }

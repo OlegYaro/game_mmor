@@ -19,5 +19,5 @@ $log = Join-Path $T 'logs/test-world.log'
 dotnet test tests/Core.Tests/Core.Tests.csproj -c $cfg --nologo --filter 'FullyQualifiedName~TestWorldExport' --logger 'console;verbosity=detailed' *> $log
 if ($LASTEXITCODE -ne 0) { Get-Content $log -Tail 30; Write-Error "test-world: failed, no slot written (log: $log)"; exit 1 }
 if (-not (Test-Path $out)) { Write-Error "test-world: the test did not write the save (log: $log)"; exit 1 }
-Select-String -Path $log -Pattern 'Residents|Test world' | ForEach-Object { $_.Line }
+Select-String -Path $log -Pattern 'Residents|Camps|Test world' | ForEach-Object { $_.Line }
 Get-Item $out | Format-List Name, Length

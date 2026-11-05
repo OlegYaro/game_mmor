@@ -34,5 +34,5 @@ if [ ! -f "$TEST_WORLD_OUT" ]; then
     echo "test-world: the test did not write the save (is it skipped? log: $log)" >&2
     exit 1
 fi
-grep -E "Residents|Test world" "$log" || true
+grep -E "Residents|Camps|Test world" "$log" || true
 ls -l "$TEST_WORLD_OUT"
