@@ -60,6 +60,15 @@
           ]
         },
         {
+          "id": "pacify_realm",
+          "milestones": [
+            { "id": "beat_raid", "kind": "raid_repelled" },
+            { "id": "befriend_realm", "kind": "relation_at_least", "count": 50, "side": "good" },
+            { "id": "subjugate_camp", "kind": "camp_subjugated", "count": 1, "side": "evil" },
+            { "id": "pacify_all_camps", "kind": "camps_all_pacified", "side": "evil" }
+          ]
+        },
+        {
           "id": "become_king",
           "milestones": [
             { "id": "king_village", "kind": "era", "era": "village" },

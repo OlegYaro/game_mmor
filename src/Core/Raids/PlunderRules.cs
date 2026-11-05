@@ -34,6 +34,8 @@ namespace Core.Raids;
 /// <see cref="FactionBalanceDef.DestroyReason"/> (−80), its buildings and what is left of its garrison leave the map, the
 /// record is <see cref="SettlementState.Destroyed"/> with no garrison and no treasury (it sends no raid any more), and the
 /// faction plans its retaliation 3–7 days ahead (<see cref="RaidDecision.ScheduleRetaliation"/>, ×1.5). The raid ends.</para>
+/// <para><b>Subjugation</b> (aim <c>subjugate</c>, wave 6): the hold of <see cref="SubjugationRules"/>, started and stopped like the
+/// plunder (the same <see cref="SettlementRecord.PlunderEndTick"/>).</para>
 /// </remarks>
 public static class PlunderRules
 {
@@ -45,6 +47,9 @@ public static class PlunderRules
 
     /// <summary>End reason of a raid that destroyed its camp.</summary>
     public const string Destroyed = "destroyed";
+
+    /// <summary>End reason of a raid that held its camp until it was subjugated (wave 6, <see cref="SubjugationRules"/>).</summary>
+    public const string Subjugated = "subjugated";
 
     /// <summary>The plunder and destruction step of the engaged raid <paramref name="party"/> on settlement index <paramref name="index"/>.</summary>
     internal static void Update(Simulation sim, GameWorld world, PartyRecord party, int index, List<EntityId> members)
@@ -58,8 +63,14 @@ public static class PlunderRules
             return;
         }
 
-        if (camp.AssaultMode != AssaultMode.Plunder || SettlementMaterializer.TemplateOf(sim.Content, camp) is not { } template)
+        if (camp.AssaultMode is not (AssaultMode.Plunder or AssaultMode.Subjugate) || SettlementMaterializer.TemplateOf(sim.Content, camp) is not { } template)
         {
+            return;
+        }
+
+        if (camp.AssaultMode == AssaultMode.Subjugate)
+        {
+            SubjugationRules.UpdateHold(sim, world, index, template, members); // wave 6: the hold runs like the plunder
             return;
         }
 
@@ -284,7 +295,7 @@ public static class PlunderRules
 
     // The garrison holds the camp while one of its melee fighters lives within the plunder radius: archers on towers (and
     // fighters drawn away) do not hold the plunder up (correctness audit C-4, P-126).
-    private static bool GarrisonHolds(Simulation sim, GameWorld world, SettlementRecord camp, int tiles)
+    internal static bool GarrisonHolds(Simulation sim, GameWorld world, SettlementRecord camp, int tiles)
     {
         foreach (EntityId fighter in SettlementMaterializer.GarrisonOf(sim, world, camp))
         {
@@ -297,7 +308,8 @@ public static class PlunderRules
         return false;
     }
 
-    private static bool AnyWithin(Simulation sim, List<EntityId> members, SettlementRecord camp, int tiles)
+    // A living member stands within `tiles` (Euclidean) of the camp's center.
+    internal static bool AnyWithin(Simulation sim, List<EntityId> members, SettlementRecord camp, int tiles)
     {
         long radius = (long)tiles * tiles;
         foreach (EntityId member in members)

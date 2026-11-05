@@ -1,0 +1,24 @@
+{
+  "$schema": "../schema/orders.schema.json",
+  "items": [
+    {
+      "id": "orders",
+      "provisional": true,
+      "intervalDaysMin": 5,
+      "intervalDaysMax": 8,
+      "durationDays": 4,
+      "minRelation": 10,
+      "goods": [
+        { "item": "wood", "min": 30, "max": 60 },
+        { "item": "stone", "min": 20, "max": 40 },
+        { "item": "lumber", "min": 15, "max": 30 },
+        { "item": "bread", "min": 10, "max": 25 },
+        { "item": "ingot", "min": 5, "max": 12 }
+      ],
+      "clearLair": { "chancePermille": 250, "radiusTiles": 60 },
+      "rewards": { "goldPerItem": 3, "clearLairGold": 80, "glory": 10 },
+      "doneReason": "order_done",
+      "failedReason": "order_failed"
+    }
+  ]
+}

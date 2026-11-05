@@ -11,7 +11,10 @@ namespace Core.Factions;
 /// period), and the hourly part runs in the first tick of every game hour: spent relation modifiers are dropped, settlements
 /// grow by the day, garrisons regrow and treasuries fill up to their cap. Slice C3 adds anger and the raid decision to the
 /// hourly part (<see cref="Raids.RaidDecision"/>) and the parties' events in every tick (<see cref="Raids.RaidParty"/>);
-/// C6 materializes the settlements; M5 slice C2 runs the caravans (<see cref="Trade.CaravanRules"/>, events stream). The raid
+/// C6 materializes the settlements; wave 6 has the subjugated camps pay their tribute in the first tick of every day
+/// (<see cref="Raids.SubjugationRules"/>) and keeps them from growing, and lets the captives go home after their days in the hourly part
+/// (<see cref="Raids.CaptiveRules"/>), and has the good neighbours give their orders in the hourly part (<see cref="OrderRules"/>) and an ally's
+/// guards come against a raid every tick while they are out (<see cref="Raids.AllyHelpRules"/>); M5 slice C2 runs the caravans (<see cref="Trade.CaravanRules"/>, events stream). The raid
 /// part rolls from the <c>factions</c> stream; the rest rolls nothing.
 /// </summary>
 public static class FactionRules
@@ -36,11 +39,27 @@ public static class FactionRules
         {
             RunHour(sim, world, now);
             Raids.RaidDecision.RunHour(sim, world);
+            if (world.Factions.CaptivesList.Count > 0)
+            {
+                Raids.CaptiveRules.ReleaseExpired(sim, world); // wave 6: captives held their days go home
+            }
+
+            if (now.Hour == 0)
+            {
+                Raids.SubjugationRules.PayTribute(sim, world); // wave 6: the subjugated camps pay the day's tribute
+            }
+
+            OrderRules.RunHour(sim, world); // wave 6: the neighbours' orders run out and new ones are given
         }
 
         if (world.Factions.PartiesList.Count > 0)
         {
             Raids.RaidParty.UpdateStrategic(sim, world);
+        }
+
+        if (Raids.AllyHelpRules.AnyOut(world))
+        {
+            Raids.AllyHelpRules.Update(sim, world); // wave 6: an ally's guards come, defend and go home
         }
 
         SettlementMaterializer.Update(sim, world); // slice C6: camps come onto the map and leave it
@@ -237,9 +256,9 @@ public static class FactionRules
         for (int i = 0; i < settlements.Count; i++)
         {
             SettlementRecord s = settlements[i];
-            if (s.State == SettlementState.Destroyed)
+            if (s.State == SettlementState.Destroyed || s.IsSubjugated)
             {
-                continue;
+                continue; // wave 6: a subjugated camp stands still — no level, garrison or treasury grows while it pays tribute
             }
 
             // The level follows the calendar (the floor) and the might of the events and never falls (wave 2); the garrison

@@ -192,7 +192,7 @@ public sealed record EdictDef(
 public static class MilestoneKinds
 {
     /// <summary>Pattern of a milestone kind.</summary>
-    public const string Pattern = "^(raid_repelled|camp_plundered|camps_destroyed|camps_all_destroyed|era|chief_level|population)$";
+    public const string Pattern = "^(raid_repelled|camp_plundered|camps_destroyed|camps_all_destroyed|era|chief_level|population|relation_at_least|camp_subjugated|camps_all_pacified)$";
 
     /// <summary>A raid on the settlement is repelled (a deed: counted when it happens).</summary>
     public const string RaidRepelled = "raid_repelled";
@@ -215,6 +215,15 @@ public static class MilestoneKinds
     /// <summary>The settlement has at least <see cref="MilestoneDef.Count"/> residents (the state).</summary>
     public const string Population = "population";
 
+    /// <summary>The relation with <see cref="MilestoneDef.Side"/> (a side or a race) is at least <see cref="MilestoneDef.Count"/> (the state; wave 6).</summary>
+    public const string RelationAtLeast = "relation_at_least";
+
+    /// <summary>At least <see cref="MilestoneDef.Count"/> camps (of <see cref="MilestoneDef.Side"/> when named) are subjugated (the state; wave 6).</summary>
+    public const string CampSubjugated = "camp_subjugated";
+
+    /// <summary>Every camp of <see cref="MilestoneDef.Side"/> is subjugated or destroyed, and there was one (the state; wave 6).</summary>
+    public const string CampsAllPacified = "camps_all_pacified";
+
     /// <summary>True for the kinds counted when their deed happens (they are never true of the state alone).</summary>
     public static bool IsDeed(string kind) => kind is RaidRepelled or CampPlundered;
 }
@@ -233,7 +242,7 @@ public sealed record PartyGoalDef(
 /// <param name="Id">Milestone id; its texts are <c>goal.{id}.title</c>, <c>.why</c> and <c>.opens</c>.</param>
 /// <param name="Kind">One of <see cref="MilestoneKinds"/>.</param>
 /// <param name="Count">The number the kind counts to (camps, level, residents); 1 for the deeds and the era.</param>
-/// <param name="Side">For the camp kinds: the side of the races whose camps count (e.g. <c>evil</c>).</param>
+/// <param name="Side">For the camp kinds: the side of the races whose camps count (e.g. <c>evil</c>); for <see cref="MilestoneKinds.RelationAtLeast"/> also a race id.</param>
 /// <param name="Era">For <see cref="MilestoneKinds.Era"/>: the era id.</param>
 public sealed record MilestoneDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
@@ -245,11 +254,14 @@ public sealed record MilestoneDef(
     /// <summary>What is wrong with the milestone's fields for its kind, or null.</summary>
     public string? Problem() => Kind switch
     {
-        MilestoneKinds.CampPlundered or MilestoneKinds.CampsDestroyed or MilestoneKinds.CampsAllDestroyed when Side is null =>
+        MilestoneKinds.CampPlundered or MilestoneKinds.CampsDestroyed or MilestoneKinds.CampsAllDestroyed
+            or MilestoneKinds.RelationAtLeast or MilestoneKinds.CampsAllPacified when Side is null =>
             $"Milestone '{Id}' ({Kind}) needs a side.",
         MilestoneKinds.Era when Era is null => $"Milestone '{Id}' (era) needs an era.",
         _ when Kind is not MilestoneKinds.Era && Era is not null => $"Milestone '{Id}' ({Kind}) names an era it does not use.",
-        _ when Kind is not (MilestoneKinds.CampPlundered or MilestoneKinds.CampsDestroyed or MilestoneKinds.CampsAllDestroyed) && Side is not null =>
+        MilestoneKinds.RelationAtLeast when Count > 100 => $"Milestone '{Id}' (relation_at_least) asks for a relation above 100.",
+        _ when Kind is not (MilestoneKinds.CampPlundered or MilestoneKinds.CampsDestroyed or MilestoneKinds.CampsAllDestroyed
+            or MilestoneKinds.RelationAtLeast or MilestoneKinds.CampSubjugated or MilestoneKinds.CampsAllPacified) && Side is not null =>
             $"Milestone '{Id}' ({Kind}) names a side it does not use.",
         _ => null,
     };

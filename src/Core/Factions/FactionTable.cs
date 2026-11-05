@@ -20,6 +20,9 @@ public enum SettlementState : byte
 
     /// <summary>Destroyed: stays a record (v1 may put a new camp on the site).</summary>
     Destroyed = 3,
+
+    /// <summary>Subjugated: the camp's garrison has fallen and the player holds it; it pays tribute (wave 6).</summary>
+    Subjugated = 4,
 }
 
 /// <summary>What the player's assault on a faction settlement aims at (FR-WAR-09, 10). Append only.</summary>
@@ -33,6 +36,9 @@ public enum AssaultMode : byte
 
     /// <summary>Destroy the camp's hall.</summary>
     Destroy = 2,
+
+    /// <summary>Hold the camp after the garrison has fallen, to subjugate it (wave 6).</summary>
+    Subjugate = 3,
 }
 
 /// <summary>Kind of a party (ADR 0014 a). Append only.</summary>
@@ -134,16 +140,19 @@ public enum CampaignOutcome : byte
 
     /// <summary>The aim was to burn the camp, but it has no hall to strike.</summary>
     NoHall = 10,
+
+    /// <summary>The squad held the camp after its garrison fell: it is subjugated and pays tribute (wave 6).</summary>
+    Subjugated = 11,
 }
 
 /// <summary>Save names of the faction table's enums (snake_case, indexed by value, append only).</summary>
 public static class FactionNames
 {
     /// <summary>Names of <see cref="SettlementState"/>.</summary>
-    public static IReadOnlyList<string> SettlementStates { get; } = ["strategic", "active", "plundered", "destroyed"];
+    public static IReadOnlyList<string> SettlementStates { get; } = ["strategic", "active", "plundered", "destroyed", "subjugated"];
 
     /// <summary>Names of <see cref="AssaultMode"/>.</summary>
-    public static IReadOnlyList<string> AssaultModes { get; } = ["none", "plunder", "destroy"];
+    public static IReadOnlyList<string> AssaultModes { get; } = ["none", "plunder", "destroy", "subjugate"];
 
     /// <summary>Names of <see cref="PartyKind"/>.</summary>
     public static IReadOnlyList<string> PartyKinds { get; } = ["raid", "retaliation", "player"];
@@ -156,10 +165,10 @@ public static class FactionNames
 
     /// <summary>
     /// Names of <see cref="CampaignOutcome"/> (format v24, wave 5b-2). The ones a raid of slice C6 ends with keep that raid's end
-    /// reasons (<c>plundered</c>, <c>destroyed</c>, <c>timed_out</c>, <c>beaten</c>, <c>gone</c>, <c>no_hall</c>).
+    /// reasons (<c>plundered</c>, <c>destroyed</c>, <c>timed_out</c>, <c>beaten</c>, <c>gone</c>, <c>no_hall</c>, <c>subjugated</c>).
     /// </summary>
     public static IReadOnlyList<string> CampaignOutcomes { get; } =
-        ["none", "plundered", "destroyed", "withdrew", "losses", "hero_down", "hungry", "timed_out", "beaten", "gone", "no_hall"];
+        ["none", "plundered", "destroyed", "withdrew", "losses", "hero_down", "hungry", "timed_out", "beaten", "gone", "no_hall", "subjugated"];
 }
 
 /// <summary>The campaign's part of the <c>factions</c> hash (wave 5b-2, format v24 without a bump).</summary>
@@ -167,6 +176,13 @@ internal static class FactionTableCampaign
 {
     /// <summary>Opens the campaign's fields of the parties in the <c>factions</c> hash (never a list count), only while a campaign uses them.</summary>
     public const int HashMarker = -252;
+}
+
+/// <summary>The subjugation's part of the <c>factions</c> hash (wave 6, format v24 without a bump).</summary>
+internal static class FactionTableSubjugation
+{
+    /// <summary>Opens the subjugation's fields of the settlements in the <c>factions</c> hash (never a list count), only while a camp is subjugated.</summary>
+    public const int HashMarker = -260;
 }
 
 /// <summary>
@@ -287,7 +303,7 @@ public sealed record RelationPair(byte A, byte B, IReadOnlyList<RelationModifier
 /// <param name="Level">Index (0-based) of the level in the race's <see cref="RaceDef.SettlementLevels"/>; saves name the level by its id.</param>
 /// <param name="Garrison">Garrison in raid points.</param>
 /// <param name="Treasury">Gold in the treasury.</param>
-/// <param name="State">Strategic, active, plundered or destroyed.</param>
+/// <param name="State">Strategic, active, plundered, destroyed or subjugated.</param>
 /// <param name="StateUntilTick">End of a timed state (plundered); -1 otherwise.</param>
 /// <param name="AssaultMode">What the player's assault aims at.</param>
 /// <param name="PlunderEndTick">Tick the running plunder ends; -1 when none runs.</param>
@@ -300,6 +316,12 @@ public sealed record RelationPair(byte A, byte B, IReadOnlyList<RelationModifier
 /// Its huts are razed until this tick (format v23, frame K-2, wave 5b-2 «разорение хижин»: the garrison regrows slower); -1
 /// while they stand (always today: the campaign is switched off by the data).
 /// </param>
+/// <param name="SubjugatedSinceTick">
+/// Tick the player subjugated it (wave 6, <see cref="Raids.SubjugationRules"/>; a field with a natural default, format v24 without a
+/// bump); <see cref="FactionTable.Never"/> while it is free. A subjugated settlement is <see cref="SettlementState.Subjugated"/> off the
+/// map and <see cref="SettlementState.Active"/> on it, as a plundered one keeps its <see cref="StateUntilTick"/> on the map.
+/// </param>
+/// <param name="TributePaid">Gold its tribute brought the player's treasury since it was subjugated (wave 6); 0 while it is free.</param>
 public readonly record struct SettlementRecord(
     int Id,
     byte Faction,
@@ -313,10 +335,25 @@ public readonly record struct SettlementRecord(
     AssaultMode AssaultMode,
     long PlunderEndTick,
     int Might = 0,
-    long RazedUntilTick = FactionTable.Never) : IStateHashable
+    long RazedUntilTick = FactionTable.Never,
+    long SubjugatedSinceTick = FactionTable.Never,
+    int TributePaid = 0) : IStateHashable
 {
     /// <summary>True when the fields of format v23 have their defaults.</summary>
     internal bool HasV23Defaults => Might == 0 && RazedUntilTick == FactionTable.Never;
+
+    /// <summary>True while the player holds the settlement subjugated (wave 6): on the map or off it.</summary>
+    public bool IsSubjugated => SubjugatedSinceTick != FactionTable.Never;
+
+    /// <summary>True when the subjugation's fields of wave 6 have their defaults (they are written and hashed only otherwise).</summary>
+    internal bool HasSubjugationDefaults => SubjugatedSinceTick == FactionTable.Never && TributePaid == 0;
+
+    /// <summary>Writes the subjugation's fields of wave 6 in declaration order.</summary>
+    internal void WriteSubjugation(StateWriter writer)
+    {
+        writer.WriteInt64(SubjugatedSinceTick);
+        writer.WriteInt32(TributePaid);
+    }
 
     /// <summary>Writes the fields of format v23 in declaration order.</summary>
     internal void WriteV23(StateWriter writer)
@@ -530,8 +567,8 @@ public sealed record PartyRecord(
 }
 
 /// <summary>
-/// A captive (format v23, frame K-2; wave 6 «пленные»: ransom, relations or work for a time, never a permanent resident, К18).
-/// No captive is taken today: the table's list stays empty.
+/// A captive (format v23, frame K-2; wave 6 «пленные», К18: never a resident). Wave 6 takes them from a repelled raid, held by the
+/// player, and lets them go (<see cref="Raids.CaptiveRules"/>); no rule makes an AI faction hold one.
 /// </summary>
 /// <param name="Id">Captive number, from <see cref="FactionTable.FirstCaptiveId"/>.</param>
 /// <param name="Holder">The faction that holds the captive (0: the player).</param>
@@ -572,8 +609,16 @@ public readonly record struct CaptiveRecord(int Id, byte Holder, byte Origin, in
 /// <param name="Markets">What the towns' markets had after the last deal, in settlement order (M5 slice C3, format v19; empty before; wave 3: a memory read with the days since).</param>
 /// <param name="Specialists">The specialists of the settlements that lost some, in settlement order (M5 slice C4, format v20; empty before).</param>
 /// <param name="Travel">The player's travelling party, or null (M5 slice C5, format v21; null before).</param>
-/// <param name="Captives">The captives in number order (format v23, frame K-2; empty today and before).</param>
+/// <param name="Captives">The captives in number order (format v23, frame K-2; empty before; wave 6 fills it).</param>
 /// <param name="NextCaptiveId">Number of the next captive (format v23).</param>
+/// <param name="Orders">
+/// The orders of the factions that have given one, in faction order (wave 6, <see cref="OrderRules"/>; format v24 without a bump: empty
+/// before and in a game in which none was given).
+/// </param>
+/// <param name="AllyHelps">
+/// The help of the allied factions that have sent some, in faction order (wave 6, <see cref="Raids.AllyHelpRules"/>; format v24 without a
+/// bump: empty before and in a game that never reached an alliance).
+/// </param>
 public sealed record FactionTableState(
     long GraceUntilTick,
     IReadOnlyList<FactionState> States,
@@ -590,8 +635,16 @@ public sealed record FactionTableState(
     IReadOnlyList<SpecialistRecord>? Specialists = null,
     Travel.TravelRecord? Travel = null,
     IReadOnlyList<CaptiveRecord>? Captives = null,
-    int NextCaptiveId = FactionTable.FirstCaptiveId)
+    int NextCaptiveId = FactionTable.FirstCaptiveId,
+    IReadOnlyList<NeighbourOrder>? Orders = null,
+    IReadOnlyList<AllyHelp>? AllyHelps = null)
 {
+    /// <summary>The allies' help, never null.</summary>
+    internal IReadOnlyList<AllyHelp> AllyHelpList => AllyHelps ?? [];
+
+    /// <summary>The orders, never null.</summary>
+    internal IReadOnlyList<NeighbourOrder> OrderList => Orders ?? [];
+
     /// <summary>The caravans, never null.</summary>
     internal IReadOnlyList<CaravanRecord> CaravanList => Caravans ?? [];
 
@@ -611,7 +664,7 @@ public sealed record FactionTableState(
         && CaravanList.SequenceEqual(other.CaravanList) && NextCaravanId == other.NextCaravanId && NextCaravanTick == other.NextCaravanTick
         && TradeBonusDay == other.TradeBonusDay && TradeBonusCount == other.TradeBonusCount && MarketList.SequenceEqual(other.MarketList)
         && SpecialistList.SequenceEqual(other.SpecialistList) && Equals(Travel, other.Travel) && CaptiveList.SequenceEqual(other.CaptiveList)
-        && NextCaptiveId == other.NextCaptiveId;
+        && NextCaptiveId == other.NextCaptiveId && OrderList.SequenceEqual(other.OrderList) && AllyHelpList.SequenceEqual(other.AllyHelpList);
 
     /// <inheritdoc />
     public override int GetHashCode() => (((NextPartyId * 31) + Settlements.Count) * 31) + Parties.Count;
@@ -653,6 +706,8 @@ public sealed class FactionTable : IStateHashable
     internal readonly List<MarketRecord> MarketsList = [];
     internal readonly List<SpecialistRecord> SpecialistsList = [];
     internal readonly List<CaptiveRecord> CaptivesList = [];
+    internal readonly List<NeighbourOrder> OrdersList = [];
+    internal readonly List<AllyHelp> AllyHelpsList = [];
 
     /// <summary>The table of a new game before the factions are set up, and of every save from before format v10.</summary>
     public static FactionTableState Empty { get; } = new(NotSetUp, [], [], [], [], FirstPartyId);
@@ -712,17 +767,29 @@ public sealed class FactionTable : IStateHashable
     /// </summary>
     public Travel.TravelRecord? Travel { get; internal set; }
 
-    /// <summary>The captives in number order (format v23, frame K-2; wave 6 takes them, today the list stays empty).</summary>
+    /// <summary>The captives in number order (format v23, frame K-2; wave 6 takes them from repelled raids, <see cref="Raids.CaptiveRules"/>).</summary>
     public IReadOnlyList<CaptiveRecord> Captives => CaptivesList;
 
     /// <summary>Number the next captive gets (format v23).</summary>
     public int NextCaptiveId { get; internal set; } = FirstCaptiveId;
 
+    /// <summary>
+    /// The orders of the factions that have given one, in faction order (wave 6, <see cref="OrderRules"/>): the open order of each and
+    /// the clock of its next one. A faction without a record has given none yet.
+    /// </summary>
+    public IReadOnlyList<NeighbourOrder> Orders => OrdersList;
+
+    /// <summary>
+    /// The help of the allied factions that have sent some, in faction order (wave 6, <see cref="Raids.AllyHelpRules"/>): the help that is out
+    /// and the tick the last one was sent. A faction without a record has never sent help.
+    /// </summary>
+    public IReadOnlyList<AllyHelp> AllyHelps => AllyHelpsList;
+
     /// <summary>Snapshot for saving.</summary>
     public FactionTableState CaptureState() =>
         new(GraceUntilTick, StatesList.ToArray(), RelationsList.ToArray(), SettlementsList.ToArray(), PartiesList.ToArray(), NextPartyId,
             CaravansList.ToArray(), NextCaravanId, NextCaravanTick, TradeBonusDay, TradeBonusCount, MarketsList.ToArray(), SpecialistsList.ToArray(),
-            Travel, CaptivesList.ToArray(), NextCaptiveId);
+            Travel, CaptivesList.ToArray(), NextCaptiveId, OrdersList.ToArray(), AllyHelpsList.ToArray());
 
     /// <summary>Replaces the whole table with <paramref name="state"/> (checked by the caller).</summary>
     internal void Load(FactionTableState state)
@@ -752,6 +819,10 @@ public sealed class FactionTable : IStateHashable
         CaptivesList.Clear();
         CaptivesList.AddRange(state.CaptiveList);
         NextCaptiveId = state.NextCaptiveId;
+        OrdersList.Clear();
+        OrdersList.AddRange(state.OrderList);
+        AllyHelpsList.Clear();
+        AllyHelpsList.AddRange(state.AllyHelpList);
     }
 
     /// <summary>
@@ -760,7 +831,12 @@ public sealed class FactionTable : IStateHashable
     /// the settlements' specialists; then (format v21) whether the player's party travels and, if so, its record; then, only when
     /// a field of format v23 differs from its default (wave 2, frame K-2), <see cref="FactionTableV23.HashMarker"/>, the v23
     /// fields of every faction state, settlement and party in their order, the captives with their count first and the next
-    /// captive's number. A game that never used them keeps the hash of the formats before.
+    /// captive's number; then, only while a campaign uses them, <see cref="FactionTableCampaign.HashMarker"/> and the campaign's fields of
+    /// every party; then, only while a settlement's subjugation fields differ from their defaults (wave 6),
+    /// <see cref="FactionTableSubjugation.HashMarker"/> and those fields of every settlement; then, only once a faction has given an order
+    /// (wave 6), <see cref="FactionTableOrders.HashMarker"/> and the orders with their count first; then, only once an ally has sent help
+    /// (wave 6), <see cref="FactionTableAllyHelp.HashMarker"/> and the allies' help with its count first. A game that never used them keeps the
+    /// hash of the formats before.
     /// </summary>
     public void WriteState(StateWriter writer)
     {
@@ -795,6 +871,27 @@ public sealed class FactionTable : IStateHashable
         {
             writer.WriteInt32(FactionTableCampaign.HashMarker);
             PartiesList.ForEach(p => p.WriteCampaign(writer));
+        }
+
+        // Wave 6: the subjugation's fields, only while a camp is subjugated or was paying (a game without one hashes as before).
+        if (SettlementsList.Exists(s => !s.HasSubjugationDefaults))
+        {
+            writer.WriteInt32(FactionTableSubjugation.HashMarker);
+            SettlementsList.ForEach(s => s.WriteSubjugation(writer));
+        }
+
+        // Wave 6: the neighbours' orders, only once one was given (a game without one hashes as before).
+        if (OrdersList.Count > 0)
+        {
+            writer.WriteInt32(FactionTableOrders.HashMarker);
+            WriteList(writer, OrdersList);
+        }
+
+        // Wave 6: the allies' help, only once one was sent (a game that never reached an alliance hashes as before).
+        if (AllyHelpsList.Count > 0)
+        {
+            writer.WriteInt32(FactionTableAllyHelp.HashMarker);
+            WriteList(writer, AllyHelpsList);
         }
     }
 
@@ -857,7 +954,7 @@ public sealed class FactionTable : IStateHashable
             bool ok = s.Id > previousId && FactionIds.IsAi(content, s.Faction) && s.X >= 0 && s.Y >= 0 && s.X < mapSize && s.Y < mapSize
                 && s.Level >= 0 && s.Level < FactionIds.RaceOf(content, s.Faction).SettlementLevels.Count && s.Garrison >= 0 && s.Treasury >= 0
                 && Enum.IsDefined(s.State) && Enum.IsDefined(s.AssaultMode) && s.StateUntilTick >= Never && s.PlunderEndTick >= Never
-                && s.Might >= 0 && s.RazedUntilTick >= Never;
+                && s.Might >= 0 && s.RazedUntilTick >= Never && IsValidSubjugation(s);
             if (!ok)
             {
                 return $"settlement {s} is invalid or out of order";
@@ -881,8 +978,76 @@ public sealed class FactionTable : IStateHashable
         }
 
         return CheckCaravans(state, content, mapSize) ?? CheckMarkets(state, content) ?? CheckSpecialists(state, content) ?? CheckTravel(state, mapSize)
-            ?? CheckCaptives(state, content);
+            ?? CheckCaptives(state, content) ?? CheckOrders(state, content) ?? CheckAllyHelps(state, content, mapSize);
     }
+
+    // The allies' help (wave 6): one record per AI faction at most, in faction order, sent at a tick; out, it names a settlement of its faction
+    // in the table and a party against the player, and comes onto the map at a tile of it, not before it was sent; only one on the map
+    // (here or leaving) has guards, each once, and no more of them on the map and fallen than came; at home it keeps nothing but the tick. That a guard is a living fighter is checked with the
+    // combatants (Raids.AllyHelpRules.CheckOnLoad).
+    private static string? CheckAllyHelps(FactionTableState state, ContentCatalog content, int mapSize)
+    {
+        int previous = 0;
+        var seen = new HashSet<EntityId>();
+        foreach (AllyHelp h in state.AllyHelpList)
+        {
+            bool fields = h.State switch
+            {
+                AllyHelpState.Home => h.Settlement == 0 && h.Raid == 0 && h.ArriveTick == Never && h.EntryTile == -1 && h.Sent == 0 && h.Fallen == 0
+                    && h.Guards.Count == 0,
+                AllyHelpState.Coming or AllyHelpState.Here or AllyHelpState.Leaving =>
+                    state.Settlements.Any(s => s.Id == h.Settlement && s.Faction == h.Faction) && h.Raid >= FirstPartyId && h.ArriveTick >= h.SentTick
+                    && h.EntryTile >= 0 && h.EntryTile < (long)mapSize * mapSize && h.Fallen >= 0
+                    && (h.State == AllyHelpState.Coming ? h.Guards.Count == 0 && h.Sent == 0 && h.Fallen == 0 : h.Guards.Count + (long)h.Fallen <= h.Sent),
+                _ => false,
+            };
+            bool guards = h.Guards.All(g => g != EntityId.None && seen.Add(g));
+            if (!FactionIds.IsAi(content, h.Faction) || h.Faction <= previous || h.SentTick < 0 || !fields || !guards)
+            {
+                return $"ally help {h} is invalid or out of order";
+            }
+
+            previous = h.Faction;
+        }
+
+        return null;
+    }
+
+    // The orders (wave 6): one record per AI faction at most, in faction order, numbered from 1, issued at a tick; an open one names a
+    // settlement of the table and runs out after it was given; a goods order an item and an amount, a lair order a point; a closed one
+    // nothing but its number and tick.
+    private static string? CheckOrders(FactionTableState state, ContentCatalog content)
+    {
+        int previous = 0;
+        foreach (NeighbourOrder o in state.OrderList)
+        {
+            bool fields = o.Kind switch
+            {
+                NeighbourOrderKind.None => o.Settlement == 0 && o.Item.Value == 0 && o.Amount == 0 && o.Point == -1 && o.DueTick == Never,
+                NeighbourOrderKind.Goods => o.Item.Value >= 1 && o.Item.Value <= content.Count && content.Get(o.Item) is ItemDef && o.Amount > 0
+                    && o.Point == -1,
+                NeighbourOrderKind.ClearLair => o.Item.Value == 0 && o.Amount == 0 && o.Point >= 0,
+                _ => false,
+            };
+            bool open = o.Kind == NeighbourOrderKind.None
+                || (o.DueTick > o.IssuedTick && state.Settlements.Any(s => s.Id == o.Settlement && s.Faction == o.Faction));
+            if (!FactionIds.IsAi(content, o.Faction) || o.Faction <= previous || o.Number < 1 || o.IssuedTick < 0 || !fields || !open)
+            {
+                return $"order {o} is invalid or out of order";
+            }
+
+            previous = o.Faction;
+        }
+
+        return null;
+    }
+
+    // The subjugation of a settlement (wave 6): a tick or Never, the tribute not negative and only while subjugated; a subjugated one is
+    // on the map (active) or off it (subjugated) and aims at nothing; the subjugated state only while subjugated.
+    private static bool IsValidSubjugation(SettlementRecord s) =>
+        s.SubjugatedSinceTick >= Never && s.TributePaid >= 0 && (s.IsSubjugated || s.TributePaid == 0)
+        && (s.State == SettlementState.Subjugated ? s.IsSubjugated : !s.IsSubjugated || s.State == SettlementState.Active)
+        && (!s.IsSubjugated || (s.AssaultMode == AssaultMode.None && s.PlunderEndTick == Never && s.StateUntilTick == Never));
 
     // The fields of format v23 of a party: a known habit and phase, tiles on the map or -1, nothing negative, the supplies of
     // items in item order without an empty count.

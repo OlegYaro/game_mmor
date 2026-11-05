@@ -339,7 +339,7 @@ public static class SortieRules
     private static int SettlementOfFighter(Simulation sim, GameWorld world, EntityId fighter, byte faction)
     {
         Position p = sim.Positions.Get(fighter);
-        return StrategicSettlements.TryGetNearest(world, faction, p.TileX, p.TileY, out SettlementRecord s, r => r.State == SettlementState.Active) ? s.Id : 0;
+        return StrategicSettlements.TryGetNearest(world, faction, p.TileX, p.TileY, out SettlementRecord s, r => r.State == SettlementState.Active && !r.IsSubjugated) ? s.Id : 0;
     }
 
     // The fighters of the engine's side (no engines, no villagers) standing within `tiles` of it.

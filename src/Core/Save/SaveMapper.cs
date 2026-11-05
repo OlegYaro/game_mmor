@@ -232,7 +232,8 @@ internal static class SaveMapper
         table.Settlements.Select(s => new SettlementRecordDto(s.Id, FactionIds.NameOf(content, s.Faction), s.X, s.Y,
             FactionIds.RaceOf(content, s.Faction).SettlementLevels[s.Level].Id, s.Garrison, s.Treasury,
             NameOf(FactionNames.SettlementStates, (int)s.State, "settlement state"), s.StateUntilTick,
-            NameOf(FactionNames.AssaultModes, (int)s.AssaultMode, "assault mode"), s.PlunderEndTick, s.Might, s.RazedUntilTick)).ToArray(),
+            NameOf(FactionNames.AssaultModes, (int)s.AssaultMode, "assault mode"), s.PlunderEndTick, s.Might, s.RazedUntilTick,
+            s.HasSubjugationDefaults ? null : new SubjugationDto(s.SubjugatedSinceTick, s.TributePaid))).ToArray(),
         table.Parties.Select(p => new PartyDto(p.Id, FactionIds.NameOf(content, p.Faction), NameOf(FactionNames.PartyKinds, (int)p.Kind, "party kind"),
             p.Source, p.Target, p.Points, p.Composition.Select(c => new UnitCountDto(content.Get(c.Unit).Id, c.Count)).ToArray(),
             NameOf(FactionNames.PartyStates, (int)p.State, "party state"), p.DecisionTick, p.DepartTick, p.ArriveTick, p.WarnTick, p.EntryTile,
@@ -262,7 +263,13 @@ internal static class SaveMapper
             : [],
         table.CaptiveList.Select(c => new CaptiveDto(c.Id, FactionIds.NameOf(content, c.Holder), FactionIds.NameOf(content, c.Origin), c.Settlement,
             content.Get(c.Unit).Id, c.TakenTick)).ToArray(),
-        table.NextCaptiveId);
+        table.NextCaptiveId,
+        table.OrderList.Count == 0 ? null : table.OrderList.Select(o => new NeighbourOrderDto(FactionIds.NameOf(content, o.Faction), o.Number,
+            NameOf(OrderNames.Kinds, (int)o.Kind, "order kind"), o.Settlement, o.Item.Value == 0 ? string.Empty : content.Get(o.Item).Id, o.Amount, o.Point,
+            o.IssuedTick, o.DueTick)).ToArray(),
+        table.AllyHelpList.Count == 0 ? null : table.AllyHelpList.Select(h => new AllyHelpDto(FactionIds.NameOf(content, h.Faction),
+            NameOf(AllyHelpNames.States, (int)h.State, "ally help state"), h.SentTick, h.Settlement, h.Raid, h.ArriveTick, h.EntryTile, h.Sent,
+            h.Fallen, h.Guards.Select(g => g.Index).ToArray(), h.Guards.Select(g => g.Generation).ToArray())).ToArray());
 
     private static CombatDto ToDto(CombatSnapshot combat, ContentCatalog content) => new(
         new AlarmDto(combat.Alarm.On, NameOf(CombatNames.AlarmReasons, (int)combat.Alarm.Reason, "alarm reason"), combat.Alarm.SinceTick, combat.Alarm.QuietSinceTick,
@@ -556,7 +563,8 @@ internal static class SaveMapper
         && factions.Parties.Count == 0 && factions.NextPartyId == FactionTable.FirstPartyId && factions.Caravans.Count == 0
         && factions.NextCaravanId == FactionTable.FirstCaravanId && factions.NextCaravanTick == FactionTable.Never && factions.TradeBonusDay == FactionTable.Never
         && factions.TradeBonusCount == 0 && factions.Markets.Count == 0 && factions.Specialists.Count == 0 && factions.Travels.Count == 0
-        && factions.Captives.Count == 0 && factions.NextCaptiveId == FactionTable.FirstCaptiveId;
+        && factions.Captives.Count == 0 && factions.NextCaptiveId == FactionTable.FirstCaptiveId && (factions.Orders?.Count ?? 0) == 0
+        && (factions.AllyHelps?.Count ?? 0) == 0;
 
     private static bool IsEmpty(CombatDto combat) =>
         combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1, CallToArms: false } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
@@ -650,7 +658,8 @@ internal static class SaveMapper
 
             settlements[i] = new SettlementRecord(s.Id, faction, s.X, s.Y, level, s.Garrison, s.Treasury,
                 (SettlementState)ValueOf(FactionNames.SettlementStates, s.State, "settlement state"), s.StateUntilTick,
-                (AssaultMode)ValueOf(FactionNames.AssaultModes, s.AssaultMode, "assault mode"), s.PlunderEndTick, s.Might, s.RazedUntilTick);
+                (AssaultMode)ValueOf(FactionNames.AssaultModes, s.AssaultMode, "assault mode"), s.PlunderEndTick, s.Might, s.RazedUntilTick,
+                s.Subjugation?.SinceTick ?? FactionTable.Never, s.Subjugation?.TributePaid ?? 0);
         }
 
         var parties = new PartyRecord[dto.Parties.Count];
@@ -778,8 +787,33 @@ internal static class SaveMapper
                 c.TakenTick);
         }
 
+        var orders = new NeighbourOrder[dto.Orders?.Count ?? 0];
+        for (int i = 0; i < orders.Length; i++)
+        {
+            NeighbourOrderDto? o = dto.Orders![i];
+            NotNull(o, "order");
+            orders[i] = new NeighbourOrder(ToFaction(o.Faction, content), o.Number, (NeighbourOrderKind)ValueOf(OrderNames.Kinds, o.Kind, "order kind"),
+                o.Settlement, string.IsNullOrEmpty(o.Item) ? default : ToDef<ItemDef>(o.Item, content, "item"), o.Amount, o.Point, o.IssuedTick, o.DueTick);
+        }
+
+        var allyHelps = new AllyHelp[dto.AllyHelps?.Count ?? 0];
+        for (int i = 0; i < allyHelps.Length; i++)
+        {
+            AllyHelpDto? h = dto.AllyHelps![i];
+            NotNull(h, "ally help");
+            NotNull(h.GuardIndices, "ally guard indices");
+            NotNull(h.GuardGenerations, "ally guard generations");
+            if (h.GuardIndices.Count != h.GuardGenerations.Count)
+            {
+                throw new InvalidDataException($"The ally help names {h.GuardIndices.Count} guard indices but {h.GuardGenerations.Count} generations.");
+            }
+
+            allyHelps[i] = new AllyHelp(ToFaction(h.Faction, content), (AllyHelpState)ValueOf(AllyHelpNames.States, h.State, "ally help state"), h.SentTick,
+                h.Settlement, h.Raid, h.ArriveTick, h.EntryTile, h.Sent, h.Fallen, h.GuardIndices.Select((index, g) => new EntityId(index, h.GuardGenerations[g])).ToArray());
+        }
+
         return new FactionTableState(dto.GraceUntilTick, states, relations, settlements, parties, dto.NextPartyId, caravans, dto.NextCaravanId,
-            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets, specialists, travel, captives, dto.NextCaptiveId);
+            dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets, specialists, travel, captives, dto.NextCaptiveId, orders, allyHelps);
     }
 
     private static CombatSnapshot ToCombat(CombatDto dto, ContentCatalog content)

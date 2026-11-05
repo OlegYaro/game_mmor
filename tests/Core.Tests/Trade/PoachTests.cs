@@ -269,10 +269,18 @@ public sealed class PoachTests
         Assert.Equal(4, SettlementSpecialists.StockOf(content, camp with { Faction = Human, Level = 9 }, healer)); // beyond: the last entry
     }
 
-    // A town of `level` on the map with the hero at its market, `gold` in the storage and `houses` built houses.
-    internal static (Simulation Sim, EntityId Storage, SettlementRecord Town) PoachTown(int level, int gold = 900, int houses = 1)
+    // A town of `level` on the map with the hero at its market, `gold` in the storage and `houses` built houses. Wave 6: the humans start
+    // at 20, a friend's relation (friendlyMin 10), so the poaching would cost the friend's discount less; unless `friend`, the relation is
+    // put just below the friend's line and the prices are the base ones (the discount is FriendPerksTests').
+    internal static (Simulation Sim, EntityId Storage, SettlementRecord Town) PoachTown(int level, int gold = 900, int houses = 1, bool friend = false)
     {
         (Simulation sim, EntityId storage, SettlementRecord town) = NewTown(gold, level);
+        if (!friend)
+        {
+            Assert.True(sim.Content.TryGetId(sim.Content.Factions.DebugReason, out DefId debug));
+            Assert.True(RelationRules.Add(sim, FactionIds.Player, Human, debug, 0, sim.Content.Factions.FriendlyMin - 1 - TradeTestWorld.Relation(sim)));
+        }
+
         for (int i = 0; i < houses; i++)
         {
             BuildingTestWorld.Build(sim, "house");

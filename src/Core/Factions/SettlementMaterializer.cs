@@ -68,8 +68,12 @@ namespace Core.Factions;
 /// strategic layer once the hero is farther than <see cref="FactionBalanceDef.DematerializeTiles"/> and neither its
 /// garrison nor its gate and hall took damage for <see cref="FactionBalanceDef.DematerializeQuietTicks"/>: the surviving
 /// fighters' power goes back into the garrison points (up to the level's most, or what it already had above it), the
-/// buildings and fighters are removed, and the state is <see cref="SettlementState.Plundered"/> while the plunder's
-/// recovery runs, else <see cref="SettlementState.Strategic"/>. The peaceful figures leave with them.</para>
+/// buildings and fighters are removed, and the state is <see cref="SettlementState.Subjugated"/> while the player holds it
+/// (wave 6), <see cref="SettlementState.Plundered"/> while the plunder's recovery runs, else <see cref="SettlementState.Strategic"/>.
+/// The peaceful figures leave with them.</para>
+/// <para><b>Subjugated</b> (wave 6, <see cref="SettlementRecord.IsSubjugated"/>). A subjugated settlement comes onto the map like any
+/// other, but with its buildings only: no fighter and no peaceful figure, its garrison points stay in the record; no fighter on the
+/// map counts as its garrison.</para>
 /// <para>Runs in the <c>factions</c> system, every tick (after the hourly part); it rolls nothing.</para>
 /// </remarks>
 public static partial class SettlementMaterializer
@@ -341,9 +345,11 @@ public static partial class SettlementMaterializer
             }
         }
 
-        (List<DefId> units, int spent) = ComposeGarrison(content, FactionIds.RaceOf(content, s.Faction), s.Level, s.Garrison);
+        // Wave 6: a subjugated camp comes onto the map with its buildings only — its warriors keep to their huts (the points stay in
+        // the record) and nobody of it walks about, so nothing of it fights the player or is fought.
+        (List<DefId> units, int spent) = s.IsSubjugated ? (new List<DefId>(), 0) : ComposeGarrison(content, FactionIds.RaceOf(content, s.Faction), s.Level, s.Garrison);
         int fighters = SpawnGarrison(sim, world, s, template, turns, cx, cy, units);
-        int civilians = SpawnCivilians(sim, world, s, template, 0);
+        int civilians = s.IsSubjugated ? 0 : SpawnCivilians(sim, world, s, template, 0);
         world.Factions.SettlementsList[index] = s with { State = SettlementState.Active, Garrison = s.Garrison - spent };
         sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory,
             "Settlement {id} of {faction} is on the map: {buildings} buildings, {fighters} fighters ({spent} points, {left} kept), {civilians} peaceful figures, facing {turns} quarter turns, center {cx},{cy}, {holes} wall holes",
@@ -364,9 +370,9 @@ public static partial class SettlementMaterializer
         }
 
         int removed = RemoveFromMap(sim, world, s);
-        int most = StrategicSettlements.LevelOf(sim.Content, s).Garrison;
-        int garrisonPoints = (int)Math.Min(Math.Max(most, s.Garrison), s.Garrison + points);
-        SettlementState state = s.StateUntilTick != FactionTable.Never && sim.Tick < s.StateUntilTick ? SettlementState.Plundered : SettlementState.Strategic;
+        int garrisonPoints = PointsBack(sim.Content, s, points);
+        SettlementState state = s.IsSubjugated ? SettlementState.Subjugated
+            : s.StateUntilTick != FactionTable.Never && sim.Tick < s.StateUntilTick ? SettlementState.Plundered : SettlementState.Strategic;
         world.Factions.SettlementsList[index] = s with
         {
             State = state,
@@ -375,6 +381,38 @@ public static partial class SettlementMaterializer
         };
         sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "Settlement {id} leaves the map: {survivors} survivors give {points} points back, {removed} entities removed",
             LogField.Of("id", s.Id), LogField.Of("survivors", garrison.Count), LogField.Of("points", points), LogField.Of("removed", removed));
+    }
+
+    /// <summary>
+    /// Wave 6 (a camp subjugated, <see cref="Raids.SubjugationRules"/>): the garrison of settlement <paramref name="index"/> (of the table)
+    /// still on the map lays down its arms — the survivors' power goes back into the garrison points as at the dematerialization, they
+    /// and the peaceful figures leave the map, the buildings stay. Returns the fighters that went (the caller must not be iterating the
+    /// stores).
+    /// </summary>
+    internal static int StandDown(Simulation sim, GameWorld world, int index)
+    {
+        SettlementRecord s = world.Factions.SettlementsList[index];
+        List<EntityId> garrison = GarrisonOf(sim, world, s);
+        long points = 0;
+        foreach (EntityId fighter in garrison)
+        {
+            points += sim.Content.Get<UnitDef>(world.Combatants.Get(fighter).Unit).Power;
+        }
+
+        foreach (EntityId entity in garrison.Concat(CiviliansOf(sim, world, s)))
+        {
+            sim.Entities.Destroy(entity);
+        }
+
+        world.Factions.SettlementsList[index] = s with { Garrison = PointsBack(sim.Content, s, points) };
+        return garrison.Count;
+    }
+
+    // The garrison points once `points` of surviving fighters come back: up to the level's most, or what it already had above it.
+    private static int PointsBack(ContentCatalog content, SettlementRecord s, long points)
+    {
+        int most = StrategicSettlements.LevelOf(content, s).Garrison;
+        return (int)Math.Min(Math.Max(most, s.Garrison), s.Garrison + points);
     }
 
     /// <summary>
@@ -605,16 +643,16 @@ public static partial class SettlementMaterializer
         return true;
     }
 
-    // The materialized settlement of `faction` nearest to the tile (ties: the lower number); 0 for none.
+    // The materialized settlement of `faction` nearest to the tile that is not subjugated (ties: the lower number); 0 for none.
     private static int NearestActive(GameWorld world, byte faction, int x, int y)
     {
         int best = 0;
         long bestDistance = long.MaxValue;
         foreach (SettlementRecord s in world.Factions.Settlements)
         {
-            if (s.Faction != faction || s.State != SettlementState.Active)
+            if (s.Faction != faction || s.State != SettlementState.Active || s.IsSubjugated)
             {
-                continue;
+                continue; // wave 6: a subjugated camp on the map has no garrison, a fighter near it belongs to a free camp
             }
 
             long distance = Squared(x - s.X, y - s.Y);

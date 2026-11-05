@@ -56,6 +56,94 @@ public enum FactionEventKind : byte
     /// glory of wave 5 (no scale yet).
     /// </summary>
     RaidRepelled = 12,
+
+    /// <summary>
+    /// The garrison has fallen and the player's squad holds the camp to subjugate it (wave 6): <see cref="FactionEvent.AtTick"/> is the
+    /// tick the hold ends.
+    /// </summary>
+    SubjugationStarted = 13,
+
+    /// <summary>
+    /// The player subjugated a faction settlement (wave 6): <see cref="FactionEvent.Reason"/> is the relation reason,
+    /// <see cref="FactionEvent.Shift"/> its shift, <see cref="FactionEvent.Total"/> the tribute it pays a day.
+    /// </summary>
+    CampSubjugated = 14,
+
+    /// <summary>
+    /// The subjugated settlements of a faction paid the day's tribute (wave 6, one event a day and faction):
+    /// <see cref="FactionEvent.Shift"/> the gold, <see cref="FactionEvent.Total"/> the settlements that paid;
+    /// <see cref="FactionEvent.Settlement"/> the one that paid when only one did, else 0.
+    /// </summary>
+    TributePaid = 15,
+
+    /// <summary>
+    /// The player released a subjugated settlement (wave 6): it is free again and pays no more; <see cref="FactionEvent.Total"/> is the
+    /// gold it paid while subjugated.
+    /// </summary>
+    CampReleased = 16,
+
+    /// <summary>
+    /// The player took captives from a repelled raid of the faction (wave 6, К18, <see cref="CaptiveRules"/>): <see cref="FactionEvent.Settlement"/>
+    /// is the raid's camp, <see cref="FactionEvent.Shift"/> the captives taken, <see cref="FactionEvent.Total"/> the captives the player holds now.
+    /// </summary>
+    CaptivesTaken = 17,
+
+    /// <summary>
+    /// The player set a captive of the faction free (wave 6): <see cref="FactionEvent.Reason"/> is the relation reason,
+    /// <see cref="FactionEvent.Shift"/> its shift, <see cref="FactionEvent.Total"/> the captive's number.
+    /// </summary>
+    CaptiveReleased = 18,
+
+    /// <summary>
+    /// The faction ransomed a captive (wave 6): <see cref="FactionEvent.Settlement"/> is the settlement that paid, <see cref="FactionEvent.Reason"/>
+    /// the relation reason, <see cref="FactionEvent.Shift"/> its shift, <see cref="FactionEvent.Total"/> the gold the player got.
+    /// </summary>
+    CaptiveRansomed = 19,
+
+    /// <summary>
+    /// A captive of the faction was let go after its days, without any bonus (wave 6): <see cref="FactionEvent.Shift"/> is the days it was
+    /// held, <see cref="FactionEvent.Total"/> its number.
+    /// </summary>
+    CaptiveLetGo = 20,
+
+    /// <summary>
+    /// The faction gave the player an order (wave 6, <see cref="OrderRules"/>): <see cref="FactionEvent.Settlement"/> is the giver,
+    /// <see cref="FactionEvent.Reason"/> the order's kind (<see cref="OrderNames.Kinds"/>), <see cref="FactionEvent.Shift"/> the amount of a
+    /// goods order (0 for a lair), <see cref="FactionEvent.Total"/> the order's number, <see cref="FactionEvent.AtTick"/> its deadline.
+    /// </summary>
+    OrderGiven = 21,
+
+    /// <summary>
+    /// The player did the faction's order (wave 6): <see cref="FactionEvent.Settlement"/> is the giver, <see cref="FactionEvent.Reason"/>
+    /// the relation reason, <see cref="FactionEvent.Shift"/> its shift, <see cref="FactionEvent.Total"/> the gold paid.
+    /// </summary>
+    OrderDone = 22,
+
+    /// <summary>
+    /// The faction's order ran out undone (wave 6): <see cref="FactionEvent.Settlement"/> is the giver, <see cref="FactionEvent.Reason"/> the
+    /// relation reason, <see cref="FactionEvent.Shift"/> its shift, <see cref="FactionEvent.Total"/> the order's number.
+    /// </summary>
+    OrderFailed = 23,
+
+    /// <summary>
+    /// An ally sends guards against an announced raid (wave 6, <see cref="AllyHelpRules"/>): <see cref="FactionEvent.Settlement"/> is the town,
+    /// <see cref="FactionEvent.Shift"/> the guards, <see cref="FactionEvent.Total"/> the raid's party, <see cref="FactionEvent.Direction"/> where
+    /// they come from, <see cref="FactionEvent.AtTick"/> when they arrive.
+    /// </summary>
+    AllyHelpSent = 24,
+
+    /// <summary>
+    /// The ally's guards came onto the map (wave 6): <see cref="FactionEvent.Settlement"/> is the town, <see cref="FactionEvent.Shift"/> the guards,
+    /// <see cref="FactionEvent.Total"/> the raid's party, <see cref="FactionEvent.Direction"/> where they came from.
+    /// </summary>
+    AllyArrived = 25,
+
+    /// <summary>
+    /// The ally's guards are gone (wave 6): <see cref="FactionEvent.Reason"/> is why (<see cref="AllyHelpRules.WentHome"/> after the raid,
+    /// <see cref="AllyHelpRules.TurnedBack"/> on the way), <see cref="FactionEvent.Shift"/> the guards that went home, <see cref="FactionEvent.Total"/>
+    /// those that fell.
+    /// </summary>
+    AllyLeft = 26,
 }
 
 /// <summary>

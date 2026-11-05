@@ -308,6 +308,13 @@ public partial class TradeWindow : ToggleWindow
         {
             header += "\n" + BuildingText.Format(this, "event.trade.refused." + TradeRefusals.NameOf(view.Closed), 0);
         }
+
+        // Wave 6: a friend's town sells cheaper — say so, so the lower prices are no riddle.
+        if (view.FriendDiscountPermille > 0)
+        {
+            header += "\n" + BuildingText.Format(this, "ui.trade.friend_discount", FactionsText.PercentOf(view.FriendDiscountPermille));
+        }
+
         if (!string.Equals(header, _header.Text, StringComparison.Ordinal))
         {
             _header.Text = header;
@@ -416,9 +423,17 @@ public partial class TradeWindow : ToggleWindow
 
         _poachColumn.Visible = true;
         int delta = sim.Content.TryGet(poaching.Reason, out RelationModifierDef reason) ? reason.Delta : 0;
-        SetLabel(_poachHint, BuildingText.Format(this, "ui.trade.poach.hint", delta, poaching.RecentStepPercent, poaching.RecentDays, poaching.LimitCount,
-            poaching.LimitDays, poaching.RefillDays));
         IReadOnlyList<PoachOffer> offers = PoachRules.Offers(sim);
+        string hint = BuildingText.Format(this, "ui.trade.poach.hint", delta, poaching.RecentStepPercent, poaching.RecentDays, poaching.LimitCount,
+            poaching.LimitDays, poaching.RefillDays);
+        // Wave 6: a friend's town lets its specialists go cheaper — say so.
+        int friend = offers.Select(o => o.FriendDiscountPermille).FirstOrDefault(d => d > 0);
+        if (friend > 0)
+        {
+            hint += "\n" + BuildingText.Format(this, "ui.trade.poach.friend_discount", FactionsText.PercentOf(friend));
+        }
+
+        SetLabel(_poachHint, hint);
         while (_poach.Count < offers.Count)
         {
             int index = _poach.Count;

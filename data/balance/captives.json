@@ -1,0 +1,15 @@
+{
+  "$schema": "../schema/captives.schema.json",
+  "items": [
+    {
+      "id": "captives",
+      "provisional": true,
+      "takeShareStartPermille": 300,
+      "maxCaptives": 3,
+      "holdDays": 5,
+      "ransomGoldPerUnit": 20,
+      "releasedReason": "captive_released",
+      "ransomedReason": "captive_ransomed"
+    }
+  ]
+}

@@ -116,6 +116,27 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
         });
     }
 
+    /// <summary>
+    /// Wave 6: the determinism of the bots of the living world — the same seed played twice gives the same days, cell by cell
+    /// (<c>DESIGN_AUDIT_DAYS</c> days, default 45, of subjugate_auto on the first seed).
+    /// </summary>
+    [Fact]
+    public void TheSubjugatingBotPlaysTheSameGameTwice()
+    {
+        SkipUnlessAsked();
+        StrategyEntry entry = StrategyCatalog.All.Single(e => e.Name == "subjugate_auto");
+        ulong seed = ulong.Parse(Env("DESIGN_AUDIT_SEEDS", "1001").Split(',')[0].Trim(), CultureInfo.InvariantCulture);
+        int days = int.Parse(Env("DESIGN_AUDIT_DAYS", "45"), CultureInfo.InvariantCulture);
+        int size = int.Parse(Env("DESIGN_AUDIT_SIZE", "512"), CultureInfo.InvariantCulture);
+        AuditRun first = StrategyRunner.Run(entry, seed, size, Difficulty.Normal, days);
+        AuditRun second = StrategyRunner.Run(entry, seed, size, Difficulty.Normal, days);
+        Assert.Equal(first.Rows.Count, second.Rows.Count);
+        for (int i = 0; i < first.Rows.Count; i++)
+        {
+            Assert.True(first.Rows[i].Cells.SequenceEqual(second.Rows[i].Cells), $"day {i}: the two runs differ");
+        }
+    }
+
     [Fact]
     public void TheSummariesAreRebuiltFromTheRunFiles()
     {
@@ -241,6 +262,7 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
         CheckParty(runs, failures, goals);
         CheckSiege(runs, failures, goals);
         CheckCampaign(runs, failures, goals);
+        CheckLivingWorld(runs, failures, goals);
         CheckEconomy(runs, failures);
         CheckArmyPays(runs, failures);
         foreach (string goal in goals)
@@ -311,6 +333,81 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
         if (DesignAuditThresholds.GoalCampaignKiteNoBetterThanLadders && kiteSeeds > 0 && ladderSeeds > 0 && kite > ladders)
         {
             goals.Add($"campaign_kite took a camp on {kite} of {kiteSeeds} seeds, campaign_ladders on {ladders} of {ladderSeeds} (С27)");
+        }
+    }
+
+    // Wave 6 (ADR 0030): the living world. Invariants over every run: a subjugated camp sends no raid and the gold never goes below zero
+    // (both also come as bugs of the run), a camp that stood subjugated pays tribute, an order that was given is given at most once at a time.
+    // The bots of the wave (all strict since the first run reached them): subjugate_auto wins «Замирить край», captives_release gains goodwill
+    // with the orcs over the bot that keeps its captives, orders_helper gains goodwill with the humans over design and completes orders.
+    private static void CheckLivingWorld(IReadOnlyList<AuditRun> runs, List<string> failures, List<string> goals)
+    {
+        foreach (AuditRun run in runs)
+        {
+            if (run.Rows.Count == 0 || !run.Rows[0].Cells.Any(c => c.Column == "subjugated_raids"))
+            {
+                continue;
+            }
+
+            if (run.Last.Long("subjugated_raids") > 0)
+            {
+                failures.Add($"{run.Key}: a subjugated camp sent {run.Last.Get("subjugated_raids")} raids");
+            }
+
+            if (run.Rows.Any(r => r.Long("gold") < 0))
+            {
+                failures.Add($"{run.Key}: negative gold");
+            }
+
+            if (run.DayOf("camp_subjugated") is { } day && run.Rows.Count - day >= DesignAuditThresholds.TributeAfterDays && run.Last.Long("camps_released") == 0
+                && run.Rows.Sum(r => r.Long("tribute_gold")) == 0)
+            {
+                failures.Add($"{run.Key}: a camp subjugated on day {day:0.#} paid no tribute");
+            }
+
+            if (run.Last.Long("orders_done") + run.Last.Long("orders_failed") > run.Last.Long("orders_given"))
+            {
+                failures.Add($"{run.Key}: more orders closed ({run.Last.Get("orders_done")} done, {run.Last.Get("orders_failed")} failed) than given ({run.Last.Get("orders_given")})");
+            }
+        }
+
+        AuditRun[] pacify = [.. runs.Where(r => r.Strategy == "subjugate_auto" && r.Difficulty == Difficulty.Normal && r.Rows.Count > 0)];
+        if (pacify.Length > 0)
+        {
+            int won = pacify.Count(r => r.DayOf("pacify_realm") is { } day && day <= DesignAuditThresholds.PacifyRealmByDay);
+            if (won * 1000 < pacify.Length * DesignAuditThresholds.PacifyRealmSeedsPermille)
+            {
+                failures.Add($"subjugate_auto: «Замирить край» by day {DesignAuditThresholds.PacifyRealmByDay} on {won} of {pacify.Length} seeds");
+            }
+        }
+
+        double Mean(string strategy, string column, out int count)
+        {
+            AuditRun[] of = [.. runs.Where(r => r.Strategy == strategy && r.Difficulty == Difficulty.Normal && r.Rows.Count > 0)];
+            count = of.Length;
+            return of.Length == 0 ? 0 : of.Average(r => (double)r.Last.Long(column));
+        }
+
+        double release = Mean("captives_release", "relation_orc", out int releaseSeeds);
+        double keep = Mean("captives_keep", "relation_orc", out int keepSeeds);
+        if (releaseSeeds > 0 && keepSeeds > 0 && release < keep + DesignAuditThresholds.CaptivesReleaseMinRelationGain)
+        {
+            failures.Add($"captives_release: relation with the orcs {release:0.#} against {keep:0.#} when the captives are kept");
+        }
+
+        double helper = Mean("orders_helper", "relation_human", out int helperSeeds);
+        double design = Mean("design", "relation_human", out int designSeeds);
+        if (helperSeeds > 0 && designSeeds > 0 && helper < design + DesignAuditThresholds.OrdersHelperMinRelationGain)
+        {
+            failures.Add($"orders_helper: relation with the humans {helper:0.#} against design's {design:0.#}");
+        }
+
+        foreach (AuditRun run in runs.Where(r => r.Strategy == "orders_helper" && r.Difficulty == Difficulty.Normal && r.Rows.Count >= 40))
+        {
+            if (run.Last.Long("orders_done") < DesignAuditThresholds.OrdersHelperMinDone)
+            {
+                failures.Add($"{run.Key}: {run.Last.Get("orders_done")} of {run.Last.Get("orders_given")} orders done");
+            }
         }
     }
 

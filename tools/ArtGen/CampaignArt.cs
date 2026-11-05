@@ -115,6 +115,40 @@ public static class CampaignArt
         return c;
     }
 
+    /// <summary>
+    /// One frame of the banner of a subjugated camp (wave 6): a shorter pole than the war banner with a swallow-tailed cloth of tribute gold
+    /// edged in the player's blue and a blue coin on it, so a camp that pays reads as ours (blue) and as paying (gold) at a glance;
+    /// the tail swings as the cloth flaps.
+    /// </summary>
+    public static Canvas TributeBanner(int frame)
+    {
+        Canvas c = new(ObjectArt.CellSize, ObjectArt.CellSize);
+        Rgba pole = Rgba.Hex(0x6A4A2A);
+        // A few stones piled at the foot of the pole, then the pole with its finial.
+        c.FillEllipse(8, 23, 10, 4, new Rgba(20, 20, 24, 70));
+        c.FillEllipse(9, 22, 4, 3, Rgba.Hex(0x7C7A74));
+        c.FillEllipse(12, 23, 4, 2, Rgba.Hex(0x6A6862));
+        c.Line(12, 5, 12, 24, pole);
+        c.Line(13, 5, 13, 24, pole.Scale(70));
+        c.Set(12, 3, Rgba.Hex(0xD8B040));
+        c.Set(12, 4, Rgba.Hex(0xD8B040));
+        Rgba gold = Rgba.Hex(0xE2B93A);
+        Rgba blue = Rgba.Hex(0x2E5A9A);
+        int[] sway = [0, 1, 3, 2];
+        int s = sway[frame % BannerFrames];
+        var cloth = new List<Pt>
+        {
+            new(13, 5), new(25, 5), new(25 + s, 12), new(21 + s, 10 + (s / 2)), new(18 + s, 14), new(13, 14),
+        };
+        c.FillAndOutline(cloth, gold, Black);
+        // The blue edge along the top and a blue coin with a gold hole on the cloth.
+        c.Line(14, 6, 24, 6, blue);
+        c.FillEllipse(15, 8, 4, 4, blue);
+        c.Set(16, 9, gold);
+        c.Set(17, 10, gold);
+        return c;
+    }
+
     /// <summary>The rubble a razed hut leaves: broken poles, a torn hide, scattered thatch and a wisp of dust.</summary>
     public static Canvas HutRubble()
     {

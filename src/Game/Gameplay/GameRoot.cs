@@ -525,6 +525,8 @@ public partial class GameRoot : Node
             trade.Open();
             trade.ShowTab(specialists);
         };
+        // Wave 6: «Показать на карте» of a neighbour's lair order centres the camera on the lair.
+        factions.ShowOnMapRequested += CenterCamera;
         buttons.BuildRequested += GetNode<BuildMenu>("Ui/BuildMenu").ToggleVisible;
         buttons.MapRequested += () => _minimapView?.ToggleExpanded();
         // A click on a resource slot opens the storage window (the residents slot: the residents window), never closes it.

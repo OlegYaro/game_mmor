@@ -244,6 +244,48 @@ public enum MomentKind
 
     /// <summary>Wave 5b-2: a hut of the camp was razed (<see cref="Moment.Reason"/> <c>slowed</c> when the camp regrows slower).</summary>
     HutRazed = 60,
+
+    /// <summary>Wave 6: the garrison of a camp has fallen and the squad holds it to subjugate it (the herald: how long it takes, <see cref="Moment.AtTick"/>).</summary>
+    SubjugationStarted = 61,
+
+    /// <summary>Wave 6: a camp is subjugated (a letter: the tribute a day in <see cref="Moment.Numbers"/> and the relation shift).</summary>
+    CampSubjugated = 62,
+
+    /// <summary>Wave 6: the day's tribute came in (a weak herald line: the gold, the camps that paid).</summary>
+    TributePaid = 63,
+
+    /// <summary>Wave 6: the player released a subjugated camp (<see cref="Moment.Amount"/> the gold it paid).</summary>
+    CampReleased = 64,
+
+    /// <summary>Wave 6 (К18): captives were taken from a repelled raid (<see cref="Moment.Amount"/> how many).</summary>
+    CaptivesTaken = 65,
+
+    /// <summary>Wave 6: a captive was set free (<see cref="Moment.Amount"/> the relation it brought).</summary>
+    CaptiveReleased = 66,
+
+    /// <summary>Wave 6: a faction ransomed a captive (<see cref="Moment.Amount"/> the gold).</summary>
+    CaptiveRansomed = 67,
+
+    /// <summary>Wave 6: a captive was let go after its days, without a bonus (the chronicle).</summary>
+    CaptiveLetGo = 68,
+
+    /// <summary>Wave 6: a neighbour gave an order (a letter: <see cref="Moment.Reason"/> <c>goods</c> or <c>clear_lair</c>, <see cref="Moment.Name"/> the good or the lair; <see cref="Moment.Numbers"/>: amount, days, gold, glory).</summary>
+    OrderGiven = 69,
+
+    /// <summary>Wave 6: the player did a neighbour's order (<see cref="Moment.Amount"/> the gold).</summary>
+    OrderDone = 70,
+
+    /// <summary>Wave 6: a neighbour's order ran out undone (<see cref="Moment.Amount"/> the relation shift).</summary>
+    OrderFailed = 71,
+
+    /// <summary>Wave 6: an ally announced that guards come against a raid (<see cref="Moment.Amount"/> how many, <see cref="Moment.Direction"/> from where).</summary>
+    AllyHelpSent = 72,
+
+    /// <summary>Wave 6: the ally's guards came onto the map.</summary>
+    AllyArrived = 73,
+
+    /// <summary>Wave 6: the ally's guards are gone (<see cref="Moment.Reason"/> <c>home</c> or <c>turned_back</c>; <see cref="Moment.Numbers"/>: went home, fell).</summary>
+    AllyLeft = 74,
 }
 
 /// <summary>The file <c>data/ui/cinema.json</c>.</summary>

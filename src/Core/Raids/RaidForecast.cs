@@ -258,12 +258,12 @@ public sealed record RaidForecast(RaidOutlook Outlook, byte Faction, long Arriva
         return a.ArrivalTick != b.ArrivalTick ? a.ArrivalTick < b.ArrivalTick : a.AngerPermille > b.AngerPermille;
     }
 
-    // The faction has a settlement that is not destroyed (like RaidDecision: without one it has nobody to raid with).
+    // The faction has a settlement that is neither destroyed nor subjugated (like RaidDecision: without one it has nobody to raid with).
     private static bool HasSettlement(GameWorld world, byte faction)
     {
         foreach (SettlementRecord settlement in world.Factions.Settlements)
         {
-            if (settlement.Faction == faction && settlement.State != SettlementState.Destroyed)
+            if (settlement.Faction == faction && settlement.State != SettlementState.Destroyed && !settlement.IsSubjugated)
             {
                 return true;
             }

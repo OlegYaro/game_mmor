@@ -113,6 +113,9 @@ public static class ChiefDeeds
 
     /// <summary>A big deal with a caravan or a town.</summary>
     public const string Deal = "deal";
+
+    /// <summary>A neighbour's order done (wave 6; the fame is the orders' data, <see cref="OrderRewardsDef.Glory"/>).</summary>
+    public const string Order = "order";
 }
 
 /// <summary>What the chief adds to the hero: the levels, the talents and the worn gear together.</summary>

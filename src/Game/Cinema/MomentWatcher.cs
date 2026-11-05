@@ -359,7 +359,85 @@ public sealed class MomentWatcher
             case FactionEventKind.SettlementGrew:
                 moments.Add(new Moment(MomentKind.SettlementGrew, e.Tick) { Faction = faction, Amount = e.Total });
                 break;
+            default:
+                ReadPacification(sim, world, e, faction, moments);
+                break;
         }
+    }
+
+    // Wave 6: the living world — subjugated camps and their tribute, captives, the neighbours' orders and the ally's guards. Every kind
+    // wave 6 added to FactionEventKind has its moment here (a test lists them), except the kinds above and the ones other readers tell.
+    private static void ReadPacification(Simulation sim, GameWorld world, FactionEvent e, string faction, List<Moment> moments)
+    {
+        (int x, int y) = StrategicSettlements.TryGet(world, e.Settlement, out SettlementRecord at) ? (at.X, at.Y) : (-1, -1);
+        switch (e.Kind)
+        {
+            case FactionEventKind.SubjugationStarted:
+                moments.Add(new Moment(MomentKind.SubjugationStarted, e.Tick, x, y) { Faction = faction, AtTick = e.AtTick });
+                break;
+            case FactionEventKind.CampSubjugated:
+                moments.Add(new Moment(MomentKind.CampSubjugated, e.Tick, x, y) { Faction = faction, Amount = e.Total, Numbers = [e.Total, e.Shift], Reason = e.Reason });
+                break;
+            case FactionEventKind.TributePaid:
+                moments.Add(new Moment(MomentKind.TributePaid, e.Tick, x, y) { Faction = faction, Amount = e.Shift, Numbers = [e.Shift, e.Total] });
+                break;
+            case FactionEventKind.CampReleased:
+                moments.Add(new Moment(MomentKind.CampReleased, e.Tick, x, y) { Faction = faction, Amount = e.Total });
+                break;
+            case FactionEventKind.CaptivesTaken:
+                moments.Add(new Moment(MomentKind.CaptivesTaken, e.Tick, x, y) { Faction = faction, Amount = e.Shift, Numbers = [e.Shift, e.Total] });
+                break;
+            case FactionEventKind.CaptiveReleased:
+                moments.Add(new Moment(MomentKind.CaptiveReleased, e.Tick) { Faction = faction, Amount = e.Shift, Reason = e.Reason });
+                break;
+            case FactionEventKind.CaptiveRansomed:
+                moments.Add(new Moment(MomentKind.CaptiveRansomed, e.Tick, x, y) { Faction = faction, Amount = e.Total, Numbers = [e.Total, e.Shift], Reason = e.Reason });
+                break;
+            case FactionEventKind.CaptiveLetGo:
+                moments.Add(new Moment(MomentKind.CaptiveLetGo, e.Tick) { Faction = faction, Amount = e.Shift });
+                break;
+            case FactionEventKind.OrderGiven:
+                moments.Add(OrderGiven(sim, world, e, faction, x, y));
+                break;
+            case FactionEventKind.OrderDone:
+                moments.Add(new Moment(MomentKind.OrderDone, e.Tick, x, y) { Faction = faction, Amount = e.Total, Numbers = [e.Total, e.Shift], Reason = e.Reason });
+                break;
+            case FactionEventKind.OrderFailed:
+                moments.Add(new Moment(MomentKind.OrderFailed, e.Tick, x, y) { Faction = faction, Amount = e.Shift, Reason = e.Reason });
+                break;
+            case FactionEventKind.AllyHelpSent:
+                moments.Add(new Moment(MomentKind.AllyHelpSent, e.Tick, x, y) { Faction = faction, Amount = e.Shift, Direction = e.Direction, AtTick = e.AtTick });
+                break;
+            case FactionEventKind.AllyArrived:
+                moments.Add(new Moment(MomentKind.AllyArrived, e.Tick, x, y) { Faction = faction, Amount = e.Shift, Direction = e.Direction });
+                break;
+            case FactionEventKind.AllyLeft:
+                moments.Add(new Moment(MomentKind.AllyLeft, e.Tick, x, y) { Faction = faction, Amount = e.Shift, Reason = e.Reason, Numbers = [e.Shift, e.Total] });
+                break;
+        }
+    }
+
+    // A neighbour's order for the letter: what it asks, how many days it has, what it pays. Name is the good (goods) or the kind of the
+    // lair (a lair order, with its place), Numbers are the amount, the days, the gold and the glory.
+    private static Moment OrderGiven(Simulation sim, GameWorld world, FactionEvent e, string faction, int x, int y)
+    {
+        long ticksPerDay = Math.Max(1, sim.Calendar.TicksPerDay);
+        long days = Math.Max(1, (e.AtTick - e.Tick + ticksPerDay - 1) / ticksPerDay);
+        var moment = new Moment(MomentKind.OrderGiven, e.Tick, x, y) { Faction = faction, Reason = e.Reason, AtTick = e.AtTick, Amount = e.Shift };
+        if (!OrderRules.TryGetOpen(sim, e.Faction, out NeighbourOrder order) || order.Number != e.Total)
+        {
+            return moment with { Numbers = [e.Shift, days, 0, 0] };
+        }
+
+        long gold = OrderRules.RewardGold(sim.Content, order);
+        long glory = sim.Content.Orders.Rewards.Glory;
+        if (order.Kind == NeighbourOrderKind.ClearLair && Core.Loot.LairSites.IsLair(sim, order.Point))
+        {
+            Core.WorldGen.PointOfInterest poi = world.Pois.Get(order.Point);
+            return moment with { Name = Core.Loot.LairSites.KindOf(sim, order.Point).Id, X = poi.X, Y = poi.Y, Numbers = [0, days, gold, glory] };
+        }
+
+        return moment with { Name = sim.Content.Get(order.Item).Id, Numbers = [order.Amount, days, gold, glory] };
     }
 
     private void ReadCombat(CombatEvent e, List<Moment> moments)

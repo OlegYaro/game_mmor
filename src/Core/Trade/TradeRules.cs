@@ -228,7 +228,8 @@ public static class TradeRules
 
     /// <summary>
     /// Gold <paramref name="count"/> of <paramref name="good"/> cost at <paramref name="partner"/> now (wave 3,
-    /// <see cref="MarketMemory"/>: each unit at the price of the stock before it, rounded up once).
+    /// <see cref="MarketMemory"/>: each unit at the price of the stock before it, rounded up once; wave 6: less the friend's discount at a
+    /// friendly town's market, <see cref="FriendDiscountPermille"/>).
     /// </summary>
     public static int BuyPrice(Simulation sim, TradePartner partner, TradeGoodDef good, DefId item, int count)
     {
@@ -236,8 +237,20 @@ public static class TradeRules
         ArgumentNullException.ThrowIfNull(partner);
         ArgumentNullException.ThrowIfNull(good);
         int normal = MarketMemory.NormalStock(sim, good, partner.Level);
-        int gold = MarketMemory.BuyGold(MarketMemory.BuyMilli(sim.Content.Trade, partner.Settlement, good, normal, partner.StockOf(item), count));
+        long milli = MarketMemory.BuyMilli(sim.Content.Trade, partner.Settlement, good, normal, partner.StockOf(item), count);
+        int gold = MarketMemory.BuyGold(FriendPerks.Discounted(milli, FriendDiscountPermille(sim, partner)));
         return (int)Math.Min(int.MaxValue, Heroes.ChiefRules.Scale(sim, TalentEffects.BuyPermille, gold, up: true)); // wave 5a: the trader's talent
+    }
+
+    /// <summary>
+    /// The friend's discount on buying from <paramref name="partner"/> now, in thousandths (wave 6, <see cref="FriendPerks"/>): the market of a
+    /// town of a friendly faction; 0 for a caravan and for a town that is no friend. It never touches what the player sells.
+    /// </summary>
+    public static int FriendDiscountPermille(Simulation sim, TradePartner partner)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(partner);
+        return partner.Kind == TradePartnerKind.Town ? FriendPerks.MarketDiscountPermille(sim, partner.Faction) : 0;
     }
 
     /// <summary>Gold selling <paramref name="count"/> of <paramref name="good"/> to <paramref name="partner"/> brings now (rounded down once).</summary>
@@ -367,7 +380,8 @@ public static class TradeRules
         return count - left;
     }
 
-    private static bool IsMainStorage(Simulation sim, EntityId owner, Building building) =>
+    // A storage of the settlement that is no outpost (ECO-010); also where a neighbour's goods order is taken from (wave 6, OrderRules).
+    internal static bool IsMainStorage(Simulation sim, EntityId owner, Building building) =>
         Construction.IsAvailableStorage(sim.World!, owner, building) && Construction.IsStorage(Construction.DefOf(sim.Content, building))
         && !Outposts.IsOutpost(Construction.DefOf(sim.Content, building));
 

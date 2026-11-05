@@ -4,19 +4,19 @@ summary,difficulty,normal
 summary,seed,1001
 summary,days,60
 summary,population,25
-summary,max_population,38
+summary,max_population,39
 summary,era,town
-summary,net_worth,4264
-summary,gold,291
-summary,buildings,127
+summary,net_worth,4443
+summary,gold,328
+summary,buildings,128
 summary,soldiers,6
-summary,idle_permille,315
-summary,idle_laborer_permille,17
-summary,idle_limit_permille,115
-summary,idle_real_permille,199
+summary,idle_permille,320
+summary,idle_laborer_permille,18
+summary,idle_limit_permille,117
+summary,idle_real_permille,203
 summary,no_option_permille,1
-summary,options_avg_x10,251
-summary,hero_idle_permille,108
+summary,options_avg_x10,254
+summary,hero_idle_permille,103
 summary,starving_days,0
 summary,left_hungry,0
 summary,killed,44
@@ -30,19 +30,34 @@ summary,raids_hunger,0
 summary,raid_civilians_killed,0
 summary,militia_calls,0
 summary,militia_called,0
-summary,stacks_lost,1
-summary,taxed_gold,3018
+summary,stacks_lost,0
+summary,taxed_gold,3055
 summary,found_gold,1006
-summary,sold_gold,2729
-summary,bought_gold,3927
-summary,gathered_wood,11502
-summary,made_ingot,246
+summary,sold_gold,2792
+summary,bought_gold,3983
+summary,gathered_wood,11971
+summary,made_ingot,239
 summary,made_sword,114
 summary,relation_orc,-100
-summary,relation_human,35
+summary,relation_human,31
+summary,relation_good_best,31
+summary,orders_given,6
+summary,orders_done,0
+summary,orders_failed,6
+summary,captives_taken,2
+summary,captives_released,0
+summary,captives_ransomed,0
+summary,captives_let_go,1
+summary,camps_subjugated,0
+summary,camps_released,0
+summary,tribute_gold,0
+summary,ransom_gold,0
+summary,order_gold,0
+summary,ally_helps,0
+summary,subjugated_raids,0
 summary,found_20,801
 summary,found_value,1127
-summary,worth_20,4142
+summary,worth_20,4138
 summary,pois_opened,12
 summary,pois_empty,0
 summary,lairs_taken,0
@@ -51,7 +66,7 @@ summary,lair_attacks,0
 summary,lair_plundered,0
 summary,lair_defended,0
 summary,specialists,2
-summary,healer_busy,1349
+summary,healer_busy,1171
 summary,healer_treated,2
 summary,goal,conquer_orcs
 summary,milestone,2
@@ -67,10 +82,10 @@ summary,campaign_slain,23
 summary,campaign_huts,0
 summary,campaign_hours,95
 summary,campaign_last,losses
-summary,actions,26683
-summary,refusals,2237
+summary,actions,25897
+summary,refusals,2152
 summary,bugs,0
-summary,seconds,26.19
+summary,seconds,17.48
 summary,d_campfire,0.02
 summary,d_storage,0.08
 summary,d_house,0.11
@@ -107,7 +122,7 @@ summary,d_raid_warning,15.46
 summary,d_raid_arrived,15.58
 summary,d_raid_beaten,
 summary,d_raid_repelled,16.08
-summary,d_raid_lost,56.71
+summary,d_raid_lost,
 summary,d_resident_killed,30.13
 summary,d_hero_downed,
 summary,d_player_raid,30.11
@@ -118,7 +133,7 @@ summary,d_settlement_empty,
 summary,d_lair_taken,
 summary,d_captive_freed,
 summary,d_smith_at_forge,12.71
-summary,d_healer_busy,44.01
+summary,d_healer_busy,44.03
 summary,d_fortress,
 summary,d_level2,2.32
 summary,d_level3,10.66
@@ -137,6 +152,15 @@ summary,d_campaign_set_out,30.15
 summary,d_campaign_camped,30.21
 summary,d_campaign_storm,30.21
 summary,d_campaign_took_camp,30.73
+summary,d_camp_subjugated,
+summary,d_tribute,
+summary,d_captives_taken,16.08
+summary,d_order_given,10
+summary,d_order_done,
+summary,d_ally_help,
+summary,d_relation_human_50,
+summary,d_relation_good_50,
+summary,d_pacify_realm,
 milestone,campfire,0.02
 milestone,storage,0.08
 milestone,house,0.11
@@ -170,6 +194,7 @@ milestone,gate,8.69
 milestone,made_ingot,8.83
 milestone,have_ingot,8.95
 milestone,made_sword,9.88
+milestone,order_given,10
 milestone,have_sword,10.06
 milestone,guard1,10.06
 milestone,level3,10.66
@@ -178,6 +203,7 @@ milestone,first_hire,12.7
 milestone,smith_at_forge,12.71
 milestone,raid_warning,15.46
 milestone,raid_arrived,15.58
+milestone,captives_taken,16.08
 milestone,raid_repelled,16.08
 milestone,milestone1,16.09
 milestone,level4,17.25
@@ -200,44 +226,41 @@ milestone,campaign_took_camp,30.73
 milestone,player_raid_ended:plundered,30.73
 milestone,campaign_home:timed_out,32.92
 milestone,player_raid_ended:timed_out,32.92
-milestone,campaign_home:losses,34.16
-milestone,player_raid_ended:losses,34.16
-milestone,healer_busy,44.01
+milestone,campaign_home:losses,34.19
+milestone,player_raid_ended:losses,34.19
+milestone,healer_busy,44.03
 milestone,healer_treated,44.08
 milestone,level6,51.25
-milestone,raid_lost,56.71
 raid,0,15.46;15.58;4;16.08;0;False;6;24;True;2;0;False
 raid,1,30.13;30.25;4;30.75;0;False;6;38;True;0;0;False
-raid,2,56.08;56.21;6;56.71;1;False;6;21;True;3;0;False
-payback,field,6;36;5404;1
-payback,wheat_field,1;6;796;7
-payback,mine,1;14;1392;6
-payback,sawmill,1;13;621;4
+raid,2,56.08;56.21;6;56.71;0;False;6;21;True;3;0;False
+payback,field,6;36;5465;1
+payback,wheat_field,1;6;825;7
+payback,mine,1;14;1388;6
+payback,sawmill,1;13;559;4
 payback,stonecutter,1;14;340;4
-payback,mill,1;13;522;17
-payback,bakery,1;14;547;17
-payback,smelter,1;20;885;10
-payback,forge,2;46;616;15
-payback,house,16;128;3018;9
+payback,mill,1;13;544;17
+payback,bakery,1;14;575;17
+payback,smelter,1;20;860;10
+payback,forge,2;46;620;15
+payback,house,17;136;3055;9
 note,30.73,campaign: home on day 30 (plundered)
 note,32.92,campaign: home on day 32 (timed_out)
-note,34.17,campaign: home on day 34 (losses)
-note,35.38,campaign: home on day 35 (losses)
+note,34.19,campaign: home on day 34 (losses)
+note,35.41,campaign: home on day 35 (losses)
 note,36.63,campaign: home on day 36 (losses)
-note,37.86,campaign: home on day 37 (losses)
-note,39.08,campaign: home on day 39 (losses)
-note,40.31,campaign: home on day 40 (losses)
-note,41.54,campaign: home on day 41 (losses)
-note,42.79,campaign: home on day 42 (losses)
-note,44.02,campaign: home on day 44 (losses)
+note,37.88,campaign: home on day 37 (losses)
+note,39.11,campaign: home on day 39 (losses)
+note,40.33,campaign: home on day 40 (losses)
+note,41.56,campaign: home on day 41 (losses)
+note,42.78,campaign: home on day 42 (losses)
+note,44.03,campaign: home on day 44 (losses)
 note,45.26,campaign: home on day 45 (losses)
-note,57.59,hero: no reachable BerryBush within 48 tiles
-wait,hero_rests_stock_full,2316
+wait,hero_rests_stock_full,2449
 wait,materials:wall:wood,221
 wait,materials:house:wood,47
 wait,materials:tavern:wood,44
 wait,materials:storage:wood,39
 wait,saving_for_priority:tavern,30
-wait,food_low,19
-wait,hero_no_node:berries,18
 wait,campaign_scouting,12
+wait,food_low,1

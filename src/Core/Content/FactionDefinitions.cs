@@ -44,6 +44,9 @@ namespace Core.Content;
 /// The player's raid in which only the hero is left ends as beaten once the hero has kept away from the camp (beyond the
 /// plunder radius) this many game hours (AE1, P-126).
 /// </param>
+/// <param name="Subjugation">Holding a camp after its garrison fell, to make it pay tribute (wave 6, step 1: data only).</param>
+/// <param name="FriendPerks">What a friendly faction gives the player (wave 6).</param>
+/// <param name="AllyHelp">What an allied faction sends when a raid against the player is announced (wave 6).</param>
 public sealed record FactionBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -68,7 +71,10 @@ public sealed record FactionBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string PlunderReason,
     [property: RegularExpression(ContentId.Pattern)] string DestroyReason,
     [property: Range(1, 1000)] int PlayerRaidMaxEngagedHours,
-    [property: Range(1, 1000)] int PlayerRaidAloneHours) : IContentDef
+    [property: Range(1, 1000)] int PlayerRaidAloneHours,
+    [property: Description("Subjugating a camp: the hold, the daily tribute by camp level, the relation reason (wave 6).")] SubjugationDef Subjugation,
+    [property: Description("Perks of a friendly faction: cheaper market and cheaper poaching (wave 6).")] FriendPerksDef FriendPerks,
+    [property: Description("The help of an allied faction (relation at least allianceMin): the guards it sends for an announced raid, their unit and the cooldown (wave 6).")] AllyHelpDef AllyHelp) : IContentDef
 {
     /// <summary>Lowest relation.</summary>
     public const int RelationMin = -100;
@@ -89,8 +95,55 @@ public sealed record FactionBalanceDef(
         {
             yield return ("dematerializeTiles", "dematerializeTiles must be above materializeTiles.");
         }
+
+        for (int i = 1; i < Subjugation.TributeGoldPerDayByLevel.Count; i++)
+        {
+            if (Subjugation.TributeGoldPerDayByLevel[i] < Subjugation.TributeGoldPerDayByLevel[i - 1])
+            {
+                yield return ($"subjugation.tributeGoldPerDayByLevel[{i}]", "The tribute must not fall with the camp's level.");
+            }
+        }
     }
 }
+
+/// <summary>
+/// Subjugation of a camp (wave 6, step 1; plan «pacify_realm»): once the garrison has fallen the squad holds the camp for
+/// <see cref="SubjugateTicks"/>; the camp then pays <see cref="TributeGoldPerDayByLevel"/> a day and its race's relation takes
+/// <see cref="Reason"/>. The tribute list is indexed by the camp's level (index 0 is the race's first level).
+/// </summary>
+/// <param name="SubjugateTicks">Ticks the squad must hold the camp after the garrison falls.</param>
+/// <param name="TributeGoldPerDayByLevel">Daily tribute gold by camp level (index 0: the first level); at least as long as the longest level list of a race.</param>
+/// <param name="Reason">Relation reason of a subjugated camp.</param>
+/// <param name="ReleaseCampAllowed">True: the player may release a subjugated camp (it stops paying and keeps the relation).</param>
+public sealed record SubjugationDef(
+    [property: Range(1, 1000000)] int SubjugateTicks,
+    [property: MinLength(1)] IReadOnlyList<int> TributeGoldPerDayByLevel,
+    [property: RegularExpression(ContentId.Pattern)] string Reason,
+    bool ReleaseCampAllowed) : IContentSection;
+
+/// <summary>
+/// Perks of a friendly faction (relation at least <see cref="FactionBalanceDef.FriendlyMin"/>, wave 6, <see cref="Factions.FriendPerks"/>):
+/// cheaper goods bought at the market of its town on the map (not what the player sells there, so a deal can never turn back into more
+/// gold; checked against the trade data's prices) and a cheaper poaching of its specialists.
+/// </summary>
+/// <param name="MarketDiscountPermille">Discount on what the player buys at the faction's town market, in thousandths.</param>
+/// <param name="PoachDiscountPermille">Discount on the cost of poaching the faction's specialists, in thousandths.</param>
+public sealed record FriendPerksDef(
+    [property: Range(0, 1000)] int MarketDiscountPermille,
+    [property: Range(0, 1000)] int PoachDiscountPermille) : IContentSection;
+
+/// <summary>
+/// The help of an ally (relation at least <see cref="FactionBalanceDef.AllianceMin"/>, wave 6, <see cref="Raids.AllyHelpRules"/>): when a
+/// raid against the player is announced, its town sends <see cref="GuardCount"/> fighters of <see cref="Unit"/> once per raid, at most once
+/// in <see cref="CooldownTicks"/>.
+/// </summary>
+/// <param name="GuardCount">Guards the ally sends for a raid.</param>
+/// <param name="CooldownTicks">Ticks from one help sent to the next one the faction may send.</param>
+/// <param name="Unit">The unit the guards fight as (a fighter that does not flee and is no engine).</param>
+public sealed record AllyHelpDef(
+    [property: Range(1, 64)] int GuardCount,
+    [property: Range(1, 100000000)] int CooldownTicks,
+    [property: RegularExpression(ContentId.Pattern)] string Unit) : IContentSection;
 
 /// <summary>
 /// The console's test raid (<c>raidtest [n] [side] [ram]</c>, 24.10.2026, P-68): <see cref="Count"/> fighters by default,

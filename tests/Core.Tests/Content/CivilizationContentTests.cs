@@ -21,6 +21,7 @@ public sealed class CivilizationContentTests
         "balance/labor.json", // wave 1b: required; it names professions and items
         "balance/campaign.json", // wave 2, frame K-2: required
         "balance/chief.json", "heroes/gear.json", "heroes/talents.json", // wave 5a, frame K-3: required; loot and the chief name gear
+        "balance/captives.json", "balance/orders.json", // wave 6: required; they name relation reasons and items
     ];
 
     private static string Read(string path) => File.ReadAllText(Path.Combine(TestPaths.Data, path));
@@ -478,10 +479,14 @@ public sealed class CivilizationContentTests
         // A9 (ADR 0014 д): penalties fade (20, 60 and 120 days of 9000 ticks), friendship stays; friend_of_evil and debug
         // have their shift computed.
         // Wave 4: a freed captive that finds no house goes to the people, who are grateful for 20 days.
-        Assert.Equal(["debug", "freed_captive", "friend_of_evil", "poach_resident", "raid_loot", "settlement_destroyed", "trade"], reasons.Select(r => r.Id));
-        Assert.Equal([0, 5, 0, -5, -50, -80, 1], reasons.Select(r => r.Delta));
-        Assert.Equal(["none", "fading", "none", "fading", "fading", "fading", "none"], reasons.Select(r => r.DecayKind));
-        Assert.Equal([0, 180_000, 0, 180_000, 540_000, 1_080_000, 0], reasons.Select(r => r.DecayTicks));
+        // Wave 6: subjugating a camp, releasing or ransoming a captive, a done or failed order.
+        Assert.Equal(
+            ["captive_ransomed", "captive_released", "debug", "freed_captive", "friend_of_evil", "order_done", "order_failed", "poach_resident", "raid_loot", "settlement_destroyed", "subjugate_camp", "trade"],
+            reasons.OrderBy(r => r.Id, StringComparer.Ordinal).Select(r => r.Id));
+        reasons = [.. reasons.OrderBy(r => r.Id, StringComparer.Ordinal)];
+        Assert.Equal([3, 8, 0, 5, 0, 10, -3, -5, -50, -80, -20, 1], reasons.Select(r => r.Delta));
+        Assert.Equal(["fading", "fading", "none", "fading", "none", "fading", "fading", "fading", "fading", "fading", "fading", "none"], reasons.Select(r => r.DecayKind));
+        Assert.Equal([180_000, 360_000, 0, 180_000, 0, 540_000, 180_000, 180_000, 540_000, 1_080_000, 540_000, 0], reasons.Select(r => r.DecayTicks));
     }
 
     [Fact]

@@ -131,7 +131,7 @@ public static class CaravanRules
         long best = long.MaxValue;
         foreach (SettlementRecord s in world.Factions.Settlements)
         {
-            if (s.State is not (SettlementState.Strategic or SettlementState.Active) || !Trades(sim, s.Faction))
+            if (s.State is not (SettlementState.Strategic or SettlementState.Active) || s.IsSubjugated || !Trades(sim, s.Faction))
             {
                 continue;
             }

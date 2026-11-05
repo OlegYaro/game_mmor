@@ -703,6 +703,27 @@ public static class AudioEventKeys
     /// <summary>Wave 5b-2: a hut of a camp was razed.</summary>
     public const string HutRazed = "campaign.hut_razed";
 
+    /// <summary>Wave 6: a faction camp was subjugated (a low drum, a settling horn, the banner snapping up).</summary>
+    public const string CampSubjugated = "faction.camp_subjugated";
+
+    /// <summary>Wave 6: the day's tribute came in (a purse set down, coins counted).</summary>
+    public const string TributePaid = "faction.tribute_paid";
+
+    /// <summary>Wave 6: a captive was set free, ransomed, or a camp released (shackles falling, a rising phrase).</summary>
+    public const string CaptiveFreed = "faction.captive_freed";
+
+    /// <summary>Wave 6: a neighbour gave an order (a seal pressed, a small bell).</summary>
+    public const string OrderNew = "faction.order_new";
+
+    /// <summary>Wave 6: a neighbour's order was done (coins).</summary>
+    public const string OrderDone = "faction.order_done";
+
+    /// <summary>Wave 6: a neighbour's order ran out undone.</summary>
+    public const string OrderFailed = "faction.order_failed";
+
+    /// <summary>Wave 6: the ally's guards came onto the map (a column's tramp, a bright horn).</summary>
+    public const string AllyArrive = "faction.ally_arrive";
+
     /// <summary>All keys.</summary>
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -713,7 +734,8 @@ public static class AudioEventKeys
         MilitiaCalled, MilitiaDismissed, WinterCame, ColdHouses, Feast, Grumbling, NoArrows, LairGuard, LairTaken, LairCaptive, LairThreat,
         LairDefended, LairPlundered, ChiefRose, GearWorn, ChiefFound, TalentChosen, EdictIssued, Milestone, PartyWon, PartyLost, Setback,
         Deserted, RamHit, StoneDropped, OilPoured, LadderPushed, EngineBuilt, EngineDestroyed, Sortie, CauldronReady, CampaignMustered,
-        CampaignSetOut, CampaignCamped, CampaignAssault, CampaignWithdraw, CampaignHome, HutRazed,
+        CampaignSetOut, CampaignCamped, CampaignAssault, CampaignWithdraw, CampaignHome, HutRazed, CampSubjugated, TributePaid, CaptiveFreed,
+        OrderNew, OrderDone, OrderFailed, AllyArrive,
     };
 }
 

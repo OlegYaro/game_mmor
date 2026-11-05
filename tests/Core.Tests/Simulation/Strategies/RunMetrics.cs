@@ -90,6 +90,9 @@ internal sealed class RunMetrics
         ("taxed_gold", LedgerFlow.Taxed, "gold"), ("found_gold", LedgerFlow.Found, "gold"),
         ("spent_wood", LedgerFlow.Spent, "wood"), ("spent_stone", LedgerFlow.Spent, "stone"), ("lost_items", LedgerFlow.Lost, ""),
         ("eaten", LedgerFlow.Eaten, ""),
+
+        // Wave 6: the gold of the living world — tribute of the subjugated camps, ransoms of the captives, rewards of the neighbours' orders.
+        ("tribute_gold", LedgerFlow.Tribute, "gold"), ("ransom_gold", LedgerFlow.Ransom, "gold"), ("order_gold", LedgerFlow.Order, "gold"),
     ];
 
     // Producing building types and what they make (payback): output item, input items of its recipe.
@@ -217,6 +220,21 @@ internal sealed class RunMetrics
     private string _campaignLast = string.Empty;
     private long _lastChiefEvent;
 
+    // Wave 6: the living world (ADR 0030) — the neighbours' orders, the captives, the subjugated camps, the allies' guards (cumulative).
+    private int _ordersGiven;
+    private int _ordersDone;
+    private int _ordersFailed;
+    private int _captivesTaken;
+    private int _captivesReleased;
+    private int _captivesRansomed;
+    private int _captivesLetGo;
+    private int _campsSubjugated;
+    private int _campsReleased;
+    private int _tributeDays;
+    private int _allyHelps;
+    private int _allyArrivals;
+    private int _subjugatedRaids;
+
     private void Reach(string milestone)
     {
         _milestones.TryAdd(milestone, _bot.Tick);
@@ -269,6 +287,10 @@ internal sealed class RunMetrics
         if (world.Chief.Outcome == Core.Heroes.PartyRules.Victory)
         {
             Reach("victory");
+            if (string.Equals(Core.Heroes.PartyRules.Goal(_bot.Sim).Id, "pacify_realm", StringComparison.Ordinal))
+            {
+                Reach("pacify_realm"); // wave 6: the goal «Замирить край» reached
+            }
         }
         else if (world.Chief.Outcome == Core.Heroes.PartyRules.Defeat)
         {
@@ -587,6 +609,48 @@ internal sealed class RunMetrics
                 case FactionEventKind.PlayerRaidEnded:
                     Reach("player_raid_ended:" + e.Reason);
                     break;
+                case FactionEventKind.CampSubjugated:
+                    _campsSubjugated++;
+                    Reach("camp_subjugated");
+                    break;
+                case FactionEventKind.CampReleased:
+                    _campsReleased++;
+                    break;
+                case FactionEventKind.TributePaid:
+                    _tributeDays++;
+                    Reach("tribute");
+                    break;
+                case FactionEventKind.CaptivesTaken:
+                    _captivesTaken += e.Shift;
+                    Reach("captives_taken");
+                    break;
+                case FactionEventKind.CaptiveReleased:
+                    _captivesReleased++;
+                    break;
+                case FactionEventKind.CaptiveRansomed:
+                    _captivesRansomed++;
+                    break;
+                case FactionEventKind.CaptiveLetGo:
+                    _captivesLetGo++;
+                    break;
+                case FactionEventKind.OrderGiven:
+                    _ordersGiven++;
+                    Reach("order_given");
+                    break;
+                case FactionEventKind.OrderDone:
+                    _ordersDone++;
+                    Reach("order_done");
+                    break;
+                case FactionEventKind.OrderFailed:
+                    _ordersFailed++;
+                    break;
+                case FactionEventKind.AllyHelpSent:
+                    _allyHelps++;
+                    Reach("ally_help");
+                    break;
+                case FactionEventKind.AllyArrived:
+                    _allyArrivals++;
+                    break;
             }
         }
     }
@@ -620,6 +684,8 @@ internal sealed class RunMetrics
         {
             Bug("invariant", e.Message);
         }
+
+        CheckLivingWorld(sim, world);
 
         var cells = new List<(string, string)>();
         void Add(string column, object value) => cells.Add((column, Convert.ToString(value, CultureInfo.InvariantCulture)!));
@@ -789,6 +855,34 @@ internal sealed class RunMetrics
         Add("storage_used_permille", _bot.StorageUsedPermille());
         Add("relation_orc", RelationOf("orc"));
         Add("relation_human", RelationOf("human"));
+        if (RelationOf("human") >= 50)
+        {
+            Reach("relation_human_50"); // wave 6: the «Союз» threshold
+        }
+
+        // The goal's milestone «Союз» counts the best relation with any good faction, not the humans' alone.
+        int best = BestGoodRelation();
+        Add("relation_good_best", best);
+        if (best >= 50)
+        {
+            Reach("relation_good_50");
+        }
+
+        // Wave 6: the living world.
+        Add("orders_given", _ordersGiven);
+        Add("orders_done", _ordersDone);
+        Add("orders_failed", _ordersFailed);
+        Add("captives_taken", _captivesTaken);
+        Add("captives_released", _captivesReleased);
+        Add("captives_ransomed", _captivesRansomed);
+        Add("captives_let_go", _captivesLetGo);
+        Add("captives_held", Core.Raids.CaptiveRules.HeldCount(sim));
+        Add("camps_subjugated", _campsSubjugated);
+        Add("camps_released", _campsReleased);
+        Add("tribute_days", _tributeDays);
+        Add("ally_helps", _allyHelps);
+        Add("ally_arrivals", _allyArrivals);
+        Add("subjugated_raids", _subjugatedRaids);
         Add("next_raid_points", NextRaidPoints(sim));
         Add("goods_wealth", Core.Raids.RaidDecision.GoodsWealth(sim));
         Add("camp_level", CampOf(sim) is { } camp ? camp.Level : -1);
@@ -812,6 +906,40 @@ internal sealed class RunMetrics
         {
             Bug("invariant", $"population {_bot.Population} above the most residents {_bot.Content.Economy.MaxResidents}");
         }
+    }
+
+    // Wave 6 (ADR 0030): a subjugated camp sends no raid — no party decided after its subjugation comes from it — and the treasury is never
+    // negative (tribute, ransoms and orders only add; the prices and the pay never overdraw it).
+    private void CheckLivingWorld(Simulation sim, GameWorld world)
+    {
+        if (Treasury.GoldOf(sim) < 0)
+        {
+            Bug("invariant", $"negative gold {Treasury.GoldOf(sim)}");
+        }
+
+        foreach (Core.Factions.PartyRecord party in world.Factions.Parties)
+        {
+            if (party.Kind != Core.Factions.PartyKind.Player && Core.Factions.StrategicSettlements.TryGet(world, party.Source, out SettlementRecord source)
+                && source.IsSubjugated && party.DecisionTick > source.SubjugatedSinceTick)
+            {
+                _subjugatedRaids++;
+                Bug("invariant", $"party {party.Id} ({party.Kind}) decided at tick {party.DecisionTick} by camp {source.Id}, subjugated since tick {source.SubjugatedSinceTick}");
+            }
+        }
+    }
+
+    private int BestGoodRelation()
+    {
+        int best = int.MinValue;
+        for (int faction = FactionIds.Player + 1; faction < FactionIds.Count(_bot.Content); faction++)
+        {
+            if (string.Equals(FactionIds.RaceOf(_bot.Content, faction).Side, "good", StringComparison.Ordinal))
+            {
+                best = Math.Max(best, RelationRules.Get(_bot.Sim, FactionIds.Player, faction));
+            }
+        }
+
+        return best == int.MinValue ? 0 : best;
     }
 
     private int RelationOf(string race) =>
@@ -995,7 +1123,7 @@ internal sealed class RunMetrics
                     _campaignHuts += report.HutsRazed;
                     _campaignTicks += report.Ticks;
                     _campaignLast = report.Outcome;
-                    bool taken = report.Outcome is "plundered" or "destroyed";
+                    bool taken = report.Outcome is "plundered" or "destroyed" or "subjugated";
                     _campaignTaken += taken ? 1 : 0;
                     Reach("campaign_home:" + report.Outcome);
                     if (taken)

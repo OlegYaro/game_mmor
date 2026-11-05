@@ -134,6 +134,14 @@ public sealed record EdictDto(string Edict, long StartTick, long UntilTick);
 /// <param name="Travels">The player's travelling party across the world map: none or one (since v21, M5 slice C5).</param>
 /// <param name="Captives">The captives in number order (since v23, frame K-2; empty today).</param>
 /// <param name="NextCaptiveId">Number of the next captive (since v23).</param>
+/// <param name="Orders">
+/// The neighbours' orders of the factions that have given one, in faction order (wave 6: a v24 field with a natural default, written only
+/// once an order was given; a file without it reads as a game in which none was).
+/// </param>
+/// <param name="AllyHelps">
+/// The help of the allied factions that have sent some, in faction order (wave 6: a v24 field with a natural default, written only once
+/// help was sent; a file without it reads as a game that never reached an alliance).
+/// </param>
 public sealed record FactionsDto(
     long GraceUntilTick,
     IReadOnlyList<FactionStateDto> States,
@@ -150,7 +158,37 @@ public sealed record FactionsDto(
     IReadOnlyList<SpecialistsDto> Specialists,
     IReadOnlyList<TravelDto> Travels,
     IReadOnlyList<CaptiveDto> Captives,
-    int NextCaptiveId);
+    int NextCaptiveId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<NeighbourOrderDto>? Orders = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AllyHelpDto>? AllyHelps = null);
+
+/// <summary>The help of one allied faction (wave 6, format v24 with a defaulting field).</summary>
+/// <param name="Faction">Race id of the allied faction.</param>
+/// <param name="State"><c>home</c>, <c>coming</c>, <c>here</c> or <c>leaving</c>.</param>
+/// <param name="SentTick">Tick the last help was sent (the cooldown runs from it).</param>
+/// <param name="Settlement">The town that sent the help out; 0 at home.</param>
+/// <param name="Raid">Number of the party against the player the help answers; 0 at home.</param>
+/// <param name="ArriveTick">Tick the guards come onto the map; -1 at home.</param>
+/// <param name="EntryTile">Tile they come onto the map at and leave it from; -1 at home.</param>
+/// <param name="Sent">Guards that came onto the map; 0 coming and at home.</param>
+/// <param name="Fallen">Guards of the help killed so far; 0 at home.</param>
+/// <param name="GuardIndices">Entity index of each guard on the map, in the order they appeared.</param>
+/// <param name="GuardGenerations">Generation of each guard, aligned with <paramref name="GuardIndices"/>.</param>
+public sealed record AllyHelpDto(string Faction, string State, long SentTick, int Settlement, int Raid, long ArriveTick, int EntryTile, int Sent, int Fallen,
+    IReadOnlyList<int> GuardIndices, IReadOnlyList<int> GuardGenerations);
+
+/// <summary>The orders of one faction (wave 6, format v24 with a defaulting field).</summary>
+/// <param name="Faction">Race id of the faction that gives them.</param>
+/// <param name="Number">Orders it has given so far.</param>
+/// <param name="Kind"><c>none</c> (no open order), <c>goods</c> or <c>clear_lair</c>.</param>
+/// <param name="Settlement">The settlement that gave the open order; 0 while none is open.</param>
+/// <param name="Item">The good of an open goods order; empty otherwise.</param>
+/// <param name="Amount">How many of the good; 0 otherwise.</param>
+/// <param name="Point">Point of interest index of the lair of an open lair order; -1 otherwise.</param>
+/// <param name="IssuedTick">Tick the last order was given.</param>
+/// <param name="DueTick">Tick the open order runs out; -1 while none is open.</param>
+public sealed record NeighbourOrderDto(string Faction, int Number, string Kind, int Settlement, string Item, int Amount, int Point, long IssuedTick,
+    long DueTick);
 
 /// <summary>A captive (format v23, frame K-2; wave 6).</summary>
 /// <param name="Id">Captive number, from 1.</param>
@@ -246,14 +284,24 @@ public sealed record RelationModifierDto(string Reason, int Param, int Delta, lo
 /// <param name="Level">Level id of the race (<c>settlementLevels[].id</c>).</param>
 /// <param name="Garrison">Garrison in raid points.</param>
 /// <param name="Treasury">Gold in the treasury.</param>
-/// <param name="State"><c>strategic</c>, <c>active</c>, <c>plundered</c> or <c>destroyed</c>.</param>
+/// <param name="State"><c>strategic</c>, <c>active</c>, <c>plundered</c>, <c>destroyed</c> or <c>subjugated</c> (wave 6).</param>
 /// <param name="StateUntilTick">End of a timed state; -1 otherwise.</param>
-/// <param name="AssaultMode"><c>none</c>, <c>plunder</c> or <c>destroy</c>.</param>
-/// <param name="PlunderEndTick">Tick the running plunder ends; -1 when none runs.</param>
+/// <param name="AssaultMode"><c>none</c>, <c>plunder</c>, <c>destroy</c> or <c>subjugate</c> (wave 6).</param>
+/// <param name="PlunderEndTick">Tick the running plunder (or the hold of a subjugation) ends; -1 when none runs.</param>
 /// <param name="Might">Might gathered from events (since v23, wave 2; 0 before).</param>
 /// <param name="RazedUntilTick">Its huts are razed until this tick; -1 while they stand (since v23, frame K-2).</param>
+/// <param name="Subjugation">
+/// The subjugation of wave 6: a v24 field with a natural default, written only while the settlement is subjugated; a file without it
+/// reads as free.
+/// </param>
 public sealed record SettlementRecordDto(int Id, string Faction, int X, int Y, string Level, int Garrison, int Treasury, string State,
-    long StateUntilTick, string AssaultMode, long PlunderEndTick, int Might, long RazedUntilTick);
+    long StateUntilTick, string AssaultMode, long PlunderEndTick, int Might, long RazedUntilTick,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SubjugationDto? Subjugation = null);
+
+/// <summary>The subjugation's fields of a settlement (wave 6, format v24 with a defaulting field).</summary>
+/// <param name="SinceTick">Tick the player subjugated it.</param>
+/// <param name="TributePaid">Gold its tribute brought the treasury since then.</param>
+public sealed record SubjugationDto(long SinceTick, int TributePaid);
 
 /// <summary>A party.</summary>
 /// <param name="Id">Party number, from 1.</param>

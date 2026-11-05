@@ -88,6 +88,10 @@ namespace Core.Save;
 [JsonDerivedType(typeof(CampaignSetCommandDto), CampaignSetCommand.KindName)]
 [JsonDerivedType(typeof(CampaignOrderCommandDto), CampaignOrderCommand.KindName)]
 [JsonDerivedType(typeof(CommandRazeCommandDto), CommandRazeCommand.KindName)]
+[JsonDerivedType(typeof(ReleaseCampCommandDto), ReleaseCampCommand.KindName)]
+[JsonDerivedType(typeof(CaptiveReleaseCommandDto), CaptiveReleaseCommand.KindName)]
+[JsonDerivedType(typeof(CaptiveRansomCommandDto), CaptiveRansomCommand.KindName)]
+[JsonDerivedType(typeof(OrderDeliverCommandDto), OrderDeliverCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -174,6 +178,10 @@ public abstract record CommandDto
             CampaignSetCommand c => new CampaignSetCommandDto(c.Settlement, c.Mode, Indices(c.Units), Generations(c.Units)),
             CampaignOrderCommand c => new CampaignOrderCommandDto(c.Order, c.Tile),
             CommandRazeCommand c => new CommandRazeCommandDto(Indices(c.Units), Generations(c.Units), c.Building.Index, c.Building.Generation),
+            ReleaseCampCommand c => new ReleaseCampCommandDto(c.Settlement),
+            CaptiveReleaseCommand c => new CaptiveReleaseCommandDto(c.Captive),
+            CaptiveRansomCommand c => new CaptiveRansomCommandDto(c.Captive),
+            OrderDeliverCommand c => new OrderDeliverCommandDto(c.Faction),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -811,7 +819,7 @@ public sealed record BuildEngineCommandDto(int Index, int Generation, string Uni
 
 /// <summary>DTO of <see cref="CampaignSetCommand"/> (format v24, wave 5b-2, without a bump: older saves never hold it).</summary>
 /// <param name="Settlement">Settlement number.</param>
-/// <param name="Mode"><c>plunder</c> or <c>destroy</c>.</param>
+/// <param name="Mode"><c>plunder</c>, <c>destroy</c> or <c>subjugate</c> (wave 6).</param>
 /// <param name="UnitIndices">Slot index of each fighter (empty: the default ones).</param>
 /// <param name="UnitGenerations">Generation of each fighter.</param>
 public sealed record CampaignSetCommandDto(int Settlement, string Mode, IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations) : CommandDto
@@ -838,4 +846,36 @@ public sealed record CommandRazeCommandDto(IReadOnlyList<int> UnitIndices, IRead
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new CommandRazeCommand(Units(UnitIndices, UnitGenerations), new EntityId(Index, Generation));
+}
+
+/// <summary>DTO of <see cref="ReleaseCampCommand"/> (format v24, wave 6, without a bump: older saves never hold it).</summary>
+/// <param name="Settlement">Settlement number.</param>
+public sealed record ReleaseCampCommandDto(int Settlement) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new ReleaseCampCommand(Settlement);
+}
+
+/// <summary>DTO of <see cref="CaptiveReleaseCommand"/> (format v24, wave 6, without a bump: older saves never hold it).</summary>
+/// <param name="Captive">Captive number.</param>
+public sealed record CaptiveReleaseCommandDto(int Captive) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CaptiveReleaseCommand(Captive);
+}
+
+/// <summary>DTO of <see cref="CaptiveRansomCommand"/> (format v24, wave 6, without a bump: older saves never hold it).</summary>
+/// <param name="Captive">Captive number.</param>
+public sealed record CaptiveRansomCommandDto(int Captive) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new CaptiveRansomCommand(Captive);
+}
+
+/// <summary>DTO of <see cref="OrderDeliverCommand"/> (format v24, wave 6, without a bump: older saves never hold it).</summary>
+/// <param name="Faction">Race id of the faction whose order it is.</param>
+public sealed record OrderDeliverCommandDto(string Faction) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new OrderDeliverCommand(Faction);
 }

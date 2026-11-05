@@ -37,6 +37,7 @@ public partial class PlayerRaidPanel : PanelContainer
     private Button _plunder = null!;
     private Button _destroy = null!;
     private Button _callOff = null!;
+    private Button _subjugate = null!;
     private Button _heroMode = null!;
     private Button _storm = null!;
     private Button _toCamp = null!;
@@ -101,6 +102,7 @@ public partial class PlayerRaidPanel : PanelContainer
         box.AddChild(row);
         _plunder = Small("ui.player_raid.go_plunder", () => Order(FactionNames.AssaultModes[(int)AssaultMode.Plunder]));
         _destroy = Small("ui.player_raid.go_destroy", () => Order(FactionNames.AssaultModes[(int)AssaultMode.Destroy]));
+        _subjugate = Small("ui.player_raid.go_subjugate", () => Order(FactionNames.AssaultModes[(int)AssaultMode.Subjugate]));
         _callOff = Small("ui.player_raid.call_off", () => Order(FactionNames.AssaultModes[(int)AssaultMode.None]));
         _heroMode = Small("ui.player_raid.hero_fights", ToggleHero);
         _storm = Small("ui.campaign.storm", () => Campaign(Core.Raids.CampaignRules.AssaultOrder));
@@ -108,6 +110,7 @@ public partial class PlayerRaidPanel : PanelContainer
         _horn = Small("ui.campaign.horn", () => Campaign(Core.Raids.CampaignRules.WithdrawOrder));
         row.AddChild(_plunder);
         row.AddChild(_destroy);
+        row.AddChild(_subjugate);
         row.AddChild(_storm);
         row.AddChild(_toCamp);
         row.AddChild(_horn);
@@ -131,6 +134,9 @@ public partial class PlayerRaidPanel : PanelContainer
 
     /// <summary>Wave 5b-2: presses a campaign button (smoke tests): <c>assault</c>, <c>camp</c> or <c>withdraw</c>.</summary>
     public void PressCampaign(string order) => Campaign(order);
+
+    /// <summary>The third march button, «Подчинить» (wave 6; smoke tests read its tooltip and state).</summary>
+    public Button SubjugateButton => _subjugate;
 
     /// <summary>True while the campaign's buttons are shown (smoke tests).</summary>
     public bool CampaignButtonsShown => _storm.Visible || _horn.Visible;
@@ -165,12 +171,17 @@ public partial class PlayerRaidPanel : PanelContainer
         // they only change its aim, and «Штурм!», «В лагерь», «Отход» lead it.
         _plunder.Text = Tr(campaign ? "ui.campaign.aim_plunder" : campaigns && !raiding ? "ui.campaign.go_plunder" : "ui.player_raid.go_plunder");
         _destroy.Text = Tr(campaign ? "ui.campaign.aim_destroy" : campaigns && !raiding ? "ui.campaign.go_destroy" : "ui.player_raid.go_destroy");
+        _subjugate.Text = Tr(campaign ? "ui.campaign.aim_subjugate" : campaigns && !raiding ? "ui.campaign.go_subjugate" : "ui.player_raid.go_subjugate");
         _callOff.Text = Tr("ui.player_raid.call_off");
+        _subjugate.Visible = !raiding || camp.AssaultMode != AssaultMode.Subjugate;
         _plunder.Visible = !raiding || camp.AssaultMode != AssaultMode.Plunder;
         _destroy.Visible = !raiding || camp.AssaultMode != AssaultMode.Destroy;
         _callOff.Visible = raiding && !campaign;
         _plunder.Disabled = IsShut(sim, AssaultMode.Plunder, campaigns && !raiding);
         _destroy.Disabled = IsShut(sim, AssaultMode.Destroy, campaigns && !raiding);
+        _subjugate.Disabled = IsShut(sim, AssaultMode.Subjugate, campaigns && !raiding);
+        // Wave 6: the tooltip says what the subjugation gains (the tribute a day) and costs (the relation, the hold), or why it is shut.
+        _subjugate.TooltipText = Why(sim, AssaultMode.Subjugate, campaigns && !raiding) is { Length: > 0 } shut ? shut : FactionsText.SubjugateTip(sim, camp, key => Tr(key));
         _plunder.TooltipText = Why(sim, AssaultMode.Plunder, campaigns && !raiding);
         _destroy.TooltipText = Why(sim, AssaultMode.Destroy, campaigns && !raiding);
         foreach ((Button button, string order, string key) in new[]
@@ -242,7 +253,7 @@ public partial class PlayerRaidPanel : PanelContainer
         foreach (SettlementRecord s in world.Factions.Settlements)
         {
             if (s.State == SettlementState.Destroyed || SettlementMaterializer.TemplateOf(sim.Content, s) is null
-                || world.Fog.GetState(s.X, s.Y) == Core.Fog.FogState.Unknown || !FactionRules.IsHostile(sim, FactionIds.Player, s.Faction))
+                || s.IsSubjugated || world.Fog.GetState(s.X, s.Y) == Core.Fog.FogState.Unknown || !FactionRules.IsHostile(sim, FactionIds.Player, s.Faction))
             {
                 continue;
             }
@@ -261,6 +272,7 @@ public partial class PlayerRaidPanel : PanelContainer
     private static string StateKey(Simulation sim, SettlementRecord camp) => camp.State switch
     {
         SettlementState.Destroyed => "ui.player_raid.state.destroyed",
+        _ when camp.IsSubjugated => "ui.player_raid.state.subjugated",
         _ when camp.StateUntilTick != FactionTable.Never && sim.Tick < camp.StateUntilTick => "ui.player_raid.state.plundered",
         SettlementState.Active => "ui.player_raid.state.active",
         _ => "ui.player_raid.state.strategic",

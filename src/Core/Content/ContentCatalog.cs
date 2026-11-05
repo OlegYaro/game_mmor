@@ -49,6 +49,8 @@ public sealed class ContentCatalog
         Labor = defs.OfType<LaborBalanceDef>().Single();
         Campaign = defs.OfType<CampaignBalanceDef>().Single();
         Chief = defs.OfType<ChiefBalanceDef>().Single();
+        Captives = defs.OfType<CaptivesBalanceDef>().Single();
+        Orders = defs.OfType<OrdersBalanceDef>().Single();
         Talents = [.. defs.OfType<TalentDef>().OrderBy(t => t.Rank).ThenBy(t => t.Id, StringComparer.Ordinal)];
         Gear = defs.OfType<GearDef>().ToArray();
         Units = defs.OfType<UnitDef>().ToArray();
@@ -123,6 +125,12 @@ public sealed class ContentCatalog
 
     /// <summary>The chief: fame, levels, talents' rotation, gear's score (data/balance/chief.json, wave 5a, frame K-3).</summary>
     public ChiefBalanceDef Chief { get; }
+
+    /// <summary>The captives of a repelled raid (data/balance/captives.json, wave 6).</summary>
+    public CaptivesBalanceDef Captives { get; }
+
+    /// <summary>The orders a friendly faction gives (data/balance/orders.json, wave 6).</summary>
+    public OrdersBalanceDef Orders { get; }
 
     /// <summary>The chief's talents by rank, then id (data/heroes/talents.json, wave 5a).</summary>
     public IReadOnlyList<TalentDef> Talents { get; }
@@ -281,6 +289,8 @@ public sealed class ContentCatalog
         RequireExactlyOne<LaborBalanceDef>(loaded, errors, "data/balance/labor.json");
         RequireExactlyOne<CampaignBalanceDef>(loaded, errors, "data/balance/campaign.json");
         RequireExactlyOne<ChiefBalanceDef>(loaded, errors, "data/balance/chief.json");
+        RequireExactlyOne<CaptivesBalanceDef>(loaded, errors, "data/balance/captives.json");
+        RequireExactlyOne<OrdersBalanceDef>(loaded, errors, "data/balance/orders.json");
         if (!loaded.Any(l => l.Def is NameListDef))
         {
             errors.Add(new ContentError(ContentErrorKind.Missing, string.Empty, string.Empty, "No NameListDef found (data/names/*.json)."));
@@ -377,6 +387,8 @@ public sealed class ContentCatalog
                 LaborBalanceFile f => f.Items,
                 CampaignBalanceFile f => f.Items,
                 ChiefBalanceFile f => f.Items,
+                CaptivesBalanceFile f => f.Items,
+                OrdersBalanceFile f => f.Items,
                 TalentFile f => f.Items,
                 GearFile f => f.Items,
                 _ => throw new JsonException("Unexpected file content."),
@@ -761,7 +773,8 @@ public sealed class ContentCatalog
                     CheckTarget<EraDef>(file, path + ".era", chief.Id, era, "era", byId, errors);
                 }
 
-                if (milestone.Side is { } side && !sides.Contains(side))
+                bool namesRace = milestone.Kind == MilestoneKinds.RelationAtLeast && byId.TryGetValue(milestone.Side ?? string.Empty, out IContentDef? named) && named is RaceDef;
+                if (milestone.Side is { } side && !namesRace && !sides.Contains(side))
                 {
                     errors.Add(new ContentError(ContentErrorKind.Reference, file, path + ".side", $"'{chief.Id}': no race is of the side '{side}'."));
                 }
@@ -849,6 +862,53 @@ public sealed class ContentCatalog
         if (trade.Poaching is { } poaching)
         {
             CheckTarget<RelationModifierDef>(file, $"$.items[{index}].poaching.reason", trade.Id, poaching.Reason, "relation reason", byId, errors);
+        }
+    }
+
+    // Wave 6: the ally's guards are a unit that fights (it neither flees nor is an engine, nor strikes only structures).
+    private static void CheckAllyHelp(string file, int index, FactionBalanceDef factions, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        string path = $"$.items[{index}].allyHelp.unit";
+        CheckTarget<UnitDef>(file, path, factions.Id, factions.AllyHelp.Unit, "unit", byId, errors);
+        if (byId.TryGetValue(factions.AllyHelp.Unit, out IContentDef? found) && found is UnitDef unit && (unit.Flees || unit.StructuresOnly || unit.Engine is not null))
+        {
+            errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{factions.Id}': the ally's guards must be fighters, '{unit.Id}' is not."));
+        }
+    }
+
+    // Wave 6: the friend's market discount must never let a purchase sell back for more than it cost. Buying a lot costs at least its price
+    // × (1000 − discount) × the lowest market factor × the trader's best buy share, selling it brings at most its sale price × the highest
+    // factor × the best sell share (the talents' effects combine by min and max, so the extremes are single talents), in any two towns on
+    // any two days; the first must not fall below the second for any good the markets buy (equal gains nothing: a purchase rounds up, a
+    // sale down).
+    private static void CheckFriendDiscount(string file, int index, FactionBalanceDef factions, Dictionary<string, IContentDef> byId, List<ContentError> errors)
+    {
+        const int Permille = 1000;
+        int discount = factions.FriendPerks.MarketDiscountPermille;
+        if (discount is < 0 or > Permille || byId.Values.OfType<TradeBalanceDef>().FirstOrDefault() is not { } trade)
+        {
+            return; // the range check reports a discount out of range
+        }
+
+        IEnumerable<TalentEffectDef> effects = byId.Values.OfType<TalentDef>().SelectMany(t => t.Effects);
+        long buyShare = effects.Where(e => e.Kind == TalentEffects.BuyPermille).Select(e => (long)e.Value).Append(Permille).Min();
+        long sellShare = effects.Where(e => e.Kind == TalentEffects.SellPermille).Select(e => (long)e.Value).Append(Permille).Max();
+        long lowest = trade.Market?.MinPricePermille ?? Permille;
+        long highest = trade.Market?.MaxPricePermille ?? Permille;
+        foreach (TradeGoodDef good in trade.Goods)
+        {
+            // A good that breaks the trade data's own rule (dearest sale below the cheapest purchase) is that file's error.
+            if (good.Sell > good.Buy || (long)good.Sell * highest >= (long)good.Buy * lowest)
+            {
+                continue;
+            }
+
+            if (good.Sell > 0 && (long)good.Buy * (Permille - discount) * lowest * buyShare < (long)good.Sell * Permille * highest * sellShare)
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].friendPerks.marketDiscountPermille",
+                    $"'{factions.Id}': with the friend's discount '{good.Item}' could be bought for less than it sells for."));
+                return;
+            }
         }
     }
 
@@ -1044,6 +1104,37 @@ public sealed class ContentCatalog
                 CheckTarget<RelationModifierDef>(file, $"$.items[{index}].debugReason", factions.Id, factions.DebugReason, "relation reason", byId, errors);
                 CheckTarget<RelationModifierDef>(file, $"$.items[{index}].plunderReason", factions.Id, factions.PlunderReason, "relation reason", byId, errors);
                 CheckTarget<RelationModifierDef>(file, $"$.items[{index}].destroyReason", factions.Id, factions.DestroyReason, "relation reason", byId, errors);
+                CheckTarget<RelationModifierDef>(file, $"$.items[{index}].subjugation.reason", factions.Id, factions.Subjugation.Reason, "relation reason", byId, errors);
+
+                // The tribute list covers every level of every race (a level past its end would pay nothing).
+                int mostLevels = byId.Values.OfType<RaceDef>().Select(r => r.SettlementLevels.Count).DefaultIfEmpty(0).Max();
+                if (factions.Subjugation.TributeGoldPerDayByLevel.Count < mostLevels)
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].subjugation.tributeGoldPerDayByLevel",
+                        $"'{factions.Id}': the tribute list has {factions.Subjugation.TributeGoldPerDayByLevel.Count} entries, a race has {mostLevels} levels."));
+                }
+
+                CheckAllyHelp(file, index, factions, byId, errors);
+                CheckFriendDiscount(file, index, factions, byId, errors);
+                break;
+            case CaptivesBalanceDef captives:
+                CheckTarget<RelationModifierDef>(file, $"$.items[{index}].releasedReason", captives.Id, captives.ReleasedReason, "relation reason", byId, errors);
+                CheckTarget<RelationModifierDef>(file, $"$.items[{index}].ransomedReason", captives.Id, captives.RansomedReason, "relation reason", byId, errors);
+                break;
+            case OrdersBalanceDef orders:
+                AddConsistency(file, index, orders.CheckConsistency(), errors);
+                CheckTarget<RelationModifierDef>(file, $"$.items[{index}].doneReason", orders.Id, orders.DoneReason, "relation reason", byId, errors);
+                CheckTarget<RelationModifierDef>(file, $"$.items[{index}].failedReason", orders.Id, orders.FailedReason, "relation reason", byId, errors);
+                for (int i = 0; i < orders.Goods.Count; i++)
+                {
+                    string path = $"$.items[{index}].goods[{i}].item";
+                    CheckTarget<ItemDef>(file, path, orders.Id, orders.Goods[i].Item, "item", byId, errors);
+                    if (byId.TryGetValue(orders.Goods[i].Item, out IContentDef? good) && good is ItemDef { Category: "currency" })
+                    {
+                        errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{orders.Id}': '{orders.Goods[i].Item}' is the currency, not a good."));
+                    }
+                }
+
                 break;
             case RaidBalanceDef raids:
                 AddConsistency(file, index, raids.CheckConsistency(), errors);

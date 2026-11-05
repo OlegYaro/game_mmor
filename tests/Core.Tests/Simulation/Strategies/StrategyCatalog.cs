@@ -89,6 +89,46 @@ internal static class StrategyCatalog
         }, _normal),
         Settler(new SettlerOptions
         {
+            Name = "subjugate_auto",
+            Description = "Цель «Замирить край» (волна 6): как campaign_auto, но лагерь не грабит, а подчиняет; сдаёт заказы соседей-людей, чтобы держать отношения от 50, и отпускает пленных.",
+            Bows = true,
+            Campaign = CampaignTactic.Auto,
+            Subjugate = true,
+            Goal = "pacify_realm",
+            DeliverOrders = true,
+            Captives = CaptivePolicy.Release,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "orders_helper",
+            Description = "Как design, но отдаёт товар по каждому заказу соседей-людей, пока он есть на главном складе (волна 6).",
+            Bows = true,
+            DeliverOrders = true,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "captives_release",
+            Description = "Как captives_keep (design без своего набега), но отпускает каждого пленного после отбитого набега (волна 6: +8 к отношению с орками, а с людьми срабатывает связка).",
+            Bows = true,
+            Raid = false,
+            Captives = CaptivePolicy.Release,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "captives_keep",
+            Description = "Контроль для captives_release (волна 6): как design, но без своего набега (иначе сожжённые лагери держат отношение с орками на дне) и пленных не трогает.",
+            Bows = true,
+            Raid = false,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "design_ransom",
+            Description = "Как design, но возвращает каждого пленного за выкуп золотом его фракции (волна 6), если она платит; иначе отпускает.",
+            Bows = true,
+            Captives = CaptivePolicy.Ransom,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
             Name = "design_iron",
             Description = "Как design, но в железном режиме (волна 5b, Q2): падение ратуши без жителей и гибель вождя в бою кончают партию.",
             Bows = true,

@@ -125,6 +125,13 @@ internal static class TestPaths
         }
 
         source.Add("balance/chief.json", chief.ToJsonString());
+
+        // The captives (wave 6) as they are; the orders without their goods (these sources hold no such items): every order is then a lair order.
+        source.Add("balance/captives.json", File.ReadAllText(Path.Combine(Data, "balance/captives.json")));
+        System.Text.Json.Nodes.JsonObject orders = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/orders.json")))!.AsObject();
+        orders["items"]![0]!["goods"] = new System.Text.Json.Nodes.JsonArray();
+        orders["items"]![0]!["clearLair"]!["chancePermille"] = 1000;
+        source.Add("balance/orders.json", orders.ToJsonString());
         return source;
     }
 

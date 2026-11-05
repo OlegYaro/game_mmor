@@ -25,7 +25,15 @@
       "playerRaidMaxEngagedHours": 24,
       "playerRaidAloneHours": 1,
       "plunderReason": "raid_loot",
-      "destroyReason": "settlement_destroyed"
+      "destroyReason": "settlement_destroyed",
+      "subjugation": {
+        "subjugateTicks": 4500,
+        "tributeGoldPerDayByLevel": [15, 30, 60],
+        "reason": "subjugate_camp",
+        "releaseCampAllowed": true
+      },
+      "friendPerks": { "marketDiscountPermille": 100, "poachDiscountPermille": 250 },
+      "allyHelp": { "guardCount": 4, "cooldownTicks": 216000, "unit": "human_militia" }
     }
   ]
 }

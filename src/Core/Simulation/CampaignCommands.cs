@@ -11,7 +11,7 @@ namespace Core.Sim;
 /// the barracks and the engines (<see cref="CampaignRules.Start"/>).
 /// </summary>
 /// <param name="Settlement">Settlement number (an explored camp).</param>
-/// <param name="Mode"><c>plunder</c> or <c>destroy</c>.</param>
+/// <param name="Mode"><c>plunder</c>, <c>destroy</c> or <c>subjugate</c> (wave 6).</param>
 /// <param name="Units">The fighters that go (empty: the default ones), at most <see cref="Content.CombatBalanceDef.MaxCommandUnits"/>.</param>
 public sealed record CampaignSetCommand(int Settlement, string Mode, UnitSelection Units) : ISimCommand
 {

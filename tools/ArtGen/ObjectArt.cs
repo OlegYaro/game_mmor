@@ -50,6 +50,9 @@ public static class ObjectArt
     /// <summary>Wave 5b-2: the rubble of a razed hut.</summary>
     public const string HutRubbleId = "hut_rubble";
 
+    /// <summary>Wave 6: the banner of a subjugated camp (gold cloth with the player's blue coin).</summary>
+    public const string TributeBannerId = "tribute_banner";
+
     /// <summary>Hero walk frame time.</summary>
     public const int HeroWalkMs = 140;
 
@@ -196,6 +199,9 @@ public static class ObjectArt
         specs.Add(new Spec(CampFireId, CellSize, CampaignArt.FireFrames, CampaignArt.FireMs, CampaignArt.Fire));
         specs.Add(new Spec(WarBannerId, CellSize, CampaignArt.BannerFrames, CampaignArt.BannerMs, CampaignArt.Banner));
         specs.Add(new Spec(HutRubbleId, CellSize, 1, 0, _ => CampaignArt.HutRubble()));
+
+        // Wave 6 (CampaignArt), appended after it: the banner of a subjugated camp.
+        specs.Add(new Spec(TributeBannerId, CellSize, CampaignArt.BannerFrames, CampaignArt.BannerMs, CampaignArt.TributeBanner));
         return specs;
     }
 

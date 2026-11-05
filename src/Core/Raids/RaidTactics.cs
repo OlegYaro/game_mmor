@@ -47,7 +47,8 @@ namespace Core.Raids;
 /// <para><b>End.</b> A party with no fighter left on the map has ended: the faction cools down for
 /// <see cref="RaidBalanceDef.CooldownTicks"/> (times the difficulty's interval) and adapts (<see cref="RaidDecision.Adapt"/>);
 /// a raid the player broke (its fallen reached the retreat line) leaves trophies by the norm (<see cref="TrophiesDef"/>, К18)
-/// and is announced as repelled (<see cref="FactionEventKind.RaidRepelled"/>, the hook of the glory of wave 5); the survivors
+/// and is announced as repelled (<see cref="FactionEventKind.RaidRepelled"/>, the hook of the glory of wave 5; wave 6: a share of its
+/// fallen is taken captive, <see cref="CaptiveRules"/>); the survivors
 /// (the fighters that left) walk home, a party without survivors is gone.</para>
 /// <para>No random numbers: every choice has a full key (distance, then entity index or tile index).</para>
 /// </remarks>
@@ -236,6 +237,7 @@ public static class RaidTactics
             Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.Raid);
             Heroes.GearRules.GiveTrophy(sim);
             Heroes.PartyRules.OnRaidRepelled(sim); // wave 5b: a milestone of the goal
+            CaptiveRules.OnRaidRepelled(sim, world, party); // wave 6 (К18): a share of the fallen is taken captive
         }
 
         if (party.State == PartyState.Retreating && party.Composition.Count > 0)

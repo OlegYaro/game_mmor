@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CaptivesBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "takeShareStartPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "maxCaptives": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          },
+          "holdDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "ransomGoldPerUnit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "releasedReason": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "ransomedReason": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "takeShareStartPermille",
+          "maxCaptives",
+          "holdDays",
+          "ransomGoldPerUnit",
+          "releasedReason",
+          "ransomedReason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

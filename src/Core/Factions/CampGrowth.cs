@@ -29,8 +29,8 @@ public enum CampGrowthReason : byte
 public static class CampGrowth
 {
     /// <summary>
-    /// Adds <paramref name="might"/> to settlement <paramref name="settlement"/> (nothing for 0 or less, a missing or destroyed
-    /// settlement). The level follows in the next hourly part of the factions. True when it was added.
+    /// Adds <paramref name="might"/> to settlement <paramref name="settlement"/> (nothing for 0 or less, a missing, destroyed or
+    /// subjugated settlement). The level follows in the next hourly part of the factions. True when it was added.
     /// </summary>
     public static bool Add(Simulation sim, GameWorld world, int settlement, long might, CampGrowthReason reason)
     {
@@ -45,9 +45,9 @@ public static class CampGrowth
         for (int i = 0; i < settlements.Count; i++)
         {
             SettlementRecord s = settlements[i];
-            if (s.Id != settlement || s.State == SettlementState.Destroyed)
+            if (s.Id != settlement || s.State == SettlementState.Destroyed || s.IsSubjugated)
             {
-                continue;
+                continue; // wave 6: a subjugated camp gathers no might
             }
 
             settlements[i] = s with { Might = (int)Math.Min(int.MaxValue, s.Might + might) };

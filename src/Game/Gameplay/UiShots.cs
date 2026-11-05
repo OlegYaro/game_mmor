@@ -102,6 +102,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "pacify")
+        {
+            await RunPacifyAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "party")
         {
             await RunPartyAsync();

@@ -16,8 +16,9 @@ namespace Core.Raids;
 /// <see cref="SettlementMaterializer"/>.
 /// </summary>
 /// <remarks>
-/// <para><b>Setting out.</b> <see cref="SetRaidModeCommand"/> with <c>plunder</c> or <c>destroy</c> starts the raid on a
-/// faction settlement that has a camp layout and is not destroyed (a plundered one can only be destroyed until it recovers):
+/// <para><b>Setting out.</b> <see cref="SetRaidModeCommand"/> with <c>plunder</c>, <c>destroy</c> or <c>subjugate</c> (wave 6) starts the
+/// raid on a faction settlement that has a camp layout and is neither destroyed nor subjugated (a plundered one cannot be plundered
+/// again until it recovers):
 /// a <see cref="PartyKind.Player"/> party of faction 0 from settlement 1 to the camp is added to the table, the hero and
 /// every fighter that follows it (<c>command_follow</c>) join it, at most <see cref="FactionBalanceDef.PlayerRaidFighters"/>,
 /// in entity order (a <see cref="PartyMember"/> each), and the camp's <see cref="SettlementRecord.AssaultMode"/> is the aim.
@@ -59,7 +60,7 @@ public static class PlayerRaidRules
     /// <summary>Refusal: the settlement cannot be raided (destroyed, or its race has no camp layout).</summary>
     public const string NotAttackable = "not_attackable";
 
-    /// <summary>Refusal: the mode is not <c>plunder</c>, <c>destroy</c> or <c>none</c>.</summary>
+    /// <summary>Refusal: the mode is not <c>plunder</c>, <c>destroy</c>, <c>subjugate</c> or <c>none</c>.</summary>
     public const string UnknownMode = "unknown_mode";
 
     /// <summary>Refusal: there is no hero standing to lead the raid.</summary>
@@ -73,6 +74,9 @@ public static class PlayerRaidRules
 
     /// <summary>Refusal of <c>plunder</c>: the settlement is still recovering from the last plunder.</summary>
     public const string AlreadyPlundered = "already_plundered";
+
+    /// <summary>Refusal (wave 6): the settlement is subjugated — it pays tribute and is no target; release it first.</summary>
+    public const string SubjugatedTarget = "subjugated";
 
     /// <summary>Refusal (wave 3, К8): the soldiers grumble — unpaid or unfed, they march nowhere until the gold or the food is there.</summary>
     public const string Unpaid = "unpaid";
@@ -141,6 +145,11 @@ public static class PlayerRaidRules
         if (record.State == SettlementState.Destroyed || SettlementMaterializer.TemplateOf(sim.Content, record) is null)
         {
             return NotAttackable;
+        }
+
+        if (record.IsSubjugated)
+        {
+            return SubjugatedTarget;
         }
 
         if (mode == AssaultMode.Plunder && record.StateUntilTick != FactionTable.Never && sim.Tick < record.StateUntilTick)
@@ -250,10 +259,15 @@ public static class PlayerRaidRules
 
         int s = IndexOfSettlement(world, settlement);
         SettlementRecord record = world.Factions.SettlementsList[s];
+
+        // A running plunder goes on when the aim stays plunder, a running hold when it stays subjugate (wave 6); one aim's timer never
+        // runs on for the other.
+        bool keep = aim == AssaultMode.Plunder ? record.AssaultMode != AssaultMode.Subjugate
+            : aim == AssaultMode.Subjugate && record.AssaultMode == AssaultMode.Subjugate;
         world.Factions.SettlementsList[s] = record with
         {
             AssaultMode = aim,
-            PlunderEndTick = aim == AssaultMode.Plunder ? record.PlunderEndTick : FactionTable.Never,
+            PlunderEndTick = keep ? record.PlunderEndTick : FactionTable.Never,
         };
         TryGetParty(world, out party);
         int fighters = RaidTactics.MembersOf(world, party.Id).Count - 1;

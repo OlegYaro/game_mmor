@@ -394,12 +394,12 @@ public static class RaidDecision
         return false;
     }
 
-    // The faction has a settlement that is not destroyed: a race without one on this map has nobody to raid with.
+    // The faction has a settlement that is neither destroyed nor subjugated (wave 6): a race without one on this map has nobody to raid with.
     private static bool HasSettlement(GameWorld world, byte faction)
     {
         foreach (SettlementRecord settlement in world.Factions.Settlements)
         {
-            if (settlement.Faction == faction && settlement.State != SettlementState.Destroyed)
+            if (settlement.Faction == faction && settlement.State != SettlementState.Destroyed && !settlement.IsSubjugated)
             {
                 return true;
             }

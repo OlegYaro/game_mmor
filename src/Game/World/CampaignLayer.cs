@@ -20,6 +20,8 @@ public partial class CampaignLayer : Node2D
 
     private readonly List<Sprite2D> _tents = [];
     private readonly Dictionary<int, (int Settlement, Sprite2D Sprite)> _rubble = [];
+    private readonly Dictionary<int, Sprite2D> _tribute = [];
+    private AtlasCell? _tributeCell;
     private Sprite2D? _fire;
     private Sprite2D? _banner;
     private Simulation? _sim;
@@ -37,6 +39,12 @@ public partial class CampaignLayer : Node2D
 
     /// <summary>True while the war banner is drawn (the muster or the field camp).</summary>
     public bool BannerShown => _banner is { Visible: true };
+
+    /// <summary>Banners of subjugated camps drawn now (wave 6: one per explored camp that pays tribute).</summary>
+    public int TributeBannerCount => _tribute.Count;
+
+    /// <summary>Tile offset of a subjugated camp's banner from the camp's center tile.</summary>
+    public static readonly (int Dx, int Dy) TributeBannerPlace = (2, 2);
 
     /// <summary>Rubble of razed huts drawn now.</summary>
     public int RubbleCount => _rubble.Count;
@@ -59,6 +67,7 @@ public partial class CampaignLayer : Node2D
         _bannerCell = banner;
         _fireCell = art.Table.TryGet(ArtIds.Fire, out AtlasCell fire) ? fire : null;
         _rubbleCell = art.Table.TryGet(ArtIds.Rubble, out AtlasCell rubble) ? rubble : null;
+        _tributeCell = art.Table.TryGet(ArtIds.TributeBanner, out AtlasCell tribute) ? tribute : null;
         for (int v = 0; art.Table.TryGet(ArtIds.TentPrefix + v, out AtlasCell tent); v++)
         {
             _tentCells.Add(tent);
@@ -70,7 +79,7 @@ public partial class CampaignLayer : Node2D
     /// <summary>Removes every sprite and forgets the simulation.</summary>
     public void Unbind()
     {
-        foreach (Sprite2D sprite in _tents.Concat(_rubble.Values.Select(r => r.Sprite)).Append(_fire).Append(_banner).OfType<Sprite2D>())
+        foreach (Sprite2D sprite in _tents.Concat(_rubble.Values.Select(r => r.Sprite)).Concat(_tribute.Values).Append(_fire).Append(_banner).OfType<Sprite2D>())
         {
             if (IsInstanceValid(sprite))
             {
@@ -80,6 +89,7 @@ public partial class CampaignLayer : Node2D
 
         _tents.Clear();
         _rubble.Clear();
+        _tribute.Clear();
         _tentCells.Clear();
         _fire = null;
         _banner = null;
@@ -98,6 +108,43 @@ public partial class CampaignLayer : Node2D
         _clock += delta;
         UpdateCamp(world);
         UpdateRubble(world);
+        UpdateTribute(world);
+    }
+
+    // Wave 6: a camp that pays tribute flies the gold and blue banner of the player by its center — drawn from the record, so it also marks
+    // a subjugated camp that is far away (strategic), once the player has seen its center; released, the banner goes.
+    private void UpdateTribute(GameWorld world)
+    {
+        if (_tributeCell is null)
+        {
+            return;
+        }
+
+        var paying = new HashSet<int>();
+        foreach (SettlementRecord s in world.Factions.Settlements)
+        {
+            if (!s.IsSubjugated || world.Fog.GetState(s.X, s.Y) == Core.Fog.FogState.Unknown)
+            {
+                continue;
+            }
+
+            paying.Add(s.Id);
+            if (!_tribute.TryGetValue(s.Id, out Sprite2D? sprite))
+            {
+                sprite = NewSprite("TributeBanner" + s.Id);
+                sprite.ZIndex = 1; // above the camp's huts and the soldiers: the banner must be seen on a camp that stands on the map
+                _tribute[s.Id] = sprite;
+            }
+
+            sprite.Visible = true;
+            Place(sprite, _tributeCell, CellAnimation.FrameAt(_tributeCell, _clock + s.Id), Top(world, s.X + TributeBannerPlace.Dx, s.Y + TributeBannerPlace.Dy));
+        }
+
+        foreach (int id in _tribute.Keys.Where(id => !paying.Contains(id)).ToArray())
+        {
+            _tribute[id].QueueFree();
+            _tribute.Remove(id);
+        }
     }
 
     // The banner at the muster; the camp (tents, fire, banner) while it stands before the target and the soldiers are on the map.
@@ -206,5 +253,6 @@ public partial class CampaignLayer : Node2D
         public const string Fire = "camp_fire";
         public const string Banner = "war_banner";
         public const string Rubble = "hut_rubble";
+        public const string TributeBanner = "tribute_banner";
     }
 }

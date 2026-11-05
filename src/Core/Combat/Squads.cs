@@ -204,7 +204,7 @@ public static class Squads
     private static bool IsMember(Simulation sim, GameWorld world, EntityId unit) =>
         sim.Entities.IsAlive(unit) && world.Combatants.TryGet(unit, out Combatant c) && c.Faction == FactionIds.Player && c.Hp > 0;
 
-    // Why a fighter cannot be in a squad: a stale id, no fighter, another faction's, dead.
+    // Why a fighter cannot be in a squad: a stale id, no fighter, another faction's (or an ally's guard), dead.
     private static string? WhyNot(Simulation sim, GameWorld world, EntityId unit)
     {
         if (!sim.Entities.IsAlive(unit))
@@ -217,7 +217,8 @@ public static class Squads
             return CommandOrders.NotAFighter;
         }
 
-        return c.Faction != FactionIds.Player ? CommandOrders.Foreign : c.Hp <= 0 ? CommandOrders.Dead : null;
+        // Wave 6: an ally's guard is no fighter of the player's squads.
+        return c.Faction != FactionIds.Player || Raids.AllyHelpRules.IsGuard(world, unit) ? CommandOrders.Foreign : c.Hp <= 0 ? CommandOrders.Dead : null;
     }
 
     private static bool TryBegin(Simulation sim, string kind, int number, out GameWorld world)

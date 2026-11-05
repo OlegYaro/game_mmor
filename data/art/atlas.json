@@ -474,6 +474,7 @@
     { "id": "camp_fire", "atlas": "objects", "kind": "object", "x": 0, "y": 800, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 4, "frameMs": 140 },
     { "id": "war_banner", "atlas": "objects", "kind": "object", "x": 128, "y": 800, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 4, "frameMs": 200 },
     { "id": "hut_rubble", "atlas": "objects", "kind": "object", "x": 0, "y": 832, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 1, "frameMs": 0 },
+    { "id": "tribute_banner", "atlas": "objects", "kind": "object", "x": 32, "y": 832, "w": 32, "h": 32, "originX": 16, "originY": 24, "height": 0, "variant": 0, "frames": 4, "frameMs": 200 },
     { "id": "campfire_l1_s0", "atlas": "buildings", "kind": "building", "x": 0, "y": 0, "w": 32, "h": 30, "originX": 16, "originY": 29, "height": 0, "variant": 0, "frames": 1, "frameMs": 0 },
     { "id": "campfire_l1_s1", "atlas": "buildings", "kind": "building", "x": 32, "y": 0, "w": 32, "h": 30, "originX": 16, "originY": 29, "height": 0, "variant": 1, "frames": 1, "frameMs": 0 },
     { "id": "campfire_l1_s2", "atlas": "buildings", "kind": "building", "x": 64, "y": 0, "w": 32, "h": 30, "originX": 16, "originY": 29, "height": 0, "variant": 2, "frames": 1, "frameMs": 0 },

@@ -340,4 +340,46 @@ internal static class DesignAuditThresholds
 
     /// <summary>М13 (NFR-02): a campaign of the most fighters storming a camp keeps the tick's 99th percentile at or under this many milliseconds (Release).</summary>
     public const double CampaignTickP99Milliseconds = 8.0;
+
+    // ------------------------------------------------------------ wave 6: the living world (ADR 0030, plan «Замирить край»)
+
+    /// <summary>
+    /// Wave 6 (plan «Проверка»): the bot that chooses «Замирить край» (subjugate_auto) wins the party — every orc camp subjugated or burnt,
+    /// one of them subjugated, the humans' relation at 50 — by this day…
+    /// </summary>
+    public const int PacifyRealmByDay = 60;
+
+    /// <summary>
+    /// …on at least this share (permille) of the seeds on normal (2 of 4) — strict. Measured on 05.11.2026 (60 days, 4 seeds): 4 of 4, on days
+    /// 31.6, 29.5, 29.8 and 31.1, by one campaign each (seed 4004: the first came to nothing). The map has one orc camp, and the state milestone
+    /// «all camps pacified» takes the earlier ones with it (<c>PartyRules.CheckState</c>), so the party is won with the camp, before the humans'
+    /// relation reaches 50 (day 57, 35, 49 and never).
+    /// </summary>
+    public const int PacifyRealmSeedsPermille = 500;
+
+    /// <summary>
+    /// Wave 6 (К18): captives_release (design without its own raid, every captive set free) ends 60 days with a better relation with the orcs
+    /// than captives_keep (the same bot that keeps them) on the mean of the seeds — by at least this many points — strict. Measured (60 days,
+    /// mean of 4 seeds): −57 against −80 (3 to 9 captives set free, +8 each, fading over 40 days); against design it is −100 (the own raids burn
+    /// the camps). The price: the link «friend of evil» takes the humans' relation down — 13, 17, −3 and 21 against 32–33 when the captives are
+    /// kept.
+    /// </summary>
+    public const int CaptivesReleaseMinRelationGain = 1;
+
+    /// <summary>
+    /// Wave 6 (§E п. 6, К35): orders_helper (design that hands the goods over) ends 60 days with a better relation with the humans than design on
+    /// the mean of the seeds — by at least this many points — strict. Measured (60 days, mean of 4 seeds): 55.8 against 32.3 (design fails all its
+    /// 6–7 orders, −3 each, and ends at 31–33; with the orders it loses nothing else but the ingots of seed 4004: 41 residents against 49).
+    /// </summary>
+    public const int OrdersHelperMinRelationGain = 1;
+
+    /// <summary>Wave 6: orders_helper completes at least this many orders on every seed of the audit — strict (measured 5, 5, 6 and 2 of 6–7 given).</summary>
+    public const int OrdersHelperMinDone = 1;
+
+    /// <summary>
+    /// Wave 6: a subjugated camp that stood at least this many days pays tribute (gold in the ledger flow Tribute) in every run — strict. Measured:
+    /// 435–465 gold in about 30 days from one camp. Invariants beside it, counted in every run: no party decided by a camp after its subjugation
+    /// (0 in all 424 runs), the gold never negative, no more orders closed than given.
+    /// </summary>
+    public const int TributeAfterDays = 2;
 }

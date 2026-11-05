@@ -1199,7 +1199,7 @@ internal abstract class StrategyBase : IStrategy
     /// the camp is still plundered from the campaign before) and, once the field camp stands, the storm is sounded the
     /// <paramref name="tactic"/>'s way; the campaign comes home by itself. Uses the raid's stages (<see cref="RaidState"/>).
     /// </summary>
-    protected void RunCampaign(BotContext bot, CampaignTactic tactic)
+    protected void RunCampaign(BotContext bot, CampaignTactic tactic, bool subjugate = false)
     {
         GameWorld world = bot.World;
         switch (_raid)
@@ -1225,7 +1225,8 @@ internal abstract class StrategyBase : IStrategy
                     return;
                 }
 
-                string mode = camp.State == SettlementState.Plundered ? "destroy" : "plunder";
+                string mode = subjugate ? Core.Factions.FactionNames.AssaultModes[(int)AssaultMode.Subjugate]
+                    : camp.State == SettlementState.Plundered ? "destroy" : "plunder";
                 if (Core.Raids.CampaignRules.WhyNot(bot.Sim, camp.Id, mode, default) is { } why)
                 {
                     bot.Wait("campaign_" + why);
@@ -1348,7 +1349,41 @@ internal abstract class StrategyBase : IStrategy
         }
 
         (int cx, int cy) = bot.CenterTile;
-        return StrategicSettlements.TryGetNearest(bot.World, orc, cx, cy, out camp, s => s.State != SettlementState.Destroyed);
+        return StrategicSettlements.TryGetNearest(bot.World, orc, cx, cy, out camp, s => s.State != SettlementState.Destroyed && !s.IsSubjugated);
+    }
+
+    // ------------------------------------------------------------ the living world (wave 6, ADR 0030)
+
+    /// <summary>
+    /// Wave 6 (§E п. 6): hands over the goods a good neighbour's open order asks for as soon as the main storages hold them; a lair order
+    /// is not handed over (the bot does not clear lairs for it).
+    /// </summary>
+    protected static void DeliverOrders(BotContext bot)
+    {
+        for (int faction = FactionIds.Player + 1; faction < FactionIds.Count(bot.Content); faction++)
+        {
+            if (Core.Factions.OrderRules.IsGiver(bot.Content, faction) && Core.Factions.OrderRules.WhyNotDeliver(bot.Sim, faction) is null)
+            {
+                bot.Enqueue(new Core.Sim.OrderDeliverCommand(FactionIds.NameOf(bot.Content, faction)));
+                bot.Note($"order of faction {faction} delivered on day {bot.Day}");
+            }
+        }
+    }
+
+    /// <summary>Wave 6 (К18): sets free or ransoms every captive the player holds (a ransom the faction cannot pay becomes a release).</summary>
+    protected static void HandleCaptives(BotContext bot, CaptivePolicy policy)
+    {
+        foreach (CaptiveRecord captive in Core.Raids.CaptiveRules.Held(bot.World).ToList())
+        {
+            if (policy == CaptivePolicy.Ransom && Core.Raids.CaptiveRules.WhyNotRansom(bot.Sim, captive.Id) is null)
+            {
+                bot.Enqueue(new Core.Sim.CaptiveRansomCommand(captive.Id));
+            }
+            else
+            {
+                bot.Enqueue(new Core.Sim.CaptiveReleaseCommand(captive.Id));
+            }
+        }
     }
 }
 

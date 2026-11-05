@@ -32,7 +32,8 @@ public static class FoodSupply
 
     /// <summary>
     /// Food units the settlement eats per day: <see cref="EconomyBalanceDef.FoodPerResidentPerDay"/> × <see cref="Eaters"/>; the residents
-    /// of a campaign that has set out eat from its supplies instead (wave 5b-2, <see cref="Raids.CampaignRules.AwayEaters"/>).
+    /// of a campaign that has set out eat from its supplies instead (wave 5b-2, <see cref="Raids.CampaignRules.AwayEaters"/>); every captive
+    /// the player holds eats a resident's ration too (wave 6, <see cref="Raids.CaptiveRules"/>).
     /// </summary>
     public static long DailyNeed(Simulation sim)
     {
@@ -43,7 +44,7 @@ public static class FoodSupply
         }
 
         int away = Raids.CampaignRules.AwayEaters(sim, out int awaySoldiers);
-        return NeedOf(sim, Eaters(world) - away, Soldiers(sim) - awaySoldiers);
+        return NeedOf(sim, Eaters(world) - away + Raids.CaptiveRules.HeldCount(sim), Soldiers(sim) - awaySoldiers);
     }
 
     /// <summary>

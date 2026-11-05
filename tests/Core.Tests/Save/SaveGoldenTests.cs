@@ -1479,11 +1479,14 @@ public sealed class SaveGoldenTests
         Assert.Equal(V20Frozen.Gold, Jobs.JobTestWorld.Stored(sim, storage, "gold"));
         Assert.Equal([new PendingCommand(V20Frozen.Tick + 1, V20Frozen.PendingSequence, new PoachCommand("blacksmith"))], sim.PendingCommands);
 
-        // It keeps running: the blacksmith is poached at the raised price (wave 4, ECO-040: 200 × 70 % × 125 %); it saves the same again.
+        // It keeps running: the blacksmith is poached at the raised price (wave 4, ECO-040: 200 × 70 % × 125 %), and since wave 6 the humans
+        // are friends (20 at the start, −5 for the first poaching: still at least friendlyMin 10), so for the friend's discount less
+        // (× 75 %, rounded down once); it saves the same again.
+        Assert.True(Core.Factions.FriendPerks.IsFriend(sim, town.Faction));
         long before = world.LastTradeEventSequence;
         sim.Step();
         Core.Trade.TradeEvent poached = Assert.Single(world.TradeEvents, e => e.Sequence > before);
-        Assert.Equal((Core.Trade.TradeEventKind.Poached, V20Frozen.Town, 175), (poached.Kind, poached.Settlement, poached.Gold));
+        Assert.Equal((Core.Trade.TradeEventKind.Poached, V20Frozen.Town, 131), (poached.Kind, poached.Settlement, poached.Gold));
         Assert.Equal(2, Core.Factions.SettlementSpecialists.CountOf(sim, town, blacksmith));
         byte[] again = SaveGame.ToBytes(sim);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));

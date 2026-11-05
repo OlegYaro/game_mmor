@@ -45,9 +45,10 @@ namespace Core.Raids;
 /// against the camp (<see cref="SortieRules"/>). Huts of the camp can be razed (<see cref="RazeRules"/>). The strength is told in
 /// words (<see cref="CampaignEstimate"/>).</para>
 /// <para><b>Storm</b> (<see cref="CampaignPhase.Assault"/>, the order <c>assault</c>): the raid's assault (objectives on the gate, then the
-/// hall), its plunder and burning. <c>camp</c> falls back to the field camp (or moves it), <c>withdraw</c> sounds the horn.</para>
+/// hall), its plunder, burning or (wave 6) the hold that subjugates the camp (<see cref="SubjugationRules"/>; a subjugated camp is no
+/// target, <see cref="PlayerRaidRules.SubjugatedTarget"/>). <c>camp</c> falls back to the field camp (or moves it), <c>withdraw</c> sounds the horn.</para>
 /// <para><b>Withdrawal</b> (<see cref="CampaignPhase.Withdraw"/>, <see cref="PartyRecord.Outcome"/>): the horn sounds when the player
-/// orders it, when the camp is plundered or burnt, when <see cref="CampaignBalanceDef.AutoRetreatPermille"/> of the fighters fell (the
+/// orders it, when the camp is plundered, burnt or subjugated (that horn cannot be called off), when <see cref="CampaignBalanceDef.AutoRetreatPermille"/> of the fighters fell (the
 /// player may call it off once with <c>assault</c>), when the hero goes down, when the food has been out for
 /// <see cref="CampaignBalanceDef.HungerWithdrawHours"/>, when the storm gets nowhere for
 /// <see cref="FactionBalanceDef.PlayerRaidMaxEngagedHours"/>, when nobody is left or the camp is gone. The fighters gather at the field
@@ -241,6 +242,11 @@ public static partial class CampaignRules
         if (aim == AssaultMode.None)
         {
             return PlayerRaidRules.UnknownMode;
+        }
+
+        if (camp.IsSubjugated)
+        {
+            return PlayerRaidRules.SubjugatedTarget; // wave 6: it pays tribute; release it first
         }
 
         if (aim == AssaultMode.Plunder && camp.StateUntilTick != FactionTable.Never && sim.Tick < camp.StateUntilTick)
@@ -647,6 +653,7 @@ public static partial class CampaignRules
     {
         PlunderRules.Plundered => CampaignOutcome.Plundered,
         PlunderRules.Destroyed => CampaignOutcome.Destroyed,
+        PlunderRules.Subjugated => CampaignOutcome.Subjugated,
         PlayerRaidRules.TimedOut => CampaignOutcome.TimedOut,
         PlayerRaidRules.Beaten => CampaignOutcome.Beaten,
         PlayerRaidRules.Gone => CampaignOutcome.Gone,
@@ -674,6 +681,7 @@ public static partial class CampaignRules
     private static AssaultMode AimOf(string mode) =>
         string.Equals(mode, FactionNames.AssaultModes[(int)AssaultMode.Plunder], StringComparison.Ordinal) ? AssaultMode.Plunder
         : string.Equals(mode, FactionNames.AssaultModes[(int)AssaultMode.Destroy], StringComparison.Ordinal) ? AssaultMode.Destroy
+        : string.Equals(mode, FactionNames.AssaultModes[(int)AssaultMode.Subjugate], StringComparison.Ordinal) ? AssaultMode.Subjugate
         : AssaultMode.None;
 
     // The free tile nearest the point `distance` tiles from (fromX, fromY) towards (toX, toY), in `component`; -1 when none is near.

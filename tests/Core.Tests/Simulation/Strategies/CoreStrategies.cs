@@ -132,6 +132,34 @@ internal sealed record SettlerOptions
 
     /// <summary>Wave 5b (Q2): the party's mode chosen on the first decision (null: the default, soft).</summary>
     public string? Mode { get; init; }
+
+    /// <summary>Wave 6: the party's goal chosen on the first decision (null: the default, «conquer the orcs»).</summary>
+    public string? Goal { get; init; }
+
+    /// <summary>
+    /// Wave 6: the campaign subjugates the camp (the third aim, <c>subjugate</c>) instead of plundering and burning it; the camps that
+    /// already pay tribute are no target, so each campaign goes for the next free one.
+    /// </summary>
+    public bool Subjugate { get; init; }
+
+    /// <summary>Wave 6: hands over the goods a good neighbour's order asks for whenever the main storages hold them.</summary>
+    public bool DeliverOrders { get; init; }
+
+    /// <summary>Wave 6: what happens to the captives of a repelled raid (kept until they are let go by themselves, by default).</summary>
+    public CaptivePolicy Captives { get; init; }
+}
+
+/// <summary>What a bot does with the captives of the raids it repelled (wave 6, К18).</summary>
+internal enum CaptivePolicy
+{
+    /// <summary>Nothing: they eat until the hold runs out and go home without a bonus.</summary>
+    Keep,
+
+    /// <summary>Sets every captive free at once (+8 with the faction, fading).</summary>
+    Release,
+
+    /// <summary>Hands every captive back for a ransom of the faction's gold whenever it can pay (else sets it free).</summary>
+    Ransom,
 }
 
 /// <summary>
@@ -173,6 +201,11 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
         if (_o.Mode is { } mode && bot.Tick == 0)
         {
             bot.Enqueue(new Core.Sim.ChooseModeCommand(mode)); // wave 5b: the iron mode is chosen at the start
+        }
+
+        if (_o.Goal is { } goal && bot.Tick == 0)
+        {
+            bot.Enqueue(new Core.Sim.ChooseGoalCommand(goal)); // wave 6: «Замирить край» is chosen before its first milestone
         }
 
         if (_o.ForgeGear)
@@ -271,6 +304,16 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
 
         Trade(bot);
 
+        if (_o.DeliverOrders)
+        {
+            DeliverOrders(bot);
+        }
+
+        if (_o.Captives != CaptivePolicy.Keep)
+        {
+            HandleCaptives(bot, _o.Captives);
+        }
+
         // Wave 5b: another raid once the last is a day home and a camp still stands (the plundered one is destroyed next).
         if (_o.Raid && _o.RaidAgain && RaidState == RaidStage.Done && RaidDoneTick >= 0 && bot.Tick - RaidDoneTick >= bot.TicksPerDay
             && TryNearestCamp(bot, out _))
@@ -288,7 +331,7 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
             }
             else
             {
-                RunCampaign(bot, _o.Campaign);
+                RunCampaign(bot, _o.Campaign, _o.Subjugate);
             }
 
             raiding = RaidState is not RaidStage.None and not RaidStage.Done;

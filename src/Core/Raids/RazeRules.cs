@@ -26,13 +26,13 @@ namespace Core.Raids;
 /// </remarks>
 public static class RazeRules
 {
-    /// <summary>True when <paramref name="building"/> is a hut of a hostile camp that can be razed (<see cref="CampaignBalanceDef.RazeBuildings"/>).</summary>
+    /// <summary>True when <paramref name="building"/> is a hut of a hostile camp that can be razed (<see cref="CampaignBalanceDef.RazeBuildings"/>; never a subjugated one, wave 6).</summary>
     public static bool IsRazable(Simulation sim, EntityId building)
     {
         ArgumentNullException.ThrowIfNull(sim);
         return sim.World is { } world && world.Buildings.TryGet(building, out Building b) && b.Settlement != Building.PlayerSettlement
             && b.State != BuildingState.Constructing && StrategicSettlements.TryGet(world, b.Settlement, out SettlementRecord camp)
-            && camp.State == SettlementState.Active && FactionRules.IsHostile(sim, FactionIds.Player, camp.Faction)
+            && camp.State == SettlementState.Active && !camp.IsSubjugated && FactionRules.IsHostile(sim, FactionIds.Player, camp.Faction)
             && (sim.Content.Campaign.RazeBuildings ?? []).Contains(Construction.DefOf(sim.Content, b).Id, StringComparer.Ordinal);
     }
 

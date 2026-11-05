@@ -421,6 +421,7 @@ internal static class LairRules
         }
 
         Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.Place);
+        OrderRules.OnLairTaken(sim, world, point); // wave 6: a neighbour's order to clear this lair is done
         if (captive is not null)
         {
             FreeCaptive(sim, world, point, poi, captive);

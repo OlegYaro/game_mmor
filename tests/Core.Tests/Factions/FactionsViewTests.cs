@@ -33,7 +33,8 @@ public sealed class FactionsViewTests
     [InlineData(-50, FactionsView.Hostile)]
     [InlineData(-20, FactionsView.Unfriendly)]
     [InlineData(-10, FactionsView.Neutral)]
-    [InlineData(10, FactionsView.Neutral)]
+    [InlineData(9, FactionsView.Neutral)]
+    [InlineData(10, FactionsView.Friendly)] // the friend's discount applies from friendlyMin (10) on: the label must agree (wave 6)
     [InlineData(11, FactionsView.Friendly)]
     [InlineData(50, FactionsView.Alliance)]
     public void TheStanceFollowsTheBandsOfTheBalance(int wanted, string stance)

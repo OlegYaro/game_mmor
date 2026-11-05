@@ -24,7 +24,7 @@ public sealed partial class MomentTextTests
         MomentKind[] chief =
         [
             MomentKind.TalentChosen, MomentKind.GearFound, MomentKind.BlueprintFound, MomentKind.EdictIssued, MomentKind.EdictEnded, MomentKind.GoalChosen,
-            MomentKind.MilestoneReached, MomentKind.PartyWon, MomentKind.Setback, MomentKind.EngineBuilt, MomentKind.EngineDestroyed,
+            MomentKind.MilestoneReached, MomentKind.PartyWon, MomentKind.Setback, MomentKind.EngineBuilt, MomentKind.EngineDestroyed, MomentKind.OrderGiven,
         ];
         foreach (MomentKind kind in Enum.GetValues<MomentKind>().Where(k => k != MomentKind.Found && !chief.Contains(k)))
         {
@@ -105,6 +105,23 @@ public sealed partial class MomentTextTests
         }
 
         yield return new Moment(MomentKind.HutRazed, 10, 3, 4) { Faction = "orc", Reason = Core.Raids.CampaignRules.Slowed };
+
+        // Wave 6: a neighbour's order names a good or a lair; the ally's guards go home or turn back; a camp is subjugated with its numbers.
+        foreach (OrderGoodDef good in Content.Orders.Goods)
+        {
+            yield return new Moment(MomentKind.OrderGiven, 10, 3, 4) { Faction = "human", Reason = "goods", Name = good.Item, Amount = good.Min, Numbers = [good.Min, 4, 90, 10] };
+        }
+
+        foreach (LairKindDef kind in Content.Loot.Lairs!.Kinds)
+        {
+            yield return new Moment(MomentKind.OrderGiven, 10, 3, 4) { Faction = "human", Reason = "clear_lair", Name = kind.Id, Numbers = [0, 4, 80, 10] };
+        }
+
+        yield return new Moment(MomentKind.AllyLeft, 10, 3, 4) { Faction = "human", Reason = Core.Raids.AllyHelpRules.WentHome, Numbers = [3, 1] };
+        yield return new Moment(MomentKind.AllyLeft, 10, 3, 4) { Faction = "human", Reason = Core.Raids.AllyHelpRules.TurnedBack, Numbers = [4, 0] };
+        yield return new Moment(MomentKind.CampSubjugated, 10, 3, 4) { Faction = "orc", Amount = 30, Numbers = [30, -20] };
+        yield return new Moment(MomentKind.TributePaid, 10, 3, 4) { Faction = "orc", Amount = 45, Numbers = [45, 2] };
+        yield return new Moment(MomentKind.CaptiveRansomed, 10, 3, 4) { Faction = "orc", Amount = 20, Numbers = [20, 3] };
     }
 
     [Fact]

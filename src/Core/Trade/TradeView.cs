@@ -7,7 +7,7 @@ namespace Core.Trade;
 
 /// <summary>One kind of goods as the trade window shows it.</summary>
 /// <param name="Item">Item id.</param>
-/// <param name="BuyPrice">Gold the player pays for one lot now (wave 3: the market's price).</param>
+/// <param name="BuyPrice">Gold the player pays for one lot now (wave 3: the market's price; wave 6: less the friend's discount).</param>
 /// <param name="SellPrice">Gold the player gets for one lot now (0: the caravan does not buy it).</param>
 /// <param name="Carried">True when the caravan carries it (it may be sold out).</param>
 /// <param name="Stock">How many the caravan has for sale (0 when it carries none).</param>
@@ -39,9 +39,13 @@ public sealed record TradeSpecialistView(string Profession, int Price);
 /// <param name="Specialists">Its specialists, in order.</param>
 /// <param name="Kind">Caravan or town (M5 slice C3).</param>
 /// <param name="Closed">Why the town does not trade now; <see cref="TradeRefusal.None"/> when it does.</param>
+/// <param name="FriendDiscountPermille">
+/// Wave 6: the friend's discount already taken off every <see cref="TradeGoodView.BuyPrice"/>, in thousandths (a friendly town's market;
+/// 0 otherwise), so the window can tell why the prices are lower.
+/// </param>
 public sealed record CaravanView(int Id, byte Faction, string RaceId, int Source, int X, int Y, long TicksLeft, int Purse, int Gold,
     IReadOnlyList<TradeGoodView> Goods, IReadOnlyList<TradeSpecialistView> Specialists, TradePartnerKind Kind = TradePartnerKind.Caravan,
-    TradeRefusal Closed = TradeRefusal.None);
+    TradeRefusal Closed = TradeRefusal.None, int FriendDiscountPermille = 0);
 
 /// <summary>When the next caravan comes, or why none does (shown when there is no partner).</summary>
 /// <param name="Coming">True when a caravan is on its way (<paramref name="Tick"/> is its arrival).</param>
@@ -62,6 +66,7 @@ public static class TradeView
         }
 
         TradeBalanceDef trade = sim.Content.Trade;
+        int discount = TradeRules.FriendDiscountPermille(sim, caravan);
         var goods = new List<TradeGoodView>(trade.Goods.Count);
         foreach (TradeGoodDef good in trade.Goods)
         {
@@ -76,7 +81,7 @@ public static class TradeView
             int normal = MarketMemory.NormalStock(sim, good, caravan.Level);
             int stock = caravan.StockOf(item);
             int regional = MarketMemory.RegionalPermille(trade, caravan.Settlement, good.Item);
-            int lotBuy = MarketMemory.BuyGold(MarketMemory.BuyMilli(trade, caravan.Settlement, good, normal, stock, good.Lot));
+            int lotBuy = MarketMemory.BuyGold(FriendPerks.Discounted(MarketMemory.BuyMilli(trade, caravan.Settlement, good, normal, stock, good.Lot), discount));
             int lotSell = MarketMemory.SellGold(MarketMemory.SellMilli(trade, caravan.Settlement, good, normal, stock, good.Lot));
             goods.Add(new TradeGoodView(good.Item, lotBuy, good.Sell > 0 ? Math.Max(1, lotSell) : 0, carried, offered ? stock : 0, TradeRules.CountTradable(sim, item), good.Lot,
                 MarketMemory.PricePermille(trade, caravan.Settlement, good, normal, stock), Math.Sign(regional - 1000),
@@ -92,7 +97,7 @@ public static class TradeView
 
         int size = world.Size;
         return new CaravanView(caravan.CaravanId, caravan.Faction, FactionIds.RaceOf(sim.Content, caravan.Faction).Id, caravan.Settlement, caravan.Tile % size,
-            caravan.Tile / size, caravan.TicksLeft, caravan.Purse, TradeRules.GoldOf(sim), goods, specialists, caravan.Kind, caravan.Closed);
+            caravan.Tile / size, caravan.TicksLeft, caravan.Purse, TradeRules.GoldOf(sim), goods, specialists, caravan.Kind, caravan.Closed, discount);
     }
 
     /// <summary>The caravan outlook: the arrival of the one on its way, else the next departure and what stands in its way.</summary>

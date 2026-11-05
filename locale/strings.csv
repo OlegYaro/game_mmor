@@ -489,6 +489,7 @@ ui.player_raid.state.strategic,вдали,far away
 ui.player_raid.state.active,на карте,on the map
 ui.player_raid.state.plundered,разграблен,plundered
 ui.player_raid.state.destroyed,уничтожен,destroyed
+ui.player_raid.state.subjugated,покорён,subjugated
 ui.player_raid.go_plunder,В поход: грабёж,March: plunder
 ui.player_raid.go_destroy,В поход: уничтожить,March: destroy
 ui.player_raid.call_off,Отозвать,Call off
@@ -500,6 +501,7 @@ ui.player_raid.marching,Отряд идёт к лагерю,The party marches to
 ui.player_raid.engaged,Штурм,Assault
 ui.player_raid.mode.plunder,грабёж,plunder
 ui.player_raid.mode.destroy,уничтожение,destroy
+ui.player_raid.mode.subjugate,подчинение,subjugation
 ui.player_raid.mode.none,без цели,no aim
 ui.player_raid.party,"Отряд: герой и {0} бойц.: {1}","Party: the hero and {0} fighters: {1}"
 ui.player_raid.garrison,Гарнизон лагеря: {0},Camp garrison: {0}
@@ -526,6 +528,7 @@ event.faction.player_raid_ended.beaten,Отряд разбит,The party is beat
 event.faction.player_raid_ended.gone,Цели похода больше нет,The raid's target is gone
 event.faction.player_raid_ended.timed_out,"Отряд отступил: штурм слишком затянулся","The party falls back: the assault has dragged on too long"
 event.faction.player_raid_ended.no_hall,"Поход окончен: в поселении нет главного здания, жечь нечего","The raid is over: the settlement has no hall to burn"
+event.faction.player_raid_ended.subjugated,"Лагерь покорён: он платит дань",The camp is subjugated: it pays tribute
 ui.hud.hints,"WASD — герой · стрелки, край экрана, средняя кнопка — камера · колесо — масштаб · F — к герою · B — стройка · M — карта · ЛКМ по бойцу — выбрать, ПКМ — приказ · Ctrl+1…9 — запомнить отряд, 1…9 — выбрать · Пробел — пауза · [ ] — медленнее и быстрее · H — летопись · F2 — язык · Esc — меню","WASD — hero · arrows, screen edge, middle button — camera · wheel — zoom · F — to the hero · B — build · M — map · LMB on a fighter — select, RMB — order · Ctrl+1…9 — remember a squad, 1…9 — select it · Space — pause · [ ] — slower and faster · H — chronicle · F2 — language · Esc — menu"
 ui.hud.pause_tooltip,Пауза (Пробел),Pause (Space)
 ui.hud.speed_tooltip,Скорость игры (клавиши [ и ]),Game speed (keys [ and ])
@@ -731,8 +734,8 @@ ui.factions.race.orc,Орки,Orcs
 ui.factions.stance.hostile,враждебно,hostile
 ui.factions.stance.unfriendly,холодно,cold
 ui.factions.stance.neutral,нейтрально,neutral
-ui.factions.stance.friendly,дружески,friendly
-ui.factions.stance.alliance,союзники,allied
+ui.factions.stance.friendly,друг,friend
+ui.factions.stance.alliance,союз,ally
 ui.factions.base,"Начальное отношение {0}, изменения {1}","Starting relation {0}, changes {1}"
 ui.factions.reasons,Причины отношения:,Reasons for the relation:
 ui.factions.reasons.none,Пока ничего не изменило отношение,Nothing has changed the relation yet
@@ -1514,9 +1517,21 @@ goal.party.conquer_orcs.desc,"Сожгите все лагеря орков в �
 goal.party.become_king.title,Стать государем,Become the sovereign
 goal.party.become_king.desc,"Вырастите лагерь в крепость: деревня, город, крепость. Титул — это эпоха.","Grow the camp into a fortress: village, town, fortress. The title is the era."
 goal.party.become_king.reached,Вы — государь! Цель партии достигнута — игра продолжается.,You are the sovereign! The goal of the game is reached — play on.
+goal.party.pacify_realm.title,Усмирить край,Pacify the realm
+goal.party.pacify_realm.desc,"Подружитесь с добрыми соседями и подчините орков: пусть каждый лагерь платит дань, а не горит.","Befriend the good neighbours and subdue the orcs: every camp pays tribute instead of burning."
+goal.party.pacify_realm.reached,Край усмирён! Цель партии достигнута — игра продолжается.,The realm is pacified! The goal of the game is reached — play on.
 goal.destroy_all_camps.title,Сожгите все лагеря орков,Burn every orc camp
 goal.destroy_all_camps.why,"Пока стоит хоть один лагерь, орки придут снова. Разведайте край: лагеря стоят в пустошах.","While one camp stands, the orcs will come again. Scout the land: the camps stand in the wastelands."
 goal.destroy_all_camps.opens,Это конец партии: орки покорены,This ends the game's goal: the orcs are conquered
+goal.befriend_realm.title,Подружитесь с людьми,Befriend the humans
+goal.befriend_realm.why,"Отношение хотя бы с одной доброй стороной — 50 и выше: торговля, дары, помощь в беде.","Reach a relation of 50 or more with at least one good faction: trade, gifts, help in need."
+goal.befriend_realm.opens,Откроет: поход на лагерь орков,Opens: the march on the orc camp
+goal.subjugate_camp.title,Подчините лагерь орков,Subdue an orc camp
+goal.subjugate_camp.why,"Сломайте гарнизон и удерживайте зал: «В поход: подчинить». Лагерь станет данником.","Break the garrison and hold the hall: «March: subjugate». The camp becomes a tributary."
+goal.subjugate_camp.opens,Откроет: дань золотом каждый день,Opens: gold tribute every day
+goal.pacify_all_camps.title,Усмирите все лагеря орков,Pacify every orc camp
+goal.pacify_all_camps.why,"Каждый лагерь должен платить дань или лежать в пепле, и хотя бы один — данник.","Every camp must pay tribute or lie in ashes, and at least one must pay."
+goal.pacify_all_camps.opens,Это конец партии: край усмирён,This ends the game's goal: the realm is pacified
 goal.king_village.title,Станьте деревней,Become a village
 goal.king_village.why,"Четыре жителя, слава вождя и ратуша — и вас назовут старостой.","Four residents, the chief's fame and a town hall — and they will call you headman."
 goal.king_village.opens,Титул: староста,Title: headman
@@ -1575,6 +1590,9 @@ goal.beat_raid.done,Набег орков отбит,An orc raid is beaten off
 goal.plunder_camp.done,Лагерь орков разграблен,An orc camp is plundered
 goal.destroy_camp.done,Лагерь орков сожжён,An orc camp is burnt
 goal.destroy_all_camps.done,Все лагеря орков сожжены,Every orc camp is burnt
+goal.befriend_realm.done,Добрые соседи стали друзьями,A good neighbour became a friend
+goal.subjugate_camp.done,Лагерь орков подчинён,An orc camp is subdued
+goal.pacify_all_camps.done,Все лагеря орков усмирены,Every orc camp is pacified
 goal.king_village.done,Поселение стало деревней,The settlement became a village
 goal.king_town.done,Поселение стало городом,The settlement became a town
 goal.king_fortress.done,Поселение стало крепостью,The settlement became a fortress
@@ -1684,6 +1702,8 @@ ui.campaign.outcome.gone,цели больше нет,the target is gone
 cinema.campaign.outcome.gone,цели больше нет,the target is gone
 ui.campaign.outcome.no_hall,жечь нечего,nothing to burn
 cinema.campaign.outcome.no_hall,жечь нечего,nothing to burn
+ui.campaign.outcome.subjugated,лагерь покорён,the camp is subjugated
+cinema.campaign.outcome.subjugated,лагерь покорён,the camp is subjugated
 ui.campaign.refused.disabled,Походы выключены,Campaigns are switched off
 ui.campaign.refused.no_settlement,Такого поселения нет,No such settlement
 ui.campaign.refused.not_attackable,На это поселение не сходить в поход,This settlement cannot be attacked
@@ -1705,6 +1725,9 @@ ui.campaign.refused.bad_tile,"Здесь лагерь не поставить: �
 ui.campaign.refused.hero_down,Вождь пал: войско возвращается без него,The chief is down: the army goes home without him
 ui.campaign.refused.no_aim,"Лагерь разграблен — выберите «сжечь», чтобы штурмовать снова",The camp is plundered: choose «burn» to storm again
 ui.campaign.refused.final,Этот отход не отменить,This withdrawal cannot be called off
+ui.campaign.refused.subjugated,"Лагерь покорён и платит дань — сначала отпустите его","The camp is subjugated and pays tribute: release it first"
+ui.campaign.refused.release_off,Отпускать лагеря нельзя,Camps cannot be released
+ui.campaign.refused.not_subjugated,Этот лагерь не покорён,This camp is not subjugated
 ui.command.hint.raze,"ПКМ: разорить хижину — гарнизон выйдет на вылазку, лагерь будет расти медленнее","RMB: raze the hut: the garrison sorties, the camp regrows slower"
 ui.command.hint.raze_refused,Хижину не разорить: {0},The hut cannot be razed: {0}
 ui.command.reason.not_a_hut,это не хижина вражеского лагеря,this is no hut of an enemy camp
@@ -1748,3 +1771,84 @@ chronicle.hut_razed,Разорена хижина вражеского лаге�
 ui.campaign.title,Поход,Campaign
 ui.campaign.aim_plunder,Цель: грабить,Aim: plunder
 ui.campaign.aim_destroy,Цель: сжечь,Aim: burn
+ui.factions.tier.friend,Друг (от {0}): скидка {1} % на товары их рынка и {2} % на переманивание мастеров.,Friend (from {0}): {1} % off the goods of their market and {2} % off poaching specialists.
+ui.factions.tier.ally,"Союз (от {0}): когда объявлен набег, город присылает стражу ({1} бойцов).",Ally (from {0}): when a raid is announced the town sends its guards ({1} fighters).
+ui.factions.state.subjugated,"покорён, дань {0} золота в день","subjugated, pays {0} gold a day"
+ui.factions.camp.line,"{1} №{0}, клетка {2},{3}: покорён, платит {4} золота в день.","{1} #{0}, tile {2},{3}: subjugated, pays {4} gold a day."
+ui.factions.camp.release,Отпустить лагерь,Release the camp
+ui.factions.camp.release.tip,Лагерь станет свободным и перестанет платить дань. Отношение само не изменится.,The camp becomes free and pays no more tribute. The relation does not change by itself.
+ui.factions.captive.line,"Пленный: {0}. Держим {1} дн., без выкупа его отпустят сами через {2} дн.",Captive: {0}. Held {1} days; he is let go without a bonus in {2} days.
+ui.factions.captive.release,Отпустить,Set free
+ui.factions.captive.release.tip,"Пленного отпустят домой: отношение с его народом {0}, со временем это затухает. Связка со злыми и добрыми сработает сама.","The captive goes home: the relation with his people {0}, fading with time. The link between good and evil works by itself."
+ui.factions.captive.ransom,Выкуп ({0} золота),Ransom ({0} gold)
+ui.factions.captive.ransom.tip,Его народ платит {0} золота из своей казны; отношение {1}.,His people pay {0} gold from their treasury; relation {1}.
+ui.factions.refused.no_captive,Такого пленного нет,No such captive
+ui.factions.refused.faction_poor,В казне этого народа нет столько золота: выкупа не будет,This people has not that much gold in its treasury: no ransom
+ui.factions.refused.release_off,Отпускать лагеря нельзя,Camps cannot be released
+ui.factions.refused.not_subjugated,Этот лагерь не покорён,This camp is not subjugated
+ui.factions.refused.no_settlement,Такого поселения нет,No such settlement
+ui.factions.refused.no_order,Заказа нет,There is no order
+ui.factions.refused.not_goods,Этот заказ не товаром: выполните его на карте,This order is no goods: do it on the map
+ui.factions.refused.expired,Срок заказа вышел,The order has run out
+ui.factions.refused.not_enough,На главных складах не хватает товара,The main storages do not hold enough
+ui.factions.order.goods,Заказ соседей: {0} × {1}. На складах {2} из {3}. Осталось {4} дн.,A neighbour's order: {0} × {1}. In storage {2} of {3}. {4} days left.
+ui.factions.order.lair,"Заказ соседей: зачистить место «{0}» (клетка {1},{2}). Осталось {3} дн.","A neighbour's order: clear the place ""{0}"" (tile {1},{2}). {3} days left."
+ui.factions.order.reward,"Награда: {0} золота, слава {1}, отношение {2}.","Reward: {0} gold, glory {1}, relation {2}."
+ui.factions.order.failure,Не успеете: {0} к отношению.,If it runs out: {0} to the relation.
+ui.factions.order.deliver,Отдать,Hand over
+ui.factions.order.deliver.tip,"Товар уйдёт с главных складов, заказ будет выполнен.",The goods leave the main storages and the order is done.
+ui.factions.order.show,Показать на карте,Show on the map
+ui.factions.order.show.tip,"Камера покажет место, которое просят зачистить: возьмите его, и заказ выполнен.",The camera shows the place they ask to clear: take it and the order is done.
+ui.factions.deeds.title,Дела с этим народом:,Dealings with this people:
+relation.freed_captive.name,Освобождённый пленный,Freed captive
+relation.subjugate_camp.name,Покорённый лагерь,Subjugated camp
+relation.captive_released.name,Отпущенный пленный,Captive set free
+relation.captive_ransomed.name,Выкуп пленного,Captive ransomed
+relation.order_done.name,Выполненный заказ,Order done
+relation.order_failed.name,Сорванный заказ,Order failed
+ui.trade.friend_discount,Вы друг этого города: товары на {0} % дешевле.,You are a friend of this town: goods are {0} % cheaper.
+ui.trade.poach.friend_discount,Вы друг этого города: мастера на {0} % дешевле.,You are a friend of this town: specialists are {0} % cheaper.
+ui.player_raid.go_subjugate,В поход: подчинить,March: subjugate
+ui.campaign.go_subjugate,В поход: подчинить,Campaign: subjugate
+ui.campaign.aim_subjugate,Цель: подчинить,Aim: subjugate
+ui.campaign.subjugate.tip,"Подчинить: когда гарнизон падёт, держите лагерь {2} ч, и он станет данником: {0} золота в день в казну. Отношение с ним {1}. Лагерь не ходит в набеги и не растёт.","Subjugate: when the garrison falls, hold the camp for {2} h and it becomes a tributary: {0} gold a day into the treasury. Relation with it {1}. The camp raids no more and does not grow."
+ui.player_raid.refused.subjugated,Лагерь покорён и платит дань: сначала отпустите его в окне «Фракции»,The camp is subjugated and pays tribute: release it in the Factions window first
+herald.subjugation_started,"Гарнизон пал! Держим лагерь ещё {1} ч, и он покорится. Лагерь: {0}.",The garrison has fallen! We hold the camp for {1} more hours and it will submit. The camp: {0}.
+chronicle.subjugation_started,"Гарнизон лагеря пал, отряд удерживает его. Лагерь: {0}.",The garrison of the camp fell and the squad holds it. The camp: {0}.
+herald.camp_subjugated,Лагерь покорён! Дань: {1} золота в день. Лагерь: {0}.,The camp is subjugated! Tribute: {1} gold a day. The camp: {0}.
+chronicle.camp_subjugated,Лагерь покорён и платит дань: {1} золота в день. Лагерь: {0}.,The camp is subjugated and pays tribute: {1} gold a day. The camp: {0}.
+letter.camp_subjugated.title,Лагерь покорён,The camp is subjugated
+letter.camp_subjugated.body,"{0}, лагерь покорён: гарнизон сложил оружие, над частоколом наше знамя. Отныне {1} платят дань: {2} золота каждое утро. Отношение с ними {3}. Лагерь больше не пошлёт набегов и не вырастет; отпустить его можно в окне «Фракции».","{0}, the camp is subjugated: the garrison laid down its arms and our banner flies over the palisade. From now on {1} pay tribute: {2} gold every morning. The relation with them {3}. The camp will send no more raids and will not grow; you can release it in the Factions window."
+herald.tribute_paid,Дань: {0} золота в казне.,Tribute: {0} gold in the treasury.
+herald.camp_released,Лагерь отпущен на волю и больше не платит. Лагерь: {0}.,The camp is released and pays no more. The camp: {0}.
+chronicle.camp_released,Покорённый лагерь отпущен на волю; он успел заплатить {1} золота. Лагерь: {0}.,The subjugated camp was released; it had paid {1} gold. The camp: {0}.
+herald.captives_taken,Взято пленных: {0}. Народ: {1}.,Captives taken: {0}. The people: {1}.
+chronicle.captives_taken,После отбитого набега взято пленных: {0}. Народ: {1}.,After the beaten raid {0} captives were taken. The people: {1}.
+herald.captive_released,Пленного отпустили домой. Народ: {0}.,A captive is sent home. The people: {0}.
+chronicle.captive_released,"Пленного отпустили без выкупа, отношение выросло. Народ: {0}.","A captive was set free without ransom, the relation grew. The people: {0}."
+herald.captive_ransomed,Пленного выкупили: {1} золота в казне. Народ: {0}.,A captive is ransomed: {1} gold in the treasury. The people: {0}.
+chronicle.captive_ransomed,Пленного выкупили за {1} золота. Народ: {0}.,A captive was ransomed for {1} gold. The people: {0}.
+chronicle.captive_let_go,"Пленного отпустили сами после {1} дн. плена, без бонуса. Народ: {0}.","A captive was let go after {1} days, without a bonus. The people: {0}."
+herald.order_goods,Соседи просят товар: {1}. Подробности в окне «Фракции». Народ: {0}.,Neighbours ask for goods: {1}. Details in the Factions window. The people: {0}.
+herald.order_lair,Соседи просят зачистить место: {1}. Народ: {0}.,Neighbours ask us to clear a place: {1}. The people: {0}.
+chronicle.order_given,Соседи дали заказ. Народ: {0}.,The neighbours gave an order. The people: {0}.
+letter.order.title,Заказ: {0},Order: {0}
+letter.order.body_goods,"{0}, соседи ({1}) просят привезти {2} × {3} со складов. Срок: {4} дн. Награда: {5} золота, слава {6} и их расположение. Не успеете, и они обидятся. Отдать товар можно в окне «Фракции».","{0}, the neighbours ({1}) ask for {2} × {3} from the storages. Term: {4} days. Reward: {5} gold, glory {6} and their favour. If you are late, they will take offence. You can hand the goods over in the Factions window."
+letter.order.body_lair,"{0}, соседи ({1}) просят зачистить место «{2}» неподалёку: орки там обижают их людей. Срок: {3} дн. Награда: {4} золота, слава {5} и их расположение. Возьмите место, и заказ выполнен; камеру покажет кнопка «Показать».","{0}, the neighbours ({1}) ask us to clear the place ""{2}"" nearby: orcs trouble their people there. Term: {3} days. Reward: {4} gold, glory {5} and their favour. Take the place and the order is done; the Show button points the camera at it."
+letter.order.sign,"Староста, {0}","The elder, {0}"
+herald.order_done,Заказ выполнен! Награда: {1} золота. Народ: {0}.,Order done! Reward: {1} gold. The people: {0}.
+chronicle.order_done,Выполнили заказ соседей. Народ: {0}.,We did the neighbours' order. The people: {0}.
+herald.order_failed,Срок заказа вышел: соседи недовольны. Народ: {0}.,The order has run out: the neighbours are displeased. The people: {0}.
+chronicle.order_failed,Заказ соседей не выполнен в срок. Народ: {0}.,The neighbours' order was not done in time. The people: {0}.
+herald.ally_sent,"Союзники шлют стражу: {1} бойцов, {2}, будут через {3} ч. Народ: {0}.","Allies send their guards: {1} fighters, {2}, here in {3} hours. The people: {0}."
+chronicle.ally_sent,Союзники прислали на помощь против набега стражу: {1} бойцов. Народ: {0}.,Allies sent {1} guards to help against the raid. The people: {0}.
+herald.ally_arrived,"Стража союзников пришла на помощь! {1} бойцов, {2}. Народ: {0}.","The allies' guards have come to help! {1} fighters, {2}. The people: {0}."
+herald.ally_home,Стража союзников вернулась домой: {1} бойцов. Народ: {0}.,The allies' guards went home: {1} fighters. The people: {0}.
+herald.ally_turned_back,Набег кончился раньше: стража союзников повернула назад. Народ: {0}.,The raid ended sooner: the allies' guards turned back. The people: {0}.
+chronicle.ally_home,"Стража союзников вернулась домой после набега, павших: {1}. Народ: {0}.","The allies' guards went home after the raid, fallen: {1}. The people: {0}."
+chronicle.ally_turned_back,Стража союзников повернула назад: набег кончился. Народ: {0}.,The allies' guards turned back: the raid was over. The people: {0}.
+letter.button.factions,Открыть «Фракции»,Open Factions
+herald.player_raid.subjugated,Лагерь покорён и платит дань!,The camp is subjugated and pays tribute!
+chronicle.player_raid.subjugated,Наш отряд покорил лагерь: он платит дань. Враг: {0}.,Our band subjugated a camp: it pays tribute. The foe: {0}.
+letter.player_raid.subjugated,"{0}, лагерь покорён: {1} платят нам дань. Знамя над частоколом наше.","{0}, the camp is subjugated: {1} pay us tribute. Our banner flies over the palisade."
+ui.campaign.subjugate.line,"Подчинить: дань {0} золота в день, отношение {1}, держать лагерь {2} ч.","Subjugate: tribute {0} gold a day, relation {1}, hold the camp {2} h."

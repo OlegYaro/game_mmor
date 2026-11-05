@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 using Core.Factions;
+using Core.Raids;
+using Core.Sim;
 using Game.Sim;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
@@ -13,7 +15,9 @@ namespace Game.Ui;
 /// for the chosen faction, the reasons of the relation with their signs (the largest ones, the rest as "other") and its
 /// settlements (level and place once explored). The window only shows <see cref="FactionsView"/>; it sends nothing. Wave 1a
 /// (ONB-007): for a faction that is not hostile it offers what to do with it — trade and poach (<see cref="TradeRequested"/>
-/// opens the trade window) — instead of a march.
+/// opens the trade window) — instead of a march. Wave 6 adds the deeds of the chosen faction under the details: its subjugated camps
+/// («Отпустить лагерь»), the captives the player holds («Отпустить», «Выкуп») and its open order («Отдать» / «Показать на карте»); each
+/// button sends the Core command of the same name and is greyed out with the Core refusal as its tooltip.
 /// </summary>
 public partial class FactionsWindow : ToggleWindow
 {
@@ -26,6 +30,10 @@ public partial class FactionsWindow : ToggleWindow
     private Control _actions = null!;
     private Label _actionsHint = null!;
     private Label _details = null!;
+    private VBoxContainer _deeds = null!;
+    private readonly List<Button> _deedButtons = [];
+    private readonly List<Label> _deedLabels = [];
+    private string _deedsShown = string.Empty;
     private Label _empty = null!;
     private string _detailsShown = string.Empty;
     private bool _languageDirty = true;
@@ -39,6 +47,17 @@ public partial class FactionsWindow : ToggleWindow
 
     /// <summary>True while the actions of a friendly faction (trade, poach) are shown.</summary>
     public bool ShowsFriendlyActions => _actions.Visible;
+
+    /// <summary>
+    /// Raised by «Показать на карте» of a lair order (wave 6): the tile column and row to centre the camera on. The owner centres the camera.
+    /// </summary>
+    public event Action<int, int>? ShowOnMapRequested;
+
+    /// <summary>The buttons of the deeds now shown (wave 6; named <c>release_camp_&lt;id&gt;</c>, <c>captive_release_&lt;id&gt;</c>, <c>captive_ransom_&lt;id&gt;</c>, <c>order_deliver_&lt;race&gt;</c>, <c>order_show_&lt;race&gt;</c>).</summary>
+    public IReadOnlyList<Button> DeedButtons => _deedButtons;
+
+    /// <summary>The text of the deeds block (the lines above the buttons), for the smoke test.</summary>
+    public string DeedsText => string.Join('\n', _deedLabels.Select(l => l.Text));
 
     /// <summary>Number of faction rows shown (for the smoke test).</summary>
     public int ShownRows { get; private set; }
@@ -100,10 +119,17 @@ public partial class FactionsWindow : ToggleWindow
         _actions = actions;
         column.AddChild(actions);
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var body = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        body.AddThemeConstantOverride("separation", UiTheme.SpaceS);
         _details = UiKit.Label(string.Empty, 18);
         _details.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _details.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        scroll.AddChild(_details);
+        // The deeds (a camp to release, captives, an order) come first: they are what the player acts on; the long reasons list follows.
+        _deeds = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _deeds.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+        body.AddChild(_deeds);
+        body.AddChild(_details);
+        scroll.AddChild(body);
         column.AddChild(scroll);
     }
 
@@ -118,6 +144,7 @@ public partial class FactionsWindow : ToggleWindow
         ShownRows = 0;
         _selected = -1;
         _detailsShown = string.Empty;
+        _deedsShown = string.Empty;
         _languageDirty = true;
     }
 
@@ -173,8 +200,104 @@ public partial class FactionsWindow : ToggleWindow
             _details.Text = details;
         }
 
+        UpdateDeeds(sim, chosen);
         _languageDirty = false;
     }
+
+
+    // Wave 6: the deeds of the faction — its subjugated camps, the captives and the open order — each with its buttons. The rows are rebuilt
+    // only when what they show changes (a button under the mouse is not replaced every refresh).
+    private void UpdateDeeds(CoreSimulation sim, FactionView? chosen)
+    {
+        var rows = new List<DeedRow>();
+        if (chosen is not null)
+        {
+            Func<string, string> tr = key => Tr(key);
+            foreach (FactionSettlementView s in chosen.Settlements.Where(s => s.State == "subjugated"))
+            {
+                string? why = SubjugationRules.WhyNotRelease(sim, s.Id);
+                rows.Add(new DeedRow(FactionsText.SubjugatedLine(s, tr),
+                [
+                    new DeedButton("release_camp_" + s.Id, Tr("ui.factions.camp.release"), why is null ? Tr("ui.factions.camp.release.tip") : FactionsText.ReleaseRefusal(why, tr), why is not null,
+                        () => Host?.Send(new ReleaseCampCommand(s.Id))),
+                ]));
+            }
+
+            foreach (FactionCaptiveView c in chosen.Captives)
+            {
+                rows.Add(new DeedRow(FactionsText.CaptiveLine(c, tr),
+                [
+                    new DeedButton("captive_release_" + c.Id, Tr("ui.factions.captive.release"), FactionsText.ReleaseTip(sim, tr), false,
+                        () => Host?.Send(new CaptiveReleaseCommand(c.Id))),
+                    new DeedButton("captive_ransom_" + c.Id, FactionsText.RansomLabel(c, tr), FactionsText.RansomTip(c, tr, sim), c.RansomRefusal is not null,
+                        () => Host?.Send(new CaptiveRansomCommand(c.Id))),
+                ]));
+            }
+
+            if (chosen.Order is { } order)
+            {
+                bool goods = order.Kind == "goods";
+                string? why = goods ? order.DeliverRefusal : null;
+                DeedButton button = goods
+                    ? new DeedButton("order_deliver_" + order.RaceId, Tr("ui.factions.order.deliver"), why is null ? Tr("ui.factions.order.deliver.tip") : FactionsText.DeliverRefusal(why, tr),
+                        why is not null, () => Host?.Send(new OrderDeliverCommand(order.RaceId)))
+                    : new DeedButton("order_show_" + order.RaceId, Tr("ui.factions.order.show"), Tr("ui.factions.order.show.tip"), order.LairX < 0,
+                        () => ShowOnMapRequested?.Invoke(order.LairX, order.LairY));
+                rows.Add(new DeedRow(FactionsText.OrderLine(order, tr), [button]));
+            }
+        }
+
+        string signature = string.Join('\u001f', rows.Select(r => r.Text + "|" + string.Join(',', r.Buttons.Select(b => b.Name + ":" + b.Text + ":" + b.Disabled + ":" + b.Tip))));
+        if (!_languageDirty && string.Equals(signature, _deedsShown, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _deedsShown = signature;
+        foreach (Node child in _deeds.GetChildren())
+        {
+            _deeds.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        _deedButtons.Clear();
+        _deedLabels.Clear();
+        if (rows.Count > 0)
+        {
+            Label title = UiKit.Label("ui.factions.deeds.title");
+            title.ThemeTypeVariation = UiTheme.Muted;
+            _deeds.AddChild(title);
+        }
+
+        foreach (DeedRow row in rows)
+        {
+            var label = UiKit.Label(row.Text);
+            label.CustomMinimumSize = new Vector2(0, 30); // room for the glyphs' full height: the row's buttons start below it
+            label.VerticalAlignment = VerticalAlignment.Center;
+            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            _deeds.AddChild(label);
+            _deedLabels.Add(label);
+            var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            line.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+            foreach (DeedButton spec in row.Buttons)
+            {
+                Button button = UiKit.Button(string.Empty, spec.Press);
+                button.Name = spec.Name;
+                button.Text = spec.Text;
+                button.Disabled = spec.Disabled;
+                button.TooltipText = spec.Tip;
+                line.AddChild(button);
+                _deedButtons.Add(button);
+            }
+
+            _deeds.AddChild(line);
+        }
+    }
+
+    private sealed record DeedButton(string Name, string Text, string Tip, bool Disabled, Action Press);
+
+    private sealed record DeedRow(string Text, IReadOnlyList<DeedButton> Buttons);
 
     private static string RaceKey(string raceId) => "ui.factions.race." + raceId;
 
@@ -219,15 +342,16 @@ public partial class FactionsWindow : ToggleWindow
             else
             {
                 text.Append(BuildingText.Format(this, "ui.factions.settlement", s.Id, Tr("ui.factions.level." + s.LevelId), s.Level, s.X, s.Y));
-                if (s.State is "plundered" or "destroyed")
+                if (FactionsText.SettlementState(s, key => Tr(key)) is { Length: > 0 } state)
                 {
-                    text.Append(", ").Append(Tr("ui.factions.state." + s.State));
+                    text.Append(", ").Append(state);
                 }
             }
 
             text.Append('\n');
         }
 
+        text.Append('\n').Append(FactionsText.Tiers(sim, key => Tr(key))).Append('\n');
         return text.ToString();
     }
 
@@ -238,7 +362,7 @@ public partial class FactionsWindow : ToggleWindow
             return BuildingText.Format(this, "ui.factions.reason.other", reason.Count);
         }
 
-        string name = Tr("relation." + reason.Reason + ".name");
+        string name = Tr(FactionsText.ReasonKey(reason.Reason));
         // The mirrored reason says whom the player befriended (the param is the evil faction).
         if (string.Equals(reason.Reason, sim.Content.Factions.FriendOfEvilReason, StringComparison.Ordinal) && FactionIds.IsAi(sim.Content, reason.Param))
         {

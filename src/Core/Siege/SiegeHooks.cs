@@ -192,7 +192,8 @@ public sealed class SiegeHooks : ISiegeHooks
     /// <summary>
     /// True when the gate <paramref name="gate"/> of an AI settlement lets the player's side through like its own: the
     /// settlement's faction is not hostile to the player (<see cref="FactionRules.IsHostile"/>: relation above the hostile
-    /// line and no party of either side on the map against the other) and the player's raid does not go for it. The hero
+    /// line and no party of either side on the map against the other) or the player holds it subjugated (wave 6), and the player's raid
+    /// does not go for it. The hero
     /// and the residents walk into a friendly town to its market; a hostile or raided settlement keeps its gates shut. The
     /// AI side never passes the player's gates. Read live from the state (the relation of the tick), so a loaded game opens
     /// the same gates.
@@ -209,7 +210,7 @@ public sealed class SiegeHooks : ISiegeHooks
         {
             if (settlement.Id == building.Settlement)
             {
-                return !FactionRules.IsHostile(_sim, FactionIds.Player, settlement.Faction) && !PlayerRaidRules.IsTargeted(_world, settlement.Id);
+                return (settlement.IsSubjugated || !FactionRules.IsHostile(_sim, FactionIds.Player, settlement.Faction)) && !PlayerRaidRules.IsTargeted(_world, settlement.Id);
             }
         }
 

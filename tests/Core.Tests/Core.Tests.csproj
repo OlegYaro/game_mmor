@@ -46,6 +46,7 @@
     <Compile Include="../../src/Game/Cinema/MomentWatcher.cs" Link="Cinema/MomentWatcher.cs" />
     <Compile Include="../../src/Game/Cinema/MomentText.cs" Link="Cinema/MomentText.cs" />
     <Compile Include="../../src/Game/Ui/CampaignText.cs" Link="Ui/CampaignText.cs" />
+    <Compile Include="../../src/Game/Ui/FactionsText.cs" Link="Ui/FactionsText.cs" />
     <Compile Include="../../src/Game/Cinema/MomentPlanner.cs" Link="Cinema/MomentPlanner.cs" />
     <Compile Include="../../src/Game/Cinema/Chronicle.cs" Link="Cinema/Chronicle.cs" />
     <!-- The Godot-free logic of the goals panel, the storage alerts and the key rules (wave 1a); the goals data type comes with SchemaGen. -->

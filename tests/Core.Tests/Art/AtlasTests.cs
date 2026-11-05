@@ -25,7 +25,7 @@ public sealed class AtlasTests
          "carry_bundle", "carry_wood", "carry_stone", "carry_wheat", "carry_berries", "carry_vegetable", "carry_lumber", "carry_stone_block",
          "carry_ore", "carry_ingot", "carry_sword", "carry_bow", "carry_flour", "carry_bread",
          "gate_cauldron", "oil_splash", "siege_stone", "ladder_carried_se", "ladder_carried_sw", "ladder_carried_ne", "ladder_carried_nw",
-         "camp_tent_v0", "camp_tent_v1", "camp_fire", "war_banner", "hut_rubble"];
+         "camp_tent_v0", "camp_tent_v1", "camp_fire", "war_banner", "hut_rubble", "tribute_banner"];
 
     private static readonly string[] _swayIds = ["tree_sway", "tree_sway_b", "tree_fir_sway"];
     private static readonly string[] _shakeIds = ["tree_shake", "tree_shake_b", "tree_fir_shake"];
@@ -35,8 +35,8 @@ public sealed class AtlasTests
     // chimney smoke, dust and flour 3, butterflies 2, load icons 14 (the bundle and 13 items), assault ladders 4 (one per lean
     // direction). The hero, the residents and the enemy fighters live in the creature atlas since ADR 0018 (CreatureAtlasTests).
     // Wave 4: the four kinds of places of power and a taken place; wave 5b-1: the cauldron, the oil's splash, the stone and the
-    // four carried ladders; wave 5b-2: two tents, the camp fire, the war banner and the rubble of a razed hut.
-    private const int ObjectCellCount = 97;
+    // four carried ladders; wave 5b-2: two tents, the camp fire, the war banner and the rubble of a razed hut; wave 6: the banner of a subjugated camp.
+    private const int ObjectCellCount = 98;
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "archer", "specialist", "unemployed"];
@@ -127,6 +127,7 @@ public sealed class AtlasTests
         // Wave 5b-2: the field camp's fire flickers and the war banner flaps.
         AssertAnimated(art, "camp_fire", 32, CampaignArt.FireFrames, CampaignArt.FireMs);
         AssertAnimated(art, "war_banner", 32, CampaignArt.BannerFrames, CampaignArt.BannerMs);
+        AssertAnimated(art, "tribute_banner", 32, CampaignArt.BannerFrames, CampaignArt.BannerMs);
 
         foreach (string shake in _shakeIds)
         {

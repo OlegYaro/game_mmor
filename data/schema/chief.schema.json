@@ -303,7 +303,7 @@
                       },
                       "kind": {
                         "type": "string",
-                        "pattern": "^(raid_repelled|camp_plundered|camps_destroyed|camps_all_destroyed|era|chief_level|population)$"
+                        "pattern": "^(raid_repelled|camp_plundered|camps_destroyed|camps_all_destroyed|era|chief_level|population|relation_at_least|camp_subjugated|camps_all_pacified)$"
                       },
                       "count": {
                         "type": "integer",

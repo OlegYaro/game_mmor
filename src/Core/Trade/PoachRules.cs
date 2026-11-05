@@ -12,7 +12,8 @@ namespace Core.Trade;
 /// <param name="Price">Gold the poaching costs now (0 when there is no town to price it).</param>
 /// <param name="Count">Specialists of the profession the town has now.</param>
 /// <param name="Refusal">Why the hero cannot poach one now; <see cref="TradeRefusal.None"/> when it can.</param>
-public sealed record PoachOffer(string Profession, int Price, int Count, TradeRefusal Refusal);
+/// <param name="FriendDiscountPermille">Wave 6: the friend's discount already taken off <paramref name="Price"/>, in thousandths (0: none).</param>
+public sealed record PoachOffer(string Profession, int Price, int Count, TradeRefusal Refusal, int FriendDiscountPermille = 0);
 
 /// <summary>
 /// Poaching specialists (M5 slice C4, FR-NPC-14, FR-FAC-04; owner's decision d2, <c>docs/research/specialists-poaching.md</c>,
@@ -30,16 +31,21 @@ public static class PoachRules
     /// <summary>
     /// The poaching price of <paramref name="specialist"/> from <paramref name="town"/> after <paramref name="recent"/> recent
     /// poachings from it: <c>price × pricePercent / 100 × (100 + levelStepPercent × level) / 100 × (100 + recentStepPercent ×
-    /// recent) / 100</c>, rounded down once (wave 4, ECO-040; with 100 and 100 the old <c>price × (level + 1) × …</c>).
+    /// recent) / 100 × (1000 − discount) / 1000</c>, rounded down once (wave 4, ECO-040; with 100 and 100 the old <c>price × (level + 1) ×
+    /// …</c>; wave 6: <paramref name="discountPermille"/> is the friend's discount, <see cref="FriendPerks.PoachDiscountPermille"/>).
     /// </summary>
-    public static int Price(PoachingDef poaching, TradeSpecialistDef specialist, SettlementRecord town, int recent)
+    public static int Price(PoachingDef poaching, TradeSpecialistDef specialist, SettlementRecord town, int recent, int discountPermille = 0)
     {
         ArgumentNullException.ThrowIfNull(poaching);
         ArgumentNullException.ThrowIfNull(specialist);
         long price = (long)specialist.Price * poaching.PricePercent * (100 + ((long)poaching.LevelStepPercent * town.Level))
-            * (100 + ((long)poaching.RecentStepPercent * recent)) / 1_000_000;
+            * (100 + ((long)poaching.RecentStepPercent * recent)) * (1000 - discountPermille) / 1_000_000_000;
         return (int)Math.Min(int.MaxValue, price);
     }
+
+    // The price of poaching `specialist` from `town` now: its recent poachings and the friend's discount of its faction.
+    private static int PriceNow(Simulation sim, PoachingDef poaching, TradeSpecialistDef specialist, SettlementRecord town) =>
+        Price(poaching, specialist, town, SettlementSpecialists.PoachedWithin(sim, town.Id, poaching.RecentDays), FriendPerks.PoachDiscountPermille(sim, town.Faction));
 
     /// <summary>
     /// Whether the hero can poach a specialist of <paramref name="profession"/> now, its price in <paramref name="price"/> (0
@@ -82,7 +88,7 @@ public static class PoachRules
             return TradeRefusal.NoSpecialist;
         }
 
-        price = Price(poaching, specialist, town, SettlementSpecialists.PoachedWithin(sim, town.Id, poaching.RecentDays));
+        price = PriceNow(sim, poaching, specialist, town);
         if (count <= poaching.KeepAtLeast)
         {
             return TradeRefusal.LastSpecialist;
@@ -121,10 +127,10 @@ public static class PoachRules
             int count = town.Id != 0 && sim.Content.TryGetId(specialist.Profession, out DefId id) ? SettlementSpecialists.CountOf(sim, town, id) : 0;
             if (town.Id != 0 && price == 0 && trade.Poaching is { } poaching)
             {
-                price = Price(poaching, specialist, town, SettlementSpecialists.PoachedWithin(sim, town.Id, poaching.RecentDays));
+                price = PriceNow(sim, poaching, specialist, town);
             }
 
-            offers.Add(new PoachOffer(specialist.Profession, price, count, refusal));
+            offers.Add(new PoachOffer(specialist.Profession, price, count, refusal, town.Id != 0 ? FriendPerks.PoachDiscountPermille(sim, town.Faction) : 0));
         }
 
         return offers;

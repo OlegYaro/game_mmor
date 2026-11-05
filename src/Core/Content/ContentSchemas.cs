@@ -42,6 +42,8 @@ public static class ContentCategories
         new("balance", "labor.schema.json", ContentJsonContext.Default.LaborBalanceFile, "labor.json"),
         new("balance", "campaign.schema.json", ContentJsonContext.Default.CampaignBalanceFile, "campaign.json"),
         new("balance", "chief.schema.json", ContentJsonContext.Default.ChiefBalanceFile, "chief.json"),
+        new("balance", "captives.schema.json", ContentJsonContext.Default.CaptivesBalanceFile, "captives.json"),
+        new("balance", "orders.schema.json", ContentJsonContext.Default.OrdersBalanceFile, "orders.json"),
         new("balance", "balance.schema.json", ContentJsonContext.Default.TimeBalanceFile),
         new("buildings", "buildings.schema.json", ContentJsonContext.Default.BuildingFile),
         new("combat", "units.schema.json", ContentJsonContext.Default.UnitFile, "units.json"),

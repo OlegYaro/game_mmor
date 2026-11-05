@@ -52,10 +52,13 @@ public sealed class SettlementGrowthTests
 
         StepTo(sim, 10L * TicksPerDay);
         Assert.Equal([1, 1, 1, 0, 0, 0], world.Factions.Settlements.Select(s => s.Level));
-        Assert.Equal(3, world.FactionEvents.Count);
-        Assert.All(world.FactionEvents, e => Assert.Equal((FactionEventKind.SettlementGrew, 10L * TicksPerDay, 1, 2), (e.Kind, e.Tick, e.Shift, e.Total)));
-        Assert.Equal(["human_town", "human_town", "human_town"], world.FactionEvents.Select(e => e.Reason));
-        Assert.Equal([2, 3, 4], world.FactionEvents.Select(e => e.Settlement));
+        // Wave 6: the grace ends on the same day, so the humans also give their first order (OrderRules) in that tick.
+        FactionEvent[] grew = world.FactionEvents.Where(e => e.Kind != FactionEventKind.OrderGiven).ToArray();
+        Assert.Equal(3, grew.Length);
+        Assert.Equal(10L * TicksPerDay, Assert.Single(world.FactionEvents, e => e.Kind == FactionEventKind.OrderGiven).Tick);
+        Assert.All(grew, e => Assert.Equal((FactionEventKind.SettlementGrew, 10L * TicksPerDay, 1, 2), (e.Kind, e.Tick, e.Shift, e.Total)));
+        Assert.Equal(["human_town", "human_town", "human_town"], grew.Select(e => e.Reason));
+        Assert.Equal([2, 3, 4], grew.Select(e => e.Settlement));
 
         StepTo(sim, 22L * TicksPerDay);
         Assert.Equal([2, 2, 2, 0, 0, 0], world.Factions.Settlements.Select(s => s.Level));
@@ -63,7 +66,7 @@ public sealed class SettlementGrowthTests
         Assert.Equal([2, 2, 2, 0, 0, 0], world.Factions.Settlements.Select(s => s.Level));
         StepTo(sim, 32L * TicksPerDay);
         Assert.Equal([2, 2, 2, 1, 1, 1], world.Factions.Settlements.Select(s => s.Level));
-        Assert.Equal(["orc_warcamp", "orc_warcamp", "orc_warcamp"], world.FactionEvents.TakeLast(3).Select(e => e.Reason));
+        Assert.Equal(["orc_warcamp", "orc_warcamp", "orc_warcamp"], world.FactionEvents.Where(e => e.Kind == FactionEventKind.SettlementGrew).TakeLast(3).Select(e => e.Reason));
         StepTo(sim, 55L * TicksPerDay);
         Assert.All(world.Factions.Settlements, s => Assert.Equal(2, s.Level));
         Assert.Equal(12, world.FactionEvents.Count(e => e.Kind == FactionEventKind.SettlementGrew));

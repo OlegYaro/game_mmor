@@ -227,6 +227,18 @@ public static class PartyRules
     }
 
     /// <summary>
+    /// The player's raid subjugated a camp (<see cref="Raids.SubjugationRules"/>): the state milestones are counted at once, so a
+    /// release later cannot take the milestone back (a reached milestone stays reached).
+    /// </summary>
+    internal static void OnCampSubjugated(Simulation sim)
+    {
+        if (sim.World is { } world && world.Chief.Outcome == None)
+        {
+            CheckState(sim, world);
+        }
+    }
+
+    /// <summary>
     /// A raid stands at the settlement's center with no defender left (the «undefended» retreat): the center falls. With residents left
     /// the raid only takes its loot; with none, the soft mode sets the settlement back and the hard mode ends the party.
     /// </summary>
@@ -519,9 +531,65 @@ public static class PartyRules
                 return (ChiefRules.Level(sim), m.Count);
             case MilestoneKinds.Population:
                 return (Construction.SettlementPopulation(sim), m.Count);
+            case MilestoneKinds.RelationAtLeast:
+                return (BestRelation(sim, m.Side!), m.Count);
+            case MilestoneKinds.CampSubjugated:
+                return (CountSubjugated(sim, m.Side), m.Count);
+            case MilestoneKinds.CampsAllPacified:
+                int camps = Camps(sim, m.Side!);
+                int held = CountSubjugated(sim, m.Side!);
+                return (held == 0 ? 0 : camps - CountFree(sim, m.Side!), Math.Max(1, camps));
             default:
                 return (0, 1);
         }
+    }
+
+    // The player's best relation with a faction of `side` (a side, or a race id: that race's faction); 0 when there is none. For
+    // «good» this is «any good faction»: one friendly faction is enough.
+    private static int BestRelation(Simulation sim, string side)
+    {
+        int best = int.MinValue;
+        for (int faction = FactionIds.Player + 1; faction < FactionIds.Count(sim.Content); faction++)
+        {
+            RaceDef race = FactionIds.RaceOf(sim.Content, faction);
+            if (string.Equals(race.Side, side, StringComparison.Ordinal) || string.Equals(race.Id, side, StringComparison.Ordinal))
+            {
+                best = Math.Max(best, RelationRules.Get(sim, FactionIds.Player, faction));
+            }
+        }
+
+        return best == int.MinValue ? 0 : best;
+    }
+
+    // Camps held now (subjugated and not destroyed) of `side`, or of any faction when it is null.
+    private static int CountSubjugated(Simulation sim, string? side)
+    {
+        int count = 0;
+        foreach (SettlementRecord s in sim.World?.Factions.Settlements ?? [])
+        {
+            if (s.IsSubjugated && s.State != SettlementState.Destroyed && FactionIds.IsAi(sim.Content, s.Faction)
+                && (side is null || IsOfSide(sim.Content, s.Faction, side)))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    // Camps of `side` that are neither destroyed nor subjugated.
+    private static int CountFree(Simulation sim, string side)
+    {
+        int count = 0;
+        foreach (SettlementRecord s in sim.World?.Factions.Settlements ?? [])
+        {
+            if (IsOfSide(sim.Content, s.Faction, side) && s.State != SettlementState.Destroyed && !s.IsSubjugated)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static int CountCamps(Simulation sim, string side, bool destroyedOnly)
