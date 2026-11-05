@@ -539,6 +539,224 @@ for iid, it in ITEMS.items():
     rows.append([iid, "; ".join(dict.fromkeys(src)), "; ".join(snk), recurring])
 md.append(table(["Предмет", "Источники", "Стоки", "Постоянный сток"], rows))
 
+# ---------------------------------------------------------------- iteration 2: sinks of the ladder (wave 0, stream 0-5)
+# Everything below is computed from data/*.json; where a number would have to be invented (units and buildings of
+# waves 3a/4a: mantlet, ballista, catapult, rider, siege workshop, stable, lodge) the cell stays "—" until the step 0 of
+# that wave fills the data and the script is run again.
+ERA_IDS = [e["id"] for e in ERAS]
+
+
+def priced(amounts, price=unit_buy):
+    """(gold value at the given unit price, the items that have no price) of [(item, count)]."""
+    total, missing = 0.0, []
+    for item, count in amounts:
+        if item == "gold":
+            total += count
+        elif price(item) is not None:
+            total += price(item) * count
+        else:
+            missing.append(f"{item} {count}")
+    return total, missing
+
+
+def level_cost(b, lvl):
+    return [(c["item"], c["count"]) for c in b["levels"][lvl - 1].get("cost", [])]
+
+
+def level_era(b, lvl):
+    L = b["levels"][lvl - 1]
+    if L.get("era"):
+        return L["era"]
+    for r in L.get("requirements", []):
+        if r["kind"] == "era":
+            return r["value"]
+    return None
+
+
+h("## 14. Стоки лестницы (итерация 2, волна 0)")
+p("Что поселение обязано построить и улучшить, чтобы пройти лестницу эпох. «Новые места» — прирост лимита `eraLimits` здания в этой эпохе против прошлой; "
+  "цена — уровень I каждого здания × прирост; стоимость в золоте — по цене покупки товара (раздел 1), товары без цены перечислены отдельно. "
+  "Улучшения II–III и центры считаются по требованию эпохи в данных.")
+rows = []
+detail = {}
+for ei, eid in enumerate(ERA_IDS):
+    tot = {}
+    cnt = 0
+    for b in BUILDINGS:
+        lim = b.get("eraLimits")
+        if not lim or len(lim) <= ei:
+            continue
+        delta = lim[ei] - (lim[ei - 1] if ei else 0)
+        if delta <= 0:
+            continue
+        cnt += delta
+        for item, n in level_cost(b, 1):
+            tot[item] = tot.get(item, 0) + n * delta
+        detail.setdefault(eid, []).append((b["id"], delta))
+    gold, missing = priced(list(tot.items()))
+    rows.append([eid, cnt, ", ".join(f"{k} {v}" for k, v in sorted(tot.items())), fmt(gold, 0), ", ".join(missing) or "—"])
+md.append(table(["Эпоха", "Новых мест зданий", "Материалы уровня I", "В золоте (покупка)", "Без цены"], rows))
+p("\nНовые места по эпохам: " + "; ".join(f"{eid}: " + ", ".join(f"{b} +{d}" for b, d in v) for eid, v in detail.items()) + ".")
+rows = []
+for b in BUILDINGS:
+    for lvl in range(2, len(b["levels"]) + 1):
+        gold, missing = priced(level_cost(b, lvl))
+        rows.append([b["id"], lvl, level_era(b, lvl), ", ".join(f"{i} {n}" for i, n in level_cost(b, lvl)), fmt(gold, 0)])
+md.append(table(["Здание", "Уровень", "Эпоха", "Цена", "В золоте"], rows))
+by_era = {}
+for b in BUILDINGS:
+    for lvl in range(2, len(b["levels"]) + 1):
+        by_era[level_era(b, lvl)] = by_era.get(level_era(b, lvl), 0) + priced(level_cost(b, lvl))[0]
+NOERA = "без требования эпохи"
+p("\nУлучшения II–III по эпохам (золото-эквивалент по цене покупки): " + ", ".join(f"{k or NOERA}: {fmt(v, 0)}" for k, v in by_era.items()) + ".")
+gold_sinks = {}
+for b in BUILDINGS:
+    for lvl in range(1, len(b["levels"]) + 1):
+        for item, n in level_cost(b, lvl):
+            if item == "gold":
+                gold_sinks.setdefault(level_era(b, lvl), []).append((b["id"], lvl, n))
+p("Золото прямо в стройке по эпохам: " + "; ".join(f"{k or NOERA}: " + ", ".join(f"{bid} {lvl} — {n}" for bid, lvl, n in v) for k, v in gold_sinks.items()) + ".")
+rows = []
+SIEGE = one("data/balance/siege.json")
+for e in SIEGE.get("engines", []):
+    gold, missing = priced([(c["item"], c["count"]) for c in e["cost"]])
+    rows.append([e["unit"], e["building"], ", ".join(f"{c['item']} {c['count']}" for c in e["cost"]), fmt(gold, 0), e["buildTicks"], e["maxCount"]])
+p("\nОсадные машины и снаряжение из данных:")
+md.append(table(["Машина", "Где строится", "Цена", "В золоте", "Тиков", "Не более"], rows))
+p("\nЛестница штурма " + ", ".join(f"{c['item']} {c['count']}" for c in SIEGE["ladderCost"]) + " за штуку; котёл: установка "
+  + ", ".join(f"{c['item']} {c['count']}" for c in SIEGE["oil"]["fitCost"]) + ", залп "
+  + ", ".join(f"{c['item']} {c['count']}" for c in SIEGE["oil"]["pourCost"]) + ".")
+p("\nКаркас новых стоков (числа появятся в шаге 0 волн 3a/4a, до тех пор «—»):")
+md.append(table(["Сток", "Эпоха", "Цена", "Источник числа"],
+                [["Осадная мастерская", "город", None, "06_plan Б13, data/buildings"],
+                 ["Мантелет / баллиста / катапульта", "город / город / крепость", None, "06_plan Б14, data/balance/siege.json engines"],
+                 ["Навеска баллисты на башню", "город", None, "06_plan Б15"],
+                 ["Конюшня и всадник", "город (вопрос 8)", None, "06_plan Г5"],
+                 ["Хижина следопытов", "деревня", None, "06_plan Г3"],
+                 ["Слух и ветеран в таверне", "город", None, "06_plan Г4"],
+                 ["Смена грамоты", "город", None, "06_plan Г2"]]))
+
+h("## 15. Золото по эпохам (итерация 2, волна 0)")
+p("Доход и расход казны по уровню центра (центр уровня N открывает эпоху: деревня — I, город — II, крепость — III). Население — потолок эпохи из `eras.json`; "
+  "солдат платит жалованье и не платит налог. Казарм столько, сколько разрешает эпоха, мест в казарме — `garrison.slots`.")
+barr = bdef["barracks"]
+slots = barr["levels"][0]["garrison"]["slots"]
+rows = []
+for i, lvl_era in enumerate(["village", "town", "fortress"], 1):
+    era = next(e for e in ERAS if e["id"] == lvl_era)
+    ei = ERA_IDS.index(lvl_era)
+    pop = era.get("populationCap") or ECO["maxResidents"]
+    seats = barr["eraLimits"][ei] * slots
+    soldiers = min(seats, pop)
+    civilians = pop - soldiers
+    income = tax * i * civilians
+    pay = wage(i) * soldiers
+    rows.append([i, lvl_era, pop, seats, civilians, tax * i, fmt(income, 0), wage(i), fmt(pay, 0), fmt(income - pay, 0)])
+md.append(table(["Центр", "Эпоха", "Предел жителей (populationCap)", "Мест в казармах", "Мирных", "Налог с жителя", "Налог в день",
+                 "Жалованье солдата", "Жалованье в день", "Налог − жалованье"], rows))
+p(f"\nНаселение берётся из `populationCap` эпохи; у крепости предела нет, взят общий потолок `maxResidents` {ECO['maxResidents']}. Все цифры за один игровой день.")
+src_rows = []
+tabs = {t["poi"]: t for t in LOOT["tables"]}
+for poi, t in tabs.items():
+    src_rows.append([f"Находка: {poi}", f"{t['goldMin']}–{t['goldMax']} зол. + {t['goldPerHundredTiles']} за 100 клеток от старта", "разово, один раз на точку"])
+for t in TEMPLATES:
+    g = next((l for l in t.get("plunderLoot", []) if l["item"] == "gold"), None)
+    if g:
+        src_rows.append([f"Грабёж: {t['id']}", f"{g['min']}–{g['max']} зол.", "разово; лагерь восстанавливается за plunderRecoveryDays " + str(FACT["plunderRecoveryDays"])])
+sub = FACT["subjugation"]
+src_rows.append(["Дань подчинённого лагеря", "по уровню: " + "/".join(str(x) for x in sub["tributeGoldPerDayByLevel"]) + " зол. в день", "пока лагерь подчинён"])
+ORD = one("data/balance/orders.json")
+src_rows.append(["Заказы людей", f"{ORD['rewards']['goldPerItem']} зол. за товар, зачистка логова {ORD['rewards']['clearLairGold']}", f"раз в {ORD['intervalDaysMin']}–{ORD['intervalDaysMax']} дней"])
+CAP = one("data/balance/captives.json")
+src_rows.append(["Выкуп пленных", f"{CAP['ransomGoldPerUnit']} зол. за бойца", f"не более {CAP['maxCaptives']} пленных"])
+src_rows.append(["Орки: казна лагеря", " / ".join(str(l["treasuryPerDay"]) for l in RACES["orc"]["settlementLevels"]) + " зол. в день по уровню", "то, что лагерь копит и теряет при грабеже"])
+md.append(table(["Источник", "Сколько", "Ограничение"], src_rows))
+p("\nСтоки золота: жалованье (раздел 9), золото в стройке и улучшениях (раздел 14), покупки на рынке (раздел 10), будущие стоки итерации 2 — "
+  "каркас в разделе 14. Контрольные точки плана: казна ≤ 1500 на 60-й день и ≤ 2500 на 90-й (P6), не менее 400 ‰ дохода уходит в новые стоки (P7).")
+
+h("## 16. Армия: сила, содержание, ROI, машины и контры (итерация 2, волна 0)")
+p("Сила и содержание войск из `units.json`, `weapons.json`, `economy.json` и `campaign.json`. «Урон в секунду» — средний урон оружия за выстрел, делённый на "
+  f"перезарядку ({TPS} тиков в секунде), без защиты цели; «hp × урон/с» — грубый индекс боевой мощи для сравнения с `power` из данных "
+  "(единая функция `Power` появится в Core в ядре 3a, 03 §11.1).")
+WEAPONS = {w["id"]: w for w in load("data/combat/weapons.json")}
+rows = []
+for uid, u in UNITS.items():
+    tier = 0
+    wp = WEAPONS.get(u.get("weapon", ""))
+    dmin, dmax = u["damageMin"], u["damageMax"]
+    if wp:
+        tier = u.get("weaponTier", 0)
+        dmin, dmax = wp["tiers"][tier]["damageMin"], wp["tiers"][tier]["damageMax"]
+    dps = (dmin + dmax) / 2 * TPS / max(1, u["cooldownTicks"])
+    rows.append([uid, u["hp"], u["attack"], u["defense"], f"{dmin}–{dmax}", u["cooldownTicks"], u["range"], u["stepTicks"], fmt(dps, 2),
+                 fmt(u["hp"] * dps, 0), u["power"], u.get("engine") or "—", u.get("structureDamagePermille"), u.get("arrowCoverPermille", "—")])
+md.append(table(["Юнит", "hp", "Атака", "Защита", "Урон", "Перезарядка, тиков", "Дальность", "Шаг, тиков", "Урон/с", "hp × урон/с", "power (данные)", "Машина",
+                 "Урон по постройкам, ‰", "Укрытие от стрел, ‰"], rows))
+CB = one("data/balance/combat.json")
+p(f"\nМножитель боя зажат в диапазон {CB['minMultiplierPermille']}–{CB['maxMultiplierPermille']} ‰ ([GDD] 0,3–3,0). Все множители контр итерации 2 "
+  "живут в одной таблице `combat.json counters` (06_plan Б19); пока её нет, единственная контра в данных — `structureDamagePermille` и `arrowCoverPermille`.")
+CAMPAIGN = one("data/balance/campaign.json")
+food_day = ECO["foodPerResidentPerDay"] + ARMY["extraFoodPerDay"]
+FOOD_ITEMS = [i for i, it in ITEMS.items() if it.get("foodValue", 0) > 0 and i in GOODS]
+# gold per food point: what the settlement forgoes by eating an item instead of selling it (sell price), and what buying it costs (buy price)
+food_sell = min(unit_sell(i) / ITEMS[i]["foodValue"] for i in FOOD_ITEMS)
+food_buy = min(unit_buy(i) / ITEMS[i]["foodValue"] for i in FOOD_ITEMS)
+food_price = food_sell
+rows = []
+for uid, weapon_item in (("unit_guard", "sword"), ("unit_archer", "bow")):
+    u = UNITS[uid]
+    # the player's units have power 0 in units.json; the campaign estimate carries their power (campaign.json estimate.powers)
+    power = u["power"] or next((e["power"] for e in CAMPAIGN["estimate"]["powers"] if e["unit"] == uid), 0)
+    for lvl in (1, 2, 3):
+        daily = wage(lvl) + food_day * food_price
+        rows.append([uid, lvl, wage(lvl), food_day, fmt(food_day * food_price, 1), fmt(daily, 1), fmt(daily * 30, 0), fmt(unit_buy(weapon_item), 0), power,
+                     fmt(daily * 30 / power, 2) if power else None])
+md.append(table(["Солдат", "Центр", "Жалованье/день", "Еды/день", "Еда в золоте/день (по цене продажи)", "Содержание/день", "За 30 дней", "Оружие (покупка)",
+                 "power", "Золота за 30 дней на единицу power"], rows))
+p(f"\nСолдат ест на {ARMY['extraFoodPerDay']} больше мирного ({ECO['foodPerResidentPerDay']} + {ARMY['extraFoodPerDay']} = {food_day} еды в день). "
+  f"Цена очка еды: по продаже {fmt(food_sell, 2)} зол. (упущенная выгода при съедении), по покупке {fmt(food_buy, 2)} (верхняя граница, если еду покупать); "
+  f"в таблице взята первая. Оружие покупается один раз (оценка по цене покупки; на деле меч куют из слитков). В поход берут "
+  f"не более {FACT['playerRaidFighters']} бойцов (`playerRaidFighters`), припасов {CAMPAIGN['supplyDays']} дня по "
+  f"{CAMPAIGN['foodPerFighterPerDay']} еды на бойца.")
+rows = []
+for t in TEMPLATES:
+    if not t.get("plunderLoot"):
+        continue
+    lo, _ = priced([(l["item"], l["min"]) for l in t["plunderLoot"]], unit_sell)
+    hi, _ = priced([(l["item"], l["max"]) for l in t["plunderLoot"]], unit_sell)
+    rows.append([t["id"], fmt(lo, 0), fmt(hi, 0), fmt((lo + hi) / 2, 0)])
+md.append(table(["Добыча лагеря", "Минимум, зол.-экв.", "Максимум", "Середина"], rows))
+p("\nДобыча оценена по цене продажи товара (золото считается как есть): это то, что можно выручить; товары без цены продажи (нет в `trade.json`) не учтены.")
+rows = []
+mid = {t["id"]: (priced([(l["item"], l["min"]) for l in t["plunderLoot"]], unit_sell)[0] + priced([(l["item"], l["max"]) for l in t["plunderLoot"]], unit_sell)[0]) / 2
+       for t in TEMPLATES if t.get("plunderLoot")}
+for camp_id in ("template_orc_camp", "template_orc_warcamp", "template_orc_stronghold"):
+    for fighters in (8, 16, 24):
+        for days in (3,):
+            daily = wage(2) + food_day * food_price
+            upkeep = daily * fighters * days
+            for lost in (0, 250, 500):
+                # a lost soldier is paid for in power: the cost of a recruit is its weapon and the days of its training (the weapon price only here)
+                replace = fighters * lost / 1000 * (unit_buy("sword") or 0)
+                roi = mid[camp_id] / (upkeep + replace) if upkeep + replace else None
+                rows.append([camp_id, fighters, days, lost, fmt(upkeep, 0), fmt(replace, 0), fmt(mid[camp_id], 0), fmt(roi, 2)])
+md.append(table(["Лагерь", "Бойцов", "Дней в походе", "Потери, ‰ (сценарий)", "Содержание", "Замена потерь (оружие)", "Добыча (середина)", "ROI = добыча / затраты"], rows))
+p("\nСтолбец «Потери» — сценарий для расчёта, а не измерение: измеренные потери стендов лежат в `docs/iteration2/baseline.md` (Storm по лагерю в 240 очков теряет 458 ‰ бойцов). "
+  "Затраты не включают упущенный труд мирных и время героя; ROI ниже 1 в таблице не означает убыток игры, а показывает, где поход нужен ради трофеев и территории (06_plan Б20).")
+p("\nЦели плана по ROI (06_plan Б20, ещё не измерены ботами): грабёж ≥ 1,1, подчинение ≥ 1,5, среднее по партии `design` 1,5–2,5, безрассудный < 0,8. "
+  "Дань подчинённого лагеря по уровню: " + "/".join(str(x) for x in sub["tributeGoldPerDayByLevel"]) + " зол. в день (за 30 дней "
+  + "/".join(str(30 * x) for x in sub["tributeGoldPerDayByLevel"]) + ").")
+p("\nКаркас под новых юнитов и контры (числа появятся в шаге 0 волн 3a/4a):")
+md.append(table(["Юнит", "hp", "Атака", "Защита", "Урон", "Дальность", "Цена", "Содержание/день", "Против (контра, ‰)", "Источник"],
+                [["Мантелет", None, None, None, None, None, None, None, None, "06_plan Б14"],
+                 ["Баллиста", None, None, None, None, None, None, None, None, "06_plan Б14"],
+                 ["Катапульта", None, None, None, None, None, None, None, None, "06_plan Б14"],
+                 ["Всадник (`unit_rider`)", None, None, None, None, None, None, None, None, "06_plan Г5"],
+                 ["Ополченец-отряд (Militia)", None, None, None, None, None, None, None, None, "06_plan Б11"],
+                 ["Ветеран таверны", None, None, None, None, None, None, None, None, "06_plan Г4"]]))
+p("\nТаблица контр (атакующий тег × тег цели, ‰): сейчас в данных нет ни одной строки, кроме поля `structureDamagePermille` у юнитов. Целевая форма — "
+  "строки `combat.json counters`; клетки заполняются в шаге 0 волны 3a.")
+
 with open(OUT, "w", encoding="utf-8") as f:
     f.write("\n".join(md).replace("\n\n\n", "\n\n"))
 print("written", OUT)
