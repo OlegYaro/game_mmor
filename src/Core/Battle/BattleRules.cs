@@ -101,6 +101,19 @@ public static class BattleRules
     }
 
     /// <summary>
+    /// The raid <paramref name="party"/> ends (to be called by its end before the record may leave the table, step 3a-2): the open theatre
+    /// that follows it sees the record as it ends, so a raid whose last fighters fell before this tick's raids (a command's kill) closes
+    /// with its fallen counted. Nothing without such a theatre.
+    /// </summary>
+    internal static void OnPartyEnds(GameWorld world, PartyRecord party)
+    {
+        if (TheatreOfParty(world, party.Id) is { IsOpen: true } theatre)
+        {
+            theatre.Party = ViewOf(world, party);
+        }
+    }
+
+    /// <summary>
     /// True while the villagers keep working under the alarm: the city's defence is still in its threat (03 §17.15 Q3 (б): they take
     /// shelter from the deployment on). False without a theatre — the alarm shelters them at once, as before the theatres.
     /// </summary>
@@ -709,7 +722,9 @@ public static class BattleRules
 
     private static BattlePartyView ViewOf(GameWorld world, PartyRecord party)
     {
-        int survivors = party.State == PartyState.Returning || party.Kind == PartyKind.Player ? RaidParty.CountOf(party.Composition) : 0;
+        // A retreating raid's composition is the fighters that already left the map (RaidTactics.Leave): the theatre may close on them
+        // in the tick the last one left, before the raid's end turns it home (iteration 2, step 3a-2).
+        int survivors = party.State is PartyState.Returning or PartyState.Retreating || party.Kind == PartyKind.Player ? RaidParty.CountOf(party.Composition) : 0;
         int fallen = party.Kind == PartyKind.Player ? party.Slain : RaidParty.CountOf(party.FallenList);
         return new BattlePartyView(party.Kind == PartyKind.Player ? BattleSetup.None : party.Source, party.InitialCount, fallen, party.SoldiersLost,
             party.ResidentsLost, party.StacksTaken, survivors, (byte)party.Outcome);

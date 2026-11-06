@@ -506,6 +506,7 @@ public partial class GameRoot : Node
         var factions = GetNode<FactionsWindow>("Ui/Root/FactionsWindow");
         var trade = GetNode<TradeWindow>("Ui/Root/TradeWindow");
         var hero = GetNode<HeroWindow>("Ui/Root/HeroWindow");
+        var production = GetNode<ProductionWindow>("Ui/Root/ProductionWindow"); // iteration 2 (В5): «Производство», key P
         WindowButtons buttons = Hud.Buttons;
         ResourceBar resources = Hud.Resources;
         residents.Bind(host);
@@ -521,6 +522,7 @@ public partial class GameRoot : Node
         factions.Bind(host);
         trade.Bind(host);
         hero.Bind(host);
+        production.Bind(host);
         buttons.HeroRequested += hero.Toggle;
         buttons.ResidentsRequested += residents.Toggle;
         buttons.StorageRequested += storage.Toggle;
@@ -539,11 +541,12 @@ public partial class GameRoot : Node
         // A click on a resource slot opens the storage window (the residents slot: the residents window), never closes it.
         resources.StorageRequested += storage.Open;
         resources.ResidentsRequested += residents.Open;
-        residents.Opened += () => { storage.Close(); factions.Close(); trade.Close(); hero.Close(); };
-        storage.Opened += () => { residents.Close(); factions.Close(); trade.Close(); hero.Close(); };
-        factions.Opened += () => { residents.Close(); storage.Close(); trade.Close(); hero.Close(); };
-        trade.Opened += () => { residents.Close(); storage.Close(); factions.Close(); hero.Close(); };
-        hero.Opened += () => { residents.Close(); storage.Close(); factions.Close(); trade.Close(); };
+        residents.Opened += () => { storage.Close(); factions.Close(); trade.Close(); hero.Close(); production.Close(); };
+        storage.Opened += () => { residents.Close(); factions.Close(); trade.Close(); hero.Close(); production.Close(); };
+        factions.Opened += () => { residents.Close(); storage.Close(); trade.Close(); hero.Close(); production.Close(); };
+        trade.Opened += () => { residents.Close(); storage.Close(); factions.Close(); hero.Close(); production.Close(); };
+        hero.Opened += () => { residents.Close(); storage.Close(); factions.Close(); trade.Close(); production.Close(); };
+        production.Opened += () => { residents.Close(); storage.Close(); factions.Close(); trade.Close(); hero.Close(); };
     }
 
     private void OnSimulationChanged()

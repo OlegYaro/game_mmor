@@ -624,8 +624,8 @@ public sealed class Simulation : IStateHashable
         new MovementSystem(),
         new CombatSystem(),
 
-        // Iteration 2 (Б21, 03_combat_design §17.9): the place of the `battle` system (step 3a-6: theatres close and their results
-        // apply), after `combat` and before `lair`.
+        // Iteration 2 (Б21, 03_combat_design §17.9): theatres change phase, close and apply their results after `combat`, before `lair`.
+        new Battle.BattleSystem(),
         new LairSystem(),
         new JobSystem(),
         new GatherSystem(),

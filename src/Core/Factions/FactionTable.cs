@@ -178,6 +178,13 @@ internal static class FactionTableCampaign
     public const int HashMarker = -252;
 }
 
+/// <summary>The battle theatres' part of the <c>factions</c> hash (iteration 2, Б21, format v24 without a bump).</summary>
+internal static class FactionTableBooked
+{
+    /// <summary>Opens the parties' <see cref="PartyRecord.Booked"/> flags in the <c>factions</c> hash (never a list count), only while one is set.</summary>
+    public const int HashMarker = -381;
+}
+
 /// <summary>The subjugation's part of the <c>factions</c> hash (wave 6, format v24 without a bump).</summary>
 internal static class FactionTableSubjugation
 {
@@ -434,6 +441,10 @@ public readonly record struct PartyUnitCount(DefId Unit, int Count) : IStateHash
 /// <param name="Slain">Fighters of the target's faction the campaign's war killed while it was out (wave 5b-2).</param>
 /// <param name="AutoRetreatOff">True once the player called off the horn that sounded by itself: it does not sound again in this campaign (wave 5b-2).</param>
 /// <param name="HungryTick">Tick the campaign's food ran out; <see cref="FactionTable.Never"/> while it has food (wave 5b-2).</param>
+/// <param name="Booked">
+/// True once a battle theatre followed the raid to its end (iteration 2, Б21, a v24 field with a natural default): its result booked the
+/// camp's might, the adaptation, the fame and the last raid, so the raid's own end and its homecoming do not book them again.
+/// </param>
 public sealed record PartyRecord(
     int Id,
     byte Faction,
@@ -467,7 +478,8 @@ public sealed record PartyRecord(
     int HutsRazed = 0,
     int Slain = 0,
     bool AutoRetreatOff = false,
-    long HungryTick = FactionTable.Never) : IStateHashable
+    long HungryTick = FactionTable.Never,
+    bool Booked = false) : IStateHashable
 {
     /// <summary>The campaign's supplies, never null.</summary>
     public IReadOnlyList<CaravanGoods> SupplyList => Supplies ?? [];
@@ -560,7 +572,7 @@ public sealed record PartyRecord(
         && FallenList.SequenceEqual(other.FallenList) && Phase == other.Phase
         && PhaseTick == other.PhaseTick && CampTile == other.CampTile && SupplyList.SequenceEqual(other.SupplyList) && Wagon == other.Wagon
         && Outcome == other.Outcome && FoodTaken == other.FoodTaken && HutsRazed == other.HutsRazed && Slain == other.Slain
-        && AutoRetreatOff == other.AutoRetreatOff && HungryTick == other.HungryTick;
+        && AutoRetreatOff == other.AutoRetreatOff && HungryTick == other.HungryTick && Booked == other.Booked;
 
     /// <inheritdoc />
     public override int GetHashCode() => (((Id * 31) + Faction) * 31) + (int)State;
@@ -913,6 +925,13 @@ public sealed class FactionTable : IStateHashable
         {
             writer.WriteInt32(FactionTableLastRaid.HashMarker);
             LastRaid.WriteState(writer);
+        }
+
+        // Iteration 2 (Б21): the raids whose end a battle theatre booked, only while one is (a game without theatres hashes as before).
+        if (PartiesList.Exists(p => p.Booked))
+        {
+            writer.WriteInt32(FactionTableBooked.HashMarker);
+            PartiesList.ForEach(p => writer.WriteBool(p.Booked));
         }
     }
 

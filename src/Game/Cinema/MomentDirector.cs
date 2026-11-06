@@ -649,7 +649,7 @@ public partial class MomentDirector : Node
             return;
         }
 
-        foreach (string path in new[] { "Ui/Root/ResidentsWindow", "Ui/Root/StorageWindow", "Ui/Root/FactionsWindow", "Ui/Root/TradeWindow" })
+        foreach (string path in new[] { "Ui/Root/ResidentsWindow", "Ui/Root/StorageWindow", "Ui/Root/FactionsWindow", "Ui/Root/TradeWindow", "Ui/Root/ProductionWindow" })
         {
             if (_root.GetNodeOrNull<ToggleWindow>(path) is { } other)
             {

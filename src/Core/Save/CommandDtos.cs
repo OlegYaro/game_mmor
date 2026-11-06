@@ -92,6 +92,8 @@ namespace Core.Save;
 [JsonDerivedType(typeof(CaptiveReleaseCommandDto), CaptiveReleaseCommand.KindName)]
 [JsonDerivedType(typeof(CaptiveRansomCommandDto), CaptiveRansomCommand.KindName)]
 [JsonDerivedType(typeof(OrderDeliverCommandDto), OrderDeliverCommand.KindName)]
+[JsonDerivedType(typeof(Core.Economy.SetWorkshopKeepCommandDto), SetWorkshopKeepCommand.KindName)]
+[JsonDerivedType(typeof(PrepareBattleCommandDto), PrepareBattleCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -182,6 +184,8 @@ public abstract record CommandDto
             CaptiveReleaseCommand c => new CaptiveReleaseCommandDto(c.Captive),
             CaptiveRansomCommand c => new CaptiveRansomCommandDto(c.Captive),
             OrderDeliverCommand c => new OrderDeliverCommandDto(c.Faction),
+            SetWorkshopKeepCommand c => new Core.Economy.SetWorkshopKeepCommandDto(c.Building.Index, c.Building.Generation, c.Count),
+            PrepareBattleCommand => new PrepareBattleCommandDto(),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -667,6 +671,13 @@ public sealed record DevCaravanCommandDto : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new DevCaravanCommand();
+}
+
+/// <summary>DTO of <see cref="PrepareBattleCommand"/> (iteration 2, Б21; format v24 without a bump: older saves never hold it).</summary>
+public sealed record PrepareBattleCommandDto : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new PrepareBattleCommand();
 }
 
 /// <summary>DTO of <see cref="PoachCommand"/> (since format v20, 29.10.2026).</summary>

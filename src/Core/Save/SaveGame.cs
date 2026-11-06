@@ -44,7 +44,8 @@ public static class SaveGame
         string codec = options.Indented ? SaveFormat.CodecJson : SaveFormat.CodecBrotliJson;
         byte[] header = JsonSerializer.SerializeToUtf8Bytes(SaveMapper.ToHeader(state, codec), SaveJsonContext.Default.SaveHeader);
         SaveJsonContext context = options.Indented ? SaveJsonContext.CreateIndented() : SaveJsonContext.Default;
-        byte[] body = JsonSerializer.SerializeToUtf8Bytes(SaveMapper.ToBody(state, simulation.Content), context.SaveBodyDto);
+        SaveBodyDto bodyDto = SaveMapper.ToBody(state, simulation.Content) with { Battles = simulation.World?.Combat.Battles.Write(simulation.Content) };
+        byte[] body = JsonSerializer.SerializeToUtf8Bytes(bodyDto, context.SaveBodyDto);
 
         using var output = new MemoryStream();
         output.Write(header);
@@ -273,6 +274,11 @@ public static class SaveGame
         {
             SimulationState state = SaveMapper.ToState(headerDto, bodyDto, content);
             Simulation simulation = Simulation.Restore(content, state, log);
+            if (Core.Battle.BattleTheatreState.Read(simulation, bodyDto.Battles) is { } battles)
+            {
+                return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {battles}"));
+            }
+
             return new SaveLoadResult(simulation, headerDto, version, null);
         }
         catch (WorldGenMismatchException ex)

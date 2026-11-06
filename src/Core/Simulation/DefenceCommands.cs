@@ -155,6 +155,26 @@ public sealed record CallToArmsCommand(bool On) : ISimCommand
     }
 }
 
+/// <summary>«К обороне» (iteration 2, Б21, <see cref="Battle.BattleRules.Prepare"/>): the city's defence in its threat deploys now.</summary>
+public sealed record PrepareBattleCommand : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = Battle.BattleRules.PrepareKind;
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Battle.BattleRules.Prepare(sim);
+    }
+
+    /// <summary>Writes nothing: the command has no fields.</summary>
+    public void WriteState(StateWriter writer) => ArgumentNullException.ThrowIfNull(writer);
+}
+
 /// <summary>
 /// «Созвать ополчение» (wave 2b, owner's V5 = A, <see cref="Raids.AlarmRules.CallMilitia"/>): on calls villagers — never a
 /// soldier — up to <see cref="Content.MilitiaDef.SharePermille"/> of the residents to the defenders' posts for a while; off sends

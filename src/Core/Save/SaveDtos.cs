@@ -40,6 +40,10 @@ public sealed record SaveHeader(int FormatVersion, string GameVersion, int World
 /// <param name="Factions">The factions' table (since v10).</param>
 /// <param name="Combat">The alarm and the projectiles in flight (since v10).</param>
 /// <param name="Chief">The hero as chief (since v24, frame K-3 «вождь»): fame, talents, armory, blueprints, the forge, waiting captives, wounds of the places, the frame of wave 5b.</param>
+/// <param name="Battles">
+/// Iteration 2 (Б21, ADR 0038): the battle theatres; a v24 field with a natural default, written only once a theatre was opened, a file
+/// without it reads as a game in which none was.
+/// </param>
 public sealed record SaveBodyDto(
     long Tick,
     IReadOnlyList<RngStreamDto> Rng,
@@ -54,7 +58,8 @@ public sealed record SaveBodyDto(
     PoisDto Pois,
     FactionsDto Factions,
     CombatDto Combat,
-    ChiefDto Chief);
+    ChiefDto Chief,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Battle.BattleTheatresDto? Battles = null);
 
 /// <summary>
 /// The hero as chief (format v24, frame K-3 «вождь», wave 5a, ADR 0026). Without a world, and in a v23 save, it is
@@ -350,11 +355,15 @@ public sealed record SubjugationDto(long SinceTick, int TributePaid);
 /// The player's campaign of wave 5b-2: a v24 field with a natural default, written only while a campaign uses it; a file without
 /// it reads as none.
 /// </param>
+/// <param name="Booked">
+/// Iteration 2 (Б21): true once a battle theatre booked the raid's end; a v24 field with a natural default, written only when true.
+/// </param>
 public sealed record PartyDto(int Id, string Faction, string Kind, int Source, int Target, int Points, IReadOnlyList<UnitCountDto> Composition,
     string State, long DecisionTick, long DepartTick, long ArriveTick, long WarnTick, int EntryTile, int InitialCount, long ReturnTick, string Habit,
     int AssaultTile, int SoldiersLost, int ResidentsLost, int GoldTaken, int StacksTaken, IReadOnlyList<UnitCountDto> Fallen, string Phase, long PhaseTick, int CampTile, IReadOnlyList<CaravanGoodsDto> Supplies,
     int WagonIndex, int WagonGeneration,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CampaignDto? Campaign = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CampaignDto? Campaign = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Booked = null);
 
 /// <summary>The campaign's fields of a party (wave 5b-2, format v24 with a defaulting field).</summary>
 /// <param name="Outcome">Why it turns home: <c>none</c> while it goes on (<c>FactionNames.CampaignOutcomes</c>).</param>
@@ -602,6 +611,9 @@ public sealed record EntitiesDto(IReadOnlyList<int> Generations, IReadOnlyList<b
 /// <param name="Durability">Durability components in ascending entity index order (since v10).</param>
 /// <param name="Ladder">Ladder components in ascending entity index order (since v10).</param>
 /// <param name="GarrisonOrder">Garrison order components in ascending entity index order (since v11).</param>
+/// <param name="WorkshopKeep">
+/// Iteration 2 (В5): the «держать N» of the workshops that have one, ascending; a v24 field with a natural default, absent: every keep 0.
+/// </param>
 public sealed record ComponentsDto(
     IReadOnlyList<PositionEntryDto> Position,
     IReadOnlyList<RevealerEntryDto> Revealer,
@@ -619,7 +631,8 @@ public sealed record ComponentsDto(
     IReadOnlyList<PartyMemberEntryDto> PartyMember,
     IReadOnlyList<DurabilityEntryDto> Durability,
     IReadOnlyList<LadderEntryDto> Ladder,
-    IReadOnlyList<GarrisonOrderEntryDto> GarrisonOrder);
+    IReadOnlyList<GarrisonOrderEntryDto> GarrisonOrder,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Economy.WorkshopKeepDto>? WorkshopKeep = null);
 
 /// <summary>One combatant with its owner (M4, format v10).</summary>
 /// <param name="Index">Owner slot index.</param>

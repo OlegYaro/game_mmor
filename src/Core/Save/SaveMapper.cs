@@ -132,7 +132,7 @@ internal static class SaveMapper
             rng,
             new EntitiesDto(state.Entities.Generations.ToArray(), state.Entities.Alive.ToArray()),
             new ComponentsDto(positions, revealers, heroes, inventories, movers, buildings, residents, jobs, filters, workshops, crews, combatants, orders,
-                members, durabilities, ladders, garrisons),
+                members, durabilities, ladders, garrisons, WorkshopKeep: world is null ? null : WorkshopKeepState.Write(world.Workshops)),
             new CommandQueueDto(state.NextCommandSequence, pending),
             new GameDto(DifficultyNames.ToName(state.Difficulty), world?.MapSize ?? 0, world?.MapHash ?? 0),
             new FogDto(exploredRuns),
@@ -243,7 +243,7 @@ internal static class SaveMapper
             p.SupplyList.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray(), p.Wagon == EntityId.None ? -1 : p.Wagon.Index,
             p.Wagon.Generation,
             p.HasCampaignDefaults ? null : new CampaignDto(NameOf(FactionNames.CampaignOutcomes, (int)p.Outcome, "campaign outcome"), p.FoodTaken, p.HutsRazed,
-                p.Slain, p.AutoRetreatOff, p.HungryTick))).ToArray(),
+                p.Slain, p.AutoRetreatOff, p.HungryTick), p.Booked ? true : null)).ToArray(),
         table.NextPartyId,
         table.CaravanList.Select(c => new CaravanDto(c.Id, FactionIds.NameOf(content, c.Faction), c.Source, c.Level,
             NameOf(CaravanNames.States, (int)c.State, "caravan state"), c.DepartTick, c.ArriveTick, c.LeaveTick, c.Tile, c.Purse,
@@ -440,7 +440,7 @@ internal static class SaveMapper
                 || components.Inventory.Count != 0 || components.Mover.Count != 0 || components.Building.Count != 0 || body.Tiles.Resources.Count != 0
                 || body.Tiles.Occupancy.Count != 0 || body.Tiles.Flora.Count != 0 || body.Tiles.Walks.Count != 0 || components.Resident.Count != 0 || body.Settlement.ReachedEra.Length != 0
                 || components.Job.Count != 0 || components.StorageFilter.Count != 0 || components.Workshop.Count != 0
-                || components.WorkCrew.Count != 0
+                || (components.WorkshopKeep?.Count ?? 0) != 0 || components.WorkCrew.Count != 0
                 || body.Jobs.Reservations.Count != 0 || body.Jobs.Bans.Count != 0 || body.Settlement.DaysWithoutFood != 0
                 || body.Settlement.LastLeaveDay != Sim.GameWorld.NoLeaveDay || body.Settlement.Treasury != 0 || body.Settlement.StockLimits.Count != 0
                 || body.Settlement.Wants.Count != 0 || body.Settlement.Yard.Count != 0 || body.Pois.Opened.Count != 0
@@ -488,7 +488,7 @@ internal static class SaveMapper
             ToReservations(body.Jobs, content),
             body.Settlement.DaysWithoutFood,
             body.Settlement.LastLeaveDay,
-            components.Workshop.Select(w => ToWorkshop(w, content)).ToArray(),
+            WorkshopKeepState.Read(components.Workshop.Select(w => ToWorkshop(w, content)).ToArray(), components.WorkshopKeep),
             components.WorkCrew.Select(ToWorkCrew).ToArray(),
             body.Pois.Opened.ToArray(),
             components.Combatant.Select(c => ToCombatant(c, content)).ToArray(),
@@ -703,6 +703,11 @@ internal static class SaveMapper
                     AutoRetreatOff = campaign.AutoRetreatOff,
                     HungryTick = campaign.HungryTick,
                 };
+            }
+
+            if (p.Booked is { } booked)
+            {
+                parties[i] = parties[i] with { Booked = booked };
             }
         }
 

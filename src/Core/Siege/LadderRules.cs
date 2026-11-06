@@ -276,7 +276,7 @@ public static class LadderRules
         foreach (EntityId victim in victims)
         {
             int damage = Math.Max(1, (int)((long)Combatants.MaxHp(sim, victim) * balance.FallDamagePermille / DamageFormula.PermilleBase));
-            CombatRules.Damage(sim, victim, damage, EntityId.None);
+            CombatRules.Hit(sim, HitKind.Fall, EntityId.None, victim, damage, damage, damage, value.FootTile);
         }
     }
 

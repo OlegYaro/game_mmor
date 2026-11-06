@@ -205,7 +205,9 @@ public sealed class DesignInvariantsTests(ITestOutputHelper output)
         sim.Enqueue(new DevTestRaidCommand(sim.Content.Raids.TestRaidRules.Count, "auto", Ram: true));
         sim.Step();
         Core.Factions.PartyRecord party = RaidTestWorld.Party(sim);
-        Core.Battle.BattleTheatre theatre = Assert.IsType<Core.Battle.BattleTheatre>(Core.Battle.BattleRules.OpenDefense(sim, party.Id));
+        // The raid's warning opens the theatre itself since 3a-2 (before, the test opened it).
+        Core.Battle.BattleTheatre theatre = Assert.IsType<Core.Battle.BattleTheatre>(Core.Battle.BattleRules.TheatreOfParty(sim.World!, party.Id)
+            ?? Core.Battle.BattleRules.OpenDefense(sim, party.Id));
         long limit = 2L * sim.Content.Raids.MaxSiegeTicks;
         Core.Tests.Battle.BattleTestWorld.StepUntil(sim, () => theatre.Phase == Core.Battle.BattlePhase.Result, (int)(party.ArriveTick - sim.Tick + limit + 20));
         output.WriteLine($"fight from tick {theatre.FightTick}, closed at {theatre.PhaseTick} ({theatre.Outcome}), the bound {limit} ticks");

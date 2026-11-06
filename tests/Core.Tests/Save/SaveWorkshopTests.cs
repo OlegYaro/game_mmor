@@ -247,6 +247,7 @@ public sealed class SaveWorkshopTests
         JsonObject body = Body(v6);
         SaveTestData.UndoV9(body);
         body["components"]!.AsObject().Remove("workshop");
+        body["components"]!.AsObject().Remove("workshopKeep"); // a v24 tail field (В5) a v5 file never had
         body["components"]!.AsObject().Remove("workCrew");
         foreach (JsonNode? resident in body["components"]!["resident"]!.AsArray())
         {

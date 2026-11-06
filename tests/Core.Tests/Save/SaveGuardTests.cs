@@ -79,6 +79,9 @@ public sealed class SaveGuardTests
         ["Workshop.Ordered"] = ["WorkshopEntryDto.ordered"],
         ["Workshop.Remaining"] = ["WorkshopEntryDto.remaining"],
         ["Workshop.Buffer"] = ["WorkshopEntryDto.buffer"],
+
+        // The keep is written by Core.Economy.WorkshopKeepState (its own DTO, keyed by the workshop's entity) into the tail field.
+        ["Workshop.Keep"] = ["ComponentsDto.workshopKeep"],
         ["WorldState.Crews"] = ["ComponentsDto.workCrew"],
         ["ComponentEntry<WorkCrew>.Entity"] = ["WorkCrewEntryDto"],
         ["ComponentEntry<WorkCrew>.Value"] = ["WorkCrewEntryDto"],
@@ -237,6 +240,7 @@ public sealed class SaveGuardTests
         ["PartyRecord.Slain"] = ["CampaignDto.slain"],
         ["PartyRecord.AutoRetreatOff"] = ["CampaignDto.autoRetreatOff"],
         ["PartyRecord.HungryTick"] = ["CampaignDto.hungryTick"],
+        ["PartyRecord.Booked"] = ["PartyDto.booked"],
         ["FactionTableState.Captives"] = ["FactionsDto.captives"],
         ["FactionTableState.NextCaptiveId"] = ["FactionsDto.nextCaptiveId"],
         ["CaptiveRecord.Id"] = ["CaptiveDto.id"],
@@ -463,7 +467,7 @@ public sealed class SaveGuardTests
             "SquadDto.unitIndices", "ResidentEntryDto.homeBarracksIndex", "TravelDto.memberIndices", "TravelCommandDto.companionIndices",
             "MilitiaDto.memberIndices", "CauldronDto.index", "EngineOrderDto.index", "CommandLadderCommandDto.unitIndices",
             "CommandBreachCommandDto.index", "CommandBreachCommandDto.unitIndices", "FitCauldronCommandDto.index", "BuildEngineCommandDto.index",
-            "CampaignSetCommandDto.unitIndices", "CommandRazeCommandDto.index", "CommandRazeCommandDto.unitIndices",
+            "CampaignSetCommandDto.unitIndices", "CommandRazeCommandDto.index", "CommandRazeCommandDto.unitIndices", "SetWorkshopKeepCommandDto.index",
         ],
         ["EntityId.Generation"] =
         [
@@ -487,6 +491,7 @@ public sealed class SaveGuardTests
             "MilitiaDto.memberGenerations", "CauldronDto.generation", "EngineOrderDto.generation", "CommandLadderCommandDto.unitGenerations",
             "CommandBreachCommandDto.generation", "CommandBreachCommandDto.unitGenerations", "FitCauldronCommandDto.generation", "BuildEngineCommandDto.generation",
             "CampaignSetCommandDto.unitGenerations", "CommandRazeCommandDto.generation", "CommandRazeCommandDto.unitGenerations",
+            "SetWorkshopKeepCommandDto.generation",
         ],
         ["Position.X"] = ["PositionEntryDto.x", "SpawnMarkerCommandDto.x"],
         ["Position.Y"] = ["PositionEntryDto.y", "SpawnMarkerCommandDto.y"],
@@ -544,6 +549,10 @@ public sealed class SaveGuardTests
         ["SetWorkshopOrderCommand.Kind"] = ["CommandDto.kind"],
         ["SetWorkshopOrderCommand.Building"] = ["SetWorkshopOrderCommandDto.index", "SetWorkshopOrderCommandDto.generation"],
         ["SetWorkshopOrderCommand.Count"] = ["SetWorkshopOrderCommandDto.count"],
+        ["SetWorkshopKeepCommand.Kind"] = ["CommandDto.kind"],
+        ["SetWorkshopKeepCommand.Building"] = ["SetWorkshopKeepCommandDto.index", "SetWorkshopKeepCommandDto.generation"],
+        ["SetWorkshopKeepCommand.Count"] = ["SetWorkshopKeepCommandDto.count"],
+        ["PrepareBattleCommand.Kind"] = ["CommandDto.kind"],
         ["AssignWorkerCommand.Kind"] = ["CommandDto.kind"],
         ["AssignWorkerCommand.Building"] = ["AssignWorkerCommandDto.index", "AssignWorkerCommandDto.generation"],
         ["AssignWorkerCommand.Delta"] = ["AssignWorkerCommandDto.delta"],
@@ -712,6 +721,8 @@ public sealed class SaveGuardTests
         ["Mover.NextTile"] = "Derived from Path and StepIndex.",
         ["ResidentJob.IsCarrying"] = "Derived from CarryCount.",
         ["Workshop.IsUnlimited"] = "Derived from Ordered.",
+        ["Workshop.HasOrder"] = "Derived from Ordered and Keep.",
+        ["Workshop.IsKeeping"] = "Derived from Keep.",
         ["ReservationTarget.Building"] = "Derived from Index and Generation.",
         ["UnitSelection.Count"] = "Derived from Units.",
         ["UnitSelection.Item"] = "Indexer over Units.",
@@ -734,6 +745,7 @@ public sealed class SaveGuardTests
         ["SaveBodyDto.commands"] = "Grouping of the command queue.",
         ["RngStreamDto.stream"] = "Stream name; the state keeps streams by index.",
         ["ItemSlotDto.slot"] = "Slot number; the state keeps slots by index (empty slots are not saved).",
+        ["SaveBodyDto.battles"] = "Battle theatres live outside SimulationState: Core.Battle.BattleTheatreState writes and reads its own block (ADR 0038).",
     };
 
     [Fact]
@@ -882,6 +894,8 @@ public sealed class SaveGuardTests
             new CaptiveReleaseCommand(2),
             new CaptiveRansomCommand(3),
             new OrderDeliverCommand("human"),
+            new SetWorkshopKeepCommand(new Core.Entities.EntityId(12, 3), 20),
+            new PrepareBattleCommand(),
         ];
 
         foreach (ISimCommand command in commands)

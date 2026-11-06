@@ -228,6 +228,17 @@ public static partial class CampaignRules
         world.AddCampaignEvent(sim.Tick, kind, party.Target, string.Empty, party.CampTile, 0);
         sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The campaign ({id}) camps at {tile}", LogField.Of("id", party.Id),
             LogField.Of("tile", party.CampTile));
+        OpenTheatre(sim, world, party.Id);
+    }
+
+    // Iteration 2 (Б21): the assault's battle theatre opens once the field camp is pitched; its later phases follow the campaign's record
+    // by themselves.
+    private static void OpenTheatre(Simulation sim, GameWorld world, int party)
+    {
+        if (Battle.BattleRules.TheatreOfParty(world, party) is null)
+        {
+            Battle.BattleRules.OpenAssault(sim, party);
+        }
     }
 
     // «Штурм!»: the raid's assault begins (or goes on after a horn called off).

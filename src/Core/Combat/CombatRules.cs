@@ -92,7 +92,7 @@ public static class CombatRules
         }
 
         int toTile = sim.Positions.TryGet(target, out Position at) ? (at.TileY * sim.World!.Size) + at.TileX : -1;
-        int dealt = Damage(sim, target, amount, attacker);
+        int dealt = Damage(sim, target, amount, attacker, kind);
         sim.CombatFeed.Write(new CombatHit(0, sim.Tick, kind, attacker, target, EntityId.None, Short(dealt), Short(rollMin), Short(rollMax),
             dealt > 0 && !IsAlive(sim, target), fromTile, toTile, 0));
         return dealt;
@@ -154,7 +154,13 @@ public static class CombatRules
     /// that flees and a ram do not); one at 0 dies: a resident for good, an enemy is removed, the
     /// hero goes down (FR-HERO-09).
     /// </summary>
-    public static int Damage(Simulation sim, EntityId target, int amount, EntityId source)
+    public static int Damage(Simulation sim, EntityId target, int amount, EntityId source) => Damage(sim, target, amount, source, HitKind.Melee);
+
+    /// <summary>
+    /// <see cref="Damage(Simulation, EntityId, int, EntityId)"/> with the kind of hit, which the battle theatre writes as the cause when the
+    /// target falls (iteration 2, Б21, <see cref="Battle.BattleRules.OnFell"/>).
+    /// </summary>
+    internal static int Damage(Simulation sim, EntityId target, int amount, EntityId source, HitKind cause)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (amount <= 0 || !IsAlive(sim, target))
@@ -174,7 +180,7 @@ public static class CombatRules
 
         if (c.Hp == 0)
         {
-            Kill(sim, world, target, source);
+            Kill(sim, world, target, source, cause);
         }
 
         return dealt;
@@ -1145,10 +1151,11 @@ public static class CombatRules
     }
 
     // Health reached 0: the hero goes down, a resident dies for good, any other fighter is removed (its loot is lost).
-    private static void Kill(Simulation sim, GameWorld world, EntityId entity, EntityId killer)
+    private static void Kill(Simulation sim, GameWorld world, EntityId entity, EntityId killer, HitKind cause)
     {
         ref Combatant c = ref world.Combatants.Get(entity);
         c = c with { Hp = 0, Target = EntityId.None, Cooldown = 0 };
+        Battle.BattleRules.OnFell(sim, entity, killer, cause); // iteration 2 (Б21): the theatre names the fallen while it is still in the stores
         if (world.Heroes.Has(entity))
         {
             c = c with { Flags = c.Flags | CombatantConditions.Downed };

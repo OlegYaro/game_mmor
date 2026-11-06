@@ -30,14 +30,22 @@ public sealed class RaidModelTests
         (Simulation sim, EntityId storage) = NewTown(villagers: 2);
         GameWorld world = sim.World!;
         JobTestWorld.Fill(sim, storage, "wood", 200);
-        ForceRaid(sim, 90);
+        PartyRecord raid = ForceRaid(sim, 90);
+        int before = world.Factions.Settlements.Single(s => s.Id == raid.Source).Might;
         StepUntil(sim, PartyState.Retreating);
         StepUntil(sim, null);
         PartyRecord home = Party(sim);
         Assert.Equal(PartyState.Returning, home.State);
         Assert.True(home.StacksTaken > 0);
-        int before = world.Factions.Settlements.Single(s => s.Id == home.Source).Might;
 
+        // Iteration 2 (Б21): the theatre of the defence books the might at its result, once, when the survivors turn home; the flag that
+        // keeps the homecoming from booking it again lives through a save.
+        Assert.True(home.Booked);
+        byte[] saved = Core.Save.SaveGame.ToBytes(sim);
+        Core.Save.SaveLoadResult loaded = Core.Save.SaveGame.Read(saved, sim.Content);
+        Assert.True(loaded.Succeeded, loaded.Error?.Message);
+        Assert.True(Assert.Single(loaded.Simulation!.World!.Factions.Parties).Booked);
+        Assert.Equal(saved, Core.Save.SaveGame.ToBytes(loaded.Simulation));
         CombatTestWorld.StepUntil(sim, () => world.Factions.Parties.Count == 0, 30_000);
         CampGrowthDef growth = Data.Raids.CampGrowth;
         int expected = (home.StacksTaken * growth.PerStolenStack) + (home.ResidentsLost * growth.PerKilledResident);
@@ -83,6 +91,7 @@ public sealed class RaidModelTests
 
         Assert.True(expected > 0, "the raid is large enough for a trophy");
         Dictionary<string, int> stored = items.Keys.ToDictionary(i => i, i => JobTestWorld.StoredEverywhere(sim, i));
+        int fame = world.Chief.Fame;
         foreach (EntityId member in Members(sim, party))
         {
             sim.Enqueue(new DevKillCommand(member));
@@ -99,6 +108,7 @@ public sealed class RaidModelTests
 
         FactionState orc = world.Factions.States.First(s => s.Faction == Orc);
         Assert.Equal(FactionState.NoAdaptation + Data.Raids.Adaptation.StepUpPermille, orc.AdaptPermille);
+        Assert.Equal(fame + Data.Chief.Fame.RaidRepelled, world.Chief.Fame); // the theatre's result books the fame once (Б21)
     }
 
     // К5: the raiders rob the treasury of a fifth of what they found at most, a share per raider.

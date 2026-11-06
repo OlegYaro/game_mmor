@@ -123,18 +123,29 @@ public sealed class BattleLifecycleTests
         Assert.Contains(sim.World!.CombatEvents, e => e.Kind == CombatEventKind.CommandRejected && e.Name == BattleRules.PrepareKind);
     }
 
-    // Without a theatre nothing changes: the alarm shelters the villagers at once, as before (the theatre is opened by the raid, 3a-2).
+    // The raid opens its theatre with the warning (3a-2), so the villagers work on in the threat; without a theatre nothing changes:
+    // an alarm with no raid shelters the villagers at once, as before.
     [Fact]
     [Trait("Req", "FR-NPC-10")]
-    public void WithoutATheatreTheVillagersTakeShelterWithTheWarning()
+    public void TheWarningOpensTheTheatreAndWithoutOneTheVillagersTakeShelterAtOnce()
     {
         (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 4);
         PartyRecord party = RaidTestWorld.ForceRaid(sim, 60);
         StepTo(sim, party.WarnTick);
-        Assert.Empty(BattleRules.Theatres(sim.World!));
-        Assert.False(BattleRules.DelaysShelter(sim.World!));
-        Assert.True(sim.World!.Combat.Battles.IsDefault);
-        StepUntil(sim, () => Villagers(sim).All(v => Sheltering(sim, v)), 50);
+        BattleTheatre theatre = Assert.IsType<BattleTheatre>(BattleRules.TheatreOfParty(sim.World!, party.Id));
+        Assert.Equal((BattleKind.Defense, BattlePhase.Threat, party.WarnTick), (theatre.Kind, theatre.Phase, theatre.Setup.StartTick));
+        Assert.True(BattleRules.DelaysShelter(sim.World!));
+        Step(sim, 20);
+        Assert.All(Villagers(sim), v => Assert.False(Sheltering(sim, v)));
+
+        (Simulation calm, _) = RaidTestWorld.NewTown(villagers: 4);
+        calm.Enqueue(new SetAlarmCommand(true));
+        Step(calm);
+        Assert.True(AlarmRules.IsOn(calm));
+        Assert.Empty(BattleRules.Theatres(calm.World!));
+        Assert.False(BattleRules.DelaysShelter(calm.World!));
+        Assert.True(calm.World!.Combat.Battles.IsDefault);
+        StepUntil(calm, () => Villagers(calm).All(v => Sheltering(calm, v)), 50);
     }
 
     // At most battle.json maxTheatres, one per party; a theatre needs a raid on the city or a campaign at its camp.
@@ -173,7 +184,8 @@ public sealed class BattleLifecycleTests
         PartyRecord party = CampaignTestWorld.Start(sim, camp.Id);
         Assert.Null(BattleRules.OpenAssault(sim, party.Id)); // still at the banner
         CampaignTestWorld.StepUntil(sim, CampaignPhase.Camp, 10_000);
-        BattleTheatre theatre = Assert.IsType<BattleTheatre>(BattleRules.OpenAssault(sim, party.Id));
+        BattleTheatre theatre = Assert.IsType<BattleTheatre>(BattleRules.TheatreOfParty(world, party.Id)); // opened with the field camp (3a-2)
+        Assert.Null(BattleRules.OpenAssault(sim, party.Id)); // one theatre per party
         Assert.Equal((BattleKind.Assault, BattlePhase.Approach, camp.Id), (theatre.Kind, theatre.Phase, theatre.Setup.Settlement));
         Assert.Equal((FactionIds.Player, (int)camp.Faction), (theatre.Setup.AttackerFaction, theatre.Setup.DefenderFaction));
         Assert.True(theatre.Setup.Fortifications.Count > 0, "the camp's palisade stands inside the bounds");
@@ -218,7 +230,10 @@ public sealed class BattleLifecycleTests
             CampaignTestWorld.StepUntil(sim, CampaignPhase.Camp, 10_000);
         }
 
-        Assert.NotNull(BattleRules.OpenAssault(with, CampaignTestWorld.Party(with).Id));
+        // The field camp opened the theatre in both (3a-2); the game without one drops it (the theatres' load with no block clears them).
+        Assert.NotNull(BattleRules.TheatreOfParty(with.World!, CampaignTestWorld.Party(with).Id));
+        Assert.Null(BattleTheatreState.Read(without, null));
+        Assert.Empty(BattleRules.Theatres(without.World!));
         foreach (Simulation sim in new[] { with, without })
         {
             sim.Enqueue(new CampaignOrderCommand(CampaignRules.AssaultOrder, -1));
@@ -268,7 +283,7 @@ public sealed class BattleLifecycleTests
         (Simulation sim, _, SettlementRecord camp, _) = CampaignTestWorld.NewGame(guards: 6);
         PartyRecord party = CampaignTestWorld.Start(sim, camp.Id);
         CampaignTestWorld.StepUntil(sim, CampaignPhase.Camp, 10_000);
-        BattleTheatre theatre = Assert.IsType<BattleTheatre>(BattleRules.OpenAssault(sim, party.Id));
+        BattleTheatre theatre = Assert.IsType<BattleTheatre>(BattleRules.TheatreOfParty(sim.World!, party.Id));
         GoesOnAlike(sim, BattlePhase.Approach);
         sim.Enqueue(new CampaignOrderCommand(CampaignRules.AssaultOrder, -1));
         Step(sim, 50);

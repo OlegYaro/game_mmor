@@ -13,6 +13,7 @@
 [ext_resource type="Script" path="res://Ui/TradeWindow.cs" id="13_tradewin"]
 [ext_resource type="Script" path="res://Ui/HeroWindow.cs" id="14_herowin"]
 [ext_resource type="Script" path="res://Ui/Kit/UiRoot.cs" id="15_uiroot"]
+[ext_resource type="Script" path="res://Ui/ProductionWindow.cs" id="16_prodwin"]
 
 [node name="GameRoot" type="Node"]
 script = ExtResource("1_root")
@@ -97,6 +98,10 @@ script = ExtResource("10_reswin")
 [node name="StorageWindow" type="PanelContainer" parent="Ui/Root"]
 layout_mode = 3
 script = ExtResource("11_storewin")
+
+[node name="ProductionWindow" type="PanelContainer" parent="Ui/Root"]
+layout_mode = 3
+script = ExtResource("16_prodwin")
 
 [node name="FactionsWindow" type="PanelContainer" parent="Ui/Root"]
 layout_mode = 3

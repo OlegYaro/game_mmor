@@ -29,7 +29,7 @@ public sealed class SimulationTests
     {
         var sim = new Simulation(Seed, SimTestData.Real);
 
-        Assert.Equal(["clock", "commands", "construction", "tiles", "economy", "factions", "travel", "residents", "raid", "movement", "combat", "lairs", "jobs", "gather", "fog", "chief"], sim.Systems.Select(s => s.Name));
+        Assert.Equal(["clock", "commands", "construction", "tiles", "economy", "factions", "travel", "residents", "raid", "movement", "combat", "battle", "lairs", "jobs", "gather", "fog", "chief"], sim.Systems.Select(s => s.Name));
     }
 
     [Fact]

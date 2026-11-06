@@ -144,7 +144,7 @@ public static class TopBarSmoke
             return "top bar: overlaps the minimap " + where;
         }
 
-        foreach (string path in new[] { "Ui/Root/StorageWindow", "Ui/Root/ResidentsWindow", "Ui/Root/FactionsWindow", "Ui/Root/TradeWindow" })
+        foreach (string path in new[] { "Ui/Root/StorageWindow", "Ui/Root/ResidentsWindow", "Ui/Root/FactionsWindow", "Ui/Root/TradeWindow", "Ui/Root/ProductionWindow" })
         {
             // The window's frame from its centre anchors and offsets (a closed window's content is not laid out yet).
             var toggle = root.GetNode<ToggleWindow>(path);

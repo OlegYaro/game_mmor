@@ -131,6 +131,11 @@ public static class RaidParty
         // 25.10.2026 (P-91): with a warning time the party marches like a real raid: the factions system of this very tick
         // (after the commands) warns and raises the alarm, and the fighters appear at the arrival tick.
         table.PartiesList.Add(party);
+        if (arrive == now)
+        {
+            Battle.BattleRules.OpenDefense(sim, id); // warned and on the map at once: the theatre opens once the record is in the table
+        }
+
         reason = null;
         return true;
     }
@@ -565,6 +570,7 @@ public static class RaidParty
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "{kind}: {faction} arrive from the {direction} at tick {tick}",
             LogField.Of("kind", kind.ToString()), LogField.Of("faction", FactionIds.NameOf(sim.Content, party.Faction)),
             LogField.Of("direction", direction.ToString()), LogField.Of("tick", party.ArriveTick));
+        Battle.BattleRules.OpenDefense(sim, party.Id); // iteration 2 (Б21): the theatre opens with the alarm, so the villagers work on (Q3 (б))
         AlarmRules.Raise(sim, AlarmReason.Raid);
         AllyHelpRules.OnRaidWarned(sim, world, party); // wave 6: an ally sends its guards
     }
@@ -646,9 +652,14 @@ public static class RaidParty
             }
         }
 
-        CampGrowthDef growth = sim.Content.Raids.CampGrowth;
-        long might = ((long)party.StacksTaken * growth.PerStolenStack) + ((long)party.ResidentsLost * growth.PerKilledResident);
-        CampGrowth.Add(sim, world, party.Source, might, CampGrowthReason.Raid);
+        // Iteration 2 (Б21): a raid whose end a battle theatre booked has its might from the theatre's result already.
+        if (!party.Booked)
+        {
+            CampGrowthDef growth = sim.Content.Raids.CampGrowth;
+            long might = ((long)party.StacksTaken * growth.PerStolenStack) + ((long)party.ResidentsLost * growth.PerKilledResident);
+            CampGrowth.Add(sim, world, party.Source, might, CampGrowthReason.Raid);
+        }
+
         sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The survivors of raid {id} are home: {points} points back to settlement {source}",
             LogField.Of("id", party.Id), LogField.Of("points", points), LogField.Of("source", party.Source));
     }

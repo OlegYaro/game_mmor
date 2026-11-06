@@ -209,6 +209,16 @@ public static class RaidTactics
         List<PartyRecord> parties = world.Factions.PartiesList;
         PartyRecord party = parties[index];
         RaidBalanceDef raids = sim.Content.Raids;
+
+        // Iteration 2 (Б21): a raid a battle theatre follows has its adaptation, last raid, fame and might booked by the theatre's result
+        // (BattleOutcomeRules.Apply); the cooldown, the anger, the trophies, the goal's milestone and the captives stay here.
+        if (Battle.BattleRules.TheatreOfParty(world, party.Id) is not null)
+        {
+            party = party with { Booked = true };
+            parties[index] = party;
+            Battle.BattleRules.OnPartyEnds(world, party);
+        }
+
         int interval = Math.Max(1, raids.DifficultyOf(sim.Difficulty).IntervalPermille);
         List<FactionState> states = world.Factions.StatesList;
         for (int s = 0; s < states.Count; s++)
@@ -222,7 +232,7 @@ public static class RaidTactics
                     CycleThreshold = FactionTable.NoThreshold,
                     CooldownUntilTick = sim.Tick + ((long)raids.CooldownTicks * interval / Permille) + rest,
                     LastRaidEndTick = sim.Tick,
-                    AdaptPermille = adapt,
+                    AdaptPermille = party.Booked ? states[s].AdaptPermille : adapt,
                 };
             }
         }
@@ -231,14 +241,22 @@ public static class RaidTactics
         CompassDirection direction = RaidParty.DirectionFromCenter(sim, world, party.EntryTile);
         int fallen = RaidParty.CountOf(party.FallenList);
         bool repelled = party.InitialCount > 0 && (long)fallen * Permille >= (long)party.InitialCount * (Permille - raids.RetreatAtPermille);
-        RecordLastRaid(sim, world, party, repelled ? RaidOutcome.Repelled : RaidOutcome.Retreated, fallen);
+        if (!party.Booked)
+        {
+            RecordLastRaid(sim, world, party, repelled ? RaidOutcome.Repelled : RaidOutcome.Retreated, fallen);
+        }
+
         if (repelled)
         {
             int trophies = LeaveTrophies(sim, world, party);
             world.AddFactionEvent(sim.Tick, FactionEventKind.RaidRepelled, party.Faction, party.Source, string.Empty, fallen, trophies, direction, 0);
 
             // Wave 5a: the glory of the defence is the chief's fame, and the raid leaves a trophy for the chief.
-            Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.Raid);
+            if (!party.Booked)
+            {
+                Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.Raid);
+            }
+
             Heroes.GearRules.GiveTrophy(sim);
             Heroes.PartyRules.OnRaidRepelled(sim); // wave 5b: a milestone of the goal
             CaptiveRules.OnRaidRepelled(sim, world, party); // wave 6 (К18): a share of the fallen is taken captive
@@ -299,6 +317,7 @@ public static class RaidTactics
         Position at2 = sim.Positions.TryGet(entity, out Position position) ? position : Position.FromTile(-1, -1);
         int x = sim.Positions.Has(entity) ? at2.TileX : -1;
         int y = sim.Positions.Has(entity) ? at2.TileY : -1;
+        Battle.IBattleCity city = Battle.BattleRules.City(sim);
         foreach (ItemSlot slot in carried.Backpack)
         {
             if (slot.IsEmpty)
@@ -306,12 +325,7 @@ public static class RaidTactics
                 continue;
             }
 
-            int kept = Treasury.IsGold(sim.Content, slot.Item) ? Treasury.Restore(sim, slot.Count) : Store(sim, world, slot.Item, slot.Count);
-            if (kept < slot.Count)
-            {
-                world.Ledger.Add(LedgerFlow.Lost, slot.Item, slot.Count - kept);
-            }
-
+            int kept = city.ReturnLoot(EntityId.None, slot); // iteration 2 (Б21): back into the city through the battle port
             world.AddCombatEvent(sim.Tick, CombatEventKind.LootReturned, entity, EntityId.None, sim.Content.Get(slot.Item).Id,
                 kept.ToString(System.Globalization.CultureInfo.InvariantCulture), x, y);
             sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The thief {entity} is dead: {count} {item} back",
@@ -821,64 +835,37 @@ public static class RaidTactics
         return (int)Math.Max(0, (found * sim.Content.Raids.TreasuryLoot.MaxPermille / Permille) - party.GoldTaken);
     }
 
-    // The fighter takes up to StacksPerFighter stacks of the highest value out of the storage into its pack.
+    // The fighter takes up to StacksPerFighter stacks of the highest value out of the storage into its pack, through the battle port
+    // (iteration 2, Б21: the theatre's ledger writes each).
     private static void TakeLoot(Simulation sim, GameWorld world, PartyRecord party, EntityId member, EntityId storage)
     {
         int stacks = sim.Content.Raids.StacksPerFighter;
-        if (!world.Inventories.Has(member))
-        {
-            world.Inventories.Add(member, Inventory.Create(stacks, 0));
-        }
-
+        Battle.IBattleCity city = Battle.BattleRules.City(sim);
         Building building = world.Buildings.Get(storage);
-        for (int s = 0; s < stacks && MostValuable(sim, world, storage, out DefId item, out int count, out _); s++)
+        for (int s = 0; s < stacks && city.TryTakeLoot(member, storage, out ItemSlot taken); s++)
         {
-            ref Inventory pack = ref world.Inventories.Get(member);
-            int stackSize = sim.Content.Get<ItemDef>(item).StackSize;
-            int fits = Math.Min(Math.Min(count, stackSize), pack.SpaceFor(item, stackSize));
-            if (fits <= 0)
-            {
-                break;
-            }
-
-            int taken = Storages.Withdraw(sim, storage, item, fits);
-            pack = pack.Add(item, taken, stackSize, out _);
-            string itemId = sim.Content.Get(item).Id;
+            string itemId = sim.Content.Get(taken.Item).Id;
             world.AddCombatEvent(sim.Tick, CombatEventKind.LootTaken, member, storage, itemId, string.Empty, building.X, building.Y);
             sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "{member} of raid {id} takes {count} {item} from storage {storage}",
-                LogField.Of("member", member.ToString()), LogField.Of("id", party.Id), LogField.Of("count", taken), LogField.Of("item", itemId),
+                LogField.Of("member", member.ToString()), LogField.Of("id", party.Id), LogField.Of("count", taken.Count), LogField.Of("item", itemId),
                 LogField.Of("storage", storage.ToString()));
         }
     }
 
-    // The fighter at the settlement center takes its share of the treasury into its pack (К5), within what the raid may still take.
+    // The fighter at the settlement center takes its share of the treasury into its pack (К5), within what the raid may still take, through
+    // the battle port.
     private static void TakeGold(Simulation sim, GameWorld world, int index, EntityId member, EntityId center)
     {
         PartyRecord party = world.Factions.PartiesList[index];
-        int gold = Math.Min(GoldLeft(sim, world, party), GoldPerRaider(sim, world));
-        if (gold <= 0 || !Treasury.TryGetGold(sim.Content, out DefId item))
-        {
-            return;
-        }
-
-        if (!world.Inventories.Has(member))
-        {
-            world.Inventories.Add(member, Inventory.Create(Math.Max(1, sim.Content.Raids.StacksPerFighter), 0));
-        }
-
-        ref Inventory pack = ref world.Inventories.Get(member);
-        int stackSize = sim.Content.Get<ItemDef>(item).StackSize;
-        gold = Math.Min(gold, pack.SpaceFor(item, stackSize));
+        int gold = Battle.BattleRules.City(sim).TakeGold(member, Math.Min(GoldLeft(sim, world, party), GoldPerRaider(sim, world)));
         if (gold <= 0)
         {
             return;
         }
 
-        Treasury.Steal(sim, gold);
-        pack = pack.Add(item, gold, stackSize, out _);
         world.Factions.PartiesList[index] = party with { GoldTaken = party.GoldTaken + gold };
         Building building = world.Buildings.Get(center);
-        world.AddCombatEvent(sim.Tick, CombatEventKind.LootTaken, member, center, sim.Content.Get(item).Id, string.Empty, building.X, building.Y);
+        world.AddCombatEvent(sim.Tick, CombatEventKind.LootTaken, member, center, GoldId(sim), string.Empty, building.X, building.Y);
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "{member} of raid {id} takes {count} gold from the treasury",
             LogField.Of("member", member.ToString()), LogField.Of("id", party.Id), LogField.Of("count", gold));
     }
@@ -904,8 +891,7 @@ public static class RaidTactics
                 continue;
             }
 
-            int kept = Store(sim, world, item, count);
-            world.Ledger.Add(LedgerFlow.Found, item, kept);
+            Battle.BattleRules.City(sim).Deliver(item, count); // iteration 2 (Б21): booked as found by the battle port
             left -= count;
             total += count;
             sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "Raid {id} leaves {count} {item} as trophies",
@@ -915,21 +901,8 @@ public static class RaidTactics
         return total;
     }
 
-    // Puts `count` of `item` into the main storages, the rest into the first yard that takes it; returns how many were kept
-    // (the rest is lost, counted by the caller's flow or not at all).
-    private static int Store(Simulation sim, GameWorld world, DefId item, int count)
-    {
-        int put = Storages.DeliverToStorages(sim, item, count);
-        int rest = count - put;
-        EntityId yard = rest > 0 ? Yards.FirstYard(sim, world, item) : EntityId.None;
-        if (yard != EntityId.None)
-        {
-            Yards.Leave(world, yard, item, rest);
-            put = count;
-        }
-
-        return put;
-    }
+    // The item id of gold, for the loot's event.
+    private static string GoldId(Simulation sim) => Treasury.TryGetGold(sim.Content, out DefId gold) ? sim.Content.Get(gold).Id : string.Empty;
 
     // The fighter leaves the map (through the buffer: the stores are being iterated): its loot is lost to the settlement and
     // it counts among the survivors that walk home.
