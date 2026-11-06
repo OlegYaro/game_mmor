@@ -147,7 +147,7 @@ public static class Fortifications
             if (c.Faction == faction && c.Hp > 0 && (c.Flags & (CombatantConditions.Downed | CombatantConditions.Sheltered)) == 0
                 && sim.Positions.TryGet(owners[i], out Position p) && AgentMovement.Distance(x, y, p.TileX, p.TileY) <= radius
                 && sim.Content.Get<UnitDef>(c.Unit) is { Flees: false, StructuresOnly: false }
-                && (!Combatants.IsVillager(sim, owners[i]) || world.Residents.Get(owners[i]).State == Residents.ResidentState.Defending))
+                && (!Combatants.IsVillager(sim, owners[i]) || Battle.BattleRules.City(sim).IsCalledToArms(owners[i])))
             {
                 count++;
                 power += Assault.AssaultTactics.PowerOf(sim.Content, sim.Content.Get<UnitDef>(c.Unit));

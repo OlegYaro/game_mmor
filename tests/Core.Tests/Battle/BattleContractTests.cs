@@ -148,6 +148,10 @@ public sealed class BattleContractTests
 
         public string NameOf(EntityId entity) => string.Empty;
 
+        public bool IsResident(EntityId entity) => false;
+
+        public bool IsCalledToArms(EntityId entity) => false;
+
         public int TakeGold(EntityId raider, int wanted)
         {
             Ledger.Add($"gold {wanted}");

@@ -85,4 +85,16 @@ public interface IBattleCity
 
     /// <summary>The name of resident <paramref name="entity"/> for the result and the chronicle (step 3a-6), or empty for a nameless fighter.</summary>
     string NameOf(EntityId entity);
+
+    /// <summary>
+    /// A read, no ledger line (step 3a-4): true when <paramref name="entity"/> is one of the city's residents, whom the job board moves while
+    /// no order of the fight holds it (the fight steps no resident at its work aside, it keeps its job board off them while they fight).
+    /// </summary>
+    bool IsResident(EntityId entity);
+
+    /// <summary>
+    /// A read, no ledger line (step 3a-4): true when resident <paramref name="entity"/> is called to arms (drafted into the militia, everyone
+    /// to arms, a soldier on its alarm post): a villager in that state takes a tile in the fight and counts as a defender at a front.
+    /// </summary>
+    bool IsCalledToArms(EntityId entity);
 }

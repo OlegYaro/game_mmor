@@ -223,7 +223,7 @@ public static class CombatRules
 
         ref Combatant c = ref world.Combatants.Get(entity);
         c = c with { Target = order.Kind == CombatOrderKind.Attack ? order.Target : EntityId.None };
-        if (world.Residents.Has(entity))
+        if (Battle.BattleRules.City(sim).IsResident(entity))
         {
             JobRules.HoldForCombat(sim, world, entity, sim.Tick + sim.Content.Combat.ThinkIntervalTicks);
         }
@@ -603,7 +603,7 @@ public static class CombatRules
             if (!conduct.Engages)
             {
                 values[i] = c with { Target = EntityId.None };
-                if (world.CombatOrders.Has(self) && world.Residents.Has(self))
+                if (world.CombatOrders.Has(self) && Battle.BattleRules.City(sim).IsResident(self))
                 {
                     JobRules.HoldForCombat(sim, world, self, sim.Tick + (2L * balance.ThinkIntervalTicks));
                 }
@@ -618,7 +618,7 @@ public static class CombatRules
                 NextThinkTick = thought ? sim.Tick + balance.ThinkIntervalTicks : c.NextThinkTick,
             };
             values[i] = c;
-            if ((target != EntityId.None || world.CombatOrders.Has(self)) && world.Residents.Has(self))
+            if ((target != EntityId.None || world.CombatOrders.Has(self)) && Battle.BattleRules.City(sim).IsResident(self))
             {
                 // A resident that fights or carries out an order leaves the job board alone.
                 JobRules.HoldForCombat(sim, world, self, sim.Tick + (2L * balance.ThinkIntervalTicks));
@@ -673,7 +673,7 @@ public static class CombatRules
     private static bool Separate(Simulation sim, GameWorld world, Occupancy occupancy, EntityId self, in Combatant c, in Conduct conduct, int ownTile)
     {
         if (world.Heroes.Has(self) || !Occupancy.TakesTile(sim, world, self, c) || !Occupancy.Stands(sim, world, self, out int tile)
-            || (world.Residents.Has(self) && !world.CombatOrders.Has(self)))
+            || (Battle.BattleRules.City(sim).IsResident(self) && !world.CombatOrders.Has(self)))
         {
             return false;
         }

@@ -2,7 +2,6 @@ using Core.Content;
 using Core.Entities;
 using Core.Heroes;
 using Core.Pathfinding;
-using Core.Residents;
 using Core.Sim;
 
 namespace Core.Combat;
@@ -46,7 +45,7 @@ internal sealed class Occupancy
             return false;
         }
 
-        if (Combatants.IsVillager(sim, entity) && !world.CombatOrders.Has(entity) && world.Residents.Get(entity).State != ResidentState.Defending)
+        if (Combatants.IsVillager(sim, entity) && !world.CombatOrders.Has(entity) && !Battle.BattleRules.City(sim).IsCalledToArms(entity))
         {
             return false;
         }
