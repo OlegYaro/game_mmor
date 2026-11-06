@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NewsFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "timing": {
+      "type": "object",
+      "properties": {
+        "newsSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "importantSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "criticalSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "fadeSeconds": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 3
+        },
+        "maxShown": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        }
+      },
+      "required": [
+        "newsSeconds",
+        "importantSeconds",
+        "criticalSeconds",
+        "fadeSeconds",
+        "maxShown"
+      ],
+      "additionalProperties": false
+    },
+    "icons": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.]*$"
+          },
+          "level": {
+            "enum": [
+              "news",
+              "important",
+              "critical"
+            ]
+          }
+        },
+        "required": [
+          "prefix",
+          "level"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "timing",
+    "icons",
+    "rules"
+  ],
+  "additionalProperties": false
+}

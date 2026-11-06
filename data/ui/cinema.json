@@ -19,7 +19,7 @@
     "orbitSecondsPerPoint": 0.7,
     "titleSeconds": 3,
     "typeCharsPerSecond": 25,
-    "heraldSeconds": 6,
+    "heraldSeconds": 8,
     "heraldMergeSeconds": 60,
     "edgeArrowMargin": 56
   },

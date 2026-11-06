@@ -3,12 +3,14 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The one top bar (FR-UI-01, docs/research/resource-bar.md variant A, 30.10.2026): a box anchored across the whole top edge
-/// with three parts side by side — the clock (date, season, speed; built by <see cref="Hud"/>) on the left, the
-/// <see cref="ResourceBar"/> in the middle and the <see cref="WindowButtons"/> on the right. Overlap is impossible by
-/// construction: the box hands out its width (screen width minus the edge gaps) to the three parts, the clock and the buttons
-/// take their minimum width, and the resource strip takes the rest and wraps its slots inside it instead of growing. The bar
-/// is as tall as its tallest part; what sits under it (the alert column, the windows) keeps clear of <see cref="Bottom"/>.
+/// The one top bar (FR-UI-01, iteration 2 В7, 04_ui_design.md §B4): a box anchored across the whole top edge with one row of three
+/// parts side by side — the clock (date, season and speed; built by <see cref="Hud"/>) on the left, the <see cref="ResourceBar"/>
+/// in the middle (seven chips with their trends and «Склады 9/20») and the <see cref="WindowButtons"/> (square icons with their key
+/// badge) on the right. Overlap is impossible by construction: the box hands out its width (screen width minus the edge gaps) to
+/// the three parts, the clock and the buttons take their minimum width, and the resource strip takes the rest: on a narrow canvas it
+/// first shrinks its trends to arrows and then wraps its slots to a second row inside itself instead of growing. The bar is as tall
+/// as its tallest part; what sits under it (the alert column, the news feed, the herald, the windows) keeps clear of
+/// <see cref="Bottom"/>.
 /// </summary>
 public partial class TopBar : HBoxContainer
 {
@@ -16,10 +18,11 @@ public partial class TopBar : HBoxContainer
     public const int TopGap = 12;
 
     /// <summary>
-    /// Space the windows keep free at the top (<see cref="ToggleWindow"/>): the bar (at most two rows of buttons, about 80
-    /// pixels, from <see cref="TopGap"/>) plus a gap. The smoke test checks the bar stays above it.
+    /// Space the windows keep free at the top (<see cref="ToggleWindow"/>): the bar (one row, two on a canvas too narrow for the
+    /// chips, from <see cref="TopGap"/>) and under it the herald's strip or the news counter, so that no window lies on a line
+    /// of news. The smoke test checks the bar, the herald and the counter stay above it.
     /// </summary>
-    public const int ClearBelow = 124;
+    public const int ClearBelow = 192;
 
     /// <summary>The clock part on the left.</summary>
     public Control Clock { get; private set; } = null!;
@@ -47,21 +50,20 @@ public partial class TopBar : HBoxContainer
         OffsetTop = TopGap;
         OffsetBottom = TopGap;
         GrowVertical = GrowDirection.End;
-        AddThemeConstantOverride("separation", UiTheme.SpaceM);
         Clock = clock;
         Resources = resources;
         Buttons = buttons;
         clock.SizeFlagsHorizontal = SizeFlags.Fill;
-        clock.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        clock.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         AddChild(clock);
         resources.Name = "ResourceBar";
         AddChild(resources);
         buttons.Name = "WindowButtons";
         AddChild(buttons);
         resources.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        resources.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        resources.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         buttons.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-        buttons.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        buttons.SizeFlagsVertical = SizeFlags.ShrinkCenter;
     }
 
     /// <summary>

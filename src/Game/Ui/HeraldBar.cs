@@ -1,4 +1,5 @@
 using Game.Cinema;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
@@ -7,15 +8,20 @@ namespace Game.Ui;
 /// The herald (ADR 0019, <c>docs/audit/_atm_4_cinema.md</c> §2.5): a strip in the middle under the top bar with the horn and one
 /// line of news in the present tense («Купцы у ворот!»), written letter by letter; it stays <see cref="HoldSeconds"/> after it
 /// is written, then the next line comes. A line already waiting is not queued twice; a click finishes the writing, «Взглянуть»
-/// shows the place. The director places it under the bar.
+/// shows the place. The director places it under the bar. It is the «important» level of the news (04_ui_design.md §B9, the
+/// feed's own levels are <see cref="ToastHost"/>'s): one line at a time, written, held <see cref="HoldSeconds"/> (8 in
+/// <c>data/ui/cinema.json</c>) and faded, never over a window: the windows keep below <see cref="TopBar.ClearBelow"/>.
 /// </summary>
 public partial class HeraldBar : PanelContainer
 {
     /// <summary>Most lines that wait (the oldest goes first).</summary>
     public const int QueueLimit = 4;
 
-    /// <summary>Width of the strip in design pixels.</summary>
-    public const float StripWidth = 760;
+    /// <summary>
+    /// Width of the strip in design pixels: the strip is centred, so on the smallest canvas (1536 wide at 125 %) it still ends left
+    /// of the news feed at the right (<see cref="ToastHost.FeedRegion"/>).
+    /// </summary>
+    public const float StripWidth = 640;
 
     private const double FadeSeconds = 0.35;
 
@@ -52,12 +58,11 @@ public partial class HeraldBar : PanelContainer
         MouseFilter = MouseFilterEnum.Stop;
         CustomMinimumSize = new Vector2(StripWidth, 0);
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", UiTheme.SpaceM);
         AddChild(row);
         var horn = new TextureRect
         {
             Texture = UiTheme.Piece("horn"),
-            CustomMinimumSize = new Vector2(32, 32),
+            CustomMinimumSize = new Vector2(Tok.IconL, Tok.IconL),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             MouseFilter = MouseFilterEnum.Ignore,
@@ -147,7 +152,7 @@ public partial class HeraldBar : PanelContainer
         }
 
         _left -= delta;
-        Modulate = new Color(1, 1, 1, (float)Math.Clamp(_left / FadeSeconds, 0, 1));
+        Modulate = Colors.White with { A = (float)Math.Clamp(_left / FadeSeconds, 0, 1) };
         if (_left <= 0)
         {
             _current = null;

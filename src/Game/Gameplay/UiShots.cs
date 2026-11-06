@@ -116,6 +116,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "top")
+        {
+            await RunTopAsync(); // iteration 2 wave 2, В7 and В8
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "party")
         {
             await RunPartyAsync();

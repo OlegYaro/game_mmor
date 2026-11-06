@@ -34,5 +34,8 @@
     <Compile Include="../../src/Game/Ui/Kit/UiScaleMath.cs" Link="Game/UiScaleMath.cs" />
     <Compile Include="../../src/Game/Ui/Kit/ContrastMath.cs" Link="Game/ContrastMath.cs" />
     <Compile Include="../../src/Game/Ui/Kit/ListWindowMath.cs" Link="Game/ListWindowMath.cs" />
+    <!-- The levels of the news feed (iteration 2, В8) likewise; the feed's Godot-free state comes along for the tests. -->
+    <Compile Include="../../src/Game/Ui/NewsData.cs" Link="Game/NewsData.cs" />
+    <Compile Include="../../src/Game/Ui/NewsFeed.cs" Link="Game/NewsFeed.cs" />
   </ItemGroup>
 </Project>

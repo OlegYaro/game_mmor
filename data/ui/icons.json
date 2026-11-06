@@ -24,7 +24,7 @@
     "weapon": "group_weapon",
     "money": "group_money",
     "storage": "group_storage",
-    "residents": "group_residents"
+    "residents": "state_home"
   },
   "professions": {
     "builder": "prof_builder",
