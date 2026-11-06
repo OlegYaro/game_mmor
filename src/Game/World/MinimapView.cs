@@ -619,7 +619,7 @@ public partial class MinimapView : Control
             for (int i = 0; i < map.PointsOfInterest.Count; i++)
             {
                 PointOfInterest poi = map.PointsOfInterest[i];
-                if (poi.Kind != kind || !fog.IsExplored(poi.X, poi.Y))
+                if (poi.Kind != kind || !ShowsPoiMarker(world, i))
                 {
                     continue;
                 }
@@ -640,6 +640,17 @@ public partial class MinimapView : Control
         }
 
         return list;
+    }
+
+    /// <summary>
+    /// True when point of interest <paramref name="index"/> has a marker on the minimap and the world map: it is explored, and a chest or
+    /// ruins is not opened yet (iteration 2 И3: an opened one is a plundered decoration, not a goal; a place of power keeps its marker).
+    /// </summary>
+    public static bool ShowsPoiMarker(GameWorld world, int index)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        PointOfInterest poi = world.Map.PointsOfInterest[index];
+        return world.Fog.IsExplored(poi.X, poi.Y) && (poi.Kind is not (PoiKind.Chest or PoiKind.Ruins) || !world.Pois.IsOpened(index));
     }
 
     // Draws a name above a marker unless it would overlap one already placed; returns whether it was drawn.

@@ -825,11 +825,11 @@ public sealed class GameWorld
     }
 
     /// <summary>
-    /// Collects the sight circles of all revealers with a position (ascending entity index) for the current time of
-    /// day and updates the fog; it recomputes only when a circle changed.
+    /// Collects the sight circles of all revealers with a position (ascending entity index) and updates the fog; it
+    /// recomputes only when a circle changed.
     /// </summary>
     /// <returns>True when the fog was recomputed.</returns>
-    internal bool RefreshFog(FogBalanceDef balance, ComponentStore<Position> positions, bool night, int heroSight = 0)
+    internal bool RefreshFog(FogBalanceDef balance, ComponentStore<Position> positions, int heroSight = 0)
     {
         _sources.Clear();
         ReadOnlySpan<EntityId> owners = Revealers.Entities;
@@ -841,7 +841,7 @@ public sealed class GameWorld
                 continue;
             }
 
-            int radius = Revealer.RadiusOf(balance, values[i].Kind, night);
+            int radius = Revealer.RadiusOf(balance, values[i].Kind);
             if (values[i].Kind == RevealerKind.Hero && radius > 0)
             {
                 radius += Math.Max(0, heroSight); // wave 5a: the chief's sight (talent, gear)

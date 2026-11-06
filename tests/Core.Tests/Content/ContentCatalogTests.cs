@@ -50,7 +50,7 @@ public sealed class ContentCatalogTests
         Assert.Equal("wood", catalog.Time.FirewoodItem);
         Assert.Equal(["berries", "bow", "bread", "flour", "gold", "ingot", "lumber", "ore", "stone", "stone_block", "sword", "vegetable", "wheat", "wood"], catalog.Items.Select(i => i.Id));
         Assert.Equal(["recipe_bow", "recipe_bread", "recipe_flour", "recipe_ingot", "recipe_lumber", "recipe_stone_block", "recipe_sword"], catalog.Recipes.Select(r => r.Id));
-        Assert.Equal(new FogBalanceDef("fog", HeroDay: 24, HeroNight: 12, VillagerDay: 16, VillagerNight: 8, TowerDay: 32, TowerNight: 32), catalog.Fog);
+        Assert.Equal(new FogBalanceDef("fog", HeroDay: 24, VillagerDay: 16, TowerDay: 32), catalog.Fog);
         Assert.Equal(new SaveBalanceDef("saves", ManualSlots: 5, AutosavesKept: 3), catalog.Saves);
     }
 
@@ -248,12 +248,12 @@ public sealed class ContentCatalogTests
         ContentLoadResult twice = ContentCatalog.Load(WithTime().Add("balance/fog.json", _fogJson.Replace("\"fog\"", "\"fog_two\"", StringComparison.Ordinal)));
         Assert.Contains(twice.Errors, e => e.Kind == ContentErrorKind.Validation && e.Message.Contains("FogBalanceDef", StringComparison.Ordinal));
 
-        string zero = _fogJson.Replace("\"heroNight\": 12", "\"heroNight\": 0", StringComparison.Ordinal);
+        string zero = _fogJson.Replace("\"villagerDay\": 16", "\"villagerDay\": 0", StringComparison.Ordinal);
         ContentError range = Assert.Single(ContentCatalog.Load(new InMemoryContentSource()
             .Add("balance/time.json", TimeJson).Add("balance/saves.json", _savesJson).Add("balance/hero.json", _heroJson).Add("balance/construction.json", _constructionJson).Add("balance/fog.json", zero).Add("worldgen/world.json", _worldGenJson).AddEconomyData()).Errors);
         Assert.Equal(ContentErrorKind.Validation, range.Kind);
         Assert.Equal("balance/fog.json", range.File);
-        Assert.Equal("$.items[0].heroNight", range.JsonPath);
+        Assert.Equal("$.items[0].villagerDay", range.JsonPath);
 
         // fog.json is parsed as fog radii, every other balance file as time constants.
         ContentError wrongShape = Assert.Single(ContentCatalog.Load(new InMemoryContentSource()

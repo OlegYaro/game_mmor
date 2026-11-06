@@ -49,7 +49,9 @@ namespace Core.Raids;
 /// a raid the player broke (its fallen reached the retreat line) leaves trophies by the norm (<see cref="TrophiesDef"/>, К18)
 /// and is announced as repelled (<see cref="FactionEventKind.RaidRepelled"/>, the hook of the glory of wave 5; wave 6: a share of its
 /// fallen is taken captive, <see cref="CaptiveRules"/>); the survivors
-/// (the fighters that left) walk home, a party without survivors is gone.</para>
+/// (the fighters that left) walk home, a party without survivors is gone. Iteration 2 И4: every end is the table's
+/// <see cref="FactionTable.LastRaid"/> (repelled or retreated), and the source camp is explored around by
+/// <see cref="RaidBalanceDef.TrackRevealTiles"/>.</para>
 /// <para>No random numbers: every choice has a full key (distance, then entity index or tile index).</para>
 /// </remarks>
 public static class RaidTactics
@@ -228,7 +230,9 @@ public static class RaidTactics
         int stacks = party.StacksTaken;
         CompassDirection direction = RaidParty.DirectionFromCenter(sim, world, party.EntryTile);
         int fallen = RaidParty.CountOf(party.FallenList);
-        if (party.InitialCount > 0 && (long)fallen * Permille >= (long)party.InitialCount * (Permille - raids.RetreatAtPermille))
+        bool repelled = party.InitialCount > 0 && (long)fallen * Permille >= (long)party.InitialCount * (Permille - raids.RetreatAtPermille);
+        RecordLastRaid(sim, world, party, repelled ? RaidOutcome.Repelled : RaidOutcome.Retreated, fallen);
+        if (repelled)
         {
             int trophies = LeaveTrophies(sim, world, party);
             world.AddFactionEvent(sim.Tick, FactionEventKind.RaidRepelled, party.Faction, party.Source, string.Empty, fallen, trophies, direction, 0);
@@ -256,6 +260,17 @@ public static class RaidTactics
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Raid {id} of {faction} is beaten: no fighter got away",
             LogField.Of("id", party.Id), LogField.Of("faction", FactionIds.NameOf(sim.Content, party.Faction)));
         return true;
+    }
+
+    // Iteration 2 И4: the raid that just ended becomes the faction table's last raid, and the player's scouts follow its track: the
+    // circle of RaidBalanceDef.TrackRevealTiles around its source camp is explored, so an answer to it is not refused as unexplored.
+    private static void RecordLastRaid(Simulation sim, GameWorld world, PartyRecord party, RaidOutcome outcome, int fallen)
+    {
+        world.Factions.LastRaid = new LastRaidRecord(party.Source, party.Faction, party.EntryTile, sim.Tick, outcome, fallen);
+        if (StrategicSettlements.TryGet(world, party.Source, out SettlementRecord source))
+        {
+            world.Fog.Explore(source.X, source.Y, sim.Content.Raids.TrackRevealTiles);
+        }
     }
 
     /// <summary>

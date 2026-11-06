@@ -883,6 +883,7 @@ letter.button.ok,Понял,Understood
 letter.button.show,Показать,Show
 letter.button.bell,Бить в колокол,Ring the bell
 letter.button.trade,Открыть торг,Open the market
+letter.button.retaliate,Ответный поход,Strike back
 herald.look,Взглянуть,Look
 letter.sign.scribe,Писарь,The scribe
 letter.sign.captain,Сотник,The captain
@@ -1728,6 +1729,9 @@ ui.campaign.refused.final,Этот отход не отменить,This withdra
 ui.campaign.refused.subjugated,"Лагерь покорён и платит дань — сначала отпустите его","The camp is subjugated and pays tribute: release it first"
 ui.campaign.refused.release_off,Отпускать лагеря нельзя,Camps cannot be released
 ui.campaign.refused.not_subjugated,Этот лагерь не покорён,This camp is not subjugated
+ui.campaign.refused.no_army,Нет солдат: наймите их в казарме,No soldiers: hire them at the barracks
+ui.campaign.held.before,"Дома тревога: сбор можно начать, выступим, когда она минует","Alarm at home: the muster may begin, the army sets out once it is over"
+ui.campaign.held.muster,"Ждём у знамени: выступим, когда минует тревога дома",Waiting at the banner: the army sets out once the alarm at home is over
 ui.command.hint.raze,"ПКМ: разорить хижину — гарнизон выйдет на вылазку, лагерь будет расти медленнее","RMB: raze the hut: the garrison sorties, the camp regrows slower"
 ui.command.hint.raze_refused,Хижину не разорить: {0},The hut cannot be razed: {0}
 ui.command.reason.not_a_hut,это не хижина вражеского лагеря,this is no hut of an enemy camp

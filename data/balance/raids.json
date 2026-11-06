@@ -73,7 +73,8 @@
         { "id": "weak_wall", "weight": 1 }
       ],
       "weakWall": { "defenderRadiusTiles": 8, "defenderPoints": 10, "towerRadiusTiles": 6, "towerPoints": 12, "raisePoints": 2, "tilesPerPoint": 8, "cauldronRadiusTiles": 4, "cauldronPoints": 15 },
-      "testRaid": { "count": 6, "distanceTiles": 40, "archerPermille": 340, "warrior": "orc_warrior", "archer": "orc_archer", "ram": "orc_ram", "warningTicks": 300 }
+      "testRaid": { "count": 6, "distanceTiles": 40, "archerPermille": 340, "warrior": "orc_warrior", "archer": "orc_archer", "ram": "orc_ram", "warningTicks": 300 },
+      "trackRevealTiles": 12
     }
   ]
 }

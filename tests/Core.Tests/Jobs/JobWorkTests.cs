@@ -327,7 +327,7 @@ public sealed class JobWorkTests
         sim.Enqueue(new DestroyEntityCommand(sim.World.HeroEntity));
         sim.Step(2);
         (int x, int y) = Residents.ResidentTestWorld.TileOf(sim, resident);
-        int radius = Revealer.RadiusOf(sim.Content.Fog, RevealerKind.Villager, sim.Now.IsNight);
+        int radius = Revealer.RadiusOf(sim.Content.Fog, RevealerKind.Villager);
         Assert.Equal(FogState.Visible, sim.World.Fog.GetState(x, y));
         Assert.Equal(FogState.Visible, sim.World.Fog.GetState(x + radius - 1, y));
         int outside = x + radius + 2 < sim.World.Size ? x + radius + 2 : x - radius - 2;

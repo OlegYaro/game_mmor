@@ -59,7 +59,7 @@ public sealed class ScaleInvariantTests
         Assert.True(P.Settlements.Factions.Single(f => f.Faction == "orc").MinStartDistance >= P.Start.ZoneRadius + P.Settlements.SiteSize);
         Assert.Equal(6400, P.PointsOfInterest.TilesPerPoi);
         FogBalanceDef fog = SimTestData.Real.Fog;
-        Assert.Equal((24, 12, 16, 8, 32, 32), (fog.HeroDay, fog.HeroNight, fog.VillagerDay, fog.VillagerNight, fog.TowerDay, fog.TowerNight));
+        Assert.Equal((24, 16, 32), (fog.HeroDay, fog.VillagerDay, fog.TowerDay));
     }
 
     private static void AssertEverything(WorldMap world)
