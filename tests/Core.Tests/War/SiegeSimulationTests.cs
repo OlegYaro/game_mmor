@@ -63,7 +63,10 @@ public sealed class SiegeSimulationTests(ITestOutputHelper output)
         Assert.InRange(Mean(palisade), 100, 300);
         Assert.InRange(Mean(stone), 0, 150);
         Assert.True(Mean(open) > Mean(palisade) && Mean(palisade) > Mean(stone), "a better castle loses fewer defenders");
-        Assert.InRange(palisadeGate.BreachTicks, 600, 1500);
+        // Iteration 2 (Б1, 03 §16 п. 14, крит. М1; step 3a-4): the gate of 2×1 tiles is struck by two raiders from right in front of it, no
+        // longer by every one in the tile in front and at the corners, so an undefended palisade gate holds 1521 ticks (before 710). The
+        // research's floor (60 s) stays; the ceiling, a bound of sense, follows the two strikers.
+        Assert.InRange(palisadeGate.BreachTicks, 600, 1800);
         Assert.InRange(stoneGate.BreachTicks, 1500, 12_000);
     }
 

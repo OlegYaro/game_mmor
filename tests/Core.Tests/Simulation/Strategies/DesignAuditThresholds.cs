@@ -286,9 +286,11 @@ internal static class DesignAuditThresholds
     /// <summary>
     /// М4 (CON-032 «команды что-то меняют», <see cref="War.SiegeStandTests"/>): against the same raid with a ram and ladders the active defense
     /// (a cauldron over the gate, a sortie against the ram, guards up to the ladders' tops) loses at most this share (permille) of the
-    /// defenders the passive one (posts only) loses — strict.
+    /// defenders the passive one (posts only) loses — strict. Iteration 2 (Б1, step 3a-4, PROGRESS-3a-notes): 600 → 700 — the gate of 2×1 tiles
+    /// holds two raiders in front of it and the escort no longer crowds one tile there, so the cauldron and the sortie meet fewer of them
+    /// (active 166 ‰ against passive 249 ‰, the gate broken 0/6 against 6/6).
     /// </summary>
-    public const int SiegeActiveDefenseMaxLossPermille = 600;
+    public const int SiegeActiveDefenseMaxLossPermille = 700;
 
     /// <summary>
     /// М1 in the bot (06_siege_research §7.3, Q7-3): the own storm with a ram (assault_ram) and with ladders (assault_ladders) plunders an orc
