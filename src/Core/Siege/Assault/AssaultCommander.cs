@@ -158,7 +158,12 @@ public static class AssaultCommander
             }
         }
 
-        rated.Sort((a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score) : a.Front.Tile.CompareTo(b.Front.Tile));
+        // A way in that is open now (a breach, a ladder of the party with its top free) goes before every closed one, whatever their risk:
+        // the defenders stand inside whichever way the party comes, and a closed front still has its time to open (step 3a-4: the
+        // campaign's ram broke the gate alone while the commander went on carrying ladders from stretch to stretch, and nobody went in).
+        var open = new HashSet<int>(rated.Where(r => IsGettingOver(sim, world, context, new AssaultFrontPick(r.Front.Tile, r.Tactic), fronts)).Select(r => r.Front.Tile));
+        rated.Sort((a, b) => open.Contains(a.Front.Tile) != open.Contains(b.Front.Tile) ? (open.Contains(a.Front.Tile) ? -1 : 1)
+            : a.Score != b.Score ? b.Score.CompareTo(a.Score) : a.Front.Tile.CompareTo(b.Front.Tile));
         if (rated.Count == 0)
         {
             rated.AddRange(fronts.Where(f => f.Kind == AssaultFrontKind.Gate).Select(f => (f, AssaultTactic.Gate, 0L)));
@@ -176,7 +181,8 @@ public static class AssaultCommander
         // defenders that run to it raise its risk, and without this the commander left the standing ladder for a closed stretch, they
         // followed it there after its hold, and the storm danced from stretch to stretch without ever getting over (step 3a-4, scenario 3:
         // no loop). A ladder whose top a defender stands on lets nobody up: that front is not kept.
-        bool keep = current > 0 && (sim.Tick - record!.SinceTick < rules.MinHoldTicks || IsGettingOver(sim, world, context, main, fronts)
+        bool openAhead = rated.Count > 0 && open.Contains(rated[0].Front.Tile) && !open.Contains(main.Tile);
+        bool keep = current > 0 && !openAhead && (sim.Tick - record!.SinceTick < rules.MinHoldTicks || open.Contains(main.Tile)
             || rated[0].Score * Permille < rated[current].Score * (Permille + (long)rules.SwitchGainPermille));
         if (keep)
         {
@@ -189,6 +195,16 @@ public static class AssaultCommander
             {
                 picks.Add(new AssaultFrontPick(front.Tile, tactic));
             }
+        }
+
+        // 03 §7.2 «ворота прочные, таран есть — Gate с эскортом»: a party with a ram makes the ram's gate its main front, with its share of
+        // the melee as the escort; the other chosen fronts stay (step 3a-4: the campaign's ram went to the gate alone while every fighter
+        // carried ladders from stretch to stretch, and the full camp was taken 0 of 6; with the gate first 5 of 6). An open way in still
+        // goes first.
+        if (forces.RamUnit is not null && !picks.Exists(p => p.Tactic is AssaultTactic.Gate or AssaultTactic.Breach)
+            && rated.FirstOrDefault(r => r.Tactic is AssaultTactic.Gate or AssaultTactic.Breach) is { Front: not null } gateFront)
+        {
+            picks.Insert(picks.Count > 0 && open.Contains(picks[0].Tile) ? 1 : 0, new AssaultFrontPick(gateFront.Front.Tile, gateFront.Tactic));
         }
 
         bool changed = record is not null && picks.Count > 0 && picks[0] != main;

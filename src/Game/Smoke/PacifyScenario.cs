@@ -21,6 +21,9 @@ public static class PacifyScenario
     /// <summary>Archers the town raises.</summary>
     public const int Archers = 4;
 
+    /// <summary>The barracks' ram the campaign takes to the camp's gate.</summary>
+    public const string RamUnit = "orc_ram";
+
     /// <summary>Steps until <paramref name="done"/> holds, at most <paramref name="limit"/>; returns whether it does.</summary>
     public static bool StepUntil(CoreSimulation sim, Func<bool> done, int limit)
     {
@@ -71,6 +74,14 @@ public static class PacifyScenario
             host.Send(new SpawnResidentCommand("archer"));
         }
 
+        // A full camp is the work of a machine (06_plan Б13, Б14; ядро 3a, поток 3a-4): the barracks' ram (siege.json engines) stands in
+        // the town, put out as the barracks puts a finished one, and the campaign takes it along by default.
+        if (!BuildingRenderSmoke.TryFreeArea(sim, 2, 2, out int rx, out int ry))
+        {
+            return "no room for the ram";
+        }
+
+        host.Send(new DevSpawnUnitCommand(RamUnit, "player", rx, ry));
         sim.Step(3);
         return null;
     }

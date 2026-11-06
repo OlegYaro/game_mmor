@@ -70,4 +70,26 @@ public sealed class CampaignStandTests(ITestOutputHelper output)
 
         Assert.True(weak * 1000 >= Seeds * DesignAuditThresholds.CampaignWeakenedStormPermille, "the storm alone does not take a weakened camp");
     }
+
+    /// <summary>
+    /// A full camp is the work of a machine (06_plan Б13, Б14: a campaign without machines on a war camp pays back ≈ 0.35, with them ≥ 1.1;
+    /// ядро 3a, поток 3a-4): the same campaign with the barracks' ram — «Штурм!» alone, the commander's ram and its escort at the gate —
+    /// takes the full camp in at least half of the runs.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-WAR-09")]
+    [Trait("Category", "Simulation")]
+    public void AFullCampFallsToTheStormWithTheBarracksRam()
+    {
+        var outcomes = new List<CampaignStandOutcome>();
+        for (int seed = 0; seed < Seeds; seed++)
+        {
+            outcomes.Add(new CampaignStand(CampaignStandTactic.Storm, seed, guards: 6, archers: 2, garrisonPoints: _points, rams: 1).Run());
+        }
+
+        int taken = outcomes.Count(o => o.Taken);
+        output.WriteLine($"full camp ({_points} points), storm with a ram: taken {taken}/{Seeds}, lost {outcomes.Sum(o => o.Report.Lost)}/{outcomes.Sum(o => o.Report.Out)}, "
+            + $"outcomes {string.Join(" ", outcomes.Select(o => o.Report.Outcome))}, hours {string.Join(" ", outcomes.Select(o => o.Ticks / 375))}");
+        Assert.True(taken * 1000 >= Seeds * DesignAuditThresholds.CampaignFullCampWithRamPermille, $"the storm with a ram took the full camp in {taken} of {Seeds}");
+    }
 }

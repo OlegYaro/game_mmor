@@ -293,6 +293,13 @@ internal static class DesignAuditThresholds
     public const int SiegeActiveDefenseMaxLossPermille = 700;
 
     /// <summary>
+    /// 06_plan Б13, Б14 (поток 3a-4, <see cref="War.CampaignStandTests"/>): the campaign of the stand with the barracks' ram takes the full first-level
+    /// camp (240 points) by «Штурм!» alone in at least this share (permille) of the runs; without a machine the full camp is not meant to fall
+    /// easily (ROI ≈ 0.35), the weakened one falls without it (<see cref="CampaignWeakenedStormPermille"/>).
+    /// </summary>
+    public const int CampaignFullCampWithRamPermille = 500;
+
+    /// <summary>
     /// М1 in the bot (06_siege_research §7.3, Q7-3): the own storm with a ram (assault_ram) and with ladders (assault_ladders) plunders an orc
     /// camp by this day…
     /// </summary>

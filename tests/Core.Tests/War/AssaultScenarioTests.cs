@@ -306,16 +306,20 @@ public sealed class AssaultScenarioTests(ITestOutputHelper output)
     [Trait("Category", "Simulation")]
     public void AnAssaultIsTheSameEveryRunAndASaveAtEachOfItsPointsGoesOnTickForTick()
     {
-        (Simulation first, GameWorld world, _, _, _) = AssaultCommanderTests.WalledTown(guards: 2);
+        (Simulation first, GameWorld world, int cx, int cy, _) = AssaultCommanderTests.WalledTown(guards: 2);
         (Simulation second, _, _, _, _) = AssaultCommanderTests.WalledTown(guards: 2);
         foreach (Simulation sim in new[] { first, second })
         {
+            // The center held, so the raid does not take the town over its first ladder before its ram breaks the gate.
+            HoldTheCenter(sim, cx, cy, 3);
             sim.Enqueue(new DevTestRaidCommand(8, "s", Ram: true));
             sim.Step();
         }
 
         PartyRecord party = Party(first);
         EntityId gate = GateOf(world);
+        string why = string.Empty;
+        using IDisposable log = first.Log.Subscribe(e => why = e.Template.Contains("retreats", StringComparison.Ordinal) ? e.Find("why")?.ValueText ?? why : why);
         var points = new (string Name, Func<bool> Reached)[]
         {
             ("plan", () => world.Factions.Parties.Any(p => p.Id == party.Id && p.Assault is not null)),
@@ -341,6 +345,8 @@ public sealed class AssaultScenarioTests(ITestOutputHelper output)
 
             if (!reached())
             {
+                output.WriteLine($"{name} not reached by tick {first.Tick}: the raid {world.Factions.Parties.FirstOrDefault(p => p.Id == party.Id)?.State.ToString() ?? "gone"} ({why}), "
+                    + $"the gate's health {(world.Durabilities.TryGet(gate, out Durability d) ? d.Hp : -1)}");
                 continue;
             }
 

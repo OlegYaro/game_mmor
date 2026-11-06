@@ -42,12 +42,21 @@ internal sealed class CampaignStand
     private readonly CampaignStandTactic _tactic;
     private int _strikes;
 
-    public CampaignStand(CampaignStandTactic tactic, int seed, int guards, int archers, int garrisonPoints)
+    public CampaignStand(CampaignStandTactic tactic, int seed, int guards, int archers, int garrisonPoints, int rams = 0)
     {
         _tactic = tactic;
         (Simulation sim, EntityId storage, SettlementRecord camp, _) = CampaignTestWorld.NewGame(guards, archers, food: 600);
         Sim = sim;
         GameWorld world = sim.World!;
+
+        // The barracks' rams (ADR 0028), put next to the hero as the barracks puts a finished one out: the campaign takes them along.
+        (int hx, int hy) = CombatTestWorld.TileOf(sim, world.HeroEntity);
+        for (int r = 0; r < rams; r++)
+        {
+            (int x, int y) = CombatTestWorld.PassableNear(sim, hx + 3 + r, hy + 3);
+            CombatTestWorld.Spawn(sim, "orc_ram", FactionIds.Player, x, y);
+        }
+
         int index = world.Factions.SettlementsList.FindIndex(s => s.Id == camp.Id);
         world.Factions.SettlementsList[index] = world.Factions.SettlementsList[index] with { Garrison = garrisonPoints };
         CampId = camp.Id;
