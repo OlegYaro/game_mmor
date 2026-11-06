@@ -250,6 +250,12 @@ public sealed class Simulation : IStateHashable
     /// <summary>Structural-change buffer for systems and commands; played back after every system.</summary>
     public EntityCommandBuffer Buffer { get; } = new();
 
+    /// <summary>
+    /// The hits of the fight for the view (iteration 2, Б2, 03_combat_design §9): blows, shots and their landing, gate blows, oil, falls.
+    /// Presentation only, like the log: not state, not saved, not hashed, empty after a load; reading it never changes the simulation.
+    /// </summary>
+    public Combat.CombatFeed CombatFeed { get; } = new();
+
     /// <summary>Systems in execution order.</summary>
     public IReadOnlyList<ISimSystem> Systems => _systems;
 
@@ -617,6 +623,9 @@ public sealed class Simulation : IStateHashable
         new RaidSystem(),
         new MovementSystem(),
         new CombatSystem(),
+
+        // Iteration 2 (Б21, 03_combat_design §17.9): the place of the `battle` system (step 3a-6: theatres close and their results
+        // apply), after `combat` and before `lair`.
         new LairSystem(),
         new JobSystem(),
         new GatherSystem(),

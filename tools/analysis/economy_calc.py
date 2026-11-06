@@ -679,6 +679,15 @@ p("Сила и содержание войск из `units.json`, `weapons.json`
   f"перезарядку ({TPS} тиков в секунде), без защиты цели; «hp × урон/с» — грубый индекс боевой мощи для сравнения с `power` из данных "
   "(единая функция `Power` появится в Core в ядре 3a, 03 §11.1).")
 WEAPONS = {w["id"]: w for w in load("data/combat/weapons.json")}
+CB = one("data/balance/combat.json")
+COUNTERS = CB["counters"]
+
+
+def counter(attack_tag, target_tag):
+    # combat.json counters: a pair not in the table is 1000 (no change), 06_plan Б19
+    return next((c["permille"] for c in COUNTERS["table"] if c["attack"] == attack_tag and c["target"] == target_tag), 1000)
+
+
 rows = []
 for uid, u in UNITS.items():
     tier = 0
@@ -689,12 +698,12 @@ for uid, u in UNITS.items():
         dmin, dmax = wp["tiers"][tier]["damageMin"], wp["tiers"][tier]["damageMax"]
     dps = (dmin + dmax) / 2 * TPS / max(1, u["cooldownTicks"])
     rows.append([uid, u["hp"], u["attack"], u["defense"], f"{dmin}–{dmax}", u["cooldownTicks"], u["range"], u["stepTicks"], fmt(dps, 2),
-                 fmt(u["hp"] * dps, 0), u["power"], u.get("engine") or "—", u.get("structureDamagePermille"), u.get("arrowCoverPermille", "—")])
+                 fmt(u["hp"] * dps, 0), u["power"], u.get("engine") or "—", counter(u["attackTag"], COUNTERS["structureTag"]), u.get("arrowCoverPermille", "—")])
 md.append(table(["Юнит", "hp", "Атака", "Защита", "Урон", "Перезарядка, тиков", "Дальность", "Шаг, тиков", "Урон/с", "hp × урон/с", "power (данные)", "Машина",
-                 "Урон по постройкам, ‰", "Укрытие от стрел, ‰"], rows))
-CB = one("data/balance/combat.json")
+                 "Урон по постройкам, ‰ (counters)", "Укрытие от стрел, ‰"], rows))
 p(f"\nМножитель боя зажат в диапазон {CB['minMultiplierPermille']}–{CB['maxMultiplierPermille']} ‰ ([GDD] 0,3–3,0). Все множители контр итерации 2 "
-  "живут в одной таблице `combat.json counters` (06_plan Б19); пока её нет, единственная контра в данных — `structureDamagePermille` и `arrowCoverPermille`.")
+  "живут в одной таблице `combat.json counters` (06_plan Б19): итог = clamp(mult(A, D) × counter / 1000, min, max), counter 0 — «не ранит вовсе». "
+  "Урон по постройкам берётся оттуда (тег атаки юнита × `structureTag`); `arrowCoverPermille` действует только на стрелы.")
 CAMPAIGN = one("data/balance/campaign.json")
 food_day = ECO["foodPerResidentPerDay"] + ARMY["extraFoodPerDay"]
 FOOD_ITEMS = [i for i, it in ITEMS.items() if it.get("foodValue", 0) > 0 and i in GOODS]
@@ -754,8 +763,10 @@ md.append(table(["Юнит", "hp", "Атака", "Защита", "Урон", "Д
                  ["Всадник (`unit_rider`)", None, None, None, None, None, None, None, None, "06_plan Г5"],
                  ["Ополченец-отряд (Militia)", None, None, None, None, None, None, None, None, "06_plan Б11"],
                  ["Ветеран таверны", None, None, None, None, None, None, None, None, "06_plan Г4"]]))
-p("\nТаблица контр (атакующий тег × тег цели, ‰): сейчас в данных нет ни одной строки, кроме поля `structureDamagePermille` у юнитов. Целевая форма — "
-  "строки `combat.json counters`; клетки заполняются в шаге 0 волны 3a.")
+p("\nТаблица контр (атакующий тег × тег цели, ‰) из `combat.json counters`; пары, которых нет в таблице, — 1000. Остальные числа 03 §11.4 "
+  "входят со стендом составов (3b) и машинами (4a).")
+md.append(table(["Атака \\ цель"] + COUNTERS["targetTags"],
+                [[a] + [counter(a, t) for t in COUNTERS["targetTags"]] for a in COUNTERS["attackTags"]]))
 
 with open(OUT, "w", encoding="utf-8") as f:
     f.write("\n".join(md).replace("\n\n\n", "\n\n"))

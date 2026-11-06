@@ -94,6 +94,18 @@ internal sealed class TargetIndex
     /// </summary>
     public EntityId FindNearest(int x, int y, int radius, uint factionMask, ComponentStore<Combatant> combatants, out int distance)
     {
+        AnyTarget any = default;
+        return FindNearest(x, y, radius, factionMask, combatants, ref any, out distance);
+    }
+
+    /// <summary>
+    /// <see cref="FindNearest(int, int, int, uint, ComponentStore{Combatant}, out int)"/> among the fighters <paramref name="filter"/>
+    /// accepts (iteration 2, Б1, Б5: a target with a free place that can be reached); the filter is asked only about a fighter that
+    /// would be the nearest so far, so it may be dear.
+    /// </summary>
+    public EntityId FindNearest<TFilter>(int x, int y, int radius, uint factionMask, ComponentStore<Combatant> combatants, ref TFilter filter, out int distance)
+        where TFilter : struct, ITargetFilter
+    {
         ArgumentNullException.ThrowIfNull(combatants);
         distance = int.MaxValue;
         EntityId best = EntityId.None;
@@ -119,7 +131,8 @@ internal sealed class TargetIndex
 
                     int d = Math.Max(Math.Abs(_x[e] - x), Math.Abs(_y[e] - y));
                     EntityId candidate = _entities[e];
-                    if (d > radius || d > distance || (d == distance && candidate.Index > best.Index) || !CanFight(combatants, candidate))
+                    if (d > radius || d > distance || (d == distance && candidate.Index > best.Index) || !CanFight(combatants, candidate)
+                        || !filter.Accepts(candidate))
                     {
                         continue;
                     }
@@ -139,4 +152,17 @@ internal sealed class TargetIndex
         return combatants.TryGet(entity, out Combatant c) && c.Hp > 0
             && (c.Flags & (CombatantConditions.Downed | CombatantConditions.Sheltered)) == 0;
     }
+
+    // Every fighter will do.
+    private struct AnyTarget : ITargetFilter
+    {
+        public readonly bool Accepts(EntityId candidate) => true;
+    }
+}
+
+/// <summary>Which fighters a search of <see cref="TargetIndex"/> may return (iteration 2, Б1).</summary>
+internal interface ITargetFilter
+{
+    /// <summary>True when <paramref name="candidate"/> may be the target.</summary>
+    bool Accepts(EntityId candidate);
 }

@@ -66,8 +66,9 @@ internal sealed class AStarSearch
     /// Runs one search from <paramref name="start"/> (passable) to <paramref name="goal"/>, writing the path into
     /// <paramref name="path"/>. Returns <see cref="PathStatus.Found"/>, <see cref="PathStatus.Partial"/> (limit hit) or
     /// <see cref="PathStatus.Unreachable"/> (the open list ran dry: possible only when the caller skipped the connectivity check).
+    /// With <paramref name="drops"/> it also takes the jumps down that rule allows (iteration 2, Б5).
     /// </summary>
-    public PathResult Search(int start, int goal, PathGoalKind kind, int nodeLimit, List<int> path)
+    public PathResult Search(int start, int goal, PathGoalKind kind, int nodeLimit, List<int> path, in DropRule drops = default)
     {
         EnsureArrays();
         NextGeneration();
@@ -123,46 +124,64 @@ internal sealed class AStarSearch
             {
                 int d = BitOperations.TrailingZeroCount(mask);
                 mask &= mask - 1;
-                int next = current + _grid.IndexOffset(d);
-                Touch(next);
-                ref Node neighbour = ref nodes[next];
-                int link = neighbour.Link;
-                if ((link & ClosedFlag) != 0)
-                {
-                    continue;
-                }
-
                 int nx = x + PassabilityGrid.DirectionX(d);
                 int ny = y + PassabilityGrid.DirectionY(d);
                 bool diagonal = d >= 4;
                 int step = uniform ? (diagonal ? PathCosts.DiagonalBase : PathCosts.Straight) : _grid.StepCost(nx, ny, diagonal, minStraight);
-                int nextG = g + step;
-                if ((link & SeenFlag) != 0)
-                {
-                    if (nextG >= neighbour.G)
-                    {
-                        continue;
-                    }
+                Relax(current, d, nx, ny, g + step, goalX, goalY, box, minStraight, minDiagonal, outside);
+            }
 
-                    // Cheaper route to an open tile: same h, smaller f, so the entry only moves up.
-                    neighbour.G = nextG;
-                    neighbour.Link = (link & ~DirectionMask) | d;
-                    int position = link >> PositionShift;
-                    int h = _heap[position].H;
-                    SiftUp(position, new OpenEntry(nextG + h, h, next));
-                }
-                else
-                {
-                    neighbour.G = nextG;
-                    neighbour.Link = SeenFlag | d;
-                    int h = Heuristic(nx, ny, goalX, goalY, box, minStraight, minDiagonal, outside);
-                    Push(new OpenEntry(nextG + h, h, next));
-                }
+            // Iteration 2 (Б5): the jumps down off a raised tile, one way, straight only, at the rule's price.
+            int drop = drops.Enabled ? _grid.DropMaskAt(current, x, y, drops) : 0;
+            while (drop != 0)
+            {
+                int d = BitOperations.TrailingZeroCount(drop);
+                drop &= drop - 1;
+                int nx = x + PassabilityGrid.DirectionX(d);
+                int ny = y + PassabilityGrid.DirectionY(d);
+                int step = drops.Cost(uniform ? PathCosts.Straight : _grid.StepCost(nx, ny, false, minStraight));
+                Relax(current, d, nx, ny, g + step, goalX, goalY, box, minStraight, minDiagonal, outside);
             }
         }
 
         path.Clear();
         return new PathResult(PathStatus.Unreachable, 0, 0, -1, expanded);
+    }
+
+    // The step from `current` in direction `d` onto (nx, ny) reaches it at cost `nextG`: open it, or move it up when cheaper.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void Relax(int current, int d, int nx, int ny, int nextG, int goalX, int goalY, int box, int minStraight, int minDiagonal, in OutsideBound outside)
+    {
+        int next = current + _grid.IndexOffset(d);
+        Touch(next);
+        ref Node neighbour = ref _nodes[next];
+        int link = neighbour.Link;
+        if ((link & ClosedFlag) != 0)
+        {
+            return;
+        }
+
+        if ((link & SeenFlag) != 0)
+        {
+            if (nextG >= neighbour.G)
+            {
+                return;
+            }
+
+            // Cheaper route to an open tile: same h, smaller f, so the entry only moves up.
+            neighbour.G = nextG;
+            neighbour.Link = (link & ~DirectionMask) | d;
+            int position = link >> PositionShift;
+            int h = _heap[position].H;
+            SiftUp(position, new OpenEntry(nextG + h, h, next));
+        }
+        else
+        {
+            neighbour.G = nextG;
+            neighbour.Link = SeenFlag | d;
+            int h = Heuristic(nx, ny, goalX, goalY, box, minStraight, minDiagonal, outside);
+            Push(new OpenEntry(nextG + h, h, next));
+        }
     }
 
     private static bool IsAdjacentGoal(int x, int y, int goalX, int goalY)

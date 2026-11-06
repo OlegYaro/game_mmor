@@ -139,6 +139,30 @@ public sealed class PassabilityGrid
         _uniformCost = cost is UniformTileCost;
     }
 
+    /// <summary>
+    /// A twin of <paramref name="shared"/> with the same costs and another blocker (iteration 2, Б5: the grid of a side with the
+    /// other side's whole gates shut, <see cref="GateMode.Closed"/>): it shares the terrain, the masks and the raise, so its
+    /// connectivity differs only where <paramref name="blocker"/> blocks more. <paramref name="blocker"/> must block at least
+    /// what the blocker of <paramref name="shared"/> blocks.
+    /// </summary>
+    internal PassabilityGrid(PassabilityGrid shared, ITileBlocker blocker)
+    {
+        ArgumentNullException.ThrowIfNull(shared);
+        ArgumentNullException.ThrowIfNull(blocker);
+        Size = shared.Size;
+        _indexOffsets = shared._indexOffsets;
+        _static = shared._static;
+        _staticMask = shared._staticMask;
+        _raises = shared._raises;
+        _blocker = blocker;
+        _hasBlocker = true;
+        _cost = shared._cost;
+        _uniformCost = shared._uniformCost;
+    }
+
+    /// <summary>The blocking layer of this grid (a twin with more blocked tiles wraps it).</summary>
+    internal ITileBlocker Blocker => _blocker;
+
     /// <summary>Side of the square map in tiles.</summary>
     public int Size { get; }
 
@@ -322,6 +346,68 @@ public sealed class PassabilityGrid
         }
 
         return diagonal ? PathCosts.Diagonal(cost) : cost;
+    }
+
+    /// <summary>
+    /// The straight directions (bits 0..3) in which a walker may jump down from the on-map tile <paramref name="index"/> at
+    /// (<paramref name="x"/>, <paramref name="y"/>) by <paramref name="drops"/> (iteration 2, Б5, 03_combat_design §7.3): only off a
+    /// raised tile (a wall, a tower, stairs, a ladder's foot), onto a passable straight neighbour that lies more than
+    /// <see cref="MaxClimb"/> and at most <see cref="DropRule.MaxDrop"/> height steps lower. A drop is one way: the step back up stays
+    /// a cliff, so a drop never joins two components of the connectivity map (it links them one way, <see cref="Pathfinder"/>).
+    /// Zero while the rule allows no drops or the tile is not raised.
+    /// </summary>
+    internal int DropMaskAt(int index, int x, int y, in DropRule drops)
+    {
+        if (!drops.Enabled || _raises.Count == 0 || !_raises.ContainsKey(index) || _static[index] == Impassable || IsBlockedAt(x, y))
+        {
+            return 0;
+        }
+
+        int height = StaticHeight(x, y);
+        int mask = 0;
+        for (int d = 0; d < 4; d++)
+        {
+            int nx = x + _dx[d];
+            int ny = y + _dy[d];
+            int below = StaticHeight(nx, ny);
+            int fall = height - below;
+            if (below >= 0 && fall > MaxClimb && fall <= drops.MaxDrop && !IsBlockedAt(nx, ny))
+            {
+                mask |= 1 << d;
+            }
+        }
+
+        return mask;
+    }
+
+    /// <summary>True when the step from tile <paramref name="from"/> to its straight neighbour <paramref name="to"/> is a jump down by <paramref name="drops"/> (<see cref="DropMaskAt"/>).</summary>
+    public bool IsDrop(int from, int to, in DropRule drops)
+    {
+        if (!drops.Enabled || !ContainsIndex(from) || !ContainsIndex(to))
+        {
+            return false;
+        }
+
+        int x = from % Size;
+        int y = from / Size;
+        int mask = DropMaskAt(from, x, y, drops);
+        for (int d = 0; d < 4 && mask != 0; d++)
+        {
+            if ((mask & (1 << d)) != 0 && to == from + _indexOffsets[d] && Contains(x + _dx[d], y + _dy[d]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The raised tiles (any raise above 0), in ascending index order.</summary>
+    internal int[] RaisedTileIndices()
+    {
+        int[] tiles = [.. _raises.Keys];
+        Array.Sort(tiles);
+        return tiles;
     }
 
     /// <summary>Lower bound of the cost from tile (<paramref name="ax"/>, <paramref name="ay"/>) to (<paramref name="bx"/>, <paramref name="by"/>).</summary>

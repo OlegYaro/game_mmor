@@ -33,6 +33,11 @@ internal static class Projectiles
         int id = state.NextProjectileId;
         state.ProjectilesList.Add(new Projectile(id, shooter, target, fromTile, sim.Tick + flight, stats.Attack, stats.DamageMin, stats.DamageMax));
         state.NextProjectileId = id + 1;
+
+        // Б2: the shot leaves for the view (no damage yet; the landing is written by Land).
+        int toTile = sim.Positions.TryGet(target, out Position at) ? (at.TileY * world.Size) + at.TileX : -1;
+        sim.CombatFeed.Write(new CombatHit(0, sim.Tick, HitKind.Arrow, shooter, target, EntityId.None, 0, CombatRules.Short(stats.DamageMin),
+            CombatRules.Short(stats.DamageMax), false, fromTile, toTile, (byte)Math.Min(byte.MaxValue, flight)));
         return true;
     }
 
@@ -81,19 +86,36 @@ internal static class Projectiles
                     LogField.Of("id", p.Id), LogField.Of("target", p.Target.ToString()));
             }
 
+            Covered(sim, world, p);
             return;
         }
 
         // Wave 5b-1: a roof over the target (a ram's, UnitDef.ArrowCoverPermille) stops that share of the arrows; a roll only then.
-        int roof = sim.Content.Get<UnitDef>(world.Combatants.Get(p.Target).Unit).ArrowCoverPermille;
+        UnitDef struck = sim.Content.Get<UnitDef>(world.Combatants.Get(p.Target).Unit);
+        int roof = struck.ArrowCoverPermille;
         if (roof > 0 && rng.ChancePermille(roof))
         {
+            Covered(sim, world, p);
             return;
         }
 
+        // Б19: the counter of the shooter's attack tag on the target; a shooter that died in flight shoots neutral (the projectile keeps
+        // no tag of its own until the save format of 3b), which is what every arrow does today.
+        int counter = world.Combatants.TryGet(p.Shooter, out Combatant shooter) && sim.Entities.IsAlive(p.Shooter)
+            ? DamageFormula.CounterPermille(sim.Content.Combat, sim.Content.Get<UnitDef>(shooter.Unit), struck)
+            : CountersDef.Neutral;
         int defense = CombatRules.DefenseAgainst(sim, world, p.Shooter, p.Target, forgeLevel, melee: false);
         int roll = DamageFormula.Roll(rng, p.DamageMin, p.DamageMax);
-        CombatRules.Damage(sim, p.Target, DamageFormula.Damage(sim.Content.Combat, roll, p.Attack, defense), p.Shooter);
+        CombatRules.Hit(sim, HitKind.Arrow, p.Shooter, p.Target, DamageFormula.Damage(sim.Content.Combat, roll, p.Attack, defense, counter), p.DamageMin,
+            p.DamageMax, p.FromTile);
+    }
+
+    // Б2: the arrow struck the battlements or a roof: no damage, for the view only.
+    private static void Covered(Simulation sim, GameWorld world, Projectile p)
+    {
+        int toTile = sim.Positions.TryGet(p.Target, out Position at) ? (at.TileY * world.Size) + at.TileX : -1;
+        sim.CombatFeed.Write(new CombatHit(0, sim.Tick, HitKind.Covered, p.Shooter, p.Target, EntityId.None, 0, CombatRules.Short(p.DamageMin),
+            CombatRules.Short(p.DamageMax), false, p.FromTile, toTile, 0));
     }
 
     /// <summary>

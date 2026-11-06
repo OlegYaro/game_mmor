@@ -91,9 +91,10 @@ public sealed class WarContentTests
         // Wave 4 (Q9): the wolf of a lair's pack, weaker than the hero one on one (LairCalibrationTests).
         Assert.Equal((30, 1, 0, 2, 4, 2, 12), (Unit("wolf").Hp, Unit("wolf").Attack, Unit("wolf").Defense, Unit("wolf").DamageMin, Unit("wolf").DamageMax,
             Unit("wolf").StepTicks, Unit("wolf").Power));
-        // Wave 5b-1 (ADR 0028): the one ram of both sides — slower to break a gate (×3 by structures, a blow in 4 s: the cauldron gets
-        // its pours), a step of 5 ticks (it keeps up with the march), a roof that stops 3 arrows in 4.
-        Assert.Equal((400, true, 3000, 120, 40, 5), (Unit("orc_ram").Hp, Unit("orc_ram").StructuresOnly, Unit("orc_ram").StructureDamagePermille, Unit("orc_ram").Power,
+        // Wave 5b-1 (ADR 0028): the one ram of both sides — slower to break a gate (×3 by structures, since step 3a-1 in combat.json
+        // counters, a blow in 4 s: the cauldron gets its pours), a step of 5 ticks (it keeps up with the march), a roof that stops 3 arrows in 4.
+        Assert.Equal((400, true, 3000, 120, 40, 5), (Unit("orc_ram").Hp, Unit("orc_ram").StructuresOnly,
+            catalog.Combat.Counters.Permille(Unit("orc_ram").AttackTag, catalog.Combat.Counters.StructureTag), Unit("orc_ram").Power,
             Unit("orc_ram").CooldownTicks, Unit("orc_ram").StepTicks));
         Assert.Equal(("ram", 750), (Unit("orc_ram").Engine, Unit("orc_ram").ArrowCoverPermille)); // frame K-2: the engine fields, read since wave 5b-1
         Assert.Equal((true, true), (Unit("unit_guard").CanClimb, Unit("unit_guard").PlacesLadders)); // wave 5b-1: the player's swordsmen set ladders

@@ -161,6 +161,35 @@ public sealed class DesignInvariantsTests(ITestOutputHelper output)
         output.WriteLine($"saved at tick {copy.Tick - 600}, the copy and the original agree 600 ticks later");
     }
 
+    /// <summary>
+    /// Iteration 2 (ядро 3a, Б1, 03_combat_design §12 сценарий 7): in a raid on the open town and in a storm of the palisade (ram,
+    /// cauldron, ladders, an active defense) no two fighters stand still on one tile and no fighter has more than
+    /// <c>maxMeleePerTarget</c> melee fighters standing at it, at any tick while a raider lives.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-WAR-01")]
+    [Trait("Category", "Simulation")]
+    public void NoTwoFightersStandOnOneTile()
+    {
+        foreach (Fortification fortification in new[] { Fortification.None, Fortification.Palisade })
+        {
+            var assault = new SiegeAssault(fortification, warriors: Warriors, archers: Archers, rams: 1, cauldron: fortification != Fortification.None, active: true);
+            int watched = 0;
+            for (int i = 0; i < 1800; i++)
+            {
+                assault.Step();
+                if (assault.Sim.World!.Combatants.Values.ToArray().Any(c => c.Faction != Core.Factions.FactionIds.Player && c.Hp > 0))
+                {
+                    Assert.Empty(OccupancyTests.Breaches(assault.Sim));
+                    watched++;
+                }
+            }
+
+            output.WriteLine($"{fortification}: {watched} ticks of the raid on the map without two fighters on a tile");
+            Assert.True(watched >= 100, $"{fortification}: the raid was on the map for {watched} ticks only");
+        }
+    }
+
     private static int MeanLost(Fortification fortification) =>
         (int)Enumerable.Range(0, Seeds).Average(seed => Assault(fortification, seed).DefendersLostPermille);
 

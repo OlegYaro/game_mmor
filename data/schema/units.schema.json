@@ -81,12 +81,6 @@
           "placesLadders": {
             "type": "boolean"
           },
-          "structureDamagePermille": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100000,
-            "description": "Damage against gates and other structures, in thousandths of the normal damage."
-          },
           "structuresOnly": {
             "type": "boolean"
           },
@@ -207,7 +201,6 @@
           "power",
           "canClimb",
           "placesLadders",
-          "structureDamagePermille",
           "structuresOnly",
           "flees",
           "attackTag",
