@@ -152,7 +152,8 @@ public sealed class RecipeContentTests
         Assert.Equal([new ItemAmountDef("wood", 25), new ItemAmountDef("stone", 5)], sawmillLevel.Cost);
         Assert.Equal((100, 33, 0, 0), (sawmillLevel.BuildTicks, sawmillLevel.MoveTicks, sawmillLevel.Capacity, sawmillLevel.Storage));
         Assert.Empty(sawmillLevel.Requirements);
-        Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100), sawmillLevel.Work); // the recipe gives the cycle, the inputs and the output
+        // The recipe gives the cycle, the inputs and the output; a new sawmill keeps 20 boards (iteration 2, В5).
+        Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100, KeepDefault: 20), sawmillLevel.Work);
         Assert.True(sawmillLevel.Work!.IsCraft);
 
         Assert.True(catalog.TryGet("stonecutter", out BuildingDef stonecutter));
@@ -162,7 +163,7 @@ public sealed class RecipeContentTests
         Assert.Equal([new ItemAmountDef("wood", 20), new ItemAmountDef("stone", 10)], stonecutterLevel.Cost);
         Assert.Equal((100, 33, 0, 0), (stonecutterLevel.BuildTicks, stonecutterLevel.MoveTicks, stonecutterLevel.Capacity, stonecutterLevel.Storage));
         Assert.Equal([new RequirementDef("era", "village")], stonecutterLevel.Requirements); // wave 3 (MOT-003): the village opens it
-        Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100), stonecutterLevel.Work);
+        Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100, KeepDefault: 20), stonecutterLevel.Work);
 
         // Level 2 (village era, 23.10.2026): paid in boards; since 25.10.2026 still one worker, but half as fast again.
         BuildingLevelDef stonecutter2 = stonecutter.Levels[1];
@@ -289,9 +290,10 @@ public sealed class RecipeContentTests
         Assert.Null(catalog.RecipeOf("mine"));
         Assert.True(catalog.TryGet("wheat_field", out BuildingDef wheat));
         Assert.Equal(new WorkDef("farm", 2, 900, "wheat", 4), wheat.Levels[0].Work);
-        foreach (string id in (string[])["smelter", "forge", "mill", "bakery"])
+        // Iteration 2 (В5): what a new workshop keeps.
+        foreach ((string id, int keep) in new[] { ("smelter", 10), ("forge", 5), ("mill", 20), ("bakery", 20) })
         {
-            Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100), catalog.Buildings.Single(b => b.Id == id).Levels[0].Work);
+            Assert.Equal(new WorkDef("craft", 1, CraftSpeedPercent: 100, KeepDefault: keep), catalog.Buildings.Single(b => b.Id == id).Levels[0].Work);
         }
         Assert.Equal(["mine"], catalog.Professions.Single(p => p.Id == "miner").JobTypes);
     }

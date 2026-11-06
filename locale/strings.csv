@@ -224,14 +224,31 @@ ui.inspector.work.remove,−,−
 ui.inspector.work.recipe,Рецепт,Recipe
 ui.inspector.work.recipe.tooltip,"Что делает мастерская. Смена рецепта снимает заказ, сырьё уходит на склад","What the workshop makes. Changing the recipe clears the order and sends the inputs back to the storage"
 ui.inspector.work.speed,Скорость работы: {0}%,Work speed: {0}%
-ui.inspector.work.order,Заказать,Order
-ui.inspector.work.unlimited,∞,∞
-ui.inspector.work.stop,Стоп,Stop
-ui.inspector.work.order_left,Заказ: осталось {0} из {1},Order: {0} of {1} left
-ui.inspector.work.order_unlimited,Заказ: бесконечно,Order: unlimited
-ui.inspector.work.order_none,Заказа нет,No order
-ui.inspector.work.cycle,Единица: осталось {0} с,One unit: {0} s left
-ui.inspector.work.buffer,В мастерской,At the workshop
+ui.production.title,Производство,Production
+ui.production.help,"Все мастерские сразу. «Сделать N» — партия из N, «Держать N» — делать, пока на складах меньше N (взятое доделывается само), «Бесконечно» — пока склад принимает, «Стоп» — ничего. Число меняет степпер справа от режимов.","Every workshop at once. «Make N» — a batch of N, «Keep N» — make while the storages hold fewer than N (what is taken is made again by itself), «Unlimited» — while the storage takes it, «Stop» — nothing. The stepper next to the modes sets the number."
+ui.production.filter.all,Все,All
+ui.production.filter.idle,Стоят,Standing
+ui.production.filter.working,Работают,Working
+ui.production.empty,Здесь пусто: постройте лесопилку или кузницу.,Nothing here: build a sawmill or a forge.
+ui.production.mode.make,Сделать N,Make N
+ui.production.mode.keep,Держать N,Keep N
+ui.production.mode.unlimited,Бесконечно,Unlimited
+ui.production.mode.stop,Стоп,Stop
+ui.production.counter,{0} из {1},{0} of {1}
+ui.production.unlimited_note,пока склад принимает,while the storage takes it
+ui.production.stock,на складе {0},in store {0}
+ui.production.raw.none,нет сырья: {0} {1} из {2},no inputs: {0} {1} of {2}
+ui.production.raw.low,мало сырья: {0} {1},few inputs: {0} {1}
+ui.production.raw.ok,сырьё: {0} {1},inputs: {0} {1}
+ui.production.no_worker,нет работника,no worker
+ui.production.worker,"{0}, {1} · навык {2}","{0}, {1} · skill {2}"
+ui.production.building,"{0}, ур. {1}","{0}, level {1}"
+ui.production.speed,скорость {0}%,speed {0}%
+ui.production.working,работает,working
+ui.time.minutes,{0} мин,{0} min
+ui.time.hours,{0} ч,{0} h
+ui.time.hours_minutes,{0} ч {1} мин,{0} h {1} min
+ui.inspector.work.idle.keep_reached,"Держит {0}: на складах {1}, доделает взятое само","Keeps {0}: {1} in the storages, makes again what is taken"
 ui.inspector.work.vein,"Жила: {0}, запас {1}","Vein: {0}, {1} left"
 ui.inspector.work.idle.no_order,Стоит: нет заказа,Standing: no order
 ui.inspector.work.idle.no_workers,Стоит: нет работников — нажмите «+»,Standing: no workers — press «+»

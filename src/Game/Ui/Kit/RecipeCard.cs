@@ -48,9 +48,11 @@ public partial class RecipeCard : PanelContainer
 
     /// <summary>
     /// A recipe card with the id <paramref name="id"/>, the order modes <paramref name="modeKeys"/> (translation keys) and the
-    /// stepper's range.
+    /// stepper's range (from <paramref name="amountMin"/>). A <paramref name="compact"/> card (the inspector, 360 wide) puts the raw
+    /// materials and the number on lines of their own under the recipe and the modes; the wide one (the window «Производство»)
+    /// keeps each on the line of the recipe and of the modes.
     /// </summary>
-    public RecipeCard(string id, IReadOnlyList<string> modeKeys, long amountMax, long amountStep)
+    public RecipeCard(string id, IReadOnlyList<string> modeKeys, long amountMax, long amountStep, long amountMin = 0, bool compact = false)
     {
         KitIds.Set(this, id);
         ThemeTypeVariation = UiTheme.InsetPanel;
@@ -69,18 +71,15 @@ public partial class RecipeCard : PanelContainer
         recipe.AddChild(arrow);
         recipe.AddChild(_output);
         recipe.AddChild(_time);
-        recipe.AddChild(_raw);
 
         var order = new HBoxContainer { Name = "Order", MouseFilter = MouseFilterEnum.Ignore };
         Modes = new Segmented("Modes", modeKeys);
-        Amount = new Stepper("Amount", 0, amountMax, amountStep);
+        Amount = new Stepper("Amount", amountMin, amountMax, amountStep);
         _stock = UiTheme.Label(string.Empty, UiTheme.Muted);
         _stock.Name = "Stock";
         _stock.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _stock.HorizontalAlignment = HorizontalAlignment.Right;
         order.AddChild(Modes);
-        order.AddChild(Amount);
-        order.AddChild(_stock);
 
         var progress = new HBoxContainer { Name = "Progress", MouseFilter = MouseFilterEnum.Ignore };
         _cycle = new Bar("Cycle") { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -90,7 +89,23 @@ public partial class RecipeCard : PanelContainer
         progress.AddChild(_counter);
 
         column.AddChild(recipe);
-        column.AddChild(order);
+        if (compact)
+        {
+            // Narrow: the stock at the end of the recipe line, the raw materials under it, the number in front of the bar.
+            recipe.AddChild(_stock);
+            column.AddChild(_raw);
+            column.AddChild(order);
+            progress.AddChild(Amount);
+            progress.MoveChild(Amount, 0);
+        }
+        else
+        {
+            recipe.AddChild(_raw);
+            order.AddChild(Amount);
+            order.AddChild(_stock);
+            column.AddChild(order);
+        }
+
         column.AddChild(progress);
         AddChild(column);
     }
@@ -106,6 +121,18 @@ public partial class RecipeCard : PanelContainer
 
     /// <summary>The number of the mode (the panel listens to <see cref="Stepper.ValueChanged"/>).</summary>
     public Stepper Amount { get; }
+
+    /// <summary>The line of the raw materials as shown (smoke tests).</summary>
+    public StatusLine Raw => _raw;
+
+    /// <summary>The cycle time as shown («4 ч 48 мин»).</summary>
+    public string TimeText => _time.Text;
+
+    /// <summary>«на складе 4» as shown, or empty.</summary>
+    public string StockText => _stock.Text;
+
+    /// <summary>«4 из 10» as shown, or empty.</summary>
+    public string CounterText => _counter.Text;
 
     /// <summary>Shows <paramref name="view"/>; reuses its chips.</summary>
     public void Set(RecipeView view)
@@ -135,7 +162,11 @@ public partial class RecipeCard : PanelContainer
         _time.Text = view.Time;
         _raw.Set(view.Raw, view.RawText);
         Modes.Select(view.Mode);
-        Amount.SetValueNoSignal(view.Amount);
+        if (!Amount.IsEditing)
+        {
+            Amount.SetValueNoSignal(view.Amount);
+        }
+
         _stock.Text = view.Stock;
         _cycle.Set(Math.Clamp(view.CyclePermille, 0, 1000), 1000);
         _counter.Text = view.Counter;

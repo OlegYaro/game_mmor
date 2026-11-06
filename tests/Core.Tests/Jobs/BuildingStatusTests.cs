@@ -41,6 +41,10 @@ public sealed class BuildingStatusTests
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId sawmill = Build(sim, "sawmill");
+        // Iteration 2 (В5): a new workshop keeps a stock of its data (it waits for wood); stopped, it has no order.
+        Assert.Equal(new BuildingStatus(BuildingStatusKind.WaitsForInput, "wood"), BuildingStatuses.Of(sim, sawmill));
+        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 0));
+        sim.Step();
         Assert.Equal(new BuildingStatus(BuildingStatusKind.NoOrder), BuildingStatuses.Of(sim, sawmill));
 
         sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 5));

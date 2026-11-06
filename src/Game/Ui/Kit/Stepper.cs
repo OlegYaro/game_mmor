@@ -65,6 +65,16 @@ public partial class Stepper : HBoxContainer
     /// <summary>The value.</summary>
     public long Value { get; private set; }
 
+    /// <summary>True while the player types into the field (a panel's refresh leaves the number alone then).</summary>
+    public bool IsEditing => _field.HasFocus();
+
+    /// <summary>Types <paramref name="text"/> and confirms it with Enter, as the player would (smoke tests).</summary>
+    public void Type(string text)
+    {
+        _field.Text = text;
+        Typed();
+    }
+
     /// <summary>Shows <paramref name="value"/> (clamped) without raising <see cref="ValueChanged"/>.</summary>
     public void SetValueNoSignal(long value) => Put(value);
 

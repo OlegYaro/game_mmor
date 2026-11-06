@@ -423,7 +423,7 @@ public sealed class GoalBoard
             if (buildings[i].Def == id && buildings[i].Settlement == Building.PlayerSettlement && world.Workshops.TryGet(owners[i], out Workshop shop))
             {
                 finished++;
-                ordered += shop.Ordered != 0 ? 1 : 0;
+                ordered += shop.HasOrder ? 1 : 0;
             }
         }
 

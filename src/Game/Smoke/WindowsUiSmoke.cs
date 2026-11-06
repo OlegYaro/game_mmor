@@ -300,11 +300,14 @@ public static class WindowsUiSmoke
             return "windows ui: a house must not show the work block";
         }
 
+        // Iteration 2 (В5): a new sawmill keeps the stock of its data («Держать N»), shown on its recipe card.
         inspector.Show(sawmill);
-        if (!inspector.WorkVisible || inspector.WorkersText.Length == 0 || inspector.OrderText.Length == 0 || inspector.IdleText.Length == 0
+        Game.Ui.Kit.RecipeCard card = inspector.WorkRecipe;
+        if (!inspector.WorkVisible || inspector.WorkersText.Length == 0 || !inspector.RecipeVisible || card.Modes.Selected != WorkshopUi.ModeKeep
+            || card.Amount.Value != world.Workshops.Get(sawmill).Keep || inspector.IdleText.Length == 0
             || !inspector.RemoveWorkerButton.Disabled || inspector.AddWorkerButton.Disabled)
         {
-            return $"windows ui: the sawmill work block is wrong (workers '{inspector.WorkersText}', order '{inspector.OrderText}', idle '{inspector.IdleText}')";
+            return $"windows ui: the sawmill work block is wrong (workers '{inspector.WorkersText}', mode {card.Modes.Selected}, idle '{inspector.IdleText}')";
         }
 
         inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
@@ -321,28 +324,29 @@ public static class WindowsUiSmoke
             return $"windows ui: a sawmill with its one worker must shut '+' and show its speed ('{inspector.SpeedText}')";
         }
 
-        inspector.UnlimitedButton.EmitSignal(BaseButton.SignalName.Pressed);
+        card.Modes.Press(WorkshopUi.ModeUnlimited);
         sim.Step(2);
         inspector.Refresh();
-        if (!world.Workshops.Get(sawmill).IsUnlimited || inspector.OrderText != inspector.Tr("ui.inspector.work.order_unlimited"))
+        if (!world.Workshops.Get(sawmill).IsUnlimited || card.Modes.Selected != WorkshopUi.ModeUnlimited || card.CounterText != inspector.Tr("ui.production.unlimited_note"))
         {
-            return $"windows ui: the infinity button did not make the order unlimited ('{inspector.OrderText}')";
+            return $"windows ui: «Бесконечно» did not make the order unlimited ('{card.CounterText}')";
         }
 
-        inspector.OrderCount.GetLineEdit().Text = "5";
-        inspector.OrderButton.EmitSignal(BaseButton.SignalName.Pressed);
-        sim.Step(2);
-        if (world.Workshops.Get(sawmill).Ordered != 5)
-        {
-            return "windows ui: the order button did not order 5 cycles";
-        }
-
-        inspector.StopButton.EmitSignal(BaseButton.SignalName.Pressed);
+        card.Amount.Type("5");
+        card.Modes.Press(WorkshopUi.ModeMake);
         sim.Step(2);
         inspector.Refresh();
-        if (world.Workshops.Get(sawmill).Ordered != 0 || inspector.OrderText != inspector.Tr("ui.inspector.work.order_none"))
+        if (world.Workshops.Get(sawmill).Ordered != 5 || card.Modes.Selected != WorkshopUi.ModeMake)
         {
-            return $"windows ui: Stop did not remove the order ('{inspector.OrderText}')";
+            return "windows ui: «Сделать N» did not order 5 cycles";
+        }
+
+        card.Modes.Press(WorkshopUi.ModeStop);
+        sim.Step(2);
+        inspector.Refresh();
+        if (world.Workshops.Get(sawmill).HasOrder || card.Modes.Selected != WorkshopUi.ModeStop)
+        {
+            return $"windows ui: «Стоп» did not remove the order (mode {card.Modes.Selected})";
         }
 
         inspector.RemoveWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);

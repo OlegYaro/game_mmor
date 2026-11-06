@@ -38,7 +38,9 @@ public sealed class IdleReasonTests
         sim.Step(2);
         Assert.Equal(new IdleReason(IdleCause.NoWorkplace, JobKind.Craft), JobBoard.IdleReasonOf(sim, craftsman));
 
-        Build(sim, "sawmill");
+        // Iteration 2 (В5): a new workshop keeps a stock of its data; the player stops it.
+        EntityId sawmill = Build(sim, "sawmill");
+        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 0));
         sim.Step(2);
         Assert.Equal(new IdleReason(IdleCause.NoOrder, JobKind.Craft), JobBoard.IdleReasonOf(sim, craftsman));
     }

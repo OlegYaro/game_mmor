@@ -166,6 +166,8 @@ public sealed class DevConsoleWorkTests
         ConsoleType console = Console(sim);
         Assert.Equal(["workshops 0"], console.Execute("order").Lines);
         EntityId sawmill = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "sawmill");
+        sim.Enqueue(new Core.Sim.SetWorkshopOrderCommand(sawmill, 0)); // iteration 2 (В5): a new workshop keeps a stock; stopped here
+        sim.Step();
         Fill(sim, storage, "wood", 10);
         EntityId craftsman = Spawn(sim, "craftsman");
 
