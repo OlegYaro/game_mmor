@@ -36,6 +36,10 @@ namespace Core.Content;
 /// <param name="EntryMarginTiles">The raid enters the map this many tiles outside the player's territory.</param>
 /// <param name="WarningTicks">The player is warned at least this many ticks before the raid arrives.</param>
 /// <param name="RetreatAtPermille">A raid retreats once its living fighters are at most this share of those that came.</param>
+/// <param name="RetreatPowerPermille">
+/// Iteration 2 (Б4, 03_combat_design §7.1): the assault commander withdraws once its living power is below this share of the
+/// defenders' power at the chosen fronts (besides the routed share of <c>assault.json withdraw</c> and <paramref name="MaxSiegeTicks"/>).
+/// </param>
 /// <param name="MaxSiegeTicks">A raid retreats after this many ticks on the map.</param>
 /// <param name="LootRadiusTiles">A retreating fighter takes a stack from a storage (or gold at the center) within this many tiles.</param>
 /// <param name="StacksPerFighter">Stacks one retreating fighter carries off.</param>
@@ -80,6 +84,8 @@ public sealed record RaidBalanceDef(
     [property: Range(0, 1024)] int EntryMarginTiles,
     [property: Range(0, 1000000)] int WarningTicks,
     [property: Range(0, 1000)] int RetreatAtPermille,
+    [property: Range(0, 10000)] [property: Description("Iteration 2 (Б4): the assault commander withdraws once its living power is below this share of the defenders' power at its fronts, in thousandths.")]
+    int RetreatPowerPermille,
     [property: Range(1, 10000000)] int MaxSiegeTicks,
     [property: Range(0, 1024)] int LootRadiusTiles,
     [property: Range(0, 100)] int StacksPerFighter,

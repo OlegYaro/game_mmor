@@ -19,6 +19,8 @@
       "breachHpDivisor": 5,
       "breachMaxCost": 1000,
       "gateRestoreTicks": 2250,
+      "maxDropTiles": 2,
+      "dropStepPermille": 3000,
       "wallDurability": false,
       "fire": { "enabled": false, "burnTicks": 600, "intervalTicks": 10, "damagePermille": 10 },
       "stones": { "enabled": true, "damageMin": 6, "damageMax": 10, "cooldownTicks": 15, "ladderDamage": 3 },

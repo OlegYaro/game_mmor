@@ -1,0 +1,14 @@
+{
+  "$schema": "../schema/ui_battle.schema.json",
+  "marginTiles": 12,
+  "minBoundsTiles": 40,
+  "introSeconds": 0.6,
+  "enterCameraSeconds": 0.4,
+  "autoPauseDeploy": true,
+  "eventCamera": false,
+  "slowStart": true,
+  "slowStartScale": 0.5,
+  "delegateMaxSpeed": 4,
+  "resultAutoCloseSeconds": 10,
+  "fastFrameBudgetMicroseconds": 12000
+}

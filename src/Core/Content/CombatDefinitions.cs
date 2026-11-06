@@ -24,9 +24,20 @@ namespace Core.Content;
 /// <param name="Power">Raid points the unit costs a faction (0 for the player's units).</param>
 /// <param name="CanClimb">True when it climbs assault ladders.</param>
 /// <param name="PlacesLadders">True when it carries and sets up assault ladders.</param>
-/// <param name="StructureDamagePermille">Damage against gates and other structures, in thousandths of its normal damage.</param>
+/// <param name="StructureDamagePermille">
+/// Damage against gates and other structures, in thousandths of its normal damage. Transitional since iteration 2 (step 3a-0):
+/// the same numbers stand in <see cref="CountersDef"/> (attack tag × <see cref="CountersDef.StructureTag"/>); the field is read
+/// until step 3a-1 moves the gate blows onto the counters, then it goes.
+/// </param>
 /// <param name="StructuresOnly">True when it attacks only structures (a ram).</param>
 /// <param name="Flees">True when it never fights, not even back (no unit of today's data; villagers fight with a club since 24.10.2026).</param>
+/// <param name="AttackTag">
+/// Iteration 2 (Б19, ADR 0033): the kind of its blows for the counters table (<see cref="CountersDef"/>, rows), one of
+/// <see cref="CountersDef.AttackTags"/>.
+/// </param>
+/// <param name="TargetTag">
+/// Iteration 2 (Б19): what it is as a target for the counters table (columns), one of <see cref="CountersDef.TargetTags"/>.
+/// </param>
 /// <param name="Profession">Resident profession whose residents fight as this unit; null for the others.</param>
 /// <param name="Weapon">Weapon (<see cref="WeaponDef"/>) the unit fights with; null to fight with the unit's own damage.</param>
 /// <param name="WeaponTier">Fixed weapon tier 0..3 (the hero's sword); null when the tier follows the best forge of the settlement.</param>
@@ -57,6 +68,12 @@ public sealed record UnitDef(
     [property: Range(0, 100000)] [property: Description("Damage against gates and other structures, in thousandths of the normal damage.")] int StructureDamagePermille,
     bool StructuresOnly,
     bool Flees,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Iteration 2 (Б19): the kind of its blows for combat.json counters (a row), one of counters.attackTags.")]
+    string AttackTag,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Iteration 2 (Б19): what it is as a target for combat.json counters (a column), one of counters.targetTags.")]
+    string TargetTag,
     [property: RegularExpression(ContentId.Pattern)]
     [property: Description("Resident profession whose residents fight as this unit; omitted for units no resident becomes.")]
     string? Profession = null,
@@ -206,6 +223,15 @@ public sealed record WeaponTierDef(
 /// <param name="TrainSkillCap">Training raises the skill up to this level, no higher.</param>
 /// <param name="HeroUnit">Unit the hero fights as.</param>
 /// <param name="VillagerUnit">Unit of residents whose profession has no unit of its own.</param>
+/// <param name="MaxMeleePerTarget">
+/// Iteration 2 (Б1): most melee fighters that stand at one target at once (on free tiles next to it, the front ones first); the
+/// others look for another target or wait.
+/// </param>
+/// <param name="Counters">
+/// Iteration 2 (Б19, ADR 0033): the one table of multipliers by the kind of the blow and the kind of the target (replaces the
+/// units' <see cref="UnitDef.StructureDamagePermille"/> and every "×N" of the engines); the final multiplier is clamped to
+/// <paramref name="MinMultiplierPermille"/>..<paramref name="MaxMultiplierPermille"/>.
+/// </param>
 /// <param name="ForgeBuilding">
 /// Building whose best finished level in the settlement is the weapon tier of its fighters (decision b2, slice C2); a
 /// missing building gives tier 0.
@@ -253,6 +279,10 @@ public sealed record CombatBalanceDef(
     [property: Range(0, 20)] [property: Description("Training raises the skill up to this level, no higher.")] int TrainSkillCap,
     [property: RegularExpression(ContentId.Pattern)] string HeroUnit,
     [property: RegularExpression(ContentId.Pattern)] string VillagerUnit,
+    [property: Range(1, 8)] [property: Description("Iteration 2 (Б1): most melee fighters at one target at once, on free tiles next to it.")]
+    int MaxMeleePerTarget,
+    [property: Description("Iteration 2 (Б19): the one table of multipliers, attack tag of the unit × target tag, in thousandths; clamped to min/maxMultiplierPermille.")]
+    CountersDef Counters,
     [property: RegularExpression(ContentId.Pattern)]
     [property: Description("Building whose best finished level in the settlement is its fighters' weapon tier (0 without one).")]
     string ForgeBuilding = "forge",
@@ -276,7 +306,7 @@ public sealed record CombatBalanceDef(
     /// <summary>The formations (<see cref="Formations"/>); without the section every order keeps the compact blob of before.</summary>
     public FormationsDef FormationRules => Formations ?? FormationsDef.Blob;
 
-    /// <summary>Checks that the lowest multiplier is not above the highest.</summary>
+    /// <summary>Checks that the lowest multiplier is not above the highest, and the counters table.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
     public IEnumerable<(string Path, string Message)> CheckConsistency()
     {
@@ -284,8 +314,129 @@ public sealed record CombatBalanceDef(
         {
             yield return ("minMultiplierPermille", "minMultiplierPermille must not be above maxMultiplierPermille.");
         }
+
+        foreach ((string path, string message) in Counters.CheckConsistency())
+        {
+            yield return ($"counters.{path}", message);
+        }
     }
 }
+
+/// <summary>
+/// The counters table (iteration 2, Б19, 03_combat_design §11.4 and §16 п. 4, ADR 0033), section <c>counters</c> of
+/// <c>data/balance/combat.json</c>: the multiplier of a blow by the attacker's <see cref="UnitDef.AttackTag"/> (row) and the
+/// target's tag (column: <see cref="UnitDef.TargetTag"/> of a fighter, <see cref="StructureTag"/> of a building), in thousandths.
+/// The final multiplier is <c>clamp(mult(A, D) × counter / 1000, minMultiplierPermille, maxMultiplierPermille)</c> ([GDD] 0.3–3.0,
+/// MVP.md «Солдаты и боевая модель»); a counter of 0 means the attack does not harm that target at all (no clamp: a wolf does not
+/// break a gate). A pair not in <see cref="Table"/> is <see cref="Neutral"/>. All numbers are provisional.
+/// </summary>
+/// <param name="AttackTags">The kinds of blows (rows), each once.</param>
+/// <param name="TargetTags">The kinds of targets (columns), each once; <see cref="StructureTag"/> among them.</param>
+/// <param name="StructureTag">The target tag every building (gate, hall, wall, tower) carries.</param>
+/// <param name="Table">The pairs that differ from <see cref="Neutral"/>, each pair once.</param>
+public sealed record CountersDef(
+    [property: Description("The kinds of blows (rows of the table), each once; a unit names one as its attackTag.")]
+    IReadOnlyList<string> AttackTags,
+    [property: Description("The kinds of targets (columns), each once; a unit names one as its targetTag, buildings carry structureTag.")]
+    IReadOnlyList<string> TargetTags,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("The target tag every building (gate, hall, wall, tower) carries; one of targetTags.")]
+    string StructureTag,
+    [property: Description("The pairs that differ from 1000 (no change), each once: attack tag, target tag, multiplier in thousandths (0: no harm at all).")]
+    IReadOnlyList<CounterDef> Table) : IContentSection
+{
+    /// <summary>The multiplier of a pair the table does not list: one thousandth per thousandth, no change.</summary>
+    public const int Neutral = 1000;
+
+    /// <summary>The multiplier of <paramref name="attackTag"/> against <paramref name="targetTag"/>, in thousandths.</summary>
+    public int Permille(string attackTag, string targetTag)
+    {
+        foreach (CounterDef counter in Table)
+        {
+            if (string.Equals(counter.Attack, attackTag, StringComparison.Ordinal) && string.Equals(counter.Target, targetTag, StringComparison.Ordinal))
+            {
+                return counter.Permille;
+            }
+        }
+
+        return Neutral;
+    }
+
+    /// <summary>Checks the tags (valid, once each), the structure tag and that every pair names known tags once.</summary>
+    /// <returns>(JSON path below the section, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        foreach ((string path, string message) in CheckTags("attackTags", AttackTags))
+        {
+            yield return (path, message);
+        }
+
+        foreach ((string path, string message) in CheckTags("targetTags", TargetTags))
+        {
+            yield return (path, message);
+        }
+
+        if (!TargetTags.Contains(StructureTag, StringComparer.Ordinal))
+        {
+            yield return ("structureTag", $"The structure tag '{StructureTag}' is not one of the target tags.");
+        }
+
+        for (int i = 0; i < Table.Count; i++)
+        {
+            CounterDef counter = Table[i];
+            if (!AttackTags.Contains(counter.Attack, StringComparer.Ordinal))
+            {
+                yield return ($"table[{i}].attack", $"'{counter.Attack}' is not one of the attack tags.");
+            }
+
+            if (!TargetTags.Contains(counter.Target, StringComparer.Ordinal))
+            {
+                yield return ($"table[{i}].target", $"'{counter.Target}' is not one of the target tags.");
+            }
+
+            for (int j = 0; j < i; j++)
+            {
+                if (string.Equals(Table[j].Attack, counter.Attack, StringComparison.Ordinal) && string.Equals(Table[j].Target, counter.Target, StringComparison.Ordinal))
+                {
+                    yield return ($"table[{i}]", $"The pair '{counter.Attack}' × '{counter.Target}' is listed twice.");
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<(string Path, string Message)> CheckTags(string field, IReadOnlyList<string> tags)
+    {
+        if (tags.Count == 0)
+        {
+            yield return (field, $"{field} must not be empty.");
+        }
+
+        for (int i = 0; i < tags.Count; i++)
+        {
+            if (!ContentId.IsValid(tags[i]))
+            {
+                yield return ($"{field}[{i}]", $"'{tags[i]}' is not a valid tag.");
+            }
+
+            for (int j = 0; j < i; j++)
+            {
+                if (string.Equals(tags[j], tags[i], StringComparison.Ordinal))
+                {
+                    yield return ($"{field}[{i}]", $"The tag '{tags[i]}' is listed twice.");
+                }
+            }
+        }
+    }
+}
+
+/// <summary>One pair of the counters table (<see cref="CountersDef"/>).</summary>
+/// <param name="Attack">The attack tag (row).</param>
+/// <param name="Target">The target tag (column).</param>
+/// <param name="Permille">The multiplier, in thousandths; 0: the attack does not harm that target.</param>
+public sealed record CounterDef(
+    [property: RegularExpression(ContentId.Pattern)] string Attack,
+    [property: RegularExpression(ContentId.Pattern)] string Target,
+    [property: Range(0, 10000)] [property: Description("The multiplier in thousandths (1000: no change; 0: no harm at all).")] int Permille) : IContentSection;
 
 /// <summary>
 /// The soldiers' rules (24.10.2026, owner's notes: soldiers "stand and do nothing", archers without a barracks, archers
@@ -425,13 +576,21 @@ public sealed record RecruitDef(
 /// <param name="MaxLadders">Most ladders a raid brings.</param>
 /// <param name="LadderSpacingTiles">Least Chebyshev distance between two ladders.</param>
 /// <param name="PushTicks">Ticks a defender next to an empty ladder needs to push it off.</param>
-/// <param name="FallDamagePermille">Damage to whoever stood on a ladder that fell, in thousandths of its maximum health.</param>
+/// <param name="FallDamagePermille">
+/// Damage to whoever stood on a ladder that fell, in thousandths of its maximum health; since iteration 2 (Б5) also the damage of
+/// a drop from a wall (<paramref name="MaxDropTiles"/>), for both sides.
+/// </param>
 /// <param name="HeightDefenseBonus">Defense added to a target standing higher than its melee attacker.</param>
 /// <param name="ClimbDefensePenalty">Defense taken from a fighter climbing a ladder.</param>
 /// <param name="BreachBaseCost">Path cost of an enemy gate tile before its health is added.</param>
 /// <param name="BreachHpDivisor">The gate's health divided by this is added to the path cost.</param>
 /// <param name="BreachMaxCost">Highest path cost of a gate tile.</param>
 /// <param name="GateRestoreTicks">A damaged or broken gate is whole again after this many ticks without damage.</param>
+/// <param name="MaxDropTiles">
+/// Iteration 2 (Б5, 03_combat_design §7.3): the most height steps a fighter of either side may jump down (off a wall inside or
+/// out) at the cost of <paramref name="FallDamagePermille"/>; climbing up stays one step.
+/// </param>
+/// <param name="DropStepPermille">Iteration 2 (Б5): path cost of such a jump down, in thousandths of a normal step.</param>
 /// <param name="WallDurability">
 /// True: the walls and towers keep their health (<see cref="DefenseDef.Hp"/>) in the durability store like the gates, filled
 /// lazily for those finished before (frame K-2, 06_siege_research §6.2 п. 3; v1 breaks them with the catapult). False
@@ -464,6 +623,10 @@ public sealed record SiegeBalanceDef(
     [property: Range(1, 100000)] int BreachHpDivisor,
     [property: Range(1, 1000)] int BreachMaxCost,
     [property: Range(1, 1000000)] int GateRestoreTicks,
+    [property: Range(1, 4)] [property: Description("Iteration 2 (Б5): most height steps a fighter of either side may jump down, taking fallDamagePermille; climbing up stays one step.")]
+    int MaxDropTiles,
+    [property: Range(1000, 100000)] [property: Description("Iteration 2 (Б5): path cost of a jump down, in thousandths of a normal step.")]
+    int DropStepPermille,
     [property: Description("Walls and towers keep their health like the gates (frame K-2; false: only gates and halls, v1 breaks walls).")]
     bool WallDurability = false,
     [property: Description("Fire on the buildings (frame K-2, v1 «огонь-lite»); omitted or enabled false: nothing burns.")]

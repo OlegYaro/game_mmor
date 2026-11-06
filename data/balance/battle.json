@@ -1,0 +1,15 @@
+{
+  "$schema": "../schema/battle.schema.json",
+  "items": [
+    {
+      "id": "battle",
+      "provisional": true,
+      "maxTheatres": 2,
+      "deployLeadTicks": 375,
+      "woundedHpPermille": 500,
+      "releaseOnResult": true,
+      "deployZoneTiles": 10,
+      "routCausesShown": 3
+    }
+  ]
+}

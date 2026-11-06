@@ -1,0 +1,47 @@
+{
+  "$schema": "../schema/assault.schema.json",
+  "items": [
+    {
+      "id": "assault",
+      "provisional": true,
+      "evaluateTicks": 25,
+      "switchGainPermille": 250,
+      "minHoldTicks": 100,
+      "reviewLossPermille": 250,
+      "frontSegmentTiles": 3,
+      "frontDefenderTiles": 6,
+      "multiFrontPowerPermille": 1500,
+      "maxFronts": 3,
+      "reservePermille": 250,
+      "carriersPerLadder": 2,
+      "maxLaddersPerFront": 2,
+      "ramEscortTiles": 2,
+      "risk": { "defenderPoints": 10, "towerPoints": 12, "cauldronPoints": 15, "riskTicks": 10, "distanceWeight": 2 },
+      "capacity": { "ladder": 1, "breach": 3, "gate": 2 },
+      "withdraw": { "routedPermille": 600 },
+      "personalities": [
+        {
+          "id": "furious",
+          "weight": 1,
+          "riskPermille": 1000,
+          "tactics": { "gate": 1300, "escalade": 1000, "breach": 1000, "storm": 1200, "reserve": 1000, "withdraw": 1000 },
+          "habit": "direct"
+        },
+        {
+          "id": "cunning",
+          "weight": 1,
+          "riskPermille": 1000,
+          "tactics": { "gate": 1000, "escalade": 1300, "breach": 1000, "storm": 1000, "reserve": 1300, "withdraw": 1000 },
+          "habit": "weak_wall"
+        },
+        {
+          "id": "cautious",
+          "weight": 1,
+          "riskPermille": 1000,
+          "tactics": { "gate": 1000, "escalade": 1000, "breach": 1000, "storm": 1000, "reserve": 1000, "withdraw": 1300 }
+        }
+      ],
+      "playerPersonality": "cautious"
+    }
+  ]
+}

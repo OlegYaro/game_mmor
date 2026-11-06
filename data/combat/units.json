@@ -19,6 +19,8 @@
       "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false,
+      "attackTag": "melee",
+      "targetTag": "militia",
       "weapon": "weapon_club",
       "weaponTier": 0
     },
@@ -40,6 +42,8 @@
       "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false,
+      "attackTag": "melee",
+      "targetTag": "infantry",
       "profession": "guard",
       "weapon": "weapon_sword"
     },
@@ -61,6 +65,8 @@
       "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false,
+      "attackTag": "arrow",
+      "targetTag": "ranged",
       "profession": "archer",
       "weapon": "weapon_bow",
       "ammoItem": "lumber",
@@ -84,6 +90,8 @@
       "structureDamagePermille": 350,
       "structuresOnly": false,
       "flees": false,
+      "attackTag": "melee",
+      "targetTag": "infantry",
       "weapon": "weapon_sword",
       "weaponTier": 1
     },
@@ -104,7 +112,9 @@
       "placesLadders": true,
       "structureDamagePermille": 350,
       "structuresOnly": false,
-      "flees": false
+      "flees": false,
+      "attackTag": "melee",
+      "targetTag": "infantry"
     },
     {
       "id": "orc_archer",
@@ -123,7 +133,9 @@
       "placesLadders": false,
       "structureDamagePermille": 350,
       "structuresOnly": false,
-      "flees": false
+      "flees": false,
+      "attackTag": "arrow",
+      "targetTag": "ranged"
     },
     {
       "id": "wolf_rider",
@@ -142,7 +154,9 @@
       "placesLadders": false,
       "structureDamagePermille": 350,
       "structuresOnly": false,
-      "flees": false
+      "flees": false,
+      "attackTag": "melee",
+      "targetTag": "cavalry"
     },
     {
       "id": "wolf",
@@ -161,7 +175,9 @@
       "placesLadders": false,
       "structureDamagePermille": 0,
       "structuresOnly": false,
-      "flees": false
+      "flees": false,
+      "attackTag": "beast",
+      "targetTag": "cavalry"
     },
     {
       "id": "orc_ram",
@@ -181,6 +197,8 @@
       "structureDamagePermille": 3000,
       "structuresOnly": true,
       "flees": false,
+      "attackTag": "ram",
+      "targetTag": "engine",
       "engine": "ram",
       "arrowCoverPermille": 750
     },
@@ -201,7 +219,9 @@
       "placesLadders": true,
       "structureDamagePermille": 350,
       "structuresOnly": false,
-      "flees": false
+      "flees": false,
+      "attackTag": "melee",
+      "targetTag": "infantry"
     },
     {
       "id": "human_archer",
@@ -220,7 +240,9 @@
       "placesLadders": false,
       "structureDamagePermille": 350,
       "structuresOnly": false,
-      "flees": false
+      "flees": false,
+      "attackTag": "arrow",
+      "targetTag": "ranged"
     },
     {
       "id": "human_townsfolk",
@@ -239,7 +261,9 @@
       "placesLadders": false,
       "structureDamagePermille": 0,
       "structuresOnly": false,
-      "flees": true
+      "flees": true,
+      "attackTag": "unarmed",
+      "targetTag": "civilian"
     },
     {
       "id": "orc_peon",
@@ -258,7 +282,9 @@
       "placesLadders": false,
       "structureDamagePermille": 0,
       "structuresOnly": false,
-      "flees": true
+      "flees": true,
+      "attackTag": "unarmed",
+      "targetTag": "civilian"
     }
   ]
 }

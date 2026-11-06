@@ -161,6 +161,82 @@
             "type": "string",
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
           },
+          "maxMeleePerTarget": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "description": "Iteration 2 (Б1): most melee fighters at one target at once, on free tiles next to it."
+          },
+          "counters": {
+            "type": "object",
+            "properties": {
+              "attackTags": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "The kinds of blows (rows of the table), each once; a unit names one as its attackTag."
+              },
+              "targetTags": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "The kinds of targets (columns), each once; a unit names one as its targetTag, buildings carry structureTag."
+              },
+              "structureTag": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                "description": "The target tag every building (gate, hall, wall, tower) carries; one of targetTags."
+              },
+              "table": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "attack": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "target": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "permille": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000,
+                      "description": "The multiplier in thousandths (1000: no change; 0: no harm at all)."
+                    }
+                  },
+                  "required": [
+                    "attack",
+                    "target",
+                    "permille"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The pairs that differ from 1000 (no change), each once: attack tag, target tag, multiplier in thousandths (0: no harm at all)."
+              }
+            },
+            "required": [
+              "attackTags",
+              "targetTags",
+              "structureTag",
+              "table"
+            ],
+            "additionalProperties": false,
+            "description": "Iteration 2 (Б19): the one table of multipliers, attack tag of the unit × target tag, in thousandths; clamped to min/maxMultiplierPermille."
+          },
           "forgeBuilding": {
             "type": "string",
             "default": "forge",
@@ -607,7 +683,9 @@
           "postCyclesPerLevel",
           "trainSkillCap",
           "heroUnit",
-          "villagerUnit"
+          "villagerUnit",
+          "maxMeleePerTarget",
+          "counters"
         ],
         "additionalProperties": false
       }

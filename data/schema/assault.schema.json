@@ -1,0 +1,318 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AssaultBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean",
+            "description": "True while the numbers are placeholders."
+          },
+          "evaluateTicks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "The commander looks at its fronts once in this many ticks (and on its events)."
+          },
+          "switchGainPermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "A new tactic is taken only when its score beats the current one by this share, in thousandths (hysteresis)."
+          },
+          "minHoldTicks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "...and only when the current tactic has been held this many ticks."
+          },
+          "reviewLossPermille": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Losses of this share of the power since the last look make a look at once, in thousandths."
+          },
+          "frontSegmentTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "description": "Length in tiles of one stretch of wall that is a front of its own."
+          },
+          "frontDefenderTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32,
+            "description": "The defenders of a front are those within this many tiles of it (Chebyshev)."
+          },
+          "multiFrontPowerPermille": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 100000,
+            "description": "With its power at least this share of the defenders' (thousandths) the commander strikes at more than one front."
+          },
+          "maxFronts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "description": "Most fronts struck at once."
+          },
+          "reservePermille": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Share of the power kept back as the reserve, in thousandths."
+          },
+          "carriersPerLadder": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "description": "Ladder carriers per ladder."
+          },
+          "maxLaddersPerFront": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "description": "Most ladders set up at one stretch of wall."
+          },
+          "ramEscortTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16,
+            "description": "The ram's escort fights within this many tiles of it (Chebyshev)."
+          },
+          "risk": {
+            "type": "object",
+            "properties": {
+              "defenderPoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Points per defender within the front's reach."
+              },
+              "towerPoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Points per tower that reaches the front."
+              },
+              "cauldronPoints": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Points of a cauldron at the front."
+              },
+              "riskTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Ticks of the score's denominator one point of risk is worth."
+              },
+              "distanceWeight": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Ticks of the score's denominator one tile of the way from the entry is worth."
+              }
+            },
+            "required": [
+              "defenderPoints",
+              "towerPoints",
+              "cauldronPoints",
+              "riskTicks",
+              "distanceWeight"
+            ],
+            "additionalProperties": false,
+            "description": "The points of the risk of a front."
+          },
+          "capacity": {
+            "type": "object",
+            "properties": {
+              "ladder": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16,
+                "description": "Fighters a second a ladder lets through."
+              },
+              "breach": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16,
+                "description": "Fighters a second a breach lets through."
+              },
+              "gate": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16,
+                "description": "Fighters a second a broken gate lets through."
+              }
+            },
+            "required": [
+              "ladder",
+              "breach",
+              "gate"
+            ],
+            "additionalProperties": false,
+            "description": "How many fighters a second each kind of front lets through."
+          },
+          "withdraw": {
+            "type": "object",
+            "properties": {
+              "routedPermille": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "The commander withdraws once this share of its power is routed, in thousandths."
+              }
+            },
+            "required": [
+              "routedPermille"
+            ],
+            "additionalProperties": false,
+            "description": "The withdrawal by flight (by power: raids.json retreatPowerPermille; by time: raids.json maxSiegeTicks)."
+          },
+          "personalities": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000,
+                  "description": "How often the seed picks it for a new camp, against the others."
+                },
+                "riskPermille": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000,
+                  "description": "How much the risk of a front weighs for it, in thousandths."
+                },
+                "tactics": {
+                  "type": "object",
+                  "properties": {
+                    "gate": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "escalade": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "breach": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "storm": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "reserve": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "withdraw": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    }
+                  },
+                  "required": [
+                    "gate",
+                    "escalade",
+                    "breach",
+                    "storm",
+                    "reserve",
+                    "withdraw"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The weights of the tactics, in thousandths (1000: as rated)."
+                },
+                "habit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null,
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                  "description": "The old raid habit (raids.json habits) it replaces when an older save is read; omitted: none."
+                }
+              },
+              "required": [
+                "id",
+                "weight",
+                "riskPermille",
+                "tactics"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The camps' personalities (weights of the tactics, in thousandths); one is chosen by seed when the camp is made."
+          },
+          "playerPersonality": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "The personality of the commander of the player's own assault."
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "evaluateTicks",
+          "switchGainPermille",
+          "minHoldTicks",
+          "reviewLossPermille",
+          "frontSegmentTiles",
+          "frontDefenderTiles",
+          "multiFrontPowerPermille",
+          "maxFronts",
+          "reservePermille",
+          "carriersPerLadder",
+          "maxLaddersPerFront",
+          "ramEscortTiles",
+          "risk",
+          "capacity",
+          "withdraw",
+          "personalities",
+          "playerPersonality"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

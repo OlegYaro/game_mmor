@@ -115,6 +115,42 @@ public enum CombatEventKind : byte
     /// <see cref="CombatEvent.Reason"/> how many went out, as text, <see cref="CombatEvent.X"/>/<see cref="CombatEvent.Y"/> the engine's tile).
     /// </summary>
     Sortie = 22,
+
+    /// <summary>
+    /// Iteration 2 (Б7, contract of step 3a-0): a squad charged (<see cref="CombatEvent.Subject"/> its leader or first member,
+    /// <see cref="CombatEvent.Other"/> the squad charged into).
+    /// </summary>
+    SquadCharged = 23,
+
+    /// <summary>Iteration 2 (Б8): a squad's morale fell to wavering (<see cref="CombatEvent.Subject"/> its leader or first member).</summary>
+    SquadWavering = 24,
+
+    /// <summary>Iteration 2 (Б8): a squad broke and flees (<see cref="CombatEvent.Subject"/> its leader or first member, <see cref="CombatEvent.Reason"/> the main cause).</summary>
+    SquadRouted = 25,
+
+    /// <summary>Iteration 2 (Б8): a fleeing squad rallied (<see cref="CombatEvent.Subject"/> its leader or first member).</summary>
+    SquadRallied = 26,
+
+    /// <summary>Iteration 2 (Б14): a siege engine shot (<see cref="CombatEvent.Subject"/> the engine, <see cref="CombatEvent.X"/>/<see cref="CombatEvent.Y"/> the tile aimed at).</summary>
+    EngineFired = 27,
+
+    /// <summary>Iteration 2 (Б14): a wall or a tower was broken through (<see cref="CombatEvent.Subject"/> the building, <see cref="CombatEvent.Other"/> who did it).</summary>
+    WallBreached = 28,
+
+    /// <summary>Iteration 2 (Б14): a siege engine was packed for the march (<see cref="CombatEvent.Subject"/> the engine).</summary>
+    EnginePacked = 29,
+
+    /// <summary>Iteration 2 (Б14): a siege engine was assembled and can shoot (<see cref="CombatEvent.Subject"/> the engine).</summary>
+    EngineAssembled = 30,
+
+    /// <summary>Iteration 2 (Б21, 03_combat_design §17.9): a battle theatre opened (<see cref="CombatEvent.Name"/> its kind, <see cref="CombatEvent.Reason"/> its id, as text).</summary>
+    BattleOpened = 31,
+
+    /// <summary>Iteration 2 (Б21): a battle theatre changed its phase (<see cref="CombatEvent.Name"/> the new phase, <see cref="CombatEvent.Reason"/> its id, as text).</summary>
+    BattlePhaseChanged = 32,
+
+    /// <summary>Iteration 2 (Б21): a battle theatre closed with its result (<see cref="CombatEvent.Name"/> the outcome, <see cref="CombatEvent.Reason"/> its id, as text).</summary>
+    BattleClosed = 33,
 }
 
 /// <summary>
