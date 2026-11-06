@@ -26,8 +26,6 @@ src/Game/Ui/ResourceIcon.cs|2|drawn icons move to the icon atlas by stream 2-B (
 src/Game/Ui/SelectionBar.cs|4|the squad strip of the battle HUD replaces it in wave 3 (B6.5, B13)
 src/Game/Ui/SlotListPanel.cs|7|the worker lists move to KitList with the residents window in wave 5 (B5)
 src/Game/Ui/SquadStrip.cs|8|the squad strip of the battle HUD replaces it in wave 3 (B6.5, B13)
-src/Game/Ui/StockLimitList.cs|9|the storage window is rewritten by stream 2-E (B3: Stepper in the row)
-src/Game/Ui/StorageWindow.cs|13|the storage window is rewritten by stream 2-E (B3: KitWindow L, two tabs)
 src/Game/Ui/ToastHost.cs|2|the news feed is rewritten by stream 2-F (B9: Notice, three levels)
 src/Game/Ui/TopBar.cs|1|the top bar is rebuilt by stream 2-F (B4: one row)
 src/Game/Ui/TradeWindow.cs|14|trade rows move to ListRow in wave 5 (B7)
