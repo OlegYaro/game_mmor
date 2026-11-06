@@ -1411,6 +1411,21 @@ public sealed class ContentCatalog
     private static void CheckCenter(string file, int index, BuildingDef building, Dictionary<string, IContentDef> byId, List<ContentError> errors)
     {
         bool center = string.Equals(building.Category, "settlement_center", StringComparison.Ordinal);
+        if (building.RaceVariantOf is { } variantOf)
+        {
+            string path = $"$.items[{index}].raceVariantOf";
+            if (building.PlayerBuildable || string.Equals(variantOf, building.Id, StringComparison.Ordinal)
+                || (byId.TryGetValue(variantOf, out IContentDef? variant) && variant is BuildingDef { PlayerBuildable: false }))
+            {
+                errors.Add(new ContentError(ContentErrorKind.Reference, file, path,
+                    $"Building '{building.Id}': raceVariantOf is for a building the player cannot place and names one the player can place, not '{variantOf}'."));
+            }
+            else
+            {
+                CheckTarget<BuildingDef>(file, path, building.Id, variantOf, "building", byId, errors);
+            }
+        }
+
         if (building.Replaces is { } replaced)
         {
             string path = $"$.items[{index}].replaces";

@@ -49,7 +49,7 @@ public sealed class SpecialistWorkTests
         EntityId craftsman = Assert.Single(WorkCrews.Of(world, forge));
         Assert.Equal(BuildResult.Ok, Order(sim, new AssignWorkerCommand(forge, -1)).Result);
         EntityId smith = JobTestWorld.SpawnIdle(sim, "blacksmith");
-        Assert.Contains(smith, JobBoard.Candidates(sim, forge));
+        Assert.Contains(JobBoard.Candidates(sim, forge), c => c.Resident == smith);
         Assert.Equal(BuildResult.Ok, Order(sim, new AssignResidentCommand(forge, smith)).Result);
         Assert.Equal([smith], WorkCrews.Of(world, forge));
         Assert.Equal("blacksmith", sim.Content.Get(world.Residents.Get(smith).Profession).Id); // a specialist keeps its trade

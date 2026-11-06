@@ -88,7 +88,8 @@ public sealed class SettlementLifeTests(ITestOutputHelper output)
         int Count(string level, string building) => content.SettlementTemplates.Single(t => t.Level == level).Buildings.Count(b => b.Building == building);
 
         Assert.Equal([1, 2, 3], _humanLevels.Select(l => Count(l, "wheat_field")));
-        Assert.Equal([1, 2, 3], _humanLevels.Select(l => Count(l, "well")));
+        // Iteration 2 (I2, question 5 option b): the well does nothing until fire arrives, so no human settlement has one.
+        Assert.Equal([0, 0, 0], _humanLevels.Select(l => Count(l, "well")));
         Assert.Equal([0, 1, 2], _humanLevels.Select(l => Count(l, "forge") + Count(l, "smelter")));
         Assert.Equal(1, Count("human_castle", "barracks"));
         Assert.Equal([1, 2, 3], _orcLevels.Select(l => Count(l, "orc_bonfire")));
@@ -237,7 +238,8 @@ public sealed class SettlementLifeTests(ITestOutputHelper output)
         Assert.Equal(2, world.Factions.Settlements[0].Level);
         (int Houses, int Wall) castle = Shape(sim, s);
         output.WriteLine($"village {village}, town {town}, castle {castle} (buildings that are no fortification, farthest wall)");
-        Assert.True(village.Houses < town.Houses && town.Houses < castle.Houses, $"{village} / {town} / {castle}");
+        // Iteration 2 (I2): the wells that made the village-to-town step grow in houses are gone; the town grows in its walls.
+        Assert.True(village.Houses <= town.Houses && town.Houses < castle.Houses, $"{village} / {town} / {castle}");
         Assert.True(village.Wall < town.Wall && town.Wall < castle.Wall, $"{village} / {town} / {castle}");
         Assert.Equal(12, SettlementMaterializer.CiviliansOf(sim, world, world.Factions.Settlements[0]).Count);
     }

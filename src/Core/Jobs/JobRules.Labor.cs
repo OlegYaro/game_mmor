@@ -97,10 +97,11 @@ internal static partial class JobRules
     /// <summary>
     /// The residents the player may pick for <paramref name="building"/> (wave 1b, CTRL-026: the "whom?" list when no laborer
     /// is free): ordinary residents who are no soldiers and not leaving or away (the building's specialist when its recipe needs
-    /// one), not in its crew; residents without a workplace before those another building would lose, then the best at the work's
-    /// skill, then laborers before trades, then by id. Read-only.
+    /// one), not in its crew. Order (I6): those whose trade fits the work, then laborers, then the trades that would change;
+    /// idle before busy; outside a crew before inside one; the best at the work's skill (a workshop's recipe skill, the one its
+    /// speed goes by); the nearest; then by id. Read-only.
     /// </summary>
-    internal static IReadOnlyList<EntityId> Candidates(Simulation sim, EntityId building)
+    internal static IReadOnlyList<WorkerCandidate> Candidates(Simulation sim, EntityId building)
     {
         if (sim.World is not { } world || !world.Buildings.TryGet(building, out Building b) || !WorkCrews.TryGetWork(sim.Content, b, out JobKind kind, out _))
         {
@@ -109,9 +110,9 @@ internal static partial class JobRules
 
         BuildingDef def = Construction.DefOf(sim.Content, b);
         DefId specialist = WorkCrews.SpecialistOf(sim.Content, def);
-        int skill = JobKinds.SkillOf(sim.Content, kind);
+        int skill = WorkSkillAt(sim, world, building, b, def, kind);
         IReadOnlyList<EntityId> crew = WorkCrews.Of(world, building);
-        var list = new List<(int Placed, int Skill, int Pool, int Index, EntityId Id)>();
+        var list = new List<(int Group, int Busy, int InCrew, int Skill, int Distance, int Index, WorkerCandidate Candidate)>();
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;
         Span<Resident> residents = world.Residents.Values;
         for (int i = 0; i < owners.Length; i++)
@@ -121,12 +122,36 @@ internal static partial class JobRules
                 continue;
             }
 
-            int placed = WorkCrews.WorkplaceOf(world, owners[i]) == EntityId.None ? 0 : 1;
-            list.Add((placed, skill < 0 ? 0 : -residents[i].Skills.Get(skill), Residents.Wants.IsLaborer(sim.Content, residents[i].Profession) ? 0 : 1, owners[i].Index, owners[i]));
+            EntityId workplace = WorkCrews.WorkplaceOf(world, owners[i]);
+            JobKind activity = world.Jobs.TryGet(owners[i], out ResidentJob job) ? job.Kind : JobKind.None;
+            bool idle = workplace == EntityId.None && activity is JobKind.None or JobKind.Build or JobKind.Tidy;
+            bool fits = WorkCrews.CanWork(sim.Content, residents[i].Profession, def, kind);
+            bool laborer = Residents.Wants.IsLaborer(sim.Content, residents[i].Profession);
+            Position at = sim.Positions.Get(owners[i]);
+            int distance = (int)Math.Min(int.MaxValue, AgentMovement.Distance(at.TileX, at.TileY, b.X, b.Y));
+            int level = skill < 0 ? 0 : residents[i].Skills.Get(skill);
+            var candidate = new WorkerCandidate(owners[i], residents[i].Profession, workplace, activity, fits, laborer, idle, level, distance);
+            list.Add((fits ? 0 : laborer ? 1 : 2, idle ? 0 : 1, workplace == EntityId.None ? 0 : 1, -level, distance, owners[i].Index, candidate));
         }
 
-        list.Sort((a, c) => (a.Placed, a.Skill, a.Pool, a.Index).CompareTo((c.Placed, c.Skill, c.Pool, c.Index)));
-        return list.Select(e => e.Id).ToArray();
+        list.Sort((a, c) => (a.Group, a.Busy, a.InCrew, a.Skill, a.Distance, a.Index).CompareTo((c.Group, c.Busy, c.InCrew, c.Skill, c.Distance, c.Index)));
+        return [.. list.Select(e => e.Candidate)];
+    }
+
+    // The skill index the work at `building` goes by, -1 when none: a workshop's recipe skill (its active recipe, else the
+    // type's main one, the skill CraftSpeedPermille uses), otherwise the job's skill.
+    private static int WorkSkillAt(Simulation sim, GameWorld world, EntityId entity, Building b, BuildingDef def, JobKind kind)
+    {
+        if (kind == JobKind.Craft)
+        {
+            RecipeDef? recipe = world.Workshops.TryGet(entity, out Workshop shop) ? sim.Content.Get<RecipeDef>(shop.Recipe) : Economy.WorkshopRules.RecipeOf(sim.Content, def);
+            if (recipe is not null)
+            {
+                return SkillIndex(recipe.Skill);
+            }
+        }
+
+        return JobKinds.SkillOf(sim.Content, kind);
     }
 
     /// <summary>
@@ -386,3 +411,18 @@ internal static partial class JobRules
         job = job with { Phase = JobPhase.ToStorage, GoalTile = goal };
     }
 }
+
+/// <summary>
+/// A resident the player may pick for a workplace (<see cref="JobBoard.Candidates"/>, iteration 2, I6): read-only data for the
+/// game's "whom?" picker.
+/// </summary>
+/// <param name="Resident">The resident.</param>
+/// <param name="Profession">Its profession now.</param>
+/// <param name="Workplace">The field, mine or workshop whose crew it is in, or <see cref="EntityId.None"/> for none.</param>
+/// <param name="Activity">What it does now (<see cref="JobKind.None"/> when nothing); a farmer on a field without a crew shows <see cref="JobKind.Farm"/>.</param>
+/// <param name="Fits">True when its trade does this work (it keeps its trade).</param>
+/// <param name="Laborer">True for a laborer (it takes the trade without losing one).</param>
+/// <param name="IsIdle">True when it has no crew and does nothing or hands work (build, tidy).</param>
+/// <param name="Skill">Its level in the skill the work goes by (a workshop's recipe skill); 0 when the work has none.</param>
+/// <param name="Distance">Tiles (Chebyshev) to the building.</param>
+public readonly record struct WorkerCandidate(EntityId Resident, DefId Profession, EntityId Workplace, JobKind Activity, bool Fits, bool Laborer, bool IsIdle, int Skill, int Distance);

@@ -699,7 +699,7 @@ public sealed class MomentWatcher
                     moments.Add(new Moment(MomentKind.GearFound, e.Tick) { Name = e.Name, Reason = e.Reason, Amount = e.Amount });
                     break;
                 case Core.Heroes.ChiefEventKind.BlueprintFound:
-                    moments.Add(new Moment(MomentKind.BlueprintFound, e.Tick) { Name = e.Name, Reason = e.Reason });
+                    moments.Add(new Moment(MomentKind.BlueprintFound, e.Tick) { Name = e.Name, Reason = e.Reason, Amount = e.Amount });
                     break;
 
                 // Wave 5b: the decrees, the goal, the outcome, the fall of the settlement.

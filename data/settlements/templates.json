@@ -2380,13 +2380,6 @@
           "rotation": 0
         },
         {
-          "building": "well",
-          "level": 1,
-          "dx": -2,
-          "dy": 3,
-          "rotation": 0
-        },
-        {
           "building": "wheat_field",
           "level": 1,
           "dx": 4,
@@ -3007,13 +3000,6 @@
           "rotation": 0
         },
         {
-          "building": "well",
-          "level": 1,
-          "dx": -2,
-          "dy": 3,
-          "rotation": 0
-        },
-        {
           "building": "wheat_field",
           "level": 1,
           "dx": 4,
@@ -3060,13 +3046,6 @@
           "level": 1,
           "dx": -5,
           "dy": 0,
-          "rotation": 0
-        },
-        {
-          "building": "well",
-          "level": 1,
-          "dx": 5,
-          "dy": 1,
           "rotation": 0
         }
       ],
@@ -3790,13 +3769,6 @@
           "rotation": 0
         },
         {
-          "building": "well",
-          "level": 1,
-          "dx": -2,
-          "dy": 3,
-          "rotation": 0
-        },
-        {
           "building": "wheat_field",
           "level": 1,
           "dx": 4,
@@ -3846,13 +3818,6 @@
           "rotation": 0
         },
         {
-          "building": "well",
-          "level": 1,
-          "dx": 5,
-          "dy": 1,
-          "rotation": 0
-        },
-        {
           "building": "barracks",
           "level": 2,
           "dx": -9,
@@ -3891,13 +3856,6 @@
           "building": "smelter",
           "level": 2,
           "dx": -10,
-          "dy": 3,
-          "rotation": 0
-        },
-        {
-          "building": "well",
-          "level": 1,
-          "dx": 8,
           "dy": 3,
           "rotation": 0
         },

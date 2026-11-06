@@ -197,10 +197,11 @@ public static class JobBoard
 
     /// <summary>
     /// The residents the player may pick for <paramref name="building"/> when no laborer is free (wave 1b, CTRL-026,
-    /// <see cref="AssignResidentCommand"/>): residents without a workplace first, then the best at the work's skill, laborers
-    /// before trades, then by id. Read-only.
+    /// <see cref="AssignResidentCommand"/>): trades that fit, then laborers, then trades that would change; idle before busy,
+    /// outside a crew before inside one, the best at the work's skill (a workshop's recipe skill), the nearest, then by id.
+    /// Read-only.
     /// </summary>
-    public static IReadOnlyList<Entities.EntityId> Candidates(Simulation sim, Entities.EntityId building)
+    public static IReadOnlyList<WorkerCandidate> Candidates(Simulation sim, Entities.EntityId building)
     {
         ArgumentNullException.ThrowIfNull(sim);
         return JobRules.Candidates(sim, building);

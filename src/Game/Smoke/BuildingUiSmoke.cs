@@ -341,7 +341,7 @@ public static class BuildingUiSmoke
             return $"worker picker: '+' without a free laborer opened {picker.Visible} with {picker.Candidates.Count} residents and crew {Core.Jobs.WorkCrews.Of(world, sawmill).Count}";
         }
 
-        EntityId chosen = picker.Candidates[0];
+        EntityId chosen = picker.Candidates[0].Resident;
         picker.Pick(0);
         if (picker.LastQuestion is not { } question || picker.Visible)
         {

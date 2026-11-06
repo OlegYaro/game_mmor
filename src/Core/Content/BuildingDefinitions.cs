@@ -26,6 +26,10 @@ namespace Core.Content;
 /// their slice brings rules and art): the build menu hides them and a placement order is refused
 /// (<see cref="Buildings.BuildResult.NotBuildable"/>). Default true.
 /// </param>
+/// <param name="RaceVariantOf">
+/// Iteration 2 (I2): the player's building this faction building is the race's variant of; only for a building the player
+/// cannot place (<see cref="PlayerBuildable"/> false). Null for none.
+/// </param>
 public sealed record BuildingDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression("^(housing|storage|settlement_center|food|extraction|crafting|defense|military|trade|luxury)$")] string Category,
@@ -42,7 +46,10 @@ public sealed record BuildingDef(
     [property: Description("False for buildings the player cannot place (faction camp buildings, M4 buildings before their slice): hidden in the build menu, placement refused. Default true.")]
     bool PlayerBuildable = true,
     [property: Description("Wave 3 (MOT-003, CON-010): most buildings of this type the player's settlement may have in each era, in era order (camp, village, town, fortress); finished and unfinished ones count. Omitted: no limit.")]
-    IReadOnlyList<int>? EraLimits = null) : IContentDef
+    IReadOnlyList<int>? EraLimits = null,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Iteration 2 (I2): for a faction building the player cannot place, the building the player has that this is the race's variant of (the human hall and the chieftain's hall are town halls, the orc hut is a house, the orc bonfire is a campfire); the inspector names it. Omitted: no such building.")]
+    string? RaceVariantOf = null) : IContentDef
 {
     /// <summary>Most buildings of this type in the era of order <paramref name="eraOrder"/> (1-based); -1 without a limit.</summary>
     public int LimitIn(int eraOrder) =>

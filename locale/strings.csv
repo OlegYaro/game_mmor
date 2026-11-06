@@ -197,6 +197,8 @@ ui.inspector.cancel,Отменить,Cancel
 ui.inspector.close,Закрыть,Close
 ui.inspector.level,Уровень {0} из {1},Level {0} of {1}
 ui.inspector.foreign,Чужое здание: {0},Foreign building: {0}
+ui.inspector.variant,Вариант здания: {0},A variant of: {0}
+ui.inspector.market,Здесь герой торгует с городом (клавиша T),Here the hero trades with the town (key T)
 ui.build.not_yours,Это не ваше здание,This is not your building
 ui.inspector.state,Состояние,State
 ui.inspector.state.constructing,стройка,under construction
@@ -1162,10 +1164,17 @@ ui.event.trade.assigned,{0} {1} — теперь {2} («+» у здания),{0}
 ui.event.trade.released,{0} {1} — снова {2} («−» у здания),{0} {1} is a {2} again («−» at the building)
 ui.picker.title,Кого поставить?,Whom to assign?
 ui.picker.ok,Поставить,Assign
-ui.picker.hint,Свободных разнорабочих нет. «+» не забирает людей у других ремёсел молча — выберите сами (лучшие по умению сверху):,No free laborer. «+» never takes people from another trade silently — pick one yourself (the most skilled on top):
+ui.picker.hint,"Свободных разнорабочих нет. «+» не забирает людей у других ремёсел молча — выберите сами (сверху те, чьё ремесло подходит, свободные и умелые):","No free laborer. «+» never takes people from another trade silently — pick one yourself (the fitting, free and skilled on top):"
 ui.picker.none,Некого поставить: нет свободных жителей. Поднимите «хочу» в окне «Жители» или дождитесь новичков,Nobody to assign: no free residents. Raise a «want» in the Residents window or wait for newcomers
-ui.picker.skill,  ·  умение {0},  ·  skill {0}
-ui.picker.ask,"{0} {1} сменит ремесло; на старое место встанет свободный разнорабочий, если он есть. Поставить?","{0} {1} will change trade; a free laborer takes the old place, if there is one. Assign?"
+ui.picker.skill, (навык {0}), (skill {0})
+ui.picker.line,{0} · {1} · Сейчас: {2} · {3} кл.,{0} · {1} · Now: {2} · {3} tiles
+ui.picker.free,свободен,free
+ui.picker.group.fit,— Подходят —,— Fit the work —
+ui.picker.group.laborer,— Разнорабочие —,— Laborers —
+ui.picker.group.change,— Сменят ремесло —,— Would change trade —
+ui.picker.ask_change,"{0} {1} сейчас: {2}. Работа будет брошена, ремесло сменится; на старое место встанет свободный разнорабочий, если он есть. Поставить?","{0} {1} now: {2}. The work is dropped and the trade changes; a free laborer takes the old place, if there is one. Assign?"
+ui.picker.ask_move,"{0} {1} сейчас: {2}. Работа будет брошена. Поставить?","{0} {1} now: {2}. The work is dropped. Assign?"
+ui.picker.ask_crew,"Там станет на одного работника меньше: {0}.","That place loses a worker: {0}."
 ui.inspector.status.helpers,помогают {0},{0} helping
 ui.inspector.status.no_helpers,помощников нет — свободные разнорабочие придут сами,no helpers — free laborers come by themselves
 ui.inspector.status.yard,Ждут места у склада: {0} — разнорабочие перенесут,Waiting at the storage: {0} — laborers will carry it
@@ -1469,8 +1478,10 @@ chronicle.talent_chosen,Вождь избрал путь: «{0}».,The chief cho
 herald.gear_worn,{0} надевает: {1},The {0} puts on: {1}
 herald.gear_armory,В оружейную: {1},To the armory: {1}
 chronicle.gear_found,У вождя новая вещь: {0}.,The chief has a new piece: {0}.
-herald.blueprint_found,Найден чертёж: {0} — кузнец выкует его,A blueprint found: {0} — the smith will forge it
+herald.blueprint_found,Найден чертёж: {0}. Ковать в кузнице («Кузница: чертежи» в окне героя); нужен кузнец,A blueprint found: {0}. Forge it in the forge («The forge: blueprints» in the hero window); a smith is needed
 chronicle.blueprint_found,Найден чертёж: {0}.,A blueprint was found: {0}.
+herald.blueprint_gold,"Найден чертёж, но все такие уже известны: {0} золота в казну","A blueprint found, but every one is known already: {0} gold for the treasury"
+chronicle.blueprint_gold,Чертёж уже известен: {0} золота.,The blueprint was known already: {0} gold.
 ui.hero.edicts,Указы вождя,The chief's decrees
 ui.hero.edicts_rule,"Указ стоит золота из казны, действует несколько часов и потом отдыхает. Одновременно в силе не больше {0}. Указ объявляется от костра или ратуши.","A decree costs gold from the treasury, lasts a few hours and then rests. At most {0} are in force at once. A decree is proclaimed from the campfire or the town hall."
 ui.hero.edict_card,"{0} · {1} зол. · {2} ч

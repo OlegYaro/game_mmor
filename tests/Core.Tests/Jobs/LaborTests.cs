@@ -302,7 +302,7 @@ public sealed class LaborTests
         EntityId mine = Build(sim, "sawmill");
         EntityId farmer = Spawn(sim, "farmer");
         Assert.Equal(EntityId.None, JobBoard.FreeWorkerFor(sim, mine));
-        Assert.Equal([farmer], JobBoard.Candidates(sim, mine));
+        Assert.Equal([farmer], JobBoard.Candidates(sim, mine).Select(c => c.Resident));
         Assert.Equal(BuildResult.NoFreeLaborer, Order(sim, new AssignWorkerCommand(mine, 1)).Result);
         Assert.Equal("farmer", ProfessionOf(sim, farmer));
 
