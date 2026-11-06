@@ -243,6 +243,15 @@ public partial class InspectorPanel : PanelContainer
                 ? Tr("faction." + FactionIds.NameOf(content, record.Faction) + ".name")
                 : "?";
             status += "\n" + BuildingText.Format(this, "ui.inspector.foreign", owner);
+            if (def.RaceVariantOf is { } variantOf)
+            {
+                status += "\n" + BuildingText.Format(this, "ui.inspector.variant", Tr(BuildingText.NameKey(variantOf)));
+            }
+
+            if (string.Equals(def.Id, content.Trade.MarketBuilding, StringComparison.Ordinal))
+            {
+                status += "\n" + Tr("ui.inspector.market");
+            }
         }
         else if (building.State != BuildingState.Constructing && def.Levels[Math.Max(0, building.Level - 1)].Luxury is { } luxury)
         {

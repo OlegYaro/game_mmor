@@ -1490,7 +1490,8 @@
           }
         }
       ],
-      "playerBuildable": false
+      "playerBuildable": false,
+      "raceVariantOf": "town_hall"
     },
     {
       "id": "orc_hut",
@@ -1511,7 +1512,8 @@
           "requirements": []
         }
       ],
-      "playerBuildable": false
+      "playerBuildable": false,
+      "raceVariantOf": "house"
     },
     {
       "id": "human_hall",
@@ -1568,7 +1570,8 @@
           }
         }
       ],
-      "playerBuildable": false
+      "playerBuildable": false,
+      "raceVariantOf": "town_hall"
     },
     {
       "id": "market",
@@ -1631,7 +1634,8 @@
           "requirements": []
         }
       ],
-      "playerBuildable": false
+      "playerBuildable": false,
+      "raceVariantOf": "campfire"
     }
   ]
 }

@@ -573,7 +573,7 @@ internal sealed class BotContext
             // the only lumberjack while the wood ran out freed a laborer who became the lumberjack the next workshop took, forever).
             bool spareFarmer = CountProfession("farmer") > farmerWant;
             DefId farmer = Id("farmer");
-            EntityId pick = JobBoard.Candidates(Sim, building).FirstOrDefault(c => planned
+            EntityId pick = JobBoard.Candidates(Sim, building).Select(w => w.Resident).FirstOrDefault(c => planned
                 ? Spare(World.Residents.Get(c).Profession)
                 : spareFarmer || World.Residents.Get(c).Profession != farmer);
             if (pick == EntityId.None)

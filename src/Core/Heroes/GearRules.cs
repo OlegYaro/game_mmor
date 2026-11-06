@@ -192,6 +192,25 @@ public static class GearRules
         return true;
     }
 
+    /// <summary>
+    /// A blueprint was found (<paramref name="source"/>) but the chief knows every one of the place's list (iteration 2, I5): the
+    /// roll is no loss, it is <see cref="ChiefBalanceDef.DuplicateGearGold"/> gold for the treasury, like a piece of gear owned
+    /// already. A <see cref="ChiefEventKind.BlueprintFound"/> event with the gold as its amount (a learned blueprint has 0) and a log line.
+    /// </summary>
+    internal static int BlueprintExhausted(Simulation sim, string source)
+    {
+        if (sim.World is not { } world)
+        {
+            return 0;
+        }
+
+        int gold = Treasury.Add(sim, sim.Content.Chief.DuplicateGearGold, LedgerFlow.Found);
+        world.AddChiefEvent(sim.Tick, ChiefEventKind.BlueprintFound, string.Empty, source, gold);
+        sim.Log.Write(sim.Tick, LogLevel.Info, ChiefRules.LogCategory, "The chief knows every blueprint of {source}: {gold} gold instead", LogField.Of("source", source),
+            LogField.Of("gold", gold));
+        return gold;
+    }
+
     /// <summary>The first of <paramref name="blueprints"/> the chief does not know yet, or null.</summary>
     public static string? NextBlueprint(Simulation sim, IReadOnlyList<string>? blueprints)
     {

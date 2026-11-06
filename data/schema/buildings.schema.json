@@ -382,6 +382,15 @@
             },
             "default": null,
             "description": "Wave 3 (MOT-003, CON-010): most buildings of this type the player's settlement may have in each era, in era order (camp, village, town, fortress); finished and unfinished ones count. Omitted: no limit."
+          },
+          "raceVariantOf": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Iteration 2 (I2): for a faction building the player cannot place, the building the player has that this is the race's variant of (the human hall and the chieftain's hall are town halls, the orc hut is a house, the orc bonfire is a campfire); the inspector names it. Omitted: no such building."
           }
         },
         "required": [
