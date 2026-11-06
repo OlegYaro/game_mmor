@@ -115,6 +115,126 @@ public static class LifeMath
     public static float BodyAlpha(double seconds, double lie, double fade) =>
         seconds <= lie ? 1f : fade <= 0 ? 0f : (float)Math.Clamp(1.0 - ((seconds - lie) / fade), 0.0, 1.0);
 
+    /// <summary>Standing creatures on one tile from which they stand in a ring (the ring also holds while this many less one stay).</summary>
+    public const int RingOn = 4;
+
+    /// <summary>Standing creatures on one tile at or below which a ring breaks up into own places again.</summary>
+    public const int RingOff = 2;
+
+    /// <summary>Places a creature standing on a tile can hold: eight points of the tile or of the ring.</summary>
+    public const int HoldPoints = 8;
+
+    // The eight places of a tile for a few standing creatures, apart from each other, all inside the top face of the diamond.
+    private static readonly (int X, int Y)[] _holdSpots = [(-5, 0), (5, 0), (0, -2), (0, 2), (-3, -1), (3, -1), (-3, 1), (3, 1)];
+
+    /// <summary>The <paramref name="point"/>-th of the <see cref="HoldPoints"/> places of a tile, in pixels from the tile centre.</summary>
+    public static (float X, float Y) HoldSpot(int point) => _holdSpots[point];
+
+    /// <summary>The <paramref name="point"/>-th of the <see cref="HoldPoints"/> points of the ring a crowd stands in (flattened 2:1 like the ground).</summary>
+    public static (float X, float Y) RingPoint(int point)
+    {
+        double angle = 2 * Math.PI * point / HoldPoints;
+        return ((float)(Math.Cos(angle) * CrowdRadius), (float)(Math.Sin(angle) * CrowdRadius / 2));
+    }
+
+    /// <summary>
+    /// Gives the creatures standing on a tile their places so that nothing moves without a reason (ADR 0018). Only the creatures
+    /// that stand and are shown take part (<see cref="Stand"/>); a walker keeps its own <see cref="Spot"/> and a passer-by changes
+    /// nobody's place. A creature takes a free one of eight places when it comes to a halt and holds it until it leaves or the
+    /// tile switches between own places and the ring (a ring from <see cref="RingOn"/> creatures, own places again at
+    /// <see cref="RingOff"/>); a newcomer moves nobody else.
+    /// </summary>
+    public sealed class CrowdPlacer
+    {
+        private readonly List<(int Tile, int Key)> _standing = [];
+        private HashSet<int> _rings = [];
+        private HashSet<int> _nextRings = [];
+        private Dictionary<int, (int Tile, bool Ring, int Point)> _held = [];
+        private Dictionary<int, (int Tile, bool Ring, int Point)> _nextHeld = [];
+
+        /// <summary>Starts a pass: nobody stands yet.</summary>
+        public void Begin() => _standing.Clear();
+
+        /// <summary>Registers a creature (<paramref name="key"/> is its entity index) standing and shown on <paramref name="tile"/>.</summary>
+        public void Stand(int tile, int key) => _standing.Add((tile, key));
+
+        /// <summary>Ends the pass: gives every registered creature its place.</summary>
+        public void Resolve()
+        {
+            _nextHeld.Clear();
+            _nextRings.Clear();
+            _standing.Sort(static (a, b) => a.Tile != b.Tile ? a.Tile.CompareTo(b.Tile) : a.Key.CompareTo(b.Key));
+            for (int start = 0; start < _standing.Count;)
+            {
+                int tile = _standing[start].Tile;
+                int end = start;
+                while (end < _standing.Count && _standing[end].Tile == tile)
+                {
+                    end++;
+                }
+
+                int count = end - start;
+                bool ring = count >= RingOn || (_rings.Contains(tile) && count > RingOff);
+                if (ring)
+                {
+                    _nextRings.Add(tile);
+                }
+
+                AssignTile(start, end, tile, ring);
+                start = end;
+            }
+
+            (_held, _nextHeld) = (_nextHeld, _held);
+            (_rings, _nextRings) = (_nextRings, _rings);
+        }
+
+        /// <summary>The place of a creature in pixels from its tile centre: its held place, else its own <see cref="Spot"/>.</summary>
+        public (float X, float Y) PlaceOf(int key)
+        {
+            if (_held.TryGetValue(key, out (int Tile, bool Ring, int Point) h))
+            {
+                return h.Ring ? RingPoint(h.Point) : HoldSpot(h.Point);
+            }
+
+            (int x, int y) = Spot(key);
+            return (x, y);
+        }
+
+        private void AssignTile(int start, int end, int tile, bool ring)
+        {
+            int taken = 0;
+            for (int i = start; i < end; i++)
+            {
+                int key = _standing[i].Key;
+                if (_held.TryGetValue(key, out (int Tile, bool Ring, int Point) h) && h.Tile == tile && h.Ring == ring && (taken & (1 << h.Point)) == 0)
+                {
+                    taken |= 1 << h.Point;
+                    _nextHeld[key] = h;
+                }
+            }
+
+            for (int i = start; i < end; i++)
+            {
+                int key = _standing[i].Key;
+                if (_nextHeld.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                int preferred = (int)(Hash(key, 5) % HoldPoints);
+                int point = preferred;
+                for (int step = 0; step < HoldPoints && (taken & (1 << point)) != 0; step++)
+                {
+                    point = (preferred + step + 1) % HoldPoints;
+                }
+
+                // More than eight on one tile share places; the free one is taken first.
+                taken |= 1 << point;
+                _nextHeld[key] = (tile, ring, point);
+            }
+        }
+    }
+
     /// <summary>
     /// A small seeded generator for the decorative life (animals, dust), so its picture repeats from the same seed (xorshift32;
     /// the view must not use the simulation's streams and <c>System.Random</c> differs between .NET versions).

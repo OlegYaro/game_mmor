@@ -18,7 +18,7 @@ namespace Game.World;
 public partial class AmbientLife : Node
 {
     /// <summary>Most animals in sight at a time.</summary>
-    public const int MaxAnimals = 40;
+    public const int MaxAnimals = AnimalRoster.MaxAnimals;
 
     /// <summary>Hens round a house or a storage.</summary>
     public const int HensPerYard = 2;
@@ -27,7 +27,7 @@ public partial class AmbientLife : Node
     public const int CrowsPerField = 2;
 
     /// <summary>Most deer in sight.</summary>
-    public const int MaxDeer = 4;
+    public const int MaxDeer = AnimalRoster.MaxDeer;
 
     /// <summary>One forest-edge tile in this many has a deer.</summary>
     public const int DeerRarity = 29;
@@ -47,8 +47,10 @@ public partial class AmbientLife : Node
     private const double CrowAwaySeconds = 25.0;
     private const double DeerAwaySeconds = 90.0;
 
-    // Most tiles looked at for deer in one pass (a far zoom shows many more: every other one is looked at then).
-    private const int DeerScanTiles = 6000;
+    // Pixels the camera frame is grown by (a sprite is not in sight until it is out of it altogether), and how many screens
+    // the zone of wanted places reaches beyond the frame on every side (a half screen: the frame plus one screen in all).
+    private const float FrameMarginPixels = 48f;
+    private const float ZoneMarginScreens = 0.5f;
 
     private readonly Dictionary<ulong, Animal> _animals = [];
     private readonly Stack<Animal> _free = new();
@@ -56,6 +58,9 @@ public partial class AmbientLife : Node
     private readonly List<Vector2> _feet = [];
     private readonly List<ulong> _gone = [];
     private readonly Dictionary<string, AtlasCell> _cells = [];
+    private readonly AnimalRoster _roster = new();
+    private readonly List<AnimalRoster.Candidate> _candidates = [];
+    private readonly Dictionary<ulong, Site> _places = [];
     private WorldView? _view;
     private Simulation? _sim;
     private Texture2D? _atlas;
@@ -63,7 +68,6 @@ public partial class AmbientLife : Node
     private double _clock;
     private double _sincePopulate = double.MaxValue;
     private float _nextSplash = 3f;
-    private int _pass;
     private LifeMath.Dice _dice = new(0x51D3u);
 
     /// <summary>Kinds of animal.</summary>
@@ -81,6 +85,9 @@ public partial class AmbientLife : Node
         /// <summary>A fish jumping in a lake.</summary>
         Splash,
     }
+
+    // Where an animal of a place would stand: its kind, tile, hash and home point.
+    private readonly record struct Site(Kind Kind, int X, int Y, uint Hash, Vector2 Ground);
 
     /// <summary>Where the feet of the hero and the residents are drawn (the crows and the deer flee from them).</summary>
     public Action<List<Vector2>>? CollectFeet { get; set; }
@@ -171,16 +178,69 @@ public partial class AmbientLife : Node
         }
     }
 
-    // Finds the yards, fields and forest edges in sight and puts the missing animals there; forgets those out of sight.
+    // Collects the yards, fields and forest edges in the zone (the frame plus a margin round it), lets the roster decide who is
+    // wanted (the limit counts the wanted, not the shown) and puts or takes away only what changed: nobody blinks.
     private void Populate(Simulation sim, GameWorld world, WorldArt art)
     {
-        _pass++;
-        Rect2 view = _view!.Camera.VisibleWorldRect.Grow(48);
+        Rect2 visible = _view!.Camera.VisibleWorldRect;
+        Rect2 frameRect = visible.Grow(FrameMarginPixels);
+        Rect2 zoneRect = visible.Grow(Math.Max(visible.Size.X, visible.Size.Y) * ZoneMarginScreens);
+        var frame = new AnimalRoster.Box(frameRect.Position.X, frameRect.Position.Y, frameRect.Size.X, frameRect.Size.Y);
+        var zone = new AnimalRoster.Box(zoneRect.Position.X, zoneRect.Position.Y, zoneRect.Size.X, zoneRect.Size.Y);
+        _places.Clear();
+        _candidates.Clear();
+        Rect2I tiles = ZoneTiles(world, zoneRect);
+        CollectYards(sim, world, tiles);
+        CollectDeer(world, tiles);
+        _roster.Update(_candidates, frame, zone, _animals.Count - _roster.Count);
+        foreach (AnimalRoster.Removal removal in _roster.Removed)
+        {
+            if (removal.Fade && _animals.TryGetValue(removal.Key, out Animal? leaving))
+            {
+                leaving.Leaving = true;
+                leaving.Fade = 0;
+            }
+            else
+            {
+                Retire(removal.Key);
+            }
+        }
+
+        foreach (AnimalRoster.Spawn spawn in _roster.Spawned)
+        {
+            Put(world, art, spawn.Place, _places[spawn.Place.Key], spawn.Entry);
+        }
+    }
+
+    // The tiles under the zone, clipped to the map.
+    private static Rect2I ZoneTiles(GameWorld world, Rect2 zone)
+    {
+        int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
+        foreach (Vector2 c in new[] { zone.Position, new Vector2(zone.End.X, zone.Position.Y), zone.End, new Vector2(zone.Position.X, zone.End.Y) })
+        {
+            (int x, int y) = IsoProjection.TileAtPixel((int)Math.Floor(c.X), (int)Math.Floor(c.Y));
+            minX = Math.Min(minX, x);
+            minY = Math.Min(minY, y);
+            maxX = Math.Max(maxX, x);
+            maxY = Math.Max(maxY, y);
+        }
+
+        minX = Math.Max(minX, 0);
+        minY = Math.Max(minY, 0);
+        maxX = Math.Min(maxX, world.Size - 1);
+        maxY = Math.Min(maxY, world.Size - 1);
+        return maxX < minX || maxY < minY ? default : new Rect2I(minX, minY, maxX - minX + 1, maxY - minY + 1);
+    }
+
+    private void CollectYards(Simulation sim, GameWorld world, Rect2I tiles)
+    {
         ReadOnlySpan<Building> buildings = world.Buildings.Values;
-        for (int i = 0; i < buildings.Length && _animals.Count < MaxAnimals; i++)
+        for (int i = 0; i < buildings.Length; i++)
         {
             Building b = buildings[i];
-            if (b.State != BuildingState.Active)
+
+            // Cheap test first: the footprint is at most a few tiles; only buildings near the zone are looked at.
+            if (b.State != BuildingState.Active || b.X < tiles.Position.X - 8 || b.X > tiles.End.X + 8 || b.Y < tiles.Position.Y - 8 || b.Y > tiles.End.Y + 8)
             {
                 continue;
             }
@@ -207,37 +267,19 @@ public partial class AmbientLife : Node
                     (tx, ty) = (b.X + w, b.Y + (int)((hash >> 4) % (uint)(h + 1)));
                 }
 
-                ulong key = Key(yard ? Kind.Hen : Kind.Crow, tx, ty, k);
-                Keep(world, art, key, yard ? Kind.Hen : Kind.Crow, tx, ty, hash, view, needsGround: yard);
+                Offer(world, Key(yard ? Kind.Hen : Kind.Crow, tx, ty, k), yard ? Kind.Hen : Kind.Crow, tx, ty, hash, needsGround: yard);
             }
-        }
-
-        PopulateDeer(world, art, view);
-        _gone.Clear();
-        foreach ((ulong key, Animal animal) in _animals)
-        {
-            if (animal.Seen != _pass && animal.Kind != Kind.Splash && !animal.Fleeing)
-            {
-                _gone.Add(key);
-            }
-        }
-
-        foreach (ulong key in _gone)
-        {
-            Retire(key);
         }
     }
 
-    // Deer on free tiles of the meadow or forest next to the trees, one tile in DeerRarity of them.
-    private void PopulateDeer(GameWorld world, WorldArt art, Rect2 view)
+    // Deer on free tiles of the meadow or forest next to the trees, one tile in DeerRarity of them. Every tile of the zone is
+    // looked at, so the places do not depend on the zoom; the roster keeps at most MaxDeer of them.
+    private void CollectDeer(GameWorld world, Rect2I tiles)
     {
-        Rect2I tiles = _view!.Camera.VisibleTileRect;
-        int step = tiles.Size.X * tiles.Size.Y > DeerScanTiles ? 2 : 1;
-        int deer = _animals.Values.Count(a => a.Kind == Kind.Deer);
         TerrainMap terrain = world.Map.Terrain;
-        for (int y = tiles.Position.Y; y < tiles.End.Y && deer < MaxDeer && _animals.Count < MaxAnimals; y += step)
+        for (int y = tiles.Position.Y; y < tiles.End.Y; y++)
         {
-            for (int x = tiles.Position.X; x < tiles.End.X && deer < MaxDeer && _animals.Count < MaxAnimals; x += step)
+            for (int x = tiles.Position.X; x < tiles.End.X; x++)
             {
                 if (LifeMath.Hash((x * 7919) + y, 20) % DeerRarity != 0 || terrain.GetBiome(x, y) is not (Biome.Meadow or Biome.Forest)
                     || world.Tiles.GetEffectiveResource(x, y) != ResourceKind.None || !NextToTrees(world, x, y))
@@ -245,12 +287,7 @@ public partial class AmbientLife : Node
                     continue;
                 }
 
-                ulong key = Key(Kind.Deer, x, y, 0);
-                bool had = _animals.ContainsKey(key);
-                if (Keep(world, art, key, Kind.Deer, x, y, LifeMath.Hash((x * 7919) + y, 21), view, needsGround: true) && !had)
-                {
-                    deer++;
-                }
+                Offer(world, Key(Kind.Deer, x, y, 0), Kind.Deer, x, y, LifeMath.Hash((x * 7919) + y, 21), needsGround: true);
             }
         }
     }
@@ -271,33 +308,46 @@ public partial class AmbientLife : Node
         return false;
     }
 
-    // Keeps (or puts) the animal of `key` on tile (x, y) when the tile is in sight, known and (for the ground animals) free; true when it is there.
-    private bool Keep(GameWorld world, WorldArt art, ulong key, Kind kind, int x, int y, uint hash, Rect2 view, bool needsGround)
+    // Offers the place of `key` on tile (x, y) to the roster when the tile is known, (for the ground animals) free and the
+    // animal is not away after a scare. Where it would stand is its home point.
+    private void Offer(GameWorld world, ulong key, Kind kind, int x, int y, uint hash, bool needsGround)
     {
         if (!BuildingGeometry.InMap(world, x, y) || world.Fog.GetState(x, y) == FogState.Unknown
             || (needsGround && (!world.Pathfinder.Grid.IsPassable(x, y) || world.Tiles.IsOccupied(x, y)))
             || (_away.TryGetValue(key, out double until) && _clock < until))
         {
-            return false;
-        }
-
-        if (_animals.TryGetValue(key, out Animal? kept))
-        {
-            kept.Seen = _pass;
-            return true;
+            return;
         }
 
         (int px, int py) = IsoProjection.TileCenter(x, y);
-        var ground = new Vector2(px + ((int)(hash % 13) - 6), py + ((int)((hash >> 5) % 7) - 3));
-        if (!view.HasPoint(ground) || _animals.Count >= MaxAnimals)
+        float gx = px + ((int)(hash % 13) - 6);
+        float gy = py + ((int)((hash >> 5) % 7) - 3);
+        AnimalRoster.AnimalKind roster = kind switch
         {
-            return false;
+            Kind.Hen => AnimalRoster.AnimalKind.Hen,
+            Kind.Crow => AnimalRoster.AnimalKind.Crow,
+            _ => AnimalRoster.AnimalKind.Deer,
+        };
+        _candidates.Add(new AnimalRoster.Candidate(key, roster, gx, gy, hash));
+        _places[key] = new Site(kind, x, y, hash, new Vector2(gx, gy));
+    }
+
+    // Puts the animal of a place the roster wants; with an entry (it fades in) when the place is in the frame.
+    private void Put(GameWorld world, WorldArt art, AnimalRoster.Candidate candidate, Site place, bool entry)
+    {
+        Retire(candidate.Key);
+        Kind kind = place.Kind;
+        uint hash = place.Hash;
+        Animal animal = Rent(kind, candidate.Key, hash);
+        animal.Home = animal.Position = animal.Target = place.Ground;
+        animal.Lift = EntityMotion.Lift(world, art, place.X, place.Y);
+        if (entry)
+        {
+            animal.Fade = 0;
+            animal.Entering = true;
+            animal.Sprite.Modulate = new Color(1f, 1f, 1f, 0f);
         }
 
-        Animal animal = Rent(kind, key, hash);
-        animal.Home = animal.Position = animal.Target = ground;
-        animal.Lift = EntityMotion.Lift(world, art, x, y);
-        animal.Seen = _pass;
         Play(animal, kind switch
         {
             Kind.Hen => hash % 3 == 0 ? "animal_hen_v1" : "animal_hen_v0",
@@ -306,7 +356,6 @@ public partial class AmbientLife : Node
         }, loop: true);
         animal.Sprite.FlipH = hash % 2 == 0;
         Place(animal);
-        return true;
     }
 
     // A fish jumps in a lake tile in sight (a few tries at random tiles).
@@ -356,7 +405,7 @@ public partial class AmbientLife : Node
                 Wander(a, delta, 9f, 4f, 12f);
                 break;
             case Kind.Crow:
-                if (!a.Fleeing && Near(a.Position, CrowScarePixels))
+                if (!a.Fleeing && !a.Leaving && Near(a.Position, CrowScarePixels))
                 {
                     Flee(a, "animal_crow_fly", 55f, CrowAwaySeconds);
                     a.Velocity.Y = -24f;
@@ -364,7 +413,7 @@ public partial class AmbientLife : Node
 
                 break;
             case Kind.Deer:
-                if (!a.Fleeing && Near(a.Position, DeerScarePixels))
+                if (!a.Fleeing && !a.Leaving && Near(a.Position, DeerScarePixels))
                 {
                     Flee(a, "animal_deer_run", 80f, DeerAwaySeconds);
                 }
@@ -387,6 +436,24 @@ public partial class AmbientLife : Node
             {
                 return false;
             }
+        }
+        else if (a.Leaving)
+        {
+            // The place is gone (a building site, a felled tree): fade out where it stands.
+            a.Fade += delta;
+            if (a.Fade >= AnimalRoster.LeaveSeconds)
+            {
+                return false;
+            }
+
+            a.Sprite.Modulate = new Color(1f, 1f, 1f, 1f - (a.Fade / AnimalRoster.LeaveSeconds));
+        }
+        else if (a.Entering)
+        {
+            // A new animal in the frame comes in out of nothing, not at once.
+            a.Fade += delta;
+            a.Entering = a.Fade < AnimalRoster.EnterSeconds;
+            a.Sprite.Modulate = new Color(1f, 1f, 1f, a.Entering ? a.Fade / AnimalRoster.EnterSeconds : 1f);
         }
 
         Place(a);
@@ -429,6 +496,9 @@ public partial class AmbientLife : Node
         a.Sprite.FlipH = dir.X < 0;
         Play(a, cell, loop: true);
         _away[a.Key] = _clock + away;
+
+        // It is no longer an animal of its place; the place counts as empty until the animal may come back.
+        _roster.Release(a.Key);
     }
 
     private bool Near(Vector2 point, float pixels)
@@ -476,6 +546,9 @@ public partial class AmbientLife : Node
         animal.Dice = new LifeMath.Dice(seed);
         animal.Timer = animal.Dice.Range(0.5f, 3f);
         animal.Fleeing = false;
+        animal.Leaving = false;
+        animal.Entering = false;
+        animal.Fade = 0;
         animal.Velocity = Vector2.Zero;
         animal.Air = 0;
         animal.Sprite.Modulate = Colors.White;
@@ -535,6 +608,7 @@ public partial class AmbientLife : Node
         }
 
         _animals.Clear();
+        _roster.Clear();
         _free.Clear();
         _away.Clear();
         _sincePopulate = double.MaxValue;
@@ -566,7 +640,11 @@ public partial class AmbientLife : Node
 
         public bool Fleeing { get; set; }
 
-        public int Seen { get; set; }
+        public bool Leaving { get; set; }
+
+        public bool Entering { get; set; }
+
+        public float Fade { get; set; }
 
         public LifeMath.Dice Dice;
     }

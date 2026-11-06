@@ -51,8 +51,7 @@ public partial class CombatLayer : Node2D
     private readonly List<EntityId> _gone = [];
     private readonly Dictionary<string, AnimSet?> _sets = [];
     private readonly List<(EntityId Entity, float Fraction)> _bars = [];
-    private readonly Dictionary<int, int> _tileCount = [];
-    private readonly Dictionary<int, int> _tileRank = [];
+    private readonly LifeMath.CrowdPlacer _crowd = new();
     private readonly List<LifeEvent> _events = [];
     private readonly HashSet<EntityId> _killed = [];
     private readonly LifeEvents _lifeEvents = new();
@@ -152,9 +151,7 @@ public partial class CombatLayer : Node2D
         Sample();
         foreach (Slot slot in _slots.Values)
         {
-            slot.Prev = slot.Cur = slot.Sampled;
-            slot.PrevLift = slot.CurLift = slot.SampledLift;
-            slot.PrevRaise = slot.CurRaise = slot.SampledRaise;
+            slot.Motion.Jump();
             Apply(slot, 1f);
         }
 
@@ -265,16 +262,20 @@ public partial class CombatLayer : Node2D
 
         ReadOnlySpan<EntityId> entities = world.Combatants.Entities;
         Span<Combatant> combatants = world.Combatants.Values;
-        _tileCount.Clear();
-        _tileRank.Clear();
+
+        // Only the fighters that stand count for a crowd: one walking by moves nobody.
+        _crowd.Begin();
         for (int i = 0; i < entities.Length; i++)
         {
-            if (!world.Residents.Has(entities[i]) && !world.Heroes.Has(entities[i]) && _sim.Positions.TryGet(entities[i], out Core.Entities.Position p))
+            if (!world.Residents.Has(entities[i]) && !world.Heroes.Has(entities[i]) && _sim.Positions.TryGet(entities[i], out Core.Entities.Position p)
+                && world.Fog.GetState(p.TileX, p.TileY) != FogState.Unknown
+                && !(world.Movers.TryGet(entities[i], out Mover mover) && mover.NextTile >= 0))
             {
-                int tile = (p.TileY * world.Size) + p.TileX;
-                _tileCount[tile] = _tileCount.GetValueOrDefault(tile) + 1;
+                _crowd.Stand((p.TileY * world.Size) + p.TileX, entities[i].Index);
             }
         }
+
+        _crowd.Resolve();
 
         for (int i = 0; i < entities.Length; i++)
         {
@@ -326,27 +327,12 @@ public partial class CombatLayer : Node2D
         slot.Stamp = _stamp;
         Vector2 ground = EntityMotion.GroundPoint(position);
         float lift = EntityMotion.Lift(world, _art, position.TileX, position.TileY);
-        slot.Sampled = ground;
-        slot.SampledLift = lift;
         float raise = EntityMotion.SiegeRaise(world, position.TileX, position.TileY);
-        slot.SampledRaise = raise;
-        float drawnBias = EntityMotion.SortBias(slot.DrawnRaise);
-        Vector2 drawn = slot.Root.Position - new Vector2(0, drawnBias);
-        bool snap = slot.Fresh || !slot.Root.Visible || drawn.DistanceTo(ground) > EntityMotion.SnapDistancePixels;
-        slot.Prev = snap ? ground : drawn;
-        slot.PrevLift = snap ? lift : -slot.Sprite.Position.Y - drawnBias;
-        slot.PrevRaise = snap ? raise : slot.DrawnRaise;
+        slot.Motion.Sample(ground.X, ground.Y, lift, raise, slot.Fresh || !slot.Root.Visible, EntityMotion.SnapDistancePixels);
         if (WalkPreview.TryNextPosition(_sim, entity, out Core.Entities.Position next))
         {
-            slot.Cur = EntityMotion.GroundPoint(next);
-            slot.CurLift = EntityMotion.Lift(world, _art, next.TileX, next.TileY);
-            slot.CurRaise = EntityMotion.SiegeRaise(world, next.TileX, next.TileY);
-        }
-        else
-        {
-            slot.Cur = ground;
-            slot.CurLift = lift;
-            slot.CurRaise = raise;
+            Vector2 nextGround = EntityMotion.GroundPoint(next);
+            slot.Motion.Aim(nextGround.X, nextGround.Y, EntityMotion.Lift(world, _art, next.TileX, next.TileY), EntityMotion.SiegeRaise(world, next.TileX, next.TileY));
         }
 
         slot.Set = SetOf(combatant, out Color tint, out bool human);
@@ -358,10 +344,7 @@ public partial class CombatLayer : Node2D
             slot.Sprite.Material = CreatureLook.MaterialOf(variant);
         }
 
-        int tile = (position.TileY * world.Size) + position.TileX;
-        int rank = _tileRank.GetValueOrDefault(tile);
-        _tileRank[tile] = rank + 1;
-        (float sx, float sy) = LifeMath.Place(entity.Index, rank, _tileCount.GetValueOrDefault(tile));
+        (float sx, float sy) = _crowd.PlaceOf(entity.Index);
         slot.SpotTarget = new Vector2(sx, sy);
         if (!slot.Fresh && combatant.LastDamageTick > slot.LastDamage)
         {
@@ -526,14 +509,14 @@ public partial class CombatLayer : Node2D
     private void Apply(Slot slot, float alpha)
     {
         // On a wall top the root sorts lower (in front of the wall sprite) and the sprites are lifted by the same amount back.
-        slot.DrawnRaise = Mathf.Lerp(slot.PrevRaise, slot.CurRaise, alpha);
-        float bias = EntityMotion.SortBias(slot.DrawnRaise);
-        slot.Root.Position = slot.Prev.Lerp(slot.Cur, alpha) + new Vector2(0, bias);
+        slot.Motion.Evaluate(alpha);
+        float bias = EntityMotion.SortBias(slot.Motion.DrawnRaise);
+        slot.Root.Position = new Vector2(slot.Motion.DrawnX, slot.Motion.DrawnY + bias);
 
         // Its own spot in the tile (none on a wall), a knock-back and a red flash after a hit (ADR 0018).
-        slot.Spot = slot.Spot.Lerp(slot.DrawnRaise > 0f ? Vector2.Zero : slot.SpotTarget, Math.Min(1f, (float)_delta * 8f));
+        slot.Spot = slot.Spot.Lerp(slot.Motion.DrawnRaise > 0f ? Vector2.Zero : slot.SpotTarget, Math.Min(1f, (float)_delta * 8f));
         double sinceHit = _clock - slot.HitAt;
-        slot.Sprite.Position = slot.Spot + CreatureLook.Knock(sinceHit, slot.KnockAway) + new Vector2(0, -Mathf.Lerp(slot.PrevLift, slot.CurLift, alpha) - bias);
+        slot.Sprite.Position = slot.Spot + CreatureLook.Knock(sinceHit, slot.KnockAway) + new Vector2(0, -slot.Motion.DrawnLift - bias);
         slot.Sprite.Modulate = CreatureLook.HitModulate(sinceHit, slot.Tint);
         slot.Root.Visible = true;
     }
@@ -645,16 +628,7 @@ public partial class CombatLayer : Node2D
         public Core.Entities.Position LastPosition;
         public Facing Facing;
         public EntityId Entity;
-        public Vector2 Sampled;
-        public float SampledLift;
-        public float SampledRaise;
-        public float PrevRaise;
-        public float CurRaise;
-        public float DrawnRaise;
-        public Vector2 Prev;
-        public Vector2 Cur;
-        public float PrevLift;
-        public float CurLift;
+        public CreatureMotion Motion;
         public long Stamp;
         public bool Fresh;
         public bool Walking;

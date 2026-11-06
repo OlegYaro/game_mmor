@@ -116,7 +116,7 @@ public static class LifeSmoke
         }
 
         layer.Sync();
-        return CheckStanding(sim, layer) ?? CheckShadows(sim, shadows) ?? CheckMoments(host, layer)
+        return CheckStanding(sim, layer) ?? CheckStillness(sim, layer) ?? CheckShadows(sim, shadows) ?? CheckMoments(host, layer)
             ?? CheckAnimals(host, root, view, animals, ids) ?? CheckBuildings(sim, view, buildings, fx, ids)
             ?? CheckFall(host, root, combat, bodies, area) ?? CheckCaravan(host, root);
     }
@@ -168,6 +168,72 @@ public static class LifeSmoke
         }
 
         GD.Print($"Smoke life: {sitting} of {sim.World.Residents.Count} idle residents sit by the campfire, the rest breathe");
+        return null;
+    }
+
+    // A resident that stands where the Core keeps it is drawn on the same pixel for 3 seconds at x1, x2 and x3 (it must not shake).
+    private static string? CheckStillness(CoreSimulation sim, ResidentLayer layer)
+    {
+        const double frame = 1.0 / 60;
+        Func<double>? before = layer.TickSeconds;
+        try
+        {
+            foreach (int speed in new[] { 1, 2, 3 })
+            {
+                double tickSeconds = 0.1 / speed;
+                layer.TickSeconds = () => tickSeconds;
+                EntityId[] ids = sim.World!.Residents.Entities.ToArray();
+                var start = ids.ToDictionary(id => id, id => sim.Positions.Get(id));
+                var low = new Dictionary<EntityId, Vector2>();
+                var high = new Dictionary<EntityId, Vector2>();
+                double owed = 0;
+                for (int i = 0; i < 180; i++)
+                {
+                    owed += frame;
+                    while (owed >= tickSeconds)
+                    {
+                        owed -= tickSeconds;
+                        sim.Step();
+                    }
+
+                    layer._Process(frame);
+
+                    // The first frames let the spot settle; the 3 seconds are measured after that.
+                    if (i < 30)
+                    {
+                        continue;
+                    }
+
+                    foreach (EntityId id in ids)
+                    {
+                        Vector2 at = layer.NodeOf(id)!.Position + layer.SpriteOf(id)!.Position;
+                        low[id] = low.TryGetValue(id, out Vector2 l) ? new Vector2(Math.Min(l.X, at.X), Math.Min(l.Y, at.Y)) : at;
+                        high[id] = high.TryGetValue(id, out Vector2 h) ? new Vector2(Math.Max(h.X, at.X), Math.Max(h.Y, at.Y)) : at;
+                    }
+                }
+
+                foreach (EntityId id in ids)
+                {
+                    // Anyone who moved in the Core (took a job, woke up) is left out.
+                    if (sim.Positions.Get(id) != start[id] || (sim.World.Movers.TryGet(id, out Core.Heroes.Mover mover) && mover.NextTile >= 0))
+                    {
+                        continue;
+                    }
+
+                    Vector2 spread = high[id] - low[id];
+                    if (spread != Vector2.Zero)
+                    {
+                        return $"life: resident {id} shakes by {spread} px while standing at x{speed}";
+                    }
+                }
+            }
+        }
+        finally
+        {
+            layer.TickSeconds = before;
+        }
+
+        GD.Print("Smoke life: standing residents stay still for 3 s at x1, x2 and x3");
         return null;
     }
 
@@ -265,6 +331,17 @@ public static class LifeSmoke
         if (hens == 0 || crows == 0)
         {
             return $"life: {hens} hens and {crows} crows round the town";
+        }
+
+        // The camera stands for 12 seconds (a place-look every second): nobody appears, goes or blinks (ADR 0018, the animals' roster).
+        var census = animals.Census();
+        for (int i = 0; i < 240; i++)
+        {
+            animals.Refresh(0.05);
+            if (animals.Census() != census || animals.Fleeing != 0)
+            {
+                return $"life: the animals changed from {census} to {animals.Census()} ({animals.Fleeing} fleeing) after {i + 1} refreshes with the camera standing";
+            }
         }
 
         (int X, int Y)[] round = [(field.X + 1, field.Y - 1), (field.X + 3, field.Y + 1), (field.X + 1, field.Y + 3), (field.X - 1, field.Y + 1)];

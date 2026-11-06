@@ -55,6 +55,89 @@ public sealed class LifeMathTests
         Assert.Equal(5, ring.Distinct().Count());
     }
 
+    private static readonly int[] _two = [1, 2];
+    private static readonly int[] _three = [1, 2, 3];
+    private static readonly int[] _four = [1, 2, 3, 4];
+
+    private static (float X, float Y) At(LifeMath.CrowdPlacer crowd, int key) => crowd.PlaceOf(key);
+
+    private static LifeMath.CrowdPlacer Pass(LifeMath.CrowdPlacer crowd, int tile, params int[] standing)
+    {
+        crowd.Begin();
+        foreach (int key in standing)
+        {
+            crowd.Stand(tile, key);
+        }
+
+        crowd.Resolve();
+        return crowd;
+    }
+
+    [Fact]
+    public void StandingCreaturesHoldDistinctPlacesAndAPasserByMovesNobody()
+    {
+        var crowd = new LifeMath.CrowdPlacer();
+        int[] three = [10, 11, 12];
+        Pass(crowd, 77, three);
+        var before = three.Select(k => At(crowd, k)).ToArray();
+        Assert.Equal(3, before.Distinct().Count());
+
+        // A walker is not registered: it keeps its own spot and the others stay where they are, pass after pass.
+        for (int i = 0; i < 20; i++)
+        {
+            Pass(crowd, 77, three);
+            Assert.Equal(before, three.Select(k => At(crowd, k)).ToArray());
+        }
+
+        (int sx, int sy) = LifeMath.Spot(99);
+        Assert.Equal(((float)sx, (float)sy), At(crowd, 99));
+    }
+
+    [Fact]
+    public void ANewcomerOnlyTakesAFreePlaceAndTheRingHasHysteresis()
+    {
+        var crowd = new LifeMath.CrowdPlacer();
+        Pass(crowd, 5, 1, 2);
+        var one = At(crowd, 1);
+        var two = At(crowd, 2);
+
+        // A third one comes (own places still): nobody else moves.
+        Pass(crowd, 5, 1, 2, 3);
+        Assert.Equal(one, At(crowd, 1));
+        Assert.Equal(two, At(crowd, 2));
+        Assert.NotEqual(At(crowd, 3), one);
+        Assert.NotEqual(At(crowd, 3), two);
+
+        // The fourth makes a ring: all stand on it. A fifth only adds its own point, nobody moves.
+        Pass(crowd, 5, 1, 2, 3, 4);
+        var ring = _four.Select(k => At(crowd, k)).ToArray();
+        Assert.All(ring, p => Assert.Equal(LifeMath.CrowdRadius, Math.Sqrt((p.X * p.X) + (4 * p.Y * p.Y)), 2));
+        Assert.Equal(4, ring.Distinct().Count());
+        Pass(crowd, 5, 1, 2, 3, 4, 5);
+        Assert.Equal(ring, _four.Select(k => At(crowd, k)).ToArray());
+        Assert.DoesNotContain(At(crowd, 5), ring);
+
+        // Down to three the ring holds; at two the creatures go back to own places.
+        Pass(crowd, 5, 1, 2, 3);
+        Assert.Equal(ring.Take(3), _three.Select(k => At(crowd, k)));
+        Pass(crowd, 5, 1, 2);
+        Assert.All(_two, k => Assert.Contains(At(crowd, k), Enumerable.Range(0, LifeMath.HoldPoints).Select(LifeMath.HoldSpot)));
+
+        // And a ring comes back only from four again.
+        Pass(crowd, 5, 1, 2, 3);
+        Assert.All(_three, k => Assert.Contains(At(crowd, k), Enumerable.Range(0, LifeMath.HoldPoints).Select(LifeMath.HoldSpot)));
+    }
+
+    [Fact]
+    public void MoreThanEightOnATileStillGetAPlaceEach()
+    {
+        var crowd = new LifeMath.CrowdPlacer();
+        int[] keys = Enumerable.Range(1, 12).ToArray();
+        Pass(crowd, 9, keys);
+        Assert.All(keys, k => Assert.InRange(Math.Abs(At(crowd, k).X), 0, LifeMath.CrowdRadius + 0.01));
+        Assert.True(keys.Select(k => At(crowd, k)).Distinct().Count() >= LifeMath.HoldPoints);
+    }
+
     [Fact]
     public void EveryLookVariantOccursAndAVariantStaysWithItsCreature()
     {

@@ -42,6 +42,8 @@
     <!-- The Godot-free logic of the living world (ADR 0018). -->
     <Compile Include="../../src/Game/World/LifeMath.cs" Link="World/LifeMath.cs" />
     <Compile Include="../../src/Game/World/LifeEvents.cs" Link="World/LifeEvents.cs" />
+    <Compile Include="../../src/Game/World/AnimalRoster.cs" Link="World/AnimalRoster.cs" />
+    <Compile Include="../../src/Game/World/CreatureMotion.cs" Link="World/CreatureMotion.cs" />
     <!-- The Godot-free logic of the cinema (ADR 0019); its data types come with SchemaGen, the UI atlas layout with ArtGen. -->
     <Compile Include="../../src/Game/Cinema/MomentWatcher.cs" Link="Cinema/MomentWatcher.cs" />
     <Compile Include="../../src/Game/Cinema/MomentText.cs" Link="Cinema/MomentText.cs" />

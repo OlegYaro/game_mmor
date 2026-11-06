@@ -149,8 +149,7 @@ public partial class ResidentLayer : Node2D
     private readonly Dictionary<int, AnimSet> _frames = [];
     private readonly Dictionary<int, AtlasCell> _carryCells = [];
     private readonly HashSet<int> _shoulderItems = [];
-    private readonly Dictionary<int, int> _tileCount = [];
-    private readonly Dictionary<int, int> _tileRank = [];
+    private readonly LifeMath.CrowdPlacer _crowd = new();
     private readonly List<(int X, int Y)> _campfires = [];
     private readonly List<LifeEvent> _events = [];
     private readonly HashSet<EntityId> _killed = [];
@@ -255,9 +254,7 @@ public partial class ResidentLayer : Node2D
         Sample();
         foreach (Slot slot in _slots.Values)
         {
-            slot.Prev = slot.Cur = slot.Sampled;
-            slot.PrevLift = slot.CurLift = slot.SampledLift;
-            slot.PrevRaise = slot.CurRaise = slot.SampledRaise;
+            slot.Motion.Jump();
             Apply(slot, 1f);
         }
 
@@ -520,29 +517,14 @@ public partial class ResidentLayer : Node2D
             slot.Stamp = _stamp;
             Vector2 ground = EntityMotion.GroundPoint(position);
             float lift = EntityMotion.Lift(world, _art, position.TileX, position.TileY);
-            slot.Sampled = ground;
-            slot.SampledLift = lift;
 
             // Start from where the sprite is drawn now (a jump starts at the Core position) and head for the next tick's position.
             float raise = EntityMotion.SiegeRaise(world, position.TileX, position.TileY);
-            slot.SampledRaise = raise;
-            float drawnBias = EntityMotion.SortBias(slot.DrawnRaise);
-            Vector2 drawn = slot.Root.Position - new Vector2(0, drawnBias);
-            bool snap = slot.Fresh || !slot.Root.Visible || drawn.DistanceTo(ground) > EntityMotion.SnapDistancePixels;
-            slot.Prev = snap ? ground : drawn;
-            slot.PrevLift = snap ? lift : -slot.Sprite.Position.Y - drawnBias;
-            slot.PrevRaise = snap ? raise : slot.DrawnRaise;
+            slot.Motion.Sample(ground.X, ground.Y, lift, raise, slot.Fresh || !slot.Root.Visible, EntityMotion.SnapDistancePixels);
             if (WalkPreview.TryNextPosition(_sim, entities[i], out Core.Entities.Position next))
             {
-                slot.Cur = EntityMotion.GroundPoint(next);
-                slot.CurLift = EntityMotion.Lift(world, _art, next.TileX, next.TileY);
-                slot.CurRaise = EntityMotion.SiegeRaise(world, next.TileX, next.TileY);
-            }
-            else
-            {
-                slot.Cur = ground;
-                slot.CurLift = lift;
-                slot.CurRaise = raise;
+                Vector2 nextGround = EntityMotion.GroundPoint(next);
+                slot.Motion.Aim(nextGround.X, nextGround.Y, EntityMotion.Lift(world, _art, next.TileX, next.TileY), EntityMotion.SiegeRaise(world, next.TileX, next.TileY));
             }
 
             if (TryTowerPost(_sim, world, entities[i], position, out int postX, out int postY))
@@ -554,12 +536,12 @@ public partial class ResidentLayer : Node2D
                 float deckLift = EntityMotion.Lift(world, _art, postX, postY);
                 float deckRaise = EntityMotion.SiegeRaise(world, postX, postY);
                 bool jump = slot.Fresh || slot.PostTile != (postY * world.Size) + postX;
-                slot.Prev = jump ? deck : slot.Prev;
-                slot.PrevLift = jump ? deckLift : slot.PrevLift;
-                slot.PrevRaise = jump ? deckRaise : slot.PrevRaise;
-                slot.Cur = slot.Sampled = deck;
-                slot.CurLift = slot.SampledLift = deckLift;
-                slot.CurRaise = slot.SampledRaise = deckRaise;
+                if (jump)
+                {
+                    slot.Motion.StartAt(deck.X, deck.Y, deckLift, deckRaise);
+                }
+
+                slot.Motion.Place(deck.X, deck.Y, deckLift, deckRaise);
                 slot.PostTile = (postY * world.Size) + postX;
             }
             else
@@ -569,10 +551,7 @@ public partial class ResidentLayer : Node2D
 
             slot.Set = _frames.GetValueOrDefault(residents[i].Profession.Value) ?? _unemployed!;
             slot.State = residents[i].State;
-            int tile = (position.TileY * world.Size) + position.TileX;
-            int rank = _tileRank.GetValueOrDefault(tile);
-            _tileRank[tile] = rank + 1;
-            (float sx, float sy) = LifeMath.Place(entities[i].Index, rank, _tileCount.GetValueOrDefault(tile));
+            (float sx, float sy) = _crowd.PlaceOf(entities[i].Index);
             slot.SpotTarget = new Vector2(sx, sy);
             ReadHit(world, slot);
             UpdatePose(_sim, world, _art, slot, position, slot.Fresh);
@@ -637,21 +616,31 @@ public partial class ResidentLayer : Node2D
         }
     }
 
-    // How many shown residents stand on each tile (a crowd stands in a ring); the ranks restart.
+    // Hands the standing, shown residents to the crowd placer (they get sticky places, a crowd a ring): walkers, residents
+    // hidden in a workshop and those in unknown fog do not count, so a passer-by moves nobody.
     private void CountTiles(GameWorld world)
     {
-        _tileCount.Clear();
-        _tileRank.Clear();
+        _crowd.Begin();
         ReadOnlySpan<EntityId> entities = world.Residents.Entities;
         Span<Resident> residents = world.Residents.Values;
         for (int i = 0; i < entities.Length; i++)
         {
-            if (residents[i].State != ResidentState.Sheltered && _sim!.Positions.TryGet(entities[i], out Core.Entities.Position p))
+            if (residents[i].State == ResidentState.Sheltered || !_sim!.Positions.TryGet(entities[i], out Core.Entities.Position p)
+                || world.Fog.GetState(p.TileX, p.TileY) == FogState.Unknown
+                || (world.Movers.TryGet(entities[i], out Mover mover) && mover.NextTile >= 0))
             {
-                int tile = (p.TileY * world.Size) + p.TileX;
-                _tileCount[tile] = _tileCount.GetValueOrDefault(tile) + 1;
+                continue;
             }
+
+            if (world.Jobs.TryGet(entities[i], out ResidentJob job) && job.Phase == JobPhase.Working && job.Kind is JobKind.Craft or JobKind.Mine)
+            {
+                continue;
+            }
+
+            _crowd.Stand((p.TileY * world.Size) + p.TileX, entities[i].Index);
         }
+
+        _crowd.Resolve();
     }
 
     // The footprint centres of the burning campfires of the player's settlement.
@@ -686,7 +675,7 @@ public partial class ResidentLayer : Node2D
             if (combatant.Target != EntityId.None && _sim!.Positions.TryGet(combatant.Target, out Core.Entities.Position enemy))
             {
                 Vector2 from = EntityMotion.GroundPoint(enemy);
-                Vector2 delta = slot.Sampled - from;
+                Vector2 delta = new Vector2(slot.Motion.SampledX, slot.Motion.SampledY) - from;
                 away = delta.LengthSquared() > 0.01f ? delta.Normalized() : away;
             }
 
@@ -807,10 +796,7 @@ public partial class ResidentLayer : Node2D
             if (job.Kind == JobKind.Farm && TryFieldCell(sim, world, art, slot, job, out Vector2 from, out Vector2 to, out float fromLift, out float toLift, out moving))
             {
                 // Visual only: walk to the next cell of the field, then hoe there.
-                slot.Prev = from;
-                slot.Cur = to;
-                slot.PrevLift = fromLift;
-                slot.CurLift = toLift;
+                slot.Motion.Walk(from.X, from.Y, fromLift, to.X, to.Y, toLift);
             }
 
             AtlasCell work = (moving ? set.Walk : cells)[(int)slot.Facing];
@@ -1014,16 +1000,17 @@ public partial class ResidentLayer : Node2D
 
     private void Apply(Slot slot, float alpha)
     {
-        float lift = Mathf.Lerp(slot.PrevLift, slot.CurLift, alpha);
+        // The drawn point, height and raise are kept in the slot (never read back from the sprite, which also holds the spot).
+        slot.Motion.Evaluate(alpha);
+        float lift = slot.Motion.DrawnLift;
 
         // On a wall top the root sorts lower (in front of the wall sprite) and the sprites are lifted by the same amount back.
-        slot.DrawnRaise = Mathf.Lerp(slot.PrevRaise, slot.CurRaise, alpha);
-        float bias = EntityMotion.SortBias(slot.DrawnRaise);
-        slot.Root.Position = slot.Prev.Lerp(slot.Cur, alpha) + new Vector2(0, bias);
+        float bias = EntityMotion.SortBias(slot.Motion.DrawnRaise);
+        slot.Root.Position = new Vector2(slot.Motion.DrawnX, slot.Motion.DrawnY + bias);
 
         // Its own spot in the tile (none on a wall, a tower deck or a field it hoes), eased so a new spot is walked to; a hit
         // knocks it back a moment and flashes it red.
-        Vector2 target = slot.DrawnRaise > 0f || slot.PostTile >= 0 || slot.FarmBuilding != EntityId.None ? Vector2.Zero : slot.SpotTarget;
+        Vector2 target = slot.Motion.DrawnRaise > 0f || slot.PostTile >= 0 || slot.FarmBuilding != EntityId.None ? Vector2.Zero : slot.SpotTarget;
         slot.Spot = slot.Spot.Lerp(target, Math.Min(1f, (float)_delta * SpotEase));
         double sinceHit = _clock - slot.HitAt;
         Vector2 offset = slot.Spot + CreatureLook.Knock(sinceHit, slot.KnockAway);
@@ -1165,16 +1152,7 @@ public partial class ResidentLayer : Node2D
         public Core.Entities.Position LastPosition;
         public Facing Facing;
         public EntityId Entity;
-        public Vector2 Sampled;
-        public float SampledLift;
-        public float SampledRaise;
-        public float PrevRaise;
-        public float CurRaise;
-        public float DrawnRaise;
-        public Vector2 Prev;
-        public Vector2 Cur;
-        public float PrevLift;
-        public float CurLift;
+        public CreatureMotion Motion;
         public long Stamp;
         public bool Fresh;
         public bool Walking;
