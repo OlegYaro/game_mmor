@@ -31,6 +31,7 @@ public static class UserSettings
     private const string InstantTextKey = "instant_text";
     private const string BusVolumeSuffix = "_volume";
     private const string ScrollZoomsKey = "trackpad_scroll_zooms";
+    private const string UiScaleKey = "ui_scale";
     private const string MapSection = "map";
     private const string MapLayerPrefix = "layer_";
 
@@ -129,6 +130,27 @@ public static class UserSettings
         }
     }
 
+    /// <summary>
+    /// «Масштаб интерфейса» (iteration 2, ADR 0032): 0 is «Авто» (the default: 125 % on a window up to 800 pixels high, else
+    /// 100 %), otherwise one of the steps of <c>data/ui/theme.json</c> in percent. The world is never scaled.
+    /// </summary>
+    public static int UiScale { get; private set; }
+
+    /// <summary>Raised when <see cref="UiScale"/> changed.</summary>
+    public static event Action? UiScaleChanged;
+
+    /// <summary>Sets «Масштаб интерфейса» (0 «Авто», or a step in percent) and saves.</summary>
+    public static void SetUiScale(int percent)
+    {
+        int value = Math.Max(0, percent);
+        if (UiScale != value)
+        {
+            UiScale = value;
+            UiScaleChanged?.Invoke();
+            Save();
+        }
+    }
+
     /// <summary>The volume (0 to 1) of a bus: music, ambience, effects or interface.</summary>
     public static float BusVolume(AudioBusKind bus) => _busVolumes[(int)bus];
 
@@ -167,6 +189,7 @@ public static class UserSettings
             int effects = config.GetValue(Section, EffectsKey, (int)DefaultEffects).AsInt32();
             Effects = Enum.IsDefined((EffectsQuality)effects) ? (EffectsQuality)effects : DefaultEffects;
             TrackpadScrollZooms = config.GetValue(Section, ScrollZoomsKey, false).AsBool();
+            UiScale = Math.Max(0, config.GetValue(Section, UiScaleKey, 0).AsInt32());
             foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
             {
                 float value = config.GetValue(Section, BusKey(bus), _busDefaults[(int)bus]).AsSingle();
@@ -252,6 +275,7 @@ public static class UserSettings
         config.SetValue(Section, VolumeKey, MasterVolume);
         config.SetValue(Section, EffectsKey, (int)Effects);
         config.SetValue(Section, ScrollZoomsKey, TrackpadScrollZooms);
+        config.SetValue(Section, UiScaleKey, UiScale);
         foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
         {
             config.SetValue(Section, BusKey(bus), _busVolumes[(int)bus]);

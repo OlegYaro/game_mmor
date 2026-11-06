@@ -70,7 +70,7 @@ public static class PartySmoke
         }
 
         // The window words the goal and the decrees; without a center every decree says why not.
-        var window = root.GetNode<HeroWindow>("Ui/HeroWindow");
+        var window = root.GetNode<HeroWindow>("Ui/Root/HeroWindow");
         root.Hud.Buttons.HeroButton.EmitSignal(BaseButton.SignalName.Pressed);
         window.Refresh();
         string party = window.PartyText;

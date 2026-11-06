@@ -7,6 +7,7 @@ using Core.Sim;
 using Game.Gameplay;
 using Game.Sim;
 using Game.Ui;
+using Game.Ui.Kit;
 using Game.World;
 using Godot;
 
@@ -123,17 +124,18 @@ public partial class MomentDirector : Node
         Active = this;
         Screen = new CinemaScreen();
         AddChild(Screen);
-        CanvasLayer? ui = _root?.GetNodeOrNull<CanvasLayer>("Ui");
-        Herald = new HeraldBar { Theme = UiTheme.Shared };
-        Letter = new LetterCard { Theme = UiTheme.Shared };
-        Book = new ChronicleWindow { Theme = UiTheme.Shared, Name = "ChronicleWindow" };
-        Node parent = ui ?? (Node)this;
-        parent.AddChild(Herald);
-        parent.AddChild(Book);
+        // The herald and the chronicle live under the game's interface root, the letter under its own layer's root (ADR 0032).
+        Herald = new HeraldBar();
+        Letter = new LetterCard();
+        Book = new ChronicleWindow { Name = "ChronicleWindow" };
         // Letters stand over the toasts (layer 100, UI-002): a letter is read, a toast only glanced at.
         var letters = new CanvasLayer { Name = "Letters", Layer = LetterLayer };
         AddChild(letters);
-        letters.AddChild(Letter);
+        UiRoot letterRoot = UiRoot.Attach(letters);
+        Node parent = _root?.GetNodeOrNull<UiRoot>("Ui/" + UiRoot.NodeName) ?? letterRoot;
+        parent.AddChild(Herald);
+        parent.AddChild(Book);
+        letterRoot.AddChild(Letter);
         Book.Book = _chronicle;
         Herald.LookRequested += card => Look(card.Moment.X, card.Moment.Y);
         Letter.Closed += OnLetterClosed;
@@ -411,10 +413,10 @@ public partial class MomentDirector : Node
                 _host?.Send(new SetAlarmCommand(true));
                 break;
             case MomentKind.CaravanArrived:
-                _root?.GetNodeOrNull<TradeWindow>("Ui/TradeWindow")?.Open();
+                _root?.GetNodeOrNull<TradeWindow>("Ui/Root/TradeWindow")?.Open();
                 break;
             case MomentKind.OrderGiven:
-                _root?.GetNodeOrNull<FactionsWindow>("Ui/FactionsWindow")?.Open();
+                _root?.GetNodeOrNull<FactionsWindow>("Ui/Root/FactionsWindow")?.Open();
                 break;
         }
 
@@ -571,7 +573,7 @@ public partial class MomentDirector : Node
             ui.Visible = !hidden;
         }
 
-        if (_root?.GetParent()?.GetNodeOrNull<CanvasItem>("Overlay/Toasts") is { } toasts)
+        if (_root?.GetParent()?.GetNodeOrNull<CanvasItem>("Overlay/Root/Toasts") is { } toasts)
         {
             toasts.Visible = !hidden;
         }
@@ -622,12 +624,12 @@ public partial class MomentDirector : Node
     // The herald stands in the middle under the top bar.
     private void PlaceHerald()
     {
-        if (!Herald.Visible || _root?.GetNodeOrNull<Hud>("Ui/Hud") is not { } hud)
+        if (!Herald.Visible || _root?.GetNodeOrNull<Hud>("Ui/Root/Hud") is not { } hud)
         {
             return;
         }
 
-        Vector2 size = Herald.GetViewportRect().Size;
+        Vector2 size = Herald.GetParentAreaSize();
         Herald.Position = new Vector2(MathF.Round((size.X - Herald.Size.X) / 2), MathF.Round(hud.Bar.Bottom + UiTheme.SpaceS));
     }
 
@@ -647,7 +649,7 @@ public partial class MomentDirector : Node
             return;
         }
 
-        foreach (string path in new[] { "Ui/ResidentsWindow", "Ui/StorageWindow", "Ui/FactionsWindow", "Ui/TradeWindow" })
+        foreach (string path in new[] { "Ui/Root/ResidentsWindow", "Ui/Root/StorageWindow", "Ui/Root/FactionsWindow", "Ui/Root/TradeWindow" })
         {
             if (_root.GetNodeOrNull<ToggleWindow>(path) is { } other)
             {

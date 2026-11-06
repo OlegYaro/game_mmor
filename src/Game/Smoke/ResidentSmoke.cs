@@ -74,7 +74,7 @@ public static class ResidentSmoke
     {
         ResidentLayer? layer = root.ResidentLayer;
         ResidentPicker? picker = root.ResidentPicker;
-        var messages = root.GetNode<ResidentMessages>("Ui/ResidentMessages");
+        var messages = root.GetNode<ResidentMessages>("Ui/Root/ResidentMessages");
         if (layer is null || picker is null || !layer.IsBound || !WorldArt.TryGetShared(out WorldArt art, out _))
         {
             return "residents: the layer or the picker is missing";
@@ -264,7 +264,7 @@ public static class ResidentSmoke
         }
 
         // The selection opens the residents window on the row of the resident; clearing it leaves the window open.
-        var window = root.GetNode<Game.Ui.ResidentsWindow>("Ui/ResidentsWindow");
+        var window = root.GetNode<Game.Ui.ResidentsWindow>("Ui/Root/ResidentsWindow");
         if (!window.IsOpen || window.RowOf(target) is not { } row || row.Root.Modulate == Colors.White)
         {
             return "residents: selecting a resident on the map did not open the window on its row";

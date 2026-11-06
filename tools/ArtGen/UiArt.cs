@@ -6,7 +6,8 @@ namespace ArtGen;
 /// The interface atlas <c>src/Game/art/atlas_ui.png</c> (ADR 0019, direction A of <c>docs/research/ui-style.md</c>): walnut
 /// panels with brass rims, a tapestry strip for the top bar, parchment sheets for letters and the chronicle, a scroll for
 /// tooltips, buttons, tabs, cards, slots and bars in their states, cursors, wax seals, the herald's horn, the raid arrow and the
-/// chronicle's margin marks. Every piece is drawn at half size and doubled (crisp pixel art at 1920×1080); its place and 9-slice
+/// chronicle's margin marks. Every piece is drawn at art size and enlarged ×4 (iteration 2, ADR 0032: the game shows it at ×2 with
+/// mipmaps, sharp at every interface scale); its place and 9-slice
 /// margins come from <see cref="UiAtlasLayout"/>, which the game reads too. Deterministic: noise comes from
 /// <see cref="TileArt.Hash"/>, never from a random generator.
 /// </summary>

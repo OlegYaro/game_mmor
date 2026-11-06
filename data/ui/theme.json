@@ -1,0 +1,88 @@
+{
+  "$schema": "../schema/ui_theme.schema.json",
+  "colors": {
+    "surface": {
+      "panel": "#2a1d14f7",
+      "hud": "#2a1d14e6",
+      "inset": "#3a2a1c",
+      "hover": "#4a3423",
+      "paper": "#d9c59a"
+    },
+    "line": {
+      "brass": "#7a5a34",
+      "dark": "#140d08"
+    },
+    "text": {
+      "main": "#f0e2c0",
+      "muted": "#bfa87e",
+      "disabled": "#8c7a5a",
+      "paper": "#2b1d10",
+      "paperTitle": "#5a3a1a"
+    },
+    "accent": {
+      "gold": "#c8963a",
+      "goldLight": "#e8c070",
+      "onGold": "#1b130c"
+    },
+    "state": {
+      "good": "#8fbf5a",
+      "warn": "#e3a83a",
+      "bad": "#e8806a",
+      "info": "#8fb4d8"
+    },
+    "rel": {
+      "friend": "#8fbf5a",
+      "neutral": "#cdbd8f",
+      "hostile": "#e8806a"
+    },
+    "group": {
+      "food": "#7cc46a",
+      "wood": "#b68a5a",
+      "stone": "#b0a690",
+      "metal": "#8fb4d8",
+      "weapon": "#d5dbe2",
+      "money": "#f2c94c",
+      "people": "#e3b48a",
+      "storage": "#c9a26b"
+    },
+    "squad": ["#ffcc4d", "#73ccff", "#ff8cbf", "#99ff80", "#cca6ff", "#ff9959", "#66ffe6", "#f2f28c", "#d9d9d9"],
+    "side": {
+      "enemy": "#c2453a"
+    },
+    "scrim": "#00000073"
+  },
+  "fonts": {
+    "sans": "art/fonts/AlegreyaSans-Regular.ttf",
+    "sansBold": "art/fonts/AlegreyaSans-Bold.ttf",
+    "sc": "art/fonts/AlegreyaSC-Regular.ttf",
+    "scBold": "art/fonts/AlegreyaSC-Bold.ttf",
+    "letter": "art/fonts/Kurale-Regular.ttf"
+  },
+  "type": {
+    "caption": { "size": 18, "face": "sans", "tabular": false },
+    "body": { "size": 20, "face": "sans", "tabular": false },
+    "strong": { "size": 20, "face": "sans_bold", "tabular": true },
+    "subtitle": { "size": 24, "face": "sc_bold", "tabular": false },
+    "title": { "size": 30, "face": "sc_bold", "tabular": false },
+    "display": { "size": 40, "face": "sc_bold", "tabular": false },
+    "cinema": { "size": 56, "face": "sc_bold", "tabular": false },
+    "letter": { "size": 20, "face": "letter", "tabular": false }
+  },
+  "space": { "grid": 4, "xs": 4, "s": 8, "m": 12, "l": 16, "xl": 24, "xxl": 32 },
+  "size": {
+    "button": 40,
+    "buttonCompact": 32,
+    "tab": 40,
+    "row": 36,
+    "field": 36,
+    "iconS": 20,
+    "iconM": 28,
+    "iconL": 40,
+    "iconXl": 64,
+    "card": 160,
+    "tooltip": 420
+  },
+  "window": { "s": 480, "m": 760, "l": 1100, "maxHeight": 720, "edge": 24 },
+  "scale": { "percents": [100, 125, 150, 200], "autoPercent": 125, "autoMaxHeight": 800, "minTextPixels": 15 },
+  "list": { "virtualizeFrom": 60, "overscan": 8 }
+}

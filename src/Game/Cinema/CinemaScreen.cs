@@ -1,5 +1,6 @@
 using System.Globalization;
 using Game.Ui;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Cinema;
@@ -46,9 +47,8 @@ public partial class CinemaScreen : CanvasLayer
     {
         Name = "CinemaScreen";
         Layer = ScreenLayer;
-        _root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = UiTheme.Shared };
-        _root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(_root);
+        // The interface root of this layer (ADR 0032), unscaled: the raid arrow stands on the world's screen positions.
+        _root = UiRoot.Attach(this, scaled: false);
 
         _haze = new TextureRect
         {
@@ -64,7 +64,6 @@ public partial class CinemaScreen : CanvasLayer
         titles.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         titles.AnchorTop = 0.22f;
         titles.AnchorBottom = 0.5f;
-        titles.AddThemeConstantOverride("separation", UiTheme.SpaceS);
         _root.AddChild(titles);
         _title = UiTheme.Label(string.Empty, UiTheme.CinemaTitle, HorizontalAlignment.Center);
         _title.AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled;
@@ -92,8 +91,6 @@ public partial class CinemaScreen : CanvasLayer
         _countdown = UiTheme.Label(string.Empty, UiTheme.NumbersText, HorizontalAlignment.Center);
         _countdown.Visible = false;
         _countdown.AutoTranslateMode = Node.AutoTranslateModeEnum.Disabled;
-        _countdown.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.9f));
-        _countdown.AddThemeConstantOverride("outline_size", 6);
         _root.AddChild(_countdown);
     }
 
@@ -134,7 +131,7 @@ public partial class CinemaScreen : CanvasLayer
             return;
         }
 
-        Vector2 size = _root.GetViewportRect().Size;
+        Vector2 size = _root.Size;
         Vector2 centre = size / 2;
         Rect2 inner = new(new Vector2(margin, margin), size - new Vector2(2 * margin, 2 * margin));
         Vector2 at;

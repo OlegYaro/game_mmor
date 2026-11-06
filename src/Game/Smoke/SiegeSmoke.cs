@@ -72,7 +72,7 @@ public static class SiegeSmoke
         host.Send(new GiveItemCommand("lumber", 40));
         sim.Step(2);
 
-        var inspector = root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         root.Selection.Select(barracks);
         inspector.Refresh();
         string text = inspector.SiegeText;

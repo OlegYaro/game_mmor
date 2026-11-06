@@ -1,38 +1,39 @@
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
 
-/// <summary>Small helpers that build the menu controls. Texts are translation keys: controls translate them on their own.</summary>
+/// <summary>
+/// Small helpers that build the menu controls (the older helpers; new panels use the components of <c>Ui/Kit</c>). Texts are
+/// translation keys: controls translate them on their own. Sizes come from the tokens (<see cref="Tok"/>).
+/// </summary>
 public static class UiKit
 {
-    /// <summary>Width of menu columns in pixels.</summary>
-    public const float ColumnWidth = 560;
+    /// <summary>Width of menu columns in pixels: the small window (window.s).</summary>
+    public static float ColumnWidth => Tok.WindowWidth(WindowClass.S);
 
     /// <summary>A button whose text is the translation key <paramref name="key"/>.</summary>
     public static Button Button(string key, Action onPressed)
     {
         // No keyboard focus: a focused button would take Space (pause) as ui_accept and press itself again.
-        var button = new Button { Text = key, CustomMinimumSize = new Vector2(0, 40), FocusMode = Control.FocusModeEnum.None };
+        var button = new Button { Text = key, CustomMinimumSize = new Vector2(0, Tok.ButtonHeight), FocusMode = Control.FocusModeEnum.None };
         button.Pressed += onPressed;
         return button;
     }
 
     /// <summary>
-    /// A label whose text is the translation key <paramref name="key"/>. <paramref name="fontSize"/> picks the nearest step of
-    /// the theme's font scale (<see cref="UiTheme"/>): up to 16 small, up to 20 normal, up to 26 title, above that heading;
-    /// 0 is normal.
+    /// A label whose text is the translation key <paramref name="key"/>. <paramref name="fontSize"/> picks the nearest step of the
+    /// type scale (<see cref="Tok"/>): up to caption small, up to body normal, up to subtitle title, above that heading; 0 is
+    /// normal.
     /// </summary>
     public static Label Label(string key, int fontSize = 0, HorizontalAlignment align = HorizontalAlignment.Left)
     {
         var label = new Label { Text = key, HorizontalAlignment = align };
-        string? variation = fontSize switch
-        {
-            <= 0 => null,
-            <= UiTheme.FontSmall => UiTheme.Small,
-            <= 20 => null,
-            <= 26 => UiTheme.Title,
-            _ => UiTheme.Heading,
-        };
+        string? variation = fontSize <= 0 ? null
+            : fontSize <= Tok.Caption.Size ? UiTheme.Small
+            : fontSize <= Tok.Body.Size ? null
+            : fontSize <= Tok.Title.Size ? UiTheme.Title
+            : UiTheme.Heading;
         if (variation is not null)
         {
             label.ThemeTypeVariation = variation;
@@ -41,11 +42,18 @@ public static class UiKit
         return label;
     }
 
-    /// <summary>A vertical column of the standard menu width.</summary>
-    public static VBoxContainer Column(int separation = 10)
+    /// <summary>
+    /// A vertical column of the standard menu width. <paramref name="separation"/> picks the nearest step of the spacing scale
+    /// (as <see cref="Label"/> does for font sizes): up to space.s the default, above it space.m (<see cref="UiTheme.LooseColumn"/>).
+    /// </summary>
+    public static VBoxContainer Column(int separation = 0)
     {
         var column = new VBoxContainer { CustomMinimumSize = new Vector2(ColumnWidth, 0) };
-        column.AddThemeConstantOverride("separation", separation);
+        if (separation > Tok.SpaceS)
+        {
+            column.ThemeTypeVariation = UiTheme.LooseColumn;
+        }
+
         return column;
     }
 
@@ -55,14 +63,7 @@ public static class UiKit
         var center = new CenterContainer();
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         var panel = new PanelContainer();
-        var margin = new MarginContainer();
-        foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
-        {
-            margin.AddThemeConstantOverride(side, UiTheme.SpaceM);
-        }
-
-        margin.AddChild(content);
-        panel.AddChild(margin);
+        panel.AddChild(content);
         center.AddChild(panel);
         return center;
     }
@@ -89,7 +90,7 @@ public static class UiKit
         dialog.Confirmed += dialog.QueueFree;
         dialog.Canceled += dialog.QueueFree;
         owner.AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(520, 0));
+        dialog.PopupCentered(new Vector2I(Tok.WindowWidth(WindowClass.S), 0));
         return dialog;
     }
 }

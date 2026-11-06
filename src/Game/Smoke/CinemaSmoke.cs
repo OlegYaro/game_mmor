@@ -84,10 +84,9 @@ public static class CinemaSmoke
             return "cinema: data/ui/cinema.json did not load: " + CinemaConfig.Error;
         }
 
-        if (data.Defaults.Direction == UiDirection.Parchment
-            && (UiTheme.Direction != UiDirection.Parchment || UiTheme.Atlas is null || UiTheme.FontOf(FontRole.Body) is null || UiTheme.FontOf(FontRole.Letter) is null))
+        if (UiTheme.Atlas is null || UiTheme.FontOf(Ui.Kit.FontFace.Sans) is null || UiTheme.FontOf(Ui.Kit.FontFace.Letter) is null)
         {
-            return $"cinema: the parchment look is not in use (direction {UiTheme.Direction}, atlas {UiTheme.Atlas is not null}, body font {UiTheme.FontOf(FontRole.Body) is not null})";
+            return $"cinema: the parchment look is not complete (atlas {UiTheme.Atlas is not null}, body font {UiTheme.FontOf(Ui.Kit.FontFace.Sans) is not null})";
         }
 
         string previous = TranslationServer.GetLocale();

@@ -23,5 +23,10 @@
     <!-- The camera's zoom (iteration 2, ADR 0031) likewise; its Godot-free arithmetic comes along for the tests. -->
     <Compile Include="../../src/Game/World/CameraData.cs" Link="Game/CameraData.cs" />
     <Compile Include="../../src/Game/World/CameraZoomMath.cs" Link="Game/CameraZoomMath.cs" />
+    <!-- The design tokens (iteration 2, ADR 0032) likewise; the Godot-free scale, contrast and list arithmetic come along for the tests. -->
+    <Compile Include="../../src/Game/Ui/Kit/UiThemeData.cs" Link="Game/UiThemeData.cs" />
+    <Compile Include="../../src/Game/Ui/Kit/UiScaleMath.cs" Link="Game/UiScaleMath.cs" />
+    <Compile Include="../../src/Game/Ui/Kit/ContrastMath.cs" Link="Game/ContrastMath.cs" />
+    <Compile Include="../../src/Game/Ui/Kit/ListWindowMath.cs" Link="Game/ListWindowMath.cs" />
   </ItemGroup>
 </Project>

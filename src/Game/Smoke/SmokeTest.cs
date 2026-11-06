@@ -59,6 +59,9 @@ public partial class SmokeTest : Node
         }
     }
 
+    // The shared theme, its atlas and its fonts go before the engine's servers stop (as Main does when the game quits).
+    public override void _ExitTree() => Ui.UiTheme.Release();
+
     public override void _Process(double delta)
     {
         _frames++;
@@ -140,7 +143,7 @@ public partial class SmokeTest : Node
 
         return CheckWorld(content, seed, saveDir) ?? CheckConsole(content, seed, saveDir) ?? CheckSeedText() ?? CheckSlots(content, seed) ?? CheckLargeMap(seed)
             ?? WorldRenderSmoke.Check(this, content, seed) ?? RiverRenderSmoke.Check(this, content, seed) ?? AtmosphereSmoke.Check(this, content, seed) ?? BuildingUiSmoke.Check(this, seed) ?? ResidentSmoke.Check(this, seed) ?? CombatSmoke.Check(this, seed) ?? RaidSmoke.Check(this, seed) ?? MilitiaSmoke.Check(this, seed) ?? CommandSmoke.Check(this, seed)
-            ?? WindowsUiSmoke.Check(this) ?? TravelSmoke.Check(this) ?? AudioSmoke.Check(this) ?? LifeSmoke.Check(this, seed)
+            ?? WindowsUiSmoke.Check(this) ?? UiRootSmoke.Check(this, seed) ?? TravelSmoke.Check(this) ?? AudioSmoke.Check(this) ?? LifeSmoke.Check(this, seed)
             ?? CinemaSmoke.Check(this, seed) ?? GoalSmoke.Check(this, seed) ?? LairSmoke.Check(this, seed) ?? ChiefSmoke.Check(this, seed) ?? PartySmoke.Check(this, seed) ?? SiegeSmoke.Check(this, seed) ?? CampaignSmoke.Check(this, seed) ?? PacifySmoke.Check(this, seed);
     }
 
@@ -181,7 +184,7 @@ public partial class SmokeTest : Node
         var gameRoot = GD.Load<PackedScene>("res://Gameplay/GameRoot.tscn").Instantiate<GameRoot>();
         AddChild(gameRoot);
         gameRoot.Bind(host);
-        var pause = gameRoot.GetNode<PauseMenu>("Ui/PauseMenu");
+        var pause = gameRoot.GetNode<PauseMenu>("Ui/Root/PauseMenu");
         host.Scheduler.IsPaused = false;
         pause.Open();
         bool openOk = pause.IsOpen && host.Scheduler.IsPaused && host.InputBlocked;

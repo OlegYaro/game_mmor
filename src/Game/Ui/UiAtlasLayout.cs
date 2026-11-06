@@ -3,7 +3,9 @@ namespace Game.Ui;
 /// <summary>
 /// One piece of the interface atlas <c>src/Game/art/atlas_ui.png</c> (ADR 0019): its place in the atlas and, for a frame, the
 /// 9-slice margins (the corners keep their size, the edges and the centre stretch). Sizes are atlas pixels: the art is drawn
-/// at half size and doubled, so one art pixel is 2×2 here and 2×2 on a 1920×1080 screen.
+/// at art size and enlarged ×<see cref="UiAtlasLayout.Scale"/>, so one art pixel is 4×4 here; the game shows the atlas at
+/// <see cref="UiAtlasLayout.LogicalScale"/> layout pixels per art pixel (2×2 on a 1920×1080 screen, as before), the extra
+/// density and the mipmaps keep the frames sharp at an interface scale of 0.83 and 1.33 (iteration 2, ADR 0032).
 /// </summary>
 /// <param name="Id">Piece id.</param>
 /// <param name="X">Left edge in the atlas.</param>
@@ -27,13 +29,19 @@ public static class UiAtlasLayout
     public const string ResourcePath = "art/atlas_ui.png";
 
     /// <summary>Width of the atlas.</summary>
-    public const int Width = 256;
+    public const int Width = 512;
 
-    /// <summary>Art pixels are doubled in the atlas.</summary>
-    public const int Scale = 2;
+    /// <summary>Atlas pixels per art pixel (iteration 2: ×4, was ×2).</summary>
+    public const int Scale = 4;
 
-    /// <summary>Gap between pieces (no bleeding when a piece is filtered).</summary>
-    public const int Gap = 2;
+    /// <summary>Layout pixels (1920×1080) per art pixel: the game shows the atlas at this size.</summary>
+    public const int LogicalScale = 2;
+
+    /// <summary>Atlas pixels per layout pixel.</summary>
+    public const int Density = Scale / LogicalScale;
+
+    /// <summary>Gap between pieces: one art pixel, so the coarser mipmaps do not bleed one piece into the next.</summary>
+    public const int Gap = Scale;
 
     // Id, art size (half of the atlas size), 9-slice margins in art pixels (left, top, right, bottom).
     private static readonly (string Id, int W, int H, int L, int T, int R, int B)[] _art =

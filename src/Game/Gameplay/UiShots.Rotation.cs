@@ -77,7 +77,7 @@ public partial class UiShots
             view.Camera.FollowTarget = null;
             view.Camera.KeyPanEnabled = true;
             view.Camera.Release();
-            if (GetParent()?.GetNodeOrNull<CanvasItem>("Overlay/Toasts") is { } toasts)
+            if (GetParent()?.GetNodeOrNull<CanvasItem>("Overlay/Root/Toasts") is { } toasts)
             {
                 toasts.Visible = false;
             }
@@ -178,7 +178,7 @@ public partial class UiShots
     // The build menu's details of a non-square building before and after Rotate.
     private async Task MenuShots()
     {
-        var menu = _root.GetNode<BuildMenu>("Ui/BuildMenu");
+        var menu = _root.GetNode<BuildMenu>("Ui/Root/BuildMenu");
         menu.ToggleVisible();
         foreach (string id in new[] { "storage", "house" })
         {

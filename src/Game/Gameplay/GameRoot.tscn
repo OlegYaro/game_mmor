@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://Ui/FactionsWindow.cs" id="12_facwin"]
 [ext_resource type="Script" path="res://Ui/TradeWindow.cs" id="13_tradewin"]
 [ext_resource type="Script" path="res://Ui/HeroWindow.cs" id="14_herowin"]
+[ext_resource type="Script" path="res://Ui/Kit/UiRoot.cs" id="15_uiroot"]
 
 [node name="GameRoot" type="Node"]
 script = ExtResource("1_root")
@@ -20,8 +21,14 @@ script = ExtResource("1_root")
 
 [node name="Ui" type="CanvasLayer" parent="."]
 
-[node name="MinimapSlot" type="Control" parent="Ui"]
+[node name="Root" type="Control" parent="Ui"]
 layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("15_uiroot")
+
+[node name="MinimapSlot" type="Control" parent="Ui/Root"]
+layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
@@ -34,8 +41,8 @@ offset_bottom = -16.0
 grow_horizontal = 0
 grow_vertical = 0
 
-[node name="Hud" type="Control" parent="Ui"]
-layout_mode = 3
+[node name="Hud" type="Control" parent="Ui/Root"]
+layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -44,8 +51,9 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2_hud")
 
-[node name="ErrorPanel" type="Label" parent="Ui"]
+[node name="ErrorPanel" type="Label" parent="Ui/Root"]
 visible = false
+layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
@@ -57,45 +65,53 @@ offset_right = 400.0
 offset_bottom = 40.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(1, 0.4, 0.35, 1)
+theme_type_variation = &"BadLabel"
 text = "ui.error.world_missing"
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 
-[node name="DevConsolePanel" type="PanelContainer" parent="Ui"]
+[node name="DevConsolePanel" type="PanelContainer" parent="Ui/Root"]
+layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
 offset_bottom = 360.0
 grow_horizontal = 2
 script = ExtResource("3_console")
 
-[node name="BuildMenu" type="PanelContainer" parent="Ui"]
+[node name="BuildMenu" type="PanelContainer" parent="Ui/Root"]
+layout_mode = 3
 script = ExtResource("6_buildmenu")
 
-[node name="InspectorPanel" type="PanelContainer" parent="Ui"]
+[node name="InspectorPanel" type="PanelContainer" parent="Ui/Root"]
+layout_mode = 3
 script = ExtResource("7_inspector")
 
-[node name="BuildingMessages" type="Node" parent="Ui"]
+[node name="BuildingMessages" type="Node" parent="Ui/Root"]
 script = ExtResource("8_buildmsg")
 
-[node name="ResidentsWindow" type="PanelContainer" parent="Ui"]
+[node name="ResidentsWindow" type="PanelContainer" parent="Ui/Root"]
+layout_mode = 3
 script = ExtResource("10_reswin")
 
-[node name="StorageWindow" type="PanelContainer" parent="Ui"]
+[node name="StorageWindow" type="PanelContainer" parent="Ui/Root"]
+layout_mode = 3
 script = ExtResource("11_storewin")
 
-[node name="FactionsWindow" type="PanelContainer" parent="Ui"]
+[node name="FactionsWindow" type="PanelContainer" parent="Ui/Root"]
+layout_mode = 3
 script = ExtResource("12_facwin")
 
-[node name="TradeWindow" type="PanelContainer" parent="Ui"]
+[node name="TradeWindow" type="PanelContainer" parent="Ui/Root"]
+layout_mode = 3
 script = ExtResource("13_tradewin")
 
-[node name="HeroWindow" type="PanelContainer" parent="Ui"]
+[node name="HeroWindow" type="PanelContainer" parent="Ui/Root"]
+layout_mode = 3
 script = ExtResource("14_herowin")
 
-[node name="PauseMenu" type="Control" parent="Ui"]
-layout_mode = 3
+[node name="PauseMenu" type="Control" parent="Ui/Root"]
+layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

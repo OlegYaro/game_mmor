@@ -21,38 +21,6 @@ public enum CinemaLevel
     Off = 2,
 }
 
-/// <summary>The look of the interface (ADR 0019; <c>docs/research/ui-style.md</c>).</summary>
-public enum UiDirection
-{
-    /// <summary>Direction A: dark walnut and brass panels, parchment for letters, tooltips and the chronicle, book fonts.</summary>
-    Parchment = 0,
-
-    /// <summary>The old flat dark-blue panels with the system font.</summary>
-    Classic = 1,
-}
-
-/// <summary>What a font is used for.</summary>
-public enum FontRole
-{
-    /// <summary>Running text of the interface (the theme's default font).</summary>
-    Body = 0,
-
-    /// <summary>Bold running text (buttons).</summary>
-    BodyBold = 1,
-
-    /// <summary>Titles of panels, windows and letters.</summary>
-    Title = 2,
-
-    /// <summary>Big headings: the game's name, the era titles.</summary>
-    Heading = 3,
-
-    /// <summary>The text of letters, the herald and the chronicle.</summary>
-    Letter = 4,
-
-    /// <summary>Short numbers on the map and in counters (pixel font).</summary>
-    Numbers = 5,
-}
-
 /// <summary>A cinematic moment: what the director reacts to (docs/audit/_atm_4_cinema.md §5).</summary>
 public enum MomentKind
 {
@@ -294,7 +262,6 @@ public enum MomentKind
 /// <param name="Shake">The camera shake ("trauma" model).</param>
 /// <param name="Herald">How often the herald speaks of newcomers.</param>
 /// <param name="Moments">The level of each moment (0 chronicle, 1 herald, 2 letter, 3 scene).</param>
-/// <param name="Fonts">The font files of the parchment look.</param>
 /// <param name="ChronicleLimit">Most entries the chronicle keeps (the oldest go first).</param>
 /// <param name="Menu">The living world behind the main menu.</param>
 /// <param name="RaidRumourHours">
@@ -312,7 +279,6 @@ public sealed record CinemaFile(
     ShakeSettings Shake,
     HeraldSettings Herald,
     IReadOnlyList<MomentSetting> Moments,
-    IReadOnlyList<FontSetting> Fonts,
     [property: Range(16, 10000)] int ChronicleLimit,
     MenuBackdropSettings Menu,
     [property: Range(0, 240)] int RaidRumourHours,
@@ -328,9 +294,6 @@ public sealed record CinemaFile(
     /// <summary>File name of the schema under <c>data/schema/</c>.</summary>
     public const string SchemaFileName = "ui_cinema.schema.json";
 
-    /// <summary>Pattern of a font file under <c>src/Game/</c> (<c>res://</c>).</summary>
-    public const string FontPattern = "^art/fonts/[A-Za-z0-9_.-]+\\.(ttf|otf)$";
-
     /// <summary>Highest moment level: a scene.</summary>
     public const int SceneLevel = 3;
 
@@ -343,9 +306,6 @@ public sealed record CinemaFile(
     /// <summary>The level of <paramref name="kind"/> (0 when the file does not name it).</summary>
     public int LevelOf(MomentKind kind) => Moments.FirstOrDefault(m => m.Kind == kind)?.Level ?? 0;
 
-    /// <summary>The font file of <paramref name="role"/>, or null.</summary>
-    public FontSetting? FontOf(FontRole role) => Fonts.FirstOrDefault(f => f.Role == role);
-
     /// <summary>Reads and checks the file; throws <see cref="InvalidDataException"/> or a JSON exception when it is invalid.</summary>
     public static CinemaFile Parse(string json)
     {
@@ -353,11 +313,6 @@ public sealed record CinemaFile(
         foreach (MomentKind kind in Enum.GetValues<MomentKind>())
         {
             AudioJson.Require(file.Moments.Count(m => m.Kind == kind) == 1, $"cinema: the moment '{kind}' must be listed exactly once.");
-        }
-
-        foreach (FontRole role in Enum.GetValues<FontRole>())
-        {
-            AudioJson.Require(file.Fonts.Count(f => f.Role == role) == 1, $"cinema: the font role '{role}' must be listed exactly once.");
         }
 
         CinemaTiming t = file.Timing;
@@ -380,9 +335,8 @@ public sealed record CinemaFile(
 /// <summary>Defaults of the settings the owner has not decided yet (docs/audit/_atm_4_cinema.md §4).</summary>
 /// <param name="Level">Cinema level of a new player.</param>
 /// <param name="RaidAutoPause">The game pauses when the messenger's letter about a raid comes.</param>
-/// <param name="Direction">The interface look.</param>
 /// <param name="InstantText">Letters and the herald show their text at once instead of writing it letter by letter.</param>
-public sealed record CinemaDefaults(CinemaLevel Level, bool RaidAutoPause, UiDirection Direction, bool InstantText);
+public sealed record CinemaDefaults(CinemaLevel Level, bool RaidAutoPause, bool InstantText);
 
 /// <summary>Lengths of the scenes and of the text, in real seconds.</summary>
 /// <param name="SceneCooldownSeconds">Fewest seconds between two scenes (a raid at the walls and a new era do not wait).</param>
@@ -448,12 +402,6 @@ public sealed record HeraldSettings([property: Range(0, 100)] int FirstResidents
 /// <param name="Kind">The moment.</param>
 /// <param name="Level">0 chronicle only, 1 herald, 2 letter, 3 scene.</param>
 public sealed record MomentSetting(MomentKind Kind, [property: Range(0, 3)] int Level);
-
-/// <summary>A font file of the parchment look.</summary>
-/// <param name="Role">What it is used for.</param>
-/// <param name="File">Path under <c>src/Game/</c> (<c>res://</c>).</param>
-/// <param name="Pixel">A pixel font: no smoothing, no hinting, whole-pixel positions.</param>
-public sealed record FontSetting(FontRole Role, [property: RegularExpression(CinemaFile.FontPattern)] string File, bool Pixel);
 
 /// <summary>The living world behind the main menu: a small map from a fixed seed, revealed, the camera drifting over it.</summary>
 /// <param name="Seed">World seed (the same picture every time).</param>

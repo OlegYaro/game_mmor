@@ -54,6 +54,11 @@ public static class SchemaGenerator
             JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.World.CameraFile)), options),
             nameof(Game.World.CameraFile));
 
+        // The design tokens of the interface (data/ui/theme.json, ADR 0032): the same strict options.
+        result[Game.Ui.Kit.ThemeFile.SchemaFileName] = Write(
+            JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Ui.Kit.ThemeFile)), options),
+            nameof(Game.Ui.Kit.ThemeFile));
+
         return result;
     }
 

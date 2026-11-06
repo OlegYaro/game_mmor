@@ -132,13 +132,13 @@ public static class TopBarSmoke
             previous = slot;
         }
 
-        var minimap = root.GetNode<Control>("Ui/MinimapSlot");
+        var minimap = root.GetNode<Control>("Ui/Root/MinimapSlot");
         if (whole.Intersects(minimap.GetGlobalRect()))
         {
             return "top bar: overlaps the minimap " + where;
         }
 
-        foreach (string path in new[] { "Ui/StorageWindow", "Ui/ResidentsWindow", "Ui/FactionsWindow", "Ui/TradeWindow" })
+        foreach (string path in new[] { "Ui/Root/StorageWindow", "Ui/Root/ResidentsWindow", "Ui/Root/FactionsWindow", "Ui/Root/TradeWindow" })
         {
             // The window's frame from its centre anchors and offsets (a closed window's content is not laid out yet).
             var toggle = root.GetNode<ToggleWindow>(path);
@@ -224,7 +224,7 @@ public static class TopBarSmoke
     // A click on a slot opens the storage window, which lists every catalog item.
     private static string? CheckClick(GameRoot root, ResourceBar resources, int catalog)
     {
-        var storage = root.GetNode<StorageWindow>("Ui/StorageWindow");
+        var storage = root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
         storage.Close();
         Control wood = resources.SlotControls.First(c => c.Name == ItemUiGroups.Wood);
         wood.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left });

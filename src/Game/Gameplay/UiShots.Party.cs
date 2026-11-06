@@ -36,7 +36,7 @@ public partial class UiShots
             _host.Send(new DevFameCommand(sim.Content.Chief.LevelFame[3]));
             sim.Step(3);
 
-            var hero = _root.GetNode<HeroWindow>("Ui/HeroWindow");
+            var hero = _root.GetNode<HeroWindow>("Ui/Root/HeroWindow");
             hero.Open();
             await Frames(5);
             hero.Refresh();
@@ -107,8 +107,7 @@ public partial class UiShots
             var form = new NewGamePanel { Name = "NewGameShot" };
             CenterContainer wrapper = UiKit.CenteredPanel(form);
             wrapper.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            _root.GetNode<Node>("Ui").AddChild(wrapper);
-            UiTheme.ApplyTo(wrapper);
+            _root.UiRoot.AddChild(wrapper);
             form.SetParty(_host.Content.Chief);
             await Frames(5);
             await Shot("w5b_08_new_game");
