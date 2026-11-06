@@ -209,9 +209,9 @@ public sealed class AssaultCommanderTests(ITestOutputHelper output)
 
     /// <summary>
     /// A town of <paramref name="guards"/> guards in a ring of walls of side 9 around its center with a gate in the middle of the south
-    /// side and stairs inside the north-west corner; the grace is over.
+    /// side and stairs inside the north-west corner (without <paramref name="stairs"/> none: the hole S11, 03 §12); the grace is over.
     /// </summary>
-    internal static (Simulation Sim, GameWorld World, int Cx, int Cy, int R) WalledTown(int guards, int r = 4, bool gate = true)
+    internal static (Simulation Sim, GameWorld World, int Cx, int Cy, int R) WalledTown(int guards, int r = 4, bool gate = true, bool stairs = true, int gateLevel = 1)
     {
         (Simulation sim, _) = NewTown(villagers: 0, guards: guards, garrison: 1000);
         GameWorld world = sim.World!;
@@ -220,7 +220,7 @@ public sealed class AssaultCommanderTests(ITestOutputHelper output)
         int cy = center.Y;
         if (gate)
         {
-            SiegeTestWorld.Fort(sim, "gate", cx - 1, cy + r);
+            SiegeTestWorld.Fort(sim, "gate", cx - 1, cy + r, level: gateLevel);
         }
 
         for (int y = cy - r; y <= cy + r; y++)
@@ -234,7 +234,11 @@ public sealed class AssaultCommanderTests(ITestOutputHelper output)
             }
         }
 
-        SiegeTestWorld.Fort(sim, "wall_stairs", cx - r + 1, cy - r + 1);
+        if (stairs)
+        {
+            SiegeTestWorld.Fort(sim, "wall_stairs", cx - r + 1, cy - r + 1);
+        }
+
         EndGrace(sim);
         return (sim, world, cx, cy, r);
     }

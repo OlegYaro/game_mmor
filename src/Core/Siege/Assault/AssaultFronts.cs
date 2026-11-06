@@ -1,7 +1,6 @@
 using Core.Combat;
 using Core.Content;
 using Core.Entities;
-using Core.Factions;
 using Core.Sim;
 
 namespace Core.Siege.Assault;
@@ -51,12 +50,12 @@ public static class AssaultFronts
     /// <paramref name="rate"/> only where they are (no defenders counted: the orders of a tick between two looks).
     /// </summary>
     public static List<AssaultFront> Of(Simulation sim, int settlement, byte defender, int entryTile, bool rate = true) =>
-        Of(sim, settlement, defender, entryTile, rate, jumps: defender != FactionIds.Player);
+        Of(sim, settlement, defender, entryTile, rate, jumps: true);
 
     /// <summary>
     /// <see cref="Of(Simulation, int, byte, int, bool)"/> with whether the attackers jump down from the wall top (<paramref name="jumps"/>:
-    /// the player's campaign does, an AI raid's climbers do not yet, <see cref="AgentMovement.DropsOf"/>): without the jump a stretch lets
-    /// them down inside only by the settlement's stairs.
+    /// the climbers of both sides do since step 3a-4, <see cref="AgentMovement.DropsOf"/>): without the jump a stretch lets them down
+    /// inside only by the settlement's stairs.
     /// </summary>
     public static List<AssaultFront> Of(Simulation sim, int settlement, byte defender, int entryTile, bool rate, bool jumps)
     {

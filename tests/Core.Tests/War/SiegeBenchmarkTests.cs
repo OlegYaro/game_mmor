@@ -94,4 +94,45 @@ public sealed class SiegeBenchmarkTests(ITestOutputHelper output)
         Assert.InRange(average, 0.0, MaxAverageMilliseconds);
         Assert.InRange(p99, 0.0, MaxP99Milliseconds);
     }
+
+    /// <summary>
+    /// Scenario 13 of 03_combat_design §12 (ядро 3a, поток 3a-4): a raid of 40 led by the commander of the assault — fronts, roles, ladders,
+    /// a look every <c>assault.json evaluateTicks</c>, the closed-gate paths and the jumps — against 40 guards of a walled town keeps the
+    /// 99th percentile of the tick within 8 ms in Release, from the raid's arrival to its end. (The squads of 03 §12 come in wave 3b.)
+    /// </summary>
+    [Fact]
+    [Trait("Req", "NFR-02")]
+    [Trait("Req", "FR-WAR-15")]
+    [Trait("Category", "Benchmark")]
+    public void FortyAgainstFortyLedByTheCommanderKeepTheTickBudget()
+    {
+        (Simulation sim, GameWorld world, _, _, _) = AssaultCommanderTests.WalledTown(guards: 40, r: 8);
+        RaidTestWorld.ForceRaid(sim, 1200);
+        Core.Factions.PartyRecord party = RaidTestWorld.Party(sim);
+        RaidTestWorld.StepUntil(sim, Core.Factions.PartyState.Engaged);
+        int raiders = RaidTestWorld.Members(sim, party).Count;
+        int guards = world.Combatants.Values.ToArray().Count(c => c.Faction == Core.Factions.FactionIds.Player && c.Hp > 0);
+        Assert.True(raiders >= 40 && guards >= 40, $"{raiders} raiders against {guards} defenders");
+
+        var ticks = new List<double>();
+        int looks = 0;
+        long review = -1;
+        for (int i = 0; i < Ticks && world.Factions.Parties.Any(p => p.Id == party.Id && p.State == Core.Factions.PartyState.Engaged); i++)
+        {
+            long start = Stopwatch.GetTimestamp();
+            sim.Step();
+            ticks.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            long now = world.Factions.Parties.FirstOrDefault(p => p.Id == party.Id)?.Assault?.ReviewTick ?? review;
+            looks += now != review ? 1 : 0;
+            review = now;
+        }
+
+        double average = ticks.Average();
+        double p99 = ticks.Order().ElementAt((ticks.Count * 99 / 100) - 1);
+        output.WriteLine($"{raiders} raiders led by the commander v {guards} guards, {ticks.Count} ticks: average {average:F3} ms, p99 {p99:F2} ms, "
+            + $"worst {ticks.Max():F2} ms; the commander looked {looks} times");
+        Assert.True(ticks.Count >= 100 && looks >= 2, "the commander led the raid for a while");
+        Assert.InRange(average, 0.0, MaxAverageMilliseconds);
+        Assert.InRange(p99, 0.0, MaxP99Milliseconds);
+    }
 }

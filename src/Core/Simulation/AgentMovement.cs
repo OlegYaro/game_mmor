@@ -176,9 +176,8 @@ internal static class AgentMovement
     /// the aggressive hold a climber gets on the enemy wall) jumps down at most <see cref="SiegeBalanceDef.MaxDropTiles"/> steps at
     /// <see cref="SiegeBalanceDef.DropStepPermille"/> of a step and takes the fall (<see cref="FallDamage"/>). Nobody else jumps: a
     /// defender at its post on the wall does not leap after a raider below (the wall is what it holds), a patrol walks down the stairs,
-    /// the hero and the engines never jump. The raids of the AI jump once the commander of the assault (step 3a-2) gives the climbers
-    /// their role: with today's raid tactics (every fighter over the wall to the center once a ladder stands) and no withdrawal by the
-    /// fronts, the jump let the raids overrun the design's walls (the invariant «design repels 70 %» fell to 8 of 16; ADR 0033).
+    /// the hero and the engines never jump. A raider of the AI jumps in the roles the commander of the assault gives it: a climber down
+    /// inside, a breacher, and on the withdrawal (step 3a-4; ADR 0033).
     /// </summary>
     public static DropRule DropsOf(Simulation sim, GameWorld world, EntityId entity)
     {
@@ -193,11 +192,12 @@ internal static class AgentMovement
             && (order.Kind is Combat.CombatOrderKind.Move or Combat.CombatOrderKind.Attack or Combat.CombatOrderKind.Objective
                 or Combat.CombatOrderKind.Ladder or Combat.CombatOrderKind.Raze
                 || order is { Kind: Combat.CombatOrderKind.Hold, Stance: Combat.CombatStance.Aggressive });
-        // Iteration 2 (Б4): an AI raider jumps once the commander made it a breacher (down from a breach's rubble) and on its withdrawal
-        // (out over the wall). Its climbers do not jump down inside yet: with the jump «design repels 70 %» fell to 8 of 15 (10 of 12
-        // without, 06.11.2026); they go down by the stairs (PROGRESS-3a-notes, ADR 0033).
+        // Iteration 2 (Б4, Б5): an AI raider jumps once the commander made it a breacher (down from a breach's rubble) or a climber (down
+        // inside from the wall top: a town without stairs, the hole S11) and on its withdrawal (out over the wall). Step 3a-2 held the
+        // climbers back («design repels 70 %» fell to 8 of 15 with the jump before the withdrawal by the fronts' power); with the commander's
+        // withdrawal it is 9 of 12 (step 3a-4, PROGRESS-3a-notes).
         bool raider = world.PartyMembers.TryGet(entity, out Combat.PartyMember member)
-            && (PathSides.Of(c.Faction) == PathSide.Player || member.Role is Combat.PartyRole.Breacher
+            && (PathSides.Of(c.Faction) == PathSide.Player || member.Role is Combat.PartyRole.Breacher or Combat.PartyRole.Climber
                 || (world.CombatOrders.TryGet(entity, out Combat.CombatOrder own) && own.Kind == Combat.CombatOrderKind.Retreat));
         if (!sent && !raider)
         {

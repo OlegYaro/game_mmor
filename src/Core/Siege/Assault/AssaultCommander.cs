@@ -153,7 +153,8 @@ public static class AssaultCommander
             };
             if (tactic != AssaultTactic.None)
             {
-                rated.Add((front, tactic, AssaultTactics.Score(rules, context.Personality, front, tactic, Eta(sim, front, tactic, forces))));
+                bool standing = tactic == AssaultTactic.Escalade && LadderUpAt(world, party.Id, front, out _);
+                rated.Add((front, tactic, AssaultTactics.Score(rules, context.Personality, front, tactic, Eta(sim, front, tactic, forces, standing))));
             }
         }
 
@@ -171,7 +172,11 @@ public static class AssaultCommander
         var picks = new List<AssaultFrontPick>();
         AssaultFrontPick main = record?.Main ?? new AssaultFrontPick(-1, AssaultTactic.None);
         int current = rated.FindIndex(r => r.Front.Tile == main.Tile && r.Tactic == main.Tactic);
-        bool keep = current > 0 && (sim.Tick - record!.SinceTick < rules.MinHoldTicks
+        // A main front that is open (a ladder of the party stands there with its top free, a breach) is kept while it stays open: the
+        // defenders that run to it raise its risk, and without this the commander left the standing ladder for a closed stretch, they
+        // followed it there after its hold, and the storm danced from stretch to stretch without ever getting over (step 3a-4, scenario 3:
+        // no loop). A ladder whose top a defender stands on lets nobody up: that front is not kept.
+        bool keep = current > 0 && (sim.Tick - record!.SinceTick < rules.MinHoldTicks || IsGettingOver(sim, world, context, main, fronts)
             || rated[0].Score * Permille < rated[current].Score * (Permille + (long)rules.SwitchGainPermille));
         if (keep)
         {
@@ -221,14 +226,14 @@ public static class AssaultCommander
     }
 
     // Ticks until the front lets the party in (03 §7.1 eta): the gate's health at the ram's (or two fighters') blows, the ladder's setting up
-    // and the climb, nothing for a breach. The walk is the score's distance term.
-    private static long Eta(Simulation sim, AssaultFront front, AssaultTactic tactic, Forces forces)
+    // and the climb (only the climb once a ladder of the party stands there), nothing for a breach. The walk is the score's distance term.
+    private static long Eta(Simulation sim, AssaultFront front, AssaultTactic tactic, Forces forces, bool ladderStands)
     {
         SiegeBalanceDef siege = sim.Content.Siege;
         return tactic switch
         {
             AssaultTactic.Gate => (long)front.GateHp * Permille / Math.Max(1, GateBlows(sim, front, forces)),
-            AssaultTactic.Escalade => siege.LadderPlaceTicks
+            AssaultTactic.Escalade => (ladderStands ? 0 : siege.LadderPlaceTicks)
                 + ((long)sim.World!.Walls.Layer.RaiseAt(front.Tile) * forces.StepTicks * siege.ClimbStepPermille / Permille),
             _ => 0,
         };
@@ -420,7 +425,8 @@ public static class AssaultCommander
                 return Inside(sim, world, context, member, has, order); // through the breach: they shoot the wall's defenders from inside
 
             case PartyRole.Cover:
-                return Give(sim, member, has, order, CombatOrderKind.Objective, StandOff(sim, context, front, CoverStandOffTiles), EntityId.None);
+                int reach = sim.Content.Get<UnitDef>(world.Combatants.Get(member).Unit).Range;
+                return Give(sim, member, has, order, CombatOrderKind.Objective, CoverTile(sim, world, context, front, reach), EntityId.None);
 
             case PartyRole.Reserve:
                 return Give(sim, member, has, order, CombatOrderKind.Move, party.EntryTile, EntityId.None);
@@ -554,6 +560,58 @@ public static class AssaultCommander
         return (y * size) + x;
     }
 
+    // Where the shooters of a front stand (03 §7.1 Cover: on their reach to the front, shooting the defenders on its wall): the stand-off
+    // tile when a line of fire reaches the front's wall top (or gate) from it, else the ground tile outside nearest to it, ring by ring
+    // from the front out to the shooter's reach, that has one (step 3a-4: the ladder's ramp, raised a step, stood in the stand-off's line
+    // at a corner, and the cover shot nothing for the whole storm). Ties to the lower tile; the stand-off when no tile sees the front.
+    private static int CoverTile(Simulation sim, GameWorld world, AssaultContext context, AssaultFront front, int reach)
+    {
+        int standOff = StandOff(sim, context, front, CoverStandOffTiles);
+        int aim = front.Tile;
+        ISiegeHooks hooks = world.SiegeHooks;
+        if (standOff < 0 || hooks.LineOfFire(standOff, aim))
+        {
+            return standOff;
+        }
+
+        int size = world.Size;
+        int center = CenterOf(sim, context.Settlement);
+        int ax = aim % size;
+        int ay = aim / size;
+        int inside = center < 0 ? 0 : AgentMovement.Distance(ax, ay, center % size, center / size);
+        Pathfinding.PassabilityGrid grid = world.Pathfinder.Grid;
+        for (int r = CoverStandOffTiles; r <= reach; r++)
+        {
+            int best = -1;
+            long bestKey = long.MaxValue;
+            for (int y = ay - r; y <= ay + r; y++)
+            {
+                for (int x = ax - r; x <= ax + r; x++)
+                {
+                    int tile = (y * size) + x;
+                    if (Math.Max(Math.Abs(x - ax), Math.Abs(y - ay)) != r || !grid.Contains(x, y) || !grid.IsPassable(x, y) || hooks.RaiseAt(tile) != 0
+                        || (center >= 0 && AgentMovement.Distance(x, y, center % size, center / size) <= inside))
+                    {
+                        continue;
+                    }
+
+                    long key = ((long)(x - (standOff % size)) * (x - (standOff % size))) + ((long)(y - (standOff / size)) * (y - (standOff / size)));
+                    if ((key < bestKey || (key == bestKey && tile < best)) && hooks.LineOfFire(tile, aim))
+                    {
+                        (best, bestKey) = (tile, key);
+                    }
+                }
+            }
+
+            if (best >= 0)
+            {
+                return best;
+            }
+        }
+
+        return standOff;
+    }
+
     // A ladder of the party that stands, by wall tile; -1 without one.
     private static int AnyLadderUp(GameWorld world, int party)
     {
@@ -619,6 +677,49 @@ public static class AssaultCommander
         AssaultFront? front = fronts.Find(f => f.Tile == pick.Tile);
         return front is not null && (front.Kind == AssaultFrontKind.Breach
             || (front.Kind == AssaultFrontKind.Wall && LadderUpAt(world, world.Factions.PartiesList[context.Index].Id, front, out _)));
+    }
+
+    // An open front the party gets over now: a breach, or a ladder of the party standing at the stretch whose top no defender stands on.
+    private static bool IsGettingOver(Simulation sim, GameWorld world, AssaultContext context, AssaultFrontPick pick, List<AssaultFront> fronts)
+    {
+        AssaultFront? front = fronts.Find(f => f.Tile == pick.Tile);
+        if (front is null || !IsOpen(world, context, pick, fronts))
+        {
+            return false;
+        }
+
+        if (front.Kind == AssaultFrontKind.Breach)
+        {
+            return true;
+        }
+
+        int party = world.Factions.PartiesList[context.Index].Id;
+        foreach (int wall in front.Walls)
+        {
+            if (LadderAt(world, party, wall) is { State: LadderState.Up } && !HeldFromAbove(sim, world, context.Defender, wall))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // True when a living fighter of `defender` stands on `wall` (the top of a ladder).
+    private static bool HeldFromAbove(Simulation sim, GameWorld world, byte defender, int wall)
+    {
+        int size = world.Size;
+        ReadOnlySpan<EntityId> owners = world.Combatants.Entities;
+        Span<Combatant> values = world.Combatants.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (values[i].Faction == defender && values[i].Hp > 0 && sim.Positions.TryGet(owners[i], out Position p) && (p.TileY * size) + p.TileX == wall)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool LadderUpAt(GameWorld world, int party, AssaultFront front, out int wall)
