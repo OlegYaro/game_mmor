@@ -52,6 +52,7 @@ public static class CombatRules
 
         SyncResidentUnits(sim, world, cache);
         UpdateDowned(sim, world);
+        TakeFalls(sim, world);
         int ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
         if (sim.Tick % ticksPerHour == 0)
         {
@@ -73,8 +74,50 @@ public static class CombatRules
         if (fighting || orders)
         {
             // Fighters with orders walk, hold and keep their posts in peace too (no target can be found then).
+            cache.Occupancy.Build(sim, world);
             Fight(sim, world, cache, forge);
         }
+    }
+
+    /// <summary>
+    /// Deals <paramref name="amount"/> like <see cref="Damage"/> and writes the hit to <see cref="Simulation.CombatFeed"/> (iteration
+    /// 2, Б2): <paramref name="kind"/>, the roll's range, the tiles from and to. Returns the damage dealt. The feed is for the view
+    /// only: what is written there changes nothing.
+    /// </summary>
+    internal static int Hit(Simulation sim, HitKind kind, EntityId attacker, EntityId target, int amount, int rollMin, int rollMax, int fromTile)
+    {
+        if (!IsAlive(sim, target))
+        {
+            return 0;
+        }
+
+        int toTile = sim.Positions.TryGet(target, out Position at) ? (at.TileY * sim.World!.Size) + at.TileX : -1;
+        int dealt = Damage(sim, target, amount, attacker);
+        sim.CombatFeed.Write(new CombatHit(0, sim.Tick, kind, attacker, target, EntityId.None, Short(dealt), Short(rollMin), Short(rollMax),
+            dealt > 0 && !IsAlive(sim, target), fromTile, toTile, 0));
+        return dealt;
+    }
+
+    /// <summary><paramref name="value"/> as a <see cref="short"/> of the feed, held at its range.</summary>
+    internal static short Short(int value) => (short)Math.Clamp(value, short.MinValue, short.MaxValue);
+
+    // Iteration 2 (Б5): every fighter that landed from a jump down in this tick's movement takes its fall, in the order it landed.
+    private static void TakeFalls(Simulation sim, GameWorld world)
+    {
+        List<EntityId> landed = AgentMovement.Landed(world);
+        if (landed.Count == 0)
+        {
+            return;
+        }
+
+        int damage = AgentMovement.FallDamage(sim.Content.Siege);
+        foreach (EntityId entity in landed)
+        {
+            int tile = sim.Positions.TryGet(entity, out Position p) ? (p.TileY * world.Size) + p.TileX : -1;
+            Hit(sim, HitKind.Fall, EntityId.None, entity, damage, damage, damage, tile);
+        }
+
+        landed.Clear();
     }
 
     /// <summary>
@@ -544,6 +587,13 @@ public static class CombatRules
             }
 
             Conduct conduct = Stances.Of(sim, world, self, c, unit, stats.Range, stats.SightTiles, ownTile);
+            if (Separate(sim, world, cache.Occupancy, self, c, conduct, ownTile))
+            {
+                // Б1: two stood on one tile; this one (the higher entity index) steps aside first and fights from there. Also one that
+                // does not fight (a retreating raider, an engine waiting for its order).
+                continue;
+            }
+
             if (!conduct.Engages)
             {
                 values[i] = c with { Target = EntityId.None };
@@ -555,7 +605,7 @@ public static class CombatRules
                 continue;
             }
 
-            EntityId target = PickTarget(sim, world, cache, self, c, conduct, pos, size, out bool thought);
+            EntityId target = PickTarget(sim, world, cache, self, c, conduct, pos, size, ownTile, out bool thought);
             c = c with
             {
                 Target = target,
@@ -573,7 +623,7 @@ public static class CombatRules
                 // Slice C4: in front of a whole enemy gate the fighter strikes it instead of walking back.
                 if (!Siege.Fortifications.TryStrikeGate(sim, world, self, values, i, stats, ownTile))
                 {
-                    GoBack(sim, world, self, conduct, ownTile);
+                    GoBack(sim, world, cache.Occupancy, self, conduct, ownTile);
                 }
 
                 continue;
@@ -589,7 +639,12 @@ public static class CombatRules
             {
                 // Wave 5b-1: a climber cannot strike from the ladder; it keeps climbing towards its way (it used to stop on the rungs,
                 // halted by the defender above, and wait there to die).
-                GoBack(sim, world, self, conduct, ownTile);
+                GoBack(sim, world, cache.Occupancy, self, conduct, ownTile);
+            }
+            else if (inReach && !stats.IsRanged && Occupancy.IsMelee(sim, c) && !cache.Occupancy.TakePlace(self, target))
+            {
+                // Б1: the places at this target are taken (maxMeleePerTarget): look for another one at the next think.
+                values[i] = c with { Target = EntityId.None, NextThinkTick = sim.Tick + 1 };
             }
             else if (inReach)
             {
@@ -601,15 +656,106 @@ public static class CombatRules
             }
             else if (conduct.Chases)
             {
-                Approach(sim, world, self, target, targetTile, stats, i);
+                Approach(sim, world, cache.Occupancy, self, target, ownTile, targetTile, stats, i);
             }
         }
     }
 
+    // Б1: a fighter of the fight that stands on a tile another fighter (of a lower entity index) stands on walks to the nearest free
+    // tile (ring by ring, towards its target or post) and claims it. True when it set off. The hero (the player's way), the
+    // residents at their work (the job board moves them) and the climbers on a ladder stay.
+    private static bool Separate(Simulation sim, GameWorld world, Occupancy occupancy, EntityId self, in Combatant c, in Conduct conduct, int ownTile)
+    {
+        if (world.Heroes.Has(self) || !Occupancy.TakesTile(sim, world, self, c) || !Occupancy.Stands(sim, world, self, out int tile)
+            || (world.Residents.Has(self) && !world.CombatOrders.Has(self)))
+        {
+            return false;
+        }
+
+        EntityId holder = occupancy.StandingAt(tile);
+        if (holder == EntityId.None || holder == self)
+        {
+            return false;
+        }
+
+        int anchor = TargetIndex.CanFight(world.Combatants, c.Target) && sim.Positions.TryGet(c.Target, out Position t)
+            ? (t.TileY * world.Size) + t.TileX
+            : conduct.ReturnTile;
+        AgentMovement.Route route = AgentMovement.RouteOf(sim, world, self);
+        int free = occupancy.FreeTileNear(world, self, ownTile, anchor, SeparationRings, route.Pathfinder, route.Drops);
+        if (free < 0 || !AgentMovement.TryPlan(sim, world, self, free, 0, sprint: false, out Mover planned) || !planned.IsMoving)
+        {
+            return false;
+        }
+
+        world.Movers.Get(self) = planned;
+        occupancy.Claim(free, self);
+        if (world.CombatOrders.TryGet(self, out CombatOrder order) && order.Kind == CombatOrderKind.Hold && order.Tile == tile)
+        {
+            world.CombatOrders.Get(self) = order with { Tile = free }; // the post moves with it, or it would walk back onto the taken tile
+        }
+
+        return true;
+    }
+
+    // Б1: whether the fighter may take the way `planned`: a way to stand at its end (range 0) needs that tile free, a way that waits
+    // in front of a whole gate of the other side needs that tile free (the gate's front holds one fighter a tile: two at a gate of
+    // two tiles). When it may, it claims both, and the next fighter looks elsewhere.
+    private static bool AcceptPlan(GameWorld world, Occupancy occupancy, EntityId self, int ownTile, in Mover planned)
+    {
+        if (!planned.IsMoving)
+        {
+            return true;
+        }
+
+        int wait = GateWaitTile(world, self, planned);
+        int stand = wait >= 0 ? wait : planned.GoalRange == 0 ? planned.Goal : -1;
+        if (stand < 0)
+        {
+            return true;
+        }
+
+        if (stand != ownTile && !occupancy.IsFree(stand, self))
+        {
+            return false;
+        }
+
+        occupancy.Claim(stand, self);
+        return true;
+    }
+
+    /// <summary>The tile of <paramref name="mover"/>'s way (from its step on) where it will wait in front of a whole gate of the other side, or -1.</summary>
+    internal static int GateWaitTile(GameWorld world, EntityId self, in Mover mover)
+    {
+        Siege.WallLayer layer = world.Walls.Layer;
+        if (layer.GateTiles == 0 || !mover.IsMoving)
+        {
+            return -1;
+        }
+
+        Pathfinding.PathSide side = AgentMovement.SideOf(world, self);
+        IReadOnlyList<int> path = mover.Path;
+        for (int i = mover.StepIndex; i + 1 < path.Count; i++)
+        {
+            if (layer.TryGetGate(path[i + 1], out EntityId gate, out Pathfinding.PathSide gateSide) && world.Walls.Bars(side, gate, gateSide)
+                && !(layer.TryGetGate(path[i], out EntityId from, out _) && from == gate))
+            {
+                return path[i];
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Rings around its tile a fighter looks through for a free tile to step aside to (Б1; a search bound, not balance).</summary>
+    internal const int SeparationRings = 3;
+
     // The target this tick: the order's for an attack order; otherwise the current one while it can still be fought, and on a
     // think tick the nearest hostile fighter in the conduct's zone.
+    // Iteration 2 (Б1, Б5): a melee fighter looks only for a target with a free place (maxMeleePerTarget) that it can get next to by
+    // its own way (the gates by its GateMode, the jumps down); a shooter for any.
     private static EntityId PickTarget(Simulation sim, GameWorld world, CombatCache cache, EntityId self, in Combatant c, in Conduct conduct,
-        Position pos, int size, out bool thought)
+        Position pos, int size, int ownTile, out bool thought)
     {
         thought = false;
         uint hostile = cache.HostileMask(c.Faction);
@@ -638,13 +784,14 @@ public static class CombatRules
         }
 
         int interval = sim.Content.Combat.ThinkIntervalTicks;
-        if (conduct.Searches && (sim.Tick + self.Index) % interval == 0)
+        if (conduct.Searches && ((sim.Tick + self.Index) % interval == 0 || (target == EntityId.None && c.NextThinkTick == sim.Tick)))
         {
             thought = true;
-            EntityId nearest = cache.Index.FindNearest(anchorX, anchorY, conduct.Radius, hostile, world.Combatants, out _);
+            var filter = new PlaceAndWay(sim, world, cache.Occupancy, self, Occupancy.IsMelee(sim, c), conduct.Chases, ownTile);
+            EntityId nearest = cache.Index.FindNearest(anchorX, anchorY, conduct.Radius, hostile, world.Combatants, ref filter, out _);
             if (nearest == EntityId.None && conduct.GuardTile >= 0)
             {
-                nearest = cache.Index.FindNearest(conduct.GuardTile % size, conduct.GuardTile / size, conduct.GuardRadius, hostile, world.Combatants, out _);
+                nearest = cache.Index.FindNearest(conduct.GuardTile % size, conduct.GuardTile / size, conduct.GuardRadius, hostile, world.Combatants, ref filter, out _);
             }
 
             if (nearest != EntityId.None)
@@ -719,6 +866,10 @@ public static class CombatRules
 
         Xoshiro256StarStar rng = sim.Rng[RngStreamId.Combat];
         int defense = DefenseAgainst(sim, world, self, target, forge, melee: true);
+
+        // Б19: the one counters table (attack tag × target tag) inside the clamp; neutral for every pair of fighters today.
+        int counter = DamageFormula.CounterPermille(sim.Content.Combat, sim.Content.Get<UnitDef>(values[slot].Unit),
+            sim.Content.Get<UnitDef>(world.Combatants.Get(target).Unit));
         if (sim.Content.Siege.Stones is { Enabled: true } stones && world.SiegeHooks.RaiseAt(ownTile) >= 2 && world.SiegeHooks.IsClimbing(target))
         {
             // Wave 5b-1: from the wall a defender drops a stone on the climber below instead of a blow; the ladder suffers too.
@@ -727,19 +878,23 @@ public static class CombatRules
             Position at = sim.Positions.Get(target);
             int foot = (at.TileY * world.Size) + at.TileX;
             world.AddCombatEvent(sim.Tick, CombatEventKind.StoneThrown, self, target, string.Empty, string.Empty, at.TileX, at.TileY);
-            Damage(sim, target, DamageFormula.Damage(sim.Content.Combat, stone, stats.Attack, defense), self);
+            Hit(sim, HitKind.Stone, self, target, DamageFormula.Damage(sim.Content.Combat, stone, stats.Attack, defense, counter), stones.DamageMin, stones.DamageMax,
+                ownTile);
             Siege.LadderRules.Damage(sim, world.Walls.Layer.LadderAt(foot), stones.LadderDamage);
             return;
         }
 
         values[slot] = values[slot] with { Cooldown = stats.CooldownTicks };
         int roll = DamageFormula.Roll(rng, stats.DamageMin, stats.DamageMax);
-        Damage(sim, target, DamageFormula.Damage(sim.Content.Combat, roll, stats.Attack, defense), self);
+        Hit(sim, HitKind.Melee, self, target, DamageFormula.Damage(sim.Content.Combat, roll, stats.Attack, defense, counter), stats.DamageMin, stats.DamageMax, ownTile);
     }
 
     // Out of reach: walk towards the target, planning again at most once in ApproachRepathTicks (offset by the entity index)
-    // unless standing still. A target that cannot be reached is dropped.
-    private static void Approach(Simulation sim, GameWorld world, EntityId self, EntityId target, int targetTile, in FighterStats stats, int slot)
+    // unless standing still. A target that cannot be reached is dropped. Б1: a melee fighter takes a place at its target and
+    // walks to a free tile next to it, the front first (the one nearest to it), at the target's height (onto a wall over a
+    // ladder, the stairs or a gate, slice C4); with every place taken, or no free tile, it looks for another target.
+    private static void Approach(Simulation sim, GameWorld world, Occupancy occupancy, EntityId self, EntityId target, int ownTile, int targetTile,
+        in FighterStats stats, int slot)
     {
         if (!world.Movers.TryGet(self, out Mover mover) || world.Heroes.Has(self))
         {
@@ -751,17 +906,40 @@ public static class CombatRules
             return;
         }
 
-        // A melee fighter cannot strike up or down a wall: towards a target on a raised tile it walks onto the tile itself
-        // (over a ladder, the stairs or through the gate), slice C4.
-        int range = !stats.IsRanged && world.SiegeHooks.RaiseAt(targetTile) > 0 ? 0 : stats.Range;
-        if (AgentMovement.TryPlan(sim, world, self, targetTile, range, sprint: false, out Mover planned))
+        Span<Combatant> values = world.Combatants.Values;
+        Mover planned;
+        bool found;
+        if (stats.IsRanged || !Occupancy.IsMelee(sim, values[slot]))
         {
-            world.Movers.Get(self) = planned;
+            found = AgentMovement.TryPlan(sim, world, self, targetTile, stats.Range, sprint: false, out planned);
         }
         else
         {
-            Span<Combatant> values = world.Combatants.Values;
-            values[slot] = values[slot] with { Target = EntityId.None };
+            AgentMovement.Route route = AgentMovement.RouteOf(sim, world, self);
+            int place = ChasesUpTheWall(world, self, targetTile) && occupancy.TakePlace(self, target)
+                ? occupancy.FreePlaceNextTo(world, self, ownTile, targetTile, route.Pathfinder, route.Drops)
+                : -1;
+            if (place >= 0 && mover.IsMoving && mover.Goal == place && mover.GoalRange == 0)
+            {
+                return; // on its way to that place already
+            }
+
+            planned = Mover.Idle;
+            found = place >= 0 && AgentMovement.TryPlan(sim, world, self, place, 0, sprint: false, out planned);
+        }
+
+        if (found && AcceptPlan(world, occupancy, self, ownTile, planned))
+        {
+            world.Movers.Get(self) = planned;
+        }
+        else if (found)
+        {
+            // Б1: the way waits in front of a gate where another stands already: wait here instead of crowding it.
+            world.Movers.Get(self) = mover.IsMoving ? mover.Halt() : mover;
+        }
+        else
+        {
+            values[slot] = values[slot] with { Target = EntityId.None, NextThinkTick = sim.Tick + 1 };
             if (sim.Log.IsEnabled(LogLevel.Debug))
             {
                 sim.Log.Write(sim.Tick, LogLevel.Debug, LogCategory, "{self} cannot reach {target}", LogField.Of("self", self.ToString()),
@@ -770,8 +948,76 @@ public static class CombatRules
         }
     }
 
-    // Without a target: walk back to the post (or the objective, or the hero) when standing elsewhere.
-    private static void GoBack(Simulation sim, GameWorld world, EntityId self, in Conduct conduct, int ownTile)
+    // Б1, Б5: the filter of a target search: a melee fighter takes only a target with a free place that it can get next to (a
+    // tile at the target's height reachable by its way: the gates by its GateMode, the jumps down); a fighter that does not chase
+    // only checks the place.
+    private struct PlaceAndWay(Simulation sim, GameWorld world, Occupancy occupancy, EntityId self, bool melee, bool chases, int ownTile) : ITargetFilter
+    {
+        private AgentMovement.Route _route;
+        private int _from = -2;
+
+        public bool Accepts(EntityId candidate)
+        {
+            if (!melee)
+            {
+                return true;
+            }
+
+            if (!occupancy.HasPlace(self, candidate))
+            {
+                return false;
+            }
+
+            if (!chases || !sim.Positions.TryGet(candidate, out Position t))
+            {
+                return true;
+            }
+
+            int targetTile = (t.TileY * world.Size) + t.TileX;
+            if (!ChasesUpTheWall(world, self, targetTile))
+            {
+                return false;
+            }
+
+            if (_from == -2)
+            {
+                _route = AgentMovement.RouteOf(sim, world, self);
+                Pathfinding.PassabilityGrid grid = _route.Pathfinder.Grid;
+                _from = Posts.StandingTile(grid, ownTile % world.Size, ownTile / world.Size);
+            }
+
+            return _from >= 0 && CanGetNextTo(world, _route, _from, targetTile);
+        }
+    }
+
+    // Б5 (03 §7.3, S5): a melee fighter of the gate's role does not chase a defender up onto a wall or a tower: the way of its
+    // tactic is the gate, not a ladder; it strikes the gate or what comes within its reach. Every other fighter may.
+    private static bool ChasesUpTheWall(GameWorld world, EntityId self, int targetTile) =>
+        world.SiegeHooks.RaiseAt(targetTile) <= Pathfinding.PassabilityGrid.MaxClimb || !AgentMovement.IsGateRole(world, self);
+
+    // True when a walker on `from` can get onto a tile next to `target` at its height (one step at most), by `route`.
+    private static bool CanGetNextTo(GameWorld world, in AgentMovement.Route route, int from, int target)
+    {
+        Pathfinding.PassabilityGrid grid = route.Pathfinder.Grid;
+        int size = world.Size;
+        int raise = world.SiegeHooks.RaiseAt(target);
+        for (int d = 0; d < Pathfinding.PassabilityGrid.DirectionCount; d++)
+        {
+            int x = (target % size) + Pathfinding.PassabilityGrid.DirectionX(d);
+            int y = (target / size) + Pathfinding.PassabilityGrid.DirectionY(d);
+            if (grid.Contains(x, y) && grid.IsPassable(x, y) && Math.Abs(world.SiegeHooks.RaiseAt((y * size) + x) - raise) <= Pathfinding.PassabilityGrid.MaxClimb
+                && route.Pathfinder.IsReachable(from, (y * size) + x, route.Drops))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Without a target: walk back to the post (or the objective, or the hero) when standing elsewhere. Б1: a post another fighter
+    // stands on is given up for the nearest free tile around it, and one standing near it already stays.
+    private static void GoBack(Simulation sim, GameWorld world, Occupancy occupancy, EntityId self, in Conduct conduct, int ownTile)
     {
         if (conduct.ReturnTile < 0 || !world.Movers.TryGet(self, out Mover mover) || world.Heroes.Has(self))
         {
@@ -790,17 +1036,37 @@ public static class CombatRules
         }
 
         int size = world.Size;
-        if (AgentMovement.Distance(ownTile % size, ownTile / size, conduct.ReturnTile % size, conduct.ReturnTile / size) <= conduct.ReturnRange)
+        int distance = AgentMovement.Distance(ownTile % size, ownTile / size, conduct.ReturnTile % size, conduct.ReturnTile / size);
+        if (distance <= conduct.ReturnRange)
         {
             return;
         }
 
-        if (AgentMovement.TryPlan(sim, world, self, conduct.ReturnTile, conduct.ReturnRange, sprint: false, out Mover planned)
+        int goal = conduct.ReturnTile;
+        if (conduct.ReturnRange == 0 && !occupancy.IsFree(goal, self))
+        {
+            if (distance <= SeparationRings && occupancy.IsFree(ownTile, self) && world.SiegeHooks.RaiseAt(ownTile) == world.SiegeHooks.RaiseAt(goal))
+            {
+                return; // as near to the taken post as it gets
+            }
+
+            AgentMovement.Route route = AgentMovement.RouteOf(sim, world, self);
+            goal = occupancy.FreeTileNear(world, self, goal, ownTile, SeparationRings, route.Pathfinder, route.Drops);
+            if (goal < 0)
+            {
+                return;
+            }
+        }
+
+        if (AgentMovement.TryPlan(sim, world, self, goal, conduct.ReturnRange, sprint: false, out Mover planned)
             || (conduct.ReturnRange == 0 && world.CombatOrders.TryGet(self, out CombatOrder order) && order.ByPlayer
-                && Posts.TryPlanTo(sim, world, self, conduct.ReturnTile, out planned)))
+                && Posts.TryPlanTo(sim, world, self, goal, out planned)))
         {
             // 25.10.2026: back to a post on a wall or a tower that cannot be walked onto, over its foot.
-            world.Movers.Get(self) = planned;
+            if (AcceptPlan(world, occupancy, self, ownTile, planned))
+            {
+                world.Movers.Get(self) = planned;
+            }
         }
         else if (conduct.ReturnRange == 0 && world.CombatOrders.TryGet(self, out CombatOrder post) && post.ByPlayer && post.Tile == conduct.ReturnTile)
         {
@@ -959,6 +1225,9 @@ public static class CombatRules
         public ContentCatalog Content { get; }
 
         public TargetIndex Index { get; }
+
+        // Б1: who stands where and the places at the targets, rebuilt every tick of the fight.
+        public Occupancy Occupancy { get; } = new();
 
         public DefId UnitOfProfession(DefId profession) => _unitOfProfession[profession.Value];
 

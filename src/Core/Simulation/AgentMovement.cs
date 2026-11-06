@@ -91,14 +91,24 @@ internal static class AgentMovement
     /// False when the goal cannot be reached (or the agent is off the map); true otherwise, with
     /// <paramref name="planned"/> idle when the agent already stands at the goal or within range.
     /// </returns>
-    public static bool TryPlan(Simulation sim, GameWorld world, EntityId entity, int goal, int range, bool sprint, out Mover planned)
+    public static bool TryPlan(Simulation sim, GameWorld world, EntityId entity, int goal, int range, bool sprint, out Mover planned) =>
+        TryPlan(sim, world, entity, goal, range, sprint, RouteOf(sim, world, entity), out planned);
+
+    /// <summary>
+    /// <see cref="TryPlan(Simulation, GameWorld, EntityId, int, int, bool, out Mover)"/> with the whole gates of the other side
+    /// treated by <paramref name="gates"/> instead of <see cref="GateModeOf"/> (iteration 2, Б5). A way planned again on the walk
+    /// (a blocked step, the end of a partial path) follows <see cref="GateModeOf"/>, so a role that walks otherwise belongs there.
+    /// </summary>
+    public static bool TryPlan(Simulation sim, GameWorld world, EntityId entity, int goal, int range, bool sprint, GateMode gates, out Mover planned) =>
+        TryPlan(sim, world, entity, goal, range, sprint, RouteOf(sim, world, entity, gates), out planned);
+
+    private static bool TryPlan(Simulation sim, GameWorld world, EntityId entity, int goal, int range, bool sprint, in Route route, out Mover planned)
     {
-        PathSide side = SideOf(world, entity);
-        PassabilityGrid grid = world.PathfinderFor(side).Grid;
+        PassabilityGrid grid = route.Pathfinder.Grid;
         Mover current = world.Movers.Get(entity);
         if (current.StepProgress > 0 && current.NextTile >= 0)
         {
-            if (!TryFindPath(world, side, current.NextTile, goal, range, out List<int> path))
+            if (!TryFindPath(route, current.NextTile, goal, range, out List<int> path))
             {
                 planned = Mover.Idle;
                 return false;
@@ -115,7 +125,100 @@ internal static class AgentMovement
             return false;
         }
 
-        return TryPlanFrom(world, side, grid.Index(position.TileX, position.TileY), goal, range, sprint, out planned);
+        return TryPlanFrom(route, grid.Index(position.TileX, position.TileY), goal, range, sprint, out planned);
+    }
+
+    /// <summary>
+    /// How <paramref name="entity"/> treats the whole gates of the other side now (iteration 2, Б5, 03_combat_design §7.3):
+    /// <see cref="GateMode.Closed"/> for a fighter of an AI raid (a party member that fights) unless its role is the gate (a ram, or
+    /// an objective on a gate tile, the gate tactic of today's raids); <see cref="GateMode.Open"/> for everyone else. Read from the
+    /// state of the tick (the party, the order), so a way planned again on the walk or after a load is planned alike.
+    /// </summary>
+    public static GateMode GateModeOf(Simulation sim, GameWorld world, EntityId entity)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        if (!IsFighting(sim, world, entity, out Combat.Combatant c) || PathSides.Of(c.Faction) != PathSide.Ai || !world.PartyMembers.Has(entity))
+        {
+            return GateMode.Open;
+        }
+
+        return IsGateRole(world, entity) ? GateMode.Open : GateMode.Closed;
+    }
+
+    /// <summary>
+    /// True when the role of <paramref name="entity"/> in the assault is the gate (iteration 2, Б5): its order is an objective on a gate
+    /// tile, the gate tactic of today's raids and of the player's breach (the commander of 3a-2 hands out the roles).
+    /// </summary>
+    public static bool IsGateRole(GameWorld world, EntityId entity)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return world.CombatOrders.TryGet(entity, out Combat.CombatOrder order) && order.Kind == Combat.CombatOrderKind.Objective && order.Tile >= 0
+            && world.Walls.Layer.TryGetGate(order.Tile, out _, out _);
+    }
+
+    /// <summary>
+    /// The jumps down <paramref name="entity"/> may take (iteration 2, Б5, question 9 (а)): a fighter of the player's campaign (the
+    /// assault goes down inside, the retreat out) or one the player sent (a move, an attack, an objective, a ladder, a raid on a hut,
+    /// the aggressive hold a climber gets on the enemy wall) jumps down at most <see cref="SiegeBalanceDef.MaxDropTiles"/> steps at
+    /// <see cref="SiegeBalanceDef.DropStepPermille"/> of a step and takes the fall (<see cref="FallDamage"/>). Nobody else jumps: a
+    /// defender at its post on the wall does not leap after a raider below (the wall is what it holds), a patrol walks down the stairs,
+    /// the hero and the engines never jump. The raids of the AI jump once the commander of the assault (step 3a-2) gives the climbers
+    /// their role: with today's raid tactics (every fighter over the wall to the center once a ladder stands) and no withdrawal by the
+    /// fronts, the jump let the raids overrun the design's walls (the invariant «design repels 70 %» fell to 8 of 16; ADR 0033).
+    /// </summary>
+    public static DropRule DropsOf(Simulation sim, GameWorld world, EntityId entity)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        if (!IsFighting(sim, world, entity, out Combat.Combatant c))
+        {
+            return DropRule.None;
+        }
+
+        bool sent = world.CombatOrders.TryGet(entity, out Combat.CombatOrder order) && order.ByPlayer
+            && (order.Kind is Combat.CombatOrderKind.Move or Combat.CombatOrderKind.Attack or Combat.CombatOrderKind.Objective
+                or Combat.CombatOrderKind.Ladder or Combat.CombatOrderKind.Raze
+                || order is { Kind: Combat.CombatOrderKind.Hold, Stance: Combat.CombatStance.Aggressive });
+        if (!sent && !(world.PartyMembers.Has(entity) && PathSides.Of(c.Faction) == PathSide.Player))
+        {
+            return DropRule.None;
+        }
+
+        SiegeBalanceDef siege = sim.Content.Siege;
+        return new DropRule(siege.MaxDropTiles, siege.DropStepPermille);
+    }
+
+    /// <summary>
+    /// Health a jump down costs (iteration 2, Б5, 06_plan: «урон <c>fallDamagePermille</c> 250 от <c>ladderHp</c> (≈ 10)»):
+    /// <see cref="SiegeBalanceDef.FallDamagePermille"/> of <see cref="SiegeBalanceDef.LadderHp"/>, at least 1, the same for every unit (a
+    /// drop of two steps hurts alike; a ladder falling under a climber keeps its share of the climber's health, <see cref="Siege.LadderRules"/>).
+    /// </summary>
+    public static int FallDamage(SiegeBalanceDef siege)
+    {
+        ArgumentNullException.ThrowIfNull(siege);
+        return (int)Math.Max(1, (long)siege.LadderHp * siege.FallDamagePermille / 1000);
+    }
+
+    /// <summary>The fighters that landed from a jump down in this tick's movement, in entity order; the fight takes their fall and empties it.</summary>
+    internal static List<EntityId> Landed(GameWorld world) => _landed.GetValue(world, _ => []);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameWorld, List<EntityId>> _landed = [];
+
+    // A fighter of the fight: alive combatant, not the hero, no engine, with an order of the fight or in a party.
+    private static bool IsFighting(Simulation sim, GameWorld world, EntityId entity, out Combat.Combatant c) =>
+        world.Combatants.TryGet(entity, out c) && !world.Heroes.Has(entity) && (world.CombatOrders.Has(entity) || world.PartyMembers.Has(entity))
+        && sim.Content.Get(c.Unit) is UnitDef { StructuresOnly: false };
+
+    /// <summary>The path search and jumps of <paramref name="entity"/>: its side's, with the gates by <see cref="GateModeOf"/>.</summary>
+    internal static Route RouteOf(Simulation sim, GameWorld world, EntityId entity) => RouteOf(sim, world, entity, GateModeOf(sim, world, entity));
+
+    /// <summary>The path search and jumps of <paramref name="entity"/> with the gates by <paramref name="gates"/>.</summary>
+    internal static Route RouteOf(Simulation sim, GameWorld world, EntityId entity, GateMode gates)
+    {
+        PathSide side = SideOf(world, entity);
+        Pathfinder pathfinder = gates == GateMode.Closed ? Siege.ClosedGatePaths.For(world, side) : world.PathfinderFor(side);
+        return new Route(pathfinder, DropsOf(sim, world, entity));
     }
 
     /// <summary>
@@ -126,16 +229,19 @@ internal static class AgentMovement
         TryPlanFrom(world, PathSide.Player, start, goal, range, sprint, out planned);
 
     /// <summary>As <see cref="TryPlanFrom(GameWorld, int, int, int, bool, out Mover)"/> on the path search of <paramref name="side"/> (ADR 0014 b).</summary>
-    public static bool TryPlanFrom(GameWorld world, PathSide side, int start, int goal, int range, bool sprint, out Mover planned)
+    public static bool TryPlanFrom(GameWorld world, PathSide side, int start, int goal, int range, bool sprint, out Mover planned) =>
+        TryPlanFrom(new Route(world.PathfinderFor(side), DropRule.None), start, goal, range, sprint, out planned);
+
+    private static bool TryPlanFrom(in Route route, int start, int goal, int range, bool sprint, out Mover planned)
     {
-        PassabilityGrid grid = world.PathfinderFor(side).Grid;
+        PassabilityGrid grid = route.Pathfinder.Grid;
         if (range > 0 && Distance(grid.XOf(start), grid.YOf(start), grid.XOf(goal), grid.YOf(goal)) <= range)
         {
             planned = Mover.Idle;
             return true; // already close enough
         }
 
-        if (!TryFindPath(world, side, start, goal, range, out List<int> path))
+        if (!TryFindPath(route, start, goal, range, out List<int> path))
         {
             planned = Mover.Idle;
             return false;
@@ -155,15 +261,21 @@ internal static class AgentMovement
     {
         PathSide side = SideOf(world, entity);
         PassabilityGrid grid = world.PathfinderFor(side).Grid;
+        DropRule drops = DropsOf(sim, world, entity);
         IReadOnlyList<int> path = mover.Path;
         var walk = new StepWalk(mover.StepIndex, mover.StepProgress + rate, mover.StepProgress == 0);
         while (true)
         {
-            switch (NextStep(world, side, path, mover, stepTicks, ref walk, out int cost))
+            switch (NextStep(world, side, drops, path, mover, stepTicks, ref walk, out int cost))
             {
                 case StepState.Finished:
                     int to = path[walk.Index];
                     world.Tiles.Trample(grid.XOf(to), grid.YOf(to));
+                    if (drops.Enabled && grid.IsDrop(path[walk.Index - 1], to, drops))
+                    {
+                        Landed(world).Add(entity); // Б5: the fall is taken by the fight of this tick (CombatRules), not mid-walk
+                    }
+
                     continue;
                 case StepState.Inside:
                     mover = mover with { Path = path, StepIndex = walk.Index, StepProgress = walk.Progress };
@@ -171,7 +283,7 @@ internal static class AgentMovement
                     return WalkOutcome.Walking;
                 case StepState.Blocked:
                     int from = path[walk.Index];
-                    if (!TryReplan(world, side, from, mover, out path))
+                    if (!TryReplan(RouteOf(sim, world, entity), from, mover, out path))
                     {
                         return Halt(sim, entity, ref mover, from, logCategory);
                     }
@@ -199,7 +311,7 @@ internal static class AgentMovement
         }
 
         // A partial path ran out before the goal: plan again from here.
-        if (TryReplan(world, side, tile, mover, out IReadOnlyList<int> next))
+        if (TryReplan(RouteOf(sim, world, entity), tile, mover, out IReadOnlyList<int> next))
         {
             mover = mover with { Path = next, StepIndex = 0, StepProgress = 0 };
             return WalkOutcome.Walking;
@@ -228,6 +340,7 @@ internal static class AgentMovement
 
         PathSide side = SideOf(world, entity);
         PassabilityGrid grid = world.PathfinderFor(side).Grid;
+        DropRule drops = DropsOf(sim, world, entity);
         Mover mover = world.Movers.Get(entity);
         IReadOnlyList<int> path = mover.Path;
         var walk = new StepWalk(mover.StepIndex, mover.StepProgress + rate, mover.StepProgress == 0);
@@ -235,7 +348,7 @@ internal static class AgentMovement
         int cost;
         do
         {
-            state = NextStep(world, side, path, mover, stepTicks, ref walk, out cost);
+            state = NextStep(world, side, drops, path, mover, stepTicks, ref walk, out cost);
         }
         while (state == StepState.Finished);
 
@@ -329,12 +442,17 @@ internal static class AgentMovement
     /// stall is where the wider search runs. A* clears every node record it touches, so the result does not depend on
     /// earlier searches (NFR-04).
     /// </remarks>
-    public static PathResult FindPath(Pathfinder pathfinder, int start, int goal, int range, List<int> path)
+    public static PathResult FindPath(Pathfinder pathfinder, int start, int goal, int range, List<int> path) =>
+        FindPath(pathfinder, start, goal, range, path, DropRule.None);
+
+    /// <summary><see cref="FindPath(Pathfinder, int, int, int, List{int})"/> that may also jump down by <paramref name="drops"/> (iteration 2, Б5).</summary>
+    public static PathResult FindPath(Pathfinder pathfinder, int start, int goal, int range, List<int> path, in DropRule drops)
     {
-        PathResult result = Search(pathfinder, start, goal, range, path, NodeLimit);
+        ArgumentNullException.ThrowIfNull(pathfinder);
+        PathResult result = Search(pathfinder, start, goal, range, path, NodeLimit, drops);
         if (result.Status == PathStatus.Partial && result.Length <= 1)
         {
-            result = Search(pathfinder, start, goal, range, path, StallNodeLimit(pathfinder.Grid));
+            result = Search(pathfinder, start, goal, range, path, StallNodeLimit(pathfinder.Grid), drops);
         }
 
         return result;
@@ -401,7 +519,8 @@ internal static class AgentMovement
     // other side (Gate: it waits there, ADR 0014 b); otherwise the step costs `cost`
     // units and is either finished (Finished: the progress pays for it, `walk` moves to the next tile) or still under way
     // (Inside). Past the last tile it is End.
-    private static StepState NextStep(GameWorld world, PathSide side, IReadOnlyList<int> path, in Mover mover, int stepTicks, ref StepWalk walk, out int cost)
+    private static StepState NextStep(GameWorld world, PathSide side, in DropRule drops, IReadOnlyList<int> path, in Mover mover, int stepTicks, ref StepWalk walk,
+        out int cost)
     {
         PassabilityGrid grid = world.Pathfinder.Grid;
         cost = 0;
@@ -414,7 +533,8 @@ internal static class AgentMovement
 
         int from = path[walk.Index];
         int to = path[walk.Index + 1];
-        if (walk.StepStarts && !CanStep(grid, from, to))
+        bool drop = drops.Enabled && grid.IsDrop(from, to, drops); // Б5: a jump down is a step of its own (a cliff for CanStep)
+        if (walk.StepStarts && !drop && !CanStep(grid, from, to))
         {
             return StepState.Blocked;
         }
@@ -425,6 +545,10 @@ internal static class AgentMovement
         }
 
         cost = StepCost(world, stepTicks, from, to);
+        if (drop)
+        {
+            cost = (int)Math.Min(int.MaxValue, (long)cost * Math.Max(1000, drops.StepPermille) / 1000);
+        }
         if (walk.Progress < cost)
         {
             return StepState.Inside;
@@ -435,10 +559,10 @@ internal static class AgentMovement
     }
 
     // A path from `start` that leaves it, or false: no path, or a stalled partial one.
-    private static bool TryFindPath(GameWorld world, PathSide side, int start, int goal, int range, out List<int> path)
+    private static bool TryFindPath(in Route route, int start, int goal, int range, out List<int> path)
     {
         path = [];
-        PathResult result = FindPath(world.PathfinderFor(side), start, goal, range, path);
+        PathResult result = FindPath(route.Pathfinder, start, goal, range, path, route.Drops);
         return result.HasPath && !(result.Status == PathStatus.Partial && result.Length <= 1);
     }
 
@@ -472,16 +596,16 @@ internal static class AgentMovement
     }
 
     // A new path from `from` towards the mover's goal; false when there is none or it does not leave `from`.
-    private static bool TryReplan(GameWorld world, PathSide side, int from, Mover mover, out IReadOnlyList<int> path)
+    private static bool TryReplan(in Route route, int from, Mover mover, out IReadOnlyList<int> path)
     {
         var tiles = new List<int>();
-        PathResult result = FindPath(world.PathfinderFor(side), from, mover.Goal, mover.GoalRange, tiles);
+        PathResult result = FindPath(route.Pathfinder, from, mover.Goal, mover.GoalRange, tiles, route.Drops);
         path = [.. tiles];
         return result.Length > 1;
     }
 
-    private static PathResult Search(Pathfinder pathfinder, int start, int goal, int range, List<int> path, int nodeLimit) =>
-        range == 0 ? pathfinder.FindPath(start, goal, path, nodeLimit) : pathfinder.FindPathToAdjacent(start, goal, path, nodeLimit);
+    private static PathResult Search(Pathfinder pathfinder, int start, int goal, int range, List<int> path, int nodeLimit, in DropRule drops) =>
+        range == 0 ? pathfinder.FindPath(start, goal, path, nodeLimit, drops) : pathfinder.FindPathToAdjacent(start, goal, path, nodeLimit, drops);
 
     private static Position Center(PassabilityGrid grid, int tile) => Simulation.TileCenter(grid.XOf(tile), grid.YOf(tile));
 
@@ -507,4 +631,9 @@ internal static class AgentMovement
     // The walk through one tick: the index of the tile the current step starts from, the progress left to spend on it,
     // and whether the walker stands on that tile (no part of the step taken yet).
     private readonly record struct StepWalk(int Index, int Progress, bool StepStarts);
+
+    /// <summary>The path search a walker plans with and the jumps down it may take (iteration 2, Б5).</summary>
+    /// <param name="Pathfinder">The side's search, or its closed-gate twin (<see cref="GateMode.Closed"/>).</param>
+    /// <param name="Drops">The jumps down it may take.</param>
+    internal readonly record struct Route(Pathfinder Pathfinder, DropRule Drops);
 }

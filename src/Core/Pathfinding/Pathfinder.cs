@@ -37,6 +37,30 @@ public sealed class Pathfinder
         _search = shared._search;
     }
 
+    /// <summary>
+    /// A pathfinder over <paramref name="grid"/>, a twin of <paramref name="leader"/>'s grid with more tiles blocked (iteration 2,
+    /// Б5: <see cref="GateMode.Closed"/>): it has a connectivity map of its own, which <paramref name="leader"/> invalidates with
+    /// its own (<see cref="NotifyTileChanged"/>, <see cref="SetRaise"/>), and shares the A* node arrays with it.
+    /// </summary>
+    internal Pathfinder(PassabilityGrid grid, Pathfinder leader, bool follows)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        ArgumentNullException.ThrowIfNull(leader);
+        Grid = grid;
+        Connectivity = new ConnectivityMap(grid);
+        _search = leader._search;
+        if (follows)
+        {
+            (leader._followers ??= []).Add(Connectivity);
+        }
+    }
+
+    // Connectivity maps of twins with more blocked tiles (Б5): a change told to this pathfinder is told to them too.
+    private List<ConnectivityMap>? _followers;
+
+    // The one-way links the jumps down add between components (Б5), for the component pass and the rule they were built for.
+    private DropLinks? _dropLinks;
+
     /// <summary>The movement rules.</summary>
     public PassabilityGrid Grid { get; }
 
@@ -50,7 +74,17 @@ public sealed class Pathfinder
     /// Tells the pathfinder that the passability or height of tile (<paramref name="x"/>, <paramref name="y"/>)
     /// changed (a building, a wall, a removed one). Cost-only changes (roads) need no call.
     /// </summary>
-    public void NotifyTileChanged(int x, int y) => Connectivity.Invalidate(x, y);
+    public void NotifyTileChanged(int x, int y)
+    {
+        Connectivity.Invalidate(x, y);
+        if (_followers is not null)
+        {
+            foreach (ConnectivityMap follower in _followers)
+            {
+                follower.Invalidate(x, y);
+            }
+        }
+    }
 
     /// <summary>
     /// Sets the raise of tile (<paramref name="x"/>, <paramref name="y"/>) (<see cref="PassabilityGrid.SetRaise"/>) and,
@@ -70,7 +104,7 @@ public sealed class Pathfinder
             {
                 if (Grid.Contains(tx, ty))
                 {
-                    Connectivity.Invalidate(tx, ty);
+                    NotifyTileChanged(tx, ty);
                 }
             }
         }
@@ -94,7 +128,14 @@ public sealed class Pathfinder
     /// when the search used up <paramref name="nodeLimit"/> expanded nodes.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A tile is outside the map or the limit is outside 1..<see cref="PathfinderConfig.MaxNodeLimit"/>.</exception>
-    public PathResult FindPath(int start, int goal, List<int> path, int nodeLimit)
+    public PathResult FindPath(int start, int goal, List<int> path, int nodeLimit) => FindPath(start, goal, path, nodeLimit, DropRule.None);
+
+    /// <summary>
+    /// <see cref="FindPath(int, int, List{int}, int)"/> that may also jump down off raised tiles by <paramref name="drops"/>
+    /// (iteration 2, Б5): the goal counts as reachable when its component is the start's or one the jumps lead to.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">A tile is outside the map or the limit is outside 1..<see cref="PathfinderConfig.MaxNodeLimit"/>.</exception>
+    public PathResult FindPath(int start, int goal, List<int> path, int nodeLimit, in DropRule drops)
     {
         ArgumentNullException.ThrowIfNull(path);
         CheckTile(start, nameof(start));
@@ -108,13 +149,13 @@ public sealed class Pathfinder
             return PathResult.Fail(PathStatus.Blocked);
         }
 
-        if (startComponent != goalComponent)
+        if (!Leads(startComponent, goalComponent, drops))
         {
             return PathResult.Fail(PathStatus.Unreachable);
         }
 
         _search.Use(Grid);
-        return _search.Search(start, goal, PathGoalKind.Tile, nodeLimit, path);
+        return _search.Search(start, goal, PathGoalKind.Tile, nodeLimit, path, drops);
     }
 
     /// <summary>
@@ -124,7 +165,11 @@ public sealed class Pathfinder
     /// impassable or no neighbour of the target is passable and connected to the start.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A tile is outside the map or the limit is outside 1..<see cref="PathfinderConfig.MaxNodeLimit"/>.</exception>
-    public PathResult FindPathToAdjacent(int start, int target, List<int> path, int nodeLimit)
+    public PathResult FindPathToAdjacent(int start, int target, List<int> path, int nodeLimit) => FindPathToAdjacent(start, target, path, nodeLimit, DropRule.None);
+
+    /// <summary><see cref="FindPathToAdjacent(int, int, List{int}, int)"/> that may also jump down by <paramref name="drops"/> (iteration 2, Б5).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">A tile is outside the map or the limit is outside 1..<see cref="PathfinderConfig.MaxNodeLimit"/>.</exception>
+    public PathResult FindPathToAdjacent(int start, int target, List<int> path, int nodeLimit, in DropRule drops)
     {
         ArgumentNullException.ThrowIfNull(path);
         CheckTile(start, nameof(start));
@@ -132,13 +177,56 @@ public sealed class Pathfinder
         PathfinderConfig.ValidateNodeLimit(nodeLimit);
         path.Clear();
         int startComponent = Connectivity.GetComponent(start);
-        if (startComponent == ConnectivityMap.NoComponent || !HasReachableNeighbour(startComponent, target))
+        if (startComponent == ConnectivityMap.NoComponent || !HasReachableNeighbour(startComponent, target, drops))
         {
             return PathResult.Fail(PathStatus.Blocked);
         }
 
         _search.Use(Grid);
-        return _search.Search(start, target, PathGoalKind.Adjacent, nodeLimit, path);
+        return _search.Search(start, target, PathGoalKind.Adjacent, nodeLimit, path, drops);
+    }
+
+    /// <summary>
+    /// True when a walker on tile <paramref name="from"/> can get to tile <paramref name="to"/> (both passable), jumping down by
+    /// <paramref name="drops"/> where it must (iteration 2, Б5).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">A tile is outside the map.</exception>
+    public bool IsReachable(int from, int to, in DropRule drops)
+    {
+        int a = Connectivity.GetComponent(from);
+        int b = Connectivity.GetComponent(to);
+        return a != ConnectivityMap.NoComponent && b != ConnectivityMap.NoComponent && Leads(a, b, drops);
+    }
+
+    /// <summary>True when a walker on tile <paramref name="from"/> can get next to tile <paramref name="target"/> (one of its eight neighbours), by <paramref name="drops"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">A tile is outside the map.</exception>
+    public bool CanReachNextTo(int from, int target, in DropRule drops)
+    {
+        CheckTile(target, nameof(target));
+        int component = Connectivity.GetComponent(from);
+        return component != ConnectivityMap.NoComponent && HasReachableNeighbour(component, target, drops);
+    }
+
+    // True when component `from` leads to component `to`: the same, or reached by the one-way jumps of `drops`.
+    private bool Leads(int from, int to, in DropRule drops)
+    {
+        if (from == to)
+        {
+            return true;
+        }
+
+        if (!drops.Enabled || Grid.RaisedTiles == 0)
+        {
+            return false;
+        }
+
+        Connectivity.Rebuild();
+        if (_dropLinks is null || !_dropLinks.IsFor(Connectivity.ComponentPasses, drops))
+        {
+            _dropLinks = DropLinks.Build(this, drops);
+        }
+
+        return _dropLinks.Leads(from, to);
     }
 
     /// <summary>
@@ -158,7 +246,7 @@ public sealed class Pathfinder
         return result.Status == PathStatus.Found;
     }
 
-    private bool HasReachableNeighbour(int component, int target)
+    private bool HasReachableNeighbour(int component, int target, in DropRule drops)
     {
         int x = Grid.XOf(target);
         int y = Grid.YOf(target);
@@ -166,13 +254,111 @@ public sealed class Pathfinder
         {
             int nx = x + PassabilityGrid.DirectionX(d);
             int ny = y + PassabilityGrid.DirectionY(d);
-            if (Grid.Contains(nx, ny) && Connectivity.GetComponent(Grid.Index(nx, ny)) == component)
+            if (!Grid.Contains(nx, ny))
+            {
+                continue;
+            }
+
+            int neighbour = Connectivity.GetComponent(Grid.Index(nx, ny));
+            if (neighbour != ConnectivityMap.NoComponent && Leads(component, neighbour, drops))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The one-way links between components that the jumps down of one <see cref="DropRule"/> add (iteration 2, Б5): from the
+    /// component of a raised tile to the component of every tile it may jump onto. Built from the raised tiles only (the walls),
+    /// so a few hundred links at most; the components each one leads to are found by a breadth-first walk and kept.
+    /// </summary>
+    private sealed class DropLinks
+    {
+        private readonly Dictionary<int, List<int>> _links = [];
+        private readonly Dictionary<int, HashSet<int>> _reached = [];
+        private readonly long _passes;
+        private readonly DropRule _rule;
+
+        private DropLinks(long passes, DropRule rule)
+        {
+            _passes = passes;
+            _rule = rule;
+        }
+
+        public bool IsFor(long passes, in DropRule rule) => passes == _passes && rule == _rule;
+
+        public static DropLinks Build(Pathfinder pathfinder, in DropRule rule)
+        {
+            PassabilityGrid grid = pathfinder.Grid;
+            ConnectivityMap connectivity = pathfinder.Connectivity;
+            var links = new DropLinks(connectivity.ComponentPasses, rule);
+            foreach (int tile in grid.RaisedTileIndices())
+            {
+                int x = grid.XOf(tile);
+                int y = grid.YOf(tile);
+                int mask = grid.DropMaskAt(tile, x, y, rule);
+                if (mask == 0)
+                {
+                    continue;
+                }
+
+                int from = connectivity.GetComponent(tile);
+                for (int d = 0; d < 4; d++)
+                {
+                    if ((mask & (1 << d)) == 0)
+                    {
+                        continue;
+                    }
+
+                    int to = connectivity.GetComponent(grid.Index(x + PassabilityGrid.DirectionX(d), y + PassabilityGrid.DirectionY(d)));
+                    if (from == ConnectivityMap.NoComponent || to == ConnectivityMap.NoComponent || from == to)
+                    {
+                        continue;
+                    }
+
+                    if (!links._links.TryGetValue(from, out List<int>? targets))
+                    {
+                        links._links[from] = targets = [];
+                    }
+
+                    if (!targets.Contains(to))
+                    {
+                        targets.Add(to);
+                    }
+                }
+            }
+
+            return links;
+        }
+
+        public bool Leads(int from, int to)
+        {
+            if (!_reached.TryGetValue(from, out HashSet<int>? reached))
+            {
+                reached = [from];
+                var queue = new Queue<int>();
+                queue.Enqueue(from);
+                while (queue.Count > 0)
+                {
+                    if (_links.TryGetValue(queue.Dequeue(), out List<int>? targets))
+                    {
+                        foreach (int next in targets)
+                        {
+                            if (reached.Add(next))
+                            {
+                                queue.Enqueue(next);
+                            }
+                        }
+                    }
+                }
+
+                _reached[from] = reached;
+            }
+
+            return reached.Contains(to);
+        }
     }
 
     private void CheckTile(int index, string name)

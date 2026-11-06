@@ -374,7 +374,7 @@ public static class SiegeWorks
                 damage = Math.Max(1, (int)((long)damage * oil.RamPermille / DamageFormula.PermilleBase));
             }
 
-            CombatRules.Damage(sim, victim, damage, crew);
+            CombatRules.Hit(sim, HitKind.Oil, crew, victim, damage, oil.DamageMin, oil.DamageMax, -1); // Б2: the feed shows the pour
         }
 
         int middle = tiles[tiles.Count / 2];

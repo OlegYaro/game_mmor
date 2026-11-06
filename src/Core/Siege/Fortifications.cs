@@ -19,9 +19,10 @@ namespace Core.Siege;
 /// <para>Walls and towers are not damaged in the MVP (FR-WAR-12, question 12): only gates and a camp's hall have a
 /// <see cref="Durability"/>. A gate gets full health when its construction or upgrade is done. At 0 it is a breach:
 /// passable for everyone (its path cost drops to the base) until restored. There are no siege engines: a ram is a
-/// fighter that strikes only structures, with its <see cref="UnitDef.StructureDamagePermille"/>.</para>
+/// fighter that strikes only structures, with its counter against them.</para>
 /// <para>A blow on a gate uses the fight's formula (<see cref="DamageFormula"/>, a roll of the <c>combat</c> stream) with the
-/// gate's Defense, times the unit's <see cref="UnitDef.StructureDamagePermille"/>. Restoration needs no work and no
+/// gate's Defense and, since iteration 2 (Б19, ADR 0033), the counter of the unit's attack tag against
+/// <see cref="CountersDef.StructureTag"/> inside the clamp (<c>combat.json counters</c>; 0: no harm). Restoration needs no work and no
 /// materials (no wear and repair, P-12); a broken gate stands again only when nobody stands on its tiles.</para>
 /// </remarks>
 public static class Fortifications
@@ -99,18 +100,70 @@ public static class Fortifications
 
         UnitDef unit = sim.Content.Get<UnitDef>(c.Unit);
         values[slot] = c with { Cooldown = stats.CooldownTicks };
-        if (unit.StructureDamagePermille <= 0)
+        int counter = DamageFormula.StructureCounterPermille(sim.Content.Combat, unit);
+        if (counter <= 0)
         {
-            return true;
+            return true; // Б19: the counters table says this blow does not harm a building (a wolf, a peasant's fist)
         }
 
         Xoshiro256StarStar rng = sim.Rng[RngStreamId.Combat];
         int roll = DamageFormula.Roll(rng, stats.DamageMin, stats.DamageMax);
         int defense = hooks.DefenseOf(gate)?.Defense ?? 0;
-        int damage = DamageFormula.Damage(sim.Content.Combat, roll, stats.Attack, defense);
-        damage = Math.Max(1, (int)((long)damage * unit.StructureDamagePermille / DamageFormula.PermilleBase));
-        Damage(sim, gate, damage, self);
+        int dealt = Damage(sim, gate, DamageFormula.Damage(sim.Content.Combat, roll, stats.Attack, defense, counter), self);
+        sim.CombatFeed.Write(new CombatHit(0, sim.Tick, unit.Engine == "ram" ? HitKind.Ram : HitKind.Melee, self, EntityId.None, gate, CombatRules.Short(dealt),
+            CombatRules.Short(stats.DamageMin), CombatRules.Short(stats.DamageMax), dealt > 0 && !hooks.IsWhole(gate), ownTile, GateTileNear(world, layer, gate, ownTile), 0));
         return true;
+    }
+
+    /// <summary>
+    /// The fighters of <paramref name="faction"/> that defend within <paramref name="radius"/> tiles (Chebyshev) of
+    /// <paramref name="tile"/> (iteration 2, Б5, 03_combat_design §7.3 S8: «нет защитников» is counted at a front, not on the whole map;
+    /// <c>assault.json frontDefenderTiles</c>): alive, on the map, not down or sheltered, a unit that neither flees nor only breaks
+    /// buildings, a villager only when called to arms. The commander of the assault reads it per front.
+    /// </summary>
+    public static int DefendersNear(Simulation sim, int tile, byte faction, int radius)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || tile < 0 || tile >= world.Size * world.Size)
+        {
+            return 0;
+        }
+
+        int x = tile % world.Size;
+        int y = tile / world.Size;
+        int count = 0;
+        ReadOnlySpan<EntityId> owners = world.Combatants.Entities;
+        Span<Combatant> values = world.Combatants.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            Combatant c = values[i];
+            if (c.Faction == faction && c.Hp > 0 && (c.Flags & (CombatantConditions.Downed | CombatantConditions.Sheltered)) == 0
+                && sim.Positions.TryGet(owners[i], out Position p) && AgentMovement.Distance(x, y, p.TileX, p.TileY) <= radius
+                && sim.Content.Get<UnitDef>(c.Unit) is { Flees: false, StructuresOnly: false }
+                && (!Combatants.IsVillager(sim, owners[i]) || world.Residents.Get(owners[i]).State == Residents.ResidentState.Defending))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    // The tile of `gate` next to `ownTile` (the one struck), or -1.
+    private static int GateTileNear(GameWorld world, WallLayer layer, EntityId gate, int ownTile)
+    {
+        int size = world.Size;
+        for (int d = 0; d < PassabilityGrid.DirectionCount; d++)
+        {
+            int x = (ownTile % size) + PassabilityGrid.DirectionX(d);
+            int y = (ownTile / size) + PassabilityGrid.DirectionY(d);
+            if ((uint)x < (uint)size && (uint)y < (uint)size && layer.TryGetGate((y * size) + x, out EntityId near, out _) && near == gate)
+            {
+                return (y * size) + x;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>
@@ -225,7 +278,9 @@ public static class Fortifications
         if (world.CombatOrders.TryGet(self, out CombatOrder order) && order.Kind == CombatOrderKind.Objective && order.Tile >= 0
             && layer.TryGetGate(order.Tile, out EntityId target, out PathSide targetSide) && world.Walls.Bars(side, target, targetSide))
         {
-            for (int d = 0; d < PassabilityGrid.DirectionCount; d++)
+            // Б1 (03 §16 п. 14, крит. М1): only from straight in front: a gate of two tiles has a front of two (one a tile), the
+            // corners next to the wall do not strike it.
+            for (int d = 0; d < 4; d++)
             {
                 int x = (ownTile % size) + PassabilityGrid.DirectionX(d);
                 int y = (ownTile / size) + PassabilityGrid.DirectionY(d);

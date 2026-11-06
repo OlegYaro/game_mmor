@@ -46,9 +46,16 @@ public sealed class PlayerLadderTests
 
         StepUntil(sim, () => world.Ladders.Get(ladder).State == LadderState.Up, Siege.LadderPlaceTicks + 5);
         Assert.All(guards, g => Assert.Equal(wall, Stand(sim, g)));
-        StepUntil(sim, () => guards.All(g => world.CombatOrders.Get(g).Kind == CombatOrderKind.Hold), 1500);
+        // Iteration 2 (Б1, Б5): each climber gets onto the wall in its turn, one a tile up there, and may jump down inside after a
+        // target at once (before, the three stood on the ladder's wall tile together and nobody got further).
+        var climbed = new HashSet<EntityId>();
+        StepUntil(sim, () =>
+        {
+            climbed.UnionWith(guards.Where(g => world.SiegeHooks.RaiseAt(Tile(sim, g)) >= 2));
+            return guards.All(g => world.CombatOrders.Get(g).Kind == CombatOrderKind.Hold);
+        }, 1500);
         Assert.All(guards, g => Assert.Equal(CombatStance.Aggressive, world.CombatOrders.Get(g).Stance));
-        Assert.All(guards, g => Assert.True(world.SiegeHooks.RaiseAt(Tile(sim, g)) >= 2, "up on the wall"));
+        Assert.All(guards, g => Assert.Contains(g, climbed));
         Assert.Equal(wood - Siege.LadderCost[0].Count, Count(sim, "wood")); // one ladder, one cost
     }
 

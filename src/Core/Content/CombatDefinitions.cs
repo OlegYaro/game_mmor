@@ -24,11 +24,6 @@ namespace Core.Content;
 /// <param name="Power">Raid points the unit costs a faction (0 for the player's units).</param>
 /// <param name="CanClimb">True when it climbs assault ladders.</param>
 /// <param name="PlacesLadders">True when it carries and sets up assault ladders.</param>
-/// <param name="StructureDamagePermille">
-/// Damage against gates and other structures, in thousandths of its normal damage. Transitional since iteration 2 (step 3a-0):
-/// the same numbers stand in <see cref="CountersDef"/> (attack tag × <see cref="CountersDef.StructureTag"/>); the field is read
-/// until step 3a-1 moves the gate blows onto the counters, then it goes.
-/// </param>
 /// <param name="StructuresOnly">True when it attacks only structures (a ram).</param>
 /// <param name="Flees">True when it never fights, not even back (no unit of today's data; villagers fight with a club since 24.10.2026).</param>
 /// <param name="AttackTag">
@@ -65,7 +60,6 @@ public sealed record UnitDef(
     [property: Range(0, 10000)] [property: Description("Raid points the unit costs its faction; 0 for the player's units.")] int Power,
     bool CanClimb,
     bool PlacesLadders,
-    [property: Range(0, 100000)] [property: Description("Damage against gates and other structures, in thousandths of the normal damage.")] int StructureDamagePermille,
     bool StructuresOnly,
     bool Flees,
     [property: RegularExpression(ContentId.Pattern)]
@@ -228,8 +222,8 @@ public sealed record WeaponTierDef(
 /// others look for another target or wait.
 /// </param>
 /// <param name="Counters">
-/// Iteration 2 (Б19, ADR 0033): the one table of multipliers by the kind of the blow and the kind of the target (replaces the
-/// units' <see cref="UnitDef.StructureDamagePermille"/> and every "×N" of the engines); the final multiplier is clamped to
+/// Iteration 2 (Б19, ADR 0033): the one table of multipliers by the kind of the blow and the kind of the target (it replaced the
+/// units' <c>structureDamagePermille</c> in step 3a-1 and takes every "×N" of the engines); the final multiplier is clamped to
 /// <paramref name="MinMultiplierPermille"/>..<paramref name="MaxMultiplierPermille"/>.
 /// </param>
 /// <param name="ForgeBuilding">
