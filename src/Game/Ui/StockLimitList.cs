@@ -3,16 +3,19 @@ using Core.Content;
 using Core.Economy;
 using Core.Sim;
 using Game.Sim;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
 
 /// <summary>
-/// The settlement's stock limits "hold N" (wave 1b, ECO-003, CTRL-006; replaces the gathering toggles of P-77): one row per
-/// limit of <see cref="LaborBalanceDef.StockLimits"/> — the name, the stock against the hold ("150 / 200"), "−" and "+" by the
-/// limit's step, and "∞" for no limit. A reached limit is amber and says that its people rest or do hands work. Each press sends
-/// <see cref="SetStockLimitCommand"/>; a hold just sent is shown until Core has it, at most a few seconds (e.g. on pause). Shown
-/// in the Storage window (K) and in a storage's inspector panel. The control only shows Core state and sends commands.
+/// The settlement's stock limits "hold N" (wave 1b, ECO-003, CTRL-006; iteration 2, B3): one control per limit of
+/// <see cref="LaborBalanceDef.StockLimits"/> — a <see cref="Stepper"/> by the limit's step, "∞" for no limit and, when the stock
+/// reached the hold, a <see cref="StatusLine"/> that says what stands ("рубка стоит"). Each change sends
+/// <see cref="SetStockLimitCommand"/>; a hold just sent is shown until Core has it, at most a few seconds (e.g. on pause).
+/// In its list form (the storage's inspector) every limit is a row — the name, the stock against the hold ("150 / 200"), the
+/// control; in its table form (the Storage window, <see cref="CreateTable"/>) the list shows nothing itself and hands each
+/// limit's control to a row of the stock table (<see cref="CellOf"/>). The control only shows Core state and sends commands.
 /// </summary>
 public partial class StockLimitList : VBoxContainer
 {
@@ -22,31 +25,40 @@ public partial class StockLimitList : VBoxContainer
     private readonly Dictionary<string, (int Hold, ulong Until)> _pending = new(StringComparer.Ordinal);
     private Func<SimulationHost?> _host = () => null;
     private ContentCatalog? _content;
-    private GridContainer _grid = null!;
+    private GridContainer? _grid;
 
     /// <summary>The limit ids of the rows, in data order (for the smoke test).</summary>
     public IReadOnlyList<string> Limits => _rows.Select(r => r.Id).ToArray();
 
-    /// <summary>The hold label of row <paramref name="index"/> (for the smoke test).</summary>
-    public string HoldText(int index) => _rows[index].Hold.Text;
+    /// <summary>The hold shown for row <paramref name="index"/>: "∞" without a limit, else the number (for the smoke test).</summary>
+    public string HoldText(int index) => _rows[index].Cell.HoldText;
 
     /// <summary>Presses "+" (<paramref name="up"/>) or "−" of row <paramref name="index"/> (for the smoke test).</summary>
-    public void Press(int index, bool up) => (up ? _rows[index].Plus : _rows[index].Minus).EmitSignal(BaseButton.SignalName.Pressed);
+    public void Press(int index, bool up) => _rows[index].Cell.Stepper.Press(up);
 
-    /// <summary>Creates the list; <paramref name="host"/> gives the host the holds are sent through.</summary>
+    /// <summary>The control of limit <paramref name="index"/>; the table form lets a row of the stock table adopt it.</summary>
+    public StockHoldCell CellOf(int index) => _rows[index].Cell;
+
+    /// <summary>Creates the list form; <paramref name="host"/> gives the host the holds are sent through.</summary>
     public static StockLimitList Create(Func<SimulationHost?> host)
     {
         var list = new StockLimitList { MouseFilter = MouseFilterEnum.Ignore };
         list._host = host;
-        list.AddThemeConstantOverride("separation", 2);
+        list.ThemeTypeVariation = UiTheme.TightColumn;
         Label title = UiTheme.Label("ui.storage.limits", UiTheme.Muted);
         title.TooltipText = "ui.storage.limits.tooltip";
         title.MouseFilter = MouseFilterEnum.Pass;
         list.AddChild(title);
-        list._grid = new GridContainer { Columns = 6, MouseFilter = MouseFilterEnum.Ignore };
-        list._grid.AddThemeConstantOverride("h_separation", 6);
-        list._grid.AddThemeConstantOverride("v_separation", 2);
+        list._grid = new GridContainer { Columns = 3, MouseFilter = MouseFilterEnum.Ignore };
         list.AddChild(list._grid);
+        return list;
+    }
+
+    /// <summary>Creates the table form: no rows of its own, the controls are taken with <see cref="CellOf"/>.</summary>
+    public static StockLimitList CreateTable(Func<SimulationHost?> host)
+    {
+        var list = new StockLimitList { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        list._host = host;
         return list;
     }
 
@@ -70,28 +82,41 @@ public partial class StockLimitList : VBoxContainer
             StockLimitView view = views[i];
             int hold = EffectiveHold(view);
             Row row = _rows[i];
-            row.Hold.Text = hold < 0 ? "∞" : hold == 0 ? Tr("ui.storage.limit.none") : view.Def.IsFoodDays
-                ? string.Format(CultureInfo.InvariantCulture, Tr("ui.storage.limit.days"), hold)
-                : hold.ToString(CultureInfo.InvariantCulture);
-            row.Stock.Text = view.Def.IsFoodDays
-                ? string.Format(CultureInfo.InvariantCulture, Tr("ui.storage.limit.food_stock"), view.Stored, view.Target < 0 ? "∞" : view.Target.ToString(CultureInfo.InvariantCulture))
-                : view.Target < 0 ? view.Stored.ToString(CultureInfo.InvariantCulture)
-                : string.Format(CultureInfo.InvariantCulture, "{0} / {1}", view.Stored, view.Target);
-            Color color = view.Reached ? UiTheme.Warn : UiTheme.Ink;
-            row.Stock.AddThemeColorOverride("font_color", color);
-            row.Name.AddThemeColorOverride("font_color", hold == 0 ? UiTheme.Mute : color);
-            row.Stock.TooltipText = view.Reached ? Tr("ui.storage.limit.reached") : Tr("ui.storage.limit.gathering");
-            row.Infinite.SetPressedNoSignal(hold < 0);
-            row.Minus.Disabled = hold == 0;
-            row.Plus.Disabled = hold >= view.Def.Max;
+            row.Cell.Show(view, hold);
+            if (row.Stock is { } stock)
+            {
+                stock.Text = view.Def.IsFoodDays
+                    ? string.Format(CultureInfo.InvariantCulture, Tr("ui.storage.limit.food_stock"), view.Stored, view.Target < 0 ? "∞" : view.Target.ToString(CultureInfo.InvariantCulture))
+                    : view.Target < 0 ? view.Stored.ToString(CultureInfo.InvariantCulture)
+                    : string.Format(CultureInfo.InvariantCulture, "{0} / {1}", view.Stored, view.Target);
+                stock.ThemeTypeVariation = view.Reached ? UiTheme.WarnText : UiTheme.Muted;
+            }
+
+            if (row.Name is { } name)
+            {
+                name.ThemeTypeVariation = hold == 0 ? UiTheme.Muted : string.Empty;
+            }
         }
     }
 
     private void Rebuild(ContentCatalog content)
     {
-        foreach (Node child in _grid.GetChildren())
+        if (_grid is not null)
         {
-            child.QueueFree();
+            foreach (Node child in _grid.GetChildren())
+            {
+                child.QueueFree();
+            }
+        }
+
+        foreach (Row old in _rows)
+        {
+            if (old.Cell.GetParent() is { } parent)
+            {
+                parent.RemoveChild(old.Cell);
+            }
+
+            old.Cell.QueueFree();
         }
 
         _rows.Clear();
@@ -101,31 +126,24 @@ public partial class StockLimitList : VBoxContainer
         {
             StockLimitDef def = content.Labor.StockLimits[i];
             int index = i;
-            Label name = UiTheme.Label("ui.storage.limit." + def.Id);
-            name.CustomMinimumSize = new Vector2(150, 0);
-            Label stock = UiTheme.Label(string.Empty, UiTheme.Muted);
-            stock.CustomMinimumSize = new Vector2(140, 0);
-            stock.MouseFilter = MouseFilterEnum.Pass;
-            Button minus = SmallButton("−", "ui.storage.limit.minus", () => Step(index, -1));
-            Label hold = UiTheme.Label(string.Empty, null, HorizontalAlignment.Center);
-            hold.CustomMinimumSize = new Vector2(90, 0);
-            Button plus = SmallButton("+", "ui.storage.limit.plus", () => Step(index, +1));
-            var infinite = new CheckBox { Text = "∞", FocusMode = FocusModeEnum.None, TooltipText = "ui.storage.limit.infinite" };
-            infinite.Pressed += () => ToggleInfinite(index);
-            foreach (Control control in new Control[] { name, stock, minus, hold, plus, infinite })
+            var cell = new StockHoldCell(def);
+            cell.HoldChosen += hold => Send(index, hold);
+            Label? name = null;
+            Label? stock = null;
+            if (_grid is not null)
             {
-                _grid.AddChild(control);
+                name = UiTheme.Label("ui.storage.limit." + def.Id);
+                name.CustomMinimumSize = new Vector2(Tok.IconXl * 2, 0);
+                stock = UiTheme.Label(string.Empty, UiTheme.Muted);
+                stock.CustomMinimumSize = new Vector2(Tok.IconXl * 2, 0);
+                stock.MouseFilter = MouseFilterEnum.Pass;
+                _grid.AddChild(name);
+                _grid.AddChild(stock);
+                _grid.AddChild(cell);
             }
 
-            _rows.Add(new Row(def.Id, name, stock, minus, hold, plus, infinite));
+            _rows.Add(new Row(def.Id, name, stock, cell));
         }
-    }
-
-    private static Button SmallButton(string text, string tooltip, Action pressed)
-    {
-        var button = new Button { Text = text, CustomMinimumSize = new Vector2(36, 32), FocusMode = FocusModeEnum.None, TooltipText = tooltip };
-        button.Pressed += pressed;
-        return button;
     }
 
     // Core's hold, or the one just sent until Core shows it (or the time is up).
@@ -146,39 +164,18 @@ public partial class StockLimitList : VBoxContainer
         return view.Hold;
     }
 
-    // "−"/"+": one step down or up (from "no limit" the steps start at the data's default hold).
-    private void Step(int index, int direction)
+    private void Send(int index, int hold)
     {
-        if (_host() is not { IsRunning: true } host)
+        if (_host() is not { IsRunning: true } host || index >= _rows.Count)
         {
             return;
         }
 
-        StockLimitView view = StockLimits.Capture(host.Simulation)[index];
-        int hold = EffectiveHold(view);
-        int start = hold < 0 ? Math.Max(view.Def.Hold, view.Def.Step) : hold;
-        int next = hold < 0 ? start : Math.Clamp(start + (direction * view.Def.Step), 0, view.Def.Max);
-        Send(host, view.Def.Id, next);
-    }
-
-    // "∞": no limit, or back to the data's default hold.
-    private void ToggleInfinite(int index)
-    {
-        if (_host() is not { IsRunning: true } host)
-        {
-            return;
-        }
-
-        StockLimitView view = StockLimits.Capture(host.Simulation)[index];
-        Send(host, view.Def.Id, EffectiveHold(view) < 0 ? Math.Max(view.Def.Hold, view.Def.Step) : LaborBalanceDef.Unlimited);
-    }
-
-    private void Send(SimulationHost host, string limit, int hold)
-    {
+        string limit = _rows[index].Id;
         host.Send(new SetStockLimitCommand(limit, hold));
         _pending[limit] = (hold, Time.GetTicksMsec() + PendingMsec);
         Update(host.Simulation);
     }
 
-    private sealed record Row(string Id, Label Name, Label Stock, Button Minus, Label Hold, Button Plus, CheckBox Infinite);
+    private sealed record Row(string Id, Label? Name, Label? Stock, StockHoldCell Cell);
 }

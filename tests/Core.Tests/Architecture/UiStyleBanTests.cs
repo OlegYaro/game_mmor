@@ -18,9 +18,12 @@ public sealed partial class UiStyleBanTests
     // The style sources: the theme built from the tokens, and the token reader.
     private static readonly string[] _sources = ["src/Game/Ui/UiTheme.cs", "src/Game/Ui/Kit/Tok.cs"];
 
-    // Rebuilt on the Kit in wave 2-A: they must stay clean.
+    // Rebuilt on the Kit in wave 2 (2-A, 2-E): they must stay clean.
     private static readonly string[] _rebuilt =
-        ["src/Game/Ui/Hud.cs", "src/Game/Ui/ToggleWindow.cs", "src/Game/Ui/SettingsPanel.cs", "src/Game/Ui/UiKit.cs"];
+    [
+        "src/Game/Ui/Hud.cs", "src/Game/Ui/ToggleWindow.cs", "src/Game/Ui/SettingsPanel.cs", "src/Game/Ui/UiKit.cs",
+        "src/Game/Ui/StorageWindow.cs", "src/Game/Ui/StockLimitList.cs", "src/Game/Ui/StockHoldCell.cs", "src/Game/Ui/StockRow.cs",
+    ];
 
     private static string AllowPath => Path.Combine(TestPaths.Root, "tests", "Core.Tests", "Architecture", "UiStyleBan.allow.txt");
 

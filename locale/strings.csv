@@ -1875,3 +1875,53 @@ herald.player_raid.subjugated,Лагерь покорён и платит дан
 chronicle.player_raid.subjugated,Наш отряд покорил лагерь: он платит дань. Враг: {0}.,Our band subjugated a camp: it pays tribute. The foe: {0}.
 letter.player_raid.subjugated,"{0}, лагерь покорён: {1} платят нам дань. Знамя над частоколом наше.","{0}, the camp is subjugated: {1} pay us tribute. Our banner flies over the palisade."
 ui.campaign.subjugate.line,"Подчинить: дань {0} золота в день, отношение {1}, держать лагерь {2} ч.","Subjugate: tribute {0} gold a day, relation {1}, hold the camp {2} h."
+ui.storage.tab.stock,Запасы,Stock
+ui.storage.tab.storages,Склады,Storages
+ui.storage.help,"Запасы поселения: сколько лежит на складах, как это меняется за день и сколько держать. Наведите на предмет: откуда он берётся и куда уходит.","The settlement's stock: how much the storages hold, how it changes per day and how much to hold. Point at an item to see where it comes from and where it goes."
+ui.storage.col.stored,На складах,In storages
+ui.storage.col.perday,За день,Per day
+ui.storage.col.hold,Держать,Hold
+ui.storage.col.storage,Склад,Storage
+ui.storage.col.level,Ур.,Lv.
+ui.storage.col.cells,Ячейки,Stacks
+ui.storage.col.state,Состояние,State
+ui.storage.cells,Ячейки {0} из {1} · складов: {2},Stacks {0} of {1} · storages: {2}
+ui.storage.full,Склады почти полны: постройте склад или поднимите уровень,Storages are almost full: build a storage or upgrade one
+ui.storage.nodata,нет данных,no data
+ui.storage.outposts,Аванпосты: только для шахтёров в радиусе,Outposts: for the miners in their radius only
+ui.storage.deposit.none,Выберите склад,Choose a storage
+ui.storage.detail.none,Выберите склад в списке,Choose a storage in the list
+ui.storage.limit.unit_days,дн.,d.
+ui.storage.limit.shared,Общий лимит: {0},Shared limit: {0}
+ui.storage.limit.stops.wood,рубка стоит,felling stands
+ui.storage.limit.stops.stone,каменоломня стоит,the quarry stands
+ui.storage.limit.stops.food,сбор и поля стоят,foraging and fields stand
+ui.storage.limit.stops.wheat,поля стоят,the fields stand
+ui.storage.limit.stops.ore,шахта стоит,the mine stands
+ui.storage.limit.stops.lumber,пилорама стоит,the sawmill stands
+ui.storage.limit.stops.stone_block,каменотёс стоит,the stonecutter stands
+ui.storage.limit.stops.flour,мельница стоит,the mill stands
+ui.storage.limit.stops.ingot,плавильня стоит,the smelter stands
+ui.storage.limit.stops.weapons,кузница стоит,the forge stands
+ui.storage.flow.gathered,добыча,gathering
+ui.storage.flow.harvested,урожай,harvest
+ui.storage.flow.taxed,налог,tax
+ui.storage.flow.produced,мастерские,workshops
+ui.storage.flow.found,находки,finds
+ui.storage.flow.eaten,еда жителей,residents' meals
+ui.storage.flow.consumed,"в дело (ремёсла, дрова, стрелы)","put to use (crafts, firewood, arrows)"
+ui.storage.flow.lost,потери,losses
+ui.storage.flow.spent,стройка и покупки,building and purchases
+ui.storage.tip.from,Откуда:,From:
+ui.storage.tip.to,Куда:,To:
+ui.storage.tip.stock,на складах {0},in storages {0}
+ui.storage.tip.per_day,за день {0},per day {0}
+ui.storage.tip.made_by,Делают: {0},Made by: {0}
+ui.storage.tip.used_by,Идёт в: {0},Goes into: {0}
+ui.storage.tip.nothing,ничего за день,nothing per day
+ui.storage.tip.build,стройка,building
+ui.storage.tip.food,еда жителей,residents' meals
+ui.storage.tip.arrows,стрелы лучников,archers' arrows
+ui.storage.row.title,{0} · уровень {1},{0} · level {1}
+ui.storage.tip.short,Не хватает: нужно для заказа мастерской,Short: a workshop order needs it
+ui.storage.tip.short_food,Еды меньше чем на 2 дня,Food for less than 2 days

@@ -6,51 +6,68 @@ using Core.Entities;
 using Core.Heroes;
 using Core.Sim;
 using Game.Sim;
+using Game.Ui.Kit;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
 
 namespace Game.Ui;
 
 /// <summary>
-/// Window "Storage" (K; FR-UI-04, FR-ECO-01): the stock of every item of the catalog (hero's backpack | storages | trend per day),
-/// grouped under the top bar's slots (<see cref="ItemDef.UiGroup"/>; items without a group last), the list of storages
-/// (name, level, stacks used of capacity, state) and, for the chosen storage, a check box for every item category it takes
-/// (<see cref="SetStorageFilterCommand"/>; a category that is off shows a muted label) with an "accepts: …" line under them
-/// spelled out from the filter, the button that puts the hero's backpack into it (<see cref="DepositHeroItemsCommand"/>),
-/// the food supply in days and the settlement's stock limits "hold N" (<see cref="StockLimitList"/>, wave 1b). The window only
-/// shows Core state and sends commands; Core decides what is allowed.
+/// Window "Storage" (K; FR-UI-04, FR-ECO-01; iteration 2, B3), a large Kit window with two tabs. "Stock": the cells of the
+/// storages as a bar (amber from 80 %, red when full, then the phrase that says what to build), the food in days, and a table of
+/// every item of the catalog under the top bar's groups — in the storages, change per day (green +N, red −N, "no data" before
+/// the first full day), "hold N" (a stepper in the row, <see cref="StockLimitList"/>) and "!" when the item is short. Pointing at
+/// a row shows where the item comes from and where it goes (the live buckets of <see cref="EconomyTrend"/> and the buildings of
+/// <see cref="ItemRoutes"/>): no click. "Storages": the list of storages (outposts apart) and, for the chosen one, a check box for
+/// every item category it takes (<see cref="SetStorageFilterCommand"/>) shown with the icons of the groups it covers, and the
+/// button that puts the hero's backpack into it (<see cref="DepositHeroItemsCommand"/>). The window only shows Core state and
+/// sends commands; Core decides what is allowed.
 /// </summary>
-public partial class StorageWindow : ToggleWindow
+public partial class StorageWindow : KitWindow
 {
-    private const int ItemNameWidth = 200;
-    private const int NumberWidth = 120;
     private const int Unset = -1;
 
     // A filter just sent is shown for at most this long while Core has not stepped (e.g. on pause).
     private const ulong PendingMsec = 3000;
 
-    private readonly List<StorageRow> _storageRows = [];
-    private static readonly Color _categoryOff = UiTheme.Mute.Darkened(0.15f);
-    private static readonly Color _categoryOn = UiTheme.Ink;
-    private static readonly Color _acceptsAll = UiTheme.Good;
-    private static readonly Color _acceptsSome = UiTheme.Warn;
+    // Food that lasts fewer days than this is a shortage.
+    private const long ShortFoodDays = 2;
 
-    private readonly List<CheckBox> _categoryButtons = [];
-    private readonly List<ItemRow> _itemRows = [];
+    private static readonly string[] _tabKeys = ["ui.storage.tab.stock", "ui.storage.tab.storages"];
+    private static readonly Dictionary<string, AtlasTexture> _icons = new(StringComparer.Ordinal);
+
+    private readonly List<StockRow> _itemRows = [];
     private readonly List<Control> _groupHeaders = [];
-    private GridContainer _totals = null!;
-    private VBoxContainer _storageList = null!;
-    private Label _storageHeader = null!;
-    private Label _noStorages = null!;
-    private Label _filterTitle = null!;
+    private readonly HashSet<int> _shortItems = [];
+    private readonly HashSet<int> _edibleItems = [];
+    private readonly List<CheckBox> _categoryButtons = [];
+    private readonly List<HBoxContainer> _categoryBoxes = [];
+    private readonly List<StorageEntry> _entries = [];
+    private readonly List<StorageEntry> _fresh = [];
+
+    private VBoxContainer _stockPage = null!;
+    private HBoxContainer _storagesPage = null!;
+    private StockLimitList _limits = null!;
+    private Label _cellsText = null!;
+    private Bar _cellsBar = null!;
+    private StatusLine _full = null!;
+    private StatusLine _food = null!;
+    private VBoxContainer _stockRows = null!;
+    private KitList _storageList = null!;
+    private VBoxContainer _detail = null!;
+    private Label _detailNone = null!;
+    private Label _detailTitle = null!;
+    private Bar _detailBar = null!;
+    private Label _detailCells = null!;
     private HFlowContainer _filterRow = null!;
-    private Label _accepts = null!;
-    private int _acceptsMask = Unset;
-    private Label _food = null!;
-    private StockLimitList _gather = null!;
-    private Button _deposit = null!;
-    private string _foodShown = string.Empty;
+    private StatusLine _accepts = null!;
+    private KitButton _deposit = null!;
+    private ContentCatalog? _rowsFor;
+    private ContentCatalog? _categoriesFor;
+    private bool _foodShort;
     private bool _languageDirty = true;
+    private int _acceptsMask = Unset;
+    private int _chosenShown = Unset;
     private EntityId _pendingStorage = EntityId.None;
     private int _pendingMask;
     private ulong _pendingUntil;
@@ -58,11 +75,14 @@ public partial class StorageWindow : ToggleWindow
     /// <summary>The storage whose filter is shown, or none.</summary>
     public EntityId Selected { get; private set; }
 
-    /// <summary>Number of storages listed (for the smoke test).</summary>
+    /// <summary>Number of storages listed (outposts included; for the smoke test).</summary>
     public int ShownStorages { get; private set; }
 
-    /// <summary>Item rows in the stock table: one per catalog item (for the smoke test).</summary>
+    /// <summary>Items in the stock table: one per catalog item (for the smoke test).</summary>
     public int ShownItems => _itemRows.Count;
+
+    /// <summary>The rows of the stock table in order (for the smoke test).</summary>
+    public IReadOnlyList<StockRow> ItemRows => _itemRows;
 
     /// <summary>The "give the backpack" button.</summary>
     public Button DepositButton => _deposit;
@@ -73,17 +93,38 @@ public partial class StorageWindow : ToggleWindow
     /// <summary>The "accepts: …" line under the category check boxes.</summary>
     public string AcceptsText => _accepts.Text;
 
-    /// <summary>The stock limits "hold N" (wave 1b; the gathering toggles of P-77 before).</summary>
-    public StockLimitList LimitList => _gather;
+    /// <summary>The stock limits "hold N" (wave 1b; their controls sit in the rows of the stock table).</summary>
+    public StockLimitList LimitList => _limits;
 
     /// <summary>The food line.</summary>
     public string FoodText => _food.Text;
 
+    /// <summary>The cells line («Ячейки 9 из 20 · складов: 2»).</summary>
+    public string CellsText => _cellsText.Text;
+
+    /// <summary>The line that asks for a storage when the cells are full; visible only then.</summary>
+    public StatusLine FullLine => _full;
+
+    /// <summary>The cells bar.</summary>
+    public Bar CellsBar => _cellsBar;
+
+    /// <inheritdoc/>
+    protected override WindowClass Class => WindowClass.L;
+
+    /// <inheritdoc/>
+    protected override Texture2D? HeadIcon => IconAtlas.Icons is { } icons ? IconOf(IconsFile.Lookup(icons.Windows, "stocks")) : null;
+
+    /// <inheritdoc/>
+    protected override IReadOnlyList<string> TabKeys => _tabKeys;
+
+    /// <inheritdoc/>
+    protected override string? HelpKey => "ui.storage.help";
+
+    /// <inheritdoc/>
     protected override string TitleKey => "ui.storage.title";
 
+    /// <inheritdoc/>
     protected override Key ToggleKey => Key.K;
-
-    protected override Vector2 WindowSize => new(1240, 760);
 
     /// <summary>Chooses the storage whose filter is shown.</summary>
     public void Select(EntityId storage)
@@ -95,18 +136,26 @@ public partial class StorageWindow : ToggleWindow
         }
     }
 
-    /// <summary>The row of a listed storage, or null.</summary>
-    public Button? ButtonOf(EntityId storage)
+    /// <summary>Shows tab <paramref name="index"/> (0 stock, 1 storages).</summary>
+    public void ShowTab(int index)
     {
-        for (int i = 0; i < ShownStorages; i++)
-        {
-            if (_storageRows[i].Entity == storage)
-            {
-                return _storageRows[i].Button;
-            }
-        }
+        Tabs?.Select(index);
+        _stockPage.Visible = index == 0;
+        _storagesPage.Visible = index != 0;
+    }
 
-        return null;
+    /// <summary>The "from / to" tooltip of the item <paramref name="itemId"/> as a control (screenshots and smoke tests), or null.</summary>
+    public Control? PreviewTip(string itemId)
+    {
+        StockRow? row = _itemRows.Find(r => Host?.Simulation.Content.TryGetId(itemId, out DefId id) == true && id == r.Item);
+        return row is not null && TipOf(row) is { } tip ? KitTooltip.Build(tip) : null;
+    }
+
+    /// <summary>The row of a listed storage, or null while it is out of view.</summary>
+    public ListRow? ButtonOf(EntityId storage)
+    {
+        int index = _entries.FindIndex(e => !e.Header && e.Entity == storage);
+        return index < 0 ? null : _storageList.RowOf(index);
     }
 
     /// <summary>
@@ -142,107 +191,28 @@ public partial class StorageWindow : ToggleWindow
         }
     }
 
-    protected override void BuildContent(VBoxContainer window)
+    /// <inheritdoc/>
+    protected override void BuildBody(VBoxContainer body, HBoxContainer footer)
     {
-        // Two columns: the stock table on the left, the storages and the chosen one's filter on the right.
-        var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
-        columns.AddThemeConstantOverride("separation", UiTheme.SpaceL);
-        window.AddChild(columns);
-        var left = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        columns.AddChild(left);
-        columns.AddChild(new VSeparator());
-        var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
-        columns.AddChild(column);
-
-        left.AddChild(UiTheme.Label("ui.storage.totals", UiTheme.Muted));
-        var totalsScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _totals = new GridContainer { Columns = 4 };
-        _totals.AddThemeConstantOverride("h_separation", 12);
-        _totals.AddThemeConstantOverride("v_separation", 2);
-        AddCell(_totals, "ui.storage.col.item", ItemNameWidth, HorizontalAlignment.Left);
-        AddCell(_totals, "ui.storage.col.backpack", NumberWidth, HorizontalAlignment.Right);
-        AddCell(_totals, "ui.storage.col.storages", NumberWidth, HorizontalAlignment.Right);
-        AddCell(_totals, "ui.storage.col.trend", NumberWidth, HorizontalAlignment.Right);
-        totalsScroll.AddChild(_totals);
-        left.AddChild(totalsScroll);
-
-        _storageHeader = UiTheme.Label("ui.storage.list", UiTheme.Muted);
-        column.AddChild(_storageHeader);
-        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _storageList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _storageList.AddThemeConstantOverride("separation", 2);
-        scroll.AddChild(_storageList);
-        column.AddChild(scroll);
-        _noStorages = UiKit.Label("ui.storage.none");
-        column.AddChild(_noStorages);
-
-        _filterTitle = UiTheme.Label("ui.storage.filter", UiTheme.Muted);
-        column.AddChild(_filterTitle);
-        _filterRow = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
-        _filterRow.AddThemeConstantOverride("h_separation", 8);
-        for (int i = 0; i < ItemCategories.All.Count; i++)
-        {
-            int bit = ItemCategories.BitOf(ItemCategories.All[i]);
-            var button = new CheckBox
-            {
-                Text = "ui.storage.category." + ItemCategories.All[i],
-                CustomMinimumSize = new Vector2(150, 40),
-                FocusMode = Control.FocusModeEnum.None,
-                TooltipText = "ui.storage.filter.tooltip",
-            };
-
-            // Unchecked (category off) labels are muted, checked ones bright, so an excluded category stands out.
-            button.AddThemeColorOverride("font_color", _categoryOff);
-            button.AddThemeColorOverride("font_hover_color", _categoryOff);
-            button.AddThemeColorOverride("font_pressed_color", _categoryOn);
-            button.AddThemeColorOverride("font_hover_pressed_color", _categoryOn);
-            button.Pressed += () => OnCategoryPressed(bit);
-            button.Visible = !IsTreasuryCategory(ItemCategories.All[i]);
-            _categoryButtons.Add(button);
-            _filterRow.AddChild(button);
-        }
-
-        column.AddChild(_filterRow);
-        _accepts = UiKit.Label(string.Empty, 16);
-        _accepts.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        column.AddChild(_accepts);
-        _deposit = UiKit.Button("ui.storage.deposit", OnDepositPressed);
-        _deposit.TooltipText = "ui.storage.deposit.tooltip";
-        column.AddChild(_deposit);
-        _food = UiKit.Label(string.Empty, 18);
-        _food.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        column.AddChild(_food);
-        column.AddChild(new HSeparator());
-        _gather = StockLimitList.Create(() => Host);
-        column.AddChild(_gather);
+        body.SizeFlagsVertical = SizeFlags.ExpandFill;
+        BuildStockPage(body);
+        BuildStoragesPage(body);
+        _deposit = new KitButton("Deposit", ButtonKind.Secondary, "ui.storage.deposit");
+        _deposit.Pressed += OnDepositPressed;
+        footer.AddChild(_deposit);
+        TabChosen += ShowTab;
+        ShowTab(0);
     }
 
     protected override void OnBound()
     {
-        foreach (ItemRow row in _itemRows)
-        {
-            row.Name.QueueFree();
-            row.Backpack.QueueFree();
-            row.Storages.QueueFree();
-            row.Trend.QueueFree();
-        }
-
-        _itemRows.Clear();
-        foreach (Control header in _groupHeaders)
-        {
-            header.QueueFree();
-        }
-
-        _groupHeaders.Clear();
-        foreach (StorageRow row in _storageRows)
-        {
-            row.Button.QueueFree();
-        }
-
-        _storageRows.Clear();
+        ClearItemRows();
+        _entries.Clear();
         ShownStorages = 0;
         Selected = EntityId.None;
         _acceptsMask = Unset;
+        _chosenShown = Unset;
+        _categoriesFor = null;
         _languageDirty = true;
     }
 
@@ -254,12 +224,196 @@ public partial class StorageWindow : ToggleWindow
             return;
         }
 
+        if (!ReferenceEquals(_rowsFor, sim.Content))
+        {
+            // New content: the limits make their controls again below, so the rows that held the old ones go.
+            ClearItemRows();
+        }
+
+        _limits.Update(sim);
+        UpdateSummary(sim);
         UpdateTotals(sim, world);
         UpdateStorages(sim, world);
         UpdateFilter(sim, world);
-        UpdateFood(sim);
-        _gather.Update(sim);
+        UpdateDeposit();
         _languageDirty = false;
+    }
+
+    private void BuildStockPage(VBoxContainer body)
+    {
+        _stockPage = new VBoxContainer { Name = "StockPage", SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        body.AddChild(_stockPage);
+
+        // Cells and food: the two things that stop the settlement before an item does.
+        var summary = new HBoxContainer { Name = "Summary", MouseFilter = MouseFilterEnum.Ignore };
+        _cellsText = UiTheme.Label(string.Empty, UiTheme.Strong);
+        _cellsText.Name = "CellsText";
+        _cellsBar = new Bar("Cells") { CustomMinimumSize = new Vector2(Tok.IconXl * 3, Tok.SpaceM) };
+        var gap = new Control { Name = "Gap", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        _food = new StatusLine("Food") { CustomMinimumSize = new Vector2(Tok.IconXl * 7, 0) };
+        summary.AddChild(_cellsText);
+        summary.AddChild(_cellsBar);
+        summary.AddChild(gap);
+        summary.AddChild(_food);
+        _stockPage.AddChild(summary);
+        _full = new StatusLine("Full") { Visible = false };
+        _stockPage.AddChild(_full);
+
+        var header = new HBoxContainer { Name = "Header", MouseFilter = MouseFilterEnum.Ignore };
+        header.AddChild(new Control { Name = "IconGap", CustomMinimumSize = new Vector2(StockColumns.Icon, 0), MouseFilter = MouseFilterEnum.Ignore });
+        header.AddChild(Head("HeadName", "ui.storage.col.item", StockColumns.Name, HorizontalAlignment.Left, expand: true));
+        header.AddChild(Head("HeadStored", "ui.storage.col.stored", StockColumns.Stored, HorizontalAlignment.Right));
+        header.AddChild(Head("HeadPerDay", "ui.storage.col.perday", StockColumns.PerDay, HorizontalAlignment.Right));
+        header.AddChild(Head("HeadHold", "ui.storage.col.hold", StockColumns.Hold, HorizontalAlignment.Left));
+        header.AddChild(Head("HeadAlert", "!", StockColumns.Alert, HorizontalAlignment.Center));
+        _stockPage.AddChild(header);
+        _stockPage.AddChild(new HSeparator { Name = "HeaderRule", MouseFilter = MouseFilterEnum.Ignore });
+
+        var scroll = new ScrollContainer
+        {
+            Name = "StockScroll",
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0, Tok.RowHeight * 5),
+        };
+        _stockRows = new VBoxContainer { Name = "StockRows", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
+        scroll.AddChild(_stockRows);
+        _stockPage.AddChild(scroll);
+
+        // The controls of the limits live here until a row of the table adopts them.
+        _limits = StockLimitList.CreateTable(() => Host);
+        _stockPage.AddChild(_limits);
+    }
+
+    private void BuildStoragesPage(VBoxContainer body)
+    {
+        _storagesPage = new HBoxContainer { Name = "StoragesPage", SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        body.AddChild(_storagesPage);
+        _storageList = new KitList(
+            "Storages",
+            [
+                new KitColumn("ui.storage.col.storage", Tok.IconXl * 2, Expand: true),
+                new KitColumn("ui.storage.col.level", Tok.IconXl),
+                new KitColumn("ui.storage.col.cells", Tok.IconXl * 2),
+                new KitColumn("ui.storage.col.state", Tok.IconXl * 2),
+            ],
+            "ui.storage.none")
+        {
+            CustomMinimumSize = new Vector2(Tok.IconXl * 8, Tok.RowHeight * 6),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _storageList.RowPressed += OnStorageRowPressed;
+        _storagesPage.AddChild(_storageList);
+
+        var panel = new KitPanel("Detail", PanelKind.Inset) { CustomMinimumSize = new Vector2(Tok.IconXl * 6, 0) };
+        _detail = new VBoxContainer { Name = "DetailColumn", MouseFilter = MouseFilterEnum.Ignore };
+        panel.AddChild(_detail);
+        _storagesPage.AddChild(panel);
+
+        _detailNone = UiTheme.Label("ui.storage.detail.none", UiTheme.Muted);
+        _detailNone.Name = "DetailNone";
+        _detail.AddChild(_detailNone);
+        _detailTitle = UiTheme.Label(string.Empty, UiTheme.Title);
+        _detailTitle.Name = "DetailTitle";
+        _detail.AddChild(_detailTitle);
+        var cells = new HBoxContainer { Name = "DetailCells", MouseFilter = MouseFilterEnum.Ignore };
+        _detailBar = new Bar("DetailBar") { CustomMinimumSize = new Vector2(Tok.IconXl * 2, Tok.SpaceM) };
+        _detailCells = UiTheme.Label(string.Empty, UiTheme.Strong);
+        _detailCells.Name = "DetailCellsText";
+        cells.AddChild(_detailBar);
+        cells.AddChild(_detailCells);
+        _detail.AddChild(cells);
+        Label filterTitle = UiTheme.Label("ui.storage.filter", UiTheme.Muted);
+        filterTitle.Name = "FilterTitle";
+        _detail.AddChild(filterTitle);
+        _filterRow = new HFlowContainer { Name = "Filter", MouseFilter = MouseFilterEnum.Ignore };
+        for (int i = 0; i < ItemCategories.All.Count; i++)
+        {
+            string category = ItemCategories.All[i];
+            int bit = ItemCategories.BitOf(category);
+            var button = new CheckBox
+            {
+                Name = "Category_" + category,
+                Text = "ui.storage.category." + category,
+                FocusMode = FocusModeEnum.None,
+                TooltipText = "ui.storage.filter.tooltip",
+            };
+            button.Pressed += () => OnCategoryPressed(bit);
+            var box = new HBoxContainer { Name = "Box_" + category, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow, Visible = !IsTreasuryCategory(category) };
+            box.AddChild(button);
+            _categoryButtons.Add(button);
+            _categoryBoxes.Add(box);
+            _filterRow.AddChild(box);
+        }
+
+        _detail.AddChild(_filterRow);
+        _accepts = new StatusLine("Accepts");
+        _detail.AddChild(_accepts);
+    }
+
+    private static Label Head(string name, string text, int width, HorizontalAlignment align, bool expand = false)
+    {
+        Label label = UiTheme.Label(text, UiTheme.ListHeader, align);
+        label.Name = name;
+        label.CustomMinimumSize = new Vector2(width, Tok.ButtonCompactHeight);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        if (expand)
+        {
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        }
+
+        return label;
+    }
+
+    private void ClearItemRows()
+    {
+        foreach (StockRow row in _itemRows)
+        {
+            row.QueueFree();
+        }
+
+        _itemRows.Clear();
+        foreach (Control header in _groupHeaders)
+        {
+            header.QueueFree();
+        }
+
+        _groupHeaders.Clear();
+        _edibleItems.Clear();
+        _rowsFor = null;
+    }
+
+    private void UpdateSummary(CoreSimulation sim)
+    {
+        StorageFill fill = StorageFill.Capture(sim);
+        _cellsBar.Set(fill.Used, fill.Capacity);
+        BarKind kind = fill.Capacity == 0 ? BarKind.Neutral : Bar.KindFor(fill.Permille);
+        if (_cellsBar.Kind != kind)
+        {
+            _cellsBar.Kind = kind;
+        }
+
+        _cellsText.Text = fill.Capacity == 0
+            ? Tr("ui.storage.none")
+            : BuildingText.Format(this, "ui.storage.cells", fill.Used, fill.Capacity, fill.Storages.Count);
+        bool full = fill.Capacity > 0 && kind == BarKind.Bad;
+        _full.Visible = full;
+        if (full)
+        {
+            _full.Set(StatusKind.Bad, Tr("ui.storage.full"));
+        }
+
+        long days = FoodSupply.DaysLeft(sim);
+        _foodShort = days >= 0 && days < ShortFoodDays;
+        if (days < 0)
+        {
+            _food.Set(StatusKind.Muted, Tr("ui.storage.food_none"));
+        }
+        else
+        {
+            StatusKind foodKind = days == 0 ? StatusKind.Bad : days < sim.Content.Economy.LowFoodDays ? StatusKind.Warn : StatusKind.Good;
+            _food.Set(foodKind, BuildingText.Format(this, "ui.storage.food", days, FoodSupply.Stored(sim), FoodSupply.DailyNeed(sim)));
+        }
     }
 
     private void UpdateTotals(CoreSimulation sim, GameWorld world)
@@ -268,28 +422,60 @@ public partial class StorageWindow : ToggleWindow
         if (_itemRows.Count == 0)
         {
             BuildItemRows(content);
+            _rowsFor = content;
         }
 
+        CollectShortages(sim, world);
         EntityId hero = world.HeroEntity;
         Inventory backpack = default;
         bool hasBackpack = hero != EntityId.None && world.Inventories.TryGet(hero, out backpack);
-        foreach (ItemRow row in _itemRows)
+        foreach (StockRow row in _itemRows)
         {
             // The gold is in the treasury (wave 1b): its row shows the treasury in the storages' column.
             bool gold = Treasury.IsGold(content, row.Item);
             int inBackpack = hasBackpack && !gold ? backpack.Count(row.Item) : 0;
             int inStorages = gold ? Treasury.GoldOf(sim) : Construction.CountAvailable(sim, row.Item) - inBackpack;
             ItemTrend trend = ResourceOverview.TrendOf(sim, row.Item);
-            row.Set(inBackpack, inStorages, trend.Known ? ResourceBar.Signed(trend.NetPerDay) : "\u2026");
+            long net = trend.NetPerDay;
+            string perDay = trend.Known ? ResourceBar.Signed(net) : Tr("ui.storage.nodata");
+            string variation = !trend.Known ? UiTheme.Muted : net > 0 ? UiTheme.GoodText : net < 0 ? UiTheme.BadText : UiTheme.Muted;
+            row.Set(inStorages, perDay, variation, IsShort(row.Item));
             if (_languageDirty)
             {
-                row.Name.Text = Tr(row.NameKey);
+                row.SetItemName(Tr(row.NameKey));
+            }
+        }
+    }
+
+    // A workshop order waits for it, or it is food and the food lasts fewer than two days.
+    private bool IsShort(DefId item) => _shortItems.Contains(item.Value) || (_foodShort && _edibleItems.Contains(item.Value));
+
+    // The inputs the player's workshops with an order lack in the storages.
+    private void CollectShortages(CoreSimulation sim, GameWorld world)
+    {
+        _shortItems.Clear();
+        ContentCatalog content = sim.Content;
+        ReadOnlySpan<EntityId> owners = world.Workshops.Entities;
+        Span<Workshop> shops = world.Workshops.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (shops[i].Ordered == 0 || shops[i].Remaining == 0 || !world.Buildings.TryGet(owners[i], out Building building) || building.Settlement != Building.PlayerSettlement)
+            {
+                continue;
+            }
+
+            foreach (ItemAmountDef input in content.Get<RecipeDef>(shops[i].Recipe).Inputs)
+            {
+                if (content.TryGetId(input.Item, out DefId id) && Construction.CountAvailable(sim, id) < input.Count)
+                {
+                    _shortItems.Add(id.Value);
+                }
             }
         }
     }
 
     // Every item of the catalog, grouped as in the top bar (group order, content order inside a group), each group under its
-    // name; the group header is an accent row with empty cells.
+    // name; the hold control of a limit sits in the first row of its items, the others point at it.
     private void BuildItemRows(ContentCatalog content)
     {
         var ordered = new List<(int Group, int Order, ItemDef Item, DefId Id)>();
@@ -303,32 +489,129 @@ public partial class StorageWindow : ToggleWindow
         }
 
         ordered.Sort((a, b) => a.Group != b.Group ? a.Group.CompareTo(b.Group) : a.Order.CompareTo(b.Order));
+        var limitsShown = new HashSet<int>();
         int shownGroup = -1;
         foreach ((int group, _, ItemDef item, DefId id) in ordered)
         {
             if (group != shownGroup)
             {
                 shownGroup = group;
-                string key = "ui.res.group." + (group < ItemUiGroups.All.Count ? ItemUiGroups.All[group] : ItemUiGroups.Other);
-                Label header = UiKit.Label(key, 16); // the key is translated by the label itself
-                header.AddThemeColorOverride("font_color", UiTheme.AccentLight);
-                _totals.AddChild(header);
-                _groupHeaders.Add(header);
-                for (int cell = 1; cell < _totals.Columns; cell++)
+                string groupId = group < ItemUiGroups.All.Count ? ItemUiGroups.All[group] : ItemUiGroups.Other;
+                var header = new HBoxContainer { Name = "Group_" + groupId, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
+                header.AddChild(new TextureRect
                 {
-                    var empty = new Control { MouseFilter = MouseFilterEnum.Ignore };
-                    _totals.AddChild(empty);
-                    _groupHeaders.Add(empty);
+                    Name = "Icon",
+                    Texture = IconOf(IconAtlas.GroupIcon(groupId)),
+                    MouseFilter = MouseFilterEnum.Ignore,
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    CustomMinimumSize = new Vector2(Tok.IconS, Tok.IconS),
+                    SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                });
+                Label title = UiTheme.Label("ui.res.group." + groupId, UiTheme.ListHeader);
+                title.Name = "Title";
+                header.AddChild(title);
+                _stockRows.AddChild(header);
+                _groupHeaders.Add(header);
+            }
+
+            string iconId = IconAtlas.Icons is { } map ? IconsFile.Lookup(map.Items, item.Id) ?? string.Empty : string.Empty;
+            var row = new StockRow("Stock_" + item.Id, id, Treasury.IsGold(content, id) ? "ui.storage.treasury" : item.EffectiveNameKey, IconOf(iconId));
+            StockRow captured = row;
+            row.TipSource = () => TipOf(captured);
+            row.SetItemName(Tr(row.NameKey));
+            int limit = StockLimits.IndexOf(content, id);
+            if (limit >= 0)
+            {
+                if (limitsShown.Add(limit))
+                {
+                    row.SetHold(_limits.CellOf(limit));
+                }
+                else
+                {
+                    row.SetHoldNote(BuildingText.Format(this, "ui.storage.limit.shared", Tr("ui.storage.limit." + content.Labor.StockLimits[limit].Id)));
                 }
             }
 
-            var row = new ItemRow(id, Treasury.IsGold(content, id) ? "ui.storage.treasury" : item.EffectiveNameKey);
-            _totals.AddChild(row.Name);
-            _totals.AddChild(row.Backpack);
-            _totals.AddChild(row.Storages);
-            _totals.AddChild(row.Trend);
+            if (item.FoodValue > 0)
+            {
+                _edibleItems.Add(id.Value);
+            }
+
+            _stockRows.AddChild(row);
             _itemRows.Add(row);
         }
+    }
+
+    // "From / to" of an item, live from the trend's buckets and fixed from the content (04_ui_design.md B3).
+    private TipContent? TipOf(StockRow row)
+    {
+        if (Host is not { IsRunning: true } host || host.Simulation.World is not { } world)
+        {
+            return null;
+        }
+
+        CoreSimulation sim = host.Simulation;
+        ContentCatalog content = sim.Content;
+        int window = content.Economy.TrendWindowDays;
+        ItemTrend trend = world.Trend.Get(row.Item, window);
+        IReadOnlyList<FlowBucket> buckets = world.Trend.Buckets(row.Item, window);
+        ItemRoutes routes = ItemRoutes.Of(content, row.Item);
+
+        var chips = new List<TipChip> { new(row.Icon, BuildingText.Format(this, "ui.storage.tip.stock", Math.Max(0, row.StoredValue))) };
+        if (trend.Known)
+        {
+            chips.Add(new TipChip(null, BuildingText.Format(this, "ui.storage.tip.per_day", ResourceBar.Signed(trend.NetPerDay))));
+        }
+
+        string from = Tr("ui.storage.tip.from") + " " + (trend.Known ? FlowsText(buckets.Where(b => b.IsInflow), trend.Days, 1) : Tr("ui.res.trend.wait"));
+        if (routes.MadeBy.Count > 0)
+        {
+            from += "\n" + BuildingText.Format(this, "ui.storage.tip.made_by", string.Join(", ", routes.MadeBy.Select(id => Tr(BuildingText.NameKey(id)))));
+        }
+
+        string to = Tr("ui.storage.tip.to") + " " + (trend.Known ? FlowsText(buckets.Where(b => !b.IsInflow), trend.Days, -1) : Tr("ui.res.trend.wait"));
+        var users = new List<string>();
+        users.AddRange(routes.UsedBy.Select(id => Tr(BuildingText.NameKey(id))));
+        if (routes.Built)
+        {
+            users.Add(Tr("ui.storage.tip.build"));
+        }
+
+        if (routes.Edible)
+        {
+            users.Add(Tr("ui.storage.tip.food"));
+        }
+
+        if (routes.ShotBy.Count > 0)
+        {
+            users.Add(Tr("ui.storage.tip.arrows"));
+        }
+
+        if (users.Count > 0)
+        {
+            to += "\n" + BuildingText.Format(this, "ui.storage.tip.used_by", string.Join(", ", users));
+        }
+
+        string? note = _shortItems.Contains(row.Item.Value) ? Tr("ui.storage.tip.short")
+            : _foodShort && _edibleItems.Contains(row.Item.Value) ? Tr("ui.storage.tip.short_food")
+            : null;
+        return new TipContent(Tr(row.NameKey), note, [chips], from, to);
+    }
+
+    // «добыча +30, находки +10»: the buckets, biggest first, in items per day (under one a day reads «<1»).
+    private string FlowsText(IEnumerable<FlowBucket> buckets, int days, int sign)
+    {
+        string[] parts = buckets
+            .OrderByDescending(b => b.Amount)
+            .Select(b =>
+            {
+                long perDay = b.PerDay(days);
+                string amount = perDay == 0 ? "<1" : perDay.ToString(CultureInfo.InvariantCulture);
+                return Tr("ui.storage.flow." + b.Flow.ToString().ToLowerInvariant()) + " " + (sign > 0 ? "+" : "−") + amount;
+            })
+            .ToArray();
+        return parts.Length == 0 ? Tr("ui.storage.tip.nothing") : string.Join(", ", parts);
     }
 
     private void UpdateStorages(CoreSimulation sim, GameWorld world)
@@ -336,62 +619,123 @@ public partial class StorageWindow : ToggleWindow
         ContentCatalog content = sim.Content;
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         Span<Building> buildings = world.Buildings.Values;
-        int shown = 0;
-        bool selectedFound = false;
-        for (int i = 0; i < owners.Length; i++)
+        _fresh.Clear();
+        bool anyOutpost = false;
+        for (int pass = 0; pass < 2; pass++)
         {
-            BuildingDef def = Construction.DefOf(content, buildings[i]);
-            if (!Construction.IsStorage(def) || buildings[i].Settlement != Building.PlayerSettlement || !world.Inventories.Has(owners[i]))
+            bool outposts = pass == 1;
+            for (int i = 0; i < owners.Length; i++)
             {
-                continue;
+                BuildingDef def = Construction.DefOf(content, buildings[i]);
+                if (!Construction.IsStorage(def) || buildings[i].Settlement != Building.PlayerSettlement || !world.Inventories.Has(owners[i])
+                    || Outposts.IsOutpost(def) != outposts)
+                {
+                    continue;
+                }
+
+                if (outposts && !anyOutpost)
+                {
+                    anyOutpost = true;
+                    _fresh.Add(new StorageEntry(EntityId.None, string.Empty, 0, 0, 0, BuildingState.Active, Header: true));
+                }
+
+                _fresh.Add(new StorageEntry(
+                    owners[i],
+                    def.Id,
+                    buildings[i].Level,
+                    world.Inventories.Get(owners[i]).UsedStacks,
+                    Construction.LevelOf(content, buildings[i]).Storage,
+                    buildings[i].State,
+                    Header: false));
             }
-
-            if (shown == _storageRows.Count)
-            {
-                var row = new StorageRow(this);
-                _storageRows.Add(row);
-                _storageList.AddChild(row.Button);
-            }
-
-            StorageRow storageRow = _storageRows[shown];
-            storageRow.Button.Visible = true;
-            int used = world.Inventories.Get(owners[i]).UsedStacks;
-            int capacity = Construction.LevelOf(content, buildings[i]).Storage;
-            storageRow.Set(this, owners[i], def.Id, buildings[i].Level, used, capacity, buildings[i].State, _languageDirty);
-            selectedFound |= owners[i] == Selected;
-            shown++;
         }
 
-        for (int i = shown; i < _storageRows.Count; i++)
+        if (_languageDirty || !_fresh.SequenceEqual(_entries))
         {
-            _storageRows[i].Button.Visible = false;
+            _entries.Clear();
+            _entries.AddRange(_fresh);
+            _storageList.SetItems(_entries.Count, FillStorageRow);
+            _chosenShown = Unset;
         }
 
-        ShownStorages = shown;
-        if (!selectedFound)
+        ShownStorages = _entries.Count(e => !e.Header);
+        if (!_entries.Any(e => !e.Header && e.Entity == Selected))
         {
-            Selected = shown > 0 ? _storageRows[0].Entity : EntityId.None;
+            int first = _entries.FindIndex(e => !e.Header);
+            Selected = first < 0 ? EntityId.None : _entries[first].Entity;
         }
 
-        for (int i = 0; i < shown; i++)
+        int chosen = _entries.FindIndex(e => !e.Header && e.Entity == Selected);
+        if (chosen != _chosenShown)
         {
-            _storageRows[i].Button.SetPressedNoSignal(_storageRows[i].Entity == Selected);
+            _chosenShown = chosen;
+            _storageList.Choose(chosen);
+        }
+    }
+
+    private void FillStorageRow(ListRow row, int index)
+    {
+        StorageEntry entry = _entries[index];
+        if (entry.Header)
+        {
+            row.SetGroup(Tr("ui.storage.outposts"));
+            return;
         }
 
-        _noStorages.Visible = shown == 0;
+        row.SetCell(0, Tr(BuildingText.NameKey(entry.DefId)));
+        row.SetCell(1, entry.Level.ToString(CultureInfo.InvariantCulture));
+        row.SetCell(2, string.Format(CultureInfo.InvariantCulture, "{0} / {1}", entry.Used, entry.Capacity));
+        row.SetCell(3, Tr(BuildingText.StateKey(entry.State)));
+    }
+
+    private void OnStorageRowPressed(int index)
+    {
+        if (index >= 0 && index < _entries.Count && !_entries[index].Header)
+        {
+            Select(_entries[index].Entity);
+        }
     }
 
     private void UpdateFilter(CoreSimulation sim, GameWorld world)
     {
+        ContentCatalog content = sim.Content;
+        if (!ReferenceEquals(_categoriesFor, content))
+        {
+            _categoriesFor = content;
+            FillCategoryIcons(content);
+        }
+
         bool any = Selected != EntityId.None;
-        _filterTitle.Visible = any;
-        _filterRow.Visible = any;
-        _accepts.Visible = any;
-        _deposit.Visible = any;
+        _detailNone.Visible = !any;
+        foreach (Node child in _detail.GetChildren())
+        {
+            if (child != _detailNone)
+            {
+                ((CanvasItem)child).Visible = any;
+            }
+        }
+
         if (!any)
         {
             return;
         }
+
+        int at = _entries.FindIndex(e => !e.Header && e.Entity == Selected);
+        if (at < 0)
+        {
+            return;
+        }
+
+        StorageEntry entry = _entries[at];
+        _detailTitle.Text = BuildingText.Format(this, "ui.storage.row.title", Tr(BuildingText.NameKey(entry.DefId)), entry.Level);
+        _detailBar.Set(entry.Used, entry.Capacity);
+        BarKind kind = entry.Capacity == 0 ? BarKind.Neutral : Bar.KindFor((int)((long)entry.Used * 1000 / entry.Capacity));
+        if (_detailBar.Kind != kind)
+        {
+            _detailBar.Kind = kind;
+        }
+
+        _detailCells.Text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", entry.Used, entry.Capacity);
 
         int mask = EffectiveMask(world, Selected);
         for (int i = 0; i < _categoryButtons.Count; i++)
@@ -402,21 +746,66 @@ public partial class StorageWindow : ToggleWindow
         if (mask != _acceptsMask || _languageDirty)
         {
             _acceptsMask = mask;
-            _accepts.Text = FormatAccepts(this, mask);
-            _accepts.AddThemeColorOverride("font_color", (mask & ItemCategories.AllMask) == ItemCategories.AllMask ? _acceptsAll : _acceptsSome);
+            StatusKind acceptsKind = (mask & ItemCategories.AllMask) == ItemCategories.AllMask ? StatusKind.Good
+                : (mask & ItemCategories.AllMask) == 0 ? StatusKind.Bad
+                : StatusKind.Warn;
+            _accepts.Set(acceptsKind, FormatAccepts(this, mask));
         }
     }
 
-    private void UpdateFood(CoreSimulation sim)
+    // Each category with the icons of the top bar groups its items belong to (UI-013): the filter in the player's words.
+    private void FillCategoryIcons(ContentCatalog content)
     {
-        long days = FoodSupply.DaysLeft(sim);
-        string text = days < 0
-            ? Tr("ui.storage.food_none")
-            : BuildingText.Format(this, "ui.storage.food", days, FoodSupply.Stored(sim), FoodSupply.DailyNeed(sim));
-        if (!string.Equals(text, _foodShown, StringComparison.Ordinal))
+        for (int i = 0; i < ItemCategories.All.Count; i++)
         {
-            _foodShown = text;
-            _food.Text = text;
+            HBoxContainer box = _categoryBoxes[i];
+            foreach (Node child in box.GetChildren())
+            {
+                if (child is TextureRect)
+                {
+                    box.RemoveChild(child);
+                    child.QueueFree();
+                }
+            }
+
+            var groups = content.Items
+                .Where(item => string.Equals(item.Category, ItemCategories.All[i], StringComparison.Ordinal))
+                .Select(item => ItemUiGroups.IndexOf(item.UiGroup))
+                .Distinct()
+                .Order();
+            foreach (int group in groups)
+            {
+                string groupId = group < ItemUiGroups.All.Count ? ItemUiGroups.All[group] : ItemUiGroups.Other;
+                box.AddChild(new TextureRect
+                {
+                    Name = "Group_" + groupId,
+                    Texture = IconOf(IconAtlas.GroupIcon(groupId)),
+                    TooltipText = "ui.res.group." + groupId,
+                    MouseFilter = MouseFilterEnum.Pass,
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    CustomMinimumSize = new Vector2(Tok.IconS, Tok.IconS),
+                    SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                });
+            }
+        }
+    }
+
+    private void UpdateDeposit()
+    {
+        if (_languageDirty)
+        {
+            _deposit.Tip = new TipContent(Tr("ui.storage.deposit"), Tr("ui.storage.deposit.tooltip"));
+        }
+
+        bool any = Selected != EntityId.None;
+        if (!any)
+        {
+            _deposit.Disable(Tr("ui.storage.deposit.none"));
+        }
+        else if (_deposit.Disabled)
+        {
+            _deposit.Enable();
         }
     }
 
@@ -463,101 +852,22 @@ public partial class StorageWindow : ToggleWindow
         }
     }
 
-    private static void AddCell(GridContainer grid, string key, int width, HorizontalAlignment align)
+    // The icon of the atlas as a texture (cached), or null while the atlas or the icon is missing.
+    private static AtlasTexture? IconOf(string? iconId)
     {
-        Label label = UiKit.Label(key, 16, align);
-        label.CustomMinimumSize = new Vector2(width, 0);
-        grid.AddChild(label);
+        if (iconId is null || iconId.Length == 0 || IconAtlas.Texture is not { } atlas || !IconAtlasLayout.Has(iconId))
+        {
+            return null;
+        }
+
+        if (!_icons.TryGetValue(iconId, out AtlasTexture? texture))
+        {
+            texture = new AtlasTexture { Atlas = atlas, Region = IconAtlas.Region(iconId) };
+            _icons[iconId] = texture;
+        }
+
+        return texture;
     }
 
-    private sealed class ItemRow
-    {
-        private int _backpack = Unset;
-        private int _storages = Unset;
-        private string _trend = string.Empty;
-
-        public ItemRow(DefId item, string nameKey)
-        {
-            Item = item;
-            NameKey = nameKey;
-            Name = new Label { Text = nameKey, CustomMinimumSize = new Vector2(ItemNameWidth, 0) };
-            Backpack = new Label { HorizontalAlignment = HorizontalAlignment.Right, CustomMinimumSize = new Vector2(NumberWidth, 0) };
-            Storages = new Label { HorizontalAlignment = HorizontalAlignment.Right, CustomMinimumSize = new Vector2(NumberWidth, 0) };
-            Trend = new Label { HorizontalAlignment = HorizontalAlignment.Right, CustomMinimumSize = new Vector2(NumberWidth, 0), TooltipText = "ui.res.trend.note", MouseFilter = Control.MouseFilterEnum.Stop };
-        }
-
-        public DefId Item { get; }
-
-        public string NameKey { get; }
-
-        public Label Name { get; }
-
-        public Label Backpack { get; }
-
-        public Label Storages { get; }
-
-        public Label Trend { get; }
-
-        public void Set(int backpack, int storages, string trend)
-        {
-            if (!string.Equals(trend, _trend, StringComparison.Ordinal))
-            {
-                _trend = trend;
-                Trend.Text = trend;
-            }
-
-            if (backpack != _backpack)
-            {
-                _backpack = backpack;
-                Backpack.Text = backpack.ToString(CultureInfo.InvariantCulture);
-            }
-
-            if (storages != _storages)
-            {
-                _storages = storages;
-                Storages.Text = storages.ToString(CultureInfo.InvariantCulture);
-            }
-        }
-    }
-
-    private sealed class StorageRow
-    {
-        private int _level = Unset;
-        private int _used = Unset;
-        private int _capacity = Unset;
-        private int _state = Unset;
-        private EntityId _entity = EntityId.None;
-
-        public StorageRow(StorageWindow window)
-        {
-            Button = new Button
-            {
-                ToggleMode = true,
-                Alignment = HorizontalAlignment.Left,
-                CustomMinimumSize = new Vector2(0, 36),
-                FocusMode = Control.FocusModeEnum.None,
-            };
-            Button.Pressed += () => window.Select(Entity);
-        }
-
-        public Button Button { get; }
-
-        public EntityId Entity { get; private set; }
-
-        public void Set(StorageWindow window, EntityId entity, string defId, int level, int used, int capacity, BuildingState state, bool languageDirty)
-        {
-            Entity = entity;
-            if (!languageDirty && entity == _entity && level == _level && used == _used && capacity == _capacity && (int)state == _state)
-            {
-                return;
-            }
-
-            _entity = entity;
-            _level = level;
-            _used = used;
-            _capacity = capacity;
-            _state = (int)state;
-            Button.Text = BuildingText.Format(window, "ui.storage.row", window.Tr(BuildingText.NameKey(defId)), level, used, capacity, window.Tr(BuildingText.StateKey(state)));
-        }
-    }
+    private readonly record struct StorageEntry(EntityId Entity, string DefId, int Level, int Used, int Capacity, BuildingState State, bool Header);
 }
