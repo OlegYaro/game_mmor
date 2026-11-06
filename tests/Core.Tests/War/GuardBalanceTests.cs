@@ -105,12 +105,18 @@ public sealed class GuardBalanceTests(ITestOutputHelper output)
         Assert.True(GuardBattle.Wins(recruits) >= FieldSeeds - 1, "six recruits hold six orcs");
         Assert.InRange(GuardBattle.MeanLost(recruits), 100, 350);
         Assert.Equal(FieldSeeds, GuardBattle.Wins(trained));
-        Assert.InRange(GuardBattle.MeanLost(trained), 0, 150);
+        // Iteration 2 (Б1, ADR 0033, PROGRESS-3a-notes step 3a-4): at most four melee at a target and one a tile — the six orcs strike one guard
+        // together (four warriors and the two archers) and the guards no longer strike one orc six at a time: trained guards lose one guard a
+        // fight in every run (166 ‰, before 55 ‰). The corridor is «at most one guard a fight».
+        Assert.InRange(GuardBattle.MeanLost(trained), 0, 1000 / 6);
         Assert.True(GuardBattle.MeanLost(veterans) <= GuardBattle.MeanLost(trained) && GuardBattle.MeanLost(trained) < GuardBattle.MeanLost(recruits),
             "more skill, fewer losses");
         Assert.True(GuardBattle.MeanLost(outnumberedRecruits) >= 300, "eight orcs cost six recruits dearly");
         Assert.True(GuardBattle.MeanLost(outnumberedVeterans) < GuardBattle.MeanLost(outnumberedRecruits), "veterans lose fewer");
-        Assert.True(GuardBattle.Wins(late) <= FieldSeeds - 2 && GuardBattle.MeanLost(late) >= 600, "a late raid of ten is no easy win for six guards in the open");
+        // Iteration 2 (Б1, step 3a-4): seven warriors no longer pile onto one guard (four a target at most), so ten orcs win no run against six
+        // veterans any more (before 3/6) but kill more than half of them (527 ‰, before 860 ‰), like the open field of SiegeSimulationTests
+        // (447 → 353 ‰). «No easy win» is the losses: more than half the guards fall.
+        Assert.True(GuardBattle.MeanLost(late) >= 500, "a late raid of ten is no easy win for six guards in the open");
     }
 
     /// <summary>

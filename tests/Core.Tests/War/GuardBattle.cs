@@ -66,7 +66,10 @@ internal static class GuardBattle
     private static readonly int _shooting = SkillNames.All.ToList().IndexOf("shooting");
 
     /// <summary>An open-field fight of <paramref name="garrison"/> against <paramref name="orcs"/> with the combat stream shifted by <paramref name="seed"/>.</summary>
-    public static BattleOutcome Field(Garrison garrison, OrcGroup orcs, int seed)
+    public static BattleOutcome Field(Garrison garrison, OrcGroup orcs, int seed) => Field(garrison, orcs, seed, null);
+
+    /// <summary><see cref="Field(Garrison, OrcGroup, int)"/> with <paramref name="onStep"/> called after every tick (defenders, raiders).</summary>
+    public static BattleOutcome Field(Garrison garrison, OrcGroup orcs, int seed, Action<Simulation, List<EntityId>, List<EntityId>>? onStep)
     {
         Simulation sim = NewSiege();
         Shift(sim, seed);
@@ -110,6 +113,7 @@ internal static class GuardBattle
         for (int i = 0; i < 6000; i++)
         {
             sim.Step();
+            onStep?.Invoke(sim, defenders, raiders);
             int orcsLost = Lost(sim, raiders);
             if (orcsLost * 2 >= raiders.Count || Lost(sim, defenders) == defenders.Count)
             {
@@ -130,6 +134,8 @@ internal static class GuardBattle
     {
         Simulation sim = NewSiege();
         Shift(sim, seed);
+        // The player's archers shoot the arrows of the storages (wave 3, К10): without them the stand compared 0 with 0 (B1, step 3a-4).
+        CombatTestWorld.StockArrows(sim, 100);
         (int x0, int y0) = FlatArea(sim, 11, 11, level: false);
         int front = y0 + 6;
         if (onWall)
@@ -182,7 +188,10 @@ internal static class GuardBattle
     /// The soldiers drill and patrol for <paramref name="settleTicks"/> before the raid comes; the raid comes like the console's
     /// <c>raidtest</c>: announced (the alarm) <c>testRaid.warningTicks</c> before its fighters appear 40 tiles away.
     /// </summary>
-    public static BattleOutcome Raid(Garrison garrison, OrcGroup orcs, int seed, int settleTicks = 1200)
+    public static BattleOutcome Raid(Garrison garrison, OrcGroup orcs, int seed, int settleTicks = 1200) => Raid(garrison, orcs, seed, null, settleTicks);
+
+    /// <summary><see cref="Raid(Garrison, OrcGroup, int, int)"/> with <paramref name="onStep"/> called after every tick of the fight (defenders, raiders).</summary>
+    public static BattleOutcome Raid(Garrison garrison, OrcGroup orcs, int seed, Action<Simulation, List<EntityId>, List<EntityId>>? onStep, int settleTicks = 1200)
     {
         Simulation sim = FactionTestWorld.NewRealGame();
         GameWorld world = sim.World!;
@@ -204,6 +213,10 @@ internal static class GuardBattle
         {
             EntityId tower = garrison.Tower ? Buildings.BuildingTestWorld.Build(sim, "tower", minDistance: 3) : EntityId.None;
             ArmBows(sim, garrison.Archers);
+
+            // The archers shoot the storages' arrows (wave 3, К10): without boards in the storage the tower's two archers never shot,
+            // and the stand measured four guards alone (step 3a-4, like B1 of the archers' stand).
+            StockArrows(sim, 100);
             for (int i = 0; i < garrison.Archers; i++)
             {
                 EntityId recruit = JobTestWorld.Spawn(sim, "farmer");
@@ -261,6 +274,7 @@ internal static class GuardBattle
         for (int i = 0; i < 20_000 && world.Factions.Parties.Count > 0 && world.Factions.Parties[0].State != PartyState.Returning; i++)
         {
             sim.Step();
+            onStep?.Invoke(sim, defenders, raiders);
             foreach (CombatEvent e in world.CombatEvents)
             {
                 if (e.Sequence > seen && e.Kind == CombatEventKind.EnemyKilled && raiders.Contains(e.Subject))

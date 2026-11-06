@@ -66,6 +66,8 @@ public sealed class CombatCalibrationTests(ITestOutputHelper output)
         double wall = wallDealt / Math.Max(1.0, wallTaken);
         double ground = groundDealt / Math.Max(1.0, groundTaken);
         output.WriteLine($"3 archers vs {orcs}: on the wall {wallDealt}/{wallTaken} = {wall:F2}, on the ground {groundDealt}/{groundTaken} = {ground:F2}");
+        // B1 (step 3a-4): the archers shoot in both places and the orcs reach them on the ground, so the ratio compares two exchanges, not 0 with 0.
+        Assert.True(wallDealt > 0 && groundDealt > 0 && groundTaken > 0, $"a degenerate exchange: on the wall {wallDealt}/{wallTaken}, on the ground {groundDealt}/{groundTaken}");
         Assert.True(wall >= 2 * ground, $"on the wall {wall:F2} is not twice {ground:F2}");
     }
 
