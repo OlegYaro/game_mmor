@@ -1,0 +1,13 @@
+{
+  "$schema": "../schema/ui_camera.schema.json",
+  "steps": [0.5, 1, 2, 3, 4],
+  "defaultStep": 2,
+  "easeSeconds": 0.25,
+  "wheelResetSeconds": 0.25,
+  "pinchSettleSeconds": 0.15,
+  "pinchCommitShare": 0.3,
+  "panGesturePixels": 20,
+  "panZoomPerUnit": 0.05,
+  "lodBelow": 0.5,
+  "edgeVoidShare": 0.1
+}

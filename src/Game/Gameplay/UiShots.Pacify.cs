@@ -42,7 +42,7 @@ public partial class UiShots
 
             director.Enabled = true;
             Position hero = sim.Positions.Get(world.HeroEntity);
-            view.Camera.SetZoomIndex(2);
+            view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(hero.TileX, hero.TileY);
             await Frames(8);
             panel.Refresh();
@@ -72,7 +72,7 @@ public partial class UiShots
             await Settle(director); // the captain's letter of the field camp is read first
             _host.Send(new CampaignOrderCommand(CampaignRules.AssaultOrder));
             Step(sim, () => world.FactionEvents.Any(e => e.Kind == FactionEventKind.SubjugationStarted) || PacifyScenario.IsSubjugated(world, camp.Id), 15000);
-            view.Camera.SetZoomIndex(2);
+            view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(camp.X, camp.Y + 4);
             panel.Refresh();
             await Frames(6);
@@ -88,7 +88,7 @@ public partial class UiShots
             await Shot("w6_04_letter_subjugated");
             await Settle(director);
 
-            view.Camera.SetZoomIndex(3);
+            view.Camera.SetZoom(4f);
             view.Camera.CenterOnTile(camp.X + 1, camp.Y + 1);
             layer._Process(0.1);
             await Frames(8);

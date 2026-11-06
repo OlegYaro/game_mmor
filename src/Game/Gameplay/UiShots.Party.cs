@@ -30,7 +30,7 @@ public partial class UiShots
             }
 
             Vector2I centre = area.Position + (area.Size / 2);
-            view.Camera.SetZoomIndex(2);
+            view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(centre.X, centre.Y);
             _host.Send(new GiveItemCommand(Core.Economy.FoodSupply.TaxItem, 300));
             _host.Send(new DevFameCommand(sim.Content.Chief.LevelFame[3]));

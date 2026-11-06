@@ -126,7 +126,8 @@ public partial class WorldView : Node2D
             return;
         }
 
-        _chunks!.BuildAll(Camera.VisibleWorldRect);
+        _chunks!.SetFar(Camera.IsLodZoom);
+        _chunks.BuildAll(Camera.VisibleWorldRect);
         Fog.Refresh();
     }
 
@@ -142,7 +143,8 @@ public partial class WorldView : Node2D
             return;
         }
 
-        _chunks!.Update(Camera.VisibleWorldRect, MaxChunkBuildsPerFrame, ChunkBuildBudgetUsec);
+        _chunks!.SetFar(Camera.IsLodZoom);
+        _chunks.Update(Camera.VisibleWorldRect, MaxChunkBuildsPerFrame, ChunkBuildBudgetUsec);
         Fog.Refresh();
     }
 

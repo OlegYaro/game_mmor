@@ -62,6 +62,9 @@ public sealed class WorldChunk
 
     /// <summary>Tile-change (resources, flora, roads, occupancy) chunk version the objects layer was built for.</summary>
     internal long TileVersion { get; set; }
+
+    /// <summary>True when <see cref="Decor"/> was filled (false while the far zoom leaves it out, ADR 0031).</summary>
+    public bool HasDecor { get; internal set; }
 }
 
 /// <summary>
@@ -129,6 +132,32 @@ public sealed class ChunkManager
 
     /// <summary>Total chunk builds since binding (statistics).</summary>
     public long BuildCount { get; private set; }
+
+    /// <summary>
+    /// True at the far zoom (<see cref="WorldCamera.LodBelow"/> and wider, ADR 0031): the decor tufts, flowers and pebbles — a
+    /// pixel or two there — are neither built nor drawn. Back to near, the chunks get their decor again within the per-frame
+    /// budget, nearest first.
+    /// </summary>
+    public bool IsFar { get; private set; }
+
+    /// <summary>Switches the far zoom's level of detail on or off (see <see cref="IsFar"/>).</summary>
+    public void SetFar(bool far)
+    {
+        if (far == IsFar)
+        {
+            return;
+        }
+
+        IsFar = far;
+        foreach (WorldChunk chunk in _active.Values.Concat(_pool))
+        {
+            chunk.Decor.Visible = chunk.IsActive && !far && chunk.HasDecor;
+            chunk.Objects.Material = ObjectMaterial;
+        }
+    }
+
+    // The wind bends crowns by a pixel or two: below a screen pixel at the far zoom, so the objects go without the shader there.
+    private Material? ObjectMaterial => IsFar ? null : WorldArt.WindMaterial;
 
     /// <summary>Starts showing <paramref name="world"/>.</summary>
     public void Bind(GameWorld world, WorldArt art, Simulation? simulation = null)
@@ -498,7 +527,7 @@ public sealed class ChunkManager
         chunk.Roads.ZIndex = ground.ZIndex;
         chunk.Roads.Visible = true;
         chunk.Objects.Visible = true;
-        chunk.Decor.Visible = true;
+        chunk.Decor.Visible = chunk.HasDecor;
     }
 
     private void BuildObjects(WorldChunk chunk)
@@ -524,11 +553,18 @@ public sealed class ChunkManager
         BuildDecor(chunk);
     }
 
-    // Decor cells on explored free tiles. CollectObjects has just filled _fogChunk and _taken for this chunk.
+    // Decor cells on explored free tiles (none at the far zoom). CollectObjects has just filled _fogChunk and _taken for this chunk.
     private void BuildDecor(WorldChunk chunk)
     {
         TileMapLayer layer = chunk.Decor;
         layer.Clear();
+        chunk.HasDecor = !IsFar;
+        layer.Visible = chunk.HasDecor && chunk.IsActive;
+        if (IsFar)
+        {
+            return;
+        }
+
         WorldArt art = _art!;
         ReadOnlySpan<byte> heights = _world!.Map.Terrain.Heights;
         int size = _world.Size;
@@ -805,7 +841,8 @@ public sealed class ChunkManager
         foreach (WorldChunk chunk in _active.Values)
         {
             if (fog.GetChunkVersion(chunk.Coord.X, chunk.Coord.Y) != chunk.FogVersion
-                || tiles.GetChunkVersion(chunk.Coord.X, chunk.Coord.Y) != chunk.TileVersion)
+                || tiles.GetChunkVersion(chunk.Coord.X, chunk.Coord.Y) != chunk.TileVersion
+                || (!IsFar && !chunk.HasDecor))
             {
                 _stale.Add(chunk);
             }
@@ -843,7 +880,17 @@ public sealed class ChunkManager
                 break;
             }
 
-            BuildObjects(chunk);
+            if (fog.GetChunkVersion(chunk.Coord.X, chunk.Coord.Y) == chunk.FogVersion && tiles.GetChunkVersion(chunk.Coord.X, chunk.Coord.Y) == chunk.TileVersion)
+            {
+                // Only the decor the far zoom left out.
+                CollectObjects(chunk.Coord);
+                BuildDecor(chunk);
+            }
+            else
+            {
+                BuildObjects(chunk);
+            }
+
             rebuilt++;
         }
 
@@ -901,7 +948,7 @@ public sealed class ChunkManager
             CollisionEnabled = false,
             NavigationEnabled = false,
             OcclusionEnabled = false,
-            Material = WorldArt.WindMaterial,
+            Material = ObjectMaterial,
         };
         var decor = new TileMapLayer
         {

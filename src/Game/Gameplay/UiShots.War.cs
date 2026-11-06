@@ -58,7 +58,7 @@ public partial class UiShots
             director.Enabled = true;
             await Settle(director);
             Vector2I centre = area.Position + (area.Size / 2);
-            view.Camera.SetZoomIndex(2);
+            view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(centre.X, centre.Y + 12);
             mode._Process(0);
 
@@ -84,7 +84,7 @@ public partial class UiShots
             mode.ClearSelection();
             GD.Print($"UI_SHOTS war: goal {gx},{gy}; guards {string.Join(" ", guards.Select(e => $"{sim.Positions.Get(e).TileX},{sim.Positions.Get(e).TileY}"))}; archers {string.Join(" ", archers.Select(e => $"{sim.Positions.Get(e).TileX},{sim.Positions.Get(e).TileY}"))}");
 
-            view.Camera.SetZoomIndex(3);
+            view.Camera.SetZoom(4f);
             view.Camera.CenterOnTile(gx, gy - 1);
             await Frames(8);
             await Shot("w2b_01_line_banners");
@@ -132,7 +132,7 @@ public partial class UiShots
             director.Herald.Clear();
             _host.Scheduler.IsPaused = true;
             panel.Refresh(0.1);
-            view.Camera.SetZoomIndex(2);
+            view.Camera.SetZoom(2f);
             if (RaidPanel.SentinelSpot(sim) is { } spot)
             {
                 view.Camera.CenterOnTile(spot.WallTile % sim.World.Size, (spot.WallTile / sim.World.Size) + 4);

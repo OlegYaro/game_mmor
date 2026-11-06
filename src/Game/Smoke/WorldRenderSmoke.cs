@@ -44,9 +44,10 @@ public static class WorldRenderSmoke
         MinimapView minimap = GD.Load<PackedScene>(MinimapView.ScenePath).Instantiate<MinimapView>();
         host.AddChild(view);
         host.AddChild(minimap);
+        string? result;
         try
         {
-            return CheckView(view, minimap, sim);
+            result = CheckView(view, minimap, sim);
         }
         finally
         {
@@ -57,6 +58,8 @@ public static class WorldRenderSmoke
             view.Free();
             minimap.Free();
         }
+
+        return result ?? CheckZoom(host, seed);
     }
 
     // MapToLocal of a TileMapLayer with the game's TileSet equals IsoProjection.TileCenter, and LocalToMap of pixel
@@ -125,7 +128,7 @@ public static class WorldRenderSmoke
             return $"camera: zoom step {zoom} -> {camera.ZoomIndex}";
         }
 
-        camera.SetZoomIndex(zoom);
+        camera.SetZoom(WorldCamera.Steps[zoom]);
         camera.CenterOnTile(start.X, start.Y);
         return null;
     }
@@ -578,6 +581,400 @@ public static class WorldRenderSmoke
         GD.Print($"Smoke world render: crown clicks pick {checkedTrees} trees");
         return null;
     }
+
+    // ---- The zoom (iteration 2, И8, ADR 0031): the game scene with its HUD, the input through the viewport as the player sends it. ----
+
+    private const string ZoomFolder = "user://smoke_zoom";
+    private const int ZoomMapSize = 64;
+    private const float ZoomFrame = 1f / 60f;
+    private const float ZoomSecondsLimit = 0.3f;
+    private const float AnchorPixels = 1f;
+
+    // A new game in the game scene: the zoom by wheel (also a high-resolution one), pinch, trackpad scroll and keys towards the point
+    // under the cursor (also while following the hero), nothing over the map takes the mouse, the wheel over a panel leaves the
+    // map alone; on every step the clicks pick their tiles, the middle drag and the limits hold and a house is placed by a click.
+    private static string? CheckZoom(Node owner, ulong seed)
+    {
+        string dir = ProjectSettings.GlobalizePath(ZoomFolder);
+        if (System.IO.Directory.Exists(dir))
+        {
+            System.IO.Directory.Delete(dir, recursive: true);
+        }
+
+        // Screens of the earlier checks (the main menu) stand beside the game here, never in a real game: hidden meanwhile.
+        List<Control> hidden = owner.GetChildren().OfType<Control>().Where(c => c.Visible).ToList();
+        hidden.ForEach(c => c.Visible = false);
+        var host = new Game.Sim.SimulationHost();
+        owner.AddChild(host);
+        host.SetProcess(false);
+        host.SetProcessUnhandledInput(false);
+        Game.Gameplay.GameRoot? root = null;
+        try
+        {
+            if (!host.Initialize(dir))
+            {
+                return "zoom: host did not initialize";
+            }
+
+            string? startError = host.StartNew(new NewGameOptions(seed, ZoomMapSize, Difficulty.Normal));
+            if (startError is not null)
+            {
+                return "zoom: new game did not start " + startError;
+            }
+
+            root = GD.Load<PackedScene>("res://Gameplay/GameRoot.tscn").Instantiate<Game.Gameplay.GameRoot>();
+            owner.AddChild(root);
+            root.Bind(host);
+            return CheckZoomInput(root) ?? CheckZoomOverPanels(root) ?? CheckZoomSteps(host, root);
+        }
+        finally
+        {
+            root?.QueueFree();
+            host.QueueFree();
+            hidden.ForEach(c => c.Visible = true);
+            if (System.IO.Directory.Exists(dir))
+            {
+                System.IO.Directory.Delete(dir, recursive: true);
+            }
+        }
+    }
+
+    private static string? CheckZoomInput(Game.Gameplay.GameRoot root)
+    {
+        WorldCamera camera = root.View!.Camera;
+        Viewport viewport = root.GetViewport();
+        Vector2 size = camera.GetViewportRect().Size;
+
+        // Nothing over the middle of the map takes the mouse (the audit of the mouse filters): there the wheel is the map's.
+        for (int i = 1; i <= 3; i++)
+        {
+            for (int j = 1; j <= 3; j++)
+            {
+                var point = new Vector2(size.X * (0.25f + (0.125f * i)), size.Y * (0.25f + (0.125f * j)));
+                Hover(viewport, point);
+                if (viewport.GuiGetHoveredControl() is { } covering)
+                {
+                    return $"zoom: the map at {point} is covered by {covering.GetPath()} (mouse filter {covering.MouseFilter}); the wheel there would not zoom";
+                }
+            }
+        }
+
+        // Headless, the window counts as focused with the mouse in its corner: the edge would pan while the frames run.
+        camera.EdgePanEnabled = false;
+        Vector2 over = (size / 2) + new Vector2(-size.X * 0.15f, size.Y * 0.1f);
+        camera.SetZoom(2f);
+        camera.Recenter();
+        if (!camera.IsFollowing || Settle(camera) > 0f)
+        {
+            return "zoom: the camera of a new game does not follow the hero at rest";
+        }
+
+        // The wheel while following: towards the cursor, the follow lets go.
+        Hover(viewport, over);
+        Vector2 anchor = camera.ScreenToWorld(over);
+        Push(viewport, Wheel(over, MouseButton.WheelUp, 1f));
+        string? wheel = Arrive(camera, anchor, over, 3f, ZoomSecondsLimit, "the wheel while following the hero");
+        if (wheel is not null || camera.IsFollowing)
+        {
+            return wheel ?? "zoom: the wheel at the cursor did not let the follow go";
+        }
+
+        // A high-resolution wheel: nine tenths do nothing, the tenth makes the step.
+        anchor = camera.ScreenToWorld(over);
+        for (int i = 0; i < 9; i++)
+        {
+            Push(viewport, Wheel(over, MouseButton.WheelUp, 0.1f));
+        }
+
+        if (camera.TargetZoom != 3f)
+        {
+            return $"zoom: nine wheel tenths made a step (target {camera.TargetZoom})";
+        }
+
+        Push(viewport, Wheel(over, MouseButton.WheelUp, 0.1f));
+        string? fine = Arrive(camera, anchor, over, 4f, ZoomSecondsLimit, "ten wheel tenths");
+        if (fine is not null)
+        {
+            return fine;
+        }
+
+        // A pinch: held between the steps while the fingers move, then it settles on the nearest step, the point under them kept.
+        anchor = camera.ScreenToWorld(over);
+        Push(viewport, new InputEventMagnifyGesture { Position = over, Factor = 0.8f });
+        Push(viewport, new InputEventMagnifyGesture { Position = over, Factor = 0.8f });
+        if (!camera.IsZooming || Math.Abs(camera.CurrentZoom - 2.56f) > 0.01f)
+        {
+            return $"zoom: a pinch of 0.8 × 0.8 from 4 shows zoom {camera.CurrentZoom}";
+        }
+
+        string? pinch = Arrive(camera, anchor, over, 3f, WorldCamera.Settings.PinchSettleSeconds + ZoomSecondsLimit, "a pinch");
+        if (pinch is not null)
+        {
+            return pinch;
+        }
+
+        // A two-finger scroll moves the map; with Ctrl it zooms.
+        Vector2 before = camera.DrawnCenter;
+        Push(viewport, new InputEventPanGesture { Position = over, Delta = new Vector2(0f, 1.5f) });
+        Settle(camera);
+        Vector2 moved = camera.DrawnCenter - before;
+        float expected = 1.5f * WorldCamera.Settings.PanGesturePixels / camera.CurrentZoom;
+        if (Math.Abs(moved.X) > 1f || Math.Abs(moved.Y - expected) > 1f || camera.TargetZoom != 3f)
+        {
+            return $"zoom: a two-finger scroll moved the map by {moved} (want 0, {expected}) at zoom {camera.TargetZoom}";
+        }
+
+        anchor = camera.ScreenToWorld(over);
+        Push(viewport, new InputEventPanGesture { Position = over, Delta = new Vector2(0f, -12f), CtrlPressed = true });
+        string? ctrl = Arrive(camera, anchor, over, 4f, WorldCamera.Settings.PinchSettleSeconds + ZoomSecondsLimit, "a Ctrl two-finger scroll");
+        if (ctrl is not null)
+        {
+            return ctrl;
+        }
+
+        // The keys (physical: the Russian layout too) step the zoom.
+        Push(viewport, new InputEventKey { PhysicalKeycode = Key.Minus, Keycode = Key.Minus, Pressed = true });
+        Push(viewport, new InputEventKey { PhysicalKeycode = Key.Minus, Keycode = Key.Minus, Pressed = false });
+        float keySeconds = Settle(camera);
+        if (camera.CurrentZoom != 3f || keySeconds > ZoomSecondsLimit)
+        {
+            return $"zoom: the minus key left zoom {camera.CurrentZoom} after {keySeconds:F2} s";
+        }
+
+        GD.Print($"Smoke zoom: wheel, tenths, pinch, scroll and keys land on their steps within {ZoomSecondsLimit} s, the cursor's point within {AnchorPixels} px");
+        return null;
+    }
+
+    // The wheel over a panel (the build menu stops the mouse, the goals panel passes it) belongs to the panel, never to the map.
+    private static string? CheckZoomOverPanels(Game.Gameplay.GameRoot root)
+    {
+        WorldCamera camera = root.View!.Camera;
+        Viewport viewport = root.GetViewport();
+        var menu = root.GetNode<Game.Ui.BuildMenu>("Ui/BuildMenu");
+        menu.ToggleVisible();
+        try
+        {
+            var panels = new List<Control> { menu };
+            panels.AddRange(root.FindChildren("*", string.Empty, true, false).OfType<Game.Ui.GoalPanel>().Where(c => c.IsVisibleInTree()));
+            foreach (Control panel in panels)
+            {
+                Vector2 point = panel.GetGlobalRect().GetCenter();
+                Hover(viewport, point);
+                if (viewport.GuiGetHoveredControl() is null)
+                {
+                    return $"zoom: nothing takes the mouse over {panel.Name} at {point}";
+                }
+
+                float zoom = camera.TargetZoom;
+                Push(viewport, Wheel(point, MouseButton.WheelUp, 1f));
+                Push(viewport, Wheel(point, MouseButton.WheelDown, 1f));
+                Push(viewport, new InputEventMagnifyGesture { Position = point, Factor = 1.5f });
+                Settle(camera);
+                if (camera.TargetZoom != zoom || camera.CurrentZoom != zoom)
+                {
+                    return $"zoom: the wheel or a pinch over {panel.Name} zoomed the map ({zoom} -> {camera.CurrentZoom})";
+                }
+            }
+
+            GD.Print($"Smoke zoom: the wheel over {string.Join(", ", panels.Select(p => p.Name.ToString()))} leaves the map alone");
+            return null;
+        }
+        finally
+        {
+            menu.ToggleVisible();
+        }
+    }
+
+    // Every step: the clicks pick their tiles, the middle drag moves the map by the pointer's way, the limits hold, a click places a house.
+    private static string? CheckZoomSteps(Game.Sim.SimulationHost host, Game.Gameplay.GameRoot root)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        WorldView view = root.View!;
+        WorldCamera camera = view.Camera;
+        Viewport viewport = root.GetViewport();
+        if (!WorldArt.TryGetShared(out WorldArt art, out string error))
+        {
+            return "zoom: " + error;
+        }
+
+        BuildingUiSmoke.Give(host, "wood", 5);
+        if (BuildingUiSmoke.Place(host, "campfire") == Core.Entities.EntityId.None)
+        {
+            return "zoom: no place for the campfire";
+        }
+
+        sim.Step(130);
+        StartPoint start = world.Map.Start;
+        TerrainMap terrain = world.Map.Terrain;
+        var houses = new List<string>();
+        foreach (float step in WorldCamera.Steps)
+        {
+            camera.SetZoom(step);
+            camera.CenterOnTile(start.X, start.Y);
+            camera._Process(ZoomFrame);
+            view.BuildNow();
+            int picked = 0;
+            for (int y = start.Y - 6; y <= start.Y + 6; y += 2)
+            {
+                for (int x = start.X - 6; x <= start.X + 6; x += 2)
+                {
+                    if (!IsFlat(terrain, x, y, 1))
+                    {
+                        continue;
+                    }
+
+                    Vector2 screen = camera.WorldToScreen(TileTop(art, terrain, x, y));
+                    if (!WorldPicker.TryPickTile(view, screen, out int tx, out int ty) || tx != x || ty != y)
+                    {
+                        return $"zoom {step}: tile {x},{y} at {screen} picked as {tx},{ty}";
+                    }
+
+                    picked++;
+                }
+            }
+
+            if (picked == 0)
+            {
+                return $"zoom {step}: no flat tile near the start to click";
+            }
+
+            // The middle drag: the map follows the pointer (where the limits leave room).
+            Vector2 before = camera.DrawnCenter;
+            var drag = new Vector2(30f, 20f);
+            camera._UnhandledInput(new InputEventMouseMotion { Position = camera.GetViewportRect().Size / 2, Relative = drag, ButtonMask = MouseButtonMask.Middle });
+            camera._Process(ZoomFrame);
+            Vector2 dragged = before - camera.DrawnCenter;
+            bool pinned = CameraZoomMath.CenterLimit(step, WorldCamera.Steps[0], camera.GetViewportRect().Size.X, camera.GetViewportRect().Size.Y,
+                IsoProjection.HalfWidth * ZoomMapSize, IsoProjection.HalfHeight * ZoomMapSize, WorldCamera.Settings.EdgeVoidShare) < 1f;
+            if (!pinned && dragged.DistanceTo(drag / step) > 1f / step)
+            {
+                return $"zoom {step}: a middle drag of {drag} moved the map by {dragged * step} screen px (input {camera.InputEnabled}, scene {camera.InScene}, hovered {viewport.GuiGetHoveredControl()?.GetPath()})";
+            }
+
+            // The limits: far beyond the map the centre stays on it.
+            camera.CenterOnWorld(new Vector2(1e6f, -1e6f));
+            (int cx, int cy) = IsoProjection.TileAtPixel((int)camera.Position.X, (int)camera.Position.Y);
+            if (cx < -1 || cy < -1 || cx > ZoomMapSize || cy > ZoomMapSize)
+            {
+                return $"zoom {step}: the centre {camera.Position} (tile {cx},{cy}) left the map";
+            }
+
+            camera.CenterOnTile(start.X, start.Y);
+            camera._Process(ZoomFrame);
+            (string? failure, string house) = PlaceHouseByClick(host, root, art, step);
+            if (failure is not null)
+            {
+                return failure;
+            }
+
+            houses.Add(house);
+        }
+
+        camera.SetZoom(WorldCamera.Settings.DefaultStep);
+        GD.Print($"Smoke zoom: clicks, middle drag, limits and a house by a click at every step ({string.Join(", ", houses)})");
+        return null;
+    }
+
+    // Picks the free flat spot for a house nearest to the start, clicks it in the build mode and tells where the house stands.
+    private static (string? Failure, string Where) PlaceHouseByClick(Game.Sim.SimulationHost host, Game.Gameplay.GameRoot root, WorldArt art, float step)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        TerrainMap terrain = world.Map.Terrain;
+        WorldCamera camera = root.View!.Camera;
+        Viewport viewport = root.GetViewport();
+        StartPoint start = world.Map.Start;
+        BuildingUiSmoke.Give(host, "wood", 20);
+        for (int ring = 2; ring < 12; ring++)
+        {
+            for (int y = start.Y - ring; y <= start.Y + ring; y++)
+            {
+                for (int x = start.X - ring; x <= start.X + ring; x++)
+                {
+                    if (Math.Max(Math.Abs(x - start.X), Math.Abs(y - start.Y)) != ring || !IsFlat(terrain, x, y, 2)
+                        || !Core.Buildings.Construction.CheckPlacement(sim, "house", x, y, 0).IsOk)
+                    {
+                        continue;
+                    }
+
+                    if (!root.BuildMode.Begin("house"))
+                    {
+                        return ("zoom: the build mode does not start for a house", string.Empty);
+                    }
+
+                    Vector2 screen = camera.WorldToScreen(TileTop(art, terrain, x, y));
+                    Hover(viewport, screen);
+                    Push(viewport, new InputEventMouseButton { Position = screen, ButtonIndex = MouseButton.Left, Pressed = true });
+                    Push(viewport, new InputEventMouseButton { Position = screen, ButtonIndex = MouseButton.Left, Pressed = false });
+                    root.BuildMode.Cancel();
+                    sim.Step();
+                    Core.Entities.EntityId occupant = world.Tiles.GetOccupant(x, y);
+                    if (!world.Buildings.TryGet(occupant, out Core.Buildings.Building building) || sim.Content.Get(building.Def).Id != "house"
+                        || building.X != x || building.Y != y)
+                    {
+                        return ($"zoom {step}: a click at {screen} on tile {x},{y} placed no house there (occupant {occupant})", string.Empty);
+                    }
+
+                    // The site is cancelled again: the era's limit of houses must not run out over the steps.
+                    host.Send(new CancelBuildingCommand(occupant));
+                    sim.Step();
+                    return (null, $"{step}: {x},{y}");
+                }
+            }
+        }
+
+        return ($"zoom {step}: no free spot for a house near the start", string.Empty);
+    }
+
+    // The top face of a tile (the height lifts it on the screen).
+    private static Vector2 TileTop(WorldArt art, TerrainMap terrain, int x, int y)
+    {
+        int h = art.VisualHeight(terrain.GetBiome(x, y), terrain.GetFeatures(x, y), terrain.GetHeight(x, y));
+        (int px, int py) = IsoProjection.TileCenter(x, y, h);
+        return new Vector2(px, py);
+    }
+
+    // Lets the camera run frame by frame until the zoom rests; returns the seconds it took.
+    private static float Settle(WorldCamera camera)
+    {
+        float seconds = 0f;
+        while (camera.IsZooming && seconds < 3f)
+        {
+            camera._Process(ZoomFrame);
+            seconds += ZoomFrame;
+        }
+
+        camera._Process(ZoomFrame);
+        return seconds;
+    }
+
+    // The zoom rests exactly on the step in time, the world point that was under the screen point is there again within a pixel.
+    private static string? Arrive(WorldCamera camera, Vector2 anchor, Vector2 screen, float zoom, float limit, string what)
+    {
+        float seconds = Settle(camera);
+        if (camera.TargetZoom != zoom || camera.CurrentZoom != zoom)
+        {
+            return $"zoom: {what} rests on {camera.CurrentZoom} (target {camera.TargetZoom}), want {zoom}";
+        }
+
+        if (seconds > limit + 1e-3f)
+        {
+            return $"zoom: {what} took {seconds:F2} s (at most {limit:F2})";
+        }
+
+        float drift = camera.WorldToScreen(anchor).DistanceTo(screen);
+        return drift > AnchorPixels
+            ? $"zoom: {what} moved the point under the cursor by {drift:F2} px (world {anchor} now at {camera.WorldToScreen(anchor)}, cursor {screen}, centre {camera.DrawnCenter}, following {camera.IsFollowing})"
+            : null;
+    }
+
+    private static InputEventMouseButton Wheel(Vector2 at, MouseButton button, float factor) =>
+        new() { Position = at, GlobalPosition = at, ButtonIndex = button, Pressed = true, Factor = factor };
+
+    private static void Hover(Viewport viewport, Vector2 at) => Push(viewport, new InputEventMouseMotion { Position = at, GlobalPosition = at });
+
+    private static void Push(Viewport viewport, InputEvent @event) => viewport.PushInput(@event, inLocalCoords: true);
 
     private static bool IsFlat(TerrainMap terrain, int x, int y, int radius)
     {

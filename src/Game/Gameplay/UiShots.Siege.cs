@@ -135,7 +135,7 @@ public partial class UiShots
 
         int wx = wall % world.Size;
         int wy = wall / world.Size;
-        view.Camera.SetZoomIndex(2);
+        view.Camera.SetZoom(2f);
         view.Camera.CenterOnTile((wx + fx) / 2, (wy + fy) / 2);
         mode._Process(0);
         mode.SetSelection([.. guards, .. archers], add: false);
@@ -149,7 +149,7 @@ public partial class UiShots
         mode.ClearSelection();
         Hover(new Vector2(40, 40));
         sim.Step(30);
-        view.Camera.SetZoomIndex(3);
+        view.Camera.SetZoom(4f);
         if (CombatRules.IsAlive(sim, guards[0]))
         {
             view.Camera.CenterOnTile(sim.Positions.Get(guards[0]).TileX, sim.Positions.Get(guards[0]).TileY);
@@ -160,7 +160,7 @@ public partial class UiShots
         await Shot("w5b1_02_ladder_carried");
 
         Building g = world.Buildings.Get(gate);
-        view.Camera.SetZoomIndex(2);
+        view.Camera.SetZoom(2f);
         view.Camera.CenterOnTile((wx + fx) / 2, (wy + fy) / 2);
         await Frames(2);
         Vector2 gateAt = Near(view.Camera.WorldToScreen(BuildingGeometry.TileTop(art, world, g.X, g.Y)), p => mode.TryEnemyGateAt(p, out EntityId picked) && picked == gate);
@@ -177,7 +177,7 @@ public partial class UiShots
         }
 
         sim.Step(25);
-        view.Camera.SetZoomIndex(3);
+        view.Camera.SetZoom(4f);
         view.Camera.CenterOnTile(wx, wy + 1);
         await Frames(6);
         await Shot("w5b1_04_ladder_climb");
@@ -232,7 +232,7 @@ public partial class UiShots
 
         sim.Step(30);
         Building b = world.Buildings.Get(barracks);
-        view.Camera.SetZoomIndex(3);
+        view.Camera.SetZoom(4f);
         view.Camera.CenterOnTile(b.X + 1, b.Y + 1);
         selection.Select(barracks);
         await Frames(6);
@@ -282,7 +282,7 @@ public partial class UiShots
             }
         }
 
-        view.Camera.SetZoomIndex(3);
+        view.Camera.SetZoom(4f);
         view.Camera.CenterOnTile(g.X, g.Y - 1);
         await Frames(2);
         await Shot("w5b1_11_town_oil");

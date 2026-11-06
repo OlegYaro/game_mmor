@@ -189,7 +189,7 @@ public partial class UiShots
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         Engine.MaxFps = 0;
         _host.Scheduler.IsPaused = false;
-        view.Camera.SetZoomIndex(1);
+        view.Camera.SetZoom(1f);
         Vector2 centre = WorldArt.TryGetShared(out WorldArt art, out _) && _host.Simulation.World is { } world
             ? BuildingGeometry.TileTop(art, world, town.X, town.Y)
             : Vector2.Zero;

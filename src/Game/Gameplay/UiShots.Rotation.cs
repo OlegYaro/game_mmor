@@ -137,7 +137,7 @@ public partial class UiShots
             mode.Begin(id);
             for (int turn = 0; turn < 2; turn++)
             {
-                view.Camera.SetZoomIndex(3);
+                view.Camera.SetZoom(4f);
                 view.Camera.CenterOnWorld(BuildingGeometry.TileTop(art, world, x + 1, y + 1));
                 await Frames(2);
                 Hover(view.Camera.WorldToScreen(BuildingGeometry.TileTop(art, world, x, y)));

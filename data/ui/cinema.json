@@ -136,7 +136,7 @@
   "menu": {
     "seed": 20261102,
     "mapSize": 128,
-    "zoomIndex": 1,
+    "zoom": 1,
     "driftPixelsPerSecond": 14,
     "preset": "warm_film"
   }

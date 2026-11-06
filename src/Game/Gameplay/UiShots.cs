@@ -362,7 +362,7 @@ public partial class UiShots : Node
         }
 
         sim.Step();
-        view.Camera.SetZoomIndex(3);
+        view.Camera.SetZoom(4f);
         view.Camera.CenterOnTile(tower.X - 2, tower.Y - 2);
         mode.RecallGroup(3);
         (int px, int py) = Core.Geometry.IsoProjection.TileCenter(tower.X + 1, tower.Y + 1);
@@ -382,7 +382,7 @@ public partial class UiShots : Node
         mode._Process(0);
         Hover(deck + new Vector2(0, 160));
         await Shot("07h_command_on_tower");
-        view.Camera.SetZoomIndex(2);
+        view.Camera.SetZoom(2f);
         if (ids.TryGetValue(TowerPost[^1], out EntityId barracks))
         {
             mode.ClearSelection();

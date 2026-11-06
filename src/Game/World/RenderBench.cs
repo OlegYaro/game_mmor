@@ -17,11 +17,21 @@ namespace Game.World;
 /// With <c>--bench-shots=DIR</c> it first saves review screenshots (fog around the start, revealed map at every zoom,
 /// hills, water) into DIR. With <c>--bench-shots-only</c> it stops after the screenshots. <c>--bench-effects=low|medium|high</c>
 /// measures one effects quality of the atmosphere (ADR 0016; high, the default setting, when not given).
+/// <c>--bench-without=Minimap,Ambient</c> switches parts of the world view (or the minimap) off to see what they cost;
+/// <c>--bench-shots-filter=revealed_z</c> keeps only the shots whose names start so. The widest zoom step is also checked against
+/// the goal of iteration 2 (<see cref="WidestTargetFps"/>, <see cref="WidestTargetP1Fps"/>; ADR 0031) on the diagonal and at
+/// the arrows' panning speed, printed as <c>BENCH_WIDEST</c>.
 /// </summary>
 public partial class RenderBench : Node2D
 {
     /// <summary>Required average frames per second.</summary>
     public const double TargetFps = 60;
+
+    /// <summary>The goal of the widest zoom step (iteration 2, И8): average frames per second.</summary>
+    public const double WidestTargetFps = 120;
+
+    /// <summary>The goal of the widest zoom step (iteration 2, И8): the 1 % low.</summary>
+    public const double WidestTargetP1Fps = 60;
 
     // macOS composites windowed apps at the display refresh even with vsync off, so a 60 Hz display yields at most
     // 60.0 FPS with ±0.1 jitter; the pass check tolerates 0.5 FPS below the target. uncapped_fps_est (main-thread CPU,
@@ -199,6 +209,7 @@ public partial class RenderBench : Node2D
             _sim.Step();
         }
 
+        SwitchOff(Arg("--bench-without"));
         await Measure(size);
     }
 
@@ -208,22 +219,30 @@ public partial class RenderBench : Node2D
         var phases = new List<(string Name, List<double> Frames)>();
 
         // Warm-up: first frames compile shaders and fill the first chunks.
-        camera.SetZoomIndex(WorldCamera.ZoomLevels.Length - 1);
+        IReadOnlyList<float> steps = WorldCamera.Steps;
+        camera.SetZoom(steps[^1]);
         camera.CenterOnTile(16, 16);
         await Seconds(WarmupSeconds);
 
-        // Corner to corner (top tile to bottom tile) at every zoom, closest first.
+        // Corner to corner (top tile to bottom tile) at every zoom step, closest first.
         (int ax, int ay) = Core.Geometry.IsoProjection.TileCenter(8, 8);
         (int bx, int by) = Core.Geometry.IsoProjection.TileCenter(size - 9, size - 9);
-        for (int z = WorldCamera.ZoomLevels.Length - 1; z >= 0; z--)
+        for (int z = steps.Count - 1; z >= 0; z--)
         {
-            camera.SetZoomIndex(z);
-            phases.Add(($"diagonal_zoom_{WorldCamera.ZoomLevels[z].ToString(CultureInfo.InvariantCulture)}",
+            camera.SetZoom(steps[z]);
+            phases.Add(($"diagonal_zoom_{ZoomName(steps[z])}",
                 await Scroll(t => new Vector2(ax, ay).Lerp(new Vector2(bx, by), (float)(t / PhaseSeconds)), PhaseSeconds)));
         }
 
+        // The widest step at the speed the player pans with the arrows (the diagonal above runs several times faster).
+        camera.SetZoom(steps[0]);
+        Vector2 a0 = new(ax, ay);
+        Vector2 dir = (new Vector2(bx, by) - a0).Normalized();
+        Vector2 middle = a0.Lerp(new Vector2(bx, by), 0.3f);
+        double panSpeed = WorldCamera.KeyPanSpeed / steps[0];
+        phases.Add(($"pan_zoom_{ZoomName(steps[0])}", await Scroll(t => middle + (dir * (float)(t * panSpeed)), PhaseSeconds)));
+
         // Lawn-mower sweep over the whole map at the widest zoom.
-        camera.SetZoomIndex(0);
         Vector2 view = camera.VisibleWorldRect.Size;
         (int minX, _, int maxX, int maxY) = Core.Geometry.IsoProjection.MapBounds(size);
         var points = new List<Vector2>();
@@ -246,7 +265,7 @@ public partial class RenderBench : Node2D
 
         // Large maps would not fit the time limit at the base speed: the sweep then runs faster, which only makes it harsher.
         double sweepSpeed = Math.Max(SweepSpeed, length / MaxSweepSeconds);
-        phases.Add(($"sweep_zoom_{WorldCamera.ZoomLevels[0].ToString(CultureInfo.InvariantCulture)}", await Scroll(t => AlongPath(points, t * sweepSpeed), length / sweepSpeed)));
+        phases.Add(($"sweep_zoom_{ZoomName(steps[0])}", await Scroll(t => AlongPath(points, t * sweepSpeed), length / sweepSpeed)));
 
         var all = phases.SelectMany(p => p.Frames).ToList();
         for (int i = 0; i < phases.Count; i++)
@@ -270,6 +289,15 @@ public partial class RenderBench : Node2D
         GD.Print($"BENCH_WORST {string.Join(" ", worstFrames)}");
         GD.Print($"BENCH gc_gen0={GC.CollectionCount(0)} gc_gen1={GC.CollectionCount(1)} gc_gen2={GC.CollectionCount(2)}");
 
+        // The goal of the widest step (iteration 2, И8): checked on the diagonal and the pan there, printed, not the exit code
+        // (a display composites at its refresh, so the average cannot pass a 120 Hz screen's rate).
+        foreach ((string name, List<double> frames) in phases.Where(p => p.Name.EndsWith($"_zoom_{ZoomName(steps[0])}", StringComparison.Ordinal) && !p.Name.StartsWith("sweep", StringComparison.Ordinal)))
+        {
+            (double avg, _, double p1, _) = Stats(frames);
+            bool met = avg >= WidestTargetFps - RefreshJitterFps && p1 >= WidestTargetP1Fps;
+            GD.Print($"BENCH_WIDEST {name} avg_fps={F(avg)} (goal {WidestTargetFps}) p1_low={F(p1)} (goal {WidestTargetP1Fps}) {(met ? "met" : "missed")}");
+        }
+
         (double totalAvg, double totalMin, double totalP1, double totalWorst) = Stats(all);
         var allWork = _phaseWork.SelectMany(w => w).ToList();
         double totalBusy = allWork.Average(w => Math.Max(w.Process + w.RenderCpu, w.Gpu));
@@ -278,6 +306,28 @@ public partial class RenderBench : Node2D
         bool pass = totalAvg >= TargetFps - RefreshJitterFps;
         GD.Print(pass ? "BENCH_PASS" : $"BENCH_FAIL avg_fps below {TargetFps}");
         GetTree().Quit(pass ? 0 : FailureExitCode);
+    }
+
+    // --bench-without=Minimap,Ambient,...: switches parts of the world view (its child nodes by name) or the minimap off for the
+    // whole run, so two runs show what a part costs.
+    private void SwitchOff(string? names)
+    {
+        foreach (string name in (names ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            Node? node = name == "Minimap" ? _minimap : _view.GetNodeOrNull(name);
+            if (node is null)
+            {
+                throw new InvalidOperationException($"--bench-without: no part '{name}'");
+            }
+
+            node.ProcessMode = ProcessModeEnum.Disabled;
+            if (node is CanvasItem item)
+            {
+                item.Visible = false;
+            }
+
+            GD.Print($"BENCH without {name}");
+        }
     }
 
     private static Vector2 AlongPath(List<Vector2> points, double distance)
@@ -336,34 +386,42 @@ public partial class RenderBench : Node2D
         StartPoint start = world.Map.Start;
 
         // Fog at day: visible circle around the start, everything else unknown.
-        await Shot(dir, "fog_day_z1", start.X, start.Y, 2);
+        await Shot(dir, "fog_day_z1", start.X, start.Y, 2f);
 
         // Whole map explored.
         _sim.Enqueue(new RevealAllCommand());
         _sim.Step();
-        for (int z = WorldCamera.ZoomLevels.Length - 1; z >= 0; z--)
+        for (int z = WorldCamera.Steps.Count - 1; z >= 0; z--)
         {
-            await Shot(dir, $"revealed_z{z}", start.X, start.Y, z);
+            await Shot(dir, $"revealed_z{ZoomName(WorldCamera.Steps[z])}", start.X, start.Y, WorldCamera.Steps[z]);
         }
 
         (int hx, int hy) = FindHills(world);
-        await Shot(dir, "hills_z3", hx, hy, 3);
-        await Shot(dir, "hills_z2", hx, hy, 2);
+        await Shot(dir, "hills_z3", hx, hy, 4f);
+        await Shot(dir, "hills_z2", hx, hy, 2f);
         foreach (Vein vein in world.Map.Veins.GroupBy(v => v.Kind).Select(g => g.First()))
         {
-            await Shot(dir, $"veins_{vein.Kind}_z3", vein.X, vein.Y, 3);
-            await Shot(dir, $"veins_{vein.Kind}_z2", vein.X, vein.Y, 2);
+            await Shot(dir, $"veins_{vein.Kind}_z3", vein.X, vein.Y, 4f);
+            await Shot(dir, $"veins_{vein.Kind}_z2", vein.X, vein.Y, 2f);
         }
 
         (int wx, int wy) = FindRiver(world);
-        await Shot(dir, "river_z2", wx, wy, 2);
-        await Shot(dir, "river_z3", wx, wy, 3);
-        camera.SetZoomIndex(2);
+        await Shot(dir, "river_z2", wx, wy, 2f);
+        await Shot(dir, "river_z3", wx, wy, 4f);
+        camera.SetZoom(WorldCamera.Settings.DefaultStep);
     }
 
-    private async Task Shot(string dir, string name, int tileX, int tileY, int zoomIndex)
+    private static string ZoomName(float zoom) => zoom.ToString(CultureInfo.InvariantCulture);
+
+    private async Task Shot(string dir, string name, int tileX, int tileY, float zoom)
     {
-        _view.Camera.SetZoomIndex(zoomIndex);
+        // --bench-shots-filter=revealed_z: only the shots whose names start so (the zoom series of ADR 0031).
+        if (Arg("--bench-shots-filter") is { Length: > 0 } filter && !name.StartsWith(filter, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _view.Camera.SetZoom(zoom);
         _view.Camera.CenterOnTile(tileX, tileY);
         _view.BuildNow();
         for (int i = 0; i < 4; i++)
@@ -374,7 +432,7 @@ public partial class RenderBench : Node2D
         Image image = GetViewport().GetTexture().GetImage();
         string path = System.IO.Path.Combine(dir, name + ".png");
         Error result = image.SavePng(path);
-        GD.Print($"BENCH shot {path} ({result}) tile {tileX},{tileY} zoom {WorldCamera.ZoomLevels[zoomIndex].ToString(CultureInfo.InvariantCulture)} hour {_sim.Now.Hour}");
+        GD.Print($"BENCH shot {path} ({result}) tile {tileX},{tileY} zoom {ZoomName(_view.Camera.TargetZoom)} hour {_sim.Now.Hour}");
     }
 
     // Land tile with the most height-3 tiles around it (relief check).

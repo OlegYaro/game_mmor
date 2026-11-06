@@ -873,6 +873,8 @@ ui.settings.cinema.off,Выкл.: только глашатай,Off: herald only
 ui.settings.cinema_tooltip,"Сцены на 2–4 секунды берут камеру и ставят паузу. Клик, Esc или пробел их пропускают.","Scenes take the camera for 2–4 seconds and pause the game. A click, Esc or Space skips them."
 ui.settings.raid_pause,Пауза при вести о набеге,Pause when a raid is announced
 ui.settings.instant_text,"Текст сразу, без печати по буквам","Show text at once, without typing"
+ui.settings.trackpad_zoom,Трекпад: прокрутка двумя пальцами — масштаб,Trackpad: two-finger scroll zooms
+ui.settings.trackpad_zoom_tooltip,"Щипок всегда меняет масштаб. Выключено: два пальца двигают карту, с Ctrl или Cmd — масштаб.","A pinch always zooms. Off: two fingers move the map, with Ctrl or Cmd they zoom."
 ui.chronicle.title,Летопись,Chronicle
 ui.chronicle.empty,Летопись пока пуста. Её страницы заполнят дела твоего правления.,The chronicle is empty yet. The deeds of your reign will fill its pages.
 ui.chronicle.fallen,Павшие,The fallen

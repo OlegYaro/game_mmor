@@ -41,7 +41,7 @@ public partial class UiShots
 
             GameWorld world = sim.World!;
             Vector2I centre = area.Position + (area.Size / 2);
-            view.Camera.SetZoomIndex(2);
+            view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(centre.X, centre.Y);
             await Seconds(1.5);
             await Shot("w5a_01_castle");

@@ -30,6 +30,7 @@ public static class UserSettings
     private const string RaidPauseKey = "raid_auto_pause";
     private const string InstantTextKey = "instant_text";
     private const string BusVolumeSuffix = "_volume";
+    private const string ScrollZoomsKey = "trackpad_scroll_zooms";
     private const string MapSection = "map";
     private const string MapLayerPrefix = "layer_";
 
@@ -112,6 +113,22 @@ public static class UserSettings
         Save();
     }
 
+    /// <summary>
+    /// «Трекпад: прокрутка — зум» (ADR 0031): a two-finger scroll zooms the map like the wheel; off (the default) it moves the
+    /// map, as usual on a Mac, and Ctrl or Cmd with it zooms. A pinch always zooms.
+    /// </summary>
+    public static bool TrackpadScrollZooms { get; private set; }
+
+    /// <summary>Turns «Трекпад: прокрутка — зум» on or off and saves.</summary>
+    public static void SetTrackpadScrollZooms(bool on)
+    {
+        if (TrackpadScrollZooms != on)
+        {
+            TrackpadScrollZooms = on;
+            Save();
+        }
+    }
+
     /// <summary>The volume (0 to 1) of a bus: music, ambience, effects or interface.</summary>
     public static float BusVolume(AudioBusKind bus) => _busVolumes[(int)bus];
 
@@ -149,6 +166,7 @@ public static class UserSettings
             MasterVolume = float.IsNaN(volume) ? DefaultVolume : Math.Clamp(volume, 0f, 1f);
             int effects = config.GetValue(Section, EffectsKey, (int)DefaultEffects).AsInt32();
             Effects = Enum.IsDefined((EffectsQuality)effects) ? (EffectsQuality)effects : DefaultEffects;
+            TrackpadScrollZooms = config.GetValue(Section, ScrollZoomsKey, false).AsBool();
             foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
             {
                 float value = config.GetValue(Section, BusKey(bus), _busDefaults[(int)bus]).AsSingle();
@@ -233,6 +251,7 @@ public static class UserSettings
         config.SetValue(Section, LanguageKey, Language);
         config.SetValue(Section, VolumeKey, MasterVolume);
         config.SetValue(Section, EffectsKey, (int)Effects);
+        config.SetValue(Section, ScrollZoomsKey, TrackpadScrollZooms);
         foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
         {
             config.SetValue(Section, BusKey(bus), _busVolumes[(int)bus]);

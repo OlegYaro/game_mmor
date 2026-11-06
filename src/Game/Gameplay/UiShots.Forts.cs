@@ -199,10 +199,10 @@ public partial class UiShots
                     GD.Print($"UI_SHOTS piece {name} {piece.Id} l{piece.Level} r{piece.Rotation} at +{piece.X},+{piece.Y}: {layer?.FrameIdOf(id)}");
                 }
 
-                await FortShot(view, $"forts_{name}_z2", area.Position + (area.Size / 2), 2);
+                await FortShot(view, $"forts_{name}_z2", area.Position + (area.Size / 2), 2f);
                 foreach (Vector2I focus in _focus[name])
                 {
-                    await FortShot(view, $"forts_{name}_z8_{focus.X}_{focus.Y}", area.Position + focus, 3, CloseZoom);
+                    await FortShot(view, $"forts_{name}_z8_{focus.X}_{focus.Y}", area.Position + focus, 4f, CloseZoom);
                 }
             }
 
@@ -210,10 +210,10 @@ public partial class UiShots
 
             // The drill keeps going: the same spots a few ticks later (other frames of the guards).
             sim.Step(3);
-            await FortShot(view, "forts_defence_z8_later", groups.First(g => g.Name == "defence").Area.Position + new Vector2I(2, 3), 3, CloseZoom);
+            await FortShot(view, "forts_defence_z8_later", groups.First(g => g.Name == "defence").Area.Position + new Vector2I(2, 3), 4f, CloseZoom);
             sim.Step(2);
-            await FortShot(view, "forts_defence_z8_later2", groups.First(g => g.Name == "defence").Area.Position + new Vector2I(2, 3), 3, CloseZoom);
-            await FortShot(view, "forts_enclosure_z8_later", groups.First(g => g.Name == "enclosure").Area.Position + new Vector2I(1, 1), 3, CloseZoom);
+            await FortShot(view, "forts_defence_z8_later2", groups.First(g => g.Name == "defence").Area.Position + new Vector2I(2, 3), 4f, CloseZoom);
+            await FortShot(view, "forts_enclosure_z8_later", groups.First(g => g.Name == "enclosure").Area.Position + new Vector2I(1, 1), 4f, CloseZoom);
 
             GD.Print($"UI_SHOTS done: {_count} files in {_dir}");
         }
@@ -223,9 +223,9 @@ public partial class UiShots
         }
     }
 
-    private async Task FortShot(WorldView view, string name, Vector2I tile, int zoomIndex, float zoom = 0)
+    private async Task FortShot(WorldView view, string name, Vector2I tile, float step, float zoom = 0)
     {
-        view.Camera.SetZoomIndex(zoomIndex);
+        view.Camera.SetZoom(step);
         if (zoom > 0)
         {
             // Closer than the player's steps: the camera keeps a zoom it did not set until the next step.

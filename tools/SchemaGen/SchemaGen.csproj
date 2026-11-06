@@ -20,5 +20,8 @@
     <Compile Include="../../src/Game/Cinema/CinemaData.cs" Link="Game/CinemaData.cs" />
     <!-- The goals panel and the storage alerts (wave 1a) likewise. -->
     <Compile Include="../../src/Game/Goals/GoalData.cs" Link="Game/GoalData.cs" />
+    <!-- The camera's zoom (iteration 2, ADR 0031) likewise; its Godot-free arithmetic comes along for the tests. -->
+    <Compile Include="../../src/Game/World/CameraData.cs" Link="Game/CameraData.cs" />
+    <Compile Include="../../src/Game/World/CameraZoomMath.cs" Link="Game/CameraZoomMath.cs" />
   </ItemGroup>
 </Project>

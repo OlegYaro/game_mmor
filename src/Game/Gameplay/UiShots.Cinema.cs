@@ -64,7 +64,7 @@ public partial class UiShots
             await Frames(6);
             await Settle(director);
             Vector2I centre = area.Position + (area.Size / 2);
-            view.Camera.SetZoomIndex(2);
+            view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(centre.X, centre.Y + 10);
             director.Herald.Clear();
             director.Show(new Moment(MomentKind.CaravanSetOut, sim.Tick) { Faction = "human", AtTick = sim.Tick + (3 * sim.Calendar.TicksPerDay / Calendar.HoursPerDay) });
