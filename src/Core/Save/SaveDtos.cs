@@ -142,6 +142,10 @@ public sealed record EdictDto(string Edict, long StartTick, long UntilTick);
 /// The help of the allied factions that have sent some, in faction order (wave 6: a v24 field with a natural default, written only once
 /// help was sent; a file without it reads as a game that never reached an alliance).
 /// </param>
+/// <param name="LastRaid">
+/// The last raid on the player that ended on the map (iteration 2 И4: a v24 field with a natural default, written only once a raid ended; a
+/// file without it reads as a game in which none did).
+/// </param>
 public sealed record FactionsDto(
     long GraceUntilTick,
     IReadOnlyList<FactionStateDto> States,
@@ -160,7 +164,17 @@ public sealed record FactionsDto(
     IReadOnlyList<CaptiveDto> Captives,
     int NextCaptiveId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<NeighbourOrderDto>? Orders = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AllyHelpDto>? AllyHelps = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AllyHelpDto>? AllyHelps = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LastRaidDto? LastRaid = null);
+
+/// <summary>The last raid on the player that ended on the map (iteration 2 И4, format v24 with a defaulting field).</summary>
+/// <param name="Source">The settlement the raid came from.</param>
+/// <param name="Faction">Race id of the raid's faction.</param>
+/// <param name="EntryTile">Tile the raid came onto the map at.</param>
+/// <param name="EndTick">Tick the raid ended.</param>
+/// <param name="Outcome"><c>repelled</c> or <c>retreated</c>.</param>
+/// <param name="Fallen">The raid's fighters killed on the map.</param>
+public sealed record LastRaidDto(int Source, string Faction, int EntryTile, long EndTick, string Outcome, int Fallen);
 
 /// <summary>The help of one allied faction (wave 6, format v24 with a defaulting field).</summary>
 /// <param name="Faction">Race id of the allied faction.</param>

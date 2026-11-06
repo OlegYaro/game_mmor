@@ -573,7 +573,7 @@ public sealed class Simulation : IStateHashable
     }
 
     // Called by FogSystem, after a restore and at new game.
-    internal void RefreshFog() => World?.RefreshFog(Content.Fog, Positions, Now.IsNight, World is null ? 0 : Heroes.ChiefRules.Bonus(this).Sight);
+    internal void RefreshFog() => World?.RefreshFog(Content.Fog, Positions, World is null ? 0 : Heroes.ChiefRules.Bonus(this).Sight);
 
     // Called by CommandSystem.
     internal void ExecuteDueCommands()

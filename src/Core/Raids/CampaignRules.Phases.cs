@@ -104,7 +104,8 @@ public static partial class CampaignRules
             HeroRules.LeadTo(sim, world, party.EntryTile);
         }
 
-        if (gathered || sim.Tick - party.PhaseTick >= sim.Content.Campaign.MusterTicks)
+        // Iteration 2 И4: a threat at home does not forbid the muster, it holds the setting out until it is over.
+        if ((gathered || sim.Tick - party.PhaseTick >= sim.Content.Campaign.MusterTicks) && HeldAtHome(sim) is null)
         {
             SetOut(sim, world, index);
         }

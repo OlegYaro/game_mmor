@@ -262,19 +262,16 @@ public sealed class SimulationTests
     [Fact]
     [Trait("Req", "FR-TIME-01")]
     [Trait("Req", "NFR-08")]
-    public void ClockLogsNightfallDawnAndNewDays()
+    public void ClockLogsNewDaysAndNoNight()
     {
-        var sim = new Simulation(Seed, SimTestData.WithNight); // data/ has no night since MVP wave 3
+        // The game has no night (OD-B14): even a calendar with night hours logs only the days.
+        var sim = new Simulation(Seed, SimTestData.WithNight);
         int ticksPerDay = sim.Calendar.TicksPerDay;
-        long nightfall = sim.Calendar.FirstTickOf(0, sim.Calendar.NightStartHour);
 
         sim.Step(ticksPerDay);
 
-        Assert.Equal(
-            [$"[{nightfall}] Info calendar: Night falls", $"[{ticksPerDay}] Info calendar: Day 1 begins", $"[{ticksPerDay}] Info calendar: Dawn breaks"],
-            sim.Log.GetEvents().Select(e => e.ToString()));
+        Assert.Equal([$"[{ticksPerDay}] Info calendar: Day 1 begins"], sim.Log.GetEvents().Select(e => e.ToString()));
 
-        // Without night (the real data) only the days are logged.
         var day = new Simulation(Seed, SimTestData.Real);
         day.Step(ticksPerDay);
         Assert.Equal([$"[{ticksPerDay}] Info calendar: Day 1 begins"], day.Log.GetEvents().Select(e => e.ToString()));

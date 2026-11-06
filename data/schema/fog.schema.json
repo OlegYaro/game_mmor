@@ -23,17 +23,7 @@
             "minimum": 1,
             "maximum": 64
           },
-          "heroNight": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 64
-          },
           "villagerDay": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 64
-          },
-          "villagerNight": {
             "type": "integer",
             "minimum": 1,
             "maximum": 64
@@ -42,21 +32,13 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 64
-          },
-          "towerNight": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 64
           }
         },
         "required": [
           "id",
           "heroDay",
-          "heroNight",
           "villagerDay",
-          "villagerNight",
-          "towerDay",
-          "towerNight"
+          "towerDay"
         ],
         "additionalProperties": false
       }

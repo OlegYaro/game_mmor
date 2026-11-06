@@ -78,6 +78,7 @@ public sealed class CampaignTextTests
             CampaignRules.NotNow, CampaignRules.UnknownOrder, CampaignRules.BadTile, CampaignRules.HeroDown, CampaignRules.NoAim, CampaignRules.Final,
             PlayerRaidRules.NoSettlement, PlayerRaidRules.NotAttackable, PlayerRaidRules.UnknownMode, PlayerRaidRules.NoHero, PlayerRaidRules.Busy,
             PlayerRaidRules.AlreadyPlundered, PlayerRaidRules.Unpaid, PlayerRaidRules.NoFighters, Core.Combat.CommandOrders.TooManyUnits,
+            CampaignRules.NoArmy,
         })
         {
             Assert.True(_strings.Value.ContainsKey("ui.campaign.refused." + refusal), refusal);

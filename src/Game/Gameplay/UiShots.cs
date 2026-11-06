@@ -109,6 +109,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "retaliation")
+        {
+            await RunRetaliationAsync(); // iteration 2 wave 1, И4
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "party")
         {
             await RunPartyAsync();

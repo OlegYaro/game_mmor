@@ -54,6 +54,10 @@ namespace Core.Content;
 /// <param name="Habits">The raid's habits by weight, chosen by seed (03_plan §C п. 3; one system with the siege).</param>
 /// <param name="WeakWall">How the habit «weak wall» rates a stretch of the player's wall.</param>
 /// <param name="TestRaid">The console's test raid (<c>raidtest</c>, 24.10.2026, P-68).</param>
+/// <param name="TrackRevealTiles">
+/// Radius in tiles explored around the source camp once a raid on the player was repelled or retreated (iteration 2 И4: the scouts follow
+/// its track, so a retaliation is not refused as unexplored); 0 reveals nothing.
+/// </param>
 public sealed record RaidBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -93,7 +97,8 @@ public sealed record RaidBalanceDef(
     [property: Description("Might a camp gathers from events (03_plan §D п. 5).")] CampGrowthDef CampGrowth,
     [property: Description("The raid's habits by weight, chosen by seed (03_plan §C п. 3).")] IReadOnlyList<RaidHabitDef> Habits,
     [property: Description("How the habit «weak_wall» rates a stretch of the player's wall.")] WeakWallDef WeakWall,
-    [property: Description("The console's test raid, raidtest (24.10.2026).")] TestRaidDef? TestRaid = null) : IContentDef
+    [property: Description("The console's test raid, raidtest (24.10.2026).")] TestRaidDef? TestRaid = null,
+    [property: Range(0, FogBalanceDef.MaxRadius)] [property: Description("A raid that was repelled or retreated reveals this many tiles around its source camp: the player's scouts follow its track (iteration 2 И4). 0: none.")] int TrackRevealTiles = 0) : IContentDef
 {
     /// <summary>The test raid's numbers (<see cref="TestRaid"/>); the content check makes sure the data gives them.</summary>
     /// <exception cref="InvalidOperationException">The definition has no test raid section (only one built in code can lack it).</exception>

@@ -4,11 +4,8 @@
     {
       "id": "fog",
       "heroDay": 24,
-      "heroNight": 12,
       "villagerDay": 16,
-      "villagerNight": 8,
-      "towerDay": 32,
-      "towerNight": 32
+      "towerDay": 32
     }
   ]
 }

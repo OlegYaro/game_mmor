@@ -34,8 +34,8 @@ internal readonly record struct RevealSource(int X, int Y, int Radius);
 /// (least significant first). The state of a tile is <c>explored + visible</c> (0 Unknown, 1 Explored, 2 Visible).
 /// </summary>
 /// <remarks>
-/// <para>Explored is permanent and saved. Visible is derived: it is recomputed by the fog system from the revealers
-/// and the time of day, only when the list of sight circles changed since the last computation.</para>
+/// <para>Explored is permanent and saved. Visible is derived: it is recomputed by the fog system from the revealers,
+/// only when the list of sight circles changed since the last computation.</para>
 /// <para>Change notification for the renderer (not part of the state): <see cref="Version"/> grows whenever any bit
 /// may have changed, and <see cref="ChunkVersions"/> holds, per 32×32 chunk, the <see cref="Version"/> of its last
 /// possible change. A renderer remembers the version it drew and re-uploads only chunks with a newer one.</para>
@@ -200,7 +200,7 @@ public sealed class FogOfWar : IStateHashable
         Array.Clear(_visible);
         foreach (RevealSource source in sources)
         {
-            Stamp(source);
+            Stamp(_visible, source);
             Touch(source, version);
         }
 
@@ -226,6 +226,22 @@ public sealed class FogOfWar : IStateHashable
         ClearPadding(_explored);
         Version++;
         Array.Fill(_chunkVersions, Version);
+    }
+
+    /// <summary>
+    /// Marks the circle of <paramref name="radius"/> tiles around (<paramref name="x"/>, <paramref name="y"/>) explored, without making it visible
+    /// (iteration 2 И4: the scouts follow a raid's track to its camp). Tiles outside the map are skipped; a radius of 0 or less does nothing.
+    /// </summary>
+    internal void Explore(int x, int y, int radius)
+    {
+        if (radius <= 0)
+        {
+            return;
+        }
+
+        var source = new RevealSource(x, y, radius);
+        Stamp(_explored, source);
+        Touch(source, ++Version);
     }
 
     /// <summary>Copy of the explored words (saves).</summary>
@@ -323,7 +339,7 @@ public sealed class FogOfWar : IStateHashable
     }
 
     // Tiles with dx² + dy² <= r²: per row the half width shrinks as |dy| grows, so one pass from the centre row out.
-    private void Stamp(RevealSource source)
+    private void Stamp(ulong[] bits, RevealSource source)
     {
         int r = source.Radius;
         if (r <= 0)
@@ -340,15 +356,15 @@ public sealed class FogOfWar : IStateHashable
                 half--;
             }
 
-            StampRow(source.Y + dy, source.X - half, source.X + half);
+            StampRow(bits, source.Y + dy, source.X - half, source.X + half);
             if (dy != 0)
             {
-                StampRow(source.Y - dy, source.X - half, source.X + half);
+                StampRow(bits, source.Y - dy, source.X - half, source.X + half);
             }
         }
     }
 
-    private void StampRow(int y, int x0, int x1)
+    private void StampRow(ulong[] bits, int y, int x0, int x1)
     {
         if ((uint)y >= (uint)Size)
         {
@@ -359,7 +375,7 @@ public sealed class FogOfWar : IStateHashable
         x1 = Math.Min(x1, Size - 1);
         if (x0 <= x1)
         {
-            SetRange(_visible, (y * Size) + x0, (y * Size) + x1);
+            SetRange(bits, (y * Size) + x0, (y * Size) + x1);
         }
     }
 

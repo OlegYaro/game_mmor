@@ -7,8 +7,9 @@ namespace Game.Ui;
 /// A letter (ADR 0019, <c>docs/audit/_atm_4_cinema.md</c> §2.4): a parchment card in the middle of the screen with a wax seal
 /// (its shape tells the kind of news without colour: a red triangle a threat, a green circle good news, a blue square trade and
 /// neighbours), a title, the text written letter by letter with a drop cap, the signature, and the buttons: «Показать» (when the
-/// news has a place), an extra action (the bell for a raid, the market for a caravan) and «Понял». A click on the text finishes
-/// the writing. The director decides when it shows and whether the game pauses meanwhile.
+/// news has a place), an extra action (the bell for a raid, the market for a caravan), «Ответный поход» in the letter of a raid that
+/// was beaten or retreated (iteration 2 И4) and «Понял». A click on the text finishes the writing. The director decides when it shows
+/// and whether the game pauses meanwhile.
 /// </summary>
 public partial class LetterCard : PanelContainer
 {
@@ -17,6 +18,7 @@ public partial class LetterCard : PanelContainer
 
     private const string OkKey = "letter.button.ok";
     private const string ShowKey = "letter.button.show";
+    private const string RetaliateKey = "letter.button.retaliate";
 
     private TextureRect _seal = null!;
     private Label _title = null!;
@@ -24,8 +26,22 @@ public partial class LetterCard : PanelContainer
     private Label _signature = null!;
     private Button _show = null!;
     private Button _extra = null!;
+    private Button _retaliate = null!;
     private Button _ok = null!;
     private TypeWriter _writer = null!;
+
+    /// <summary>
+    /// Iteration 2 И4: the camp an answer to the raid just ended would aim at (the last raid's source while it can be attacked), or 0; the
+    /// panel of the player's raid sets it (<see cref="PlayerRaidPanel"/>). The letter of a beaten or retreated raid offers «Ответный поход»
+    /// only while it names one.
+    /// </summary>
+    public static Func<int>? RetaliationTarget { get; set; }
+
+    /// <summary>Iteration 2 И4: aims the panel of the player's raid at a camp (<see cref="PlayerRaidPanel.SetTarget"/>).</summary>
+    public static Action<int>? Retaliate { get; set; }
+
+    /// <summary>True while the letter offers «Ответный поход» (smoke tests).</summary>
+    public bool RetaliationOffered => _retaliate.Visible;
 
     /// <summary>The player closed the letter.</summary>
     public event Action? Closed;
@@ -104,11 +120,13 @@ public partial class LetterCard : PanelContainer
         _show = UiKit.Button(ShowKey, () => ShowRequested?.Invoke());
         _extra = UiKit.Button(string.Empty, () => ExtraRequested?.Invoke());
         _extra.ThemeTypeVariation = UiTheme.DangerButton;
+        _retaliate = UiKit.Button(RetaliateKey, PressRetaliate);
         _ok = UiKit.Button(OkKey, Close);
         _ok.ThemeTypeVariation = UiTheme.AccentButton;
         _ok.CustomMinimumSize = new Vector2(140, 40);
         buttons.AddChild(_show);
         buttons.AddChild(_extra);
+        buttons.AddChild(_retaliate);
         buttons.AddChild(_ok);
         column.AddChild(buttons);
     }
@@ -134,11 +152,27 @@ public partial class LetterCard : PanelContainer
         _show.Visible = card.Moment.HasPlace;
         _extra.Visible = extraKey.Length > 0;
         _extra.Text = extraKey;
+        _retaliate.Visible = card.Moment.Kind is MomentKind.RaidDefeated or MomentKind.RaidRetreated && Retaliate is not null
+            && (RetaliationTarget?.Invoke() ?? 0) != 0;
         _writer.CharsPerSecond = charsPerSecond;
         Visible = true;
         // As small as its content (a shorter letter than the last one shrinks), then in the middle of the screen.
         Centre();
         _writer.Start(instant);
+    }
+
+    /// <summary>
+    /// «Ответный поход» (iteration 2 И4; smoke tests press it): the panel of the player's raid aims at the camp the raid came from, and the
+    /// letter closes. The march itself is the panel's second click, or the panel says what it lacks.
+    /// </summary>
+    public void PressRetaliate()
+    {
+        if (RetaliationTarget?.Invoke() is int target and not 0)
+        {
+            Retaliate?.Invoke(target);
+        }
+
+        Close();
     }
 
     /// <summary>Closes the letter.</summary>

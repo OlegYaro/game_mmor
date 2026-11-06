@@ -31,7 +31,8 @@ namespace Core.Raids;
 /// center towards the banner (both on the nearest free tile the hero can reach).</para>
 /// <para><b>Muster</b> (<see cref="CampaignPhase.Muster"/>): the hero walks to the banner, the fighters follow it. Once every fighter
 /// stands within <see cref="TravelBalanceDef.CompanionRadiusTiles"/> of the hero at the banner — or after
-/// <see cref="CampaignBalanceDef.MusterTicks"/> — it sets out with those near (the others stay home): the composition is written,
+/// <see cref="CampaignBalanceDef.MusterTicks"/> — it sets out with those near (the others stay home; iteration 2 И4: not while a threat
+/// at home lasts, <see cref="HeldAtHome"/>, then at once): the composition is written,
 /// <see cref="CampaignBalanceDef.FoodPerFighterPerDay"/> × <see cref="CampaignBalanceDef.SupplyDays"/> food units per fighter move from
 /// the storages into <see cref="PartyRecord.Supplies"/> (С28: no wagon), and from now on the campaign's residents eat from it, not
 /// at home (<see cref="AwayEaters"/>).</para>
@@ -73,8 +74,14 @@ public static partial class CampaignRules
     /// <summary>Refusal: the hero is down, in a shelter or away.</summary>
     public const string HeroBusy = "hero_busy";
 
-    /// <summary>Refusal: the alarm is on, or a raid on the settlement is announced or on the map.</summary>
+    /// <summary>
+    /// The alarm is on, or a raid on the settlement is announced or on the map (<see cref="TravelRules.ThreatAtHome"/>). Iteration 2 И4: no
+    /// refusal any more — the muster may be called, but it does not set out while the threat lasts (<see cref="HeldAtHome"/>).
+    /// </summary>
     public const string Threat = "threat";
+
+    /// <summary>Refusal: the player has no soldier at all (iteration 2 И4: «нет солдат — наймите в казарме»), not only none free to go.</summary>
+    public const string NoArmy = "no_army";
 
     /// <summary>Refusal: no tile near the target can be reached from home.</summary>
     public const string Unreachable = "unreachable";
@@ -191,6 +198,16 @@ public static partial class CampaignRules
         return Plan(sim, settlement, mode, units, out _, out _, out _);
     }
 
+    /// <summary>
+    /// <see cref="Threat"/> while the threat at home holds the muster back (it sets out once it is over), or null: a campaign not yet out
+    /// waits at the banner (iteration 2 И4; the game tells it in the panel).
+    /// </summary>
+    public static string? HeldAtHome(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && TravelRules.ThreatAtHome(sim, world) is not null ? Threat : null;
+    }
+
     /// <summary>The fighters a campaign with <paramref name="units"/> would take (the default ones when none are named); empty without a world.</summary>
     public static List<EntityId> FightersFor(Simulation sim, UnitSelection units)
     {
@@ -276,11 +293,6 @@ public static partial class CampaignRules
             return PlayerRaidRules.Busy;
         }
 
-        if (TravelRules.ThreatAtHome(sim, world) is not null)
-        {
-            return Threat;
-        }
-
         if (Economy.ArmyMorale.IsGrumbling(sim))
         {
             return PlayerRaidRules.Unpaid;
@@ -294,7 +306,7 @@ public static partial class CampaignRules
         fighters = FightersFor(sim, units);
         if (fighters.Count == 0)
         {
-            return PlayerRaidRules.NoFighters;
+            return units.Count == 0 && Economy.FoodSupply.Soldiers(sim) == 0 ? NoArmy : PlayerRaidRules.NoFighters;
         }
 
         int heroTile = (heroAt.TileY * world.Size) + heroAt.TileX;

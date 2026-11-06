@@ -4,8 +4,8 @@ namespace Core.Sim;
 
 /// <summary>
 /// First system: moves <see cref="Simulation.Now"/> and the tile layer's clock (<see cref="Tiles.TileChanges.Tick"/>:
-/// fading trails and roads fall due) to the current tick and logs dawn, nightfall and new days, seasons and years
-/// (FR-TIME-01 groundwork).
+/// fading trails and roads fall due) to the current tick and logs new days, seasons and years (FR-TIME-01 groundwork;
+/// the game has no night, OD-B14).
 /// </summary>
 internal sealed class ClockSystem : ISimSystem
 {
@@ -35,11 +35,6 @@ internal sealed class ClockSystem : ISimSystem
             }
 
             log.Write(sim.Tick, LogLevel.Info, Category, "Day {day} begins", LogField.Of("day", now.Day));
-        }
-
-        if (now.IsNight != previous.IsNight)
-        {
-            log.Write(sim.Tick, LogLevel.Info, Category, now.IsNight ? "Night falls" : "Dawn breaks");
         }
     }
 }

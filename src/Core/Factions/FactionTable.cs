@@ -619,6 +619,10 @@ public readonly record struct CaptiveRecord(int Id, byte Holder, byte Origin, in
 /// The help of the allied factions that have sent some, in faction order (wave 6, <see cref="Raids.AllyHelpRules"/>; format v24 without a
 /// bump: empty before and in a game that never reached an alliance).
 /// </param>
+/// <param name="LastRaid">
+/// The last raid on the player that ended on the map (iteration 2 И4; format v24 without a bump: null before and in a game in which none
+/// ended).
+/// </param>
 public sealed record FactionTableState(
     long GraceUntilTick,
     IReadOnlyList<FactionState> States,
@@ -637,7 +641,8 @@ public sealed record FactionTableState(
     IReadOnlyList<CaptiveRecord>? Captives = null,
     int NextCaptiveId = FactionTable.FirstCaptiveId,
     IReadOnlyList<NeighbourOrder>? Orders = null,
-    IReadOnlyList<AllyHelp>? AllyHelps = null)
+    IReadOnlyList<AllyHelp>? AllyHelps = null,
+    LastRaidRecord? LastRaid = null)
 {
     /// <summary>The allies' help, never null.</summary>
     internal IReadOnlyList<AllyHelp> AllyHelpList => AllyHelps ?? [];
@@ -664,7 +669,8 @@ public sealed record FactionTableState(
         && CaravanList.SequenceEqual(other.CaravanList) && NextCaravanId == other.NextCaravanId && NextCaravanTick == other.NextCaravanTick
         && TradeBonusDay == other.TradeBonusDay && TradeBonusCount == other.TradeBonusCount && MarketList.SequenceEqual(other.MarketList)
         && SpecialistList.SequenceEqual(other.SpecialistList) && Equals(Travel, other.Travel) && CaptiveList.SequenceEqual(other.CaptiveList)
-        && NextCaptiveId == other.NextCaptiveId && OrderList.SequenceEqual(other.OrderList) && AllyHelpList.SequenceEqual(other.AllyHelpList);
+        && NextCaptiveId == other.NextCaptiveId && OrderList.SequenceEqual(other.OrderList) && AllyHelpList.SequenceEqual(other.AllyHelpList)
+        && Equals(LastRaid, other.LastRaid);
 
     /// <inheritdoc />
     public override int GetHashCode() => (((NextPartyId * 31) + Settlements.Count) * 31) + Parties.Count;
@@ -785,11 +791,17 @@ public sealed class FactionTable : IStateHashable
     /// </summary>
     public IReadOnlyList<AllyHelp> AllyHelps => AllyHelpsList;
 
+    /// <summary>
+    /// The last raid on the player that ended on the map, or null before the first (iteration 2 И4, <see cref="Raids.RaidTactics"/> writes it):
+    /// the source camp a retaliation aims at.
+    /// </summary>
+    public LastRaidRecord? LastRaid { get; internal set; }
+
     /// <summary>Snapshot for saving.</summary>
     public FactionTableState CaptureState() =>
         new(GraceUntilTick, StatesList.ToArray(), RelationsList.ToArray(), SettlementsList.ToArray(), PartiesList.ToArray(), NextPartyId,
             CaravansList.ToArray(), NextCaravanId, NextCaravanTick, TradeBonusDay, TradeBonusCount, MarketsList.ToArray(), SpecialistsList.ToArray(),
-            Travel, CaptivesList.ToArray(), NextCaptiveId, OrdersList.ToArray(), AllyHelpsList.ToArray());
+            Travel, CaptivesList.ToArray(), NextCaptiveId, OrdersList.ToArray(), AllyHelpsList.ToArray(), LastRaid);
 
     /// <summary>Replaces the whole table with <paramref name="state"/> (checked by the caller).</summary>
     internal void Load(FactionTableState state)
@@ -823,6 +835,7 @@ public sealed class FactionTable : IStateHashable
         OrdersList.AddRange(state.OrderList);
         AllyHelpsList.Clear();
         AllyHelpsList.AddRange(state.AllyHelpList);
+        LastRaid = state.LastRaid;
     }
 
     /// <summary>
@@ -835,7 +848,8 @@ public sealed class FactionTable : IStateHashable
     /// every party; then, only while a settlement's subjugation fields differ from their defaults (wave 6),
     /// <see cref="FactionTableSubjugation.HashMarker"/> and those fields of every settlement; then, only once a faction has given an order
     /// (wave 6), <see cref="FactionTableOrders.HashMarker"/> and the orders with their count first; then, only once an ally has sent help
-    /// (wave 6), <see cref="FactionTableAllyHelp.HashMarker"/> and the allies' help with its count first. A game that never used them keeps the
+    /// (wave 6), <see cref="FactionTableAllyHelp.HashMarker"/> and the allies' help with its count first; then, only once a raid on the player
+    /// has ended (iteration 2 И4), <see cref="FactionTableLastRaid.HashMarker"/> and the last raid. A game that never used them keeps the
     /// hash of the formats before.
     /// </summary>
     public void WriteState(StateWriter writer)
@@ -892,6 +906,13 @@ public sealed class FactionTable : IStateHashable
         {
             writer.WriteInt32(FactionTableAllyHelp.HashMarker);
             WriteList(writer, AllyHelpsList);
+        }
+
+        // Iteration 2 И4: the last raid, only once one has ended (a game without one hashes as before).
+        if (LastRaid is not null)
+        {
+            writer.WriteInt32(FactionTableLastRaid.HashMarker);
+            LastRaid.WriteState(writer);
         }
     }
 
@@ -978,7 +999,21 @@ public sealed class FactionTable : IStateHashable
         }
 
         return CheckCaravans(state, content, mapSize) ?? CheckMarkets(state, content) ?? CheckSpecialists(state, content) ?? CheckTravel(state, mapSize)
-            ?? CheckCaptives(state, content) ?? CheckOrders(state, content) ?? CheckAllyHelps(state, content, mapSize);
+            ?? CheckCaptives(state, content) ?? CheckOrders(state, content) ?? CheckAllyHelps(state, content, mapSize) ?? CheckLastRaid(state, content, mapSize);
+    }
+
+    // The last raid (iteration 2 И4): of an AI faction, from a settlement of the table, onto a tile of the map, ended at a tick, a known
+    // outcome, no negative fallen.
+    private static string? CheckLastRaid(FactionTableState state, ContentCatalog content, int mapSize)
+    {
+        if (state.LastRaid is not { } r)
+        {
+            return null;
+        }
+
+        bool ok = FactionIds.IsAi(content, r.Faction) && state.Settlements.Any(s => s.Id == r.Source) && r.EntryTile >= 0
+            && r.EntryTile < (long)mapSize * mapSize && r.EndTick >= 0 && Enum.IsDefined(r.Outcome) && r.Fallen >= 0;
+        return ok ? null : $"last raid {r} is invalid";
     }
 
     // The allies' help (wave 6): one record per AI faction at most, in faction order, sent at a tick; out, it names a settlement of its faction

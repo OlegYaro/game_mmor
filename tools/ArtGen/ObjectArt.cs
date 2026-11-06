@@ -223,8 +223,8 @@ public static class ObjectArt
             case "poi_lair_grove": Labelled(c, LairGrove, "GROVE"); break;
             case "poi_lair_farmstead": Labelled(c, LairFarmstead, "FARM"); break;
             case "poi_lair_taken": Labelled(c, LairTaken, "OURS"); break;
-            case "poi_chest_open": Labelled(c, OpenChest, "EMPTY"); break;
-            case "poi_ruins_open": Labelled(c, SearchedRuins, "EMPTY"); break;
+            case "poi_chest_open": Muted(c, OpenChest); break;
+            case "poi_ruins_open": Muted(c, SearchedRuins); break;
             case "settlement_site": Labelled(c, Site, "SITE"); break;
             case "start_marker": Marker(c); break;
             case "hero": Hero(c); break;
@@ -540,6 +540,28 @@ public static class ObjectArt
         icon(tmp);
         c.Blit(tmp, 0, IconLift, CellSize, CellSize - IconLift, 0, 0);
         BitmapFont.DrawLabel(c, text, 16, 17, White, Black);
+    }
+
+    // A plundered decoration (iteration 2 И3): the icon on the ground without a label, its colours half way to grey and darker,
+    // so an opened chest or searched ruins reads as part of the land, not as a goal.
+    private static void Muted(Canvas c, Action<Canvas> icon)
+    {
+        const int DarkPercent = 80;
+        icon(c);
+        for (int y = 0; y < c.Height; y++)
+        {
+            for (int x = 0; x < c.Width; x++)
+            {
+                Rgba p = c.Get(x, y);
+                if (p.A == 0)
+                {
+                    continue;
+                }
+
+                int grey = ((p.R * 3) + (p.G * 6) + p.B) / 10;
+                c.Set(x, y, new Rgba((byte)((p.R + grey) / 2), (byte)((p.G + grey) / 2), (byte)((p.B + grey) / 2), p.A).Scale(DarkPercent));
+            }
+        }
     }
 
     private static void Chest(Canvas c)

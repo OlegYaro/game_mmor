@@ -21,6 +21,9 @@ namespace Game.Ui;
 /// raid's events. Fighters join the party by following the hero (<c>command_follow</c>, up to 12).
 /// <para>Wave 1a (ONB-007): the target is the nearest explored camp of a hostile faction only (with a friendly town the player
 /// trades and poaches, from the factions window), and the panel shows once the player has a soldier or a raid is out.</para>
+/// <para>Iteration 2 И4 (ответный поход): the letter of a beaten or retreated raid aims the panel at the raid's source
+/// (<see cref="SetTarget"/>), which is also the target while nothing else is chosen; after the first raid the panel stays without soldiers
+/// and says what is missing (<see cref="Core.Raids.CampaignRules.NoArmy"/>, the threat that holds the muster).</para>
 /// <para>30.10.2026 (correctness audit item 8, P-127): a march on a settlement that is not hostile, and every destruction,
 /// asks first (the relation now and what the raid costs); a refused march (no fighters, …) shows its reason in a toast and
 /// in the status line, not only in the button's tooltip. A march with no fighter is refused by Core
@@ -47,6 +50,7 @@ public partial class PlayerRaidPanel : PanelContainer
     private long _lastFaction;
     private long _lastCombat;
     private int _target;
+    private int _chosen;
 
     /// <summary>
     /// Wave 5b-2: the fighters the player has selected now (the command mode sets it): a campaign takes them, or the default fighters
@@ -120,12 +124,43 @@ public partial class PlayerRaidPanel : PanelContainer
         box.AddChild(_status);
     }
 
-    /// <summary>Connects the panel to the simulation it shows.</summary>
+    /// <summary>Connects the panel to the simulation it shows (and the letters' «Ответный поход» to the panel, iteration 2 И4).</summary>
     public void Bind(SimulationHost host)
     {
         _host = host;
         _seen = null;
+        _chosen = 0;
+        LetterCard.RetaliationTarget = () => _host is { IsRunning: true } h ? RetaliationTargetOf(h.Simulation) : 0;
+        LetterCard.Retaliate = SetTarget;
     }
+
+    /// <summary>
+    /// Iteration 2 И4: aims the panel at <paramref name="settlement"/> (the letter's «Ответный поход»): while no raid is out, the march buttons go
+    /// for it as long as it can be attacked; otherwise the panel falls back to the last raid's source, then to the nearest camp.
+    /// </summary>
+    public void SetTarget(int settlement)
+    {
+        _chosen = settlement;
+        if (IsNodeReady())
+        {
+            Refresh();
+        }
+    }
+
+    /// <summary>
+    /// The camp the last raid on the player came from while it can still be attacked (not destroyed, not subjugated, a camp with a
+    /// template), or 0 (iteration 2 И4).
+    /// </summary>
+    public static int RetaliationTargetOf(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { Factions.LastRaid: { } last } world && IsAttackable(sim, world, last.Source) ? last.Source : 0;
+    }
+
+    // A settlement of the table that is not destroyed, not subjugated and has a template (a march on it is not refused as no target).
+    private static bool IsAttackable(Simulation sim, GameWorld world, int settlement) =>
+        settlement != 0 && StrategicSettlements.TryGet(world, settlement, out SettlementRecord s) && s.State != SettlementState.Destroyed
+        && !s.IsSubjugated && SettlementMaterializer.TemplateOf(sim.Content, s) is not null;
 
     public override void _Process(double delta) => Refresh();
 
@@ -154,11 +189,13 @@ public partial class PlayerRaidPanel : PanelContainer
         bool raiding = PlayerRaidRules.TryGetParty(world, out PartyRecord party);
         bool campaigns = sim.Content.Campaign.Enabled;
         bool campaign = raiding && party.IsCampaign;
-        _target = raiding ? party.Target : NearestCamp(sim, world);
+        // Iteration 2 И4: the camp the letter aimed at, else the last raid's source, else the nearest hostile camp.
+        int answer = RetaliationTargetOf(sim);
+        _target = raiding ? party.Target : IsAttackable(sim, world, _chosen) ? _chosen : answer != 0 ? answer : NearestCamp(sim, world);
         Collect(sim, world);
         // Wave 1a (ONB-007): only a hostile camp is a target, and the panel waits until the player has somebody to march with
-        // (the goals panel says what the army is for before that).
-        Visible = _target != 0 && (raiding || HasArmy(sim, world));
+        // (the goals panel says what the army is for before that). Iteration 2 И4: after the first raid it stays, and says what is missing.
+        Visible = _target != 0 && (raiding || HasArmy(sim, world) || world.Factions.LastRaid is not null);
         if (!Visible || !StrategicSettlements.TryGet(world, _target, out SettlementRecord camp))
         {
             return;
@@ -216,7 +253,15 @@ public partial class PlayerRaidPanel : PanelContainer
             hint += "\n" + why; // the reason both buttons are shut, not only in their tooltips
         }
 
+        // Iteration 2 И4: a threat at home does not shut the march, it holds the setting out; the panel says so.
+        bool held = campaigns && Core.Raids.CampaignRules.HeldAtHome(sim) is not null;
+        if (held && !raiding && Refusal(sim, AssaultMode.Plunder, campaigns) is null)
+        {
+            hint += "\n" + Tr("ui.campaign.held.before");
+        }
+
         _status.Text = campaign ? CampaignText.Out(sim, world, party, camp, key => Tr(key)) + "\n" + PartyLines(sim, world, party, camp, header: false)
+            + (held && party.Phase == CampaignPhase.Muster ? "\n" + Tr("ui.campaign.held.muster") : string.Empty)
             : raiding ? PartyLines(sim, world, party, camp) : hint;
     }
 

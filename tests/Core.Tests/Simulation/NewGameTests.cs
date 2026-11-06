@@ -118,30 +118,20 @@ public sealed class NewGameTests
     [Fact]
     [Trait("Req", "FR-WORLD-06")]
     [Trait("Req", "FR-TIME-01")]
-    public void NightHalvesTheHeroRadiusAndDawnRestoresIt()
+    public void NightHoursOfTheCalendarDoNotShrinkTheHeroRadius()
     {
-        // data/ has no night since MVP wave 3; the mechanism is kept and tested with the GDD's night.
+        // The game has no night (OD-B14, iteration 2 И9): even a calendar with night hours keeps the one sight radius.
         Simulation sim = Simulation.CreateNewGame(SimTestData.WithNight, new NewGameOptions(0xF06, Size, Difficulty.Normal));
         GameWorld world = sim.World!;
         StartPoint start = world.Map.Start;
         long nightfall = sim.Calendar.FirstTickOf(0, sim.Calendar.NightStartHour);
         int day = DiscTiles(world, start.X, start.Y, SimTestData.Real.Fog.HeroDay);
-        int night = DiscTiles(world, start.X, start.Y, SimTestData.Real.Fog.HeroNight);
         Assert.Equal(24, SimTestData.Real.Fog.HeroDay); // 12 tiles of the former 64x32 grid (P-07)
-        Assert.Equal(12, SimTestData.Real.Fog.HeroNight);
 
-        sim.Step((int)nightfall - 1);
-        Assert.False(sim.Now.IsNight);
-        Assert.Equal(day, world.Fog.CountStates().Visible);
-
-        sim.Step();
+        sim.Step((int)nightfall);
         Assert.True(sim.Now.IsNight);
-        Assert.Equal(new FogCounts(world.Fog.TileCount - day, day - night, night), world.Fog.CountStates());
+        Assert.Equal(new FogCounts(world.Fog.TileCount - day, 0, day), world.Fog.CountStates());
         AssertVisibleSubsetOfExplored(world.Fog);
-
-        sim.Step(sim.Calendar.TicksPerDay - (int)nightfall);
-        Assert.False(sim.Now.IsNight);
-        Assert.Equal(day, world.Fog.CountStates().Visible);
     }
 
     [Fact]

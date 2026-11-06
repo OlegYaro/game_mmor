@@ -605,6 +605,13 @@
             "default": null,
             "description": "The console's test raid, raidtest (24.10.2026)."
           },
+          "trackRevealTiles": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 64,
+            "description": "A raid that was repelled or retreated reveals this many tiles around its source camp: the player's scouts follow its track (iteration 2 И4). 0: none."
+          },
           "testRaidRules": {
             "type": [
               "object",

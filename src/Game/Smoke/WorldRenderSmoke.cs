@@ -1026,6 +1026,11 @@ public static class WorldRenderSmoke
             return $"open: a click on the {point.Kind} at {point.X},{point.Y} did not pick it as a point (picked {sx},{sy}, point {isPoint})";
         }
 
+        if (!MinimapView.ShowsPoiMarker(world, IndexOfPoint(world, point)))
+        {
+            return $"open: the closed {point.Kind} at {point.X},{point.Y} has no marker on the maps";
+        }
+
         sim.Enqueue(new OpenPointOfInterestCommand(point.X, point.Y));
         sim.Step();
         if (!world.Pois.IsOpenedAt(point.X, point.Y))
@@ -1047,8 +1052,46 @@ public static class WorldRenderSmoke
             return $"open: the opened {point.Kind} at {point.X},{point.Y} is still offered as a point to open";
         }
 
-        GD.Print($"Smoke world render: the {point.Kind} at {point.X},{point.Y} was picked, opened and is drawn as {opened}");
+        // Iteration 2 И3: the opened point leaves the minimap and the world map in the same frame, and so it stays after a save and a load.
+        int index = IndexOfPoint(world, point);
+        if (MinimapView.ShowsPoiMarker(world, index))
+        {
+            return $"open: the opened {point.Kind} at {point.X},{point.Y} still has a marker on the maps";
+        }
+
+        Core.Save.SaveLoadResult loaded = Core.Save.SaveGame.Read(Core.Save.SaveGame.ToBytes(sim), sim.Content);
+        if (!loaded.Succeeded || loaded.Simulation?.World is not { } again)
+        {
+            return $"open: the game with the opened {point.Kind} does not load again ({loaded.Error?.Message})";
+        }
+
+        view.Bind(loaded.Simulation);
+        view.Camera.CenterOnWorld(new Vector2(px, py));
+        view.BuildNow();
+        WorldChunk loadedChunk = view.Chunks.Active[ChunkCoord.OfTile(point.X, point.Y)];
+        if (MinimapView.ShowsPoiMarker(again, index) || loadedChunk.Objects.GetCellAtlasCoords(cell) != art.ObjectTile(opened)
+            || (WorldPicker.TryPickTarget(view, screen, out _, out _, out bool pointAgain) && pointAgain))
+        {
+            return $"open: after a save and a load the opened {point.Kind} at {point.X},{point.Y} has a marker, is not drawn as {opened} or is offered again";
+        }
+
+        GD.Print($"Smoke world render: the {point.Kind} at {point.X},{point.Y} was picked, opened, is drawn as {opened} without a map marker, also after a load");
         return null;
+    }
+
+    // The index of `point` among the map's points of interest.
+    private static int IndexOfPoint(GameWorld world, PointOfInterest point)
+    {
+        IReadOnlyList<PointOfInterest> points = world.Map.PointsOfInterest;
+        for (int i = 0; i < points.Count; i++)
+        {
+            if (points[i].X == point.X && points[i].Y == point.Y)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     // Sprite offset a tree effect at (x, y) must have: the cell origin, the height lift and the tile's jitter, as the tile itself.

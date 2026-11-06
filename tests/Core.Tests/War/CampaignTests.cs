@@ -100,7 +100,7 @@ public sealed class CampaignTests
         (Simulation sim, EntityId storage, SettlementRecord camp) = PlayerRaidTestWorld.NewGame();
         Assert.Equal(CampaignRules.Unexplored, CampaignRules.WhyNot(sim, camp.Id, "plunder", default));
         Explore(sim, camp);
-        Assert.Equal(PlayerRaidRules.NoFighters, CampaignRules.WhyNot(sim, camp.Id, "plunder", default));
+        Assert.Equal(CampaignRules.NoArmy, CampaignRules.WhyNot(sim, camp.Id, "plunder", default)); // iteration 2 И4: no soldier at all
         Assert.Equal(PlayerRaidRules.UnknownMode, CampaignRules.WhyNot(sim, camp.Id, "conquer", default));
         Assert.Equal(PlayerRaidRules.NoSettlement, CampaignRules.WhyNot(sim, 999, "plunder", default));
         (int hx, int hy) = TileOf(sim, sim.World!.HeroEntity);
