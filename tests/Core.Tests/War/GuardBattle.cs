@@ -66,10 +66,7 @@ internal static class GuardBattle
     private static readonly int _shooting = SkillNames.All.ToList().IndexOf("shooting");
 
     /// <summary>An open-field fight of <paramref name="garrison"/> against <paramref name="orcs"/> with the combat stream shifted by <paramref name="seed"/>.</summary>
-    public static BattleOutcome Field(Garrison garrison, OrcGroup orcs, int seed) => Field(garrison, orcs, seed, null);
-
-    /// <summary><see cref="Field(Garrison, OrcGroup, int)"/> with <paramref name="onStep"/> called after every tick (defenders, raiders).</summary>
-    public static BattleOutcome Field(Garrison garrison, OrcGroup orcs, int seed, Action<Simulation, List<EntityId>, List<EntityId>>? onStep)
+    public static BattleOutcome Field(Garrison garrison, OrcGroup orcs, int seed)
     {
         Simulation sim = NewSiege();
         Shift(sim, seed);
@@ -113,7 +110,6 @@ internal static class GuardBattle
         for (int i = 0; i < 6000; i++)
         {
             sim.Step();
-            onStep?.Invoke(sim, defenders, raiders);
             int orcsLost = Lost(sim, raiders);
             if (orcsLost * 2 >= raiders.Count || Lost(sim, defenders) == defenders.Count)
             {
@@ -188,10 +184,7 @@ internal static class GuardBattle
     /// The soldiers drill and patrol for <paramref name="settleTicks"/> before the raid comes; the raid comes like the console's
     /// <c>raidtest</c>: announced (the alarm) <c>testRaid.warningTicks</c> before its fighters appear 40 tiles away.
     /// </summary>
-    public static BattleOutcome Raid(Garrison garrison, OrcGroup orcs, int seed, int settleTicks = 1200) => Raid(garrison, orcs, seed, null, settleTicks);
-
-    /// <summary><see cref="Raid(Garrison, OrcGroup, int, int)"/> with <paramref name="onStep"/> called after every tick of the fight (defenders, raiders).</summary>
-    public static BattleOutcome Raid(Garrison garrison, OrcGroup orcs, int seed, Action<Simulation, List<EntityId>, List<EntityId>>? onStep, int settleTicks = 1200)
+    public static BattleOutcome Raid(Garrison garrison, OrcGroup orcs, int seed, int settleTicks = 1200)
     {
         Simulation sim = FactionTestWorld.NewRealGame();
         GameWorld world = sim.World!;
@@ -274,7 +267,6 @@ internal static class GuardBattle
         for (int i = 0; i < 20_000 && world.Factions.Parties.Count > 0 && world.Factions.Parties[0].State != PartyState.Returning; i++)
         {
             sim.Step();
-            onStep?.Invoke(sim, defenders, raiders);
             foreach (CombatEvent e in world.CombatEvents)
             {
                 if (e.Sequence > seen && e.Kind == CombatEventKind.EnemyKilled && raiders.Contains(e.Subject))
