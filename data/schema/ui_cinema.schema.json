@@ -19,12 +19,6 @@
         "raidAutoPause": {
           "type": "boolean"
         },
-        "direction": {
-          "enum": [
-            "parchment",
-            "classic"
-          ]
-        },
         "instantText": {
           "type": "boolean"
         }
@@ -32,7 +26,6 @@
       "required": [
         "level",
         "raidAutoPause",
-        "direction",
         "instantText"
       ],
       "additionalProperties": false
@@ -388,40 +381,6 @@
         "additionalProperties": false
       }
     },
-    "fonts": {
-      "type": "array",
-      "items": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "role": {
-            "enum": [
-              "body",
-              "body_bold",
-              "title",
-              "heading",
-              "letter",
-              "numbers"
-            ]
-          },
-          "file": {
-            "type": "string",
-            "pattern": "^art/fonts/[A-Za-z0-9_.-]+\\.(ttf|otf)$"
-          },
-          "pixel": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "role",
-          "file",
-          "pixel"
-        ],
-        "additionalProperties": false
-      }
-    },
     "chronicleLimit": {
       "type": "integer",
       "minimum": 16,
@@ -488,7 +447,6 @@
     "shake",
     "herald",
     "moments",
-    "fonts",
     "chronicleLimit",
     "menu",
     "raidRumourHours",

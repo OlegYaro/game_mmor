@@ -22,7 +22,7 @@ public partial class Main : Node2D
     private const string GameScenePath = "res://Gameplay/GameRoot.tscn";
 
     private SimulationHost _host = null!;
-    private CanvasLayer _screens = null!;
+    private Ui.Kit.UiRoot _screens = null!;
     private MainMenu? _menu;
     private MenuBackdrop? _backdrop;
     private GameRoot? _game;
@@ -40,13 +40,13 @@ public partial class Main : Node2D
         UserSettings.LoadAndApply();
         UiTheme.ApplyCursors();
         _host = GetNode<SimulationHost>("SimulationHost");
-        _screens = GetNode<CanvasLayer>("Screens");
+        _screens = GetNode<Ui.Kit.UiRoot>("Screens/Root");
         if (!_host.Initialize())
         {
             return;
         }
 
-        var toasts = GetNode<ToastHost>("Overlay/Toasts");
+        var toasts = GetNode<ToastHost>("Overlay/Root/Toasts");
         _host.Toast += toasts.Show;
 
         if (GameSettings.AutoStart)
@@ -75,7 +75,6 @@ public partial class Main : Node2D
         AddChild(_backdrop);
         MoveChild(_backdrop, 0);
         _menu = LoadScene<MainMenu>(MenuScenePath, _screens);
-        _menu.Theme = UiTheme.Shared;
         _menu.Bind(_host);
         _menu.NewGameRequested += (options, party) => _ = StartNewAsync(options, party);
         _menu.LoadRequested += OnLoadRequested;

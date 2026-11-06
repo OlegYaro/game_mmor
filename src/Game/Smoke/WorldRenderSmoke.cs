@@ -750,7 +750,7 @@ public static class WorldRenderSmoke
     {
         WorldCamera camera = root.View!.Camera;
         Viewport viewport = root.GetViewport();
-        var menu = root.GetNode<Game.Ui.BuildMenu>("Ui/BuildMenu");
+        var menu = root.GetNode<Game.Ui.BuildMenu>("Ui/Root/BuildMenu");
         menu.ToggleVisible();
         try
         {

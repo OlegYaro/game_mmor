@@ -1,6 +1,7 @@
 using Game.Menu;
 using Game.Sim;
 using Game.Ui;
+using Game.Ui.Kit;
 using Game.World;
 using Godot;
 
@@ -9,7 +10,8 @@ namespace Game.Gameplay;
 /// <summary>
 /// The running game: the world view and the minimap (from <c>res://World</c>), the HUD, the developer
 /// console and the pause menu. It rebinds the views whenever the host swaps the simulation (load, console <c>load</c>).
-/// Every panel of the UI layer gets the shared <see cref="UiTheme"/>; the minimap slot is sized from <see cref="MinimapLayout"/>.
+/// Every panel of the UI layer lives under its <see cref="Ui.Kit.UiRoot"/> (<c>Ui/Root</c>: the shared <see cref="UiTheme"/> and
+/// the interface scale; ADR 0032); the minimap slot is sized from <see cref="MinimapLayout"/>.
 /// </summary>
 public partial class GameRoot : Node
 {
@@ -124,8 +126,11 @@ public partial class GameRoot : Node
     /// <summary>Centres the camera on a tile.</summary>
     public void CenterOn(int tileX, int tileY) => CenterCamera(tileX, tileY);
 
+    /// <summary>The interface root of the UI layer (ADR 0032): every panel is under it (<c>Ui/Root/…</c>).</summary>
+    public UiRoot UiRoot => GetNode<UiRoot>("Ui/" + Ui.Kit.UiRoot.NodeName);
+
     /// <summary>The HUD: the top bar (clock, resources, window buttons) and the alerts under it.</summary>
-    public Hud Hud => GetNode<Hud>("Ui/Hud");
+    public Hud Hud => GetNode<Hud>("Ui/Root/Hud");
 
     /// <summary>The hero's mouse and keyboard input, or null when the world view is missing (smoke tests click through it).</summary>
     public PlayerInput? PlayerInput => _playerInput;
@@ -145,7 +150,7 @@ public partial class GameRoot : Node
     public override void _Ready()
     {
         _worldView = Instance(WorldViewScene, GetNode<Node>("World")) as WorldView;
-        var slot = GetNode<Control>("Ui/MinimapSlot");
+        var slot = GetNode<Control>("Ui/Root/MinimapSlot");
         slot.OffsetLeft = -MinimapLayout.Margin - MinimapLayout.SlotWidth;
         slot.OffsetTop = -MinimapLayout.Margin - MinimapLayout.SlotHeight;
         slot.OffsetRight = -MinimapLayout.Margin;
@@ -229,34 +234,36 @@ public partial class GameRoot : Node
             _lifeFx.Attach(_worldView, buildings);
         }
 
+        // Every panel lives under the layer's interface root (ADR 0032): the theme and the interface scale come from it.
+        UiRoot ui = UiRoot;
         _residentMessages = new ResidentMessages { Name = "ResidentMessages" };
-        GetNode<Node>("Ui").AddChild(_residentMessages);
+        ui.AddChild(_residentMessages);
         _outpostFull = new OutpostFullPanel { Name = "OutpostFullPanel" };
-        GetNode<Node>("Ui").AddChild(_outpostFull);
+        ui.AddChild(_outpostFull);
         _raidPanel = new RaidPanel { Name = "RaidPanel" };
         // The raid block stacks under the HUD strip (the player's own raid follows it, added by the HUD's Bind).
-        GetNode<Hud>("Ui/Hud").AlertColumn.AddChild(_raidPanel);
+        GetNode<Hud>("Ui/Root/Hud").AlertColumn.AddChild(_raidPanel);
+        // The army's order markers are drawn on the world's screen positions: an unscaled root under the scaled one.
+        UiRoot screen = Ui.Kit.UiRoot.Attach(GetNode<CanvasLayer>("Ui"), scaled: false, Ui.Kit.UiRoot.ScreenNodeName);
+        GetNode<CanvasLayer>("Ui").MoveChild(screen, 0);
         _commandOverlay = new CommandOverlay { Name = "CommandOverlay" };
-        GetNode<Node>("Ui").AddChild(_commandOverlay);
-        GetNode<Node>("Ui").MoveChild(_commandOverlay, 0);
+        screen.AddChild(_commandOverlay);
         _selectionBar = new SelectionBar { Name = "SelectionBar" };
-        GetNode<Node>("Ui").AddChild(_selectionBar);
+        ui.AddChild(_selectionBar);
         _squadStrip = new SquadStrip { Name = "SquadStrip" };
-        GetNode<Node>("Ui").AddChild(_squadStrip);
+        ui.AddChild(_squadStrip);
         _travelScreen = new TravelScreen { Name = "TravelScreen" };
-        GetNode<Node>("Ui").AddChild(_travelScreen);
+        ui.AddChild(_travelScreen);
         _travelScreen.ShownChanged += OnTravelShown;
-        UiTheme.ApplyTo(GetNode<Node>("Ui"));
-        _errorPanel = GetNode<Control>("Ui/ErrorPanel");
+        _errorPanel = GetNode<Control>("Ui/Root/ErrorPanel");
         _errorPanel.Visible = _worldView is null || _minimapView is null;
-        GetNode<PauseMenu>("Ui/PauseMenu").ExitToMenuRequested += () => ExitToMenuRequested?.Invoke();
+        GetNode<PauseMenu>("Ui/Root/PauseMenu").ExitToMenuRequested += () => ExitToMenuRequested?.Invoke();
 
         // Wave 5b: the outcome of the party pauses the game under its card (over the windows, under the pause menu).
         _outcome = new PartyOutcomePanel { Name = PartyOutcomePanel.NodeName };
-        GetNode<Node>("Ui").AddChild(_outcome);
-        GetNode<Node>("Ui").MoveChild(_outcome, GetNode<PauseMenu>("Ui/PauseMenu").GetIndex());
-        UiTheme.ApplyTo(_outcome);
-        _outcome.LoadRequested += () => GetNode<PauseMenu>("Ui/PauseMenu").OpenLoad();
+        ui.AddChild(_outcome);
+        ui.MoveChild(_outcome, GetNode<PauseMenu>("Ui/Root/PauseMenu").GetIndex());
+        _outcome.LoadRequested += () => GetNode<PauseMenu>("Ui/Root/PauseMenu").OpenLoad();
         _outcome.MenuRequested += () => ExitToMenuRequested?.Invoke();
     }
 
@@ -275,12 +282,12 @@ public partial class GameRoot : Node
             hours = (int)((partner.TicksLeft + ticksPerHour - 1) / ticksPerHour);
         }
 
-        GetNodeOrNull<Hud>("Ui/Hud")?.Buttons.SetCaravanHere(partner is not null, hours);
+        GetNodeOrNull<Hud>("Ui/Root/Hud")?.Buttons.SetCaravanHere(partner is not null, hours);
 
         // Wave 5a: the chief's button names his level and glows while a talent waits.
         if (_host is { IsRunning: true } running && running.Simulation.World is not null)
         {
-            GetNodeOrNull<Hud>("Ui/Hud")?.Buttons.SetChief(Core.Heroes.ChiefRules.Level(running.Simulation), Core.Heroes.ChiefRules.PendingChoices(running.Simulation) > 0);
+            GetNodeOrNull<Hud>("Ui/Root/Hud")?.Buttons.SetChief(Core.Heroes.ChiefRules.Level(running.Simulation), Core.Heroes.ChiefRules.PendingChoices(running.Simulation) > 0);
         }
     }
 
@@ -392,11 +399,11 @@ public partial class GameRoot : Node
             }
         }
 
-        GetNode<Hud>("Ui/Hud").Bind(host);
-        GetNode<PauseMenu>("Ui/PauseMenu").Bind(host);
-        GetNode<BuildMenu>("Ui/BuildMenu").Bind(host);
-        GetNode<InspectorPanel>("Ui/InspectorPanel").Bind(host);
-        GetNode<BuildingMessages>("Ui/BuildingMessages").Bind(host);
+        GetNode<Hud>("Ui/Root/Hud").Bind(host);
+        GetNode<PauseMenu>("Ui/Root/PauseMenu").Bind(host);
+        GetNode<BuildMenu>("Ui/Root/BuildMenu").Bind(host);
+        GetNode<InspectorPanel>("Ui/Root/InspectorPanel").Bind(host);
+        GetNode<BuildingMessages>("Ui/Root/BuildingMessages").Bind(host);
         _residentMessages?.Bind(host);
         AddChild(new Sound.GameAudio().Attach(host, this)); // The sound of the game: events, ambience, work, music mood (ADR 0017).
         Director = new Cinema.MomentDirector().Attach(host, this); // Scenes, letters, the herald, the chronicle (ADR 0019).
@@ -413,7 +420,7 @@ public partial class GameRoot : Node
 
         WireBuildingUi();
         WireWindows(host);
-        DevConsolePanel console = GetNode<DevConsolePanel>("Ui/DevConsolePanel");
+        DevConsolePanel console = GetNode<DevConsolePanel>("Ui/Root/DevConsolePanel");
         console.Bind(host);
         console.CameraRequested += (x, y) => CenterCamera(x, y);
         OnSimulationChanged();
@@ -430,8 +437,8 @@ public partial class GameRoot : Node
     // Connects the build menu, the inspector and the build mode through their events (only the Game layer knows all three).
     private void WireBuildingUi()
     {
-        var menu = GetNode<BuildMenu>("Ui/BuildMenu");
-        var inspector = GetNode<InspectorPanel>("Ui/InspectorPanel");
+        var menu = GetNode<BuildMenu>("Ui/Root/BuildMenu");
+        var inspector = GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         menu.BuildingChosen += id =>
         {
             if (BuildMode.Begin(id))
@@ -494,11 +501,11 @@ public partial class GameRoot : Node
     // open at a time.
     private void WireWindows(SimulationHost host)
     {
-        var residents = GetNode<ResidentsWindow>("Ui/ResidentsWindow");
-        var storage = GetNode<StorageWindow>("Ui/StorageWindow");
-        var factions = GetNode<FactionsWindow>("Ui/FactionsWindow");
-        var trade = GetNode<TradeWindow>("Ui/TradeWindow");
-        var hero = GetNode<HeroWindow>("Ui/HeroWindow");
+        var residents = GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
+        var storage = GetNode<StorageWindow>("Ui/Root/StorageWindow");
+        var factions = GetNode<FactionsWindow>("Ui/Root/FactionsWindow");
+        var trade = GetNode<TradeWindow>("Ui/Root/TradeWindow");
+        var hero = GetNode<HeroWindow>("Ui/Root/HeroWindow");
         WindowButtons buttons = Hud.Buttons;
         ResourceBar resources = Hud.Resources;
         residents.Bind(host);
@@ -527,7 +534,7 @@ public partial class GameRoot : Node
         };
         // Wave 6: «Показать на карте» of a neighbour's lair order centres the camera on the lair.
         factions.ShowOnMapRequested += CenterCamera;
-        buttons.BuildRequested += GetNode<BuildMenu>("Ui/BuildMenu").ToggleVisible;
+        buttons.BuildRequested += GetNode<BuildMenu>("Ui/Root/BuildMenu").ToggleVisible;
         buttons.MapRequested += () => _minimapView?.ToggleExpanded();
         // A click on a resource slot opens the storage window (the residents slot: the residents window), never closes it.
         resources.StorageRequested += storage.Open;

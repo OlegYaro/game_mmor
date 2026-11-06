@@ -92,7 +92,7 @@ public partial class UiShots
             await Shot("w3_02_winter_close");
 
             // The build menu: the houses at the era's limit, the luxury tab with the tavern and the chapel.
-            var menu = _root.GetNode<BuildMenu>("Ui/BuildMenu");
+            var menu = _root.GetNode<BuildMenu>("Ui/Root/BuildMenu");
             menu.ToggleVisible();
             menu.SelectCategory("housing");
             menu.Preview("house");
@@ -123,7 +123,7 @@ public partial class UiShots
             director.Letter.Close(); // the merchant's letter (wave 2 shots show it)
             director.Herald.Clear();
             _host.Scheduler.IsPaused = true;
-            var trade = _root.GetNode<TradeWindow>("Ui/TradeWindow");
+            var trade = _root.GetNode<TradeWindow>("Ui/Root/TradeWindow");
             trade.Open();
             trade.ChooseQuantity(10);
             trade.Refresh();

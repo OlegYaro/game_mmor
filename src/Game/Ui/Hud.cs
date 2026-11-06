@@ -3,6 +3,7 @@ using Core.Content;
 using Core.Economy;
 using Core.Sim;
 using Game.Sim;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
@@ -58,31 +59,29 @@ public partial class Hud : Control
 
         var strip = new PanelContainer { ThemeTypeVariation = UiTheme.HudPanel, MouseFilter = MouseFilterEnum.Stop, Name = "Strip" };
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        top.AddThemeConstantOverride("separation", UiTheme.SpaceS);
         strip.AddChild(top);
 
-        var dateBox = new VBoxContainer { MouseFilter = MouseFilterEnum.Stop };
-        dateBox.AddThemeConstantOverride("separation", 0);
+        var dateBox = new VBoxContainer { MouseFilter = MouseFilterEnum.Stop, ThemeTypeVariation = UiTheme.TightColumn, Name = "Date" };
         _dateBox = dateBox;
-        _date = UiTheme.Label(string.Empty);
-        _date.AddThemeFontSizeOverride("font_size", 20);
+        // The date in table figures (type.strong): the clock does not shake as the minutes change.
+        _date = UiTheme.Label(string.Empty, UiTheme.Strong);
         _season = UiTheme.Label(string.Empty, UiTheme.Muted);
         dateBox.AddChild(_date);
         dateBox.AddChild(_season);
         top.AddChild(dateBox);
         top.AddChild(new VSeparator());
 
-        var speeds = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        speeds.AddThemeConstantOverride("separation", 4);
+        var speeds = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow, Name = "Speeds" };
         for (int i = 0; i < _speedButtons.Length; i++)
         {
             int slot = i;
             var button = new Button
             {
+                Name = i == 0 ? "Pause" : string.Create(CultureInfo.InvariantCulture, $"Speed{(int)_speeds[i - 1]}"),
                 ToggleMode = true,
                 FocusMode = FocusModeEnum.None,
                 ThemeTypeVariation = UiTheme.TabButton,
-                CustomMinimumSize = new Vector2(48, 36),
+                CustomMinimumSize = new Vector2(Tok.ButtonHeight + Tok.SpaceS, Tok.RowHeight),
                 SizeFlagsVertical = SizeFlags.ShrinkCenter,
                 Text = i == 0 ? "||" : string.Create(CultureInfo.InvariantCulture, $"×{(int)_speeds[i - 1]}"),
                 TooltipText = i == 0 ? "ui.hud.pause_tooltip" : "ui.hud.speed_tooltip",
@@ -99,7 +98,7 @@ public partial class Hud : Control
             Text = "?",
             FocusMode = FocusModeEnum.None,
             ThemeTypeVariation = UiTheme.FlatButton,
-            CustomMinimumSize = new Vector2(32, 36),
+            CustomMinimumSize = new Vector2(Tok.ButtonCompactHeight, Tok.RowHeight),
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
             TooltipText = "ui.hud.hints",
             Name = "Hints",
@@ -111,7 +110,6 @@ public partial class Hud : Control
         Bar.Fill(strip, new ResourceBar(), new WindowButtons());
 
         AlertColumn = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Name = "Alerts" };
-        AlertColumn.AddThemeConstantOverride("separation", UiTheme.SpaceS);
         AddChild(AlertColumn);
         Bar.Resized += PlaceAlerts;
         PlaceAlerts();

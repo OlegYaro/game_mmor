@@ -115,8 +115,9 @@ public partial class BuildMode : Node
             var box = new StyleBoxFlat { BgColor = new Color(0.08f, 0.08f, 0.1f, 0.85f) };
             box.SetContentMarginAll(6);
             _tooltip.AddThemeStyleboxOverride("normal", box);
-            layer.AddChild(_tooltip);
             AddChild(layer);
+            // The layer's interface root (ADR 0032), unscaled: the tip follows the pointer in screen pixels.
+            Ui.Kit.UiRoot.Attach(layer, scaled: false).AddChild(_tooltip);
         }
     }
 

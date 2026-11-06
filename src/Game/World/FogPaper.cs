@@ -5,8 +5,7 @@ namespace Game.World;
 /// <summary>
 /// The unknown land as parchment with a burnt rim (ADR 0019, <c>docs/audit/_atm_4_cinema.md</c> §2.13): a second pass right
 /// over the fog (<see cref="PaperZ"/>) with <c>fog_paper.gdshader</c>, reading the fog pass's own mask, so the fog and its cloud
-/// shadows stay as they are. Shown only in the parchment look of the interface (<see cref="Ui.UiTheme.Direction"/>); in the
-/// classic look the unknown stays black.
+/// shadows stay as they are. Shown whenever the fog is (the parchment look is the only one since ADR 0032).
 /// </summary>
 public partial class FogPaper : Node2D
 {
@@ -37,7 +36,7 @@ public partial class FogPaper : Node2D
 
     public override void _Process(double delta)
     {
-        bool on = _fog is { Visible: true } && Ui.UiTheme.Direction == Cinema.UiDirection.Parchment;
+        bool on = _fog is { Visible: true };
         Visible = on;
         if (!on || _fog!.MaskTexture is not { } mask || _material is null)
         {

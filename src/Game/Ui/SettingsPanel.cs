@@ -1,12 +1,14 @@
+using System.Globalization;
 using Game.Cinema;
 using Game.Sim;
 using Game.Sound;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
 
 /// <summary>
-/// Settings page: language, the master volume, the volumes of music, ambience, effects and interface (ADR 0017), the
+/// Settings page: the interface scale («Авто», 100–200 %; ADR 0032), language, the master volume, the volumes of music, ambience, effects and interface (ADR 0017), the
 /// effects quality and the cinema: level, pause at a raid letter, instant text (ADR 0019; stored in <c>user://settings.cfg</c>).
 /// Raises <see cref="BackPressed"/>.
 /// </summary>
@@ -23,6 +25,7 @@ public partial class SettingsPanel : VBoxContainer
     /// <summary>Translation keys of the bus volume sliders, in the order of <see cref="AudioBusKind"/>.</summary>
     public static readonly string[] BusVolumeKeys = ["ui.settings.volume.music", "ui.settings.volume.ambient", "ui.settings.volume.sfx", "ui.settings.volume.ui"];
 
+    private OptionButton _uiScale = null!;
     private OptionButton _language = null!;
     private HSlider _volume = null!;
     private OptionButton _effects = null!;
@@ -39,6 +42,9 @@ public partial class SettingsPanel : VBoxContainer
     /// <summary>The cinema level selector (smoke tests).</summary>
     public OptionButton CinemaSelector => _cinema;
 
+    /// <summary>The «Масштаб интерфейса» selector (smoke tests); item ids are 0 «Авто» or the step in percent.</summary>
+    public OptionButton UiScaleSelector => _uiScale;
+
     /// <summary>The «Трекпад: прокрутка — зум» box (smoke tests).</summary>
     public CheckBox TrackpadZoomBox => _trackpadZoom;
 
@@ -51,8 +57,25 @@ public partial class SettingsPanel : VBoxContainer
     public override void _Ready()
     {
         CustomMinimumSize = new Vector2(UiKit.ColumnWidth, 0);
-        AddThemeConstantOverride("separation", 12);
-        AddChild(UiKit.Label("ui.settings.title", 28, HorizontalAlignment.Center));
+        AddChild(UiKit.Label("ui.settings.title", Tok.Title.Size, HorizontalAlignment.Center));
+
+        // The interface scale (iteration 2, ADR 0032): «Авто» and the steps of data/ui/theme.json; the world is never scaled.
+        AddChild(UiKit.Label("ui.settings.ui_scale"));
+        _uiScale = new OptionButton { Name = "UiScale" };
+        _uiScale.AddItem("ui.settings.ui_scale.auto", UiScaleMath.Auto);
+        foreach (int percent in ThemeConfig.Shared.Scale.Percents)
+        {
+            _uiScale.AddItem(string.Create(CultureInfo.InvariantCulture, $"{percent} %"), percent);
+        }
+
+        _uiScale.ItemSelected += index =>
+        {
+            if (!_refreshing)
+            {
+                UserSettings.SetUiScale(_uiScale.GetItemId((int)index));
+            }
+        };
+        AddChild(_uiScale);
 
         AddChild(UiKit.Label("ui.settings.language"));
         _language = new OptionButton();
@@ -168,6 +191,9 @@ public partial class SettingsPanel : VBoxContainer
     public void Refresh()
     {
         _refreshing = true;
+        _uiScale.Selected = Math.Max(0, _uiScale.GetItemIndex(UserSettings.UiScale));
+        ThemeScale scale = ThemeConfig.Shared.Scale;
+        _uiScale.TooltipText = string.Format(CultureInfo.InvariantCulture, Tr("ui.settings.ui_scale_tooltip"), scale.AutoPercent, scale.AutoMaxHeight);
         _language.Selected = Math.Max(0, Array.IndexOf(UserSettings.Languages, UserSettings.Language));
         _volume.Value = UserSettings.MasterVolume;
         foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())

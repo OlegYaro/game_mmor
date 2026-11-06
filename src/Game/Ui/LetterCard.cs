@@ -206,7 +206,8 @@ public partial class LetterCard : PanelContainer
             ResetSize();
         }
 
-        Vector2 screen = GetViewportRect().Size;
+        // The interface root's canvas (the viewport at the interface scale, ADR 0032).
+        Vector2 screen = GetParentAreaSize();
         Position = new Vector2(MathF.Round((screen.X - Size.X) / 2), MathF.Round(Math.Max(UiTheme.SpaceL, (screen.Y - Size.Y) * 0.42f)));
     }
 

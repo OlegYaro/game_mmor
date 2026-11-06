@@ -134,7 +134,7 @@ public static class LairSmoke
         }
 
         EntityId outpost = BuildingRenderSmoke.PutFinished(sim, "outpost", x + 1, y + 1, 0, made);
-        var inspector = root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         inspector.Show(outpost);
         string rule = root.Tr("ui.inspector.status.outpost_no_escort");
         return inspector.WorkStatusText == rule ? null : $"lairs: the outpost says '{inspector.WorkStatusText}', want its convoy rule";

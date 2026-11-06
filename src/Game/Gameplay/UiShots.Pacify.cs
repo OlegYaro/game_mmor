@@ -109,7 +109,7 @@ public partial class UiShots
             await Settle(director);
             await Seconds(2);
             await Settle(director);
-            var factions = _root.GetNode<FactionsWindow>("Ui/FactionsWindow");
+            var factions = _root.GetNode<FactionsWindow>("Ui/Root/FactionsWindow");
             factions.Open();
             FactionIds.TryOfRace(sim.Content, "orc", out byte orc);
             FactionIds.TryOfRace(sim.Content, "human", out byte human);

@@ -79,8 +79,8 @@ public static class WindowsUiSmoke
 
     private static string? Run(SimulationHost host, GameRoot root)
     {
-        var residents = root.GetNode<ResidentsWindow>("Ui/ResidentsWindow");
-        var storage = root.GetNode<StorageWindow>("Ui/StorageWindow");
+        var residents = root.GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
+        var storage = root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
         WindowButtons buttons = root.Hud.Buttons;
         CoreSimulation sim = host.Simulation;
 
@@ -129,7 +129,7 @@ public static class WindowsUiSmoke
     // a deal Core refuses comes back as a toast.
     private static string? CheckTrade(SimulationHost host, GameRoot root, WindowButtons buttons)
     {
-        var trade = root.GetNode<TradeWindow>("Ui/TradeWindow");
+        var trade = root.GetNode<TradeWindow>("Ui/Root/TradeWindow");
         if (trade.IsOpen || trade.MouseFilter != Control.MouseFilterEnum.Stop)
         {
             return "windows ui: the trade window must start closed and stop the mouse";
@@ -257,7 +257,7 @@ public static class WindowsUiSmoke
     private static string? CheckForeign(SimulationHost host, GameRoot root, EntityId house)
     {
         GameWorld world = host.Simulation.World!;
-        var inspector = root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         inspector.Show(house);
         if (!inspector.MoveButton.Visible || !inspector.DemolishButton.Visible)
         {
@@ -283,7 +283,7 @@ public static class WindowsUiSmoke
     {
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
-        var inspector = root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         BuildingUiSmoke.Give(host, "wood", 100);
         BuildingUiSmoke.Give(host, "stone", 50);
         EntityId sawmill = BuildingUiSmoke.Place(host, "sawmill");
@@ -365,8 +365,8 @@ public static class WindowsUiSmoke
     {
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
-        var inspector = root.GetNode<InspectorPanel>("Ui/InspectorPanel");
-        var menu = root.GetNode<BuildMenu>("Ui/BuildMenu");
+        var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
+        var menu = root.GetNode<BuildMenu>("Ui/Root/BuildMenu");
         menu.Refresh();
         BuildingUiSmoke.Give(host, "wood", 100);
         BuildingUiSmoke.Give(host, "stone", 60);
@@ -513,7 +513,7 @@ public static class WindowsUiSmoke
     // The factions window: the O key and the HUD button open it, it lists both races with their stance, the chosen one shows reasons and settlements.
     private static string? CheckFactions(SimulationHost host, GameRoot root, WindowButtons buttons)
     {
-        var factions = root.GetNode<FactionsWindow>("Ui/FactionsWindow");
+        var factions = root.GetNode<FactionsWindow>("Ui/Root/FactionsWindow");
         if (factions.IsOpen || factions.MouseFilter != Control.MouseFilterEnum.Stop)
         {
             return "windows ui: the factions window must start closed and stop the mouse";
@@ -556,7 +556,7 @@ public static class WindowsUiSmoke
     {
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
-        var messages = root.GetNode<ResidentMessages>("Ui/ResidentMessages");
+        var messages = root.GetNode<ResidentMessages>("Ui/Root/ResidentMessages");
         messages.Poll(ResidentMessages.GapSeconds);
         var toasts = new List<string>();
         host.Toast += toasts.Add;

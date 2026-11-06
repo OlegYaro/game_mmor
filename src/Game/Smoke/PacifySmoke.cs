@@ -112,7 +112,7 @@ public static class PacifySmoke
             return "pacify: no banner is drawn over the subjugated camp";
         }
 
-        var factions = root.GetNode<FactionsWindow>("Ui/FactionsWindow");
+        var factions = root.GetNode<FactionsWindow>("Ui/Root/FactionsWindow");
         factions.Open();
         if (!FactionIds.TryOfRace(host.Content, "orc", out byte orc) || !FactionIds.TryOfRace(host.Content, "human", out byte human))
         {

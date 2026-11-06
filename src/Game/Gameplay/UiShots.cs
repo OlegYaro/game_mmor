@@ -154,7 +154,7 @@ public partial class UiShots : Node
             await Frames(10);
             await Shot("01_hud");
 
-            var menu = _root.GetNode<BuildMenu>("Ui/BuildMenu");
+            var menu = _root.GetNode<BuildMenu>("Ui/Root/BuildMenu");
             menu.ToggleVisible();
             foreach (string category in menu.Categories)
             {
@@ -174,11 +174,11 @@ public partial class UiShots : Node
             }
 
             _root.Selection.Clear();
-            var residents = _root.GetNode<ResidentsWindow>("Ui/ResidentsWindow");
+            var residents = _root.GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
             residents.Open();
             await Shot("04_residents");
             residents.Close();
-            var storage = _root.GetNode<StorageWindow>("Ui/StorageWindow");
+            var storage = _root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
             storage.Open();
             if (built.TryGetValue("storage", out EntityId store))
             {
@@ -235,7 +235,7 @@ public partial class UiShots : Node
                 zoomed.ToggleExpanded();
             }
 
-            var pause = _root.GetNode<Game.Menu.PauseMenu>("Ui/PauseMenu");
+            var pause = _root.GetNode<Game.Menu.PauseMenu>("Ui/Root/PauseMenu");
             pause.Open();
             await Shot("10_pause");
             pause.Close();
@@ -410,7 +410,7 @@ public partial class UiShots : Node
         }
 
         _root.Selection.Select(field);
-        var inspector = _root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         await Frames(2);
         inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
         await Shot("05b_worker_picker");
@@ -449,7 +449,7 @@ public partial class UiShots : Node
         }
 
         _root.Selection.Select(barracks);
-        var inspector = _root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         await Frames(2);
         inspector.AddWorkerButton.EmitSignal(BaseButton.SignalName.Pressed);
         inspector.Recruit.ChooseRole("archer");

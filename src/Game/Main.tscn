@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://Sim/SimulationHost.cs" id="2_host"]
 [ext_resource type="Script" path="res://Ui/ToastHost.cs" id="3_toast"]
+[ext_resource type="Script" path="res://Ui/Kit/UiRoot.cs" id="4_uiroot"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -12,11 +13,23 @@ script = ExtResource("2_host")
 
 [node name="Screens" type="CanvasLayer" parent="."]
 
+[node name="Root" type="Control" parent="Screens"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("4_uiroot")
+
 [node name="Overlay" type="CanvasLayer" parent="."]
 layer = 100
 
-[node name="Toasts" type="Control" parent="Overlay"]
+[node name="Root" type="Control" parent="Overlay"]
 layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("4_uiroot")
+
+[node name="Toasts" type="Control" parent="Overlay/Root"]
+layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

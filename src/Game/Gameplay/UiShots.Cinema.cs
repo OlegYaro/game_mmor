@@ -170,9 +170,8 @@ public partial class UiShots
         var layer = new CanvasLayer { Layer = 95 };
         var settings = new SettingsPanel();
         CenterContainer page = UiKit.CenteredPanel(settings);
-        page.Theme = UiTheme.Shared;
-        layer.AddChild(page);
         AddChild(layer);
+        Ui.Kit.UiRoot.Attach(layer).AddChild(page);
         await Frames(4);
         await Shot("cinema_10_settings");
         layer.QueueFree();
@@ -191,7 +190,7 @@ public partial class UiShots
             world.Visible = false;
         }
 
-        if (GetParent()?.GetNodeOrNull<CanvasItem>("Overlay/Toasts") is { } toasts)
+        if (GetParent()?.GetNodeOrNull<CanvasItem>("Overlay/Root/Toasts") is { } toasts)
         {
             toasts.Visible = false;
         }
@@ -201,9 +200,8 @@ public partial class UiShots
         AddChild(backdrop);
         var layer = new CanvasLayer { Layer = 95 };
         MainMenu menu = GD.Load<PackedScene>("res://Menu/MainMenu.tscn").Instantiate<MainMenu>();
-        menu.Theme = UiTheme.Shared;
-        layer.AddChild(menu);
         AddChild(layer);
+        Ui.Kit.UiRoot.Attach(layer).AddChild(menu);
         await Seconds(2.0);
         await Shot("cinema_11_menu");
     }

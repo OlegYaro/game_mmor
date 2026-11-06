@@ -109,7 +109,7 @@ public partial class UiShots
                 world.Workshops.Add(forge, new Core.Economy.Workshop(sword, 0, 0, Core.Heroes.Inventory.Create(2, 0)));
             }
 
-            var inspector = _root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+            var inspector = _root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
             _host.Send(new SpawnResidentCommand("craftsman"));
             sim.Step(2);
             _host.Send(new AssignWorkerCommand(forge, 1));
@@ -147,7 +147,7 @@ public partial class UiShots
             }
 
             sim.Step(sim.Content.Combat.HealDelayTicks + 20);
-            var residents = _root.GetNode<ResidentsWindow>("Ui/ResidentsWindow");
+            var residents = _root.GetNode<ResidentsWindow>("Ui/Root/ResidentsWindow");
             residents.Open();
             await Frames(3);
             await Shot("w4_08_residents_specialists");

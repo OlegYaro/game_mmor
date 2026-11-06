@@ -69,9 +69,9 @@ public static class BuildingUiSmoke
     private static string? Run(SimulationHost host, GameRoot root)
     {
         ResourceBar bar = root.Hud.Resources;
-        var menu = root.GetNode<BuildMenu>("Ui/BuildMenu");
-        var inspector = root.GetNode<InspectorPanel>("Ui/InspectorPanel");
-        var messages = root.GetNode<BuildingMessages>("Ui/BuildingMessages");
+        var menu = root.GetNode<BuildMenu>("Ui/Root/BuildMenu");
+        var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
+        var messages = root.GetNode<BuildingMessages>("Ui/Root/BuildingMessages");
         CoreSimulation sim = host.Simulation;
         messages.Poll();
 
@@ -617,8 +617,8 @@ public static class BuildingUiSmoke
     // inspector column, the inspector sits above the minimap slot, and the selection bar keeps clear of that column too.
     private static string? CheckLayout(GameRoot root, BuildMenu menu)
     {
-        var minimap = root.GetNode<Control>("Ui/MinimapSlot");
-        var inspector = root.GetNode<InspectorPanel>("Ui/InspectorPanel");
+        var minimap = root.GetNode<Control>("Ui/Root/MinimapSlot");
+        var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
         if (-menu.OffsetRight < -minimap.OffsetLeft || -menu.OffsetRight < -inspector.OffsetLeft)
         {
             return "building ui: the menu panel must stop left of the minimap and the inspector";

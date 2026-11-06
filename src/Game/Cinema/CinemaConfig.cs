@@ -24,7 +24,7 @@ public static class CinemaConfig
                 _shared = Load(out _error);
                 if (_shared is null)
                 {
-                    GD.PushWarning("Cinema: " + _error + " The interface keeps the classic look and there are no scenes.");
+                    GD.PushWarning("Cinema: " + _error + " There are no scenes, letters or herald.");
                 }
             }
 

@@ -69,7 +69,7 @@ public partial class UiShots
             view.Camera.KeyPanEnabled = true;
             view.Camera.Release();
             _root.GetNode<CanvasLayer>("Ui").Visible = false;
-            if (GetParent()?.GetNodeOrNull<CanvasItem>("Overlay/Toasts") is { } toasts)
+            if (GetParent()?.GetNodeOrNull<CanvasItem>("Overlay/Root/Toasts") is { } toasts)
             {
                 toasts.Visible = false;
             }

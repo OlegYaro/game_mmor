@@ -1,22 +1,23 @@
 using Game.Sim;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
 
 /// <summary>
 /// Base of the big information windows (residents, storages; FR-UI-04): a centred panel with a title bar and a close cross
-/// that takes its size from the screen (at most <see cref="WindowSize"/>, at least a margin away from the edges, and the HUD
-/// rows kept clear), stops the mouse, opens and
+/// that takes its size from its interface root (<see cref="Kit.UiRoot"/>: the canvas at the interface scale; at most
+/// <see cref="WindowSize"/>, at least window.edge away from the edges, and the HUD rows kept clear), stops the mouse, opens and
 /// closes with one key (read by physical key code, so it works on every keyboard layout), closes with Esc, closes when the
-/// simulation is replaced, and refreshes itself a few times per second while open. Content comes from the derived class.
+/// simulation is replaced, and refreshes itself a few times per second while open. Content comes from the derived class; new
+/// windows derive from <see cref="Kit.KitWindow"/>, which takes its width from the S/M/L tokens.
 /// </summary>
 public abstract partial class ToggleWindow : PanelContainer
 {
     private const int FramesPerRefresh = 6;
 
-    // Space kept free around the window: the top bar at the top, the screen edges elsewhere.
+    // Space kept free at the top: the top bar.
     private const int TopClear = TopBar.ClearBelow;
-    private const int EdgeClear = 24;
 
     private int _frame;
     private bool _built;
@@ -48,32 +49,64 @@ public abstract partial class ToggleWindow : PanelContainer
         GrowVertical = GrowDirection.Both;
         FitToScreen();
         GetViewport().SizeChanged += FitToScreen;
+        UiScale.Changed += FitToScreen;
 
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", UiTheme.SpaceS);
-        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        Label title = UiTheme.Label(TitleKey, UiTheme.Title);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        top.AddChild(title);
-        CloseButton = new Button { Text = "×", FocusMode = FocusModeEnum.None, ThemeTypeVariation = UiTheme.FlatButton, TooltipText = "ui.window.close", CustomMinimumSize = new Vector2(40, 36) };
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Name = "Column" };
+        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Name = "Head" };
+        BuildHead(top);
+        CloseButton = new Button
+        {
+            Name = "Close",
+            Text = "×",
+            FocusMode = FocusModeEnum.None,
+            ThemeTypeVariation = UiTheme.FlatButton,
+            TooltipText = "ui.window.close",
+            CustomMinimumSize = new Vector2(Tok.ButtonHeight, Tok.ButtonHeight),
+        };
         CloseButton.Pressed += Close;
         top.AddChild(CloseButton);
         column.AddChild(top);
         column.AddChild(new HSeparator());
         AddChild(column);
-        BuildContent(column);
+        VBoxContainer content = column;
+        if (ScrollsContent)
+        {
+            // The window keeps its box on the canvas of the interface scale: content wider or taller than the box scrolls
+            // under the head instead of pushing the window off the screen (the older windows until they move to KitWindow).
+            var scroll = new ScrollContainer { Name = "Content", SizeFlagsVertical = SizeFlags.ExpandFill };
+            content = new VBoxContainer { Name = "Inner", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+            scroll.AddChild(content);
+            column.AddChild(scroll);
+        }
+
+        BuildContent(content);
         _built = true;
+    }
+
+    /// <summary>True (the default) when the content scrolls inside the window's box; <see cref="Kit.KitWindow"/> scrolls its own body.</summary>
+    protected virtual bool ScrollsContent => true;
+
+    /// <summary>Fills the title bar before the close cross: the title by default (<see cref="Kit.KitWindow"/> adds icon, tabs and «?»).</summary>
+    protected virtual void BuildHead(HBoxContainer head)
+    {
+        ArgumentNullException.ThrowIfNull(head);
+        Label title = UiTheme.Label(TitleKey, UiTheme.WindowTitle);
+        title.Name = "Title";
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        head.AddChild(title);
     }
 
     /// <summary>The close cross in the title bar.</summary>
     public Button CloseButton { get; private set; } = null!;
 
-    /// <summary>Sizes the window for the current screen: at most <see cref="WindowSize"/>, centred below the HUD rows.</summary>
+    /// <summary>Sizes the window for its interface root: at most <see cref="WindowSize"/>, centred below the HUD rows.</summary>
     public void FitToScreen()
     {
-        Vector2 screen = GetViewportRect().Size;
-        float width = Math.Min(WindowSize.X, screen.X - (2 * EdgeClear));
-        float height = Math.Min(WindowSize.Y, screen.Y - TopClear - EdgeClear);
+        // The root's canvas (the viewport divided by the interface scale), not the viewport: the root scales what it holds.
+        Vector2 screen = UiRoot.Of(this) is { } root ? root.Size : GetViewportRect().Size;
+        int edge = Tok.WindowEdge;
+        float width = Math.Min(WindowSize.X, screen.X - (2 * edge));
+        float height = Math.Min(WindowSize.Y, screen.Y - TopClear - edge);
         // Centred, but pushed down when the centred box would reach into the HUD rows.
         float shift = Math.Max(0, TopClear - ((screen.Y - height) / 2));
         OffsetLeft = -width / 2;
@@ -104,6 +137,7 @@ public abstract partial class ToggleWindow : PanelContainer
             Host.SimulationChanged -= Close;
         }
 
+        UiScale.Changed -= FitToScreen;
         if (GetViewport() is { } viewport)
         {
             viewport.SizeChanged -= FitToScreen;

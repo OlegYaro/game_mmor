@@ -60,7 +60,7 @@ public partial class UiShots
             await Shot("w5a_02_letter_chief_rose");
             await Settle(director);
 
-            var hero = _root.GetNode<HeroWindow>("Ui/HeroWindow");
+            var hero = _root.GetNode<HeroWindow>("Ui/Root/HeroWindow");
             hero.Open();
             await Frames(3);
             await Shot("w5a_03_hero_window_offer");

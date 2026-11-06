@@ -3,7 +3,6 @@
   "defaults": {
     "level": "full",
     "raidAutoPause": true,
-    "direction": "parchment",
     "instantText": false
   },
   "timing": {
@@ -121,14 +120,6 @@
     { "kind": "ally_help_sent", "level": 1 },
     { "kind": "ally_arrived", "level": 1 },
     { "kind": "ally_left", "level": 1 }
-  ],
-  "fonts": [
-    { "role": "body", "file": "art/fonts/AlegreyaSans-Regular.ttf", "pixel": false },
-    { "role": "body_bold", "file": "art/fonts/AlegreyaSans-Bold.ttf", "pixel": false },
-    { "role": "title", "file": "art/fonts/AlegreyaSC-Regular.ttf", "pixel": false },
-    { "role": "heading", "file": "art/fonts/AlegreyaSC-Bold.ttf", "pixel": false },
-    { "role": "letter", "file": "art/fonts/Kurale-Regular.ttf", "pixel": false },
-    { "role": "numbers", "file": "art/fonts/PixelifySans-Variable.ttf", "pixel": true }
   ],
   "chronicleLimit": 400,
   "raidRumourHours": 48,
