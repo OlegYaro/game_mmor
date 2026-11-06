@@ -78,7 +78,7 @@ public partial class UiShots
             await Shot("w1_02_panel_aimed_at_source");
 
             SettlementRecord source = world.Factions.Settlements.First(s => s.Id == last.Source);
-            view.Camera.SetZoomIndex(0);
+            view.Camera.SetZoom(0.5f);
             view.Camera.CenterOnTile(source.X, source.Y);
             await Frames(10);
             await Shot("w1_03_source_explored");
