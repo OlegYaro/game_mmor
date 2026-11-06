@@ -358,12 +358,30 @@ public sealed record SubjugationDto(long SinceTick, int TributePaid);
 /// <param name="Booked">
 /// Iteration 2 (Б21): true once a battle theatre booked the raid's end; a v24 field with a natural default, written only when true.
 /// </param>
+/// <param name="Assault">
+/// Iteration 2 (Б4): what the commander of its assault decided; a v24 field with a natural default, written only once it looked.
+/// </param>
 public sealed record PartyDto(int Id, string Faction, string Kind, int Source, int Target, int Points, IReadOnlyList<UnitCountDto> Composition,
     string State, long DecisionTick, long DepartTick, long ArriveTick, long WarnTick, int EntryTile, int InitialCount, long ReturnTick, string Habit,
     int AssaultTile, int SoldiersLost, int ResidentsLost, int GoldTaken, int StacksTaken, IReadOnlyList<UnitCountDto> Fallen, string Phase, long PhaseTick, int CampTile, IReadOnlyList<CaravanGoodsDto> Supplies,
     int WagonIndex, int WagonGeneration,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CampaignDto? Campaign = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Booked = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Booked = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AssaultDto? Assault = null);
+
+/// <summary>What the commander of a party's assault decided (iteration 2, Б4, format v24 with a defaulting field; <c>Factions.AssaultRecord</c>).</summary>
+/// <param name="Fronts">The fronts struck at, best first.</param>
+/// <param name="SinceTick">Tick the main front and tactic were taken.</param>
+/// <param name="ReviewTick">Tick of the last look.</param>
+/// <param name="ReviewCount">The party's fighters on the map at the last look.</param>
+/// <param name="Ladders">The party's ladders at the last look.</param>
+/// <param name="Switches">Times the main front or its tactic changed.</param>
+public sealed record AssaultDto(IReadOnlyList<AssaultFrontDto> Fronts, long SinceTick, long ReviewTick, int ReviewCount, int Ladders, int Switches);
+
+/// <summary>A front of an assault (iteration 2, Б4).</summary>
+/// <param name="Tile">The front's key tile.</param>
+/// <param name="Tactic">How it is taken: <c>gate</c>, <c>escalade</c>, <c>breach</c>, <c>storm</c>, <c>reserve</c> or <c>withdraw</c>.</param>
+public sealed record AssaultFrontDto(int Tile, string Tactic);
 
 /// <summary>The campaign's fields of a party (wave 5b-2, format v24 with a defaulting field).</summary>
 /// <param name="Outcome">Why it turns home: <c>none</c> while it goes on (<c>FactionNames.CampaignOutcomes</c>).</param>

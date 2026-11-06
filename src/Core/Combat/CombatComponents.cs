@@ -80,6 +80,24 @@ public enum PartyRole : byte
 
     /// <summary>Carries and sets up an assault ladder.</summary>
     LadderCarrier = 1,
+
+    /// <summary>Iteration 2 (Б4): climbs the ladders of its front and goes down inside (it may jump down from the wall).</summary>
+    Climber = 2,
+
+    /// <summary>Iteration 2 (Б4): fights at the gate beside the ram, or breaks the gate itself without one.</summary>
+    RamEscort = 3,
+
+    /// <summary>Iteration 2 (Б4): a siege engine and its crew (the ram drives itself).</summary>
+    Crew = 4,
+
+    /// <summary>Iteration 2 (Б4): a shooter that covers its front from outside, against the defenders on the wall.</summary>
+    Cover = 5,
+
+    /// <summary>Iteration 2 (Б4): waits at the entry until a front opens.</summary>
+    Reserve = 6,
+
+    /// <summary>Iteration 2 (Б4): goes in through a breach (a broken gate).</summary>
+    Breacher = 7,
 }
 
 /// <summary>Save names of the combat enums (snake_case, indexed by value or bit, append only).</summary>
@@ -95,7 +113,7 @@ public static class CombatNames
     public static IReadOnlyList<string> Stances { get; } = ["defend", "hold", "aggressive"];
 
     /// <summary>Names of <see cref="PartyRole"/>.</summary>
-    public static IReadOnlyList<string> PartyRoles { get; } = ["fighter", "ladder_carrier"];
+    public static IReadOnlyList<string> PartyRoles { get; } = ["fighter", "ladder_carrier", "climber", "ram_escort", "crew", "cover", "reserve", "breacher"];
 
     /// <summary>Names of <see cref="AlarmReason"/>.</summary>
     public static IReadOnlyList<string> AlarmReasons { get; } = ["none", "raid", "manual"];

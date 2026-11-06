@@ -9,6 +9,7 @@ using Core.Logging;
 using Core.Residents;
 using Core.Sim;
 using Core.Siege;
+using Core.Siege.Assault;
 
 namespace Core.Raids;
 
@@ -19,15 +20,10 @@ namespace Core.Raids;
 /// tile; the party then walks home on the strategic layer (<see cref="RaidParty"/>).
 /// </summary>
 /// <remarks>
-/// <para><b>Objective.</b> <see cref="ISiegeHooks.PlanAssault"/> names the objective tile (a gate, slice C4; the foot of the
-/// first ladder for the habit «weak wall», wave 2) and the walls for ladders; without a plan (no walls) the fighters spread
-/// over the meeting tiles next to the settlement center, nearest to the entry first. A fighter without an order that sets
-/// up ladders carries one to every planned wall nobody carries to yet (a <see cref="CombatOrderKind.Move"/> order to its
-/// foot, wave 2: before, the live raids planned ladders but never set them); on the foot it sets the ladder up, and once it
-/// stands it joins the storm. Every other fighter without an order gets an <see cref="CombatOrderKind.Objective"/> order —
-/// once a ladder of the party stands, towards the meeting tiles next to the center, over the wall; at most
-/// <see cref="OrdersPerTick"/> a tick over all parties, in entity order, so the paths of a large party are planned over a
-/// few ticks.</para>
+/// <para><b>Objective.</b> Iteration 2 (Б4): against a fortified settlement the commander of the assault leads the party
+/// (<see cref="AssaultCommander"/>: fronts, tactics, roles, the withdrawal by the power at its fronts); without walls the fighters
+/// spread over the meeting tiles next to the settlement center, nearest to the entry first. At most <see cref="OrdersPerTick"/>
+/// path searches a tick over all parties, in entity order, so the paths of a large party are planned over a few ticks.</para>
 /// <para><b>Retreat.</b> A party retreats once its living fighters are at most
 /// <see cref="RaidBalanceDef.RetreatAtPermille"/> of those that came, once it has been on the map for
 /// <see cref="RaidBalanceDef.MaxSiegeTicks"/>, or once no defender is left (no fighter of the player that can fight is on
@@ -153,9 +149,7 @@ public static class RaidTactics
 
             if (party.State == PartyState.Engaged)
             {
-                CarryLadders(sim, world, party, members);
-                budget = GiveObjectives(sim, world, party, members, budget);
-                string? why = RetreatReason(sim, world, party, members, ref defenders);
+                string? why = Command(sim, world, i, members, ref budget, ref defenders);
                 if (why is not null)
                 {
                     StartRetreat(sim, world, i, members, why);
@@ -423,13 +417,57 @@ public static class RaidTactics
         return tiles;
     }
 
-    // Fighters without an order get their objective, within the tick's budget; returns the budget left.
+    // Iteration 2 (Б4): the engaged raid is led by the commander of the assault (AssaultCommander) against a fortified settlement; against
+    // an open one its fighters without an order get their objective at the center as before. The losses and the time turn it back as before,
+    // the commander by the power at its fronts and the routed; a raid at the undefended center has taken it.
+    private static string? Command(Simulation sim, GameWorld world, int index, List<EntityId> members, ref int budget, ref int defenders)
+    {
+        PartyRecord party = world.Factions.PartiesList[index];
+        RaidBalanceDef raids = sim.Content.Raids;
+        if ((long)members.Count * Permille <= (long)party.InitialCount * raids.RetreatAtPermille)
+        {
+            return "losses";
+        }
+
+        if (sim.Tick >= party.ArriveTick + raids.MaxSiegeTicks)
+        {
+            return "time";
+        }
+
+        List<int> center = CenterTiles(sim, world, party);
+        var context = new AssaultContext(index, members, party.Target, FactionIds.Player, center, EntityId.None, PersonalityOf(sim, party), Player: false);
+        string? withdraw = AssaultCommander.Command(sim, context, ref budget, out bool commanded);
+        if (withdraw is not null)
+        {
+            return withdraw;
+        }
+
+        if (!commanded)
+        {
+            budget = GiveObjectives(sim, world, party, members, budget);
+        }
+
+        return Undefended(sim, world, members, center, ref defenders); // without walls the objectives are these meeting tiles too
+    }
+
+    /// <summary>
+    /// The personality of the commander of <paramref name="party"/> (03 §7.5): its camp's (<see cref="AssaultCommander.PersonalityOf"/>); a
+    /// raid that comes with a habit of the console's test raid takes the personality of that habit (<c>assault.json personalities[].habit</c>).
+    /// </summary>
+    public static AssaultPersonalityDef PersonalityOf(Simulation sim, PartyRecord party)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(party);
+        return party.Habit != RaidHabit.None && sim.Content.Assault.PersonalityOfHabit(RaidHabits.NameOf(party.Habit)) is { } named
+            ? named
+            : AssaultCommander.PersonalityOf(sim, party.Source);
+    }
+
+    // Fighters without an order get their objective at the center (a settlement without fortifications), within the tick's budget; returns
+    // the budget left.
     private static int GiveObjectives(Simulation sim, GameWorld world, PartyRecord party, List<EntityId> members, int budget)
     {
         IReadOnlyList<int>? objectives = null;
-        EntityId target = EntityId.None;
-        AssaultPlan? plan = null;
-        HashSet<int>? covered = null;
         for (int k = 0; k < members.Count && budget > 0; k++)
         {
             if (world.CombatOrders.Has(members[k]))
@@ -437,139 +475,18 @@ public static class RaidTactics
                 continue;
             }
 
-            if (objectives is null)
-            {
-                plan = world.SiegeHooks.PlanAssault(sim, party.Id, party.EntryTile);
-                covered = CoveredWalls(sim, world, party, members, plan);
-                objectives = HasLadderUp(world, party.Id) ? CenterTiles(sim, world, party) : ObjectiveTiles(sim, world, party);
-                target = plan.ObjectiveBuilding;
-            }
-
-            // Wave 2 (the habits): a fighter that sets up ladders carries one to every planned wall nobody carries to yet.
-            if (CarriesLadders(sim, world, members[k]) && plan!.LadderWallTiles.FirstOrDefault(w => !covered!.Contains(w), -1) is int wall and >= 0
-                && LadderRules.FootTileOf(sim, wall) is int foot and >= 0)
-            {
-                covered!.Add(wall);
-                CombatRules.SetOrder(sim, members[k], new CombatOrder(CombatOrderKind.Move, foot, EntityId.None, CombatStance.Aggressive, sim.Tick));
-                budget--;
-                continue;
-            }
-
+            objectives ??= ObjectiveTiles(sim, world, party);
             if (objectives.Count == 0)
             {
                 return budget;
             }
 
-            CombatRules.SetOrder(sim, members[k], new CombatOrder(CombatOrderKind.Objective, objectives[k % objectives.Count], target,
+            CombatRules.SetOrder(sim, members[k], new CombatOrder(CombatOrderKind.Objective, objectives[k % objectives.Count], EntityId.None,
                 CombatStance.Aggressive, sim.Tick));
             budget--;
         }
 
         return budget;
-    }
-
-    // Wave 2 (the habits, 03_plan §C п. 3): the ladder carriers of the party — fighters on a move order to the foot of a planned
-    // wall — set the ladder up once they stand on the foot; a carrier whose ladder stands (or that cannot set it there) loses its
-    // order and joins the storm. Everything follows from the saved orders and ladders: nothing of it is kept elsewhere.
-    private static void CarryLadders(Simulation sim, GameWorld world, PartyRecord party, List<EntityId> members)
-    {
-        AssaultPlan? plan = null;
-        foreach (EntityId member in members)
-        {
-            // A carrier walks on a move order; at the foot the move turns into holding there.
-            if (!world.CombatOrders.TryGet(member, out CombatOrder order) || order.Kind is not (CombatOrderKind.Move or CombatOrderKind.Hold) || order.ByPlayer)
-            {
-                continue;
-            }
-
-            // Its ladder stands at the foot it walked to (the foot is taken now, so the plan may name another): release it then.
-            EntityId ladder = LadderAtFoot(world, party.Id, order.Tile);
-            if (ladder != EntityId.None)
-            {
-                if (world.Ladders.Get(ladder).State == LadderState.Up)
-                {
-                    CombatRules.ClearOrder(sim, member);
-                }
-
-                continue;
-            }
-
-            plan ??= world.SiegeHooks.PlanAssault(sim, party.Id, party.EntryTile);
-            int wall = plan.LadderWallTiles.FirstOrDefault(w => LadderRules.FootTileOf(sim, w) == order.Tile, -1);
-            if (wall < 0)
-            {
-                continue;
-            }
-
-            Position p = sim.Positions.Get(member);
-            if ((p.TileY * world.Size) + p.TileX == order.Tile && !world.Movers.Get(member).IsMoving
-                && LadderRules.TryPlace(sim, member, wall) == EntityId.None)
-            {
-                CombatRules.ClearOrder(sim, member); // no ladder can stand here (another too near, the ground): storm instead
-            }
-        }
-    }
-
-    // The planned walls that have a ladder of the party or a living carrier on its way.
-    private static HashSet<int> CoveredWalls(Simulation sim, GameWorld world, PartyRecord party, List<EntityId> members, AssaultPlan plan)
-    {
-        var covered = new HashSet<int>();
-        foreach (Ladder ladder in world.Ladders.Values)
-        {
-            if (ladder.Party == party.Id)
-            {
-                covered.Add(ladder.WallTile);
-            }
-        }
-
-        foreach (EntityId member in members)
-        {
-            if (world.CombatOrders.TryGet(member, out CombatOrder order) && order.Kind is CombatOrderKind.Move or CombatOrderKind.Hold)
-            {
-                foreach (int wall in plan.LadderWallTiles)
-                {
-                    if (LadderRules.FootTileOf(sim, wall) == order.Tile)
-                    {
-                        covered.Add(wall);
-                    }
-                }
-            }
-        }
-
-        return covered;
-    }
-
-    private static bool CarriesLadders(Simulation sim, GameWorld world, EntityId member) =>
-        sim.Content.Get(world.Combatants.Get(member).Unit) is UnitDef { PlacesLadders: true };
-
-    // The ladder of party `party` standing (or being set up) on foot tile `foot`, or None.
-    private static EntityId LadderAtFoot(GameWorld world, int party, int foot)
-    {
-        ReadOnlySpan<EntityId> owners = world.Ladders.Entities;
-        Span<Ladder> values = world.Ladders.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            if (values[i].Party == party && values[i].FootTile == foot)
-            {
-                return owners[i];
-            }
-        }
-
-        return EntityId.None;
-    }
-
-    // True while a ladder of the party stands up: the way over the wall is open.
-    private static bool HasLadderUp(GameWorld world, int party)
-    {
-        foreach (Ladder ladder in world.Ladders.Values)
-        {
-            if (ladder.Party == party && ladder.State == LadderState.Up)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     // The meeting tiles next to the settlement center by squared distance to the entry tile (ties by tile index): where the
@@ -589,25 +506,14 @@ public static class RaidTactics
         return tiles;
     }
 
-    // Why the engaged party turns back now, or null.
-    private static string? RetreatReason(Simulation sim, GameWorld world, PartyRecord party, List<EntityId> members, ref int defenders)
+    // Wave 5b (Q2): a fighter at its objective (the center) with no defender of the player left on the map: the center falls.
+    private static string? Undefended(Simulation sim, GameWorld world, List<EntityId> members, IReadOnlyList<int> center, ref int defenders)
     {
-        RaidBalanceDef raids = sim.Content.Raids;
-        if ((long)members.Count * Permille <= (long)party.InitialCount * raids.RetreatAtPermille)
-        {
-            return "losses";
-        }
-
-        if (sim.Tick >= party.ArriveTick + raids.MaxSiegeTicks)
-        {
-            return "time";
-        }
-
         int contact = sim.Content.Combat.ContactTiles;
         int size = world.Size;
         foreach (EntityId member in members)
         {
-            if (!world.CombatOrders.TryGet(member, out CombatOrder order) || order.Kind != CombatOrderKind.Objective || order.Tile < 0
+            if (!world.CombatOrders.TryGet(member, out CombatOrder order) || order.Kind != CombatOrderKind.Objective || order.Tile < 0 || !center.Contains(order.Tile)
                 || !sim.Positions.TryGet(member, out Position p)
                 || AgentMovement.Distance(p.TileX, p.TileY, order.Tile % size, order.Tile / size) > contact)
             {

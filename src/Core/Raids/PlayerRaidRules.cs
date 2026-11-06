@@ -518,6 +518,24 @@ public static class PlayerRaidRules
     // Fighters without an order or with an assault order that no longer fits get the current objective (within the budget).
     internal static void Assault(Simulation sim, GameWorld world, PartyRecord party, SettlementRecord camp, List<EntityId> members)
     {
+        // Iteration 2 (Б4, 03 §7.4): against a fortified camp «Штурм!» is led by the commander of the assault with the player's personality
+        // (fronts, ram and escort, ladders paid out of the storages, the reserve); the player's own orders stand. An open camp as before.
+        EntityId hall = PlunderRules.HallOf(sim, world, camp.Id);
+        var fighters = members.Where(m => m != world.HeroEntity && CombatRules.IsAlive(sim, m)).ToList();
+        int index = IndexOfParty(world);
+        if (index >= 0)
+        {
+            IReadOnlyList<int> inside = hall == EntityId.None ? [] : PlunderRules.TilesAround(sim, world, hall, party.EntryTile);
+            var context = new Siege.Assault.AssaultContext(index, fighters, camp.Id, camp.Faction, inside, camp.AssaultMode == AssaultMode.Destroy ? hall : EntityId.None,
+                Siege.Assault.AssaultCommander.PersonalityOf(sim, Building.PlayerSettlement), Player: true);
+            int orders = OrdersPerTick;
+            Siege.Assault.AssaultCommander.Command(sim, context, ref orders, out bool commanded);
+            if (commanded)
+            {
+                return;
+            }
+        }
+
         (IReadOnlyList<int> tiles, EntityId target) = ObjectiveOf(sim, world, party, camp);
         if (tiles.Count == 0)
         {

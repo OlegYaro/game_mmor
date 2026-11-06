@@ -32,7 +32,7 @@
         { "unit": "orc_warrior", "weight": 5, "minLevel": 1 },
         { "unit": "orc_archer", "weight": 3, "minLevel": 1 },
         { "unit": "wolf_rider", "weight": 2, "minLevel": 2 },
-        { "unit": "orc_ram", "weight": 1, "minLevel": 3 }
+        { "unit": "orc_ram", "weight": 1, "minLevel": 3, "technology": "siege_ram" }
       ],
       "settlementLevels": [
         { "id": "orc_camp", "fromDay": 0, "population": 10, "garrison": 240, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 20, "technologies": [], "raidPoints": 120, "might": 0 },

@@ -209,12 +209,16 @@ public sealed class RaidModelTests
         Assert.Contains(party.Composition, c => Data.Get<UnitDef>(c.Unit).PlacesLadders);
         StepUntil(sim, PartyState.Engaged);
         party = Party(sim);
-        IReadOnlyList<int> planned = world.SiegeHooks.PlanAssault(sim, party.Id, party.EntryTile).LadderWallTiles;
-        Assert.NotEmpty(planned);
         CombatTestWorld.StepUntil(sim, () => world.Ladders.Values.ToArray().Any(l => l.Party == party.Id && l.State == LadderState.Up)
             || world.Factions.Parties.Count == 0 || world.Factions.Parties[0].State != PartyState.Engaged, 6000);
-        Ladder ladder = Assert.Single(world.Ladders.Values.ToArray(), l => l.Party == party.Id && l.State == LadderState.Up);
-        Assert.Contains(ladder.WallTile, planned);
+
+        // Iteration 2 (Б4): the commander of the assault climbs (its main front a stretch of wall), and the ladder stands at a stretch it
+        // rated (the commander may have moved on to another stretch since: its fronts are looked at again every evaluateTicks).
+        Ladder ladder = world.Ladders.Values.ToArray().First(l => l.Party == party.Id && l.State == LadderState.Up);
+        Core.Factions.AssaultRecord assault = Assert.IsType<Core.Factions.AssaultRecord>(Party(sim).Assault);
+        Assert.Contains(assault.Fronts, p => p.Tactic == Core.Siege.Assault.AssaultTactic.Escalade);
+        List<Core.Siege.Assault.AssaultFront> fronts = Core.Siege.Assault.AssaultFronts.Of(sim, party.Target, Core.Factions.FactionIds.Player, party.EntryTile);
+        Assert.Contains(fronts, f => f.Kind == Core.Siege.Assault.AssaultFrontKind.Wall && f.Walls.Contains(ladder.WallTile));
         EntityId wall = world.Tiles.GetOccupant(ladder.WallTile % world.Size, ladder.WallTile / world.Size);
         Assert.Equal("wall", Data.Get(world.Buildings.Get(wall).Def).Id);
 

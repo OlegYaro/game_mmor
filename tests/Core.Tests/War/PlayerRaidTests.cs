@@ -223,14 +223,22 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         Assert.Equal(guards.Count + 1, PlayerRaidRules.Members(world).Count);
         CombatTestWorld.StepUntil(sim, () => PlayerRaidRules.TryGetParty(world, out PartyRecord p) && p.State == PartyState.Engaged, 20);
 
-        // First the gate: the fighters head for it.
+        // Iteration 2 (Б4): the commander of the assault leads the storm of the palisade — its gate or a stretch of its wall, whichever rates
+        // best; every fighter gets an order of its role.
         sim.Step((guards.Count / PlayerRaidRules.OrdersPerTick) + 1);
         EntityId gate = SettlementMaterializer.BuildingsOf(world, camp.Id).Single(e => Construction.DefOf(sim.Content, world.Buildings.Get(e)).Id == "gate");
-        Assert.All(guards, g => Assert.Equal((CombatOrderKind.Objective, gate), (world.CombatOrders.Get(g).Kind, world.CombatOrders.Get(g).Target)));
+        Assert.True(PlayerRaidRules.TryGetParty(world, out PartyRecord stormed));
+        Core.Siege.Assault.AssaultTactic main = Assert.IsType<Core.Factions.AssaultRecord>(stormed.Assault).Main.Tactic;
+        Assert.Contains(main, new[] { Core.Siege.Assault.AssaultTactic.Gate, Core.Siege.Assault.AssaultTactic.Escalade });
+        Assert.All(guards, g => Assert.True(world.CombatOrders.Has(g)));
 
         int took = CombatTestWorld.StepUntil(sim, () => Record(sim, camp.Id).State == SettlementState.Destroyed, 20_000);
-        output.WriteLine($"gate broken at {world.CombatEvents.FirstOrDefault(e => e.Kind == CombatEventKind.GateBroken)?.Tick}, camp destroyed after {took} ticks");
-        Assert.Contains(world.CombatEvents, e => e.Kind == CombatEventKind.GateBroken && e.Subject == gate);
+        output.WriteLine($"{main}: gate broken at {world.CombatEvents.FirstOrDefault(e => e.Kind == CombatEventKind.GateBroken)?.Tick}, camp destroyed after {took} ticks");
+        if (main == Core.Siege.Assault.AssaultTactic.Gate)
+        {
+            Assert.Contains(world.CombatEvents, e => e.Kind == CombatEventKind.GateBroken && e.Subject == gate);
+        }
+
         Assert.Contains(world.FactionEvents, e => e.Kind == FactionEventKind.PlayerRaidEnded && e.Reason == PlunderRules.Destroyed);
 
         // After the raid the fighters follow the hero again and are out of the party.

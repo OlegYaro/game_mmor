@@ -445,6 +445,10 @@ public readonly record struct PartyUnitCount(DefId Unit, int Count) : IStateHash
 /// True once a battle theatre followed the raid to its end (iteration 2, Б21, a v24 field with a natural default): its result booked the
 /// camp's might, the adaptation, the fame and the last raid, so the raid's own end and its homecoming do not book them again.
 /// </param>
+/// <param name="Assault">
+/// What the commander of its assault decided (iteration 2, Б4, a v24 field with a natural default); null before its first look and for a
+/// party that storms no fortification.
+/// </param>
 public sealed record PartyRecord(
     int Id,
     byte Faction,
@@ -479,7 +483,8 @@ public sealed record PartyRecord(
     int Slain = 0,
     bool AutoRetreatOff = false,
     long HungryTick = FactionTable.Never,
-    bool Booked = false) : IStateHashable
+    bool Booked = false,
+    AssaultRecord? Assault = null) : IStateHashable
 {
     /// <summary>The campaign's supplies, never null.</summary>
     public IReadOnlyList<CaravanGoods> SupplyList => Supplies ?? [];
@@ -572,7 +577,8 @@ public sealed record PartyRecord(
         && FallenList.SequenceEqual(other.FallenList) && Phase == other.Phase
         && PhaseTick == other.PhaseTick && CampTile == other.CampTile && SupplyList.SequenceEqual(other.SupplyList) && Wagon == other.Wagon
         && Outcome == other.Outcome && FoodTaken == other.FoodTaken && HutsRazed == other.HutsRazed && Slain == other.Slain
-        && AutoRetreatOff == other.AutoRetreatOff && HungryTick == other.HungryTick && Booked == other.Booked;
+        && AutoRetreatOff == other.AutoRetreatOff && HungryTick == other.HungryTick && Booked == other.Booked
+        && Equals(Assault, other.Assault);
 
     /// <inheritdoc />
     public override int GetHashCode() => (((Id * 31) + Faction) * 31) + (int)State;
@@ -932,6 +938,17 @@ public sealed class FactionTable : IStateHashable
         {
             writer.WriteInt32(FactionTableBooked.HashMarker);
             PartiesList.ForEach(p => writer.WriteBool(p.Booked));
+        }
+
+        // Iteration 2 (Б4): the commanders' decisions, only while a party has one (a game without an assault on walls hashes as before).
+        if (PartiesList.Exists(p => p.Assault is not null))
+        {
+            writer.WriteInt32(FactionTableAssault.HashMarker);
+            foreach (PartyRecord party in PartiesList)
+            {
+                writer.WriteBool(party.Assault is not null);
+                party.Assault?.WriteState(writer);
+            }
         }
     }
 

@@ -203,10 +203,16 @@ public sealed record SettlementLevelDef(
 /// <param name="Unit">Unit definition id.</param>
 /// <param name="Weight">Relative weight.</param>
 /// <param name="MinLevel">First settlement level (1 is the race's first) that fields the unit.</param>
+/// <param name="Technology">
+/// Iteration 2 (Б6): the technology a settlement must know to field the unit (<see cref="RaceDef.Knows"/>); omitted: none. A siege engine
+/// with it goes into a raid by the raid's plan (a whole gate at the target), not by weight.
+/// </param>
 public sealed record ArmyEntryDef(
     [property: RegularExpression(ContentId.Pattern)] string Unit,
     [property: Range(1, 1000)] int Weight,
-    [property: Range(1, 16)] int MinLevel) : IContentSection;
+    [property: Range(1, 16)] int MinLevel,
+    [property: RegularExpression(ContentId.Pattern)] [property: Description("The technology a settlement must know to field the unit (iteration 2, Б6); omitted: none.")]
+    string? Technology = null) : IContentSection;
 
 /// <summary>
 /// The layout of a faction settlement of one level (M4, ADR 0014 д, FR-WAR-09; human villages, towns and castles since M5

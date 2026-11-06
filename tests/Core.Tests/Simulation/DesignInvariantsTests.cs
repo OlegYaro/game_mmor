@@ -1,5 +1,6 @@
 using Core.Combat;
 using Core.Determinism;
+using Core.Entities;
 using Core.Save;
 using Core.Sim;
 using Core.Tests.Sim.Strategies;
@@ -213,6 +214,59 @@ public sealed class DesignInvariantsTests(ITestOutputHelper output)
         output.WriteLine($"fight from tick {theatre.FightTick}, closed at {theatre.PhaseTick} ({theatre.Outcome}), the bound {limit} ticks");
         Assert.True(theatre.FightTick >= 0, "the raid came onto the map");
         Assert.InRange(theatre.PhaseTick - theatre.FightTick, 0, limit);
+    }
+
+    /// <summary>
+    /// A withdrawing raid does not stand at a whole gate (ядро 3a, поток 3a-2, Б4, 03 §7.1 S7, §12 scenario 4): a raid with a ram
+    /// storms the gate of a walled town, then turns back; no withdrawing fighter stands still beside a whole gate of the town for
+    /// more than 50 ticks in a row (its way home never seeks the gate).
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-WAR-15")]
+    [Trait("Category", "Simulation")]
+    public void AWithdrawingRaidDoesNotStandAtAWholeGate()
+    {
+        const int MaxStandTicks = 50;
+        (Simulation sim, GameWorld world, _, _, _) = AssaultCommanderTests.WalledTown(guards: 4);
+        sim.Enqueue(new DevTestRaidCommand(8, "s", Ram: true));
+        sim.Step();
+        Core.Factions.PartyRecord party = RaidTestWorld.Party(sim);
+        RaidTestWorld.StepUntil(sim, Core.Factions.PartyState.Engaged);
+        sim.Step(300); // at the gate with the ram
+        bool engaged = world.Factions.Parties.Any(p => p.Id == party.Id && p.State == Core.Factions.PartyState.Engaged);
+        Assert.True(!engaged || Core.Raids.RaidRules.BeginRetreat(sim, party.Id));
+
+        var still = new Dictionary<EntityId, (int Tile, int Ticks)>();
+        int worst = 0;
+        int size = world.Size;
+        for (int t = 0; t < 2 * sim.Content.Raids.MaxSiegeTicks && world.Factions.Parties.Any(p => p.Id == party.Id && p.State == Core.Factions.PartyState.Retreating); t++)
+        {
+            sim.Step();
+            foreach (EntityId member in Core.Raids.RaidTactics.MembersOf(world, party.Id))
+            {
+                if (!sim.Positions.TryGet(member, out Position p) || !CombatRules.IsAlive(sim, member))
+                {
+                    continue;
+                }
+
+                int tile = (p.TileY * size) + p.TileX;
+                bool atGate = false;
+                for (int dy = -1; dy <= 1 && !atGate; dy++)
+                {
+                    for (int dx = -1; dx <= 1 && !atGate; dx++)
+                    {
+                        atGate = world.Walls.Layer.TryGetGate(((p.TileY + dy) * size) + p.TileX + dx, out EntityId gate, out _) && world.Walls.IsWhole(gate);
+                    }
+                }
+
+                (int Tile, int Ticks) seen = still.GetValueOrDefault(member, (-1, 0));
+                still[member] = atGate && !world.Movers.Get(member).IsMoving ? (tile, seen.Tile == tile ? seen.Ticks + 1 : 1) : (-1, 0);
+                worst = Math.Max(worst, still[member].Ticks);
+            }
+        }
+
+        output.WriteLine($"the longest a withdrawing fighter stood at a whole gate: {worst} ticks");
+        Assert.True(worst <= MaxStandTicks, $"a withdrawing fighter stood at a whole gate for {worst} ticks");
     }
 
     private static int MeanLost(Fortification fortification) =>

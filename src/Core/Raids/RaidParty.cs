@@ -469,14 +469,15 @@ public static class RaidParty
             return false;
         }
 
-        List<PartyUnitCount> composition = Compose(sim, race, origin.Level, points);
+        List<PartyUnitCount> composition = Compose(sim, race, origin.Level, points, Siege.Assault.AssaultFronts.HasWholeGate(world, Building.PlayerSettlement));
         if (composition.Count == 0)
         {
             reason = $"no unit fits {points} points";
             return false;
         }
 
-        RaidHabit habit = RaidDecision.RollHabit(sim);
+        // Iteration 2 (Б4, 03 §7.5): the camp's personality instead of a coin; its old habit names it in the warning.
+        RaidHabit habit = RaidHabits.TryParse(Siege.Assault.AssaultCommander.PersonalityOf(sim, origin.Id).Habit, out RaidHabit named) ? named : RaidHabit.None;
 
         long decision = sim.Tick;
         long depart = decision + raids.GatherTicks;
@@ -506,22 +507,39 @@ public static class RaidParty
         return true;
     }
 
-    // Units of the race's army allowed at the source's level, picked by weight among those that fit the points left.
-    private static List<PartyUnitCount> Compose(Simulation sim, RaceDef race, int level, int points)
+    /// <summary>
+    /// The raid's units (iteration 2, Б6, 03_combat_design §8.2: by the plan, then by weight): a siege engine of the army that the source's
+    /// level and technologies (<see cref="ArmyEntryDef.Technology"/>, <see cref="RaceDef.Knows"/>) allow goes first, one, when the target
+    /// has a whole gate (<paramref name="wholeGate"/>) and its power fits; then the infantry of the army allowed at the level, picked by
+    /// weight among those that fit the points left (an engine never by weight).
+    /// </summary>
+    internal static List<PartyUnitCount> Compose(Simulation sim, RaceDef race, int level, int points, bool wholeGate)
     {
         ContentCatalog content = sim.Content;
         var allowed = new List<(DefId Unit, int Weight, int Power)>();
-        foreach (ArmyEntryDef entry in race.Army)
-        {
-            if (entry.MinLevel <= level + 1 && content.TryGetId(entry.Unit, out DefId unit) && content.Get(unit) is UnitDef def && def.Power > 0)
-            {
-                allowed.Add((unit, entry.Weight, def.Power));
-            }
-        }
-
         var counts = new SortedDictionary<int, int>();
         int left = points;
         int picked = 0;
+        foreach (ArmyEntryDef entry in race.Army)
+        {
+            if (entry.MinLevel > level + 1 || !content.TryGetId(entry.Unit, out DefId unit) || content.Get(unit) is not UnitDef { Power: > 0 } def
+                || (entry.Technology is { } technology && !race.Knows(level, technology)))
+            {
+                continue;
+            }
+
+            if (def.Engine is null)
+            {
+                allowed.Add((unit, entry.Weight, def.Power));
+            }
+            else if (wholeGate && picked == 0 && def.Power <= left)
+            {
+                counts[unit.Value] = 1; // the plan's engine: a ram for the gate (03 §8.2)
+                left -= def.Power;
+                picked++;
+            }
+        }
+
         Xoshiro256StarStar rng = sim.Rng[RngStreamId.Factions];
         while (picked < content.Raids.MaxFighters)
         {

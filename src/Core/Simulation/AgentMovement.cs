@@ -138,9 +138,17 @@ internal static class AgentMovement
     {
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(world);
-        if (!IsFighting(sim, world, entity, out Combat.Combatant c) || PathSides.Of(c.Faction) != PathSide.Ai || !world.PartyMembers.Has(entity))
+        if (!IsFighting(sim, world, entity, out Combat.Combatant c) || !world.PartyMembers.TryGet(entity, out Combat.PartyMember member)
+            || (PathSides.Of(c.Faction) != PathSide.Ai && member.Role == Combat.PartyRole.Fighter))
         {
             return GateMode.Open;
+        }
+
+        // Iteration 2 (Б4): a withdrawing fighter never seeks its way through a whole gate (03 §7.1, S7); the roles of the commander of
+        // the assault (the player's campaign's too, once its commander gave one) walk the gate only at the gate.
+        if (world.CombatOrders.TryGet(entity, out Combat.CombatOrder order) && order.Kind == Combat.CombatOrderKind.Retreat)
+        {
+            return GateMode.Closed;
         }
 
         return IsGateRole(world, entity) ? GateMode.Open : GateMode.Closed;
@@ -153,6 +161,11 @@ internal static class AgentMovement
     public static bool IsGateRole(GameWorld world, EntityId entity)
     {
         ArgumentNullException.ThrowIfNull(world);
+        if (world.PartyMembers.TryGet(entity, out Combat.PartyMember member) && member.Role is Combat.PartyRole.RamEscort or Combat.PartyRole.Crew)
+        {
+            return true; // iteration 2 (Б4): the commander's gate roles
+        }
+
         return world.CombatOrders.TryGet(entity, out Combat.CombatOrder order) && order.Kind == Combat.CombatOrderKind.Objective && order.Tile >= 0
             && world.Walls.Layer.TryGetGate(order.Tile, out _, out _);
     }
@@ -180,7 +193,13 @@ internal static class AgentMovement
             && (order.Kind is Combat.CombatOrderKind.Move or Combat.CombatOrderKind.Attack or Combat.CombatOrderKind.Objective
                 or Combat.CombatOrderKind.Ladder or Combat.CombatOrderKind.Raze
                 || order is { Kind: Combat.CombatOrderKind.Hold, Stance: Combat.CombatStance.Aggressive });
-        if (!sent && !(world.PartyMembers.Has(entity) && PathSides.Of(c.Faction) == PathSide.Player))
+        // Iteration 2 (Б4): an AI raider jumps once the commander made it a breacher (down from a breach's rubble) and on its withdrawal
+        // (out over the wall). Its climbers do not jump down inside yet: with the jump «design repels 70 %» fell to 8 of 15 (10 of 12
+        // without, 06.11.2026); they go down by the stairs (PROGRESS-3a-notes, ADR 0033).
+        bool raider = world.PartyMembers.TryGet(entity, out Combat.PartyMember member)
+            && (PathSides.Of(c.Faction) == PathSide.Player || member.Role is Combat.PartyRole.Breacher
+                || (world.CombatOrders.TryGet(entity, out Combat.CombatOrder own) && own.Kind == Combat.CombatOrderKind.Retreat));
+        if (!sent && !raider)
         {
             return DropRule.None;
         }

@@ -53,7 +53,10 @@ public sealed class SiegeSimulationTests(ITestOutputHelper output)
 
         // The corridors: the plain run and the mean.
         // Wave 2 (the calibration 1:1, weaker orc warriors): every corridor lower, the order kept (M12, «лучше замок»).
-        Assert.InRange(open[0].DefendersLostPermille, 350, 550);
+        // Iteration 2 (Б1, ADR 0033, PROGRESS-3a-notes): one fighter a tile and at most four on a target — the raid no longer strikes one
+        // defender from one tile all at once, so the open field costs the defenders less (the mean 447 → 353 ‰, inside its corridor; the
+        // plain run 333 ‰). The plain run's floor follows the design's shift; the mean's corridor and the order «лучше замок» stay.
+        Assert.InRange(open[0].DefendersLostPermille, 300, 550);
         Assert.InRange(palisade[0].DefendersLostPermille, 100, 300);
         Assert.InRange(stone[0].DefendersLostPermille, 0, 150);
         Assert.InRange(Mean(open), 350, 550);

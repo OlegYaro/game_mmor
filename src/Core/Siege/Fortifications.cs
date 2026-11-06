@@ -121,9 +121,16 @@ public static class Fortifications
     /// <c>assault.json frontDefenderTiles</c>): alive, on the map, not down or sheltered, a unit that neither flees nor only breaks
     /// buildings, a villager only when called to arms. The commander of the assault reads it per front.
     /// </summary>
-    public static int DefendersNear(Simulation sim, int tile, byte faction, int radius)
+    public static int DefendersNear(Simulation sim, int tile, byte faction, int radius) => DefendersNear(sim, tile, faction, radius, out _);
+
+    /// <summary>
+    /// <see cref="DefendersNear(Simulation, int, byte, int)"/> with their power (the sum of <see cref="UnitDef.Power"/>), which the commander
+    /// of the assault weighs against its own (iteration 2, Б4, step 3a-2).
+    /// </summary>
+    public static int DefendersNear(Simulation sim, int tile, byte faction, int radius, out int power)
     {
         ArgumentNullException.ThrowIfNull(sim);
+        power = 0;
         if (sim.World is not { } world || tile < 0 || tile >= world.Size * world.Size)
         {
             return 0;
@@ -143,6 +150,7 @@ public static class Fortifications
                 && (!Combatants.IsVillager(sim, owners[i]) || world.Residents.Get(owners[i]).State == Residents.ResidentState.Defending))
             {
                 count++;
+                power += Assault.AssaultTactics.PowerOf(sim.Content, sim.Content.Get<UnitDef>(c.Unit));
             }
         }
 

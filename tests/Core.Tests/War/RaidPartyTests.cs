@@ -162,7 +162,14 @@ public sealed class RaidPartyTests
         Assert.True(RaidParty.TryLaunch(sim, world, Orc, PartyKind.Raid, 1200, 0, out PartyRecord? party, out _));
         string[] units = [.. party!.Composition.Select(c => Data.Get(c.Unit).Id)];
         Assert.Contains("wolf_rider", units);
-        Assert.Contains("orc_ram", units);
+        Assert.DoesNotContain("orc_ram", units); // iteration 2 (Б6): a ram by the plan only, for a whole gate (the town has none)
+
+        // With a gate the plan buys exactly one ram for it, first.
+        Building center = world.Buildings.Get(Construction.FindCenter(sim));
+        SiegeTestWorld.Fort(sim, "gate", center.X - 1, center.Y + 5);
+        world.Factions.SettlementsList[0] = world.Factions.SettlementsList[0] with { Garrison = 900 };
+        Assert.True(RaidParty.TryLaunch(sim, world, Orc, PartyKind.Raid, 1200, 0, out party, out _));
+        Assert.Equal(1, party!.Composition.Where(c => Data.Get(c.Unit).Id == "orc_ram").Sum(c => c.Count));
     }
 
     [Fact]

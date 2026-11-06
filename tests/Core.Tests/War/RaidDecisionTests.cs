@@ -100,7 +100,7 @@ public sealed class RaidDecisionTests
 
     [Fact]
     [Trait("Req", "FR-WAR-05")]
-    public void ARaidCarriesTheCampsPointsOutOfItsGarrisonWithAHabitRolledBySeed()
+    public void ARaidCarriesTheCampsPointsOutOfItsGarrisonWithTheHabitOfItsCampsPersonality()
     {
         (Simulation sim, _) = NewTown(villagers: 6, garrison: 240);
         int expected = RaidDecision.RaidPoints(Data, FactionIds.RaceOf(Data, Orc), sim.World!.Factions.Settlements[0], 6, Difficulty.Normal, 1000, false);
@@ -108,22 +108,19 @@ public sealed class RaidDecisionTests
         PartyRecord party = ForceRaid(sim);
         Assert.InRange(party.Points, expected - 29, expected); // the cheapest unit of the camp is 30 points
         Assert.Equal(240 - party.Points, sim.World.Factions.Settlements[0].Garrison);
-        Assert.NotEqual(RaidHabit.None, party.Habit);
 
-        // The same seed rolls the same habit; over many seeds both habits come (raids.json habits: 1 and 1).
-        var habits = new HashSet<RaidHabit>();
-        for (int seed = 0; seed < 12; seed++)
+        // Iteration 2 (Б4, 03 §7.5): no coin for the raid — the habit is the old name of its camp's personality, the same for every raid
+        // of the camp (a personality without an old habit announces none).
+        Core.Content.AssaultPersonalityDef personality = Core.Siege.Assault.AssaultCommander.PersonalityOf(sim, party.Source);
+        RaidHabit named = RaidHabits.TryParse(personality.Habit, out RaidHabit h) ? h : RaidHabit.None;
+        Assert.Equal(named, party.Habit);
+        for (int draw = 0; draw < 5; draw++)
         {
-            (Simulation other, _) = NewTown(villagers: 6, garrison: 240);
-            for (int draw = 0; draw < seed; draw++)
-            {
-                other.Rng[RngStreamId.Factions].NextUInt64();
-            }
-
-            habits.Add(ForceRaid(other).Habit);
+            sim.Rng[RngStreamId.Factions].NextUInt64();
         }
 
-        Assert.Equal([RaidHabit.Direct, RaidHabit.WeakWall], habits.Order());
+        sim.World.Factions.PartiesList.Clear();
+        Assert.Equal(named, ForceRaid(sim).Habit);
     }
 
     [Fact]

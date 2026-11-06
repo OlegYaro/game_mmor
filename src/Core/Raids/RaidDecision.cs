@@ -204,28 +204,6 @@ public static class RaidDecision
     }
 
     /// <summary>
-    /// The habit of a new raid (03_plan §C п. 3, chosen by seed): one of <see cref="RaidBalanceDef.Habits"/> by weight, rolled
-    /// from the <c>factions</c> stream (one draw).
-    /// </summary>
-    internal static RaidHabit RollHabit(Simulation sim)
-    {
-        IReadOnlyList<RaidHabitDef> habits = sim.Content.Raids.Habits;
-        int total = habits.Sum(h => h.Weight);
-        int roll = sim.Rng[RngStreamId.Factions].NextInt(Math.Max(1, total));
-        foreach (RaidHabitDef habit in habits)
-        {
-            if (roll < habit.Weight && RaidHabits.TryParse(habit.Id, out RaidHabit parsed))
-            {
-                return parsed;
-            }
-
-            roll -= habit.Weight;
-        }
-
-        return RaidHabit.Direct;
-    }
-
-    /// <summary>
     /// The adaptation after a raid of <paramref name="party"/> ended (К6, <see cref="RaidAdaptationDef"/>): the new multiplier of
     /// the faction's raids and the extra rest. A raid the player broke (its fallen reached the retreat line) adds
     /// <see cref="RaidAdaptationDef.StepUpPermille"/>; one the player fought (killed <see cref="RaidAdaptationDef.FoughtPermille"/>

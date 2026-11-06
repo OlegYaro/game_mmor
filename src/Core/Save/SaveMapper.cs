@@ -243,7 +243,9 @@ internal static class SaveMapper
             p.SupplyList.Select(g => new CaravanGoodsDto(content.Get(g.Item).Id, g.Count)).ToArray(), p.Wagon == EntityId.None ? -1 : p.Wagon.Index,
             p.Wagon.Generation,
             p.HasCampaignDefaults ? null : new CampaignDto(NameOf(FactionNames.CampaignOutcomes, (int)p.Outcome, "campaign outcome"), p.FoodTaken, p.HutsRazed,
-                p.Slain, p.AutoRetreatOff, p.HungryTick), p.Booked ? true : null)).ToArray(),
+                p.Slain, p.AutoRetreatOff, p.HungryTick), p.Booked ? true : null,
+            p.Assault is not { } assault ? null : new AssaultDto(assault.Fronts.Select(f => new AssaultFrontDto(f.Tile, Siege.Assault.AssaultTactics.NameOf(f.Tactic))).ToArray(),
+                assault.SinceTick, assault.ReviewTick, assault.ReviewCount, assault.Ladders, assault.Switches))).ToArray(),
         table.NextPartyId,
         table.CaravanList.Select(c => new CaravanDto(c.Id, FactionIds.NameOf(content, c.Faction), c.Source, c.Level,
             NameOf(CaravanNames.States, (int)c.State, "caravan state"), c.DepartTick, c.ArriveTick, c.LeaveTick, c.Tile, c.Purse,
@@ -708,6 +710,21 @@ internal static class SaveMapper
             if (p.Booked is { } booked)
             {
                 parties[i] = parties[i] with { Booked = booked };
+            }
+
+            if (p.Assault is { } assault)
+            {
+                NotNull(assault.Fronts, "assault fronts");
+                parties[i] = parties[i] with
+                {
+                    Assault = new AssaultRecord(assault.Fronts.Select(f =>
+                    {
+                        NotNull(f, "assault front");
+                        return Siege.Assault.AssaultTactics.TryParse(f.Tactic, out Siege.Assault.AssaultTactic tactic) && tactic != Siege.Assault.AssaultTactic.None
+                            ? new AssaultFrontPick(f.Tile, tactic)
+                            : throw new InvalidDataException($"Unknown assault tactic '{f.Tactic}'.");
+                    }).ToArray(), assault.SinceTick, assault.ReviewTick, assault.ReviewCount, assault.Ladders, assault.Switches),
+                };
             }
         }
 
