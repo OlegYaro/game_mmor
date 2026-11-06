@@ -93,6 +93,16 @@
           "flees": {
             "type": "boolean"
           },
+          "attackTag": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Iteration 2 (Б19): the kind of its blows for combat.json counters (a row), one of counters.attackTags."
+          },
+          "targetTag": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "Iteration 2 (Б19): what it is as a target for combat.json counters (a column), one of counters.targetTags."
+          },
           "profession": {
             "type": [
               "string",
@@ -199,7 +209,9 @@
           "placesLadders",
           "structureDamagePermille",
           "structuresOnly",
-          "flees"
+          "flees",
+          "attackTag",
+          "targetTag"
         ],
         "additionalProperties": false
       }

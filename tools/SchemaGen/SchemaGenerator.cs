@@ -59,6 +59,11 @@ public static class SchemaGenerator
             JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Ui.IconsFile)), options),
             nameof(Game.Ui.IconsFile));
 
+        // The battle mode's view (data/ui/battle.json, iteration 2, Б22): the same strict options.
+        result[Game.Battle.BattleViewFile.SchemaFileName] = Write(
+            JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Battle.BattleViewFile)), options),
+            nameof(Game.Battle.BattleViewFile));
+
         return result;
     }
 

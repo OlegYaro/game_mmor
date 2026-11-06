@@ -31,6 +31,25 @@
       "trainSkillCap": 10,
       "heroUnit": "unit_hero",
       "villagerUnit": "unit_villager",
+      "maxMeleePerTarget": 4,
+      "counters": {
+        "attackTags": ["melee", "arrow", "beast", "unarmed", "ram"],
+        "targetTags": ["infantry", "ranged", "militia", "cavalry", "engine", "civilian", "structure"],
+        "structureTag": "structure",
+        "table": [
+          { "attack": "melee", "target": "structure", "permille": 350 },
+          { "attack": "arrow", "target": "structure", "permille": 350 },
+          { "attack": "beast", "target": "structure", "permille": 0 },
+          { "attack": "unarmed", "target": "structure", "permille": 0 },
+          { "attack": "ram", "target": "structure", "permille": 3000 },
+          { "attack": "ram", "target": "infantry", "permille": 0 },
+          { "attack": "ram", "target": "ranged", "permille": 0 },
+          { "attack": "ram", "target": "militia", "permille": 0 },
+          { "attack": "ram", "target": "cavalry", "permille": 0 },
+          { "attack": "ram", "target": "engine", "permille": 0 },
+          { "attack": "ram", "target": "civilian", "permille": 0 }
+        ]
+      },
       "forgeBuilding": "forge",
       "soldiers": {
         "recruits": [

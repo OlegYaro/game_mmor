@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BattleBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean",
+            "description": "True while the numbers are placeholders."
+          },
+          "maxTheatres": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4,
+            "description": "Most battle theatres at once (the player's campaign and one raid on the city)."
+          },
+          "deployLeadTicks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "The defence's deployment opens this many ticks before the raid arrives (or at once by battle_prepare)."
+          },
+          "woundedHpPermille": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "A survivor below this share of its health (thousandths) is listed as wounded in the result."
+          },
+          "releaseOnResult": {
+            "type": "boolean",
+            "description": "True: the alarm ends at the result when no other raid is on its way; false: after combat.json alarmQuietTicks."
+          },
+          "deployZoneTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "description": "At the approaches of an assault the player's squads deploy within this many tiles of the field camp."
+          },
+          "routCausesShown": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8,
+            "description": "The result keeps this many morale causes per routed squad."
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "maxTheatres",
+          "deployLeadTicks",
+          "woundedHpPermille",
+          "releaseOnResult",
+          "deployZoneTiles",
+          "routCausesShown"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BattleViewFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "marginTiles": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 64
+    },
+    "minBoundsTiles": {
+      "type": "integer",
+      "minimum": 8,
+      "maximum": 512
+    },
+    "introSeconds": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "enterCameraSeconds": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "autoPauseDeploy": {
+      "type": "boolean"
+    },
+    "eventCamera": {
+      "type": "boolean"
+    },
+    "slowStart": {
+      "type": "boolean"
+    },
+    "slowStartScale": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 1
+    },
+    "delegateMaxSpeed": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "resultAutoCloseSeconds": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 120
+    },
+    "fastFrameBudgetMicroseconds": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 100000
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "marginTiles",
+    "minBoundsTiles",
+    "introSeconds",
+    "enterCameraSeconds",
+    "autoPauseDeploy",
+    "eventCamera",
+    "slowStart",
+    "slowStartScale",
+    "delegateMaxSpeed",
+    "resultAutoCloseSeconds",
+    "fastFrameBudgetMicroseconds"
+  ],
+  "additionalProperties": false
+}

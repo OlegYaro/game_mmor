@@ -132,6 +132,10 @@ internal static class TestPaths
         orders["items"]![0]!["goods"] = new System.Text.Json.Nodes.JsonArray();
         orders["items"]![0]!["clearLair"]!["chancePermille"] = 1000;
         source.Add("balance/orders.json", orders.ToJsonString());
+
+        // Iteration 2, step 3a-0: the assault commander and the battle theatre (required) as they are; they name no other content.
+        source.Add("balance/assault.json", File.ReadAllText(Path.Combine(Data, "balance/assault.json")));
+        source.Add("balance/battle.json", File.ReadAllText(Path.Combine(Data, "balance/battle.json")));
         return source;
     }
 

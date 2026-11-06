@@ -22,6 +22,7 @@ public sealed class CivilizationContentTests
         "balance/campaign.json", // wave 2, frame K-2: required
         "balance/chief.json", "heroes/gear.json", "heroes/talents.json", // wave 5a, frame K-3: required; loot and the chief name gear
         "balance/captives.json", "balance/orders.json", // wave 6: required; they name relation reasons and items
+        "balance/assault.json", "balance/battle.json", // iteration 2, step 3a-0: required
     ];
 
     private static string Read(string path) => File.ReadAllText(Path.Combine(TestPaths.Data, path));

@@ -142,6 +142,41 @@ public sealed record RaceDef(
         return -1;
     }
 
+    /// <summary>
+    /// Iteration 2 (Б6, T4): the technologies a settlement of this race knows at level index <paramref name="levelIndex"/> (0-based,
+    /// as <see cref="LevelIndexOf"/>): the <see cref="StartTechnologies"/>, then those of every level up to it, each once, in that order.
+    /// A negative index gives the start technologies only; an index past the last level gives all.
+    /// </summary>
+    public IReadOnlyList<string> TechnologiesAt(int levelIndex)
+    {
+        List<string> known = [];
+        foreach (string technology in StartTechnologies)
+        {
+            AddOnce(known, technology);
+        }
+
+        for (int i = 0; i <= levelIndex && i < SettlementLevels.Count; i++)
+        {
+            foreach (string technology in SettlementLevels[i].Technologies)
+            {
+                AddOnce(known, technology);
+            }
+        }
+
+        return known;
+
+        static void AddOnce(List<string> known, string technology)
+        {
+            if (!known.Contains(technology, StringComparer.Ordinal))
+            {
+                known.Add(technology);
+            }
+        }
+    }
+
+    /// <summary>True when a settlement of this race at level index <paramref name="levelIndex"/> knows <paramref name="technology"/> (<see cref="TechnologiesAt"/>).</summary>
+    public bool Knows(int levelIndex, string technology) => TechnologiesAt(levelIndex).Contains(technology, StringComparer.Ordinal);
+
     /// <summary>Checks the reserved id, the level order (first on day 0, then later days, unique ids) and the army's levels.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
     public IEnumerable<(string Path, string Message)> CheckConsistency()

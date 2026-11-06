@@ -51,6 +51,8 @@ public sealed class ContentCatalog
         Chief = defs.OfType<ChiefBalanceDef>().Single();
         Captives = defs.OfType<CaptivesBalanceDef>().Single();
         Orders = defs.OfType<OrdersBalanceDef>().Single();
+        Assault = defs.OfType<AssaultBalanceDef>().Single();
+        Battle = defs.OfType<BattleBalanceDef>().Single();
         Talents = [.. defs.OfType<TalentDef>().OrderBy(t => t.Rank).ThenBy(t => t.Id, StringComparer.Ordinal)];
         Gear = defs.OfType<GearDef>().ToArray();
         Units = defs.OfType<UnitDef>().ToArray();
@@ -131,6 +133,12 @@ public sealed class ContentCatalog
 
     /// <summary>The orders a friendly faction gives (data/balance/orders.json, wave 6).</summary>
     public OrdersBalanceDef Orders { get; }
+
+    /// <summary>The assault commander and the camps' personalities (data/balance/assault.json, iteration 2, Б4).</summary>
+    public AssaultBalanceDef Assault { get; }
+
+    /// <summary>The battle theatre's Core numbers (data/balance/battle.json, iteration 2, Б21).</summary>
+    public BattleBalanceDef Battle { get; }
 
     /// <summary>The chief's talents by rank, then id (data/heroes/talents.json, wave 5a).</summary>
     public IReadOnlyList<TalentDef> Talents { get; }
@@ -291,6 +299,8 @@ public sealed class ContentCatalog
         RequireExactlyOne<ChiefBalanceDef>(loaded, errors, "data/balance/chief.json");
         RequireExactlyOne<CaptivesBalanceDef>(loaded, errors, "data/balance/captives.json");
         RequireExactlyOne<OrdersBalanceDef>(loaded, errors, "data/balance/orders.json");
+        RequireExactlyOne<AssaultBalanceDef>(loaded, errors, "data/balance/assault.json");
+        RequireExactlyOne<BattleBalanceDef>(loaded, errors, "data/balance/battle.json");
         if (!loaded.Any(l => l.Def is NameListDef))
         {
             errors.Add(new ContentError(ContentErrorKind.Missing, string.Empty, string.Empty, "No NameListDef found (data/names/*.json)."));
@@ -391,6 +401,8 @@ public sealed class ContentCatalog
                 OrdersBalanceFile f => f.Items,
                 TalentFile f => f.Items,
                 GearFile f => f.Items,
+                AssaultBalanceFile f => f.Items,
+                BattleBalanceFile f => f.Items,
                 _ => throw new JsonException("Unexpected file content."),
             };
         }
@@ -1147,6 +1159,9 @@ public sealed class ContentCatalog
 
                 CheckRaids(file, index, raids, byId, errors);
                 break;
+            case AssaultBalanceDef assault:
+                AddConsistency(file, index, assault.CheckConsistency(), errors);
+                break;
             case SettlementTemplateDef template:
                 AddConsistency(file, index, template.CheckConsistency(), errors);
                 CheckTemplate(file, index, template, byId, errors);
@@ -1186,6 +1201,22 @@ public sealed class ContentCatalog
         {
             errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].hp",
                 $"Unit '{unit.Id}': hp is 0 exactly for the hero's unit (combat.json heroUnit; its health is hero.json's)."));
+        }
+
+        // Iteration 2 (Б19): the unit's tags are a row and a column of combat.json counters.
+        if (byId.Values.OfType<CombatBalanceDef>().FirstOrDefault()?.Counters is { } counters)
+        {
+            if (!counters.AttackTags.Contains(unit.AttackTag, StringComparer.Ordinal))
+            {
+                errors.Add(new ContentError(ContentErrorKind.Reference, file, $"$.items[{index}].attackTag",
+                    $"Unit '{unit.Id}': '{unit.AttackTag}' is not one of combat.json counters.attackTags."));
+            }
+
+            if (!counters.TargetTags.Contains(unit.TargetTag, StringComparer.Ordinal))
+            {
+                errors.Add(new ContentError(ContentErrorKind.Reference, file, $"$.items[{index}].targetTag",
+                    $"Unit '{unit.Id}': '{unit.TargetTag}' is not one of combat.json counters.targetTags."));
+            }
         }
     }
 

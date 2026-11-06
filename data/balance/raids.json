@@ -23,6 +23,7 @@
       "entryMarginTiles": 24,
       "warningTicks": 1125,
       "retreatAtPermille": 500,
+      "retreatPowerPermille": 600,
       "maxSiegeTicks": 2250,
       "lootRadiusTiles": 40,
       "stacksPerFighter": 1,

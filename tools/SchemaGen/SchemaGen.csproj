@@ -25,5 +25,7 @@
     <Compile Include="../../src/Game/World/CameraZoomMath.cs" Link="Game/CameraZoomMath.cs" />
     <!-- The map from game ids to icons (iteration 2, wave 2) likewise. -->
     <Compile Include="../../src/Game/Ui/IconData.cs" Link="Game/IconData.cs" />
+    <!-- The battle mode's view (iteration 2, Б22, ADR 0038) likewise. -->
+    <Compile Include="../../src/Game/Battle/BattleViewData.cs" Link="Game/BattleViewData.cs" />
   </ItemGroup>
 </Project>

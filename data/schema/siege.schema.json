@@ -96,6 +96,18 @@
             "minimum": 1,
             "maximum": 1000000
           },
+          "maxDropTiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4,
+            "description": "Iteration 2 (Б5): most height steps a fighter of either side may jump down, taking fallDamagePermille; climbing up stays one step."
+          },
+          "dropStepPermille": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 100000,
+            "description": "Iteration 2 (Б5): path cost of a jump down, in thousandths of a normal step."
+          },
           "wallDurability": {
             "type": "boolean",
             "default": false,
@@ -408,7 +420,9 @@
           "breachBaseCost",
           "breachHpDivisor",
           "breachMaxCost",
-          "gateRestoreTicks"
+          "gateRestoreTicks",
+          "maxDropTiles",
+          "dropStepPermille"
         ],
         "additionalProperties": false
       }
