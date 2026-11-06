@@ -7,6 +7,7 @@ using Core.Sim;
 using Game.Gameplay;
 using Game.Sim;
 using Game.Ui;
+using Game.Ui.Kit;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
 
@@ -40,13 +41,18 @@ public static class TopBarSmoke
             foreach (Vector2I size in _windowSizes)
             {
                 window.Size = size;
-                string? layout = CheckLayout(root, bar, size);
+                string? layout = CheckLayout(root, bar, size) ?? CheckNews(root, size);
                 if (layout is not null)
                 {
                     return layout;
                 }
 
                 heightBefore = Math.Max(heightBefore, bar.Size.Y);
+            }
+
+            if (CheckButtons(hud.Buttons) is { } buttonsProblem)
+            {
+                return buttonsProblem;
             }
 
             // Every catalog item in the backpack: still eight slots (wave 1a: the storage fill), the bar no taller and no wider.
@@ -154,6 +160,158 @@ public static class TopBarSmoke
         return null;
     }
 
+    // A control's rectangle in the coordinates of its interface root (the root scales what it holds, so global sizes would lie).
+    private static Rect2 Local(Control control) =>
+        new(UiRoot.Of(control) is { } root ? root.GetGlobalTransform().AffineInverse() * control.GlobalPosition : control.GlobalPosition, control.Size);
+
+    // The window buttons: seven icon buttons side by side in one row, each with its key badge; their size does not change when the
+    // trade button shows the caravan's timer and the chief's shows «!».
+    private static string? CheckButtons(WindowButtons buttons)
+    {
+        IReadOnlyList<Button> all = buttons.All;
+        if (all.Count != 7)
+        {
+            return $"window buttons: {all.Count} buttons, expected 7";
+        }
+
+        foreach (Button button in all)
+        {
+            if (KitIds.Find<Badge>(button, "Key") is not { Visible: true } key || key.Text.Length != 1)
+            {
+                return $"window buttons: {button.Name} has no key badge";
+            }
+
+            if (button.TooltipText.Length == 0)
+            {
+                return $"window buttons: {button.Name} has no tooltip";
+            }
+        }
+
+        buttons.SetCaravanHere(false);
+        buttons.SetChief(1, false);
+        buttons.GetParent<Container>().Notification((int)Container.NotificationSortChildren);
+        Vector2[] before = all.Select(b => b.Size).ToArray();
+        buttons.SetCaravanHere(true, 11);
+        buttons.SetChief(3, true);
+        buttons.Notification((int)Container.NotificationSortChildren);
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (all[i].Size != before[i])
+            {
+                return $"window buttons: {all[i].Name} changed from {before[i]} to {all[i].Size} with its badge";
+            }
+
+            if (i > 0 && (Math.Abs(all[i].Position.Y - all[0].Position.Y) > 0.5f || all[i].Position.X < all[i - 1].Position.X + all[i - 1].Size.X - 0.5f))
+            {
+                return $"window buttons: {all[i].Name} is not beside {all[i - 1].Name} in one row";
+            }
+        }
+
+        if (!buttons.TradeBadgeText.Contains("11", StringComparison.Ordinal) || !buttons.HeroBadgeShown)
+        {
+            return $"window buttons: badges show '{buttons.TradeBadgeText}' and chief {buttons.HeroBadgeShown}";
+        }
+
+        buttons.SetCaravanHere(false);
+        buttons.SetChief(1, false);
+        if (buttons.TradeBadgeText.Length != 0 || buttons.HeroBadgeShown)
+        {
+            return "window buttons: the badges stay after the caravan left and the talent was chosen";
+        }
+
+        return null;
+    }
+
+    // The news feed: levels, the repeat counter, the cap, the order, no overlap with the bar and the herald's strip, and the fold
+    // into the counter under a window that reaches into its place.
+    private static string? CheckNews(GameRoot root, Vector2I size)
+    {
+        // The smoke scene has no overlay of the game's own: a host of its own sits on the interface root, like the game's.
+        var hud = root.GetNode<Hud>("Ui/Root/Hud");
+        Node ui = root.GetNode("Ui/Root");
+        var toasts = new ToastHost { Name = "SmokeToasts" };
+        ui.AddChild(toasts);
+        toasts.Bind(ui, hud);
+        try
+        {
+            return CheckFeed(root, toasts, hud, size);
+        }
+        finally
+        {
+            ui.RemoveChild(toasts);
+            toasts.Free();
+        }
+    }
+
+    private static string? CheckFeed(GameRoot root, ToastHost toasts, Hud hud, Vector2I size)
+    {
+        toasts.Clear();
+        toasts.Show("ui.residents.toast.arrived");
+        toasts.Show("ui.residents.toast.arrived");
+        toasts.Show("ui.residents.toast.arrived");
+        if (toasts.Notices is not [{ Times: 3, Level: NoticeLevel.News }])
+        {
+            return $"news at {size}: three equal messages gave {toasts.Notices.Count} notices (want one with ×3)";
+        }
+
+        toasts.Show("ui.residents.toast.food_shortage");
+        toasts.Show("event.combat.hero_downed");
+        toasts.Show("ui.toast.saved");
+        IReadOnlyList<Notice> shown = toasts.Notices;
+        if (shown.Count != 3 || shown[0].Level != NoticeLevel.Critical || shown[1].Level != NoticeLevel.Important || shown[2].Level != NoticeLevel.News)
+        {
+            return $"news at {size}: expected critical, important, news in the feed, got {string.Join(", ", shown.Select(n => n.Level))}";
+        }
+
+        hud.Bar.LayoutNow();
+        Rect2 bar = Local(hud.Bar);
+        Rect2 region = toasts.FeedRegion;
+        if (bar.Intersects(region))
+        {
+            return $"news at {size}: the feed's place {region} lies on the top bar {bar}";
+        }
+
+        // The herald's strip, centred under the bar (where the director puts it), beside the feed and above the windows.
+        if (root.Director is { } director)
+        {
+            float width = UiRoot.Of(toasts)?.Size.X ?? 0;
+            var herald = new Rect2((width - HeraldBar.StripWidth) / 2, bar.End.Y + UiTheme.SpaceS, HeraldBar.StripWidth, director.Herald.GetCombinedMinimumSize().Y);
+            if (herald.Intersects(region) || herald.Intersects(bar) || herald.End.Y > TopBar.ClearBelow)
+            {
+                return $"news at {size}: the herald's strip {herald} meets the feed {region}, the bar {bar} or the windows' zone (below {TopBar.ClearBelow})";
+            }
+        }
+
+        // A window over the feed's place folds it; the counter stays above the windows' zone; closing the window opens the feed.
+        var storage = root.GetNode<StorageWindow>("Ui/Root/StorageWindow");
+        storage.Open();
+        toasts.RefreshFold();
+        bool covered = Local(storage).Intersects(region);
+        string? problem = null;
+        if (toasts.Folded != covered)
+        {
+            problem = $"news at {size}: the window {Local(storage)} and the feed {region}: folded {toasts.Folded}, overlap {covered}";
+        }
+        else if (covered)
+        {
+            toasts.Show("ui.toast.saved");
+            if (!toasts.Counter.Visible || toasts.Counter.OffsetTop + toasts.Counter.GetCombinedMinimumSize().Y > TopBar.ClearBelow || !toasts.Counter.Fact.Contains('1', StringComparison.Ordinal))
+            {
+                problem = $"news at {size}: the counter '{toasts.Counter.Fact}' is hidden, counts wrong or lies in the windows' zone";
+            }
+        }
+
+        storage.Close();
+        toasts.RefreshFold();
+        if (problem is null && toasts.Folded)
+        {
+            problem = $"news at {size}: the feed stays folded after the window closed";
+        }
+
+        toasts.Clear();
+        return problem;
+    }
+
     // Overlap with a positive area (touching edges is fine).
     private static bool Touch(Rect2 a, Rect2 b) => a.Grow(-0.5f).Intersects(b.Grow(-0.5f));
 
@@ -189,7 +347,7 @@ public static class TopBarSmoke
         long days = FoodSupply.DaysLeft(sim);
         string food = days < 0 ? "—" : string.Format(CultureInfo.InvariantCulture, resources.Tr("ui.res.food_days"), days);
         int places = Housing.TotalFreePlaces(sim) + sim.World!.Residents.Values.ToArray().Count(r => r.Home != Core.Entities.EntityId.None);
-        string people = string.Create(CultureInfo.InvariantCulture, $"{sim.World.Residents.Count}/{places}");
+        string people = string.Format(CultureInfo.InvariantCulture, resources.Tr("ui.res.people_short"), sim.World.Residents.Count, places);
         if (resources.ValueText(ItemUiGroups.Wood) != wood.ToString(CultureInfo.InvariantCulture)
             || resources.ValueText(ItemUiGroups.Money) != gold.ToString(CultureInfo.InvariantCulture)
             || resources.ValueText(ItemUiGroups.Food) != food || resources.ValueText(ResourceBar.ResidentsSlot) != people)

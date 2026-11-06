@@ -1,0 +1,129 @@
+using System.Text.Json;
+using Game.Ui;
+using Core.Tests.Content;
+
+namespace Core.Tests.Ui;
+
+/// <summary>The news feed of iteration 2 (В8, 04_ui_design.md §B9): the levels from <c>data/ui/news.json</c>, the «×N» merge, the cap and the fold.</summary>
+public sealed class NewsFeedTests
+{
+    private static NewsFile File { get; } = NewsFile.Parse(System.IO.File.ReadAllText(Path.Combine(TestPaths.Data, NewsFile.Folder, NewsFile.FileName)));
+
+    [Fact]
+    [Trait("Req", "FR-UI-06")]
+    public void TheDataFileIsValidAndItsIconsAndLevelsAreKnown()
+    {
+        string icons = System.IO.File.ReadAllText(Path.Combine(TestPaths.Data, IconsFile.Folder, IconsFile.FileName));
+        IconsFile map = IconsFile.Parse(icons);
+        foreach (NewsLevel level in Enum.GetValues<NewsLevel>())
+        {
+            Assert.True(File.Icons.TryGetValue(level.ToString().ToLowerInvariant(), out string? icon), $"no icon for {level}");
+            Assert.True(map.States.ContainsKey(icon!), $"icon '{icon}' of {level} is not a state of icons.json");
+        }
+
+        Assert.True(File.Timing.NewsSeconds < File.Timing.ImportantSeconds && File.Timing.ImportantSeconds < File.Timing.CriticalSeconds);
+        Assert.Equal(3, File.Timing.MaxShown);
+        Assert.True(File.Rules.Select(r => r.Prefix).Distinct().Count() == File.Rules.Count, "a prefix is listed twice");
+    }
+
+    [Fact]
+    [Trait("Req", "FR-UI-06")]
+    public void EveryRuleNamesTranslatedMessagesAndTheLongestPrefixWins()
+    {
+        string[] keys = System.IO.File.ReadLines(Path.Combine(TestPaths.Root, "locale", "strings.csv")).Select(l => l.Split(',')[0]).ToArray();
+        foreach (NewsRule rule in File.Rules)
+        {
+            Assert.Contains(keys, k => k.StartsWith(rule.Prefix, StringComparison.Ordinal));
+        }
+
+        Assert.Equal(NewsLevel.Critical, File.LevelOf("event.combat.alarm_on"));
+        Assert.Equal(NewsLevel.Critical, File.LevelOf("ui.toast.load_version"));
+        Assert.Equal(NewsLevel.Important, File.LevelOf("ui.residents.toast.food_shortage"));
+        Assert.Equal(NewsLevel.News, File.LevelOf("ui.residents.toast.arrived"));
+        Assert.Equal(NewsLevel.News, File.LevelOf("Ready text that is no key"));
+        var nested = File with { Rules = [new NewsRule("ui.", NewsLevel.Important), new NewsRule("ui.toast.", NewsLevel.Critical)] };
+        Assert.Equal(NewsLevel.Critical, nested.LevelOf("ui.toast.saved"));
+        Assert.Equal(NewsLevel.Important, nested.LevelOf("ui.other"));
+    }
+
+    [Fact]
+    public void ASchemaViolationIsRefused()
+    {
+        string json = System.IO.File.ReadAllText(Path.Combine(TestPaths.Data, NewsFile.Folder, NewsFile.FileName)).Replace("\"maxShown\": 3", "\"maxShown\": 99", StringComparison.Ordinal);
+        Assert.Throws<InvalidDataException>(() => NewsFile.Parse(json));
+        Assert.ThrowsAny<JsonException>(() => NewsFile.Parse("""{"timing": {}}"""));
+    }
+
+    [Fact]
+    public void TheSameMessageIsMergedIntoOneWithACounterAndItsTimeStartsAgain()
+    {
+        var feed = new NewsFeed(File);
+        NewsItem first = feed.Add("ui.residents.toast.arrived");
+        feed.Advance(3);
+        NewsItem again = feed.Add("ui.residents.toast.arrived");
+        NewsItem third = feed.Add("ui.residents.toast.arrived");
+        Assert.Same(first, again);
+        Assert.Same(first, third);
+        Assert.Single(feed.Items);
+        Assert.Equal(3, first.Times);
+        Assert.Equal(first.Total, first.Left);
+        Assert.False(feed.Advance(first.Total - 0.5));
+        Assert.True(feed.Advance(1));
+        Assert.Empty(feed.Items);
+    }
+
+    [Fact]
+    public void LevelsStayForTheirOwnTime()
+    {
+        var feed = new NewsFeed(File);
+        feed.Add("ui.residents.toast.arrived");
+        feed.Add("ui.residents.toast.food_shortage");
+        feed.Add("event.combat.alarm_on");
+        feed.Advance(File.Timing.NewsSeconds + 0.1);
+        Assert.Equal([NewsLevel.Important, NewsLevel.Critical], feed.Items.Select(i => i.Level).ToArray());
+        feed.Advance(File.Timing.ImportantSeconds - File.Timing.NewsSeconds);
+        Assert.Equal([NewsLevel.Critical], feed.Items.Select(i => i.Level).ToArray());
+        feed.Advance(File.Timing.CriticalSeconds);
+        Assert.Empty(feed.Items);
+    }
+
+    [Fact]
+    public void TooManyMessagesPushOutTheQuietestOldestAndNeverTheNewOne()
+    {
+        var feed = new NewsFeed(File);
+        feed.Add("event.combat.alarm_on");
+        feed.Add("ui.toast.saved");
+        feed.Add("ui.residents.toast.arrived");
+        feed.Add("ui.residents.toast.food_shortage");
+        Assert.Equal(3, feed.Items.Count);
+        Assert.DoesNotContain(feed.Items, i => i.Key == "ui.toast.saved");
+        Assert.Equal(1, feed.Pushed);
+        feed.Add("ui.hint.something");
+        Assert.Contains(feed.Items, i => i.Key == "ui.hint.something");
+        Assert.Contains(feed.Items, i => i.Key == "event.combat.alarm_on");
+    }
+
+    [Fact]
+    public void AFoldedFeedCountsWhatComesAndOpensClean()
+    {
+        var feed = new NewsFeed(File);
+        Assert.True(feed.SetFolded(true));
+        Assert.False(feed.SetFolded(true));
+        feed.Add("ui.toast.saved");
+        feed.Add("ui.toast.saved");
+        Assert.Equal(2, feed.Missed);
+        Assert.Single(feed.Items);
+        Assert.True(feed.SetFolded(false));
+        Assert.Equal(0, feed.Missed);
+    }
+
+    [Fact]
+    public void TheFadeIsFullUntilTheLastMoment()
+    {
+        var feed = new NewsFeed(File);
+        NewsItem item = feed.Add("ui.toast.saved");
+        Assert.Equal(1, feed.Opacity(item));
+        feed.Advance(item.Total - (File.Timing.FadeSeconds / 2));
+        Assert.InRange(feed.Opacity(item), 0.45, 0.55);
+    }
+}

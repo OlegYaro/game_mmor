@@ -5,16 +5,18 @@ using Core.Economy;
 using Core.Sim;
 using Game.Goals;
 using Game.Sim;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
 
 /// <summary>
-/// The resource strip in the middle of the <see cref="TopBar"/> (FR-UI-01, docs/research/resource-bar.md variant A): eight fixed
-/// slots — food (days it lasts), wood, stone, metal, weapons, gold, residents (with the next wanderer and the chance in the
-/// tooltip, amber when no place is free; wave 1a) and the storage fill in stacks (wave 1a, UI-006: amber from 80 %, red when
-/// full, a toast when a line is crossed) — each an icon (<see cref="ResourceIcon"/>),
-/// one number and a trend arrow (<see cref="TrendMark"/>). The number of slots never depends on the number of items: an item
+/// The resource strip in the middle of the <see cref="TopBar"/> (FR-UI-01, iteration 2 В7, 04_ui_design.md §B4): seven chips — food
+/// (days it lasts), wood, stone, metal, weapons, gold and residents («30 жит. · мест: 34», amber with the count of the homeless in
+/// the tooltip when there are more residents than houses, the next wanderer and the chance in the tooltip) — and «Склады [bar] 9/20»,
+/// the storage fill in stacks (UI-006: amber from 80 %, red when full, a toast when a line is crossed). Each is an icon
+/// (<see cref="ResourceIcon"/>), one number in strong type and a trend of arrow and «+40» in small type (<see cref="TrendMark"/>;
+/// arrows only when the strip is too narrow, <see cref="TrendsCompact"/>). The number of slots never depends on the number of items: an item
 /// is listed in its group's tooltip (<see cref="ItemDef.UiGroup"/>) and in the storage window. A slot that runs low or is
 /// empty gets a coloured border and a "!" badge (thresholds in <c>data/balance/economy.json</c>); a group the settlement never
 /// had in this session is drawn faded and does not warn. The slots sit in a flow container that wraps instead of growing, so
@@ -46,6 +48,12 @@ public partial class ResourceBar : PanelContainer
     /// <summary>A slot of a stock group was clicked (open the storage window).</summary>
     public event Action? StorageRequested;
 
+    /// <summary>
+    /// A slot of an item group was clicked: its id (<see cref="ItemUiGroups.All"/>), so the storage window can open on that group
+    /// (raised together with <see cref="StorageRequested"/>; the storage fill slot raises only that one).
+    /// </summary>
+    public event Action<string>? GroupRequested;
+
     /// <summary>The residents slot was clicked (open the residents window).</summary>
     public event Action? ResidentsRequested;
 
@@ -74,8 +82,6 @@ public partial class ResourceBar : PanelContainer
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ShrinkBegin;
         _row = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = FlowContainer.AlignmentMode.Center };
-        _row.AddThemeConstantOverride("h_separation", UiTheme.SpaceS);
-        _row.AddThemeConstantOverride("v_separation", 4);
         AddChild(_row);
         foreach (string group in ItemUiGroups.All)
         {
@@ -173,6 +179,7 @@ public partial class ResourceBar : PanelContainer
         }
 
         ShownText = _text.ToString();
+        FitTrends();
         AlertStorage(fill);
     }
 
@@ -233,9 +240,21 @@ public partial class ResourceBar : PanelContainer
         slot.Root.TooltipText = tip.ToString();
         slot.Icon.Level = level;
         slot.Icon.Faded = fill.Capacity == 0;
+        if (slot.Fill is { } bar)
+        {
+            bar.Set(fill.Used, fill.Capacity);
+            bar.Kind = fill.Capacity == 0 ? BarKind.Neutral : level switch
+            {
+                StockLevel.None => BarKind.Bad,
+                StockLevel.Low => BarKind.Warn,
+                _ => BarKind.Good,
+            };
+        }
+
         ApplyLevel(slot, level);
     }
 
+    // The frame says the level (amber, red), and the icon carries the «!»: the number itself stays in the one strong type.
     private static void ApplyLevel(Slot slot, StockLevel level)
     {
         slot.Root.ThemeTypeVariation = level switch
@@ -244,13 +263,6 @@ public partial class ResourceBar : PanelContainer
             StockLevel.Low => UiTheme.ResourceSlotLow,
             _ => UiTheme.ResourceSlot,
         };
-        slot.Value.ThemeTypeVariation = level switch
-        {
-            StockLevel.None => UiTheme.BadText,
-            StockLevel.Low => UiTheme.WarnText,
-            _ => string.Empty,
-        };
-        slot.Value.AddThemeFontSizeOverride("font_size", UiTheme.FontNormal);
     }
 
     private void AddSlot(string id)
@@ -259,6 +271,42 @@ public partial class ResourceBar : PanelContainer
         slot.Root.GuiInput += e => OnSlotInput(id, e);
         _slots.Add(slot);
         _row.AddChild(slot.Root);
+    }
+
+    /// <summary>
+    /// True while the trends are only arrows: the strip is too narrow for the numbers (they are in the tooltips), checked every refresh.
+    /// The strip goes back to numbers once it is wide enough for them again.
+    /// </summary>
+    public bool TrendsCompact { get; private set; }
+
+    // Numbers first; when the slots wrap to a second row the trends shrink to arrows, and come back when the full width fits again.
+    private void FitTrends()
+    {
+        if (_row.Size.X <= 0)
+        {
+            return;
+        }
+
+        // The width every slot needs side by side with its numbers (what the numbers add is counted while they are hidden).
+        float need = _slots.Sum(s => s.Root.GetCombinedMinimumSize().X + (TrendsCompact ? s.Trend.NumberWidth : 0))
+            + ((_slots.Count - 1) * _row.GetThemeConstant("h_separation"));
+        if (!TrendsCompact && need > _row.Size.X)
+        {
+            SetTrendsCompact(true);
+        }
+        else if (TrendsCompact && _row.Size.X >= need + UiTheme.SpaceL)
+        {
+            SetTrendsCompact(false);
+        }
+    }
+
+    private void SetTrendsCompact(bool compact)
+    {
+        TrendsCompact = compact;
+        foreach (Slot slot in _slots)
+        {
+            slot.Trend.Compact = compact;
+        }
     }
 
     private Slot? Find(string id) => _slots.FirstOrDefault(s => s.Id == id);
@@ -270,7 +318,20 @@ public partial class ResourceBar : PanelContainer
     {
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
         {
-            (id == ResidentsSlot ? ResidentsRequested : StorageRequested)?.Invoke();
+            if (id == ResidentsSlot)
+            {
+                ResidentsRequested?.Invoke();
+            }
+            else
+            {
+                // A click on a group opens the storage on that group (the storage fill slot: the storage as it is).
+                StorageRequested?.Invoke();
+                if (id != StorageSlot)
+                {
+                    GroupRequested?.Invoke(id);
+                }
+            }
+
             AcceptEvent();
         }
     }
@@ -280,9 +341,12 @@ public partial class ResourceBar : PanelContainer
     private void ShowResidents(Slot slot, ResidentCounts residents, Simulation sim, bool language)
     {
         StateLine arrival = SettlementText.Arrival(this, sim);
-        StockLevel level = arrival.Warn ? StockLevel.Low : StockLevel.Normal;
-        string value = string.Create(CultureInfo.InvariantCulture, $"{residents.Count}/{residents.Places}");
-        string key = string.Create(CultureInfo.InvariantCulture, $"{value}|{residents.FreePlaces}|{residents.Idle}|{arrival.Text}|{arrival.Tooltip}");
+
+        // «30 жит. · мест: 34»; more residents than places is the warning, and the tooltip names how many have no house.
+        int homeless = Math.Max(0, residents.Count - (residents.Places - residents.FreePlaces));
+        StockLevel level = arrival.Warn || homeless > 0 ? StockLevel.Low : StockLevel.Normal;
+        string value = BuildingText.Format(this, "ui.res.people_short", residents.Count, residents.Places);
+        string key = string.Create(CultureInfo.InvariantCulture, $"{value}|{residents.FreePlaces}|{residents.Idle}|{homeless}|{arrival.Text}|{arrival.Tooltip}");
         if (!slot.Changed(key, language))
         {
             return;
@@ -290,7 +354,8 @@ public partial class ResourceBar : PanelContainer
 
         slot.Value.Text = value;
         slot.Root.TooltipText = Tr("ui.res.group.residents") + "\n"
-            + BuildingText.Format(this, "ui.res.people", residents.Count, residents.Places, residents.FreePlaces, residents.Idle) + "\n\n"
+            + BuildingText.Format(this, "ui.res.people", residents.Count, residents.Places, residents.FreePlaces, residents.Idle)
+            + (homeless > 0 ? "\n" + BuildingText.Format(this, "ui.res.homeless", homeless) : string.Empty) + "\n\n"
             + arrival.Text + "\n" + arrival.Tooltip + "\n\n"
             + Tr("ui.res.click_residents");
         slot.Icon.Level = level;
@@ -319,7 +384,7 @@ public partial class ResourceBar : PanelContainer
         slot.Root.TooltipText = tooltip;
         slot.Icon.Level = level;
         slot.Icon.Faded = !warn && group.Value == 0;
-        slot.Trend.Sign = group.Trend.Known ? (int)Math.Sign(group.Trend.NetPerDay) : 0;
+        slot.Trend.Set(group.Trend.NetPerDay, group.Trend.Known && !group.Trend.Idle);
         ApplyLevel(slot, level);
     }
 
@@ -480,12 +545,22 @@ public partial class ResourceBar : PanelContainer
                 CustomMinimumSize = new Vector2(UiTheme.SlotMinWidth, UiTheme.SlotHeight),
                 MouseDefaultCursorShape = CursorShape.PointingHand,
             };
-            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
-            row.AddThemeConstantOverride("separation", 6);
+            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center, ThemeTypeVariation = UiTheme.TightRow };
             Root.AddChild(row);
             Icon = new ResourceIcon(id);
             row.AddChild(Icon);
-            Value = UiTheme.Label(string.Empty);
+            if (id == StorageSlot)
+            {
+                // «Склады [бар] 9/20»: the caption, the fill and the stacks.
+                Label caption = UiTheme.Label("ui.res.group.storage", UiTheme.Muted);
+                caption.Name = "Caption";
+                caption.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+                row.AddChild(caption);
+                Fill = new Bar("Fill");
+                row.AddChild(Fill);
+            }
+
+            Value = UiTheme.Label(string.Empty, UiTheme.Strong);
             Value.VerticalAlignment = VerticalAlignment.Center;
             Value.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(Value);
@@ -502,6 +577,9 @@ public partial class ResourceBar : PanelContainer
         internal Label Value { get; }
 
         internal TrendMark Trend { get; }
+
+        // The fill bar of the storage slot; null for the others.
+        internal Bar? Fill { get; }
 
         // True (and remembers the key) when the shown values or the language changed.
         internal bool Changed(string key, bool language)

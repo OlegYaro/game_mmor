@@ -1,0 +1,37 @@
+{
+  "$schema": "../schema/ui_news.schema.json",
+  "timing": {
+    "newsSeconds": 5,
+    "importantSeconds": 8,
+    "criticalSeconds": 12,
+    "fadeSeconds": 0.6,
+    "maxShown": 3
+  },
+  "icons": {
+    "news": "check",
+    "important": "alert",
+    "critical": "sword"
+  },
+  "rules": [
+    { "prefix": "event.combat.alarm_on", "level": "critical" },
+    { "prefix": "event.combat.hero_downed", "level": "critical" },
+    { "prefix": "event.combat.gate_broken", "level": "critical" },
+    { "prefix": "event.combat.ladder_placed", "level": "critical" },
+    { "prefix": "ui.toast.save_failed", "level": "critical" },
+    { "prefix": "ui.toast.autosave_failed", "level": "critical" },
+    { "prefix": "ui.toast.load_", "level": "critical" },
+    { "prefix": "ui.toast.start_failed", "level": "critical" },
+    { "prefix": "event.combat.resident_killed", "level": "important" },
+    { "prefix": "event.combat.loot_taken", "level": "important" },
+    { "prefix": "event.combat.militia_on", "level": "important" },
+    { "prefix": "ui.residents.toast.food_last_day", "level": "important" },
+    { "prefix": "ui.residents.toast.food_shortage", "level": "important" },
+    { "prefix": "ui.residents.toast.left_hungry", "level": "important" },
+    { "prefix": "ui.residents.toast.storages_full", "level": "important" },
+    { "prefix": "ui.residents.toast.unpaid", "level": "important" },
+    { "prefix": "ui.residents.toast.wages_short", "level": "important" },
+    { "prefix": "ui.residents.toast.cold", "level": "important" },
+    { "prefix": "ui.residents.toast.winter", "level": "important" },
+    { "prefix": "ui.residents.toast.no_arrows", "level": "important" }
+  ]
+}

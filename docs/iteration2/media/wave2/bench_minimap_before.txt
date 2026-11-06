@@ -1,0 +1,8 @@
+tools/bench-render.sh до правки MinimapView (поток 2-F, Apple M4, мир 2048, окно 1920x1080, vsync выкл, Debug).
+Миникарта перерисовывала всё (текстуру, метки, подписи) при каждом сдвиге камеры.
+
+BENCH_PHASE diagonal_zoom_0.5 avg_fps=73.0 min_fps=42.3 p1_low=44.2 worst_ms=23.6 main_cpu_ms(avg/max)=9.3/21.2
+BENCH_PHASE pan_zoom_0.5      avg_fps=77.4 min_fps=32.0 p1_low=40.6 worst_ms=31.3 main_cpu_ms(avg/max)=8.9/30.4
+BENCH_PHASE sweep_zoom_0.5    avg_fps=71.1 min_fps=6.4  p1_low=32.9 worst_ms=156.3 main_cpu_ms(avg/max)=9.9/39.4
+BENCH gc_gen0=350 gc_gen1=160 gc_gen2=9
+BENCH avg_fps=74.5 min_fps=6.4 p1_low=35.9

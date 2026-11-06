@@ -25,6 +25,9 @@ public partial class MinimapView : Control
     private const float DragThreshold = 4f;
     private const float ExploredFactor = 0.55f;
 
+    // The marks and names follow the simulation in steps of this many ticks (10 ticks = one second at 10 Hz and normal speed).
+    private const long MarkStretchTicks = 10;
+
     /// <summary>Zoom from which the names of ruins and chests appear on the big map (settlements, lairs and the start always do).</summary>
     public const float MinorLabelZoom = 3f;
 
@@ -49,6 +52,8 @@ public partial class MinimapView : Control
     private byte[] _pixels = [];
     private long[] _drawnVersions = [];
     private Rect2 _lastCameraRect;
+    private long _lastStretch = -1;
+    private CameraFrameLayer? _frameLayer;
     private bool _raidShown;
     private MapWindow? _window;
     private Vector2 _pressAt;
@@ -103,6 +108,7 @@ public partial class MinimapView : Control
         _texture = null;
         _image = null;
         QueueRedraw();
+        _frameLayer?.QueueRedraw();
     }
 
     public override void _Ready()
@@ -110,6 +116,17 @@ public partial class MinimapView : Control
         MouseFilter = MouseFilterEnum.Stop;
         TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         ClipContents = true;
+        _frameLayer = new CameraFrameLayer(this);
+        AddChild(_frameLayer);
+    }
+
+    public override void _Notification(int what)
+    {
+        // The corner hint is the only text of the map layer that follows the language.
+        if (what == NotificationTranslationChanged)
+        {
+            QueueRedraw();
+        }
     }
 
     public override void _Process(double delta)
@@ -124,15 +141,29 @@ public partial class MinimapView : Control
             return;
         }
 
+        // The map layer (texture, marks, names) is redrawn when the fog changed, when a new stretch of game time began, or while
+        // a raid pulses; a camera move only redraws the thin frame child (iteration 2, W1B-1: it used to redraw 459 marks per move).
         bool changed = Refresh();
-        WorldCamera? camera = ResolveCamera();
-        Rect2 rect = camera?.VisibleWorldRect ?? default;
+        long stretch = Simulation.Tick / MarkStretchTicks;
         bool raid = RaidMarks(Simulation, null) > 0;
-        if (changed || rect != _lastCameraRect || raid || _raidShown)
+        bool layerChanged = changed || stretch != _lastStretch || raid || _raidShown;
+        _lastStretch = stretch;
+        _raidShown = raid;
+        if (layerChanged)
         {
-            _lastCameraRect = rect;
-            _raidShown = raid;
             QueueRedraw();
+        }
+
+        Rect2 rect = ResolveCamera()?.VisibleWorldRect ?? default;
+        bool cameraMoved = rect != _lastCameraRect;
+        _lastCameraRect = rect;
+        if (cameraMoved)
+        {
+            _frameLayer?.QueueRedraw();
+        }
+
+        if (layerChanged || cameraMoved)
+        {
             _window?.Redraw();
         }
     }
@@ -366,7 +397,7 @@ public partial class MinimapView : Control
     public override void _Draw()
     {
         DrawRect(new Rect2(Vector2.Zero, Size), _background);
-        DrawMapOn(this, Layout(), detailed: false);
+        DrawMapOn(this, Layout(), detailed: false, cameraFrame: false);
         DrawRect(new Rect2(Vector2.Zero, Size), _frame with { A = 0.5f }, filled: false, width: 1f);
         if (Simulation?.World is not null)
         {
@@ -382,9 +413,10 @@ public partial class MinimapView : Control
     /// <summary>
     /// Draws the map onto <paramref name="canvas"/> (during its draw) with <paramref name="layout"/>: the fog-coloured texture,
     /// the map's outline, settlement sites, points of interest, the start, raids and the camera frame; with
-    /// <paramref name="detailed"/> also the names of the places (the big map).
+    /// <paramref name="detailed"/> also the names of the places (the big map). The camera frame is drawn unless
+    /// <paramref name="cameraFrame"/> is false (the minimap draws it on a layer of its own, see <see cref="CameraFrameLayer"/>).
     /// </summary>
-    public void DrawMapOn(CanvasItem canvas, MapLayout layout, bool detailed, float zoom = 1f)
+    public void DrawMapOn(CanvasItem canvas, MapLayout layout, bool detailed, float zoom = 1f, bool cameraFrame = true)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         GameWorld? world = Simulation?.World;
@@ -482,12 +514,43 @@ public partial class MinimapView : Control
             canvas.DrawColoredPolygon([at + new Vector2(0, -r), at + new Vector2(r, 0), at + new Vector2(0, r), at + new Vector2(-r, 0)], CaravanColor);
         }
 
+        if (cameraFrame)
+        {
+            DrawCameraFrame(canvas, layout, detailed ? 2f : 1f);
+        }
+    }
+
+    // The rectangle of the world the camera shows.
+    private void DrawCameraFrame(CanvasItem canvas, MapLayout layout, float width)
+    {
         if (ResolveCamera() is WorldCamera camera)
         {
             Rect2 view = camera.VisibleWorldRect;
             Vector2 p0 = layout.ToLocal(view.Position);
             Vector2 p1 = layout.ToLocal(view.End);
-            canvas.DrawRect(new Rect2(p0, p1 - p0), _cameraColor, filled: false, width: detailed ? 2f : 1f);
+            canvas.DrawRect(new Rect2(p0, p1 - p0), _cameraColor, filled: false, width: width);
+        }
+    }
+
+    // The camera frame of the minimap on a layer of its own: a camera move redraws only this rectangle, not the map under it.
+    private sealed partial class CameraFrameLayer : Control
+    {
+        private readonly MinimapView _owner;
+
+        internal CameraFrameLayer(MinimapView owner)
+        {
+            _owner = owner;
+            Name = "CameraFrame";
+            MouseFilter = MouseFilterEnum.Ignore;
+            SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        }
+
+        public override void _Draw()
+        {
+            if (_owner.Simulation?.World is not null && _owner._texture is not null)
+            {
+                _owner.DrawCameraFrame(this, _owner.Layout(), 1f);
+            }
         }
     }
 
@@ -713,6 +776,7 @@ public partial class MinimapView : Control
         if (world is null)
         {
             QueueRedraw();
+            _frameLayer?.QueueRedraw();
             return;
         }
 
@@ -735,6 +799,7 @@ public partial class MinimapView : Control
         Array.Fill(_drawnVersions, -1);
         Refresh();
         QueueRedraw();
+        _frameLayer?.QueueRedraw();
     }
 
     private void WritePixel(int tile, FogState state)

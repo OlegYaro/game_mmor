@@ -1167,9 +1167,9 @@ ui.residents.want.stock_reached,Лимит запаса достигнут: лю
 ui.residents.want.pool,Разнорабочие: {0},Laborers: {0}
 ui.residents.want.pool.tooltip,"Разнорабочие строят, разгружают склады, сажают деревья, а пока еды мало — помогают на поле и собирают ягоды. «+» у здания берёт только разнорабочего","Laborers help to build, unload storages, plant trees and, while food is short, help on the fields and pick berries. «+» at a building takes a laborer only"
 ui.residents.want.button,Изменить «хочу»,Change the want
-ui.event.trade.want,{0} {1} — теперь {2} (по вашему «хочу»),{0} {1} is a {2} now (as you wanted)
-ui.event.trade.auto,{0} {1} — теперь {2} (авто: «хочу» растёт вместе с деревней),{0} {1} is a {2} now (auto: the «want» grows with the village)
-ui.event.trade.assigned,{0} {1} — теперь {2} («+» у здания),{0} {1} is a {2} now («+» at the building)
+ui.event.trade.want,{1} — теперь {2} (по «хочу»),{1} is a {2} now (by your want)
+ui.event.trade.auto,{1} — теперь {2} (авто «хочу»),{1} is a {2} now (auto want)
+ui.event.trade.assigned,{1} — теперь {2} («+» у здания),{1} is a {2} now («+» at the building)
 ui.event.trade.released,{0} {1} — снова {2} («−» у здания),{0} {1} is a {2} again («−» at the building)
 ui.picker.title,Кого поставить?,Whom to assign?
 ui.picker.ok,Поставить,Assign
@@ -1875,3 +1875,8 @@ herald.player_raid.subjugated,Лагерь покорён и платит дан
 chronicle.player_raid.subjugated,Наш отряд покорил лагерь: он платит дань. Враг: {0}.,Our band subjugated a camp: it pays tribute. The foe: {0}.
 letter.player_raid.subjugated,"{0}, лагерь покорён: {1} платят нам дань. Знамя над частоколом наше.","{0}, the camp is subjugated: {1} pay us tribute. Our banner flies over the palisade."
 ui.campaign.subjugate.line,"Подчинить: дань {0} золота в день, отношение {1}, держать лагерь {2} ч.","Subjugate: tribute {0} gold a day, relation {1}, hold the camp {2} h."
+ui.res.people_short,{0} жит. · мест: {1},{0} res. · {1} places
+ui.res.homeless,"Бездомных: {0}. Постройте дома, пока они не ушли.","Homeless: {0}. Build houses before they leave."
+ui.news.folded,Вестей: {0},News: {0}
+ui.news.folded_tip,"Окно закрыло ленту вестей. Пока оно открыто, новых вестей: {0}. Закройте окно, чтобы их прочесть.","A window covers the news feed. News that came while it is open: {0}. Close the window to read them."
+ui.window.trade_here_badge,{0} ч,{0} h
