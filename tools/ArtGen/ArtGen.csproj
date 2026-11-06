@@ -10,5 +10,7 @@
   <ItemGroup>
     <!-- The layout of the interface atlas (ADR 0019) is shared with the game, which cuts its style boxes from it. -->
     <Compile Include="../../src/Game/Ui/UiAtlasLayout.cs" Link="Game/UiAtlasLayout.cs" />
+    <!-- Likewise the layout of the icon atlas (iteration 2, wave 2). -->
+    <Compile Include="../../src/Game/Ui/IconAtlasLayout.cs" Link="Game/IconAtlasLayout.cs" />
   </ItemGroup>
 </Project>

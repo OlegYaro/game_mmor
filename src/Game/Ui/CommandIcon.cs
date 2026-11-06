@@ -22,9 +22,9 @@ public enum CommandGlyph
 }
 
 /// <summary>
-/// A small vector picture drawn in code (there are no UI icons in the atlas): the glyph of a command button, in the colour of
-/// the button's text. It ignores the mouse, so the button under it takes the clicks. <see cref="Side"/> is the picture's box; the
-/// lines are drawn for 26 pixels and scaled to it.
+/// The picture of a command button, cut from the icon atlas (<see cref="IconAtlas"/>); <see cref="Color"/> only says whether the
+/// button is on (its text colour) or off (muted: the picture is tinted grey). It ignores the mouse, so the button under it takes
+/// the clicks. <see cref="Side"/> is the picture's box.
 /// </summary>
 public partial class CommandIcon : Control
 {
@@ -75,38 +75,9 @@ public partial class CommandIcon : Control
 
     public override void _Draw()
     {
-        float scale = Math.Min(Size.X, Size.Y) / 26f;
-        DrawSetTransform(Size / 2, 0, new Vector2(scale, scale));
-        Vector2 c = Vector2.Zero;
-        Color k = _color;
-        const float W = 2.4f;
-        switch (_glyph)
-        {
-            case CommandGlyph.Hold:
-                DrawPolyline([c + new Vector2(-8, -9), c + new Vector2(8, -9), c + new Vector2(8, 1), c + new Vector2(0, 10), c + new Vector2(-8, 1), c + new Vector2(-8, -9)], k, W);
-                DrawLine(c + new Vector2(0, -6), c + new Vector2(0, 6), k, 1.6f);
-                break;
-            case CommandGlyph.Follow:
-                DrawArc(c + new Vector2(6, -5), 4f, 0, Mathf.Tau, 14, k, W);
-                DrawLine(c + new Vector2(6, 0), c + new Vector2(6, 9), k, W);
-                DrawPolyline([c + new Vector2(-11, -5), c + new Vector2(-6, 1), c + new Vector2(-11, 7)], k, W);
-                DrawPolyline([c + new Vector2(-5, -5), c + new Vector2(0, 1), c + new Vector2(-5, 7)], k, W);
-                break;
-            case CommandGlyph.Release:
-                DrawArc(c, 10f, 0, Mathf.Tau, 24, k, W);
-                DrawLine(c + new Vector2(-5, -5), c + new Vector2(5, 5), k, W);
-                DrawLine(c + new Vector2(5, -5), c + new Vector2(-5, 5), k, W);
-                break;
-            case CommandGlyph.Shelter:
-                DrawPolyline([c + new Vector2(-10, 0), c + new Vector2(0, -10), c + new Vector2(10, 0)], k, W);
-                DrawPolyline([c + new Vector2(-7, -2), c + new Vector2(-7, 10), c + new Vector2(7, 10), c + new Vector2(7, -2)], k, W);
-                DrawRect(new Rect2(c + new Vector2(-2, 3), new Vector2(4, 7)), k);
-                break;
-            case CommandGlyph.Alarm:
-                DrawPolyline([c + new Vector2(-8, 6), c + new Vector2(-6, -4), c + new Vector2(0, -9), c + new Vector2(6, -4), c + new Vector2(8, 6)], k, W);
-                DrawLine(c + new Vector2(-10, 6), c + new Vector2(10, 6), k, W);
-                DrawCircle(c + new Vector2(0, 10), 2.5f, k);
-                break;
-        }
+        // The glyph's icon from the icon atlas (data/ui/icons.json, section "orders"), full colour; a button that is off tints it grey.
+        float side = Math.Min(Size.X, Size.Y);
+        Color tint = _color == UiTheme.Ink ? Colors.White : new Color(0.6f, 0.6f, 0.6f, _color.A);
+        IconAtlas.Draw(this, IconAtlas.OrderIcon(_glyph.ToString().ToLowerInvariant()), new Rect2((Size - new Vector2(side, side)) / 2, new Vector2(side, side)), tint);
     }
 }

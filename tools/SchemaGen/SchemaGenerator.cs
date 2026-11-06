@@ -54,6 +54,11 @@ public static class SchemaGenerator
             JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.World.CameraFile)), options),
             nameof(Game.World.CameraFile));
 
+        // The map from game ids to icons (data/ui/icons.json, iteration 2, wave 2): the same strict options.
+        result[Game.Ui.IconsFile.SchemaFileName] = Write(
+            JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Ui.IconsFile)), options),
+            nameof(Game.Ui.IconsFile));
+
         return result;
     }
 
