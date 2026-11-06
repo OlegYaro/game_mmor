@@ -602,6 +602,28 @@ ui.build.gives.defense,"Прочность {0}, защита {1}","Durability {0
 ui.build.gives.garrison,Гарнизон: {0} ({1}),Garrison: {0} ({1})
 ui.build.gives.era,Открывает эпоху «{0}»,Opens the {0} era
 ui.build.gives.territory,Задаёт территорию поселения,Sets the settlement territory
+ui.build.tab.housing,Жильё,Housing
+ui.build.tab.food,Еда,Food
+ui.build.tab.mining,Добыча,Mining
+ui.build.tab.crafts,Ремесло,Crafts
+ui.build.tab.military,Военное,Military
+ui.build.tab.defense,Оборона,Defense
+ui.build.tab.other,Прочее,Other
+ui.build.later,Откроется позже,Opens later
+ui.build.card.hall_level,Нужна ратуша ур. {0},Needs town hall lv. {0}
+ui.build.card.population,Нужно жителей: {0},Needs {0} residents
+ui.build.card.no_center,Нужен костёр,Needs the campfire
+ui.build.card.center_exists,Центр уже есть,Center is built
+ui.build.short.housing,Жильё: {0},Homes: {0}
+ui.build.short.storage,Склад: {0},Storage: {0}
+ui.build.short.craft,→ {0},→ {0}
+ui.build.short.yield,{0} ×{1},{0} ×{1}
+ui.build.short.vein,Руда из жилы,Ore from the vein
+ui.build.short.defense,Прочность {0},Durability {0}
+ui.build.short.garrison,Гарнизон: {0},Garrison: {0}
+ui.build.short.era,Эпоха «{0}»,The {0} era
+ui.build.short.luxury,Манит странников,Draws wanderers
+ui.build.short.territory,Задаёт территорию,Sets the territory
 ui.map.title,Карта мира,World map
 ui.map.hint,Колесо — масштаб · перетаскивание — сдвиг · клик — перейти туда · Esc или M — закрыть,Wheel zooms · drag pans · click goes there · Esc or M closes
 ui.map.site.human,Поселение людей,Human settlement

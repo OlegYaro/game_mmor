@@ -2,7 +2,6 @@
 # The list only shrinks. A panel rebuilt from the Kit leaves it; nothing new joins it. Counts as of wave 2-A (2026-11-06).
 src/Game/Menu/MainMenu.cs|2|menus are rebuilt in wave 5 (B13: one Primary, Danger exit)
 src/Game/Menu/PauseMenu.cs|1|menus are rebuilt in wave 5 (B13)
-src/Game/Ui/BuildMenu.cs|23|the build menu is rewritten by stream 2-C (B4: BuildingCard, 7 tabs)
 src/Game/Ui/ChronicleWindow.cs|5|the chronicle moves to the Kit in wave 5 (B9, the critical level and the chronicle)
 src/Game/Ui/CommandOverlay.cs|15|squad colours and order hints move to tokens with the army HUD in wave 3 (B6, B13)
 src/Game/Ui/CostText.cs|3|removed by stream 2-C (B4: prices as ResourceChip)

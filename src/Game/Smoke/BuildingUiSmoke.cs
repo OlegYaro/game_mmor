@@ -5,6 +5,7 @@ using Core.Sim;
 using Game.Gameplay;
 using Game.Sim;
 using Game.Ui;
+using Game.Ui.Kit;
 using Game.World;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
@@ -82,7 +83,7 @@ public static class BuildingUiSmoke
         }
 
         menu.ToggleVisible();
-        if (!menu.IsOpen || menu.Category != Construction.CenterCategory)
+        if (!menu.IsOpen || menu.Category != menu.CenterTab || menu.TabOf("campfire") != menu.CenterTab)
         {
             return $"building ui: the menu did not open on the center tab ({menu.Category})";
         }
@@ -93,17 +94,19 @@ public static class BuildingUiSmoke
             return layout;
         }
 
-        menu.SelectCategory(Construction.CenterCategory);
-        Button? campfire = menu.ButtonOf("campfire");
-        Button? house = menu.ButtonOf("house");
+        menu.SelectCategory(menu.CenterTab);
+        BuildingCard? campfire = menu.ButtonOf("campfire");
+        BuildingCard? house = menu.ButtonOf("house");
         if (campfire is null || house is null || menu.ButtonOf("storage") is null)
         {
-            return "building ui: a building button is missing";
+            return "building ui: a building card is missing";
         }
 
-        if (!campfire.Disabled || menu.ReasonOf("campfire").Length == 0 || !house.Disabled || menu.ReasonOf("house").Length == 0)
+        // Before any materials the campfire is open but short (red chips, still chosen), the rest wait for the center (locked).
+        if (campfire.Disabled || campfire.State != CardState.Short || menu.ReasonOf("campfire").Length == 0
+            || !house.Disabled || house.State != CardState.Locked || menu.ReasonOf("house").Length == 0 || menu.CardReasonOf("house").Length == 0)
         {
-            return "building ui: buttons must be grey with a reason before any materials";
+            return "building ui: before any materials the campfire must be short and the house locked with a reason";
         }
 
         string chosen = string.Empty;
@@ -128,6 +131,12 @@ public static class BuildingUiSmoke
         }
 
         sim.Step(BuildTicks);
+        string? locked = CheckLockedCards(host, menu);
+        if (locked is not null)
+        {
+            return locked;
+        }
+
         Give(host, "wood", 20);
         EntityId home = Place(host, "house");
         if (home == EntityId.None)
@@ -409,38 +418,49 @@ public static class BuildingUiSmoke
         return null;
     }
 
-    // Every building of every tab has a card that fits the panel (the row wraps), the panel clears the minimap and the
-    // inspector column, the details column describes the card pointed at, and the vein highlight is on exactly for a mine
+    // Seven tabs; every building the player can place has a card on exactly one tab, reachable with one tab switch (a building
+    // is B, the tab, the card, the place: four clicks without a search); the card fits the panel, the panel clears the minimap and
+    // the inspector column, the details column describes the card pointed at, and the vein highlight is on exactly for a mine
     // (chosen in the build mode or pointed at in the menu).
     private static string? CheckTabsAndVeins(SimulationHost host, GameRoot root, BuildMenu menu)
     {
         string? layout = CheckLayout(root, menu);
-        if (layout is not null || menu.BuildingRow is not { } row)
+        if (layout is not null)
         {
-            return layout ?? "building ui: the card row is missing";
+            return layout;
+        }
+
+        if (menu.Categories.Count != 7 || menu.Tabs.Tabs.Count != 7)
+        {
+            return $"building ui: the menu must have seven tabs, it has {menu.Categories.Count}";
         }
 
         // The width the cards get inside the panel on the smallest supported viewport, not the (unsorted) layout now.
         float inner = menu.GetViewportRect().Size.X - BuildMenu.EdgeLeft - BuildMenu.EdgeRight - (2 * BuildMenu.ContentMargin) - BuildMenu.DetailsWidth - 40;
         foreach (BuildingDef def in host.Content.Buildings.Where(d => d.PlayerBuildable))
         {
-            if (!menu.HasTab(def.Category))
+            if (menu.TabOf(def.Id) is not { } tab || !menu.HasTab(tab))
             {
-                return $"building ui: category '{def.Category}' of '{def.Id}' has no tab";
+                return $"building ui: '{def.Id}' has no tab";
             }
 
-            menu.SelectCategory(def.Category);
-            Button? button = menu.ButtonOf(def.Id);
-            if (button is null || button.GetParent() != row || !button.Visible || button.CustomMinimumSize.X > inner)
+            menu.SelectCategory(tab);
+            BuildingCard? button = menu.ButtonOf(def.Id);
+            if (button is null || (button.GetParent() != menu.OpenRow && button.GetParent() != menu.LaterRow) || !button.Visible || button.CustomMinimumSize.X > inner)
             {
                 return $"building ui: the card of '{def.Id}' is missing, hidden or wider than the panel";
             }
 
-            foreach (string other in host.Content.Buildings.Where(d => d.PlayerBuildable && d.Category != def.Category).Select(d => d.Id))
+            if ((button.State == CardState.Locked) != (button.GetParent() == menu.LaterRow) || (button.State == CardState.Locked && (!button.Disabled || menu.CardReasonOf(def.Id).Length == 0)))
+            {
+                return $"building ui: the card of '{def.Id}' ({button.State}) is in the wrong row or locked without a reason";
+            }
+
+            foreach (string other in host.Content.Buildings.Where(d => d.PlayerBuildable && menu.TabOf(d.Id) != tab).Select(d => d.Id))
             {
                 if (menu.ButtonOf(other) is { Visible: true })
                 {
-                    return $"building ui: '{other}' is shown on the tab '{def.Category}'";
+                    return $"building ui: '{other}' is shown on the tab '{tab}'";
                 }
             }
 
@@ -497,6 +517,41 @@ public static class BuildingUiSmoke
         }
 
         return null;
+    }
+
+    // With the campfire standing, a building of a later era is locked with «Нужна ратуша ур. N» (N from the town hall's levels),
+    // under «Откроется позже» on its own tab; what town hall II opens is one tab click away (the criterion: one click).
+    private static string? CheckLockedCards(SimulationHost host, BuildMenu menu)
+    {
+        CoreSimulation sim = host.Simulation;
+        menu.Refresh();
+        bool secondLevel = false;
+        foreach (BuildingDef def in host.Content.Buildings.Where(d => d.PlayerBuildable && !Construction.IsCenter(d)))
+        {
+            if (Construction.FirstUnmetRequirement(sim, def.Levels[0]) is not { Kind: Construction.EraRequirement } era)
+            {
+                continue;
+            }
+
+            int level = BuildMenuRules.HallLevelFor(host.Content, era.Value);
+            BuildingCard? card = menu.ButtonOf(def.Id);
+            if (card is null || card.State != CardState.Locked || !card.Disabled || !menu.CardReasonOf(def.Id).Contains(level.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal))
+            {
+                return $"building ui: '{def.Id}' of a later era must be locked with the town hall level {level} (card says '{menu.CardReasonOf(def.Id)}')";
+            }
+
+            if (level == 2)
+            {
+                secondLevel = true;
+                menu.SelectCategory(menu.TabOf(def.Id)!);
+                if (!card.Visible || card.GetParent() != menu.LaterRow || !menu.LaterRow.Visible)
+                {
+                    return $"building ui: the locked '{def.Id}' must show under «later» after one tab click";
+                }
+            }
+        }
+
+        return secondLevel ? null : "building ui: no building waits for town hall level 2";
     }
 
     // Big map zoom keeps the point under the pointer and the click conversion exact, pan and zoom stay inside the map, and

@@ -177,6 +177,63 @@ public static class BuildingText
         return lines.Count == 0 ? "-" : string.Join('\n', lines);
     }
 
+    /// <summary>
+    /// What the first level of <paramref name="def"/> gives in one short line for a card («Жильё: 2», «Овощи ×4», «→ Хлеб»): the
+    /// first thing of the work's yield, the housing, the storage, a fortification, a garrison, the era a center opens, the pull of
+    /// a luxury building, the territory. Empty when it gives none of these; <see cref="Gives"/> has them all.
+    /// </summary>
+    public static string GivesShort(Node owner, ContentCatalog content, BuildingDef def)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(def);
+        BuildingLevelDef level = def.Levels[0];
+        if (level.Work is { } work)
+        {
+            if (work.IsCraft)
+            {
+                var outputs = content.Recipes.Where(r => r.Building == def.Id).SelectMany(r => r.Outputs).Select(o => ItemName(owner, content, o.Item)).Distinct();
+                return Format(owner, "ui.build.short.craft", string.Join(", ", outputs));
+            }
+
+            return work.IsMine ? owner.Tr("ui.build.short.vein")
+                : work.Item is null ? string.Empty
+                : Format(owner, "ui.build.short.yield", ItemName(owner, content, work.Item), work.Yield ?? 1);
+        }
+
+        if (level.Capacity > 0)
+        {
+            return Format(owner, "ui.build.short.housing", level.Capacity);
+        }
+
+        if (level.Storage > 0)
+        {
+            return Format(owner, "ui.build.short.storage", level.Storage);
+        }
+
+        if (level.Defense is { } defense)
+        {
+            return Format(owner, "ui.build.short.defense", defense.Hp);
+        }
+
+        if (level.Garrison is { } garrison)
+        {
+            return Format(owner, "ui.build.short.garrison", garrison.Slots);
+        }
+
+        if (level.Era is { } eraId)
+        {
+            return Format(owner, "ui.build.short.era", owner.Tr(EraKey(eraId)));
+        }
+
+        if (level.Luxury is not null)
+        {
+            return owner.Tr("ui.build.short.luxury");
+        }
+
+        return Construction.IsCenter(def) ? owner.Tr("ui.build.short.territory") : string.Empty;
+    }
+
     /// <summary>Seconds a number of ticks takes at the content's tick rate, rounded up.</summary>
     public static int Seconds(ContentCatalog content, int ticks) => (ticks + content.Time.TicksPerSecond - 1) / content.Time.TicksPerSecond;
 

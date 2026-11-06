@@ -123,6 +123,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "build")
+        {
+            await RunBuildAsync(); // iteration 2 wave 2, В4
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "lairs")
         {
             await RunLairsAsync();

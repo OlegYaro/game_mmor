@@ -25,6 +25,8 @@
     <Compile Include="../../src/Game/World/CameraZoomMath.cs" Link="Game/CameraZoomMath.cs" />
     <!-- The map from game ids to icons (iteration 2, wave 2) likewise. -->
     <Compile Include="../../src/Game/Ui/IconData.cs" Link="Game/IconData.cs" />
+    <!-- The build menu's layout (iteration 2, В4) likewise; its Godot-free rules come along for the tests. -->
+    <Compile Include="../../src/Game/Ui/BuildMenuData.cs" Link="Game/BuildMenuData.cs" />
     <!-- The battle mode's view (iteration 2, Б22, ADR 0038) likewise. -->
     <Compile Include="../../src/Game/Battle/BattleViewData.cs" Link="Game/BattleViewData.cs" />
     <!-- The design tokens (iteration 2, ADR 0032) likewise; the Godot-free scale, contrast and list arithmetic come along for the tests. -->
