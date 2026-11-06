@@ -9,7 +9,8 @@ namespace Core.Jobs;
 
 /// <summary>
 /// The workshop job (<see cref="JobKind.Craft"/>, M3b, FR-ECO-02, ADR 0009): a worker holds a work slot of a workshop
-/// that has an order (<see cref="Workshop.Remaining"/> cycles, or an unlimited one) and either runs the recipe or fetches an input for it.
+/// that has an order (<see cref="Workshop.Remaining"/> cycles, or an unlimited one, or a «держать N» whose stock is short:
+/// <see cref="WorkshopKeepState.CyclesWanted"/>, iteration 2) and either runs the recipe or fetches an input for it.
 /// </summary>
 /// <remarks>
 /// <para>Choice: among the workshops with a free slot, an order and something to do, the one with the lowest
@@ -71,7 +72,7 @@ internal static partial class JobRules
             }
 
             ReservationTarget slot = ReservationTarget.OfBuilding(ReservationLayer.WorkSlot, shops[i]);
-            if (shop.Remaining == 0 || !HasOpenSlot(world, shops[i], entity, work.Slots) || world.Reservations.IsBanned(entity, slot, sim.Tick)
+            if (WorkshopRules.CyclesLeft(shop) == 0 || !HasOpenSlot(world, shops[i], entity, work.Slots) || world.Reservations.IsBanned(entity, slot, sim.Tick)
                 || !MayCraft(sim, resident, recipe))
             {
                 continue;
@@ -135,7 +136,7 @@ internal static partial class JobRules
         }
 
         int[] incoming = Incoming(sim, world, workshop, recipe);
-        int sets = Math.Min(WorkshopRules.BufferSets, WorkshopRules.CyclesLeft(shop));
+        int sets = Math.Min(WorkshopRules.BufferSets, WorkshopKeepState.CyclesWanted(sim, shop, recipe));
         if (!WorkshopRules.TryFindMissingInput(sim.Content, recipe, shop.Buffer, sets, incoming, out DefId item, out int missing))
         {
             return null;
@@ -227,13 +228,14 @@ internal static partial class JobRules
         LeaveToDeliver(sim, world, entity, ref job, "no storage has room for the product, or it reached its stock limit");
     }
 
-    // True when `entity` may start a cycle at `workshop` now: the order has a cycle the other running workers do not
-    // cover, the buffer holds one input set more than they work on, and one output fits into an empty load.
+    // True when `entity` may start a cycle at `workshop` now: the order (or the «держать N»: the stock short of it, the loads
+    // already made counted) has a cycle the other running workers do not cover, the buffer holds one input set more than they
+    // work on, and one output fits into an empty load.
     private static bool CanRunCycle(Simulation sim, GameWorld world, EntityId entity, EntityId workshop, RecipeDef recipe)
     {
         Workshop shop = world.Workshops.Get(workshop);
         int others = CountWorking(world, workshop, entity);
-        return WorkshopRules.CyclesLeft(shop) > others && recipe.Output.Count <= sim.Content.Economy.CarryCapacity
+        return WorkshopKeepState.CyclesWanted(sim, shop, recipe) > others && recipe.Output.Count <= sim.Content.Economy.CarryCapacity
             && WorkshopRules.HasInputSets(sim.Content, recipe, shop.Buffer, others + 1);
     }
 

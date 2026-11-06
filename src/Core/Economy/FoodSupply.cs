@@ -136,7 +136,7 @@ public static class FoodSupply
                 fieldFood = Math.Max(fieldFood, (long)yield * cropDef.FoodValue * ticksPerDay / Math.Max(1, cycle));
                 slots += work.Slots;
             }
-            else if (work.IsCraft && world.Workshops.TryGet(owners[i], out Workshop shop) && shop.Ordered != 0 && sim.Content.Get(shop.Recipe) is RecipeDef recipe
+            else if (work.IsCraft && world.Workshops.TryGet(owners[i], out Workshop shop) && shop.HasOrder && sim.Content.Get(shop.Recipe) is RecipeDef recipe
                 && sim.Content.TryGet(recipe.Output.Item, out ItemDef product) && product.FoodValue > 0)
             {
                 int crew = Jobs.WorkCrews.Of(world, owners[i]).Count;

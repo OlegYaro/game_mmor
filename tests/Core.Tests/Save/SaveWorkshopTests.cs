@@ -264,7 +264,8 @@ public sealed class SaveWorkshopTests
         Assert.True(loaded.Succeeded, loaded.Error?.Message);
         Assert.Equal(5, loaded.SourceFormatVersion);
         Simulation copy = loaded.Simulation!;
-        Assert.Equal(sim.World!.Workshops.Get(sawmill), copy.World!.Workshops.Get(sawmill));
+        // The migration's workshop is the new one without the keep a new workshop starts with since iteration 2 (В5).
+        Assert.Equal(sim.World!.Workshops.Get(sawmill) with { Keep = 0 }, copy.World!.Workshops.Get(sawmill));
         Assert.Equal(0, copy.World.Residents.Get(lumberjack).Priorities.Get(JobKind.Craft)); // told to do nothing
 
         copy.Enqueue(new SetWorkshopOrderCommand(sawmill, 1));

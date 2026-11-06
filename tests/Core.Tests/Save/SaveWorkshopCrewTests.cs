@@ -30,6 +30,10 @@ public sealed class SaveWorkshopCrewTests
         (Simulation sim, EntityId storage) = NewSettlement();
         EntityId sawmill = Build(sim, "sawmill");
         EntityId stonecutter = Build(sim, "stonecutter");
+        // Iteration 2 (В5): the new workshops keep a stock of their data; stopped, they wait for the orders below.
+        sim.Enqueue(new SetWorkshopOrderCommand(sawmill, 0));
+        sim.Enqueue(new SetWorkshopOrderCommand(stonecutter, 0));
+        sim.Step();
         Fill(sim, storage, "wood", 40);
         Fill(sim, storage, "stone", 40);
         EntityId[] pair = [Spawn(sim, "craftsman"), Spawn(sim, "craftsman")];

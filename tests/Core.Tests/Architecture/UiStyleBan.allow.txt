@@ -14,7 +14,6 @@ src/Game/Ui/GoalPanel.cs|11|the goals panel folds to «now / next» in wave 5 (B
 src/Game/Ui/HeraldBar.cs|3|the herald becomes the «important» level, stream 2-F (B8)
 src/Game/Ui/HeroWindow.cs|10|the hero window gets tabs in wave 5 (B11)
 src/Game/Ui/InspectorPanel.Siege.cs|1|the inspector is rebuilt in wave 5 (B12: art head, StatusLine)
-src/Game/Ui/InspectorPanel.Work.cs|5|the workshop part is rewritten by stream 2-D (B2: RecipeCard)
 src/Game/Ui/InspectorPanel.cs|6|the inspector is rebuilt in wave 5 (B12)
 src/Game/Ui/LetterCard.cs|5|letters move to the Kit in wave 5 (B9, the critical level)
 src/Game/Ui/NewGamePanel.cs|2|the new game form becomes cards in wave 5 (B10)

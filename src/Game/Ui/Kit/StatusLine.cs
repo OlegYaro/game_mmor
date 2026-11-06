@@ -31,8 +31,11 @@ public partial class StatusLine : HBoxContainer
     private readonly Label _sign;
     private readonly Label _text;
 
-    /// <summary>A status line with the id <paramref name="id"/>.</summary>
-    public StatusLine(string id)
+    /// <summary>
+    /// A status line with the id <paramref name="id"/>; a <paramref name="wrap"/> line breaks a long phrase into lines (a narrow
+    /// panel such as the inspector) instead of cutting it with an ellipsis.
+    /// </summary>
+    public StatusLine(string id, bool wrap = false)
     {
         KitIds.Set(this, id);
         MouseFilter = MouseFilterEnum.Pass;
@@ -51,7 +54,15 @@ public partial class StatusLine : HBoxContainer
         _text = UiTheme.Label(string.Empty);
         _text.Name = "Text";
         _text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _text.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        if (wrap)
+        {
+            _text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _sign.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        }
+        else
+        {
+            _text.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        }
         AddChild(_icon);
         AddChild(_sign);
         AddChild(_text);

@@ -23,7 +23,8 @@ internal static class WorkshopRules
 
     /// <summary>
     /// Executes <see cref="SetWorkshopOrderCommand"/>: "make <paramref name="count"/>"; 0 removes the order,
-    /// <see cref="Workshop.Unlimited"/> makes it unlimited. The idle workers assigned to the workshop look for work at once.
+    /// <see cref="Workshop.Unlimited"/> makes it unlimited; either way a «держать N» (<see cref="Workshop.Keep"/>) goes. The idle
+    /// workers assigned to the workshop look for work at once.
     /// </summary>
     public static void OrderSet(Simulation sim, EntityId building, int count)
     {
@@ -40,7 +41,7 @@ internal static class WorkshopRules
             return;
         }
 
-        world.Workshops.Get(building) = workshop with { Ordered = count, Remaining = count };
+        world.Workshops.Get(building) = workshop with { Ordered = count, Remaining = count, Keep = 0 };
         Jobs.JobRules.WakeCrew(sim, world, building);
         string amount = count == Workshop.Unlimited ? "unlimited" : count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Log(sim, LogLevel.Info, $"{building} makes {amount} x {sim.Content.Get(workshop.Recipe).Id}");
@@ -139,8 +140,11 @@ internal static class WorkshopRules
     public static int SpeedPermille(int workerSpeedPermille, int percent) =>
         (int)Math.Clamp((long)workerSpeedPermille * percent / PercentOfBase, 1, int.MaxValue);
 
-    /// <summary>Cycles the order of <paramref name="workshop"/> still asks for: <see cref="int.MaxValue"/> for an unlimited order.</summary>
-    public static int CyclesLeft(Workshop workshop) => workshop.IsUnlimited ? int.MaxValue : workshop.Remaining;
+    /// <summary>
+    /// Cycles the order of <paramref name="workshop"/> still asks for: <see cref="int.MaxValue"/> for an unlimited order and for a
+    /// «держать N» (iteration 2: the stock caps it, <see cref="WorkshopKeepState.CyclesWanted"/>, like the stock limit caps both).
+    /// </summary>
+    public static int CyclesLeft(Workshop workshop) => workshop.IsUnlimited || workshop.IsKeeping ? int.MaxValue : workshop.Remaining;
 
     /// <summary>The main recipe of the workshop type of <paramref name="def"/> (a new workshop starts with it), or null when the type has no craft work.</summary>
     public static RecipeDef? RecipeOf(ContentCatalog content, BuildingDef def) =>
@@ -249,6 +253,8 @@ internal static class WorkshopRules
     /// <summary>
     /// The component of a workshop whose construction just completed (buffered: played back after the construction
     /// system); nothing for a building without craft work or one that already has its component (an upgrade, a move).
+    /// Iteration 2 (В5, ONB-010): it starts with «держать N» of its data (<see cref="WorkDef.KeepDefault"/>), without one it has
+    /// no order.
     /// </summary>
     public static void OnCompleted(Simulation sim, GameWorld world, EntityId entity, BuildingDef def)
     {
@@ -257,7 +263,8 @@ internal static class WorkshopRules
             return;
         }
 
-        sim.Buffer.Add(entity, new Workshop(ItemId(sim.Content, recipe.Id), 0, 0, BufferFor(sim.Content, recipe)));
+        int keep = def.Levels[0].Work?.KeepDefault ?? 0;
+        sim.Buffer.Add(entity, new Workshop(ItemId(sim.Content, recipe.Id), 0, 0, BufferFor(sim.Content, recipe), keep));
     }
 
     /// <summary>
@@ -309,9 +316,10 @@ internal static class WorkshopRules
         }
     }
 
-    // An unlimited order (both Unlimited), or 0 <= remaining <= ordered.
+    // An unlimited order (both Unlimited), or 0 <= remaining <= ordered; a keep (iteration 2) is 0, or above 0 without an order.
     private static bool IsOrderValid(Workshop w) =>
-        w.IsUnlimited ? w.Remaining == Workshop.Unlimited : w.Ordered >= 0 && w.Remaining >= 0 && w.Remaining <= w.Ordered;
+        (w.IsUnlimited ? w.Remaining == Workshop.Unlimited : w.Ordered >= 0 && w.Remaining >= 0 && w.Remaining <= w.Ordered)
+        && w.Keep >= 0 && (w.Keep == 0 || (w.Ordered == 0 && w.Remaining == 0));
 
     // The buffer has the recipe's stacks, no equipment, and holds only the recipe's inputs.
     private static bool IsBufferValid(ContentCatalog content, RecipeDef recipe, Inventory buffer)

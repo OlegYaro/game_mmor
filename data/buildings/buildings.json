@@ -235,7 +235,8 @@
           "work": {
             "job": "craft",
             "slots": 1,
-            "craftSpeedPercent": 100
+            "craftSpeedPercent": 100,
+            "keepDefault": 20
           }
         },
         {
@@ -333,7 +334,8 @@
           "work": {
             "job": "craft",
             "slots": 1,
-            "craftSpeedPercent": 100
+            "craftSpeedPercent": 100,
+            "keepDefault": 20
           }
         },
         {
@@ -577,7 +579,8 @@
           "work": {
             "job": "craft",
             "slots": 1,
-            "craftSpeedPercent": 100
+            "craftSpeedPercent": 100,
+            "keepDefault": 10
           }
         },
         {
@@ -675,7 +678,8 @@
           "work": {
             "job": "craft",
             "slots": 1,
-            "craftSpeedPercent": 100
+            "craftSpeedPercent": 100,
+            "keepDefault": 5
           }
         },
         {
@@ -781,7 +785,8 @@
           "work": {
             "job": "craft",
             "slots": 1,
-            "craftSpeedPercent": 100
+            "craftSpeedPercent": 100,
+            "keepDefault": 20
           }
         },
         {
@@ -879,7 +884,8 @@
           "work": {
             "job": "craft",
             "slots": 1,
-            "craftSpeedPercent": 100
+            "craftSpeedPercent": 100,
+            "keepDefault": 20
           }
         },
         {

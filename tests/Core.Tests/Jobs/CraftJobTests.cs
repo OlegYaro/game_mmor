@@ -20,11 +20,13 @@ namespace Core.Tests.Jobs;
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class CraftJobTests
 {
-    // A settlement with a storage holding `wood` wood and a finished workshop of `building`.
+    // A settlement with a storage holding `wood` wood and a finished workshop of `building`, stopped (iteration 2, В5: a new
+    // workshop keeps a stock of its data; these tests give their own orders, WorkshopKeepTests the keep).
     private static (Simulation Sim, EntityId Storage, EntityId Workshop) NewWorkshop(string building = "sawmill", int wood = 10, ContentCatalog? content = null)
     {
         (Simulation sim, EntityId storage) = NewSettlement(content);
         EntityId workshop = Build(sim, building);
+        OrderMake(sim, workshop, 0);
         Fill(sim, storage, "wood", wood);
         return (sim, storage, workshop);
     }
