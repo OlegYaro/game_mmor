@@ -122,7 +122,31 @@ public sealed class BattleContractTests
             return true;
         }
 
-        public void ReturnLoot(EntityId storage, ItemSlot stack) => Ledger.Add($"return {storage.Index} x{stack.Count}");
+        public int ReturnLoot(EntityId storage, ItemSlot stack)
+        {
+            Ledger.Add($"return {storage.Index} x{stack.Count}");
+            return stack.Count;
+        }
+
+        public int Deliver(DefId item, int count)
+        {
+            Ledger.Add($"deliver {count}");
+            return count;
+        }
+
+        public int DeliverGold(int gold)
+        {
+            Ledger.Add($"deliver gold {gold}");
+            return gold;
+        }
+
+        public int ReturnSupplies(DefId item, int count)
+        {
+            Ledger.Add($"supplies back {count}");
+            return count;
+        }
+
+        public string NameOf(EntityId entity) => string.Empty;
 
         public int TakeGold(EntityId raider, int wanted)
         {

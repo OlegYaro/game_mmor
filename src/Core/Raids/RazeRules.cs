@@ -192,6 +192,7 @@ public static class RazeRules
         int settlement = b.Settlement;
         (int width, int height) = Construction.FootprintOf(Construction.DefOf(sim.Content, b), b.Rotation);
         int tile = ((b.Y + (height / 2)) * world.Size) + b.X + (width / 2);
+        Battle.BattleRules.OnRazed(sim, hut, settlement); // iteration 2 (Б21): the assault's ledger counts the hut among the damage
         SettlementMaterializer.RemoveBuilding(sim, world, hut);
 
         List<SettlementRecord> settlements = world.Factions.SettlementsList;

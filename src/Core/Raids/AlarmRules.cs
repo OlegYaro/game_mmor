@@ -1,7 +1,6 @@
 using Core.Buildings;
 using Core.Combat;
 using Core.Content;
-using Core.Economy;
 using Core.Entities;
 using Core.Factions;
 using Core.Heroes;
@@ -35,7 +34,9 @@ namespace Core.Raids;
 /// once a raid turns back with its loot, the guards on the alarm's posts chase its raiders within the territory (wave 2: the
 /// loot of a killed thief goes back); the k-th soldier takes post k modulo their number. A soldier of an outpost's garrison
 /// holds a post next to its outpost instead (P-58). The job board leaves residents
-/// in these three states alone.</para>
+/// in these three states alone. Iteration 2 (Б21, ADR 0038): the villagers' shelter and the militia go through the battle port
+/// (<see cref="Battle.IBattleCity"/>), and while a battle theatre's defence of the city is in its threat the villagers keep working:
+/// they take shelter from its deployment on (<see cref="Battle.BattleRules.DelaysShelter"/>).</para>
 /// <para><b>Off.</b> The alarm ends by itself once nothing threatens the settlement for
 /// <see cref="CombatBalanceDef.AlarmQuietTicks"/>: no party against the player is on the map, none that was announced is
 /// on its way, and no living hostile fighter stands within the territory radius plus
@@ -100,23 +101,8 @@ public static partial class AlarmRules
         // Wave 2b: the militia goes home with the alarm (with the alarm off its members return to work).
         DismissMilitia(sim, world, "alarm_off");
 
-        foreach (EntityId entity in world.Residents.Entities.ToArray())
-        {
-            ref Resident resident = ref world.Residents.Get(entity);
-            if (resident.State is not (ResidentState.Sheltering or ResidentState.Sheltered or ResidentState.Defending))
-            {
-                continue;
-            }
-
-            if (resident.State == ResidentState.Sheltering)
-            {
-                ref Mover mover = ref world.Movers.Get(entity);
-                mover = mover.Halt();
-            }
-
-            resident = resident with { State = ResidentState.Idle };
-            SetSheltered(world, entity, false);
-        }
+        // Iteration 2 (Б21): the sheltered and the defenders go back to their work through the battle port.
+        Battle.BattleRules.City(sim).Shelter(false);
 
         var ordered = new List<EntityId>();
         ReadOnlySpan<EntityId> owners = world.CombatOrders.Entities;
@@ -221,8 +207,15 @@ public static partial class AlarmRules
     }
 
     // Villagers to the shelters, soldiers and the militia to their posts; with `militiaOnly` (the alarm is off) only the militia.
+    // Iteration 2 (Б21, 03 §17.15 Q3 (б)): the villagers go through the battle port, and while the city's defence is in its threat
+    // (a battle theatre follows the raid) they keep working: they take shelter from its deployment on. Without a theatre, at once.
     private static void ShelterAndPost(Simulation sim, GameWorld world, bool militiaOnly)
     {
+        if (!militiaOnly && !Battle.BattleRules.DelaysShelter(world))
+        {
+            Battle.BattleRules.City(sim).Shelter(true);
+        }
+
         ContentCatalog content = sim.Content;
         IReadOnlyList<int>? posts = null;
         int soldier = 0;
@@ -250,8 +243,7 @@ public static partial class AlarmRules
 
             if (content.Get<UnitDef>(c.Unit).Flees || (!world.Combat.Alarm.CallToArms && !member && Combatants.IsVillager(sim, entity)))
             {
-                ShelterResident(sim, world, entity, resident);
-                continue;
+                continue; // sheltered by the port above (or still at work in the defence's threat)
             }
 
             if (resident.State != ResidentState.Defending)
@@ -366,85 +358,6 @@ public static partial class AlarmRules
                 hunters.RemoveAt(best);
             }
         }
-    }
-
-    // A villager walks to its shelter and is inside once it stands still.
-    private static void ShelterResident(Simulation sim, GameWorld world, EntityId entity, Resident resident)
-    {
-        if (resident.State == ResidentState.Sheltered)
-        {
-            return;
-        }
-
-        if (resident.State == ResidentState.Sheltering)
-        {
-            if (!world.Movers.Get(entity).IsMoving)
-            {
-                SetState(world, entity, ResidentState.Sheltered);
-                SetSheltered(world, entity, true);
-            }
-
-            return;
-        }
-
-        JobRules.HoldForCombat(sim, world, entity, sim.Tick);
-        world.CombatOrders.Remove(entity);
-        Position p = sim.Positions.Get(entity);
-        EntityId shelter = ShelterOf(sim, world, resident.Home, p.TileX, p.TileY);
-        if (shelter != EntityId.None)
-        {
-            int door = RaidParty.ApproachTile(sim.Content, world, AgentMovement.SideOf(world, entity), world.Buildings.Get(shelter), p.TileX, p.TileY);
-            if (door >= 0 && AgentMovement.Distance(p.TileX, p.TileY, door % world.Size, door / world.Size) > 1
-                && AgentMovement.TryPlan(sim, world, entity, door, 1, sprint: false, out Mover planned) && planned.IsMoving)
-            {
-                world.Movers.Get(entity) = planned;
-                SetState(world, entity, ResidentState.Sheltering);
-                return;
-            }
-        }
-
-        ref Mover mover = ref world.Movers.Get(entity);
-        mover = mover.Halt();
-        SetState(world, entity, mover.IsMoving ? ResidentState.Sheltering : ResidentState.Sheltered);
-        SetSheltered(world, entity, !mover.IsMoving);
-    }
-
-    // The resident's home, the settlement center or a finished outpost of the player (P-58), whichever is nearest (squared
-    // distance to the footprint; ties: the home, then the center, then the lower outpost).
-    private static EntityId ShelterOf(Simulation sim, GameWorld world, EntityId home, int x, int y)
-    {
-        EntityId center = Construction.FindCenter(sim);
-        bool hasHome = home != EntityId.None && world.Buildings.TryGet(home, out _);
-        EntityId best = hasHome ? home : center;
-        long bestDistance = best == EntityId.None ? long.MaxValue : Storages.DistanceSquared(sim.Content, world.Buildings.Get(best), x, y);
-        if (hasHome && center != EntityId.None)
-        {
-            long toCenter = Storages.DistanceSquared(sim.Content, world.Buildings.Get(center), x, y);
-            if (toCenter < bestDistance)
-            {
-                (best, bestDistance) = (center, toCenter);
-            }
-        }
-
-        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
-        Span<Building> buildings = world.Buildings.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            Building building = buildings[i];
-            if (building.Settlement != Building.PlayerSettlement || building.State == BuildingState.Constructing
-                || !Outposts.IsOutpost(Construction.DefOf(sim.Content, building)))
-            {
-                continue;
-            }
-
-            long toOutpost = Storages.DistanceSquared(sim.Content, building, x, y);
-            if (toOutpost < bestDistance)
-            {
-                (best, bestDistance) = (owners[i], toOutpost);
-            }
-        }
-
-        return best;
     }
 
     // The post of a soldier assigned to an outpost's garrison (P-58): the passable tile around the outpost nearest to the

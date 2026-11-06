@@ -25,10 +25,25 @@ public interface IBattleCity
     /// <returns>True when a stack was taken.</returns>
     bool TryTakeLoot(EntityId raider, EntityId storage, out ItemSlot taken);
 
-    /// <summary>A killed thief's stack goes back into <paramref name="storage"/> (as much as fits; the rest is lost).</summary>
-    /// <param name="storage">The storage nearest to where the thief fell.</param>
+    /// <summary>
+    /// A killed thief's stack goes back into the city (step 3a-6: gold into the treasury, goods into the main storages, the rest into a
+    /// yard; only what finds no place at all is lost, as the raid's tactics did it before the port).
+    /// </summary>
+    /// <param name="storage">The storage nearest to where the thief fell, or <see cref="EntityId.None"/> (the ledger names it).</param>
     /// <param name="stack">The stack the thief carried.</param>
-    void ReturnLoot(EntityId storage, ItemSlot stack);
+    /// <returns>How many came back (step 3a-6: the event of the returned loot tells it).</returns>
+    int ReturnLoot(EntityId storage, ItemSlot stack);
+
+    /// <summary>
+    /// A camp's plunder brought home (step 3a-6, <c>PlunderRules</c>): the goods into the storages, what finds no room into the chief's
+    /// backpack, the rest lost; booked as found.
+    /// </summary>
+    /// <returns>How many arrived.</returns>
+    int Deliver(DefId item, int count);
+
+    /// <summary>A camp's treasury brought home (step 3a-6, <c>PlunderRules</c>): into the city's treasury, booked as found.</summary>
+    /// <returns>The gold that arrived.</returns>
+    int DeliverGold(int gold);
 
     /// <summary>
     /// <paramref name="raider"/> carries off up to <paramref name="wanted"/> gold of the treasury (<c>raids.json treasuryLoot</c>).
@@ -44,7 +59,15 @@ public interface IBattleCity
     /// <returns>How many were taken.</returns>
     int TakeSupplies(DefId item, int wanted);
 
-    /// <summary>Sends the villagers to the shelters (<paramref name="sheltered"/> true, from the deployment on) or back to their work.</summary>
+    /// <summary>A campaign's supplies carried home go back into the storages (step 3a-6); what finds no room is lost.</summary>
+    /// <returns>How many were stored.</returns>
+    int ReturnSupplies(DefId item, int count);
+
+    /// <summary>
+    /// Sends the villagers to the shelters (<paramref name="sheltered"/> true, from the deployment on) or back to their work. Step 3a-6:
+    /// the alarm calls it in every tick it lasts (a villager walking to its shelter is inside once it stands still); only a change
+    /// writes a line in the ledger.
+    /// </summary>
     void Shelter(bool sheltered);
 
     /// <summary>Calls up to <paramref name="count"/> villagers to the militia (ADR 0023: by the order of professions); their workplaces are kept.</summary>
@@ -59,4 +82,7 @@ public interface IBattleCity
     /// <param name="amount">Health taken (at least 1).</param>
     /// <param name="cause">What struck it.</param>
     void DamageBuilding(EntityId building, int amount, HitKind cause);
+
+    /// <summary>The name of resident <paramref name="entity"/> for the result and the chronicle (step 3a-6), or empty for a nameless fighter.</summary>
+    string NameOf(EntityId entity);
 }

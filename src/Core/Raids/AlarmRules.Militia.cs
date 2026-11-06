@@ -118,25 +118,12 @@ public static partial class AlarmRules
             return;
         }
 
+        // Iteration 2 (Б21): the villagers are called through the battle port (out of the shelter or off the job, their workplaces
+        // kept); the posting below (or the alarm's) puts them at the posts this very tick.
         MilitiaDef rules = sim.Content.Combat.MilitiaRules;
-        List<EntityId> called = MilitiaCandidates(sim, world, rules).GetRange(0, quote.Count);
+        var called = new List<EntityId>(Battle.BattleRules.City(sim).DraftMilitia(quote.Count));
         called.Sort((a, b) => a.Index.CompareTo(b.Index));
         world.Combat.Militia = new MilitiaState(sim.Tick, sim.Tick + rules.DurationTicks, called.Count, called.ToArray());
-        foreach (EntityId member in called)
-        {
-            // Out of the shelter or off the job: the posting below (or the alarm's) puts them at the posts this very tick.
-            ref Resident resident = ref world.Residents.Get(member);
-            if (resident.State == ResidentState.Sheltering)
-            {
-                world.Movers.Get(member) = world.Movers.Get(member).Halt();
-            }
-
-            JobRules.HoldForCombat(sim, world, member, sim.Tick);
-            world.CombatOrders.Remove(member);
-            resident = resident with { State = ResidentState.Defending };
-            SetSheltered(world, member, false);
-        }
-
         world.AddCombatEvent(sim.Tick, CombatEventKind.MilitiaChanged, EntityId.None, EntityId.None, "on", "player", called.Count, rules.DurationTicks);
         sim.Log.Write(sim.Tick, LogLevel.Warning, CombatRules.LogCategory, "The militia is called: {count} villagers until tick {until}",
             LogField.Of("count", called.Count), LogField.Of("until", sim.Tick + rules.DurationTicks));
@@ -180,7 +167,7 @@ public static partial class AlarmRules
             kept ??= [.. militia.Members.Take(i)];
             if (wounded)
             {
-                Release(sim, world, member);
+                Battle.BattleRules.City(sim).ReleaseMilitia([member]);
                 world.AddCombatEvent(sim.Tick, CombatEventKind.MilitiaChanged, member, EntityId.None, "withdrew", "wounded", -1, -1);
                 sim.Log.Write(sim.Tick, LogLevel.Info, CombatRules.LogCategory, "Militia member {member} withdraws wounded", LogField.Of("member", member.ToString()));
             }
@@ -204,9 +191,10 @@ public static partial class AlarmRules
         }
     }
 
-    // The members go back: those alive lose their orders and, with the alarm off, return to work (with it on, the alarm shelters
-    // them as villagers in its next tick). The event tells how many came back of how many were called.
-    private static void DismissMilitia(Simulation sim, GameWorld world, string why)
+    // The members go back through the battle port: those alive lose their orders and, with the alarm off, return to their own
+    // workplaces (with it on, the alarm shelters them as villagers in its next tick). The event tells how many came back of how many
+    // were called. Iteration 2 (Б21): the battle's result dismisses it too (03 §17.7).
+    internal static void DismissMilitia(Simulation sim, GameWorld world, string why)
     {
         if (world.Combat.Militia is not { } militia)
         {
@@ -214,39 +202,25 @@ public static partial class AlarmRules
         }
 
         world.Combat.Militia = null;
-        int back = 0;
+        var alive = new List<EntityId>(militia.Members.Count);
         foreach (EntityId member in militia.Members)
         {
             if (world.Residents.Has(member) && CombatRules.IsAlive(sim, member))
             {
-                Release(sim, world, member);
-                back++;
+                alive.Add(member);
             }
         }
 
+        Battle.BattleRules.City(sim).ReleaseMilitia(alive);
+        int back = alive.Count;
         world.AddCombatEvent(sim.Tick, CombatEventKind.MilitiaChanged, EntityId.None, EntityId.None, "off", why, back, militia.Called);
         sim.Log.Write(sim.Tick, LogLevel.Warning, CombatRules.LogCategory, "The militia goes home ({why}): {back} of {called}", LogField.Of("why", why),
             LogField.Of("back", back), LogField.Of("called", militia.Called));
     }
 
-    // A member leaves the militia: it loses its order; with the alarm off it stops, steps down from a wall and is free for work,
-    // with the alarm on the alarm shelters it in its next tick (it is a villager again).
-    private static void Release(Simulation sim, GameWorld world, EntityId member)
-    {
-        world.CombatOrders.Remove(member);
-        if (world.Combat.Alarm.On)
-        {
-            return;
-        }
-
-        world.Movers.Get(member) = world.Movers.Get(member).Halt();
-        Combat.Posts.StepDown(sim, world, member);
-        SetState(world, member, ResidentState.Idle);
-    }
-
     // The villagers who may be called, in the order they are called: the professions of the data's order first, then the rest;
-    // within one the healthiest, then by entity index.
-    private static List<EntityId> MilitiaCandidates(Simulation sim, GameWorld world, MilitiaDef rules)
+    // within one the healthiest, then by entity index. Read only; the battle port calls them (iteration 2, Б21).
+    internal static List<EntityId> MilitiaCandidates(Simulation sim, GameWorld world, MilitiaDef rules)
     {
         ContentCatalog content = sim.Content;
         IReadOnlyList<string> order = rules.ProfessionOrder ?? [];

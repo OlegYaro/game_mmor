@@ -2,10 +2,8 @@ using Core.Buildings;
 using Core.Combat;
 using Core.Content;
 using Core.Determinism;
-using Core.Economy;
 using Core.Entities;
 using Core.Factions;
-using Core.Heroes;
 using Core.Logging;
 using Core.Pathfinding;
 using Core.Sim;
@@ -176,7 +174,8 @@ public static class PlunderRules
         return next ? order.Target : EntityId.None;
     }
 
-    // The plunder is done: loot to the player, −50, treasury empty, the camp recovers.
+    // The plunder is done: loot to the player, −50, treasury empty, the camp recovers. Iteration 2 (Б21): the loot comes home through
+    // the battle port; with an assault theatre on the camp its result writes the relation and the chief's fame.
     private static void Plunder(Simulation sim, GameWorld world, int index, SettlementTemplateDef template)
     {
         ContentCatalog content = sim.Content;
@@ -184,7 +183,7 @@ public static class PlunderRules
         var lines = new List<(string Item, int Count)>();
         if (camp.Treasury > 0)
         {
-            lines.Add((FoodSupply.TaxItem, camp.Treasury));
+            lines.Add((Economy.FoodSupply.TaxItem, camp.Treasury));
         }
 
         Xoshiro256StarStar rng = sim.Rng[RngStreamId.Raid];
@@ -197,18 +196,23 @@ public static class PlunderRules
             }
         }
 
+        // Wave 1b (ECO-012): the camp's treasury and its gold go into the settlement's; the goods into the storages, then the backpack.
+        Battle.IBattleCity city = Battle.BattleRules.City(sim);
         int total = 0;
         int gold = 0;
         foreach ((string itemId, int count) in lines)
         {
-            int delivered = Deliver(sim, world, itemId, count);
+            bool isGold = string.Equals(itemId, Economy.FoodSupply.TaxItem, StringComparison.Ordinal);
+            int delivered = isGold ? city.DeliverGold(count) : content.TryGetId(itemId, out DefId item) ? city.Deliver(item, count) : 0;
             total += delivered;
-            gold += string.Equals(itemId, FoodSupply.TaxItem, StringComparison.Ordinal) ? delivered : 0;
+            gold += isGold ? delivered : 0;
         }
 
         CampaignRules.OnPlundered(world, gold, total - gold); // wave 5b-2: the campaign's report
 
-        if (content.TryGetId(content.Factions.PlunderReason, out DefId reason))
+        DefId reason = content.TryGetId(content.Factions.PlunderReason, out DefId plunderReason) ? plunderReason : default;
+        bool covered = Battle.BattleRules.OnTaken(sim, camp.Id, Heroes.ChiefDeeds.CampPlundered, reason);
+        if (!covered && reason.Value > 0)
         {
             RelationRules.Add(sim, FactionIds.Player, camp.Faction, reason, camp.Id);
         }
@@ -223,7 +227,11 @@ public static class PlunderRules
         };
         world.AddFactionEvent(sim.Tick, FactionEventKind.SettlementPlundered, camp.Faction, camp.Id, string.Empty, total, camp.Treasury,
             CompassDirection.North, 0);
-        Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.CampPlundered); // wave 5a
+        if (!covered)
+        {
+            Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.CampPlundered); // wave 5a
+        }
+
         Heroes.PartyRules.OnCampPlundered(sim, camp.Faction); // wave 5b: a milestone of the goal
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Settlement {id} of {faction} is plundered: {items} items, {gold} gold of its treasury",
             LogField.Of("id", camp.Id), LogField.Of("faction", FactionIds.NameOf(content, camp.Faction)), LogField.Of("items", total),
@@ -235,7 +243,9 @@ public static class PlunderRules
     {
         ContentCatalog content = sim.Content;
         SettlementRecord camp = world.Factions.SettlementsList[index];
-        if (content.TryGetId(content.Factions.DestroyReason, out DefId reason))
+        DefId reason = content.TryGetId(content.Factions.DestroyReason, out DefId destroyReason) ? destroyReason : default;
+        bool covered = Battle.BattleRules.OnTaken(sim, camp.Id, Heroes.ChiefDeeds.CampDestroyed, reason); // iteration 2 (Б21): the result writes them
+        if (!covered && reason.Value > 0)
         {
             RelationRules.Add(sim, FactionIds.Player, camp.Faction, reason, camp.Id);
         }
@@ -252,45 +262,15 @@ public static class PlunderRules
         };
         bool retaliation = RaidDecision.ScheduleRetaliation(sim, camp.Faction, camp.Id);
         world.AddFactionEvent(sim.Tick, FactionEventKind.SettlementDestroyed, camp.Faction, camp.Id, string.Empty, removed, 0, CompassDirection.North, 0);
-        Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.CampDestroyed); // wave 5a
+        if (!covered)
+        {
+            Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.CampDestroyed); // wave 5a
+        }
+
         Heroes.PartyRules.OnCampDestroyed(sim, camp.Faction); // wave 5b: milestones of the goal, the last camp wins the party
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Settlement {id} of {faction} is destroyed ({removed} entities gone); retaliation planned: {planned}",
             LogField.Of("id", camp.Id), LogField.Of("faction", FactionIds.NameOf(content, camp.Faction)), LogField.Of("removed", removed),
             LogField.Of("planned", retaliation ? "yes" : "no"));
-    }
-
-    // Storages first, then the hero's backpack; returns what arrived (the rest is lost).
-    private static int Deliver(Simulation sim, GameWorld world, string itemId, int count)
-    {
-        if (!sim.Content.TryGetId(itemId, out DefId item))
-        {
-            return 0;
-        }
-
-        if (Treasury.IsGold(sim.Content, item))
-        {
-            // Wave 1b (ECO-012): the camp's treasury goes into the settlement's.
-            return Treasury.Add(sim, count, LedgerFlow.Found);
-        }
-
-        int stored = Storages.DeliverToStorages(sim, item, count);
-        int carried = 0;
-        EntityId hero = world.HeroEntity;
-        if (stored < count && hero != EntityId.None && world.Inventories.Has(hero))
-        {
-            ref Inventory backpack = ref world.Inventories.Get(hero);
-            backpack = backpack.Add(item, count - stored, sim.Content.Get<ItemDef>(item).StackSize, out carried);
-        }
-
-        world.Ledger.Add(LedgerFlow.Found, item, stored + carried);
-        int lost = count - stored - carried;
-        if (lost > 0)
-        {
-            sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Plunder: {lost} {item} found no room and are lost",
-                LogField.Of("lost", lost), LogField.Of("item", itemId));
-        }
-
-        return stored + carried;
     }
 
     // The garrison holds the camp while one of its melee fighters lives within the plunder radius: archers on towers (and

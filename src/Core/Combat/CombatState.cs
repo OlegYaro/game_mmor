@@ -289,6 +289,9 @@ public sealed class CombatState : IStateHashable
     /// <summary>Opens the siege works' part of the <c>combat</c> hash (wave 5b-1; no squad count and no other marker).</summary>
     private const int SiegeWorksHashMarker = -251;
 
+    /// <summary>Opens the battle theatres' part of the <c>combat</c> hash (iteration 2, Б21; no squad count and no other marker).</summary>
+    private const int BattleHashMarker = -380;
+
     /// <summary>The state of a new game and of every save from before format v10: alarm off, nothing in flight.</summary>
     public static CombatSnapshot Empty { get; } = new(AlarmState.Off, [], FirstProjectileId);
 
@@ -315,6 +318,12 @@ public sealed class CombatState : IStateHashable
 
     /// <summary>The siege engines on order by ascending building index (wave 5b-1, <see cref="Siege.SiegeWorks"/>).</summary>
     public IReadOnlyList<EngineOrder> EngineOrders => EnginesList;
+
+    /// <summary>
+    /// The battle theatres (iteration 2, Б21, <see cref="Battle.BattleRules"/>). Not in <see cref="CombatSnapshot"/>: saved as their own
+    /// block (<see cref="Battle.BattleTheatreState.Write"/>, <see cref="Battle.BattleTheatreState.Read"/>).
+    /// </summary>
+    public Battle.BattleTheatreState Battles { get; } = new();
 
     /// <summary>Snapshot for saving.</summary>
     public CombatSnapshot CaptureState() => new(Alarm, ProjectilesList.ToArray(), NextProjectileId, SquadsList.ToArray(), BurningList.ToArray(), Militia,
@@ -345,7 +354,8 @@ public sealed class CombatState : IStateHashable
     /// building burns or a projectile flies at a tile (format v23, frame K-2), the marker -23, each projectile's target tile and
     /// splash and the burning buildings with their count first; then, only while a militia is called (wave 2b), the marker -232
     /// and the militia. A game that never calls one hashes as before. Then, only while a gate has a cauldron or an engine is on
-    /// order (wave 5b-1), the marker -251, the cauldrons and the orders, each with its count first.
+    /// order (wave 5b-1), the marker -251, the cauldrons and the orders, each with its count first. Then, once a battle theatre was opened
+    /// (iteration 2, Б21), the marker -380 and the theatres.
     /// </summary>
     public void WriteState(StateWriter writer)
     {
@@ -403,6 +413,13 @@ public sealed class CombatState : IStateHashable
             {
                 order.WriteState(writer);
             }
+        }
+
+        // Iteration 2 (Б21): the battle theatres with their ledgers, only once one was opened; a game without one hashes as before.
+        if (!Battles.IsDefault)
+        {
+            writer.WriteInt32(BattleHashMarker);
+            Battles.WriteState(writer);
         }
     }
 

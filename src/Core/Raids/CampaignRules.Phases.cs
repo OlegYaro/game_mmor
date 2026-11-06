@@ -144,7 +144,7 @@ public static partial class CampaignRules
             composition[unit] = composition.GetValueOrDefault(unit) + 1;
         }
 
-        (IReadOnlyList<Trade.CaravanGoods> supplies, int food) = TakeFood(sim, world, going.Count(world.Residents.Has));
+        (IReadOnlyList<Trade.CaravanGoods> supplies, int food) = TakeFood(sim, going.Count(world.Residents.Has));
         Position heroAt = sim.Positions.Get(hero);
         int heroTile = (heroAt.TileY * world.Size) + heroAt.TileX;
         party = party with
@@ -462,7 +462,7 @@ public static partial class CampaignRules
             TravelRules.PutDownAround(sim, world, away, party.EntryTile, party.EntryTile, party.EntryTile, HeroStopReason.Arrived);
         }
 
-        int returned = ReturnFood(sim, world, party);
+        int returned = ReturnFood(sim, party);
         foreach (EntityId member in members)
         {
             world.PartyMembers.Remove(member);
