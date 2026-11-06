@@ -109,6 +109,38 @@ public sealed class AlarmTests
         Assert.True(world.CombatOrders.Has(guards[0]));
     }
 
+    /// <summary>
+    /// Seen in the raid bot run (<c>bot_raid_12</c>): a ring tile of the center shut in by the buildings next to it is passable but cut
+    /// off, and a soldier with that post stood wherever the alarm found it (at the barracks, at the map's edge after a chase) for the
+    /// whole raid. The posts are the meeting tiles the threat can get to.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-NPC-10")]
+    public void NoSoldierTakesAPostShutInNextToTheCenter()
+    {
+        (Simulation sim, _) = NewTown(villagers: 1, guards: 2);
+        GameWorld world = sim.World!;
+        EntityId[] guards = [.. world.Residents.Entities.ToArray().Where(r => Data.Get(world.Residents.Get(r).Profession).Id == "guard")];
+        PartyRecord party = ForceRaid(sim, 60);
+        int ex = party.EntryTile % 64;
+        int ey = party.EntryTile / 64;
+        int shut = Arrivals.MeetingTiles(sim).OrderBy(t => Squared((t % 64) - ex, (t / 64) - ey)).ThenBy(t => t).First();
+        world.Pathfinder.SetRaise(shut % 64, shut / 64, 2); // a cliff: still passable, but nobody gets onto it
+        Assert.Contains(shut, Arrivals.MeetingTiles(sim));
+        Assert.DoesNotContain(shut, Arrivals.MeetingTilesReachableFrom(sim, party.EntryTile));
+
+        Factions.FactionTestWorld.StepTo(sim, party.WarnTick + 1);
+        int[] nearest = [.. Arrivals.MeetingTilesReachableFrom(sim, party.EntryTile).OrderBy(t => Squared((t % 64) - ex, (t / 64) - ey)).ThenBy(t => t).Take(2)];
+        for (int k = 0; k < guards.Length; k++)
+        {
+            CombatOrder order = world.CombatOrders.Get(guards[k]);
+            Assert.Equal((CombatOrderKind.Hold, CombatStance.Defend, nearest[k]), (order.Kind, order.Stance, order.Tile));
+        }
+
+        CombatTestWorld.StepUntil(sim, () => guards.All(g => !world.Movers.Get(g).IsMoving), 500);
+        Assert.All(guards, g => Assert.Equal(world.CombatOrders.Get(g).Tile, (sim.Positions.Get(g).TileY * 64) + sim.Positions.Get(g).TileX));
+    }
+
     [Fact]
     [Trait("Req", "FR-NPC-10")]
     public void TheAlarmEndsAfterTwoQuietHoursAndThePlayersOrdersEndWithIt()

@@ -47,6 +47,38 @@ public sealed class RaidTacticsTests
         Assert.Equal(Arrivals.MeetingTiles(sim).Count, objectives.Count);
     }
 
+    /// <summary>
+    /// Seen in the raid bot run (<c>bot_raid_12</c>): a ring tile of the center shut in by the buildings next to it is passable but cut
+    /// off; every raider given it as its objective stood at its entry tile until the raid went home (so no raid of that run was ever
+    /// beaten). The objectives are the meeting tiles the party can get to from its entry.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-WAR-05")]
+    public void NoRaiderHeadsForAMeetingTileShutInNextToTheCenter()
+    {
+        (Simulation sim, _) = NewTown(villagers: 1);
+        PartyRecord party = ForceRaid(sim, 150);
+        GameWorld world = sim.World!;
+        int size = world.Size;
+        int shut = Arrivals.MeetingTiles(sim).OrderBy(t => Distance(t, party.EntryTile, size)).ThenBy(t => t).First();
+        world.Pathfinder.SetRaise(shut % size, shut / size, 2); // a cliff: still passable, but nobody gets onto it
+        StepUntil(sim, PartyState.Engaged);
+        sim.Step(2);
+
+        IReadOnlyList<int> objectives = RaidTactics.ObjectiveTiles(sim, world, Party(sim));
+        Assert.DoesNotContain(shut, objectives);
+        Assert.Equal(Arrivals.MeetingTiles(sim).Count - 1, objectives.Count);
+        List<EntityId> members = Members(sim, party);
+        Assert.All(members, m =>
+        {
+            Assert.NotEqual(shut, world.CombatOrders.Get(m).Tile);
+            Assert.True(world.Movers.Get(m).IsMoving, "A raider stands at its entry tile.");
+        });
+    }
+
+    private static long Distance(int tile, int other, int size) =>
+        (((tile % size) - (other % size)) * ((tile % size) - (other % size))) + (((tile / size) - (other / size)) * ((tile / size) - (other / size)));
+
     [Fact]
     [Trait("Req", "FR-WAR-05")]
     [Trait("Req", "FR-WAR-16")]

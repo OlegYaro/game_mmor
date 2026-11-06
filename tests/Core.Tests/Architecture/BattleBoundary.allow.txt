@@ -14,4 +14,4 @@ src/Core/Raids/AlarmRules.cs|20|посты солдат тревоги: доск
 src/Core/Raids/CampaignRules.Supplies.cs|13|припасы похода — поле записи PartyRecord типа Trade.CaravanGoods; дни еды читают склад (FoodSupply); обед в пути пишется в книгу экономики; взятие и возврат — через порт
 src/Core/Raids/PlayerRaidRules.cs|1|чтение ропота армии (ArmyMorale.IsGrumbling) перед походом; файл 3a-2
 src/Core/Raids/PlunderRules.cs|2|id золота (FoodSupply.TaxItem) — разделить казну лагеря и товары в отчёте похода; доставка — через порт
-src/Core/Raids/RaidTactics.cs|17|выбор цели грабежа (склады, их запасы и доля казны) и потеря унесённого с карты (книга экономики); взятие, возврат и трофеи — через порт (3a-2)
+src/Core/Raids/RaidTactics.cs|16|выбор цели грабежа (склады, их запасы и доля казны) и потеря унесённого с карты (книга экономики); взятие, возврат и трофеи — через порт (3a-2)

@@ -291,6 +291,33 @@ public static class Arrivals
     }
 
     /// <summary>
+    /// The <see cref="MeetingTiles"/> a walker on tile index <paramref name="from"/> can get to, in tile index order: a ring tile shut in
+    /// between the center and the buildings next to it is no post of the defenders and no objective of a raid. All the meeting tiles when it
+    /// can get to none of them or <paramref name="from"/> is off the map or impassable (the caller's path search then decides, as before).
+    /// </summary>
+    public static IReadOnlyList<int> MeetingTilesReachableFrom(Simulation sim, int from)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        IReadOnlyList<int> tiles = MeetingTiles(sim);
+        Pathfinder pathfinder = sim.World!.Pathfinder;
+        if (!pathfinder.Grid.IsPassable(from))
+        {
+            return tiles;
+        }
+
+        var reachable = new List<int>(tiles.Count);
+        foreach (int tile in tiles)
+        {
+            if (pathfinder.IsReachable(from, tile))
+            {
+                reachable.Add(tile);
+            }
+        }
+
+        return reachable.Count > 0 ? reachable : tiles;
+    }
+
+    /// <summary>
     /// Where a newcomer appears: a passable tile from which one of <paramref name="meeting"/> can be reached. At the site
     /// of good people nearest to the center (sites by squared distance, ties by their order in the map; within a site the
     /// tile nearest to its centre, ring by ring, row by row). Without such a site: the point of the map edge nearest to

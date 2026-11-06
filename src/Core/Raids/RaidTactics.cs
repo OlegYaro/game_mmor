@@ -22,7 +22,7 @@ namespace Core.Raids;
 /// <remarks>
 /// <para><b>Objective.</b> Iteration 2 (Б4): against a fortified settlement the commander of the assault leads the party
 /// (<see cref="AssaultCommander"/>: fronts, tactics, roles, the withdrawal by the power at its fronts); without walls the fighters
-/// spread over the meeting tiles next to the settlement center, nearest to the entry first. At most <see cref="OrdersPerTick"/>
+/// spread over the meeting tiles next to the settlement center they can get to, nearest to the entry first. At most <see cref="OrdersPerTick"/>
 /// path searches a tick over all parties, in entity order, so the paths of a large party are planned over a few ticks.</para>
 /// <para><b>Retreat.</b> A party retreats once its living fighters are at most
 /// <see cref="RaidBalanceDef.RetreatAtPermille"/> of those that came, once it has been on the map for
@@ -390,8 +390,8 @@ public static class RaidTactics
 
     /// <summary>
     /// Tiles the fighters of <paramref name="party"/> head for: the objective of <see cref="ISiegeHooks.PlanAssault"/>, or the
-    /// meeting tiles next to the settlement center by squared distance to the entry tile (ties by tile index). Empty without
-    /// a center.
+    /// meeting tiles next to the settlement center it can get to from its entry tile (<see cref="Arrivals.MeetingTilesReachableFrom"/>),
+    /// by squared distance to the entry tile (ties by tile index). Empty without a center.
     /// </summary>
     public static IReadOnlyList<int> ObjectiveTiles(Simulation sim, GameWorld world, PartyRecord party)
     {
@@ -404,17 +404,7 @@ public static class RaidTactics
             return [plan.ObjectiveTile];
         }
 
-        int size = world.Size;
-        int ex = party.EntryTile % size;
-        int ey = party.EntryTile / size;
-        var tiles = new List<int>(Arrivals.MeetingTiles(sim));
-        tiles.Sort((a, b) =>
-        {
-            long da = Squared((a % size) - ex, (a / size) - ey);
-            long db = Squared((b % size) - ex, (b / size) - ey);
-            return da != db ? da.CompareTo(db) : a.CompareTo(b);
-        });
-        return tiles;
+        return CenterTiles(sim, world, party);
     }
 
     // Iteration 2 (Б4): the engaged raid is led by the commander of the assault (AssaultCommander) against a fortified settlement; against
@@ -489,14 +479,14 @@ public static class RaidTactics
         return budget;
     }
 
-    // The meeting tiles next to the settlement center by squared distance to the entry tile (ties by tile index): where the
-    // fighters go once a ladder stands, over the wall into the settlement.
+    // The meeting tiles next to the settlement center the party can get to from its entry tile (not one shut in next to the center), by
+    // squared distance to the entry tile (ties by tile index): where the fighters go once a ladder stands, over the wall into the settlement.
     private static List<int> CenterTiles(Simulation sim, GameWorld world, PartyRecord party)
     {
         int size = world.Size;
         int ex = party.EntryTile % size;
         int ey = party.EntryTile / size;
-        var tiles = new List<int>(Arrivals.MeetingTiles(sim));
+        var tiles = new List<int>(Arrivals.MeetingTilesReachableFrom(sim, party.EntryTile));
         tiles.Sort((a, b) =>
         {
             long da = Squared((a % size) - ex, (a / size) - ey);

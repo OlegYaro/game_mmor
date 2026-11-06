@@ -29,7 +29,7 @@ namespace Core.Raids;
 /// stands). A soldier leaves its job (<see cref="ResidentState.Defending"/>) and, while it has no order, gets a
 /// <see cref="CombatOrderKind.Hold"/> order with the <see cref="CombatStance.Defend"/> stance at its post: the posts of
 /// <see cref="Siege.ISiegeHooks.DefenderPosts"/> for the direction of the threat and, with a gate, nearest to the gate the
-/// threat would storm (wave 2), or without walls the meeting tiles next to the center nearest to the threat; once an enemy
+/// threat would storm (wave 2), or without walls the meeting tiles next to the center the threat can get to, nearest to it; once an enemy
 /// ladder stands (wave 2, the habit «weak wall»), the soldiers on the alarm's wall posts run to the posts nearest to it, and
 /// once a raid turns back with its loot, the guards on the alarm's posts chase its raiders within the territory (wave 2: the
 /// loot of a killed thief goes back); the k-th soldier takes post k modulo their number. A soldier of an outpost's garrison
@@ -392,7 +392,7 @@ public static partial class AlarmRules
     }
 
     // The posts of the defenders: the siege hooks' for the threat's direction (at the breach of a standing enemy ladder, wave
-    // 2), or the meeting tiles nearest to the threat.
+    // 2), or the meeting tiles the threat can get to, nearest to it.
     private static IReadOnlyList<int> Posts(Simulation sim, GameWorld world, int breach)
     {
         int threat = ThreatTile(world);
@@ -404,7 +404,7 @@ public static partial class AlarmRules
         }
 
         int size = world.Size;
-        var tiles = new List<int>(Arrivals.MeetingTiles(sim));
+        var tiles = new List<int>(Arrivals.MeetingTilesReachableFrom(sim, threat)); // not a tile shut in next to the center
         if (threat >= 0)
         {
             int tx = threat % size;
