@@ -50,7 +50,7 @@ public partial class UiShots
                 sim.Step();
             }
 
-            view.Camera.SetZoomIndex(3);
+            view.Camera.SetZoom(4f);
             view.Camera.CenterOnTile(poi.X, poi.Y);
             _host.ShowToast(LairText.Card(_root, sim, point));
             await Seconds(1.5);

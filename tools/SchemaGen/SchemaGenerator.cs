@@ -49,6 +49,11 @@ public static class SchemaGenerator
             JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Goals.GoalsFile)), options),
             nameof(Game.Goals.GoalsFile));
 
+        // The camera's zoom (data/ui/camera.json, ADR 0031): the same strict options.
+        result[Game.World.CameraFile.SchemaFileName] = Write(
+            JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.World.CameraFile)), options),
+            nameof(Game.World.CameraFile));
+
         return result;
     }
 

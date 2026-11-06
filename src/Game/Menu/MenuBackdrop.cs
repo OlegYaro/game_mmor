@@ -86,7 +86,7 @@ public partial class MenuBackdrop : Node2D
         WorldCamera camera = _view.Camera;
         camera.InputEnabled = false;
         camera.EdgePanEnabled = false;
-        camera.SetZoomIndex(menu.ZoomIndex);
+        camera.SetZoom(menu.Zoom);
         if (sim.World?.Map.Start is { } start)
         {
             camera.CenterOnTile(start.X, start.Y);

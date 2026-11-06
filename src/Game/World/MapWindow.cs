@@ -24,7 +24,8 @@ public readonly record struct MapLayout(float Scale, Vector2 Origin, Vector2 Wor
 /// The big map (FR-UI-01, MVP "map": opened by a click on the minimap or the key M; the world map mode
 /// <see cref="Gameplay.InputMode.WorldMap"/>, FR-UI-11): a modal layer over the whole screen that dims the game and shows the
 /// map in a panel of about 85% of the screen, with the names of the explored settlements, chests, ruins and lairs, a legend of
-/// the markers and the key hints. The wheel zooms around the pointer, a drag pans; a click on the map picks a travel target
+/// the markers and the key hints. The wheel (high-resolution wheels by their part steps), a pinch and a Ctrl or Cmd two-finger
+/// scroll zoom around the pointer, a drag or a two-finger scroll pans (ADR 0031); a click on the map picks a travel target
 /// (M5 slice C5): the travel panel on the right shows the time or why not, the companions and "В путь"; "Камера сюда" centres
 /// the camera there and closes the map, as a click did before. Esc, M, the close cross or a click on the dimmed rest close it.
 /// It draws through <see cref="MinimapView.DrawMapOn"/>, so it shows exactly what the minimap knows (fog, raids, the camera).
@@ -154,17 +155,18 @@ public partial class MapWindow : Control
             GetViewport().SetInputAsHandled();
             _minimap.ToggleExpanded();
         }
-        else if (key.Keycode is Key.Equal or Key.Plus or Key.KpAdd)
+        else if (key.PhysicalKeycode is Key.Equal or Key.KpAdd)
         {
+            // Physical keys (ADR 0031), as the world camera reads them: the Russian layout works the same.
             GetViewport().SetInputAsHandled();
             ZoomCentered(1);
         }
-        else if (key.Keycode is Key.Minus or Key.KpSubtract)
+        else if (key.PhysicalKeycode is Key.Minus or Key.KpSubtract)
         {
             GetViewport().SetInputAsHandled();
             ZoomCentered(-1);
         }
-        else if (!key.Echo && key.Keycode == Key.Key0)
+        else if (!key.Echo && key.PhysicalKeycode is Key.Key0 or Key.Kp0)
         {
             GetViewport().SetInputAsHandled();
             ResetView();
@@ -180,6 +182,30 @@ public partial class MapWindow : Control
         Sync();
         _view.ZoomAt(local, steps);
         Redraw();
+    }
+
+    /// <summary>Multiplies the zoom by <paramref name="factor"/> (a pinch, a part wheel step) keeping the world point under <paramref name="local"/> in place.</summary>
+    public void ZoomBy(Vector2 local, float factor)
+    {
+        Sync();
+        _view.ZoomBy(local, factor);
+        Redraw();
+    }
+
+    /// <summary>
+    /// A two-finger trackpad scroll over the map (ADR 0031): it moves the map, or zooms it with Ctrl or Cmd (the setting
+    /// «Трекпад: прокрутка — зум» swaps the two).
+    /// </summary>
+    public void Scroll(Vector2 local, Vector2 delta, bool modifier)
+    {
+        CameraFile settings = WorldCamera.Settings;
+        if (UserSettings.TrackpadScrollZooms != modifier)
+        {
+            ZoomBy(local, MathF.Exp(-delta.Y * settings.PanZoomPerUnit));
+            return;
+        }
+
+        PanBy(-delta * settings.PanGesturePixels);
     }
 
     /// <summary>Zooms around the middle of the map area.</summary>

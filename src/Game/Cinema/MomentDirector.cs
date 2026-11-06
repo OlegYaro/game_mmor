@@ -449,14 +449,14 @@ public partial class MomentDirector : Node
                 // Close on the hero, then a slow pull-back while the warm light of the morning fades to the day's.
                 Vector2 hero = camera.FollowProvider?.Invoke() ?? place;
                 camera.CenterOnWorld(hero);
-                camera.SetZoomIndex(WorldCamera.ZoomLevels.Length - 1);
-                _steps.Add((0f, () => camera.PlayShot(hero, WorldCamera.ZoomLevels.Length - 2, t.DawnSeconds)));
+                camera.SetZoom(WorldCamera.Steps[^1]);
+                _steps.Add((0f, () => camera.PlayShot(hero, 2f, t.DawnSeconds)));
                 _sceneLength = t.DawnSeconds;
                 SetSceneTone(atmosphere, AtmosphereState.Victory);
                 break;
             case MomentKind.RaidArrived:
                 camera.AddTrauma(_planner!.TraumaOf(m.Kind));
-                _steps.Add((0f, () => camera.PlayShot(place, 2, t.ShotInSeconds)));
+                _steps.Add((0f, () => camera.PlayShot(place, 2f, t.ShotInSeconds)));
                 _steps.Add((t.ShotInSeconds + t.ShotHoldSeconds, () => camera.EndShots(t.ShotOutSeconds)));
                 _sceneLength = t.ShotInSeconds + t.ShotHoldSeconds + t.ShotOutSeconds;
                 SetSceneTone(atmosphere, AtmosphereState.Siege);
@@ -472,7 +472,7 @@ public partial class MomentDirector : Node
                     {
                         float a = (MathF.Tau * i / t.OrbitPoints) + (MathF.PI / 4);
                         Vector2 point = TileWorld((int)(territory.CenterX + (MathF.Cos(a) * ring)), (int)(territory.CenterY + (MathF.Sin(a) * ring)));
-                        _steps.Add((i * t.OrbitSecondsPerPoint, () => camera.PlayShot(point, 1, t.OrbitSecondsPerPoint)));
+                        _steps.Add((i * t.OrbitSecondsPerPoint, () => camera.PlayShot(point, 1f, t.OrbitSecondsPerPoint)));
                     }
                 }
 
@@ -483,7 +483,7 @@ public partial class MomentDirector : Node
             default:
                 // The victory: a pull-back over the settlement in the gold of the day.
                 float glide = Math.Max(0.2f, t.VictorySeconds - t.ShotOutSeconds);
-                _steps.Add((0f, () => camera.PlayShot(place, 1, glide)));
+                _steps.Add((0f, () => camera.PlayShot(place, 1f, glide)));
                 _steps.Add((glide, () => camera.EndShots(t.ShotOutSeconds)));
                 _sceneLength = glide + t.ShotOutSeconds;
                 SetSceneTone(atmosphere, AtmosphereState.Victory);

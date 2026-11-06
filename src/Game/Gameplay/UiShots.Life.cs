@@ -283,8 +283,7 @@ public partial class UiShots
 
         Put("caravan_walk", origin + new Vector2(300, (_gallerySets.Length * 30) + 20), 1, null);
         Put("mill_sails_l2", origin + new Vector2(400, (_gallerySets.Length * 30) + 10), 1, null);
-        view.Camera.SetZoomIndex(3);
-        view.Camera.Zoom = new Vector2(4f, 4f);
+        view.Camera.SetZoom(4f);
         view.Camera.CenterOnWorld(origin + new Vector2((_galleryAnims.Length * 22) - 40, _gallerySets.Length * 16));
         await Frames(4);
         await Shot("life_gallery");

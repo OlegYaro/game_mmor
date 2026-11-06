@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CameraFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "defaultStep": {
+      "type": "number",
+      "minimum": 0.05,
+      "maximum": 16
+    },
+    "easeSeconds": {
+      "type": "number",
+      "minimum": 0.05,
+      "maximum": 2
+    },
+    "wheelResetSeconds": {
+      "type": "number",
+      "minimum": 0.05,
+      "maximum": 2
+    },
+    "pinchSettleSeconds": {
+      "type": "number",
+      "minimum": 0.05,
+      "maximum": 1
+    },
+    "pinchCommitShare": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "panGesturePixels": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 200
+    },
+    "panZoomPerUnit": {
+      "type": "number",
+      "minimum": 0.001,
+      "maximum": 1
+    },
+    "lodBelow": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 16
+    },
+    "edgeVoidShare": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.5
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "steps",
+    "defaultStep",
+    "easeSeconds",
+    "wheelResetSeconds",
+    "pinchSettleSeconds",
+    "pinchCommitShare",
+    "panGesturePixels",
+    "panZoomPerUnit",
+    "lodBelow",
+    "edgeVoidShare"
+  ],
+  "additionalProperties": false
+}

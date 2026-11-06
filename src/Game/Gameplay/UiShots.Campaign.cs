@@ -99,7 +99,7 @@ public partial class UiShots
         GameWorld world = sim.World!;
         PlayerRaidPanel? panel = _root.Hud.AlertColumn.GetNodeOrNull<PlayerRaidPanel>(PlayerRaidPanel.NodeName);
         Position hero = sim.Positions.Get(world.HeroEntity);
-        view.Camera.SetZoomIndex(2);
+        view.Camera.SetZoom(2f);
         view.Camera.CenterOnTile(hero.TileX, hero.TileY);
         panel?.Refresh();
         await Frames(6);
@@ -113,7 +113,7 @@ public partial class UiShots
             return;
         }
 
-        view.Camera.SetZoomIndex(3);
+        view.Camera.SetZoom(4f);
         view.Camera.CenterOnTile(party.EntryTile % world.Size, party.EntryTile / world.Size);
         panel?.Refresh();
         await Frames(6);
@@ -127,7 +127,7 @@ public partial class UiShots
         Step(sim, () => CampaignRules.TryGet(world, out PartyRecord p) && !CampaignRules.IsOffMap(sim, p), 6000);
         sim.Step(40);
         Position walking = sim.Positions.Get(world.HeroEntity);
-        view.Camera.SetZoomIndex(3);
+        view.Camera.SetZoom(4f);
         view.Camera.CenterOnTile(walking.TileX, walking.TileY);
         await Frames(6);
         await Shot("w5b2_04_column_walk");
@@ -135,7 +135,7 @@ public partial class UiShots
         Step(sim, () => CampaignRules.TryGet(world, out PartyRecord p) && p.Phase == CampaignPhase.Camp, 4000);
         sim.Step(120);
         CampaignRules.TryGet(world, out party);
-        view.Camera.SetZoomIndex(3);
+        view.Camera.SetZoom(4f);
         view.Camera.CenterOnTile(party.CampTile % world.Size, party.CampTile / world.Size);
         panel?.Refresh();
         if (_root.Director is { } director)
@@ -159,7 +159,7 @@ public partial class UiShots
         {
             _host.Send(new CampaignOrderCommand(CampaignRules.AssaultOrder));
             sim.Step(150);
-            view.Camera.SetZoomIndex(2);
+            view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(camp.X, camp.Y + 6);
             panel?.Refresh();
             await Frames(10);
@@ -175,7 +175,7 @@ public partial class UiShots
         if (hut != EntityId.None && fighters.Count > 0)
         {
             Building h = world.Buildings.Get(hut);
-            view.Camera.SetZoomIndex(2);
+            view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(h.X, h.Y);
             mode._Process(0);
             mode.SetSelection(fighters, add: false);
@@ -189,7 +189,7 @@ public partial class UiShots
             Hover(new Vector2(40, 40));
             Step(sim, () => world.CombatEvents.Any(e => e.Kind == CombatEventKind.Sortie) || !world.Buildings.Has(hut), 1500);
             sim.Step(30);
-            view.Camera.SetZoomIndex(3);
+            view.Camera.SetZoom(4f);
             view.Camera.CenterOnTile(h.X, h.Y);
             await Frames(6);
             await Shot("w5b2_09_raze");

@@ -1,35 +1,40 @@
 using Core.DevConsole;
 using Core.Geometry;
+using Game.Sim;
 using Godot;
 
 namespace Game.World;
 
 /// <summary>
-/// World camera (FR-UI-05): the arrows (and WASD where no hero takes them, <see cref="WasdPanEnabled"/>), the screen edge and
-/// middle-drag pan; the wheel and +/- step through
-/// <see cref="ZoomLevels"/> with smooth zoom towards the cursor; <c>F</c> returns to the follow target or the home
-/// tile; the centre stays inside the map diamond. Keys are read as physical keys, so the Russian layout works the same.
-/// Input is ignored while a text field has focus. The cinema tools (ADR 0019): <see cref="BeginShots"/>,
-/// <see cref="PlayShot"/> and <see cref="EndShots"/> glide the camera through a scene with the player's input off and give
-/// the view back as it was (or <see cref="CancelShots"/> at once); <see cref="AddTrauma"/> shakes it by whole pixels without
-/// rotation; <see cref="SetLetterbox"/> slides the black bars in and out.
+/// World camera (FR-UI-05, ADR 0031): the arrows (and WASD where no hero takes them, <see cref="WasdPanEnabled"/>), the screen
+/// edge, middle-drag and a two-finger trackpad scroll pan; the wheel, a pinch and +/- zoom through the steps of
+/// <c>data/ui/camera.json</c> towards the point under the cursor (also while following: the zoom then lets the target go, a hero
+/// order or <c>F</c> follows it again). A change of step glides in the logarithm of the zoom; at rest the zoom is exactly a step
+/// and the centre lies on the grid of <c>1/zoom</c> world pixels, so the pixel art stays sharp. Wheel and gesture events over a
+/// control that takes the mouse never reach the map. <c>F</c> returns to the follow target or the home tile; the centre stays
+/// inside the map diamond, below zoom 1 so far inside that the void beyond the edge stays small. Keys are read as physical keys,
+/// so the Russian layout works the same. Input is ignored while a text field has focus. The cinema tools (ADR 0019):
+/// <see cref="BeginShots"/>, <see cref="PlayShot"/> and <see cref="EndShots"/> glide the camera through a scene with the player's
+/// input off and give the view back as it was (or <see cref="CancelShots"/> at once); <see cref="AddTrauma"/> shakes it by whole
+/// pixels without rotation; <see cref="SetLetterbox"/> slides the black bars in and out.
 /// </summary>
 public partial class WorldCamera : Camera2D
 {
-    /// <summary>Zoom steps, widest first (ADR 0010: integer ratios of 32×16 pixel art plus one overview step).</summary>
-    public static readonly float[] ZoomLevels = [0.5f, 1f, 2f, 4f];
+    /// <summary>Screen pixels per second the arrows pan.</summary>
+    public const float KeyPanSpeed = 1100f;
 
-    private const int DefaultZoomIndex = 2;
-    private const float KeyPanSpeed = 1100f;   // screen pixels per second
     private const float EdgePanSpeed = 900f;   // screen pixels per second
     private const float EdgeMargin = 10f;      // screen pixels
-    private const float ZoomSharpness = 14f;   // 1/s, exponential approach
     private const float FollowSharpness = 14f; // 1/s
 
     private const int LetterboxLayer = 90; // over the HUD (Ui) and the letters, under the toasts' overlay (100)
 
+    private static CameraFile? _settings;
+
     private readonly FastNoiseLite _noise = new() { NoiseType = FastNoiseLite.NoiseTypeEnum.Simplex, Seed = 19 };
-    private float _zoom = ZoomLevels[DefaultZoomIndex];
+    private readonly ZoomMotion _motion = new(Settings.Steps, Settings.DefaultIndex, Settings.EaseSeconds);
+    private readonly WheelAccumulator _wheel = new(Settings.WheelResetSeconds);
+    private float _zoom = Settings.DefaultStep;
     private float _trauma;
     private float _shakeTime;
     private int _shakePixels = 6;
@@ -44,13 +49,27 @@ public partial class WorldCamera : Camera2D
     private float _barSpeed = 1f;
     private Shot? _shot;
     private ShotState? _saved;
-    private int _zoomIndex = DefaultZoomIndex;
     private Vector2? _zoomAnchorScreen;
     private Vector2 _zoomAnchorWorld;
+    private float _sinceGesture;
+    private Vector2 _shakeOffset;
+    private Vector2 _snapOffset;
     private bool _following;
     private int _mapSize;
     private Node2D? _followNode;
     private Func<Vector2>? _followProvider;
+
+    /// <summary>
+    /// The zoom data (<c>data/ui/camera.json</c>), read once. A missing or invalid file is an error in the log, and the camera
+    /// then rests on zoom 1 alone.
+    /// </summary>
+    public static CameraFile Settings => _settings ??= LoadSettings();
+
+    /// <summary>The zoom steps, widest first (ADR 0031).</summary>
+    public static IReadOnlyList<float> Steps => Settings.Steps;
+
+    /// <summary>At this zoom and wider the world drops its small details (decor, life, shadows of creatures; ADR 0031).</summary>
+    public static float LodBelow => Settings.LodBelow;
 
     /// <summary>When false the camera ignores the player (benchmarks, cut-scenes).</summary>
     public bool InputEnabled { get; set; } = true;
@@ -104,11 +123,23 @@ public partial class WorldCamera : Camera2D
         }
     }
 
-    /// <summary>True while the camera tracks the follow target (manual panning stops it, <c>F</c> resumes).</summary>
+    /// <summary>True while the camera tracks the follow target (manual panning and zooming stop it, <c>F</c> resumes).</summary>
     public bool IsFollowing => _following && (FollowTarget is not null || FollowProvider is not null);
 
-    /// <summary>Index into <see cref="ZoomLevels"/> the camera is heading to.</summary>
-    public int ZoomIndex => _zoomIndex;
+    /// <summary>Index into <see cref="Steps"/> of the step the camera rests on or heads to.</summary>
+    public int ZoomIndex => _motion.Target;
+
+    /// <summary>The step the camera rests on or heads to.</summary>
+    public float TargetZoom => Steps[_motion.Target];
+
+    /// <summary>The zoom now (between two steps only while gliding or pinching).</summary>
+    public float CurrentZoom => _zoom;
+
+    /// <summary>True while the zoom glides between steps or a pinch holds it.</summary>
+    public bool IsZooming => _motion.IsMoving;
+
+    /// <summary>True at the zoom of <see cref="LodBelow"/> and wider: the small details of the world are off.</summary>
+    public bool IsLodZoom => _zoom <= LodBelow + 1e-4f;
 
     /// <summary>Side of the bound map in tiles (0 while unbound: no clamping).</summary>
     public int MapSize => _mapSize;
@@ -155,6 +186,9 @@ public partial class WorldCamera : Camera2D
         }
     }
 
+    /// <summary>The index of the step nearest to <paramref name="zoom"/> (in the logarithm).</summary>
+    public static int StepIndexOf(float zoom) => CameraZoomMath.NearestStep(Steps, zoom);
+
     /// <summary>Sets the map the camera is clamped to and its home tile.</summary>
     public void SetMap(int mapSize, Vector2I homeTile)
     {
@@ -190,33 +224,38 @@ public partial class WorldCamera : Camera2D
         _zoomAnchorScreen = null;
         Position = ClampToMap(world);
         ResetSmoothing();
+        PlaceOnPixelGrid();
     }
 
-    /// <summary>Jumps to a zoom step (index into <see cref="ZoomLevels"/>) without smoothing.</summary>
-    public void SetZoomIndex(int index, bool smooth = false)
+    /// <summary>Jumps (or with <paramref name="smooth"/> glides) to the step nearest to <paramref name="zoom"/>, around the screen centre.</summary>
+    public void SetZoom(float zoom, bool smooth = false)
     {
-        _zoomIndex = Math.Clamp(index, 0, ZoomLevels.Length - 1);
+        int index = StepIndexOf(zoom);
         _zoomAnchorScreen = null;
-        if (!smooth)
+        if (smooth)
         {
-            _zoom = ZoomLevels[_zoomIndex];
-            Zoom = new Vector2(_zoom, _zoom);
+            _motion.GoTo(index);
+            return;
         }
+
+        _motion.Jump(index);
+        ApplyZoom(_motion.Current);
+        Position = ClampToMap(Position);
+        PlaceOnPixelGrid();
     }
 
-    /// <summary>Steps the zoom in (+1) or out (−1), keeping the world point under <paramref name="screenAnchor"/> in place.</summary>
+    /// <summary>
+    /// Steps the zoom in (+1) or out (−1), gliding there and keeping the world point under <paramref name="screenAnchor"/> in
+    /// place (the screen centre without one: then following goes on, otherwise it stops).
+    /// </summary>
     public void StepZoom(int direction, Vector2? screenAnchor = null)
     {
-        int next = Math.Clamp(_zoomIndex + direction, 0, ZoomLevels.Length - 1);
-        if (next == _zoomIndex)
+        if (direction == 0 || !_motion.Step(direction))
         {
             return;
         }
 
-        _zoomIndex = next;
-        Vector2 anchor = screenAnchor ?? (GetViewportRect().Size / 2);
-        _zoomAnchorScreen = anchor;
-        _zoomAnchorWorld = ScreenToWorld(anchor);
+        AnchorAt(screenAnchor);
     }
 
     /// <summary>Returns to the follow target if there is one, otherwise centres on <see cref="HomeTile"/>.</summary>
@@ -225,6 +264,7 @@ public partial class WorldCamera : Camera2D
         if (FollowTarget is not null || FollowProvider is not null)
         {
             _following = true;
+            _zoomAnchorScreen = null;
             Position = ClampToMap(FollowPoint());
             return;
         }
@@ -290,22 +330,26 @@ public partial class WorldCamera : Camera2D
     /// </summary>
     public void BeginShots()
     {
-        _saved ??= new ShotState(Position, _zoomIndex, _following, InputEnabled);
+        _saved ??= new ShotState(Position, _motion.Target, _following, InputEnabled);
         InputEnabled = false;
         _following = false;
         _zoomAnchorScreen = null;
+        if (_motion.IsMoving)
+        {
+            _motion.Jump(_motion.IsPinching ? StepIndexOf(_zoom) : _motion.Target);
+            ApplyZoom(_motion.Current);
+        }
     }
 
     /// <summary>
-    /// Glides to <paramref name="world"/> and zoom step <paramref name="zoomIndex"/> in <paramref name="seconds"/> (sine
-    /// ease in and out); <paramref name="done"/> runs on arrival. The zoom is fractional only while moving and lands on its
-    /// step (pixel art must not swim at rest, ADR 0010). Starts a scene if none runs.
+    /// Glides to <paramref name="world"/> and the step nearest to <paramref name="zoom"/> in <paramref name="seconds"/> (sine
+    /// ease in and out, the zoom in its logarithm); <paramref name="done"/> runs on arrival. The zoom is fractional only while
+    /// moving and lands on its step (pixel art must not swim at rest, ADR 0010). Starts a scene if none runs.
     /// </summary>
-    public void PlayShot(Vector2 world, int zoomIndex, float seconds, Action? done = null)
+    public void PlayShot(Vector2 world, float zoom, float seconds, Action? done = null)
     {
         BeginShots();
-        int index = Math.Clamp(zoomIndex, 0, ZoomLevels.Length - 1);
-        _shot = new Shot(Position, ClampToMap(world), _zoom, index, Math.Max(0.01f, seconds), done);
+        _shot = new Shot(Position, ClampToMap(world, Steps[StepIndexOf(zoom)]), _zoom, StepIndexOf(zoom), Math.Max(0.01f, seconds), done);
     }
 
     /// <summary>Glides back to where the scene began in <paramref name="seconds"/>, then gives the camera back (following, input).</summary>
@@ -317,7 +361,7 @@ public partial class WorldCamera : Camera2D
             return;
         }
 
-        Vector2 back = saved.Following ? ClampToMap(FollowPoint()) : saved.Position;
+        Vector2 back = saved.Following ? ClampToMap(FollowPoint(), Steps[saved.ZoomIndex]) : saved.Position;
         _shot = new Shot(Position, back, _zoom, saved.ZoomIndex, Math.Max(0.01f, seconds), () =>
         {
             Restore();
@@ -331,18 +375,24 @@ public partial class WorldCamera : Camera2D
         _shot = null;
         if (_saved is not null)
         {
-            Position = _saved.Value.Following ? ClampToMap(FollowPoint()) : _saved.Value.Position;
+            Position = _saved.Value.Following ? ClampToMap(FollowPoint(), Steps[_saved.Value.ZoomIndex]) : _saved.Value.Position;
             Restore();
         }
 
         SetLetterbox(false, _barFraction, 0f);
     }
 
+    /// <summary>
+    /// The world point drawn in the middle of the screen: <see cref="Camera2D.Position"/> on the grid of <c>1/zoom</c> world
+    /// pixels while the zoom rests (ADR 0031), the shake left out.
+    /// </summary>
+    public Vector2 DrawnCenter => Position + _snapOffset;
+
     /// <summary>Viewport (screen) position of a world point; the inverse of <see cref="ScreenToWorld"/>.</summary>
-    public Vector2 WorldToScreen(Vector2 world) => ((world - Position) * _zoom) + (GetViewportRect().Size / 2);
+    public Vector2 WorldToScreen(Vector2 world) => ((world - DrawnCenter) * _zoom) + (GetViewportRect().Size / 2);
 
     /// <summary>World point under a viewport (screen) position.</summary>
-    public Vector2 ScreenToWorld(Vector2 screen) => Position + ((screen - (GetViewportRect().Size / 2)) / _zoom);
+    public Vector2 ScreenToWorld(Vector2 screen) => DrawnCenter + ((screen - (GetViewportRect().Size / 2)) / _zoom);
 
     public override void _Ready()
     {
@@ -364,6 +414,7 @@ public partial class WorldCamera : Camera2D
         if (pan != Vector2.Zero)
         {
             _following = false;
+            _zoomAnchorScreen = null;
             Position += pan * dt / _zoom;
         }
         else if (IsFollowing)
@@ -372,28 +423,9 @@ public partial class WorldCamera : Camera2D
             Position = Position.Lerp(target, 1f - MathF.Exp(-FollowSharpness * dt));
         }
 
-        float targetZoom = ZoomLevels[_zoomIndex];
-        if (!Mathf.IsEqualApprox(_zoom, targetZoom))
-        {
-            _zoom = Mathf.Lerp(_zoom, targetZoom, 1f - MathF.Exp(-ZoomSharpness * dt));
-            if (Mathf.Abs(_zoom - targetZoom) < 0.001f)
-            {
-                _zoom = targetZoom;
-            }
-
-            Zoom = new Vector2(_zoom, _zoom);
-            if (_zoomAnchorScreen is Vector2 anchor && !IsFollowing)
-            {
-                // Keep the anchored world point under the same screen point while the zoom moves.
-                Position = _zoomAnchorWorld - ((anchor - (GetViewportRect().Size / 2)) / _zoom);
-            }
-        }
-        else
-        {
-            _zoomAnchorScreen = null;
-        }
-
+        StepZoomMotion(dt);
         Position = ClampToMap(Position);
+        PlaceOnPixelGrid();
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -405,13 +437,34 @@ public partial class WorldCamera : Camera2D
 
         switch (@event)
         {
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } wheelUp:
-                StepZoom(+1, wheelUp.Position);
-                GetViewport().SetInputAsHandled();
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel:
+                if (!IsOverGui())
+                {
+                    int steps = _wheel.Add(wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1, wheel.Factor);
+                    if (steps != 0 && _motion.Step(steps))
+                    {
+                        AnchorAt(wheel.Position);
+                    }
+
+                    GetViewport().SetInputAsHandled();
+                }
+
                 break;
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } wheelDown:
-                StepZoom(-1, wheelDown.Position);
-                GetViewport().SetInputAsHandled();
+            case InputEventMagnifyGesture magnify:
+                if (!IsOverGui())
+                {
+                    Pinch(magnify.Factor, magnify.Position);
+                    GetViewport().SetInputAsHandled();
+                }
+
+                break;
+            case InputEventPanGesture pan:
+                if (!IsOverGui())
+                {
+                    TrackpadScroll(pan);
+                    GetViewport().SetInputAsHandled();
+                }
+
                 break;
             case InputEventMouseMotion motion when (motion.ButtonMask & MouseButtonMask.Middle) != 0:
                 _following = false;
@@ -425,6 +478,47 @@ public partial class WorldCamera : Camera2D
         }
     }
 
+    // A two-finger scroll moves the map, or (Ctrl or Cmd held, or the setting on — the modifier then moves) zooms it.
+    private void TrackpadScroll(InputEventPanGesture pan)
+    {
+        bool zooms = UserSettings.TrackpadScrollZooms != (pan.CtrlPressed || pan.MetaPressed);
+        if (zooms)
+        {
+            Pinch(MathF.Exp(-pan.Delta.Y * Settings.PanZoomPerUnit), pan.Position);
+            return;
+        }
+
+        _following = false;
+        _zoomAnchorScreen = null;
+        Position = ClampToMap(Position + (pan.Delta * Settings.PanGesturePixels / _zoom));
+    }
+
+    // The drawn centre lies on the grid of 1/zoom world pixels while the zoom rests on a step (ADR 0031): every world pixel then
+    // keeps its place among the screen pixels whatever the camera passed, so the art does not shimmer below zoom 1 even while
+    // it pans. The logical Position stays smooth (slow drifts and pans add up); the camera's offset carries the difference.
+    private void PlaceOnPixelGrid()
+    {
+        _snapOffset = _motion.IsMoving || _shot is not null
+            ? Vector2.Zero
+            : new Vector2(CameraZoomMath.SnapToPixel(Position.X, _zoom) - Position.X, CameraZoomMath.SnapToPixel(Position.Y, _zoom) - Position.Y);
+        Offset = _shakeOffset + _snapOffset;
+    }
+
+    // A pinch (or a zooming scroll) holds the zoom between the steps around the point under the fingers; it settles on a step
+    // once the gesture pauses (see StepZoomMotion).
+    private void Pinch(float factor, Vector2 screen)
+    {
+        if (!_motion.IsPinching || _zoomAnchorScreen != screen)
+        {
+            AnchorAt(screen);
+        }
+
+        _motion.Pinch(factor);
+        _sinceGesture = 0f;
+        ApplyZoom(_motion.Current);
+        KeepAnchor();
+    }
+
     private void HandleKey(InputEventKey key)
     {
         switch (key.PhysicalKeycode)
@@ -433,10 +527,10 @@ public partial class WorldCamera : Camera2D
                 Recenter();
                 break;
             case Key.Equal or Key.KpAdd:
-                StepZoom(+1);
+                StepZoom(+1, PointerAnchor());
                 break;
             case Key.Minus or Key.KpSubtract:
-                StepZoom(-1);
+                StepZoom(-1, PointerAnchor());
                 break;
             default:
                 return;
@@ -444,6 +538,80 @@ public partial class WorldCamera : Camera2D
 
         GetViewport().SetInputAsHandled();
     }
+
+    // The cursor when it is over the viewport (the keys zoom towards it too), otherwise none: the screen centre.
+    private Vector2? PointerAnchor()
+    {
+        Vector2 mouse = GetViewport().GetMousePosition();
+        Vector2 size = GetViewportRect().Size;
+        return mouse.X >= 0 && mouse.Y >= 0 && mouse.X <= size.X && mouse.Y <= size.Y ? mouse : null;
+    }
+
+    // Holds the world point under the screen point while the zoom changes; a point off the centre lets the follow target go.
+    private void AnchorAt(Vector2? screen)
+    {
+        Vector2 half = GetViewportRect().Size / 2;
+        Vector2 anchor = screen ?? half;
+        if (screen is not null && IsFollowing && anchor.DistanceTo(half) > 0.5f)
+        {
+            _following = false;
+        }
+
+        _zoomAnchorScreen = anchor;
+        _zoomAnchorWorld = ScreenToWorld(anchor);
+    }
+
+    // One frame of the zoom: the wheel's part step fades, a paused pinch settles, the glide goes on with the anchor held.
+    private void StepZoomMotion(float dt)
+    {
+        _wheel.Tick(dt);
+        if (_motion.IsPinching)
+        {
+            _sinceGesture += dt;
+            if (_sinceGesture < Settings.PinchSettleSeconds)
+            {
+                return;
+            }
+
+            _motion.Settle(Settings.PinchCommitShare);
+        }
+
+        if (!_motion.IsMoving)
+        {
+            _zoomAnchorScreen = null;
+            return;
+        }
+
+        ApplyZoom(_motion.Advance(dt));
+        KeepAnchor();
+        if (!_motion.IsMoving)
+        {
+            _zoomAnchorScreen = null;
+        }
+    }
+
+    private void KeepAnchor()
+    {
+        // Zooming around the screen centre while following keeps the target in the middle: the follow moves the camera.
+        if (_zoomAnchorScreen is not Vector2 anchor || IsFollowing)
+        {
+            return;
+        }
+
+        Vector2 size = GetViewportRect().Size;
+        Position = new Vector2(
+            CameraZoomMath.CenterForAnchor(_zoomAnchorWorld.X, anchor.X, size.X, _zoom),
+            CameraZoomMath.CenterForAnchor(_zoomAnchorWorld.Y, anchor.Y, size.Y, _zoom));
+    }
+
+    private void ApplyZoom(float zoom)
+    {
+        _zoom = zoom;
+        Zoom = new Vector2(_zoom, _zoom);
+    }
+
+    // Wheel and gesture events over a control that takes the mouse (Stop or Pass) belong to the interface, not to the map.
+    private bool IsOverGui() => GetViewport().GuiGetHoveredControl() is { MouseFilter: not Control.MouseFilterEnum.Ignore };
 
     // Screen-space pan velocity from keys and the window edge.
     private Vector2 ReadPan()
@@ -512,12 +680,14 @@ public partial class WorldCamera : Camera2D
             _shakeTime += dt * _shakeFrequency;
             float amount = _trauma * _trauma * _shakePixels;
             // Whole screen pixels: a fractional offset would blur the pixel art; no rotation for the same reason.
-            Offset = new Vector2(MathF.Round(_noise.GetNoise2D(_shakeTime, 0f) * amount), MathF.Round(_noise.GetNoise2D(0f, _shakeTime) * amount)) / _zoom;
+            _shakeOffset = new Vector2(MathF.Round(_noise.GetNoise2D(_shakeTime, 0f) * amount), MathF.Round(_noise.GetNoise2D(0f, _shakeTime) * amount)) / _zoom;
         }
-        else if (Offset != Vector2.Zero)
+        else
         {
-            Offset = Vector2.Zero;
+            _shakeOffset = Vector2.Zero;
         }
+
+        Offset = _shakeOffset + _snapOffset;
 
         if (!Mathf.IsEqualApprox(_barShown, _barTarget))
         {
@@ -526,24 +696,25 @@ public partial class WorldCamera : Camera2D
         }
     }
 
-    // One frame of a glide: sine ease in and out of the position and the zoom; on arrival the zoom lands on its step.
+    // One frame of a glide: sine ease in and out of the position and the zoom (in its logarithm); on arrival the zoom lands on its step.
     private void StepShot(float dt)
     {
         Shot shot = _shot!;
         shot.Elapsed += dt;
         float t = Math.Clamp(shot.Elapsed / shot.Seconds, 0f, 1f);
         float eased = -(MathF.Cos(MathF.PI * t) - 1f) / 2f;
-        float target = ZoomLevels[shot.ZoomIndex];
-        _zoom = Mathf.Lerp(shot.FromZoom, target, eased);
+        float target = Steps[shot.ZoomIndex];
+        _zoom = CameraZoomMath.LogLerp(shot.FromZoom, target, eased);
         Position = ClampToMap(shot.From.Lerp(shot.To, eased));
         if (t >= 1f)
         {
             _zoom = target;
-            _zoomIndex = shot.ZoomIndex;
+            _motion.Jump(shot.ZoomIndex);
             _shot = null;
         }
 
         Zoom = new Vector2(_zoom, _zoom);
+        PlaceOnPixelGrid();
         if (t >= 1f)
         {
             shot.Done?.Invoke();
@@ -559,9 +730,8 @@ public partial class WorldCamera : Camera2D
         }
 
         _saved = null;
-        _zoomIndex = saved.ZoomIndex;
-        _zoom = ZoomLevels[_zoomIndex];
-        Zoom = new Vector2(_zoom, _zoom);
+        _motion.Jump(saved.ZoomIndex);
+        ApplyZoom(_motion.Current);
         _following = saved.Following;
         InputEnabled = saved.InputEnabled;
         _zoomAnchorScreen = null;
@@ -621,18 +791,45 @@ public partial class WorldCamera : Camera2D
         public float Elapsed { get; set; }
     }
 
-    // Keeps the centre inside the map diamond: convert to continuous tile coordinates, clamp to [0, size], convert back.
-    private Vector2 ClampToMap(Vector2 world)
+    private static CameraFile LoadSettings()
+    {
+        string path = $"{GodotContentSource.ResolveDataRoot()}/{CameraFile.Folder}/{CameraFile.FileName}";
+        string text = Godot.FileAccess.GetFileAsString(path);
+        try
+        {
+            if (text.Length > 0)
+            {
+                return CameraFile.Parse(text);
+            }
+
+            GD.PushError($"Camera: cannot read {path}; the camera rests on zoom 1 alone.");
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidDataException)
+        {
+            GD.PushError($"Camera: {path} is invalid ({e.Message}); the camera rests on zoom 1 alone.");
+        }
+
+        return new CameraFile([1f], 1f, 0.25f, 0.25f, 0.15f, 0.5f, 20f, 0.05f, 0f, 0f);
+    }
+
+    // Keeps the centre inside the map diamond at the zoom now.
+    private Vector2 ClampToMap(Vector2 world) => ClampToMap(world, _zoom);
+
+    // Keeps the centre inside the map diamond; below zoom 1 also so far inside that the void beyond the edge stays within
+    // EdgeVoidShare of the screen (ADR 0031).
+    private Vector2 ClampToMap(Vector2 world, float zoom)
     {
         if (_mapSize <= 0)
         {
             return world;
         }
 
-        float a = (world.X - IsoProjection.HalfWidth) / IsoProjection.TileWidth;
-        float b = world.Y / IsoProjection.TileHeight;
-        float tx = Math.Clamp(b + a, 0, _mapSize);
-        float ty = Math.Clamp(b - a, 0, _mapSize);
-        return new Vector2((IsoProjection.HalfWidth * (tx - ty)) + IsoProjection.HalfWidth, IsoProjection.HalfHeight * (tx + ty));
+        float halfWidth = IsoProjection.HalfWidth * _mapSize;
+        float halfHeight = IsoProjection.HalfHeight * _mapSize;
+        var middle = new Vector2(IsoProjection.HalfWidth, halfHeight);
+        Vector2 size = IsInsideTree() ? GetViewportRect().Size : Vector2.Zero;
+        float limit = CameraZoomMath.CenterLimit(zoom, Steps[0], size.X, size.Y, halfWidth, halfHeight, Settings.EdgeVoidShare);
+        (float dx, float dy) = CameraZoomMath.ClampToDiamond(world.X - middle.X, world.Y - middle.Y, halfWidth, halfHeight, limit);
+        return middle + new Vector2(dx, dy);
     }
 }

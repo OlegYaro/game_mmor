@@ -83,11 +83,11 @@ public partial class UiShots
             GD.Print($"UI_SHOTS winter: day {sim.Now.Day}, winter {Seasons.IsWinter(sim)}, cold {Seasons.IsCold(sim)}, firewood {Seasons.FirewoodPerDay(sim)}, gold {TradeRules.GoldOf(sim)}");
 
             Vector2I centre = area.Position + (area.Size / 2);
-            view.Camera.SetZoomIndex(2);
+            view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(centre.X, centre.Y);
             await Seconds(3); // the grade blends in and the snow falls
             await Shot("w3_01_winter_town");
-            view.Camera.SetZoomIndex(3);
+            view.Camera.SetZoom(4f);
             await Seconds(2);
             await Shot("w3_02_winter_close");
 
@@ -149,7 +149,7 @@ public partial class UiShots
             }
 
             await Settle(director);
-            view.Camera.SetZoomIndex(2);
+            view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(centre.X, centre.Y);
             await Seconds(2);
             GD.Print($"UI_SHOTS winter: cold {Seasons.IsCold(sim)} after selling {wood} wood");

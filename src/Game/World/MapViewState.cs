@@ -31,15 +31,21 @@ public sealed class MapViewState(MinimapView minimap)
     public MapLayout Layout => minimap.LayoutFor(new Rect2(Vector2.Zero, ViewSize), Zoom, Center);
 
     /// <summary>Zooms by <paramref name="steps"/> steps (negative: out) keeping the world point under <paramref name="local"/> in place.</summary>
-    public void ZoomAt(Vector2 local, int steps)
+    public void ZoomAt(Vector2 local, int steps) => ZoomBy(local, MathF.Pow(ZoomStep, steps));
+
+    /// <summary>
+    /// Multiplies the zoom by <paramref name="factor"/> (a pinch, a part step of a high-resolution wheel, ADR 0031) keeping the
+    /// world point under <paramref name="local"/> in place.
+    /// </summary>
+    public void ZoomBy(Vector2 local, float factor)
     {
-        if (ViewSize.X <= 0 || ViewSize.Y <= 0)
+        if (ViewSize.X <= 0 || ViewSize.Y <= 0 || !(factor > 0f))
         {
             return;
         }
 
         Vector2 anchor = Layout.ToWorld(local);
-        Zoom = Math.Clamp(Zoom * MathF.Pow(ZoomStep, steps), MinZoom, MaxZoom);
+        Zoom = Math.Clamp(Zoom * factor, MinZoom, MaxZoom);
         if (Zoom <= MinZoom)
         {
             Center = null;

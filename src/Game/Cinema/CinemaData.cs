@@ -458,12 +458,12 @@ public sealed record FontSetting(FontRole Role, [property: RegularExpression(Cin
 /// <summary>The living world behind the main menu: a small map from a fixed seed, revealed, the camera drifting over it.</summary>
 /// <param name="Seed">World seed (the same picture every time).</param>
 /// <param name="MapSize">Side of the map in tiles (a multiple of the chunk size; small, so it is made in a blink).</param>
-/// <param name="ZoomIndex">Zoom step of the camera (index into the camera's steps).</param>
+/// <param name="Zoom">Zoom of the camera: one of the steps of <c>data/ui/camera.json</c> (the nearest step is taken otherwise).</param>
 /// <param name="DriftPixelsPerSecond">Speed of the camera drift in world pixels per second.</param>
 /// <param name="Preset">Colour preset of the atmosphere (<c>data/art/atmosphere.json</c>), or empty for its default.</param>
 public sealed record MenuBackdropSettings(
     [property: Range(1, 2_000_000_000)] int Seed,
     [property: Range(64, 512)] int MapSize,
-    [property: Range(0, 3)] int ZoomIndex,
+    [property: Range(0.05, 16.0)] float Zoom,
     [property: Range(0.0, 200.0)] float DriftPixelsPerSecond,
     [property: RegularExpression("^([a-z][a-z0-9_]*)?$")] string Preset);

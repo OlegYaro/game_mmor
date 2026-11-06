@@ -29,6 +29,7 @@ public partial class SettingsPanel : VBoxContainer
     private OptionButton _cinema = null!;
     private CheckBox _raidPause = null!;
     private CheckBox _instantText = null!;
+    private CheckBox _trackpadZoom = null!;
     private readonly HSlider[] _busVolumes = new HSlider[BusVolumeKeys.Length];
     private bool _refreshing;
 
@@ -37,6 +38,9 @@ public partial class SettingsPanel : VBoxContainer
 
     /// <summary>The cinema level selector (smoke tests).</summary>
     public OptionButton CinemaSelector => _cinema;
+
+    /// <summary>The «Трекпад: прокрутка — зум» box (smoke tests).</summary>
+    public CheckBox TrackpadZoomBox => _trackpadZoom;
 
     /// <summary>The slider of a bus volume (smoke tests).</summary>
     public HSlider BusSlider(AudioBusKind bus) => _busVolumes[(int)bus];
@@ -145,6 +149,17 @@ public partial class SettingsPanel : VBoxContainer
         };
         AddChild(_instantText);
 
+        // The trackpad (ADR 0031): a two-finger scroll moves the map, or zooms it like the wheel.
+        _trackpadZoom = new CheckBox { Name = "TrackpadZoom", Text = "ui.settings.trackpad_zoom", TooltipText = "ui.settings.trackpad_zoom_tooltip", FocusMode = FocusModeEnum.None };
+        _trackpadZoom.Toggled += on =>
+        {
+            if (!_refreshing)
+            {
+                UserSettings.SetTrackpadScrollZooms(on);
+            }
+        };
+        AddChild(_trackpadZoom);
+
         AddChild(UiKit.Button("ui.menu.back", () => BackPressed?.Invoke()));
         Refresh();
     }
@@ -163,6 +178,7 @@ public partial class SettingsPanel : VBoxContainer
         _cinema.Selected = (int)UserSettings.Cinema;
         _raidPause.ButtonPressed = UserSettings.RaidAutoPause;
         _instantText.ButtonPressed = UserSettings.InstantText;
+        _trackpadZoom.ButtonPressed = UserSettings.TrackpadScrollZooms;
         _refreshing = false;
     }
 }

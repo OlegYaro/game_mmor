@@ -2,7 +2,10 @@ using Godot;
 
 namespace Game.World;
 
-/// <summary>The clipped area of <see cref="MapWindow"/> the map is drawn in; it handles zoom, pan and the click.</summary>
+/// <summary>
+/// The clipped area of <see cref="MapWindow"/> the map is drawn in; it handles zoom (wheel, pinch, Ctrl or Cmd two-finger
+/// scroll), pan (drag, two-finger scroll) and the click.
+/// </summary>
 public partial class MapCanvas : Control
 {
     private const float DragThreshold = 4f;
@@ -29,12 +32,18 @@ public partial class MapCanvas : Control
 
         switch (@event)
         {
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } up:
-                window.ZoomAt(up.Position, 1);
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel:
+                // A high-resolution wheel sends part steps (factor below 1); 0 means a whole notch (ADR 0031).
+                float notch = wheel.Factor <= 0f ? 1f : Math.Min(wheel.Factor, 1f);
+                window.ZoomBy(wheel.Position, MathF.Pow(MapViewState.ZoomStep, wheel.ButtonIndex == MouseButton.WheelUp ? notch : -notch));
                 AcceptEvent();
                 break;
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } down:
-                window.ZoomAt(down.Position, -1);
+            case InputEventMagnifyGesture pinch:
+                window.ZoomBy(pinch.Position, pinch.Factor);
+                AcceptEvent();
+                break;
+            case InputEventPanGesture scroll:
+                window.Scroll(scroll.Position, scroll.Delta, scroll.CtrlPressed || scroll.MetaPressed);
                 AcceptEvent();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press:

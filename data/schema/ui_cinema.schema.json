@@ -440,10 +440,10 @@
           "minimum": 64,
           "maximum": 512
         },
-        "zoomIndex": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 3
+        "zoom": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 16
         },
         "driftPixelsPerSecond": {
           "type": "number",
@@ -458,7 +458,7 @@
       "required": [
         "seed",
         "mapSize",
-        "zoomIndex",
+        "zoom",
         "driftPixelsPerSecond",
         "preset"
       ],
