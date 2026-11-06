@@ -1,9 +1,7 @@
 using Core.Buildings;
 using Core.Content;
-using Core.Economy;
 using Core.Entities;
 using Core.Factions;
-using Core.Heroes;
 using Core.Sim;
 
 namespace Core.Combat;
@@ -36,7 +34,10 @@ public static class Ammo
         return false;
     }
 
-    /// <summary>After a shot of <paramref name="self"/>: one arrow out of the storages when the hash says so (see the class remarks).</summary>
+    /// <summary>
+    /// After a shot of <paramref name="self"/>: one arrow out of the main storages when the hash says so (see the class remarks), through
+    /// the battle port (iteration 2, Б21: the theatre's ledger counts it).
+    /// </summary>
     public static void Spend(Simulation sim, GameWorld world, EntityId self, UnitDef unit)
     {
         ArgumentNullException.ThrowIfNull(sim);
@@ -47,23 +48,7 @@ public static class Ammo
             return;
         }
 
-        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
-        Span<Building> buildings = world.Buildings.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            if (!IsMainStorage(sim, world, owners[i], buildings[i]))
-            {
-                continue;
-            }
-
-            ref Inventory stock = ref world.Inventories.Get(owners[i]);
-            stock = stock.Remove(item, 1, out int removed);
-            if (removed > 0)
-            {
-                world.Ledger.Add(LedgerFlow.Consumed, item, removed);
-                return;
-            }
-        }
+        Battle.BattleRules.City(sim).TakeAmmo(item, 1);
     }
 
     /// <summary>True when the shot of <paramref name="shooter"/> at <paramref name="tick"/> uses an arrow (1 in <paramref name="shots"/>).</summary>

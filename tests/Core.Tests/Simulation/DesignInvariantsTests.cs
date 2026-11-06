@@ -190,6 +190,29 @@ public sealed class DesignInvariantsTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// A battle theatre never stays open (iteration 2, Б21, 03_combat_design §17.12 «застревание в режиме»): the defence of a raid with a
+    /// ram, opened at its warning, is closed no later than twice <c>raids.json maxSiegeTicks</c> after its fight began — by the raid's end
+    /// or by its own time-out.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-COMBAT")]
+    [Trait("Category", "Simulation")]
+    public void ABattleTheatreClosesWithinTwiceTheSiegeTime()
+    {
+        (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 4, guards: 2);
+        RaidTestWorld.EndGrace(sim);
+        sim.Enqueue(new DevTestRaidCommand(sim.Content.Raids.TestRaidRules.Count, "auto", Ram: true));
+        sim.Step();
+        Core.Factions.PartyRecord party = RaidTestWorld.Party(sim);
+        Core.Battle.BattleTheatre theatre = Assert.IsType<Core.Battle.BattleTheatre>(Core.Battle.BattleRules.OpenDefense(sim, party.Id));
+        long limit = 2L * sim.Content.Raids.MaxSiegeTicks;
+        Core.Tests.Battle.BattleTestWorld.StepUntil(sim, () => theatre.Phase == Core.Battle.BattlePhase.Result, (int)(party.ArriveTick - sim.Tick + limit + 20));
+        output.WriteLine($"fight from tick {theatre.FightTick}, closed at {theatre.PhaseTick} ({theatre.Outcome}), the bound {limit} ticks");
+        Assert.True(theatre.FightTick >= 0, "the raid came onto the map");
+        Assert.InRange(theatre.PhaseTick - theatre.FightTick, 0, limit);
+    }
+
     private static int MeanLost(Fortification fortification) =>
         (int)Enumerable.Range(0, Seeds).Average(seed => Assault(fortification, seed).DefendersLostPermille);
 

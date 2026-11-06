@@ -1,9 +1,7 @@
-using Core.Buildings;
 using Core.Content;
 using Core.Economy;
 using Core.Entities;
 using Core.Factions;
-using Core.Heroes;
 using Core.Logging;
 using Core.Sim;
 using Core.Trade;
@@ -50,13 +48,14 @@ public static partial class CampaignRules
         return food;
     }
 
-    // The food for `eaters` residents leaves the storages for the campaign's supplies, item by item in item order as the daily meal
-    // takes it; returns the supplies (in item order) and the food units taken.
-    private static (IReadOnlyList<CaravanGoods> Supplies, int Food) TakeFood(Simulation sim, GameWorld world, int eaters)
+    // The food for `eaters` residents leaves the storages for the campaign's supplies through the battle port (iteration 2, Б21), item
+    // by item in item order as the daily meal takes it; returns the supplies (in item order) and the food units taken.
+    private static (IReadOnlyList<CaravanGoods> Supplies, int Food) TakeFood(Simulation sim, int eaters)
     {
         long missing = FoodNeed(sim, eaters);
         var supplies = new List<CaravanGoods>();
         long taken = 0;
+        Battle.IBattleCity city = Battle.BattleRules.City(sim);
         IReadOnlyList<IContentDef> defs = sim.Content.All;
         for (int d = 0; d < defs.Count && missing > 0; d++)
         {
@@ -66,24 +65,10 @@ public static partial class CampaignRules
             }
 
             var item = new DefId(d + 1);
-            int count = 0;
-            ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
-            Span<Building> buildings = world.Buildings.Values;
-            for (int i = 0; i < owners.Length && missing > 0; i++)
-            {
-                if (!Construction.IsAvailableStorage(world, owners[i], buildings[i]))
-                {
-                    continue;
-                }
-
-                ref Inventory stock = ref world.Inventories.Get(owners[i]);
-                long wanted = (missing + food.FoodValue - 1) / food.FoodValue;
-                stock = stock.Remove(item, (int)Math.Min(wanted, stock.Count(item)), out int removed);
-                count += removed;
-                missing -= (long)removed * food.FoodValue;
-                taken += (long)removed * food.FoodValue;
-            }
-
+            long wanted = (missing + food.FoodValue - 1) / food.FoodValue;
+            int count = city.TakeSupplies(item, (int)Math.Min(int.MaxValue, wanted));
+            missing -= (long)count * food.FoodValue;
+            taken += (long)count * food.FoodValue;
             if (count > 0)
             {
                 supplies.Add(new CaravanGoods(item, count));
@@ -136,17 +121,15 @@ public static partial class CampaignRules
         }
     }
 
-    // Home: what the campaign still carries goes back to the storages (what finds no room is lost); returns the food units it carried.
-    private static int ReturnFood(Simulation sim, GameWorld world, PartyRecord party)
+    // Home: what the campaign still carries goes back to the storages through the battle port (iteration 2, Б21; what finds no room is
+    // lost); returns the food units it carried.
+    private static int ReturnFood(Simulation sim, PartyRecord party)
     {
         long food = FoodLeft(sim.Content, party);
+        Battle.IBattleCity city = Battle.BattleRules.City(sim);
         foreach (CaravanGoods supply in party.SupplyList)
         {
-            int stored = Storages.DeliverToStorages(sim, supply.Item, supply.Count);
-            if (stored < supply.Count)
-            {
-                world.Ledger.Add(LedgerFlow.Lost, supply.Item, supply.Count - stored);
-            }
+            city.ReturnSupplies(supply.Item, supply.Count);
         }
 
         return (int)Math.Min(int.MaxValue, food);
