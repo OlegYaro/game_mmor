@@ -69,6 +69,11 @@ public static class SchemaGenerator
             JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Ui.NewsFile)), options),
             nameof(Game.Ui.NewsFile));
 
+        // The hints of the first raid (data/ui/hints.json, iteration 2, В16): the same strict options.
+        result[Game.Ui.Hints.HintsFile.SchemaFileName] = Write(
+            JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Ui.Hints.HintsFile)), options),
+            nameof(Game.Ui.Hints.HintsFile));
+
         // The battle mode's view (data/ui/battle.json, iteration 2, Б22): the same strict options.
         result[Game.Battle.BattleViewFile.SchemaFileName] = Write(
             JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Battle.BattleViewFile)), options),

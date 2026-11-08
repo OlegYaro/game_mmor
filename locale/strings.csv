@@ -1982,4 +1982,8 @@ ui.res.people_short,{0} жит. · мест: {1},{0} res. · {1} places
 ui.res.homeless,"Бездомных: {0}. Постройте дома, пока они не ушли.","Homeless: {0}. Build houses before they leave."
 ui.news.folded,Вестей: {0},News: {0}
 ui.news.folded_tip,"Окно закрыло ленту вестей. Пока оно открыто, новых вестей: {0}. Закройте окно, чтобы их прочесть.","A window covers the news feed. News that came while it is open: {0}. Close the window to read them."
+ui.hint.raid_threat,Набег! Следите за врагом на карте.,Raid! Keep an eye on the enemy.
+ui.hint.raid_deploy,Расставьте отряды на стенах и у ворот.,Place squads on the walls and at the gate.
+ui.hint.raid_battle,ПКМ - приказ отряду. Пробел - пауза.,Right click orders a squad. Space pauses.
+ui.hint.raid_result,Итог боя: потери и добыча. Враг вернётся.,Result: losses and loot. The enemy will return.
 ui.window.trade_here_badge,{0} ч,{0} h

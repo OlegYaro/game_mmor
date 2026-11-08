@@ -37,5 +37,7 @@
     <!-- The levels of the news feed (iteration 2, В8) likewise; the feed's Godot-free state comes along for the tests. -->
     <Compile Include="../../src/Game/Ui/NewsData.cs" Link="Game/NewsData.cs" />
     <Compile Include="../../src/Game/Ui/NewsFeed.cs" Link="Game/NewsFeed.cs" />
+    <!-- The hints of the first raid (iteration 2, В16) likewise. -->
+    <Compile Include="../../src/Game/Ui/Hints/HintsData.cs" Link="Game/HintsData.cs" />
   </ItemGroup>
 </Project>
