@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HintsFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "seconds": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 60
+    },
+    "hints": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "phase": {
+            "enum": [
+              "threat",
+              "deploy",
+              "battle",
+              "result"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.]*$"
+          },
+          "last": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "id",
+          "phase",
+          "key"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "seconds",
+    "hints"
+  ],
+  "additionalProperties": false
+}

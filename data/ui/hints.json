@@ -1,0 +1,10 @@
+{
+  "$schema": "../schema/ui_hints.schema.json",
+  "seconds": 12,
+  "hints": [
+    { "id": "raid_threat", "phase": "threat", "key": "ui.hint.raid_threat" },
+    { "id": "raid_deploy", "phase": "deploy", "key": "ui.hint.raid_deploy" },
+    { "id": "raid_battle", "phase": "battle", "key": "ui.hint.raid_battle" },
+    { "id": "raid_result", "phase": "result", "key": "ui.hint.raid_result", "last": true }
+  ]
+}
