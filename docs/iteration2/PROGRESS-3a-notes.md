@@ -141,4 +141,12 @@
 
 ### Эталоны (3a-5)
 
-`contentHash` не менялся. Сдвигается `bot_raid_12.csv` (тест падает раньше сравнения, на условии о солдатах). В прогоне `Category!=Simulation&Category!=Benchmark` красные те же 22 Golden/Replay, что и до потока (`GoldenReplayTests` 8, `ResidentScenarioTests` 3, `M4SiegeScenarioTests` 3, `M3aScenarioTests` 3, `M2ScenarioTests` 3, `M4RaidScenarioTests` 2) — пересоздаёт основной поток. Допуск `BattleBoundary` для `RaidTactics.cs` 17 → 16 (`ObjectiveTiles` больше не повторяет `CenterTiles`).
+`contentHash` не менялся. Сдвигается `bot_raid_12.csv` (тест падает раньше сравнения, на условии о солдатах).
+
+## Поток 3a-7 «Режим боя: оборона» (Б22 часть 1, 08.11.2026)
+
+Что вошло: `InputMode.Battle`; ключи `CommandMode` разделены на `CityCommandContext` (мирное время, поведение прежнее, `CommandSmoke` и `MilitiaSmoke` без правок) и `BattleCommandContext` (Esc, H с выбором, цифры, Tab — обзор поля, `[` `]` в пределах ×1–×2); таблица клавиш `data/ui/keys.json` с контекстами `city / battle / map` и условием `always / selection / build`, схема `ui_keys.schema.json`, парсер отказывает при дубле внутри контекста. Камера: границы театра (`marginTiles` 12, не меньше 40×40), плавный въезд и возврат 0,4 с, обзор поля, F в бою не тянет к герою. `Ui/Battle/*`: `BattleHud` (фаза и таймер, скорость, потери и враг полосой, «Город: N», «Ополчение: созвать N», цели — укрепления, «Расстановка» на автопаузе с «В бой»), `BattleIntro` (0,6 с, «Угроза · Расстановка · Бой · Итог»), `BattleResultCard` («Итог боя», «В город», «Ответный поход»), `RaidBattleButton` («К обороне»). `Hud` прячет полосу, колонку и окна города и возвращает их как были; `GameRoot.Battle.cs` — вход с расстановки (и сразу после загрузки посреди боя), выход по «В город» или через `resultAutoCloseSeconds`.
+
+Проверки: `BattleModeSmoke` (угроза в режиме города, «К обороне», окна и клавиши города в бою не работают, H держит, итог, возврат в город за 2 мс), `BattleModeRulesTests`, `KeysDataTests`; снимки фаз — `docs/iteration2/media/battle_mode/`.
+
+Не вошло (часть 2, 3b-3): режим штурма, полоса отрядов, «Доверить командиру» и ×4, ×0,5, замысел врага (Б17), миникарта поля, подписи приказов Q/X/E/T/F/R. «К обороне» ждёт строки в `RaidPanel.cs` (WAVES-wiring, раздел 3a-7). Эталоны не трогались: `contentHash` не менялся, режим только показывает. В прогоне `Category!=Simulation&Category!=Benchmark` красные те же 22 Golden/Replay, что и до потока (`GoldenReplayTests` 8, `ResidentScenarioTests` 3, `M4SiegeScenarioTests` 3, `M3aScenarioTests` 3, `M2ScenarioTests` 3, `M4RaidScenarioTests` 2) — пересоздаёт основной поток. Допуск `BattleBoundary` для `RaidTactics.cs` 17 → 16 (`ObjectiveTiles` больше не повторяет `CenterTiles`).

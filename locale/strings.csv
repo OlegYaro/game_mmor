@@ -1969,3 +1969,41 @@ ui.res.homeless,"Бездомных: {0}. Постройте дома, пока 
 ui.news.folded,Вестей: {0},News: {0}
 ui.news.folded_tip,"Окно закрыло ленту вестей. Пока оно открыто, новых вестей: {0}. Закройте окно, чтобы их прочесть.","A window covers the news feed. News that came while it is open: {0}. Close the window to read them."
 ui.window.trade_here_badge,{0} ч,{0} h
+ui.battle.kind.defense,НАБЕГ,RAID
+ui.battle.kind.assault,ШТУРМ,ASSAULT
+ui.battle.kind.field,БОЙ В ПОЛЕ,FIELD BATTLE
+ui.battle.phase.threat,Угроза,Threat
+ui.battle.phase.deploy,Расстановка,Deployment
+ui.battle.phase.fight,Бой,Battle
+ui.battle.phase.result,Итог,Result
+ui.battle.phase.approach,Подступы,Approaches
+ui.battle.phase.assault,Штурм,Storm
+ui.battle.phase.withdraw,Отход,Withdrawal
+ui.battle.intro,Набег! {0} с направления: {1},Raid! {0} from the {1}
+ui.battle.ours,Наши: потери {0},Ours: lost {0}
+ui.battle.theirs,Их: {0} из {1},Theirs: {0} of {1}
+ui.battle.city_news,Город: {0},City: {0}
+ui.battle.city_news_tooltip,"Вести города, пока идёт бой:","News of the city while the battle goes on:"
+ui.battle.militia_call,Ополчение: созвать {0},Militia: call {0}
+ui.battle.militia_dismiss,Ополчение: распустить {0},Militia: dismiss {0}
+ui.battle.targets,Цели,Targets
+ui.battle.forts,Укреплений: {0} · повреждено: {1} · разрушено: {2},Fortifications: {0} · damaged: {1} · destroyed: {2}
+ui.battle.deploy_notice,"Расстановка: игра на паузе, жители уходят в укрытие","Deployment: the game is paused, the villagers take shelter"
+ui.battle.start,В бой,To battle
+ui.battle.prepare,К обороне,To the defence
+ui.battle.prepare_tooltip,"Жители сразу уходят в укрытие, игра переходит в режим боя","The villagers take shelter now and the game goes into the battle mode"
+ui.battle.result.title,Итог боя,Battle result
+ui.battle.result.fallen,Наши павшие,Our fallen
+ui.battle.result.none,нет,none
+ui.battle.result.wounded,Раненые: {0},Wounded: {0}
+ui.battle.result.enemy,"У врага пало: {0}, ушло: {1}","Enemy fallen: {0}, got away: {1}"
+ui.battle.result.damage,"Постройки: повреждено {0}, разрушено {1}","Buildings: {0} damaged, {1} destroyed"
+ui.battle.result.fame,Слава: {0},Fame: {0}
+ui.battle.result.to_city,В город,To the city
+ui.battle.result.retaliate,Ответный поход,Retaliation
+ui.battle.outcome.held,Набег отбит,The raid is beaten off
+ui.battle.outcome.taken,Враг ворвался,The enemy broke in
+ui.battle.outcome.attackers_withdrew,Враг отступил,The enemy withdrew
+ui.battle.outcome.attackers_routed,Враг бежал,The enemy fled
+ui.battle.outcome.defenders_routed,Защитники бежали,The defenders fled
+ui.battle.outcome.time_out,Время вышло,Time ran out

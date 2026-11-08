@@ -160,3 +160,13 @@ public sealed record PrepareBattleCommandDto : CommandDto
 - Мораль (3b-1): `Battle.BattleRules.OnRouted(sim, settlement, side, causeKey)` при бегстве отряда.
 - Урон постройкам через порт (3a-1, `Fortifications`, машины Б14): `BattleRules.City(sim).DamageBuilding(building, amount, cause)` вместо прямого `Fortifications.Damage` — тогда в итоге будут и постройки вне укреплений.
 - Game (Б22): режим выводится из `BattleRules.Theatres(world)` (показанный театр в фазе `Deploy` и дальше), карточка итога — `BattleRules.ResultOf(sim, theatre)` в фазе `Result`, «К обороне» — `PrepareBattleCommand` (после §3).
+
+## Поток 3a-7 «Режим боя: оборона» (Б22 часть 1)
+
+Режим, HUD, камера, вход и выход уже подключены в `GameRoot` (`GameRoot.Battle.cs`). Не подключена только кнопка «К обороне» в блоке набега: `RaidPanel.cs` принадлежит потоку 3a-3. Строка для `src/Game/Ui/RaidPanel.cs`, метод `_Ready`, сразу после `row.AddChild(_militia);`:
+
+```csharp
+        row.AddChild(new Battle.RaidBattleButton { HostSource = () => _host }); // iteration 2 (Б22): «К обороне» in the threat
+```
+
+Кнопка сама показывается только в фазе «Угроза» театра обороны и шлёт `PrepareBattleCommand`; `BattleModeSmoke` проверяет её отдельно.

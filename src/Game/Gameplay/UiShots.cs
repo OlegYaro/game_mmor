@@ -172,6 +172,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "battle")
+        {
+            await RunBattleAsync(); // iteration 2, Б22 part 1: the battle mode for a defence
+            GetTree().Quit(0);
+            return;
+        }
+
         try
         {
             await Frames(10);

@@ -36,7 +36,9 @@ public readonly record struct OrderGhost(Vector2 From, Vector2 To, CombatOrderKi
 /// an enemy is attacked, the hero followed, the player's tower or wall manned (<see cref="TryPlanStation"/>), the barracks
 /// sends them back to duty, the ground (or a building) is the goal of a move. Without a selection the right click is the
 /// hero's (<see cref="PlayerInput"/>).</item>
-/// <item>H holds, R releases, G follows the hero (only with a selection), Esc drops the selection.</item>
+/// <item>Keys by context (iteration 2, Б22, <c>data/ui/keys.json</c>): in the city (<see cref="CityCommandContext"/>) H holds, R
+/// releases, G follows the hero (only with a selection), Esc drops the selection; in the battle mode (<see cref="BattleCommandContext"/>)
+/// the keys of the city do not work.</item>
 /// <item>Squads: Ctrl+digit (Cmd+digit on macOS) stores the selection as squad N (with nobody selected it only says to
 /// select fighters first, wave 1a), the digit selects squad N (twice within <see cref="DoubleTapMs"/>: the camera goes there),
 /// Shift+digit adds squad N to the selection. Digits mean squads only (<see cref="InputRules.Digit"/>); a digit without a squad
@@ -91,6 +93,9 @@ public partial class CommandMode : Node
     // The squads as Core holds them (25.10.2026, format v14: Squads), with the squad commands still waiting in the queue
     // applied (so Ctrl+digit on the pause shows at once); rebuilt when the tick or the queue changes.
     private readonly Dictionary<int, EntityId[]> _groups = [];
+    // Iteration 2 (Б22): the keys of the city (peace and alarm, as before) and of the battle mode (data/ui/keys.json).
+    private readonly CityCommandContext _cityKeys = new();
+    private readonly BattleCommandContext _battleKeys = new();
     private (long Tick, int Pending, int Squads) _groupsSeen = (-1, -1, -1);
     private (long Tick, int Pending) _squadSeen = (-1, -1);
     private SimulationHost? _host;
@@ -1459,27 +1464,21 @@ public partial class CommandMode : Node
         }
     }
 
-    private bool OnKey(InputEventKey key)
-    {
-        bool any = _selected.Count > 0;
-        switch (key.PhysicalKeycode)
-        {
-            case Key.Escape when any:
-                ClearSelection();
-                return true;
-            case Key.H when any && !key.CtrlPressed && !key.MetaPressed:
-                Hold();
-                return true;
-            case Key.R when any && !key.CtrlPressed && !key.MetaPressed:
-                Release();
-                return true;
-            case Key.G when any && !key.CtrlPressed && !key.MetaPressed:
-                Follow();
-                return true;
-        }
+    // Iteration 2 (Б22): the keys go to the context of the input mode — the city's (as before the battle mode) or the battle's.
+    private bool OnKey(InputEventKey key) => _state.BattleActive ? _battleKeys.OnKey(this, key) : _cityKeys.OnKey(this, key);
 
-        // Wave 1a (CTRL-009): digits are squads only; the game speed has its own keys ([ ] and Space), and Ctrl+digit with
-        // nobody selected only says what to do (a squad is disbanded by the confirmed right click on its badge).
+    /// <summary>The host the mode sends through (the command contexts change the speed and show hints through it); null before <see cref="Bind"/>.</summary>
+    internal SimulationHost? Host => _host;
+
+    /// <summary>Shows a hint toast.</summary>
+    internal void Toast(string text) => _host?.ShowToast(text);
+
+    /// <summary>
+    /// A digit key, the same in every context (wave 1a, CTRL-009): digits are squads only; the game speed has its own keys ([ ] and
+    /// Space), and Ctrl+digit with nobody selected only says what to do (a squad is disbanded by the confirmed right click on its badge).
+    /// </summary>
+    internal bool OnDigit(InputEventKey key)
+    {
         int digit = DigitOf(key.PhysicalKeycode);
         switch (InputRules.Digit(digit, key.CtrlPressed || key.MetaPressed, key.ShiftPressed, _selected.Count, digit == 0 ? 0 : GroupSize(digit)))
         {

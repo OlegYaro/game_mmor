@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KeysFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "context": {
+            "enum": [
+              "city",
+              "battle",
+              "map"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]*$"
+          },
+          "when": {
+            "enum": [
+              "always",
+              "selection",
+              "build"
+            ]
+          },
+          "action": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "owner": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z]*$"
+          }
+        },
+        "required": [
+          "context",
+          "key",
+          "when",
+          "action",
+          "owner"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "keys"
+  ],
+  "additionalProperties": false
+}

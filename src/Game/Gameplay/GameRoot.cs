@@ -265,6 +265,9 @@ public partial class GameRoot : Node
         ui.MoveChild(_outcome, GetNode<PauseMenu>("Ui/Root/PauseMenu").GetIndex());
         _outcome.LoadRequested += () => GetNode<PauseMenu>("Ui/Root/PauseMenu").OpenLoad();
         _outcome.MenuRequested += () => ExitToMenuRequested?.Invoke();
+
+        // Iteration 2 (Б22): the battle mode's HUD, intro and result card (GameRoot.Battle.cs).
+        AddBattleUi(ui, GetNode<PauseMenu>("Ui/Root/PauseMenu"));
     }
 
     public override void _Process(double delta)
@@ -272,6 +275,9 @@ public partial class GameRoot : Node
         // A menu (pause, console) blocks the host's speed keys; the world input handlers follow the same flag.
         // The world map (M5 slice C5) and a travel block it too.
         InputState.WorldInputBlocked = (_host?.InputBlocked ?? false) || InputState.WorldMapActive || (_host?.IsTravelling ?? false);
+
+        // Iteration 2 (Б22): the battle mode follows the theatre of Core.
+        UpdateBattleMode(delta);
 
         // The trade button lights up while a caravan stands at the storage or the hero stands at a town's market (M5 slice C3).
         Core.Trade.TradePartner? partner = _host is { IsRunning: true } host && host.Simulation.World is not null ? Core.Trade.TradePartners.Current(host.Simulation) : null;
@@ -316,8 +322,14 @@ public partial class GameRoot : Node
 
     // A left click on the map the army control held back (no fighter there, no box): a resident gets its card, else the hero
     // walks there when `walk` (with fighters selected the click only dropped them).
+    // In the battle mode the ground belongs to the battle: no resident's card, no hero walking (03_combat_design §17.3).
     private void OnGroundClick(Vector2 screen, bool walk)
     {
+        if (InputState.BattleActive)
+        {
+            return;
+        }
+
         if (_residentPicker?.ClickAt(screen) != true && walk)
         {
             _playerInput?.ClickAt(screen);
@@ -327,6 +339,19 @@ public partial class GameRoot : Node
     // The big map opened (the world map mode) or closed (back to the mode before, unless the alarm changed it meanwhile).
     private void OnMapExpanded(bool open)
     {
+        if (open && InputState.BattleActive)
+        {
+            // Iteration 2 (Б22, 03_combat_design §17.3): the world map stays closed in a defence.
+            Callable.From(() =>
+            {
+                if (_minimapView is { IsExpanded: true } map && InputState.BattleActive)
+                {
+                    map.ToggleExpanded();
+                }
+            }).CallDeferred();
+            return;
+        }
+
         if (open)
         {
             if (InputState.Mode != InputMode.WorldMap)
@@ -556,6 +581,8 @@ public partial class GameRoot : Node
             return;
         }
 
+        // Iteration 2 (Б22): a load or a new game ends the battle mode of the old one (the new one's theatre opens it again).
+        LeaveBattle();
         if (_worldView is not null)
         {
             _worldView.Unbind();
@@ -709,7 +736,8 @@ public partial class GameRoot : Node
     // in the player's hands the camera follows the hero again.
     private void ApplyHandsOff(bool off)
     {
-        if (_worldView is null || _entities is not { HasHero: true })
+        // In the battle mode the camera is free whatever the hero does (it comes back with the mode's end).
+        if (_worldView is null || _entities is not { HasHero: true } || InputState.BattleActive)
         {
             return;
         }

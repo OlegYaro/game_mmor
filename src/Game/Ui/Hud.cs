@@ -15,7 +15,8 @@ namespace Game.Ui;
 /// on the right the <see cref="WindowButtons"/>. Under the bar on the left <see cref="AlertColumn"/> stacks the raid panels
 /// (bell and alarm, the player's own raid) and follows the bar's height. All text comes from translation keys
 /// (<c>locale/strings.csv</c>). F2 switches between Russian and English; the choice is saved. The clock is rebuilt only when
-/// a shown value changed.
+/// a shown value changed. In the battle mode (iteration 2, Б22) the HUD hides the city's bar and windows and brings them back after
+/// the result (<see cref="EnterBattle"/>, <see cref="LeaveBattle"/>).
 /// </summary>
 public partial class Hud : Control
 {
@@ -27,6 +28,8 @@ public partial class Hud : Control
     private static readonly GameSpeed[] _speeds = [GameSpeed.X1, GameSpeed.X2, GameSpeed.X4];
 
     private readonly Button[] _speedButtons = new Button[_speeds.Length + 1];
+    // Iteration 2 (Б22): the city's windows and panels hidden by the battle mode, with how they were.
+    private readonly List<(Node Node, bool Visible, ProcessModeEnum Mode)> _cityUi = [];
     private SimulationHost? _host;
     private Label _date = null!;
     private Label _season = null!;
@@ -121,6 +124,62 @@ public partial class Hud : Control
         _host = PlayerRaidPanel.Attach(AlertColumn, host); // M4 C6: the player's own raid
         Goals = GoalPanel.Attach(AlertColumn, host); // wave 1a: the goals panel heads the column
         Resources.Bind(host);
+        _shown = string.Empty;
+    }
+
+    /// <summary>True between <see cref="EnterBattle"/> and <see cref="LeaveBattle"/>.</summary>
+    public bool InBattle { get; private set; }
+
+    /// <summary>
+    /// The battle mode opens (iteration 2, Б22, 04_ui_design §B13 «Убрано в бою»): the top bar and the alert column hide (the battle's
+    /// strip takes their place; the raid block keeps its toasts), and every one of <paramref name="cityUi"/> — the city's windows and
+    /// panels — is remembered as it is, hidden and switched off, so its keys do not work either. Once only: a second call while in the
+    /// battle changes nothing.
+    /// </summary>
+    public void EnterBattle(IEnumerable<Node> cityUi)
+    {
+        ArgumentNullException.ThrowIfNull(cityUi);
+        if (InBattle)
+        {
+            return;
+        }
+
+        InBattle = true;
+        Bar.Visible = false;
+        AlertColumn.Visible = false;
+        foreach (Node node in cityUi)
+        {
+            _cityUi.Add((node, node is CanvasItem item && item.Visible, node.ProcessMode));
+            if (node is CanvasItem shown)
+            {
+                shown.Visible = false;
+            }
+
+            node.ProcessMode = ProcessModeEnum.Disabled;
+        }
+    }
+
+    /// <summary>The battle mode ends: the top bar, the alerts and the remembered windows and panels come back as they were.</summary>
+    public void LeaveBattle()
+    {
+        foreach ((Node node, bool visible, ProcessModeEnum mode) in _cityUi)
+        {
+            if (!IsInstanceValid(node))
+            {
+                continue;
+            }
+
+            node.ProcessMode = mode;
+            if (node is CanvasItem item)
+            {
+                item.Visible = visible;
+            }
+        }
+
+        _cityUi.Clear();
+        InBattle = false;
+        Bar.Visible = true;
+        AlertColumn.Visible = true;
         _shown = string.Empty;
     }
 

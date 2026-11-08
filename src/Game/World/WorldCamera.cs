@@ -1,5 +1,6 @@
 using Core.DevConsole;
 using Core.Geometry;
+using Game.Battle;
 using Game.Sim;
 using Godot;
 
@@ -58,6 +59,21 @@ public partial class WorldCamera : Camera2D
     private int _mapSize;
     private Node2D? _followNode;
     private Func<Vector2>? _followProvider;
+    private Shot? _glide;
+    private (Vector2 Position, bool Following)? _cityView;
+    private int _zoomBeforeField = -1;
+
+    /// <summary>
+    /// The bounds of the battle theatre the camera is held in (iteration 2, Б22, 03_combat_design §17.5: the theatre plus
+    /// <c>data/ui/battle.json marginTiles</c>, at least <c>minBoundsTiles</c> a side), or null in the city.
+    /// </summary>
+    public TileBounds? TheatreBounds { get; private set; }
+
+    /// <summary>True while the battle's field view is on (Tab: the widest zoom step; 03 §17.5 «Обзор поля»).</summary>
+    public bool FieldView => _zoomBeforeField >= 0;
+
+    /// <summary>True while the camera glides into or out of a battle theatre.</summary>
+    public bool IsGliding => _glide is not null;
 
     /// <summary>
     /// The zoom data (<c>data/ui/camera.json</c>), read once. A missing or invalid file is an error in the log, and the camera
@@ -220,6 +236,7 @@ public partial class WorldCamera : Camera2D
     /// <summary>Centres the camera on a world point immediately and stops following.</summary>
     public void CenterOnWorld(Vector2 world)
     {
+        _glide = null; // a jump wins over the battle mode's glide
         _following = false;
         _zoomAnchorScreen = null;
         Position = ClampToMap(world);
@@ -263,6 +280,7 @@ public partial class WorldCamera : Camera2D
     {
         if (FollowTarget is not null || FollowProvider is not null)
         {
+            _glide = null;
             _following = true;
             _zoomAnchorScreen = null;
             Position = ClampToMap(FollowPoint());
@@ -293,6 +311,93 @@ public partial class WorldCamera : Camera2D
     {
         _following = false;
         _zoomAnchorScreen = null;
+    }
+
+    /// <summary>
+    /// Enters the battle mode's camera (iteration 2, Б22, 03_combat_design §17.5): remembers where the camera is in the city, holds it
+    /// in <paramref name="bounds"/> from now on and glides to their centre in <paramref name="seconds"/>; the zoom stays.
+    /// </summary>
+    public void EnterTheatre(TileBounds bounds, float seconds)
+    {
+        _cityView ??= (Position, _following);
+        TheatreBounds = bounds;
+        _following = false;
+        _zoomAnchorScreen = null;
+        (int px, int py) = IsoProjection.TileCenter(bounds.Center.X, bounds.Center.Y);
+        GlideTo(new Vector2(px, py), seconds, null);
+    }
+
+    /// <summary>
+    /// Leaves the battle mode's camera: the field view ends, the bounds go, and the camera glides back in <paramref name="seconds"/> to
+    /// where it was in the city (to the hero when it followed it, and follows again); the zoom stays.
+    /// </summary>
+    public void LeaveTheatre(float seconds)
+    {
+        if (FieldView)
+        {
+            ToggleFieldView();
+        }
+
+        TheatreBounds = null;
+        if (_cityView is not { } city)
+        {
+            return;
+        }
+
+        _cityView = null;
+        GlideTo(city.Following ? FollowPoint() : city.Position, seconds, () => _following = city.Following && (FollowTarget is not null || FollowProvider is not null));
+    }
+
+    /// <summary>
+    /// The battle's field view (Tab, 03_combat_design §17.5 «Обзор поля»): the camera goes to the widest zoom step and back to the step
+    /// it had. Does nothing outside a theatre.
+    /// </summary>
+    public void ToggleFieldView()
+    {
+        if (_zoomBeforeField >= 0)
+        {
+            int back = _zoomBeforeField;
+            _zoomBeforeField = -1;
+            _motion.GoTo(back);
+            AnchorAt(null);
+            return;
+        }
+
+        if (TheatreBounds is null)
+        {
+            return;
+        }
+
+        _zoomBeforeField = _motion.Target;
+        _motion.GoTo(0);
+        AnchorAt(null);
+    }
+
+    // A glide of the battle mode (not a scene: the input stays, the zoom stays). Inside a scene the scene keeps the camera.
+    private void GlideTo(Vector2 world, float seconds, Action? done)
+    {
+        if (_saved is not null)
+        {
+            done?.Invoke();
+            return;
+        }
+
+        _glide = new Shot(Position, ClampToMap(world), _zoom, _motion.Target, Math.Max(0.01f, seconds), done);
+    }
+
+    // One frame of a battle glide: sine ease in and out of the position.
+    private void StepGlide(float dt)
+    {
+        Shot glide = _glide!;
+        glide.Elapsed += dt;
+        float t = Math.Clamp(glide.Elapsed / glide.Seconds, 0f, 1f);
+        float eased = -(MathF.Cos(MathF.PI * t) - 1f) / 2f;
+        Position = ClampToMap(glide.From.Lerp(glide.To, eased));
+        if (t >= 1f)
+        {
+            _glide = null;
+            glide.Done?.Invoke();
+        }
     }
 
     /// <summary>Sets the shake: the largest offset in screen pixels, the trauma lost per second and the noise speed.</summary>
@@ -410,6 +515,14 @@ public partial class WorldCamera : Camera2D
             return;
         }
 
+        if (_glide is not null)
+        {
+            StepGlide(dt);
+            StepZoomMotion(dt);
+            PlaceOnPixelGrid();
+            return;
+        }
+
         Vector2 pan = InputEnabled ? ReadPan() : Vector2.Zero;
         if (pan != Vector2.Zero)
         {
@@ -523,7 +636,7 @@ public partial class WorldCamera : Camera2D
     {
         switch (key.PhysicalKeycode)
         {
-            case Key.F:
+            case Key.F when TheatreBounds is null: // in the battle mode F is not the hero's camera (data/ui/keys.json)
                 Recenter();
                 break;
             case Key.Equal or Key.KpAdd:
@@ -830,6 +943,14 @@ public partial class WorldCamera : Camera2D
         Vector2 size = IsInsideTree() ? GetViewportRect().Size : Vector2.Zero;
         float limit = CameraZoomMath.CenterLimit(zoom, Steps[0], size.X, size.Y, halfWidth, halfHeight, Settings.EdgeVoidShare);
         (float dx, float dy) = CameraZoomMath.ClampToDiamond(world.X - middle.X, world.Y - middle.Y, halfWidth, halfHeight, limit);
-        return middle + new Vector2(dx, dy);
+        Vector2 clamped = middle + new Vector2(dx, dy);
+        if (TheatreBounds is { } theatre && _glide is null)
+        {
+            // Iteration 2 (Б22): in the battle mode the centre also stays over the theatre (the glide in starts outside it).
+            (float x, float y) = BattleModeRules.Clamp(clamped.X, clamped.Y, theatre);
+            clamped = new Vector2(x, y);
+        }
+
+        return clamped;
     }
 }
