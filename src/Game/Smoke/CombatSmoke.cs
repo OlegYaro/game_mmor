@@ -14,8 +14,10 @@ namespace Game.Smoke;
 /// <summary>
 /// Combat on the map part of the smoke test (M4, slice С2): a guard stands next to the settlement center, an orc warrior is
 /// put a few tiles away with <see cref="DevSpawnUnitCommand"/>, and the simulation runs until the fight is over. The orc must be
-/// drawn by <see cref="CombatLayer"/> with the orc art, a hurt combatant must get a health bar, and a combat event (a kill)
-/// must appear within <see cref="FightTicks"/>. Returns null when everything passed, otherwise the reason.
+/// drawn by <see cref="CombatLayer"/> with the orc art, a hurt fighter must get the plaque of its squad (iteration 2, Б3: fighters of
+/// no squad share one by block of the map), the blows must come through Core's channel of hits, the drawn bodies of the guard and the orc must
+/// never be closer than <see cref="CrowdSolver.MinGap"/> (frames played between the ticks, the lunges and recoils in), and a combat
+/// event (a kill) must appear within <see cref="FightTicks"/>. Returns null when everything passed, otherwise the reason.
 /// </summary>
 public static class CombatSmoke
 {
@@ -24,6 +26,9 @@ public static class CombatSmoke
     private const int BuildTicks = 130;
     private const int FightTicks = 600;
     private const int SpawnDistance = 5;
+    private const int FramesPerTick = 4;
+    private const double FrameSeconds = 0.025;
+    private const float GapTolerance = 0.01f;
 
     /// <summary>Runs the checks with nodes parented under <paramref name="owner"/> (freed before returning).</summary>
     public static string? Check(Node owner, ulong seed)
@@ -121,23 +126,35 @@ public static class CombatSmoke
             return $"combat: the orc has art {layer.ArtIdOf(enemy)} / {layer.CellOf(enemy)?.Id}";
         }
 
-        if (layer.HasBar(enemy))
+        if (layer.HasPlaque(enemy) || layer.HasBar(enemy))
         {
-            return "combat: an unhurt orc has a health bar";
+            return "combat: an unhurt orc has a plaque or a health bar";
         }
 
-        bool barSeen = false;
+        ResidentLayer? residents = root.ResidentLayer;
+        bool plaqueSeen = false;
         bool killed = false;
+        float least = float.PositiveInfinity;
         long events = world.LastCombatEventSequence;
         for (int tick = 0; tick < FightTicks && !killed; tick++)
         {
             sim.Step();
+            residents?.Sync();
             layer.Sync();
+            least = Math.Min(least, GapOf(layer, residents, enemy, guard));
+            for (int frame = 0; frame < FramesPerTick; frame++)
+            {
+                // The frames between the ticks, in the order of the tree: the residents first, the combat layer (and its crowd) last.
+                residents?._Process(FrameSeconds);
+                layer._Process(FrameSeconds);
+                least = Math.Min(least, Math.Min(GapOf(layer, residents, enemy, guard), layer.MinSideGap));
+            }
+
             foreach (EntityId fighter in new[] { enemy, guard })
             {
-                if (world.Combatants.TryGet(fighter, out Combatant c) && c.Hp > 0 && c.Hp < Combatants.MaxHp(sim, fighter) && layer.HasBar(fighter))
+                if (world.Combatants.TryGet(fighter, out Combatant c) && c.Hp > 0 && c.Hp < Combatants.MaxHp(sim, fighter) && layer.HasPlaque(fighter))
                 {
-                    barSeen = true;
+                    plaqueSeen = true;
                 }
             }
 
@@ -149,9 +166,20 @@ public static class CombatSmoke
             return $"combat: the fight did not end in {FightTicks} ticks";
         }
 
-        if (!barSeen)
+        if (!plaqueSeen)
         {
-            return "combat: no health bar was shown over a hurt fighter";
+            return "combat: no squad plaque was shown over a hurt fighter";
+        }
+
+        int hits = layer.HitsSeen;
+        if (hits == 0)
+        {
+            return "combat: no blow came through the channel of hits";
+        }
+
+        if (least < CrowdSolver.MinGap - GapTolerance)
+        {
+            return $"combat: the guard and the orc were drawn {least:0.00} px apart (at least {CrowdSolver.MinGap} px)";
         }
 
         layer.Sync();
@@ -167,8 +195,21 @@ public static class CombatSmoke
             return "combat: Unbind left sprites behind";
         }
 
-        GD.Print($"Smoke combat: orc drawn, health bars, fight resolved ({(enemyGone ? "orc" : "guard")} fell) OK");
+        GD.Print($"Smoke combat: orc drawn, squad plaques, {hits} hits from the feed, bodies at least {least:0.00} px apart, "
+            + $"fight resolved ({(enemyGone ? "orc" : "guard")} fell) OK");
         return null;
+    }
+
+    // The distance between the drawn feet of the orc and the guard now, or +∞ when one of them is not drawn.
+    private static float GapOf(CombatLayer layer, ResidentLayer? residents, EntityId enemy, EntityId guard)
+    {
+        if (layer.NodeOf(enemy) is not { Visible: true } orcNode || layer.SpriteOf(enemy) is not { } orcSprite
+            || residents?.NodeOf(guard) is not { Visible: true } guardNode || residents.SpriteOf(guard) is not { } guardSprite)
+        {
+            return float.PositiveInfinity;
+        }
+
+        return (orcNode.Position + orcSprite.Position).DistanceTo(guardNode.Position + guardSprite.Position);
     }
 
     // Puts an orc warrior a few tiles from the guard; tries a few directions until one tile takes it.

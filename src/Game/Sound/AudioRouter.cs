@@ -24,15 +24,32 @@ public readonly record struct AudioCue(string Key, int X = -1, int Y = -1)
 /// Turns what happens in the simulation into <see cref="AudioCue"/>s (ADR 0017). It reads the event logs of Core like
 /// <c>ResidentMessages</c> (by <c>Sequence</c>, each once; after the simulation was replaced it starts from the current
 /// numbers, so a loaded game does not ring fifty old bells) and compares snapshots for what has no event: a finished
-/// building, a new era, a loosed arrow, a blow that hurt. Core is only read. Without Godot: the tests drive it on real
-/// simulations.
+/// building, a new era. Core is only read. Without Godot: the tests drive it on real simulations.
 /// </summary>
+/// <remarks>
+/// Iteration 2 (Б3, 03_combat_design §2.4): the blows and shots come from Core's channel of hits (<see cref="CombatFeed"/>). A blow
+/// that lands thuds, a parried one (the lower quarter of the roll) clangs; how many single blows sound grows with the blows of the
+/// last second (<see cref="BlowsPerCall"/>), and from <see cref="DinBlowsPerSecond"/> the single blows give way to the din of a
+/// melee — one bus of the fight whose loudness follows its density. Shooters loosing in one tick sound once, as a volley; a charge
+/// cries, a rout blows its horn.
+/// </remarks>
 public sealed class AudioRouter
 {
+    /// <summary>Blows a second from which the fight sounds as the din of a melee instead of single blows.</summary>
+    public const int DinBlowsPerSecond = 20;
+
+    /// <summary>Arrows loosed in one tick from which they sound as one volley.</summary>
+    public const int VolleyArrows = 3;
+
+    // Ticks the density of the blows is counted over (a second at 10 ticks a second).
+    private const int DensityTicks = 10;
+
     private readonly Dictionary<EntityId, BuildingState> _sites = [];
-    private readonly HashSet<int> _arrows = [];
-    private readonly HashSet<int> _arrowsNow = [];
+    private readonly CombatHit[] _hits = new CombatHit[256];
+    private readonly int[] _blowsByTick = new int[DensityTicks];
     private Simulation? _seen;
+    private long _lastSeq;
+    private long _densityTick = -1;
     private long _lastResident;
     private long _lastEconomy;
     private long _lastCombat;
@@ -82,8 +99,7 @@ public sealed class AudioRouter
         ReadCampaign(world, cues);
         ReadBuildingOrders(world, cues);
         CompareBuildings(sim, world, cues);
-        CompareArrows(world, cues);
-        CompareHits(sim, world, cues);
+        ReadHits(sim, world, cues);
         CompareGates(sim, world, cues);
         if (world.ReachedEra != _era)
         {
@@ -116,12 +132,21 @@ public sealed class AudioRouter
             _sites[owners[i]] = buildings[i].State;
         }
 
-        _arrows.Clear();
-        foreach (Projectile arrow in world.Combat.Projectiles)
-        {
-            _arrows.Add(arrow.Id);
-        }
+        _lastSeq = sim.CombatFeed.LastSeq;
+        Array.Clear(_blowsByTick);
+        _densityTick = -1;
     }
+
+    /// <summary>Blows a second the fight has had over its last second (the density the din follows).</summary>
+    public int BlowsPerSecond => _blowsByTick.Sum();
+
+    /// <summary>
+    /// How many single blows may sound in one call when the last second had <paramref name="blowsPerSecond"/>: one for a lone
+    /// duel, more as the fight thickens (one more per four blows a second), at most <see cref="MaxHitsPerCall"/>; none from
+    /// <see cref="DinBlowsPerSecond"/>, where the din of the melee sounds instead.
+    /// </summary>
+    public static int BlowsPerCall(int blowsPerSecond) =>
+        blowsPerSecond >= DinBlowsPerSecond ? 0 : Math.Min(MaxHitsPerCall, 1 + (Math.Max(0, blowsPerSecond) / 4));
 
     // Wave 5b-2: the campaign's horn, drums, camp, storm, withdrawal, homecoming and razed huts (at their place when they have one).
     private void ReadCampaign(GameWorld world, List<AudioCue> cues)
@@ -220,11 +245,20 @@ public sealed class AudioRouter
                 CombatEventKind.EngineDestroyed => AudioEventKeys.EngineDestroyed,
                 CombatEventKind.Sortie => AudioEventKeys.Sortie,
                 CombatEventKind.CauldronFitted when e.Name == "ready" => AudioEventKeys.CauldronReady,
+                CombatEventKind.SquadCharged => AudioEventKeys.BattleCry,
+                CombatEventKind.SquadRouted => AudioEventKeys.Rout,
                 _ => null,
             };
 
-            // The militia's X and Y are counts, not a tile.
+            // The militia's X and Y are counts, not a tile; a squad's cry and horn sound where its leader stands.
             bool placed = e.Kind != CombatEventKind.MilitiaChanged;
+            if (e.Kind is CombatEventKind.SquadCharged or CombatEventKind.SquadRouted && world.Combatants.Has(e.Subject)
+                && _seen!.Positions.TryGet(e.Subject, out Position leader))
+            {
+                Add(cues, key, leader.TileX, leader.TileY);
+                continue;
+            }
+
             Add(cues, key, placed ? e.X : -1, placed ? e.Y : -1);
         }
 
@@ -417,21 +451,97 @@ public sealed class AudioRouter
         }
     }
 
-    // A projectile id not seen before was just loosed.
-    private void CompareArrows(GameWorld world, List<AudioCue> cues)
+    // Б3: the hits written since the last call — the blows (a thud, a clang, or the din of a dense melee) and the shots (one sound a
+    // tick, a volley from VolleyArrows) — in the order Core wrote them.
+    private void ReadHits(Simulation sim, GameWorld world, List<AudioCue> cues)
     {
-        _arrowsNow.Clear();
-        foreach (Projectile arrow in world.Combat.Projectiles)
+        int blows = 0;
+        int sounded = 0;
+        int arrows = 0;
+        long arrowTick = -1;
+        int arrowTile = -1;
+        int dinTile = -1;
+        int allowed = BlowsPerCall(BlowsPerSecond);
+        CombatFeed feed = sim.CombatFeed;
+        while (feed.LastSeq > _lastSeq)
         {
-            _arrowsNow.Add(arrow.Id);
-            if (!_arrows.Contains(arrow.Id) && arrow.FromTile >= 0)
+            int count = feed.ReadSince(_lastSeq, _hits);
+            if (count == 0)
             {
-                cues.Add(new AudioCue(AudioEventKeys.ArrowShot, arrow.FromTile % world.Size, arrow.FromTile / world.Size));
+                _lastSeq = feed.LastSeq;
+                break;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                CombatHit hit = _hits[i];
+                if (hit.Kind == HitKind.Arrow && hit.FlightTicks > 0)
+                {
+                    if (hit.Tick != arrowTick)
+                    {
+                        SoundArrows(world, cues, arrows, arrowTile);
+                        arrows = 0;
+                        arrowTick = hit.Tick;
+                        arrowTile = hit.FromTile;
+                    }
+
+                    arrows++;
+                    continue;
+                }
+
+                if (hit.Kind != HitKind.Melee || hit.Target == EntityId.None)
+                {
+                    continue;
+                }
+
+                blows++;
+                dinTile = hit.ToTile;
+                if (sounded < allowed && hit.ToTile >= 0)
+                {
+                    bool parry = !hit.Killed && Game.World.LifeMath.IsParry(hit.Damage, hit.RollMin, hit.RollMax);
+                    cues.Add(new AudioCue(parry ? AudioEventKeys.Parry : AudioEventKeys.Hit, hit.ToTile % world.Size, hit.ToTile / world.Size));
+                    sounded++;
+                }
+            }
+
+            _lastSeq = _hits[count - 1].Seq;
+        }
+
+        SoundArrows(world, cues, arrows, arrowTile);
+        CountBlows(sim.Tick, blows);
+        if (BlowsPerSecond >= DinBlowsPerSecond && dinTile >= 0)
+        {
+            cues.Add(new AudioCue(AudioEventKeys.Din, dinTile % world.Size, dinTile / world.Size));
+        }
+    }
+
+    // The arrows of one tick: one string, or a volley from VolleyArrows.
+    private static void SoundArrows(GameWorld world, List<AudioCue> cues, int arrows, int tile)
+    {
+        if (arrows > 0 && tile >= 0)
+        {
+            cues.Add(new AudioCue(arrows >= VolleyArrows ? AudioEventKeys.Volley : AudioEventKeys.ArrowShot, tile % world.Size, tile / world.Size));
+        }
+    }
+
+    // Keeps the blows of the last DensityTicks ticks, by tick (the ticks with no call count as quiet).
+    private void CountBlows(long tick, int blows)
+    {
+        if (_densityTick >= 0)
+        {
+            for (long t = _densityTick + 1; t < tick && t <= _densityTick + DensityTicks; t++)
+            {
+                _blowsByTick[(int)(t % DensityTicks)] = 0;
             }
         }
 
-        _arrows.Clear();
-        _arrows.UnionWith(_arrowsNow);
+        if (tick != _densityTick)
+        {
+            _blowsByTick[(int)(tick % DensityTicks)] = 0;
+        }
+
+        _blowsByTick[(int)(tick % DensityTicks)] += blows;
+        _densityTick = tick;
     }
 
     // Wave 5b-1: a gate struck since the last call (a ram's blow or a fighter's): the dull thud at the gate, at most one a gate.
@@ -445,22 +555,6 @@ public sealed class AudioRouter
             if (values[i].LastDamageTick > _lastTick && values[i].Hp > 0 && world.Buildings.TryGet(owners[i], out Building b))
             {
                 cues.Add(new AudioCue(AudioEventKeys.RamHit, b.X, b.Y));
-                hits++;
-            }
-        }
-    }
-
-    // A fighter hurt since the last call was hit (melee or an arrow landing): the clash at its place.
-    private void CompareHits(Simulation sim, GameWorld world, List<AudioCue> cues)
-    {
-        ReadOnlySpan<EntityId> fighters = world.Combatants.Entities;
-        Span<Combatant> states = world.Combatants.Values;
-        int hits = 0;
-        for (int i = 0; i < fighters.Length && hits < MaxHitsPerCall; i++)
-        {
-            if (states[i].LastDamageTick > _lastTick && sim.Positions.TryGet(fighters[i], out Position position))
-            {
-                cues.Add(new AudioCue(AudioEventKeys.Hit, position.TileX, position.TileY));
                 hits++;
             }
         }

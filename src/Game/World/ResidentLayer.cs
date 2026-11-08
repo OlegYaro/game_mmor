@@ -176,6 +176,12 @@ public partial class ResidentLayer : Node2D
     /// <summary>Where the falls of killed residents are played (ADR 0018), or null.</summary>
     public Bodies? Bodies { get; set; }
 
+    /// <summary>
+    /// The layer that plays the blows of the fight (iteration 2, Б3): a resident's lunge, recoil, flash, hit-stop and the way it
+    /// falls come from its channel of hits; set by <see cref="CombatLayer.Bind"/>. Null: residents are drawn without them.
+    /// </summary>
+    public CombatLayer? Combat { get; set; }
+
     /// <summary>Number of residents shown.</summary>
     public int Count => _slots.Count;
 
@@ -290,7 +296,34 @@ public partial class ResidentLayer : Node2D
             slot.Player.SpeedScale = slot.Walking && slot.Player.Cell is { } cell
                 ? CellAnimation.WalkSpeedScale(cell, slot.Pace.StepTicks, slot.Pace.Rate, tickSeconds)
                 : slot.Tempo;
-            slot.Player.Advance(delta);
+            if (Combat?.IsStopped(slot.Entity) != true)
+            {
+                slot.Player.Advance(delta); // a killing blow holds the animation a moment (hit-stop, Б3)
+            }
+        }
+    }
+
+    /// <summary>The shown residents and where their feet are drawn now (the crowd of the fight keeps the sides apart, Б3).</summary>
+    public void CollectBodies(List<(EntityId Entity, Vector2 Feet)> bodies)
+    {
+        ArgumentNullException.ThrowIfNull(bodies);
+        foreach (Slot slot in _slots.Values)
+        {
+            if (slot.Root.Visible)
+            {
+                bodies.Add((slot.Entity, slot.Root.Position + slot.Sprite.Position));
+            }
+        }
+    }
+
+    /// <summary>Moves a shown resident's sprite, load and ring by <paramref name="push"/> pixels for this frame (Б3).</summary>
+    public void Nudge(EntityId resident, Vector2 push)
+    {
+        if (_slots.TryGetValue(resident, out Slot? slot))
+        {
+            slot.Sprite.Position += push;
+            slot.Carry.Position += push;
+            slot.Ring.Position += push;
         }
     }
 
@@ -553,7 +586,6 @@ public partial class ResidentLayer : Node2D
             slot.State = residents[i].State;
             (float sx, float sy) = _crowd.PlaceOf(entities[i].Index);
             slot.SpotTarget = new Vector2(sx, sy);
-            ReadHit(world, slot);
             UpdatePose(_sim, world, _art, slot, position, slot.Fresh);
             UpdateCarry(world, slot);
             if (slot.Fresh)
@@ -610,7 +642,8 @@ public partial class ResidentLayer : Node2D
         {
             if (_slots.TryGetValue(entity, out Slot? slot) && slot.Set.Death is { } death && slot.Root.Visible)
             {
-                Bodies.Start(death[(int)slot.Facing], _atlas, slot.Root.Position, slot.Sprite.Position, slot.Sprite.Material, Colors.White);
+                (Vector2 away, double hold) = Combat?.FallOf(entity) ?? (Vector2.Zero, 0.0);
+                Bodies.Start(death[(int)slot.Facing], _atlas, slot.Root.Position, slot.Sprite.Position, slot.Sprite.Material, Colors.White, away, hold);
                 slot.Root.Visible = false;
             }
         }
@@ -659,32 +692,6 @@ public partial class ResidentLayer : Node2D
         }
     }
 
-    // A hit since the last sample (the fighter's last damage tick moved on): the flash and the knock away from what it fights.
-    private void ReadHit(GameWorld world, Slot slot)
-    {
-        if (!world.Combatants.TryGet(slot.Entity, out Combatant combatant))
-        {
-            slot.LastDamage = Combatant.NeverDamaged;
-            return;
-        }
-
-        if (!slot.Fresh && combatant.LastDamageTick > slot.LastDamage)
-        {
-            slot.HitAt = _clock;
-            Vector2 away = -CreatureLook.DirectionOf(slot.Facing);
-            if (combatant.Target != EntityId.None && _sim!.Positions.TryGet(combatant.Target, out Core.Entities.Position enemy))
-            {
-                Vector2 from = EntityMotion.GroundPoint(enemy);
-                Vector2 delta = new Vector2(slot.Motion.SampledX, slot.Motion.SampledY) - from;
-                away = delta.LengthSquared() > 0.01f ? delta.Normalized() : away;
-            }
-
-            slot.KnockAway = away;
-        }
-
-        slot.LastDamage = combatant.LastDamageTick;
-    }
-
     // Hides and pools the slots of residents that were not seen in the last sample (left, gone into the fog).
     private void Recycle()
     {
@@ -730,7 +737,6 @@ public partial class ResidentLayer : Node2D
         slot.Variant = LifeMath.Variant(entity.Index);
         slot.Sprite.Material = CreatureLook.MaterialOf(slot.Variant);
         slot.Tempo = LifeMath.Tempo(entity.Index);
-        slot.HitAt = double.NegativeInfinity;
         slot.BowAt = double.NegativeInfinity;
         slot.LastBow = -1;
         slot.CheerUntil = 0;
@@ -1009,13 +1015,12 @@ public partial class ResidentLayer : Node2D
         slot.Root.Position = new Vector2(slot.Motion.DrawnX, slot.Motion.DrawnY + bias);
 
         // Its own spot in the tile (none on a wall, a tower deck or a field it hoes), eased so a new spot is walked to; a hit
-        // knocks it back a moment and flashes it red.
+        // pushes it back a moment and flashes it white, then red; its own blow lunges it at the foe (Б3, the combat layer's feed).
         Vector2 target = slot.Motion.DrawnRaise > 0f || slot.PostTile >= 0 || slot.FarmBuilding != EntityId.None ? Vector2.Zero : slot.SpotTarget;
         slot.Spot = slot.Spot.Lerp(target, Math.Min(1f, (float)_delta * SpotEase));
-        double sinceHit = _clock - slot.HitAt;
-        Vector2 offset = slot.Spot + CreatureLook.Knock(sinceHit, slot.KnockAway);
+        Vector2 offset = slot.Spot + (Combat?.OffsetOf(slot.Entity) ?? Vector2.Zero);
         slot.Sprite.Position = offset + new Vector2(0, -lift - bias);
-        slot.Sprite.Modulate = CreatureLook.HitModulate(sinceHit, Colors.White);
+        slot.Sprite.Modulate = Combat?.ModulateOf(slot.Entity, Colors.White) ?? Colors.White;
         Vector2 load = slot.Far ? new Vector2(0, -CarryRise) : slot.Shoulder ? ShoulderLoad : new Vector2(0, -HandsRise);
         if (!slot.Far && slot.Facing is Facing.SW or Facing.NW)
         {
@@ -1171,9 +1176,6 @@ public partial class ResidentLayer : Node2D
         public double Tempo = 1.0;
         public Vector2 Spot;
         public Vector2 SpotTarget;
-        public long LastDamage = Combatant.NeverDamaged;
-        public double HitAt = double.NegativeInfinity;
-        public Vector2 KnockAway;
         public double BowAt = double.NegativeInfinity;
         public double LastBow = -1;
         public bool Bowing;

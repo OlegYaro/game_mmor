@@ -99,6 +99,13 @@ public static partial class Recipes
         new("sword_clash", 3, false, 0.6, 1.1, SwordClash),
         new("bow_shot", 2, false, 0.4, 0.6, BowShot, -2),
 
+        // The show of the battle (iteration 2, Б3): a blow that lands, the din of a melee, a volley, the battle cry, the horn of a rout.
+        new("blow_thud", 3, false, 0.25, 0.45, BlowThud, -3),
+        new("melee_din", 2, false, 2.0, 2.9, MeleeDin, -4),
+        new("bow_volley", 2, false, 0.6, 0.9, BowVolley, -3),
+        new("battle_cry", 2, false, 1.4, 2.2, BattleCry, -3),
+        new("horn_rout", 1, false, 1.8, 2.8, HornRout, -2),
+
         // Ambience.
         new("fire_loop", 1, true, 11.9, 12.1, FireLoop, -3),
         new("amb_wind", 1, true, 19.9, 20.1, AmbWind, -3),

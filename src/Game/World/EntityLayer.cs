@@ -78,13 +78,15 @@ public partial class EntityLayer : Node2D
     private bool _walking;
     private bool _downed;
     private double _clock;
-    private double _hitAt = double.NegativeInfinity;
-    private long _lastDamage = Combatant.NeverDamaged;
-    private Vector2 _knockAway;
-    private bool _damageKnown;
 
     /// <summary>Seconds one Core tick lasts at the current game speed (the host knows the speed); null means 1/10 s.</summary>
     public Func<double>? TickSeconds { get; set; }
+
+    /// <summary>
+    /// The layer that plays the blows of the fight (iteration 2, Б3): the hero's lunge, recoil, flash and hit-stop come from its
+    /// channel of hits; set by <see cref="CombatLayer.Bind"/>. Null: the hero is drawn without them.
+    /// </summary>
+    public CombatLayer? Combat { get; set; }
 
     /// <summary>The hero sprite, or null when nothing is bound or the art lacks it.</summary>
     public Sprite2D? HeroSprite => _sprite;
@@ -153,9 +155,6 @@ public partial class EntityLayer : Node2D
         _strike = ResidentLayer.Optional(art, StrikePrefix);
         _facing = Facing.SE;
         _hasLastPosition = false;
-        _lastDamage = Combatant.NeverDamaged;
-        _damageKnown = false;
-        _hitAt = double.NegativeInfinity;
         _player = new CellPlayer(atlas);
         _player.Play(_walk[(int)_facing], animate: false);
         _heroRoot = new Node2D { Name = "Hero", Visible = false };
@@ -244,7 +243,10 @@ public partial class EntityLayer : Node2D
         if (_player is not null)
         {
             _player.SpeedScale = _walking && _player.Cell is { } cell ? CellAnimation.WalkSpeedScale(cell, _pace.StepTicks, _pace.Rate, tickSeconds) : 1.0;
-            _player.Advance(delta);
+            if (Combat?.IsStopped(_sim?.World?.HeroEntity ?? EntityId.None) != true)
+            {
+                _player.Advance(delta); // a killing blow holds the hero's animation a moment (hit-stop, Б3)
+            }
         }
     }
 
@@ -285,23 +287,6 @@ public partial class EntityLayer : Node2D
         UpdateMarker(world, hero);
         UpdatePose(world, hero, position);
         _downed = world.Heroes.TryGet(hero, out Hero current) && current.Activity == HeroActivity.Downed;
-        if (world.Combatants.TryGet(hero, out Combatant combatant))
-        {
-            if (_damageKnown && combatant.LastDamageTick > _lastDamage)
-            {
-                _hitAt = _clock;
-                _knockAway = -CreatureLook.DirectionOf(_facing);
-                if (combatant.Target != EntityId.None && _sim.Positions.TryGet(combatant.Target, out Core.Entities.Position foe))
-                {
-                    Vector2 delta = _curGround - EntityMotion.GroundPoint(foe);
-                    _knockAway = delta.LengthSquared() > 0.01f ? delta.Normalized() : _knockAway;
-                }
-            }
-
-            _lastDamage = combatant.LastDamageTick;
-            _damageKnown = true;
-        }
-
         return true;
     }
 
@@ -375,13 +360,23 @@ public partial class EntityLayer : Node2D
         _drawnRaise = Mathf.Lerp(_prevRaise, _curRaise, alpha);
         float bias = EntityMotion.SortBias(_drawnRaise);
         _heroRoot.Position = _prevGround.Lerp(_curGround, alpha) + new Vector2(0, bias);
-        double sinceHit = _clock - _hitAt;
-        _sprite.Position = new Vector2(0, -Mathf.Lerp(_prevLift, _curLift, alpha) - bias) + CreatureLook.Knock(sinceHit, _knockAway);
+        EntityId hero = _sim?.World?.HeroEntity ?? EntityId.None;
+        Vector2 blow = Combat?.OffsetOf(hero) ?? Vector2.Zero;
+        _sprite.Position = new Vector2(0, -Mathf.Lerp(_prevLift, _curLift, alpha) - bias) + blow;
         _heroRoot.Visible = true;
 
-        // A downed hero (M4) lies on the ground, greyed out, until it rises; a hit flashes it red a moment (ADR 0018).
+        // A downed hero (M4) lies on the ground, greyed out, until it rises; a blow flashes it white, then red a moment (Б3).
         _sprite.Rotation = _downed ? Mathf.Pi / 2f : 0f;
-        _sprite.Modulate = _downed ? new Color(0.55f, 0.55f, 0.6f, 0.85f) : CreatureLook.HitModulate(sinceHit, Colors.White);
+        _sprite.Modulate = _downed ? new Color(0.55f, 0.55f, 0.6f, 0.85f) : Combat?.ModulateOf(hero, Colors.White) ?? Colors.White;
+    }
+
+    /// <summary>Moves the drawn hero by <paramref name="push"/> pixels for this frame (the crowd keeps the sides apart, Б3).</summary>
+    public void Nudge(Vector2 push)
+    {
+        if (_sprite is not null)
+        {
+            _sprite.Position += push;
+        }
     }
 
     private void UpdateMarker(GameWorld world, EntityId hero)

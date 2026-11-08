@@ -11,10 +11,17 @@ namespace Game.World;
 /// The sights of the assault both ways (wave 5b-1, ADR 0028; 06_siege_research §5.2): the cauldron over every gate that has one (its
 /// steam curling; faint while it is still fitted), the oil splashing in front of the gate when it pours, a stone falling from the wall
 /// onto the climber, and the ladder a soldier carries on his shoulder to the enemy wall. Decoration over Core's state and events:
-/// nothing here changes the game, and the timing is the drawing's own.
+/// nothing here changes the game, and the timing is the drawing's own. Iteration 2 (Б3, 03_combat_design §2.3): a blow on a gate or
+/// a wall (a ram's, a catapult stone's, read from Core's channel of hits <see cref="CombatFeed"/>) throws dust and debris there.
 /// </summary>
 public partial class SiegeLayer : Node2D
 {
+    /// <summary>Bits of debris a blow on a building throws.</summary>
+    public const int DebrisParticles = 10;
+
+    /// <summary>Most debris bursts on the screen at once (the pool's bound).</summary>
+    public const int MaxDebris = 6;
+
     /// <summary>Pixels the cauldron sits above the gate's ground (on the lintel).</summary>
     public const float CauldronRise = 24f;
 
@@ -41,8 +48,15 @@ public partial class SiegeLayer : Node2D
     private AtlasCell? _splash;
     private AtlasCell? _stone;
     private readonly Dictionary<string, AtlasCell> _ladderCells = [];
+    private readonly CombatHit[] _hits = new CombatHit[64];
+    private readonly List<CpuParticles2D> _debris = [];
+    private int _nextDebris;
     private long _lastCombat;
+    private long _lastSeq;
     private double _clock;
+
+    /// <summary>Debris bursts started since binding (blows on gates and walls; smoke tests).</summary>
+    public int DebrisStarted { get; private set; }
 
     /// <summary>Where a fighter's feet are drawn now (the layers glide between ticks), or null; set by the game root.</summary>
     public Func<EntityId, Vector2?>? DrawnFeet { get; set; }
@@ -89,6 +103,8 @@ public partial class SiegeLayer : Node2D
         }
 
         _lastCombat = simulation.World?.LastCombatEventSequence ?? 0;
+        _lastSeq = simulation.CombatFeed.LastSeq;
+        DebrisStarted = 0;
     }
 
     /// <summary>Removes every sprite and forgets the simulation.</summary>
@@ -102,6 +118,12 @@ public partial class SiegeLayer : Node2D
             }
         }
 
+        foreach (CpuParticles2D debris in _debris)
+        {
+            debris.QueueFree();
+        }
+
+        _debris.Clear();
         _cauldrons.Clear();
         _carried.Clear();
         _effects.Clear();
@@ -122,7 +144,64 @@ public partial class SiegeLayer : Node2D
         UpdateCauldrons(world);
         UpdateCarried(world);
         ReadEvents(world);
+        ReadHits(world);
         UpdateEffects(delta);
+    }
+
+    // The blows on buildings since the last one seen: dust and debris at the struck gate or wall (one burst per building and read).
+    private void ReadHits(GameWorld world)
+    {
+        CombatFeed feed = _sim!.CombatFeed;
+        EntityId last = EntityId.None;
+        while (feed.LastSeq > _lastSeq)
+        {
+            int count = feed.ReadSince(_lastSeq, _hits);
+            if (count == 0)
+            {
+                _lastSeq = feed.LastSeq;
+                break;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                CombatHit hit = _hits[i];
+                if (hit.Building != EntityId.None && hit.Building != last && hit.Kind is HitKind.Ram or HitKind.Stone or HitKind.Bolt
+                    && world.Buildings.TryGet(hit.Building, out Building building))
+                {
+                    last = hit.Building;
+                    (int width, int height) = Construction.FootprintOf(Construction.DefOf(_sim.Content, building), building.Rotation);
+                    Debris(BuildingGeometry.TileTop(_art!, world, building.X + ((width - 1) / 2), building.Y + ((height - 1) / 2)) + new Vector2(0, -8));
+                }
+            }
+
+            _lastSeq = _hits[count - 1].Seq;
+        }
+    }
+
+    private void Debris(Vector2 at)
+    {
+        CpuParticles2D burst;
+        if (_debris.Count < MaxDebris)
+        {
+            burst = new CpuParticles2D
+            {
+                Name = "Debris", ZIndex = 40, Emitting = false, OneShot = true, Amount = DebrisParticles, Lifetime = 0.6, Explosiveness = 0.9f,
+                Direction = new Vector2(0, -1), Spread = 75f, InitialVelocityMin = 18f, InitialVelocityMax = 40f, Gravity = new Vector2(0, 80f),
+                ScaleAmountMin = 1f, ScaleAmountMax = 3f, Color = new Color(0.6f, 0.52f, 0.42f, 0.85f),
+            };
+            AddChild(burst);
+            _debris.Add(burst);
+        }
+        else
+        {
+            burst = _debris[_nextDebris];
+            _nextDebris = (_nextDebris + 1) % MaxDebris;
+        }
+
+        burst.Position = at;
+        burst.Restart();
+        burst.Emitting = true;
+        DebrisStarted++;
     }
 
     // One sprite per gate with a cauldron, on its lintel, steaming; faint while it is fitted.

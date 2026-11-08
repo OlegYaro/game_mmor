@@ -439,6 +439,81 @@
       "duck": false
     },
     {
+      "id": "blow_thud",
+      "bus": "sfx",
+      "files": [
+        "blow_thud_1.ogg",
+        "blow_thud_2.ogg",
+        "blow_thud_3.ogg"
+      ],
+      "volumeDb": -8,
+      "pitchJitter": 0.08,
+      "maxVoices": 4,
+      "cooldownMs": 70,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "melee_din",
+      "bus": "sfx",
+      "files": [
+        "melee_din_1.ogg",
+        "melee_din_2.ogg"
+      ],
+      "volumeDb": -6,
+      "pitchJitter": 0.04,
+      "maxVoices": 2,
+      "cooldownMs": 1600,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "bow_volley",
+      "bus": "sfx",
+      "files": [
+        "bow_volley_1.ogg",
+        "bow_volley_2.ogg"
+      ],
+      "volumeDb": -9,
+      "pitchJitter": 0.06,
+      "maxVoices": 2,
+      "cooldownMs": 250,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "battle_cry",
+      "bus": "sfx",
+      "files": [
+        "battle_cry_1.ogg",
+        "battle_cry_2.ogg"
+      ],
+      "volumeDb": -6,
+      "pitchJitter": 0.05,
+      "maxVoices": 2,
+      "cooldownMs": 1500,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "horn_rout",
+      "bus": "sfx",
+      "files": [
+        "horn_rout.ogg"
+      ],
+      "volumeDb": -5,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
       "id": "fire_loop",
       "bus": "ambient",
       "files": [
@@ -1119,11 +1194,31 @@
     },
     {
       "event": "combat.hit",
+      "sound": "blow_thud"
+    },
+    {
+      "event": "combat.parry",
       "sound": "sword_clash"
+    },
+    {
+      "event": "combat.din",
+      "sound": "melee_din"
     },
     {
       "event": "combat.arrow_shot",
       "sound": "bow_shot"
+    },
+    {
+      "event": "combat.volley",
+      "sound": "bow_volley"
+    },
+    {
+      "event": "combat.battle_cry",
+      "sound": "battle_cry"
+    },
+    {
+      "event": "combat.rout",
+      "sound": "horn_rout"
     },
     {
       "event": "economy.food_low",

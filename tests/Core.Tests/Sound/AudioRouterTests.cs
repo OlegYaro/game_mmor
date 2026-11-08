@@ -135,6 +135,75 @@ public sealed class AudioRouterTests
         Assert.Contains(Collect(router, sim), c => c.Key == AudioEventKeys.ResidentArrived);
     }
 
+    [Fact]
+    public void BlowsFromTheChannelOfHitsThudOrClangAndArrowsOfOneTickSoundAsAVolley()
+    {
+        Simulation sim = NewGame();
+        var router = new AudioRouter();
+        Collect(router, sim);
+        int size = sim.World!.Size;
+        int tile = (10 * size) + 12;
+        var target = new Core.Entities.EntityId(5, 1);
+        var striker = new Core.Entities.EntityId(6, 1);
+        for (int i = 0; i < 4; i++)
+        {
+            sim.CombatFeed.Write(new Core.Combat.CombatHit(0, sim.Tick, Core.Combat.HitKind.Arrow, striker, target, default, 0, 4, 8, false, tile, tile + 3, 6));
+        }
+
+        sim.CombatFeed.Write(new Core.Combat.CombatHit(0, sim.Tick, Core.Combat.HitKind.Melee, striker, target, default, 11, 8, 12, false, tile, tile + 1, 0));
+        sim.Step();
+        List<AudioCue> cues = Collect(router, sim);
+
+        AudioCue volley = Assert.Single(cues, c => c.Key is AudioEventKeys.Volley or AudioEventKeys.ArrowShot);
+        Assert.Equal(new AudioCue(AudioEventKeys.Volley, 12, 10), volley);
+        Assert.Contains(new AudioCue(AudioEventKeys.Hit, 13, 10), cues);
+
+        // A parried blow (the lower quarter of the roll) clangs; one arrow alone is a single string.
+        sim.CombatFeed.Write(new Core.Combat.CombatHit(0, sim.Tick, Core.Combat.HitKind.Melee, striker, target, default, 8, 8, 12, false, tile, tile + 1, 0));
+        sim.CombatFeed.Write(new Core.Combat.CombatHit(0, sim.Tick, Core.Combat.HitKind.Arrow, striker, target, default, 0, 4, 8, false, tile, tile + 3, 6));
+        sim.Step();
+        cues = Collect(router, sim);
+        Assert.Contains(new AudioCue(AudioEventKeys.Parry, 13, 10), cues);
+        Assert.Contains(new AudioCue(AudioEventKeys.ArrowShot, 12, 10), cues);
+        Assert.DoesNotContain(cues, c => c.Key == AudioEventKeys.Din);
+    }
+
+    [Fact]
+    public void ADenseMeleeSoundsAsTheDinInsteadOfSingleBlows()
+    {
+        Simulation sim = NewGame();
+        var router = new AudioRouter();
+        Collect(router, sim);
+        int tile = (10 * sim.World!.Size) + 12;
+        var cues = new List<AudioCue>();
+        for (int tick = 0; tick < 4; tick++)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                sim.CombatFeed.Write(new Core.Combat.CombatHit(0, sim.Tick, Core.Combat.HitKind.Melee, new Core.Entities.EntityId(6 + i, 1),
+                    new Core.Entities.EntityId(30 + i, 1), default, 12, 8, 12, false, tile, tile + 1, 0));
+            }
+
+            sim.Step();
+            cues.Clear();
+            router.Collect(sim, cues);
+        }
+
+        Assert.True(router.BlowsPerSecond >= AudioRouter.DinBlowsPerSecond, $"{router.BlowsPerSecond} blows a second");
+        Assert.Contains(cues, c => c.Key == AudioEventKeys.Din);
+        Assert.DoesNotContain(cues, c => c.Key is AudioEventKeys.Hit or AudioEventKeys.Parry);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(3, 1)]
+    [InlineData(4, 2)]
+    [InlineData(12, 4)]
+    [InlineData(19, 5)]
+    [InlineData(20, 0)]
+    public void MoreSingleBlowsSoundAsTheFightThickensUntilTheDin(int blowsPerSecond, int sounded) =>
+        Assert.Equal(sounded, AudioRouter.BlowsPerCall(blowsPerSecond));
+
     [Theory]
     [InlineData(true, true, 5.0, MusicMood.Battle)]
     [InlineData(false, true, 5.0, MusicMood.Threat)]

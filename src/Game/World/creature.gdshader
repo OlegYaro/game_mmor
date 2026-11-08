@@ -2,12 +2,16 @@
 // (254, 253, 252 of 255; invisible without this shader). One shared material per variant recolours the tagged pixels,
 // keeping their shading: the hair is greyed by `hair_grey` and multiplied by `hair_tint`, the skin and the trousers are
 // multiplied by their tints. Untagged pixels and the modulate (a hit flash, a faction tint) pass as they are.
+// Iteration 2 (Б3, 03_combat_design §2.5): a fighter's material may draw a 1 px outline of its side's colour round the doll
+// (`outline_color`, its alpha 0: none) while `outline_on` is 1 — the combat layer turns it on from a zoom of 2.
 shader_type canvas_item;
 
 uniform vec3 hair_tint = vec3(1.0);
 uniform float hair_grey = 0.0;
 uniform vec3 skin_tint = vec3(1.0);
 uniform vec3 pants_tint = vec3(1.0);
+uniform vec4 outline_color = vec4(0.0);
+uniform float outline_on = 0.0;
 
 varying vec4 modulate;
 
@@ -31,5 +35,15 @@ void fragment() {
 		c.a = 1.0;
 	}
 
-	COLOR = vec4(clamp(rgb, 0.0, 1.0), c.a) * modulate;
+	vec4 result = vec4(clamp(rgb, 0.0, 1.0), c.a) * modulate;
+	if (outline_on > 0.5 && outline_color.a > 0.0 && c.a <= 0.5) {
+		vec2 px = TEXTURE_PIXEL_SIZE;
+		float near = max(max(texture(TEXTURE, UV + vec2(px.x, 0.0)).a, texture(TEXTURE, UV - vec2(px.x, 0.0)).a),
+				max(texture(TEXTURE, UV + vec2(0.0, px.y)).a, texture(TEXTURE, UV - vec2(0.0, px.y)).a));
+		if (near > 0.5) {
+			result = vec4(outline_color.rgb, outline_color.a * modulate.a);
+		}
+	}
+
+	COLOR = result;
 }

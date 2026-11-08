@@ -1250,6 +1250,20 @@ ui.raid.habit.direct,идут на ворота,heading for the gate
 ui.raid.habit.weak_wall,ищут слабое место в стене,looking for a weak stretch of wall
 ui.raid.sentinel,Дозорный: орки высматривают место у {0} стены — там меньше всего защитников. Поставьте туда стражников или лучников на башню.,Sentinel: the orcs eye a spot by the {0} wall — it has the fewest defenders. Put guards there or archers on a tower.
 ui.raid.sentinel_mark,слабое место,weak spot
+ui.raid.intent,Замысел врага: {0},Enemy intent: {0}
+ui.raid.intent.character.furious,вождь яростный — давит напролом,a furious chief — pushes straight on
+ui.raid.intent.character.cunning,вождь хитрый — ищет слабое место,a cunning chief — looks for a weak spot
+ui.raid.intent.character.cautious,вождь осторожный — бережёт бойцов,a cautious chief — spares his fighters
+ui.raid.intent.ram_coming,ведут таран ×{0},bring a ram ×{0}
+ui.raid.intent.ram,таран ×{0} идёт к воротам,ram ×{0} heads for the gate
+ui.raid.intent.gate,у ворот {0},{0} at the gate
+ui.raid.intent.ladders,лестницы ×{0} несут к {1} стене,ladders ×{0} carried to the {1} wall
+ui.raid.intent.breach,в пролом идут {0},{0} go through the breach
+ui.raid.intent.climbers,лезут на стену {0},{0} climbing the wall
+ui.raid.intent.cover,прикрывают стрелки: {0},{0} shooters cover them
+ui.raid.intent.reserve,в резерве {0},{0} in reserve
+ui.raid.intent.center,идут к центру {0},{0} head for the centre
+ui.raid.intent.retreat,отходят,withdrawing
 event.combat.militia_on,Ополчение созвано: {0} жителей у постов,The militia is called: {0} villagers at the posts
 event.combat.militia_off,Ополчение разошлось: вернулись {0} из {1},The militia went home: {0} of {1} came back
 herald.militia_called,Ополчение! {0} жителей взяли вилы и встали к постам (не дольше {1} ч).,"To arms, neighbours! {0} villagers took up pitchforks and stand at the posts (for {1} h at most)."

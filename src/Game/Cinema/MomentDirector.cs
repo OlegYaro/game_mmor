@@ -41,6 +41,7 @@ public partial class MomentDirector : Node
     private MomentPlanner? _planner;
     private Chronicle _chronicle = new(400);
     private Simulation? _seen;
+    private long _lastBreach;
     private string _chroniclePath = string.Empty;
     private bool _dirty;
     private double _sinceSave;
@@ -221,6 +222,7 @@ public partial class MomentDirector : Node
             ShowNext();
         }
 
+        ShakeOnBreach(sim);
         PointRaidArrow(sim);
         PlaceHerald();
         _sinceSave += delta;
@@ -277,6 +279,25 @@ public partial class MomentDirector : Node
 
     private WorldCamera? Camera => _root?.View?.Camera;
 
+    /// <summary>
+    /// Iteration 2 (Б3, 03_combat_design §2.4): a wall or a tower broken through shakes the camera as hard as a broken gate of the
+    /// town (the trauma of <see cref="MomentKind.GateBroken"/> in <c>cinema.json</c>; none with the cinema off, so the shake can be
+    /// turned off). The breach is no moment of its own: the gate that follows it is.
+    /// </summary>
+    private void ShakeOnBreach(Simulation sim)
+    {
+        GameWorld world = sim.World!;
+        foreach (CombatEvent e in world.CombatEvents)
+        {
+            if (e.Sequence > _lastBreach && e.Kind == CombatEventKind.WallBreached && _planner!.TraumaOf(MomentKind.GateBroken) is > 0 and var trauma)
+            {
+                Camera?.AddTrauma(trauma);
+            }
+        }
+
+        _lastBreach = world.LastCombatEventSequence;
+    }
+
     // A new simulation (a new game, a load): the chronicle of that game is read and cut to its tick; nothing old is replayed.
     private void Adopt(Simulation sim)
     {
@@ -287,6 +308,7 @@ public partial class MomentDirector : Node
 
         SaveChronicle();
         _seen = sim;
+        _lastBreach = sim.World?.LastCombatEventSequence ?? 0;
         _watcher.RumourTicks = (_data?.RaidRumourHours ?? 0) * TicksPerHour(sim);
         _pending.Clear();
         Letter.Close();

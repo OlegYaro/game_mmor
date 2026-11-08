@@ -115,6 +115,86 @@ public static class LifeMath
     public static float BodyAlpha(double seconds, double lie, double fade) =>
         seconds <= lie ? 1f : fade <= 0 ? 0f : (float)Math.Clamp(1.0 - ((seconds - lie) / fade), 0.0, 1.0);
 
+    /// <summary>Pixels a striker lunges towards its target on a blow (iteration 2, Б3, 03_combat_design §2.2).</summary>
+    public const float LungePixels = 4f;
+
+    /// <summary>Seconds of the lunge out to <see cref="LungePixels"/>.</summary>
+    public const double LungeOutSeconds = 0.08;
+
+    /// <summary>Seconds of the way back from the lunge.</summary>
+    public const double LungeBackSeconds = 0.12;
+
+    /// <summary>Pixels a light blow pushes the struck one back.</summary>
+    public const float RecoilLightPixels = 3f;
+
+    /// <summary>Pixels a heavy blow (at least <see cref="HeavyBlowPermille"/> of the maximum health) pushes the struck one back.</summary>
+    public const float RecoilHeavyPixels = 6f;
+
+    /// <summary>Share of the maximum health, in thousandths, from which a blow is heavy.</summary>
+    public const int HeavyBlowPermille = 600;
+
+    /// <summary>Seconds the recoil of a blow lasts, out and back.</summary>
+    public const double RecoilSeconds = 0.18;
+
+    /// <summary>Seconds of the white flash of a hit: one frame at 60 frames a second; the red tint follows it.</summary>
+    public const double WhiteFlashSeconds = 1.0 / 60.0;
+
+    /// <summary>Seconds the blow that kills holds the animation of the striker and the struck (a hit-stop of the two only).</summary>
+    public const double HitStopSeconds = 0.06;
+
+    /// <summary>Seconds an arrow that struck stays in its target.</summary>
+    public const double StuckArrowSeconds = 2.0;
+
+    /// <summary>Least height of an arrow's arc in pixels (a shot point-blank).</summary>
+    public const float ArcBasePixels = 6f;
+
+    /// <summary>Pixels the arc of an arrow rises by for every tile it flies.</summary>
+    public const float ArcPixelsPerTile = 2f;
+
+    /// <summary>Most height of an arrow's arc in pixels.</summary>
+    public const float ArcMaxPixels = 28f;
+
+    /// <summary>
+    /// The lunge of a blow in pixels <paramref name="seconds"/> after it: out to <see cref="LungePixels"/> over
+    /// <see cref="LungeOutSeconds"/>, back over <see cref="LungeBackSeconds"/>, 0 outside.
+    /// </summary>
+    public static float Lunge(double seconds)
+    {
+        if (seconds < 0 || seconds >= LungeOutSeconds + LungeBackSeconds)
+        {
+            return 0f;
+        }
+
+        return (float)(LungePixels * (seconds < LungeOutSeconds ? seconds / LungeOutSeconds : 1.0 - ((seconds - LungeOutSeconds) / LungeBackSeconds)));
+    }
+
+    /// <summary>
+    /// How far a blow of <paramref name="damage"/> pushes back a creature of <paramref name="maxHp"/> health:
+    /// <see cref="RecoilHeavyPixels"/> from <see cref="HeavyBlowPermille"/> of its health, <see cref="RecoilLightPixels"/> below, 0 for no damage.
+    /// </summary>
+    public static float RecoilPixels(int damage, int maxHp) =>
+        damage <= 0 ? 0f : (long)damage * 1000 >= (long)Math.Max(1, maxHp) * HeavyBlowPermille ? RecoilHeavyPixels : RecoilLightPixels;
+
+    /// <summary>
+    /// True when a blow that dealt <paramref name="damage"/> of a roll between <paramref name="rollMin"/> and <paramref name="rollMax"/>
+    /// was parried: it stayed in the lower quarter of the roll (03_combat_design §2.2: sparks and a clang instead of a thud).
+    /// </summary>
+    public static bool IsParry(int damage, int rollMin, int rollMax) =>
+        4L * ((long)damage - rollMin) < Math.Max(0, rollMax - rollMin) || damage <= 0;
+
+    /// <summary>The height in pixels of the arc of an arrow flying <paramref name="tiles"/> tiles: 6 + 2 per tile, at most 28.</summary>
+    public static float ArcHeight(int tiles) => Math.Min(ArcMaxPixels, ArcBasePixels + (ArcPixelsPerTile * Math.Max(0, tiles)));
+
+    /// <summary>The height of an arc of <paramref name="height"/> pixels at <paramref name="t"/> (0 to 1) of the flight: 4·H·t·(1−t).</summary>
+    public static float ArcLift(double t, float height)
+    {
+        double s = Math.Clamp(t, 0.0, 1.0);
+        return (float)(4.0 * height * s * (1.0 - s));
+    }
+
+    /// <summary>How fast the arc rises per whole flight at <paramref name="t"/> (the derivative of <see cref="ArcLift"/>): 4·H·(1−2t).</summary>
+    public static float ArcSlope(double t, float height) => (float)(4.0 * height * (1.0 - (2.0 * Math.Clamp(t, 0.0, 1.0))));
+
     /// <summary>Standing creatures on one tile from which they stand in a ring (the ring also holds while this many less one stay).</summary>
     public const int RingOn = 4;
 

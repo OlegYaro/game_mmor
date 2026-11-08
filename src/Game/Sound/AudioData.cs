@@ -724,6 +724,21 @@ public static class AudioEventKeys
     /// <summary>Wave 6: the ally's guards came onto the map (a column's tramp, a bright horn).</summary>
     public const string AllyArrive = "faction.ally_arrive";
 
+    /// <summary>Iteration 2 (Б3): a blow was parried (the clang of blades instead of the thud of <see cref="Hit"/>).</summary>
+    public const string Parry = "combat.parry";
+
+    /// <summary>Iteration 2 (Б3): the din of a big melee (a wall of clangs), in place of single blows from a dense fight.</summary>
+    public const string Din = "combat.din";
+
+    /// <summary>Iteration 2 (Б3): several shooters loosed in one tick (one volley instead of every string).</summary>
+    public const string Volley = "combat.volley";
+
+    /// <summary>Iteration 2 (Б3): a squad charged (the battle cry).</summary>
+    public const string BattleCry = "combat.battle_cry";
+
+    /// <summary>Iteration 2 (Б3): a squad broke and flees (the horn of the rout).</summary>
+    public const string Rout = "combat.rout";
+
     /// <summary>All keys.</summary>
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -735,7 +750,7 @@ public static class AudioEventKeys
         LairDefended, LairPlundered, ChiefRose, GearWorn, ChiefFound, TalentChosen, EdictIssued, Milestone, PartyWon, PartyLost, Setback,
         Deserted, RamHit, StoneDropped, OilPoured, LadderPushed, EngineBuilt, EngineDestroyed, Sortie, CauldronReady, CampaignMustered,
         CampaignSetOut, CampaignCamped, CampaignAssault, CampaignWithdraw, CampaignHome, HutRazed, CampSubjugated, TributePaid, CaptiveFreed,
-        OrderNew, OrderDone, OrderFailed, AllyArrive,
+        OrderNew, OrderDone, OrderFailed, AllyArrive, Parry, Din, Volley, BattleCry, Rout,
     };
 }
 

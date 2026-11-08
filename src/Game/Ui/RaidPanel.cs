@@ -22,6 +22,9 @@ namespace Game.Ui;
 /// <see cref="CinemaFile.SentinelHours"/> (a hint, the marker on the wall is the army overlay's); next to the bell the militia
 /// button — shown only while a raid is announced, the alarm is on or a militia stands — asks with the price of
 /// <see cref="AlarmRules.QuoteMilitia"/> before the call, dismisses at once, and a line tells who stands at the posts until when.
+/// Iteration 2 (Б17, 03_combat_design §8.3): «Замысел врага» — while a raid is announced and while it is on the map, a line tells what
+/// it is up to as the player can see it (<see cref="EnemyIntent"/>): the camp's character, the ram it brings, then the roles of its
+/// fighters shown on the map (ladders carried to a wall, the ram to the gate, climbers, the cover, the reserve, a withdrawal).
 /// </remarks>
 public partial class RaidPanel : PanelContainer
 {
@@ -49,6 +52,7 @@ public partial class RaidPanel : PanelContainer
     private Label _alarm = null!;
     private Label _incoming = null!;
     private Label _force = null!;
+    private Label _intent = null!;
     private Label _sentinel = null!;
     private Label _militiaLine = null!;
     private Button _bell = null!;
@@ -57,6 +61,8 @@ public partial class RaidPanel : PanelContainer
     private Simulation? _seen;
     private long _lastFaction;
     private long _lastCombat;
+    private long _intentTick = -1;
+    private string? _intentText;
     private double _blink;
 
     public override void _Ready()
@@ -83,6 +89,7 @@ public partial class RaidPanel : PanelContainer
         _incoming.AddThemeFontSizeOverride("font_size", UiTheme.FontNormal);
         box.AddChild(_incoming);
         _force = SmallLine(box, UiTheme.WarnText);
+        _intent = SmallLine(box, UiTheme.WarnText);
         _sentinel = SmallLine(box, UiTheme.WarnText);
         _militiaLine = SmallLine(box, string.Empty);
     }
@@ -125,6 +132,9 @@ public partial class RaidPanel : PanelContainer
 
     /// <summary>The announced raid's composition and habit as shown, or empty (smoke tests read it).</summary>
     public string ForceText => _force.Visible ? _force.Text : string.Empty;
+
+    /// <summary>The «Замысел врага» line as shown, or empty (smoke tests and the review shots read it).</summary>
+    public string IntentText => _intent.Visible ? _intent.Text : string.Empty;
 
     /// <summary>The sentinel's hint as shown, or empty.</summary>
     public string SentinelText => _sentinel.Visible ? _sentinel.Text : string.Empty;
@@ -180,6 +190,14 @@ public partial class RaidPanel : PanelContainer
         }
 
         SetLine(_force, next is null ? null : ForceOf(sim, next));
+        if (sim.Tick != _intentTick)
+        {
+            // Once a tick: the roles change with the commander's looks, not every frame.
+            _intentTick = sim.Tick;
+            _intentText = (next ?? OnTheMap(world)) is { } party ? IntentOf(sim, party) : null;
+        }
+
+        SetLine(_intent, _intentText);
         SetLine(_sentinel, SentinelOf(sim));
         RefreshMilitia(sim, world, next is not null);
         Collect(sim, world);
@@ -272,6 +290,54 @@ public partial class RaidPanel : PanelContainer
         string habit = RaidHabits.NameOf(party.Habit);
         string how = habit is "direct" or "weak_wall" ? "  ·  " + Tr("ui.raid.habit." + habit) : string.Empty;
         return string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.force"), force) + how;
+    }
+
+    // «Замысел врага: вождь хитрый — ищет слабое место · лестницы ×2 несут к северной стене · прикрывают стрелки: 2», or null.
+    private string? IntentOf(Simulation sim, PartyRecord party)
+    {
+        EnemyIntent.Line line = EnemyIntent.Of(sim, party);
+        var parts = new List<string>(line.Parts.Count + 1);
+        string characterKey = "ui.raid.intent.character." + line.Character;
+        string character = Tr(characterKey);
+        if (character != characterKey)
+        {
+            parts.Add(character);
+        }
+
+        foreach (EnemyIntent.Part part in line.Parts)
+        {
+            parts.Add(part.What switch
+            {
+                EnemyIntent.Kind.RamComing => string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.intent.ram_coming"), part.Count),
+                EnemyIntent.Kind.Ram => string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.intent.ram"), part.Count),
+                EnemyIntent.Kind.Gate => string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.intent.gate"), part.Count),
+                EnemyIntent.Kind.Ladders => string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.intent.ladders"), part.Count,
+                    Tr(Cinema.MomentText.RoadKey(part.Direction))),
+                EnemyIntent.Kind.Breach => string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.intent.breach"), part.Count),
+                EnemyIntent.Kind.Climbers => string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.intent.climbers"), part.Count),
+                EnemyIntent.Kind.Cover => string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.intent.cover"), part.Count),
+                EnemyIntent.Kind.Reserve => string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.intent.reserve"), part.Count),
+                EnemyIntent.Kind.Center => string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.intent.center"), part.Count),
+                _ => Tr("ui.raid.intent.retreat"),
+            });
+        }
+
+        return parts.Count == 0 ? null : string.Format(CultureInfo.InvariantCulture, Tr("ui.raid.intent"), string.Join("  ·  ", parts));
+    }
+
+    // The first raid on the player's town that is on the map (fighting or withdrawing), or null.
+    private static PartyRecord? OnTheMap(GameWorld world)
+    {
+        foreach (PartyRecord party in world.Factions.Parties)
+        {
+            if (party.Target == Core.Buildings.Building.PlayerSettlement && party.Kind != PartyKind.Player
+                && party.State is PartyState.Engaged or PartyState.Retreating)
+            {
+                return party;
+            }
+        }
+
+        return null;
     }
 
     // The sentinel's words in the last hours before a «weak wall» raid arrives, or null.
