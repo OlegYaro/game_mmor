@@ -81,6 +81,7 @@ public partial class RaidPanel : PanelContainer
         _militia = new Button { Text = Tr(MilitiaKey), FocusMode = FocusModeEnum.None, TooltipText = "ui.raid.militia_tooltip", Visible = false };
         _militia.Pressed += PressMilitia;
         row.AddChild(_militia);
+        row.AddChild(new Battle.RaidBattleButton { HostSource = () => _host }); // iteration 2 (Б22): «К обороне» in the threat
         _alarm = new Label { Visible = false, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
         _alarm.AddThemeColorOverride("font_color", Colors.White);
         _alarm.AddThemeFontSizeOverride("font_size", UiTheme.FontTitle);

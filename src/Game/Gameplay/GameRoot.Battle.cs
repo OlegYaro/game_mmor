@@ -7,6 +7,7 @@ using Game.Battle;
 using Game.Sim;
 using Game.Ui;
 using Game.Ui.Battle;
+using Game.Ui.Hints;
 using Game.Ui.Kit;
 using Game.World;
 using Godot;
@@ -44,6 +45,8 @@ public partial class GameRoot
     private double _resultSeconds;
     private double _battleRefresh;
     private bool _wasdBeforeBattle;
+    private HintBanner? _battleHints;
+    private HintPhase? _hintPhase;
 
     /// <summary>The battle mode's view data (<c>data/ui/battle.json</c>), read once.</summary>
     public static BattleViewFile BattleView => _battleView ??= LoadBattleView();
@@ -71,6 +74,27 @@ public partial class GameRoot
         ui.AddChild(_battleResult);
         ui.MoveChild(_battleResult, pauseMenu.GetIndex());
         _battleResult.CityRequested += LeaveBattle;
+        _battleHints = new HintBanner { Name = "BattleHints" };
+        ui.AddChild(_battleHints);
+        ui.MoveChild(_battleHints, _battleResult.GetIndex());
+    }
+
+    // The first-raid hint of the phase the theatre is in (once per game, kept in user://hints.cfg); each phase asks once.
+    private void ShowBattleHint(BattlePhase phase)
+    {
+        HintPhase? hint = phase switch
+        {
+            BattlePhase.Threat => HintPhase.Threat,
+            BattlePhase.Deploy => HintPhase.Deploy,
+            BattlePhase.Fight => HintPhase.Battle,
+            BattlePhase.Result => HintPhase.Result,
+            _ => null,
+        };
+        if (hint is { } value && value != _hintPhase)
+        {
+            _hintPhase = value;
+            _battleHints?.ShowFor(value);
+        }
     }
 
     /// <summary>
@@ -123,6 +147,7 @@ public partial class GameRoot
         {
             _battleRefresh = BattleRefreshSeconds;
             _battleHud?.Refresh(sim, theatre);
+            ShowBattleHint(theatre.Phase);
         }
     }
 
@@ -176,6 +201,7 @@ public partial class GameRoot
         _battleIntro?.Skip();
         _resultSeconds = 0;
         _battleResult.Open(sim, theatre, result);
+        ShowBattleHint(BattlePhase.Result);
     }
 
     /// <summary>Ends the battle mode at once (the result card's buttons, its timer, a load): the city's input, windows and camera come back.</summary>
@@ -188,6 +214,8 @@ public partial class GameRoot
 
         _battleTheatre = null;
         _battleSim = null;
+        _hintPhase = null;
+        _battleHints?.Clear();
         _battleHud?.Close();
         _battleIntro?.Skip();
         if (_battleResult is not null)
