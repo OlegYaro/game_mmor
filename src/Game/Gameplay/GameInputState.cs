@@ -15,6 +15,13 @@ public enum InputMode
     /// the companions are picked in its panel and "В путь" sends the travel. The world does not react to the mouse or the keys.
     /// </summary>
     WorldMap = 2,
+
+    /// <summary>
+    /// The battle mode (iteration 2, Б22, owner's decision 05.11.2026 OD-E01, 03_combat_design §17): a battle theatre is shown. The keys
+    /// of the city do not work (<c>data/ui/keys.json</c>, context <c>battle</c>), the city's windows are closed, WASD pans the camera
+    /// within the theatre's bounds, the clicks select and order fighters as in the city; the hero is not steered.
+    /// </summary>
+    Battle = 3,
 }
 
 /// <summary>
@@ -41,4 +48,15 @@ public sealed class GameInputState
 
     /// <summary>True while the world map is open (<see cref="InputMode.WorldMap"/>).</summary>
     public bool WorldMapActive => Mode == InputMode.WorldMap;
+
+    /// <summary>True while the battle mode is on (<see cref="InputMode.Battle"/>).</summary>
+    public bool BattleActive => Mode == InputMode.Battle;
+
+    /// <summary>The context of the key table (<c>data/ui/keys.json</c>) for the mode now.</summary>
+    public KeyContext KeyContext => Mode switch
+    {
+        InputMode.Battle => KeyContext.Battle,
+        InputMode.WorldMap => KeyContext.Map,
+        _ => KeyContext.City,
+    };
 }

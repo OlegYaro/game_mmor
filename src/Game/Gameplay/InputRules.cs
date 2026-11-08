@@ -36,6 +36,12 @@ public static class InputRules
     public static IReadOnlyList<GameSpeed> PlayerSpeeds { get; } = [GameSpeed.X1, GameSpeed.X2, GameSpeed.X4];
 
     /// <summary>
+    /// The player's speeds in the battle mode (iteration 2, Б22, 03_combat_design §17.3): ×4 only for a battle handed to the commander
+    /// (<c>data/ui/battle.json delegateMaxSpeed</c>, wave 3b), so ×2 is the top here.
+    /// </summary>
+    public static IReadOnlyList<GameSpeed> BattleSpeeds { get; } = [GameSpeed.X1, GameSpeed.X2];
+
+    /// <summary>
     /// The meaning of digit <paramref name="digit"/> (1 to 9; anything else is <see cref="DigitAction.None"/>) with the
     /// modifiers held, <paramref name="selected"/> fighters selected and <paramref name="squadSize"/> fighters in that squad.
     /// </summary>
@@ -63,12 +69,19 @@ public static class InputRules
     /// The next player speed from <paramref name="current"/> one step in <paramref name="direction"/> (−1 slower, +1 faster),
     /// clamped to <see cref="PlayerSpeeds"/>; a developer speed steps down to the fastest player speed.
     /// </summary>
-    public static GameSpeed StepSpeed(GameSpeed current, int direction)
+    public static GameSpeed StepSpeed(GameSpeed current, int direction) => StepSpeed(current, direction, PlayerSpeeds);
+
+    /// <summary>
+    /// The next of <paramref name="speeds"/> (slowest first) from <paramref name="current"/> one step in <paramref name="direction"/>;
+    /// a speed not in the list (a developer speed) steps down to the fastest of it or, going up, stays.
+    /// </summary>
+    public static GameSpeed StepSpeed(GameSpeed current, int direction, IReadOnlyList<GameSpeed> speeds)
     {
+        ArgumentNullException.ThrowIfNull(speeds);
         int index = -1;
-        for (int i = 0; i < PlayerSpeeds.Count; i++)
+        for (int i = 0; i < speeds.Count; i++)
         {
-            if (PlayerSpeeds[i] == current)
+            if (speeds[i] == current)
             {
                 index = i;
             }
@@ -76,9 +89,25 @@ public static class InputRules
 
         if (index < 0)
         {
-            return direction < 0 ? PlayerSpeeds[^1] : current;
+            return direction < 0 ? speeds[^1] : current;
         }
 
-        return PlayerSpeeds[Math.Clamp(index + Math.Sign(direction), 0, PlayerSpeeds.Count - 1)];
+        return speeds[Math.Clamp(index + Math.Sign(direction), 0, speeds.Count - 1)];
+    }
+
+    /// <summary>The fastest of <paramref name="speeds"/> not above <paramref name="current"/> (entering the battle mode at ×4 goes to ×2).</summary>
+    public static GameSpeed Cap(GameSpeed current, IReadOnlyList<GameSpeed> speeds)
+    {
+        ArgumentNullException.ThrowIfNull(speeds);
+        GameSpeed best = speeds[0];
+        foreach (GameSpeed speed in speeds)
+        {
+            if ((int)speed <= (int)current)
+            {
+                best = speed;
+            }
+        }
+
+        return best;
     }
 }

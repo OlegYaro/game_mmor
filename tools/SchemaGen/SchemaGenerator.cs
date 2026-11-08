@@ -79,6 +79,11 @@ public static class SchemaGenerator
             JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Battle.BattleViewFile)), options),
             nameof(Game.Battle.BattleViewFile));
 
+        // The key table by input context (data/ui/keys.json, iteration 2, Б22): the same strict options.
+        result[Game.Gameplay.KeysFile.SchemaFileName] = Write(
+            JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Gameplay.KeysFile)), options),
+            nameof(Game.Gameplay.KeysFile));
+
         // The design tokens of the interface (data/ui/theme.json, ADR 0032): the same strict options.
         result[Game.Ui.Kit.ThemeFile.SchemaFileName] = Write(
             JsonSchemaExporter.GetJsonSchemaAsNode(Game.Sound.AudioJson.Options.GetTypeInfo(typeof(Game.Ui.Kit.ThemeFile)), options),
