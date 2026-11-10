@@ -38,6 +38,13 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
     /// <summary>Guards that travel with the hero to the camp (the M4 scenario's eight).</summary>
     private const int RaidGuards = 8;
 
+    /// <summary>
+    /// Garrison points of the camp the guards raid: the weakened camp of <c>CampaignStandTests</c> (half the full 240). Since the
+    /// combat core 3a a gate of 2×1 is struck by two from its front (Б1, М1) and a full camp is not taken without engines (06_plan
+    /// Б13, Б14; PROGRESS-3a-notes, step 3a-4); eight guards used to take it only by all striking the gate from one tile.
+    /// </summary>
+    private const int WeakenedGarrison = 120;
+
     private readonly SimLog _log = new();
 
     private ConsoleType Console(Simulation sim) =>
@@ -91,6 +98,8 @@ public sealed class M5AcceptanceTests(ITestOutputHelper output)
         var events = new EventLog();
         SettlementRecord camp = world.Factions.Settlements.First(s => s.Faction == FactionTestWorld.Orc);
         Assert.NotEqual(Core.Fog.FogState.Unknown, world.Fog.GetState(camp.X, camp.Y)); // the camp is explored (found)
+        int campIndex = world.Factions.SettlementsList.FindIndex(s => s.Id == camp.Id);
+        world.Factions.SettlementsList[campIndex] = world.Factions.SettlementsList[campIndex] with { Garrison = WeakenedGarrison };
 
         // A forge of level II for the soldiers' weapons, as in the M4 scenario (console «upgrade»).
         EntityId forge = Build(sim, "forge", minDistance: 8);

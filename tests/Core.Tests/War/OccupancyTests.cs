@@ -237,6 +237,32 @@ public sealed class OccupancyTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// Б5 and NFR-02: while the map has no gate the closed mode is the side's own search (no twin whose connectivity map would be
+    /// built over the whole map in the tick a raid arrives at a town without walls: 40–50 ms at 512²); once a ring with a gate
+    /// stands, the twin blocks the whole gate as in <see cref="TheClosedGateModeFindsNoWayThroughAWholeGate"/>.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-WAR-15")]
+    [Trait("Req", "NFR-02")]
+    public void WithoutAGateTheClosedModeIsTheSidesOwnSearch()
+    {
+        Simulation sim = SiegeTestWorld.NewSiege();
+        GameWorld world = sim.World!;
+        Assert.Same(world.PathfinderFor(PathSide.Ai), ClosedGatePaths.For(world, PathSide.Ai));
+        Assert.Same(world.PathfinderFor(PathSide.Player), ClosedGatePaths.For(world, PathSide.Player));
+
+        (int x, int y) = SiegeTestWorld.FlatArea(sim, 9, 9);
+        SiegeTestWorld.Ring(sim, x, y, 9);
+        (int ox, int oy) = PassableNear(sim, x + 4, y + 11);
+        int outside = SiegeTestWorld.Tile(sim, ox, oy);
+        int inside = SiegeTestWorld.Tile(sim, x + 4, y + 4);
+        Pathfinder closed = ClosedGatePaths.For(world, PathSide.Ai);
+        Assert.NotSame(world.PathfinderFor(PathSide.Ai), closed);
+        Assert.False(closed.IsReachable(outside, inside, DropRule.None));
+        Assert.True(world.PathfinderFor(PathSide.Ai).IsReachable(outside, inside, DropRule.None));
+    }
+
+    /// <summary>
     /// Б5: a jump links two components one way only. From the top of a wall the ground on both sides is reachable by a jump; from the
     /// ground the top is not (a cliff of two up), and without the rule nothing below is reachable from the top.
     /// </summary>

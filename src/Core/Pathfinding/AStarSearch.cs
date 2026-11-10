@@ -124,11 +124,17 @@ internal sealed class AStarSearch
             {
                 int d = BitOperations.TrailingZeroCount(mask);
                 mask &= mask - 1;
+                int next = current + _grid.IndexOffset(d);
+                if (IsClosed(next))
+                {
+                    continue; // before the cost lookup: a closed neighbour needs no step cost
+                }
+
                 int nx = x + PassabilityGrid.DirectionX(d);
                 int ny = y + PassabilityGrid.DirectionY(d);
                 bool diagonal = d >= 4;
                 int step = uniform ? (diagonal ? PathCosts.DiagonalBase : PathCosts.Straight) : _grid.StepCost(nx, ny, diagonal, minStraight);
-                Relax(current, d, nx, ny, g + step, goalX, goalY, box, minStraight, minDiagonal, outside);
+                Relax(next, d, nx, ny, g + step, goalX, goalY, box, minStraight, minDiagonal, outside);
             }
 
             // Iteration 2 (Б5): the jumps down off a raised tile, one way, straight only, at the rule's price.
@@ -137,10 +143,16 @@ internal sealed class AStarSearch
             {
                 int d = BitOperations.TrailingZeroCount(drop);
                 drop &= drop - 1;
+                int next = current + _grid.IndexOffset(d);
+                if (IsClosed(next))
+                {
+                    continue;
+                }
+
                 int nx = x + PassabilityGrid.DirectionX(d);
                 int ny = y + PassabilityGrid.DirectionY(d);
                 int step = drops.Cost(uniform ? PathCosts.Straight : _grid.StepCost(nx, ny, false, minStraight));
-                Relax(current, d, nx, ny, g + step, goalX, goalY, box, minStraight, minDiagonal, outside);
+                Relax(next, d, nx, ny, g + step, goalX, goalY, box, minStraight, minDiagonal, outside);
             }
         }
 
@@ -148,19 +160,21 @@ internal sealed class AStarSearch
         return new PathResult(PathStatus.Unreachable, 0, 0, -1, expanded);
     }
 
-    // The step from `current` in direction `d` onto (nx, ny) reaches it at cost `nextG`: open it, or move it up when cheaper.
+    // Touches tile `next` (this search's node record) and tells whether it is closed already.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void Relax(int current, int d, int nx, int ny, int nextG, int goalX, int goalY, int box, int minStraight, int minDiagonal, in OutsideBound outside)
+    private bool IsClosed(int next)
     {
-        int next = current + _grid.IndexOffset(d);
         Touch(next);
+        return (_nodes[next].Link & ClosedFlag) != 0;
+    }
+
+    // The step in direction `d` onto tile `next` at (nx, ny), touched and not closed (IsClosed), reaches it at cost `nextG`:
+    // open it, or move it up when cheaper.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void Relax(int next, int d, int nx, int ny, int nextG, int goalX, int goalY, int box, int minStraight, int minDiagonal, in OutsideBound outside)
+    {
         ref Node neighbour = ref _nodes[next];
         int link = neighbour.Link;
-        if ((link & ClosedFlag) != 0)
-        {
-            return;
-        }
-
         if ((link & SeenFlag) != 0)
         {
             if (nextG >= neighbour.G)

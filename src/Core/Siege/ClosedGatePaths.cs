@@ -23,10 +23,19 @@ internal static class ClosedGatePaths
 {
     private static readonly ConditionalWeakTable<GameWorld, State> _states = [];
 
-    /// <summary>The closed-gate path search of <paramref name="side"/> on <paramref name="world"/>, in step with the gates now.</summary>
+    /// <summary>
+    /// The closed-gate path search of <paramref name="side"/> on <paramref name="world"/>, in step with the gates now. While the map
+    /// has no gate tile the twin would block nothing more, so this is the side's own search: no twin is built (its connectivity map
+    /// is a full pass over the map, NFR-02: the tick a raid of 40 arrives at a town without walls) and the ways are the same.
+    /// </summary>
     public static Pathfinder For(GameWorld world, PathSide side)
     {
         Pathfinder player = world.PathfinderFor(PathSide.Player); // also brings the wall layer in step
+        if (world.Walls.LayerRaw.GateTiles == 0)
+        {
+            return world.PathfinderFor(side);
+        }
+
         State state = _states.GetValue(world, w => new State(w));
         if (!ReferenceEquals(state.Leader, player))
         {
