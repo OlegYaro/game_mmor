@@ -29,7 +29,7 @@ public static class SaveMigrations
         new SaveMigrationV10ToV11(), new SaveMigrationV11ToV12(), new SaveMigrationV12ToV13(), new SaveMigrationV13ToV14(), new SaveMigrationV14ToV15(),
         new SaveMigrationV15ToV16(), new SaveMigrationV16ToV17(), new SaveMigrationV17ToV18(), new SaveMigrationV18ToV19(),
         new SaveMigrationV19ToV20(), new SaveMigrationV20ToV21(), new SaveMigrationV21ToV22(), new SaveMigrationV22ToV23(),
-        new SaveMigrationV23ToV24()];
+        new SaveMigrationV23ToV24(), new SaveMigrationV24ToV25()];
 }
 
 /// <summary>
@@ -1714,6 +1714,96 @@ internal sealed class SaveMigrationV23ToV24 : ISaveMigration
             ["outcomeTick"] = -1,
         };
     }
+}
+
+/// <summary>
+/// v24 → v25 (iteration 2, wave 3b-1, 10.11.2026, ADR 0034, 06_plan §1.7 and R4): the squad becomes an entity of every faction. A v24
+/// squad was the player's hotkey group <c>{number, unitIndices, unitGenerations}</c>, by ascending number; each becomes the squad of id
+/// <c>k + 1</c> in that order — <c>faction = "player"</c>, <c>party = -1</c>, its number and fighters, <c>role = "melee"</c>,
+/// <c>formation = "line"</c>, <c>facing = turnFacing = 1</c> (south), no order (<c>order.kind = "none"</c>) and an empty queue,
+/// <c>morale = 0</c>, <c>state = "steady"</c>, <c>startCount</c> its size, <c>stateTick = turnTick = chargedTick = struckTick = chargeTick = -1</c> — and
+/// <c>combat.nextSquadId</c> is one past the last. The JSON tree knows no content, so <c>stateTick = -1</c> marks the squads the load
+/// still has to judge (<c>Core.Combat.Squads.Restore</c>): it keeps their members that fight in a line (the hero and the villagers a
+/// v24 group could hold leave it), at most <c>squadMax</c>, and gives them their leader's role and start morale. The other fighters
+/// — the soldiers by barracks and unit, the raiders and the campaign by the party record they march with — form their squads at the
+/// next think, as in a new game. Nothing else changes; the header is unchanged. A body without <c>combat.squads</c>, or whose squads
+/// already have ids, is rejected. Frozen: never edit after release.
+/// </summary>
+internal sealed class SaveMigrationV24ToV25 : ISaveMigration
+{
+    /// <inheritdoc />
+    public int FromVersion => 24;
+
+    /// <inheritdoc />
+    public void Migrate(JsonObject header, JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["combat"] is not JsonObject combat || combat["squads"] is not JsonArray squads)
+        {
+            throw new InvalidOperationException("v24 body has no 'combat.squads'.");
+        }
+
+        if (combat.ContainsKey("nextSquadId") || squads.OfType<JsonObject>().Any(s => s.ContainsKey("id")))
+        {
+            throw new InvalidOperationException("v24 body already has the v25 squads.");
+        }
+
+        var migrated = new JsonArray();
+        int id = 0;
+        foreach (JsonObject squad in squads.OfType<JsonObject>())
+        {
+            id++;
+            int count = (squad["unitIndices"] as JsonArray)?.Count ?? 0;
+            migrated.Add(new JsonObject
+            {
+                ["id"] = id,
+                ["faction"] = "player",
+                ["party"] = -1,
+                ["number"] = squad["number"]?.DeepClone(),
+                ["role"] = "melee",
+                ["formation"] = "line",
+                ["facing"] = 1,
+                ["unitIndices"] = squad["unitIndices"]?.DeepClone(),
+                ["unitGenerations"] = squad["unitGenerations"]?.DeepClone(),
+                ["order"] = NoOrder(),
+                ["morale"] = 0,
+                ["state"] = "steady",
+                ["startCount"] = Math.Max(1, count),
+                ["stateTick"] = -1,
+                ["turnFacing"] = 1,
+                ["turnTick"] = -1,
+                ["chargedTick"] = -1,
+                ["struckTick"] = -1,
+                ["chargeTick"] = -1,
+                ["queue"] = new JsonArray(),
+            });
+        }
+
+        // The members of `combat` keep their order: the squads, then their next id, then the rest.
+        var rebuilt = new JsonObject();
+        foreach ((string name, JsonNode? value) in combat.ToArray())
+        {
+            combat.Remove(name);
+            rebuilt[name] = name == "squads" ? migrated : value;
+            if (name == "squads")
+            {
+                rebuilt["nextSquadId"] = id + 1;
+            }
+        }
+
+        body["combat"] = rebuilt;
+    }
+
+    private static JsonObject NoOrder() => new()
+    {
+        ["kind"] = "none",
+        ["tile"] = -1,
+        ["targetSquad"] = 0,
+        ["buildingIndex"] = Core.Entities.EntityId.None.Index,
+        ["buildingGeneration"] = Core.Entities.EntityId.None.Generation,
+        ["waypoint"] = -1,
+        ["issuedTick"] = -1,
+    };
 }
 
 /// <summary>A missing link in the migration chain.</summary>

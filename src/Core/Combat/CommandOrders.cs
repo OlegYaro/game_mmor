@@ -732,6 +732,12 @@ public static partial class CommandOrders
             return Sheltered;
         }
 
+        // Iteration 2 (Б8): a fighter of a broken squad takes no order until its squad rallied.
+        if (Squads.IsFleeing(c))
+        {
+            return Squads.Routing;
+        }
+
         // Wave 5b-1: a siege engine of the player (a ram) takes orders, though it strikes only structures.
         if (sim.Content.Get(c.Unit) is not UnitDef { Flees: false } fighter || (fighter.StructuresOnly && fighter.Engine is null) || !sim.Positions.Has(entity)
             || !world.Movers.Has(entity)
@@ -789,6 +795,7 @@ public static partial class CommandOrders
             return false;
         }
 
+        SquadOrders.Forget(world, units); // iteration 2 (Б7): an order to fighters of their own drops the order of their squads
         return true;
     }
 

@@ -83,7 +83,8 @@ public sealed class TownSaveTests
         Assert.Equal(18, loaded.SourceFormatVersion);
         Simulation migrated = loaded.Simulation!;
         Assert.Equal(sim.World!.Factions.CaptureState(), migrated.World!.Factions.CaptureState());
-        Assert.Null(migrated.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
+        // The squads of v25 (the combat hash) form anew after the load of a save before them.
+        Assert.Equal(sim.ComputeHashes().Entries.Where(e => e.Name != "combat"), migrated.ComputeHashes().Entries.Where(e => e.Name != "combat"));
         Assert.Empty(migrated.World.Factions.Markets);
         HeroAtMarket(migrated, town);
         Assert.Equal(sim.Content.Trade.LevelAt(town.Level).Purse, TradeView.Build(migrated)!.Purse);

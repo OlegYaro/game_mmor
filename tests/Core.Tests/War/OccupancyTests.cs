@@ -44,7 +44,7 @@ public sealed class OccupancyTests(ITestOutputHelper output)
             int tile = (p.TileY * world.Size) + p.TileX;
             if (!standing.TryAdd(tile, entity))
             {
-                breaches.Add($"tick {sim.Tick}: {standing[tile]} and {entity} stand on {p.TileX},{p.TileY}");
+                breaches.Add($"tick {sim.Tick}: {standing[tile]} and {entity} stand on {p.TileX},{p.TileY} ({Describe(sim, standing[tile])}; {Describe(sim, entity)})");
             }
 
             if (c.Target != EntityId.None && Occupancy.IsMelee(sim, c) && TargetIndex.CanFight(world.Combatants, c.Target)
@@ -63,6 +63,16 @@ public sealed class OccupancyTests(ITestOutputHelper output)
         }
 
         return breaches;
+    }
+
+    // What a fighter of a breach is and does: its unit, faction, flags, order and squad state (iteration 2: the squads and their routs).
+    private static string Describe(Simulation sim, EntityId entity)
+    {
+        GameWorld world = sim.World!;
+        Combatant c = world.Combatants.Get(entity);
+        string order = world.CombatOrders.TryGet(entity, out CombatOrder o) ? $"{o.Kind}/{o.Stance}" : "no order";
+        string squad = Squads.TryGet(world, entity, out SquadRecord s) ? $"squad {s.Id} {s.State}" : "no squad";
+        return $"{sim.Content.Get(c.Unit).Id} of {c.Faction}, {c.Flags}, {order}, {squad}";
     }
 
     /// <summary>

@@ -335,6 +335,9 @@ public sealed class CityPort : IBattleCity
     /// <inheritdoc />
     public bool IsCalledToArms(EntityId entity) => World.Residents.TryGet(entity, out Resident resident) && resident.State == ResidentState.Defending;
 
+    /// <inheritdoc />
+    public EntityId HomeBarracksOf(EntityId entity) => World.Residents.TryGet(entity, out Resident resident) ? resident.HomeBarracks : EntityId.None;
+
     // Villagers to the shelters (the alarm's part of 03 §17.2 «Расстановка»): a villager — unless everyone is called to arms or it
     // stands in the militia — and a unit that never fights leaves its job and walks to its shelter; it is inside once it stands still.
     private void ShelterVillagers(GameWorld world)

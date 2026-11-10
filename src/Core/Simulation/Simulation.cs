@@ -359,6 +359,7 @@ public sealed class Simulation : IStateHashable
             Loot.LootRules.Restore(sim, state.World);
             Heroes.ChiefRules.Restore(sim, state.World); // before the combatants: the chief adds to the hero's health
             Combat.Combatants.Restore(sim, state.World);
+            Combat.Squads.Restore(sim, sim.World); // iteration 2 (Б7, v25): the squads after their fighters; a v24 save's are judged now
             Economy.WorkshopRules.AfterLoad(sim);
             Factions.FactionRules.AfterLoad(sim);
             Siege.Fortifications.AfterLoad(sim); // frame K-2: the walls' durability, when the data switches it on

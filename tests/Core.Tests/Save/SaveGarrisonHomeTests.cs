@@ -142,7 +142,8 @@ public sealed class SaveGarrisonHomeTests
         Assert.Equal([guard], WorkCrews.Of(world, barracks));
         Assert.Equal([archer], WorkCrews.Of(world, tower));
         Assert.Equal(2, JobBoard.GarrisonCount(migrated, barracks));
-        Assert.Equal(sim.ComputeHashes().Entries, migrated.ComputeHashes().Entries); // the live game gave the same homes
+        // The live game gave the same homes; the squads of v25 (the combat hash) form anew after the load of a save before them.
+        Assert.Equal(sim.ComputeHashes().Entries.Where(e => e.Name != "combat"), migrated.ComputeHashes().Entries.Where(e => e.Name != "combat"));
         byte[] again = SaveGame.ToBytes(migrated);
         Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, sim.Content).Simulation!));
 

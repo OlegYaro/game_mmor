@@ -720,9 +720,9 @@ public partial class CombatLayer : Node2D
         _groups.Clear();
         _groupOf.Clear();
         _squadOf.Clear();
-        foreach (Squad squad in Squads.Of(_sim!))
+        foreach (SquadRecord squad in Squads.Of(_sim!))
         {
-            foreach (EntityId unit in squad.Units)
+            foreach (EntityId unit in squad.Members)
             {
                 _squadOf[unit] = squad.Number;
             }

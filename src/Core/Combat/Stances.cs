@@ -63,6 +63,13 @@ internal static class Stances
         {
             Conduct ordered = OfOrder(sim, world, order, reach, sight, ownTile, balance);
 
+            // Iteration 2 (Б7, 03 §3.2 п. 4): a member of a holding squad keeps its slot in the line: it fights within slotLeashTiles of it.
+            if (order is { Kind: CombatOrderKind.Hold, Stance: CombatStance.Defend } && Squads.TryGet(world, entity, out SquadRecord squad)
+                && squad.Order.Kind == SquadOrderKind.Hold)
+            {
+                ordered = ordered with { Radius = Math.Min(ordered.Radius, balance.SquadRules.SlotLeashTiles) };
+            }
+
             // A shooter shoots whatever stands within its reach (command-mode.md: "в пределах дальности"): the leash of a post
             // and the contact of an objective only limit where a fighter walks, they must not shorten a bow (M4 balance).
             return unit.IsRanged && ordered.Engages && ordered.Radius < reach ? ordered with { Radius = reach } : ordered;

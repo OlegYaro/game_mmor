@@ -533,7 +533,7 @@ public partial class CommandMode : Node
         }
 
         CoreSimulation sim = _host!.Simulation;
-        IReadOnlyList<Squad> squads = Squads.Of(sim);
+        IReadOnlyList<SquadRecord> squads = Squads.Of(sim);
         (long, int, int) seen = (sim.Tick, sim.PendingCommands.Count, squads.Count);
         if (!force && seen == _groupsSeen)
         {
@@ -542,9 +542,9 @@ public partial class CommandMode : Node
 
         _groupsSeen = seen;
         _groups.Clear();
-        foreach (Squad squad in squads)
+        foreach (SquadRecord squad in squads)
         {
-            _groups[squad.Number] = [.. squad.Units];
+            _groups[squad.Number] = [.. squad.Members];
         }
 
         foreach (PendingCommand pending in sim.PendingCommands)

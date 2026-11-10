@@ -401,6 +401,7 @@ internal static class AgentMovement
         {
             stepTicks = world.Residents.Has(entity) ? sim.Content.Economy.ResidentStepTicks : StepTicksOf(sim, world, entity, stepTicks);
             ApplyFollowPace(sim, world, entity, ref stepTicks, ref rate);
+            rate = Combat.Morale.FleeRate(sim, world, entity, rate); // iteration 2 (Б8): a broken squad runs faster
         }
 
         return true;

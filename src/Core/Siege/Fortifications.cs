@@ -55,9 +55,12 @@ public static class Fortifications
         if (dealt > 0 && d.Hp == 0)
         {
             Building b = world.Buildings.Get(building);
-            // Wave 5b-1: a gate of another settlement (broken by the player's storm) says so.
-            world.AddCombatEvent(sim.Tick, CombatEventKind.GateBroken, building, source, Construction.DefOf(sim.Content, b).Id,
-                b.Settlement == Building.PlayerSettlement ? string.Empty : "enemy", b.X, b.Y);
+            BuildingDef def = Construction.DefOf(sim.Content, b);
+
+            // Wave 5b-1: a gate of another settlement (broken by the player's storm) says so. Iteration 2 (Б14 contract, 3b-1): a wall or a
+            // tower broken through, once the data gives them a durability, is a breach.
+            CombatEventKind kind = def.Levels[0].Defense?.Kind is "wall" or "tower" ? CombatEventKind.WallBreached : CombatEventKind.GateBroken;
+            world.AddCombatEvent(sim.Tick, kind, building, source, def.Id, b.Settlement == Building.PlayerSettlement ? string.Empty : "enemy", b.X, b.Y);
             sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "{building} at {x},{y} is broken (by {source})",
                 LogField.Of("building", building.ToString()), LogField.Of("x", b.X), LogField.Of("y", b.Y), LogField.Of("source", source.ToString()));
         }

@@ -225,18 +225,19 @@ public readonly record struct EngineOrder(EntityId Building, DefId Unit, long Re
     }
 }
 
-/// <summary>Saved form of the <see cref="CombatState"/> (format v10; the squads since v14; the burning buildings since v23).</summary>
+/// <summary>Saved form of the <see cref="CombatState"/> (format v10; the squads since v14, as entities since v25; the burning buildings since v23).</summary>
 /// <param name="Alarm">The alarm.</param>
 /// <param name="Projectiles">Projectiles in flight, in number order.</param>
 /// <param name="NextProjectileId">Number of the next projectile.</param>
-/// <param name="Squads">The player's squads by ascending number (25.10.2026, format v14; empty before).</param>
+/// <param name="Squads">The squads of every faction by ascending id (iteration 2, Б7, format v25; the player's by number before).</param>
 /// <param name="Burning">The burning buildings in entity order (format v23, frame K-2; empty today and before).</param>
 /// <param name="Militia">The militia at the posts (wave 2b, a v23 field defaulting to none); null when none is called.</param>
 /// <param name="Cauldrons">The gates' cauldrons by ascending gate index (wave 5b-1, a v24 field defaulting to none).</param>
 /// <param name="Engines">The engines on order by ascending building index (wave 5b-1, a v24 field defaulting to none).</param>
-public sealed record CombatSnapshot(AlarmState Alarm, IReadOnlyList<Projectile> Projectiles, int NextProjectileId, IReadOnlyList<Squad>? Squads = null,
+/// <param name="NextSquadId">Id the next squad gets (format v25).</param>
+public sealed record CombatSnapshot(AlarmState Alarm, IReadOnlyList<Projectile> Projectiles, int NextProjectileId, IReadOnlyList<SquadRecord>? Squads = null,
     IReadOnlyList<BurningRecord>? Burning = null, MilitiaState? Militia = null, IReadOnlyList<CauldronRecord>? Cauldrons = null,
-    IReadOnlyList<EngineOrder>? Engines = null)
+    IReadOnlyList<EngineOrder>? Engines = null, int NextSquadId = CombatState.FirstSquadId)
 {
     /// <summary>The cauldrons, never null.</summary>
     internal IReadOnlyList<CauldronRecord> CauldronList => Cauldrons ?? [];
@@ -245,7 +246,7 @@ public sealed record CombatSnapshot(AlarmState Alarm, IReadOnlyList<Projectile> 
     internal IReadOnlyList<EngineOrder> EngineList => Engines ?? [];
 
     /// <summary>The squads, never null.</summary>
-    internal IReadOnlyList<Squad> SquadList => Squads ?? [];
+    internal IReadOnlyList<SquadRecord> SquadList => Squads ?? [];
 
     /// <summary>The burning buildings, never null.</summary>
     internal IReadOnlyList<BurningRecord> BurningList => Burning ?? [];
@@ -253,7 +254,7 @@ public sealed record CombatSnapshot(AlarmState Alarm, IReadOnlyList<Projectile> 
     /// <inheritdoc />
     public bool Equals(CombatSnapshot? other) =>
         other is not null && Alarm == other.Alarm && NextProjectileId == other.NextProjectileId && Projectiles.SequenceEqual(other.Projectiles)
-        && SquadList.SequenceEqual(other.SquadList) && BurningList.SequenceEqual(other.BurningList) && Equals(Militia, other.Militia)
+        && SquadList.SequenceEqual(other.SquadList) && NextSquadId == other.NextSquadId && BurningList.SequenceEqual(other.BurningList) && Equals(Militia, other.Militia)
         && CauldronList.SequenceEqual(other.CauldronList) && EngineList.SequenceEqual(other.EngineList);
 
     /// <inheritdoc />
@@ -270,15 +271,31 @@ public sealed class CombatState : IStateHashable
     /// <summary>Number of the first projectile.</summary>
     public const int FirstProjectileId = 1;
 
+    /// <summary>Id of the first squad (format v25).</summary>
+    public const int FirstSquadId = 1;
+
     internal readonly List<Projectile> ProjectilesList = [];
 
-    internal readonly List<Squad> SquadsList = [];
+    internal readonly List<SquadRecord> SquadsList = [];
+
+    /// <summary>
+    /// Why each squad (by id) last broke, for the view and the theatre's ledger (iteration 2, Б8): derived, not saved and not hashed, so
+    /// a load forgets it.
+    /// </summary>
+    internal readonly Dictionary<int, string> RoutCauses = [];
+
+    private readonly Dictionary<EntityId, int> _squadOf = [];
+
+    private bool _squadIndexDirty = true;
 
     internal readonly List<BurningRecord> BurningList = [];
 
     internal readonly List<CauldronRecord> CauldronsList = [];
 
     internal readonly List<EngineOrder> EnginesList = [];
+
+    /// <summary>Opens the squads' part of the <c>combat</c> hash (iteration 2, Б7, format v25; no other marker).</summary>
+    private const int SquadsHashMarker = -25;
 
     /// <summary>Opens the v23 part of the <c>combat</c> hash (never a squad count).</summary>
     private const int V23HashMarker = -23;
@@ -304,8 +321,34 @@ public sealed class CombatState : IStateHashable
     /// <summary>Number the next projectile gets.</summary>
     public int NextProjectileId { get; internal set; } = FirstProjectileId;
 
-    /// <summary>The player's squads, by ascending number (<see cref="Combat.Squads"/>).</summary>
-    public IReadOnlyList<Squad> Squads => SquadsList;
+    /// <summary>The squads of every faction, by ascending id (<see cref="Combat.Squads"/>, iteration 2, Б7).</summary>
+    public IReadOnlyList<SquadRecord> Squads => SquadsList;
+
+    /// <summary>Id the next squad gets.</summary>
+    public int NextSquadId { get; internal set; } = FirstSquadId;
+
+    /// <summary>The index in <see cref="Squads"/> of the squad <paramref name="entity"/> is in, or -1 (an index over the list, rebuilt after a change).</summary>
+    public int SquadIndexOf(EntityId entity)
+    {
+        if (_squadIndexDirty)
+        {
+            _squadOf.Clear();
+            for (int i = 0; i < SquadsList.Count; i++)
+            {
+                foreach (EntityId member in SquadsList[i].Members)
+                {
+                    _squadOf[member] = i;
+                }
+            }
+
+            _squadIndexDirty = false;
+        }
+
+        return _squadOf.TryGetValue(entity, out int index) ? index : -1;
+    }
+
+    /// <summary>Tells the state that <see cref="SquadsList"/> changed (membership or order): the index is rebuilt at the next lookup.</summary>
+    internal void TouchSquads() => _squadIndexDirty = true;
 
     /// <summary>The burning buildings in entity order (format v23, frame K-2; fire is switched off by the data, so none burns today).</summary>
     public IReadOnlyList<BurningRecord> Burning => BurningList;
@@ -327,7 +370,7 @@ public sealed class CombatState : IStateHashable
 
     /// <summary>Snapshot for saving.</summary>
     public CombatSnapshot CaptureState() => new(Alarm, ProjectilesList.ToArray(), NextProjectileId, SquadsList.ToArray(), BurningList.ToArray(), Militia,
-        CauldronsList.Count == 0 ? null : CauldronsList.ToArray(), EnginesList.Count == 0 ? null : EnginesList.ToArray());
+        CauldronsList.Count == 0 ? null : CauldronsList.ToArray(), EnginesList.Count == 0 ? null : EnginesList.ToArray(), NextSquadId);
 
     /// <summary>Replaces the whole state with <paramref name="state"/> (checked by the caller).</summary>
     internal void Load(CombatSnapshot state)
@@ -339,6 +382,9 @@ public sealed class CombatState : IStateHashable
         ProjectilesList.AddRange(state.Projectiles);
         SquadsList.Clear();
         SquadsList.AddRange(state.SquadList);
+        NextSquadId = state.NextSquadId;
+        RoutCauses.Clear();
+        TouchSquads();
         BurningList.Clear();
         BurningList.AddRange(state.BurningList);
         Militia = state.Militia;
@@ -349,8 +395,9 @@ public sealed class CombatState : IStateHashable
     }
 
     /// <summary>
-    /// Writes the alarm, the next projectile number, the number of projectiles, then each; then, only when there is a squad
-    /// (format v14), the number of squads and each: without squads the hash is the one of the formats before; then, only when a
+    /// Writes the alarm, the next projectile number, the number of projectiles, then each; then, only once a squad was formed
+    /// (format v25: a squad or a next id above the first), the marker -25, the next id, the number of squads and each: a game that
+    /// never had a fighter in a line hashes as before; then, only when a
     /// building burns or a projectile flies at a tile (format v23, frame K-2), the marker -23, each projectile's target tile and
     /// splash and the burning buildings with their count first; then, only while a militia is called (wave 2b), the marker -232
     /// and the militia. A game that never calls one hashes as before. Then, only while a gate has a cauldron or an engine is on
@@ -368,10 +415,12 @@ public sealed class CombatState : IStateHashable
             projectile.WriteState(writer);
         }
 
-        if (SquadsList.Count > 0)
+        if (SquadsList.Count > 0 || NextSquadId != FirstSquadId)
         {
+            writer.WriteInt32(SquadsHashMarker);
+            writer.WriteInt32(NextSquadId);
             writer.WriteInt32(SquadsList.Count);
-            foreach (Squad squad in SquadsList)
+            foreach (SquadRecord squad in SquadsList)
             {
                 squad.WriteState(writer);
             }
@@ -426,8 +475,8 @@ public sealed class CombatState : IStateHashable
     /// <summary>
     /// Checks <paramref name="state"/> at <paramref name="tick"/>: a known alarm reason (none exactly when off), projectiles in
     /// number order below the next number, at most <paramref name="maxProjectiles"/>, all hitting after the tick; squads
-    /// as <see cref="Combat.Squads.Check"/> wants them (at most <paramref name="maxSquadUnits"/> fighters each). The first
-    /// problem, or null.
+    /// as <see cref="Combat.Squads.Check"/> wants them (at most <paramref name="maxSquadUnits"/> fighters each, ids below the next).
+    /// The first problem, or null.
     /// </summary>
     internal static string? Check(CombatSnapshot state, long tick, int maxProjectiles, int maxSquadUnits = int.MaxValue)
     {
@@ -495,6 +544,6 @@ public sealed class CombatState : IStateHashable
             building = o.Building;
         }
 
-        return Combat.Squads.Check(state.SquadList, maxSquadUnits);
+        return Combat.Squads.Check(state.SquadList, state.NextSquadId, tick, maxSquadUnits, int.MaxValue);
     }
 }

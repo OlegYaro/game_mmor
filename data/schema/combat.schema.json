@@ -488,6 +488,390 @@
             "default": null,
             "description": "Wave 4 (ECO-039): the specialists' work in war: the smith at the forge, the healer at the wounded."
           },
+          "squads": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "squadMax": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32,
+                "description": "Most fighters in one squad."
+              },
+              "turnTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Ticks a squad without a frontal contact needs to turn to its attacker."
+              },
+              "flankAttackBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Attack added to a blow from the side of the target's squad."
+              },
+              "flankMoralePenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale the target's squad loses per blow from the side."
+              },
+              "rearAttackBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Attack added to a blow from the back of the target's squad."
+              },
+              "rearMoralePenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale the target's squad loses per blow from the back."
+              },
+              "chargeTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64,
+                "description": "Tiles a charging unit must have run before the blow."
+              },
+              "chargePermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 10000,
+                "description": "Multiplier of the charge's damage, in thousandths."
+              },
+              "chargeMoralePenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale the squad charged into loses, once per contact."
+              },
+              "chargeContactTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "Ticks after a charge within which another charge into the same squad shakes it no more."
+              },
+              "chargeUnits": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "The units whose first blow after a run is a charge (the riders)."
+              },
+              "pursueUnits": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "The units that go after fleeing fighters (the wolves, the riders, the hero)."
+              },
+              "pursueTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64,
+                "description": "How far from itself a pursuer still goes after a fleeing fighter."
+              },
+              "pursueTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "Ticks after a squad broke during which a pursuer still goes after its fighters."
+              },
+              "slotLeashTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16,
+                "description": "How far from its slot a member of a holding squad fights."
+              },
+              "retreatMoralePenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale a squad loses once when ordered to fall back."
+              },
+              "flankOffsetTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32,
+                "description": "How far beside the target squad the waypoint of a flank lies."
+              },
+              "queueMax": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16,
+                "description": "Most orders queued behind a squad's order (Shift)."
+              }
+            },
+            "required": [
+              "squadMax",
+              "turnTicks",
+              "flankAttackBonus",
+              "flankMoralePenalty",
+              "rearAttackBonus",
+              "rearMoralePenalty",
+              "chargeTiles",
+              "chargePermille",
+              "chargeMoralePenalty",
+              "chargeContactTicks",
+              "chargeUnits",
+              "pursueUnits",
+              "pursueTiles",
+              "pursueTicks",
+              "slotLeashTiles",
+              "retreatMoralePenalty",
+              "flankOffsetTiles",
+              "queueMax"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Iteration 2 (Б7, 03_combat_design §3.2, §16 п. 2): the squads as entities: their size, the flank and rear, the turn, the charge, who pursues."
+          },
+          "morale": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "recalcTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Ticks between two judgements of a squad (shifted by its id)."
+              },
+              "steadyMin": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale from which a squad stands."
+              },
+              "routBelow": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale below which a squad breaks."
+              },
+              "rallyMorale": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale of a squad that has just rallied."
+              },
+              "routAgainBelow": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale below which a rallied squad breaks again."
+              },
+              "routTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "Ticks a broken squad flees before it may rally, and ignores orders."
+              },
+              "rallyReachTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "Tiles from its rally tile within which a broken squad counts as arrived and may rally."
+              },
+              "fleeSpeedPermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 4000,
+                "description": "Pace of a fleeing fighter, in thousandths of its own."
+              },
+              "lossPenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Morale a squad of one loses with its only member; divided by the size at the start."
+              },
+              "leaderPenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale lost on top when the leader falls."
+              },
+              "slowTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "Ticks between two applications of the slow modifiers."
+              },
+              "heroBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale a squad of the player gains per slow step with the hero near."
+              },
+              "heroRadiusTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "Tiles around the leader within which the hero counts."
+              },
+              "oddsRadiusTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "Tiles around the leader within which the powers of both sides are weighed."
+              },
+              "outnumberedPermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 100000,
+                "description": "Enemy over own power, in thousandths, from which the squad is outnumbered."
+              },
+              "outnumberedPenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale lost per slow step when outnumbered."
+              },
+              "outnumberingPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Enemy over own power, in thousandths, below which the squad outnumbers."
+              },
+              "outnumberingBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale gained per slow step when outnumbering."
+              },
+              "friendRoutPenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale lost once when a friendly squad near breaks."
+              },
+              "enemyRoutBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale gained once when an enemy squad near breaks."
+              },
+              "routNearTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "Tiles within which a squad's rout is seen by the others."
+              },
+              "quietTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Ticks without a contact after which the squad recovers."
+              },
+              "quietBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale recovered per slow step in the quiet, up to the start."
+              },
+              "waveringAttackPenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Attack a wavering squad's blows lose."
+              },
+              "wallStartBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Start morale added to a squad that forms on a wall or a tower."
+              },
+              "wallBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale gained per slow step on a wall or a tower, up to wallMoraleCap."
+              },
+              "wallMoraleCap": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "The highest morale the wall's bonus brings."
+              },
+              "defaultStart": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Start morale of a unit not listed in starts."
+              },
+              "starts": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "unit": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "morale": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000,
+                      "description": "The squads' morale at the start."
+                    }
+                  },
+                  "required": [
+                    "unit",
+                    "morale"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Start morale per unit."
+              }
+            },
+            "required": [
+              "recalcTicks",
+              "steadyMin",
+              "routBelow",
+              "rallyMorale",
+              "routAgainBelow",
+              "routTicks",
+              "rallyReachTiles",
+              "fleeSpeedPermille",
+              "lossPenalty",
+              "leaderPenalty",
+              "slowTicks",
+              "heroBonus",
+              "heroRadiusTiles",
+              "oddsRadiusTiles",
+              "outnumberedPermille",
+              "outnumberedPenalty",
+              "outnumberingPermille",
+              "outnumberingBonus",
+              "friendRoutPenalty",
+              "enemyRoutBonus",
+              "routNearTiles",
+              "quietTicks",
+              "quietBonus",
+              "waveringAttackPenalty",
+              "wallStartBonus",
+              "wallBonus",
+              "wallMoraleCap",
+              "defaultStart",
+              "starts"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Iteration 2 (Б8, 03_combat_design §3.4, §16 п. 1): the morale of a squad, its states and what moves it."
+          },
           "soldierRules": {
             "type": [
               "object",
@@ -543,6 +927,351 @@
               "patrolStopsPerCycle",
               "patrolInsetTiles",
               "patrolBorderPoints"
+            ],
+            "additionalProperties": false
+          },
+          "squadRules": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "squadMax": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32,
+                "description": "Most fighters in one squad."
+              },
+              "turnTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "Ticks a squad without a frontal contact needs to turn to its attacker."
+              },
+              "flankAttackBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Attack added to a blow from the side of the target's squad."
+              },
+              "flankMoralePenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale the target's squad loses per blow from the side."
+              },
+              "rearAttackBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Attack added to a blow from the back of the target's squad."
+              },
+              "rearMoralePenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale the target's squad loses per blow from the back."
+              },
+              "chargeTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64,
+                "description": "Tiles a charging unit must have run before the blow."
+              },
+              "chargePermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 10000,
+                "description": "Multiplier of the charge's damage, in thousandths."
+              },
+              "chargeMoralePenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale the squad charged into loses, once per contact."
+              },
+              "chargeContactTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "Ticks after a charge within which another charge into the same squad shakes it no more."
+              },
+              "chargeUnits": {
+                "$ref": "#/properties/items/items/properties/squads/properties/chargeUnits",
+                "description": "The units whose first blow after a run is a charge (the riders)."
+              },
+              "pursueUnits": {
+                "$ref": "#/properties/items/items/properties/squads/properties/pursueUnits",
+                "description": "The units that go after fleeing fighters (the wolves, the riders, the hero)."
+              },
+              "pursueTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64,
+                "description": "How far from itself a pursuer still goes after a fleeing fighter."
+              },
+              "pursueTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "Ticks after a squad broke during which a pursuer still goes after its fighters."
+              },
+              "slotLeashTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16,
+                "description": "How far from its slot a member of a holding squad fights."
+              },
+              "retreatMoralePenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale a squad loses once when ordered to fall back."
+              },
+              "flankOffsetTiles": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 32,
+                "description": "How far beside the target squad the waypoint of a flank lies."
+              },
+              "queueMax": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16,
+                "description": "Most orders queued behind a squad's order (Shift)."
+              }
+            },
+            "required": [
+              "squadMax",
+              "turnTicks",
+              "flankAttackBonus",
+              "flankMoralePenalty",
+              "rearAttackBonus",
+              "rearMoralePenalty",
+              "chargeTiles",
+              "chargePermille",
+              "chargeMoralePenalty",
+              "chargeContactTicks",
+              "chargeUnits",
+              "pursueUnits",
+              "pursueTiles",
+              "pursueTicks",
+              "slotLeashTiles",
+              "retreatMoralePenalty",
+              "flankOffsetTiles",
+              "queueMax"
+            ],
+            "additionalProperties": false
+          },
+          "moraleRules": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "recalcTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Ticks between two judgements of a squad (shifted by its id)."
+              },
+              "steadyMin": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale from which a squad stands."
+              },
+              "routBelow": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale below which a squad breaks."
+              },
+              "rallyMorale": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale of a squad that has just rallied."
+              },
+              "routAgainBelow": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale below which a rallied squad breaks again."
+              },
+              "routTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "Ticks a broken squad flees before it may rally, and ignores orders."
+              },
+              "rallyReachTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "Tiles from its rally tile within which a broken squad counts as arrived and may rally."
+              },
+              "fleeSpeedPermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 4000,
+                "description": "Pace of a fleeing fighter, in thousandths of its own."
+              },
+              "lossPenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Morale a squad of one loses with its only member; divided by the size at the start."
+              },
+              "leaderPenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale lost on top when the leader falls."
+              },
+              "slowTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000,
+                "description": "Ticks between two applications of the slow modifiers."
+              },
+              "heroBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale a squad of the player gains per slow step with the hero near."
+              },
+              "heroRadiusTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "Tiles around the leader within which the hero counts."
+              },
+              "oddsRadiusTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "Tiles around the leader within which the powers of both sides are weighed."
+              },
+              "outnumberedPermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 100000,
+                "description": "Enemy over own power, in thousandths, from which the squad is outnumbered."
+              },
+              "outnumberedPenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale lost per slow step when outnumbered."
+              },
+              "outnumberingPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Enemy over own power, in thousandths, below which the squad outnumbers."
+              },
+              "outnumberingBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale gained per slow step when outnumbering."
+              },
+              "friendRoutPenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale lost once when a friendly squad near breaks."
+              },
+              "enemyRoutBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale gained once when an enemy squad near breaks."
+              },
+              "routNearTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "Tiles within which a squad's rout is seen by the others."
+              },
+              "quietTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000,
+                "description": "Ticks without a contact after which the squad recovers."
+              },
+              "quietBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale recovered per slow step in the quiet, up to the start."
+              },
+              "waveringAttackPenalty": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Attack a wavering squad's blows lose."
+              },
+              "wallStartBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Start morale added to a squad that forms on a wall or a tower."
+              },
+              "wallBonus": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Morale gained per slow step on a wall or a tower, up to wallMoraleCap."
+              },
+              "wallMoraleCap": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "The highest morale the wall's bonus brings."
+              },
+              "defaultStart": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Start morale of a unit not listed in starts."
+              },
+              "starts": {
+                "$ref": "#/properties/items/items/properties/morale/properties/starts",
+                "description": "Start morale per unit."
+              }
+            },
+            "required": [
+              "recalcTicks",
+              "steadyMin",
+              "routBelow",
+              "rallyMorale",
+              "routAgainBelow",
+              "routTicks",
+              "rallyReachTiles",
+              "fleeSpeedPermille",
+              "lossPenalty",
+              "leaderPenalty",
+              "slowTicks",
+              "heroBonus",
+              "heroRadiusTiles",
+              "oddsRadiusTiles",
+              "outnumberedPermille",
+              "outnumberedPenalty",
+              "outnumberingPermille",
+              "outnumberingBonus",
+              "friendRoutPenalty",
+              "enemyRoutBonus",
+              "routNearTiles",
+              "quietTicks",
+              "quietBonus",
+              "waveringAttackPenalty",
+              "wallStartBonus",
+              "wallBonus",
+              "wallMoraleCap",
+              "defaultStart",
+              "starts"
             ],
             "additionalProperties": false
           },
