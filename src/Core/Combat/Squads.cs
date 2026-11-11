@@ -145,9 +145,12 @@ public static class Squads
 
         int distance = AgentMovement.Distance(a.TileX, a.TileY, b.TileX, b.TileY);
         SquadsDef rules = sim.Content.Combat.SquadRules;
-        if (!rules.Pursues(sim.Content.Get(c.Unit).Id))
+        UnitDef unit = sim.Content.Get<UnitDef>(c.Unit);
+        if (!rules.Pursues(unit.Id))
         {
-            return distance <= 1;
+            // 03 §3.4 limits the chase, not the reach: a shooter looses at a fleeing enemy within its range from where it stands (a
+            // tower's bonus included) and does not walk after it; a blow needs the enemy next to it.
+            return distance <= (unit.IsRanged ? unit.Range + world.SiegeHooks.RangeBonus(self) : 1);
         }
 
         if (distance > rules.PursueTiles)
@@ -187,7 +190,8 @@ public static class Squads
             if (city.IsResident(member) && !world.CombatOrders.Has(member) && !city.IsCalledToArms(member))
             {
                 return true;
-            }        }
+            }
+        }
 
         return false;
     }
@@ -485,7 +489,12 @@ public static class Squads
         SquadOrders.Update(sim, world);
     }
 
-    /// <summary>Drops the fighters that are gone from every squad; a squad left empty is gone. True when anything changed.</summary>
+    /// <summary>
+    /// Drops the fighters that are gone from every squad; a squad left empty is gone. A squad whose members all went into one party (the
+    /// player's campaign, a sortie) goes with them: its party is theirs, and so are its rally point and its judgement; a member that went
+    /// alone, or came back alone, leaves it and finds a squad of its party at the next think (ADR 0034: the squads of a party are the
+    /// squads with its <see cref="SquadRecord.Party"/>). True when anything changed.
+    /// </summary>
     internal static bool Prune(Simulation sim, GameWorld world)
     {
         List<SquadRecord> squads = world.Combat.SquadsList;
@@ -493,6 +502,13 @@ public static class Squads
         for (int i = squads.Count - 1; i >= 0; i--)
         {
             SquadRecord squad = squads[i];
+            int shared = SharedParty(world, squad);
+            if (shared != squad.Party)
+            {
+                squads[i] = squad = squad with { Party = shared };
+                changed = true;
+            }
+
             bool gone = false;
             foreach (EntityId unit in squad.Members)
             {
@@ -807,9 +823,39 @@ public static class Squads
         return DefaultFacing;
     }
 
-    // A member that still belongs: alive, a fighter of the squad's faction that fights in a line.
+    // A member that still belongs: alive, a fighter of the squad's faction and party that fights in a line.
     private static bool IsMember(Simulation sim, GameWorld world, SquadRecord squad, EntityId unit) =>
-        sim.Entities.IsAlive(unit) && world.Combatants.TryGet(unit, out Combatant c) && c.Faction == squad.Faction && IsEligible(sim, world, unit, c);
+        sim.Entities.IsAlive(unit) && world.Combatants.TryGet(unit, out Combatant c) && c.Faction == squad.Faction && PartyOf(world, unit) == squad.Party
+        && IsEligible(sim, world, unit, c);
+
+    // The party of `unit`, or none.
+    private static int PartyOf(GameWorld world, EntityId unit) => world.PartyMembers.TryGet(unit, out PartyMember member) ? member.Party : SquadRecord.NoParty;
+
+    // The party every living member of `squad` is in; the squad's own when they are in different ones.
+    private static int SharedParty(GameWorld world, SquadRecord squad)
+    {
+        int shared = squad.Party;
+        bool first = true;
+        foreach (EntityId unit in squad.Members)
+        {
+            if (!world.Combatants.TryGet(unit, out Combatant c) || c.Hp <= 0)
+            {
+                continue;
+            }
+
+            int party = PartyOf(world, unit);
+            if (first)
+            {
+                (shared, first) = (party, false);
+            }
+            else if (party != shared)
+            {
+                return squad.Party;
+            }
+        }
+
+        return shared;
+    }
 
     private static bool TryBegin(Simulation sim, string kind, int number, out GameWorld world)
     {

@@ -54,6 +54,37 @@ public sealed class SquadTests
     }
 
     [Fact]
+    [Trait("Req", "FR-COMBAT")]
+    public void ASquadGoesWithItsMembersIntoAPartyAndOneThatGoesAloneLeavesIt()
+    {
+        Simulation sim = NewSiege();
+        GameWorld world = sim.World!;
+        (int x, int y) = FlatArea(sim, 8, 4, level: false);
+        EntityId[] warriors = [.. Enumerable.Range(0, 3).Select(i => Spawn(sim, "orc_warrior", Orc, x + i, y))];
+        sim.Step(sim.Content.Combat.ThinkIntervalTicks);
+        int id = Assert.Single(Squads.All(sim)).Id;
+
+        // All three go out with party 7: the squad keeps its id and morale and is the party's now (its rally point, its judgement).
+        foreach (EntityId warrior in warriors)
+        {
+            world.PartyMembers.Add(warrior, new PartyMember(7, PartyRole.Fighter));
+        }
+
+        sim.Step();
+        Assert.True(Squads.TryGetById(world, id, out SquadRecord squad));
+        Assert.Equal((7, 3), (squad.Party, squad.Members.Count));
+
+        // One comes back alone: it leaves the party's squad and finds a squad of its own at the next think.
+        world.PartyMembers.Remove(warriors[0]);
+        sim.Step();
+        Assert.True(Squads.TryGetById(world, id, out squad));
+        Assert.Equal((7, 2), (squad.Party, squad.Members.Count));
+        sim.Step(sim.Content.Combat.ThinkIntervalTicks);
+        Assert.True(Squads.TryGet(world, warriors[0], out SquadRecord home));
+        Assert.Equal(SquadRecord.NoParty, home.Party);
+    }
+
+    [Fact]
     [Trait("Req", "FR-WAR-02")]
     public void AHotkeySquadHoldsAtMostSquadMaxFightersOfALineAndTakesTheLowestMorale()
     {
@@ -128,12 +159,17 @@ public sealed class SquadTests
         EntityId guard = Posted(sim, x, y);
         EntityId warrior = Spawn(sim, "orc_warrior", Orc, x + 3, y);
         EntityId wolf = Spawn(sim, "wolf", Orc, x + 3, y + 1);
+        int reach = sim.Content.Get<UnitDef>(Id(sim, "orc_archer")).Range;
+        EntityId archer = Spawn(sim, "orc_archer", Orc, x + reach, y + 2);
         sim.Step(sim.Content.Combat.ThinkIntervalTicks);
         Assert.True(Squads.MayStrike(sim, world, warrior, guard));
 
         Break(sim, guard);
         Assert.False(Squads.MayStrike(sim, world, warrior, guard)); // three tiles away: no chase
         Assert.True(Squads.MayStrike(sim, world, wolf, guard));
+        Assert.True(Squads.MayStrike(sim, world, archer, guard)); // a shooter looses from where it stands, within its range
+        Put(sim, archer, x + reach + 1, y + 2);
+        Assert.False(Squads.MayStrike(sim, world, archer, guard)); // and does not walk after it
         Put(sim, warrior, x + 1, y);
         Assert.True(Squads.MayStrike(sim, world, warrior, guard)); // a blow in passing
         Put(sim, wolf, x + Rules.PursueTiles + 1, y);
