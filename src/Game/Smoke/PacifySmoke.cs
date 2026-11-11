@@ -11,7 +11,8 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Smoke;
 
 /// <summary>
-/// The living world of wave 6 in the game scene: the campaign window's «Подчинить» button calls a campaign with the subjugation aim and,
+/// The living world of wave 6 in the game scene: the target card's aim «Подчинить» (iteration 2 wave 3b: the card of the world map, the storm
+/// from the battle mode's «Штурм!») calls a campaign with the subjugation aim and,
 /// once the camp is subjugated through Core, the camp flies the banner of tribute; the factions window tells the camp, the captives the raid
 /// left and the neighbour's order in words (no raw key) and its buttons send the Core commands (release the camp, set a captive free or
 /// ransom it, hand the goods over); the lair order's button centres the camera. Returns null when everything passed, otherwise the reason.
@@ -61,32 +62,27 @@ public static class PacifySmoke
             return "pacify: " + town;
         }
 
-        if (root.Hud.AlertColumn.GetNodeOrNull<PlayerRaidPanel>(PlayerRaidPanel.NodeName) is not { } panel || root.CampaignLayer is not { } layer)
+        if (root.CampaignLayer is not { } layer || PacifyScenario.NearestOrcCamp(sim) is not { } camp)
         {
-            return "pacify: the campaign panel or the campaign layer is missing";
+            return "pacify: the campaign layer or the orc camp is missing";
         }
 
-        panel.Refresh();
-        if (!panel.Visible || panel.Target == 0 || PacifyScenario.NearestOrcCamp(sim) is not { } camp)
+        // Wave 3b: the target card of the world map holds the campaign's buttons (the HUD panel «Свой набег» is gone).
+        if (root.OpenTarget(camp.Id) is not { Visible: true } card)
         {
-            return "pacify: the panel shows no target camp";
+            return "pacify: the map shows no target card of the camp";
         }
 
-        // The third button: it tells what it gives in its tooltip (the tribute a day, the relation, the hold), without a raw key.
-        string tip = panel.SubjugateButton.TooltipText;
-        if (!panel.SubjugateButton.Visible || panel.SubjugateButton.Disabled || tip.Length < 30 || tip.Contains("ui.", StringComparison.Ordinal) || tip.Contains("{", StringComparison.Ordinal)
+        // The third aim: it tells what it gives in its tooltip (the tribute a day, the relation, the hold), without a raw key.
+        string tip = card.SubjugateTip;
+        if (tip.Length < 30 || tip.Contains("ui.", StringComparison.Ordinal) || tip.Contains("{", StringComparison.Ordinal)
             || !tip.Contains(SubjugationRules.TributeOf(sim.Content, camp).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal))
         {
-            return $"pacify: the subjugation button is missing, shut or silent: '{tip}' (shut {panel.SubjugateButton.Disabled})";
+            return $"pacify: the subjugation aim is shut or silent: '{tip}'";
         }
 
-        if (!panel.StatusText.Contains(TranslationServer.Translate("ui.campaign.subjugate.line").ToString()[..10], StringComparison.Ordinal))
-        {
-            return $"pacify: the campaign window does not explain the subjugation: '{panel.StatusText}'";
-        }
-
-        panel.Press(FactionNames.AssaultModes[(int)AssaultMode.Subjugate]);
-        panel.LastQuestion?.EmitSignal(AcceptDialog.SignalName.Confirmed);
+        card.Press(AssaultMode.Subjugate);
+        card.LastQuestion?.EmitSignal(AcceptDialog.SignalName.Confirmed);
         sim.Step(3);
         if (!CampaignRules.TryGet(world, out PartyRecord party) || party.Target != camp.Id
             || world.Factions.Settlements.Single(s => s.Id == camp.Id).AssaultMode != AssaultMode.Subjugate)
@@ -100,12 +96,20 @@ public static class PacifySmoke
         }
 
         sim.Step(60);
-        panel.PressCampaign(CampaignRules.AssaultOrder);
+        // The field camp opens the battle mode at its approaches; «Штурм!» of its HUD sounds the storm.
+        root.UpdateBattleMode(0.016);
+        if (root.BattleHud is not { ApproachShown: true } hud)
+        {
+            return $"pacify: the field camp did not open the battle mode at its approaches ({root.InputState.Mode})";
+        }
+
+        hud.PressStorm();
         if (!PacifyScenario.StepUntil(sim, () => PacifyScenario.IsSubjugated(world, camp.Id), 15000))
         {
             return "pacify: the camp was not subjugated";
         }
 
+        root.LeaveBattle(); // the city's windows again (the mode would show the withdrawal's card next)
         layer._Process(0.1);
         if (layer.TributeBannerCount < 1)
         {

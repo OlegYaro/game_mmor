@@ -90,6 +90,47 @@ public sealed class CampaignTextTests
         }
     }
 
+    // Iteration 2 (Б9, Б10, Б11): the target card and the window «Войско» — the intel, the hints, the food and the way, the muster's count and
+    // the militia's price — in words in both languages, with their numbers.
+    [Fact]
+    [Trait("Req", "FR-UI-04")]
+    [Trait("Req", "FR-WAR-09")]
+    public void TheTargetCardAndTheArmyWindowTellTheGeneralInWords()
+    {
+        (Simulation sim, _, SettlementRecord camp, List<Core.Entities.EntityId> soldiers) = CampaignTestWorld.NewGame(guards: 4, archers: 1);
+        CampaignEstimate e = Assert.IsType<CampaignEstimate>(CampaignEstimate.Of(sim, camp.Id, soldiers));
+        CampaignMilitia militia = CampaignRules.MilitiaFor(sim, soldiers, 2);
+        var lines = new List<string>();
+        foreach (bool russian in new[] { true, false })
+        {
+            Func<string, string> tr = key => Translate(key, russian);
+            lines.Add(CampaignText.Intel(sim, e, tr));
+            lines.Add(CampaignText.Intel(sim, e with { Seen = false, IntelAgeTicks = -1 }, tr));
+            lines.Add(CampaignText.Intel(sim, e with { Seen = false, IntelAgeTicks = 3 * sim.Calendar.TicksPerDay, GateLevel = 2 }, tr));
+            lines.Add(CampaignText.Hints(e with { Hints = [CampaignEstimate.ScoutHint, CampaignEstimate.RamHint, CampaignEstimate.ShootersHint, CampaignEstimate.MoreFightersHint] }, tr));
+            lines.Add(CampaignText.Food(e, tr));
+            lines.Add(CampaignText.Travel(sim, 9 * (sim.Calendar.TicksPerDay / Calendar.HoursPerDay), tr));
+            lines.Add(CampaignText.Militia(militia, tr));
+            lines.Add(CampaignText.Militia(militia with { Villagers = [], Refusal = AlarmRules.MilitiaTooFew }, tr));
+            lines.Add(CampaignText.Militia(militia with { Villagers = [], Refusal = AlarmRules.MilitiaAlreadyCalled }, tr));
+            lines.Add(CampaignText.Muster(sim, new CampaignMuster(5, 6, [soldiers[0]], 120, 0), _ => "Hugo", tr));
+            lines.Add(CampaignText.Muster(sim, new CampaignMuster(6, 6, [], 0, 400), _ => "Hugo", tr));
+            lines.Add(CampaignText.Muster(sim, new CampaignMuster(6, 6, [], 0, -1), _ => "Hugo", tr));
+        }
+
+        Assert.Contains("3", lines[2], StringComparison.Ordinal);
+        Assert.Contains(e.FoodNeed.ToString(System.Globalization.CultureInfo.InvariantCulture), lines[4], StringComparison.Ordinal);
+        Assert.Contains("9", lines[5], StringComparison.Ordinal);
+        Assert.Contains("Hugo", lines[9], StringComparison.Ordinal);
+        Assert.Contains((120 / sim.Content.Time.TicksPerSecond).ToString(System.Globalization.CultureInfo.InvariantCulture), lines[9], StringComparison.Ordinal);
+        foreach (string text in lines)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(text));
+            Assert.DoesNotContain("ui.", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("{", text, StringComparison.Ordinal);
+        }
+    }
+
     private static string Translate(string key, bool russian)
     {
         Assert.True(_strings.Value.TryGetValue(key, out (string Ru, string En) text), $"'{key}' is not in locale/strings.csv");

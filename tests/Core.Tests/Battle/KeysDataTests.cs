@@ -99,6 +99,25 @@ public sealed class KeysDataTests
             k => Assert.Equal("BattleCommandContext", k.Owner));
     }
 
+    // Wave 3b (03_combat_design §17.6): with a selection Q attacks, X falls back, E goes round, T takes the wall; without one they mean nothing.
+    // The window «Войско» opens with V in the city only.
+    [Fact]
+    [Trait("Req", "FR-UI")]
+    [Trait("Req", "FR-COMBAT")]
+    public void TheBattleGivesTheSquadOrdersTheirKeysAndTheCityOpensTheArmyWithV()
+    {
+        KeysFile keys = Keys;
+        foreach ((string key, string action) in new[] { ("Q", "attack"), ("X", "retreat"), ("E", "flank"), ("T", "take_wall") })
+        {
+            Assert.Equal(action, keys.ActionOf(KeyContext.Battle, key, selection: true));
+            Assert.Null(keys.ActionOf(KeyContext.Battle, key, selection: false));
+        }
+
+        Assert.Equal("army", keys.ActionOf(KeyContext.City, "V", selection: false));
+        Assert.DoesNotContain("army", keys.ActionsOf(KeyContext.Battle));
+        Assert.Equal("trade", keys.ActionOf(KeyContext.City, "T", selection: true));
+    }
+
     private static string Changed(Action<JsonObject> change)
     {
         JsonObject root = JsonNode.Parse(File.ReadAllText(DataPath))!.AsObject();

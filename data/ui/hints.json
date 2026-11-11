@@ -5,6 +5,8 @@
     { "id": "raid_threat", "phase": "threat", "key": "ui.hint.raid_threat" },
     { "id": "raid_deploy", "phase": "deploy", "key": "ui.hint.raid_deploy" },
     { "id": "raid_battle", "phase": "battle", "key": "ui.hint.raid_battle" },
-    { "id": "raid_result", "phase": "result", "key": "ui.hint.raid_result", "last": true }
+    { "id": "raid_result", "phase": "result", "key": "ui.hint.raid_result", "last": true },
+    { "id": "assault_approach", "phase": "approach", "key": "ui.hint.assault_approach" },
+    { "id": "assault_storm", "phase": "storm", "key": "ui.hint.assault_storm", "last": true }
   ]
 }

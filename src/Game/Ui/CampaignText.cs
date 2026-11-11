@@ -101,6 +101,89 @@ public static class CampaignText
         return string.Join('\n', lines);
     }
 
+    /// <summary>
+    /// Iteration 2 (Б9, Б10, 03_combat_design §4.3): what is known of the camp's garrison — counted while in sight, a range with the age of
+    /// the intel («≈ 6–10, видели 3 дн. назад»), or «неизвестно» with the range usual for a camp of its level — and its gate's level.
+    /// </summary>
+    public static string Intel(Simulation sim, CampaignEstimate e, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(e);
+        ArgumentNullException.ThrowIfNull(tr);
+        string garrison = e.Seen ? Format(tr("ui.campaign.garrison_seen"), e.GarrisonLow)
+            : e.IntelAgeTicks < 0 ? Format(tr("ui.campaign.intel.unknown"), e.GarrisonLow, e.GarrisonHigh)
+            : Format(tr("ui.campaign.intel.seen_days"), e.GarrisonLow, e.GarrisonHigh, e.IntelAgeTicks / Math.Max(1, sim.Calendar.TicksPerDay));
+        string defences = Defences(e, tr);
+        return garrison + "\n" + (e.GateLevel > 0 ? Format(tr("ui.campaign.intel.gate"), e.GateLevel) + ", " + defences : defences);
+    }
+
+    /// <summary>Iteration 2 (Б9): «что поможет» from the estimate's hints (<see cref="CampaignEstimate.Hints"/>), most useful first; empty without hints.</summary>
+    public static string Hints(CampaignEstimate e, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        ArgumentNullException.ThrowIfNull(tr);
+        return e.Hints is { Count: > 0 } hints ? tr("ui.campaign.helps") + ": " + string.Join(", ", hints.Select(h => tr("ui.campaign.hint." + h))) : string.Empty;
+    }
+
+    /// <summary>Iteration 2 (Б9, 03 §4.3 «72 еды на 3 дня»): the food the campaign takes and for how many days.</summary>
+    public static string Food(CampaignEstimate e, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        ArgumentNullException.ThrowIfNull(tr);
+        return Format(tr("ui.campaign.food_need"), e.FoodNeed, e.FoodDays);
+    }
+
+    /// <summary>
+    /// Iteration 2 (Б9, 03 §4.3 «≈ 9 ч игры (5,6 мин на ×1)»): a span of <paramref name="ticks"/> in game hours and in real minutes at ×1, to a tenth.
+    /// </summary>
+    public static string Travel(Simulation sim, long ticks, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(tr);
+        long perHour = Math.Max(1, sim.Calendar.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
+        long hours = Math.Max(0, ticks + (perHour / 2)) / perHour;
+        long tenths = Math.Max(0, ticks) * 10 / Math.Max(1, (long)sim.Content.Time.TicksPerSecond * 60);
+        return Format(tr("ui.campaign.travel"), hours, string.Create(CultureInfo.InvariantCulture, $"{tenths / 10},{tenths % 10}"));
+    }
+
+    /// <summary>
+    /// Iteration 2 (Б9, 03 §4.2): the muster at the banner — «Собрано 5 из 6, ждём «Имя» — 12 с», with the threat at home that holds it
+    /// («выступим через 40 с» or «выступим, когда минует тревога»). <paramref name="nameOf"/> names a fighter that is late.
+    /// </summary>
+    public static string Muster(Simulation sim, CampaignMuster muster, Func<EntityId, string> nameOf, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(muster);
+        ArgumentNullException.ThrowIfNull(nameOf);
+        ArgumentNullException.ThrowIfNull(tr);
+        int perSecond = Math.Max(1, sim.Content.Time.TicksPerSecond);
+        string line = muster.Late.Count == 0 ? Format(tr("ui.army.muster.all"), muster.Gathered, muster.Total)
+            : Format(tr("ui.army.muster.waiting"), muster.Gathered, muster.Total, nameOf(muster.Late[0]), (muster.TicksLeft + perSecond - 1) / perSecond);
+        return muster.DepartsIn switch
+        {
+            0 => line,
+            < 0 => line + "\n" + tr("ui.campaign.held.muster"),
+            _ => line + "\n" + Format(tr("ui.army.muster.departs"), (muster.DepartsIn + perSecond - 1) / perSecond),
+        };
+    }
+
+    /// <summary>
+    /// Iteration 2 (Б11, 03 §4.2 «+4 ополченца: −4 работника на время похода, ≈ −180 зол. производства»): the price of the militia a campaign
+    /// would take, or why none may go.
+    /// </summary>
+    public static string Militia(CampaignMilitia militia, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(militia);
+        ArgumentNullException.ThrowIfNull(tr);
+        if (militia.Refusal is not null && militia.Villagers.Count == 0)
+        {
+            return tr("ui.army.militia.none." + militia.Refusal);
+        }
+
+        return militia.Villagers.Count == 0 ? Format(tr("ui.army.militia.room"), militia.Room)
+            : Format(tr("ui.army.militia.price"), militia.Villagers.Count, militia.WorkGold, militia.Room);
+    }
+
     /// <summary>The translation key of the campaign's phase now.</summary>
     public static string PhaseKey(Simulation sim, PartyRecord party)
     {

@@ -34,19 +34,54 @@ public static class BattleModeRules
 
     /// <summary>
     /// True when <paramref name="theatre"/> opens the mode: the defence of the city from its deployment on (03 §17.2: the threat is the
-    /// city's, with «К обороне» in the raid block). The assault opens it in wave 3b.
+    /// city's, with «К обороне» in the raid block); the player's assault from its approaches at the field camp on (wave 3b, Б22 part 2).
     /// </summary>
     public static bool Opens(BattleTheatre theatre)
     {
         ArgumentNullException.ThrowIfNull(theatre);
-        return theatre.Kind == BattleKind.Defense && theatre.Phase is BattlePhase.Deploy or BattlePhase.Fight;
+        return theatre.Kind switch
+        {
+            BattleKind.Defense => theatre.Phase is BattlePhase.Deploy or BattlePhase.Fight,
+            BattleKind.Assault => theatre.Phase is BattlePhase.Approach or BattlePhase.Assault or BattlePhase.Withdraw,
+            _ => false,
+        };
     }
 
-    /// <summary>The theatre the mode should show in <paramref name="world"/> now, or null (also right after a load in the middle of a battle).</summary>
-    public static BattleTheatre? Shown(GameWorld world)
+    /// <summary>
+    /// The theatre the mode should show in <paramref name="world"/> now, or null (also right after a load in the middle of a battle). Two
+    /// theatres at once (03 §17.2 «Два театра сразу»): the defence of the city wins; the assault opens the mode while the city's defence
+    /// does not, unless the player sent the mode back to the city in its approaches (<paramref name="dismissed"/>: its id; it opens again
+    /// once its storm begins).
+    /// </summary>
+    public static BattleTheatre? Shown(GameWorld world, int dismissed = BattleSetup.None)
     {
         ArgumentNullException.ThrowIfNull(world);
-        return BattleRules.CityTheatre(world) is { } theatre && Opens(theatre) ? theatre : null;
+        if (BattleRules.CityTheatre(world) is { } city && Opens(city))
+        {
+            return city;
+        }
+
+        return BattleRules.AssaultTheatre(world) is { } assault && Opens(assault) && !(assault.Id == dismissed && assault.Phase == BattlePhase.Approach)
+            ? assault : null;
+    }
+
+    /// <summary>
+    /// The second theatre while <paramref name="shown"/> is shown (03 §17.2): the defence of the city from its threat on while an assault is
+    /// shown («Орки идут на город — К обороне»), the open assault while the defence is («Штурм: идёт, наших 18»); null without one.
+    /// </summary>
+    public static BattleTheatre? Other(GameWorld world, BattleTheatre shown)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(shown);
+        BattleTheatre? other = shown.Kind == BattleKind.Assault ? BattleRules.CityTheatre(world) : BattleRules.AssaultTheatre(world);
+        return other is not null && !ReferenceEquals(other, shown) ? other : null;
+    }
+
+    /// <summary>True when the player may send the mode of <paramref name="theatre"/> back to the city (03 §17.15 Q4): an assault in its approaches only.</summary>
+    public static bool MayLeave(BattleTheatre theatre)
+    {
+        ArgumentNullException.ThrowIfNull(theatre);
+        return theatre.Kind == BattleKind.Assault && theatre.Phase == BattlePhase.Approach;
     }
 
     /// <summary>
@@ -92,7 +127,7 @@ public static class BattleModeRules
 
     /// <summary>
     /// The clock of the phase in game minutes: before the fight the time left until the raid arrives (<paramref name="arriveTick"/>;
-    /// none: 0), in the fight the time since it began.
+    /// none: 0), at an assault's approaches the time the army has stood in its camp, in the fight the time since it began.
     /// </summary>
     public static long ClockMinutes(BattleTheatre theatre, long tick, long arriveTick, long ticksPerDay)
     {
@@ -100,6 +135,7 @@ public static class BattleModeRules
         long perHour = Math.Max(1, ticksPerDay / Calendar.HoursPerDay);
         long ticks = theatre.Phase is BattlePhase.Threat or BattlePhase.Deploy
             ? Math.Max(0, arriveTick - tick)
+            : theatre.Phase == BattlePhase.Approach ? Math.Max(0, tick - theatre.PhaseTick)
             : theatre.FightTick < 0 ? 0 : Math.Max(0, tick - theatre.FightTick);
         return ticks * 60 / perHour;
     }

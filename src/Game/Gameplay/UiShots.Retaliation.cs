@@ -10,8 +10,8 @@ namespace Game.Gameplay;
 
 /// <summary>
 /// Iteration 2 wave 1 screenshots (<c>UI_SHOTS_SCENE=retaliation</c>, И4): a town with four guards beats a forced orc raid; the letter of
-/// the beaten raid with «Ответный поход»; the campaign panel aimed at the raid's source; the source camp explored by the scouts on the
-/// map; the panel after every soldier fell, which stays and says why. Not a test: the pictures are looked at by a person.
+/// the beaten raid with «Ответный поход»; the target card of the raid's source on the world map (wave 3b; the HUD panel before); the source
+/// camp explored by the scouts on the map; the card after every soldier fell, which says why. Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
 {
@@ -23,10 +23,9 @@ public partial class UiShots
             _host.Scheduler.IsPaused = true;
             CoreSimulation sim = _host.Simulation;
             GameWorld world = sim.World!;
-            if (FindView(_root) is not { } view || _root.Director is not { } director
-                || _root.Hud.AlertColumn.GetNodeOrNull<PlayerRaidPanel>(PlayerRaidPanel.NodeName) is not { } panel)
+            if (FindView(_root) is not { } view || _root.Director is not { } director)
             {
-                GD.PushError("UI_SHOTS retaliation: no view, director or campaign panel");
+                GD.PushError("UI_SHOTS retaliation: no view or director");
                 return;
             }
 
@@ -72,10 +71,11 @@ public partial class UiShots
             await Frames(8);
             await Shot("w1_01_letter_raid_beaten");
 
+            // Wave 3b: «Ответный поход» opens the world map on the target card of the raid's source.
             director.Letter.PressRetaliate();
-            panel.Refresh();
             await Frames(6);
             await Shot("w1_02_panel_aimed_at_source");
+            _root.Minimap?.Window?.Close();
 
             SettlementRecord source = world.Factions.Settlements.First(s => s.Id == last.Source);
             view.Camera.SetZoom(0.5f);
@@ -95,10 +95,11 @@ public partial class UiShots
                 or Core.Heroes.HeroActivity.Sheltered), 3000);
             sim.Step(2);
             view.Camera.CenterOnTile(hero.TileX, hero.TileY);
-            panel.Refresh();
+            World.TargetCard? card = _root.OpenTarget(last.Source);
             await Frames(6);
             await Shot("w1_04_panel_no_army");
-            GD.Print($"UI_SHOTS retaliation: source {last.Source}, panel target {panel.Target}, refusal {CampaignRules.WhyNot(sim, last.Source, "plunder", default)}");
+            GD.Print($"UI_SHOTS retaliation: source {last.Source}, card {card?.Settlement}, refusal {CampaignRules.WhyNot(sim, last.Source, "plunder", default)}");
+            _root.Minimap?.Window?.Close();
         }
         catch (Exception e)
         {

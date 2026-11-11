@@ -58,5 +58,8 @@
     <Compile Include="../../src/Game/Goals/GoalBoard.cs" Link="Goals/GoalBoard.cs" />
     <Compile Include="../../src/Game/Goals/StorageAlerts.cs" Link="Goals/StorageAlerts.cs" />
     <Compile Include="../../src/Game/Gameplay/InputRules.cs" Link="Gameplay/InputRules.cs" />
+    <!-- The Godot-free logic of the battle mode's squads (iteration 2, Б22 part 2). -->
+    <Compile Include="../../src/Game/Battle/BattleOrders.cs" Link="Battle/BattleOrders.cs" />
+    <Compile Include="../../src/Game/Battle/CampaignTargets.cs" Link="Battle/CampaignTargets.cs" />
   </ItemGroup>
 </Project>
