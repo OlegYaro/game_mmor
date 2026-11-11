@@ -391,7 +391,7 @@ public static class CommandSmoke
         mode.SyncGroups(force: true);
         if (Squads.Of(sim).Count != 2 || Squads.Members(sim, 2) is not [var only] || only != guards[0].Entity || mode.GroupSize(1) != guards.Count - 1)
         {
-            return $"command: Core holds {Squads.Of(sim).Count} squads after Ctrl+1 and Cmd+2 ({string.Join(" ", Squads.Of(sim).Select(s => $"{s.Number}:{s.Units.Count}"))})";
+            return $"command: Core holds {Squads.Of(sim).Count} squads after Ctrl+1 and Cmd+2 ({string.Join(" ", Squads.Of(sim).Select(s => $"{s.Number}:{s.Members.Count}"))})";
         }
 
         return null;

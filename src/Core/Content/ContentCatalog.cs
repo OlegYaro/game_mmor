@@ -1103,6 +1103,36 @@ public sealed class ContentCatalog
                     }
                 }
 
+                // Iteration 2 (Б7, Б8): the squads and the morale name units.
+                if (combat.Squads is null)
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].squads", $"'{combat.Id}': the squads' rules are missing."));
+                }
+                else
+                {
+                    for (int i = 0; i < combat.Squads.ChargeUnits.Count; i++)
+                    {
+                        CheckTarget<UnitDef>(file, $"$.items[{index}].squads.chargeUnits[{i}]", combat.Id, combat.Squads.ChargeUnits[i], "unit", byId, errors);
+                    }
+
+                    for (int i = 0; i < combat.Squads.PursueUnits.Count; i++)
+                    {
+                        CheckTarget<UnitDef>(file, $"$.items[{index}].squads.pursueUnits[{i}]", combat.Id, combat.Squads.PursueUnits[i], "unit", byId, errors);
+                    }
+                }
+
+                if (combat.Morale is null)
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].morale", $"'{combat.Id}': the morale rules are missing."));
+                }
+                else
+                {
+                    for (int i = 0; i < combat.Morale.Starts.Count; i++)
+                    {
+                        CheckTarget<UnitDef>(file, $"$.items[{index}].morale.starts[{i}].unit", combat.Id, combat.Morale.Starts[i].Unit, "unit", byId, errors);
+                    }
+                }
+
                 // Wave 4: the smith and the healer are specialists of the game.
                 if (combat.Specialists is { } work)
                 {

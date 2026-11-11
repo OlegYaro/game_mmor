@@ -97,4 +97,10 @@ public interface IBattleCity
     /// to arms, a soldier on its alarm post): a villager in that state takes a tile in the fight and counts as a defender at a front.
     /// </summary>
     bool IsCalledToArms(EntityId entity);
+
+    /// <summary>
+    /// A read, no ledger line (step 3b-1, Б7): the barracks resident <paramref name="entity"/> serves in, or <see cref="EntityId.None"/> (no
+    /// resident, no barracks): the squads form by barracks («казарма = отряд») and a broken squad of the player flees to its barracks.
+    /// </summary>
+    EntityId HomeBarracksOf(EntityId entity);
 }

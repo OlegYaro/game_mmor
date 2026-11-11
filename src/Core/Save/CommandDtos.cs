@@ -94,6 +94,8 @@ namespace Core.Save;
 [JsonDerivedType(typeof(OrderDeliverCommandDto), OrderDeliverCommand.KindName)]
 [JsonDerivedType(typeof(Core.Economy.SetWorkshopKeepCommandDto), SetWorkshopKeepCommand.KindName)]
 [JsonDerivedType(typeof(PrepareBattleCommandDto), PrepareBattleCommand.KindName)]
+[JsonDerivedType(typeof(GatherSquadCommandDto), GatherSquadCommand.KindName)]
+[JsonDerivedType(typeof(SquadOrderCommandDto), SquadOrderCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -186,6 +188,9 @@ public abstract record CommandDto
             OrderDeliverCommand c => new OrderDeliverCommandDto(c.Faction),
             SetWorkshopKeepCommand c => new Core.Economy.SetWorkshopKeepCommandDto(c.Building.Index, c.Building.Generation, c.Count),
             PrepareBattleCommand => new PrepareBattleCommandDto(),
+            GatherSquadCommand c => new GatherSquadCommandDto(c.Squad),
+            SquadOrderCommand c => new SquadOrderCommandDto(c.Squad, Core.Combat.CombatNames.SquadOrders[(int)c.Order], c.Tile, c.Target, c.Building.Index,
+                c.Building.Generation, c.Queue),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -630,6 +635,37 @@ public sealed record SetSquadCommandDto(int Number, IReadOnlyList<int> UnitIndic
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new SetSquadCommand(Number, Units(UnitIndices, UnitGenerations));
+}
+
+/// <summary>DTO of <see cref="GatherSquadCommand"/> (since format v25, iteration 2 Б7).</summary>
+/// <param name="Squad">The squad's id.</param>
+public sealed record GatherSquadCommandDto(int Squad) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new GatherSquadCommand(Squad);
+}
+
+/// <summary>DTO of <see cref="SquadOrderCommand"/> (since format v25, iteration 2 Б7).</summary>
+/// <param name="Squad">The squad's id.</param>
+/// <param name="Order">The order's name (<see cref="Core.Combat.CombatNames.SquadOrders"/>, not <c>none</c>).</param>
+/// <param name="Tile">The tile of a hold or a retreat, or -1.</param>
+/// <param name="Target">The enemy squad's id, or 0.</param>
+/// <param name="BuildingIndex">Slot index of the wall or tower, or -1.</param>
+/// <param name="BuildingGeneration">Generation of the wall or tower.</param>
+/// <param name="Queue">True when queued behind the current order (Shift).</param>
+public sealed record SquadOrderCommandDto(int Squad, string Order, int Tile, int Target, int BuildingIndex, int BuildingGeneration, bool Queue) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand()
+    {
+        int kind = Core.Combat.CombatNames.SquadOrders.ToList().IndexOf(Order);
+        if (kind <= 0)
+        {
+            throw new ArgumentException($"Unknown squad order '{Order}'.", nameof(Order));
+        }
+
+        return new SquadOrderCommand(Squad, (Core.Combat.SquadOrderKind)kind, Tile, Target, new EntityId(BuildingIndex, BuildingGeneration), Queue);
+    }
 }
 
 /// <summary>DTO of <see cref="ClearSquadCommand"/> (since format v14, 25.10.2026).</summary>

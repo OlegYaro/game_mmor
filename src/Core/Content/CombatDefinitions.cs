@@ -287,11 +287,23 @@ public sealed record CombatBalanceDef(
     [property: Description("The formations of the player's fighters (wave 2b): the shape a move and a march behind the hero take.")]
     FormationsDef? Formations = null,
     [property: Description("Wave 4 (ECO-039): the specialists' work in war: the smith at the forge, the healer at the wounded.")]
-    SpecialistWorkDef? Specialists = null) : IContentDef
+    SpecialistWorkDef? Specialists = null,
+    [property: Description("Iteration 2 (Б7, 03_combat_design §3.2, §16 п. 2): the squads as entities: their size, the flank and rear, the turn, the charge, who pursues.")]
+    SquadsDef? Squads = null,
+    [property: Description("Iteration 2 (Б8, 03_combat_design §3.4, §16 п. 1): the morale of a squad, its states and what moves it.")]
+    MoraleDef? Morale = null) : IContentDef
 {
     /// <summary>The soldiers' rules (<see cref="Soldiers"/>); the content check makes sure the data gives them.</summary>
     /// <exception cref="InvalidOperationException">The definition has no soldiers' rules (only a definition built in code can lack them).</exception>
     public SoldierRulesDef SoldierRules => Soldiers ?? throw new InvalidOperationException($"Combat balance '{Id}' has no 'soldiers' section.");
+
+    /// <summary>The squads' rules (<see cref="Squads"/>); the content check makes sure the data gives them.</summary>
+    /// <exception cref="InvalidOperationException">The definition has no squads' rules (only a definition built in code can lack them).</exception>
+    public SquadsDef SquadRules => Squads ?? throw new InvalidOperationException($"Combat balance '{Id}' has no 'squads' section.");
+
+    /// <summary>The morale rules (<see cref="Morale"/>); the content check makes sure the data gives them.</summary>
+    /// <exception cref="InvalidOperationException">The definition has no morale rules (only a definition built in code can lack them).</exception>
+    public MoraleDef MoraleRules => Morale ?? throw new InvalidOperationException($"Combat balance '{Id}' has no 'morale' section.");
 
     /// <summary>The militia's rules (<see cref="Militia"/>); the content check makes sure the data gives them.</summary>
     /// <exception cref="InvalidOperationException">The definition has no militia (only a definition built in code can lack it).</exception>
@@ -313,8 +325,187 @@ public sealed record CombatBalanceDef(
         {
             yield return ($"counters.{path}", message);
         }
+
+        if (Morale is { } morale)
+        {
+            foreach ((string path, string message) in morale.CheckConsistency())
+            {
+                yield return ($"morale.{path}", message);
+            }
+        }
     }
 }
+
+/// <summary>
+/// The squads as entities (iteration 2, Б7, 03_combat_design §3.1, §3.2 and §16 п. 2, ADR 0034), section <c>squads</c> of
+/// <c>data/balance/combat.json</c>: a squad holds up to <see cref="SquadMax"/> fighters of one unit; a blow from the side or the back of
+/// a squad's facing hits harder and shakes its morale; a squad without a frontal contact turns to its attacker in <see cref="TurnTicks"/>;
+/// a rider of <see cref="ChargeUnits"/> that ran at least <see cref="ChargeTiles"/> tiles strikes a charge, which a squad that holds
+/// shrugs off; only the units of <see cref="PursueUnits"/> go after the fighters that flee, and no further than <see cref="PursueTiles"/>.
+/// </summary>
+/// <param name="SquadMax">Most fighters in one squad.</param>
+/// <param name="TurnTicks">Ticks a squad needs to turn its facing to an attacker it has no frontal contact with.</param>
+/// <param name="FlankAttackBonus">Attack added to a blow from the side of the target's squad.</param>
+/// <param name="FlankMoralePenalty">Morale the target's squad loses per blow from the side.</param>
+/// <param name="RearAttackBonus">Attack added to a blow from the back of the target's squad.</param>
+/// <param name="RearMoralePenalty">Morale the target's squad loses per blow from the back.</param>
+/// <param name="ChargeTiles">Tiles a charging unit must have run before the blow for it to be a charge.</param>
+/// <param name="ChargePermille">Multiplier of the charge's damage, in thousandths.</param>
+/// <param name="ChargeMoralePenalty">Morale the squad charged into loses, once per contact.</param>
+/// <param name="ChargeContactTicks">Ticks after a charge within which another charge into the same squad shakes it no more.</param>
+/// <param name="ChargeUnits">The units whose first blow after a run is a charge (the riders).</param>
+/// <param name="PursueUnits">The units that go after fleeing fighters (the wolves, the riders, the hero).</param>
+/// <param name="PursueTiles">How far from itself a pursuer still goes after a fleeing fighter.</param>
+/// <param name="PursueTicks">Ticks after a squad broke during which a pursuer still goes after its fighters.</param>
+/// <param name="SlotLeashTiles">How far from its slot a member of a holding squad fights.</param>
+/// <param name="RetreatMoralePenalty">Morale a squad loses once when ordered to fall back.</param>
+/// <param name="FlankOffsetTiles">How far beside the target squad the waypoint of a flank lies.</param>
+/// <param name="QueueMax">Most orders queued behind a squad's order (Shift).</param>
+public sealed record SquadsDef(
+    [property: Range(1, 32)] [property: Description("Most fighters in one squad.")] int SquadMax,
+    [property: Range(1, 1000)] [property: Description("Ticks a squad without a frontal contact needs to turn to its attacker.")] int TurnTicks,
+    [property: Range(0, 100)] [property: Description("Attack added to a blow from the side of the target's squad.")] int FlankAttackBonus,
+    [property: Range(0, 1000)] [property: Description("Morale the target's squad loses per blow from the side.")] int FlankMoralePenalty,
+    [property: Range(0, 100)] [property: Description("Attack added to a blow from the back of the target's squad.")] int RearAttackBonus,
+    [property: Range(0, 1000)] [property: Description("Morale the target's squad loses per blow from the back.")] int RearMoralePenalty,
+    [property: Range(1, 64)] [property: Description("Tiles a charging unit must have run before the blow.")] int ChargeTiles,
+    [property: Range(1000, 10000)] [property: Description("Multiplier of the charge's damage, in thousandths.")] int ChargePermille,
+    [property: Range(0, 1000)] [property: Description("Morale the squad charged into loses, once per contact.")] int ChargeMoralePenalty,
+    [property: Range(1, 100000)] [property: Description("Ticks after a charge within which another charge into the same squad shakes it no more.")] int ChargeContactTicks,
+    [property: Description("The units whose first blow after a run is a charge (the riders).")] IReadOnlyList<string> ChargeUnits,
+    [property: Description("The units that go after fleeing fighters (the wolves, the riders, the hero).")] IReadOnlyList<string> PursueUnits,
+    [property: Range(1, 64)] [property: Description("How far from itself a pursuer still goes after a fleeing fighter.")] int PursueTiles,
+    [property: Range(1, 100000)] [property: Description("Ticks after a squad broke during which a pursuer still goes after its fighters.")] int PursueTicks,
+    [property: Range(0, 16)] [property: Description("How far from its slot a member of a holding squad fights.")] int SlotLeashTiles,
+    [property: Range(0, 1000)] [property: Description("Morale a squad loses once when ordered to fall back.")] int RetreatMoralePenalty,
+    [property: Range(1, 32)] [property: Description("How far beside the target squad the waypoint of a flank lies.")] int FlankOffsetTiles,
+    [property: Range(0, 16)] [property: Description("Most orders queued behind a squad's order (Shift).")] int QueueMax) : IContentSection
+{
+    /// <summary>True when the unit <paramref name="id"/> charges.</summary>
+    public bool Charges(string id) => ChargeUnits.Contains(id, StringComparer.Ordinal);
+
+    /// <summary>True when the unit <paramref name="id"/> pursues fleeing fighters.</summary>
+    public bool Pursues(string id) => PursueUnits.Contains(id, StringComparer.Ordinal);
+}
+
+/// <summary>
+/// The morale of a squad (iteration 2, Б8, 03_combat_design §3.4 and §16 п. 1, ADR 0034), section <c>morale</c> of
+/// <c>data/balance/combat.json</c>: an integer 0…1000 per squad, judged once in <see cref="RecalcTicks"/> ticks. A squad stands at
+/// <see cref="SteadyMin"/> and above, wavers below it, breaks below <see cref="RoutBelow"/> and flees for <see cref="RoutTicks"/> at
+/// <see cref="FleeSpeedPermille"/> of its pace; at its rally point without a contact it rallies to <see cref="RallyMorale"/> and breaks
+/// again below <see cref="RoutAgainBelow"/>. A fallen member costs <see cref="LossPenalty"/> divided by the squad's size at the start,
+/// the leader <see cref="LeaderPenalty"/> more. The slow modifiers run once in <see cref="SlowTicks"/>.
+/// </summary>
+/// <param name="RecalcTicks">Ticks between two judgements of a squad (shifted by its id).</param>
+/// <param name="SteadyMin">Morale from which a squad stands.</param>
+/// <param name="RoutBelow">Morale below which a squad breaks.</param>
+/// <param name="RallyMorale">Morale of a squad that has just rallied.</param>
+/// <param name="RoutAgainBelow">Morale below which a rallied squad breaks again.</param>
+/// <param name="RoutTicks">Ticks a broken squad flees before it may rally, and ignores orders.</param>
+/// <param name="RallyReachTiles">Tiles from its rally tile within which a broken squad counts as arrived and may rally.</param>
+/// <param name="FleeSpeedPermille">Pace of a fleeing fighter, in thousandths of its own.</param>
+/// <param name="LossPenalty">Morale a squad of one would lose with its only member; divided by the size at the start.</param>
+/// <param name="LeaderPenalty">Morale lost on top when the leader (the first member) falls.</param>
+/// <param name="SlowTicks">Ticks between two applications of the slow modifiers (the odds, the hero, the quiet).</param>
+/// <param name="HeroBonus">Morale a squad of the player gains per slow step with the hero within <see cref="HeroRadiusTiles"/>.</param>
+/// <param name="HeroRadiusTiles">Tiles around the squad's leader within which the hero counts.</param>
+/// <param name="OddsRadiusTiles">Tiles around the leader within which the powers of both sides are weighed.</param>
+/// <param name="OutnumberedPermille">Enemy power over own power, in thousandths, from which the squad loses <see cref="OutnumberedPenalty"/> per slow step.</param>
+/// <param name="OutnumberedPenalty">Morale lost per slow step when outnumbered.</param>
+/// <param name="OutnumberingPermille">Enemy power over own power, in thousandths, below which the squad gains <see cref="OutnumberingBonus"/> per slow step.</param>
+/// <param name="OutnumberingBonus">Morale gained per slow step when outnumbering.</param>
+/// <param name="FriendRoutPenalty">Morale lost once when a friendly squad within <see cref="RoutNearTiles"/> breaks.</param>
+/// <param name="EnemyRoutBonus">Morale gained once when an enemy squad within <see cref="RoutNearTiles"/> breaks.</param>
+/// <param name="RoutNearTiles">Tiles within which a squad's rout is seen by the others.</param>
+/// <param name="QuietTicks">Ticks without a contact after which the squad recovers <see cref="QuietBonus"/> per slow step, up to its start.</param>
+/// <param name="QuietBonus">Morale recovered per slow step in the quiet.</param>
+/// <param name="WaveringAttackPenalty">Attack a wavering squad's blows lose.</param>
+/// <param name="WallStartBonus">Start morale added to a squad that forms on a wall or a tower (a garrison behind its wall).</param>
+/// <param name="WallBonus">Morale gained per slow step by a squad whose leader stands on a wall or a tower, up to <see cref="WallMoraleCap"/>.</param>
+/// <param name="WallMoraleCap">The highest morale the wall's bonus brings.</param>
+/// <param name="DefaultStart">Start morale of a unit not in <see cref="Starts"/>.</param>
+/// <param name="Starts">Start morale per unit.</param>
+public sealed record MoraleDef(
+    [property: Range(1, 100)] [property: Description("Ticks between two judgements of a squad (shifted by its id).")] int RecalcTicks,
+    [property: Range(0, 1000)] [property: Description("Morale from which a squad stands.")] int SteadyMin,
+    [property: Range(0, 1000)] [property: Description("Morale below which a squad breaks.")] int RoutBelow,
+    [property: Range(0, 1000)] [property: Description("Morale of a squad that has just rallied.")] int RallyMorale,
+    [property: Range(0, 1000)] [property: Description("Morale below which a rallied squad breaks again.")] int RoutAgainBelow,
+    [property: Range(1, 100000)] [property: Description("Ticks a broken squad flees before it may rally, and ignores orders.")] int RoutTicks,
+    [property: Range(0, 64)] [property: Description("Tiles from its rally tile within which a broken squad counts as arrived and may rally.")] int RallyReachTiles,
+    [property: Range(1000, 4000)] [property: Description("Pace of a fleeing fighter, in thousandths of its own.")] int FleeSpeedPermille,
+    [property: Range(0, 100000)] [property: Description("Morale a squad of one loses with its only member; divided by the size at the start.")] int LossPenalty,
+    [property: Range(0, 1000)] [property: Description("Morale lost on top when the leader falls.")] int LeaderPenalty,
+    [property: Range(1, 100000)] [property: Description("Ticks between two applications of the slow modifiers.")] int SlowTicks,
+    [property: Range(0, 1000)] [property: Description("Morale a squad of the player gains per slow step with the hero near.")] int HeroBonus,
+    [property: Range(0, 64)] [property: Description("Tiles around the leader within which the hero counts.")] int HeroRadiusTiles,
+    [property: Range(0, 64)] [property: Description("Tiles around the leader within which the powers of both sides are weighed.")] int OddsRadiusTiles,
+    [property: Range(1000, 100000)] [property: Description("Enemy over own power, in thousandths, from which the squad is outnumbered.")] int OutnumberedPermille,
+    [property: Range(0, 1000)] [property: Description("Morale lost per slow step when outnumbered.")] int OutnumberedPenalty,
+    [property: Range(0, 1000)] [property: Description("Enemy over own power, in thousandths, below which the squad outnumbers.")] int OutnumberingPermille,
+    [property: Range(0, 1000)] [property: Description("Morale gained per slow step when outnumbering.")] int OutnumberingBonus,
+    [property: Range(0, 1000)] [property: Description("Morale lost once when a friendly squad near breaks.")] int FriendRoutPenalty,
+    [property: Range(0, 1000)] [property: Description("Morale gained once when an enemy squad near breaks.")] int EnemyRoutBonus,
+    [property: Range(0, 64)] [property: Description("Tiles within which a squad's rout is seen by the others.")] int RoutNearTiles,
+    [property: Range(0, 100000)] [property: Description("Ticks without a contact after which the squad recovers.")] int QuietTicks,
+    [property: Range(0, 1000)] [property: Description("Morale recovered per slow step in the quiet, up to the start.")] int QuietBonus,
+    [property: Range(0, 100)] [property: Description("Attack a wavering squad's blows lose.")] int WaveringAttackPenalty,
+    [property: Range(0, 1000)] [property: Description("Start morale added to a squad that forms on a wall or a tower.")] int WallStartBonus,
+    [property: Range(0, 1000)] [property: Description("Morale gained per slow step on a wall or a tower, up to wallMoraleCap.")] int WallBonus,
+    [property: Range(0, 1000)] [property: Description("The highest morale the wall's bonus brings.")] int WallMoraleCap,
+    [property: Range(0, 1000)] [property: Description("Start morale of a unit not listed in starts.")] int DefaultStart,
+    [property: Description("Start morale per unit.")] IReadOnlyList<MoraleStartDef> Starts) : IContentSection
+{
+    /// <summary>The highest morale.</summary>
+    public const int Max = 1000;
+
+    /// <summary>The start morale of the unit <paramref name="id"/>.</summary>
+    public int StartOf(string id)
+    {
+        foreach (MoraleStartDef start in Starts)
+        {
+            if (string.Equals(start.Unit, id, StringComparison.Ordinal))
+            {
+                return start.Morale;
+            }
+        }
+
+        return DefaultStart;
+    }
+
+    /// <summary>Checks the order of the thresholds and that no unit is listed twice.</summary>
+    /// <returns>(JSON path below the section, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        if (RoutBelow > RoutAgainBelow || RoutAgainBelow > RallyMorale || RallyMorale > SteadyMin)
+        {
+            yield return ("routBelow", "The thresholds must go routBelow <= routAgainBelow <= rallyMorale <= steadyMin.");
+        }
+
+        if (OutnumberingPermille > OutnumberedPermille)
+        {
+            yield return ("outnumberingPermille", "outnumberingPermille must not be above outnumberedPermille.");
+        }
+
+        for (int i = 0; i < Starts.Count; i++)
+        {
+            for (int j = 0; j < i; j++)
+            {
+                if (string.Equals(Starts[j].Unit, Starts[i].Unit, StringComparison.Ordinal))
+                {
+                    yield return ($"starts[{i}].unit", $"The unit '{Starts[i].Unit}' is listed twice.");
+                }
+            }
+        }
+    }
+}
+
+/// <summary>The start morale of one unit (<see cref="MoraleDef.Starts"/>).</summary>
+/// <param name="Unit">The unit.</param>
+/// <param name="Morale">Its squads' morale at the start.</param>
+public sealed record MoraleStartDef(
+    [property: RegularExpression(ContentId.Pattern)] string Unit,
+    [property: Range(0, 1000)] [property: Description("The squads' morale at the start.")] int Morale) : IContentSection;
 
 /// <summary>
 /// The counters table (iteration 2, Б19, 03_combat_design §11.4 and §16 п. 4, ADR 0033), section <c>counters</c> of

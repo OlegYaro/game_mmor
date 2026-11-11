@@ -22,12 +22,51 @@ internal static class SaveTestData
     ];
 
     /// <summary>
+    /// Takes out of today's save body what format v25 adds (iteration 2, wave 3b-1, 10.11.2026): the squads of every faction become
+    /// the player's hotkey groups of v24 again (number and fighters, by ascending number; the squads without a hotkey are dropped, the
+    /// load forms them again) and <c>combat.nextSquadId</c> goes.
+    /// </summary>
+    public static void UndoV24(System.Text.Json.Nodes.JsonObject body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (body["combat"] is not System.Text.Json.Nodes.JsonObject combat || !combat.ContainsKey("nextSquadId"))
+        {
+            return;
+        }
+
+        var groups = new System.Text.Json.Nodes.JsonArray();
+        foreach (System.Text.Json.Nodes.JsonObject squad in (combat["squads"] as System.Text.Json.Nodes.JsonArray ?? []).OfType<System.Text.Json.Nodes.JsonObject>()
+            .Where(s => ((int?)s["number"] ?? 0) > 0).OrderBy(s => (int)s["number"]!))
+        {
+            groups.Add(new System.Text.Json.Nodes.JsonObject
+            {
+                ["number"] = squad["number"]!.DeepClone(),
+                ["unitIndices"] = squad["unitIndices"]!.DeepClone(),
+                ["unitGenerations"] = squad["unitGenerations"]!.DeepClone(),
+            });
+        }
+
+        var rebuilt = new System.Text.Json.Nodes.JsonObject();
+        foreach ((string name, System.Text.Json.Nodes.JsonNode? value) in combat.ToArray())
+        {
+            combat.Remove(name);
+            if (name != "nextSquadId")
+            {
+                rebuilt[name] = name == "squads" ? groups : value;
+            }
+        }
+
+        body["combat"] = rebuilt;
+    }
+
+    /// <summary>
     /// Takes out of today's save body what format v24 adds (wave 5a, frame K-3, 03.11.2026): the <c>chief</c>, which must have
     /// earned nothing (the v23 -> v24 migration writes that back), so the round trip is exact.
     /// </summary>
     public static void UndoV23(System.Text.Json.Nodes.JsonObject body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        UndoV24(body);
         if (body["chief"] is not System.Text.Json.Nodes.JsonObject chief)
         {
             return;

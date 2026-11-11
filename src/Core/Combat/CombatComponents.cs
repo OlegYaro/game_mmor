@@ -118,6 +118,18 @@ public static class CombatNames
     /// <summary>Names of <see cref="AlarmReason"/>.</summary>
     public static IReadOnlyList<string> AlarmReasons { get; } = ["none", "raid", "manual"];
 
+    /// <summary>Names of <see cref="SquadOrderKind"/> (iteration 2, Б7, format v25).</summary>
+    public static IReadOnlyList<string> SquadOrders { get; } = ["none", "attack", "hold", "retreat", "flank", "take_wall"];
+
+    /// <summary>Names of <see cref="SquadType"/> (iteration 2, Б7, format v25).</summary>
+    public static IReadOnlyList<string> SquadRoles { get; } = ["melee", "ranged", "militia", "mounted", "engine"];
+
+    /// <summary>Names of <see cref="FormationKind"/> (iteration 2, Б7, format v25).</summary>
+    public static IReadOnlyList<string> Formations { get; } = ["blob", "line", "column", "wedge"];
+
+    /// <summary>Names of <see cref="MoraleState"/> (iteration 2, Б8, format v25).</summary>
+    public static IReadOnlyList<string> MoraleStates { get; } = ["steady", "wavering", "routing", "rallying"];
+
     /// <summary>Names of <see cref="Siege.LadderState"/>.</summary>
     public static IReadOnlyList<string> LadderStates { get; } = ["placing", "up"];
 
