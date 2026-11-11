@@ -31,7 +31,8 @@ public sealed class CampaignTests
         EconomyBalanceDef economy = Core.Tests.Sim.SimTestData.Real.Economy;
         Assert.Equal(economy.FoodPerResidentPerDay + economy.Army!.ExtraFoodPerDay, rules.FoodPerFighterPerDay); // С28: the food only moves
         Assert.Equal(["orc_hut"], rules.RazeBuildings);
-        Assert.Equal(40, Core.Tests.Sim.SimTestData.Real.Factions.PlayerRaidFighters); // С5: the ceiling of the tick budget, in the data
+        Assert.Equal(64, Core.Tests.Sim.SimTestData.Real.Factions.PlayerRaidFighters); // С5: the ceiling of the tick budget, in the data
+        Assert.Equal([24, 24, 40, 64], Core.Tests.Sim.SimTestData.Real.Factions.PlayerRaidFightersByEra); // iteration 2 Б18: by the town hall
         Assert.True(rules.WalkTiles > rules.CampDistanceTiles);
         Assert.True(rules.Estimate.AdvantagePermille > rules.Estimate.EvenPermille && rules.Estimate.EvenPermille > rules.Estimate.RiskyPermille);
     }

@@ -254,7 +254,8 @@ public static partial class CampaignRules
             State = PartyState.Engaged,
             EntryTile = (hero.TileY * world.Size) + hero.TileX,
             WarnTick = FactionTable.Never,
-            AutoRetreatOff = party.AutoRetreatOff || party.Outcome == CampaignOutcome.Losses,
+            // Iteration 2 (Б8): a storm ordered while the army is below its retreat line is the player's word — it does not fall back again.
+            AutoRetreatOff = party.AutoRetreatOff || party.Outcome == CampaignOutcome.Losses || IsArmyBroken(sim, world, party),
             Outcome = CampaignOutcome.None,
         };
         world.Factions.PartiesList[index] = party;
@@ -308,9 +309,97 @@ public static partial class CampaignRules
             return; // plundered and no new aim: the storm waits for the player's word (set «burn» or sound the horn)
         }
 
+        if (!party.AutoRetreatOff && IsArmyBroken(sim, world, party))
+        {
+            ArmyRetreat(sim, world, index);
+            return;
+        }
+
         List<EntityId> members = RaidTactics.MembersOf(world, party.Id);
         PlayerRaidRules.Assault(sim, world, party, camp, members);
         PlunderRules.Update(sim, world, party, s, members);
+    }
+
+    /// <summary>
+    /// Iteration 2 (Б8, К2): the power of campaign <paramref name="party"/> at its set-out (its composition) and now (its living fighters), by
+    /// the one formula of their units (<see cref="CampaignEstimate.UnitPower"/>, the forge's tier now); the hero is not counted. (0, 0) without
+    /// a formula in the data.
+    /// </summary>
+    public static (long AtSetOut, long Now) ArmyPower(Simulation sim, PartyRecord party)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(party);
+        if (sim.World is not { } world)
+        {
+            return (0, 0);
+        }
+
+        ContentCatalog content = sim.Content;
+        int tier = WeaponTiers.ForgeLevel(sim, Building.PlayerSettlement);
+        long start = 0;
+        foreach (PartyUnitCount entry in party.Composition)
+        {
+            start += (long)CampaignEstimate.UnitPower(content, content.Get<UnitDef>(entry.Unit), tier) * entry.Count;
+        }
+
+        long now = 0;
+        foreach (EntityId fighter in LivingFighters(sim, world, party))
+        {
+            now += CampaignEstimate.UnitPower(content, content.Get<UnitDef>(world.Combatants.Get(fighter).Unit), tier);
+        }
+
+        return (start, now);
+    }
+
+    // The army's power fell below armyRetreatPermille of its set-out power (К2, symmetric to a raid's retreatAtPermille).
+    private static bool IsArmyBroken(Simulation sim, GameWorld world, PartyRecord party)
+    {
+        int line = sim.Content.Campaign.ArmyRetreatPermille;
+        if (line <= 0)
+        {
+            return false;
+        }
+
+        (long start, long now) = ArmyPower(sim, party);
+        return start > 0 && now * 1000 < start * line;
+    }
+
+    // The army falls back to the field camp by itself (03 §17.2 «отход»): the hero and every fighter not holding its ground; the storm can
+    // be ordered again («Новый штурм»), and a storm ordered below the line does not fall back again (AutoRetreatOff).
+    private static void ArmyRetreat(Simulation sim, GameWorld world, int index)
+    {
+        PartyRecord party = world.Factions.PartiesList[index];
+        world.Factions.PartiesList[index] = party with { Phase = CampaignPhase.Camp, PhaseTick = sim.Tick, State = PartyState.Marching };
+        int s = IndexOfSettlement(world, party.Target);
+        world.Factions.SettlementsList[s] = world.Factions.SettlementsList[s] with { PlunderEndTick = FactionTable.Never };
+        bool hero = HeroStands(sim, world);
+        if (hero)
+        {
+            HeroRules.LeadTo(sim, world, party.CampTile);
+        }
+
+        var going = new List<EntityId>();
+        foreach (EntityId fighter in LivingFighters(sim, world, party))
+        {
+            bool holds = world.CombatOrders.TryGet(fighter, out CombatOrder order) && (order.Kind == CombatOrderKind.Hold || order.Stance == CombatStance.Hold);
+            if (!holds && CommandOrders.IsCommandable(sim, fighter))
+            {
+                going.Add(fighter);
+            }
+        }
+
+        if (hero)
+        {
+            going.ForEach(f => CombatRules.SetOrder(sim, f, new CombatOrder(CombatOrderKind.Follow, -1, EntityId.None, CombatStance.Defend, sim.Tick)));
+        }
+        else if (going.Count > 0)
+        {
+            CommandOrders.FormUp(sim, new UnitSelection(going), party.CampTile % world.Size, party.CampTile / world.Size);
+        }
+
+        world.AddCampaignEvent(sim.Tick, CampaignEventKind.FellBack, party.Target, ArmyRetreatReason, party.CampTile, going.Count);
+        sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "The campaign ({id}) is broken and falls back to its camp with {going} fighters",
+            LogField.Of("id", party.Id), LogField.Of("going", going.Count));
     }
 
     // «В лагерь»: back to the field camp, or the camp moves to `tile` first.

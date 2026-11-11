@@ -254,10 +254,13 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
         // Wave 5a (К32): the raid takes the soldiers there are, up to the data's ceiling (40), no third scale of growth.
         (Simulation sim, _, SettlementRecord camp) = NewGame();
         GameWorld world = sim.World!;
-        Assert.Equal(40, sim.Content.Factions.PlayerRaidFighters);
-        Followers(sim, sim.Content.Factions.PlayerRaidFighters + 2);
+        // Iteration 2 (Б18): the ceiling is the era's (24 / 40 / 64), never above the data's 64.
+        Assert.Equal(64, sim.Content.Factions.PlayerRaidFighters);
+        int cap = CampaignRules.FighterCap(sim);
+        Assert.Equal(24, cap);
+        Followers(sim, cap + 2);
         Aim(sim, camp.Id, "plunder");
-        Assert.Equal(sim.Content.Factions.PlayerRaidFighters + 1, PlayerRaidRules.Members(world).Count);
+        Assert.Equal(cap + 1, PlayerRaidRules.Members(world).Count);
         Assert.Contains(world.HeroEntity, PlayerRaidRules.Members(world));
         Assert.Equal(AssaultMode.Plunder, Record(sim, camp.Id).AssaultMode);
         sim.Step(); // the raid's camp comes onto the map wherever the hero is

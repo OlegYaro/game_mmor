@@ -618,6 +618,40 @@
             "maximum": 64,
             "description": "A raid that was repelled or retreated reveals this many tiles around its source camp: the player's scouts follow its track (iteration 2 И4). 0: none."
           },
+          "intel": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "agePermillePerDay": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "An unseen garrison's range widens by this many thousandths on each side per day since it was seen."
+              },
+              "scoutAngerPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "A camp's wolf scout watches the town each hour while the anger is at least this share of the threshold, in thousandths."
+              },
+              "awayRaidWeightPermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 10000,
+                "description": "The anger grows this many thousandths as fast while the scout saw the army away."
+              }
+            },
+            "required": [
+              "agePermillePerDay",
+              "scoutAngerPermille",
+              "awayRaidWeightPermille"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Iteration 2 (Б10): what one side knows of the other's settlement — how the knowledge ages and when the camps strike while the army is away. Omitted: no intel weight."
+          },
           "testRaidRules": {
             "type": [
               "object",

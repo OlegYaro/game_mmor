@@ -815,6 +815,18 @@ public sealed class FactionTable : IStateHashable
     /// </summary>
     public LastRaidRecord? LastRaid { get; internal set; }
 
+    /// <summary>
+    /// What each faction knows of the others' settlements (iteration 2, Б10, <see cref="Raids.Intel"/>); saved as its own block
+    /// (<see cref="Raids.IntelState.Write"/>), not in <see cref="CaptureState"/>.
+    /// </summary>
+    public Raids.IntelState Intel { get; } = new();
+
+    /// <summary>
+    /// The shares of the subjugated camps that are not held (iteration 2, Б20, <see cref="Raids.SubjugationRules"/>); saved as its own block
+    /// (<see cref="Raids.TributeHoldState.Write"/>), not in <see cref="CaptureState"/>.
+    /// </summary>
+    public Raids.TributeHoldState TributeHolds { get; } = new();
+
     /// <summary>Snapshot for saving.</summary>
     public FactionTableState CaptureState() =>
         new(GraceUntilTick, StatesList.ToArray(), RelationsList.ToArray(), SettlementsList.ToArray(), PartiesList.ToArray(), NextPartyId,
@@ -950,6 +962,10 @@ public sealed class FactionTable : IStateHashable
                 party.Assault?.WriteState(writer);
             }
         }
+
+        // Iteration 2 (Б10, Б20): the intel and the unheld tribute, each only once it exists (a game without them hashes as before).
+        Intel.WriteState(writer);
+        TributeHolds.WriteState(writer);
     }
 
     // True when a field of format v23 differs from its default.

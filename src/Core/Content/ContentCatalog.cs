@@ -558,6 +558,18 @@ public sealed class ContentCatalog
                 {
                     CheckTarget<UnitDef>(file, $"$.items[{index}].estimate.powers[{i}].unit", campaign.Id, powers[i].Unit, "unit", byId, errors);
                 }
+
+                // Iteration 2 (Б19, Б11): the power formula's reference is a unit, the militia's work is by profession.
+                if (campaign.Estimate?.Formula is { } formula)
+                {
+                    CheckTarget<UnitDef>(file, $"$.items[{index}].estimate.formula.referenceUnit", campaign.Id, formula.ReferenceUnit, "unit", byId, errors);
+                }
+
+                IReadOnlyList<ProfessionGoldDef> work = campaign.Militia?.WorkGold ?? [];
+                for (int i = 0; i < work.Count; i++)
+                {
+                    CheckTarget<ProfessionDef>(file, $"$.items[{index}].militia.workGold[{i}].profession", campaign.Id, work[i].Profession, "profession", byId, errors);
+                }
             }
             else if (def is ChiefBalanceDef chief)
             {

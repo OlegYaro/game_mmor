@@ -24,7 +24,12 @@ namespace Core.Raids;
 /// <param name="Raiders">Fighters of the raid announced or at the walls (0 without one).</param>
 /// <param name="WithdrawHpPermille">Members leave for the shelter at this share of their health (thousandths).</param>
 /// <param name="Refusal">Why the call cannot be made (<see cref="AlarmRules.MilitiaAlreadyCalled"/>, <see cref="AlarmRules.MilitiaTooFew"/>), or null.</param>
-public readonly record struct MilitiaQuote(int Count, int Eligible, int Residents, int Cap, long ReturnTicks, int Raiders, int WithdrawHpPermille, string? Refusal);
+/// <param name="WorkGold">
+/// Iteration 2 (Б11, 03_combat_design §5 п. 1): the work the call leaves undone while they are away, in gold — each villager's day of work
+/// by profession (<see cref="CampaignMilitiaDef.WorkGold"/>) times <paramref name="ReturnTicks"/> («≈ −120 зол. производства»); 0 without data.
+/// </param>
+public readonly record struct MilitiaQuote(int Count, int Eligible, int Residents, int Cap, long ReturnTicks, int Raiders, int WithdrawHpPermille, string? Refusal,
+    long WorkGold = 0);
 
 /// <summary>
 /// The militia (wave 2b, owner's V5 = A: the guards serve for good, the militia only for a while; 03_plan §D п. 3, 07_critic_siege
@@ -87,7 +92,8 @@ public static partial class AlarmRules
         int count = Math.Min(cap, candidates.Count);
         string? refusal = world.Combat.Militia is not null ? MilitiaAlreadyCalled : count == 0 ? MilitiaTooFew : null;
         (long away, int raiders) = ExpectedAway(sim, world, rules);
-        return new MilitiaQuote(refusal is null ? count : 0, candidates.Count, residents, cap, away, raiders, rules.WithdrawHpPermille, refusal);
+        long work = refusal is null ? MilitiaPrice.WorkGold(sim, candidates.GetRange(0, count), away) : 0;
+        return new MilitiaQuote(refusal is null ? count : 0, candidates.Count, residents, cap, away, raiders, rules.WithdrawHpPermille, refusal, work);
     }
 
     /// <summary>Executes <see cref="CallMilitiaCommand"/>: calls the militia (<paramref name="on"/>) or dismisses it.</summary>

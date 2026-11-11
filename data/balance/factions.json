@@ -21,7 +21,8 @@
       "dematerializeQuietTicks": 375,
       "friendOfEvilReason": "friend_of_evil",
       "debugReason": "debug",
-      "playerRaidFighters": 40,
+      "playerRaidFighters": 64,
+      "playerRaidFightersByEra": [24, 24, 40, 64],
       "playerRaidMaxEngagedHours": 24,
       "playerRaidAloneHours": 1,
       "plunderReason": "raid_loot",
@@ -30,7 +31,10 @@
         "subjugateTicks": 4500,
         "tributeGoldPerDayByLevel": [15, 30, 60],
         "reason": "subjugate_camp",
-        "releaseCampAllowed": true
+        "releaseCampAllowed": true,
+        "holdRelation": -30,
+        "holdTiles": 24,
+        "unheldDecayPermille": 100
       },
       "friendPerks": { "marketDiscountPermille": 100, "poachDiscountPermille": 250 },
       "allyHelp": { "guardCount": 4, "cooldownTicks": 216000, "unit": "human_militia" }

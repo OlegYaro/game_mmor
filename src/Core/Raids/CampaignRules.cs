@@ -14,6 +14,14 @@ using Core.Travel;
 
 namespace Core.Raids;
 
+/// <summary>The muster at the banner as the «Войско» window tells it (iteration 2, Б9, <see cref="CampaignRules.MusterOf"/>).</summary>
+/// <param name="Gathered">Fighters by the hero at the banner.</param>
+/// <param name="Total">Fighters of the muster alive on the map.</param>
+/// <param name="Late">Those still on their way, in entity order («ждём «Северный»»).</param>
+/// <param name="TicksLeft">Ticks before it sets out with those near by itself.</param>
+/// <param name="DepartsIn">Ticks a threat at home still holds it (<see cref="CampaignRules.DepartsInTicks"/>: 0 none, -1 unknown).</param>
+public sealed record CampaignMuster(int Gathered, int Total, IReadOnlyList<EntityId> Late, long TicksLeft, long DepartsIn);
+
 /// <summary>
 /// The player's campaign «поход одним действием» (wave 5b-2, ADR 0029; <c>docs/audit/06_siege_research.md</c> §3,
 /// <c>07_critic_siege.md</c> С5, С13, С19, С21, С26–С28; <c>data/balance/campaign.json</c>): the soldiers gather at the banner, march
@@ -116,8 +124,14 @@ public static partial class CampaignRules
     /// <summary>The order «Отход»: the horn of the withdrawal.</summary>
     public const string WithdrawOrder = "withdraw";
 
+    /// <summary>Iteration 2 (Б9): the order «Выступить без них» — the muster sets out now with the fighters by the hero at the banner.</summary>
+    public const string MarchOrder = "march";
+
+    /// <summary>The reason of <see cref="CampaignEventKind.FellBack"/> when the army fell back by itself, broken (iteration 2, Б8).</summary>
+    public const string ArmyRetreatReason = "army_retreat";
+
     /// <summary>The orders of <see cref="CampaignOrderCommand"/>.</summary>
-    public static IReadOnlyList<string> Orders { get; } = [AssaultOrder, CampOrder, WithdrawOrder];
+    public static IReadOnlyList<string> Orders { get; } = [AssaultOrder, CampOrder, WithdrawOrder, MarchOrder];
 
     /// <summary><see cref="CampaignEventKind.HutRazed"/>'s reason when the razing slowed the camp's regrowth.</summary>
     public const string Slowed = "slowed";
@@ -177,7 +191,24 @@ public static partial class CampaignRules
             }
         }
 
-        return [.. soldiers.Concat(engines).Take(sim.Content.Factions.PlayerRaidFighters)];
+        return [.. soldiers.Concat(engines).Take(FighterCap(sim))];
+    }
+
+    /// <summary>
+    /// Iteration 2 (Б18, К13): most fighters a campaign takes now — <see cref="FactionBalanceDef.PlayerRaidFightersByEra"/> by the settlement's
+    /// era (24 / 40 / 64 by the town hall, militia and crews counted), never above <see cref="FactionBalanceDef.PlayerRaidFighters"/>.
+    /// </summary>
+    public static int FighterCap(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        FactionBalanceDef rules = sim.Content.Factions;
+        if (rules.PlayerRaidFightersByEra is not { Count: > 0 } byEra)
+        {
+            return rules.PlayerRaidFighters;
+        }
+
+        int era = Construction.CurrentEra(sim).Order - 1;
+        return Math.Min(rules.PlayerRaidFighters, byEra[Math.Clamp(era, 0, byEra.Count - 1)]);
     }
 
     /// <summary>The player's soldiers that stay home when the campaign takes <paramref name="fighters"/> (the window says «в городе остаются»).</summary>
@@ -208,6 +239,64 @@ public static partial class CampaignRules
         return sim.World is { } world && TravelRules.ThreatAtHome(sim, world) is not null ? Threat : null;
     }
 
+    /// <summary>
+    /// Iteration 2 (Б9, 03_combat_design §4.6 п. 4 «Выступим через 40 с»): ticks until a muster held at home may set out — 0 without a threat;
+    /// with the alarm alone, what is left of its quiet time (<see cref="CombatBalanceDef.AlarmQuietTicks"/>) once it fell quiet; -1 while a raid
+    /// is announced or on the map, or the alarm has not fallen quiet yet (nobody can tell).
+    /// </summary>
+    public static long DepartsInTicks(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || HeldAtHome(sim) is null)
+        {
+            return 0;
+        }
+
+        if (!string.Equals(TravelRules.ThreatAtHome(sim, world), TravelRules.AlarmReason, StringComparison.Ordinal)
+            || world.Factions.Parties.Any(p => p.Target == Building.PlayerSettlement && p.Kind != PartyKind.Player
+                && (p.State is PartyState.Engaged or PartyState.Retreating || (p.State is PartyState.Gathering or PartyState.Marching && sim.Tick >= p.WarnTick))))
+        {
+            return -1;
+        }
+
+        AlarmState alarm = world.Combat.Alarm;
+        return alarm.QuietSinceTick < 0 ? -1 : Math.Max(0, sim.Content.Combat.AlarmQuietTicks - (sim.Tick - alarm.QuietSinceTick));
+    }
+
+    /// <summary>
+    /// Iteration 2 (Б9, 03_combat_design §4.2 «Собрано 5 из 6, ждём …»): the muster at the banner — the fighters by the hero there, all of
+    /// them, those still on their way (in entity order), the ticks left before it sets out with those near, and <see cref="DepartsInTicks"/>.
+    /// Null without a campaign at its muster.
+    /// </summary>
+    public static CampaignMuster? MusterOf(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !TryGet(world, out PartyRecord party) || party.Phase != CampaignPhase.Muster)
+        {
+            return null;
+        }
+
+        int radius = sim.Content.Travel.CompanionRadiusTiles;
+        var late = new List<EntityId>();
+        int total = 0;
+        foreach (EntityId member in RaidTactics.MembersOf(world, party.Id))
+        {
+            if (member == world.HeroEntity || !CombatRules.IsAlive(sim, member) || !sim.Positions.Has(member))
+            {
+                continue;
+            }
+
+            total++;
+            if (!Within(sim, world, world.HeroEntity, party.EntryTile, 1) || !Near(sim, world, member, world.HeroEntity, radius))
+            {
+                late.Add(member);
+            }
+        }
+
+        long left = Math.Max(0, sim.Content.Campaign.MusterTicks - (sim.Tick - party.PhaseTick));
+        return new CampaignMuster(total - late.Count, total, late, left, DepartsInTicks(sim));
+    }
+
     /// <summary>The fighters a campaign with <paramref name="units"/> would take (the default ones when none are named); empty without a world.</summary>
     public static List<EntityId> FightersFor(Simulation sim, UnitSelection units)
     {
@@ -225,7 +314,7 @@ public static partial class CampaignRules
         var picked = new List<EntityId>();
         foreach (EntityId unit in units)
         {
-            if (!picked.Contains(unit) && CanGo(sim, world, unit) && picked.Count < sim.Content.Factions.PlayerRaidFighters)
+            if (!picked.Contains(unit) && CanGo(sim, world, unit) && picked.Count < FighterCap(sim))
             {
                 picked.Add(unit);
             }
@@ -371,14 +460,20 @@ public static partial class CampaignRules
             return NoCampaign;
         }
 
+        if (!Orders.Contains(order))
+        {
+            return UnknownOrder;
+        }
+
+        if (string.Equals(order, MarchOrder, StringComparison.Ordinal))
+        {
+            // Iteration 2 (Б9): «Выступить без них» only at the banner, with the hero there, and not while a threat at home holds it back.
+            return party.Phase != CampaignPhase.Muster || !Within(sim, world, world.HeroEntity, party.EntryTile, 1) ? NotNow : HeldAtHome(sim);
+        }
+
         if (party.Phase == CampaignPhase.Muster || IsOffMap(sim, party))
         {
             // At the banner or on the trip only the horn: it calls the muster off, or turns the trip out back home.
-            if (!Orders.Contains(order))
-            {
-                return UnknownOrder;
-            }
-
             return string.Equals(order, WithdrawOrder, StringComparison.Ordinal) && party.Phase != CampaignPhase.Withdraw ? null : NotNow;
         }
 
@@ -436,6 +531,9 @@ public static partial class CampaignRules
                 break;
             case CampOrder:
                 FallBack(sim, world, index, tile);
+                break;
+            case MarchOrder:
+                SetOut(sim, world, index);
                 break;
             default:
                 Withdraw(sim, world, index, CampaignOutcome.Withdrew);
@@ -721,7 +819,8 @@ public static partial class CampaignRules
         return (x, y);
     }
 
-    private static long ISqrt(long value)
+    /// <summary>The integer square root of <paramref name="value"/> (rounded down; 0 for 0 and below).</summary>
+    internal static long ISqrt(long value)
     {
         if (value <= 0)
         {

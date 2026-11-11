@@ -36,7 +36,32 @@
         "spreadPermille": 250,
         "advantagePermille": 1400,
         "evenPermille": 1000,
-        "riskyPermille": 650
+        "riskyPermille": 650,
+        "formula": {
+          "referenceUnit": "orc_warrior",
+          "referencePower": 30,
+          "referenceAttack": 3,
+          "rangedPermille": 2000,
+          "wallRangedPermille": 2600,
+          "wallMeleePermille": 1600
+        },
+        "staleIntelDays": 3,
+        "hintShooters": 4
+      },
+      "armyRetreatPermille": 500,
+      "militia": {
+        "sharePermille": 500,
+        "famePermille": 500,
+        "deathGold": 100,
+        "defaultGoldPerDay": 45,
+        "workGold": [
+          { "profession": "builder", "goldPerDay": 45 },
+          { "profession": "lumberjack", "goldPerDay": 45 },
+          { "profession": "stonemason", "goldPerDay": 45 },
+          { "profession": "hunter", "goldPerDay": 45 },
+          { "profession": "miner", "goldPerDay": 45 },
+          { "profession": "farmer", "goldPerDay": 34 }
+        ]
       }
     }
   ]

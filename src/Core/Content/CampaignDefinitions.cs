@@ -60,7 +60,12 @@ public sealed record CampaignBalanceDef(
     [property: Range(0, 100)] [property: Description("Days the razing slows the regrowth; it neither adds up nor prolongs.")] int RazeDays,
     [property: Description("Buildings of a hostile camp that can be razed (huts only).")] IReadOnlyList<string> RazeBuildings,
     [property: Range(0, 1000)] [property: Description("Game hours of camping after which the camp sorties against the field camp.")] int CampSortieHours,
-    [property: Description("How the strength is told in words.")] CampaignEstimateDef Estimate) : IContentDef
+    [property: Description("How the strength is told in words.")] CampaignEstimateDef Estimate,
+    [property: Range(0, 1000)]
+    [property: Description("Iteration 2 (Б8, К2): in the storm the army falls back to the field camp once its power is below this share of its power at the set-out (those holding stay); 0: never.")]
+    int ArmyRetreatPermille = 0,
+    [property: Description("Iteration 2 (Б11): the militia on a campaign — its share, its fame and its price in the work it leaves. Omitted: no militia goes.")]
+    CampaignMilitiaDef? Militia = null) : IContentDef
 {
     /// <summary>Checks the field camp's healing against the barracks' (07_critic_siege С27) and the bands of the estimate.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
@@ -102,6 +107,12 @@ public sealed record CampaignBalanceDef(
 /// <param name="AdvantagePermille">Ratio of the sides (thousandths) from which the words are «advantage».</param>
 /// <param name="EvenPermille">From which they are «even».</param>
 /// <param name="RiskyPermille">From which they are «risky»; below it «hopeless».</param>
+/// <param name="Formula">
+/// Iteration 2 (Б19, 03_combat_design §11.1): the one power formula of both sides (DPS and EHP against the reference Attack and Defense,
+/// scaled so the reference unit has its power); omitted: <paramref name="Powers"/> and the factions' raid points.
+/// </param>
+/// <param name="StaleIntelDays">Iteration 2 (Б9): the window tells «разведайте» when what is known of the camp is older than this many days; 0: never.</param>
+/// <param name="HintShooters">Iteration 2 (Б9): the window tells «shields against the arrows» from this many shooters seen in the camp; 0: never.</param>
 public sealed record CampaignEstimateDef(
     IReadOnlyList<UnitPowerDef> Powers,
     [property: Range(1000, 10000)] int WallPermille,
@@ -111,7 +122,10 @@ public sealed record CampaignEstimateDef(
     [property: Range(0, 1000)] int SpreadPermille,
     [property: Range(1, 100000)] int AdvantagePermille,
     [property: Range(1, 100000)] int EvenPermille,
-    [property: Range(1, 100000)] int RiskyPermille)
+    [property: Range(1, 100000)] int RiskyPermille,
+    [property: Description("Iteration 2 (Б19): the one power formula of both sides (03_combat_design §11.1).")] PowerFormulaDef? Formula = null,
+    [property: Range(0, 1000)] [property: Description("Iteration 2 (Б9): «разведайте» when what is known of the camp is older than this many days; 0: never.")] int StaleIntelDays = 0,
+    [property: Range(0, 1000)] [property: Description("Iteration 2 (Б9, Б16): «на стенах N стрелков — щиты» from this many shooters seen in the camp; 0: never.")] int HintShooters = 0)
 {
     /// <summary>The power of <paramref name="unit"/> for the estimate (0 when it is not listed).</summary>
     public int PowerOf(string unit)
@@ -132,6 +146,63 @@ public sealed record CampaignEstimateDef(
 /// <param name="Unit">Unit id.</param>
 /// <param name="Power">Its power, in the raid points of the factions' units.</param>
 public sealed record UnitPowerDef(string Unit, [property: Range(0, 10000)] int Power);
+
+/// <summary>
+/// The one power formula (iteration 2, Б19, 03_combat_design §11.1), integers only: <c>DPS = (min + max) / 2 × mult(A, ref) / 1000 × 10 /
+/// cooldown</c>, <c>EHP = HP × 1000 / mult(ref, D)</c>, <c>Power = ReferencePower × isqrt(DPS × EHP) / isqrt(that of the reference unit)</c>;
+/// a shooter counts <see cref="RangedPermille"/>, on a wall or tower <see cref="WallRangedPermille"/>, a melee fighter on a wall
+/// <see cref="WallMeleePermille"/>; an engine that strikes only buildings has no field power.
+/// </summary>
+/// <param name="ReferenceUnit">The unit whose power is <see cref="ReferencePower"/> (the orc warrior).</param>
+/// <param name="ReferencePower">Its power.</param>
+/// <param name="ReferenceAttack">The Attack the defence is measured against (and the Defense the damage is).</param>
+/// <param name="RangedPermille">A shooter out of melee counts this many thousandths of its power.</param>
+/// <param name="WallRangedPermille">A shooter on a wall or a tower counts this many.</param>
+/// <param name="WallMeleePermille">A melee fighter on a wall counts this many.</param>
+public sealed record PowerFormulaDef(
+    [property: RegularExpression(ContentId.Pattern)] string ReferenceUnit,
+    [property: Range(1, 10000)] int ReferencePower,
+    [property: Range(0, 100)] int ReferenceAttack,
+    [property: Range(0, 10000)] int RangedPermille,
+    [property: Range(0, 10000)] int WallRangedPermille,
+    [property: Range(0, 10000)] int WallMeleePermille) : IContentSection;
+
+/// <summary>
+/// The militia on a campaign (iteration 2, Б11, 03_combat_design §5 п. 3, 06_plan Р4): at most <see cref="SharePermille"/> of the
+/// campaign's fighters, half the fame, and its price is the work it leaves: each villager's day of work in gold by profession, plus
+/// <see cref="DeathGold"/> times the chance to fall (крит. М5).
+/// </summary>
+/// <param name="SharePermille">Most militia among the campaign's fighters, in thousandths.</param>
+/// <param name="FamePermille">Fame for what the militia does, in thousandths of a soldier's.</param>
+/// <param name="DeathGold">What a fallen villager costs, in gold.</param>
+/// <param name="DefaultGoldPerDay">A day of work of a villager whose profession is not listed, in gold.</param>
+/// <param name="WorkGold">A day of work by profession, in gold (economy_tables §5: a gatherer ≈ 45, a farmer ≈ 34).</param>
+public sealed record CampaignMilitiaDef(
+    [property: Range(0, 1000)] int SharePermille,
+    [property: Range(0, 1000)] int FamePermille,
+    [property: Range(0, 100000)] int DeathGold,
+    [property: Range(0, 100000)] int DefaultGoldPerDay,
+    IReadOnlyList<ProfessionGoldDef> WorkGold) : IContentSection
+{
+    /// <summary>The gold a day of work of <paramref name="profession"/> brings (<see cref="DefaultGoldPerDay"/> when not listed).</summary>
+    public int GoldPerDay(string profession)
+    {
+        foreach (ProfessionGoldDef work in WorkGold ?? [])
+        {
+            if (string.Equals(work.Profession, profession, StringComparison.Ordinal))
+            {
+                return work.GoldPerDay;
+            }
+        }
+
+        return DefaultGoldPerDay;
+    }
+}
+
+/// <summary>A day of work of one profession, in gold.</summary>
+/// <param name="Profession">Profession id.</param>
+/// <param name="GoldPerDay">What a resident of it brings in a day.</param>
+public sealed record ProfessionGoldDef([property: RegularExpression(ContentId.Pattern)] string Profession, [property: Range(0, 100000)] int GoldPerDay);
 
 /// <summary>File envelope for <c>data/balance/campaign.json</c>.</summary>
 /// <param name="Items">Definitions in the file.</param>

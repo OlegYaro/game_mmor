@@ -87,7 +87,8 @@ public static class RaidDecision
                 wealth = GoodsWealth(sim);
             }
 
-            long anger = state.Anger + AngerGain(content, relation, wealth, interval);
+            // Iteration 2 (Б10, В8): while its wolf scout saw the player's army away, the camp's anger grows faster (the warning still comes a day ahead).
+            long anger = state.Anger + (AngerGain(content, relation, wealth, interval) * Intel.AwayWeightPermille(sim, state.Faction) / Permille);
             state = state with { Anger = (int)Math.Min(int.MaxValue, anger) };
             table.StatesList[i] = state;
             if (state.Anger >= state.CycleThreshold && !RaidUnderway(world)
