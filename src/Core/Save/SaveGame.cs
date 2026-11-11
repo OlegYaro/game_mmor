@@ -45,6 +45,15 @@ public static class SaveGame
         byte[] header = JsonSerializer.SerializeToUtf8Bytes(SaveMapper.ToHeader(state, codec), SaveJsonContext.Default.SaveHeader);
         SaveJsonContext context = options.Indented ? SaveJsonContext.CreateIndented() : SaveJsonContext.Default;
         SaveBodyDto bodyDto = SaveMapper.ToBody(state, simulation.Content) with { Battles = simulation.World?.Combat.Battles.Write(simulation.Content) };
+        if (simulation.World is { } world)
+        {
+            // Iteration 2 (Б10, Б20): the v25 tail blocks of the faction table, each only once it exists.
+            bodyDto = bodyDto with
+            {
+                Factions = bodyDto.Factions with { Intel = world.Factions.Intel.Write(simulation.Content), TributeHolds = world.Factions.TributeHolds.Write() },
+            };
+        }
+
         byte[] body = JsonSerializer.SerializeToUtf8Bytes(bodyDto, context.SaveBodyDto);
 
         using var output = new MemoryStream();
@@ -277,6 +286,11 @@ public static class SaveGame
             if (Core.Battle.BattleTheatreState.Read(simulation, bodyDto.Battles) is { } battles)
             {
                 return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {battles}"));
+            }
+
+            if ((Core.Raids.IntelState.Read(simulation, bodyDto.Factions.Intel) ?? Core.Raids.TributeHoldState.Read(simulation, bodyDto.Factions.TributeHolds)) is { } factions)
+            {
+                return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {factions}"));
             }
 
             return new SaveLoadResult(simulation, headerDto, version, null);

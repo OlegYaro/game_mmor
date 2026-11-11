@@ -92,6 +92,9 @@ public static class BattleOutcomeRules
         {
             world.Fog.Explore(source.X, source.Y, sim.Content.Raids.TrackRevealTiles);
         }
+
+        // Iteration 2 (Б10): what the raid saw of the town goes home with it; the player's scouts learn the camp's garrison.
+        Intel.OnBattleClosed(sim, theatre);
     }
 
     /// <summary>The fame, the relations, the might and the change of adaptation the result of <paramref name="theatre"/> brings (see the class remarks).</summary>
@@ -122,7 +125,25 @@ public static class BattleOutcomeRules
         RelationDelta[] relations = taken.Item.Value > 0 && content.Get(taken.Item) is RelationModifierDef reason
             ? [new RelationDelta(theatre.Setup.DefenderFaction, reason.Delta, reason.Id)]
             : [];
-        return (deedFame, relations, 0, 0);
+        (int militia, int fighters) = AttackersOf(content, theatre);
+        return (MilitiaPrice.Fame(content, deedFame, militia, fighters), relations, 0, 0);
+    }
+
+    // Iteration 2 (Б11): the attackers that joined the fight, and the villagers among them (the campaign's militia earns half the fame).
+    private static (int Militia, int Fighters) AttackersOf(ContentCatalog content, BattleTheatre theatre)
+    {
+        content.TryGetId(content.Combat.VillagerUnit, out DefId villager);
+        var seen = new HashSet<Entities.EntityId>();
+        int militia = 0;
+        foreach (BattleLedgerLine line in theatre.Ledger.Lines)
+        {
+            if (line.Kind == BattleLedgerKind.Joined && line.Side == BattleSide.Attacker && seen.Add(line.Subject))
+            {
+                militia += line.Item == villager && villager.Value > 0 ? 1 : 0;
+            }
+        }
+
+        return (militia, seen.Count);
     }
 
     // The raid's adaptation after this defence, less its adaptation now (RaidDecision.Adapt on what the theatre saw of the raid).

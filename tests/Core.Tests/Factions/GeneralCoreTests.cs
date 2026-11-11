@@ -137,7 +137,8 @@ public sealed class GeneralCoreTests
         Assert.False(seen.GarrisonKnown); // the scout sees the army leave, not the archers on the towers
         Assert.Equal(sim.Content.Raids.Intel!.AwayRaidWeightPermille, Weight());
 
-        // An hour without a look and the weight is gone.
+        // Calm again, the scout stops looking: an hour without a look and the weight is gone.
+        SetAnger(world, orc, 0);
         sim.Step((sim.Calendar.TicksPerDay / Calendar.HoursPerDay) + 1);
         Assert.Equal(1000, Weight());
     }
@@ -157,12 +158,21 @@ public sealed class GeneralCoreTests
         SaveLoadResult loaded = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content);
         Assert.True(loaded.Succeeded, loaded.Error?.Message);
         Simulation copy = loaded.Simulation!;
-        Assert.True(copy.World!.Factions.Intel.IsDefault); // until 3b-1 wires the blocks into the save
-        Assert.Null(IntelState.Read(copy, world.Factions.Intel.Write(sim.Content)));
-        Assert.Null(TributeHoldState.Read(copy, world.Factions.TributeHolds.Write()));
-        Assert.Equal(world.Factions.Intel.Records, copy.World.Factions.Intel.Records);
+        Assert.Equal(world.Factions.Intel.Records, copy.World!.Factions.Intel.Records);
         Assert.Equal(700, copy.World.Factions.TributeHolds.PermilleOf(camp.Id));
         Assert.Null(copy.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
+        sim.Step(30);
+        copy.Step(30);
+        Assert.Null(copy.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
+
+        // A game in which nothing is known writes neither block.
+        (Simulation fresh, _, _, _) = NewGame(guards: 1);
+        string json = System.Text.Encoding.UTF8.GetString(SaveGame.ToBytes(fresh, new SaveWriteOptions(Indented: true)));
+        Assert.DoesNotContain("\"intel\"", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"tributeHolds\"", json, StringComparison.Ordinal);
+
+        // The read side of the file refuses a broken block.
+        Assert.Null(IntelState.Read(copy, world.Factions.Intel.Write(sim.Content)));
 
         // A broken block is refused and leaves nothing behind.
         IntelRecordDto future = world.Factions.Intel.Write(sim.Content)![0] with { SeenTick = sim.Tick + 1 };
@@ -297,7 +307,7 @@ public sealed class GeneralCoreTests
     [Trait("Req", "FR-WAR-11")]
     public void TheMilitiaIsPricedInTheWorkItLeaves()
     {
-        Simulation sim = Buildings.BuildingTestWorld.NewGame();
+        (Simulation sim, _) = JobTestWorld.NewSettlement();
         EntityId a = JobTestWorld.SpawnIdle(sim, "lumberjack");
         EntityId b = JobTestWorld.SpawnIdle(sim, "farmer");
         int day = sim.Calendar.TicksPerDay;
@@ -309,18 +319,87 @@ public sealed class GeneralCoreTests
         Assert.Equal((4 * 45 * 3) + (4 * 100 * 250 / 1000), MilitiaPrice.OnCampaign(sim.Content, 4, 3, 250));
         Assert.Equal(6, MilitiaPrice.CampaignRoom(sim.Content, 6));
         Assert.Equal(0, MilitiaPrice.CampaignRoom(sim.Content, 0));
-        Assert.Equal(5, MilitiaPrice.Fame(sim.Content, 10));
+        Assert.Equal(5, MilitiaPrice.Fame(sim.Content, 10, 1, 1));
+        Assert.Equal(30 * 3000 / 4000, MilitiaPrice.Fame(sim.Content, 30, 2, 4)); // half the fighters are villagers: three quarters of the fame
+        Assert.Equal(30, MilitiaPrice.Fame(sim.Content, 30, 0, 4));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-11")]
+    public void TheMilitiaGoesWithTheCampaignWithinItsShareAndComesBackAVillager()
+    {
+        (Simulation sim, _, SettlementRecord camp, List<EntityId> soldiers) = NewGame(guards: 2);
+        GameWorld world = sim.World!;
+        for (int i = 0; i < 8; i++)
+        {
+            JobTestWorld.SpawnIdle(sim, "lumberjack");
+        }
+
+        // At most half of all who go (as many as the soldiers), at most the militia's share of the residents, priced in work.
+        CampaignMilitia quote = CampaignRules.MilitiaFor(sim, soldiers, 10);
+        Assert.Null(quote.Refusal);
+        Assert.Equal(2, quote.Room);
+        Assert.Equal(2, quote.Villagers.Count);
+        Assert.Equal(2L * 45 * sim.Content.Campaign.SupplyDays, quote.WorkGold);
+        Assert.Single(CampaignRules.MilitiaFor(sim, soldiers, 1).Villagers);
+
+        sim.Enqueue(new CampaignSetCommand(camp.Id, "plunder", new UnitSelection([]), Militia: 5));
+        sim.Step();
+        PartyRecord party = Party(sim);
+        List<EntityId> villagers = [.. RaidTactics.MembersOf(world, party.Id).Where(m => Combatants.IsVillager(sim, m))];
+        Assert.Equal(quote.Villagers, villagers);
+        Assert.All(villagers, v => Assert.True(AlarmRules.IsCampaignMilitia(sim, v)));
+        Assert.All(villagers, v => Assert.True(AlarmRules.IsMilitia(sim, v) && CommandOrders.IsCommandable(sim, v)));
+        Assert.All(villagers, v => Assert.True(Core.Battle.BattleRules.City(sim).IsCalledToArms(v)));
+        Assert.DoesNotContain(villagers[0], AlarmRules.MilitiaCandidates(sim, world, sim.Content.Combat.MilitiaRules));
+        Assert.Equal(0, CampaignRules.MilitiaFor(sim, soldiers, 5).Villagers.Count(villagers.Contains));
+
+        // The muster called off: villagers again, back to their work.
+        Order(sim, CampaignRules.WithdrawOrder);
+        Assert.Equal(CampaignPhase.None, Phase(sim));
+        Assert.All(villagers, v => Assert.False(AlarmRules.IsMilitia(sim, v)));
+        Assert.All(villagers, v => Assert.False(world.CombatOrders.Has(v)));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-11")]
+    public void TheCampaignMilitiaMarchesOutAndHomeWithTheSoldiers()
+    {
+        (Simulation sim, _, SettlementRecord camp, _) = NewGame(guards: 3);
+        GameWorld world = sim.World!;
+        for (int i = 0; i < 8; i++)
+        {
+            JobTestWorld.SpawnIdle(sim, "lumberjack");
+        }
+
+        sim.Enqueue(new CampaignSetCommand(camp.Id, "plunder", new UnitSelection([]), Militia: 2));
+        sim.Step();
+        List<EntityId> villagers = [.. RaidTactics.MembersOf(world, Party(sim).Id).Where(m => Combatants.IsVillager(sim, m))];
+        Assert.Equal(2, villagers.Count);
+        StepUntil(sim, CampaignPhase.March);
+        Assert.Equal(5, Party(sim).InitialCount);
+        DefId villager = Id(sim.Content, sim.Content.Combat.VillagerUnit);
+        Assert.Equal(2, Party(sim).Composition.Single(c => c.Unit == villager).Count);
+
+        // The militia at home cannot call them while they are out; the horn brings them home as villagers.
+        Assert.All(villagers, v => Assert.True(AlarmRules.IsCampaignMilitia(sim, v)));
+        Order(sim, CampaignRules.WithdrawOrder);
+        StepUntilHome(sim);
+        Assert.All(villagers, v => Assert.False(AlarmRules.IsMilitia(sim, v)));
+        Assert.All(villagers, v => Assert.True(sim.Positions.Has(v) && world.Residents.Get(v).State != Core.Residents.ResidentState.Travelling));
+        Assert.Contains(villagers[0], AlarmRules.MilitiaCandidates(sim, world, sim.Content.Combat.MilitiaRules));
     }
 
     [Fact]
     [Trait("Req", "FR-WAR-09")]
     public void TheSquadRecruitProposesTheFreeWorkersFirstAndOnlyAsManyAsThePlaces()
     {
-        Simulation sim = Buildings.BuildingTestWorld.NewGame();
-        Buildings.BuildingTestWorld.Build(sim, "storage");
+        (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement();
+        Residents.ResidentTestWorld.StoreFood(sim, storage, 400);
+        CombatTestWorld.Village(sim); // four idle farmers and a town hall: the barracks needs a village
         EntityId barracks = Buildings.BuildingTestWorld.Build(sim, "barracks");
         CombatTestWorld.Arm(sim, 10);
-        EntityId farmer = JobTestWorld.SpawnIdle(sim, "farmer");
+        EntityId farmer = sim.World!.Residents.Entities.ToArray().First(r => sim.Content.Get(sim.World.Residents.Get(r).Profession).Id == "farmer");
         EntityId lumberjack = JobTestWorld.SpawnIdle(sim, "lumberjack");
         EntityId builder = JobTestWorld.SpawnIdle(sim, "builder");
         int places = SquadRecruit.FreePlaces(sim, barracks);
@@ -346,8 +425,14 @@ public sealed class GeneralCoreTests
 
     private static void Subjugate(GameWorld world, int camp, long since)
     {
+        // Off the map a subjugated camp is in its own state (the table's check); on it, it stays active.
         int at = world.Factions.SettlementsList.FindIndex(s => s.Id == camp);
-        world.Factions.SettlementsList[at] = world.Factions.SettlementsList[at] with { SubjugatedSinceTick = since };
+        SettlementRecord record = world.Factions.SettlementsList[at];
+        world.Factions.SettlementsList[at] = record with
+        {
+            SubjugatedSinceTick = since,
+            State = record.State == SettlementState.Active ? SettlementState.Active : SettlementState.Subjugated,
+        };
     }
 
     private static void SetAnger(GameWorld world, byte faction, int anger)

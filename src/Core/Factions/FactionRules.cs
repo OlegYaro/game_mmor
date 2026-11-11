@@ -63,6 +63,7 @@ public static class FactionRules
         }
 
         SettlementMaterializer.Update(sim, world); // slice C6: camps come onto the map and leave it
+        Raids.Intel.Tick(sim); // iteration 2 (Б10): the camps in sight are counted, the wolf scouts look at the town each hour
         Trade.CaravanRules.Update(sim, world); // M5 slice C2: caravans set out, arrive and leave
     }
 

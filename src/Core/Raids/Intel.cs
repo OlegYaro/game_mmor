@@ -214,9 +214,6 @@ public sealed class IntelState : IStateHashable
         _records.Insert(insert < 0 ? _records.Count : insert, record);
     }
 
-    /// <summary>Forgets every record about <paramref name="settlement"/> (it is gone from the table).</summary>
-    internal void Forget(int settlement) => _records.RemoveAll(r => r.Settlement == settlement);
-
     private static int Compare(IntelRecord a, IntelRecord b) => a.Observer != b.Observer ? a.Observer.CompareTo(b.Observer) : a.Settlement.CompareTo(b.Settlement);
 
     private int IndexOf(int observer, int settlement) => _records.FindIndex(r => r.Observer == observer && r.Settlement == settlement);

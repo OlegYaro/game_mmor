@@ -68,10 +68,21 @@ public static class MilitiaPrice
         return rules.SharePermille >= Permille ? int.MaxValue : (int)((long)soldiers * rules.SharePermille / (Permille - rules.SharePermille));
     }
 
-    /// <summary>The fame of a deed of the militia: <see cref="CampaignMilitiaDef.FamePermille"/> of a soldier's <paramref name="fame"/> (all of it without the data).</summary>
-    public static int Fame(ContentCatalog content, int fame)
+    /// <summary>
+    /// The fame of a deed done by <paramref name="fighters"/>, <paramref name="militia"/> of them villagers (03_combat_design §5 п. 3: «наград за
+    /// славу половина»): each villager's share of <paramref name="fame"/> counts <see cref="CampaignMilitiaDef.FamePermille"/>, rounded down once;
+    /// all of it without the data, without militia or fighters.
+    /// </summary>
+    public static int Fame(ContentCatalog content, int fame, int militia, int fighters)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return content.Campaign.Militia is { } rules ? (int)((long)fame * rules.FamePermille / Permille) : fame;
+        if (content.Campaign.Militia is not { } rules || militia <= 0 || fighters <= 0)
+        {
+            return fame;
+        }
+
+        int villagers = Math.Min(militia, fighters);
+        long weight = ((long)(fighters - villagers) * Permille) + ((long)villagers * rules.FamePermille);
+        return (int)((long)fame * weight / ((long)fighters * Permille));
     }
 }

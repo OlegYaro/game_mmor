@@ -13,7 +13,10 @@ namespace Core.Sim;
 /// <param name="Settlement">Settlement number (an explored camp).</param>
 /// <param name="Mode"><c>plunder</c>, <c>destroy</c> or <c>subjugate</c> (wave 6).</param>
 /// <param name="Units">The fighters that go (empty: the default ones), at most <see cref="Content.CombatBalanceDef.MaxCommandUnits"/>.</param>
-public sealed record CampaignSetCommand(int Settlement, string Mode, UnitSelection Units) : ISimCommand
+/// <param name="Militia">
+/// Iteration 2 (Б11): how many villagers go too as the militia («+4 ополченца», <see cref="CampaignRules.MilitiaFor"/>: fewer when fewer may); 0: none.
+/// </param>
+public sealed record CampaignSetCommand(int Settlement, string Mode, UnitSelection Units, int Militia = 0) : ISimCommand
 {
     /// <summary>Value of <see cref="Kind"/>.</summary>
     public const string KindName = "campaign_set";
@@ -25,16 +28,20 @@ public sealed record CampaignSetCommand(int Settlement, string Mode, UnitSelecti
     public void Execute(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        CampaignRules.Start(sim, Settlement, Mode, Units);
+        CampaignRules.Start(sim, Settlement, Mode, Units, Militia);
     }
 
-    /// <summary>Writes the settlement, the mode, then the fighters.</summary>
+    /// <summary>Writes the settlement, the mode, the fighters, then the militia when there is one (a command without it hashes as before).</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
         writer.WriteInt32(Settlement);
         writer.WriteString(Mode);
         Units.WriteState(writer);
+        if (Militia != 0)
+        {
+            writer.WriteInt32(Militia);
+        }
     }
 }
 

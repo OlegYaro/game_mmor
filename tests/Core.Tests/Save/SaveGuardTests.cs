@@ -700,6 +700,7 @@ public sealed class SaveGuardTests
         ["CampaignSetCommand.Settlement"] = ["CampaignSetCommandDto.settlement"],
         ["CampaignSetCommand.Mode"] = ["CampaignSetCommandDto.mode"],
         ["CampaignSetCommand.Units"] = ["CampaignSetCommandDto.unitIndices", "CampaignSetCommandDto.unitGenerations"],
+        ["CampaignSetCommand.Militia"] = ["CampaignSetCommandDto.militia"],
         ["CampaignOrderCommand.Kind"] = ["CommandDto.kind"],
         ["CampaignOrderCommand.Order"] = ["CampaignOrderCommandDto.order"],
         ["CampaignOrderCommand.Tile"] = ["CampaignOrderCommandDto.tile"],
@@ -793,6 +794,8 @@ public sealed class SaveGuardTests
         ["RngStreamDto.stream"] = "Stream name; the state keeps streams by index.",
         ["ItemSlotDto.slot"] = "Slot number; the state keeps slots by index (empty slots are not saved).",
         ["SaveBodyDto.battles"] = "Battle theatres live outside SimulationState: Core.Battle.BattleTheatreState writes and reads its own block (ADR 0038).",
+        ["FactionsDto.intel"] = "The intel lives outside SimulationState: Core.Raids.IntelState writes and reads its own v25 tail block (ADR 0034).",
+        ["FactionsDto.tributeHolds"] = "The unheld tribute lives outside SimulationState: Core.Raids.TributeHoldState writes and reads its own v25 tail block (ADR 0034).",
     };
 
     [Fact]
@@ -933,6 +936,7 @@ public sealed class SaveGuardTests
             new BuildEngineCommand(new Core.Entities.EntityId(19, 2), "orc_ram"),
             new CampaignSetCommand(3, "plunder", new UnitSelection([new Core.Entities.EntityId(3, 1), new Core.Entities.EntityId(9, 4)])),
             new CampaignSetCommand(5, "destroy", new UnitSelection([])),
+            new CampaignSetCommand(6, "plunder", new UnitSelection([]), Militia: 4),
             new CampaignOrderCommand("assault"),
             new CampaignOrderCommand("camp", 4321),
             new CommandRazeCommand(new UnitSelection([new Core.Entities.EntityId(5, 2)]), new Core.Entities.EntityId(20, 1)),

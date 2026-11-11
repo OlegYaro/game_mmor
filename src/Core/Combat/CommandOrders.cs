@@ -423,7 +423,7 @@ public static partial class CommandOrders
     // A villager of the player that holds an order out of a call to arms (a save written before P-125): release takes it,
     // though the villager takes no other orders now.
     private static bool IsStrandedVillager(Simulation sim, GameWorld world, EntityId unit) =>
-        !world.Combat.Alarm.CallToArms && !AlarmRules.IsMilitia(world, unit) && sim.Entities.IsAlive(unit) && world.CombatOrders.Has(unit)
+        !world.Combat.Alarm.CallToArms && !AlarmRules.IsMilitia(sim, unit) && sim.Entities.IsAlive(unit) && world.CombatOrders.Has(unit)
         && world.Combatants.TryGet(unit, out Combatant c) && c.Faction == FactionIds.Player && Combatants.IsVillager(sim, unit);
 
     /// <summary>
@@ -741,10 +741,10 @@ public static partial class CommandOrders
         // Wave 5b-1: a siege engine of the player (a ram) takes orders, though it strikes only structures.
         if (sim.Content.Get(c.Unit) is not UnitDef { Flees: false } fighter || (fighter.StructuresOnly && fighter.Engine is null) || !sim.Positions.Has(entity)
             || !world.Movers.Has(entity)
-            || (!world.Combat.Alarm.CallToArms && Combatants.IsVillager(sim, entity) && !AlarmRules.IsMilitia(world, entity)))
+            || (!world.Combat.Alarm.CallToArms && Combatants.IsVillager(sim, entity) && !AlarmRules.IsMilitia(sim, entity)))
         {
             // Villagers fight with a club since 24.10.2026, but the player orders them only while everyone is called to arms or
-            // while they stand in the militia (wave 2b).
+            // while they stand in the militia (wave 2b), at home or on a campaign (iteration 2, Б11).
             return NotAFighter;
         }
 

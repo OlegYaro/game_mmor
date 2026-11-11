@@ -151,6 +151,14 @@ public sealed record EdictDto(string Edict, long StartTick, long UntilTick);
 /// The last raid on the player that ended on the map (iteration 2 И4: a v24 field with a natural default, written only once a raid ended; a
 /// file without it reads as a game in which none did).
 /// </param>
+/// <param name="Intel">
+/// Iteration 2 (Б10, ADR 0034): what each faction knows of the others' settlements (<see cref="Core.Raids.IntelState"/>), by observer then
+/// settlement; a tail block of v25 written only once something is known, a file without it reads as a game in which nobody saw anything.
+/// </param>
+/// <param name="TributeHolds">
+/// Iteration 2 (Б20): the shares of the subjugated camps that are not held (<see cref="Core.Raids.TributeHoldState"/>), by settlement; a tail
+/// block of v25 written only while one pays less than in full, a file without it reads as every subjugated camp paying in full.
+/// </param>
 public sealed record FactionsDto(
     long GraceUntilTick,
     IReadOnlyList<FactionStateDto> States,
@@ -170,7 +178,9 @@ public sealed record FactionsDto(
     int NextCaptiveId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<NeighbourOrderDto>? Orders = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AllyHelpDto>? AllyHelps = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LastRaidDto? LastRaid = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LastRaidDto? LastRaid = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.IntelRecordDto>? Intel = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.TributeHold>? TributeHolds = null);
 
 /// <summary>The last raid on the player that ended on the map (iteration 2 И4, format v24 with a defaulting field).</summary>
 /// <param name="Source">The settlement the raid came from.</param>

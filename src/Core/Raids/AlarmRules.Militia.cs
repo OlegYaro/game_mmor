@@ -68,6 +68,24 @@ public static partial class AlarmRules
         return world.Combat.Militia is { } militia && militia.Contains(entity);
     }
 
+    /// <summary>
+    /// Iteration 2 (Б11, 03_combat_design §5 п. 3): true when <paramref name="entity"/> is a villager who goes with the player's campaign —
+    /// it fights as the militia (its bonus, its squads, its orders) until the campaign is home, apart from the militia at home.
+    /// </summary>
+    public static bool IsCampaignMilitia(Simulation sim, EntityId entity)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && world.PartyMembers.TryGet(entity, out PartyMember member) && CampaignRules.TryGet(world, out PartyRecord campaign)
+            && member.Party == campaign.Id && Combatants.IsVillager(sim, entity);
+    }
+
+    /// <summary>True when <paramref name="entity"/> stands in the militia at home (<see cref="IsMilitia(GameWorld, EntityId)"/>) or on the campaign (<see cref="IsCampaignMilitia"/>).</summary>
+    public static bool IsMilitia(Simulation sim, EntityId entity)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && (IsMilitia(world, entity) || IsCampaignMilitia(sim, entity));
+    }
+
     /// <summary>The price of calling the militia now (see <see cref="MilitiaQuote"/>). Read only.</summary>
     public static MilitiaQuote QuoteMilitia(Simulation sim)
     {
@@ -236,7 +254,8 @@ public static partial class AlarmRules
         {
             EntityId entity = owners[i];
             Resident resident = world.Residents.Get(entity);
-            if (resident.State is ResidentState.Arriving or ResidentState.Leaving or ResidentState.Travelling || !Combatants.IsVillager(sim, entity)
+            // Iteration 2 (Б11): a villager going with the campaign is not called at home.
+            if (resident.State is ResidentState.Arriving or ResidentState.Leaving or ResidentState.Travelling || world.PartyMembers.Has(entity) || !Combatants.IsVillager(sim, entity)
                 || !CombatRules.IsAlive(sim, entity) || !sim.Positions.Has(entity) || !world.Movers.Has(entity)
                 || (world.Combatants.Get(entity).Flags & CombatantConditions.Downed) != 0)
             {

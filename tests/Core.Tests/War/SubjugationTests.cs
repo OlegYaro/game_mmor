@@ -163,6 +163,7 @@ public sealed class SubjugationTests
         long day = sim.Calendar.TicksPerDay;
         Factions.FactionTestWorld.StepTo(sim, day + 100);
         SubjugateByHand(sim, camp);
+        HoldByRelation(sim);
         SettlementRecord before = Record(sim, camp);
         int tribute = SubjugationRules.TributeOf(sim.Content, before);
         Assert.Equal(Rules.TributeGoldPerDayByLevel[1], tribute);
@@ -206,6 +207,7 @@ public sealed class SubjugationTests
         int b = RaidTestWorld.AddCamp(sim, RaidTestWorld.Orc, level: 2);
         SubjugateByHand(sim, a);
         SubjugateByHand(sim, b);
+        HoldByRelation(sim);
         long seen = sim.World!.FactionEvents.Count == 0 ? 0 : sim.World.FactionEvents[^1].Sequence;
         Factions.FactionTestWorld.StepTo(sim, sim.Calendar.TicksPerDay);
         FactionEvent paid = Assert.Single(sim.World.FactionEvents, e => e.Sequence > seen && e.Kind == FactionEventKind.TributePaid);
@@ -440,5 +442,18 @@ public sealed class SubjugationTests
         List<SettlementRecord> settlements = sim.World!.Factions.SettlementsList;
         int index = settlements.FindIndex(s => s.Id == camp);
         settlements[index] = settlements[index] with { State = SettlementState.Subjugated, SubjugatedSinceTick = sim.Tick };
+    }
+
+    // Iteration 2 (Б20): the orcs' relation lifted to the hold line, so the subjugated camps are held and pay in full (one tick).
+    private static void HoldByRelation(Simulation sim)
+    {
+        int below = Rules.HoldRelation - RelationRules.Get(sim, FactionIds.Player, RaidTestWorld.Orc);
+        if (below > 0)
+        {
+            sim.Enqueue(new DevRelationCommand(FactionIds.NameOf(sim.Content, RaidTestWorld.Orc), below));
+            sim.Step();
+        }
+
+        Assert.True(RelationRules.Get(sim, FactionIds.Player, RaidTestWorld.Orc) >= Rules.HoldRelation);
     }
 }

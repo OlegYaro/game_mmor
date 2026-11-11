@@ -23,6 +23,16 @@ namespace Core.Raids;
 public sealed record CampaignMuster(int Gathered, int Total, IReadOnlyList<EntityId> Late, long TicksLeft, long DepartsIn);
 
 /// <summary>
+/// The militia a campaign may take, as the «Войско» window tells it (iteration 2, Б11, 03_combat_design §4.2, §5 п. 3: «+4 ополченца: −4
+/// работника на время похода, ≈ −180 зол. производства»; <see cref="CampaignRules.MilitiaFor"/>).
+/// </summary>
+/// <param name="Villagers">The villagers that would go, in the militia's call order.</param>
+/// <param name="Room">Most villagers that may go with these fighters now.</param>
+/// <param name="WorkGold">The work <paramref name="Villagers"/> leave undone for the campaign's supply days, in gold.</param>
+/// <param name="Refusal">Why none may go (<see cref="AlarmRules.MilitiaAlreadyCalled"/>, <see cref="AlarmRules.MilitiaTooFew"/>), or null.</param>
+public sealed record CampaignMilitia(IReadOnlyList<EntityId> Villagers, int Room, long WorkGold, string? Refusal);
+
+/// <summary>
 /// The player's campaign «поход одним действием» (wave 5b-2, ADR 0029; <c>docs/audit/06_siege_research.md</c> §3,
 /// <c>07_critic_siege.md</c> С5, С13, С19, С21, С26–С28; <c>data/balance/campaign.json</c>): the soldiers gather at the banner, march
 /// off the map to a point near the target and walk the last tiles in formation, pitch a field camp, storm, fall back, withdraw and
@@ -230,6 +240,23 @@ public static partial class CampaignRules
     }
 
     /// <summary>
+    /// Executes <see cref="CampaignSetCommand"/>: the campaign is called (the muster), or the command is refused with an event; iteration 2
+    /// (Б11): up to <paramref name="militia"/> villagers go too (<see cref="MilitiaFor"/>, fewer when fewer may).
+    /// </summary>
+    internal static void Start(Simulation sim, int settlement, string mode, UnitSelection units, int militia = 0)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (Plan(sim, settlement, mode, units, out List<EntityId> fighters, out int banner, out int campTile) is { } why)
+        {
+            Refuse(sim, settlement, why);
+            return;
+        }
+
+        IReadOnlyList<EntityId> villagers = militia > 0 ? MilitiaFor(sim, fighters, militia).Villagers : [];
+        CallUp(sim, settlement, mode, [.. fighters, .. villagers], banner, campTile);
+    }
+
+    /// <summary>
     /// <see cref="Threat"/> while the threat at home holds the muster back (it sets out once it is over), or null: a campaign not yet out
     /// waits at the banner (iteration 2 И4; the game tells it in the panel).
     /// </summary>
@@ -295,6 +322,38 @@ public static partial class CampaignRules
 
         long left = Math.Max(0, sim.Content.Campaign.MusterTicks - (sim.Tick - party.PhaseTick));
         return new CampaignMuster(total - late.Count, total, late, left, DepartsInTicks(sim));
+    }
+
+    /// <summary>
+    /// Iteration 2 (Б11, 03_combat_design §5 п. 3): up to <paramref name="wanted"/> villagers that would go with a campaign of
+    /// <paramref name="fighters"/> as its militia — the militia's call order (<see cref="MilitiaDef.ProfessionOrder"/>), not those in a shelter or
+    /// already at the posts; at most the militia's share of the residents (<see cref="MilitiaDef.SharePermille"/>), at most
+    /// <see cref="CampaignMilitiaDef.SharePermille"/> of all who go (<see cref="MilitiaPrice.CampaignRoom"/>) and within
+    /// <see cref="FighterCap"/> — with their work for the supply days in gold. None while the militia stands at home. Read only.
+    /// </summary>
+    public static CampaignMilitia MilitiaFor(Simulation sim, IReadOnlyCollection<EntityId> fighters, int wanted)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(fighters);
+        if (sim.World is not { } world || sim.Content.Combat.Militia is not { } rules || sim.Content.Campaign.Militia is null)
+        {
+            return new CampaignMilitia([], 0, 0, AlarmRules.MilitiaTooFew);
+        }
+
+        MilitiaQuote quote = AlarmRules.QuoteMilitia(sim);
+        if (quote.Refusal == AlarmRules.MilitiaAlreadyCalled)
+        {
+            return new CampaignMilitia([], 0, 0, quote.Refusal);
+        }
+
+        List<EntityId> candidates = AlarmRules.MilitiaCandidates(sim, world, rules)
+            .FindAll(v => world.Residents.Get(v).State is not (ResidentState.Sheltering or ResidentState.Sheltered or ResidentState.Defending));
+        int soldiers = fighters.Count(f => !Siege.SiegeWorks.IsEngine(sim, f));
+        int room = Math.Min(Math.Min(quote.Cap, candidates.Count), Math.Min(MilitiaPrice.CampaignRoom(sim.Content, soldiers), FighterCap(sim) - fighters.Count));
+        room = Math.Max(0, room);
+        List<EntityId> going = candidates.GetRange(0, Math.Min(room, Math.Max(0, wanted)));
+        long work = MilitiaPrice.WorkGold(sim, going, (long)sim.Content.Campaign.SupplyDays * sim.Calendar.TicksPerDay);
+        return new CampaignMilitia(going, room, work, room == 0 ? AlarmRules.MilitiaTooFew : null);
     }
 
     /// <summary>The fighters a campaign with <paramref name="units"/> would take (the default ones when none are named); empty without a world.</summary>
@@ -413,16 +472,9 @@ public static partial class CampaignRules
         return campTile < 0 ? Unreachable : null;
     }
 
-    /// <summary>Executes <see cref="CampaignSetCommand"/>: the campaign is called (the muster), or the command is refused with an event.</summary>
-    internal static void Start(Simulation sim, int settlement, string mode, UnitSelection units)
+    // The campaign is called: the party, its members following the hero to the banner.
+    private static void CallUp(Simulation sim, int settlement, string mode, List<EntityId> fighters, int banner, int campTile)
     {
-        ArgumentNullException.ThrowIfNull(sim);
-        if (Plan(sim, settlement, mode, units, out List<EntityId> fighters, out int banner, out int campTile) is { } why)
-        {
-            Refuse(sim, settlement, why);
-            return;
-        }
-
         GameWorld world = sim.World!;
         FactionTable table = world.Factions;
         int s = IndexOfSettlement(world, settlement);

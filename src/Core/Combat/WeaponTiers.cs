@@ -179,8 +179,9 @@ public static class WeaponTiers
             {
                 attack += SkillOf(resident, unit.IsRanged) / content.Combat.SkillDivisor;
 
-                // Wave 2b: a villager of the militia fights with what comes to hand (pitchforks, axes, boards for shields).
-                if (content.Combat.Militia is { } militia && Raids.AlarmRules.IsMilitia(world, entity))
+                // Wave 2b: a villager of the militia fights with what comes to hand (pitchforks, axes, boards for shields); iteration 2
+                // (Б11): on a campaign too.
+                if (content.Combat.Militia is { } militia && Raids.AlarmRules.IsMilitia(sim, entity))
                 {
                     attack += militia.AttackBonus + Heroes.ChiefRules.Effect(sim, TalentEffects.MilitiaAttack);
                     defense += militia.DefenseBonus + Heroes.ChiefRules.Effect(sim, TalentEffects.MilitiaDefense);

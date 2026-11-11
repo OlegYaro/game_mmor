@@ -179,7 +179,7 @@ public abstract record CommandDto
             CommandBreachCommand c => new CommandBreachCommandDto(Indices(c.Units), Generations(c.Units), c.Gate.Index, c.Gate.Generation),
             FitCauldronCommand c => new FitCauldronCommandDto(c.Gate.Index, c.Gate.Generation),
             BuildEngineCommand c => new BuildEngineCommandDto(c.Building.Index, c.Building.Generation, c.Unit),
-            CampaignSetCommand c => new CampaignSetCommandDto(c.Settlement, c.Mode, Indices(c.Units), Generations(c.Units)),
+            CampaignSetCommand c => new CampaignSetCommandDto(c.Settlement, c.Mode, Indices(c.Units), Generations(c.Units), c.Militia),
             CampaignOrderCommand c => new CampaignOrderCommandDto(c.Order, c.Tile),
             CommandRazeCommand c => new CommandRazeCommandDto(Indices(c.Units), Generations(c.Units), c.Building.Index, c.Building.Generation),
             ReleaseCampCommand c => new ReleaseCampCommandDto(c.Settlement),
@@ -869,10 +869,12 @@ public sealed record BuildEngineCommandDto(int Index, int Generation, string Uni
 /// <param name="Mode"><c>plunder</c>, <c>destroy</c> or <c>subjugate</c> (wave 6).</param>
 /// <param name="UnitIndices">Slot index of each fighter (empty: the default ones).</param>
 /// <param name="UnitGenerations">Generation of each fighter.</param>
-public sealed record CampaignSetCommandDto(int Settlement, string Mode, IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations) : CommandDto
+/// <param name="Militia">Iteration 2 (Б11): villagers that go too; written only when above 0 (a command without it reads as none).</param>
+public sealed record CampaignSetCommandDto(int Settlement, string Mode, IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Militia = 0) : CommandDto
 {
     /// <inheritdoc />
-    public override ISimCommand ToCommand() => new CampaignSetCommand(Settlement, Mode ?? string.Empty, Units(UnitIndices, UnitGenerations));
+    public override ISimCommand ToCommand() => new CampaignSetCommand(Settlement, Mode ?? string.Empty, Units(UnitIndices, UnitGenerations), Militia);
 }
 
 /// <summary>DTO of <see cref="CampaignOrderCommand"/> (format v24, wave 5b-2, without a bump).</summary>

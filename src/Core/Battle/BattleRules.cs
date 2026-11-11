@@ -131,7 +131,7 @@ public static class BattleRules
             return false;
         }
 
-        if (AlarmRules.IsMilitia(world, entity))
+        if (AlarmRules.IsMilitia(sim, entity))
         {
             return true;
         }

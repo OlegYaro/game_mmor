@@ -21,3 +21,17 @@
 Отклонения чисел от 03 §3.4 и причины — ADR 0034 «Калибровка».
 
 Эталоны: `contentHash` всех реплеев (новые секции `combat.json`), хэш `combat` у игр с бойцами, `bot_raid_12.csv`, нет `save_v25.sav` — пересоздаёт основной поток. Смоук в worktree падает до игры: «Atlas image 'res://art/atlas_tiles.png' cannot be loaded» (нет импорта ресурсов Godot в новом worktree), к правкам не относится.
+
+## Поток 3b-2 «Полководец: Core» (Б9 Core, Б10, Б11, Б12 Core, Б18, Б19 `Power`, Б20; 11.11.2026)
+
+Что вошло (подробно — ADR 0034, раздел «Полководец: Core»): одна формула силы `CampaignEstimate.Power` (орк-воин 30, мечник с мечом I ≈ 31, лучник ×2 вне ближнего боя, волк ≈ 39, таран 0); разведка без читов в обе стороны (`Raids/Intel.cs`, запись стареет на 25 ‰ в день, ИИ знает только защитников, вступивших в бой, и уход войска, увиденный волком); вес набега ×1500 ‰, пока волк видел уход; оценка похода только по разведке, с вилкой, подсказками («разведайте», «нужен таран», «на стенах N стрелков», «мало бойцов»), едой на поход и уровнем ворот; общий отход войска при силе < 500 ‰; счёт сбора и «Выступить без них», «выступим через N с»; потолок похода 24 / 24 / 40 / 64 по эпохе; ополчение в поход (`CampaignSetCommand.Militia`, доля ≤ 500 ‰, цена в работе, слава вполовину); найм отрядом (`SquadRecruit`, только чтение); подчинение с удержанием (дань −100 ‰ в день без удержания), территория сожжённого и подчинённого лагеря; хвостовые блоки v25 `FactionsDto.intel` и `tributeHolds`.
+
+Числа — `campaign.json estimate.formula/staleIntelDays/hintShooters`, `armyRetreatPermille`, `militia`; `factions.json playerRaidFightersByEra`, `subjugation.holdRelation/holdTiles/unheldDecayPermille`; `raids.json intel` (схемы сверены `tools/schemagen.sh`).
+
+Тесты: `Factions/GeneralCoreTests` (14), правки `War/SubjugationTests` (лагерь удержан отношением), `Save/SaveGuardTests` (новые поля), `War/CampaignTests`, `War/PlayerRaidTests`, `Heroes/ChiefTests` (потолок 64 и по эпохе).
+
+Вне списка владения тронуто: `Battle/BattleOutcomeRules.cs` (разведка после обороны, слава ополчения), `Battle/BattleRules.cs`, `Combat/CommandOrders.cs`, `Combat/WeaponTiers.cs`, `Economy/CityPort.cs` (ополчение похода считается призванным и не уходит в укрытие), `Factions/FactionRules.cs` (такт разведки), `Factions/FactionTable.cs` (блоки и хэш), `Buildings/Construction.cs` (земля лагеря), `Save/SaveDtos.cs`, `Save/SaveGame.cs`, `Save/CommandDtos.cs`.
+
+Не сделано: приказ «Разведать» следопыту из хижины (Б10: нужен житель-разведчик, правка `Jobs`); окно «Войско» и карточка цели — 3b-3; Орда (`JoinsHorde` — только признак) — 4b.
+
+Эталоны: хэш `factions` меняется у всех игр, где игрок видел лагерь (запись разведки), `contentHash` (новые секции данных) — пересоздаёт основной поток.
