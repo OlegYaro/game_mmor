@@ -37,3 +37,20 @@
 Не сделано: приказ «Разведать» следопыту из хижины (Б10: нужен житель-разведчик, правка `Jobs`); окно «Войско» и карточка цели — 3b-3; Орда (`JoinsHorde` — только признак) — 4b.
 
 Эталоны: хэш `factions` меняется у всех игр, где игрок видел лагерь (запись разведки), `contentHash` (новые секции данных) — пересоздаёт основной поток.
+
+## Поток 3b-5 «Автобой и арена» (Б23, Core; 11.11.2026)
+
+Что вошло (подробно — ADR 0038, «Дополнение 11.11.2026: автобой и арена»): команда `battle_delegate` (`Simulation/BattleCommands.cs`, DTO в `Save/CommandDtos.cs`) — весь бой или один отряд командиру, «взять командование» обратно; отметка `BattleTheatre.Delegated` в хэше и сохранении только пока стоит; штурм под командиром трубит сам или уводит сломленное войско домой; оборона под командиром (`Battle/PlayerDefense.cs`) — посты тревоги, ополчение при слабости, стража на прорвавшихся в город; причины остановки быстрого прогона (`BattleDelegation.StopReason`). Арена `tests/Core.Tests/Battle/BattleArena.cs`, боты `defend_delegate` и `assault_delegate` (`CampaignTactic.Delegate`, `SettlerOptions.DelegateDefence`). Числа — `battle.json delegate` (схема пересоздана).
+
+Тесты: `Battle/BattleDelegateTests` (8), `Battle/BattleArenaTests` (2 + сценарий 5, Simulation), `Battle/DelegateScenarioTests` (сценарий 17, Simulation), образцы команды в `Save/SaveGuardTests`.
+
+| Стенд | Итог | Тест |
+| --- | --- | --- |
+| Сценарий 5 на арене, поле, 4 × 5 × 6 за ≈ 1 с | мечники 533 ‰, 4+4 400, лучники 200, ополчение + 2 мечника 633; каждый проигрывает хотя бы одному составу (0 ‰ против «4 воина + 2 наездника»); у орков «4 воина + 2 наездника» 1000 ‰, «8 воинов» 875 | зелёный (критерий — составы игрока) |
+| Сценарий 17, 4 seed × 60 дней, ≈ 1,7 мин (Release) | `defend_delegate` отбил 11 из 12 против 9 из 12 у `design`, жителей не потеряли оба; `assault_delegate` 12 штурмов, взял 8 лагерей, павших 24 — `campaign_ladders` 31 штурм, взял 1, павших 122 | зелёный; делегат сильнее ручных ботов: ручные боты слабы, а не делегат силён (вопрос к 3b-4 и владельцу) |
+
+Не сделано: Game-часть (`SimulationHost.RunBattleFrame`, кнопка «Доверить командиру», вилка исхода в `Ui/Battle/*`) — `Ui/Battle` у другого потока; пятый состав сценария 5 (мантелет, 4a) и частокол на арене.
+
+Вне списка владения тронуто: `Battle/BattleSystem.cs` (одна строка: `BattleDelegation.Update` после `BattleRules.Update`), `Battle/BattleTheatre.cs` и `Battle/BattleTheatreState.cs` (отметка делегата), `Content/BattleDefinitions.cs` (секция `delegate`), `Simulation/Strategies/*` (два бота).
+
+Эталоны: `contentHash` (новая секция `battle.json`) — пересоздаёт основной поток; хэши игр без делегата не меняются.

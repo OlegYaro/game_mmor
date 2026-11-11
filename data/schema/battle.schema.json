@@ -55,6 +55,40 @@
             "minimum": 0,
             "maximum": 8,
             "description": "The result keeps this many morale causes per routed squad."
+          },
+          "delegate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "militiaBelowPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Call the militia while the defenders' power is below this share (thousandths) of the attackers'; 0 never."
+              },
+              "interceptTiles": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 64,
+                "description": "A melee defender on a post goes for a raider inside the town within this many tiles; 0 sends nobody."
+              },
+              "huntersPerRaider": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8,
+                "description": "At most this many defenders go for one raider."
+              }
+            },
+            "required": [
+              "militiaBelowPermille",
+              "interceptTiles",
+              "huntersPerRaider"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Iteration 2 (Б23): the commander a battle is given to by «Доверить командиру»."
           }
         },
         "required": [

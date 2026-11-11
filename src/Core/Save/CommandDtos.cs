@@ -94,6 +94,7 @@ namespace Core.Save;
 [JsonDerivedType(typeof(OrderDeliverCommandDto), OrderDeliverCommand.KindName)]
 [JsonDerivedType(typeof(Core.Economy.SetWorkshopKeepCommandDto), SetWorkshopKeepCommand.KindName)]
 [JsonDerivedType(typeof(PrepareBattleCommandDto), PrepareBattleCommand.KindName)]
+[JsonDerivedType(typeof(BattleDelegateCommandDto), BattleDelegateCommand.KindName)]
 [JsonDerivedType(typeof(GatherSquadCommandDto), GatherSquadCommand.KindName)]
 [JsonDerivedType(typeof(SquadOrderCommandDto), SquadOrderCommand.KindName)]
 public abstract record CommandDto
@@ -188,6 +189,7 @@ public abstract record CommandDto
             OrderDeliverCommand c => new OrderDeliverCommandDto(c.Faction),
             SetWorkshopKeepCommand c => new Core.Economy.SetWorkshopKeepCommandDto(c.Building.Index, c.Building.Generation, c.Count),
             PrepareBattleCommand => new PrepareBattleCommandDto(),
+            BattleDelegateCommand c => new BattleDelegateCommandDto(c.Theatre, c.Squad, c.On),
             GatherSquadCommand c => new GatherSquadCommandDto(c.Squad),
             SquadOrderCommand c => new SquadOrderCommandDto(c.Squad, Core.Combat.CombatNames.SquadOrders[(int)c.Order], c.Tile, c.Target, c.Building.Index,
                 c.Building.Generation, c.Queue),
@@ -714,6 +716,16 @@ public sealed record PrepareBattleCommandDto : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new PrepareBattleCommand();
+}
+
+/// <summary>DTO of <see cref="BattleDelegateCommand"/> (iteration 2, Б23; format v25 without a bump: older saves never hold it).</summary>
+/// <param name="Theatre">The battle's id.</param>
+/// <param name="Squad">0 for the whole battle, else the player's squad's id.</param>
+/// <param name="On">True to give it to the commander, false to take the battle back.</param>
+public sealed record BattleDelegateCommandDto(int Theatre, int Squad, bool On) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new BattleDelegateCommand(Theatre, Squad, On);
 }
 
 /// <summary>DTO of <see cref="PoachCommand"/> (since format v20, 29.10.2026).</summary>

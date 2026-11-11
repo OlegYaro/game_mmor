@@ -44,6 +44,9 @@ internal sealed record SettlerOptions
     /// <summary>Wave 2b: calls the militia as soon as a raid is announced (the alarm of the warning), not only once it is on the map.</summary>
     public bool MilitiaAtWarning { get; init; }
 
+    /// <summary>Iteration 2 (Б23): gives the city's defence to its commander («Доверить командиру») as soon as its battle opens.</summary>
+    public bool DelegateDefence { get; init; }
+
     public bool Fields { get; init; } = true;
 
     /// <summary>Sawmill and stonecutter (lumber and blocks).</summary>
@@ -254,6 +257,11 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
         if (_o.Militia || _o.MilitiaAtWarning)
         {
             CallMilitiaOnRaid(bot, atWarning: _o.MilitiaAtWarning);
+        }
+
+        if (_o.DelegateDefence)
+        {
+            DelegateDefence(bot);
         }
 
         bot.Plans = !_o.Naive;
