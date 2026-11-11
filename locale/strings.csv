@@ -2025,3 +2025,103 @@ ui.battle.outcome.attackers_withdrew,Враг отступил,The enemy withdre
 ui.battle.outcome.attackers_routed,Враг бежал,The enemy fled
 ui.battle.outcome.defenders_routed,Защитники бежали,The defenders fled
 ui.battle.outcome.time_out,Время вышло,Time ran out
+ui.battle.intro_assault,Штурм! Лагерь: {0},Storm! The camp of the {0}
+ui.battle.speed_tip,"Пауза (пробел), ×½, ×1, ×2 ([ и ]). Время идёт для всего мира","Pause (Space), ×½, ×1, ×2 ([ and ]). Time runs for the whole world"
+ui.battle.ours_assault,Наши: {0} · сила {1},Ours: {0} · strength {1}
+ui.battle.theirs_assault,Их сила: {0},Their strength: {0}
+ui.battle.retreat,Отступить,Retreat
+ui.battle.retreat_tip,"Трубить отход: войско уходит в полевой лагерь, затем домой (спросим о цене)","Sound the retreat: the army falls back to the field camp, then home (the price is asked first)"
+ui.battle.retreat_question,"Отступить из штурма? Арьергард: в схватке сейчас {0} наших — они могут не уйти. Каждый отряд теряет {1} морали.","Retreat from the storm? Rear guard: {0} of ours are in melee now and may not get away. Every squad loses {1} morale."
+ui.battle.approach_notice,"Подступы: войско в лагере, штурм — по вашему слову","Approaches: the army camps, the storm is at your word"
+ui.battle.approach_tip,"Игра на паузе (настройка). Отряды без приказа поведёт командир штурма. Затянуть подступы — тратить припасы и ждать вылазки","The game is paused (a setting). Squads without orders follow the storm's commander. Waiting here costs food and invites a sortie"
+ui.battle.to_city,В город,To the city
+ui.battle.to_city_tip,"Вернуться к городу, пока войско ждёт в лагере: «Войско» (V) → «К войску»","Back to the city while the army waits in its camp: «Army» (V) → «To the army»"
+ui.battle.other.defence,"{0} идут на город, будут через {1}","The {0} march on the city, here in {1}"
+ui.battle.other.assault,"Штурм ({0}): {1}, наших {2}","Storm ({0}): {1}, ours {2}"
+ui.hint.assault_approach,Подступы: «Штурм!» — и командир поведёт войско.,Approaches: «Storm!» and the commander leads.
+ui.hint.assault_storm,Отряд: Q атака и X отход. «Отступить» вверху.,Squad: Q attacks and X falls back. Retreat on top.
+ui.squad.chosen,Выбран отряд,Selected squad
+ui.squad.more,и ещё {0},and {0} more
+ui.squad.card_tip,"Щелчок — выбрать отряд, двойной — камера к нему","Click: select the squad; double click: the camera to it"
+ui.squad.morale_tip,"Мораль отряда: стоит, колеблется (слабее бьёт), бежит (не слушает приказов), собирается","The squad's morale: steady, wavering (weaker blows), routing (takes no orders), rallying"
+ui.squad.morale.steady,стоит,steady
+ui.squad.morale.wavering,колеблется,wavering
+ui.squad.morale.routing,бежит,routing
+ui.squad.morale.rallying,собирается,rallying
+ui.squad.order.none,без приказа,no order
+ui.squad.order.attack,атакует,attacking
+ui.squad.order.hold,держит,holding
+ui.squad.order.retreat,отходит,falling back
+ui.squad.order.flank,обходит,flanking
+ui.squad.order.take_wall,на стене,on the wall
+ui.squad.role.melee,мечи,swords
+ui.squad.role.ranged,лучники,archers
+ui.squad.role.militia,ополчение,militia
+ui.squad.role.mounted,всадники,riders
+ui.squad.role.engine,машина,engine
+ui.squad.order_button.attack,Атака,Attack
+ui.squad.order_button.hold,Держать,Hold
+ui.squad.order_button.retreat,Отступить,Fall back
+ui.squad.order_button.flank,Обойти,Flank
+ui.squad.order_button.take_wall,Занять стену,Take the wall
+ui.squad.refused.no_enemy,Рядом нет вражеского отряда,No enemy squad near
+ui.squad.refused.no_wall,В этом бою нет вашей стены или башни,No wall or tower of yours in this battle
+ui.squad.refused.routing,"Отряд бежит и не слушает приказов","The squad flees and takes no orders"
+ui.squad.refused.no_squad,Выбранные бойцы не в отряде,The selected fighters are in no squad
+ui.target.title,{0} · {1},{0} · {1}
+ui.target.hostile,Враждебны · отношение {0},Hostile · relation {0}
+ui.target.peaceful,Мирные · отношение {0},Peaceful · relation {0}
+ui.target.aim.plunder,Грабить,Plunder
+ui.target.aim.destroy,Сжечь,Burn
+ui.target.aim.subjugate,Подчинить,Subjugate
+ui.target.go,Выступить,Set out
+ui.target.scout_first,"Сначала разведайте: лагерь не виден","Scout it first: the camp is unseen"
+ui.campaign.intel.unknown,"Гарнизон: неизвестно (обычно ~{0}–{1})","Garrison: unknown (usually ~{0}–{1})"
+ui.campaign.intel.seen_days,"Гарнизон: ~{0}–{1} (видели {2} дн. назад)","Garrison: ~{0}–{1} (seen {2} days ago)"
+ui.campaign.intel.gate,ворота ур. {0},gate level {0}
+ui.campaign.hint.scout,разведайте лагерь,scout the camp
+ui.campaign.hint.ram,нужен таран или катапульта,a ram or a catapult is needed
+ui.campaign.hint.shooters,на стенах много стрелков — щиты,many shooters on the walls: shields
+ui.campaign.hint.more_fighters,ещё бойцы,more fighters
+ui.campaign.food_need,Припасы: {0} еды на {1} дн.,Supplies: {0} food for {1} days
+ui.campaign.travel,"Путь: ≈ {0} ч игры ({1} мин на ×1)","Way: ≈ {0} h of game ({1} min at ×1)"
+ui.army.title,Войско,Army
+ui.army.help,"Отряды, сбор, поход и найм. «Собрать войско» откроет карту на лагере; «Штурм!» — у лагеря, дальше ведёт командир","Squads, muster, campaign and hiring. «Muster the army» opens the map on the camp; «Storm!» at the camp, then the commander leads"
+ui.army.summary,"Солдат: {0} · жалованье {1} зол./день · сила похода {2} · дома остаются: {3}","Soldiers: {0} · wages {1} gold/day · campaign strength {2} · staying home: {3}"
+ui.army.squads,Отряды,Squads
+ui.army.no_squads,"Отрядов нет: солдаты сами встают в отряд в казарме или в походе","No squads: soldiers form one by themselves at a barracks or on a campaign"
+ui.army.col.squad,Отряд,Squad
+ui.army.col.count,Бойцов,Fighters
+ui.army.col.morale,Мораль,Morale
+ui.army.col.where,Где,Where
+ui.army.where.home,дома,at home
+ui.army.where.posts,на посту,on posts
+ui.army.where.campaign,в походе,on campaign
+ui.army.campaign,Поход,Campaign
+ui.army.no_target,"Цели нет: разведайте лагерь героем","No target: let the hero see a camp"
+ui.army.target,Цель: {0},Target: {0}
+ui.army.muster,Собрать войско,Muster the army
+ui.army.muster_tip,"Откроет карту на лагере: выберите цель и «Выступить» — войско соберётся у знамени","Opens the map on the camp: pick the aim and «Set out»: the army gathers at the banner"
+ui.army.march,Выступить без них,Set out without them
+ui.army.march_tip,"Выступить сейчас с теми, кто уже у знамени",Set out now with those at the banner
+ui.army.resume,К войску,To the army
+ui.army.call_off,Распустить сбор,Call the muster off
+ui.army.call_off_tip,"Трубить отбой: бойцы вернутся по местам, припасы не тронуты","Sound the recall: the fighters go back to their places, no food was taken"
+ui.army.muster.all,Собрано {0} из {1},Gathered {0} of {1}
+ui.army.muster.waiting,"Собрано {0} из {1}, ждём «{2}» — {3} с","Gathered {0} of {1}, waiting for «{2}»: {3} s"
+ui.army.muster.departs,Выступим через {0} с,Setting out in {0} s
+ui.army.militia,Ополчение в поход,Militia along
+ui.army.militia_tip,"Жители идут в поход отрядами ополчения: не больше половины войска, слава за них вполовину","Villagers march as militia squads: at most half the army, half the fame for them"
+ui.army.militia.price,"+{0} ополченцев: −{0} работников на время похода, ≈ −{1} зол. производства (можно до {2})","+{0} militia: −{0} workers for the campaign, ≈ −{1} gold of work (up to {2})"
+ui.army.militia.room,Можно взять до {0} ополченцев,Up to {0} militia may go
+ui.army.militia.none.too_few,"Ополчение не взять: мало жителей или солдат","No militia: too few villagers or soldiers"
+ui.army.militia.none.already_called,"Ополчение уже стоит дома","The militia stands at home already"
+ui.army.recruit,Набрать отряд,Raise a squad
+ui.army.hire,Нанять {0},Hire {0}
+ui.army.hire_none,Нанять,Hire
+ui.army.no_barracks,Нет казармы: постройте её,No barracks: build one
+ui.army.no_recruits,"Некого нанять: нет свободных мест или подходящих жителей","Nobody to hire: no free places or fitting residents"
+ui.army.swap,Заменить,Swap
+ui.army.swap_tip,Взять вместо него следующего подходящего жителя,Take the next fitting resident instead
+ui.army.no_other,Других подходящих жителей нет,No other fitting resident
+ui.army.hire_question,"Нанять {0} в «{1}»? Назад нельзя: они бросят свою работу","Hire {0} as «{1}»? There is no way back: they leave their work"

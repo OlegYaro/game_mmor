@@ -12,8 +12,10 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Gameplay;
 
 /// <summary>
-/// Wave 5b-2 screenshots (<c>UI_SHOTS_SCENE=campaign</c>): the thin campaign. A town with a storage of food and eleven soldiers; the
-/// campaign panel tells the strength in words before the march; «В поход» calls it: the war banner at the muster, the panel on the march,
+/// Wave 5b-2 screenshots (<c>UI_SHOTS_SCENE=campaign</c>): the thin campaign. A town with a storage of food and eleven soldiers; iteration 2
+/// wave 3b: the window «Войско», the target card of the world map, the muster's count, the battle mode at the approaches, the storm with
+/// the squads strip and the squad panel, the retreat's price, the second theatre (a raid on the city) and the defence with the storm's card;
+/// then as before: the war banner at the muster, the panel on the march,
 /// the column walking the last tiles, the field camp before the orc camp with the captain's letter, the storm, the raze hint over a hut
 /// (refused while the palisade is whole) and the razers, and the report's letter once the campaign is home. Not a test: the pictures are looked at by
 /// a person.
@@ -97,15 +99,32 @@ public partial class UiShots
     private async Task CampaignShots(CoreSimulation sim, WorldView view, CommandMode mode, WorldArt art, SettlementRecord camp)
     {
         GameWorld world = sim.World!;
-        PlayerRaidPanel? panel = _root.Hud.AlertColumn.GetNodeOrNull<PlayerRaidPanel>(PlayerRaidPanel.NodeName);
         Position hero = sim.Positions.Get(world.HeroEntity);
         view.Camera.SetZoom(2f);
         view.Camera.CenterOnTile(hero.TileX, hero.TileY);
-        panel?.Refresh();
         await Frames(6);
-        await Shot("w5b2_01_campaign_estimate");
+        // Iteration 2 wave 3b (Б9): «Войско», then «Собрать войско» opens the target card of the camp on the world map.
+        if (_root.Army is not { } army)
+        {
+            GD.PushError("UI_SHOTS campaign: no window «Войско»");
+            return;
+        }
 
-        _host.Send(new CampaignSetCommand(camp.Id, "plunder", new UnitSelection([])));
+        army.Open();
+        army.Militia.SetValueNoSignal(2);
+        await Frames(8);
+        await Shot("w3b_01_army_window");
+        army.PressMuster();
+        if (_root.Minimap?.Window?.Card is { } card)
+        {
+            card.Show(camp.Id);
+        }
+
+        await Frames(8);
+        await Shot("w3b_02_target_card");
+        _root.Minimap?.Window?.Close();
+
+        _host.Send(new CampaignSetCommand(camp.Id, "plunder", new UnitSelection([]), army.MilitiaWanted));
         sim.Step(2);
         if (!CampaignRules.TryGet(world, out PartyRecord party))
         {
@@ -113,14 +132,15 @@ public partial class UiShots
             return;
         }
 
+        sim.Step(3);
         view.Camera.SetZoom(4f);
         view.Camera.CenterOnTile(party.EntryTile % world.Size, party.EntryTile / world.Size);
-        panel?.Refresh();
-        await Frames(6);
-        await Shot("w5b2_02_muster_banner");
+        army.Open();
+        await Frames(8);
+        await Shot("w3b_03_muster_count");
+        army.Close();
 
         Step(sim, () => CampaignRules.TryGet(world, out PartyRecord p) && p.Phase == CampaignPhase.March, 2000);
-        panel?.Refresh();
         await Frames(6);
         await Shot("w5b2_03_march_panel");
 
@@ -137,7 +157,6 @@ public partial class UiShots
         CampaignRules.TryGet(world, out party);
         view.Camera.SetZoom(4f);
         view.Camera.CenterOnTile(party.CampTile % world.Size, party.CampTile / world.Size);
-        panel?.Refresh();
         if (_root.Director is { } director)
         {
             for (int i = 0; i < 300 && !director.Letter.Visible; i++)
@@ -150,21 +169,37 @@ public partial class UiShots
             await Settle(director);
         }
 
-        await Frames(6);
-        await Shot("w5b2_06_field_camp");
+        // Wave 3b (Б22 part 2): the field camp opens the battle mode at its approaches — «Штурм!», «В город», the squads strip.
+        await Frames(10);
+        await Shot("w3b_04_approach");
+        _host.Scheduler.IsPaused = true;
 
-        // The storm; once the gate is broken, a hut behind it: the raze hint, then the razers draw a sortie (a hut behind a whole palisade
-        // shows the refusal instead).
-        if (CampaignRules.TryGet(world, out party) && CampaignRules.WhyNotOrder(sim, CampaignRules.AssaultOrder, -1) is null)
+        // The storm through the HUD's «Штурм!» (the slow start ×0,5 until the first order), a squad selected: its panel with the orders.
+        if (_root.BattleHud is { ApproachShown: true } hud)
         {
-            _host.Send(new CampaignOrderCommand(CampaignRules.AssaultOrder));
+            hud.PressStorm();
+            _host.Scheduler.IsPaused = true;
             sim.Step(150);
             view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(camp.X, camp.Y + 6);
-            panel?.Refresh();
+            if (Battle.BattleOrders.SquadsIn(world, _root.BattleTheatre).FirstOrDefault() is { } squad)
+            {
+                mode._Process(0);
+                mode.SetSelection(squad.Members, add: false);
+            }
+
             await Frames(10);
-            await Shot("w5b2_07_storm");
+            await Shot("w3b_05_storm_squads");
+            hud.PressRetreat();
+            await Frames(6);
+            await Shot("w3b_06_retreat_question");
+            hud.LastQuestion?.Hide();
+            mode.ClearSelection();
+            await TwoTheatres(sim, view, hud);
         }
+
+        await Frames(6);
+        await Shot("w5b2_06_field_camp");
 
         Step(sim, () => world.CombatEvents.Any(e => e.Kind == CombatEventKind.GateBroken && e.Reason == "enemy") || !CampaignRules.TryGet(world, out _), 2500);
         List<EntityId> fighters = [.. PlayerRaidRules.Members(world).Where(m => m != world.HeroEntity && CombatRules.IsAlive(sim, m))];
@@ -215,6 +250,27 @@ public partial class UiShots
 
         await Shot("w5b2_10_report_letter");
         GD.Print("UI_SHOTS campaign: events " + string.Join(" ", world.CampaignEvents.Select(e => $"{e.Kind}:{e.Reason}")));
+    }
+
+    // Wave 3b (03 §17.2 «Два театра сразу»): a raid on the city during the storm — the card of the second theatre with «К обороне», then the
+    // defence shown with the card of the storm on top.
+    private async Task TwoTheatres(CoreSimulation sim, WorldView view, Ui.Battle.BattleHud hud)
+    {
+        GameWorld world = sim.World!;
+        _host.Send(new DevTestRaidCommand(4, "auto", Ram: false)); // the camp on the map sends no raid of its own
+        sim.Step();
+        Step(sim, () => Core.Battle.BattleRules.CityTheatre(world) is not null, 20_000);
+        await Frames(10);
+        GD.Print($"UI_SHOTS campaign: second theatre '{hud.OtherText}'");
+        await Shot("w3b_07_second_theatre");
+        hud.PressDefence();
+        sim.Step(2);
+        await Frames(12);
+        Position home = sim.Positions.Get(world.HeroEntity);
+        view.Camera.CenterOnTile(home.TileX, home.TileY);
+        await Frames(6);
+        GD.Print($"UI_SHOTS campaign: shown {_root.BattleTheatre?.Kind}, other '{hud.OtherText}'");
+        await Shot("w3b_08_defence_with_storm_card");
     }
 
     // Steps the simulation until `done` (at most `limit` ticks).

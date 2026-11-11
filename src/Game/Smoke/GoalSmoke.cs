@@ -94,15 +94,10 @@ public static class GoalSmoke
             return $"goals: the rule lines read '{panel.ArrivalText}' / '{panel.ThreatText}'";
         }
 
-        if (hud.AlertColumn.GetNodeOrNull<PlayerRaidPanel>(PlayerRaidPanel.NodeName) is not { } raid)
+        // ONB-007: nothing of the campaign is pushed at the player before the army (wave 3b: the panel «Свой набег» left the HUD for good).
+        if (hud.AlertColumn.GetNodeOrNull("PlayerRaidPanel") is not null)
         {
-            return "goals: no raid panel in the alert column";
-        }
-
-        raid.Refresh();
-        if (raid.Visible)
-        {
-            return "goals: the raid panel shows with no soldier (ONB-007)";
+            return "goals: the old raid panel stands in the alert column";
         }
 
         // The first step done: ticked off in green, then the next step.

@@ -65,6 +65,22 @@ public partial class SimulationHost : Node
     /// <summary>When true the speed keys are ignored (a menu is open).</summary>
     public bool InputBlocked { get; set; }
 
+    /// <summary>The share of the frame time, in permille, the scheduler gets (1000: as it is).</summary>
+    public const int FullTimeScale = 1000;
+
+    /// <summary>
+    /// Iteration 2 (Б22, 03_combat_design §17.3 «×0,5»): the share of real time, in permille, the scheduler is fed with — the battle mode's
+    /// slow-down (500 is ×0,5). Only the number of ticks a real second runs changes; the ticks themselves are the same, so the simulation never
+    /// sees it. Clamped to 1…1000; a travel ignores it.
+    /// </summary>
+    public int TimeScalePermille
+    {
+        get => _timeScale;
+        set => _timeScale = Math.Clamp(value, 1, FullTimeScale);
+    }
+
+    private int _timeScale = FullTimeScale;
+
     /// <summary>True while the player's party travels across the world map (M5 slice C5): the ticks run fast, the world is not drawn.</summary>
     public bool IsTravelling => IsRunning && Holder.Current.World?.Factions.Travel is not null;
 
@@ -256,7 +272,7 @@ public partial class SimulationHost : Node
             return;
         }
 
-        int ticks = Scheduler.Advance((long)(delta * MicrosecondsPerSecond));
+        int ticks = Scheduler.Advance((long)(delta * MicrosecondsPerSecond) * _timeScale / FullTimeScale);
         for (int i = 0; i < ticks; i++)
         {
             Step(Holder.Current);
@@ -359,6 +375,7 @@ public partial class SimulationHost : Node
         Console = new CoreDevConsole(new DevConsoleContext(Holder, Scheduler, Log, Content, SaveDirectory));
         Scheduler.IsPaused = false;
         Scheduler.TrySetSpeed(GameSpeed.X1);
+        TimeScalePermille = FullTimeScale;
         IsStateTorn = false;
         IsRunning = true;
         Adopt();

@@ -29,6 +29,7 @@
     { "context": "city", "key": "T", "when": "always", "action": "trade", "owner": "TradeWindow" },
     { "context": "city", "key": "C", "when": "always", "action": "hero", "owner": "HeroWindow" },
     { "context": "city", "key": "P", "when": "always", "action": "production", "owner": "ProductionWindow" },
+    { "context": "city", "key": "V", "when": "always", "action": "army", "owner": "ArmyWindow" },
     { "context": "city", "key": "H", "when": "always", "action": "chronicle", "owner": "ChronicleWindow" },
     { "context": "city", "key": "M", "when": "always", "action": "world_map", "owner": "MinimapView" },
     { "context": "city", "key": "Escape", "when": "always", "action": "pause_menu", "owner": "PauseMenu" },
@@ -37,6 +38,10 @@
 
     { "context": "battle", "key": "Escape", "when": "selection", "action": "deselect", "owner": "BattleCommandContext" },
     { "context": "battle", "key": "H", "when": "selection", "action": "hold", "owner": "BattleCommandContext" },
+    { "context": "battle", "key": "Q", "when": "selection", "action": "attack", "owner": "BattleCommandContext" },
+    { "context": "battle", "key": "X", "when": "selection", "action": "retreat", "owner": "BattleCommandContext" },
+    { "context": "battle", "key": "E", "when": "selection", "action": "flank", "owner": "BattleCommandContext" },
+    { "context": "battle", "key": "T", "when": "selection", "action": "take_wall", "owner": "BattleCommandContext" },
     { "context": "battle", "key": "Digit", "when": "always", "action": "squad", "owner": "BattleCommandContext" },
     { "context": "battle", "key": "Tab", "when": "always", "action": "field_view", "owner": "BattleCommandContext" },
     { "context": "battle", "key": "Bracketleft", "when": "always", "action": "slower", "owner": "BattleCommandContext" },

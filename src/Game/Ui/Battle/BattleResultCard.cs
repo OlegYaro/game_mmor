@@ -11,7 +11,7 @@ namespace Game.Ui.Battle;
 /// The card «Итог боя» (iteration 2, Б22 part 1, 04_ui_design §B13, 03_combat_design §17.4), the window class M of the Kit: the outcome
 /// in large type, our fallen by name, the wounded, how many of the enemy fell and how many got away, what was carried off as chips, the
 /// buildings damaged and destroyed, the fame. «В город» (Primary) ends the mode; «Ответный поход» (after a defence, while the raid's camp
-/// can be answered, <see cref="LetterCard.RetaliationTarget"/>) aims the player's raid panel at it and ends the mode too. Everything it
+/// can be answered, <see cref="LetterCard.RetaliationTarget"/>) ends the mode too and opens the world map on the camp's target card. Everything it
 /// shows is <see cref="BattleResult"/> of Core: the card never changes the world.
 /// </summary>
 public partial class BattleResultCard : Control
@@ -119,15 +119,15 @@ public partial class BattleResultCard : Control
         Visible = true;
     }
 
-    /// <summary>«Ответный поход»: the player's raid panel aims at the raid's camp, and the mode ends.</summary>
+    /// <summary>«Ответный поход»: the mode ends, then the world map opens on the card of the raid's camp (wave 3b: the target card, not a HUD panel).</summary>
     public void PressRetaliate()
     {
-        if (LetterCard.RetaliationTarget?.Invoke() is int target and not 0)
+        int target = LetterCard.RetaliationTarget?.Invoke() ?? 0;
+        CityRequested?.Invoke();
+        if (target != 0)
         {
             LetterCard.Retaliate?.Invoke(target);
         }
-
-        CityRequested?.Invoke();
     }
 
     private void AddLine(string text, string? variation)

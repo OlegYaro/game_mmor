@@ -12,8 +12,8 @@ namespace Game.Ui;
 /// HUD (FR-UI-01): builds the <see cref="TopBar"/> across the top edge — on its left the clock strip (day and clock, season,
 /// the speed buttons pause, ×1, ×2, ×4, and a "?" whose tooltip lists the keys; difficulty and seed are in the tooltip of
 /// the date), in the middle the <see cref="ResourceBar"/> (food, gold and residents live there since 30.10.2026, not here),
-/// on the right the <see cref="WindowButtons"/>. Under the bar on the left <see cref="AlertColumn"/> stacks the raid panels
-/// (bell and alarm, the player's own raid) and follows the bar's height. All text comes from translation keys
+/// on the right the <see cref="WindowButtons"/>. Under the bar on the left <see cref="AlertColumn"/> stacks the goals and the raid
+/// block (bell and alarm) and follows the bar's height. All text comes from translation keys
 /// (<c>locale/strings.csv</c>). F2 switches between Russian and English; the choice is saved. The clock is rebuilt only when
 /// a shown value changed. In the battle mode (iteration 2, Б22) the HUD hides the city's bar and windows and brings them back after
 /// the result (<see cref="EnterBattle"/>, <see cref="LeaveBattle"/>).
@@ -37,7 +37,7 @@ public partial class Hud : Control
     private string _shown = string.Empty;
     private int _frame;
 
-    /// <summary>The column under the top bar where the raid panels stack (filled by the owner and <see cref="PlayerRaidPanel"/>).</summary>
+    /// <summary>The column under the top bar where the goals and the raid block stack (filled by the owner).</summary>
     public VBoxContainer AlertColumn { get; private set; } = null!;
 
     /// <summary>The goals panel at the top of the alert column (wave 1a); null before <see cref="Bind"/>.</summary>
@@ -121,7 +121,9 @@ public partial class Hud : Control
     /// <summary>Connects the HUD and its top bar to the simulation it displays.</summary>
     public void Bind(SimulationHost host)
     {
-        _host = PlayerRaidPanel.Attach(AlertColumn, host); // M4 C6: the player's own raid
+        // Iteration 2 (wave 3b, 04_ui_design §B6 п. 7): the panel «Свой набег» is gone from the column; the «Войско» window and the target
+        // card of the world map took its place.
+        _host = host;
         Goals = GoalPanel.Attach(AlertColumn, host); // wave 1a: the goals panel heads the column
         Resources.Bind(host);
         _shown = string.Empty;

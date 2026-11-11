@@ -22,6 +22,12 @@ public enum HintPhase
 
     /// <summary>The result card.</summary>
     Result = 3,
+
+    /// <summary>An assault's approaches at the field camp (wave 3b): the storm is the player's button.</summary>
+    Approach = 4,
+
+    /// <summary>An assault's storm (wave 3b): the squads, the commander and «Отступить».</summary>
+    Storm = 5,
 }
 
 /// <summary>The file <c>data/ui/hints.json</c>.</summary>
@@ -63,7 +69,10 @@ public sealed record HintsFile(
 /// <param name="Id">Stable id kept in the player's file once the hint was shown.</param>
 /// <param name="Phase">The phase of the battle mode where it appears.</param>
 /// <param name="Key">The translation key of the text (up to 60 characters shown in the line, the rest in the tooltip).</param>
-/// <param name="Last">True for the hint that ends the introduction: once it was shown, no hint appears again.</param>
+/// <param name="Last">
+/// True for the hint that ends its introduction: once it was shown, no hint of its series appears again (the raid's phases are one series,
+/// the assault's another, <see cref="HintPicker.SeriesOf"/>).
+/// </param>
 public sealed record HintEntry(
     [property: RegularExpression("^[a-z][a-z0-9_]*$")] string Id,
     HintPhase Phase,
@@ -85,12 +94,17 @@ public sealed record HintState(bool Enabled, IReadOnlySet<string> Shown)
 /// <summary>Chooses the hint to show; a pure function of the data, the phase and what was shown.</summary>
 public static class HintPicker
 {
+    /// <summary>The series of a phase: 0 for the raid's (threat to result), 1 for the assault's (approaches, storm).</summary>
+    public static int SeriesOf(HintPhase phase) => phase is HintPhase.Approach or HintPhase.Storm ? 1 : 0;
+
     /// <summary>
-    /// The first hint of <paramref name="phase"/> not shown yet, or null: the hints are off, the introduction is over (the «Last» hint
-    /// was shown, so the second raid stays quiet), or the phase has nothing left.
+    /// The first hint of <paramref name="phase"/> not shown yet, or null: the hints are off, the introduction of its series is over (the
+    /// «Last» hint of the series was shown, so the second raid or the second assault stays quiet), or the phase has nothing left.
     /// </summary>
     public static HintEntry? Pick(HintsFile file, HintPhase phase, HintState state)
     {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(state);
         if (!state.Enabled)
         {
             return null;
@@ -98,7 +112,7 @@ public static class HintPicker
 
         foreach (HintEntry hint in file.Hints)
         {
-            if (hint.Last && state.Shown.Contains(hint.Id))
+            if (hint.Last && SeriesOf(hint.Phase) == SeriesOf(phase) && state.Shown.Contains(hint.Id))
             {
                 return null;
             }
