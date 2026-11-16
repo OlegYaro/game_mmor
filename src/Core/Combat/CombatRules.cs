@@ -1069,7 +1069,7 @@ public static class CombatRules
         world.SiegeHooks.RaiseAt(targetTile) <= Pathfinding.PassabilityGrid.MaxClimb || !AgentMovement.IsGateRole(world, self);
 
     // True when a walker on `from` can get onto a tile next to `target` at its height (one step at most), by `route`.
-    private static bool CanGetNextTo(GameWorld world, in AgentMovement.Route route, int from, int target)
+    internal static bool CanGetNextTo(GameWorld world, in AgentMovement.Route route, int from, int target)
     {
         Pathfinding.PassabilityGrid grid = route.Pathfinder.Grid;
         int size = world.Size;

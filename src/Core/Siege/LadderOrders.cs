@@ -106,7 +106,9 @@ public static class LadderOrders
         var placedAt = new HashSet<int>();
         foreach ((EntityId fighter, CombatOrder order) in work)
         {
-            if (!CombatRules.IsAlive(sim, fighter) || !sim.Positions.TryGet(fighter, out Position p))
+            // Iteration 2 (Б8, 3b-4): a fighter of a broken squad runs to its rally point and takes no order until it rallied; its ladder
+            // order waits (it used to pull the runner back to the foot, where it set the ladder up again and again without climbing it).
+            if (!CombatRules.IsAlive(sim, fighter) || !sim.Positions.TryGet(fighter, out Position p) || Squads.IsFleeing(world, fighter))
             {
                 continue;
             }

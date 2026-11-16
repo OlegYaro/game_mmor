@@ -127,15 +127,24 @@ public sealed class M4BalanceTests(ITestOutputHelper output)
         int fighters = Raids.RaidParty.CountOf(party.Composition);
         RaidTestWorld.StepUntil(sim, PartyState.Engaged, 20_000);
         long arrived = sim.Tick;
-        RaidTestWorld.StepUntil(sim, null, 20_000);
-        int killed = world.CombatEvents.Count(e => e.Kind == CombatEventKind.EnemyKilled);
+        // The events are counted tick by tick: the view keeps only the last GameWorld.CombatEventCapacity of them, and since the squads
+        // (3b) a big fight writes far more (wavering, rout, rally), so the kills of its first clash were gone by its end.
+        var events = new List<CombatEvent>();
+        long seen = world.CombatEvents.Count > 0 ? world.CombatEvents[^1].Sequence : -1;
+        CombatTestWorld.StepUntil(sim, () =>
+        {
+            events.AddRange(world.CombatEvents.Where(e => e.Sequence > seen));
+            seen = world.CombatEvents.Count > 0 ? world.CombatEvents[^1].Sequence : seen;
+            return world.Factions.Parties.Count == 0 || world.Factions.Parties[0].State == PartyState.Returning;
+        }, 20_000);
+        int killed = events.Count(e => e.Kind == CombatEventKind.EnemyKilled);
         int fallen = defenders.Count(d => !CombatRules.IsAlive(sim, d));
-        int stacks = world.CombatEvents.Count(e => e.Kind == CombatEventKind.LootTaken);
+        int stacks = events.Count(e => e.Kind == CombatEventKind.LootTaken);
         output.WriteLine($"{points} points ({fighters}: {string.Join(", ", party.Composition.Select(c => $"{sim.Content.Get(c.Unit).Id} {c.Count}"))}) vs {guards} guards, "
             + $"{archers} archers, forge {forge}: defenders lost {fallen}/{defenders.Count} ({fallen * 1000 / defenders.Count}‰), "
             + $"orcs killed {killed}/{fighters}, stacks taken {stacks}, fight {sim.Tick - arrived} ticks");
         Assert.True(killed >= minKilled, $"{killed} orcs killed, expected at least {minKilled}");
-        Assert.Equal(fallen, world.CombatEvents.Count(e => e.Kind == CombatEventKind.ResidentKilled)); // the villagers stayed sheltered
+        Assert.Equal(fallen, events.Count(e => e.Kind == CombatEventKind.ResidentKilled)); // the villagers stayed sheltered
     }
 
     private readonly record struct Side(int Hp, int Attack, int Defense, int Min, int Max, int Cooldown);
