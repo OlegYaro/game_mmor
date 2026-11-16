@@ -833,6 +833,17 @@ internal static class SaveTestData
         return sim;
     }
 
+    /// <summary>
+    /// Script of <c>Golden/save_v25.sav</c> (iteration 2, wave 3b-1, squads as entities): the chief's game of
+    /// <see cref="BuildV24Sample"/> (same seed), 40 more ticks on so the squads of the factions have formed, saved in today's format.
+    /// </summary>
+    public static Simulation BuildV25Sample()
+    {
+        Simulation sim = BuildV24Sample();
+        sim.Step(40);
+        return sim;
+    }
+
     /// <summary>Seed of <see cref="BuildV24Sample"/>; part of the frozen save_v24.sav expectations.</summary>
     public const ulong V24SampleSeed = 0x5A5E_0018;
 

@@ -1718,6 +1718,49 @@ public sealed class SaveGoldenTests
         Assert.Throws<InvalidOperationException>(() => SaveMigrations.All.Single(m => m.FromVersion == 23).Migrate(header, body));
     }
 
+    // v25 (iteration 2, wave 3b-1): the sample is the chief's game of v24 saved in the format with squads as entities; it loads
+    // without a migration, keeps the chief and runs on; it saves the same again.
+    [Fact]
+    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void SaveV25SampleLoads()
+    {
+        CreateV25SampleIfMissing();
+
+        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes(V25Sample), SimTestData.Real);
+
+        Assert.True(result.Succeeded, result.Error?.Message);
+        Assert.Equal(25, result.SourceFormatVersion);
+        Assert.Equal(SaveTestData.V24SampleSeed, result.Header!.Seed);
+        Simulation sim = result.Simulation!;
+        Assert.Equal(V25Frozen.Tick, sim.Tick);
+        Assert.Equal(V25Frozen.MapHash, ContentHash.Format(sim.World!.MapHash));
+        Assert.True(sim.World.Chief.Fame >= 160);
+
+        sim.Step(20);
+        byte[] again = SaveGame.ToBytes(sim);
+        Assert.Equal(again, SaveGame.ToBytes(SaveGame.Read(again, SimTestData.Real).Simulation!));
+    }
+
+    private const string V25Sample = "save_v25.sav";
+
+    // Frozen together with save_v25.sav (values read once from the generated file on 16.11.2026, never from today's code).
+    private static class V25Frozen
+    {
+        public const long Tick = 397;
+        public const string MapHash = "19b0114fc36d854f";
+    }
+
+    private static void CreateV25SampleIfMissing()
+    {
+        string path = GoldenFiles.PathOf(V25Sample);
+        if (GoldenFiles.MayCreateSamples && !File.Exists(path) && SaveFormat.CurrentVersion == 25)
+        {
+            Directory.CreateDirectory(GoldenFiles.Directory);
+            File.WriteAllBytes(path, SaveGame.ToBytes(SaveTestData.BuildV25Sample()));
+        }
+    }
+
     // v24 (wave 5a, frame K-3 «вождь»): the chief's fame, talents, worn gear and armory, blueprint, forge order, waiting captive and
     // wound load and keep going; the pending talent is chosen after the load; it saves the same again.
     [Fact]

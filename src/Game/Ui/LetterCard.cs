@@ -32,12 +32,12 @@ public partial class LetterCard : PanelContainer
 
     /// <summary>
     /// Iteration 2 И4: the camp an answer to the raid just ended would aim at (the last raid's source while it can be attacked), or 0; the
-    /// panel of the player's raid sets it (<see cref="PlayerRaidPanel"/>). The letter of a beaten or retreated raid offers «Ответный поход»
+    /// army window sets it. The letter of a beaten or retreated raid offers «Ответный поход»
     /// only while it names one.
     /// </summary>
     public static Func<int>? RetaliationTarget { get; set; }
 
-    /// <summary>Iteration 2 И4: aims the panel of the player's raid at a camp (<see cref="PlayerRaidPanel.SetTarget"/>).</summary>
+    /// <summary>Iteration 2 И4: aims the target card of the army window at a camp.</summary>
     public static Action<int>? Retaliate { get; set; }
 
     /// <summary>True while the letter offers «Ответный поход» (smoke tests).</summary>

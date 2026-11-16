@@ -35,7 +35,7 @@ public sealed class GameInputState
 
     /// <summary>
     /// True while the hero is out of the player's hands (30.10.2026): it sits in the shelter or walks there (the alarm), or the
-    /// player chose to command its own raid from afar (<see cref="Ui.PlayerRaidPanel.HeroCommandsChanged"/>). Clicks and WASD
+    /// player chose to command its own raid from afar. Clicks and WASD
     /// do not steer the hero then; WASD pans the free camera. Set by <see cref="CommandMode"/>.
     /// </summary>
     public bool HeroHandsOff { get; set; }
