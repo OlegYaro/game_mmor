@@ -100,6 +100,15 @@ internal static class StrategyCatalog
         }, _normal),
         Settler(new SettlerOptions
         {
+            Name = "subjugate_all",
+            Description = "Сценарий 15 (итерация 2, Б20): как subjugate_auto, но лагеря не держит — ни заказов соседей, ни отпущенных пленных, ни аванпостов у лагерей; дань без удержания гаснет.",
+            Bows = true,
+            Campaign = CampaignTactic.Auto,
+            Subjugate = true,
+            Goal = "pacify_realm",
+        }, _normal),
+        Settler(new SettlerOptions
+        {
             Name = "orders_helper",
             Description = "Как design, но отдаёт товар по каждому заказу соседей-людей, пока он есть на главном складе (волна 6).",
             Bows = true,

@@ -200,6 +200,34 @@ public sealed class PlayerLadderTests
         Assert.True(!world.CombatOrders.TryGet(up, out CombatOrder after) || !after.ByPlayer, "the raid's assault takes the climber back");
     }
 
+    [Fact]
+    [Trait("Req", "FR-WAR-15")]
+    [Trait("Req", "FR-COMBAT")]
+    public void AFleeingCarrierSetsNoLadderUntilItsSquadRallied()
+    {
+        (Simulation sim, SettlementRecord camp, int wall) = CampWithoutGuards();
+        GameWorld world = sim.World!;
+        List<EntityId> guards = Guards(sim, 2);
+        Give(sim, "wood", 30);
+        sim.Step(sim.Content.Combat.ThinkIntervalTicks); // the squad forms
+        sim.Enqueue(new CommandLadderCommand(new UnitSelection(guards), wall));
+        sim.Step();
+
+        // Iteration 2 (Б8, 3b-4): the squad breaks on the way; its fighters run to the rally point and the ladder order waits (a runner
+        // used to turn back to the foot and set the ladder up, again and again, without ever climbing it).
+        int index = world.Combat.SquadIndexOf(guards[0]);
+        world.Combat.SquadsList[index] = world.Combat.SquadsList[index] with { Morale = 0 };
+        Core.Combat.Morale.Judge(sim, world, index, Core.Combat.Morale.CauseLosses);
+        Assert.All(guards, g => Assert.True(Squads.IsFleeing(world, g)));
+        for (int i = 0; i < 300 && guards.Any(g => Squads.IsFleeing(world, g)); i++)
+        {
+            sim.Step();
+            Assert.Equal(EntityId.None, LadderOrders.LadderAt(world, wall));
+        }
+
+        Assert.All(guards.Where(g => Squads.IsFleeing(world, g)), g => Assert.Equal(CombatOrderKind.Ladder, world.CombatOrders.Get(g).Kind));
+    }
+
     // The test camp on the map with its garrison gone and the hero in front of it; a wall of it whose foot is on the hero's side.
     private static (Simulation Sim, SettlementRecord Camp, int Wall) CampWithoutGuards()
     {

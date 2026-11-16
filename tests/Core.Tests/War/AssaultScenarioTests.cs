@@ -297,8 +297,7 @@ public sealed class AssaultScenarioTests(ITestOutputHelper output)
 
     /// <summary>
     /// Scenario 12 (03 §12, NFR-04, FR-SAVE-04): an assault with a ram and ladders is the same every run, and a save at its points — the
-    /// commander's first look, a ladder up, the gate broken, the withdrawal — goes on tick for tick. (The rout of 03 §12 comes with morale,
-    /// wave 3b.)
+    /// commander's first look, a ladder up, the gate broken, a squad routing (morale, wave 3b), the withdrawal — goes on tick for tick.
     /// </summary>
     [Fact]
     [Trait("Req", "NFR-04")]
@@ -325,6 +324,8 @@ public sealed class AssaultScenarioTests(ITestOutputHelper output)
             ("plan", () => world.Factions.Parties.Any(p => p.Id == party.Id && p.Assault is not null)),
             ("ladder", () => world.Ladders.Values.ToArray().Any(l => l.Party == party.Id && l.State == LadderState.Up)),
             ("breach", () => !world.Walls.IsWhole(gate)),
+            // Wave 3b (Б8): a squad broke and runs — of either side, the raid's or the defenders'.
+            ("rout", () => world.Combat.Squads.Any(s => s.IsRouting)),
             ("withdrawal", () => world.Factions.Parties.Any(p => p.Id == party.Id && p.State == PartyState.Retreating)),
         };
 
@@ -333,6 +334,13 @@ public sealed class AssaultScenarioTests(ITestOutputHelper output)
         {
             for (int t = 0; t < 2 * first.Content.Raids.MaxSiegeTicks && !reached() && world.Factions.Parties.Any(p => p.Id == party.Id); t++)
             {
+                if (name == "rout" && t == 0)
+                {
+                    // Two guards holding the center rarely break a raid of eight: its first squad breaks as a lost fight would break it.
+                    BreakFirstSquad(first, party.Id);
+                    BreakFirstSquad(second, party.Id);
+                }
+
                 if (name == "withdrawal" && t == 300 && world.Factions.Parties.Any(p => p.Id == party.Id && p.State == PartyState.Engaged))
                 {
                     // The defence of two guards does not turn the raid back by itself: the horn sounds as a lost fight would sound it.
@@ -368,6 +376,20 @@ public sealed class AssaultScenarioTests(ITestOutputHelper output)
 
         output.WriteLine($"saved and went on at: {string.Join(", ", saved)}");
         Assert.Equal(points.Select(p => p.Name), saved);
+    }
+
+    // Breaks the first squad of party `party` that does not run yet (its morale to 0, judged), unless a squad runs already.
+    private static void BreakFirstSquad(Simulation sim, int party)
+    {
+        GameWorld world = sim.World!;
+        int index = world.Combat.SquadsList.FindIndex(s => s.Party == party && !s.IsRouting);
+        if (index < 0 || world.Combat.Squads.Any(s => s.IsRouting))
+        {
+            return;
+        }
+
+        world.Combat.SquadsList[index] = world.Combat.SquadsList[index] with { Morale = 0 };
+        Core.Combat.Morale.Judge(sim, world, index, Core.Combat.Morale.CauseLosses);
     }
 
     // 03 §12 scenario 1: «лучник на башне, на стенах никого» — a tower inside the ring (the first free 2×2 from the north-east) with an

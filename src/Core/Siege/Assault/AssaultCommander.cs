@@ -395,6 +395,11 @@ public static class AssaultCommander
             return false; // the player took this fighter over (03 §7.4): its own order stands
         }
 
+        if (context.Player && has && order.Kind == CombatOrderKind.Attack && CombatRules.IsAlive(sim, order.Target))
+        {
+            return false; // it hunts a defender left inside (Raids.PlayerRaidRules.Hunt) until that one fell
+        }
+
         int size = world.Size;
         Position p = sim.Positions.Get(member);
         int own = (p.TileY * size) + p.TileX;

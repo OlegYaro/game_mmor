@@ -522,6 +522,7 @@ public static class PlayerRaidRules
         // (fronts, ram and escort, ladders paid out of the storages, the reserve); the player's own orders stand. An open camp as before.
         EntityId hall = PlunderRules.HallOf(sim, world, camp.Id);
         var fighters = members.Where(m => m != world.HeroEntity && CombatRules.IsAlive(sim, m)).ToList();
+        Hunt(sim, world, camp, fighters);
         int index = IndexOfParty(world);
         if (index >= 0)
         {
@@ -565,6 +566,81 @@ public static class PlayerRaidRules
 
             CombatRules.SetOrder(sim, member, new CombatOrder(CombatOrderKind.Objective, tile, target, CombatStance.Aggressive, sim.Tick));
         }
+    }
+
+    // Within this many tiles of its objective's tile a fighter stands at it (the one-in-a-tile rule spreads them): an engine bound, not balance.
+    private const int AtObjectiveTiles = 3;
+
+    // Iteration 2 (3b-4): before the plunder begins, a melee fighter of the raid that stands idle at its objective inside the camp (no
+    // target, not on the move, not routed) goes for the nearest fighter of the garrison within the plunder radius that it can get next
+    // to (up the stairs of a wall or a tower too), at most maxMeleePerTarget at one, by an attack order of the commander (not the
+    // player's: the commander's next objective takes over once the target fell). The objective's contact radius left the last orcs on
+    // a wall a few tiles off the hall: a melee one held the plunder (PlunderRules.GarrisonHolds) until the raid timed out, and an archer
+    // shot the idle fighters one by one. Looked at once in thinkIntervalTicks per fighter (shifted by its entity index); no rolls.
+    private static void Hunt(Simulation sim, GameWorld world, SettlementRecord camp, List<EntityId> fighters)
+    {
+        if (camp.PlunderEndTick != FactionTable.Never || SettlementMaterializer.TemplateOf(sim.Content, camp) is not { } template)
+        {
+            return;
+        }
+
+        CombatBalanceDef balance = sim.Content.Combat;
+        int interval = Math.Max(1, balance.ThinkIntervalTicks);
+        int size = world.Size;
+        List<EntityId>? garrison = null;
+        foreach (EntityId fighter in fighters)
+        {
+            if ((sim.Tick + fighter.Index) % interval != 0 || !world.CombatOrders.TryGet(fighter, out CombatOrder order) || order.ByPlayer
+                || order.Kind != CombatOrderKind.Objective || order.Tile < 0 || !world.Combatants.TryGet(fighter, out Combatant c) || c.Target != EntityId.None
+                || Squads.IsFleeing(c) || sim.Content.Get<UnitDef>(c.Unit) is not { IsRanged: false, StructuresOnly: false, Engine: null }
+                || (world.Movers.TryGet(fighter, out Heroes.Mover mover) && mover.IsMoving) || !sim.Positions.TryGet(fighter, out Position p)
+                || AgentMovement.Distance(p.TileX, p.TileY, order.Tile % size, order.Tile / size) > AtObjectiveTiles)
+            {
+                continue;
+            }
+
+            garrison ??= SettlementMaterializer.GarrisonOf(sim, world, camp).Where(g => PlunderRules.AnyWithin(sim, [g], camp, template.PlunderRadiusTiles)).ToList();
+            if (garrison.Count == 0)
+            {
+                return;
+            }
+
+            AgentMovement.Route route = AgentMovement.RouteOf(sim, world, fighter);
+            int from = Posts.StandingTile(route.Pathfinder.Grid, p.TileX, p.TileY);
+            EntityId best = EntityId.None;
+            int bestDistance = int.MaxValue;
+            foreach (EntityId enemy in garrison)
+            {
+                if (!sim.Positions.TryGet(enemy, out Position e) || HuntersOf(world, enemy) >= balance.MaxMeleePerTarget)
+                {
+                    continue;
+                }
+
+                int distance = AgentMovement.Distance(p.TileX, p.TileY, e.TileX, e.TileY);
+                if ((distance < bestDistance || (distance == bestDistance && enemy.Index < best.Index)) && from >= 0
+                    && CombatRules.CanGetNextTo(world, route, from, (e.TileY * size) + e.TileX))
+                {
+                    (best, bestDistance) = (enemy, distance);
+                }
+            }
+
+            if (best != EntityId.None)
+            {
+                CombatRules.SetOrder(sim, fighter, new CombatOrder(CombatOrderKind.Attack, -1, best, CombatStance.Aggressive, sim.Tick));
+            }
+        }
+    }
+
+    // Fighters with an attack order on `enemy`.
+    private static int HuntersOf(GameWorld world, EntityId enemy)
+    {
+        int count = 0;
+        foreach (CombatOrder order in world.CombatOrders.Values)
+        {
+            count += order.Kind == CombatOrderKind.Attack && order.Target == enemy ? 1 : 0;
+        }
+
+        return count;
     }
 
     private static bool HeroWithin(Simulation sim, GameWorld world, SettlementRecord camp, int tiles, out int heroTile)
