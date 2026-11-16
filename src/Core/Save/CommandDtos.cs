@@ -94,6 +94,9 @@ namespace Core.Save;
 [JsonDerivedType(typeof(OrderDeliverCommandDto), OrderDeliverCommand.KindName)]
 [JsonDerivedType(typeof(Core.Economy.SetWorkshopKeepCommandDto), SetWorkshopKeepCommand.KindName)]
 [JsonDerivedType(typeof(PrepareBattleCommandDto), PrepareBattleCommand.KindName)]
+[JsonDerivedType(typeof(BattleDelegateCommandDto), BattleDelegateCommand.KindName)]
+[JsonDerivedType(typeof(GatherSquadCommandDto), GatherSquadCommand.KindName)]
+[JsonDerivedType(typeof(SquadOrderCommandDto), SquadOrderCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -177,7 +180,7 @@ public abstract record CommandDto
             CommandBreachCommand c => new CommandBreachCommandDto(Indices(c.Units), Generations(c.Units), c.Gate.Index, c.Gate.Generation),
             FitCauldronCommand c => new FitCauldronCommandDto(c.Gate.Index, c.Gate.Generation),
             BuildEngineCommand c => new BuildEngineCommandDto(c.Building.Index, c.Building.Generation, c.Unit),
-            CampaignSetCommand c => new CampaignSetCommandDto(c.Settlement, c.Mode, Indices(c.Units), Generations(c.Units)),
+            CampaignSetCommand c => new CampaignSetCommandDto(c.Settlement, c.Mode, Indices(c.Units), Generations(c.Units), c.Militia),
             CampaignOrderCommand c => new CampaignOrderCommandDto(c.Order, c.Tile),
             CommandRazeCommand c => new CommandRazeCommandDto(Indices(c.Units), Generations(c.Units), c.Building.Index, c.Building.Generation),
             ReleaseCampCommand c => new ReleaseCampCommandDto(c.Settlement),
@@ -186,6 +189,10 @@ public abstract record CommandDto
             OrderDeliverCommand c => new OrderDeliverCommandDto(c.Faction),
             SetWorkshopKeepCommand c => new Core.Economy.SetWorkshopKeepCommandDto(c.Building.Index, c.Building.Generation, c.Count),
             PrepareBattleCommand => new PrepareBattleCommandDto(),
+            BattleDelegateCommand c => new BattleDelegateCommandDto(c.Theatre, c.Squad, c.On),
+            GatherSquadCommand c => new GatherSquadCommandDto(c.Squad),
+            SquadOrderCommand c => new SquadOrderCommandDto(c.Squad, Core.Combat.CombatNames.SquadOrders[(int)c.Order], c.Tile, c.Target, c.Building.Index,
+                c.Building.Generation, c.Queue),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -632,6 +639,37 @@ public sealed record SetSquadCommandDto(int Number, IReadOnlyList<int> UnitIndic
     public override ISimCommand ToCommand() => new SetSquadCommand(Number, Units(UnitIndices, UnitGenerations));
 }
 
+/// <summary>DTO of <see cref="GatherSquadCommand"/> (since format v25, iteration 2 Б7).</summary>
+/// <param name="Squad">The squad's id.</param>
+public sealed record GatherSquadCommandDto(int Squad) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new GatherSquadCommand(Squad);
+}
+
+/// <summary>DTO of <see cref="SquadOrderCommand"/> (since format v25, iteration 2 Б7).</summary>
+/// <param name="Squad">The squad's id.</param>
+/// <param name="Order">The order's name (<see cref="Core.Combat.CombatNames.SquadOrders"/>, not <c>none</c>).</param>
+/// <param name="Tile">The tile of a hold or a retreat, or -1.</param>
+/// <param name="Target">The enemy squad's id, or 0.</param>
+/// <param name="BuildingIndex">Slot index of the wall or tower, or -1.</param>
+/// <param name="BuildingGeneration">Generation of the wall or tower.</param>
+/// <param name="Queue">True when queued behind the current order (Shift).</param>
+public sealed record SquadOrderCommandDto(int Squad, string Order, int Tile, int Target, int BuildingIndex, int BuildingGeneration, bool Queue) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand()
+    {
+        int kind = Core.Combat.CombatNames.SquadOrders.ToList().IndexOf(Order);
+        if (kind <= 0)
+        {
+            throw new ArgumentException($"Unknown squad order '{Order}'.", nameof(Order));
+        }
+
+        return new SquadOrderCommand(Squad, (Core.Combat.SquadOrderKind)kind, Tile, Target, new EntityId(BuildingIndex, BuildingGeneration), Queue);
+    }
+}
+
 /// <summary>DTO of <see cref="ClearSquadCommand"/> (since format v14, 25.10.2026).</summary>
 /// <param name="Number">Squad number, 1 to 9.</param>
 public sealed record ClearSquadCommandDto(int Number) : CommandDto
@@ -678,6 +716,16 @@ public sealed record PrepareBattleCommandDto : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new PrepareBattleCommand();
+}
+
+/// <summary>DTO of <see cref="BattleDelegateCommand"/> (iteration 2, Б23; format v25 without a bump: older saves never hold it).</summary>
+/// <param name="Theatre">The battle's id.</param>
+/// <param name="Squad">0 for the whole battle, else the player's squad's id.</param>
+/// <param name="On">True to give it to the commander, false to take the battle back.</param>
+public sealed record BattleDelegateCommandDto(int Theatre, int Squad, bool On) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new BattleDelegateCommand(Theatre, Squad, On);
 }
 
 /// <summary>DTO of <see cref="PoachCommand"/> (since format v20, 29.10.2026).</summary>
@@ -833,10 +881,12 @@ public sealed record BuildEngineCommandDto(int Index, int Generation, string Uni
 /// <param name="Mode"><c>plunder</c>, <c>destroy</c> or <c>subjugate</c> (wave 6).</param>
 /// <param name="UnitIndices">Slot index of each fighter (empty: the default ones).</param>
 /// <param name="UnitGenerations">Generation of each fighter.</param>
-public sealed record CampaignSetCommandDto(int Settlement, string Mode, IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations) : CommandDto
+/// <param name="Militia">Iteration 2 (Б11): villagers that go too; written only when above 0 (a command without it reads as none).</param>
+public sealed record CampaignSetCommandDto(int Settlement, string Mode, IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Militia = 0) : CommandDto
 {
     /// <inheritdoc />
-    public override ISimCommand ToCommand() => new CampaignSetCommand(Settlement, Mode ?? string.Empty, Units(UnitIndices, UnitGenerations));
+    public override ISimCommand ToCommand() => new CampaignSetCommand(Settlement, Mode ?? string.Empty, Units(UnitIndices, UnitGenerations), Militia);
 }
 
 /// <summary>DTO of <see cref="CampaignOrderCommand"/> (format v24, wave 5b-2, without a bump).</summary>

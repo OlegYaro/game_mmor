@@ -84,6 +84,8 @@ internal sealed class CampaignStand
         int sorties = 0;
         long seen = Sim.World!.CombatEvents.Count == 0 ? 0 : Sim.World.CombatEvents[^1].Sequence;
         bool fellBack = false;
+        long seenCampaign = Sim.World.CampaignEvents.Count == 0 ? 0 : Sim.World.CampaignEvents[^1].Sequence;
+        bool broken = false;
         for (int i = 0; i < limit && CampaignRules.TryGet(Sim.World!, out PartyRecord party); i++)
         {
             foreach (CombatEvent e in Sim.World.CombatEvents.Where(e => e.Sequence > seen))
@@ -92,8 +94,16 @@ internal sealed class CampaignStand
                 sorties += e.Kind == CombatEventKind.Sortie ? 1 : 0;
             }
 
-            if (party.Phase == CampaignPhase.Camp && (_strikes == 0 || (_tactic == CampaignStandTactic.Kite && fellBack && Healed(party))))
+            // Iteration 2 (Б8, К2): the army fell back to the camp by itself, broken; the stand's player storms again («Новый штурм»), once.
+            foreach (CampaignEvent e in Sim.World.CampaignEvents.Where(e => e.Sequence > seenCampaign))
             {
+                seenCampaign = e.Sequence;
+                broken |= e.Kind == CampaignEventKind.FellBack && e.Reason == CampaignRules.ArmyRetreatReason;
+            }
+
+            if (party.Phase == CampaignPhase.Camp && (_strikes == 0 || broken || (_tactic == CampaignStandTactic.Kite && fellBack && Healed(party))))
+            {
+                broken = false;
                 if (_tactic == CampaignStandTactic.Ladders && _strikes == 0)
                 {
                     PlaceLadder();

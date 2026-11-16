@@ -337,7 +337,7 @@ public sealed class ArmyTests
         sim.Enqueue(new SetSquadCommand(1, new UnitSelection([a, b])));
         sim.Enqueue(new SetSquadCommand(2, new UnitSelection([b, c])));
         sim.Step();
-        Assert.Equal([new Squad(1, [a]), new Squad(2, [b, c])], Squads.Of(sim));
+        Assert.Equal([(1, "a"), (2, "b c")], Squads.Of(sim).Select(s => (s.Number, string.Join(' ', s.Members.Select(m => m == a ? "a" : m == b ? "b" : "c")))));
         Assert.Equal((1, 2, 0), (Squads.NumberOf(sim, a), Squads.NumberOf(sim, c), Squads.NumberOf(sim, world.HeroEntity)));
         Assert.NotEqual(before.Entries, sim.ComputeHashes().Entries);
 

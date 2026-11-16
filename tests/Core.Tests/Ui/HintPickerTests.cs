@@ -69,12 +69,18 @@ public sealed class HintPickerTests
     [Fact]
     public void AfterTheLastHintTheSecondRaidIsQuiet()
     {
-        HintEntry last = Assert.Single(File.Hints, h => h.Last);
+        HintEntry last = Assert.Single(File.Hints, h => h.Last && HintPicker.SeriesOf(h.Phase) == 0);
         HintState state = HintState.Fresh.With(last.Id);
-        foreach (HintPhase phase in Enum.GetValues<HintPhase>())
+        foreach (HintPhase phase in Enum.GetValues<HintPhase>().Where(p => HintPicker.SeriesOf(p) == 0))
         {
             Assert.Null(HintPicker.Pick(File, phase, state));
         }
+
+        // Wave 3b (В16 for the storm): the raid's last hint leaves the first assault its own hints.
+        Assert.Equal(HintPhase.Approach, HintPicker.Pick(File, HintPhase.Approach, state)?.Phase);
+        HintEntry storm = Assert.Single(File.Hints, h => h.Last && HintPicker.SeriesOf(h.Phase) == 1);
+        Assert.Null(HintPicker.Pick(File, HintPhase.Approach, state.With(storm.Id)));
+        Assert.Null(HintPicker.Pick(File, HintPhase.Storm, state.With(storm.Id)));
     }
 
     [Fact]

@@ -8,6 +8,7 @@ using Game.Gameplay;
 using Game.Sim;
 using Game.Ui;
 using Game.Ui.Battle;
+using Game.Ui.Kit;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
 
@@ -27,6 +28,9 @@ public static class BattleModeSmoke
 {
     private const int MapSize = 512;
     private const string Folder = "user://smoke_battle_mode";
+
+    // Long enough for the HUD's own refresh (0.1 s).
+    private const double BattleRefresh = 0.2;
 
     /// <summary>Runs the checks with nodes parented under <paramref name="owner"/> (freed before returning).</summary>
     public static string? Check(Node owner, ulong seed)
@@ -304,4 +308,174 @@ public static class BattleModeSmoke
 
     private static void Press(CommandMode mode, Key key) =>
         mode._UnhandledInput(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
+
+    /// <summary>
+    /// Wave 3b (Б22 part 2): the battle mode of an assault and of two theatres at once, with nodes parented under <paramref name="owner"/>. The
+    /// town of <see cref="PacifyScenario"/> calls a campaign; its field camp opens the mode at the approaches — paused, the city hidden, the
+    /// squads strip filled, «Штурм!» and «В город»; «В город» sends it back and it stays there; «К войску» opens it again; «Штурм!» starts the
+    /// storm at the slow start ×0,5, and the first squad order (X) brings full time back and reaches Core as a squad order. A raid on the city
+    /// during the storm shows the card of the second theatre with «К обороне»; pressed, the mode goes to the city's defence and the card tells
+    /// the storm. Returns null when everything passed, otherwise the reason.
+    /// </summary>
+    public static string? CheckAssault(Node owner, ulong seed)
+    {
+        var host = new SimulationHost();
+        owner.AddChild(host);
+        host.SetProcess(false);
+        host.SetProcessUnhandledInput(false);
+        GameRoot? root = null;
+        try
+        {
+            if (!host.Initialize(ProjectSettings.GlobalizePath("user://smoke_battle_assault")))
+            {
+                return "battle assault: host did not initialize";
+            }
+
+            if (host.StartNew(new NewGameOptions(seed, MapSize, Difficulty.Normal)) is { } error)
+            {
+                return "battle assault: new game did not start " + error;
+            }
+
+            root = GD.Load<PackedScene>("res://Gameplay/GameRoot.tscn").Instantiate<GameRoot>();
+            owner.AddChild(root);
+            root.Bind(host);
+            return Approach(host, root) ?? Storm(host, root) ?? TwoTheatres(host, root);
+        }
+        finally
+        {
+            root?.QueueFree();
+            host.QueueFree();
+        }
+    }
+
+    // The approaches: the mode, paused, the city hidden, the squads, «Штурм!»; «В город» and «К войску».
+    private static string? Approach(SimulationHost host, GameRoot root)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        if (PacifyScenario.BuildTown(host) is not null || PacifyScenario.NearestOrcCamp(sim) is not { } camp)
+        {
+            return "battle assault: no town or no camp";
+        }
+
+        host.Send(new CampaignSetCommand(camp.Id, FactionNames.AssaultModes[(int)AssaultMode.Plunder], new UnitSelection([])));
+        if (!PacifyScenario.StepUntil(sim, () => CampaignRules.TryGet(world, out PartyRecord p) && p.Phase == CampaignPhase.Camp, 15000))
+        {
+            return "battle assault: the campaign did not pitch its camp";
+        }
+
+        root.UpdateBattleMode(0.016);
+        if (root.BattleTheatre is not { Kind: BattleKind.Assault, Phase: BattlePhase.Approach } || !root.InputState.BattleActive || !root.Hud.InBattle
+            || root.BattleHud is not { ApproachShown: true } hud || !host.Scheduler.IsPaused)
+        {
+            return $"battle assault: the field camp did not open the mode at its approaches, paused ({root.BattleTheatre?.Kind} {root.BattleTheatre?.Phase}, {root.InputState.Mode}, paused {host.Scheduler.IsPaused})";
+        }
+
+        root.UpdateBattleMode(BattleRefresh);
+        string approach = TranslationServer.Translate(BattleModeRules.PhaseKey(BattlePhase.Approach));
+        if (!hud.PhaseText.Contains(approach, StringComparison.Ordinal) || hud.Squads.Shown.Count == 0 || hud.OursText.Contains('{', StringComparison.Ordinal)
+            || hud.BandText.Length == 0 || root.Army!.CanProcess())
+        {
+            return $"battle assault: the HUD reads '{hud.PhaseText}' / '{hud.OursText}' / '{hud.BandText}', squads {hud.Squads.Shown.Count}, «Войско» on {root.Army!.CanProcess()}";
+        }
+
+        hud.LeaveButton.EmitSignal(BaseButton.SignalName.Pressed);
+        root.UpdateBattleMode(0.016);
+        if (root.InputState.BattleActive || root.BattleTheatre is not null)
+        {
+            return "battle assault: «В город» did not send the mode back at the approaches";
+        }
+
+        root.Army.Open();
+        root.Army.Refresh();
+        if (KitIds.Find<KitButton>(root, "ArmyResume") is not { Visible: true } resume)
+        {
+            return "battle assault: «Войско» offers no «К войску» while the army waits at the camp";
+        }
+
+        resume.EmitSignal(BaseButton.SignalName.Pressed);
+        root.UpdateBattleMode(0.016);
+        return root.BattleTheatre is { Kind: BattleKind.Assault } && root.InputState.BattleActive ? null : "battle assault: «К войску» did not open the mode again";
+    }
+
+    // The storm: «Штурм!», the slow start ×0,5 until the first order; X falls the selected squad back through Core.
+    private static string? Storm(SimulationHost host, GameRoot root)
+    {
+        CoreSimulation sim = host.Simulation;
+        BattleTheatre theatre = root.BattleTheatre!;
+        BattleHud hud = root.BattleHud!;
+        CommandMode mode = root.CommandMode!;
+        hud.StormButton.EmitSignal(BaseButton.SignalName.Pressed);
+        PacifyScenario.StepUntil(sim, () => theatre.Phase == BattlePhase.Assault, 300);
+        root.UpdateBattleMode(BattleRefresh);
+        int slow = (int)(GameRoot.BattleView.SlowStartScale * SimulationHost.FullTimeScale);
+        if (theatre.Phase != BattlePhase.Assault || host.Scheduler.IsPaused || (GameRoot.BattleView.SlowStart && host.TimeScalePermille != slow)
+            || hud.Pace != (GameRoot.BattleView.SlowStart ? InputRules.BattleHalf : InputRules.BattleHalf + 1))
+        {
+            return $"battle assault: «Штурм!» left the theatre at {theatre.Phase}, paused {host.Scheduler.IsPaused}, time {host.TimeScalePermille}‰, pace {hud.Pace}";
+        }
+
+        if (BattleOrders.SquadsIn(sim.World!, theatre).FirstOrDefault(s => !s.IsRouting) is not { } squad)
+        {
+            return "battle assault: no squad of ours in the storm";
+        }
+
+        mode._Process(0);
+        mode.SetSelection(squad.Members, add: false);
+        root.UpdateBattleMode(BattleRefresh);
+        if (!hud.Chosen.Visible || hud.Chosen.TitleText.Length == 0)
+        {
+            return "battle assault: the panel of the selected squad does not show";
+        }
+
+        Press(mode, Key.X);
+        bool ordered = sim.PendingCommands.Any(p => p.Command is SquadOrderCommand { Order: Core.Combat.SquadOrderKind.Retreat } o && o.Squad == squad.Id);
+        if (!ordered || host.TimeScalePermille != SimulationHost.FullTimeScale)
+        {
+            return $"battle assault: X sent no squad order ({ordered}) or the slow start stays ({host.TimeScalePermille}‰)";
+        }
+
+        sim.Step(2);
+        mode.ClearSelection();
+        return null;
+    }
+
+    // Two theatres: a raid on the city during the storm — the card with «К обороне», then the defence shown with the storm's card.
+    private static string? TwoTheatres(SimulationHost host, GameRoot root)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        BattleHud hud = root.BattleHud!;
+        host.Send(new DevTestRaidCommand(4, "auto", Ram: false)); // the camp on the map sends no raid of its own
+        sim.Step();
+        if (!world.Factions.Parties.Any(p => p.Kind == PartyKind.Raid))
+        {
+            return "battle assault: the test raid was not decided";
+        }
+
+        PacifyScenario.StepUntil(sim, () => BattleRules.CityTheatre(world) is not null, 20000);
+        if (BattleRules.CityTheatre(world) is { Phase: BattlePhase.Threat })
+        {
+            // A warning longer than the deployment's lead: the storm stays shown with the card of the city and «К обороне».
+            root.UpdateBattleMode(BattleRefresh);
+            if (root.BattleTheatre?.Kind != BattleKind.Assault || hud.OtherText.Length == 0 || !hud.DefenceButton.Visible)
+            {
+                return $"battle assault: a raid on the city in its threat shows '{hud.OtherText}' (shown {root.BattleTheatre?.Kind})";
+            }
+
+            hud.DefenceButton.EmitSignal(BaseButton.SignalName.Pressed);
+            sim.Step();
+        }
+
+        root.UpdateBattleMode(0.016);
+        root.UpdateBattleMode(BattleRefresh);
+        if (root.BattleTheatre?.Kind != BattleKind.Defense || BattleRules.AssaultTheatre(world) is null || hud.OtherText.Length == 0)
+        {
+            return $"battle assault: «К обороне» did not bring the defence with the storm's card (shown {root.BattleTheatre?.Kind}, card '{hud.OtherText}')";
+        }
+
+        GD.Print($"Smoke battle assault: approaches paused, «В город» and «К войску», the storm at ×0,5 until X, two theatres: '{hud.OtherText}'");
+        root.LeaveBattle();
+        return null;
+    }
 }

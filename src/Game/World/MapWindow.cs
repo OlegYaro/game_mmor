@@ -41,6 +41,10 @@ public partial class MapWindow : Control
     private MapCanvas _canvas = null!;
     private readonly Dictionary<MapLayer, CheckBox> _layerBoxes = [];
     private TravelPanel _travel = null!;
+    private TargetCard _card = null!;
+
+    /// <summary>How near (local pixels) a click must fall to a settlement's marker to pick it as a target (iteration 2, Б9).</summary>
+    public const float MarkerPickPixels = 14f;
 
     /// <summary>Creates an unbound window (the engine needs a parameterless constructor).</summary>
     public MapWindow()
@@ -68,6 +72,17 @@ public partial class MapWindow : Control
 
     /// <summary>The travel panel (M5 slice C5).</summary>
     public TravelPanel Travel => _travel;
+
+    /// <summary>The card of the target (iteration 2, Б9): shown for a camp picked on its marker.</summary>
+    public TargetCard Card => _card;
+
+    /// <summary>Shows the card of settlement <paramref name="settlement"/> in place of the travel panel (0: the travel panel again).</summary>
+    public void ShowSettlement(int settlement)
+    {
+        _card.Show(settlement);
+        _travel.Visible = !_card.Visible;
+        Redraw();
+    }
 
     /// <summary>The simulation the map shows, or null.</summary>
     public Simulation? Simulation => _minimap.Simulation;
@@ -123,8 +138,13 @@ public partial class MapWindow : Control
         body.AddThemeConstantOverride("separation", UiTheme.SpaceS);
         _canvas = new MapCanvas { Window = this, SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipContents = true, MouseFilter = MouseFilterEnum.Stop };
         body.AddChild(_canvas);
+        // Iteration 2 (Б9): the card of a camp picked on its marker stands over the travel panel; one of the two shows.
+        var side = new VBoxContainer { Name = "Side", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ExpandFill };
+        body.AddChild(side);
+        _card = new TargetCard { Window = this, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        side.AddChild(_card);
         _travel = new TravelPanel { Window = this, Name = "TravelPanel", SizeFlagsVertical = SizeFlags.ExpandFill };
-        body.AddChild(_travel);
+        side.AddChild(_travel);
         column.AddChild(body);
         column.AddChild(Legend());
         Sync();
@@ -243,15 +263,24 @@ public partial class MapWindow : Control
     }
 
     /// <summary>
-    /// A click on the map (M5 slice C5): a tile of the map becomes the travel target of the panel; outside the map the camera goes
-    /// there and the map closes, as before.
+    /// A click on the map (M5 slice C5): on the marker of an explored camp its target card shows (iteration 2, Б9); elsewhere a tile of the
+    /// map becomes the travel target of the panel; outside the map the camera goes there and the map closes, as before.
     /// </summary>
     public void ClickAt(Vector2 local)
     {
-        Vector2 world = CurrentLayout().ToWorld(local);
+        MapLayout layout = CurrentLayout();
+        Vector2 world = layout.ToWorld(local);
         (int x, int y) = IsoProjection.TileAtPixel(Mathf.FloorToInt(world.X), Mathf.FloorToInt(world.Y));
-        if (Simulation?.World is { } map && x >= 0 && y >= 0 && x < map.Size && y < map.Size)
+        if (Simulation is { World: { } map } sim && x >= 0 && y >= 0 && x < map.Size && y < map.Size)
         {
+            int radius = Math.Max(1, Mathf.CeilToInt(MarkerPickPixels / Math.Max(0.001f, layout.Scale * IsoProjection.HalfWidth)));
+            if (Battle.CampaignTargets.SettlementNear(sim, x, y, radius) is var settlement and not 0)
+            {
+                ShowSettlement(settlement);
+                return;
+            }
+
+            ShowSettlement(0);
             PickTarget(x, y);
             return;
         }

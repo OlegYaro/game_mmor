@@ -203,6 +203,68 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 100000
+              },
+              "formula": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "referenceUnit": {
+                    "type": "string",
+                    "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                  },
+                  "referencePower": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "referenceAttack": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "rangedPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "wallRangedPermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "wallMeleePermille": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000
+                  }
+                },
+                "required": [
+                  "referenceUnit",
+                  "referencePower",
+                  "referenceAttack",
+                  "rangedPermille",
+                  "wallRangedPermille",
+                  "wallMeleePermille"
+                ],
+                "additionalProperties": false,
+                "default": null,
+                "description": "Iteration 2 (Б19): the one power formula of both sides (03_combat_design §11.1)."
+              },
+              "staleIntelDays": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Iteration 2 (Б9): «разведайте» when what is known of the camp is older than this many days; 0: never."
+              },
+              "hintShooters": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Iteration 2 (Б9, Б16): «на стенах N стрелков — щиты» from this many shooters seen in the camp; 0: never."
               }
             },
             "required": [
@@ -218,6 +280,76 @@
             ],
             "additionalProperties": false,
             "description": "How the strength is told in words."
+          },
+          "armyRetreatPermille": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Iteration 2 (Б8, К2): in the storm the army falls back to the field camp once its power is below this share of its power at the set-out (those holding stay); 0: never."
+          },
+          "militia": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sharePermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "famePermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "deathGold": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "defaultGoldPerDay": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "workGold": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "profession": {
+                      "type": "string",
+                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                    },
+                    "goldPerDay": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100000
+                    }
+                  },
+                  "required": [
+                    "profession",
+                    "goldPerDay"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "sharePermille",
+              "famePermille",
+              "deathGold",
+              "defaultGoldPerDay",
+              "workGold"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Iteration 2 (Б11): the militia on a campaign — its share, its fame and its price in the work it leaves. Omitted: no militia goes."
           }
         },
         "required": [

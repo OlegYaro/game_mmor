@@ -98,9 +98,16 @@ public static class SaveFormat
     /// stays v8. After K-3 the plan allows no more bumps: waves 5b and 6 add fields with defaults only. Wave 5b (04.11.2026, ADR
     /// 0027) fills the frame without a bump: the decrees in force or at rest, the goal, the mode, the milestones and the outcome
     /// are used; the chief gets two fields with a natural default, written only when used (<c>ruinTick</c>, <c>setbacks</c>); the
-    /// commands <c>issue_edict</c>, <c>choose_goal</c>, <c>choose_mode</c> and <c>dev_party</c> appear.
+    /// commands <c>issue_edict</c>, <c>choose_goal</c>, <c>choose_mode</c> and <c>dev_party</c> appear. v25 (iteration 2, wave 3b-1,
+    /// 10.11.2026, ADR 0034; 06_plan §1.7): the squad becomes an entity of every faction — <c>combat.squads</c> holds the squads by id
+    /// (faction, party, hotkey, role, formation, facing, members, order and queue, morale and its state, the turn, the charge) and
+    /// <c>combat.nextSquadId</c>; the commands <c>gather_squad</c> and <c>squad_order</c> appear. v24 files keep the player's squads as
+    /// squads of the player, judged at the load (<see cref="SaveMigrationV24ToV25"/>); every other fighter finds its squad by barracks,
+    /// unit and party at the next think. From v25 on the new state of iteration 2 (the scouts' intel of 3b-2, the engines and crews,
+    /// the walls' strength, the camps' technologies, the charter, the horde) comes as tail blocks of v25 with a natural default, written
+    /// only when used (ADR 0028), as the battle theatres of v24 did.
     /// </remarks>
-    public const int CurrentVersion = 24;
+    public const int CurrentVersion = 25;
 
     /// <summary>
     /// Version of the world generator the save's seed must be fed to (ADR 0006), written into every new header. It is

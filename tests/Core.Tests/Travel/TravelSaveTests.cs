@@ -97,7 +97,8 @@ public sealed class TravelSaveTests
         Assert.True(migrated.Succeeded, migrated.Error?.Message);
         Assert.Equal(20, migrated.SourceFormatVersion);
         Assert.Null(migrated.Simulation!.World!.Factions.Travel);
-        Assert.Null(sim.ComputeHashes().FindFirstMismatch(migrated.Simulation.ComputeHashes()));
+        // The squads of v25 (the combat hash) form anew after the load of a save before them.
+        Assert.Equal(sim.ComputeHashes().Entries.Where(e => e.Name != "combat"), migrated.Simulation.ComputeHashes().Entries.Where(e => e.Name != "combat"));
         Assert.False(refused.Succeeded);
     }
 

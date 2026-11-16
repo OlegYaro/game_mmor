@@ -422,6 +422,18 @@ internal abstract class StrategyBase : IStrategy
     }
 
     /// <summary>
+    /// Iteration 2 (Б23): «Доверить командиру» for the city's defence as soon as its battle opens (the raid's warning): the alarm's posts
+    /// and the defence's commander hold it, the bot gives no order of the fight.
+    /// </summary>
+    protected static void DelegateDefence(BotContext bot)
+    {
+        if (Core.Battle.BattleRules.CityTheatre(bot.World) is { Delegated: false } theatre)
+        {
+            bot.Enqueue(new BattleDelegateCommand(theatre.Id));
+        }
+    }
+
+    /// <summary>
     /// Wave 2b: calls the militia once raiders are on the map (with <paramref name="atWarning"/> already at the raid's warning),
     /// unless one stands or the price says it cannot be called. It goes home by itself with the alarm.
     /// </summary>
@@ -1294,6 +1306,19 @@ internal abstract class StrategyBase : IStrategy
             return; // healing in the camp
         }
 
+        // Iteration 2 (Б23): «Доверить командиру» — the battle of the approaches goes to the commander, who sounds the storm himself (or
+        // takes a broken army home); without a battle to give, the storm as «Выступить» and «Штурм!» alone.
+        if (tactic == CampaignTactic.Delegate && Core.Battle.BattleRules.AssaultTheatre(world, party.Target) is { } theatre)
+        {
+            if (!theatre.Delegated)
+            {
+                bot.Enqueue(new BattleDelegateCommand(theatre.Id));
+            }
+
+            _stormOrdered = true;
+            return;
+        }
+
         if (tactic == CampaignTactic.Ladders && !_stormOrdered && StrategicSettlements.TryGet(world, party.Target, out SettlementRecord camp)
             && bot.Sim.Positions.TryGet(world.HeroEntity, out Position hero))
         {
@@ -1410,6 +1435,9 @@ internal enum CampaignTactic
 
     /// <summary>Strike, fall back to the field camp to heal, strike again (С27).</summary>
     Kite,
+
+    /// <summary>Iteration 2 (Б23): at the field camp the battle goes to the commander («Доверить командиру»), who storms by himself.</summary>
+    Delegate,
 }
 
 /// <summary>Stages of the own raid (<see cref="StrategyBase.RunRaid"/>).</summary>

@@ -123,8 +123,17 @@ public sealed class BattleTheatre : IStateHashable
     public bool IsOpen => Phase != BattlePhase.Result;
 
     /// <summary>
+    /// Iteration 2 (Б23): true while the player's side of the battle is given to its commander («Доверить командиру»,
+    /// <see cref="BattleDelegation"/>).
+    /// </summary>
+    public bool Delegated { get; internal set; }
+
+    /// <summary>Marks the delegation in the hash; written only while <see cref="Delegated"/>, so a theatre never given away hashes as before.</summary>
+    public const int DelegatedHashMarker = -383;
+
+    /// <summary>
     /// Writes the setup's numbers and lists, the phase with its tick, the fortifications' health, the fight's tick, the party's view, the
-    /// outcome (255 for none) and the ledger.
+    /// outcome (255 for none) and the ledger; then, only while <see cref="Delegated"/>, <see cref="DelegatedHashMarker"/>.
     /// </summary>
     public void WriteState(StateWriter writer)
     {
@@ -142,6 +151,10 @@ public sealed class BattleTheatre : IStateHashable
         Party.WriteState(writer);
         writer.WriteByte(Outcome is { } outcome ? (byte)outcome : byte.MaxValue);
         Ledger.WriteState(writer);
+        if (Delegated)
+        {
+            writer.WriteInt32(DelegatedHashMarker);
+        }
     }
 
     private static void WriteSetup(StateWriter writer, BattleSetup s)

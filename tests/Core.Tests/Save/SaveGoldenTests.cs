@@ -1050,7 +1050,7 @@ public sealed class SaveGoldenTests
         var archer = new EntityId(V14Frozen.Archer, 1);
         Assert.Equal([swordsman, archer], WorkCrews.Of(world, barracks));
         Assert.Equal(("guard", "archer"), (sim.Content.Get(world.Residents.Get(swordsman).Profession).Id, sim.Content.Get(world.Residents.Get(archer).Profession).Id));
-        Assert.Equal([new Core.Combat.Squad(1, [swordsman]), new Core.Combat.Squad(3, [archer])], Core.Combat.Squads.Of(sim));
+        Assert.Equal([(1, swordsman), (3, archer)], Core.Combat.Squads.Of(sim).Select(s => (s.Number, s.Members.Single())));
         Core.Combat.CombatOrder post = world.CombatOrders.Get(archer);
         Assert.Equal((Core.Combat.CombatOrderKind.Hold, true), (post.Kind, post.ByPlayer));
         Assert.Equal(

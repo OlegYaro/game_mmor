@@ -9,7 +9,12 @@
       "woundedHpPermille": 500,
       "releaseOnResult": true,
       "deployZoneTiles": 10,
-      "routCausesShown": 3
+      "routCausesShown": 3,
+      "delegate": {
+        "militiaBelowPermille": 1000,
+        "interceptTiles": 12,
+        "huntersPerRaider": 2
+      }
     }
   ]
 }

@@ -147,6 +147,27 @@
               },
               "releaseCampAllowed": {
                 "type": "boolean"
+              },
+              "holdRelation": {
+                "type": "integer",
+                "default": -100,
+                "minimum": -100,
+                "maximum": 100,
+                "description": "Iteration 2 (Б20): the camp is held while its faction's relation is at least this (or an outpost or soldier stands near)."
+              },
+              "holdTiles": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 4096,
+                "description": "Iteration 2 (Б20): an outpost or soldier of the player within this many tiles holds the camp; 0: every camp is held."
+              },
+              "unheldDecayPermille": {
+                "type": "integer",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "Iteration 2 (Б20): an unheld camp's tribute falls by this many thousandths of the full tribute a day."
               }
             },
             "required": [
@@ -204,6 +225,17 @@
             ],
             "additionalProperties": false,
             "description": "The help of an allied faction (relation at least allianceMin): the guards it sends for an announced raid, their unit and the cooldown (wave 6)."
+          },
+          "playerRaidFightersByEra": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer"
+            },
+            "default": null,
+            "description": "Iteration 2 (Б18): most fighters of a campaign by the settlement's era (index 0: the first era; the last entry for a later one), never above playerRaidFighters. Omitted: playerRaidFighters in every era."
           }
         },
         "required": [

@@ -1,12 +1,135 @@
+using Core.Buildings;
 using Core.Combat;
 using Core.Content;
+using Core.Determinism;
 using Core.Economy;
 using Core.Entities;
 using Core.Factions;
+using Core.Jobs;
 using Core.Logging;
+using Core.Residents;
 using Core.Sim;
 
 namespace Core.Raids;
+
+/// <summary>
+/// The tribute of an unheld subjugated camp (iteration 2, Б20): it pays <paramref name="TributePermille"/> of its full tribute; a camp without
+/// a record pays in full.
+/// </summary>
+/// <param name="Settlement">The subjugated settlement.</param>
+/// <param name="TributePermille">Share of its full tribute it pays, below 1000.</param>
+public readonly record struct TributeHold(int Settlement, int TributePermille) : IStateHashable
+{
+    /// <summary>Writes the settlement and the share.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteInt32(Settlement);
+        writer.WriteInt32(TributePermille);
+    }
+}
+
+/// <summary>
+/// The shares of the subjugated camps that are not held (iteration 2, Б20, <see cref="SubjugationRules.PayTribute"/>), by settlement. Part
+/// of the <c>factions</c> hash only while one exists (<see cref="FactionTable.WriteState"/>) and saved as its own block (<see cref="Write"/>,
+/// <see cref="Read"/>): a tail block of format v25 with the natural default «every subjugated camp pays in full».
+/// </summary>
+public sealed class TributeHoldState : IStateHashable
+{
+    /// <summary>Marks the block in the <c>factions</c> hash.</summary>
+    public const int HashMarker = -391;
+
+    private readonly List<TributeHold> _holds = [];
+
+    /// <summary>The shares below full, by settlement.</summary>
+    public IReadOnlyList<TributeHold> Holds => _holds;
+
+    /// <summary>True while every subjugated camp pays in full.</summary>
+    public bool IsDefault => _holds.Count == 0;
+
+    /// <summary>Share of its full tribute <paramref name="settlement"/> pays (1000 without a record).</summary>
+    public int PermilleOf(int settlement)
+    {
+        int at = _holds.FindIndex(h => h.Settlement == settlement);
+        return at >= 0 ? _holds[at].TributePermille : 1000;
+    }
+
+    /// <summary>Writes <see cref="HashMarker"/>, the count and every share; nothing while <see cref="IsDefault"/>.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        if (IsDefault)
+        {
+            return;
+        }
+
+        writer.WriteInt32(HashMarker);
+        writer.WriteInt32(_holds.Count);
+        foreach (TributeHold hold in _holds)
+        {
+            hold.WriteState(writer);
+        }
+    }
+
+    /// <summary>The save block, or null while <see cref="IsDefault"/> (the file then has none).</summary>
+    public IReadOnlyList<TributeHold>? Write() => IsDefault ? null : [.. _holds];
+
+    /// <summary>
+    /// Loads the save block <paramref name="dto"/> into <paramref name="sim"/>'s shares after its faction table is restored; null for none.
+    /// Refused, with the shares left empty, when a record names a settlement that is not subjugated, a share outside 0..999, or comes out of order.
+    /// </summary>
+    /// <returns>The first problem, or null when it was loaded.</returns>
+    public static string? Read(Simulation sim, IReadOnlyList<TributeHold>? dto)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return dto is null ? null : "tribute holds in a simulation without a world";
+        }
+
+        TributeHoldState state = world.Factions.TributeHolds;
+        state._holds.Clear();
+        int previous = int.MinValue;
+        foreach (TributeHold hold in dto ?? [])
+        {
+            if (!StrategicSettlements.TryGet(world, hold.Settlement, out SettlementRecord camp) || !camp.IsSubjugated || hold.TributePermille is < 0 or >= 1000
+                || hold.Settlement <= previous)
+            {
+                state._holds.Clear();
+                return $"tribute hold of settlement {hold.Settlement}: not subjugated, share {hold.TributePermille} or out of order";
+            }
+
+            previous = hold.Settlement;
+            state._holds.Add(hold);
+        }
+
+        return null;
+    }
+
+    /// <summary>Sets the share of <paramref name="settlement"/>; 1000 (full) drops its record.</summary>
+    internal void Set(int settlement, int permille)
+    {
+        int at = _holds.FindIndex(h => h.Settlement == settlement);
+        if (permille >= 1000)
+        {
+            if (at >= 0)
+            {
+                _holds.RemoveAt(at);
+            }
+
+            return;
+        }
+
+        if (at >= 0)
+        {
+            _holds[at] = new TributeHold(settlement, permille);
+            return;
+        }
+
+        int insert = _holds.FindIndex(h => h.Settlement > settlement);
+        _holds.Insert(insert < 0 ? _holds.Count : insert, new TributeHold(settlement, permille));
+    }
+}
 
 /// <summary>
 /// Subjugating a faction camp (wave 6, plan «живой мир» п. 1; <c>data/balance/factions.json subjugation</c>): the third aim of the
@@ -30,7 +153,13 @@ namespace Core.Raids;
 /// <para><b>Tribute</b> (<see cref="PayTribute"/>, the first tick of every game day): every camp subjugated before that tick pays
 /// <see cref="TributeOf"/> gold (<see cref="SubjugationDef.TributeGoldPerDayByLevel"/> by its level) into the player's treasury
 /// (<see cref="LedgerFlow.Tribute"/>), counted in <see cref="SettlementRecord.TributePaid"/>; one <see cref="FactionEventKind.TributePaid"/>
-/// per faction and day.</para>
+/// per faction and day. Iteration 2 (Б20, К5): the tribute comes only while the camp is held (<see cref="IsHeld"/>: its faction's relation
+/// at least <see cref="SubjugationDef.HoldRelation"/>, or the player's outpost or soldier within <see cref="SubjugationDef.HoldTiles"/> of its
+/// center); each day it is not held its share falls by <see cref="SubjugationDef.UnheldDecayPermille"/> of the full tribute
+/// (<see cref="TributeHoldState"/>), a held camp pays in full again. A subjugated camp whose relation is below the hold line would join the
+/// Great Horde (<see cref="JoinsHorde"/>, wave 4b).</para>
+/// <para><b>Territory</b> (iteration 2, Б20, 03_combat_design §16 п. 10): a burnt or subjugated camp no longer holds its land
+/// (<see cref="HoldsLand"/>): the player may build there.</para>
 /// <para><b>Release</b> (<see cref="ReleaseCampCommand"/>, <see cref="WhyNotRelease"/>, when <see cref="SubjugationDef.ReleaseCampAllowed"/>):
 /// the camp is free again — strategic off the map, still active on it (its warriors come back at its next materialization) —, it
 /// pays no more, and the relation stays as it is.</para>
@@ -65,10 +194,75 @@ public static class SubjugationRules
         long total = 0;
         foreach (SettlementRecord s in world.Factions.Settlements)
         {
-            total += s.Faction == faction && s.IsSubjugated ? TributeOf(sim.Content, s) : 0;
+            total += s.Faction == faction && s.IsSubjugated ? (long)TributeOf(sim.Content, s) * world.Factions.TributeHolds.PermilleOf(s.Id) / 1000 : 0;
         }
 
         return (int)Math.Min(int.MaxValue, total);
+    }
+
+    /// <summary>True while <paramref name="settlement"/> holds its land (iteration 2, Б20): it is neither destroyed nor subjugated.</summary>
+    public static bool HoldsLand(SettlementRecord settlement) => settlement.State != SettlementState.Destroyed && !settlement.IsSubjugated;
+
+    /// <summary>
+    /// True while the player holds subjugated camp <paramref name="camp"/> (see the class remarks): its faction's relation is at least
+    /// <see cref="SubjugationDef.HoldRelation"/>, or an active outpost of the player or a living soldier of the player on the map stands within
+    /// <see cref="SubjugationDef.HoldTiles"/> of its center (Chebyshev); always with <see cref="SubjugationDef.HoldTiles"/> 0.
+    /// </summary>
+    public static bool IsHeld(Simulation sim, SettlementRecord camp)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        SubjugationDef rules = sim.Content.Factions.Subjugation;
+        if (rules.HoldTiles <= 0 || sim.World is not { } world || RelationRules.Get(sim, FactionIds.Player, camp.Faction) >= rules.HoldRelation)
+        {
+            return true;
+        }
+
+        foreach (Building b in world.Buildings.Values)
+        {
+            if (b.Settlement == Building.PlayerSettlement && b.State == BuildingState.Active && Outposts.IsOutpost(Construction.DefOf(sim.Content, b))
+                && AgentMovement.Distance(b.X, b.Y, camp.X, camp.Y) <= rules.HoldTiles)
+            {
+                return true;
+            }
+        }
+
+        ReadOnlySpan<EntityId> owners = world.Residents.Entities;
+        Span<Resident> residents = world.Residents.Values;
+        for (int i = 0; i < owners.Length; i++)
+        {
+            if (residents[i].State is ResidentState.Leaving or ResidentState.Travelling || !WorkPriorities.IsSoldier(sim.Content.Get<ProfessionDef>(residents[i].Profession))
+                || !CombatRules.IsAlive(sim, owners[i]) || !sim.Positions.TryGet(owners[i], out Position p))
+            {
+                continue;
+            }
+
+            if (AgentMovement.Distance(p.TileX, p.TileY, camp.X, camp.Y) <= rules.HoldTiles)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// True when subjugated settlement <paramref name="settlement"/> would join the Great Horde (iteration 2, Б20, К5): its faction's relation
+    /// is below <see cref="SubjugationDef.HoldRelation"/>. The Horde itself is wave 4b's; false for a free or unknown camp.
+    /// </summary>
+    public static bool JoinsHorde(Simulation sim, int settlement)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && StrategicSettlements.TryGet(world, settlement, out SettlementRecord camp) && camp.IsSubjugated
+            && RelationRules.Get(sim, FactionIds.Player, camp.Faction) < sim.Content.Factions.Subjugation.HoldRelation;
+    }
+
+    /// <summary>The gold subjugated <paramref name="settlement"/> pays a day now: its full tribute times its share (iteration 2, Б20); 0 for a free or unknown camp.</summary>
+    public static int TributeNow(Simulation sim, int settlement)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world && StrategicSettlements.TryGet(world, settlement, out SettlementRecord camp) && camp.IsSubjugated
+            ? (int)((long)TributeOf(sim.Content, camp) * world.Factions.TributeHolds.PermilleOf(settlement) / 1000)
+            : 0;
     }
 
     /// <summary>
@@ -113,6 +307,7 @@ public static class SubjugationRules
             SubjugatedSinceTick = FactionTable.Never,
             TributePaid = 0,
         };
+        world.Factions.TributeHolds.Set(camp.Id, 1000);
         world.AddFactionEvent(sim.Tick, FactionEventKind.CampReleased, camp.Faction, camp.Id, string.Empty, 0, camp.TributePaid, CompassDirection.North, 0);
         sim.Log.Write(sim.Tick, LogLevel.Info, RaidDecision.LogCategory, "Settlement {id} of {faction} is released after paying {gold} gold",
             LogField.Of("id", camp.Id), LogField.Of("faction", FactionIds.NameOf(sim.Content, camp.Faction)), LogField.Of("gold", camp.TributePaid));
@@ -169,7 +364,16 @@ public static class SubjugationRules
                 continue;
             }
 
-            int gold = Treasury.Add(sim, TributeOf(sim.Content, s), LedgerFlow.Tribute);
+            // Iteration 2 (Б20): a held camp pays in full; an unheld one a share falling day by day.
+            int share = IsHeld(sim, s) ? 1000 : Math.Max(0, world.Factions.TributeHolds.PermilleOf(s.Id) - sim.Content.Factions.Subjugation.UnheldDecayPermille);
+            world.Factions.TributeHolds.Set(s.Id, share);
+            long owed = (long)TributeOf(sim.Content, s) * share / 1000;
+            if (owed <= 0)
+            {
+                continue;
+            }
+
+            int gold = Treasury.Add(sim, (int)owed, LedgerFlow.Tribute);
             settlements[i] = s with { TributePaid = (int)Math.Min(int.MaxValue, (long)s.TributePaid + gold) };
             (long sum, int camps, _) = paid.GetValueOrDefault(s.Faction);
             paid[s.Faction] = (sum + gold, camps + 1, camps == 0 ? s.Id : 0);

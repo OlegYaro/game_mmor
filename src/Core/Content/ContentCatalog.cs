@@ -558,6 +558,18 @@ public sealed class ContentCatalog
                 {
                     CheckTarget<UnitDef>(file, $"$.items[{index}].estimate.powers[{i}].unit", campaign.Id, powers[i].Unit, "unit", byId, errors);
                 }
+
+                // Iteration 2 (Б19, Б11): the power formula's reference is a unit, the militia's work is by profession.
+                if (campaign.Estimate?.Formula is { } formula)
+                {
+                    CheckTarget<UnitDef>(file, $"$.items[{index}].estimate.formula.referenceUnit", campaign.Id, formula.ReferenceUnit, "unit", byId, errors);
+                }
+
+                IReadOnlyList<ProfessionGoldDef> work = campaign.Militia?.WorkGold ?? [];
+                for (int i = 0; i < work.Count; i++)
+                {
+                    CheckTarget<ProfessionDef>(file, $"$.items[{index}].militia.workGold[{i}].profession", campaign.Id, work[i].Profession, "profession", byId, errors);
+                }
             }
             else if (def is ChiefBalanceDef chief)
             {
@@ -1088,6 +1100,36 @@ public sealed class ContentCatalog
                     for (int i = 0; i < order.Count; i++)
                     {
                         CheckTarget<ProfessionDef>(file, $"$.items[{index}].militia.professionOrder[{i}]", combat.Id, order[i], "profession", byId, errors);
+                    }
+                }
+
+                // Iteration 2 (Б7, Б8): the squads and the morale name units.
+                if (combat.Squads is null)
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].squads", $"'{combat.Id}': the squads' rules are missing."));
+                }
+                else
+                {
+                    for (int i = 0; i < combat.Squads.ChargeUnits.Count; i++)
+                    {
+                        CheckTarget<UnitDef>(file, $"$.items[{index}].squads.chargeUnits[{i}]", combat.Id, combat.Squads.ChargeUnits[i], "unit", byId, errors);
+                    }
+
+                    for (int i = 0; i < combat.Squads.PursueUnits.Count; i++)
+                    {
+                        CheckTarget<UnitDef>(file, $"$.items[{index}].squads.pursueUnits[{i}]", combat.Id, combat.Squads.PursueUnits[i], "unit", byId, errors);
+                    }
+                }
+
+                if (combat.Morale is null)
+                {
+                    errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].morale", $"'{combat.Id}': the morale rules are missing."));
+                }
+                else
+                {
+                    for (int i = 0; i < combat.Morale.Starts.Count; i++)
+                    {
+                        CheckTarget<UnitDef>(file, $"$.items[{index}].morale.starts[{i}].unit", combat.Id, combat.Morale.Starts[i].Unit, "unit", byId, errors);
                     }
                 }
 

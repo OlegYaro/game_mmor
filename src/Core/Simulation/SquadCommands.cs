@@ -95,3 +95,73 @@ public sealed record ClearSquadCommand(int Number) : ISimCommand
         writer.WriteInt32(Number);
     }
 }
+
+/// <summary>
+/// «Собрать отряд» (iteration 2, Б7, 03_combat_design §16 п. 3, OD-D07, OD-D28; format v25): the members of the player's squad
+/// <paramref name="Squad"/> leave their posts on the walls and towers and their work and form up around the leader; its order is
+/// dropped. Refused for an id that is no squad of the player or one that flees.
+/// </summary>
+/// <param name="Squad">The squad's id (<see cref="SquadRecord.Id"/>).</param>
+public sealed record GatherSquadCommand(int Squad) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "gather_squad";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        Squads.Gather(sim, Squad);
+    }
+
+    /// <summary>Writes the squad's id.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteInt32(Squad);
+    }
+}
+
+/// <summary>
+/// An order to the player's squad <paramref name="Squad"/> (iteration 2, Б7, 03_combat_design §3.3; format v25; <see cref="SquadOrders"/>):
+/// attack or go round the enemy squad <paramref name="Target"/>, hold the ground at <paramref name="Tile"/> (-1: where the leader
+/// stands), fall back to <paramref name="Tile"/> (-1: its rally point), take the wall or tower <paramref name="Building"/>.
+/// <paramref name="Queue"/> (Shift) puts it behind the squad's current order. Refused for no squad of the player, a fleeing one, a
+/// target that is no enemy squad, a tile off the map and a full queue.
+/// </summary>
+/// <param name="Squad">The squad's id.</param>
+/// <param name="Order">What to do; not <see cref="SquadOrderKind.None"/>.</param>
+/// <param name="Tile">The tile of a hold or a retreat, or -1.</param>
+/// <param name="Target">The enemy squad's id of an attack or a flank, or 0.</param>
+/// <param name="Building">The wall or tower to take, or <see cref="EntityId.None"/>.</param>
+/// <param name="Queue">True to queue it behind the current order.</param>
+public sealed record SquadOrderCommand(int Squad, SquadOrderKind Order, int Tile, int Target, EntityId Building, bool Queue) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "squad_order";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        SquadOrders.Give(sim, Squad, Order, Tile, Target, Building, Queue);
+    }
+
+    /// <summary>Writes every field in declaration order (the order as one byte).</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteInt32(Squad);
+        writer.WriteByte((byte)Order);
+        writer.WriteInt32(Tile);
+        writer.WriteInt32(Target);
+        Building.WriteState(writer);
+        writer.WriteBool(Queue);
+    }
+}

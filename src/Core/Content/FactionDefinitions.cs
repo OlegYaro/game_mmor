@@ -74,7 +74,9 @@ public sealed record FactionBalanceDef(
     [property: Range(1, 1000)] int PlayerRaidAloneHours,
     [property: Description("Subjugating a camp: the hold, the daily tribute by camp level, the relation reason (wave 6).")] SubjugationDef Subjugation,
     [property: Description("Perks of a friendly faction: cheaper market and cheaper poaching (wave 6).")] FriendPerksDef FriendPerks,
-    [property: Description("The help of an allied faction (relation at least allianceMin): the guards it sends for an announced raid, their unit and the cooldown (wave 6).")] AllyHelpDef AllyHelp) : IContentDef
+    [property: Description("The help of an allied faction (relation at least allianceMin): the guards it sends for an announced raid, their unit and the cooldown (wave 6).")] AllyHelpDef AllyHelp,
+    [property: Description("Iteration 2 (Б18): most fighters of a campaign by the settlement's era (index 0: the first era; the last entry for a later one), never above playerRaidFighters. Omitted: playerRaidFighters in every era.")]
+    IReadOnlyList<int>? PlayerRaidFightersByEra = null) : IContentDef
 {
     /// <summary>Lowest relation.</summary>
     public const int RelationMin = -100;
@@ -96,6 +98,14 @@ public sealed record FactionBalanceDef(
             yield return ("dematerializeTiles", "dematerializeTiles must be above materializeTiles.");
         }
 
+        for (int i = 0; i < (PlayerRaidFightersByEra?.Count ?? 0); i++)
+        {
+            if (PlayerRaidFightersByEra![i] < 0 || PlayerRaidFightersByEra[i] > PlayerRaidFighters || (i > 0 && PlayerRaidFightersByEra[i] < PlayerRaidFightersByEra[i - 1]))
+            {
+                yield return ($"playerRaidFightersByEra[{i}]", "A campaign's ceiling by era lies within 0..playerRaidFighters and does not fall with the era.");
+            }
+        }
+
         for (int i = 1; i < Subjugation.TributeGoldPerDayByLevel.Count; i++)
         {
             if (Subjugation.TributeGoldPerDayByLevel[i] < Subjugation.TributeGoldPerDayByLevel[i - 1])
@@ -115,11 +125,22 @@ public sealed record FactionBalanceDef(
 /// <param name="TributeGoldPerDayByLevel">Daily tribute gold by camp level (index 0: the first level); at least as long as the longest level list of a race.</param>
 /// <param name="Reason">Relation reason of a subjugated camp.</param>
 /// <param name="ReleaseCampAllowed">True: the player may release a subjugated camp (it stops paying and keeps the relation).</param>
+/// <param name="HoldRelation">
+/// Iteration 2 (Б20, К5): a subjugated camp is held while its faction's relation is at least this, or while the player's outpost or a
+/// soldier of the player stands within <see cref="HoldTiles"/> of its center.
+/// </param>
+/// <param name="HoldTiles">Radius of that hold in tiles; 0: every subjugated camp counts as held (the rule of wave 6).</param>
+/// <param name="UnheldDecayPermille">An unheld camp's tribute falls by this many thousandths of the full tribute each day it is not held; a held one pays in full again.</param>
 public sealed record SubjugationDef(
     [property: Range(1, 1000000)] int SubjugateTicks,
     [property: MinLength(1)] IReadOnlyList<int> TributeGoldPerDayByLevel,
     [property: RegularExpression(ContentId.Pattern)] string Reason,
-    bool ReleaseCampAllowed) : IContentSection;
+    bool ReleaseCampAllowed,
+    [property: Range(FactionBalanceDef.RelationMin, FactionBalanceDef.RelationMax)]
+    [property: Description("Iteration 2 (Б20): the camp is held while its faction's relation is at least this (or an outpost or soldier stands near).")]
+    int HoldRelation = FactionBalanceDef.RelationMin,
+    [property: Range(0, 4096)] [property: Description("Iteration 2 (Б20): an outpost or soldier of the player within this many tiles holds the camp; 0: every camp is held.")] int HoldTiles = 0,
+    [property: Range(0, 1000)] [property: Description("Iteration 2 (Б20): an unheld camp's tribute falls by this many thousandths of the full tribute a day.")] int UnheldDecayPermille = 0) : IContentSection;
 
 /// <summary>
 /// Perks of a friendly faction (relation at least <see cref="FactionBalanceDef.FriendlyMin"/>, wave 6, <see cref="Factions.FriendPerks"/>):

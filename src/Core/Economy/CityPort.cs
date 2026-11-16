@@ -333,7 +333,11 @@ public sealed class CityPort : IBattleCity
     public bool IsResident(EntityId entity) => World.Residents.Has(entity);
 
     /// <inheritdoc />
-    public bool IsCalledToArms(EntityId entity) => World.Residents.TryGet(entity, out Resident resident) && resident.State == ResidentState.Defending;
+    public bool IsCalledToArms(EntityId entity) =>
+        World.Residents.TryGet(entity, out Resident resident) && (resident.State == ResidentState.Defending || AlarmRules.IsCampaignMilitia(_sim, entity));
+
+    /// <inheritdoc />
+    public EntityId HomeBarracksOf(EntityId entity) => World.Residents.TryGet(entity, out Resident resident) ? resident.HomeBarracks : EntityId.None;
 
     // Villagers to the shelters (the alarm's part of 03 §17.2 «Расстановка»): a villager — unless everyone is called to arms or it
     // stands in the militia — and a unit that never fights leaves its job and walks to its shelter; it is inside once it stands still.
@@ -353,7 +357,8 @@ public sealed class CityPort : IBattleCity
                 continue;
             }
 
-            bool member = militia is not null && militia.Contains(entity);
+            // Iteration 2 (Б11): a villager going with the campaign stays with it.
+            bool member = (militia is not null && militia.Contains(entity)) || AlarmRules.IsCampaignMilitia(_sim, entity);
             if (content.Get<UnitDef>(c.Unit).Flees || (!world.Combat.Alarm.CallToArms && !member && Combatants.IsVillager(_sim, entity)))
             {
                 ShelterResident(world, entity, resident);

@@ -283,13 +283,27 @@ internal static class SaveMapper
         combat.Projectiles.Select(p => new ProjectileDto(p.Id, p.Shooter.Index, p.Shooter.Generation, p.Target.Index, p.Target.Generation, p.FromTile,
             p.ImpactTick, p.Attack, p.DamageMin, p.DamageMax, p.TargetTile, p.Splash)).ToArray(),
         combat.NextProjectileId,
-        combat.SquadList.Select(s => new SquadDto(s.Number, s.Units.Select(u => u.Index).ToArray(), s.Units.Select(u => u.Generation).ToArray())).ToArray(),
+        combat.SquadList.Select(s => new SquadDto(s.Id, FactionIds.NameOf(content, s.Faction), s.Party, s.Number, NameOf(CombatNames.SquadRoles, (int)s.Role, "squad role"),
+            NameOf(CombatNames.Formations, (int)s.Formation, "formation"), s.Facing, s.Members.Select(u => u.Index).ToArray(), s.Members.Select(u => u.Generation).ToArray(),
+            ToDto(s.Order), s.Morale, NameOf(CombatNames.MoraleStates, (int)s.State, "morale state"), s.StartCount, s.StateTick, s.TurnFacing, s.TurnTick,
+            s.ChargedTick, s.StruckTick, s.ChargeTick, s.Queue.Select(ToDto).ToArray())).ToArray(),
+        combat.NextSquadId,
         combat.BurningList.Select(b => new BurningDto(b.Building.Index, b.Building.Generation, b.StartTick, b.UntilTick)).ToArray(),
         combat.Militia is { } m
             ? new MilitiaDto(m.StartTick, m.UntilTick, m.Called, m.Members.Select(e => e.Index).ToArray(), m.Members.Select(e => e.Generation).ToArray())
             : null,
         combat.CauldronList.Count == 0 ? null : combat.CauldronList.Select(c => new CauldronDto(c.Gate.Index, c.Gate.Generation, c.ReadyTick, c.LastPourTick)).ToArray(),
         combat.EngineList.Count == 0 ? null : combat.EngineList.Select(o => new EngineOrderDto(o.Building.Index, o.Building.Generation, content.Get(o.Unit).Id, o.ReadyTick)).ToArray());
+
+    private static SquadOrderDto ToDto(SquadOrder order) => new(NameOf(CombatNames.SquadOrders, (int)order.Kind, "squad order"), order.Tile, order.TargetSquad,
+        order.TargetBuilding.Index, order.TargetBuilding.Generation, order.Waypoint, order.IssuedTick);
+
+    private static SquadOrder ToSquadOrder(SquadOrderDto? dto)
+    {
+        NotNull(dto, "squad order");
+        return new SquadOrder((SquadOrderKind)ValueOf(CombatNames.SquadOrders, dto.Kind, "squad order"), dto.Tile, dto.TargetSquad,
+            new EntityId(dto.BuildingIndex, dto.BuildingGeneration), dto.Waypoint, dto.IssuedTick);
+    }
 
     private static ResidentEntryDto ToDto(ComponentEntry<Resident> entry, ContentCatalog content)
     {
@@ -574,8 +588,8 @@ internal static class SaveMapper
 
     private static bool IsEmpty(CombatDto combat) =>
         combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1, CallToArms: false } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
-        && combat.Projectiles.Count == 0 && combat.NextProjectileId == CombatState.FirstProjectileId && combat.Squads.Count == 0 && combat.Burning.Count == 0
-        && combat.Militia is null && combat.Cauldrons is null && combat.EngineOrders is null;
+        && combat.Projectiles.Count == 0 && combat.NextProjectileId == CombatState.FirstProjectileId && combat.Squads.Count == 0
+        && combat.NextSquadId == CombatState.FirstSquadId && combat.Burning.Count == 0 && combat.Militia is null && combat.Cauldrons is null && combat.EngineOrders is null;
 
     private static ComponentEntry<Combatant> ToCombatant(CombatantEntryDto? dto, ContentCatalog content)
     {
@@ -861,19 +875,29 @@ internal static class SaveMapper
         var alarm = new AlarmState(dto.Alarm.On, (AlarmReason)ValueOf(CombatNames.AlarmReasons, dto.Alarm.Reason, "alarm reason"), dto.Alarm.SinceTick,
             dto.Alarm.QuietSinceTick, dto.Alarm.CallToArms);
         NotNull(dto.Squads, "squads");
-        var squads = new Squad[dto.Squads.Count];
+        var squads = new SquadRecord[dto.Squads.Count];
         for (int i = 0; i < squads.Length; i++)
         {
             SquadDto? s = dto.Squads[i];
             NotNull(s, "squad");
             NotNull(s.UnitIndices, "squad unit indices");
             NotNull(s.UnitGenerations, "squad unit generations");
+            NotNull(s.Queue, "squad queue");
             if (s.UnitIndices.Count != s.UnitGenerations.Count)
             {
-                throw new InvalidDataException($"Squad {s.Number} names {s.UnitIndices.Count} unit indices but {s.UnitGenerations.Count} generations.");
+                throw new InvalidDataException($"Squad {s.Id} names {s.UnitIndices.Count} unit indices but {s.UnitGenerations.Count} generations.");
             }
 
-            squads[i] = new Squad(s.Number, s.UnitIndices.Select((index, k) => new EntityId(index, s.UnitGenerations[k])).ToArray());
+            if (s.Facing is < 0 or > byte.MaxValue || s.TurnFacing is < 0 or > byte.MaxValue)
+            {
+                throw new InvalidDataException($"Squad {s.Id} faces {s.Facing} or turns to {s.TurnFacing}.");
+            }
+
+            squads[i] = new SquadRecord(s.Id, ToFaction(s.Faction, content), s.Party, s.Number, (SquadType)ValueOf(CombatNames.SquadRoles, s.Role, "squad role"),
+                (FormationKind)ValueOf(CombatNames.Formations, s.Formation, "formation"), (byte)s.Facing,
+                s.UnitIndices.Select((index, k) => new EntityId(index, s.UnitGenerations[k])).ToArray(), ToSquadOrder(s.Order), s.Morale,
+                (MoraleState)ValueOf(CombatNames.MoraleStates, s.State, "morale state"), s.StartCount, s.StateTick, (byte)s.TurnFacing, s.TurnTick, s.ChargedTick,
+                s.StruckTick, s.ChargeTick, s.Queue.Select(ToSquadOrder).ToArray());
         }
 
         NotNull(dto.Burning, "burning buildings");
@@ -910,7 +934,7 @@ internal static class SaveMapper
                 content.TryGetId(o.Unit, out DefId unit) && content.Get(unit) is UnitDef ? unit : throw new InvalidDataException($"Unknown engine unit '{o.Unit}'."), o.ReadyTick);
         }).ToArray();
         return new CombatSnapshot(alarm, projectiles, dto.NextProjectileId, squads, burning, militia, cauldrons is { Length: > 0 } ? cauldrons : null,
-            engines is { Length: > 0 } ? engines : null);
+            engines is { Length: > 0 } ? engines : null, dto.NextSquadId);
     }
 
     private static byte ToFaction(string name, ContentCatalog content) =>

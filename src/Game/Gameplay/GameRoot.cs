@@ -47,6 +47,8 @@ public partial class GameRoot : Node
     private CommandOverlay? _commandOverlay;
     private SquadStrip? _squadStrip;
     private TravelScreen? _travelScreen;
+    private ArmyWindow? _army;
+    private CampaignNews? _campaignNews;
     private InputMode _modeBeforeMap = InputMode.Hero;
     private FootprintOverlay? _overlay;
     private string? _hoveredBuilding;
@@ -122,6 +124,37 @@ public partial class GameRoot : Node
 
     /// <summary>The screen "В пути" (M5 slice C5); null before <see cref="_Ready"/>.</summary>
     public TravelScreen? TravelScreen => _travelScreen;
+
+    /// <summary>The window «Войско» (iteration 2, Б9, key V); null before <see cref="_Ready"/>.</summary>
+    public ArmyWindow? Army => _army;
+
+    /// <summary>The toasts of the player's campaign (iteration 2, wave 3b: once the panel «Свой набег»'s); null before <see cref="_Ready"/>.</summary>
+    public CampaignNews? CampaignNews => _campaignNews;
+
+    /// <summary>
+    /// Opens the world map on the card of settlement <paramref name="settlement"/> (iteration 2, Б9: «Собрать войско», «Ответный поход»); the
+    /// map alone without one. Returns the card, or null when the map cannot open (the battle mode, no minimap).
+    /// </summary>
+    public World.TargetCard? OpenTarget(int settlement)
+    {
+        if (_minimapView is null || InputState.BattleActive)
+        {
+            return null;
+        }
+
+        if (!_minimapView.IsExpanded)
+        {
+            _minimapView.ToggleExpanded();
+        }
+
+        if (_minimapView.Window is not { } map)
+        {
+            return null;
+        }
+
+        map.ShowSettlement(settlement);
+        return map.Card;
+    }
 
     /// <summary>Centres the camera on a tile.</summary>
     public void CenterOn(int tileX, int tileY) => CenterCamera(tileX, tileY);
@@ -255,6 +288,12 @@ public partial class GameRoot : Node
         _travelScreen = new TravelScreen { Name = "TravelScreen" };
         ui.AddChild(_travelScreen);
         _travelScreen.ShownChanged += OnTravelShown;
+        // Iteration 2 (Б9, wave 3b): the window «Войско» (key V) and the campaign's toasts, in place of the panel «Свой набег».
+        _army = new ArmyWindow { Name = ArmyWindow.NodeName };
+        ui.AddChild(_army);
+        ui.MoveChild(_army, GetNode<Control>("Ui/Root/HeroWindow").GetIndex() + 1);
+        _campaignNews = new CampaignNews { Name = CampaignNews.NodeName };
+        AddChild(_campaignNews);
         _errorPanel = GetNode<Control>("Ui/Root/ErrorPanel");
         _errorPanel.Visible = _worldView is null || _minimapView is null;
         GetNode<PauseMenu>("Ui/Root/PauseMenu").ExitToMenuRequested += () => ExitToMenuRequested?.Invoke();
@@ -304,20 +343,8 @@ public partial class GameRoot : Node
             _host.SimulationChanged -= OnSimulationChanged;
         }
 
-        PlayerRaidPanel.HeroCommandsChanged -= OnHeroCommandsChanged;
-
         // The shared look materials of the creatures (ADR 0018) go with the world they were drawn in.
         CreatureLook.Release();
-    }
-
-    // The raid panel's "hero commands" switch (A11, variant 3): on takes the hero out of the player's hands (the camera is free,
-    // the fighters are ordered as always), off hands it back.
-    private void OnHeroCommandsChanged(bool commands)
-    {
-        if (_commandMode is not null)
-        {
-            _commandMode.RaidCommands = commands;
-        }
     }
 
     // A left click on the map the army control held back (no fighter there, no box): a resident gets its card, else the hero
@@ -396,9 +423,12 @@ public partial class GameRoot : Node
         }
 
         host.SimulationChanged += OnSimulationChanged;
-        PlayerRaidPanel.HeroCommandsChanged -= OnHeroCommandsChanged;
-        PlayerRaidPanel.HeroCommandsChanged += OnHeroCommandsChanged;
-        PlayerRaidPanel.SelectionSource = () => _commandMode?.Selected ?? []; // wave 5b-2: a campaign takes the selected fighters
+        // Wave 5b-2: a campaign takes the selected fighters; iteration 2 (Б11): and the militia the «Войско» window asks for.
+        World.TargetCard.SelectionSource = () => _commandMode?.Selected ?? [];
+        World.TargetCard.MilitiaSource = () => _army?.MilitiaWanted ?? 0;
+        // Iteration 2 И4: the letter's and the result card's «Ответный поход» open the map on the card of the raid's camp.
+        LetterCard.RetaliationTarget = () => _host is { IsRunning: true } h ? Battle.CampaignTargets.RetaliationOf(h.Simulation) : 0;
+        LetterCard.Retaliate = settlement => OpenTarget(settlement);
         if (_worldView is not null)
         {
             _playerInput?.Bind(host, _worldView, InputState);
@@ -436,11 +466,13 @@ public partial class GameRoot : Node
         _outpostFull?.Bind(host);
         _raidPanel?.Bind(host);
         _outcome?.Bind(host);
+        _campaignNews?.Bind(host);
         if (_commandMode is not null)
         {
             _selectionBar?.Bind(host, _commandMode);
             _commandOverlay?.Bind(_commandMode);
             _squadStrip?.Bind(_commandMode);
+            BindBattleOrders(_commandMode);
         }
 
         WireBuildingUi();
@@ -566,12 +598,22 @@ public partial class GameRoot : Node
         // A click on a resource slot opens the storage window (the residents slot: the residents window), never closes it.
         resources.StorageRequested += storage.Open;
         resources.ResidentsRequested += residents.Open;
-        residents.Opened += () => { storage.Close(); factions.Close(); trade.Close(); hero.Close(); production.Close(); };
-        storage.Opened += () => { residents.Close(); factions.Close(); trade.Close(); hero.Close(); production.Close(); };
-        factions.Opened += () => { residents.Close(); storage.Close(); trade.Close(); hero.Close(); production.Close(); };
-        trade.Opened += () => { residents.Close(); storage.Close(); factions.Close(); hero.Close(); production.Close(); };
-        hero.Opened += () => { residents.Close(); storage.Close(); factions.Close(); trade.Close(); production.Close(); };
-        production.Opened += () => { residents.Close(); storage.Close(); factions.Close(); trade.Close(); hero.Close(); };
+        residents.Opened += () => { storage.Close(); factions.Close(); trade.Close(); hero.Close(); production.Close(); _army?.Close(); };
+        storage.Opened += () => { residents.Close(); factions.Close(); trade.Close(); hero.Close(); production.Close(); _army?.Close(); };
+        factions.Opened += () => { residents.Close(); storage.Close(); trade.Close(); hero.Close(); production.Close(); _army?.Close(); };
+        trade.Opened += () => { residents.Close(); storage.Close(); factions.Close(); hero.Close(); production.Close(); _army?.Close(); };
+        hero.Opened += () => { residents.Close(); storage.Close(); factions.Close(); trade.Close(); production.Close(); _army?.Close(); };
+        production.Opened += () => { residents.Close(); storage.Close(); factions.Close(); trade.Close(); hero.Close(); _army?.Close(); };
+        if (_army is { } army)
+        {
+            // Iteration 2 (Б9): «Войско» (V) — «Собрать войско» opens the map on the card of the camp, «К войску» the battle mode again.
+            army.Bind(host);
+            army.Opened += () => { residents.Close(); storage.Close(); factions.Close(); trade.Close(); hero.Close(); production.Close(); };
+            army.MusterRequested += settlement => OpenTarget(settlement);
+            army.ResumeRequested += ResumeBattle;
+            army.BattleDismissed = () => _dismissedTheatre != Core.Battle.BattleSetup.None && _host?.Simulation.World is { } w
+                && Core.Battle.BattleRules.AssaultTheatre(w) is { } assault && assault.Id == _dismissedTheatre;
+        }
     }
 
     private void OnSimulationChanged()
@@ -583,6 +625,7 @@ public partial class GameRoot : Node
 
         // Iteration 2 (Б22): a load or a new game ends the battle mode of the old one (the new one's theatre opens it again).
         LeaveBattle();
+        _dismissedTheatre = Core.Battle.BattleSetup.None;
         if (_worldView is not null)
         {
             _worldView.Unbind();

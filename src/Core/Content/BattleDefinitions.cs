@@ -18,6 +18,10 @@ namespace Core.Content;
 /// <param name="ReleaseOnResult">True: the alarm ends at the result when no other raid is on its way (otherwise <c>combat.json alarmQuietTicks</c>).</param>
 /// <param name="DeployZoneTiles">At the approaches of an assault the player's squads deploy within this many tiles of the field camp.</param>
 /// <param name="RoutCausesShown">The result keeps this many morale causes per routed squad (the tooltip of the result card).</param>
+/// <param name="Delegate">
+/// Iteration 2 (Б23): the commander a battle is given to by «Доверить командиру» (<c>battle_delegate</c>); without the section the city's
+/// defence under the commander is the alarm's posts alone.
+/// </param>
 public sealed record BattleBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Description("True while the numbers are placeholders.")] bool Provisional,
@@ -26,7 +30,24 @@ public sealed record BattleBalanceDef(
     [property: Range(1, 1000)] [property: Description("A survivor below this share of its health (thousandths) is listed as wounded in the result.")] int WoundedHpPermille,
     [property: Description("True: the alarm ends at the result when no other raid is on its way; false: after combat.json alarmQuietTicks.")] bool ReleaseOnResult,
     [property: Range(1, 64)] [property: Description("At the approaches of an assault the player's squads deploy within this many tiles of the field camp.")] int DeployZoneTiles,
-    [property: Range(0, 8)] [property: Description("The result keeps this many morale causes per routed squad.")] int RoutCausesShown) : IContentDef;
+    [property: Range(0, 8)] [property: Description("The result keeps this many morale causes per routed squad.")] int RoutCausesShown,
+    [property: Description("Iteration 2 (Б23): the commander a battle is given to by «Доверить командиру».")] BattleDelegateDef? Delegate = null) : IContentDef;
+
+/// <summary>
+/// The commander of the player's city defence under «Доверить командиру» (iteration 2, Б23, 03_combat_design §17.9, §17.10;
+/// <c>battle.json delegate</c>): the alarm keeps its posts, and the commander calls the militia when the defenders are too weak and sends
+/// the melee defenders of the posts after the raiders that got into the town. All numbers are provisional.
+/// </summary>
+/// <param name="MilitiaBelowPermille">
+/// The militia is called (once a battle, when its price allows) while the defenders' power is below this share (thousandths) of the
+/// attackers'; 0 never calls it.
+/// </param>
+/// <param name="InterceptTiles">A melee defender on a post goes for a raider inside the town within this many tiles of it; 0 sends nobody.</param>
+/// <param name="HuntersPerRaider">At most this many defenders go for one raider.</param>
+public sealed record BattleDelegateDef(
+    [property: Range(0, 10000)] [property: Description("Call the militia while the defenders' power is below this share (thousandths) of the attackers'; 0 never.")] int MilitiaBelowPermille,
+    [property: Range(0, 64)] [property: Description("A melee defender on a post goes for a raider inside the town within this many tiles; 0 sends nobody.")] int InterceptTiles,
+    [property: Range(1, 8)] [property: Description("At most this many defenders go for one raider.")] int HuntersPerRaider) : IContentSection;
 
 /// <summary>File envelope for <c>data/balance/battle.json</c>.</summary>
 /// <param name="Items">Definitions in the file.</param>

@@ -179,6 +179,20 @@ internal static class StrategyCatalog
             Guards = 5,
             Archers = 2,
         }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "defend_delegate",
+            Description = "Как design, но оборону города с первой вести отдаёт командиру («Доверить командиру», Б23): посты тревоги, ополчение, если слабее, и стража на прорвавшихся; ни одного приказа в бою.",
+            Bows = true,
+            DelegateDefence = true,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "assault_delegate",
+            Description = "Как campaign_auto, но у полевого лагеря бой отдаёт командиру («Доверить командиру», Б23): штурм он трубит сам, сломленное войско уводит домой; ни одного приказа в бою.",
+            Bows = true,
+            Campaign = CampaignTactic.Delegate,
+        }, _normal),
         new("spam_house", () => new SpamStrategy("house", village: false), _normal),
         new("spam_field", () => new SpamStrategy("field", village: false), _normal),
         new("spam_storage", () => new SpamStrategy("storage", village: false), _normal),

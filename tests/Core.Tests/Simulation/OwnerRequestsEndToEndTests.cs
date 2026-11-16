@@ -391,7 +391,7 @@ public sealed class OwnerRequestsEndToEndTests
         sim.Enqueue(new SetSquadCommand(2, new UnitSelection([recruits[3]])));
         sim.Enqueue(new SetSquadCommand(3, new UnitSelection([recruits[1]])));
         sim.Step();
-        Assert.Equal([new Squad(1, [recruits[2]]), new Squad(2, [recruits[3]]), new Squad(3, [recruits[1]])], Squads.Of(sim));
+        Assert.Equal([(1, recruits[2]), (2, recruits[3]), (3, recruits[1])], Squads.Of(sim).Select(s => (s.Number, s.Members.Single())));
         sim.Enqueue(new ClearSquadCommand(2));
         sim.Step();
         SaveLoadResult loaded = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content);

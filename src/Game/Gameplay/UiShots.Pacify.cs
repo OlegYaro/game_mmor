@@ -11,7 +11,7 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Gameplay;
 
 /// <summary>
-/// Wave 6 screenshots (<c>UI_SHOTS_SCENE=pacify</c>): the living world. The campaign panel with the third button «Подчинить» (its words
+/// Wave 6 screenshots (<c>UI_SHOTS_SCENE=pacify</c>): the living world. The target card with the third aim «Подчинить» (its words
 /// and its tooltip), the camp that pays tribute under the banner of tribute, the letter «Лагерь покорён», the factions window with the
 /// subjugated camp and its «Отпустить лагерь», with the captives of a beaten raid and their two buttons, and with a neighbour's order
 /// and its «Отдать» (or «Показать на карте»), and the order's letter. The world is made by <see cref="PacifyScenario"/> through Core's
@@ -27,10 +27,9 @@ public partial class UiShots
             _host.Scheduler.IsPaused = true;
             CoreSimulation sim = _host.Simulation;
             GameWorld world = sim.World!;
-            if (FindView(_root) is not { } view || _root.Director is not { } director || _root.CampaignLayer is not { } layer
-                || _root.Hud.AlertColumn.GetNodeOrNull<PlayerRaidPanel>(PlayerRaidPanel.NodeName) is not { } panel)
+            if (FindView(_root) is not { } view || _root.Director is not { } director || _root.CampaignLayer is not { } layer)
             {
-                GD.PushError("UI_SHOTS pacify: no view, director, campaign layer or panel");
+                GD.PushError("UI_SHOTS pacify: no view, director or campaign layer");
                 return;
             }
 
@@ -45,16 +44,20 @@ public partial class UiShots
             view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(hero.TileX, hero.TileY);
             await Frames(8);
-            panel.Refresh();
-            await Frames(6);
-            await Shot("w6_01_campaign_subjugate");
+            // Wave 3b: the target card of the world map with the aim «Подчинить» (the HUD panel before).
+            if (_root.OpenTarget(camp.Id) is { } card)
+            {
+                card.Choose(AssaultMode.Subjugate);
+                await Frames(6);
+                await Shot("w6_01_campaign_subjugate");
 
-            // The tooltip of the third button: what it gives and costs.
-            Button button = panel.SubjugateButton;
-            Hover(button.GetGlobalRect().GetCenter());
-            await Seconds(1.6);
-            await Shot("w6_02_subjugate_tooltip");
-            Hover(new Vector2(40, 40));
+                // The tooltip of the third aim: what it gives and costs.
+                Hover(card.GetNode<Control>("Column/TargetAim/Option2").GetGlobalRect().GetCenter());
+                await Seconds(1.6);
+                await Shot("w6_02_subjugate_tooltip");
+                Hover(new Vector2(40, 40));
+                card.Window?.Close();
+            }
 
             // The campaign with the new aim, stepped in chunks so the director sees every moment.
             _host.Send(new CampaignSetCommand(camp.Id, FactionNames.AssaultModes[(int)AssaultMode.Subjugate], new UnitSelection([])));
@@ -74,7 +77,6 @@ public partial class UiShots
             Step(sim, () => world.FactionEvents.Any(e => e.Kind == FactionEventKind.SubjugationStarted) || PacifyScenario.IsSubjugated(world, camp.Id), 15000);
             view.Camera.SetZoom(2f);
             view.Camera.CenterOnTile(camp.X, camp.Y + 4);
-            panel.Refresh();
             await Frames(6);
             await Shot("w6_03_hold_panel");
 
@@ -109,6 +111,7 @@ public partial class UiShots
             await Settle(director);
             await Seconds(2);
             await Settle(director);
+            _root.LeaveBattle(); // wave 3b: the last battle's card goes, the city's windows come back
             var factions = _root.GetNode<FactionsWindow>("Ui/Root/FactionsWindow");
             factions.Open();
             FactionIds.TryOfRace(sim.Content, "orc", out byte orc);

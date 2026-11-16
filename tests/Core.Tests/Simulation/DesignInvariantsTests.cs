@@ -73,6 +73,14 @@ public sealed class DesignInvariantsTests(ITestOutputHelper output)
         long ended = runs.Sum(r => r.Last.Long("raids_ended"));
         long repelled = runs.Sum(r => r.Last.Long("raids_repelled"));
         output.WriteLine($"design on normal, 60 days: {repelled} of {ended} raids repelled; bugs {runs.Sum(r => r.Bugs.Count)}");
+        foreach (AuditRun run in runs)
+        {
+            // Every raid of the run (the fallen are known only for a broken one, from its RaidRepelled event).
+            output.WriteLine($"seed {run.Seed}: " + string.Join("; ", run.Raids.Select(r =>
+                $"day {r.Warned / AuditRun.TicksPerDay} {r.Fighters} came, {r.Stacks} stacks{(r.Beaten ? ", beaten" : r.Broken ? $", broken ({r.Fallen} fell)" : string.Empty)}, soldiers {r.SoldiersAtWarning}"
+                + (r.Repelled ? " → repelled" : r.Ended < 0 ? " → not ended" : " → lost"))));
+        }
+
         Assert.True(ended >= _auditSeeds.Length, "raids come at all (at least one per seed in 60 days)");
         Assert.True(repelled * 1000 >= ended * 700, $"{repelled} of {ended} raids repelled, the design must repel 70 %");
         Assert.Empty(runs.SelectMany(r => r.Bugs));

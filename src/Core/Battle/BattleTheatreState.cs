@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Core.Combat;
 using Core.Content;
 using Core.Determinism;
@@ -19,7 +20,10 @@ public sealed record BattlePartyDto(int Source, int InitialCount, int Fallen, in
 public sealed record BattleLedgerLineDto(long Tick, string Kind, BattleEntityDto Subject, BattleEntityDto Other, string? Item, int Count, int Value, string Side,
     string Cause, string Name);
 
-/// <summary>One theatre in the save block: its setup's fields, its phase, the fortifications' health, the party seen, the outcome and the ledger.</summary>
+/// <summary>
+/// One theatre in the save block: its setup's fields, its phase, the fortifications' health, the party seen, the outcome and the ledger;
+/// iteration 2 (Б23) <paramref name="Delegated"/> only while the player's side is given to its commander (an older file reads as not).
+/// </summary>
 public sealed record BattleTheatreDto(
     int Id,
     string Kind,
@@ -47,7 +51,8 @@ public sealed record BattleTheatreDto(
     long FightTick,
     BattlePartyDto Seen,
     string? Outcome,
-    IReadOnlyList<BattleLedgerLineDto> Ledger);
+    IReadOnlyList<BattleLedgerLineDto> Ledger,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Delegated = null);
 
 /// <summary>
 /// The theatres' block of a save (iteration 2, Б21, ADR 0038): in format v24 a tail block with the natural default «no theatre», written
@@ -172,7 +177,8 @@ public sealed class BattleTheatreState : IStateHashable
             new BattlePartyDto(p.Source, p.InitialCount, p.Fallen, p.SoldiersLost, p.ResidentsLost, p.StacksTaken, p.Survivors, p.Outcome),
             t.Outcome is { } o ? BattleNames.Outcomes[(int)o] : null,
             [.. t.Ledger.Lines.Select(l => new BattleLedgerLineDto(l.Tick, BattleNames.LedgerKinds[(int)l.Kind], Entity(l.Subject), Entity(l.Other),
-                l.Item.Value > 0 ? content.Get(l.Item).Id : null, l.Count, l.Value, BattleNames.Sides[(int)l.Side], BattleNames.HitKinds[(int)l.Cause], l.Name))]);
+                l.Item.Value > 0 ? content.Get(l.Item).Id : null, l.Count, l.Value, BattleNames.Sides[(int)l.Side], BattleNames.HitKinds[(int)l.Cause], l.Name))],
+            t.Delegated ? true : null);
     }
 
     private static string? FromDto(Simulation sim, BattleTheatreDto t, out BattleTheatre? theatre)
@@ -244,6 +250,7 @@ public sealed class BattleTheatreState : IStateHashable
             Party = new BattlePartyView(t.Seen.Source, t.Seen.InitialCount, t.Seen.Fallen, t.Seen.SoldiersLost, t.Seen.ResidentsLost, t.Seen.StacksTaken,
                 t.Seen.Survivors, (byte)Math.Clamp(t.Seen.Outcome, 0, byte.MaxValue)),
             Outcome = outcome >= 0 ? (BattleOutcome)outcome : null,
+            Delegated = t.Delegated == true,
         };
         theatre.Ledger.Load(lines);
         return null;

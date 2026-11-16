@@ -95,6 +95,41 @@ public static class InputRules
         return speeds[Math.Clamp(index + Math.Sign(direction), 0, speeds.Count - 1)];
     }
 
+    /// <summary>
+    /// The paces of the battle's speed switch (iteration 2, Б22, 04_ui_design §B13 «[||][x½][x1][x2]»), in its order: <see cref="BattlePause"/>,
+    /// <see cref="BattleHalf"/> (×1 fed with half the real time, <c>SimulationHost.TimeScalePermille</c>), ×1, ×2.
+    /// </summary>
+    public const int BattlePaceCount = 4;
+
+    /// <summary>The pause of the battle's speed switch.</summary>
+    public const int BattlePause = 0;
+
+    /// <summary>×0,5 of the battle's speed switch.</summary>
+    public const int BattleHalf = 1;
+
+    /// <summary>
+    /// The pace of the battle's switch the host runs at: paused, ×0,5 (×1 with <paramref name="half"/>), ×1 or ×2 (a faster speed counts as ×2, a
+    /// slower one as ×1).
+    /// </summary>
+    public static int BattlePaceOf(bool paused, GameSpeed speed, bool half) =>
+        paused ? BattlePause : (int)speed >= (int)GameSpeed.X2 ? BattleHalf + 2 : half ? BattleHalf : BattleHalf + 1;
+
+    /// <summary>
+    /// The speed and the slow-down of pace <paramref name="pace"/>; out of range is ×1. For the pause the switch only pauses: the speed it
+    /// names (×1) is not set.
+    /// </summary>
+    public static (bool Paused, GameSpeed Speed, bool Half) BattlePace(int pace) => pace switch
+    {
+        BattlePause => (true, GameSpeed.X1, false),
+        BattleHalf => (false, GameSpeed.X1, true),
+        BattleHalf + 2 => (false, GameSpeed.X2, false),
+        _ => (false, GameSpeed.X1, false),
+    };
+
+    /// <summary>The pace one step from <paramref name="pace"/> in <paramref name="direction"/> among ×0,5, ×1 and ×2 (a step lifts the pause).</summary>
+    public static int StepBattlePace(int pace, int direction) =>
+        pace == BattlePause ? BattleHalf + 1 : Math.Clamp(pace + Math.Sign(direction), BattleHalf, BattlePaceCount - 1);
+
     /// <summary>The fastest of <paramref name="speeds"/> not above <paramref name="current"/> (entering the battle mode at ×4 goes to ×2).</summary>
     public static GameSpeed Cap(GameSpeed current, IReadOnlyList<GameSpeed> speeds)
     {

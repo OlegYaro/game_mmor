@@ -91,7 +91,8 @@ public sealed class PoachSaveTests
         Assert.Equal(19, loaded.SourceFormatVersion);
         Simulation migrated = loaded.Simulation!;
         Assert.Equal(sim.World!.Factions.CaptureState(), migrated.World!.Factions.CaptureState());
-        Assert.Null(migrated.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
+        // The squads of v25 (the combat hash) form anew after the load of a save before them.
+        Assert.Equal(sim.ComputeHashes().Entries.Where(e => e.Name != "combat"), migrated.ComputeHashes().Entries.Where(e => e.Name != "combat"));
         Assert.Empty(migrated.World.Factions.Specialists);
         Assert.True(sim.Content.TryGetId("blacksmith", out DefId blacksmith));
         Assert.Equal(4, SettlementSpecialists.CountOf(migrated, town, blacksmith)); // a castle's stock from the data

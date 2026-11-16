@@ -151,6 +151,14 @@ public sealed record EdictDto(string Edict, long StartTick, long UntilTick);
 /// The last raid on the player that ended on the map (iteration 2 И4: a v24 field with a natural default, written only once a raid ended; a
 /// file without it reads as a game in which none did).
 /// </param>
+/// <param name="Intel">
+/// Iteration 2 (Б10, ADR 0034): what each faction knows of the others' settlements (<see cref="Core.Raids.IntelState"/>), by observer then
+/// settlement; a tail block of v25 written only once something is known, a file without it reads as a game in which nobody saw anything.
+/// </param>
+/// <param name="TributeHolds">
+/// Iteration 2 (Б20): the shares of the subjugated camps that are not held (<see cref="Core.Raids.TributeHoldState"/>), by settlement; a tail
+/// block of v25 written only while one pays less than in full, a file without it reads as every subjugated camp paying in full.
+/// </param>
 public sealed record FactionsDto(
     long GraceUntilTick,
     IReadOnlyList<FactionStateDto> States,
@@ -170,7 +178,9 @@ public sealed record FactionsDto(
     int NextCaptiveId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<NeighbourOrderDto>? Orders = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<AllyHelpDto>? AllyHelps = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LastRaidDto? LastRaid = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LastRaidDto? LastRaid = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.IntelRecordDto>? Intel = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.TributeHold>? TributeHolds = null);
 
 /// <summary>The last raid on the player that ended on the map (iteration 2 И4, format v24 with a defaulting field).</summary>
 /// <param name="Source">The settlement the raid came from.</param>
@@ -398,13 +408,14 @@ public sealed record CampaignDto(string Outcome, int FoodTaken, int HutsRazed, i
 public sealed record UnitCountDto(string Unit, int Count);
 
 /// <summary>
-/// The alarm, the projectiles in flight (M4, format v10) and the player's squads (format v14). Without a world: alarm off,
-/// none in flight, next number 1, no squads.
+/// The alarm, the projectiles in flight (M4, format v10) and the squads (format v14; of every faction since v25). Without a world:
+/// alarm off, none in flight, next number 1, no squads, next squad id 1.
 /// </summary>
 /// <param name="Alarm">The alarm.</param>
 /// <param name="Projectiles">Projectiles in number order.</param>
 /// <param name="NextProjectileId">Number of the next projectile.</param>
-/// <param name="Squads">The player's squads by ascending number (since v14, 25.10.2026).</param>
+/// <param name="Squads">The squads of every faction by ascending id (since v25; the player's by number in v14 to v24).</param>
+/// <param name="NextSquadId">Id the next squad gets (since v25).</param>
 /// <param name="Burning">The burning buildings in entity order (since v23, frame K-2; empty today).</param>
 /// <param name="Militia">
 /// The militia at the posts (wave 2b): a v23 field with a natural default (ADR 0014 «добавочное поле»), written only while a
@@ -416,7 +427,7 @@ public sealed record UnitCountDto(string Unit, int Count);
 /// </param>
 /// <param name="EngineOrders">The siege engines on order (wave 5b-1): a v24 field with a natural default, written only while one is.</param>
 public sealed record CombatDto(AlarmDto Alarm, IReadOnlyList<ProjectileDto> Projectiles, int NextProjectileId, IReadOnlyList<SquadDto> Squads,
-    IReadOnlyList<BurningDto> Burning,
+    int NextSquadId, IReadOnlyList<BurningDto> Burning,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MilitiaDto? Militia = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<CauldronDto>? Cauldrons = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<EngineOrderDto>? EngineOrders = null);
@@ -450,11 +461,43 @@ public sealed record MilitiaDto(long StartTick, long UntilTick, int Called, IRea
 /// <param name="UntilTick">Tick the fire goes out.</param>
 public sealed record BurningDto(int Index, int Generation, long StartTick, long UntilTick);
 
-/// <summary>A squad of the player (format v14): its number and its fighters as two parallel arrays, as in <c>workCrew</c>.</summary>
-/// <param name="Number">1 to 9.</param>
-/// <param name="UnitIndices">Slot index of each fighter, in the squad's order.</param>
+/// <summary>
+/// A squad of any faction (format v25, iteration 2 Б7, <c>Core.Combat.SquadRecord</c>; a squad of the player's hotkey with its number and
+/// fighters only in v14 to v24, <see cref="SaveMigrationV24ToV25"/>); the fighters are two parallel arrays, as in <c>workCrew</c>.
+/// </summary>
+/// <param name="Id">Its id, from 1.</param>
+/// <param name="Faction">Its faction's name.</param>
+/// <param name="Party">The party it belongs to, or -1.</param>
+/// <param name="Number">The player's hotkey 1 to 9, or 0.</param>
+/// <param name="Role">Its role (<c>melee</c>, <c>ranged</c>, <c>militia</c>, <c>mounted</c>, <c>engine</c>).</param>
+/// <param name="Formation">Its formation (<c>blob</c>, <c>line</c>, <c>column</c>, <c>wedge</c>).</param>
+/// <param name="Facing">The direction it faces, 0 to 7.</param>
+/// <param name="UnitIndices">Slot index of each fighter, in slot order (the leader first).</param>
 /// <param name="UnitGenerations">Generation of each fighter, aligned with <paramref name="UnitIndices"/>.</param>
-public sealed record SquadDto(int Number, IReadOnlyList<int> UnitIndices, IReadOnlyList<int> UnitGenerations);
+/// <param name="Order">Its order.</param>
+/// <param name="Morale">Its morale, 0 to 1000.</param>
+/// <param name="State">Its morale state (<c>steady</c>, <c>wavering</c>, <c>routing</c>, <c>rallying</c>).</param>
+/// <param name="StartCount">Fighters it had at the start.</param>
+/// <param name="StateTick">Tick the state was entered; -1 for a squad a v24 save brought that the load has not judged.</param>
+/// <param name="TurnFacing">The direction it turns to (its facing when it does not turn).</param>
+/// <param name="TurnTick">Tick the turn began, or -1.</param>
+/// <param name="ChargedTick">Tick it was last charged into, or -1.</param>
+/// <param name="StruckTick">Tick a member last struck in melee, or -1.</param>
+/// <param name="ChargeTick">Tick its last charge struck, or -1.</param>
+/// <param name="Queue">The orders queued behind its order (Shift), first next.</param>
+public sealed record SquadDto(int Id, string Faction, int Party, int Number, string Role, string Formation, int Facing, IReadOnlyList<int> UnitIndices,
+    IReadOnlyList<int> UnitGenerations, SquadOrderDto Order, int Morale, string State, int StartCount, long StateTick, int TurnFacing, long TurnTick,
+    long ChargedTick, long StruckTick, long ChargeTick, IReadOnlyList<SquadOrderDto> Queue);
+
+/// <summary>A squad's order (format v25, <c>Core.Combat.SquadOrder</c>).</summary>
+/// <param name="Kind">What to do (<c>none</c>, <c>attack</c>, <c>hold</c>, <c>retreat</c>, <c>flank</c>, <c>take_wall</c>).</param>
+/// <param name="Tile">The tile of a hold, a retreat or an attack's march, or -1.</param>
+/// <param name="TargetSquad">The squad attacked or gone round, or 0.</param>
+/// <param name="BuildingIndex">Slot index of the wall or tower taken, or that of no entity.</param>
+/// <param name="BuildingGeneration">Generation of the wall or tower.</param>
+/// <param name="Waypoint">The tile a flank goes over first, or -1.</param>
+/// <param name="IssuedTick">Tick it was given, or -1 for no order.</param>
+public sealed record SquadOrderDto(string Kind, int Tile, int TargetSquad, int BuildingIndex, int BuildingGeneration, int Waypoint, long IssuedTick);
 
 /// <summary>The settlement's alarm.</summary>
 /// <param name="On">True while on.</param>

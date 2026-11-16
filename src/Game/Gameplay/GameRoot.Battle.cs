@@ -47,6 +47,9 @@ public partial class GameRoot
     private bool _wasdBeforeBattle;
     private HintBanner? _battleHints;
     private HintPhase? _hintPhase;
+    private BattlePhase? _shownPhase;
+    private bool _slowStart;
+    private int _dismissedTheatre = BattleSetup.None;
 
     /// <summary>The battle mode's view data (<c>data/ui/battle.json</c>), read once.</summary>
     public static BattleViewFile BattleView => _battleView ??= LoadBattleView();
@@ -77,17 +80,69 @@ public partial class GameRoot
         _battleHints = new HintBanner { Name = "BattleHints" };
         ui.AddChild(_battleHints);
         ui.MoveChild(_battleHints, _battleResult.GetIndex());
+        // Wave 3b (Б22 part 2): a pace chosen ends the slow start, an order too; «В город» of the approaches sends the mode back.
+        _battleHud.PaceChosen += () => _slowStart = false;
+        _battleHud.Ordered += EndSlowStart;
+        _battleHud.LeaveRequested += LeaveToCity;
     }
 
-    // The first-raid hint of the phase the theatre is in (once per game, kept in user://hints.cfg); each phase asks once.
-    private void ShowBattleHint(BattlePhase phase)
+    // The army control's side of the battle mode: the squad orders read the shown theatre; an order ends the slow start, a pace key too.
+    private void BindBattleOrders(CommandMode mode)
+    {
+        mode.Theatre = () => _battleTheatre;
+        mode.OrderSent -= EndSlowStart;
+        mode.OrderSent += EndSlowStart;
+        mode.PaceSet -= OnPaceKey;
+        mode.PaceSet += OnPaceKey;
+    }
+
+    private void OnPaceKey() => _slowStart = false;
+
+    // The first order of the fight (03 §17.3, data/ui/battle.json slowStart): the world runs at full time again.
+    private void EndSlowStart()
+    {
+        if (_slowStart && _host is not null)
+        {
+            _slowStart = false;
+            _host.TimeScalePermille = SimulationHost.FullTimeScale;
+        }
+    }
+
+    /// <summary>
+    /// «В город» of an assault's approaches (03 §17.15 Q4): the mode goes back to the city while the army waits in its camp; it opens again
+    /// with the storm, or by «К войску» of the «Войско» window.
+    /// </summary>
+    public void LeaveToCity()
+    {
+        if (_battleTheatre is not { } theatre || !BattleModeRules.MayLeave(theatre))
+        {
+            return;
+        }
+
+        _dismissedTheatre = theatre.Id;
+        if (_host is { IsRunning: true } host)
+        {
+            host.Scheduler.IsPaused = false;
+        }
+
+        LeaveBattle();
+    }
+
+    /// <summary>«К войску» of the «Войско» window: the assault sent back to the city opens the mode again.</summary>
+    public void ResumeBattle() => _dismissedTheatre = BattleSetup.None;
+
+    // The first-raid hint of the phase the theatre is in (once per game, kept in user://hints.cfg); each phase asks once. Wave 3b: the
+    // assault's approaches and storm have their own (В16 for the storm).
+    private void ShowBattleHint(BattlePhase phase, BattleKind kind)
     {
         HintPhase? hint = phase switch
         {
             BattlePhase.Threat => HintPhase.Threat,
             BattlePhase.Deploy => HintPhase.Deploy,
             BattlePhase.Fight => HintPhase.Battle,
-            BattlePhase.Result => HintPhase.Result,
+            BattlePhase.Result when kind == BattleKind.Defense => HintPhase.Result,
+            BattlePhase.Approach => HintPhase.Approach,
+            BattlePhase.Assault => HintPhase.Storm,
             _ => null,
         };
         if (hint is { } value && value != _hintPhase)
@@ -117,7 +172,7 @@ public partial class GameRoot
 
         if (_battleTheatre is not { } theatre)
         {
-            if (!host.IsTravelling && BattleModeRules.Shown(world) is { } shown)
+            if (!host.IsTravelling && BattleModeRules.Shown(world, _dismissedTheatre) is { } shown)
             {
                 EnterBattle(host, shown);
             }
@@ -142,12 +197,42 @@ public partial class GameRoot
             return;
         }
 
+        // Two theatres (03 §17.2): the city's defence deployed while the assault was shown — the mode goes to the city; the assault's own
+        // commander fights on, its card stays on top of the defence's HUD.
+        if (theatre.Kind == BattleKind.Assault && BattleModeRules.Shown(world, _dismissedTheatre) is { Kind: BattleKind.Defense } defence)
+        {
+            LeaveBattle();
+            EnterBattle(host, defence);
+            return;
+        }
+
+        if (theatre.Phase != _shownPhase)
+        {
+            OnBattlePhase(host, theatre);
+        }
+
         _battleRefresh -= delta;
         if (_battleRefresh <= 0)
         {
             _battleRefresh = BattleRefreshSeconds;
             _battleHud?.Refresh(sim, theatre);
-            ShowBattleHint(theatre.Phase);
+        }
+    }
+
+    // The shown theatre entered a phase: its hint; the fight (a defence's battle, an assault's storm) starts at the slow start's pace until the
+    // first order or pace the player gives (data/ui/battle.json slowStart, slowStartScale; the simulation never sees it).
+    private void OnBattlePhase(SimulationHost host, BattleTheatre theatre)
+    {
+        _shownPhase = theatre.Phase;
+        ShowBattleHint(theatre.Phase, theatre.Kind);
+        if (theatre.Phase is BattlePhase.Fight or BattlePhase.Assault && BattleView.SlowStart && host.TimeScalePermille == SimulationHost.FullTimeScale)
+        {
+            _slowStart = true;
+            host.TimeScalePermille = (int)(BattleView.SlowStartScale * SimulationHost.FullTimeScale);
+        }
+        else if (theatre.Phase == BattlePhase.Withdraw)
+        {
+            EndSlowStart();
         }
     }
 
@@ -177,13 +262,16 @@ public partial class GameRoot
         }
 
         host.Scheduler.TrySetSpeed(InputRules.Cap(host.Scheduler.Speed, InputRules.BattleSpeeds));
-        if (theatre.Phase == BattlePhase.Deploy && BattleView.AutoPauseDeploy)
+        // The deployment of a defence and the approaches of an assault open paused (03 §4.5, §17.2: «автопауза расстановки», a setting).
+        if (theatre.Phase is BattlePhase.Deploy or BattlePhase.Approach && BattleView.AutoPauseDeploy)
         {
             host.Scheduler.IsPaused = true;
         }
 
         _battleRefresh = 0;
-        _battleHud?.Open(host);
+        _shownPhase = null;
+        _battleHud?.Open(host, _commandMode);
+        OnBattlePhase(host, theatre);
         _battleHud?.Refresh(sim, theatre);
         _battleIntro?.Play(IntroTitle(sim, world, theatre), theatre.Phase, BattleView.IntroSeconds);
     }
@@ -200,8 +288,9 @@ public partial class GameRoot
         _battleHud?.Close();
         _battleIntro?.Skip();
         _resultSeconds = 0;
+        EndSlowStart();
         _battleResult.Open(sim, theatre, result);
-        ShowBattleHint(BattlePhase.Result);
+        ShowBattleHint(BattlePhase.Result, theatre.Kind);
     }
 
     /// <summary>Ends the battle mode at once (the result card's buttons, its timer, a load): the city's input, windows and camera come back.</summary>
@@ -215,6 +304,12 @@ public partial class GameRoot
         _battleTheatre = null;
         _battleSim = null;
         _hintPhase = null;
+        _shownPhase = null;
+        _slowStart = false;
+        if (_host is not null)
+        {
+            _host.TimeScalePermille = SimulationHost.FullTimeScale;
+        }
         _battleHints?.Clear();
         _battleHud?.Close();
         _battleIntro?.Skip();
@@ -250,7 +345,8 @@ public partial class GameRoot
             nodes.Add(book);
         }
 
-        foreach (Node? node in new Node?[] { _outpostFull, _playerInput, _residentPicker })
+        // Wave 3b: the city's squad badges and selection line give way to the battle's strip and squad panel; «Войско» is the city's window.
+        foreach (Node? node in new Node?[] { _outpostFull, _playerInput, _residentPicker, _selectionBar, _squadStrip, _army })
         {
             if (node is not null)
             {
@@ -261,9 +357,14 @@ public partial class GameRoot
         return nodes;
     }
 
-    // «Набег! Орки с направления: север»: the attacking faction and the side its raid enters from.
+    // «Набег! Орки с направления: север»: the attacking faction and the side its raid enters from; «Штурм! Лагерь: орки» for an assault.
     private string IntroTitle(CoreSimulation sim, GameWorld world, BattleTheatre theatre)
     {
+        if (theatre.Kind == BattleKind.Assault)
+        {
+            return string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.intro_assault"), Tr("faction." + FactionIds.NameOf(sim.Content, theatre.Setup.DefenderFaction) + ".name"));
+        }
+
         string faction = Tr("faction." + FactionIds.NameOf(sim.Content, theatre.Setup.AttackerFaction) + ".name");
         string side = Tr(BattleModeRules.DirectionKey(RaidParty.DirectionFromCenter(sim, world, theatre.Setup.EntryTile)));
         return string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.intro"), faction, side);

@@ -473,7 +473,7 @@ public static class PlayerRaidRules
         }
 
         PartyRecord party = world.Factions.PartiesList[index];
-        int room = sim.Content.Factions.PlayerRaidFighters - (RaidTactics.MembersOf(world, party.Id).Count - 1);
+        int room = CampaignRules.FighterCap(sim) - (RaidTactics.MembersOf(world, party.Id).Count - 1); // iteration 2 (Б18): the ceiling by era
         if (room <= 0)
         {
             return;

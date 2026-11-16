@@ -311,7 +311,8 @@ public static class Construction
     /// <summary>
     /// True when tile (<paramref name="x"/>, <paramref name="y"/>) lies on the land of a faction settlement that is not
     /// destroyed (the square of <see cref="SettlementTemplateDef.HalfLand"/> around its center, room for its largest layout
-    /// moved to fit the ground; slice 1d): foreign land, where the player does not build (slice C6).
+    /// moved to fit the ground; slice 1d): foreign land, where the player does not build (slice C6). Iteration 2 (Б20): a subjugated
+    /// camp no longer holds its land either (<see cref="Raids.SubjugationRules.HoldsLand"/>).
     /// </summary>
     public static bool IsForeignSite(Simulation sim, int x, int y)
     {
@@ -323,7 +324,7 @@ public static class Construction
 
         foreach (Factions.SettlementRecord settlement in world.Factions.Settlements)
         {
-            if (settlement.State != Factions.SettlementState.Destroyed && Math.Abs(x - settlement.X) <= SettlementTemplateDef.HalfLand
+            if (Raids.SubjugationRules.HoldsLand(settlement) && Math.Abs(x - settlement.X) <= SettlementTemplateDef.HalfLand
                 && Math.Abs(y - settlement.Y) <= SettlementTemplateDef.HalfLand)
             {
                 return true;

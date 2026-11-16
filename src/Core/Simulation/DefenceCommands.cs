@@ -205,3 +205,65 @@ public sealed record CallMilitiaCommand(bool On) : ISimCommand
         writer.WriteBool(On);
     }
 }
+
+/// <summary>
+/// «Набрать отряд» (iteration 2, Б12, 06_plan Р1, вопрос 2 (б)): the residents the window proposes for a squad of one role in a barracks — the
+/// recruit picker's order (free soldiers of the role, then idle ordinary residents before busy ones, farmers last, the nearest first), only
+/// those that may be recruited now, at most the free places. The player swaps any of them for another candidate and confirms once; the game
+/// then sends one <see cref="RecruitSoldierCommand"/> per resident (each is refused on its own, e.g. when the swords run out). Read only.
+/// </summary>
+public static class SquadRecruit
+{
+    /// <summary>
+    /// Up to <paramref name="count"/> residents to recruit as <paramref name="profession"/> into barracks <paramref name="building"/> now, in
+    /// the order above; fewer when fewer may be recruited or the barracks has fewer free places; empty for anything but the player's garrison.
+    /// </summary>
+    public static IReadOnlyList<EntityId> Suggest(Simulation sim, EntityId building, string profession, int count)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(profession);
+        int room = Math.Min(count, FreePlaces(sim, building));
+        var picked = new List<EntityId>();
+        foreach (Jobs.RecruitCandidate candidate in Jobs.JobBoard.RecruitCandidates(sim, building))
+        {
+            if (picked.Count >= room)
+            {
+                break;
+            }
+
+            if (Jobs.JobBoard.RecruitCheck(sim, building, candidate.Resident, profession) == Buildings.BuildResult.Ok)
+            {
+                picked.Add(candidate.Resident);
+            }
+        }
+
+        return picked;
+    }
+
+    /// <summary>
+    /// The candidates the player may swap into the squad instead of one of <paramref name="chosen"/>: those that may be recruited as
+    /// <paramref name="profession"/> now and are not chosen yet, in the picker's order.
+    /// </summary>
+    public static IReadOnlyList<EntityId> Alternatives(Simulation sim, EntityId building, string profession, IReadOnlyCollection<EntityId> chosen)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(profession);
+        ArgumentNullException.ThrowIfNull(chosen);
+        return [.. Jobs.JobBoard.RecruitCandidates(sim, building)
+            .Where(c => !chosen.Contains(c.Resident) && Jobs.JobBoard.RecruitCheck(sim, building, c.Resident, profession) == Buildings.BuildResult.Ok)
+            .Select(c => c.Resident)];
+    }
+
+    /// <summary>Free places of the player's garrison <paramref name="building"/> (a barracks: its roster); 0 for anything else.</summary>
+    public static int FreePlaces(Simulation sim, EntityId building)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !world.Buildings.TryGet(building, out Buildings.Building b) || b.Settlement != Buildings.Building.PlayerSettlement
+            || Buildings.Construction.LevelOf(sim.Content, b).Garrison is not { } garrison)
+        {
+            return 0;
+        }
+
+        return Math.Max(0, garrison.Slots - Jobs.JobRules.GarrisonCount(sim, world, building, b));
+    }
+}

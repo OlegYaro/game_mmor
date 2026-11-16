@@ -533,7 +533,7 @@ public partial class CommandMode : Node
         }
 
         CoreSimulation sim = _host!.Simulation;
-        IReadOnlyList<Squad> squads = Squads.Of(sim);
+        IReadOnlyList<SquadRecord> squads = Squads.Of(sim);
         (long, int, int) seen = (sim.Tick, sim.PendingCommands.Count, squads.Count);
         if (!force && seen == _groupsSeen)
         {
@@ -542,9 +542,9 @@ public partial class CommandMode : Node
 
         _groupsSeen = seen;
         _groups.Clear();
-        foreach (Squad squad in squads)
+        foreach (SquadRecord squad in squads)
         {
-            _groups[squad.Number] = [.. squad.Units];
+            _groups[squad.Number] = [.. squad.Members];
         }
 
         foreach (PendingCommand pending in sim.PendingCommands)
@@ -1469,6 +1469,57 @@ public partial class CommandMode : Node
 
     /// <summary>The host the mode sends through (the command contexts change the speed and show hints through it); null before <see cref="Bind"/>.</summary>
     internal SimulationHost? Host => _host;
+
+    /// <summary>Iteration 2 (Б22 part 2): the theatre the battle mode shows, or null (the game root sets it; the squad orders read their bounds).</summary>
+    public Func<Core.Battle.BattleTheatre?>? Theatre { get; set; }
+
+    /// <summary>Iteration 2 (Б22 part 2): the player chose the battle's pace by a key (the slow start ends; the HUD shows it).</summary>
+    public event Action? PaceSet;
+
+    /// <summary>Raises <see cref="PaceSet"/>.</summary>
+    internal void PaceChanged() => PaceSet?.Invoke();
+
+    /// <summary>
+    /// Iteration 2 (Б22 part 2, 03_combat_design §3.3): gives every squad of the player the selection is in the order <paramref name="kind"/>
+    /// of the squad panel (<see cref="Battle.BattleOrders.Order"/>: the nearest enemy squad for an attack or a flank, the nearest wall or tower
+    /// for «Занять стену»; <paramref name="queue"/> puts it behind the current one). A squad that cannot take it is left out; when none
+    /// could, a toast says why. True when there was a selection to order.
+    /// </summary>
+    public bool OrderSquads(SquadOrderKind kind, bool queue)
+    {
+        if (!Running || _host!.Simulation.World is not { } world || _selected.Count == 0)
+        {
+            return false;
+        }
+
+        CoreSimulation sim = _host.Simulation;
+        IReadOnlyList<SquadRecord> squads = Battle.BattleOrders.SquadsOf(world, _selected);
+        string? refusal = squads.Count == 0 ? "no_squad" : null;
+        int sent = 0;
+        foreach (SquadRecord squad in squads)
+        {
+            (SquadOrderCommand? command, string? why) = Battle.BattleOrders.Order(sim, squad, kind, Theatre?.Invoke(), queue);
+            if (command is null)
+            {
+                refusal ??= why;
+                continue;
+            }
+
+            _host.Send(command);
+            sent++;
+        }
+
+        if (sent > 0)
+        {
+            OrderSent?.Invoke();
+        }
+        else
+        {
+            _host.ShowToast(Tr("ui.squad.refused." + refusal));
+        }
+
+        return true;
+    }
 
     /// <summary>Shows a hint toast.</summary>
     internal void Toast(string text) => _host?.ShowToast(text);

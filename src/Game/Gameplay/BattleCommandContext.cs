@@ -1,14 +1,16 @@
+using Core.Combat;
 using Godot;
 
 namespace Game.Gameplay;
 
 /// <summary>
-/// The keys of the army control in the battle mode (iteration 2, Б22 part 1, 03_combat_design §17.6, <c>data/ui/keys.json</c> context
-/// <c>battle</c>): with fighters selected Esc drops the selection and H holds; the digits are squads as in the city; Tab switches the
-/// field view (<see cref="World.WorldCamera.ToggleFieldView"/>); <c>[</c> and <c>]</c> step the speed within the battle's speeds
-/// (<see cref="InputRules.BattleSpeeds"/>). The keys of the city (R, G, T, F, B and the windows' keys) mean nothing here: the city's
-/// handlers are switched off while the mode lasts and this context does not know them. The squad orders of the battle (Q, X, E, T, F,
-/// R) come with the squads as entities (wave 3b).
+/// The keys of the army control in the battle mode (iteration 2, Б22, 03_combat_design §17.6, <c>data/ui/keys.json</c> context
+/// <c>battle</c>): with fighters selected Esc drops the selection, H holds, and the squads the selection is in take the orders of the squad
+/// panel — Q attacks and E goes round the nearest enemy squad, X falls back to the rally point, T takes the nearest wall or tower
+/// (<see cref="CommandMode.OrderSquads"/>; Shift queues the order); the digits are squads as in the city; Tab switches the field view
+/// (<see cref="World.WorldCamera.ToggleFieldView"/>); <c>[</c> and <c>]</c> step the pace among ×0,5, ×1 and ×2
+/// (<see cref="InputRules.StepBattlePace"/>). The keys of the city (R, G, B and the windows' keys) mean nothing here: the city's handlers
+/// are switched off while the mode lasts and this context does not know them. «Командиру» (R) comes with the delegated battle (Б23).
 /// </summary>
 public sealed class BattleCommandContext
 {
@@ -27,30 +29,43 @@ public sealed class BattleCommandContext
             case "hold" when any && plain:
                 mode.Hold();
                 return true;
+            case "attack" when any && plain:
+                return mode.OrderSquads(SquadOrderKind.Attack, key.ShiftPressed);
+            case "retreat" when any && plain:
+                return mode.OrderSquads(SquadOrderKind.Retreat, key.ShiftPressed);
+            case "flank" when any && plain:
+                return mode.OrderSquads(SquadOrderKind.Flank, key.ShiftPressed);
+            case "take_wall" when any && plain:
+                return mode.OrderSquads(SquadOrderKind.TakeWall, key.ShiftPressed);
             case "squad":
                 return mode.OnDigit(key);
             case "field_view" when plain && mode.View is { } view:
                 view.Camera.ToggleFieldView();
                 return true;
             case "slower" when plain:
-                return StepSpeed(mode, -1);
+                return StepPace(mode, -1);
             case "faster" when plain:
-                return StepSpeed(mode, +1);
+                return StepPace(mode, +1);
             default:
                 return false;
         }
     }
 
-    // A step of speed lifts the pause, like the HUD's buttons; ×4 waits for the commander (wave 3b).
-    private static bool StepSpeed(CommandMode mode, int direction)
+    // A step of pace lifts the pause, like the HUD's buttons; ×4 waits for the commander (Б23).
+    private static bool StepPace(CommandMode mode, int direction)
     {
         if (mode.Host is not { IsRunning: true } host)
         {
             return false;
         }
 
+        bool half = host.TimeScalePermille < Sim.SimulationHost.FullTimeScale;
+        int pace = InputRules.StepBattlePace(InputRules.BattlePaceOf(host.Scheduler.IsPaused, host.Scheduler.Speed, half), direction);
+        (_, Core.Sim.GameSpeed speed, bool slow) = InputRules.BattlePace(pace);
         host.Scheduler.IsPaused = false;
-        host.Scheduler.TrySetSpeed(InputRules.StepSpeed(host.Scheduler.Speed, direction, InputRules.BattleSpeeds));
+        host.Scheduler.TrySetSpeed(speed);
+        host.TimeScalePermille = slow ? Sim.SimulationHost.FullTimeScale / 2 : Sim.SimulationHost.FullTimeScale;
+        mode.PaceChanged();
         return true;
     }
 }

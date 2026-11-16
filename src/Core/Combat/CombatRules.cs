@@ -45,12 +45,8 @@ public static class CombatRules
         }
 
         CombatCache cache = CacheOf(sim, world);
-        if (world.Combat.SquadsList.Count > 0)
-        {
-            Squads.Prune(sim, world);
-        }
-
         SyncResidentUnits(sim, world, cache);
+        Squads.Update(sim, world); // iteration 2 (Б7): the squads form and shed their fallen before the fight
         UpdateDowned(sim, world);
         TakeFalls(sim, world);
         int ticksPerHour = Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
@@ -61,6 +57,7 @@ public static class CombatRules
 
         uint present = CountDown(sim, world);
         bool fighting = cache.UpdateHostility(sim, present);
+        Morale.Update(sim, world, fighting); // iteration 2 (Б8): judged in peace too, so a broken squad rallies after the raid is gone
         bool orders = world.CombatOrders.Count > 0;
         if (!fighting && !orders && world.Combat.ProjectilesList.Count == 0)
         {
@@ -592,6 +589,14 @@ public static class CombatRules
                 JobRules.CountPostCycle(sim, world, self, held.IssuedTick);
             }
 
+            if (Squads.IsFleeing(c))
+            {
+                // Б8: a fighter of a broken squad fights nobody and runs to its rally point.
+                values[i] = c with { Target = EntityId.None };
+                Flee(sim, world, cache.Occupancy, self, values[i], ownTile);
+                continue;
+            }
+
             Conduct conduct = Stances.Of(sim, world, self, c, unit, stats.Range, stats.SightTiles, ownTile);
             if (Separate(sim, world, cache.Occupancy, self, c, conduct, ownTile))
             {
@@ -704,6 +709,50 @@ public static class CombatRules
         return true;
     }
 
+    // Б8: a fighter of a broken squad steps off a tile another stands on first, as anyone; otherwise, away from its rally point
+    // (Squads.RallyTile), it runs to a free tile there (the nearest within SeparationRings, claimed like a post), planning anew once in
+    // ApproachRepathTicks (shifted by the entity index) or when it stands, at MoraleDef.FleeSpeedPermille of its pace (AgentMovement).
+    // Without a rally point it stands where it is.
+    private static void Flee(Simulation sim, GameWorld world, Occupancy occupancy, EntityId self, in Combatant c, int ownTile)
+    {
+        int rally = Morale.RallyTileOf(sim, world, self);
+        if (Separate(sim, world, occupancy, self, c, new Conduct(false, -1, 0, false, rally), ownTile) || rally < 0
+            || !world.Movers.TryGet(self, out Mover mover))
+        {
+            return;
+        }
+
+        int size = world.Size;
+        int reach = sim.Content.Combat.MoraleRules.RallyReachTiles;
+        bool homeward = mover.IsMoving
+            && AgentMovement.Distance(mover.Goal % size, mover.Goal / size, rally % size, rally / size) <= reach + SeparationRings;
+        if (AgentMovement.Distance(ownTile % size, ownTile / size, rally % size, rally / size) <= reach
+            || (homeward && (sim.Tick + self.Index) % sim.Content.Combat.ApproachRepathTicks != 0))
+        {
+            return; // there, or on its way to the tile it claimed
+        }
+
+        // The way to the rally point ends on a tile next to it (the point may be a building's middle); a taken end gives the nearest free
+        // tile around it. The way goes to that tile itself, so the others see it taken (a way to a goal with a range claims none).
+        if (!AgentMovement.TryPlan(sim, world, self, rally, reach, sprint: false, out Mover planned) || !planned.IsMoving)
+        {
+            return;
+        }
+
+        int end = planned.Path[^1];
+        if (!occupancy.IsFree(end, self))
+        {
+            AgentMovement.Route route = AgentMovement.RouteOf(sim, world, self);
+            end = occupancy.FreeTileNear(world, self, end, ownTile, SeparationRings, route.Pathfinder, route.Drops);
+        }
+
+        if (end >= 0 && end != ownTile && AgentMovement.TryPlan(sim, world, self, end, 0, sprint: false, out planned) && planned.IsMoving)
+        {
+            occupancy.Claim(end, self);
+            world.Movers.Get(self) = planned;
+        }
+    }
+
     // Б1: whether the fighter may take the way `planned`: a way to stand at its end (range 0) needs that tile free, a way that waits
     // in front of a whole gate of the other side needs that tile free (the gate's front holds one fighter a tile: two at a gate of
     // two tiles). When it may, it claims both, and the next fighter looks elsewhere.
@@ -767,7 +816,8 @@ public static class CombatRules
         uint hostile = cache.HostileMask(c.Faction);
         if (world.CombatOrders.TryGet(self, out CombatOrder order) && order.Kind == CombatOrderKind.Attack)
         {
-            if (TargetIndex.CanFight(world.Combatants, order.Target))
+            // Б8: an attacked enemy that broke and ran out of reach counts as gone for anyone but a pursuer.
+            if (TargetIndex.CanFight(world.Combatants, order.Target) && Squads.MayStrike(sim, world, self, order.Target))
             {
                 return order.Target;
             }
@@ -782,9 +832,9 @@ public static class CombatRules
         int anchorX = conduct.AnchorTile >= 0 ? conduct.AnchorTile % size : pos.TileX;
         int anchorY = conduct.AnchorTile >= 0 ? conduct.AnchorTile / size : pos.TileY;
         EntityId target = c.Target;
-        if (target != EntityId.None && !IsFightable(sim, world, target, hostile, anchorX, anchorY, conduct.Radius)
+        if (target != EntityId.None && ((!IsFightable(sim, world, target, hostile, anchorX, anchorY, conduct.Radius)
             && (conduct.GuardTile < 0 || !IsFightable(sim, world, target, hostile, conduct.GuardTile % size, conduct.GuardTile / size, conduct.GuardRadius))
-            && !IsShootingAt(sim, world, self, target, hostile, pos, conduct))
+            && !IsShootingAt(sim, world, self, target, hostile, pos, conduct)) || !Squads.MayStrike(sim, world, self, target)))
         {
             target = EntityId.None;
         }
@@ -892,7 +942,18 @@ public static class CombatRules
 
         values[slot] = values[slot] with { Cooldown = stats.CooldownTicks };
         int roll = DamageFormula.Roll(rng, stats.DamageMin, stats.DamageMax);
-        Hit(sim, HitKind.Melee, self, target, DamageFormula.Damage(sim.Content.Combat, roll, stats.Attack, defense, counter), stats.DamageMin, stats.DamageMax, ownTile);
+
+        // Б7, Б8: a blow from the side or the back of the target's squad hits harder and shakes it (a wavering attacker's less); a
+        // rider's first blow after a run is a charge.
+        int targetTile = sim.Positions.TryGet(target, out Position tp) ? (tp.TileY * world.Size) + tp.TileX : ownTile;
+        int attack = Math.Max(0, stats.Attack + Morale.OnHit(sim, world, self, target, ownTile, targetTile));
+        int damage = DamageFormula.Damage(sim.Content.Combat, roll, attack, defense, counter);
+        if (Morale.TryCharge(sim, world, self, target))
+        {
+            damage = (int)((long)damage * sim.Content.Combat.SquadRules.ChargePermille / 1000);
+        }
+
+        Hit(sim, HitKind.Melee, self, target, damage, stats.DamageMin, stats.DamageMax, ownTile);
     }
 
     // Out of reach: walk towards the target, planning again at most once in ApproachRepathTicks (offset by the entity index)
@@ -964,6 +1025,12 @@ public static class CombatRules
 
         public bool Accepts(EntityId candidate)
         {
+            // Б8: the fighters of a broken squad are let go, but by a pursuer or in passing.
+            if (!Squads.MayStrike(sim, world, self, candidate))
+            {
+                return false;
+            }
+
             if (!melee)
             {
                 return true;
@@ -1156,6 +1223,7 @@ public static class CombatRules
         ref Combatant c = ref world.Combatants.Get(entity);
         c = c with { Hp = 0, Target = EntityId.None, Cooldown = 0 };
         Battle.BattleRules.OnFell(sim, entity, killer, cause); // iteration 2 (Б21): the theatre names the fallen while it is still in the stores
+        Morale.OnKilled(sim, world, entity); // iteration 2 (Б8): its squad loses heart while it is still a member
         if (world.Heroes.Has(entity))
         {
             c = c with { Flags = c.Flags | CombatantConditions.Downed };

@@ -104,7 +104,8 @@ public sealed record RaidBalanceDef(
     [property: Description("The raid's habits by weight, chosen by seed (03_plan §C п. 3).")] IReadOnlyList<RaidHabitDef> Habits,
     [property: Description("How the habit «weak_wall» rates a stretch of the player's wall.")] WeakWallDef WeakWall,
     [property: Description("The console's test raid, raidtest (24.10.2026).")] TestRaidDef? TestRaid = null,
-    [property: Range(0, FogBalanceDef.MaxRadius)] [property: Description("A raid that was repelled or retreated reveals this many tiles around its source camp: the player's scouts follow its track (iteration 2 И4). 0: none.")] int TrackRevealTiles = 0) : IContentDef
+    [property: Range(0, FogBalanceDef.MaxRadius)] [property: Description("A raid that was repelled or retreated reveals this many tiles around its source camp: the player's scouts follow its track (iteration 2 И4). 0: none.")] int TrackRevealTiles = 0,
+    [property: Description("Iteration 2 (Б10): what one side knows of the other's settlement — how the knowledge ages and when the camps strike while the army is away. Omitted: no intel weight.")] RaidIntelDef? Intel = null) : IContentDef
 {
     /// <summary>The test raid's numbers (<see cref="TestRaid"/>); the content check makes sure the data gives them.</summary>
     /// <exception cref="InvalidOperationException">The definition has no test raid section (only one built in code can lack it).</exception>
@@ -253,6 +254,18 @@ public sealed record RaidDifficultyDef(
     [property: Range(0, 10000)] [property: Description("Raid points (and the population cap) times this, in thousandths; 0: no raids.")] int SizePermille,
     [property: Range(0, 10000)] [property: Description("Time between raids times this, in thousandths (anger × 1000 / this, cooldown × this / 1000); 0: no raids.")] int IntervalPermille)
     : IContentSection;
+
+/// <summary>
+/// Intel without cheats (iteration 2, Б10, 03_combat_design §4.4, §16 п. 11): how a record of what one side saw of the other's settlement
+/// ages, when a camp's wolf scout watches the player's town, and how much likelier a raid is once it saw the army leave.
+/// </summary>
+/// <param name="AgePermillePerDay">An unseen garrison's range widens by this many thousandths on each side per day since it was seen.</param>
+/// <param name="ScoutAngerPermille">A camp's wolf scout watches the player's town each hour while the faction's anger is at least this share of its cycle's threshold.</param>
+/// <param name="AwayRaidWeightPermille">While its scout saw the player's army away on a campaign, the faction's anger grows this many thousandths as fast.</param>
+public sealed record RaidIntelDef(
+    [property: Range(0, 1000)] [property: Description("An unseen garrison's range widens by this many thousandths on each side per day since it was seen.")] int AgePermillePerDay,
+    [property: Range(0, 1000)] [property: Description("A camp's wolf scout watches the town each hour while the anger is at least this share of the threshold, in thousandths.")] int ScoutAngerPermille,
+    [property: Range(1000, 10000)] [property: Description("The anger grows this many thousandths as fast while the scout saw the army away.")] int AwayRaidWeightPermille) : IContentSection;
 
 /// <summary>The first raid of a small settlement (03_plan §C п. 6): not before <paramref name="MinDay"/> while it has fewer than <paramref name="BelowResidents"/> residents; it is always announced.</summary>
 /// <param name="MinDay">The day before which no raid comes to a small settlement.</param>
