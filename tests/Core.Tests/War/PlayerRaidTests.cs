@@ -212,6 +212,66 @@ public sealed class PlayerRaidTests(ITestOutputHelper output)
     [Fact]
     [Trait("Req", "FR-WAR-09")]
     [Trait("Req", "FR-WAR-10")]
+    public void TheRaidGoesForTheLastOrcThatHoldsThePlunderFarFromTheHall()
+    {
+        (Simulation sim, _, SettlementRecord camp) = NewGame();
+        GameWorld world = sim.World!;
+        Materialize(sim, camp, distance: 22);
+
+        // One warrior of the garrison is left, holding a tile of the camp far from the hall (beyond the objective's contact radius) but
+        // within the plunder radius: while it lives the plunder does not start (PlunderRules.GarrisonHolds).
+        List<EntityId> garrison = Garrison(sim, camp.Id);
+        EntityId last = garrison.First(g => sim.Content.Get(world.Combatants.Get(g).Unit).Id == "orc_warrior");
+        foreach (EntityId fighter in garrison.Where(g => g != last))
+        {
+            sim.Enqueue(new DevKillCommand(fighter));
+        }
+
+        sim.Step();
+        SettlementTemplateDef template = SettlementMaterializer.TemplateOf(sim.Content, Record(sim, camp.Id))!;
+        IReadOnlyList<int> hall = PlunderRules.TilesAround(sim, world, PlunderRules.HallOf(sim, world, camp.Id), -1);
+        int size = world.Size;
+        int far = sim.Content.Combat.ContactTiles + 2;
+        Core.Pathfinding.PassabilityGrid grid = world.PathfinderFor(Core.Pathfinding.PathSide.Player).Grid;
+        int r = template.PlunderRadiusTiles;
+        Building gate = world.Buildings.Get(SettlementMaterializer.BuildingsOf(world, camp.Id).Single(e => Construction.DefOf(sim.Content, world.Buildings.Get(e)).Id == "gate"));
+        (int X, int Y) spot = (-1, -1);
+        int best = -1;
+        for (int y = camp.Y - r; y <= camp.Y + r; y++)
+        {
+            for (int x = camp.X - r; x <= camp.X + r; x++)
+            {
+                int fromHall = hall.Min(t => AgentMovement.Distance(x, y, t % size, t / size));
+                int score = fromHall + AgentMovement.Distance(x, y, gate.X, gate.Y); // off the raid's way in from the gate to the hall
+                if (((x - camp.X) * (x - camp.X)) + ((y - camp.Y) * (y - camp.Y)) <= r * r && grid.Contains(x, y) && grid.IsPassable(x, y)
+                    && world.SiegeHooks.RaiseAt((y * size) + x) == 0 && fromHall >= far && score > best
+                    && world.PathfinderFor(Core.Pathfinding.PathSide.Player).IsReachable(hall[0], (y * size) + x))
+                {
+                    (spot, best) = ((x, y), score);
+                }
+            }
+        }
+
+        Assert.True(spot.X >= 0, "no tile of the camp far from the hall");
+        CombatTestWorld.Put(sim, last, spot.X, spot.Y);
+        Assert.True(CombatRules.SetOrder(sim, last, new CombatOrder(CombatOrderKind.Hold, (spot.Y * size) + spot.X, EntityId.None, CombatStance.Hold, sim.Tick)));
+
+        List<EntityId> guards = Followers(sim, 4);
+        Aim(sim, camp.Id, "plunder");
+        bool hunted = false;
+        CombatTestWorld.StepUntil(sim, () =>
+        {
+            hunted |= guards.Any(g => world.CombatOrders.TryGet(g, out CombatOrder o) && o is { Kind: CombatOrderKind.Attack, ByPlayer: false } && o.Target == last);
+            return !CombatRules.IsAlive(sim, last);
+        }, 6000);
+
+        Assert.True(hunted, "a fighter of the raid went for the last orc by the commander's order");
+        CombatTestWorld.StepUntil(sim, () => world.FactionEvents.Any(e => e.Kind == FactionEventKind.PlunderStarted), 200);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-09")]
+    [Trait("Req", "FR-WAR-10")]
     public void TheRaidBreaksTheGateThenTheHall()
     {
         (Simulation sim, _, SettlementRecord camp) = NewGame();
