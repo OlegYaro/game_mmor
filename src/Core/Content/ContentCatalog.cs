@@ -53,6 +53,7 @@ public sealed class ContentCatalog
         Orders = defs.OfType<OrdersBalanceDef>().Single();
         Assault = defs.OfType<AssaultBalanceDef>().Single();
         Battle = defs.OfType<BattleBalanceDef>().Single();
+        Charters = defs.OfType<CharterBalanceDef>().SingleOrDefault();
         Talents = [.. defs.OfType<TalentDef>().OrderBy(t => t.Rank).ThenBy(t => t.Id, StringComparer.Ordinal)];
         Gear = defs.OfType<GearDef>().ToArray();
         Units = defs.OfType<UnitDef>().ToArray();
@@ -139,6 +140,12 @@ public sealed class ContentCatalog
 
     /// <summary>The battle theatre's Core numbers (data/balance/battle.json, iteration 2, Б21).</summary>
     public BattleBalanceDef Battle { get; }
+
+    /// <summary>
+    /// The pair of charters of the town hall (data/balance/charters.json, wave 4b, Г2); null while the file is absent (the logic of
+    /// wave 4b-1 makes it required and reads it).
+    /// </summary>
+    public CharterBalanceDef? Charters { get; }
 
     /// <summary>The chief's talents by rank, then id (data/heroes/talents.json, wave 5a).</summary>
     public IReadOnlyList<TalentDef> Talents { get; }
@@ -403,6 +410,7 @@ public sealed class ContentCatalog
                 GearFile f => f.Items,
                 AssaultBalanceFile f => f.Items,
                 BattleBalanceFile f => f.Items,
+                CharterBalanceFile f => f.Items,
                 _ => throw new JsonException("Unexpected file content."),
             };
         }
@@ -571,6 +579,11 @@ public sealed class ContentCatalog
                     CheckTarget<ProfessionDef>(file, $"$.items[{index}].militia.workGold[{i}].profession", campaign.Id, work[i].Profession, "profession", byId, errors);
                 }
             }
+            else if (def is CharterBalanceDef charters)
+            {
+                AddConsistency(file, index, charters.CheckConsistency(), errors);
+                CheckTarget<EraDef>(file, $"$.items[{index}].era", charters.Id, charters.Era, "era", byId, errors);
+            }
             else if (def is ChiefBalanceDef chief)
             {
                 AddConsistency(file, index, chief.CheckConsistency(), errors);
@@ -705,6 +718,16 @@ public sealed class ContentCatalog
             for (int k = 0; k < blueprints.Count; k++)
             {
                 CheckBlueprint(file, $"$.items[{index}].tables[{i}].blueprints[{k}]", loot.Id, blueprints[k], byId, errors);
+            }
+        }
+
+        for (int i = 0; i < loot.EngineBlueprintList.Count; i++)
+        {
+            string path = $"$.items[{index}].engineBlueprints[{i}].unit";
+            CheckTarget<UnitDef>(file, path, loot.Id, loot.EngineBlueprintList[i].Unit, "unit", byId, errors);
+            if (byId.TryGetValue(loot.EngineBlueprintList[i].Unit, out IContentDef? engine) && engine is UnitDef { Engine: null })
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{loot.Id}': '{loot.EngineBlueprintList[i].Unit}' is no siege engine (it has no engine kind)."));
             }
         }
 
@@ -1131,6 +1154,14 @@ public sealed class ContentCatalog
                     {
                         CheckTarget<UnitDef>(file, $"$.items[{index}].morale.starts[{i}].unit", combat.Id, combat.Morale.Starts[i].Unit, "unit", byId, errors);
                     }
+                }
+
+                // Wave 4b (Г5): the stable's riders name a building and two units.
+                if (combat.Riders is { } riders)
+                {
+                    CheckTarget<BuildingDef>(file, $"$.items[{index}].riders.building", combat.Id, riders.Building, "building", byId, errors);
+                    CheckTarget<UnitDef>(file, $"$.items[{index}].riders.unit", combat.Id, riders.Unit, "unit", byId, errors);
+                    CheckTarget<UnitDef>(file, $"$.items[{index}].riders.from", combat.Id, riders.From, "unit", byId, errors);
                 }
 
                 // Wave 4: the smith and the healer are specialists of the game.
@@ -1669,9 +1700,27 @@ public sealed class ContentCatalog
             CheckTarget<UnitDef>(file, $"{path}.unit", siege.Id, engine.Unit, "unit", byId, errors);
             CheckTarget<BuildingDef>(file, $"{path}.building", siege.Id, engine.Building, "building", byId, errors);
             Items($"engines[{i}].cost", engine.Cost);
+            Items($"engines[{i}].shotCost", engine.ShotCost);
+            if (engine.Era is { } era)
+            {
+                CheckTarget<EraDef>(file, $"{path}.era", siege.Id, era, "era", byId, errors);
+            }
+
             if (byId.TryGetValue(engine.Unit, out IContentDef? unit) && unit is UnitDef { Engine: null })
             {
                 errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{path}.unit", $"'{siege.Id}': '{engine.Unit}' is no siege engine (it has no engine kind)."));
+            }
+        }
+
+        if (siege.BallistaFit is { } fit)
+        {
+            string fitPath = $"$.items[{index}].ballistaFit";
+            CheckTarget<BuildingDef>(file, $"{fitPath}.tower", siege.Id, fit.Tower, "building", byId, errors);
+            CheckTarget<UnitDef>(file, $"{fitPath}.unit", siege.Id, fit.Unit, "unit", byId, errors);
+            Items("ballistaFit.fitCost", fit.FitCost);
+            if (byId.TryGetValue(fit.Tower, out IContentDef? tower) && tower is BuildingDef { } towerDef && fit.TowerLevel > towerDef.Levels.Count)
+            {
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, $"{fitPath}.towerLevel", $"'{siege.Id}': '{fit.Tower}' has no level {fit.TowerLevel}."));
             }
         }
     }

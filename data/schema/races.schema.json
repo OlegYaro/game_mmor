@@ -151,6 +151,20 @@
                   "minimum": 0,
                   "maximum": 1000000,
                   "description": "Might gathered from events at which the settlement reaches this level before its day; 0 for the first level (wave 2; provisional)."
+                },
+                "growthPoints": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "description": "Wave 4a (Г6): growth points at which the settlement reaches this level (200 and 600 for the orcs' second and third); 0 for the first level and for races that do not grow by points (provisional)."
+                },
+                "floorDay": {
+                  "type": "integer",
+                  "default": 0,
+                  "minimum": 0,
+                  "maximum": 100000,
+                  "description": "Wave 4a (Г6): the first day the settlement may reach this level by points (18 and 36); fromDay is then the ceiling it reaches by the calendar at the latest; 0: no floor (provisional)."
                 }
               },
               "required": [
@@ -179,6 +193,119 @@
           "retaliates": {
             "type": "boolean",
             "description": "True when the faction sends a retaliation after one of its settlements is destroyed (e2)."
+          },
+          "techOrder": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "cost": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "minLevel": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16
+                },
+                "requires": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "needs": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null,
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+                  "description": "A condition of the game outside the order (fire: fire is switched on); omitted: none."
+                },
+                "weights": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "signal": {
+                        "type": "string",
+                        "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                      },
+                      "permille": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000
+                      }
+                    },
+                    "required": [
+                      "signal",
+                      "permille"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "default": null,
+                  "description": "Scouting signals that raise the weight with which the technology is chosen."
+                }
+              },
+              "required": [
+                "id",
+                "cost",
+                "minLevel",
+                "requires"
+              ],
+              "additionalProperties": false
+            },
+            "default": null,
+            "description": "Wave 4a (Б16, 03_combat_design §8.1): the order a faction's settlements learn technologies in, with the points each costs and the scouting signals that raise its weight; omitted: none."
+          },
+          "campBudgetPermille": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Wave 4a (Г6, 05_progression §4.2): the share of a settlement's treasuryPerDay it turns into points every day, in thousandths (900: nine tenths); growth and craft shares divide it. 0: the settlement does not grow by itself."
+          },
+          "growthPermille": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Wave 4a (Г6): the part of treasuryPerDay that becomes growth points, in thousandths (500); with craftPermille it does not exceed campBudgetPermille."
+          },
+          "craftPermille": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Wave 4a (Б16, Г6): the part of treasuryPerDay that becomes craft points for technologies, in thousandths (400)."
+          },
+          "mightGrowthCapPerDay": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Wave 4a (Г6, крит. М10): most growth points the might of events (successful raids, captives, tribute) adds in one day (20). 0: no cap is read."
           }
         },
         "required": [

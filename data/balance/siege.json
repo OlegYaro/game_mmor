@@ -37,8 +37,22 @@
         "crewRadiusTiles": 3
       },
       "engines": [
-        { "unit": "orc_ram", "building": "barracks", "cost": [ { "item": "wood", "count": 40 }, { "item": "lumber", "count": 10 } ], "buildTicks": 750, "maxCount": 2 }
+        { "unit": "orc_ram", "building": "barracks", "cost": [ { "item": "wood", "count": 40 }, { "item": "lumber", "count": 10 } ], "buildTicks": 750, "maxCount": 2 },
+        { "unit": "siege_mantlet", "building": "siege_workshop", "cost": [ { "item": "lumber", "count": 20 } ], "buildTicks": 450, "maxCount": 4 },
+        { "unit": "siege_ballista", "building": "siege_workshop", "cost": [ { "item": "lumber", "count": 25 }, { "item": "ingot", "count": 2 } ], "buildTicks": 600, "maxCount": 2 },
+        {
+          "unit": "siege_catapult", "building": "siege_workshop",
+          "cost": [ { "item": "lumber", "count": 40 }, { "item": "ingot", "count": 4 }, { "item": "stone", "count": 20 } ],
+          "buildTicks": 900, "maxCount": 2,
+          "era": "fortress", "requiresBlueprint": true, "shotCost": [ { "item": "stone", "count": 1 } ]
+        }
       ],
+      "mantlet": { "coverArcTiles": 3, "pushSpeedPermille": 700 },
+      "ballistaFit": {
+        "tower": "tower", "towerLevel": 2, "unit": "siege_ballista",
+        "fitCost": [ { "item": "lumber", "count": 25 }, { "item": "ingot", "count": 2 } ],
+        "fitTicks": 375, "rangeBonus": 3, "crewMin": 2, "eraLimits": [ 0, 0, 1, 2 ]
+      },
       "sortie": { "radiusTiles": 6, "sharePermille": 500, "maxFighters": 6, "escortTiles": 3, "ladderDefenders": 1 }
     }
   ]

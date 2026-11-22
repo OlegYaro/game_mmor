@@ -27,6 +27,7 @@ namespace Core.Content;
 /// <param name="Goals">Wave 5b (Q1, plan §2.K): the goals of the party with their milestones.</param>
 /// <param name="Modes">Wave 5b (Q2): the party's modes (what a fallen settlement costs).</param>
 /// <param name="Defeat">Wave 5b (Q2): when a settlement falls, what the setback takes and when the ruin ends the party.</param>
+/// <param name="Horde">Wave 4b (Г7): the final «Великая орда»; null: none.</param>
 public sealed record ChiefBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -47,7 +48,9 @@ public sealed record ChiefBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] [property: Description("The goal of a party that chose none (wave 5b, Q1).")] string DefaultGoal,
     [property: Description("Goals of the party with their milestones in order; the last one wins it (wave 5b, Q1).")] IReadOnlyList<PartyGoalDef> Goals,
     [property: Description("Modes of the party (wave 5b, Q2); 'soft' is the default.")] IReadOnlyList<PartyModeDef> Modes,
-    DefeatDef Defeat) : IContentDef
+    DefeatDef Defeat,
+    [property: Description("Wave 4b (Г7, AR3, 05_progression §4.4): the final «Великая орда»: when the chief of a hostile faction declares it, how big it is, what follows; omitted: no Horde.")]
+    HordeDef? Horde = null) : IContentDef
 {
     /// <summary>The highest level (one per <see cref="LevelFame"/> entry).</summary>
     [JsonIgnore]
@@ -300,6 +303,31 @@ public sealed record DefeatDef(
     [property: Range(0, 1000)] int SetbackStockPermille,
     [property: Range(0, 1000)] int SetbackGoldPermille,
     [property: Range(0, 1000)] int SetbackBuildingsPermille) : IContentSection;
+
+/// <summary>
+/// The final «Великая орда» (wave 4b, Г7, AR3, 05_progression §4.4 and §9 п. 11, 03_combat_design §16 п. 14): the chief of a hostile
+/// faction with a stronghold declares it; the player has <see cref="WarnDays"/> days; its size is the garrisons of the free camps and of the
+/// subjects who are still hostile times <see cref="GarrisonSharePermille"/> plus the stronghold's engines, never above <see cref="Cap"/>.
+/// A Horde that is beaten weakens the stronghold by <see cref="WeakenPermille"/> for <see cref="WeakenDays"/> days; one that is not ends
+/// in the soft defeat of <see cref="ChiefBalanceDef.Defeat"/>. All numbers are provisional.
+/// </summary>
+/// <param name="Cap">Most fighters of the Horde, whatever the garrisons add up to (the benchmark runs 80 against 80 on a 2048 map with a town).</param>
+/// <param name="DeclareRelationAtMost">The faction declares it only while its relation to the player is at or below this, -100..100.</param>
+/// <param name="MinDay">The earliest day of the declaration (only the lower bound; the chief's own conditions decide).</param>
+/// <param name="WarnDays">Days between the letter and the Horde's march.</param>
+/// <param name="GarrisonSharePermille">Share of a joining camp's garrison that marches, in thousandths.</param>
+/// <param name="SubjectRelationBelow">A subjected camp joins while its relation to the player is below this.</param>
+/// <param name="WeakenPermille">How much a beaten Horde weakens the stronghold, in thousandths.</param>
+/// <param name="WeakenDays">Days the stronghold stays weakened.</param>
+public sealed record HordeDef(
+    [property: Range(1, 1000)] int Cap,
+    [property: Range(-100, 100)] int DeclareRelationAtMost,
+    [property: Range(0, 100000)] int MinDay,
+    [property: Range(0, 365)] int WarnDays,
+    [property: Range(0, 1000)] int GarrisonSharePermille,
+    [property: Range(-100, 100)] int SubjectRelationBelow,
+    [property: Range(0, 1000)] int WeakenPermille,
+    [property: Range(0, 365)] int WeakenDays) : IContentSection;
 
 /// <summary>Fame for each deed of the chief (wave 5a). Deeds of the settlement count for its chief.</summary>
 /// <param name="ResidentArrived">A newcomer (a wanderer, a freed captive, a hire) joins the settlement: its growth.</param>

@@ -37,8 +37,9 @@ namespace Core.Content;
 /// <param name="Weapon">Weapon (<see cref="WeaponDef"/>) the unit fights with; null to fight with the unit's own damage.</param>
 /// <param name="WeaponTier">Fixed weapon tier 0..3 (the hero's sword); null when the tier follows the best forge of the settlement.</param>
 /// <param name="Engine">
-/// What siege engine the unit is (wave 2, frame K-2, 06_siege_research §6.2 п. 1): <c>ram</c>, <c>catapult</c>, <c>tower</c>
-/// or <c>wagon</c>; null for a fighter. Descriptive until the engines of waves 5b-1 and v1 read it.
+/// What siege engine the unit is (wave 2, frame K-2, 06_siege_research §6.2 п. 1): <c>ram</c>, <c>catapult</c>, <c>tower</c>,
+/// <c>wagon</c>,<c>mantlet</c> or <c>ballista</c> (the last two: wave 4a, step 0); null for a fighter. Descriptive until the engines of
+/// waves 5b-1, 4a and v1 read it.
 /// </param>
 /// <param name="CrewMin">Fighters an engine needs beside it to work (frame K-2; 0: none).</param>
 /// <param name="MinRange">Least reach of a shooter, in tiles (frame K-2: the catapult; 0: none).</param>
@@ -77,8 +78,8 @@ public sealed record UnitDef(
     [property: Range(0, WeaponDef.TierCount - 1)]
     [property: Description("Fixed weapon tier (the hero's sword); omitted when the tier is the level of the settlement's best forge.")]
     int? WeaponTier = null,
-    [property: RegularExpression("^(ram|catapult|tower|wagon)$")]
-    [property: Description("Siege engine kind: ram, catapult, tower or wagon; omitted for a fighter (frame K-2, read by the engines of waves 5b-1 and v1).")]
+    [property: RegularExpression("^(ram|catapult|tower|wagon|mantlet|ballista)$")]
+    [property: Description("Siege engine kind: ram, catapult, tower, wagon, mantlet or ballista; omitted for a fighter (frame K-2; mantlet and ballista added in wave 4a, step 0).")]
     string? Engine = null,
     [property: Range(0, 16)] [property: Description("Fighters an engine needs beside it to work (frame K-2; 0: none).")] int CrewMin = 0,
     [property: Range(0, 64)] [property: Description("Least reach of a shooter, in tiles (frame K-2; 0: none).")] int MinRange = 0,
@@ -291,7 +292,9 @@ public sealed record CombatBalanceDef(
     [property: Description("Iteration 2 (Б7, 03_combat_design §3.2, §16 п. 2): the squads as entities: their size, the flank and rear, the turn, the charge, who pursues.")]
     SquadsDef? Squads = null,
     [property: Description("Iteration 2 (Б8, 03_combat_design §3.4, §16 п. 1): the morale of a squad, its states and what moves it.")]
-    MoraleDef? Morale = null) : IContentDef
+    MoraleDef? Morale = null,
+    [property: Description("Wave 4b (Г5, 05_progression §3.2): the stable's simplified cavalry: places, price and keep of a rider; omitted: no riders.")]
+    RidersDef? Riders = null) : IContentDef
 {
     /// <summary>The soldiers' rules (<see cref="Soldiers"/>); the content check makes sure the data gives them.</summary>
     /// <exception cref="InvalidOperationException">The definition has no soldiers' rules (only a definition built in code can lack them).</exception>
@@ -335,6 +338,26 @@ public sealed record CombatBalanceDef(
         }
     }
 }
+
+/// <summary>
+/// The stable's riders (wave 4b, Г5, 05_progression §3.2, 06_plan Г5; owner's question 8 = (а): simplified cavalry, no fodder and no
+/// draught teams), section <c>riders</c> of <c>data/balance/combat.json</c>: a finished <paramref name="Building"/> holds
+/// <paramref name="Places"/> riders; a swordsman (<paramref name="From"/>) becomes a <paramref name="Unit"/> for <paramref name="GoldCost"/>
+/// and the rider costs <paramref name="UpkeepGoldPerDay"/> gold a day. All numbers are provisional.
+/// </summary>
+/// <param name="Building">The building that holds the riders (the stable).</param>
+/// <param name="Unit">The rider's unit.</param>
+/// <param name="From">The unit of the swordsman who becomes the rider.</param>
+/// <param name="Places">Riders the building holds.</param>
+/// <param name="GoldCost">Gold paid once for turning a swordsman into a rider.</param>
+/// <param name="UpkeepGoldPerDay">Gold a rider costs the treasury every day.</param>
+public sealed record RidersDef(
+    [property: RegularExpression(ContentId.Pattern)] string Building,
+    [property: RegularExpression(ContentId.Pattern)] string Unit,
+    [property: RegularExpression(ContentId.Pattern)] string From,
+    [property: Range(1, 64)] int Places,
+    [property: Range(0, 100000)] int GoldCost,
+    [property: Range(0, 100000)] int UpkeepGoldPerDay) : IContentSection;
 
 /// <summary>
 /// The squads as entities (iteration 2, Б7, 03_combat_design §3.1, §3.2 and §16 п. 2, ADR 0034), section <c>squads</c> of
@@ -790,6 +813,8 @@ public sealed record RecruitDef(
 /// <param name="Oil">Wave 5b-1: the cauldron of boiling oil a gate can be fitted with; omitted: no cauldrons.</param>
 /// <param name="Engines">Wave 5b-1: the siege engines the player builds (where, for what, how long); omitted or empty: none.</param>
 /// <param name="Sortie">Wave 5b-1: how a faction camp sorties against an engine at its gate; omitted: no sorties.</param>
+/// <param name="Mantlet">Wave 4a (Б14): the mantlet's cover arc and the slowdown of the squad that pushes it; omitted: no mantlets.</param>
+/// <param name="BallistaFit">Wave 4a (Б15): the ballista fitted to a tower of the second level (cost, time, reach); omitted: no fits.</param>
 public sealed record SiegeBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     bool Provisional,
@@ -825,7 +850,11 @@ public sealed record SiegeBalanceDef(
     [property: Description("Wave 5b-1: the siege engines the player builds; omitted or empty: none.")]
     IReadOnlyList<EngineDef>? Engines = null,
     [property: Description("Wave 5b-1: a faction camp's sortie against an engine at its gate; omitted: no sorties.")]
-    SortieDef? Sortie = null) : IContentDef
+    SortieDef? Sortie = null,
+    [property: Description("Wave 4a (Б14): the mantlet's cover arc and the push slowdown; omitted: no mantlets.")]
+    MantletDef? Mantlet = null,
+    [property: Description("Wave 4a (Б15): the ballista a tower of the second level is fitted with; omitted: no fits.")]
+    BallistaFitDef? BallistaFit = null) : IContentDef
 {
     /// <summary>True when fire is switched on by the data (never today).</summary>
     public bool FireEnabled => Fire is { Enabled: true };
@@ -937,12 +966,56 @@ public sealed record OilDef(
 /// <param name="Cost">What one costs.</param>
 /// <param name="BuildTicks">Ticks one takes.</param>
 /// <param name="MaxCount">Most of the unit the player has at once (a tick budget, 07_critic_siege С5).</param>
+/// <param name="Era">Wave 4a (Б14): the era the settlement must have reached to order the engine (the catapult: <c>fortress</c>, the town hall III); omitted: none beyond the building's own.</param>
+/// <param name="RequiresBlueprint">Wave 4a (Б14, 05_progression §9 п. 6): true when the engine can be ordered only once its blueprint is known (<see cref="EngineBlueprintDef"/>).</param>
+/// <param name="ShotCost">Wave 4a (Б14): what one shot of the finished engine takes out of the storages (the catapult: one stone); omitted or empty: free.</param>
 public sealed record EngineDef(
     [property: RegularExpression(ContentId.Pattern)] string Unit,
     [property: RegularExpression(ContentId.Pattern)] string Building,
     [property: Description("What one engine costs (wood and lumber, no ingots).")] IReadOnlyList<ItemAmountDef> Cost,
     [property: Range(1, 1000000)] int BuildTicks,
-    [property: Range(1, 16)] int MaxCount) : IContentSection;
+    [property: Range(1, 16)] int MaxCount,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("Wave 4a (Б14): the era the settlement must have reached to order the engine; omitted: none beyond the building's own.")]
+    string? Era = null,
+    [property: Description("Wave 4a (Б14): true when the engine can be ordered only once its blueprint is known (loot.json engineBlueprints).")]
+    bool RequiresBlueprint = false,
+    [property: Description("Wave 4a (Б14): what one shot of the finished engine takes out of the storages (the catapult: one stone); omitted: free.")]
+    IReadOnlyList<ItemAmountDef>? ShotCost = null) : IContentSection;
+
+/// <summary>
+/// The mantlet (wave 4a, Б14, 03_combat_design §6.2 and §16 п. 7): a shield on wheels covers the tiles in an arc behind it; the squad
+/// that pushes it walks slower. The share of the arrows its shield stops is the unit's <see cref="UnitDef.ArrowCoverPermille"/>.
+/// </summary>
+/// <param name="CoverArcTiles">Width, in tiles, of the arc behind the shield that the cover reaches.</param>
+/// <param name="PushSpeedPermille">Speed of the squad that pushes it, in thousandths of its own (700: 30 % slower).</param>
+public sealed record MantletDef(
+    [property: Range(1, 8)] int CoverArcTiles,
+    [property: Range(1, 1000)] int PushSpeedPermille) : IContentSection;
+
+/// <summary>
+/// The ballista fitted to a tower (wave 4a, Б15, 03_combat_design §6.4 and §16 п. 5; crit. К3): a finished <paramref name="Tower"/> of at
+/// least level <paramref name="TowerLevel"/> is fitted for <paramref name="FitCost"/> (out of the storages at once), ready after
+/// <paramref name="FitTicks"/>; the tower's reach grows by <paramref name="RangeBonus"/> and the bolt flies as a <paramref name="Unit"/>'s
+/// does, worked by <paramref name="CrewMin"/> archers of the tower's post. How many towers may carry one: <paramref name="EraLimits"/>.
+/// </summary>
+/// <param name="Tower">The building the ballista is fitted to.</param>
+/// <param name="TowerLevel">The lowest level (1-based) of the tower that takes the fit.</param>
+/// <param name="Unit">The unit whose bolt (damage, cooldown, range, attack and counter tag) the fitted ballista shoots.</param>
+/// <param name="FitCost">What a fit costs.</param>
+/// <param name="FitTicks">Ticks until a fitted ballista is ready (the Крепкие стены charter halves it).</param>
+/// <param name="RangeBonus">Tiles added to the tower's reach.</param>
+/// <param name="CrewMin">Archers of the post that work it.</param>
+/// <param name="EraLimits">Most fits the player's settlement may have in each era, in era order (camp, village, town, fortress).</param>
+public sealed record BallistaFitDef(
+    [property: RegularExpression(ContentId.Pattern)] string Tower,
+    [property: Range(1, 8)] int TowerLevel,
+    [property: RegularExpression(ContentId.Pattern)] string Unit,
+    IReadOnlyList<ItemAmountDef> FitCost,
+    [property: Range(1, 1000000)] int FitTicks,
+    [property: Range(0, 16)] int RangeBonus,
+    [property: Range(1, 16)] int CrewMin,
+    [property: Description("Most fits in each era, in era order (camp, village, town, fortress).")] IReadOnlyList<int> EraLimits) : IContentSection;
 
 /// <summary>
 /// A faction camp's sortie against a siege engine (wave 5b-1, 06_siege_research §2.2 «Вылазка»): while an engine of an enemy

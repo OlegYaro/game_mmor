@@ -105,6 +105,11 @@ public sealed record EraDef(
 /// <param name="MaxSettlements">How many of the generated settlement sites nearest to the start become this faction's settlements.</param>
 /// <param name="Raids">True when the faction gathers anger and raids the player on its own (evil races, P-17).</param>
 /// <param name="Retaliates">True when the faction answers a destroyed settlement with a retaliation (e2).</param>
+/// <param name="TechOrder">Wave 4a (Б16): the technologies the race's settlements learn, each with its price in craft points, the level that opens it and the intelligence signals that raise its weight.</param>
+/// <param name="CampBudgetPermille">Wave 4a (Г6): share of the settlement's daily treasury that becomes points, in thousandths.</param>
+/// <param name="GrowthPermille">Wave 4a (Г6): the part of that treasury that becomes growth points, in thousandths.</param>
+/// <param name="CraftPermille">Wave 4a (Б16, Г6): the part of that treasury that becomes craft points, in thousandths.</param>
+/// <param name="MightGrowthCapPerDay">Wave 4a (Г6): most growth points the might of events adds in a day.</param>
 public sealed record RaceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression("^(good|evil)$")] string Side,
@@ -123,8 +128,26 @@ public sealed record RaceDef(
     [property: Description("True when the faction gathers anger and raids on its own (evil races); good races only retaliate (P-17).")]
     bool Raids,
     [property: Description("True when the faction sends a retaliation after one of its settlements is destroyed (e2).")]
-    bool Retaliates) : IContentDef
+    bool Retaliates,
+    [property: Description("Wave 4a (Б16, 03_combat_design §8.1): the order a faction's settlements learn technologies in, with the points each costs and the scouting signals that raise its weight; omitted: none.")]
+    IReadOnlyList<TechOrderDef>? TechOrder = null,
+    [property: Range(0, 10000)]
+    [property: Description("Wave 4a (Г6, 05_progression §4.2): the share of a settlement's treasuryPerDay it turns into points every day, in thousandths (900: nine tenths); growth and craft shares divide it. 0: the settlement does not grow by itself.")]
+    int CampBudgetPermille = 0,
+    [property: Range(0, 10000)]
+    [property: Description("Wave 4a (Г6): the part of treasuryPerDay that becomes growth points, in thousandths (500); with craftPermille it does not exceed campBudgetPermille.")]
+    int GrowthPermille = 0,
+    [property: Range(0, 10000)]
+    [property: Description("Wave 4a (Б16, Г6): the part of treasuryPerDay that becomes craft points for technologies, in thousandths (400).")]
+    int CraftPermille = 0,
+    [property: Range(0, 100000)]
+    [property: Description("Wave 4a (Г6, крит. М10): most growth points the might of events (successful raids, captives, tribute) adds in one day (20). 0: no cap is read.")]
+    int MightGrowthCapPerDay = 0) : IContentDef
 {
+    /// <summary>The technology orders of <see cref="TechOrder"/>, never null.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<TechOrderDef> TechOrderList => TechOrder ?? [];
+
     /// <summary>The reserved name of the player's faction; no race may use it.</summary>
     public const string PlayerFactionName = "player";
 
@@ -226,8 +249,83 @@ public sealed record RaceDef(
                 yield return ($"army[{i}].minLevel", $"Race '{Id}' fields '{Army[i].Unit}' from level {Army[i].MinLevel}, but has {SettlementLevels.Count} levels.");
             }
         }
+
+        // Wave 4a (Б16, Г6): the technology order names its technologies once, each requirement is one of them, no technology waits
+        // for itself; the growth and craft shares fit the budget and the growth points rise with the level.
+        for (int i = 0; i < TechOrderList.Count; i++)
+        {
+            TechOrderDef tech = TechOrderList[i];
+            if (TechOrderList.Take(i).Any(t => t.Id == tech.Id))
+            {
+                yield return ($"techOrder[{i}].id", $"Race '{Id}' lists the technology '{tech.Id}' twice.");
+            }
+
+            if (tech.MinLevel > SettlementLevels.Count)
+            {
+                yield return ($"techOrder[{i}].minLevel", $"Race '{Id}' opens '{tech.Id}' from level {tech.MinLevel}, but has {SettlementLevels.Count} levels.");
+            }
+
+            for (int r = 0; r < tech.Requires.Count; r++)
+            {
+                if (tech.Requires[r] == tech.Id || !TechOrderList.Any(t => t.Id == tech.Requires[r]))
+                {
+                    yield return ($"techOrder[{i}].requires[{r}]", $"Race '{Id}': '{tech.Id}' needs '{tech.Requires[r]}', which is not another technology of the order.");
+                }
+            }
+        }
+
+        if (GrowthPermille + CraftPermille > CampBudgetPermille)
+        {
+            yield return ("growthPermille", $"Race '{Id}': growthPermille + craftPermille must not exceed campBudgetPermille.");
+        }
+
+        for (int i = 1; i < SettlementLevels.Count; i++)
+        {
+            if (SettlementLevels[i].GrowthPoints != 0 && SettlementLevels[i].GrowthPoints <= SettlementLevels[i - 1].GrowthPoints)
+            {
+                yield return ($"settlementLevels[{i}].growthPoints", $"Race '{Id}': the growth points of a level must be above those of the level before.");
+            }
+
+            if (SettlementLevels[i].FloorDay > SettlementLevels[i].FromDay)
+            {
+                yield return ($"settlementLevels[{i}].floorDay", $"Race '{Id}': floorDay must not be after fromDay (the ceiling).");
+            }
+        }
     }
 }
+
+/// <summary>
+/// One technology of a race's learning order (wave 4a, Б16, 03_combat_design §8.1, <c>techOrder</c> of <c>data/races/races.json</c>):
+/// a settlement of at least level <paramref name="MinLevel"/> that is not subjected and has the craft points learns it for
+/// <paramref name="Cost"/> once everything in <paramref name="Requires"/> is known. Which one it learns first is a matter of the weights:
+/// each <see cref="TechWeightDef"/> whose scouting signal the settlement has seen multiplies its weight. All numbers are provisional.
+/// </summary>
+/// <param name="Id">The technology tag (the same ids the levels' <c>technologies</c> and the army's <c>technology</c> name).</param>
+/// <param name="Cost">Craft points the technology costs.</param>
+/// <param name="MinLevel">First settlement level (1 is the race's first) that may learn it.</param>
+/// <param name="Requires">Technologies of the order that must be known first.</param>
+/// <param name="Needs">A condition of the game outside the order (<c>fire</c>: fire is switched on in siege.json); omitted: none.</param>
+/// <param name="Weights">Scouting signals that raise the weight with which it is chosen.</param>
+public sealed record TechOrderDef(
+    [property: RegularExpression(ContentId.Pattern)] string Id,
+    [property: Range(1, 100000)] int Cost,
+    [property: Range(1, 16)] int MinLevel,
+    IReadOnlyList<string> Requires,
+    [property: RegularExpression(ContentId.Pattern)]
+    [property: Description("A condition of the game outside the order (fire: fire is switched on); omitted: none.")]
+    string? Needs = null,
+    [property: Description("Scouting signals that raise the weight with which the technology is chosen.")]
+    IReadOnlyList<TechWeightDef>? Weights = null) : IContentSection;
+
+/// <summary>A scouting signal that raises the weight of a technology (wave 4a, Б16): what the settlement has seen of the player.</summary>
+/// <param name="Signal">
+/// The signal: <c>gate_stage_2</c> (a gate of the second level seen), <c>archers_on_wall_4</c> (four or more archers on a wall),
+/// <c>stone_walls</c> (stone walls or towers seen), <c>soldiers_in_field</c> (many soldiers away in the field).
+/// </param>
+/// <param name="Permille">Multiplier of the technology's weight while the signal holds, in thousandths (2000: twice).</param>
+public sealed record TechWeightDef(
+    [property: RegularExpression(ContentId.Pattern)] string Signal,
+    [property: Range(1, 100000)] int Permille) : IContentSection;
 
 /// <summary>
 /// A resident profession, <c>data/professions/*.json</c>. Ordinary professions can be taken by any resident;

@@ -43,10 +43,15 @@ internal static class TestPaths
     public static InMemoryContentSource AddEconomyData(this InMemoryContentSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        foreach (string path in _economyFiles.Concat(WarFiles).Where(p => p is not ("balance/raids.json" or "balance/siege.json")))
+        foreach (string path in _economyFiles.Concat(WarFiles).Where(p => p is not ("balance/raids.json" or "balance/siege.json" or "balance/combat.json")))
         {
             source.Add(path, File.ReadAllText(Path.Combine(Data, path)));
         }
+
+        // The combat balance (wave 4b) without the stable's riders: these sources hold no buildings for them to name.
+        System.Text.Json.Nodes.JsonObject combatBalance = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/combat.json")))!.AsObject();
+        combatBalance["items"]![0]!.AsObject().Remove("riders");
+        source.Add("balance/combat.json", combatBalance.ToJsonString());
 
         // The siege balance (wave 5b-1) without the ladder's, the cauldron's and the engines' costs: these sources hold no wood, lumber
         // or barracks (the stones and the sortie name nothing).
@@ -54,6 +59,7 @@ internal static class TestPaths
         siege["items"]![0]!.AsObject().Remove("ladderCost");
         siege["items"]![0]!.AsObject().Remove("oil");
         siege["items"]![0]!.AsObject().Remove("engines");
+        siege["items"]![0]!.AsObject().Remove("ballistaFit"); // wave 4a: it names a tower and ingots
         source.Add("balance/siege.json", siege.ToJsonString());
 
         // The campaign (frame K-2, wave 5b-2) without the huts it razes: these sources hold no buildings (its estimate names the war

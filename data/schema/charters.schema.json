@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CharterBalanceFile",
+  "type": [
+    "object",
+    "null"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "era": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
+            "description": "The era the settlement must have reached to choose a charter."
+          },
+          "firstFree": {
+            "type": "boolean",
+            "description": "True when the first choice costs nothing."
+          },
+          "switchGold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Gold a change of charter costs."
+          },
+          "delayDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "Days after a change before the new charter's effects start; the old charter's stop at once."
+          },
+          "charters": {
+            "type": "array",
+            "items": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+                },
+                "effects": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "pattern": "^(wall_hp_permille|tower_hp_permille|cauldron_free|ballista_fit_ticks_permille|garrison_morale_start|march_supply_days|march_speed_permille|intel_age_permille)$"
+                      },
+                      "value": {
+                        "type": "integer",
+                        "minimum": -100000,
+                        "maximum": 100000
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "effects"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The charters on offer, at least two."
+          }
+        },
+        "required": [
+          "id",
+          "provisional",
+          "era",
+          "firstFree",
+          "switchGold",
+          "delayDays",
+          "charters"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$schema": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "items"
+  ],
+  "additionalProperties": false
+}

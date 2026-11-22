@@ -90,7 +90,7 @@ public sealed class SiegeWorksTests
         GameWorld world = sim.World!;
         (int x, int y) = FlatArea(sim, 8, 6);
         EntityId barracks = Fort(sim, "barracks", x + 2, y + 2);
-        EngineDef engine = Assert.Single(Siege.EngineList);
+        EngineDef engine = Assert.Single(Siege.EngineList, e => e.Building == "barracks"); // the workshop's machines (wave 4a) are not the barracks'
         Assert.Equal(SiegeWorks.NoMaterials, SiegeWorks.WhyNotBuild(sim, barracks, "orc_ram"));
         sim.Enqueue(new BuildEngineCommand(barracks, "orc_ram"));
         sim.Step();
