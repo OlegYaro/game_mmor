@@ -61,5 +61,9 @@
     <!-- The Godot-free logic of the battle mode's squads (iteration 2, Б22 part 2). -->
     <Compile Include="../../src/Game/Battle/BattleOrders.cs" Link="Battle/BattleOrders.cs" />
     <Compile Include="../../src/Game/Battle/CampaignTargets.cs" Link="Battle/CampaignTargets.cs" />
+    <!-- The Godot-free readout of the siege engines (wave 4a). -->
+    <Compile Include="../../src/Game/Battle/EngineReadouts.cs" Link="Battle/EngineReadouts.cs" />
+    <Compile Include="../../src/Game/World/WallDamage.cs" Link="World/WallDamage.cs" />
+    <Compile Include="../../src/Game/World/CampSigns.cs" Link="World/CampSigns.cs" />
   </ItemGroup>
 </Project>

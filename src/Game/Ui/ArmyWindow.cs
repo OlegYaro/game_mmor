@@ -38,6 +38,7 @@ public partial class ArmyWindow : KitWindow
     private Label _noSquads = null!;
     private VBoxContainer _squads = null!;
     private Label _campaign = null!;
+    private Label _engines = null!;
     private KitButton _muster = null!;
     private KitButton _march = null!;
     private KitButton _resume = null!;
@@ -127,6 +128,14 @@ public partial class ArmyWindow : KitWindow
         _noSquads.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         body.AddChild(_noSquads);
 
+        // Wave 4a: the siege engines the player owns, one line each, and how many of them are set up for battle.
+        body.AddChild(new KitHeader("ArmyEnginesHead", "ui.army.engines"));
+        _engines = UiTheme.Label(string.Empty);
+        _engines.Name = "Engines";
+        _engines.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _engines.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        body.AddChild(_engines);
+
         body.AddChild(new KitHeader("ArmyCampaignHead", "ui.army.campaign"));
         _campaign = UiTheme.Label(string.Empty);
         _campaign.Name = "Campaign";
@@ -191,6 +200,7 @@ public partial class ArmyWindow : KitWindow
         _summary.Set(FoodSupply.Soldiers(sim) > 0 ? StatusKind.Info : StatusKind.Warn, string.Format(CultureInfo.InvariantCulture, Tr("ui.army.summary"),
             FoodSupply.Soldiers(sim), FoodSupply.WagesPerDay(sim), power, CampaignRules.StayHome(sim, going)));
         UpdateSquads(sim, world);
+        UpdateEngines(sim);
         UpdateCampaign(sim, world, going);
         UpdateRecruit(sim, world);
     }
@@ -229,6 +239,42 @@ public partial class ArmyWindow : KitWindow
         }
 
         _noSquads.Visible = squads.Count == 0;
+    }
+
+    /// <summary>The lines of the engines section as shown (smoke tests).</summary>
+    public string EngineLines => _engines.Text;
+
+    // The engines of the player: name, strength in percent and what each is doing; below them how many are set up for battle.
+    private void UpdateEngines(CoreSimulation sim)
+    {
+        IReadOnlyList<EngineReadout> engines = EngineReadouts.OfPlayer(sim);
+        if (engines.Count == 0)
+        {
+            _engines.Text = Tr("ui.army.engines.none");
+            return;
+        }
+
+        List<string> lines = [];
+        foreach (EngineReadout e in engines)
+        {
+            int percent = e.ProgressPermille / 10;
+            string state = e.State switch
+            {
+                EngineState.Packed => Tr("ui.engine.state.packed"),
+                EngineState.SettingUp => string.Format(CultureInfo.InvariantCulture, Tr("ui.engine.state.setting_up"), percent),
+                EngineState.Reloading => string.Format(CultureInfo.InvariantCulture, Tr("ui.engine.state.reloading"), percent),
+                _ => Tr(e.Shoots ? "ui.engine.state.ready" : "ui.engine.state.ready_melee"),
+            };
+            lines.Add(string.Format(CultureInfo.InvariantCulture, Tr("ui.army.engines.row"), Tr("unit." + e.Unit.Id + ".name"), e.Hp * 100 / e.MaxHp, state));
+        }
+
+        EngineAssembly assembly = EngineReadouts.AssemblyOf(engines);
+        if (assembly.Total > 0)
+        {
+            lines.Add(string.Format(CultureInfo.InvariantCulture, Tr("ui.army.engines.assembly"), assembly.Ready, assembly.Total));
+        }
+
+        _engines.Text = string.Join("\n", lines);
     }
 
     // The campaign: «Собрать войско» with the militia before it, the muster's count and «Выступить без них» at the banner, the phase out.

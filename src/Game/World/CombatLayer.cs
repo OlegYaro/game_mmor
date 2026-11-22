@@ -5,7 +5,9 @@ using Core.Factions;
 using Core.Fog;
 using Core.Heroes;
 using Core.Residents;
+using Core.Siege.Engines;
 using Core.Sim;
+using Game.Battle;
 using Godot;
 
 namespace Game.World;
@@ -48,6 +50,9 @@ public partial class CombatLayer : Node2D
 
     /// <summary>Height of a health bar in pixels.</summary>
     public const float BarHeight = 3f;
+
+    /// <summary>Height of an engine's set-up or reload gauge in pixels.</summary>
+    public const float GaugeHeight = 2f;
 
     /// <summary>Pixels from the feet up to the health bar (just above the head of a doll cell).</summary>
     public const float BarRise = 28f;
@@ -106,6 +111,8 @@ public partial class CombatLayer : Node2D
     private static readonly Color _boltTrail = new(1f, 1f, 1f, 0.55f);
     private static readonly Color _plaqueBack = new(0.05f, 0.05f, 0.07f, 0.85f);
     private static readonly Color _pipEmpty = new(0.3f, 0.3f, 0.32f);
+    private static readonly Color _setupColor = new(0.45f, 0.72f, 1f);
+    private static readonly Color _reloadColor = new(0.95f, 0.75f, 0.3f);
 
     // The colours of the sides: the player's, a human town's, everyone else (the orcs).
     private static readonly Color[] _sideColors = [new(0.45f, 0.72f, 1f), new(0.4f, 0.85f, 0.45f), new(0.9f, 0.28f, 0.22f)];
@@ -115,6 +122,7 @@ public partial class CombatLayer : Node2D
     private readonly List<EntityId> _gone = [];
     private readonly Dictionary<string, AnimSet?> _sets = [];
     private readonly List<(EntityId Entity, float Fraction)> _bars = [];
+    private readonly List<(EntityId Entity, float Fraction, bool Setup)> _gauges = [];
     private readonly LifeMath.CrowdPlacer _crowd = new();
     private readonly List<LifeEvent> _events = [];
     private readonly HashSet<EntityId> _killed = [];
@@ -167,6 +175,23 @@ public partial class CombatLayer : Node2D
 
     /// <summary>Number of health bars drawn at the last tick (the hero and the engines below their maximum health).</summary>
     public int BarCount => _bars.Count;
+
+    /// <summary>Wave 4a: number of engine gauges drawn at the last tick (a set-up in progress or a reload under way, under the health bar).</summary>
+    public int GaugeCount => _gauges.Count;
+
+    /// <summary>Wave 4a: the gauge of <paramref name="engine"/> as drawn (the share done, and true for a set-up, false for a reload), or null.</summary>
+    public (float Fraction, bool Setup)? GaugeOf(EntityId engine)
+    {
+        foreach ((EntityId entity, float fraction, bool setup) in _gauges)
+        {
+            if (entity == engine)
+            {
+                return (fraction, setup);
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Number of squad plaques shown at the last tick.</summary>
     public int PlaqueCount => _groups.Values.Count(g => g.Shown);
@@ -652,6 +677,7 @@ public partial class CombatLayer : Node2D
         _sampledTick = _sim.Tick;
         _stamp++;
         _bars.Clear();
+        _gauges.Clear();
         _events.Clear();
         _killed.Clear();
         _lifeEvents.Collect(_sim, _events);
@@ -746,6 +772,11 @@ public partial class CombatLayer : Node2D
             int max = Combatants.MaxHp(_sim!, entity);
             if (world.Heroes.Has(entity) || _sim!.Content.Get<UnitDef>(combatant.Unit).Engine is not null)
             {
+                if (EngineReadouts.Of(_sim!, entity) is { } engine && engine.State is EngineState.SettingUp or EngineState.Reloading && engine.Shoots)
+                {
+                    _gauges.Add((entity, engine.ProgressPermille / 1000f, engine.State == EngineState.SettingUp));
+                }
+
                 if (combatant.Hp < max)
                 {
                     _bars.Add((entity, Math.Clamp((float)combatant.Hp / max, 0f, 1f)));
@@ -969,6 +1000,12 @@ public partial class CombatLayer : Node2D
             slot.Facing = CellAnimation.FacingOf(dx, dy, slot.Facing);
             AtlasCell[] walk = slot.Fleeing && set.Panic is { } panic ? panic : set.Walk;
             slot.Player.Play(walk[(int)slot.Facing], animate: true);
+        }
+        else if (_sim!.Content.Get<UnitDef>(combatant.Unit) is { PackTicks: > 0 } && !EngineRules.IsSetUp(_sim, slot.Entity))
+        {
+            // Wave 4a: a packed engine stands limbered; while it is set up its working cells play (the winding, the loading).
+            AtlasCell limber = EngineRules.SetUpTick(world, slot.Entity) >= 0 ? set.Work[(int)slot.Facing] : set.Walk[(int)slot.Facing];
+            slot.Player.Play(limber, animate: EngineRules.SetUpTick(world, slot.Entity) >= 0);
         }
         else if (combatant.Target != EntityId.None && world.Combatants.Has(combatant.Target))
         {
@@ -1232,6 +1269,17 @@ public partial class CombatLayer : Node2D
                 canvas.DrawRect(back, _plaqueBack);
                 var fill = new Rect2(feet.X - (BarWidth / 2), feet.Y - BarRise, Mathf.Max(1f, BarWidth * fraction), BarHeight);
                 canvas.DrawRect(fill, HealthColor(fraction));
+            }
+        }
+
+        // Wave 4a: under an engine's health bar the share of its set-up (blue) or of its reload (amber).
+        foreach ((EntityId entity, float fraction, bool setup) in _gauges)
+        {
+            if (TryFeet(entity, out Vector2 feet))
+            {
+                float y = feet.Y - BarRise + BarHeight + 2f;
+                canvas.DrawRect(new Rect2(feet.X - (BarWidth / 2) - 1, y - 1, BarWidth + 2, GaugeHeight + 2), _plaqueBack);
+                canvas.DrawRect(new Rect2(feet.X - (BarWidth / 2), y, Mathf.Max(1f, BarWidth * fraction), GaugeHeight), setup ? _setupColor : _reloadColor);
             }
         }
 

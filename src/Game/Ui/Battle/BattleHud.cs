@@ -50,6 +50,8 @@ public partial class BattleHud : Control
     private StatusLine _otherLine = null!;
     private KitButton _toDefence = null!;
     private ConfirmationDialog? _question;
+    private StatusLine _assembly = null!;
+    private Bar _assemblyBar = null!;
 
     /// <summary>The player chose the pace (a button of the strip): the slow start ends.</summary>
     public event Action? PaceChosen;
@@ -108,6 +110,12 @@ public partial class BattleHud : Control
     /// <summary>The panel of the selected squad on the right.</summary>
     public SquadPanel Chosen { get; private set; } = null!;
 
+    /// <summary>The panel of the selected siege engine on the right, above the squad's (wave 4a).</summary>
+    public EnginePanel Engine { get; private set; } = null!;
+
+    /// <summary>The bar of the engines' set-up at an assault's approaches, shown while any engine must be set up (wave 4a).</summary>
+    public Bar AssemblyBar => _assemblyBar;
+
     /// <summary>The last question the HUD asked (the price of the militia or of the retreat); smoke tests answer it.</summary>
     public ConfirmationDialog? LastQuestion => _question is not null && IsInstanceValid(_question) ? _question : null;
 
@@ -130,8 +138,12 @@ public partial class BattleHud : Control
         root.AddChild(middle);
         middle.AddChild(LeftColumn());
         middle.AddChild(new Control { Name = "Field", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        var right = new VBoxContainer { Name = "Right", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkBegin, ThemeTypeVariation = UiTheme.TightColumn };
+        middle.AddChild(right);
+        Engine = new EnginePanel { SizeFlagsVertical = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(Tok.CardWidth, 0) };
+        right.AddChild(Engine);
         Chosen = new SquadPanel { SizeFlagsVertical = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(Tok.CardWidth, 0) };
-        middle.AddChild(Chosen);
+        right.AddChild(Chosen);
 
         var bottom = new HBoxContainer { Name = "Bottom", MouseFilter = MouseFilterEnum.Ignore };
         root.AddChild(bottom);
@@ -208,6 +220,10 @@ public partial class BattleHud : Control
         _approach.AddChild(new Notice("ApproachNotice", NoticeLevel.Important, Tr("ui.battle.approach_notice")) { TooltipText = "ui.battle.approach_tip" });
         var approachRow = new HBoxContainer { Name = "Buttons", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
         _approach.AddChild(approachRow);
+        _assembly = new StatusLine("BattleAssembly") { TooltipText = "ui.battle.assembly_tip" };
+        _approach.AddChild(_assembly);
+        _assemblyBar = new Bar("BattleAssemblyBar", BarKind.Warn) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _approach.AddChild(_assemblyBar);
         StormButton = new KitButton("BattleStorm", ButtonKind.Primary, "ui.campaign.storm") { TooltipText = "ui.campaign.storm.tip" };
         StormButton.Pressed += PressStorm;
         approachRow.AddChild(StormButton);
@@ -243,6 +259,7 @@ public partial class BattleHud : Control
         {
             Squads.Bind(mode);
             Chosen.Bind(mode);
+            Engine.Bind(mode);
         }
 
         Visible = true;
@@ -332,6 +349,25 @@ public partial class BattleHud : Control
         RefreshOther(sim, world, theatre);
         Squads.Refresh(sim, theatre);
         Chosen.Refresh(sim, theatre);
+        Engine.Refresh(sim);
+        RefreshAssembly(sim, world, theatre);
+    }
+
+    // The set-up of the engines among the squads of the theatre: «Сборка машин: 1 из 2» with the mean progress, at the approaches of an assault.
+    private void RefreshAssembly(CoreSimulation sim, GameWorld world, BattleTheatre theatre)
+    {
+        EngineAssembly assembly = EngineReadouts.AssemblyOf(EngineReadouts.Among(sim, BattleOrders.SquadsIn(world, theatre).SelectMany(s => s.Members)));
+        bool shown = theatre.Kind == BattleKind.Assault && theatre.Phase == BattlePhase.Approach && assembly.Total > 0;
+        _assembly.Visible = shown;
+        if (!shown)
+        {
+            return;
+        }
+
+        _assembly.Set(assembly.Ready == assembly.Total ? StatusKind.Good : StatusKind.Warn,
+            string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.assembly"), assembly.Ready, assembly.Total));
+        _assemblyBar.Kind = assembly.Ready == assembly.Total ? BarKind.Good : BarKind.Warn;
+        _assemblyBar.Set(assembly.ProgressPermille, 1000);
     }
 
     // The sides: a defence counts our losses and the raid's fighters still standing; an assault our fighters and the garrison; both the

@@ -84,6 +84,23 @@ public partial class BattleSquadBar : KitPanel
             };
             card.Morale.Set(squad.Morale, Core.Content.MoraleDef.Max);
             string state = Tr(BattleOrders.MoraleKey(squad.State)) + " · " + Tr(BattleOrders.OrderKey(squad.Order.Kind));
+            if (squad.Role == SquadType.Engine && EngineReadouts.Among(sim, squad.Members).Where(e => e.Hp > 0).ToList() is { Count: > 0 } engines)
+            {
+                // Wave 4a: an engine's card names the engine and shows how far its set-up or reload has come in place of the morale.
+                EngineReadout first = engines[0];
+                Put(card.Button, number + Tr("unit." + first.Unit.Id + ".name") + " " + string.Create(CultureInfo.InvariantCulture, $"{engines.Count}/{squad.StartCount}"));
+                int percent = first.ProgressPermille / 10;
+                state = first.State switch
+                {
+                    EngineState.Packed => Tr("ui.engine.state.packed"),
+                    EngineState.SettingUp => string.Format(CultureInfo.InvariantCulture, Tr("ui.engine.state.setting_up"), percent),
+                    EngineState.Reloading => string.Format(CultureInfo.InvariantCulture, Tr("ui.engine.state.reloading"), percent),
+                    _ => Tr(first.Shoots ? "ui.engine.state.ready" : "ui.engine.state.ready_melee"),
+                } + " · " + Tr(BattleOrders.OrderKey(squad.Order.Kind));
+                card.Morale.Kind = first.State == EngineState.Ready ? BarKind.Good : BarKind.Warn;
+                card.Morale.Set(first.ProgressPermille, 1000);
+            }
+
             if (card.State.Text != state)
             {
                 card.State.Text = state;

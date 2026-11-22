@@ -183,6 +183,19 @@ public static class CreatureArt
             }
         }
 
+        // Wave 4a (EngineArt), appended after the rams: the mantlet, the ballista and the catapult in both colours, and the camp's scaffold.
+        foreach ((string set, string kind, bool orc) in EngineArt.Sets)
+        {
+            foreach (string dir in DollArt.Directions)
+            {
+                foreach ((string anim, int frames, int ms) in SiegeArt.RamAnims)
+                {
+                    specs.Add(new Spec($"{set}_{anim}_{dir}", SiegeArt.RamWidth, SiegeArt.RamHeight, SiegeArt.RamOrigin, frames, ms, f => EngineArt.Engine(kind, orc, dir, anim, f)));
+                }
+            }
+        }
+
+        specs.Add(new Spec(EngineArt.ScaffoldId, SiegeArt.RamWidth, SiegeArt.RamHeight, SiegeArt.RamOrigin, 1, 0, _ => EngineArt.Scaffold()));
         return specs;
     }
 

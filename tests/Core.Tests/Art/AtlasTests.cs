@@ -36,7 +36,7 @@ public sealed class AtlasTests
     // direction). The hero, the residents and the enemy fighters live in the creature atlas since ADR 0018 (CreatureAtlasTests).
     // Wave 4: the four kinds of places of power and a taken place; wave 5b-1: the cauldron, the oil's splash, the stone and the
     // four carried ladders; wave 5b-2: two tents, the camp fire, the war banner and the rubble of a razed hut; wave 6: the banner of a subjugated camp.
-    private const int ObjectCellCount = 98;
+    private const int ObjectCellCount = 101; // wave 4a: the two wall crack overlays and the rubble
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
     private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "archer", "specialist", "unemployed"];

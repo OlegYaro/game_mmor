@@ -2135,3 +2135,32 @@ ui.army.swap,Заменить,Swap
 ui.army.swap_tip,Взять вместо него следующего подходящего жителя,Take the next fitting resident instead
 ui.army.no_other,Других подходящих жителей нет,No other fitting resident
 ui.army.hire_question,"Нанять {0} в «{1}»? Назад нельзя: они бросят свою работу","Hire {0} as «{1}»? There is no way back: they leave their work"
+ui.command.reason.no_blueprint,нужен чертёж: найдите его в руинах или в захваченном лагере,a blueprint is needed: find it in ruins or a taken camp
+ui.command.reason.era_too_low,рано: нужна эпоха крепости,too early: the fortress era is needed
+ui.command.reason.has_ballista,на башне баллиста уже есть,this tower has a ballista already
+ui.command.reason.ballista_limit,больше баллист на башнях не поставить,no more ballistas on towers
+ui.command.reason.not_a_tower,нужна башня второго уровня,a tower of the second level is needed
+ui.command.reason.no_ballista_fit,баллист на башнях в этой игре нет,there are no tower ballistas in this game
+ui.inspector.siege.ballista,"Баллиста на башню: {0}. Работают {1} лучника поста, досягаемость башни +{2}. Можно поставить на башнях: {3}.","A ballista for the tower: {0}. {1} archers of the post work it, the tower's reach +{2}. Towers that may carry one: {3}."
+ui.inspector.siege.fit_ballista,Поставить баллисту,Fit a ballista
+ui.inspector.siege.fit_fitting,Баллисту ставят: готова через {0} ч.,The ballista is being fitted: ready in {0} h.
+ui.inspector.siege.fit_ready,"Баллиста готова. Бьёт болтами, пока на башне стоят {0} лучника поста; стрелами они тогда не стреляют.","The ballista is ready. It shoots bolts while {0} archers of the post stand on the tower; they shoot no arrows then."
+ui.engine.panel,Выбрана машина,Selected engine
+ui.engine.state.packed,на колёсах: не стреляет,limbered: does not shoot
+ui.engine.state.setting_up,собирается {0}%,setting up {0}%
+ui.engine.state.ready,собрана,ready
+ui.engine.state.reloading,перезарядка {0}%,reloading {0}%
+ui.engine.state.ready_melee,готова к бою,ready to work
+ui.engine.target,Цель: {0},Target: {0}
+ui.engine.no_target,Цели нет,No target
+ui.engine.crew,Расчёт: {0} из {1},Crew: {0} of {1}
+ui.engine.crew_missing,"Расчёта не хватает: машина молчит, пока рядом не встанут бойцы","Short of crew: the engine is silent until fighters stand beside it"
+ui.engine.min_range,Ближе {0} клеток не бьёт,Does not hit within {0} tiles
+ui.engine.hp,Прочность {0}/{1},Strength {0}/{1}
+ui.engine.card_tip,"Машина осады: собирается на подступах, стреляет только собранной и с расчётом","A siege engine: sets up at the approaches, shoots only when set up and crewed"
+ui.battle.assembly,Сборка машин: {0} из {1},Setting up engines: {0} of {1}
+ui.battle.assembly_tip,"Баллисты и катапульты собираются сами, пока войско на подступах; к «Штурму!» лучше дождаться полной полосы","Ballistas and catapults set up by themselves at the approaches; better wait for a full bar before «Storm!»"
+ui.army.engines,Машины,Engines
+ui.army.engines.none,"Машин нет: мастерская строит мантелеты, баллисты и катапульты","No engines: the siege workshop builds mantlets, ballistas and catapults"
+ui.army.engines.row,"{0} · прочность {1}% · {2}","{0} · strength {1}% · {2}"
+ui.army.engines.assembly,Собрано к бою: {0} из {1},Set up for battle: {0} of {1}

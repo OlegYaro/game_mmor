@@ -189,6 +189,15 @@ public static class ObjectArt
             specs.Add(new Spec(CarriedLadderPrefix + dir, CellSize, 1, 0, _ => SiegeArt.CarriedLadder(dir)));
         }
 
+        // Wave 4a (EngineArt), appended after the siege cells: the cracks of a damaged wall and the rubble of a breach.
+        for (int stage = 1; stage <= EngineArt.WallCrackIds.Count; stage++)
+        {
+            int s = stage;
+            specs.Add(new Spec(EngineArt.WallCrackIds[stage - 1], CellSize, 1, 0, _ => EngineArt.WallCracks(s)));
+        }
+
+        specs.Add(new Spec(EngineArt.RubbleId, CellSize, 1, 0, _ => EngineArt.Rubble()));
+
         // Wave 5b-2 (CampaignArt), appended last: the field camp's tents and fire, the war banner, the rubble of a razed hut.
         for (int v = 0; v < CampaignArt.TentVariants; v++)
         {

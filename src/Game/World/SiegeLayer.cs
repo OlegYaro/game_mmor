@@ -105,6 +105,7 @@ public partial class SiegeLayer : Node2D
         _lastCombat = simulation.World?.LastCombatEventSequence ?? 0;
         _lastSeq = simulation.CombatFeed.LastSeq;
         DebrisStarted = 0;
+        BindWorks(art);
     }
 
     /// <summary>Removes every sprite and forgets the simulation.</summary>
@@ -124,6 +125,7 @@ public partial class SiegeLayer : Node2D
         }
 
         _debris.Clear();
+        UnbindWorks();
         _cauldrons.Clear();
         _carried.Clear();
         _effects.Clear();
@@ -146,6 +148,7 @@ public partial class SiegeLayer : Node2D
         ReadEvents(world);
         ReadHits(world);
         UpdateEffects(delta);
+        ProcessWorks(world);
     }
 
     // The blows on buildings since the last one seen: dust and debris at the struck gate or wall (one burst per building and read).
