@@ -24,7 +24,8 @@ namespace Core.Siege.Engines;
 /// <see cref="EngineDef.ShotCost"/> out of the storages (the catapult's stone) and does not happen without it; a faction's engine shoots free.</para>
 /// <para><b>Stones on the walls.</b> An engine whose blow harms buildings by the counters table (the catapult's <c>stone</c>; the ballista's
 /// <c>bolt</c> does not) prefers a whole wall, tower or gate of a hostile settlement within its reach to any fighter
-/// (<see cref="TryBombard"/>): the one its objective names, else the nearest. The stone lands on the building
+/// (<see cref="TryBombard"/>): the one its objective names, else the nearest; an attack order on a fighter (the player's
+/// <c>command_attack</c>, which the shooting engines take since wave 4a) goes first. The stone lands on the building
 /// (<see cref="Fortifications.Damage"/>, with the counter against <c>gate</c> for a gate and <see cref="CountersDef.StructureTag"/> for the
 /// rest) and splashes the fighters around (<see cref="UnitDef.SplashTiles"/>).</para>
 /// <para>Integers only; the rolls are the <c>combat</c> stream's, in the order the fight visits the fighters.</para>
@@ -212,9 +213,11 @@ public static class EngineRules
     /// </summary>
     internal static bool TryBombard(Simulation sim, GameWorld world, EntityId self, Span<Combatant> values, int slot, in FighterStats stats, int ownTile)
     {
+        // An attack order on a fighter (the player's target for the engine) goes before the walls.
         Combatant c = values[slot];
         if (!stats.IsRanged || sim.Content.Get(c.Unit) is not UnitDef { Engine: not null } unit
-            || (BuildingCounterPermille(sim.Content.Combat, unit, WallKind) <= 0 && BuildingCounterPermille(sim.Content.Combat, unit, GateKind) <= 0))
+            || (BuildingCounterPermille(sim.Content.Combat, unit, WallKind) <= 0 && BuildingCounterPermille(sim.Content.Combat, unit, GateKind) <= 0)
+            || (world.CombatOrders.TryGet(self, out CombatOrder order) && order.Kind == CombatOrderKind.Attack))
         {
             return false;
         }

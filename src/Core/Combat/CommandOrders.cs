@@ -338,7 +338,8 @@ public static partial class CommandOrders
                 continue;
             }
 
-            if (IsEngineUnit(sim, world, units[i]))
+            // Wave 4a (Б14): a shooting engine (the ballista, the catapult) takes its target; a ram or a mantlet does not.
+            if (IsEngineUnit(sim, world, units[i]) && sim.Content.Get(world.Combatants.Get(units[i]).Unit) is not UnitDef { IsRanged: true, StructuresOnly: false })
             {
                 Skip(sim, world, Kind, units[i], Engine);
                 continue;

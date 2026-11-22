@@ -147,6 +147,33 @@ public sealed class SiegeEngineTests
 
     [Fact]
     [Trait("Req", "FR-WAR-06")]
+    [Trait("Req", "FR-WAR-02")]
+    public void ThePlayersBallistaTakesAnAttackOrderTheMantletDoesNot()
+    {
+        Simulation sim = NewSiege(Jobs.JobTestWorld.Quiet);
+        GameWorld world = sim.World!;
+        UnitDef unit = Unit("siege_ballista");
+        (int x, int y) = FlatArea(sim, 14, 5);
+        EntityId ballista = Spawn(sim, "siege_ballista", FactionIds.Player, x + 1, y + 2);
+        EntityId mantlet = Spawn(sim, "siege_mantlet", FactionIds.Player, x + 1, y + 4);
+        Holder(sim, "unit_guard", FactionIds.Player, x + 1, y + 1);
+        Holder(sim, "unit_guard", FactionIds.Player, x + 2, y + 1);
+        EntityId near = Holder(sim, "orc_warrior", Orc, x + 8, y + 2);
+        EntityId far = Holder(sim, "orc_warrior", Orc, x + 12, y + 2);
+        sim.Enqueue(new CommandAttackCommand(new UnitSelection([ballista, mantlet]), far));
+        sim.Step();
+        Assert.Equal(far, world.CombatOrders.Get(ballista).Target);
+        Assert.False(world.CombatOrders.Has(mantlet));
+        Assert.Contains(world.CombatEvents, e => e.Kind == CombatEventKind.OrderSkipped && e.Subject == mantlet && e.Reason == CommandOrders.Engine);
+
+        int nearHp = CombatantOf(sim, near).Hp;
+        StepUntil(sim, () => world.CombatEvents.Any(e => e.Kind == CombatEventKind.EngineFired && e.Subject == ballista), unit.PackTicks + 10);
+        Assert.Equal(far, world.CombatEvents.First(e => e.Kind == CombatEventKind.EngineFired && e.Subject == ballista).Other);
+        Assert.Equal(nearHp, CombatantOf(sim, near).Hp);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-06")]
     [Trait("Req", "FR-WAR-15")]
     public void ABallistaFittedToATowerIIShootsTheRamFirstAndItsCrewShootsNoArrows()
     {
