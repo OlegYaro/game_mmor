@@ -41,6 +41,9 @@ public static class RaidParty
 {
     private const int Permille = 1000;
 
+    // The engine kind of the ram (units.json engine), the one engine the plan buys for a gate.
+    private const string RamEngine = "ram";
+
     /// <summary>Rings searched around the entry tile for tiles to put the arriving fighters on (one fighter per tile while they last).</summary>
     public const int SpawnRings = 8;
 
@@ -469,7 +472,7 @@ public static class RaidParty
             return false;
         }
 
-        List<PartyUnitCount> composition = Compose(sim, race, origin.Level, points, Siege.Assault.AssaultFronts.HasWholeGate(world, Building.PlayerSettlement));
+        List<PartyUnitCount> composition = Compose(sim, race, origin.Level, points, Siege.Assault.AssaultFronts.HasWholeGate(world, Building.PlayerSettlement), origin.Id);
         if (composition.Count == 0)
         {
             reason = $"no unit fits {points} points";
@@ -508,33 +511,44 @@ public static class RaidParty
     }
 
     /// <summary>
-    /// The raid's units (iteration 2, Б6, 03_combat_design §8.2: by the plan, then by weight): a siege engine of the army that the source's
-    /// level and technologies (<see cref="ArmyEntryDef.Technology"/>, <see cref="RaceDef.Knows"/>) allow goes first, one, when the target
-    /// has a whole gate (<paramref name="wholeGate"/>) and its power fits; then the infantry of the army allowed at the level, picked by
-    /// weight among those that fit the points left (an engine never by weight).
+    /// The raid's units (iteration 2, Б6, wave 4a, Б16, 03_combat_design §8.2: by the plan, then by weight). First the plan buys the siege
+    /// engines of the army that the source's level and technologies allow (<see cref="ArmyEntryDef.Technology"/>, <see cref="CampGrowth.Knows"/>
+    /// for settlement <paramref name="source"/>; −1: by the level only), one of each kind, in army order, while its power fits: the ram
+    /// (engine kind <c>ram</c>) when the target has a whole gate (<paramref name="wholeGate"/>), any other engine when a signal of its
+    /// technology's weights holds in what the source's faction saw of the player's town (<see cref="CampGrowth.SignalHolds"/>: stone walls
+    /// for the catapult, shooters on the wall for the mantlet). Then the infantry of the army allowed at the level, picked by weight among
+    /// those that fit the points left (an engine never by weight).
     /// </summary>
-    internal static List<PartyUnitCount> Compose(Simulation sim, RaceDef race, int level, int points, bool wholeGate)
+    internal static List<PartyUnitCount> Compose(Simulation sim, RaceDef race, int level, int points, bool wholeGate, int source = -1)
     {
         ContentCatalog content = sim.Content;
         var allowed = new List<(DefId Unit, int Weight, int Power)>();
         var counts = new SortedDictionary<int, int>();
+        var kinds = new HashSet<string>(StringComparer.Ordinal);
+        IntelRecord? intel = null;
+        if (sim.World is { } world && StrategicSettlements.TryGet(world, source, out SettlementRecord origin))
+        {
+            world.Factions.Intel.TryGet(origin.Faction, Building.PlayerSettlement, out intel);
+        }
+
         int left = points;
         int picked = 0;
         foreach (ArmyEntryDef entry in race.Army)
         {
             if (entry.MinLevel > level + 1 || !content.TryGetId(entry.Unit, out DefId unit) || content.Get(unit) is not UnitDef { Power: > 0 } def
-                || (entry.Technology is { } technology && !race.Knows(level, technology)))
+                || (entry.Technology is { } technology && !CampGrowth.Knows(sim, source, race, level, technology)))
             {
                 continue;
             }
 
-            if (def.Engine is null)
+            if (def.Engine is not { } kind)
             {
                 allowed.Add((unit, entry.Weight, def.Power));
             }
-            else if (wholeGate && picked == 0 && def.Power <= left)
+            else if (def.Power <= left && !kinds.Contains(kind) && PlanWants(race, kind, entry.Technology, wholeGate, intel))
             {
-                counts[unit.Value] = 1; // the plan's engine: a ram for the gate (03 §8.2)
+                counts[unit.Value] = counts.GetValueOrDefault(unit.Value) + 1; // the plan's engine (03 §8.2)
+                kinds.Add(kind);
                 left -= def.Power;
                 picked++;
             }
@@ -575,6 +589,26 @@ public static class RaidParty
         }
 
         return [.. counts.Select(c => new PartyUnitCount(new DefId(c.Key), c.Value))];
+    }
+
+    // The plan wants an engine of this kind: the ram for a whole gate; another engine when a signal of its technology's weights holds in
+    // what the faction saw of the town (wave 4a, Б16: the catapult for stone walls, the mantlet for archers on the wall).
+    private static bool PlanWants(RaceDef race, string kind, string? technology, bool wholeGate, IntelRecord? intel)
+    {
+        if (string.Equals(kind, RamEngine, StringComparison.Ordinal))
+        {
+            return wholeGate;
+        }
+
+        foreach (TechOrderDef tech in race.TechOrderList)
+        {
+            if (string.Equals(tech.Id, technology, StringComparison.Ordinal) && (tech.Weights ?? []).Any(w => CampGrowth.SignalHolds(w.Signal, intel)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // The warning: an event with the direction, the arrival and the habit (its reason; the composition is the party's,

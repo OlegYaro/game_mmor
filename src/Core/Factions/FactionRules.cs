@@ -177,6 +177,20 @@ public static class FactionRules
     }
 
     /// <summary>
+    /// The level of settlement <paramref name="settlement"/> of <paramref name="race"/> on <paramref name="day"/> with
+    /// <paramref name="growthPoints"/> growth points (wave 4a, Г6): for a race that grows by points (<see cref="CampGrowth.GrowsByPoints"/>)
+    /// the highest of its level now, the calendar's ceiling (<see cref="LevelOfDay"/>) and its points' (<see cref="CampGrowth.LevelOfPoints"/>,
+    /// with the floor days); the might counts through the points. Any other race as <see cref="LevelOf(RaceDef, SettlementRecord, long)"/>.
+    /// </summary>
+    public static int LevelOf(RaceDef race, SettlementRecord settlement, long day, long growthPoints)
+    {
+        ArgumentNullException.ThrowIfNull(race);
+        return CampGrowth.GrowsByPoints(race)
+            ? Math.Max(settlement.Level, Math.Max(LevelOfDay(race, day), CampGrowth.LevelOfPoints(race, growthPoints, day)))
+            : LevelOf(race, settlement, day);
+    }
+
+    /// <summary>
     /// The garrison's regrowth per day in thousandths of a point: <c>cap × regenPermille × (1000 + depletedPermille ×
     /// (cap − garrison) / cap) / 1000</c> (27.10.2026: a beaten garrison regrows faster the emptier it is). 0 at a cap of 0.
     /// </summary>
@@ -265,8 +279,10 @@ public static class FactionRules
             // The level follows the calendar (the floor) and the might of the events and never falls (wave 2); the garrison
             // regrows to its level's, slower while its huts are razed (frame K-2, the campaign of wave 5b-2), and a garrison
             // already gathered above it is not cut.
+            // Wave 4a (Г6): a race that grows by points first gets the hour's growth and craft points (and pays for a plunder).
             RaceDef race = FactionIds.RaceOf(sim.Content, s.Faction);
-            int level = LevelOf(race, s, now.Day);
+            int growth = CampGrowth.CreditHour(sim, world, s, race, hours);
+            int level = growth < 0 ? LevelOf(race, s, now.Day) : LevelOf(race, s, now.Day, growth);
             SettlementLevelDef def = race.SettlementLevels[level];
             int cap = def.Garrison;
             int garrison = s.Garrison;
@@ -307,6 +323,8 @@ public static class FactionRules
                     SettlementMaterializer.OnGrew(sim, world, i); // slice 1d: a settlement on the map builds its new layout
                 }
             }
+
+            CampGrowth.Research(sim, world, settlements[i], race); // wave 4a (Б16): the craft points buy the technology it saves for
         }
 
         SettlementSpecialists.RunHour(sim, world); // M5 slice C4: lost specialists come back, old poachings are forgotten

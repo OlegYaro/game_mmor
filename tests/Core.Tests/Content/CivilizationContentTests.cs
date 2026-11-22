@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Core.Content;
+using Core.Factions;
 using Json.Schema;
 
 namespace Core.Tests.Content;
@@ -116,7 +117,11 @@ public sealed class CivilizationContentTests
 
         // M4 (ADR 0014 д, raid-decision.md): the armies, the settlement levels by day, three settlements each; only orcs raid.
         Assert.Equal([("human_militia", 5, 1), ("human_archer", 3, 1)], races[0].Army.Select(a => (a.Unit, a.Weight, a.MinLevel)));
-        Assert.Equal([("orc_warrior", 5, 1), ("orc_archer", 3, 1), ("wolf_rider", 2, 2), ("orc_ram", 1, 3)], races[1].Army.Select(a => (a.Unit, a.Weight, a.MinLevel)));
+        // Wave 4a (Б16): the war camp's wolves and engines come with the technologies the camp learns; the stronghold knows the ram by its level.
+        Assert.Equal([("orc_warrior", 5, 1, null), ("orc_archer", 3, 1, null), ("wolf_rider", 2, 2, "wolf_riders"), ("orc_ram", 1, 2, "siege_ram"),
+            ("siege_mantlet", 1, 2, "siege_mantlet"), ("siege_catapult", 1, 3, "siege_catapult")], races[1].Army.Select(a => (a.Unit, a.Weight, a.MinLevel, a.Technology)));
+        Assert.All(races[1].Army.Where(a => a.Technology is not null), a => Assert.Contains(races[1].TechOrderList, t => t.Id == a.Technology));
+        Assert.All(races[1].TechOrderList.SelectMany(t => t.Weights ?? []), w => Assert.True(CampGrowth.IsKnownSignal(w.Signal), w.Signal));
         Assert.Equal([0, 32, 55], races[1].SettlementLevels.Select(l => l.FromDay)); // wave 2: stretched, the calendar is the floor (03_plan §D п. 5)
         Assert.Equal([0, 10, 22], races[0].SettlementLevels.Select(l => l.FromDay));
         Assert.Equal([120, 210, 330], races[1].SettlementLevels.Select(l => l.RaidPoints)); // wave 2, V1-C: the raid's size from the camp

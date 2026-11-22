@@ -308,7 +308,7 @@ public sealed record CampaignEstimate(StrengthBand Band, int GarrisonLow, int Ga
         int units = 0;
         foreach (ArmyEntryDef entry in race.Army)
         {
-            if (entry.MinLevel <= camp.Level + 1 && content.TryGetId(entry.Unit, out DefId unit) && content.Get(unit) is UnitDef { Power: > 0, StructuresOnly: false } def)
+            if (entry.MinLevel <= camp.Level + 1 && content.TryGetId(entry.Unit, out DefId unit) && content.Get(unit) is UnitDef { Power: > 0, StructuresOnly: false, Engine: null } def)
             {
                 sum += formula ? UnitPower(content, def, 0) : def.Power;
                 units++;
