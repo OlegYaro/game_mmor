@@ -409,6 +409,67 @@
               "setbackBuildingsPermille"
             ],
             "additionalProperties": false
+          },
+          "horde": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "cap": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "declareRelationAtMost": {
+                "type": "integer",
+                "minimum": -100,
+                "maximum": 100
+              },
+              "minDay": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "warnDays": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 365
+              },
+              "garrisonSharePermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "subjectRelationBelow": {
+                "type": "integer",
+                "minimum": -100,
+                "maximum": 100
+              },
+              "weakenPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "weakenDays": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 365
+              }
+            },
+            "required": [
+              "cap",
+              "declareRelationAtMost",
+              "minDay",
+              "warnDays",
+              "garrisonSharePermille",
+              "subjectRelationBelow",
+              "weakenPermille",
+              "weakenDays"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Wave 4b (Г7, AR3, 05_progression §4.4): the final «Великая орда»: when the chief of a hostile faction declares it, how big it is, what follows; omitted: no Horde."
           }
         },
         "required": [

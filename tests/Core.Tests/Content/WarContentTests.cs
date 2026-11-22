@@ -76,7 +76,8 @@ public sealed class WarContentTests
         ContentCatalog catalog = Real();
 
         Assert.Equal(
-            ["human_archer", "human_militia", "human_townsfolk", "orc_archer", "orc_peon", "orc_ram", "orc_warrior", "unit_archer", "unit_guard", "unit_hero", "unit_villager", "wolf", "wolf_rider"],
+            ["human_archer", "human_militia", "human_townsfolk", "orc_archer", "orc_peon", "orc_ram", "orc_warrior", "siege_ballista", "siege_catapult", "siege_mantlet",
+                "unit_archer", "unit_guard", "unit_hero", "unit_rider", "unit_villager", "wolf", "wolf_rider"],
             catalog.Units.Select(u => u.Id));
         UnitDef Unit(string id) => catalog.Units.Single(u => u.Id == id);
         Assert.Equal((40, 0, 0, 1, 2), (Unit("unit_villager").Hp, Unit("unit_villager").Attack, Unit("unit_villager").Defense, Unit("unit_villager").DamageMin, Unit("unit_villager").DamageMax));
@@ -98,7 +99,7 @@ public sealed class WarContentTests
             Unit("orc_ram").CooldownTicks, Unit("orc_ram").StepTicks));
         Assert.Equal(("ram", 750), (Unit("orc_ram").Engine, Unit("orc_ram").ArrowCoverPermille)); // frame K-2: the engine fields, read since wave 5b-1
         Assert.Equal((true, true), (Unit("unit_guard").CanClimb, Unit("unit_guard").PlacesLadders)); // wave 5b-1: the player's swordsmen set ladders
-        Assert.All(catalog.Units.Where(u => u.Id != "orc_ram"), u => Assert.Equal((null, 0, 0, 0, 0, 0), (u.Engine, u.CrewMin, u.MinRange, u.SplashTiles, u.PackTicks, u.ArrowCoverPermille)));
+        Assert.All(catalog.Units.Where(u => u.Id is not ("orc_ram" or "siege_mantlet" or "siege_ballista" or "siege_catapult")), u => Assert.Equal((null, 0, 0, 0, 0, 0), (u.Engine, u.CrewMin, u.MinRange, u.SplashTiles, u.PackTicks, u.ArrowCoverPermille)));
         Assert.Equal([25, 25], new[] { Unit("human_militia").Power, Unit("human_archer").Power });
         Assert.True(Unit("orc_archer").IsRanged);
         Assert.False(Unit("orc_warrior").IsRanged);

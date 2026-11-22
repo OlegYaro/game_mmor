@@ -872,6 +872,52 @@
             "default": null,
             "description": "Iteration 2 (Б8, 03_combat_design §3.4, §16 п. 1): the morale of a squad, its states and what moves it."
           },
+          "riders": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "building": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "unit": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "places": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              "goldCost": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "upkeepGoldPerDay": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              }
+            },
+            "required": [
+              "building",
+              "unit",
+              "from",
+              "places",
+              "goldCost",
+              "upkeepGoldPerDay"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Wave 4b (Г5, 05_progression §3.2): the stable's simplified cavalry: places, price and keep of a rider; omitted: no riders."
+          },
           "soldierRules": {
             "type": [
               "object",

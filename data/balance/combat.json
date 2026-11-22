@@ -33,8 +33,8 @@
       "villagerUnit": "unit_villager",
       "maxMeleePerTarget": 4,
       "counters": {
-        "attackTags": ["melee", "arrow", "beast", "unarmed", "ram"],
-        "targetTags": ["infantry", "ranged", "militia", "cavalry", "engine", "civilian", "structure"],
+        "attackTags": ["melee", "arrow", "beast", "unarmed", "ram", "bolt", "stone"],
+        "targetTags": ["infantry", "ranged", "militia", "cavalry", "engine", "civilian", "structure", "gate"],
         "structureTag": "structure",
         "table": [
           { "attack": "melee", "target": "structure", "permille": 350 },
@@ -47,7 +47,27 @@
           { "attack": "ram", "target": "militia", "permille": 0 },
           { "attack": "ram", "target": "cavalry", "permille": 0 },
           { "attack": "ram", "target": "engine", "permille": 0 },
-          { "attack": "ram", "target": "civilian", "permille": 0 }
+          { "attack": "ram", "target": "civilian", "permille": 0 },
+          { "attack": "melee", "target": "gate", "permille": 350 },
+          { "attack": "arrow", "target": "gate", "permille": 350 },
+          { "attack": "beast", "target": "gate", "permille": 0 },
+          { "attack": "unarmed", "target": "gate", "permille": 0 },
+          { "attack": "ram", "target": "gate", "permille": 3000 },
+          { "attack": "bolt", "target": "infantry", "permille": 400 },
+          { "attack": "bolt", "target": "ranged", "permille": 400 },
+          { "attack": "bolt", "target": "militia", "permille": 400 },
+          { "attack": "bolt", "target": "cavalry", "permille": 1500 },
+          { "attack": "bolt", "target": "engine", "permille": 3000 },
+          { "attack": "bolt", "target": "structure", "permille": 0 },
+          { "attack": "bolt", "target": "gate", "permille": 0 },
+          { "attack": "stone", "target": "infantry", "permille": 500 },
+          { "attack": "stone", "target": "ranged", "permille": 500 },
+          { "attack": "stone", "target": "militia", "permille": 500 },
+          { "attack": "stone", "target": "cavalry", "permille": 500 },
+          { "attack": "stone", "target": "civilian", "permille": 500 },
+          { "attack": "stone", "target": "engine", "permille": 2000 },
+          { "attack": "stone", "target": "structure", "permille": 3000 },
+          { "attack": "stone", "target": "gate", "permille": 1000 }
         ]
       },
       "forgeBuilding": "forge",
@@ -99,8 +119,8 @@
         "chargePermille": 1500,
         "chargeMoralePenalty": 80,
         "chargeContactTicks": 50,
-        "chargeUnits": ["wolf_rider"],
-        "pursueUnits": ["wolf", "wolf_rider", "unit_hero"],
+        "chargeUnits": ["wolf_rider", "unit_rider"],
+        "pursueUnits": ["wolf", "wolf_rider", "unit_hero", "unit_rider"],
         "pursueTiles": 8,
         "pursueTicks": 50,
         "slotLeashTiles": 2,
@@ -146,9 +166,11 @@
           { "unit": "orc_warrior", "morale": 650 },
           { "unit": "orc_archer", "morale": 550 },
           { "unit": "wolf_rider", "morale": 600 },
-          { "unit": "wolf", "morale": 600 }
+          { "unit": "wolf", "morale": 600 },
+          { "unit": "unit_rider", "morale": 600 }
         ]
-      }
+      },
+      "riders": { "building": "stable", "unit": "unit_rider", "from": "unit_guard", "places": 4, "goldCost": 150, "upkeepGoldPerDay": 2 }
     }
   ]
 }

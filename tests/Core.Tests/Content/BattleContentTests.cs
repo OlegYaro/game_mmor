@@ -152,6 +152,8 @@ public sealed class BattleContentTests
         {
             ["unit_villager"] = 350, ["unit_guard"] = 350, ["unit_hero"] = 350, ["orc_warrior"] = 350, ["wolf_rider"] = 350, ["human_militia"] = 350,
             ["unit_archer"] = 350, ["orc_archer"] = 350, ["human_archer"] = 350, ["wolf"] = 0, ["human_townsfolk"] = 0, ["orc_peon"] = 0, ["orc_ram"] = 3000,
+            // Wave 4a/4b (step 4a-0): the machines and the rider; the bolt and the mantlet harm no building, the stone breaks walls and towers.
+            ["siege_mantlet"] = 0, ["siege_ballista"] = 0, ["siege_catapult"] = 3000, ["unit_rider"] = 350,
         };
         Assert.Equal(before.Keys.Order(StringComparer.Ordinal), catalog.Units.Select(u => u.Id).Order(StringComparer.Ordinal));
         Assert.All(catalog.Units, u => Assert.Equal(before[u.Id], counters.Permille(u.AttackTag, counters.StructureTag)));
@@ -186,7 +188,7 @@ public sealed class BattleContentTests
     public void TheCountersTableIsCheckedOnLoad()
     {
         AssertSingleError(LoadWith("balance/combat.json", c => c["counters"]!["table"]!.AsArray().Add(new JsonObject { ["attack"] = "melee", ["target"] = "structure", ["permille"] = 1 })),
-            ContentErrorKind.Validation, "balance/combat.json", "$.items[0].counters.table[11]");
+            ContentErrorKind.Validation, "balance/combat.json", "$.items[0].counters.table[31]");
         AssertSingleError(LoadWith("balance/combat.json", c => c["counters"]!["table"]![0]!["attack"] = "bite"),
             ContentErrorKind.Validation, "balance/combat.json", "$.items[0].counters.table[0].attack");
         AssertSingleError(LoadWith("balance/combat.json", c => c["counters"]!["table"]![0]!["target"] = "dragon"),
@@ -194,9 +196,9 @@ public sealed class BattleContentTests
         AssertSingleError(LoadWith("balance/combat.json", c => c["counters"]!["structureTag"] = "building"),
             ContentErrorKind.Validation, "balance/combat.json", "$.items[0].counters.structureTag");
         AssertSingleError(LoadWith("balance/combat.json", c => c["counters"]!["attackTags"]!.AsArray().Add("arrow")),
-            ContentErrorKind.Validation, "balance/combat.json", "$.items[0].counters.attackTags[5]");
+            ContentErrorKind.Validation, "balance/combat.json", "$.items[0].counters.attackTags[7]");
         AssertSingleError(LoadWith("balance/combat.json", c => c["counters"]!["targetTags"]!.AsArray().Add("Bad Tag")),
-            ContentErrorKind.Validation, "balance/combat.json", "$.items[0].counters.targetTags[7]");
+            ContentErrorKind.Validation, "balance/combat.json", "$.items[0].counters.targetTags[8]");
         AssertSingleError(LoadWith("balance/combat.json", c => c["counters"]!["table"]![0]!["permille"] = 10001),
             ContentErrorKind.Validation, "balance/combat.json", "$.items[0].counters.table[0].permille");
         AssertSingleError(LoadWith("balance/combat.json", c => c["maxMeleePerTarget"] = 0),

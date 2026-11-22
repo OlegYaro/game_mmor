@@ -1,0 +1,33 @@
+{
+  "$schema": "../schema/charters.schema.json",
+  "items": [
+    {
+      "id": "charters",
+      "provisional": true,
+      "era": "town",
+      "firstFree": true,
+      "switchGold": 300,
+      "delayDays": 7,
+      "charters": [
+        {
+          "id": "sturdy_walls",
+          "effects": [
+            { "kind": "wall_hp_permille", "value": 200 },
+            { "kind": "tower_hp_permille", "value": 200 },
+            { "kind": "cauldron_free", "value": 1 },
+            { "kind": "ballista_fit_ticks_permille", "value": 500 },
+            { "kind": "garrison_morale_start", "value": 50 }
+          ]
+        },
+        {
+          "id": "free_companies",
+          "effects": [
+            { "kind": "march_supply_days", "value": 2 },
+            { "kind": "march_speed_permille", "value": 200 },
+            { "kind": "intel_age_permille", "value": 500 }
+          ]
+        }
+      ]
+    }
+  ]
+}

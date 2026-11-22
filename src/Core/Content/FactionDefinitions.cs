@@ -207,6 +207,8 @@ public sealed record TestRaidDef(
 /// Might (<see cref="Factions.SettlementRecord.Might"/>, gathered from successful raids, captures and tribute) at which a
 /// settlement reaches this level before its day; 0 for the first level.
 /// </param>
+/// <param name="GrowthPoints">Wave 4a (Г6): growth points at which the settlement reaches this level; 0 for the first level and for races that do not grow by points.</param>
+/// <param name="FloorDay">Wave 4a (Г6): the first day the settlement may reach this level by points; <paramref name="FromDay"/> is then the ceiling; 0: no floor.</param>
 public sealed record SettlementLevelDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(0, 100000)] int FromDay,
@@ -218,7 +220,11 @@ public sealed record SettlementLevelDef(
     [property: Range(0, 1000000)] [property: Description("Raid points of a raid of this level, before the difficulty, the adaptation, the garrison's share and the population cap (wave 2, V1-C; provisional).")]
     int RaidPoints = 0,
     [property: Range(0, 1000000)] [property: Description("Might gathered from events at which the settlement reaches this level before its day; 0 for the first level (wave 2; provisional).")]
-    int Might = 0) : IContentSection;
+    int Might = 0,
+    [property: Range(0, 1000000)] [property: Description("Wave 4a (Г6): growth points at which the settlement reaches this level (200 and 600 for the orcs' second and third); 0 for the first level and for races that do not grow by points (provisional).")]
+    int GrowthPoints = 0,
+    [property: Range(0, 100000)] [property: Description("Wave 4a (Г6): the first day the settlement may reach this level by points (18 and 36); fromDay is then the ceiling it reaches by the calendar at the latest; 0: no floor (provisional).")]
+    int FloorDay = 0) : IContentSection;
 
 /// <summary>One unit of a race's army table: raids pick units by weight among those the source settlement's level allows.</summary>
 /// <param name="Unit">Unit definition id.</param>

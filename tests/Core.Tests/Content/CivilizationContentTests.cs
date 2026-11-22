@@ -184,8 +184,8 @@ public sealed class CivilizationContentTests
         // The orc camp's buildings are data only (M4BuildingsAreDataUntilTheirSlice); the barracks came with slice C2, the
         // walls, gates, towers and wall stairs with slice C4.
         Assert.Equal(
-            ["bakery", "barracks", "campfire", "chapel", "field", "forge", "gate", "house", "mill", "mine", "outpost", "sawmill", "smelter", "stonecutter",
-                "storage", "tavern", "tower", "town_hall", "wall", "wall_stairs", "wheat_field"],
+            ["bakery", "barracks", "campfire", "chapel", "field", "forge", "gate", "house", "mill", "mine", "outpost", "sawmill", "scout_lodge", "siege_workshop",
+                "smelter", "stable", "stonecutter", "storage", "tavern", "tower", "town_hall", "wall", "wall_stairs", "wheat_field"], // wave 4a/4b: the machines, the lodge, the stable
             catalog.Buildings.Where(b => b.PlayerBuildable).Select(b => b.Id).Order(StringComparer.Ordinal));
         Assert.All(catalog.Buildings, b => Assert.True(b.Provisional));
         BuildingDef campfire = catalog.Buildings.Single(b => b.Id == "campfire");
@@ -203,7 +203,7 @@ public sealed class CivilizationContentTests
         Assert.All(house.Levels, l => Assert.Empty(l.Requirements)); // the era requirement is lifted for M2 (no residents before M3)
         Assert.Equal(["camp", "village", "town"], storage.Levels.Select(l => l.Requirements.Single().Value));
         Assert.Equal(
-            ["bakery", "barracks", "forge", "gate", "house", "mill", "mine", "sawmill", "smelter", "stonecutter", "storage", "tavern"],
+            ["bakery", "barracks", "forge", "gate", "house", "mill", "mine", "sawmill", "smelter", "stable", "stonecutter", "storage", "tavern"],
             catalog.Buildings.Where(b => b.Rotatable && b.PlayerBuildable).Select(b => b.Id).Order(StringComparer.Ordinal));
         Assert.All(catalog.Buildings.SelectMany(b => b.Levels), l => Assert.Equal(Math.Max(1, l.BuildTicks / 3), l.MoveTicks));
 
@@ -548,8 +548,8 @@ public sealed class CivilizationContentTests
         // tiers) and the town's fortifications: stone wall, banded gate, stone tower (slice C4; the orc camp's buildings are
         // left out: M4BuildingsAreDataUntilTheirSlice).
         Assert.Equal(
-            ["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "mill 2", "mill 3", "sawmill 2", "sawmill 3", "smelter 2",
-                "smelter 3", "stonecutter 2", "stonecutter 3", "storage 3", "tower 2", "town_hall 2", "town_hall 3", "wall 2"],
+            ["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "mill 2", "mill 3", "sawmill 2", "sawmill 3", "scout_lodge 1",
+                "siege_workshop 1", "smelter 2", "smelter 3", "stable 1", "stonecutter 2", "stonecutter 3", "storage 3", "tower 2", "town_hall 2", "town_hall 3", "wall 2"],
             catalog.Buildings.Where(b => b.PlayerBuildable).SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
                 .Where(x => x.Cost.Any(c => c.Item is "lumber" or "stone_block")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal));
 
@@ -562,10 +562,11 @@ public sealed class CivilizationContentTests
         Assert.Equal(["storage 1"], unlocks["camp"]);
         // Wave 3 (MOT-003): the village opens the mine, the smelter, the forge, the stonecutter, the mill, the bakery, the wheat
         // field and the tavern; the town the chapel.
-        Assert.Equal(["bakery 1", "bakery 2", "barracks 1", "forge 1", "forge 2", "gate 1", "mill 1", "mill 2", "mine 1", "outpost 1", "sawmill 2", "smelter 1",
+        Assert.Equal(["bakery 1", "bakery 2", "barracks 1", "forge 1", "forge 2", "gate 1", "mill 1", "mill 2", "mine 1", "outpost 1", "sawmill 2", "scout_lodge 1", "smelter 1",
                 "smelter 2", "stonecutter 1", "stonecutter 2", "storage 2", "tavern 1", "tower 1", "wall 1", "wall_stairs 1", "wheat_field 1"],
             unlocks["village"].Order(StringComparer.Ordinal));
-        Assert.Equal(["bakery 3", "barracks 2", "chapel 1", "forge 3", "gate 2", "mill 3", "sawmill 3", "smelter 3", "stonecutter 3", "storage 3", "tower 2", "wall 2"],
+        Assert.Equal(["bakery 3", "barracks 2", "chapel 1", "forge 3", "gate 2", "mill 3", "sawmill 3", "siege_workshop 1", "smelter 3", "stable 1", "stonecutter 3", "storage 3",
+                "tower 2", "wall 2"],
             unlocks["town"].Order(StringComparer.Ordinal));
         // Wave 5a (CON-010): the fortress opens the barracks III (its walls and machines are v1).
         Assert.Equal(["barracks 3"], unlocks["fortress"]);
@@ -595,7 +596,8 @@ public sealed class CivilizationContentTests
         string[] goldLevels = [.. catalog.Buildings.Where(b => b.PlayerBuildable).SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
             .Where(x => x.Cost.Any(c => c.Item == "gold")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal)];
         Assert.Equal(["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "house 3", "mill 2", "mill 3", "sawmill 2",
-            "sawmill 3", "smelter 2", "smelter 3", "stonecutter 2", "stonecutter 3", "storage 3", "tavern 1", "tower 2", "town_hall 2", "town_hall 3"], goldLevels);
+            "sawmill 3", "scout_lodge 1", "siege_workshop 1", "smelter 2", "smelter 3", "stable 1", "stonecutter 2", "stonecutter 3", "storage 3", "tavern 1", "tower 2",
+            "town_hall 2", "town_hall 3"], goldLevels);
         Assert.All(catalog.Buildings.Where(b => b.Category == "luxury"), b => Assert.NotNull(b.Levels[0].Luxury));
 
         const string BuildingsFile = "buildings/buildings.json";

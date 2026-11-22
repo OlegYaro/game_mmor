@@ -81,7 +81,8 @@
         { "id": "soft", "setback": true, "heroFallEnds": false },
         { "id": "hard", "setback": false, "heroFallEnds": true }
       ],
-      "defeat": { "graceDays": 4, "ruinDays": 4, "setbackStockPermille": 500, "setbackGoldPermille": 500, "setbackBuildingsPermille": 500 }
+      "defeat": { "graceDays": 4, "ruinDays": 4, "setbackStockPermille": 500, "setbackGoldPermille": 500, "setbackBuildingsPermille": 500 },
+      "horde": { "cap": 80, "declareRelationAtMost": -50, "minDay": 45, "warnDays": 5, "garrisonSharePermille": 600, "subjectRelationBelow": -30, "weakenPermille": 600, "weakenDays": 5 }
     }
   ]
 }
