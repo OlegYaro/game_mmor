@@ -807,6 +807,7 @@ public sealed class SaveGuardTests
         ["SaveBodyDto.engines"] = "The siege engines of wave 4a live outside SimulationState: Core.Siege.Engines.SiegeEngineState writes and reads its own v25 tail block (ADR 0035).",
         ["FactionsDto.intel"] = "The intel lives outside SimulationState: Core.Raids.IntelState writes and reads its own v25 tail block (ADR 0034).",
         ["FactionsDto.tributeHolds"] = "The unheld tribute lives outside SimulationState: Core.Raids.TributeHoldState writes and reads its own v25 tail block (ADR 0034).",
+        ["FactionsDto.campGrowth"] = "The camp growth points live outside SimulationState: Core.Factions.CampGrowthState writes and reads its own v25 tail block (ADR 0036).",
     };
 
     [Fact]

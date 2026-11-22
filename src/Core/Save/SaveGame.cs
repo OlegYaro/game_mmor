@@ -50,7 +50,7 @@ public static class SaveGame
             // Iteration 2 (Б10, Б20): the v25 tail blocks of the faction table, each only once it exists.
             bodyDto = bodyDto with
             {
-                Factions = bodyDto.Factions with { Intel = world.Factions.Intel.Write(simulation.Content), TributeHolds = world.Factions.TributeHolds.Write() },
+                Factions = bodyDto.Factions with { Intel = world.Factions.Intel.Write(simulation.Content), TributeHolds = world.Factions.TributeHolds.Write(), CampGrowth = world.Factions.CampGrowth.Write(simulation) },
                 Engines = world.Engines.Write(simulation.Content), // wave 4a (Б14, Б15)
             };
         }
@@ -289,7 +289,7 @@ public static class SaveGame
                 return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {battles}"));
             }
 
-            if ((Core.Raids.IntelState.Read(simulation, bodyDto.Factions.Intel) ?? Core.Raids.TributeHoldState.Read(simulation, bodyDto.Factions.TributeHolds)) is { } factions)
+            if ((Core.Raids.IntelState.Read(simulation, bodyDto.Factions.Intel) ?? Core.Raids.TributeHoldState.Read(simulation, bodyDto.Factions.TributeHolds) ?? Core.Factions.CampGrowthState.Read(simulation, bodyDto.Factions.CampGrowth)) is { } factions)
             {
                 return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {factions}"));
             }
