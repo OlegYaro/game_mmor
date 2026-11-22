@@ -62,6 +62,9 @@ public static partial class BuildingArt
         new("gate", 2, 1, 2, 40),
         new("tower", 2, 2, 2, 64),
         new("wall_stairs", 1, 1, 1, 14),
+        new("siege_workshop", 3, 3, 1, 48), // wave 4a: the siege engines' hangar
+        new("scout_lodge", 2, 2, 1, 40),
+        new("stable", 3, 2, 1, 40),
         new("outpost", 2, 2, 1, 52),
         new("tavern", 3, 2, 1, 44),
         new("chapel", 3, 3, 1, 58),
@@ -377,6 +380,9 @@ public static partial class BuildingArt
             case "gate": Gate(s, g, level); break;
             case "tower": Tower(s, g, level); break;
             case "wall_stairs": Stairs(s, g, true); break;
+            case "siege_workshop": SiegeWorkshop(s, g); break;
+            case "scout_lodge": ScoutLodge(s, g); break;
+            case "stable": Stable(s, g); break;
             case "outpost": Outpost(s, g); break;
             case "tavern": Tavern(s, g); break;
             case "chapel": Chapel(s, g); break;

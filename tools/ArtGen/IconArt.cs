@@ -781,6 +781,32 @@ public static class IconArt
                 P(c, Red, 1, 4, 8, 0, 15, 4);
                 R(c, 5, 9, 6, 3, Blue);
                 break;
+            case "bld_siege":
+                // A catapult: a frame on wheels with a throwing arm and a stone in its cup.
+                R(c, 1, 12, 14, 2, WoodDark);
+                E(c, 2, 11, 4, 4, Wood);
+                E(c, 10, 11, 4, 4, Wood);
+                R(c, 6, 6, 3, 6, Wood);
+                L(c, 7, 6, 12, 1, WoodLight);
+                L(c, 8, 6, 13, 1, WoodLight);
+                E(c, 11, 0, 4, 3, Stone);
+                break;
+            case "bld_lodge":
+                // A hut under a pitched roof with a pennant on a pole.
+                R(c, 3, 8, 10, 7, WoodLight);
+                P(c, WoodDark, 1, 8, 8, 3, 15, 8);
+                R(c, 7, 11, 3, 4, Line);
+                L(c, 8, 0, 8, 3, Line);
+                R(c, 9, 0, 4, 2, Red);
+                break;
+            case "bld_stable":
+                // A long barn with a wide door and a hay bale beside it.
+                R(c, 1, 7, 14, 8, Wood);
+                P(c, WoodDark, 0, 7, 8, 2, 16, 7);
+                R(c, 5, 9, 6, 6, Line);
+                L(c, 8, 9, 8, 14, WoodDark);
+                R(c, 12, 12, 3, 3, Gold);
+                break;
             default:
                 throw new ArgumentException($"No drawing for the icon '{id}'.", nameof(id));
         }

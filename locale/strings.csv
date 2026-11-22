@@ -437,6 +437,9 @@ building.tower.name,Башня,Tower
 building.wall_stairs.name,Лестница на стену,Wall stairs
 building.barracks.name,Казарма,Barracks
 building.outpost.name,Аванпост,Outpost
+building.siege_workshop.name,Осадная мастерская,Siege workshop
+building.scout_lodge.name,Дом разведчиков,Scout lodge
+building.stable.name,Конюшня,Stable
 building.orc_hall.name,Шатёр вождя,Chieftain's hall
 building.orc_hut.name,Хижина орков,Orc hut
 building.human_hall.name,Ратуша людей,Human town hall
@@ -459,6 +462,10 @@ unit.human_militia.name,Ополченец,Militiaman
 unit.human_archer.name,Лучник людей,Human archer
 unit.human_townsfolk.name,Горожанин,Townsperson
 unit.orc_peon.name,Батрак,Peon
+unit.siege_mantlet.name,Щит-мантелет,Mantlet
+unit.siege_ballista.name,Баллиста,Ballista
+unit.siege_catapult.name,Катапульта,Catapult
+unit.unit_rider.name,Всадник,Rider
 relation.poach_resident.name,Переманили жителя,Lured a resident away
 relation.raid_loot.name,Грабёж,Plunder
 relation.settlement_destroyed.name,Уничтоженное поселение,Destroyed settlement
@@ -669,6 +676,9 @@ building.gate.desc,"Ворота в линии стены: свои проход
 building.tower.desc,"Башня у стены. Лучники в ней стреляют дальше и прячутся за зубцами.","A tower by the wall. Archers in it shoot farther and take cover behind the battlements."
 building.wall_stairs.desc,"Лестница вплотную к стене: по ней защитники поднимаются наверх.","Stairs right next to a wall: defenders climb up the wall by them."
 building.barracks.desc,"Казарма. Кнопкой «+» нанимается мечник (меч со склада) или лучник (лук со склада); солдат не распускают. Солдаты тренируются, патрулируют и защищают поселение по тревоге.","Barracks. “+” recruits a swordsman (a sword from a storage) or an archer (a bow from a storage); soldiers are never disbanded. Soldiers drill, patrol and defend the settlement on alarm."
+building.siege_workshop.desc,"Осадная мастерская собирает мантелеты, баллисты и катапульты для штурма лагерей и стен. Машины изготавливаются здесь из дерева и камня и ждут приказа у мастерской.","The siege workshop builds mantlets, ballistas and catapults for assaulting camps and walls. Engines are made here from wood and stone and wait for orders by the workshop."
+building.scout_lodge.desc,"Дом разведчиков: здесь живут один-два следопыта из жителей. Они разведывают известный лагерь по метке и приносят свежие сведения, но могут не вернуться.","The scout lodge houses one or two scouts taken from the residents. They scout a known camp by its mark and bring back fresh intelligence, but may not return."
+building.stable.desc,"Конюшня: четыре места для коней и один конюх. Всадник — мечник с конём: быстрый боец для погони и удара с фланга; платится золотом при найме и каждый день.","The stable has four stalls and one stableman. A rider is a swordsman with a horse: a fast fighter for pursuit and flank strikes; paid in gold when hired and every day."
 building.outpost.desc,"Аванпост за пределами территории: закрепляет за поселением дальний участок земли и его ресурсы. Склад — только для шахты на его земле; руду домой везёт конвой с охраной: солдат гарнизона или, без него, солдат казармы.","An outpost beyond the territory: it claims a distant piece of land and its resources. Its stock is for the mine on its land only; a convoy with an escort carries the ore home: a soldier of its garrison or, without one, a soldier of a barracks."
 building.orc_hall.desc,Шатёр вождя в лагере орков.,The chieftain's hall of an orc camp.
 building.orc_hut.desc,Хижина в лагере орков.,A hut of an orc camp.
