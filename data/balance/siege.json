@@ -21,7 +21,7 @@
       "gateRestoreTicks": 2250,
       "maxDropTiles": 2,
       "dropStepPermille": 3000,
-      "wallDurability": false,
+      "wallDurability": true,
       "fire": { "enabled": false, "burnTicks": 600, "intervalTicks": 10, "damagePermille": 10 },
       "stones": { "enabled": true, "damageMin": 6, "damageMax": 10, "cooldownTicks": 15, "ladderDamage": 3 },
       "ladderCost": [ { "item": "wood", "count": 6 } ],

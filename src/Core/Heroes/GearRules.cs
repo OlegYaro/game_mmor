@@ -193,6 +193,45 @@ public static class GearRules
     }
 
     /// <summary>
+    /// Wave 4a (Б14, И5 ч. 3, 05_progression §9 п. 6): a blueprint of the kind «engine» — the player learns the blueprint of the siege engine
+    /// <paramref name="unitId"/> (<see cref="EngineBlueprintDef"/>), found at <paramref name="source"/> (the ruins, a taken camp); once, with a
+    /// <see cref="ChiefEventKind.BlueprintFound"/> event naming the unit. It opens the engine at the workshop
+    /// (<see cref="EngineDef.RequiresBlueprint"/>). False when it was known or the unit is no engine of the data's blueprints.
+    /// </summary>
+    internal static bool LearnEngineBlueprint(Simulation sim, string unitId, string source)
+    {
+        if (sim.World is not { } world || !sim.Content.Loot.EngineBlueprintList.Any(b => string.Equals(b.Unit, unitId, StringComparison.Ordinal))
+            || !sim.Content.TryGetId(unitId, out DefId unit) || !world.Engines.Learn(unit))
+        {
+            return false;
+        }
+
+        world.AddChiefEvent(sim.Tick, ChiefEventKind.BlueprintFound, unitId, source, 0);
+        sim.Log.Write(sim.Tick, LogLevel.Info, ChiefRules.LogCategory, "The player learns the blueprint of the engine {unit} at {source}", LogField.Of("unit", unitId),
+            LogField.Of("source", source));
+        return true;
+    }
+
+    /// <summary>
+    /// Wave 4a (Б14): opened ruins may hold the blueprint of a siege engine — every engine blueprint of the data not known yet with a
+    /// <see cref="EngineBlueprintDef.RuinsChancePermille"/>, in data order, rolls it on the <c>loot</c> stream; the first one rolled is learnt.
+    /// </summary>
+    /// <returns>The engine whose blueprint was learnt, or null.</returns>
+    internal static string? RollEngineBlueprint(Simulation sim, string source)
+    {
+        foreach (EngineBlueprintDef blueprint in sim.Content.Loot.EngineBlueprintList)
+        {
+            if (blueprint.RuinsChancePermille > 0 && !Siege.Engines.EngineRules.KnowsBlueprint(sim, blueprint.Unit)
+                && sim.Rng[Determinism.RngStreamId.Loot].ChancePermille(blueprint.RuinsChancePermille) && LearnEngineBlueprint(sim, blueprint.Unit, source))
+            {
+                return blueprint.Unit;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// A blueprint was found (<paramref name="source"/>) but the chief knows every one of the place's list (iteration 2, I5): the
     /// roll is no loss, it is <see cref="ChiefBalanceDef.DuplicateGearGold"/> gold for the treasury, like a piece of gear owned
     /// already. A <see cref="ChiefEventKind.BlueprintFound"/> event with the gold as its amount (a learned blueprint has 0) and a log line.

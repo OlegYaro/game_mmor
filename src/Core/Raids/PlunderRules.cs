@@ -209,6 +209,7 @@ public static class PlunderRules
         }
 
         CampaignRules.OnPlundered(world, gold, total - gold); // wave 5b-2: the campaign's report
+        Siege.Engines.EngineTrophies.TakeFrom(sim, world, camp); // wave 4a (Б20): the camp's engine blueprint, its rams and mantlets
 
         DefId reason = content.TryGetId(content.Factions.PlunderReason, out DefId plunderReason) ? plunderReason : default;
         bool covered = Battle.BattleRules.OnTaken(sim, camp.Id, Heroes.ChiefDeeds.CampPlundered, reason);

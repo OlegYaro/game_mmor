@@ -159,11 +159,13 @@ public sealed class SaveWarFrameTests
     [Trait("Req", "FR-WAR-06")]
     public void TheWallsKeepTheirHealthOnlyWhenTheDataSwitchesItOn()
     {
-        ContentCatalog on = SimTestData.WithFile("balance/siege.json", json => json.Replace("\"wallDurability\": false", "\"wallDurability\": true", StringComparison.Ordinal));
+        // Wave 4a (Б14) switched the durability on in the data; a game of before (with it off) is the «off» side here.
+        ContentCatalog on = SimTestData.Real;
+        ContentCatalog offData = SimTestData.WithFile("balance/siege.json", json => json.Replace("\"wallDurability\": true", "\"wallDurability\": false", StringComparison.Ordinal));
         Assert.True(on.Siege.WallDurability);
-        Assert.False(SimTestData.Real.Siege.WallDurability);
+        Assert.False(offData.Siege.WallDurability);
 
-        Simulation off = War.SiegeTestWorld.NewSiege();
+        Simulation off = War.SiegeTestWorld.NewSiege(offData);
         (int x, int y) = War.SiegeTestWorld.FlatArea(off, 3, 1);
         EntityId wall = War.SiegeTestWorld.Fort(off, "wall", x, y);
         Assert.False(off.World!.Durabilities.Has(wall));

@@ -87,6 +87,9 @@ public sealed class SiegeHooks : ISiegeHooks
         return side == PathSide.Player ? player : _ai ??= CreateAi(player);
     }
 
+    /// <summary>The layer is rebuilt at the next query (wave 4a: a wall or a tower broken through, or whole again).</summary>
+    internal void MarkDirty() => _dirty = true;
+
     /// <summary>Takes the content from <paramref name="sim"/> and brings the layer and the grids in step with the state now.</summary>
     internal void Refresh(Simulation sim)
     {
@@ -736,8 +739,12 @@ public sealed class SiegeHooks : ISiegeHooks
                 continue; // a camp's hall is an ordinary building
             }
 
+            // Wave 4a (Б14): a wall or a tower with no health left is a breach on the ground, passable for both sides.
+            bool breached = kind is WallTileKind.Wall or WallTileKind.Tower && _world.Durabilities.TryGet(owners[i], out Durability durability) && durability.Hp == 0;
             (int width, int height) = Construction.FootprintOf(Construction.DefOf(content, building), building.Rotation);
-            var entry = new WallTile(kind, defense.Raise, owners[i], SideOfSettlement(building.Settlement));
+            var entry = breached
+                ? new WallTile(WallTileKind.Breach, 0, owners[i], SideOfSettlement(building.Settlement))
+                : new WallTile(kind, defense.Raise, owners[i], SideOfSettlement(building.Settlement));
             for (int ty = building.Y; ty < building.Y + height; ty++)
             {
                 for (int tx = building.X; tx < building.X + width; tx++)

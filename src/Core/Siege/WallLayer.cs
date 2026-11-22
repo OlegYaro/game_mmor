@@ -24,6 +24,12 @@ public enum WallTileKind : byte
 
     /// <summary>The foot of a standing assault ladder: a ramp of one step onto the wall.</summary>
     Ladder = 5,
+
+    /// <summary>
+    /// Wave 4a (Б14): a wall or a tower broken through (its health 0, <see cref="Content.SiegeBalanceDef.WallDurability"/>): not raised,
+    /// passable for both sides until it grows whole again.
+    /// </summary>
+    Breach = 6,
 }
 
 /// <summary>One tile of the <see cref="WallLayer"/>.</summary>
@@ -34,7 +40,7 @@ public enum WallTileKind : byte
 public readonly record struct WallTile(WallTileKind Kind, int Raise, EntityId Owner, PathSide Side)
 {
     /// <summary>True for a structure one walks onto although its building occupies the tile (wall, tower, stairs, gate).</summary>
-    public bool IsWalkableStructure => Kind is WallTileKind.Wall or WallTileKind.Tower or WallTileKind.Stairs or WallTileKind.Gate;
+    public bool IsWalkableStructure => Kind is WallTileKind.Wall or WallTileKind.Tower or WallTileKind.Stairs or WallTileKind.Gate or WallTileKind.Breach;
 }
 
 /// <summary>

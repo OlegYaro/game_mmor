@@ -16,8 +16,10 @@ namespace Core.Siege;
 /// breach at 0 and the restoration after <see cref="SiegeBalanceDef.GateRestoreTicks"/> without damage.
 /// </summary>
 /// <remarks>
-/// <para>Walls and towers are not damaged in the MVP (FR-WAR-12, question 12): only gates and a camp's hall have a
-/// <see cref="Durability"/>. A gate gets full health when its construction or upgrade is done. At 0 it is a breach:
+/// <para>Walls and towers were not damaged in the MVP (FR-WAR-12, question 12): only gates and a camp's hall had a
+/// <see cref="Durability"/>. Wave 4a (Б14, 03_combat_design §6.2): with <see cref="SiegeBalanceDef.WallDurability"/> they keep one too, only
+/// the catapult's stones harm them (<see cref="Engines.EngineRules"/>); at 0 a wall or a tower is a breach (<see cref="WallTileKind.Breach"/>)
+/// for both sides and grows whole like a gate. A gate gets full health when its construction or upgrade is done. At 0 it is a breach:
 /// passable for everyone (its path cost drops to the base) until restored. There are no siege engines: a ram is a
 /// fighter that strikes only structures, with its counter against them.</para>
 /// <para>A blow on a gate uses the fight's formula (<see cref="DamageFormula"/>, a roll of the <c>combat</c> stream) with the
@@ -60,6 +62,11 @@ public static class Fortifications
             // Wave 5b-1: a gate of another settlement (broken by the player's storm) says so. Iteration 2 (Б14 contract, 3b-1): a wall or a
             // tower broken through, once the data gives them a durability, is a breach.
             CombatEventKind kind = def.Levels[0].Defense?.Kind is "wall" or "tower" ? CombatEventKind.WallBreached : CombatEventKind.GateBroken;
+            if (kind == CombatEventKind.WallBreached)
+            {
+                world.Walls.MarkDirty(); // wave 4a: the breach is ground both sides walk through
+            }
+
             world.AddCombatEvent(sim.Tick, kind, building, source, def.Id, b.Settlement == Building.PlayerSettlement ? string.Empty : "enemy", b.X, b.Y);
             sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "{building} at {x},{y} is broken (by {source})",
                 LogField.Of("building", building.ToString()), LogField.Of("x", b.X), LogField.Of("y", b.Y), LogField.Of("source", source.ToString()));
@@ -103,7 +110,7 @@ public static class Fortifications
 
         UnitDef unit = sim.Content.Get<UnitDef>(c.Unit);
         values[slot] = c with { Cooldown = stats.CooldownTicks };
-        int counter = DamageFormula.StructureCounterPermille(sim.Content.Combat, unit);
+        int counter = Engines.EngineRules.BuildingCounterPermille(sim.Content.Combat, unit, hooks.DefenseOf(gate)?.Kind); // wave 4a: a gate is the «gate» column
         if (counter <= 0)
         {
             return true; // Б19: the counters table says this blow does not harm a building (a wolf, a peasant's fist)
@@ -254,8 +261,9 @@ public static class Fortifications
         for (int i = 0; i < owners.Length; i++)
         {
             Durability d = values[i];
+            // Wave 4a (Б14): a wall or a tower broken by stones grows whole the same way (no repair, OD-A10).
             if (d.LastDamageTick == Durability.NeverDamaged || sim.Tick - d.LastDamageTick < restoreTicks
-                || !world.Buildings.TryGet(owners[i], out Building b) || SiegeHooks.WorkingLevel(sim.Content, b)?.Defense is not { Kind: "gate" } defense
+                || !world.Buildings.TryGet(owners[i], out Building b) || SiegeHooks.WorkingLevel(sim.Content, b)?.Defense is not { Kind: "gate" or "wall" or "tower" } defense
                 || d.Hp >= defense.Hp)
             {
                 continue;
@@ -264,6 +272,11 @@ public static class Fortifications
             if ((d.Hp == 0 && IsStoodOn(sim, world, b)) || Raids.PlayerRaidRules.IsTargeted(world, b.Settlement))
             {
                 continue; // slice C6: a camp's gate stays broken while the player's raid is at it
+            }
+
+            if (d.Hp == 0 && defense.Kind is "wall" or "tower")
+            {
+                world.Walls.MarkDirty(); // the breach is a wall again
             }
 
             values[i] = d with { Hp = defense.Hp };

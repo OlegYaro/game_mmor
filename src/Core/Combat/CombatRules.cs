@@ -616,6 +616,11 @@ public static class CombatRules
                 continue;
             }
 
+            if (unit.Engine is not null && Siege.Engines.EngineRules.TryBombard(sim, world, self, values, i, stats, ownTile))
+            {
+                continue; // wave 4a (Б14): a catapult with a hostile wall, tower or gate in reach shoots at it
+            }
+
             EntityId target = PickTarget(sim, world, cache, self, c, conduct, pos, size, ownTile, out bool thought);
             c = c with
             {
@@ -905,8 +910,10 @@ public static class CombatRules
         if (stats.IsRanged)
         {
             // Wave 3 (К10): a player's archer shoots arrows out of the storages; without any it cannot shoot.
+            // Wave 4a (Б14, Б15): an engine shoots set up, crewed and not too close; an archer that works a fitted ballista shoots no arrow.
             UnitDef shooter = sim.Content.Get<UnitDef>(values[slot].Unit);
-            if (!Ammo.HasFor(sim, world, self, shooter))
+            if (!Ammo.HasFor(sim, world, self, shooter) || !Siege.Engines.EngineRules.MayShoot(sim, world, self, shooter, distance)
+                || Siege.Engines.BallistaFits.IsCrewing(sim, world, self))
             {
                 return;
             }
@@ -915,6 +922,7 @@ public static class CombatRules
             {
                 values[slot] = values[slot] with { Cooldown = stats.CooldownTicks };
                 Ammo.Spend(sim, world, self, shooter);
+                Siege.Engines.EngineRules.OnShot(sim, world, self, shooter, target);
             }
 
             return;

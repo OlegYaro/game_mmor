@@ -84,6 +84,8 @@ namespace Core.Save;
 [JsonDerivedType(typeof(CommandLadderCommandDto), CommandLadderCommand.KindName)]
 [JsonDerivedType(typeof(CommandBreachCommandDto), CommandBreachCommand.KindName)]
 [JsonDerivedType(typeof(FitCauldronCommandDto), FitCauldronCommand.KindName)]
+[JsonDerivedType(typeof(FitBallistaCommandDto), Core.Siege.Engines.FitBallistaCommand.KindName)]
+[JsonDerivedType(typeof(BuyEngineBlueprintCommandDto), Core.Siege.Engines.BuyEngineBlueprintCommand.KindName)]
 [JsonDerivedType(typeof(BuildEngineCommandDto), BuildEngineCommand.KindName)]
 [JsonDerivedType(typeof(CampaignSetCommandDto), CampaignSetCommand.KindName)]
 [JsonDerivedType(typeof(CampaignOrderCommandDto), CampaignOrderCommand.KindName)]
@@ -179,6 +181,8 @@ public abstract record CommandDto
             CommandLadderCommand c => new CommandLadderCommandDto(Indices(c.Units), Generations(c.Units), c.WallTile),
             CommandBreachCommand c => new CommandBreachCommandDto(Indices(c.Units), Generations(c.Units), c.Gate.Index, c.Gate.Generation),
             FitCauldronCommand c => new FitCauldronCommandDto(c.Gate.Index, c.Gate.Generation),
+            Core.Siege.Engines.FitBallistaCommand c => new FitBallistaCommandDto(c.Tower.Index, c.Tower.Generation),
+            Core.Siege.Engines.BuyEngineBlueprintCommand c => new BuyEngineBlueprintCommandDto(c.Unit, c.Seller),
             BuildEngineCommand c => new BuildEngineCommandDto(c.Building.Index, c.Building.Generation, c.Unit),
             CampaignSetCommand c => new CampaignSetCommandDto(c.Settlement, c.Mode, Indices(c.Units), Generations(c.Units), c.Militia),
             CampaignOrderCommand c => new CampaignOrderCommandDto(c.Order, c.Tile),
@@ -864,6 +868,24 @@ public sealed record FitCauldronCommandDto(int Index, int Generation) : CommandD
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new FitCauldronCommand(new EntityId(Index, Generation));
+}
+
+/// <summary>DTO of <see cref="Core.Siege.Engines.FitBallistaCommand"/> (format v25, wave 4a, a new command kind without a bump).</summary>
+/// <param name="Index">Tower slot index.</param>
+/// <param name="Generation">Tower generation.</param>
+public sealed record FitBallistaCommandDto(int Index, int Generation) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new Core.Siege.Engines.FitBallistaCommand(new EntityId(Index, Generation));
+}
+
+/// <summary>DTO of <see cref="Core.Siege.Engines.BuyEngineBlueprintCommand"/> (format v25, wave 4a, a new command kind without a bump).</summary>
+/// <param name="Unit">The engine's unit id.</param>
+/// <param name="Seller">The selling faction.</param>
+public sealed record BuyEngineBlueprintCommandDto(string Unit, int Seller) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new Core.Siege.Engines.BuyEngineBlueprintCommand(Unit, Seller);
 }
 
 /// <summary>DTO of <see cref="BuildEngineCommand"/> (format v24, wave 5b-1, without a bump).</summary>
