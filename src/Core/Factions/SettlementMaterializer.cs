@@ -234,17 +234,19 @@ public static partial class SettlementMaterializer
 
     /// <summary>
     /// The fighters a garrison of <paramref name="points"/> raid points of <paramref name="race"/> at level index
-    /// <paramref name="level"/> fields (see the class remarks), in the order they are picked, and the points they spend.
+    /// <paramref name="level"/> fields (see the class remarks), in the order they are picked, and the points they spend. A unit that needs a
+    /// technology (<see cref="ArmyEntryDef.Technology"/>) comes only when the race's level knows it or <paramref name="knows"/> says the
+    /// settlement learned it (wave 4a, Б16); a siege engine never stands in a garrison (the engine yard shows it, <see cref="EngineYardOf"/>).
     /// </summary>
-    public static (List<DefId> Units, int Spent) ComposeGarrison(ContentCatalog content, RaceDef race, int level, int points)
+    public static (List<DefId> Units, int Spent) ComposeGarrison(ContentCatalog content, RaceDef race, int level, int points, Func<string, bool>? knows = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(race);
         var allowed = new List<(DefId Unit, int Weight, int Power)>();
         foreach (ArmyEntryDef entry in race.Army)
         {
-            if (entry.MinLevel <= level + 1 && content.TryGetId(entry.Unit, out DefId unit) && content.Get(unit) is UnitDef { Power: > 0, StructuresOnly: false } def
-                && def.Hp > 0)
+            if (entry.MinLevel <= level + 1 && content.TryGetId(entry.Unit, out DefId unit) && content.Get(unit) is UnitDef { Power: > 0, StructuresOnly: false, Engine: null } def
+                && def.Hp > 0 && (entry.Technology is not { } technology || race.Knows(level, technology) || (knows?.Invoke(technology) ?? false)))
             {
                 allowed.Add((unit, entry.Weight, def.Power));
             }
@@ -347,7 +349,9 @@ public static partial class SettlementMaterializer
 
         // Wave 6: a subjugated camp comes onto the map with its buildings only — its warriors keep to their huts (the points stay in
         // the record) and nobody of it walks about, so nothing of it fights the player or is fought.
-        (List<DefId> units, int spent) = s.IsSubjugated ? (new List<DefId>(), 0) : ComposeGarrison(content, FactionIds.RaceOf(content, s.Faction), s.Level, s.Garrison);
+        RaceDef race = FactionIds.RaceOf(content, s.Faction);
+        (List<DefId> units, int spent) = s.IsSubjugated ? (new List<DefId>(), 0)
+            : ComposeGarrison(content, race, s.Level, s.Garrison, t => CampGrowth.Knows(sim, s.Id, race, s.Level, t)); // wave 4a: what it learned
         int fighters = SpawnGarrison(sim, world, s, template, turns, cx, cy, units);
         int civilians = s.IsSubjugated ? 0 : SpawnCivilians(sim, world, s, template, 0);
         world.Factions.SettlementsList[index] = s with { State = SettlementState.Active, Garrison = s.Garrison - spent };

@@ -160,6 +160,10 @@ public sealed class RaidPartyTests
         GameWorld world = sim.World!;
         world.Factions.SettlementsList[0] = world.Factions.SettlementsList[0] with { Level = 2, Garrison = 900 };
         Assert.True(RaidParty.TryLaunch(sim, world, Orc, PartyKind.Raid, 1200, 0, out PartyRecord? party, out _));
+        Assert.DoesNotContain("wolf_rider", party!.Composition.Select(c => Data.Get(c.Unit).Id)); // wave 4a (Б16): wolves are learned
+        Factions.CampGrowthTests.Teach(sim, world.Factions.SettlementsList[0].Id, "wolf_riders");
+        world.Factions.SettlementsList[0] = world.Factions.SettlementsList[0] with { Garrison = 900 };
+        Assert.True(RaidParty.TryLaunch(sim, world, Orc, PartyKind.Raid, 1200, 0, out party, out _));
         string[] units = [.. party!.Composition.Select(c => Data.Get(c.Unit).Id)];
         Assert.Contains("wolf_rider", units);
         Assert.DoesNotContain("orc_ram", units); // iteration 2 (Б6): a ram by the plan only, for a whole gate (the town has none)

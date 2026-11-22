@@ -40,7 +40,7 @@ public sealed class SettlementGrowthTests
 
     [Fact]
     [Trait("Req", "FR-FAC-09")]
-    public void TownsGrowOnTheTenthAndTwentySecondDayAndCampsOnTheThirtySecondAndFiftyFifth()
+    public void TownsGrowOnTheTenthAndTwentySecondDayAndCampsByTheirPointsOnTheTwentiethAndFortieth()
     {
         Simulation sim = NewSmallGame();
         GameWorld world = sim.World!;
@@ -60,14 +60,18 @@ public sealed class SettlementGrowthTests
         Assert.Equal(["human_town", "human_town", "human_town"], grew.Select(e => e.Reason));
         Assert.Equal([2, 3, 4], grew.Select(e => e.Settlement));
 
-        StepTo(sim, 22L * TicksPerDay);
-        Assert.Equal([2, 2, 2, 0, 0, 0], world.Factions.Settlements.Select(s => s.Level));
-        StepTo(sim, (32L * TicksPerDay) - 1);
-        Assert.Equal([2, 2, 2, 0, 0, 0], world.Factions.Settlements.Select(s => s.Level));
-        StepTo(sim, 32L * TicksPerDay);
-        Assert.Equal([2, 2, 2, 1, 1, 1], world.Factions.Settlements.Select(s => s.Level));
+        // Wave 4a (Г6): the camps grow by 10 growth points a day (500 ‰ of 20) to the war camp's 200 on day 20 (its floor is day 18), then
+        // by 20 a day to the stronghold's 600 on day 40 (floor 36); the days 32 and 55 stay the ceiling.
+        StepTo(sim, (20L * TicksPerDay) - 1);
+        Assert.Equal([1, 1, 1, 0, 0, 0], world.Factions.Settlements.Select(s => s.Level));
+        StepTo(sim, 20L * TicksPerDay);
+        Assert.Equal([1, 1, 1, 1, 1, 1], world.Factions.Settlements.Select(s => s.Level));
         Assert.Equal(["orc_warcamp", "orc_warcamp", "orc_warcamp"], world.FactionEvents.Where(e => e.Kind == FactionEventKind.SettlementGrew).TakeLast(3).Select(e => e.Reason));
-        StepTo(sim, 55L * TicksPerDay);
+        StepTo(sim, 22L * TicksPerDay);
+        Assert.Equal([2, 2, 2, 1, 1, 1], world.Factions.Settlements.Select(s => s.Level));
+        StepTo(sim, (40L * TicksPerDay) - 1);
+        Assert.Equal([2, 2, 2, 1, 1, 1], world.Factions.Settlements.Select(s => s.Level));
+        StepTo(sim, 40L * TicksPerDay);
         Assert.All(world.Factions.Settlements, s => Assert.Equal(2, s.Level));
         Assert.Equal(12, world.FactionEvents.Count(e => e.Kind == FactionEventKind.SettlementGrew));
     }
@@ -171,16 +175,26 @@ public sealed class SettlementGrowthTests
         Assert.Equal((0, 240), (world.Factions.Settlements[0].Level, world.Factions.Settlements[0].Garrison));
         Assert.DoesNotContain(world.FactionEvents, e => e.Kind == FactionEventKind.SettlementGrew);
 
-        // Its raids came home with loot and killed residents: 60 might make it a war camp in the next hour, long before day 32.
-        Assert.True(CampGrowth.Add(sim, world, world.Factions.Settlements[0].Id, 60, CampGrowthReason.Raid));
-        Assert.False(CampGrowth.Add(sim, world, world.Factions.Settlements[0].Id, 0, CampGrowthReason.Raid));
+        // Its raids came home with loot and killed residents: the 60 might count as growth points, at most 20 a day (wave 4a, крит. М10),
+        // so the camp is no war camp before its floor day.
+        int camp = world.Factions.Settlements[0].Id;
+        Assert.True(CampGrowth.Add(sim, world, camp, 60, CampGrowthReason.Raid));
+        Assert.False(CampGrowth.Add(sim, world, camp, 0, CampGrowthReason.Raid));
         StepTo(sim, 2 * TicksPerHour);
-        Assert.Equal((1, 60), (world.Factions.Settlements[0].Level, world.Factions.Settlements[0].Might));
-        Assert.Contains(world.FactionEvents, e => e.Kind == FactionEventKind.SettlementGrew && e.Reason == "orc_warcamp");
+        Assert.Equal((0, 60), (world.Factions.Settlements[0].Level, world.Factions.Settlements[0].Might));
+        Assert.True(world.Factions.CampGrowth.TryGet(camp, out CampGrowthRecord record));
+        Assert.Equal(20, record.Growth);
 
-        // Its garrison regrows to the war camp's 480 by the hour, 10 % of it a day.
-        StepTo(sim, 2 * TicksPerHour + TicksPerDay);
-        Assert.InRange(world.Factions.Settlements[0].Garrison, 280, 300);
+        // Successful raids every day bring the war camp on its floor day 18 (10 + 20 points a day), not on day 20.
+        for (int day = 1; day <= 18; day++)
+        {
+            StepTo(sim, (day * (long)TicksPerDay) + TicksPerHour);
+            CampGrowth.Add(sim, world, camp, 60, CampGrowthReason.Raid);
+        }
+
+        StepTo(sim, (18L * TicksPerDay) + (2 * TicksPerHour));
+        Assert.Equal(1, world.Factions.Settlements[0].Level);
+        Assert.Contains(world.FactionEvents, e => e.Kind == FactionEventKind.SettlementGrew && e.Reason == "orc_warcamp");
     }
 
     // Wave 6 hooks (К16): captives and tribute make the camp grow too; the player sees it. One might per 20 gold.
@@ -255,7 +269,8 @@ public sealed class SettlementGrowthTests
         Assert.All(first.World!.Factions.Settlements, s =>
         {
             SettlementLevelDef level = StrategicSettlements.LevelOf(Data, s);
-            Assert.Equal(s.Faction == Orc ? ("orc_camp", 10, 240, 200) : ("human_castle", 45, 1100, 1000), (level.Id, level.Population, s.Garrison, s.Treasury)); // wave 2: the camp grows on day 32
+            // Wave 4a (Г6): the camp grows by its points on day 20; its garrison regrows to the war camp's 480 by day 30.
+            Assert.Equal(s.Faction == Orc ? ("orc_warcamp", 20, 480, 400) : ("human_castle", 45, 1100, 1000), (level.Id, level.Population, s.Garrison, s.Treasury));
             Assert.Equal(SettlementState.Strategic, s.State);
         });
         Assert.Equal(first.ComputeHashes().Combined, second.ComputeHashes().Combined);

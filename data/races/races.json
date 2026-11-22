@@ -31,8 +31,10 @@
       "army": [
         { "unit": "orc_warrior", "weight": 5, "minLevel": 1 },
         { "unit": "orc_archer", "weight": 3, "minLevel": 1 },
-        { "unit": "wolf_rider", "weight": 2, "minLevel": 2 },
-        { "unit": "orc_ram", "weight": 1, "minLevel": 3, "technology": "siege_ram" }
+        { "unit": "wolf_rider", "weight": 2, "minLevel": 2, "technology": "wolf_riders" },
+        { "unit": "orc_ram", "weight": 1, "minLevel": 2, "technology": "siege_ram" },
+        { "unit": "siege_mantlet", "weight": 1, "minLevel": 2, "technology": "siege_mantlet" },
+        { "unit": "siege_catapult", "weight": 1, "minLevel": 3, "technology": "siege_catapult" }
       ],
       "settlementLevels": [
         { "id": "orc_camp", "fromDay": 0, "population": 10, "garrison": 240, "garrisonRegenPermillePerDay": 100, "treasuryPerDay": 20, "technologies": [], "raidPoints": 120, "might": 0 },

@@ -40,8 +40,25 @@ public enum RaidOutlook : byte
 /// <param name="GraceEndTick">The end of the grace period in ticks (<see cref="FactionTable.GraceUntilTick"/>, or the first raid's floor of a small settlement, <see cref="RaidDecision.FirstRaidTick"/>), or −1 after it.</param>
 /// <param name="ResidentsNeeded">Residents still missing before any anger grows (<see cref="FactionBalanceDef.GraceResidents"/>), 0 when enough.</param>
 /// <param name="AngerPermille">The anger of that faction against its threshold, 0–1000 (the threshold of the cycle, or the lowest it can roll).</param>
-public sealed record RaidForecast(RaidOutlook Outlook, byte Faction, long ArrivalTick, long GraceEndTick, int ResidentsNeeded, int AngerPermille)
+/// <param name="Engines">
+/// Wave 4a (Б17): siege engines in the coming raid, by unit in unit order, once its warning is out (the herald tells the composition,
+/// <see cref="PartyRecord.WarnTick"/>); empty before it and for any other outlook.
+/// </param>
+/// <param name="Gathering">Wave 4a (Б17): true while the coming raid still gathers at its camp (its fire burns there, <see cref="SettlementMaterializer.GatheringFirePermille"/>).</param>
+public sealed record RaidForecast(RaidOutlook Outlook, byte Faction, long ArrivalTick, long GraceEndTick, int ResidentsNeeded, int AngerPermille,
+    IReadOnlyList<PartyUnitCount>? Engines = null, bool Gathering = false)
 {
+    /// <summary>The engines of <see cref="Engines"/>, never null.</summary>
+    public IReadOnlyList<PartyUnitCount> EngineList => Engines ?? [];
+
+    /// <inheritdoc />
+    public bool Equals(RaidForecast? other) =>
+        other is not null && Outlook == other.Outlook && Faction == other.Faction && ArrivalTick == other.ArrivalTick && GraceEndTick == other.GraceEndTick
+        && ResidentsNeeded == other.ResidentsNeeded && AngerPermille == other.AngerPermille && EngineList.SequenceEqual(other.EngineList) && Gathering == other.Gathering;
+
+    /// <inheritdoc />
+    public override int GetHashCode() => (((((int)Outlook * 31) + Faction) * 31) + (int)ArrivalTick) * 31 + (EngineList.Count * 2) + (Gathering ? 1 : 0);
+
     private const int Permille = 1000;
 
     /// <summary>Nothing to tell.</summary>
@@ -210,7 +227,8 @@ public sealed record RaidForecast(RaidOutlook Outlook, byte Faction, long Arriva
                 PartyState.Engaged or PartyState.Retreating => new RaidForecast(RaidOutlook.OnMap, party.Faction, -1, -1, 0, Permille),
                 // A planned retaliation is decided at its tick and then gathers and marches like a raid.
                 PartyState.Scheduled => new RaidForecast(RaidOutlook.Coming, party.Faction, party.DecisionTick + raids.GatherTicks + raids.WarningTicks, -1, 0, Permille),
-                _ => new RaidForecast(RaidOutlook.Coming, party.Faction, party.ArriveTick, -1, 0, Permille),
+                _ => new RaidForecast(RaidOutlook.Coming, party.Faction, party.ArriveTick, -1, 0, Permille,
+                    sim.Tick >= party.WarnTick ? EnginesOf(sim.Content, party) : null, party.State == PartyState.Gathering),
             };
         }
 
@@ -246,6 +264,10 @@ public sealed record RaidForecast(RaidOutlook Outlook, byte Faction, long Arriva
 
         return null;
     }
+
+    // The siege engines of a party's composition (wave 4a, Б17), in its order.
+    private static List<PartyUnitCount> EnginesOf(ContentCatalog content, PartyRecord party) =>
+        [.. party.Composition.Where(c => content.Get(c.Unit) is UnitDef { Engine: not null })];
 
     // The earlier of two forecasts: a known arrival before an unknown one, then the earlier tick, then the angrier faction.
     private static bool Earlier(RaidForecast a, RaidForecast b)

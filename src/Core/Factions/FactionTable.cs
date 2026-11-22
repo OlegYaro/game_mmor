@@ -827,6 +827,12 @@ public sealed class FactionTable : IStateHashable
     /// </summary>
     public Raids.TributeHoldState TributeHolds { get; } = new();
 
+    /// <summary>
+    /// The growth and technologies of the settlements that grow by points (wave 4a, Г6, Б16, <see cref="Factions.CampGrowth"/>); saved as its
+    /// own block (<see cref="CampGrowthState.Write"/>), not in <see cref="CaptureState"/>.
+    /// </summary>
+    public CampGrowthState CampGrowth { get; } = new();
+
     /// <summary>Snapshot for saving.</summary>
     public FactionTableState CaptureState() =>
         new(GraceUntilTick, StatesList.ToArray(), RelationsList.ToArray(), SettlementsList.ToArray(), PartiesList.ToArray(), NextPartyId,
@@ -966,6 +972,7 @@ public sealed class FactionTable : IStateHashable
         // Iteration 2 (Б10, Б20): the intel and the unheld tribute, each only once it exists (a game without them hashes as before).
         Intel.WriteState(writer);
         TributeHolds.WriteState(writer);
+        CampGrowth.WriteState(writer); // wave 4a (Г6, Б16): only once a settlement grows by points
     }
 
     // True when a field of format v23 differs from its default.
