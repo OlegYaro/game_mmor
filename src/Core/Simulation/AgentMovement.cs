@@ -445,7 +445,9 @@ internal static class AgentMovement
     /// for a fighter (ADR 0014), <paramref name="fallback"/> (the hero's pace) for anything else.
     /// </summary>
     public static int StepTicksOf(Simulation sim, GameWorld world, EntityId entity, int fallback) =>
-        world.Combatants.TryGet(entity, out Combat.Combatant combatant) && sim.Content.Get(combatant.Unit) is UnitDef unit ? unit.StepTicks : fallback;
+        world.Combatants.TryGet(entity, out Combat.Combatant combatant) && sim.Content.Get(combatant.Unit) is UnitDef unit
+            ? Siege.Engines.Mantlets.PushStepTicks(sim, world, entity, unit.StepTicks) // wave 4a (Б14): whoever pushes a mantlet walks slower
+            : fallback;
 
     /// <summary>
     /// The path search: to the goal tile itself (<paramref name="range"/> 0) or next to it, first with

@@ -51,6 +51,7 @@ public static class SaveGame
             bodyDto = bodyDto with
             {
                 Factions = bodyDto.Factions with { Intel = world.Factions.Intel.Write(simulation.Content), TributeHolds = world.Factions.TributeHolds.Write() },
+                Engines = world.Engines.Write(simulation.Content), // wave 4a (Б14, Б15)
             };
         }
 
@@ -291,6 +292,11 @@ public static class SaveGame
             if ((Core.Raids.IntelState.Read(simulation, bodyDto.Factions.Intel) ?? Core.Raids.TributeHoldState.Read(simulation, bodyDto.Factions.TributeHolds)) is { } factions)
             {
                 return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {factions}"));
+            }
+
+            if (Core.Siege.Engines.SiegeEngineState.Read(simulation, bodyDto.Engines) is { } engines)
+            {
+                return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {engines}"));
             }
 
             return new SaveLoadResult(simulation, headerDto, version, null);

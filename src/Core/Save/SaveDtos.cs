@@ -44,6 +44,10 @@ public sealed record SaveHeader(int FormatVersion, string GameVersion, int World
 /// Iteration 2 (Б21, ADR 0038): the battle theatres; a v24 field with a natural default, written only once a theatre was opened, a file
 /// without it reads as a game in which none was.
 /// </param>
+/// <param name="Engines">
+/// Wave 4a (Б14, Б15): the set-up siege engines, the fitted ballistas and the known engine blueprints (<see cref="Core.Siege.Engines.SiegeEngineState"/>);
+/// a v25 tail block written only while any exists, a file without it reads as a game with none.
+/// </param>
 public sealed record SaveBodyDto(
     long Tick,
     IReadOnlyList<RngStreamDto> Rng,
@@ -59,7 +63,8 @@ public sealed record SaveBodyDto(
     FactionsDto Factions,
     CombatDto Combat,
     ChiefDto Chief,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Battle.BattleTheatresDto? Battles = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Battle.BattleTheatresDto? Battles = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Siege.Engines.SiegeEnginesDto? Engines = null);
 
 /// <summary>
 /// The hero as chief (format v24, frame K-3 «вождь», wave 5a, ADR 0026). Without a world, and in a v23 save, it is

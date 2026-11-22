@@ -161,6 +161,7 @@ public sealed class Simulation : IStateHashable
     private readonly StateWriterAdapter _residentState;
     private readonly StateWriterAdapter _economyState;
     private readonly StateWriterAdapter _poisState;
+    private readonly StateWriterAdapter _combatState;
     private long _nextSequence;
     private bool _stepping;
 
@@ -211,6 +212,13 @@ public sealed class Simulation : IStateHashable
         {
             World?.Pois.WriteState(w);
             World?.Chief.WriteStateIfUsed(w);
+        });
+
+        // Wave 4a (Б14): the siege engines' block follows the fight's own state and writes nothing while it is empty.
+        _combatState = new StateWriterAdapter(w =>
+        {
+            World?.Combat.WriteState(w);
+            World?.Engines.WriteState(w);
         });
     }
 
@@ -554,7 +562,7 @@ public sealed class Simulation : IStateHashable
             (EconomyHashName, _economyState),
             (PoisHashName, _poisState),
             (FactionsHashName, World.Factions),
-            (CombatHashName, World.Combat));
+            (CombatHashName, _combatState));
 
     /// <summary>Writes the full canonical state: each subsystem of <see cref="ComputeHashes"/>, in the same order.</summary>
     public void WriteState(StateWriter writer)
@@ -575,7 +583,7 @@ public sealed class Simulation : IStateHashable
             World.WriteEconomyState(writer);
             _poisState.WriteState(writer);
             World.Factions.WriteState(writer);
-            World.Combat.WriteState(writer);
+            _combatState.WriteState(writer);
         }
     }
 

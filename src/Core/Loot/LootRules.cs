@@ -109,6 +109,11 @@ internal static class LootRules
             Heroes.GearRules.BlueprintExhausted(sim, kind);
         }
 
+        if (point.Kind == PoiKind.Ruins)
+        {
+            Heroes.GearRules.RollEngineBlueprint(sim, kind); // wave 4a (Б14): the catapult's blueprint from the ruins
+        }
+
         Heroes.ChiefRules.OnDeed(sim, Heroes.ChiefDeeds.Point);
     }
 

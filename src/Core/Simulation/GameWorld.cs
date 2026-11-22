@@ -305,6 +305,12 @@ public sealed class GameWorld
     public CombatState Combat { get; } = new();
 
     /// <summary>
+    /// The siege engines of wave 4a (subsystem <see cref="Simulation.CombatHashName"/>, after <see cref="Combat"/>): set-up engines, fitted
+    /// ballistas, known engine blueprints; a v25 tail block of the save.
+    /// </summary>
+    public Siege.Engines.SiegeEngineState Engines { get; } = new();
+
+    /// <summary>
     /// What walls, gates and ladders change in movement and fighting (ADR 0014). <see cref="NoWallsSiegeHooks"/> until slice
     /// C4 sets its implementation; derived state, never saved.
     /// </summary>

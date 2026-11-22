@@ -248,6 +248,12 @@ public static class SiegeWorks
             return EngineLimit;
         }
 
+        // Wave 4a (Б13, Б14): the catapult needs the town hall III and its blueprint.
+        if (Engines.EngineRules.WhyNotOrder(sim, engine) is { } why)
+        {
+            return why;
+        }
+
         return Construction.CanPay(sim, engine.Cost) ? null : NoMaterials;
     }
 
@@ -282,6 +288,17 @@ public static class SiegeWorks
         if (world.Combat.EnginesList.Count > 0)
         {
             FinishEngines(sim, world);
+        }
+
+        // Wave 4a (Б14, Б15): the engines set up or packed, the fitted ballistas shoot.
+        if (world.Engines.Setups.Count > 0)
+        {
+            Engines.EngineRules.Update(sim, world);
+        }
+
+        if (world.Engines.Fits.Count > 0)
+        {
+            Engines.BallistaFits.Update(sim, world);
         }
 
         List<CauldronRecord> cauldrons = world.Combat.CauldronsList;
