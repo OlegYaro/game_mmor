@@ -95,6 +95,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "engines")
+        {
+            await RunEnginesAsync();
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "campaign")
         {
             await RunCampaignAsync();

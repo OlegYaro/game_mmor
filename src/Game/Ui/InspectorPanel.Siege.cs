@@ -38,8 +38,7 @@ public partial class InspectorPanel
         SiegeButton = WorkButton(string.Empty, () => _siegeAction?.Invoke(), 0);
         SiegeButton.ThemeTypeVariation = UiTheme.AccentButton;
         _siege.AddChild(SiegeButton);
-        _siegeMore = new VBoxContainer { Name = "MoreEngines", MouseFilter = MouseFilterEnum.Ignore };
-        _siegeMore.AddThemeConstantOverride("separation", 4);
+        _siegeMore = new VBoxContainer { Name = "MoreEngines", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         _siege.AddChild(_siegeMore);
         return _siege;
     }

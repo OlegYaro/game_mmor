@@ -144,7 +144,7 @@ public partial class SiegeLayer
             _buildingLayer = GetTree()?.Root.FindChild("BuildingLayer", true, false) as BuildingLayer;
         }
 
-        if (_sim.Tick - _worksTick >= WorksRefreshTicks || _sim.Tick < _worksTick)
+        if (_worksTick == long.MinValue || _sim.Tick - _worksTick >= WorksRefreshTicks || _sim.Tick < _worksTick)
         {
             _worksTick = _sim.Tick;
             RefreshWear(world, root);
@@ -241,6 +241,7 @@ public partial class SiegeLayer
             {
                 Vector2 centre = BuildingGeometry.TileTop(_art!, world, part.X, part.Y);
                 float sortY = body.Position.Y + SortNudge;
+                part.Sprite.RegionRect = CellAnimation.FrameRegion(part.Cell, 0);
                 part.Sprite.Position = new Vector2(centre.X, sortY);
                 part.Sprite.Offset = new Vector2(-part.Cell.Origin.X, centre.Y - sortY - part.Cell.Origin.Y - (mark.Tower && mark.Wear != WallWear.Breached ? TowerCrackLift : 0f));
                 part.Sprite.Visible = true;
