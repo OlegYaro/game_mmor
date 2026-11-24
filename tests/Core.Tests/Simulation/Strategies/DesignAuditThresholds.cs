@@ -63,6 +63,13 @@ internal static class DesignAuditThresholds
     public const int DesignMaxRealIdlePermille = 300;
 
     /// <summary>
+    /// Wave 5 (5-F2, docs/iteration2/_blockers.md W5F2-B4): the same on a map bigger than 512, where the bound above was set. Measured on
+    /// 24.11.2026 (design, normal, 90 days, 4 seeds): 512 — 241–289; 1024 — 250–315; 2048 — 280–317 (the means 270, 284, 303): the bigger map
+    /// adds about 30 ‰ of time with nothing to do at the same design (the farther stocks and fields), not a regression; 512 keeps 300.
+    /// </summary>
+    public const int DesignMaxRealIdleBigMapPermille = 330;
+
+    /// <summary>
     /// Wave 2 (SIM-001, 03_plan §4 "дизайн отбивает ≥ 70% набегов"): playing by design on normal, the raids repelled (beaten,
     /// broken at the retreat line or gone without a stack) make at least this share (permille) of the raids that ended, over all
     /// seeds of the audit (before the wave: 0 of 79; wave 2, 60 days: 21 of 24).
