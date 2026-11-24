@@ -131,6 +131,12 @@ public static class ResidentSmoke
             return error;
         }
 
+        error = CheckWindow(host, root);
+        if (error is not null)
+        {
+            return error;
+        }
+
         error = CheckHungerDays(host, messages, layer, toasts);
         if (error is not null)
         {
@@ -265,7 +271,7 @@ public static class ResidentSmoke
 
         // The selection opens the residents window on the row of the resident; clearing it leaves the window open.
         var window = root.GetNode<Game.Ui.ResidentsWindow>("Ui/Root/ResidentsWindow");
-        if (!window.IsOpen || window.RowOf(target) is not { } row || row.Root.Modulate == Colors.White)
+        if (!window.IsOpen || window.RowOf(target) is not { } row || !row.IsFocused)
         {
             return "residents: selecting a resident on the map did not open the window on its row";
         }
@@ -281,6 +287,78 @@ public static class ResidentSmoke
             return "residents: clearing the selection must not close the window";
         }
 
+        return null;
+    }
+
+    // Iteration 2, В9 (04_ui_design §C4 п. 6): changing a profession takes J, the field of the row and its item = 3 clicks (was 4), the
+    // window opens on «Люди»; «Ремёсла» changes a want and says who goes back to the laborers; «Тонкая настройка» swaps the state
+    // columns for the matrix of priorities; the filters thin the rows.
+    private static string? CheckWindow(SimulationHost host, GameRoot root)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        var window = root.GetNode<Game.Ui.ResidentsWindow>("Ui/Root/ResidentsWindow");
+        window.Close();
+        window.Open(); // the key J: one click
+        int clicks = 1;
+        EntityId first = world.Residents.Entities[0];
+        if (window.Tab != Game.Ui.ResidentsWindow.TabPeople || window.RowOf(first) is not { } row || row.StateText.Length == 0 || row.Priorities[0].Visible)
+        {
+            return "residents: the window must open on «Люди» with the state columns and no matrix of priorities";
+        }
+
+        List<Core.Content.ProfessionDef> ordinary = sim.Content.Professions
+            .Where(p => p.Kind == "ordinary" && !Core.Jobs.WorkPriorities.IsSoldier(p) && !p.Hidden).ToList();
+        DefId current = world.Residents.Get(first).Profession;
+        int pick = ordinary.FindIndex(p => sim.Content.TryGetId(p.Id, out DefId id) && id != current);
+        clicks++;
+        row.Profession.EmitSignal(MenuButton.SignalName.AboutToPopup); // the field
+        clicks++;
+        row.Profession.GetPopup().EmitSignal(PopupMenu.SignalName.IdPressed, (long)pick); // the item
+        sim.Step(2);
+        window.Refresh();
+        if (clicks != 3 || sim.Content.Get(world.Residents.Get(first).Profession).Id != ordinary[pick].Id
+            || row.Profession.Text != window.Tr("profession." + ordinary[pick].Id + ".name"))
+        {
+            return $"residents: changing the profession took {clicks} clicks (goal 3) and gave '{sim.Content.Get(world.Residents.Get(first).Profession).Id}'";
+        }
+
+        window.ShowTab(Game.Ui.ResidentsWindow.TabTrades);
+        Game.Ui.WantStrip wants = window.WantStrip;
+        if (!wants.Visible || wants.Trades.Count == 0 || !wants.CountText(0).Contains('/', StringComparison.Ordinal) || wants.PoolText.Length == 0)
+        {
+            return "residents: the tab «Ремёсла» shows no cards of the wants";
+        }
+
+        int want = Core.Residents.Wants.WantOf(sim, 0);
+        wants.Press(0, up: true);
+        sim.Step();
+        wants.Press(0, up: false);
+        sim.Step();
+        if (Core.Residents.Wants.WantOf(sim, 0) != want)
+        {
+            return $"residents: «+» and «−» of the first card left the want {Core.Residents.Wants.WantOf(sim, 0)} (was {want})";
+        }
+
+        window.ShowTab(Game.Ui.ResidentsWindow.TabPeople);
+        window.SetFineTuning(true);
+        window.Refresh();
+        if (!window.FineTuning || !row.Priorities[0].Visible)
+        {
+            return "residents: «Тонкая настройка» did not show the matrix of priorities";
+        }
+
+        window.SetFineTuning(false);
+        window.ShowFilter(Game.Ui.ResidentsWindow.FilterHomeless);
+        int homeless = world.Residents.Values.ToArray().Count(r => r.Home == EntityId.None);
+        int shown = window.ShownRows;
+        window.ShowFilter(Game.Ui.ResidentsWindow.FilterAll);
+        if (row.Priorities[0].Visible || shown != homeless || window.ShownRows != world.Residents.Count)
+        {
+            return $"residents: the filter «Без дома» shows {shown} rows for {homeless} homeless, «Все» {window.ShownRows} of {world.Residents.Count}";
+        }
+
+        GD.Print($"Smoke residents window: change profession = {clicks} clicks (goal 3, was 4), wants, fine tuning, filters OK");
         return null;
     }
 
