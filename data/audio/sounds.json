@@ -955,6 +955,50 @@
       "duck": false
     },
     {
+      "id": "bolt_shot",
+      "bus": "sfx",
+      "files": [
+        "bolt_shot_1.ogg",
+        "bolt_shot_2.ogg"
+      ],
+      "volumeDb": -5,
+      "pitchJitter": 0.05,
+      "maxVoices": 3,
+      "cooldownMs": 300,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "catapult_hit",
+      "bus": "sfx",
+      "files": [
+        "catapult_hit_1.ogg",
+        "catapult_hit_2.ogg"
+      ],
+      "volumeDb": -3,
+      "pitchJitter": 0.04,
+      "maxVoices": 2,
+      "cooldownMs": 400,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "wall_collapse",
+      "bus": "sfx",
+      "files": [
+        "wall_collapse.ogg"
+      ],
+      "volumeDb": -2,
+      "pitchJitter": 0.03,
+      "maxVoices": 2,
+      "cooldownMs": 1000,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
       "id": "campaign_muster",
       "bus": "sfx",
       "files": [
@@ -1403,6 +1447,18 @@
     {
       "event": "combat.engine_destroyed",
       "sound": "ram_break"
+    },
+    {
+      "event": "combat.bolt",
+      "sound": "bolt_shot"
+    },
+    {
+      "event": "combat.catapult_hit",
+      "sound": "catapult_hit"
+    },
+    {
+      "event": "combat.wall_breached",
+      "sound": "wall_collapse"
     },
     {
       "event": "combat.sortie",

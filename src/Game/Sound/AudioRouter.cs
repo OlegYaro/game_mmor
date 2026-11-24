@@ -247,6 +247,7 @@ public sealed class AudioRouter
                 CombatEventKind.CauldronFitted when e.Name == "ready" => AudioEventKeys.CauldronReady,
                 CombatEventKind.SquadCharged => AudioEventKeys.BattleCry,
                 CombatEventKind.SquadRouted => AudioEventKeys.Rout,
+                CombatEventKind.WallBreached => AudioEventKeys.WallBreached,
                 _ => null,
             };
 
@@ -486,6 +487,13 @@ public sealed class AudioRouter
                     }
 
                     arrows++;
+                    continue;
+                }
+
+                if (hit.Kind is HitKind.Bolt or HitKind.Stone && hit.Building != EntityId.None && hit.ToTile >= 0)
+                {
+                    // Wave 4a: a ballista's bolt or a catapult's stone landing on a building (the defenders' dropped stone hits a fighter).
+                    cues.Add(new AudioCue(hit.Kind == HitKind.Bolt ? AudioEventKeys.BoltShot : AudioEventKeys.CatapultHit, hit.ToTile % world.Size, hit.ToTile / world.Size));
                     continue;
                 }
 

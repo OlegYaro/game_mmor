@@ -739,6 +739,15 @@ public static class AudioEventKeys
     /// <summary>Iteration 2 (Б3): a squad broke and flees (the horn of the rout).</summary>
     public const string Rout = "combat.rout";
 
+    /// <summary>Wave 4a: a ballista's bolt landed (the string's twang and the bite in the timber).</summary>
+    public const string BoltShot = "combat.bolt";
+
+    /// <summary>Wave 4a: a catapult's stone struck a building (a deep boom of masonry).</summary>
+    public const string CatapultHit = "combat.catapult_hit";
+
+    /// <summary>Wave 4a: a wall or a tower lost its last health and gave way.</summary>
+    public const string WallBreached = "combat.wall_breached";
+
     /// <summary>All keys.</summary>
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -750,7 +759,7 @@ public static class AudioEventKeys
         LairDefended, LairPlundered, ChiefRose, GearWorn, ChiefFound, TalentChosen, EdictIssued, Milestone, PartyWon, PartyLost, Setback,
         Deserted, RamHit, StoneDropped, OilPoured, LadderPushed, EngineBuilt, EngineDestroyed, Sortie, CauldronReady, CampaignMustered,
         CampaignSetOut, CampaignCamped, CampaignAssault, CampaignWithdraw, CampaignHome, HutRazed, CampSubjugated, TributePaid, CaptiveFreed,
-        OrderNew, OrderDone, OrderFailed, AllyArrive, Parry, Din, Volley, BattleCry, Rout,
+        OrderNew, OrderDone, OrderFailed, AllyArrive, Parry, Din, Volley, BattleCry, Rout, BoltShot, CatapultHit, WallBreached,
     };
 }
 

@@ -58,8 +58,9 @@ public static class IconAtlasLayout
         "rel_ally", "rel_neutral",
         "layer_settlement", "layer_camp", "layer_chest", "layer_ruins", "layer_power", "layer_raid", "layer_view",
 
-        // Building symbols that nothing else stands for (7).
+        // Building symbols that nothing else stands for (10).
         "bld_hall", "bld_mill", "bld_tower", "bld_wall", "bld_tavern", "bld_chapel", "bld_well",
+        "bld_siege", "bld_lodge", "bld_stable",
     ];
 
     /// <summary>Rows of the atlas.</summary>

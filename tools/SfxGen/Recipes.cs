@@ -65,6 +65,11 @@ public static partial class Recipes
         new("ram_ready", 1, false, 2.2, 3.0, RamReady, -3),
         new("ram_break", 1, false, 2.0, 2.8, RamBreak, -2),
 
+        // The siege engines (wave 4a).
+        new("bolt_shot", 2, false, 0.9, 1.4, BoltShot, -3),
+        new("catapult_hit", 2, false, 1.9, 2.4, CatapultHit, -2),
+        new("wall_collapse", 1, false, 2.8, 3.8, WallCollapse, -2),
+
         // The thin campaign (wave 5b-2).
         new("campaign_muster", 1, false, 3.2, 4.2, CampaignMuster, -2),
         new("campaign_march", 1, false, 3.0, 3.8, CampaignMarch, -3),
