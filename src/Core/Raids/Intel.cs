@@ -347,12 +347,24 @@ public static class Intel
             : Permille;
     }
 
-    // The player counts a camp in sight: its garrison on the map, its layout, what it prepares.
+    // The player counts a camp in sight.
     private static void ObserveCamp(Simulation sim, GameWorld world, SettlementRecord camp)
+    {
+        if (CountCamp(sim, world, camp) is { } record)
+        {
+            world.Factions.Intel.Set(record);
+        }
+    }
+
+    /// <summary>
+    /// What the player sees of a camp on the map now: its garrison on the map, its shooters and engines, its layout, what it prepares; null
+    /// for a camp without a layout. Also the look of a scout (wave 4b, <see cref="Scouting"/>).
+    /// </summary>
+    internal static IntelRecord? CountCamp(Simulation sim, GameWorld world, SettlementRecord camp)
     {
         if (SettlementMaterializer.TemplateOf(sim.Content, camp) is not { } template)
         {
-            return;
+            return null;
         }
 
         int count = 0;
@@ -372,8 +384,8 @@ public static class Intel
         }
 
         (byte gate, byte wall, byte towers) = CampaignEstimate.LayoutOf(sim.Content, template);
-        world.Factions.Intel.Set(new IntelRecord(FactionIds.Player, camp.Id, sim.Tick, count, count, shooters, gate, wall, towers, template.GateCauldrons,
-            [.. engines.Select(e => new DefId(e))], PrepOf(world, camp), sim.Tick));
+        return new IntelRecord(FactionIds.Player, camp.Id, sim.Tick, count, count, shooters, gate, wall, towers, template.GateCauldrons,
+            [.. engines.Select(e => new DefId(e))], PrepOf(world, camp), sim.Tick);
     }
 
     // The wolf scouts: a raiding faction whose anger is high enough looks at the town once an hour and sees whether its army is away.
@@ -405,7 +417,7 @@ public static class Intel
     }
 
     // What a camp prepares: its war party gathering, or out.
-    private static int PrepOf(GameWorld world, SettlementRecord camp)
+    internal static int PrepOf(GameWorld world, SettlementRecord camp)
     {
         int flags = 0;
         foreach (PartyRecord party in world.Factions.Parties)

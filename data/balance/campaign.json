@@ -62,6 +62,14 @@
           { "profession": "miner", "goldPerDay": 45 },
           { "profession": "farmer", "goldPerDay": 34 }
         ]
+      },
+      "scouting": {
+        "building": "scout_lodge",
+        "scoutsPerLodge": 2,
+        "ticksPerTile": 3,
+        "lookTicks": 375,
+        "lossPermille": 100,
+        "gatheringLossPermille": 400
       }
     }
   ]

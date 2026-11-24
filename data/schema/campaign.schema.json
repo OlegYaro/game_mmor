@@ -350,6 +350,54 @@
             "additionalProperties": false,
             "default": null,
             "description": "Iteration 2 (Б11): the militia on a campaign — its share, its fame and its price in the work it leaves. Omitted: no militia goes."
+          },
+          "scouting": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "building": {
+                "type": "string",
+                "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$"
+              },
+              "scoutsPerLodge": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "ticksPerTile": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "lookTicks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "lossPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "gatheringLossPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "building",
+              "scoutsPerLodge",
+              "ticksPerTile",
+              "lookTicks",
+              "lossPermille",
+              "gatheringLossPermille"
+            ],
+            "additionalProperties": false,
+            "default": null,
+            "description": "Wave 4b (Г3): the scout lodge sends residents to look at known camps. Omitted: no scouting."
           }
         },
         "required": [

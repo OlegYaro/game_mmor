@@ -9,6 +9,7 @@
     { "id": "hunter", "kind": "ordinary", "skill": "hunting", "jobTypes": [], "hidden": true },
     { "id": "guard", "kind": "ordinary", "skill": "melee", "jobTypes": [ "train" ] },
     { "id": "archer", "kind": "ordinary", "skill": "shooting", "jobTypes": [ "train" ] },
+    { "id": "rider", "kind": "ordinary", "skill": "melee", "jobTypes": [ "train" ] },
     { "id": "craftsman", "kind": "ordinary", "skill": "crafting", "jobTypes": [ "craft" ] },
     { "id": "blacksmith", "kind": "specialist", "skill": "smithing", "jobTypes": [] },
     { "id": "healer", "kind": "specialist", "skill": "medicine", "jobTypes": [] },

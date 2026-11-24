@@ -463,10 +463,10 @@ public sealed class CivilizationContentTests
         IReadOnlyList<ProfessionDef> professions = RealCatalog().Professions;
 
         Assert.Equal(
-            ["archer", "armorer", "blacksmith", "builder", "craftsman", "farmer", "guard", "healer", "hunter", "lumberjack", "miner", "stonemason"],
+            ["archer", "armorer", "blacksmith", "builder", "craftsman", "farmer", "guard", "healer", "hunter", "lumberjack", "miner", "rider", "stonemason"],
             professions.Select(p => p.Id));
         Assert.Equal(["armorer", "blacksmith", "healer"], professions.Where(p => p.Kind == "specialist").Select(p => p.Id));
-        Assert.Equal(9, professions.Count(p => p.Kind == "ordinary"));
+        Assert.Equal(10, professions.Count(p => p.Kind == "ordinary")); // wave 4b: the stable's rider
         Assert.Equal("shooting", professions.Single(p => p.Id == "archer").Skill); // M4
         Assert.Equal(["train"], professions.Single(p => p.Id == "archer").JobTypes); // soldiers train (24.10.2026)
         Assert.Equal("crafting", professions.Single(p => p.Id == "craftsman").Skill);

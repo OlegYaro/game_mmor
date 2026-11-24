@@ -578,6 +578,12 @@ public sealed class ContentCatalog
                 {
                     CheckTarget<ProfessionDef>(file, $"$.items[{index}].militia.workGold[{i}].profession", campaign.Id, work[i].Profession, "profession", byId, errors);
                 }
+
+                // Wave 4b (Г3): the scouts come from a building.
+                if (campaign.Scouting is { } scouting)
+                {
+                    CheckTarget<BuildingDef>(file, $"$.items[{index}].scouting.building", campaign.Id, scouting.Building, "building", byId, errors);
+                }
             }
             else if (def is CharterBalanceDef charters)
             {
@@ -1162,6 +1168,16 @@ public sealed class ContentCatalog
                     CheckTarget<BuildingDef>(file, $"$.items[{index}].riders.building", combat.Id, riders.Building, "building", byId, errors);
                     CheckTarget<UnitDef>(file, $"$.items[{index}].riders.unit", combat.Id, riders.Unit, "unit", byId, errors);
                     CheckTarget<UnitDef>(file, $"$.items[{index}].riders.from", combat.Id, riders.From, "unit", byId, errors);
+
+                    // The rider and the swordsman are residents of a soldier's profession; the stable is the riders' barracks with their places.
+                    if (byId.GetValueOrDefault(riders.Unit) is UnitDef rider && byId.GetValueOrDefault(riders.From) is UnitDef from
+                        && byId.GetValueOrDefault(riders.Building) is BuildingDef stable
+                        && (rider.Profession is not { } riderProfession || from.Profession is null
+                            || stable.Levels.Any(l => l.Garrison is not { } garrison || !garrison.Takes(riderProfession) || garrison.Slots != riders.Places)))
+                    {
+                        errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].riders",
+                            $"'{combat.Id}': the rider and the swordsman fight as a profession, and every level of '{riders.Building}' holds {riders.Places} riders."));
+                    }
                 }
 
                 // Wave 4: the smith and the healer are specialists of the game.

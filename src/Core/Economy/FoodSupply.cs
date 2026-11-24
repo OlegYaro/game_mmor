@@ -83,8 +83,8 @@ public static class FoodSupply
         return sim.Content.Economy.Army is { } army ? army.WageBase + (army.WagePerCenterLevel * CenterLevel(sim)) : 0;
     }
 
-    /// <summary>Gold the soldiers are paid a day now (wave 3).</summary>
-    public static int WagesPerDay(Simulation sim) => WagePerSoldier(sim) * Soldiers(sim);
+    /// <summary>Gold the soldiers are paid a day now (wave 3), with the riders' keep (wave 4b, Г5, <see cref="Buildings.Stables.UpkeepPerDay"/>).</summary>
+    public static int WagesPerDay(Simulation sim) => (WagePerSoldier(sim) * Soldiers(sim)) + Buildings.Stables.UpkeepPerDay(sim);
 
     /// <summary>Food units the soldiers eat a day beyond a resident's share (wave 3; the top bar shows it).</summary>
     public static long ArmyFoodPerDay(Simulation sim) => (long)(sim.Content.Economy.Army?.ExtraFoodPerDay ?? 0) * Soldiers(sim);
