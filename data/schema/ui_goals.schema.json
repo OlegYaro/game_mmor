@@ -90,7 +90,8 @@
                     "camp_taken",
                     "blueprint",
                     "horde_beaten",
-                    "stronghold_taken"
+                    "stronghold_taken",
+                    "charter_chosen"
                   ]
                 },
                 "count": {

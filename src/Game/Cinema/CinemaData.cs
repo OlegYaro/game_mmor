@@ -254,6 +254,30 @@ public enum MomentKind
 
     /// <summary>Wave 6: the ally's guards are gone (<see cref="Moment.Reason"/> <c>home</c> or <c>turned_back</c>; <see cref="Moment.Numbers"/>: went home, fell).</summary>
     AllyLeft = 74,
+
+    /// <summary>Wave 4b-4 (Г2): the town hall took a charter (a letter «Что открылось»: what it opens, when it starts, what it cost; <see cref="Moment.Reason"/> <c>later</c> after a change).</summary>
+    CharterChosen = 75,
+
+    /// <summary>Wave 4b-4 (Г2): the effects of a charter chosen after a change are in force now (the herald).</summary>
+    CharterInForce = 76,
+
+    /// <summary>Wave 4b-4 (Г4): a rumour of the tavern explored the ruins it named (<see cref="Moment.Amount"/> the gold, the place when known).</summary>
+    RumourBought = 77,
+
+    /// <summary>Wave 4b-4 (Г4): a veteran came from the tavern into a barracks (<see cref="Moment.Profession"/> his profession, <see cref="Moment.Amount"/> the gold).</summary>
+    VeteranHired = 78,
+
+    /// <summary>Wave 4b-4 (Г7): a chief declared the Great Horde (a letter: <see cref="Moment.Amount"/> the days before it marches).</summary>
+    HordeDeclared = 79,
+
+    /// <summary>Wave 4b-4 (Г7): the Great Horde marches (<see cref="Moment.Amount"/> the fighters).</summary>
+    HordeMarched = 80,
+
+    /// <summary>Wave 4b-4 (Г7): the Great Horde was beaten off (a letter: <see cref="Moment.Amount"/> the days its stronghold stays weak).</summary>
+    HordeBeaten = 81,
+
+    /// <summary>Wave 4b-4 (Г7): the Great Horde was not beaten off: the soft defeat follows (<see cref="Setback"/>).</summary>
+    HordeNotBeaten = 82,
 }
 
 /// <summary>The file <c>data/ui/cinema.json</c>.</summary>

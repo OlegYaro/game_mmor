@@ -112,6 +112,9 @@ public enum GoalConditionKind
 
     /// <summary>Wave 4b (Г7): the beaten Horde's stronghold is destroyed or subjugated (Core's <c>HordeRules</c>).</summary>
     StrongholdTaken = 26,
+
+    /// <summary>Wave 4b-4 (Г2): the town hall has taken a charter (Core's <c>CharterRules</c>).</summary>
+    CharterChosen = 27,
 }
 
 /// <summary>One condition of a goal.</summary>

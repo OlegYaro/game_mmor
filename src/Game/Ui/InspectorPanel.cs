@@ -128,6 +128,7 @@ public partial class InspectorPanel : PanelContainer
         column.AddChild(_gather);
         column.AddChild(BuildWork());
         column.AddChild(BuildSiege());
+        column.AddChild(BuildLadder());
         column.AddChild(new HSeparator());
 
         UpgradeButton = UiKit.Button("ui.inspector.upgrade", OnUpgrade);
@@ -269,6 +270,7 @@ public partial class InspectorPanel : PanelContainer
         ShowStock(world, content, def, building);
         ShowWork(sim, world, def, building);
         ShowSiege(sim, world, def, building, own);
+        ShowLadder(sim, def, building, own);
 
         bool constructing = building.State == BuildingState.Constructing;
         bool active = building.State == BuildingState.Active;

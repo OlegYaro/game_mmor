@@ -1008,8 +1008,8 @@ title.era.town.sub,О тебе говорят на ярмарках,They speak o
 title.era.fortress,Город стал крепостью,The town became a fortress
 title.era.fortress.sub,Отныне ты — государь этих земель,From now on you are sovereign of these lands
 letter.era.title,Что открылось,What lies open now
-letter.era.body,"{0}, люди готовы к новому делу. Отныне можно строить: {1}.","{0}, the people are ready for new work. You may now build: {1}."
-letter.era.body_upgrades,"{0}, люди готовы к новому делу. Отныне можно строить: {1}. Можно улучшить: {2}.","{0}, the people are ready for new work. You may now build: {1}. You may improve: {2}."
+letter.era.body,"{0}, люди готовы к новому делу. Отныне можно строить: {1}. {2}","{0}, the people are ready for new work. You may now build: {1}. {2}"
+letter.era.body_upgrades,"{0}, люди готовы к новому делу. Отныне можно строить: {1}. Можно улучшить: {2}. {3}","{0}, the people are ready for new work. You may now build: {1}. You may improve: {2}. {3}"
 chronicle.era,{0}. Отныне правитель — {1}.,{0}. From now on the ruler is {1}.
 herald.player_raid,Знамя поднято! Наш отряд выступил. Враг: {0}.,The banner is raised! Our band marches. The foe: {0}.
 chronicle.player_raid,Отряд выступил в поход. Враг: {0}.,The band set out on a raid. The foe: {0}.
@@ -1031,8 +1031,8 @@ chronicle.settlement_grew,Соседи разрослись: {0} строят н
 herald.food_shortage,Закрома пусты. Люди смотрят на дорогу.,The granaries are empty. People watch the road.
 chronicle.food_shortage,"Закрома опустели, люди голодают.",The granaries ran empty; the people went hungry.
 chronicle.found,"Найден клад: {0}, {1}.","A hoard was found: {0}, {1}."
-letter.era.body_upgrades_only,"{0}, люди готовы к новому делу. Отныне можно улучшить: {1}.","{0}, the people are ready for new work. You may now improve: {1}."
-letter.era.body_none,"{0}, люди готовы к новому делу. Слава о нас идёт по округе.","{0}, the people are ready for new work. Word of us travels far."
+letter.era.body_upgrades_only,"{0}, люди готовы к новому делу. Отныне можно улучшить: {1}. {2}","{0}, the people are ready for new work. You may now improve: {1}. {2}"
+letter.era.body_none,"{0}, люди готовы к новому делу. Слава о нас идёт по округе. {1}","{0}, the people are ready for new work. Word of us travels far. {1}"
 ui.command.group_select_first,"Отряд {0}: сначала выберите бойцов (щелчок или рамка), потом Ctrl+{0}","Squad {0}: select fighters first (a click or a box), then Ctrl+{0}"
 ui.hint.hero_hands_off,"Герой в укрытии и ждёт: WASD снова поведут его, когда он выйдет. Камера — стрелки, край экрана, средняя кнопка мыши","The hero is in the shelter and waits: WASD will steer him again once he is out. Camera: the arrows, the screen edge, the middle mouse button"
 ui.factions.action.trade,Торговать,Trade
@@ -2190,3 +2190,105 @@ ui.army.engines,Машины,Engines
 ui.army.engines.none,"Машин нет: мастерская строит мантелеты, баллисты и катапульты","No engines: the siege workshop builds mantlets, ballistas and catapults"
 ui.army.engines.row,"{0} · прочность {1}% · {2}","{0} · strength {1}% · {2}"
 ui.army.engines.assembly,Собрано к бою: {0} из {1},Set up for battle: {0} of {1}
+charter.sturdy_walls.name,Крепкие стены,Sturdy walls
+charter.sturdy_walls.opens,"стены и башни прочнее, котёл навешивается без материалов, баллиста собирается быстрее, бойцы на стене держатся твёрже","walls and towers are sturdier, a cauldron needs no materials, a ballista is fitted faster, fighters on the wall hold firmer"
+charter.free_companies.name,Вольные дружины,Free companies
+charter.free_companies.opens,"дальние походы: больше припасов, быстрее марш, разведка стареет медленнее","longer campaigns: more supplies, a faster march, intel that ages slower"
+ui.charter.title,Грамоты ратуши,Town hall charters
+ui.charter.hint,"Ратуша держит одну грамоту. Первая — бесплатно и сразу; смена стоит золота, старая гаснет сразу, новая начинает действовать через несколько дней.","The town hall holds one charter. The first is free and starts at once; a change costs gold, the old one stops at once, the new one starts in a few days."
+ui.charter.opens,Откроет: {0},Opens: {0}
+ui.charter.state.in_force,Действует,In force
+ui.charter.state.waiting,Вступит в силу через {0} дн.,Takes effect in {0} days
+ui.charter.state.locked,Пока закрыта: поселению нужна эпоха города (ратуша II),Closed for now: the settlement needs the era of the town (town hall II)
+ui.charter.state.open,Можно выбрать,May be chosen
+ui.charter.cost.free,"Первый выбор бесплатный, действует сразу","The first choice is free and starts at once"
+ui.charter.cost.change,"Смена: {0} зол.; старая грамота гаснет сразу, новая начнёт действовать через {1} дн.","Change: {0} gold; the old charter stops at once, the new one starts in {1} days"
+ui.charter.choose,Выбрать грамоту,Take this charter
+ui.charter.change,Сменить грамоту,Change to this charter
+ui.charter.why.unknown,Такой грамоты нет,There is no such charter
+ui.charter.why.era,Нужна эпоха города: ратуша II,The era of the town is needed: town hall II
+ui.charter.why.same,Эта грамота уже выбрана,This charter is chosen already
+ui.charter.why.no_gold,Не хватает золота в казне,Not enough gold in the treasury
+ui.charter.effect.wall_hp_permille,Стены прочнее на {0} %,Walls {0} % sturdier
+ui.charter.effect.tower_hp_permille,Башни прочнее на {0} %,Towers {0} % sturdier
+ui.charter.effect.cauldron_free,Котёл навешивается без материалов,A cauldron is fitted without materials
+ui.charter.effect.ballista_fit_ticks_permille,Баллиста собирается быстрее на {0} %,A ballista is fitted {0} % faster
+ui.charter.effect.garrison_morale_start,Отряд на стене начинает бой с моралью +{0},A squad on the wall starts the fight with morale +{0}
+ui.charter.effect.march_supply_days,Припасов в походе на {0} дн. больше,{0} more days of supplies on a campaign
+ui.charter.effect.march_speed_permille,Поход идёт быстрее на {0} %,A campaign marches {0} % faster
+ui.charter.effect.intel_age_permille,Разведка стареет медленнее на {0} %,Intel ages {0} % slower
+ui.tavern.title,Таверна: слухи и ветераны,Tavern: rumours and veterans
+ui.tavern.rumour,Купить слух,Buy a rumour
+ui.tavern.veteran,Нанять ветерана,Hire a veteran
+ui.tavern.rumour.line,"Слух о руинах: {0} зол., не чаще раза в {1} дн. Руины с чертежом отметятся на карте; чертёж ещё нужно добыть.","A rumour of ruins: {0} gold, once in {1} days at most. The ruins are marked on the map; the blueprint still has to be won."
+ui.tavern.veteran.line,"Ветеран идёт в казарму с оружием со склада: {0} зол., не чаще раза в {1} дн. В порог жителей для эпохи он не входит.","A veteran joins a barracks with a weapon from the storages: {0} gold, once in {1} days at most. He does not count towards the era's residents."
+ui.tavern.veteran.none,В вашу эпоху ветеранов в таверне не нанимают.,No veterans are hired at the tavern in your era.
+ui.tavern.rest,Отдых: ещё {0} дн.,Resting: {0} more days
+ui.tavern.why.not_a_tavern,Это не готовая таверна,This is not a finished tavern
+ui.tavern.why.cooldown,Таверна ещё отдыхает после прошлого раза,The tavern is still resting after the last time
+ui.tavern.why.no_gold,Не хватает золота в казне,Not enough gold in the treasury
+ui.tavern.why.no_ruins,Все руины уже открыты или разведаны,All ruins are opened or explored already
+ui.tavern.why.era,В эту эпоху ветеранов нет,There are no veterans in this era
+ui.tavern.why.full,В поселении уже предельное число жителей,The settlement holds as many residents as it may
+ui.tavern.why.no_barracks,Нет казармы со свободным местом,No barracks with a free place
+ui.tavern.why.no_weapon,На складах нет оружия для ветерана,No storage holds a weapon for the veteran
+ui.tavern.why.alarm,Тревога: сейчас никого не нанять,Alarm: nobody can be hired now
+ui.scout.title,Следопыты,Scouts
+ui.scout.out,В пути следопытов: {0} из {1},Scouts out: {0} of {1}
+ui.scout.trip,"{0} → {1}: {2}, ещё {3} ч","{0} → {1}: {2}, {3} h left"
+ui.scout.phase.going,идёт к лагерю,going to the camp
+ui.scout.phase.watching,наблюдает,watching
+ui.scout.phase.returning,возвращается,coming back
+ui.scout.empty,Известных лагерей нет: следопыту некуда идти,No known camps: nowhere to send a scout
+ui.scout.camp,{0} · {1} кл.,{0} · {1} tiles
+ui.scout.go,Разведать,Scout
+ui.scout.why.no_scouting,Разведка в этой игре не предусмотрена,Scouting is not part of this game
+ui.scout.why.not_a_lodge,Нужен готовый дом разведчиков,A finished scout lodge is needed
+ui.scout.why.unknown_camp,Лагерь неизвестен: его ещё не видели,The camp is unknown: it was never seen
+ui.scout.why.scout_out,К этому лагерю уже идёт следопыт,A scout is on his way to this camp already
+ui.scout.why.lodge_busy,Все следопыты дома уже в пути,All scouts of the lodge are out
+ui.scout.why.alarm,Тревога: следопыт сейчас не выйдет,Alarm: a scout will not go out now
+ui.scout.why.no_scout,Некого послать: нет свободного жителя,Nobody to send: no free resident
+ui.target.scout,Разведать,Scout
+ui.stable.title,Конюшня: всадники,Stable: riders
+ui.stable.line,"Всадников: {0} из {1}. Всадник стоит {2} зол. сразу и {3} зол. в день; все всадники: {4} зол. в день.","Riders: {0} of {1}. A rider costs {2} gold at once and {3} gold a day; all riders: {4} gold a day."
+ui.stable.empty,Некого посадить на коня: нужен мечник,Nobody to put on a horse: a swordsman is needed
+ui.stable.full,Все стойла заняты,Every stall is taken
+ui.stable.train,Всадник,Rider
+ui.stable.why.no_riders,Всадников в этой игре нет,There are no riders in this game
+ui.stable.why.not_a_stable,Нужна готовая конюшня,A finished stable is needed
+ui.stable.why.stable_full,Все стойла заняты,Every stall is taken
+ui.stable.why.not_a_swordsman,Это не мечник или он сейчас занят,He is no swordsman or is busy now
+ui.stable.why.alarm,Тревога: сейчас не посадить,Alarm: nobody can be mounted now
+ui.stable.why.no_gold,Не хватает золота в казне,Not enough gold in the treasury
+ui.horde.declared,"Великая орда ({0}): рог протрубил, выход через {1} дн. Присоединяются лагерей: {2}, около {3} очков","The Great Horde ({0}): the horn has sounded, it marches in {1} days. Camps joining: {2}, about {3} points"
+ui.horde.marching,Великая орда ({0}) идёт на вас: бойцов — {1},The Great Horde ({0}) marches on you: {1} fighters
+letter.era.note.charter,Теперь ратуша может принять грамоту: выберите её в окне ратуши.,The town hall may now take a charter: choose it in the town hall's panel.
+herald.charter_chosen,Ратуша приняла грамоту: {0},The town hall took the charter: {0}
+chronicle.charter_chosen,Ратуша приняла грамоту «{0}».,The town hall took the charter «{0}».
+letter.charter.title,Что открылось: {0},What lies open now: {0}
+letter.charter.body_now,"{0}, ратуша приняла грамоту «{1}». Что открылось: {2}. Она действует с этого часа.","{0}, the town hall took the charter «{1}». What lies open now: {2}. It is in force from this hour."
+letter.charter.body_later,"{0}, ратуша сменила грамоту на «{1}» за {4} зол. Что откроется: {2}. Прежняя грамота погасла сразу, новая начнёт действовать через {3} дн.","{0}, the town hall changed its charter to «{1}» for {4} gold. What will open: {2}. The old charter stopped at once, the new one starts in {3} days."
+herald.charter_in_force,Грамота «{0}» вступила в силу,The charter «{0}» is in force
+chronicle.charter_in_force,Грамота «{0}» вступила в силу.,The charter «{0}» came into force.
+herald.rumour_bought,В таверне куплен слух о руинах за {0} зол.: место отмечено на карте,A rumour of ruins was bought at the tavern for {0} gold: the place is marked on the map
+chronicle.rumour_bought,В таверне купили слух о руинах.,A rumour of ruins was bought at the tavern.
+herald.veteran_hired,В таверне нанят ветеран ({0}) за {1} зол.,A veteran ({0}) was hired at the tavern for {1} gold
+chronicle.veteran_hired,В казарму пришёл ветеран ({0}).,A veteran ({0}) joined a barracks.
+herald.horde_declared,Протрубил рог: {0} собирают Великую орду — выход через {1} дн.,The horn sounds: {0} gather the Great Horde — it marches in {1} days
+chronicle.horde_declared,{0} объявили Великую орду.,{0} declared the Great Horde.
+letter.horde_declared.title,Великая орда,The Great Horde
+letter.horde_declared.body,"{0}! {1} трубят в рог и сводят свои лагеря в одну орду. Она выйдет через {2} дн. Усильте стены и лучников, соберите ополчение и берегите золото.","{0}! {1} sound the horn and gather their camps into one horde. It marches in {2} days. Strengthen the walls and the archers, call the militia and keep your gold."
+letter.horde_declared.sign,Дозорный с границы,A watchman from the border
+herald.horde_marched,Великая орда ({0}) выступила: бойцов — {1},The Great Horde ({0}) marches out: {1} fighters
+chronicle.horde_marched,Великая орда ({0}) выступила на поселение: бойцов — {1}.,The Great Horde ({0}) marched on the settlement: {1} fighters.
+herald.horde_beaten,Великая орда ({0}) отбита!,The Great Horde ({0}) is beaten off!
+chronicle.horde_beaten,Великая орда ({0}) разбита у стен.,The Great Horde ({0}) was broken at the walls.
+letter.horde_beaten.title,Орда отбита,The Horde is beaten off
+letter.horde_beaten.body,"{0}! Великая орда ({1}) разбита. Их твердыня ослаблена на {2} дн.: сейчас её проще всего взять.","{0}! The Great Horde ({1}) is broken. Their stronghold is weakened for {2} days: now is the best time to take it."
+herald.horde_not_beaten,Великая орда ({0}) не отбита: поселение откинуто назад,The Great Horde ({0}) was not beaten off: the settlement is set back
+chronicle.horde_not_beaten,Великая орда ({0}) не отбита.,The Great Horde ({0}) was not beaten off.
+goal.choose_charter.title,Выберите грамоту ратуши,Choose a town hall charter
+goal.choose_charter.why,"Ратуша города принимает одну грамоту: «Крепкие стены» или «Вольные дружины». Первая — бесплатно и сразу; выбор — в окне ратуши.","The town hall takes one charter: «Sturdy walls» or «Free companies». The first one is free and at once; choose it in the town hall's panel."
+goal.choose_charter.opens,Откроет: крепкие стены или дальние походы — на ваш выбор,Opens: sturdy walls or far campaigns — your choice
+ui.goals.count.charterchosen,грамота,charter

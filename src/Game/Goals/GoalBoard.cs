@@ -390,6 +390,11 @@ public sealed class GoalBoard
                 target = 1;
                 met = current >= target;
                 break;
+            case GoalConditionKind.CharterChosen:
+                current = Core.Buildings.CharterRules.Chosen(sim) is null ? 0 : 1;
+                target = 1;
+                met = current >= target;
+                break;
             case GoalConditionKind.StrongholdTaken:
                 current = HordeRules.StrongholdTaken(sim) ? 1 : 0;
                 target = 1;
