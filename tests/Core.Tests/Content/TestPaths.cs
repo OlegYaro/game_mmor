@@ -66,6 +66,7 @@ internal static class TestPaths
         // files' units).
         System.Text.Json.Nodes.JsonObject campaign = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/campaign.json")))!.AsObject();
         campaign["items"]![0]!["razeBuildings"] = new System.Text.Json.Nodes.JsonArray();
+        campaign["items"]![0]!.AsObject().Remove("scouting"); // wave 4b: it names the scout lodge
         source.Add("balance/campaign.json", campaign.ToJsonString());
 
         // The raid balance (wave 2) without its goods: these sources hold only the soldiers' weapons as items.
