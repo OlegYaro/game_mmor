@@ -99,10 +99,12 @@ public sealed class TavernTests
         sim.Step();
         world.ReachedEra = Id(sim, "fortress");
         Assert.Null(TavernRules.WhyNotVeteran(sim, tavern));
+        world.Treasury = 1000; // the soldier's wages of the three days are paid
         sim.Enqueue(new HireVeteranCommand(tavern));
         sim.Step();
         Assert.Equal(2, world.Tavern.Veterans.Count);
         Assert.Equal(750, world.Treasury);
+        Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.VeteranHired && e.Amount == 250);
     }
 
     // Critic В2 (Г4, «ветеран вне порога жителей»): the town hall III needs 40 residents; 39 and a veteran are not enough, 40 without him are.
