@@ -9,6 +9,24 @@ internal static class StrategyCatalog
     private static readonly Difficulty[] _all = [Difficulty.Normal, Difficulty.Hard, Difficulty.Peaceful];
     private static readonly Difficulty[] _normalPeaceful = [Difficulty.Normal, Difficulty.Peaceful];
 
+    // Wave 4b (Г10): the bot of the new ladder, the base of design_ladder, its charter variants and the bots without one element.
+    private static readonly SettlerOptions _ladder = new()
+    {
+        Name = "design_ladder",
+        Description = string.Empty,
+        Bows = true,
+        Campaign = CampaignTactic.Auto,
+        CampaignRam = true,
+        Engines = true,
+        Ladder = true,
+        Charter = "auto",
+        Scouts = true,
+        Stable = true,
+        Tavern = true,
+        Guards = 24,
+        Archers = 8,
+    };
+
     private static StrategyEntry Settler(SettlerOptions options, Difficulty[] difficulties) =>
         new(options.Name, () => new SettlerStrategy(options), difficulties);
 
@@ -89,6 +107,65 @@ internal static class StrategyCatalog
             Bows = true,
             Campaign = CampaignTactic.Auto,
             CampaignRam = true,
+        }, _normal),
+        Settler(_ladder with
+        {
+            Name = "design_ladder",
+            Description = "Волна 4b (Г10, 05_progression §6.3): design по новой лестнице — мастерская и машины, грамота, разведка следопытами, конюшня и всадники, слухи и ветераны таверны, чертёж катапульты; Орда ждёт целую твердыню.",
+        }, _all),
+        Settler(_ladder with
+        {
+            Name = "design_bastion",
+            Description = "Как design_ladder с грамотой «Крепкие стены» (P11: грамоты не доминируют).",
+            Charter = "sturdy_walls",
+        }, _normal),
+        Settler(_ladder with
+        {
+            Name = "design_raider",
+            Description = "Как design_ladder с грамотой «Вольные дружины» (P11: грамоты не доминируют).",
+            Charter = "free_companies",
+        }, _normal),
+        Settler(_ladder with
+        {
+            Name = "ladder_no_machines",
+            Description = "Тест правила 1 (P9/P10): как design_ladder без машин — ни мастерской, ни мантелетов, баллисты и катапульты; поход идёт с тараном казармы.",
+            Engines = false,
+        }, _normal),
+        Settler(_ladder with
+        {
+            Name = "ladder_no_stable",
+            Description = "Тест правила 1 (P9/P10): как design_ladder без конюшни и всадников.",
+            Stable = false,
+        }, _normal),
+        Settler(_ladder with
+        {
+            Name = "ladder_no_scouts",
+            Description = "Тест правила 1 (P9/P10): как design_ladder без хижины следопытов (разведка только глазами героя).",
+            Scouts = false,
+        }, _normal),
+        Settler(_ladder with
+        {
+            Name = "ladder_no_tavern",
+            Description = "Тест правила 1 (P9/P10): как design_ladder без слухов и ветеранов таверны (таверна как жильё остаётся).",
+            Tavern = false,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "war_only",
+            Description = "Сценарий 6 (03 §16, Б20): только война — ранний поход одним действием, луки и купленные мечи, ни хлеба, таверны, часовни, специалистов и стен; золото уходит на оружие.",
+            Mine = false,
+            IronChain = false,
+            Bows = true,
+            BuyMilitary = true,
+            SellAll = true,
+            Walls = false,
+            UseSpecialists = false,
+            WarOnly = true,
+            Campaign = CampaignTactic.Auto,
+            RaidSoldiers = 3,
+            RaidDay = 0,
+            WaitForAWeakCamp = false,
+            Archers = 12,
         }, _normal),
         Settler(new SettlerOptions
         {

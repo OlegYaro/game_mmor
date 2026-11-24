@@ -19,6 +19,9 @@ internal sealed class GuidedStrategy : StrategyBase
     private static readonly Lazy<GoalsFile> _data = new(() =>
         GoalsFile.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, GoalsFile.Folder, GoalsFile.FileName))));
 
+    /// <summary>The goals of the data (the board the metrics of a run read the same way).</summary>
+    internal static GoalsFile Data => _data.Value;
+
     private GoalBoard? _board;
 
     public override string Name => "novice_hints";
@@ -47,7 +50,7 @@ internal sealed class GuidedStrategy : StrategyBase
     }
 
     // Acts on the first unmet condition of the goal it can act on; false when there is nothing to do for it by hand.
-    private static bool Follow(BotContext bot, GoalState goal)
+    private bool Follow(BotContext bot, GoalState goal)
     {
         foreach (ConditionState c in goal.Conditions)
         {
@@ -153,6 +156,40 @@ internal sealed class GuidedStrategy : StrategyBase
                     // Wave 3: "a fighter needs a weapon (a sword from the forge or a bow); recruit at the barracks with +" — the
                     // caravan sells no weapons before the town, so the novice makes a bow (boards in the forge).
                     return GetSoldier(bot, (int)(c.Target - c.Current));
+                case GoalConditionKind.Scouted:
+                    // Wave 4b (Г8): "a scout lodge and «Разведать» on a camp of the map" — or the hero walks to the camp.
+                    if (ScoutACamp(bot))
+                    {
+                        return true;
+                    }
+
+                    continue;
+                case GoalConditionKind.CharterChosen:
+                    // Wave 4b (Г2): "the town hall's charters": the first of the list, free the first time.
+                    if (Core.Buildings.CharterRules.Chosen(bot.Sim) is null
+                        && Core.Buildings.CharterRules.WhyNot(bot.Sim, bot.Content.Charters.Charters[0].Id) is null)
+                    {
+                        bot.Enqueue(new Core.Buildings.ChooseCharterCommand(bot.Content.Charters.Charters[0].Id));
+                        return true;
+                    }
+
+                    continue;
+                case GoalConditionKind.CampTaken or GoalConditionKind.StrongholdTaken:
+                    // Wave 4b (Г8): "take a camp with a campaign": six soldiers, then «Выступить» and «Штурм!» as the panel says.
+                    if (GoalTargetsAnArmy(bot))
+                    {
+                        return true;
+                    }
+
+                    continue;
+                case GoalConditionKind.Blueprint:
+                    // Wave 4b (Г8): "the blueprint lies in the ruins, or a friend sells it": the hero opens ruins and chests.
+                    if (SeekFame(bot, maxTiles: 400))
+                    {
+                        return true;
+                    }
+
+                    continue;
                 default:
                     // Residents, an era, raids: nothing to do by hand; the next condition may still be.
                     continue;
@@ -160,6 +197,60 @@ internal sealed class GuidedStrategy : StrategyBase
         }
 
         return false;
+    }
+
+    // Wave 4b (Г8, «scout_camp»): a scout lodge (the village era), then its scout to the nearest camp the map shows; a camp the fog still
+    // hides is walked to by the hero (its sight counts as a report too). False when nothing can be done now (no camp, no lodge yet).
+    private static bool ScoutACamp(BotContext bot)
+    {
+        if (!TryNearestCamp(bot, out Core.Factions.SettlementRecord camp))
+        {
+            return false;
+        }
+
+        if (bot.Count("scout_lodge") == 0)
+        {
+            return Build(bot, "scout_lodge");
+        }
+
+        if (Core.Raids.Scouting.IsKnownCamp(bot.Sim, camp.Id))
+        {
+            foreach (Core.Entities.EntityId lodge in bot.Own("scout_lodge"))
+            {
+                if (BotQueries.IsActive(bot, lodge) && Core.Raids.Scouting.WhyNot(bot.Sim, lodge, camp.Id) is null)
+                {
+                    bot.Enqueue(new Core.Raids.ScoutCommand(lodge, camp.Id));
+                    return true;
+                }
+            }
+
+            bot.Wait("hint_scout_out");
+            return true;
+        }
+
+        if (bot.Task == HeroTaskKind.None && bot.HeroFree && !bot.AlarmOn)
+        {
+            bot.ExploreTo(camp.X, camp.Y, 20);
+        }
+
+        return true;
+    }
+
+    // Wave 4b (Г8, «take_warcamp», «take_stronghold»): a few soldiers, then the campaign of the first camp the player sees, one after another.
+    private bool GoalTargetsAnArmy(BotContext bot)
+    {
+        if (bot.Soldiers() < 6)
+        {
+            return GetSoldier(bot, 6 - bot.Soldiers());
+        }
+
+        if (RaidState == RaidStage.Done && bot.Tick - RaidDoneTick >= bot.TicksPerDay)
+        {
+            ResetRaid();
+        }
+
+        RunCampaign(bot, CampaignTactic.Auto);
+        return true;
     }
 
     // Upgrades the lowest-level finished building of the type whose next level the settlement may build; the hero gathers what is
