@@ -142,6 +142,9 @@ internal static class TestPaths
         // Iteration 2, step 3a-0: the assault commander and the battle theatre (required) as they are; they name no other content.
         source.Add("balance/assault.json", File.ReadAllText(Path.Combine(Data, "balance/assault.json")));
         source.Add("balance/battle.json", File.ReadAllText(Path.Combine(Data, "balance/battle.json")));
+
+        // Wave 4b-1: the charters (required) as they are; they name an era.
+        source.Add("balance/charters.json", File.ReadAllText(Path.Combine(Data, "balance/charters.json")));
         return source;
     }
 

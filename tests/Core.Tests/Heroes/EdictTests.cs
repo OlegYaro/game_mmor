@@ -143,6 +143,83 @@ public sealed class EdictTests
         Assert.True(FoodSupply.TaxPerDay(sim) >= 0);
     }
 
+    // Wave 4b (Г9, «пир эпохи»): at a new era the feast comes out of turn — past its rest and the limit — once per era.
+    [Fact]
+    [Trait("Req", "FR-TECH-05")]
+    [Trait("Req", "FR-TECH-03")]
+    public void TheFeastOfANewEraComesOutOfTurnOncePerEra()
+    {
+        (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement(SimTestData.Real);
+        GameWorld world = sim.World!;
+        world.Treasury = 1000;
+        JobTestWorld.SpawnIdle(sim, "farmer");
+        JobTestWorld.Fill(sim, storage, "bread", 400);
+        Assert.True(Chief.EdictOf("feast")!.EraFeast);
+        Assert.DoesNotContain(Chief.Edicts, e => e.EraFeast && e.Id != "feast");
+        Assert.False(EdictRules.EraFeastOpen(sim)); // the first era is no change
+
+        sim.Enqueue(new IssueEdictCommand("feast"));
+        sim.Step();
+        EdictRecord first = Assert.Single(world.Chief.Edicts);
+        Assert.True(world.EraFeast.IsDefault);
+        Core.Tests.Residents.ResidentTestWorld.StepTo(sim, first.UntilTick);
+        Assert.Equal(EdictRefusal.Resting, EdictRules.Check(sim, "feast"));
+        sim.Enqueue(new IssueEdictCommand("martial_law"));
+        sim.Enqueue(new IssueEdictCommand("watch"));
+        sim.Step();
+        Assert.Equal(EdictRefusal.Limit, EdictRules.Check(sim, "call_wanderers"));
+
+        // The village: the resting feast comes again at once, past the two decrees in force.
+        world.ReachedEra = Core.Tests.War.RaidTestWorld.Id("village");
+        Assert.True(EdictRules.EraFeastOpen(sim));
+        Assert.Equal(EdictRefusal.None, EdictRules.Check(sim, "feast"));
+        Assert.Equal(EdictRefusal.Limit, EdictRules.Check(sim, "call_wanderers")); // the others wait their turn
+        int gold = world.Treasury;
+        sim.Enqueue(new IssueEdictCommand("feast"));
+        sim.Step();
+        Assert.Equal(gold - Chief.EdictOf("feast")!.Gold, world.Treasury);
+        EdictRecord feast = world.Chief.Edicts.Single(e => e.Edict == "feast");
+        Assert.Equal(sim.Tick, feast.StartTick);
+        Assert.Equal(3, EdictRules.InForceCount(sim));
+        Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.EdictIssued && e.Name == "feast" && e.Reason == EdictRules.EraFeastReason);
+        Assert.Equal(2, world.EraFeast.FeastedEraOrder);
+        Assert.False(EdictRules.EraFeastOpen(sim));
+        Assert.Equal(EdictRefusal.InForce, EdictRules.Check(sim, "feast"));
+
+        // Once per era: after it ends it rests as always; the town opens the next feast.
+        Core.Tests.Residents.ResidentTestWorld.StepTo(sim, feast.UntilTick);
+        Assert.Equal(EdictRefusal.Resting, EdictRules.Check(sim, "feast"));
+        world.ReachedEra = Core.Tests.War.RaidTestWorld.Id("town");
+        Assert.Equal(EdictRefusal.None, EdictRules.Check(sim, "feast"));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "NFR-04")]
+    public void TheFeastOfAnEraIsSavedOnlyOnceHeldAndLoadsAlike()
+    {
+        (Simulation sim, _) = JobTestWorld.NewSettlement(SimTestData.Real);
+        GameWorld world = sim.World!;
+        world.Treasury = 100;
+        string Json(Simulation s) => System.Text.Encoding.UTF8.GetString(Core.Save.SaveGame.ToBytes(s, new Core.Save.SaveWriteOptions(Indented: true)));
+        Assert.DoesNotContain("\"eraFeast\"", Json(sim), StringComparison.Ordinal);
+        world.ReachedEra = Core.Tests.War.RaidTestWorld.Id("village");
+        sim.Enqueue(new IssueEdictCommand("feast"));
+        sim.Step();
+        Assert.Contains("\"eraFeast\": \"village\"", Json(sim), StringComparison.Ordinal);
+
+        Simulation copy = Core.Tests.War.SiegeWorksTests.RoundTrip(sim);
+        Assert.Equal(world.EraFeast.FeastedEraOrder, copy.World!.EraFeast.FeastedEraOrder);
+        Assert.False(EdictRules.EraFeastOpen(copy));
+        sim.Step(5);
+        copy.Step(5);
+        Assert.Null(copy.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
+
+        byte[] broken = System.Text.Encoding.UTF8.GetBytes(Json(sim).Replace("\"eraFeast\": \"village\"", "\"eraFeast\": \"empire\"", StringComparison.Ordinal));
+        Core.Save.SaveLoadResult loaded = Core.Save.SaveGame.Read(broken, sim.Content);
+        Assert.Equal(Core.Save.SaveErrorKind.InvalidState, loaded.Error!.Kind);
+    }
+
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "NFR-04")]

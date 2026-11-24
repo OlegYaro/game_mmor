@@ -105,7 +105,9 @@ public static class SaveFormat
     /// squads of the player, judged at the load (<see cref="SaveMigrationV24ToV25"/>); every other fighter finds its squad by barracks,
     /// unit and party at the next think. From v25 on the new state of iteration 2 (the scouts' intel of 3b-2, the engines and crews,
     /// the walls' strength, the camps' technologies, the charter, the horde) comes as tail blocks of v25 with a natural default, written
-    /// only when used (ADR 0028), as the battle theatres of v24 did.
+    /// only when used (ADR 0028), as the battle theatres of v24 did. Wave 4b-1 (ADR 0037) adds three such blocks: <c>charter</c> (the town hall's
+    /// charter and the tick its effects start), <c>tavern</c> (the last rumour and veteran, the living veterans) and <c>eraFeast</c> (the last
+    /// era whose feast was held), and the commands <c>choose_charter</c>, <c>buy_rumour</c> and <c>hire_veteran</c>.
     /// </remarks>
     public const int CurrentVersion = 25;
 

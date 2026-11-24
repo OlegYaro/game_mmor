@@ -18,20 +18,40 @@ public static partial class CampaignRules
     public static long FoodNeed(Simulation sim, int eaters)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        CampaignBalanceDef rules = sim.Content.Campaign;
-        return (long)eaters * rules.FoodPerFighterPerDay * rules.SupplyDays;
+        return (long)eaters * sim.Content.Campaign.FoodPerFighterPerDay * SupplyDays(sim);
+    }
+
+    /// <summary>
+    /// The days of supplies a campaign takes now: <see cref="CampaignBalanceDef.SupplyDays"/> and the days of the charter in force (wave 4b,
+    /// Г2: «Вольные дружины» 3 → 5).
+    /// </summary>
+    public static int SupplyDays(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return Math.Max(0, sim.Content.Campaign.SupplyDays + Buildings.CharterRules.Effect(sim, CharterEffects.MarchSupplyDays));
+    }
+
+    /// <summary>
+    /// The ticks of a trip of the campaign off the map that would take <paramref name="ticks"/>: shorter by the thousandths of speed of the
+    /// charter in force (wave 4b, Г2: «Вольные дружины» +20 %), at least one.
+    /// </summary>
+    public static long MarchTicks(Simulation sim, long ticks)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        int speed = Math.Max(0, Buildings.CharterRules.Effect(sim, CharterEffects.MarchSpeedPermille));
+        return speed == 0 ? ticks : Math.Max(1, ticks * 1000 / (1000 + speed));
     }
 
     /// <summary>
     /// The days of food a campaign of <paramref name="eaters"/> residents would carry if it set out now: the food the storages hold for
-    /// it, at most <see cref="CampaignBalanceDef.SupplyDays"/>; the supply days for nobody to feed.
+    /// it, at most <see cref="SupplyDays"/>; the supply days for nobody to feed.
     /// </summary>
     public static int FoodDays(Simulation sim, int eaters)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        CampaignBalanceDef rules = sim.Content.Campaign;
-        long perDay = (long)eaters * rules.FoodPerFighterPerDay;
-        return perDay <= 0 ? rules.SupplyDays : (int)Math.Min(rules.SupplyDays, FoodSupply.Stored(sim) / perDay);
+        int days = SupplyDays(sim);
+        long perDay = (long)eaters * sim.Content.Campaign.FoodPerFighterPerDay;
+        return perDay <= 0 ? days : (int)Math.Min(days, FoodSupply.Stored(sim) / perDay);
     }
 
     /// <summary>The food units the campaign <paramref name="party"/> still carries.</summary>

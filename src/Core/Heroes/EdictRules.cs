@@ -1,5 +1,6 @@
 using Core.Buildings;
 using Core.Content;
+using Core.Determinism;
 using Core.Economy;
 using Core.Entities;
 using Core.Logging;
@@ -43,12 +44,27 @@ public enum EdictRefusal : byte
 /// once. While in force its effects add to the talents' (<see cref="ChiefRules.Effect"/>: the tax, the drill, the militia, the
 /// arrival chance, the building speed, the hero's sight and banner) — no system of its own, no random numbers. The record stays in
 /// <see cref="ChiefState.Edicts"/> until its rest is over; the <c>chief</c> system reports the end of each decree and drops the rested
-/// ones.
+/// ones. Wave 4b (Г9): at a new era its feast comes out of turn (<see cref="EraFeastOpen"/>).
 /// </summary>
 public static class EdictRules
 {
+    /// <summary>The <see cref="ChiefEvent.Reason"/> of <see cref="ChiefEventKind.EdictIssued"/> for the feast of a new era (wave 4b, Г9).</summary>
+    public const string EraFeastReason = "era_feast";
+
     /// <summary>Save, event and translation names of <see cref="EdictRefusal"/>, indexed by value.</summary>
     public static IReadOnlyList<string> RefusalNames { get; } = ["none", "unknown", "in_force", "resting", "limit", "no_gold", "no_center", "over"];
+
+    /// <summary>
+    /// True while the feast of a new era is open (wave 4b, Г9, 05_progression §3.1 «пир эпохи», `00_status` §2.H): the settlement's era is
+    /// past the first one and past the last era whose feast was held (<see cref="EraFeastState"/>). A decree with <see cref="EdictDef.EraFeast"/>
+    /// may then be issued out of turn — past its rest and the limit of decrees in force; issuing it holds the feast of this era.
+    /// </summary>
+    public static bool EraFeastOpen(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return sim.World is { } world
+            && Construction.CurrentEra(sim).Order > Math.Max(sim.Content.Eras[0].Order, world.EraFeast.FeastedEraOrder);
+    }
 
     /// <summary>Ticks of one game hour.</summary>
     public static long TicksPerHour(Simulation sim)
@@ -119,12 +135,14 @@ public static class EdictRules
             return EdictRefusal.Over;
         }
 
-        if (RecordOf(sim, edictId) is { } record)
+        // Wave 4b (Г9): the feast of a new era comes out of turn — past its rest and the limit of decrees in force.
+        bool eraFeast = edict.EraFeast && EraFeastOpen(sim);
+        if (RecordOf(sim, edictId) is { } record && (InForce(sim, record) || !eraFeast))
         {
             return InForce(sim, record) ? EdictRefusal.InForce : EdictRefusal.Resting;
         }
 
-        if (InForceCount(sim) >= sim.Content.Chief.EdictsInForce)
+        if (!eraFeast && InForceCount(sim) >= sim.Content.Chief.EdictsInForce)
         {
             return EdictRefusal.Limit;
         }
@@ -152,10 +170,18 @@ public static class EdictRules
 
         GameWorld world = sim.World!;
         EdictDef edict = sim.Content.Chief.EdictOf(edictId)!;
+        bool eraFeast = edict.EraFeast && EraFeastOpen(sim);
         Treasury.Pay(sim, edict.Gold);
+        if (eraFeast)
+        {
+            // Wave 4b (Г9): the feast of this era is held; a resting record of it gives way to the new one.
+            world.EraFeast.FeastedEraOrder = Construction.CurrentEra(sim).Order;
+            world.Chief.EdictList.RemoveAll(r => string.Equals(r.Edict, edict.Id, StringComparison.Ordinal));
+        }
+
         world.Chief.EdictList.Add(new EdictRecord(edict.Id, sim.Tick, sim.Tick + (edict.Hours * TicksPerHour(sim))));
         world.Chief.EdictVersion++;
-        world.AddChiefEvent(sim.Tick, ChiefEventKind.EdictIssued, edict.Id, string.Empty, edict.Hours);
+        world.AddChiefEvent(sim.Tick, ChiefEventKind.EdictIssued, edict.Id, eraFeast ? EraFeastReason : string.Empty, edict.Hours);
         sim.Log.Write(sim.Tick, LogLevel.Info, ChiefRules.LogCategory, "The chief issues the decree {edict} for {hours} h ({gold} gold)",
             LogField.Of("edict", edict.Id), LogField.Of("hours", edict.Hours), LogField.Of("gold", edict.Gold));
         return EdictRefusal.None;
@@ -187,5 +213,70 @@ public static class EdictRules
 
             i++;
         }
+    }
+}
+
+/// <summary>
+/// The feast of a new era (wave 4b, Г9, <see cref="EdictRules.EraFeastOpen"/>): the order of the last era whose feast was held. Part of the
+/// <c>pois</c> hash after the charter, only once a feast was held, and saved as a tail block of format v25 (the era's id, <see cref="Write"/>,
+/// <see cref="Read"/>) whose natural default is «no feast of an era yet».
+/// </summary>
+public sealed class EraFeastState : IStateHashable
+{
+    /// <summary>Marks the block in the <c>pois</c> hash.</summary>
+    public const int HashMarker = -472;
+
+    /// <summary>The <see cref="EraDef.Order"/> of the last era whose feast was held; 0 before the first.</summary>
+    public int FeastedEraOrder { get; internal set; }
+
+    /// <summary>True before the first feast of an era: the state of every game before wave 4b.</summary>
+    public bool IsDefault => FeastedEraOrder == 0;
+
+    /// <summary>Writes <see cref="HashMarker"/> and the era's order; nothing while <see cref="IsDefault"/>.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        if (IsDefault)
+        {
+            return;
+        }
+
+        writer.WriteInt32(HashMarker);
+        writer.WriteInt32(FeastedEraOrder);
+    }
+
+    /// <summary>The save block, the id of the era whose feast was held, or null while <see cref="IsDefault"/> (the file then has none).</summary>
+    public string? Write(ContentCatalog content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return IsDefault ? null : content.Eras.First(e => e.Order == FeastedEraOrder).Id;
+    }
+
+    /// <summary>
+    /// Loads the save block <paramref name="era"/> into <paramref name="sim"/>'s feast of an era after its world is restored; null for none.
+    /// Refused, with no feast held, when it names no era of the data.
+    /// </summary>
+    /// <returns>The first problem, or null when it was loaded.</returns>
+    public static string? Read(Simulation sim, string? era)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world)
+        {
+            return era is null ? null : "a feast of an era in a simulation without a world";
+        }
+
+        world.EraFeast.FeastedEraOrder = 0;
+        if (era is null)
+        {
+            return null;
+        }
+
+        if (!sim.Content.TryGet(era, out EraDef def))
+        {
+            return $"feast of the era '{era}': no such era";
+        }
+
+        world.EraFeast.FeastedEraOrder = def.Order;
+        return null;
     }
 }

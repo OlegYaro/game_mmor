@@ -29,6 +29,20 @@ public sealed record CharterBalanceDef(
     /// <summary>The charter <paramref name="id"/>, or null.</summary>
     public CharterDef? CharterOf(string? id) => Charters.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.Ordinal));
 
+    /// <summary>The value of the effect <paramref name="kind"/> of the charter <paramref name="id"/>; 0 when it has none.</summary>
+    public int EffectOf(string? id, string kind)
+    {
+        foreach (CharterEffectDef effect in CharterOf(id)?.Effects ?? [])
+        {
+            if (string.Equals(effect.Kind, kind, StringComparison.Ordinal))
+            {
+                return effect.Value;
+            }
+        }
+
+        return 0;
+    }
+
     /// <summary>Checks that there are at least two charters, each named once and each with an effect, none of them repeating a kind.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
     public IEnumerable<(string Path, string Message)> CheckConsistency()
@@ -73,12 +87,36 @@ public static class CharterEffects
 {
     /// <summary>
     /// Pattern of an effect kind: <c>wall_hp_permille</c> and <c>tower_hp_permille</c> add thousandths to the health of walls and towers;
-    /// <c>cauldron_free</c> (1) fits a cauldron to a gate without lumber; <c>ballista_fit_ticks_permille</c> multiplies the time of fitting a
+    /// <c>cauldron_free</c> (1) fits a cauldron to a gate without materials;<c>ballista_fit_ticks_permille</c> multiplies the time of fitting a
     /// ballista (500: half); <c>garrison_morale_start</c> adds morale at the start of a garrison behind a wall;
     /// <c>march_supply_days</c> adds days of supplies to a march; <c>march_speed_permille</c> adds thousandths to a march's speed;
     /// <c>intel_age_permille</c> multiplies the speed at which a scouting record ages (500: half as fast).
     /// </summary>
     public const string Pattern = "^(wall_hp_permille|tower_hp_permille|cauldron_free|ballista_fit_ticks_permille|garrison_morale_start|march_supply_days|march_speed_permille|intel_age_permille)$";
+
+    /// <summary>Thousandths added to the health of the player's walls.</summary>
+    public const string WallHpPermille = "wall_hp_permille";
+
+    /// <summary>Thousandths added to the health of the player's towers.</summary>
+    public const string TowerHpPermille = "tower_hp_permille";
+
+    /// <summary>1: fitting a cauldron to a gate costs no materials (wave 4b-1 reads «без досок» as the whole fit cost).</summary>
+    public const string CauldronFree = "cauldron_free";
+
+    /// <summary>The time of fitting a ballista in thousandths of the data's (500: half).</summary>
+    public const string BallistaFitTicksPermille = "ballista_fit_ticks_permille";
+
+    /// <summary>Morale added at the start of a squad of the player behind its wall.</summary>
+    public const string GarrisonMoraleStart = "garrison_morale_start";
+
+    /// <summary>Days of supplies added to the player's campaign.</summary>
+    public const string MarchSupplyDays = "march_supply_days";
+
+    /// <summary>Thousandths added to the speed of the player's campaign on its trips off the map.</summary>
+    public const string MarchSpeedPermille = "march_speed_permille";
+
+    /// <summary>The ageing speed of the player's intel in thousandths (500: half as fast).</summary>
+    public const string IntelAgePermille = "intel_age_permille";
 }
 
 /// <summary>One lasting effect of a charter.</summary>

@@ -309,7 +309,8 @@ public static class Intel
 
     /// <summary>
     /// The garrison range <paramref name="record"/> tells now: as seen, widened by <see cref="RaidIntelDef.AgePermillePerDay"/> on each side
-    /// for every day since (in ticks, rounded outwards); (-1, -1) while the garrison was never seen.
+    /// for every day since (in ticks, rounded outwards; the player's records at the pace of the charter in force, wave 4b, Г2); (-1, -1) while
+    /// the garrison was never seen.
     /// </summary>
     public static (int Low, int High) GarrisonNow(Simulation sim, IntelRecord record)
     {
@@ -321,6 +322,11 @@ public static class Intel
         }
 
         int perDay = sim.Content.Raids.Intel?.AgePermillePerDay ?? 0;
+        if (record.Observer == FactionIds.Player)
+        {
+            perDay = (int)CharterRules.Scale(sim, CharterEffects.IntelAgePermille, perDay); // wave 4b (Г2): «Вольные дружины», half as fast
+        }
+
         long widen = Math.Min(Permille, Math.Max(0, sim.Tick - record.SeenTick) * perDay / Math.Max(1, sim.Calendar.TicksPerDay));
         int low = (int)((long)record.GarrisonLow * (Permille - widen) / Permille);
         int high = (int)((((long)record.GarrisonHigh * (Permille + widen)) + Permille - 1) / Permille);

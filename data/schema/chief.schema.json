@@ -259,6 +259,11 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "eraFeast": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "Wave 4b (Г9): true for the feast of a new era — once a new era is reached it may be issued out of turn, past its rest and the limit of decrees in force."
                 }
               },
               "required": [

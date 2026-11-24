@@ -53,7 +53,7 @@ public sealed class ContentCatalog
         Orders = defs.OfType<OrdersBalanceDef>().Single();
         Assault = defs.OfType<AssaultBalanceDef>().Single();
         Battle = defs.OfType<BattleBalanceDef>().Single();
-        Charters = defs.OfType<CharterBalanceDef>().SingleOrDefault();
+        Charters = defs.OfType<CharterBalanceDef>().Single();
         Talents = [.. defs.OfType<TalentDef>().OrderBy(t => t.Rank).ThenBy(t => t.Id, StringComparer.Ordinal)];
         Gear = defs.OfType<GearDef>().ToArray();
         Units = defs.OfType<UnitDef>().ToArray();
@@ -142,10 +142,9 @@ public sealed class ContentCatalog
     public BattleBalanceDef Battle { get; }
 
     /// <summary>
-    /// The pair of charters of the town hall (data/balance/charters.json, wave 4b, Г2); null while the file is absent (the logic of
-    /// wave 4b-1 makes it required and reads it).
+    /// The pair of charters of the town hall (data/balance/charters.json, wave 4b, Г2; required since wave 4b-1, <see cref="Buildings.CharterRules"/>).
     /// </summary>
-    public CharterBalanceDef? Charters { get; }
+    public CharterBalanceDef Charters { get; }
 
     /// <summary>The chief's talents by rank, then id (data/heroes/talents.json, wave 5a).</summary>
     public IReadOnlyList<TalentDef> Talents { get; }
@@ -308,6 +307,7 @@ public sealed class ContentCatalog
         RequireExactlyOne<OrdersBalanceDef>(loaded, errors, "data/balance/orders.json");
         RequireExactlyOne<AssaultBalanceDef>(loaded, errors, "data/balance/assault.json");
         RequireExactlyOne<BattleBalanceDef>(loaded, errors, "data/balance/battle.json");
+        RequireExactlyOne<CharterBalanceDef>(loaded, errors, "data/balance/charters.json");
         if (!loaded.Any(l => l.Def is NameListDef))
         {
             errors.Add(new ContentError(ContentErrorKind.Missing, string.Empty, string.Empty, "No NameListDef found (data/names/*.json)."));
@@ -1438,6 +1438,12 @@ public sealed class ContentCatalog
                 {
                     CheckTarget<ProfessionDef>(file, $"$.items[{index}].levels[{level}].garrison.professions[{p}]", building.Id, professions[p], "profession", byId, errors);
                 }
+            }
+
+            if (levelDef.Tavern is { } tavern)
+            {
+                // Wave 4b (Г4): the veteran comes as a soldier's profession.
+                CheckTarget<ProfessionDef>(file, $"$.items[{index}].levels[{level}].tavern.veteranProfession", building.Id, tavern.VeteranProfession, "profession", byId, errors);
             }
 
             if (level > 0 && levelDef.Defense?.Kind != building.Levels[0].Defense?.Kind)

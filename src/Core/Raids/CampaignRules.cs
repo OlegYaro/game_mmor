@@ -352,7 +352,7 @@ public static partial class CampaignRules
         int room = Math.Min(Math.Min(quote.Cap, candidates.Count), Math.Min(MilitiaPrice.CampaignRoom(sim.Content, soldiers), FighterCap(sim) - fighters.Count));
         room = Math.Max(0, room);
         List<EntityId> going = candidates.GetRange(0, Math.Min(room, Math.Max(0, wanted)));
-        long work = MilitiaPrice.WorkGold(sim, going, (long)sim.Content.Campaign.SupplyDays * sim.Calendar.TicksPerDay);
+        long work = MilitiaPrice.WorkGold(sim, going, (long)SupplyDays(sim) * sim.Calendar.TicksPerDay);
         return new CampaignMilitia(going, room, work, room == 0 ? AlarmRules.MilitiaTooFew : null);
     }
 

@@ -74,6 +74,24 @@ public enum ChiefEventKind : byte
 
     /// <summary>Wave 5b: the settlement has no resident left; the party ends if none comes in <see cref="ChiefEvent.Amount"/> days.</summary>
     Deserted = 18,
+
+    /// <summary>
+    /// Wave 4b (Г2): the charter <see cref="ChiefEvent.Name"/> was chosen at the town hall for <see cref="ChiefEvent.Amount"/> gold;
+    /// <see cref="ChiefEvent.Reason"/> <c>now</c> when its effects start at once, <c>later</c> when they start after the change's delay.
+    /// </summary>
+    CharterChosen = 19,
+
+    /// <summary>Wave 4b (Г2): the effects of the charter <see cref="ChiefEvent.Name"/> are in force now.</summary>
+    CharterInForce = 20,
+
+    /// <summary>
+    /// Wave 4b (Г4): a rumour of the tavern for <see cref="ChiefEvent.Amount"/> gold named the <see cref="ChiefEvent.Name"/> (a point of interest
+    /// kind) at <see cref="ChiefEvent.Reason"/> (<c>x,y</c>), now explored on the map.
+    /// </summary>
+    RumourBought = 21,
+
+    /// <summary>Wave 4b (Г4): a veteran came from the tavern for <see cref="ChiefEvent.Amount"/> gold as a <see cref="ChiefEvent.Name"/> (profession).</summary>
+    VeteranHired = 22,
 }
 
 /// <summary>

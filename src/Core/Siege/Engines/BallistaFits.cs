@@ -98,10 +98,18 @@ public static class BallistaFits
         GameWorld world = sim.World!;
         BallistaFitDef fit = sim.Content.Siege.BallistaFit!;
         BuildingRules.Spend(sim, fit.FitCost);
-        world.Engines.SetFit(new BallistaFitRecord(tower, sim.Tick + fit.FitTicks, BallistaFitRecord.NeverShot));
+        long ready = sim.Tick + FitTicks(sim, fit);
+        world.Engines.SetFit(new BallistaFitRecord(tower, ready, BallistaFitRecord.NeverShot));
         Building b = world.Buildings.Get(tower);
         sim.Log.Write(sim.Tick, LogLevel.Info, Fortifications.LogCategory, "A ballista is fitted to tower {tower} at {x},{y}, ready at {tick}",
-            LogField.Of("tower", tower.ToString()), LogField.Of("x", b.X), LogField.Of("y", b.Y), LogField.Of("tick", sim.Tick + fit.FitTicks));
+            LogField.Of("tower", tower.ToString()), LogField.Of("x", b.X), LogField.Of("y", b.Y), LogField.Of("tick", ready));
+    }
+
+    /// <summary>Ticks a fit takes now: the data's <see cref="BallistaFitDef.FitTicks"/>, scaled by the charter in force (wave 4b, Г2: half under «Крепкие стены»).</summary>
+    public static long FitTicks(Simulation sim, BallistaFitDef fit)
+    {
+        ArgumentNullException.ThrowIfNull(fit);
+        return Buildings.CharterRules.Scale(sim, CharterEffects.BallistaFitTicksPermille, fit.FitTicks);
     }
 
     /// <summary>

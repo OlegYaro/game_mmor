@@ -184,12 +184,18 @@ public sealed record ChiefBalanceDef(
 /// <param name="Hours">Game hours it stays in force.</param>
 /// <param name="RestHours">Game hours after it ends before it can be issued again.</param>
 /// <param name="Effects">What it changes while in force.</param>
+/// <param name="EraFeast">
+/// Wave 4b (Г9, «пир эпохи»): true for the feast of a new era — once the settlement reaches a new era it may be issued out of turn, past
+/// its rest and the limit of decrees in force (<see cref="Heroes.EdictRules.EraFeastOpen"/>).
+/// </param>
 public sealed record EdictDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(0, 100000)] int Gold,
     [property: Range(1, 720)] int Hours,
     [property: Range(0, 2400)] int RestHours,
-    IReadOnlyList<TalentEffectDef> Effects) : IContentSection;
+    IReadOnlyList<TalentEffectDef> Effects,
+    [property: Description("Wave 4b (Г9): true for the feast of a new era — once a new era is reached it may be issued out of turn, past its rest and the limit of decrees in force.")]
+    bool EraFeast = false) : IContentSection;
 
 /// <summary>Kinds of a milestone of the party's goal (<see cref="MilestoneDef.Kind"/>).</summary>
 public static class MilestoneKinds

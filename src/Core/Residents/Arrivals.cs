@@ -198,7 +198,8 @@ public static class Arrivals
         int eaters = world is null ? 0 : FoodSupply.Eaters(world);
         long needPerDay = FoodSupply.NeedOf(sim, eaters + 1, FoodSupply.Soldiers(sim));
         long harvest = FoodSupply.HarvestPerDay(sim);
-        ArrivalGate gate = population >= Construction.PopulationLimit(sim) && population < economy.MaxResidents
+        // Wave 4b (Г4): the tavern's veterans take no place under the era's cap.
+        ArrivalGate gate = Construction.EraPopulation(sim) >= Construction.PopulationLimit(sim) && population < economy.MaxResidents
             ? ArrivalGate.EraCap
             : GateOf(sim, population, food, needPerDay, harvest);
         long foodNeeded = gate is ArrivalGate.WinterStock or ArrivalGate.WinterShort
