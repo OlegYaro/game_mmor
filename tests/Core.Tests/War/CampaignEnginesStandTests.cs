@@ -53,7 +53,8 @@ public sealed class CampaignEnginesStandTests(ITestOutputHelper output)
     /// <summary>
     /// The mantlet in a whole campaign: two of them next to the ram must not make the storm cost more soldiers than the ram alone (they are
     /// the point of the shield against the archers of the walls). RED on 22.11.2026 (stream 4a-4): 29 soldiers fell with them against 16 with
-    /// the ram alone over six runs; see PROGRESS-4a-notes (W4A4-3).
+    /// the ram alone over six runs; see PROGRESS-4a-notes (W4A4-3). Green since stream 6-M (the mantlet is the shooters' shield, not a crew
+    /// of the gate): 19 against 21.
     /// </summary>
     [Fact]
     [Trait("Req", "FR-WAR-15")]

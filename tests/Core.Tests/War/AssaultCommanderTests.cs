@@ -190,6 +190,68 @@ public sealed class AssaultCommanderTests(ITestOutputHelper output)
         Assert.Null(sim.ComputeHashes().FindFirstMismatch(copy.ComputeHashes()));
     }
 
+    // Stream 6-M (W4A4-B1): a mantlet of the storm is the shooters' shield, not a crew of the gate — it walks to a post in front of the
+    // shooters' post, never next to a gate (the ram's escort stands there), and the storm with it lives through a save tick for tick.
+    [Fact]
+    [Trait("Req", "FR-WAR-06")]
+    [Trait("Req", "FR-SAVE-04")]
+    public void AMantletShieldsTheShootersInsteadOfCrewingTheGate()
+    {
+        var stand = new CampaignStand(CampaignStandTactic.Storm, 0, guards: 6, archers: 2, garrisonPoints: 240, rams: 1, mantlets: 2);
+        Simulation sim = stand.Sim;
+        GameWorld world = sim.World!;
+        List<EntityId> mantlets = [.. CampaignRules.DefaultFighters(sim).Where(f => Data.Get<UnitDef>(world.Combatants.Get(f).Unit).Engine == Core.Siege.Engines.Mantlets.Kind)];
+        Assert.Equal(2, mantlets.Count);
+        CampaignTestWorld.Start(sim, stand.CampId);
+        CampaignTestWorld.StepUntil(sim, CampaignPhase.Camp);
+        sim.Enqueue(new CampaignOrderCommand(CampaignRules.AssaultOrder));
+        CombatTestWorld.StepUntil(sim, () => CampaignRules.TryGet(world, out PartyRecord p) && p.Assault is { Fronts.Count: > 0 }, 600);
+        for (int i = 0; i < 100; i++)
+        {
+            sim.Step();
+        }
+
+        bool NextToAGate(int tile)
+        {
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    if (world.Walls.Layer.TryGetGate(tile + (dy * world.Size) + dx, out _, out _))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        var posts = new HashSet<int>();
+        foreach (EntityId mantlet in mantlets)
+        {
+            Assert.Equal(PartyRole.Crew, world.PartyMembers.Get(mantlet).Role);
+            CombatOrder order = world.CombatOrders.Get(mantlet);
+            Assert.Equal(CombatOrderKind.Move, order.Kind);
+            Assert.False(NextToAGate(order.Tile), $"the mantlet {mantlet} was sent next to the gate, to {order.Tile}");
+            posts.Add(order.Tile);
+        }
+
+        Assert.Equal(2, posts.Count); // side by side, not on one tile
+
+        byte[] bytes = SaveGame.ToBytes(sim);
+        SaveLoadResult loaded = SaveGame.Read(bytes, sim.Content);
+        Assert.True(loaded.Succeeded, loaded.Error?.Message);
+        Simulation copy = loaded.Simulation!;
+        for (int i = 0; i < 200; i++)
+        {
+            sim.Step();
+            copy.Step();
+        }
+
+        Assert.Null(sim.ComputeHashes().FindFirstMismatch(copy.ComputeHashes()));
+    }
+
     // What the party's fighters do (for a failing check's message).
     private static string Describe(Simulation sim, PartyRecord party)
     {
