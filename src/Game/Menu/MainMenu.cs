@@ -2,6 +2,7 @@ using Core.Save;
 using Core.Sim;
 using Game.Sim;
 using Game.Ui;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Menu;
@@ -20,7 +21,11 @@ public partial class MainMenu : Control
     private SettingsPanel _settings = null!;
     private CreditsPanel _credits = null!;
     private Label _busy = null!;
-    private Button _continue = null!;
+    private KitButton _continue = null!;
+    private KitButton _newPrimary = null!;
+    private KitButton _newPlain = null!;
+    private KitButton _loadButton = null!;
+    private Label _continueInfo = null!;
     private readonly Dictionary<Control, CenterContainer> _wrappers = [];
     private Control[] _pages = null!;
 
@@ -56,13 +61,22 @@ public partial class MainMenu : Control
         tagline.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _mainPage.AddChild(tagline);
         _mainPage.AddChild(new HSeparator());
-        _mainPage.AddChild(UiKit.Button("ui.menu.new_game", () => ShowPage(_newGame)));
-        _continue = UiKit.Button("ui.menu.continue", OnContinue);
+        // One Primary at a time (В13): «Продолжить» while a save exists, else «Новая игра»; «Загрузить» only with saves; the exit is Danger.
+        _continue = Button("MenuContinue", ButtonKind.Primary, "ui.menu.continue", OnContinue);
         _mainPage.AddChild(_continue);
-        _mainPage.AddChild(UiKit.Button("ui.menu.load", () => ShowPage(_load)));
-        _mainPage.AddChild(UiKit.Button("ui.menu.settings", () => ShowPage(_settings)));
-        _mainPage.AddChild(UiKit.Button("ui.menu.credits", () => ShowPage(_credits)));
-        _mainPage.AddChild(UiKit.Button("ui.menu.quit", () => QuitRequested?.Invoke()));
+        _continueInfo = UiTheme.Label(string.Empty, UiTheme.Muted, HorizontalAlignment.Center);
+        _mainPage.AddChild(_continueInfo);
+        _newPrimary = Button("MenuNewGame", ButtonKind.Primary, "ui.menu.new_game", () => ShowPage(_newGame));
+        _newPlain = Button("MenuNewGameMore", ButtonKind.Secondary, "ui.menu.new_game", () => ShowPage(_newGame));
+        _loadButton = Button("MenuLoad", ButtonKind.Secondary, "ui.menu.load", () => ShowPage(_load));
+        _continue.Visible = _loadButton.Visible = _newPlain.Visible = _continueInfo.Visible = false; // until a save is found
+        _mainPage.AddChild(_newPrimary);
+        _mainPage.AddChild(_newPlain);
+        _mainPage.AddChild(_loadButton);
+        _mainPage.AddChild(Button("MenuSettings", ButtonKind.Secondary, "ui.menu.settings", () => ShowPage(_settings)));
+        _mainPage.AddChild(Button("MenuCredits", ButtonKind.Secondary, "ui.menu.credits", () => ShowPage(_credits)));
+        _mainPage.AddChild(new HSeparator());
+        _mainPage.AddChild(Button("MenuQuit", ButtonKind.Danger, "ui.menu.quit", () => QuitRequested?.Invoke()));
         _busy = UiKit.Label("ui.newgame.generating", 20, HorizontalAlignment.Center);
         _busy.Visible = false;
         _mainPage.AddChild(_busy);
@@ -166,8 +180,8 @@ public partial class MainMenu : Control
     private static GradientTexture2D Vignette()
     {
         var gradient = new Gradient();
-        gradient.SetColor(0, new Color(0.04f, 0.03f, 0.02f, 0.25f));
-        gradient.SetColor(1, new Color(0.04f, 0.03f, 0.02f, 0.85f));
+        gradient.SetColor(0, Tok.SurfaceInset with { A = 0.25f });
+        gradient.SetColor(1, Tok.SurfaceInset with { A = 0.85f });
         return new GradientTexture2D
         {
             Gradient = gradient,
@@ -179,6 +193,14 @@ public partial class MainMenu : Control
         };
     }
 
+    private static KitButton Button(string id, ButtonKind kind, string key, Action onPressed)
+    {
+        var button = new KitButton(id, kind, key);
+        button.Pressed += onPressed;
+        return button;
+    }
+
+    // «Продолжить» (with the day of the newest save) and «Загрузить» exist only while a save does; one of the «Новая игра» buttons is Primary.
     private void RefreshContinue()
     {
         if (_continue is null || _host is not { IsInitialized: true })
@@ -186,7 +208,18 @@ public partial class MainMenu : Control
             return;
         }
 
-        _continue.Disabled = SaveSlots.FindNewest(_host.Slots.List()) is null;
+        SaveSlotEntry? newest = SaveSlots.FindNewest(_host.Slots.List());
+        bool saves = newest is not null;
+        _continue.Visible = saves;
+        _loadButton.Visible = saves;
+        _newPlain.Visible = saves;
+        _newPrimary.Visible = !saves;
+        _continueInfo.Visible = saves && newest!.Info is not null;
+        if (newest?.Info is { } info)
+        {
+            _continueInfo.Text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Tr("ui.menu.continue_info"), info.Day + 1,
+                Tr("ui.difficulty." + DifficultyNames.ToName(info.Difficulty)));
+        }
     }
 
     private void OnContinue()

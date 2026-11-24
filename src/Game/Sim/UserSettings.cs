@@ -32,6 +32,7 @@ public static class UserSettings
     private const string BusVolumeSuffix = "_volume";
     private const string ScrollZoomsKey = "trackpad_scroll_zooms";
     private const string UiScaleKey = "ui_scale";
+    private const string ColorPresetKey = "color_preset";
     private const string MapSection = "map";
     private const string MapLayerPrefix = "layer_";
 
@@ -67,6 +68,27 @@ public static class UserSettings
         Effects = quality;
         EffectsChanged?.Invoke();
         Save();
+    }
+
+    /// <summary>
+    /// The id of the colour preset of the world (<c>data/art/atmosphere.json</c>), or empty while the player never chose: the
+    /// data's default preset is then in use. A user setting, never part of a save.
+    /// </summary>
+    public static string ColorPreset { get; private set; } = string.Empty;
+
+    /// <summary>Raised after the colour preset changed.</summary>
+    public static event Action? ColorPresetChanged;
+
+    /// <summary>Chooses the colour preset of the world (an empty id returns to the data's default), tells the world view and saves.</summary>
+    public static void SetColorPreset(string preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        if (preset != ColorPreset)
+        {
+            ColorPreset = preset;
+            ColorPresetChanged?.Invoke();
+            Save();
+        }
     }
 
     private static CinemaLevel? _cinema;
@@ -190,6 +212,7 @@ public static class UserSettings
             Effects = Enum.IsDefined((EffectsQuality)effects) ? (EffectsQuality)effects : DefaultEffects;
             TrackpadScrollZooms = config.GetValue(Section, ScrollZoomsKey, false).AsBool();
             UiScale = Math.Max(0, config.GetValue(Section, UiScaleKey, 0).AsInt32());
+            ColorPreset = config.GetValue(Section, ColorPresetKey, string.Empty).AsString();
             foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
             {
                 float value = config.GetValue(Section, BusKey(bus), _busDefaults[(int)bus]).AsSingle();
@@ -276,6 +299,7 @@ public static class UserSettings
         config.SetValue(Section, EffectsKey, (int)Effects);
         config.SetValue(Section, ScrollZoomsKey, TrackpadScrollZooms);
         config.SetValue(Section, UiScaleKey, UiScale);
+        config.SetValue(Section, ColorPresetKey, ColorPreset);
         foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
         {
             config.SetValue(Section, BusKey(bus), _busVolumes[(int)bus]);

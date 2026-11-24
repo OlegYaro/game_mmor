@@ -1,7 +1,5 @@
 # One-off styles still allowed (UiStyleBanTests, 04_ui_design.md §A8, ADR 0032): path|count|reason.
 # The list only shrinks. A panel rebuilt from the Kit leaves it; nothing new joins it. Counts as of wave 2-A (2026-11-06).
-src/Game/Menu/MainMenu.cs|2|menus are rebuilt in wave 5 (B13: one Primary, Danger exit)
-src/Game/Menu/PauseMenu.cs|1|menus are rebuilt in wave 5 (B13)
 src/Game/Ui/ChronicleWindow.cs|5|the chronicle moves to the Kit in wave 5 (B9, the critical level and the chronicle)
 src/Game/Ui/CommandOverlay.cs|15|squad colours and order hints move to tokens with the army HUD in wave 3 (B6, B13)
 src/Game/Ui/CommandIcon.cs|1|the dimmed tint of a disabled order icon; moves to a token with the icon states in wave 5 (A7)
@@ -10,12 +8,9 @@ src/Game/Ui/CreditsPanel.cs|1|menus are rebuilt in wave 5 (B13)
 src/Game/Ui/DevConsolePanel.cs|1|the developer console is not player interface; moved to the Kit in wave 5
 src/Game/Ui/FloatingText.cs|7|text over the world; the news levels rework it in wave 5 (B9)
 src/Game/Ui/GoalPanel.cs|11|the goals panel folds to «now / next» in wave 5 (B12)
-src/Game/Ui/HeroWindow.cs|10|the hero window gets tabs in wave 5 (B11)
 src/Game/Ui/InspectorPanel.Siege.cs|1|the inspector is rebuilt in wave 5 (B12: art head, StatusLine)
 src/Game/Ui/InspectorPanel.cs|6|the inspector is rebuilt in wave 5 (B12)
 src/Game/Ui/LetterCard.cs|5|letters move to the Kit in wave 5 (B9, the critical level)
-src/Game/Ui/NewGamePanel.cs|2|the new game form becomes cards in wave 5 (B10)
-src/Game/Ui/PartyOutcomePanel.cs|3|the outcome card is rebuilt with the hero window in wave 5 (B11)
 src/Game/Ui/RaidPanel.cs|7|the alarm block joins the battle HUD in wave 3 (B6.6, B13)
 src/Game/Ui/RecruitPicker.cs|6|recruiting with multiple choice is rebuilt in wave 3 (B6.4)
 src/Game/Ui/ResourceIcon.cs|1|the dimmed tint of a disabled icon; moves to a token with the icon states in wave 5 (A7)

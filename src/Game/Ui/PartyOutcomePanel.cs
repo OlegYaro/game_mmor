@@ -4,6 +4,7 @@ using Core.Entities;
 using Core.Heroes;
 using Core.Sim;
 using Game.Sim;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
@@ -62,43 +63,51 @@ public partial class PartyOutcomePanel : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); // in the tree already: the offsets must follow the screen, not keep a zero rect
         ProcessMode = ProcessModeEnum.Always;
         MouseFilter = MouseFilterEnum.Stop;
-        var shade = new ColorRect { Color = new Color(0, 0, 0, 0.55f), MouseFilter = MouseFilterEnum.Stop };
+        var shade = new Panel { ThemeTypeVariation = UiTheme.ScrimPanel, MouseFilter = MouseFilterEnum.Stop };
         shade.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(shade);
 
+        // A parchment card (04_ui_design: letters, the chronicle and the outcome stand on paper); the actions under the numbers:
+        // one Primary — «Продолжить» after a victory, «Загрузить сохранение» after a defeat.
+        var card = new KitPanel("OutcomeCard", PanelKind.Parchment);
         VBoxContainer column = UiKit.Column(12);
-        column.CustomMinimumSize = new Vector2(560, 0);
-        _title = UiKit.Label(string.Empty, 34, HorizontalAlignment.Center);
-        _title.ThemeTypeVariation = UiTheme.Heading;
+        column.CustomMinimumSize = new Vector2(Tok.WindowWidth(WindowClass.M) * 3 / 4, 0);
+        _title = UiTheme.Label(string.Empty, UiTheme.PaperTitleText, HorizontalAlignment.Center);
+        _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_title);
-        _body = UiKit.Label(string.Empty);
+        _body = UiTheme.Label(string.Empty, UiTheme.PaperText, HorizontalAlignment.Center);
         _body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _body.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(_body);
         column.AddChild(new HSeparator());
-        _stats = UiKit.Label(string.Empty);
+        _stats = UiTheme.Label(string.Empty, UiTheme.PaperText);
         _stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _stats.ThemeTypeVariation = UiTheme.Muted;
         column.AddChild(_stats);
         column.AddChild(new HSeparator());
-        _continue = UiKit.Button("ui.outcome.continue", Close);
-        _continue.TooltipText = "ui.outcome.continue_tip";
+        _continue = new KitButton("OutcomeContinue", ButtonKind.Primary, "ui.outcome.continue") { TooltipText = "ui.outcome.continue_tip" };
+        _continue.Pressed += Close;
         column.AddChild(_continue);
-        _load = UiKit.Button("ui.outcome.load", () =>
+        _load = new KitButton("OutcomeLoad", ButtonKind.Primary, "ui.outcome.load");
+        _load.Pressed += () =>
         {
             Close();
             LoadRequested?.Invoke();
-        });
+        };
         column.AddChild(_load);
-        _watch = UiKit.Button("ui.outcome.watch", Close);
+        _watch = new KitButton("OutcomeWatch", ButtonKind.Secondary, "ui.outcome.watch");
+        _watch.Pressed += Close;
         column.AddChild(_watch);
-        _menu = UiKit.Button("ui.outcome.menu", () =>
+        _menu = new KitButton("OutcomeMenu", ButtonKind.Secondary, "ui.outcome.menu");
+        _menu.Pressed += () =>
         {
             Close();
             MenuRequested?.Invoke();
-        });
+        };
         column.AddChild(_menu);
-        AddChild(UiKit.CenteredPanel(column));
+        card.AddChild(column);
+        var center = new CenterContainer();
+        center.SetAnchorsPreset(LayoutPreset.FullRect);
+        center.AddChild(card);
+        AddChild(center);
     }
 
     /// <summary>Connects the card to the simulation it watches.</summary>
@@ -183,7 +192,6 @@ public partial class PartyOutcomePanel : Control
         PartyGoalDef goal = PartyRules.Goal(sim);
         bool won = outcome == PartyRules.Victory;
         _title.Text = Tr(won ? "ui.outcome.victory.title" : "ui.outcome.defeat.title");
-        _title.AddThemeColorOverride("font_color", won ? UiTheme.Good : UiTheme.Warn);
         string reason = detail is PartyRules.RuinReason or PartyRules.FallenReason or PartyRules.HeroReason ? detail : "other";
         _body.Text = won
             ? BuildingText.Format(this, "ui.outcome.victory.body", Tr("goal.party." + goal.Id + ".title"), day)

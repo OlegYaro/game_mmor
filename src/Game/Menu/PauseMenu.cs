@@ -1,6 +1,7 @@
 using Core.Save;
 using Game.Sim;
 using Game.Ui;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Menu;
@@ -28,21 +29,24 @@ public partial class PauseMenu : Control
         Visible = false;
         SetAnchorsPreset(LayoutPreset.FullRect);
         ProcessMode = ProcessModeEnum.Always;
-        var shade = new ColorRect { Color = new Color(0, 0, 0, 0.6f) };
+        var shade = new Panel { ThemeTypeVariation = UiTheme.ScrimPanel };
         shade.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(shade);
 
         _mainPage = UiKit.Column(12);
         _mainPage.AddChild(UiKit.Label("ui.pause.title", 32, HorizontalAlignment.Center));
-        _mainPage.AddChild(UiKit.Button("ui.pause.resume", Close));
-        _mainPage.AddChild(UiKit.Button("ui.pause.save", () => ShowPage(_save)));
-        _mainPage.AddChild(UiKit.Button("ui.pause.load", () => ShowPage(_load)));
-        _mainPage.AddChild(UiKit.Button("ui.pause.settings", () => ShowPage(_settings)));
-        _mainPage.AddChild(UiKit.Button("ui.pause.to_menu", () =>
+        // One Primary (resume); leaving the game is Danger and asks first (В13).
+        _mainPage.AddChild(Button("PauseResume", ButtonKind.Primary, "ui.pause.resume", Close));
+        _mainPage.AddChild(Button("PauseSave", ButtonKind.Secondary, "ui.pause.save", () => ShowPage(_save)));
+        _mainPage.AddChild(Button("PauseLoad", ButtonKind.Secondary, "ui.pause.load", () => ShowPage(_load)));
+        _mainPage.AddChild(Button("PauseSettings", ButtonKind.Secondary, "ui.pause.settings", () => ShowPage(_settings)));
+        _mainPage.AddChild(new HSeparator());
+        _mainPage.AddChild(Button("PauseToMenu", ButtonKind.Secondary, "ui.pause.to_menu", () =>
         {
             Close();
             ExitToMenuRequested?.Invoke();
         }));
+        _mainPage.AddChild(Button("PauseQuit", ButtonKind.Danger, "ui.pause.quit", () => UiKit.Ask(this, "ui.pause.quit_confirm", () => GetTree().Quit())));
 
         _save = new SlotListPanel(SlotListMode.Save);
         _save.SlotChosen += OnSaveChosen;
@@ -137,6 +141,13 @@ public partial class PauseMenu : Control
             _host.InputBlocked = false;
             _host.Scheduler.IsPaused = _wasPaused;
         }
+    }
+
+    private static KitButton Button(string id, ButtonKind kind, string key, Action onPressed)
+    {
+        var button = new KitButton(id, kind, key);
+        button.Pressed += onPressed;
+        return button;
     }
 
     private void ShowPage(Control page)

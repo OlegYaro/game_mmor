@@ -1,26 +1,44 @@
 using System.Text;
+using Core.Buildings;
 using Core.Content;
 using Core.Heroes;
 using Core.Sim;
 using Game.Sim;
+using Game.Ui.Kit;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
+using CultureInfo = System.Globalization.CultureInfo;
 
 namespace Game.Ui;
 
 /// <summary>
-/// Window "Chief" (C; wave 5a, MOT-008…010, CON-014, CON-015, ADR 0026): the hero as chief — the title (the era), the level and the
-/// fame towards the next one (the tooltip names every deed that brings fame and how much), the hero's numbers with where they come
-/// from (the levels, the talents, the gear), the talent offered at a new level (one of two cards, each saying what it changes), the
-/// talents taken, the nine gear slots (a click takes a piece off), the armory (a click puts a piece on) and the forge's blueprints
-/// (a click orders the piece, the tooltip says why it cannot be ordered). Wave 5b (ADR 0027): the party's goal with its milestones
-/// (the next one with its progress; the other goals to choose while the first milestone is not reached; the outcome, the ruin clock),
-/// and the chief's decrees — each a card with its price, hours and effect, in force or resting with the hours left, or why it cannot
-/// be proclaimed; the militia stands among them (its own price in people, asked before the call). The window only reads Core and
-/// sends the chief's commands.
+/// Window «Вождь» (C; iteration 2, В12, 04_ui_design §B11; wave 5a MOT-008…010, CON-014, CON-015, ADR 0026, wave 5b ADR 0027): one window
+/// of the L class on four tabs, none of them taller than the window. «Вождь» — the title (the era), the level and the fame towards the
+/// next one (the tooltip names every deed that brings fame and how much), the hero's numbers with where they come from, the charter of
+/// the town hall in force, the talent offered at a new level (one of two cards, each saying what it changes) and the talents taken.
+/// «Снаряжение» — the nine slots (a click takes a piece off), the armory (a click puts a piece on) and the forge's blueprints (a click
+/// orders the piece, the tooltip says why it cannot be ordered). «Указы» — the decrees, each a card with its price, hours and effect, in
+/// force or resting with the hours left, or why it cannot be proclaimed; the militia stands among them (its price in people, asked
+/// before the call). «Цель партии» — the goal with its milestones (the next one with its progress; the outcome, the ruin clock) and
+/// the other goals to choose while the first milestone is not reached (a change asks first: it changes the party's strategy). The
+/// window only reads Core and sends the chief's commands.
 /// </summary>
-public partial class HeroWindow : ToggleWindow
+public partial class HeroWindow : KitWindow
 {
+    /// <summary>Tab of the chief.</summary>
+    public const int ChiefTab = 0;
+
+    /// <summary>Tab of the gear.</summary>
+    public const int GearTab = 1;
+
+    /// <summary>Tab of the decrees.</summary>
+    public const int EdictsTab = 2;
+
+    /// <summary>Tab of the party's goal.</summary>
+    public const int PartyTab = 3;
+
+    private static readonly string[] _tabKeys = ["ui.hero.tab.chief", "ui.hero.tab.gear", "ui.hero.tab.edicts", "ui.hero.tab.party"];
+
     private readonly StringBuilder _text = new();
     private readonly List<Button> _offer = [];
     private readonly List<Button> _slots = [];
@@ -28,10 +46,12 @@ public partial class HeroWindow : ToggleWindow
     private readonly List<Button> _forge = [];
     private readonly List<Button> _edicts = [];
     private readonly List<Button> _goals = [];
+    private readonly VBoxContainer[] _pages = new VBoxContainer[_tabKeys.Length];
     private Label _header = null!;
-    private ProgressBar _fame = null!;
+    private Bar _fame = null!;
     private Label _fameText = null!;
     private Label _stats = null!;
+    private Label _charter = null!;
     private Label _offerHint = null!;
     private HBoxContainer _offerRow = null!;
     private Label _talents = null!;
@@ -40,13 +60,14 @@ public partial class HeroWindow : ToggleWindow
     private Label _armoryEmpty = null!;
     private VBoxContainer _forgeList = null!;
     private Label _forgeStatus = null!;
-    private ScrollContainer _scroll = null!;
     private Label _party = null!;
+    private Label _goalHint = null!;
     private HFlowContainer _goalRow = null!;
     private Label _edictRule = null!;
-    private VBoxContainer _edictList = null!;
+    private GridContainer _edictList = null!;
     private Button _militia = null!;
     private ConfirmationDialog? _militiaQuestion;
+    private ConfirmationDialog? _goalQuestion;
     private long _shown = long.MinValue;
     private bool _languageDirty = true;
 
@@ -61,6 +82,9 @@ public partial class HeroWindow : ToggleWindow
 
     /// <summary>The text of the hero's numbers, for the smoke test.</summary>
     public string StatsText => _stats.Text;
+
+    /// <summary>The text of the charter in force (or why there is none), for the smoke test.</summary>
+    public string CharterText => _charter.Text;
 
     /// <summary>The button of the offered talent <paramref name="index"/> (for the smoke test).</summary>
     public Button OfferButton(int index) => _offer[index];
@@ -80,11 +104,23 @@ public partial class HeroWindow : ToggleWindow
     /// <summary>The buttons of the other goals to choose (visible while the goal may change), for the smoke test.</summary>
     public IReadOnlyList<Button> GoalButtons => _goals;
 
+    /// <summary>The tab shown now (0 chief, 1 gear, 2 decrees, 3 party).</summary>
+    public int CurrentTab { get; private set; }
+
+    /// <inheritdoc/>
+    protected override WindowClass Class => WindowClass.L;
+
+    /// <inheritdoc/>
     protected override string TitleKey => "ui.hero.title";
 
+    /// <inheritdoc/>
     protected override Key ToggleKey => Key.C;
 
-    protected override Vector2 WindowSize => new(1000, 720);
+    /// <inheritdoc/>
+    protected override Texture2D? HeadIcon => WorkshopUi.WindowIcon("hero");
+
+    /// <inheritdoc/>
+    protected override IReadOnlyList<string> TabKeys => _tabKeys;
 
     public override void _Notification(int what)
     {
@@ -94,101 +130,145 @@ public partial class HeroWindow : ToggleWindow
         }
     }
 
-    protected override void BuildContent(VBoxContainer column)
+    /// <summary>Shows the tab <paramref name="index"/> (the window's own tab keys 1–4 and the screenshots do it).</summary>
+    public void ShowTab(int index)
     {
-        _scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        var body = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
-        body.AddThemeConstantOverride("separation", UiTheme.SpaceS);
-        _scroll.AddChild(body);
-        column.AddChild(_scroll);
+        if (index < 0 || index >= _pages.Length)
+        {
+            return;
+        }
 
-        _header = UiKit.Label(string.Empty, 24);
-        _header.ThemeTypeVariation = UiTheme.Heading;
-        body.AddChild(_header);
-        _fame = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(0, 14), MouseFilter = MouseFilterEnum.Stop };
-        body.AddChild(_fame);
-        _fameText = UiKit.Label(string.Empty);
-        _fameText.ThemeTypeVariation = UiTheme.Muted;
+        CurrentTab = index;
+        Tabs?.Select(index);
+        for (int i = 0; i < _pages.Length; i++)
+        {
+            _pages[i].Visible = i == index;
+        }
+    }
+
+    /// <summary>Shows the decrees (the screenshots).</summary>
+    public void ShowEdicts() => ShowTab(EdictsTab);
+
+    /// <inheritdoc/>
+    protected override void BuildBody(VBoxContainer body, HBoxContainer footer)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        for (int i = 0; i < _pages.Length; i++)
+        {
+            _pages[i] = new VBoxContainer { Name = "Page" + i.ToString(CultureInfo.InvariantCulture), MouseFilter = MouseFilterEnum.Ignore };
+            body.AddChild(_pages[i]);
+        }
+
+        TabChosen += ShowTab;
+        BuildChiefPage(_pages[ChiefTab]);
+        BuildGearPage(_pages[GearTab]);
+        BuildEdictsPage(_pages[EdictsTab]);
+        BuildPartyPage(_pages[PartyTab]);
+        ShowTab(ChiefTab);
+    }
+
+    // The chief: numbers and the charter side by side, under them the talents.
+    private void BuildChiefPage(VBoxContainer page)
+    {
+        page.ThemeTypeVariation = UiTheme.LooseColumn;
+        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseColumn };
+        var numbers = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        _header = UiTheme.Label(string.Empty, UiTheme.Title);
+        numbers.AddChild(_header);
+        _fame = new Bar("HeroFame", BarKind.Neutral) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        numbers.AddChild(_fame);
+        _fameText = UiTheme.Label(string.Empty, UiTheme.Muted);
         _fameText.MouseFilter = MouseFilterEnum.Stop;
-        body.AddChild(_fameText);
-        _stats = UiKit.Label(string.Empty);
+        numbers.AddChild(_fameText);
+        _stats = UiTheme.Label(string.Empty);
         _stats.MouseFilter = MouseFilterEnum.Stop;
         _stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        body.AddChild(_stats);
-        body.AddChild(new HSeparator());
+        numbers.AddChild(_stats);
+        top.AddChild(numbers);
 
-        // Wave 5b: the party's goal and the decrees, right under the chief's numbers (the levers of the ruler come first).
-        body.AddChild(Heading("ui.hero.party"));
-        _party = UiKit.Label(string.Empty);
-        _party.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _party.MouseFilter = MouseFilterEnum.Stop;
-        body.AddChild(_party);
-        _goalRow = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
-        body.AddChild(_goalRow);
-        body.AddChild(new HSeparator());
-        body.AddChild(Heading("ui.hero.edicts"));
-        _edictRule = UiKit.Label(string.Empty);
-        _edictRule.ThemeTypeVariation = UiTheme.Muted;
-        _edictRule.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        body.AddChild(_edictRule);
-        _edictList = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        _edictList.AddThemeConstantOverride("separation", 4);
-        body.AddChild(_edictList);
-        _militia = EdictCard();
-        _militia.Pressed += PressMilitia;
-        _edictList.AddChild(_militia);
-        body.AddChild(new HSeparator());
+        var charter = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        charter.AddChild(new KitHeader("HeroCharterHead", "ui.hero.charter"));
+        _charter = UiTheme.Label(string.Empty);
+        _charter.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        charter.AddChild(_charter);
+        top.AddChild(charter);
+        page.AddChild(top);
 
-        body.AddChild(Heading("ui.hero.talents"));
-        _offerHint = UiKit.Label(string.Empty);
+        page.AddChild(new KitHeader("HeroTalentsHead", "ui.hero.talents"));
+        _offerHint = UiTheme.Label(string.Empty);
         _offerHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        body.AddChild(_offerHint);
-        _offerRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        _offerRow.AddThemeConstantOverride("separation", UiTheme.SpaceS);
+        page.AddChild(_offerHint);
+        _offerRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
         for (int i = 0; i < 2; i++)
         {
             int index = i;
-            var card = new Button
-            {
-                ThemeTypeVariation = UiTheme.CardButton,
-                FocusMode = FocusModeEnum.None,
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                CustomMinimumSize = new Vector2(0, 110),
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                ClipText = false,
-            };
+            Button card = Card();
             card.Pressed += () => ChooseOffered(index);
             _offer.Add(card);
             _offerRow.AddChild(card);
         }
 
-        body.AddChild(_offerRow);
-        _talents = UiKit.Label(string.Empty);
+        page.AddChild(_offerRow);
+        _talents = UiTheme.Label(string.Empty);
         _talents.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        body.AddChild(_talents);
-        body.AddChild(new HSeparator());
-
-        body.AddChild(Heading("ui.hero.gear"));
-        _slotGrid = new GridContainer { Columns = 3, MouseFilter = MouseFilterEnum.Ignore };
-        _slotGrid.AddThemeConstantOverride("h_separation", UiTheme.SpaceS);
-        _slotGrid.AddThemeConstantOverride("v_separation", 4);
-        body.AddChild(_slotGrid);
-        body.AddChild(Heading("ui.hero.armory"));
-        _armoryEmpty = UiKit.Label("ui.hero.armory_empty");
-        _armoryEmpty.ThemeTypeVariation = UiTheme.Muted;
-        body.AddChild(_armoryEmpty);
-        _armoryRow = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
-        body.AddChild(_armoryRow);
-        body.AddChild(new HSeparator());
-
-        body.AddChild(Heading("ui.hero.forge"));
-        _forgeStatus = UiKit.Label(string.Empty);
-        _forgeStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        body.AddChild(_forgeStatus);
-        _forgeList = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        body.AddChild(_forgeList);
+        page.AddChild(_talents);
     }
 
+    // The gear: the nine slots on the left, the armory and the forge on the right.
+    private void BuildGearPage(VBoxContainer page)
+    {
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseColumn };
+        var slots = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        slots.AddChild(new KitHeader("HeroGearHead", "ui.hero.gear"));
+        _slotGrid = new GridContainer { Columns = 2, MouseFilter = MouseFilterEnum.Ignore };
+        slots.AddChild(_slotGrid);
+        row.AddChild(slots);
+
+        var right = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        right.AddChild(new KitHeader("HeroArmoryHead", "ui.hero.armory"));
+        _armoryEmpty = UiTheme.Label("ui.hero.armory_empty", UiTheme.Muted);
+        right.AddChild(_armoryEmpty);
+        _armoryRow = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+        right.AddChild(_armoryRow);
+        right.AddChild(new KitHeader("HeroForgeHead", "ui.hero.forge"));
+        _forgeStatus = UiTheme.Label(string.Empty);
+        _forgeStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        right.AddChild(_forgeStatus);
+        _forgeList = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        right.AddChild(_forgeList);
+        row.AddChild(right);
+        page.AddChild(row);
+    }
+
+    // The decrees as cards, two to a row; the militia is the last card.
+    private void BuildEdictsPage(VBoxContainer page)
+    {
+        _edictRule = UiTheme.Label(string.Empty, UiTheme.Muted);
+        _edictRule.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        page.AddChild(_edictRule);
+        _edictList = new GridContainer { Columns = 2, MouseFilter = MouseFilterEnum.Ignore };
+        page.AddChild(_edictList);
+        _militia = EdictCard();
+        _militia.Pressed += PressMilitia;
+        _edictList.AddChild(_militia);
+    }
+
+    // The party's goal: the milestones as a list, the other goals to choose (Danger, with a question).
+    private void BuildPartyPage(VBoxContainer page)
+    {
+        page.ThemeTypeVariation = UiTheme.LooseColumn;
+        _party = UiTheme.Label(string.Empty);
+        _party.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _party.MouseFilter = MouseFilterEnum.Stop;
+        page.AddChild(_party);
+        _goalHint = UiTheme.Label("ui.hero.goal_hint", UiTheme.Muted);
+        _goalHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        page.AddChild(_goalHint);
+        _goalRow = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+        page.AddChild(_goalRow);
+    }
+
+    /// <inheritdoc/>
     protected override void OnBound()
     {
         foreach (Button b in _slots.Concat(_armory).Concat(_forge).Concat(_edicts).Concat(_goals))
@@ -205,6 +285,7 @@ public partial class HeroWindow : ToggleWindow
         _languageDirty = true;
     }
 
+    /// <inheritdoc/>
     protected override void Update(SimulationHost host)
     {
         CoreSimulation sim = host.Simulation;
@@ -223,11 +304,17 @@ public partial class HeroWindow : ToggleWindow
         _shown = signature;
         _languageDirty = false;
         FillHeader(sim);
+        FillCharter(sim);
         FillParty(sim, world);
         FillEdicts(sim, world);
         FillTalents(sim, world);
         FillGear(sim, world);
         FillForge(sim, world);
+        if (Tabs is { } tabs)
+        {
+            tabs.Tabs[ChiefTab].SetCount(ChiefRules.PendingChoices(sim));
+            tabs.Tabs[EdictsTab].SetCount(EdictRules.InForceCount(sim));
+        }
     }
 
     // ------------------------------------------------------------ header and numbers
@@ -241,9 +328,15 @@ public partial class HeroWindow : ToggleWindow
         string title = Tr("title.ruler." + ChiefRules.Title(sim).Id);
         _header.Text = BuildingText.Format(this, "ui.hero.header", title, level, chief.MaxLevel);
         int from = chief.LevelFame[level - 1];
-        _fame.MinValue = from;
-        _fame.MaxValue = next < 0 ? Math.Max(from + 1, fame) : next;
-        _fame.Value = next < 0 ? _fame.MaxValue : fame;
+        if (next < 0)
+        {
+            _fame.Set(1, 1);
+        }
+        else
+        {
+            _fame.Set(fame - from, next - from);
+        }
+
         _fameText.Text = next < 0 ? BuildingText.Format(this, "ui.hero.fame_top", fame) : BuildingText.Format(this, "ui.hero.fame", fame, next);
         string deeds = FameTip(chief.Fame);
         _fame.TooltipText = deeds;
@@ -298,6 +391,31 @@ public partial class HeroWindow : ToggleWindow
         return _text.ToString();
     }
 
+    // ------------------------------------------------------------ the town hall's charter (wave 4b-4, ADR 0037)
+
+    // The charter in force or waiting with its lasting effects; without one, why not (the era, or the choice still to make).
+    private void FillCharter(CoreSimulation sim)
+    {
+        IReadOnlyList<CharterCard> cards = LadderText.Charters(sim);
+        CharterCard? chosen = cards.FirstOrDefault(c => c.State is CharterStanding.InForce or CharterStanding.Waiting);
+        _text.Clear();
+        if (chosen is null)
+        {
+            _text.Append(Tr(cards.Count > 0 && cards[0].State == CharterStanding.Locked ? "ui.charter.state.locked" : "ui.hero.charter_none"));
+        }
+        else
+        {
+            _text.Append(Tr(LadderText.NameKey(chosen.Id))).Append(" — ")
+                .Append(chosen.State == CharterStanding.InForce ? Tr("ui.charter.state.in_force") : BuildingText.Format(this, "ui.charter.state.waiting", chosen.DaysLeft));
+            foreach (CharterEffectDef effect in chosen.Effects)
+            {
+                _text.Append('\n').Append(LadderText.EffectLine(k => Tr(k), effect));
+            }
+        }
+
+        _charter.Text = _text.ToString();
+    }
+
     // ------------------------------------------------------------ the party's goal (wave 5b)
 
     private void FillParty(CoreSimulation sim, GameWorld world)
@@ -318,7 +436,7 @@ public partial class HeroWindow : ToggleWindow
             else if (i == chief.Milestone && chief.Outcome == PartyRules.None)
             {
                 MilestoneProgress progress = PartyRules.Progress(sim, m);
-                string count = progress.Target > 1 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"  {Math.Min(progress.Current, progress.Target)}/{progress.Target}") : string.Empty;
+                string count = progress.Target > 1 ? string.Create(CultureInfo.InvariantCulture, $"  {Math.Min(progress.Current, progress.Target)}/{progress.Target}") : string.Empty;
                 _text.Append(BuildingText.Format(this, "ui.hero.milestone_next", title, count)).Append(" — ").Append(Tr("goal." + m.Id + ".why"));
             }
             else
@@ -356,14 +474,15 @@ public partial class HeroWindow : ToggleWindow
         PartyGoalDef[] others = [.. sim.Content.Chief.Goals.Where(g => g.Id != goal.Id)];
         while (_goals.Count < others.Length)
         {
-            var b = new Button { FocusMode = FocusModeEnum.None, TooltipText = "ui.hero.goal_choose_tip" };
+            var b = new KitButton("HeroGoal" + _goals.Count.ToString(CultureInfo.InvariantCulture), ButtonKind.Danger);
             int index = _goals.Count;
-            b.Pressed += () => ChooseGoal(index);
+            b.Pressed += () => AskGoal(index);
             _goals.Add(b);
             _goalRow.AddChild(b);
         }
 
         bool canChoose = PartyRules.CanChooseGoal(sim);
+        _goalHint.Visible = canChoose;
         for (int i = 0; i < _goals.Count; i++)
         {
             _goals[i].Visible = canChoose && i < others.Length;
@@ -375,19 +494,34 @@ public partial class HeroWindow : ToggleWindow
         }
     }
 
-    private void ChooseGoal(int index)
+    // A change of the goal changes the party's strategy: ask first, then send.
+    private void AskGoal(int index)
     {
         if (Host is not { IsRunning: true } host)
         {
             return;
         }
 
-        CoreSimulation sim = host.Simulation;
-        PartyGoalDef goal = PartyRules.Goal(sim);
-        PartyGoalDef[] others = [.. sim.Content.Chief.Goals.Where(g => g.Id != goal.Id)];
-        if (index < others.Length)
+        PartyGoalDef[] others = [.. host.Simulation.Content.Chief.Goals.Where(g => g.Id != PartyRules.Goal(host.Simulation).Id)];
+        if (index >= others.Length)
         {
-            Send(new ChooseGoalCommand(others[index].Id));
+            return;
+        }
+
+        if (_goalQuestion is not null && IsInstanceValid(_goalQuestion))
+        {
+            _goalQuestion.QueueFree();
+        }
+
+        string id = others[index].Id;
+        _goalQuestion = UiKit.AskText(this, BuildingText.Format(this, "ui.hero.goal_confirm", Tr("goal.party." + id + ".title")), () => ChooseGoal(id));
+    }
+
+    private void ChooseGoal(string goal)
+    {
+        if (Host is { IsRunning: true } host && PartyRules.CanChooseGoal(host.Simulation))
+        {
+            host.Send(new ChooseGoalCommand(goal));
         }
     }
 
@@ -452,9 +586,6 @@ public partial class HeroWindow : ToggleWindow
         }
     }
 
-    /// <summary>Scrolls the window to the decrees (the screenshots).</summary>
-    public void ShowEdicts() => _scroll.EnsureControlVisible(_edictList);
-
     // The militia's card: dismissed at once while it stands; otherwise the question with its price, as at the raid's bell.
     private void PressMilitia()
     {
@@ -484,20 +615,25 @@ public partial class HeroWindow : ToggleWindow
         _militiaQuestion = UiKit.AskText(this, RaidPanel.PriceText(host.Simulation, quote, k => Tr(k)), () => Host?.Send(new CallMilitiaCommand(true)));
     }
 
+    // A card of a decree: a toggle that stays lit while the decree is in force.
     private static Button EdictCard()
     {
-        var b = new Button
-        {
-            FocusMode = FocusModeEnum.None,
-            ToggleMode = true,
-            Alignment = HorizontalAlignment.Left,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            ClipText = false,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(0, 52),
-        };
+        Button b = Card();
+        b.ToggleMode = true;
         return b;
     }
+
+    // A card button: the text wraps, nothing is cut, the width is the share of its row.
+    private static Button Card() => new()
+    {
+        ThemeTypeVariation = UiTheme.CardButton,
+        FocusMode = FocusModeEnum.None,
+        SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        CustomMinimumSize = new Vector2(0, Tok.ButtonHeight * 2),
+        AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        ClipText = false,
+        Alignment = HorizontalAlignment.Left,
+    };
 
     // ------------------------------------------------------------ talents
 
@@ -599,12 +735,15 @@ public partial class HeroWindow : ToggleWindow
         }
     }
 
-    private Button GearButton()
+    // A piece of gear: the icon scales to the button's height, the text stays on one line.
+    private static Button GearButton() => new()
     {
-        var b = new Button { FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left, ExpandIcon = false, CustomMinimumSize = new Vector2(300, 40) };
-        b.AddThemeConstantOverride("icon_max_width", 32);
-        return b;
-    }
+        FocusMode = FocusModeEnum.None,
+        Alignment = HorizontalAlignment.Left,
+        ExpandIcon = true,
+        SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        CustomMinimumSize = new Vector2(Tok.CardWidth, Tok.ButtonHeight),
+    };
 
     // What a piece adds: Attack, Defense, health, sight, speed (only what it has).
     private string GearTip(GearDef gear)
@@ -730,13 +869,6 @@ public partial class HeroWindow : ToggleWindow
         }
     }
 
-    private static Label Heading(string key)
-    {
-        Label label = UiKit.Label(key);
-        label.ThemeTypeVariation = UiTheme.Heading;
-        return label;
-    }
-
     // A hash of what the window shows (no allocation).
     private static long Signature(CoreSimulation sim, GameWorld world)
     {
@@ -767,6 +899,9 @@ public partial class HeroWindow : ToggleWindow
         hash = (hash * 1_000_003) ^ chief.Goal.Length;
         hash = (hash * 1_000_003) ^ chief.Outcome.Length;
         hash = (hash * 1_000_003) ^ (world.Combat.Militia?.Members.Count ?? -1);
+        // Wave 5-C: the town hall's charter (its choice and the day it starts).
+        hash = (hash * 1_000_003) ^ world.Charter.Charter.Length;
+        hash = (hash * 1_000_003) ^ world.Charter.ActiveFromTick;
         return (hash * 1_000_003) ^ (sim.Tick / 100);
     }
 }

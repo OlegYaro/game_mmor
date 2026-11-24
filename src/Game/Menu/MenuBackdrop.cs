@@ -1,6 +1,7 @@
 using Core.Content;
 using Core.Sim;
 using Game.Cinema;
+using Game.Sim;
 using Game.World;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
@@ -78,7 +79,8 @@ public partial class MenuBackdrop : Node2D
         _view = GD.Load<PackedScene>(WorldView.ScenePath).Instantiate<WorldView>();
         AddChild(_view);
         _view.Bind(sim);
-        if (menu.Preset.Length > 0)
+        // The menu's own look, unless the player chose a colour preset in the settings.
+        if (menu.Preset.Length > 0 && UserSettings.ColorPreset.Length == 0)
         {
             _view.Atmosphere.PresetId = menu.Preset;
         }

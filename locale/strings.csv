@@ -2329,3 +2329,32 @@ ui.residents.summary.homeless,Бездомных: {0},Homeless: {0}
 ui.picker.col.now,Сейчас,Now
 ui.picker.col.distance,Путь,Distance
 ui.picker.tiles,{0} кл.,{0} tiles
+ui.settings.tab.game,Игра,Game
+ui.settings.tab.interface,Интерфейс,Interface
+ui.settings.tab.sound,Звук,Sound
+ui.settings.tab.language,Язык,Language
+ui.settings.preset,Цвет мира,Colour of the world
+ui.settings.preset.warm_film,Тёплая плёнка,Warm film
+ui.settings.preset.northern_cold,Северный холод,Northern cold
+ui.settings.preset.heroic_bright,Героический,Heroic
+ui.settings.preset.warm_film.tip,"Мягкий тёплый свет, синеватые тени, как на киноплёнке. Выбор хранится в настройках, не в сохранении.","Soft warm light and bluish shadows, like film. The choice is kept in the settings, not in a save."
+ui.settings.preset.northern_cold.tip,"Приглушённые краски и холодный свет севера. Выбор хранится в настройках, не в сохранении.","Muted colours and the cold light of the north. The choice is kept in the settings, not in a save."
+ui.settings.preset.heroic_bright.tip,"Яркие насыщенные краски и контраст, как в сказке. Выбор хранится в настройках, не в сохранении.","Bright rich colours and strong contrast, like a tale. The choice is kept in the settings, not in a save."
+ui.menu.continue_info,"День {0}, сложность: {1}","Day {0}, difficulty: {1}"
+ui.pause.quit,Выйти из игры,Quit the game
+ui.pause.quit_confirm,Выйти из игры? Прогресс после последнего сохранения будет потерян.,Quit the game? Progress since the last save will be lost.
+ui.difficulty.peaceful.desc,Набегов нет: строй и торгуй без угрозы,No raids: build and trade without a threat
+ui.difficulty.normal.desc,Набеги по обычному расписанию,Raids on the usual schedule
+ui.difficulty.hard.desc,Набеги крупнее на 30 % и чаще,Raids 30 % bigger and more frequent
+ui.newgame.size.1024.desc,Земли меньше: ближе до соседей и быстрее создание,A smaller land: neighbours are close and the world is made faster
+ui.newgame.size.2048.desc,Широкие земли: больше места и дальние походы,A wide land: more room and far campaigns
+ui.newgame.party,Партия,The game
+ui.newgame.advanced,Дополнительно: зерно мира,More: the seed of the world
+ui.hero.tab.chief,Вождь,Chief
+ui.hero.tab.gear,Снаряжение,Gear
+ui.hero.tab.edicts,Указы,Decrees
+ui.hero.tab.party,Цель партии,Goal
+ui.hero.charter,Грамота ратуши,Town hall charter
+ui.hero.charter_none,"Грамота не выбрана. Выбрать её можно в ратуше: первая бесплатно и сразу.","No charter chosen. Take one in the town hall: the first is free and at once."
+ui.hero.goal_hint,"Цель можно сменить, пока не достигнута её первая веха.","The goal can be changed until its first milestone is reached."
+ui.hero.goal_confirm,"Сменить цель на «{0}»? Это меняет стратегию партии.","Change the goal to «{0}»? This changes the strategy of the game."
