@@ -121,6 +121,143 @@ public static class FactionsText
         return Format(tr(key), SubjugationRules.TributeOf(sim.Content, camp), Signed(ShiftOf(sim, rules.Reason)), hours);
     }
 
+    /// <summary>The relation (-100 to 100) as a share of the bar of a card, in thousandths.</summary>
+    public static int RelationPermille(int relation) => Math.Clamp((relation + 100) * 5, 0, 1000);
+
+    /// <summary>
+    /// What the player knows of a faction's strength: how many of its settlements were seen and, from the counts of the player's own eyes and scouts
+    /// (<see cref="Intel.GarrisonNow"/>, widened by the age of the news), the fighters they hold together as a range.
+    /// </summary>
+    /// <param name="Total">Settlements of the faction.</param>
+    /// <param name="Explored">Settlements whose place the player has seen.</param>
+    /// <param name="StrengthKnown">True when at least one garrison was counted.</param>
+    /// <param name="Low">Fewest fighters in the counted garrisons together.</param>
+    /// <param name="High">Most fighters in the counted garrisons together.</param>
+    public readonly record struct FactionKnowledge(int Total, int Explored, bool StrengthKnown, int Low, int High);
+
+    /// <summary>The knowledge of <paramref name="faction"/> (see <see cref="FactionKnowledge"/>).</summary>
+    public static FactionKnowledge Knowledge(Simulation sim, FactionView faction)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(faction);
+        int explored = 0;
+        int low = 0;
+        int high = 0;
+        bool known = false;
+        foreach (FactionSettlementView s in faction.Settlements)
+        {
+            if (!s.Explored)
+            {
+                continue;
+            }
+
+            explored++;
+            if (GarrisonOf(sim, s) is { } range)
+            {
+                known = true;
+                low += range.Low;
+                high += range.High;
+            }
+        }
+
+        return new FactionKnowledge(faction.Settlements.Count, explored, known, low, high);
+    }
+
+    /// <summary>The garrison range the player's eyes and scouts told of settlement <paramref name="s"/> now, or null while it was never counted.</summary>
+    public static (int Low, int High)? GarrisonOf(Simulation sim, FactionSettlementView s)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (sim.World is not { } world || !world.Factions.Intel.TryGet(FactionIds.Player, s.Id, out IntelRecord record) || !record.GarrisonKnown)
+        {
+            return null;
+        }
+
+        return Intel.GarrisonNow(sim, record);
+    }
+
+    /// <summary>A range of fighters: «6–10», or «8» when both ends are the same.</summary>
+    public static string Range(int low, int high) =>
+        low == high ? low.ToString(CultureInfo.InvariantCulture) : string.Create(CultureInfo.InvariantCulture, $"{low}–{high}");
+
+    /// <summary>The line of what is known: «Разведано поселений: 2 из 3».</summary>
+    public static string KnownLine(FactionKnowledge k, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(tr);
+        return Format(tr("ui.factions.known"), k.Explored, k.Total);
+    }
+
+    /// <summary>The line of the strength: the range as counted, or that it is not known and what to do about it.</summary>
+    public static string StrengthLine(FactionKnowledge k, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(tr);
+        return k.StrengthKnown ? Format(tr("ui.factions.strength"), Range(k.Low, k.High)) : tr("ui.factions.strength.unknown");
+    }
+
+    /// <summary>What the faction gives the player in its stance now: the tiers it reached, or what would open them.</summary>
+    public static string Gives(Simulation sim, FactionView faction, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(faction);
+        ArgumentNullException.ThrowIfNull(tr);
+        FactionBalanceDef f = sim.Content.Factions;
+        if (faction.Side == "evil")
+        {
+            return tr("ui.factions.gives.evil");
+        }
+
+        return faction.Stance switch
+        {
+            FactionsView.Hostile => tr("ui.factions.gives.hostile"),
+            FactionsView.Alliance => Format(tr("ui.factions.tier.friend"), Signed(f.FriendlyMin), PercentOf(f.FriendPerks.MarketDiscountPermille), PercentOf(f.FriendPerks.PoachDiscountPermille))
+                + "\n" + Format(tr("ui.factions.tier.ally"), Signed(f.AllianceMin), f.AllyHelp.GuardCount),
+            FactionsView.Friendly => Format(tr("ui.factions.tier.friend"), Signed(f.FriendlyMin), PercentOf(f.FriendPerks.MarketDiscountPermille), PercentOf(f.FriendPerks.PoachDiscountPermille))
+                + "\n" + Format(tr("ui.factions.gives.next_ally"), Signed(f.AllianceMin)),
+            _ => Format(tr("ui.factions.gives.next_friend"), Signed(f.FriendlyMin)),
+        };
+    }
+
+    /// <summary>What the card of a faction says of the Great Horde.</summary>
+    public enum HordeCardKind
+    {
+        /// <summary>The faction has no Horde to tell of.</summary>
+        None = 0,
+
+        /// <summary>Its chief declared the Horde; the camps gather.</summary>
+        Gathering = 1,
+
+        /// <summary>The Horde marches on the town.</summary>
+        Marching = 2,
+
+        /// <summary>The Horde of this faction was beaten off.</summary>
+        Beaten = 3,
+    }
+
+    /// <summary>The Horde on a faction's card: what stage it is in for this faction, the line to show and how far the gathering is.</summary>
+    /// <param name="Kind">The stage for this faction.</param>
+    /// <param name="Text">The line (empty for none).</param>
+    /// <param name="ReadinessPermille">How far the camps are from the march, 0 to 1000 (<see cref="HordeRules.ReadinessPermille"/>).</param>
+    public readonly record struct HordeCardInfo(HordeCardKind Kind, string Text, int ReadinessPermille);
+
+    /// <summary>The Horde of <paramref name="faction"/> for its card (<see cref="HordeCardKind.None"/> while another faction's chief, or nobody, has it).</summary>
+    public static HordeCardInfo HordeOf(Simulation sim, FactionView faction, Func<string, string> tr)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(faction);
+        ArgumentNullException.ThrowIfNull(tr);
+        if (sim.World is not { } world || world.Factions.Horde.Faction != faction.Faction)
+        {
+            return default;
+        }
+
+        return HordeRules.Stage(sim) switch
+        {
+            HordeStage.Declared => new HordeCardInfo(HordeCardKind.Gathering, LadderText.HordeLine(tr, LadderText.Horde(sim)), HordeRules.ReadinessPermille(sim)),
+            HordeStage.Marching => new HordeCardInfo(HordeCardKind.Marching, LadderText.HordeLine(tr, LadderText.Horde(sim)), 1000),
+            HordeStage.Beaten => new HordeCardInfo(HordeCardKind.Beaten, tr("ui.factions.horde.beaten"), 1000),
+            _ => default,
+        };
+    }
+
     private static string ItemKey(string itemId) => "item." + itemId + ".name";
 
     private static string MomentLairKey(string kindId) => "lair.kind." + (kindId.Length == 0 ? "farmstead" : kindId);

@@ -8,7 +8,6 @@ src/Game/Ui/CommandIcon.cs|1|the dimmed tint of a disabled order icon; moves to 
 src/Game/Ui/CostText.cs|3|unused since 2-C (B4: prices as ResourceChip); to be deleted (_blockers.md, rm is denied)
 src/Game/Ui/CreditsPanel.cs|1|menus are rebuilt in wave 5 (B13)
 src/Game/Ui/DevConsolePanel.cs|1|the developer console is not player interface; moved to the Kit in wave 5
-src/Game/Ui/FactionsWindow.cs|12|the factions window becomes cards in wave 5 (B12)
 src/Game/Ui/FloatingText.cs|7|text over the world; the news levels rework it in wave 5 (B9)
 src/Game/Ui/GoalPanel.cs|11|the goals panel folds to «now / next» in wave 5 (B12)
 src/Game/Ui/HeroWindow.cs|10|the hero window gets tabs in wave 5 (B11)
@@ -24,7 +23,6 @@ src/Game/Ui/ResourceIcon.cs|1|the dimmed tint of a disabled icon; moves to a tok
 src/Game/Ui/SelectionBar.cs|4|the squad strip of the battle HUD replaces it in wave 3 (B6.5, B13)
 src/Game/Ui/SlotListPanel.cs|7|the worker lists move to KitList with the residents window in wave 5 (B5)
 src/Game/Ui/SquadStrip.cs|8|the squad strip of the battle HUD replaces it in wave 3 (B6.5, B13)
-src/Game/Ui/TradeWindow.cs|14|trade rows move to ListRow in wave 5 (B7)
 src/Game/Ui/TravelScreen.cs|4|the travel screen moves to the Kit with the world map in wave 5 (B8)
 src/Game/Ui/WantStrip.cs|10|the «want» cards move to the Kit with the residents window in wave 5 (B5)
 src/Game/Ui/WorkerPicker.cs|4|the worker picker moves to KitList in wave 5 (B5)

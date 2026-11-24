@@ -1920,6 +1920,29 @@ relation.order_done.name,Выполненный заказ,Order done
 relation.order_failed.name,Сорванный заказ,Order failed
 ui.trade.friend_discount,Вы друг этого города: товары на {0} % дешевле.,You are a friend of this town: goods are {0} % cheaper.
 ui.trade.poach.friend_discount,Вы друг этого города: мастера на {0} % дешевле.,You are a friend of this town: specialists are {0} % cheaper.
+ui.trade.col.item,Товар,Goods
+ui.trade.col.have,У нас,We have
+ui.trade.col.stock,В продаже,For sale
+ui.trade.goods.none,"У партнёра нет товаров, которые можно купить или продать.","The partner has no goods you can buy or sell."
+ui.trade.pick,Выберите товар в списке,Pick goods from the list
+ui.trade.deal.buy,Купить ×{0} = {1} зол.,Buy ×{0} = {1} gold
+ui.trade.deal.sell,Продать ×{0} = {1} зол.,Sell ×{0} = {1} gold
+ui.trade.norm,До нормы: +{0} = {1} зол.,To the norm: +{0} = {1} gold
+ui.trade.norm.idle,До нормы,To the norm
+ui.trade.norm.none,"Для этого товара нет нормы «держать» (задайте её в окне склада).","This item has no hold norm (set one in the storage window)."
+ui.trade.norm.ok,Запас уже не меньше нормы «держать».,The stock already reaches the hold norm.
+ui.trade.buy.none,Караван этого не продаёт.,The partner does not sell this.
+ui.trade.sell.none,Партнёр этого не покупает.,The partner does not buy this.
+ui.factions.known,Разведано поселений: {0} из {1},Settlements explored: {0} of {1}
+ui.factions.strength,Известная сила: {0} бойцов,Known strength: {0} fighters
+ui.factions.strength.unknown,Сила неизвестна: пошлите следопыта или подойдите героем,Strength unknown: send a scout or walk the hero there
+ui.factions.gives.evil,"С этим народом не торгуют: он ходит набегами, а на него ходят походом.","This people does not trade: it raids, and you march against it."
+ui.factions.gives.hostile,"Враждебный народ: торговли нет, возможны набеги; поход против него разрешён.","A hostile people: no trade, raids are possible; you may march against it."
+ui.factions.gives.next_friend,"Торгуете по обычным ценам. Друг (от {0}) получает скидки на товары и на переманивание.","You trade at normal prices. A friend (from {0}) gets discounts on goods and on poaching."
+ui.factions.gives.next_ally,"Союз (от {0}): город присылает стражу на помощь против набега.","Ally (from {0}): the town sends guards to help against a raid."
+ui.factions.horde.beaten,Великая орда отбита: твердыня ослаблена.,The Great Horde is beaten off: its stronghold is weakened.
+ui.factions.horde.badge,Орда,Horde
+ui.factions.settlement.garrison,", гарнизон {0}",", garrison {0}"
 ui.player_raid.go_subjugate,В поход: подчинить,March: subjugate
 ui.campaign.go_subjugate,В поход: подчинить,Campaign: subjugate
 ui.campaign.aim_subjugate,Цель: подчинить,Aim: subjugate
