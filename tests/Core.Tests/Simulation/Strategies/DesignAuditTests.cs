@@ -436,13 +436,16 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
             }
         }
 
-        foreach (IGrouping<Difficulty, AuditRun> group in runs.Where(r => r.Strategy == "design" && r.Difficulty == Difficulty.Normal).GroupBy(r => r.Difficulty))
+        // Wave 5 (5-F2): the victory needs the Great Horde beaten off (P-218), which design never calls up, so the bot that plays the whole
+        // ladder answers for it (DesignAuditThresholds.DesignVictoryBot).
+        string victor = DesignAuditThresholds.DesignVictoryBot;
+        foreach (IGrouping<Difficulty, AuditRun> group in runs.Where(r => r.Strategy == victor && r.Difficulty == Difficulty.Normal).GroupBy(r => r.Difficulty))
         {
             AuditRun[] seeds = [.. group];
             int won = seeds.Count(r => r.DayOf("victory") is { } day && day <= DesignAuditThresholds.DesignVictoryByDay);
             if (seeds.Length > 0 && won * 1000 < seeds.Length * DesignAuditThresholds.DesignVictorySeedsPermille)
             {
-                failures.Add($"design ({group.Key}): the party won on {won} of {seeds.Length} seeds by day {DesignAuditThresholds.DesignVictoryByDay}");
+                failures.Add($"{victor} ({group.Key}): the party won on {won} of {seeds.Length} seeds by day {DesignAuditThresholds.DesignVictoryByDay}");
             }
         }
 

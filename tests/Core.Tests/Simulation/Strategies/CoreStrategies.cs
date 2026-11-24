@@ -224,6 +224,8 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
     private readonly SettlerOptions _o = options;
     private bool _founded;
     private long _lastMarketDay = -100;
+    private int _ladderCampaigns;
+    private int _strongholdTries;
 
     public override string Name => _o.Name;
 
@@ -379,7 +381,13 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             else if (RaidState != RaidStage.None || !_o.CampaignRam
                 || PrepareEngines(bot, rams: 1, mantlets: _o.Engines ? 2 : 0, ballistas: _o.Engines ? 1 : 0, catapults: _o.Engines && _o.Ladder ? 1 : 0))
             {
+                bool starting = RaidState == RaidStage.None;
                 RunCampaign(bot, _o.Campaign, _o.Subjugate);
+                if (starting && RaidState == RaidStage.Marching)
+                {
+                    _ladderCampaigns++;
+                    _strongholdTries += Core.Factions.HordeRules.IsBeaten(bot.Sim) ? 1 : 0;
+                }
             }
 
             raiding = RaidState is not RaidStage.None and not RaidStage.Done;
@@ -452,7 +460,19 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         long garrison = camp.State == Core.Factions.SettlementState.Active
             ? Core.Factions.SettlementMaterializer.GarrisonOf(bot.Sim, bot.World, camp).Sum(f => (long)bot.Content.Get<UnitDef>(bot.World.Combatants.Get(f).Unit).Power)
             : camp.Garrison;
-        return garrison <= fighters * 30L;
+        return garrison <= fighters * (LadderWantsTwiceTheCamp(bot, camp) ? 15L : 30L);
+    }
+
+    // Wave 5 (5-F2, _blockers W5F2-B2): on 1024 the ladder's campaigns after the first took nothing and cost 8–11 residents each (47 in 6
+    // campaigns on seed 3003, none taken). After its first campaign (the town era's new kinds, P8) the ladder bot sets out again only with
+    // twice the camp's strength, or against the stronghold a beaten Horde left weak (HordeRules: weakenPermille for weakenDays) — the final:
+    // two tries, and a third that burns the stronghold the second plundered (seed 1001 took it so, in three campaigns).
+    private bool LadderWantsTwiceTheCamp(BotContext bot, Core.Factions.SettlementRecord camp)
+    {
+        Core.Factions.HordeState horde = bot.World.Factions.Horde;
+        bool weakStronghold = horde.Stage == Core.Factions.HordeStage.Beaten && camp.Id == horde.Stronghold && bot.Tick < horde.WeakUntilTick
+            && (_strongholdTries < 2 || camp.State == Core.Factions.SettlementState.Plundered);
+        return _o.Ladder && _ladderCampaigns > 0 && !weakStronghold;
     }
 
     // Wave 1b, the storage window's "hold N": twice the trade reserve, so the surplus goes to the caravans (gold for weapons).
