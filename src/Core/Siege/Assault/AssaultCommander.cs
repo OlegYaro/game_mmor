@@ -6,6 +6,7 @@ using Core.Factions;
 using Core.Heroes;
 using Core.Logging;
 using Core.Sim;
+using Core.Siege.Engines;
 
 namespace Core.Siege.Assault;
 
@@ -30,7 +31,9 @@ public sealed record AssaultContext(int Index, IReadOnlyList<EntityId> Members, 
 /// with a power of <c>multiFrontPowerPermille</c> of the defenders'. A new main front or tactic is taken only when it beats the current one
 /// by <c>switchGainPermille</c> and the current one has been held <c>minHoldTicks</c> (no loop «attack — withdraw»), unless the current
 /// one is gone (its gate broke: the gate turns into a breach). The fighters get roles (<see cref="PartyMember.Role"/>): the ram is
-/// <see cref="PartyRole.Crew"/> and goes only to a gate or a breach, never to the foot of a ladder; the shooters cover their front
+/// <see cref="PartyRole.Crew"/> and goes only to a gate or a breach, never to the foot of a ladder; a mantlet is a crew too, but a shield:
+/// it stands in front of the shooters' post at the main front, never at the gate nor in through a breach, and is no ram for the rating
+/// (stream 6-M); the shooters cover their front
 /// (<see cref="PartyRole.Cover"/>); <c>reservePermille</c> of the melee power (by the personality's reserve and storm weights) waits at the
 /// entry (<see cref="PartyRole.Reserve"/>) and goes into the first front that opens; at a gate the fighters escort the ram
 /// (<see cref="PartyRole.RamEscort"/>), at a stretch of wall <c>carriersPerLadder</c> carriers per ladder (up to
@@ -346,6 +349,7 @@ public static class AssaultCommander
         }
 
         var carriersAt = new Dictionary<int, int>();
+        int shields = 0;
         AssaultFrontPick? opened = null;
         foreach (AssaultFrontPick pick in record.Fronts)
         {
@@ -359,7 +363,8 @@ public static class AssaultCommander
                 continue;
             }
 
-            AssaultFrontPick pick = PickFor(record, fronts, m.Role, member);
+            bool shield = m.Role == PartyRole.Crew && IsMantlet(sim, world, member);
+            AssaultFrontPick pick = shield ? record.Main : PickFor(record, fronts, m.Role, member);
             if (m.Role == PartyRole.Reserve && opened is { } open)
             {
                 SetRole(world, member, open.Tactic == AssaultTactic.Escalade ? PartyRole.Climber : open.Tactic == AssaultTactic.Gate ? PartyRole.RamEscort : PartyRole.Breacher);
@@ -378,16 +383,21 @@ public static class AssaultCommander
                 continue;
             }
 
-            if (OrderOne(sim, world, context, party, member, m.Role, front, pick, carriersAt, rules))
+            if (OrderOne(sim, world, context, party, member, m.Role, front, pick, carriersAt, rules, shield ? shields++ : -1))
             {
                 budget--;
             }
         }
     }
 
-    // The order of one fighter by its role at `front`; true when a path was searched.
+    // True when `member` is a mantlet (UnitDef.Engine of Mantlets.Kind): a shield for the shooters, never a crew of the gate.
+    private static bool IsMantlet(Simulation sim, GameWorld world, EntityId member) =>
+        world.Combatants.TryGet(member, out Combatant c) && sim.Content.Get(c.Unit) is UnitDef { Engine: Mantlets.Kind };
+
+    // The order of one fighter by its role at `front` (`shield`: the mantlet's number among the party's, -1 for the rest); true when a
+    // path was searched.
     private static bool OrderOne(Simulation sim, GameWorld world, AssaultContext context, PartyRecord party, EntityId member, PartyRole role, AssaultFront front,
-        AssaultFrontPick pick, Dictionary<int, int> carriersAt, AssaultBalanceDef rules)
+        AssaultFrontPick pick, Dictionary<int, int> carriersAt, AssaultBalanceDef rules, int shield)
     {
         bool has = world.CombatOrders.TryGet(member, out CombatOrder order);
         if (has && order.ByPlayer)
@@ -403,6 +413,10 @@ public static class AssaultCommander
         int size = world.Size;
         Position p = sim.Positions.Get(member);
         int own = (p.TileY * size) + p.TileX;
+        if (shield >= 0)
+        {
+            return Shield(sim, world, context, party, member, front, has, order, own, shield);
+        }
 
         // A role whose front is of another kind (none of its own among the chosen) acts by that front: an engine waits at the entry while
         // only walls are struck, a carrier or climber at a gate escorts, an escort at a stretch of wall climbs.
@@ -455,6 +469,51 @@ public static class AssaultCommander
             default:
                 return Inside(sim, world, context, member, has, order);
         }
+    }
+
+    // A mantlet (03 §6.2, §16 п. 7) is a shield, not a crew of the gate (stream 6-M: sent to the gate it stood on the escort's tiles and
+    // went in through the breach with the breachers, who walk slower next to a mantlet that moves): it stands a tile in front of the post of
+    // the shooters that cover the main front (CoverTile of the first of them), between it and the front, so the arrows of the wall at the
+    // shooters strike the shield (Mantlets.CoverFor: the arc right behind it); the next ones beside the first, by `index`. Without shooters
+    // it stands in front of the climbers' wait at a stretch of wall, and at the entry at a gate. At a breach it stays where it is: the
+    // shooters go in, the shield does not. (In front of each shooter's own tile instead: 47 soldiers fell in 12 campaigns against 36, see
+    // PROGRESS-5-notes, stream 6-M.)
+    private static bool Shield(Simulation sim, GameWorld world, AssaultContext context, PartyRecord party, EntityId member, AssaultFront front, bool has,
+        CombatOrder order, int own, int index)
+    {
+        if (front.Kind == AssaultFrontKind.Breach)
+        {
+            return Give(sim, member, has, order, CombatOrderKind.Move, own, EntityId.None);
+        }
+
+        int behind = front.Kind == AssaultFrontKind.Wall ? StandOff(sim, context, front, ClimberStandOffTiles) : -1;
+        foreach (EntityId other in context.Members)
+        {
+            if (world.PartyMembers.TryGet(other, out PartyMember o) && o.Role == PartyRole.Cover && CombatRules.IsAlive(sim, other))
+            {
+                behind = CoverTile(sim, world, context, front, sim.Content.Get<UnitDef>(world.Combatants.Get(other).Unit).Range);
+                break;
+            }
+        }
+
+        int post = behind < 0 ? party.EntryTile : ShieldPost(world, behind, front.Tile, index);
+        return Give(sim, member, has, order, CombatOrderKind.Move, post, EntityId.None);
+    }
+
+    // The tile one step from `behind` towards `aim`, moved sideways for the `index`-th shield (0: in line, then right, left, right…); `behind`
+    // itself when that tile is not open ground.
+    private static int ShieldPost(GameWorld world, int behind, int aim, int index)
+    {
+        int size = world.Size;
+        int bx = behind % size;
+        int by = behind / size;
+        int dx = Math.Sign((aim % size) - bx);
+        int dy = Math.Sign((aim / size) - by);
+        int side = index % 2 == 1 ? (index + 1) / 2 : -(index / 2);
+        int x = bx + dx - (dy * side);
+        int y = by + dy + (dx * side);
+        Pathfinding.PassabilityGrid grid = world.Pathfinder.Grid;
+        return grid.Contains(x, y) && grid.IsPassable(x, y) && world.SiegeHooks.RaiseAt((y * size) + x) == 0 ? (y * size) + x : behind;
     }
 
     // A carrier walks to the foot of its ladder's wall (carriersPerLadder to a wall, the walls of the stretch in turn); on the foot it sets
@@ -830,7 +889,7 @@ public static class AssaultCommander
             power += strength;
             if (unit.Engine is not null)
             {
-                ram ??= unit;
+                ram ??= unit.Engine == Mantlets.Kind ? null : unit; // a mantlet strikes no gate (stream 6-M)
                 continue;
             }
 
