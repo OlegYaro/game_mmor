@@ -2,6 +2,7 @@
 # Headless smoke test (ADR 0011). Passes only if: exit code 0, log has SMOKE_OK,
 # log has no "ERROR:" and no UNHANDLED_EXCEPTION. Extra args (e.g. --smoke-throw)
 # are passed to the game after "--" (used to verify that failures are detected).
+# The interface checks (NewbieClicksSmoke, UiReadabilitySmoke) are the end of the chain; SMOKE_ONLY=ui runs them alone.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"
