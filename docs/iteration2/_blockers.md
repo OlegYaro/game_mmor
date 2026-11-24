@@ -143,3 +143,12 @@
 - **W3B-M5.** `M5AcceptanceTests`: рейд кончился до грабежа (с 3a-показа; тот же результат на `25d07ee`).
 - **W3B-BENCH-1.** `RaidBenchmarkTests.ARaidOfFortyOrcs…`: 74 мс при пороге 30 (с 3a).
 - **W3B-BENCH-2.** `PathfindingBenchmarkTests.TheRoadCostLayerKeepsTheTimePerNode`: 0,167 при пороге 0,15 (с 3a). Бенчмарки после 3b не перемерялись.
+
+## Волна 4b, поток 4b-2 «Следопыты и конница» (worktree `w4b2-scouts`, 24.11.2026)
+
+- **W4B2-B1. Подключение ждёт 4b-1** (`Simulation.cs`, `Systems.cs`, `Save*` — не мои). Точные строки — `docs/iteration2/PROGRESS-4b-notes.md` в ветке `iteration-2-w4b2-scouts`, раздел «Подключение». До него в ветке красные `SaveGuardTests.EveryCommandHasADtoWithItsKind` и `EveryStateMemberIsSavedOrExcluded` (команды `scout_camp`, `train_rider` без DTO в `CommandDtos`), а следопыты в игре не ходят (тик не вызывается, блок не сохраняется).
+- **W4B2-B2. Снят W3B2-3 (приказ «Разведать»)** без правки `Jobs`: следопыт — свободный житель, уходит с карты на время похода. Рабочих мест следопыта и конюха нет: нужен тип работы без рецептов в `Jobs` (как ремесленник мастерской, W4A1-3).
+- **W4B2-B3. Красный `CivilizationContentTests.EraLimitsGrowWithTheErasAndUpperLevelsCostGold`** («scout_lodge: a later era raises the village's limit»): лимиты хижины 0/1/1/1 по плану Г3, правило теста требует роста к крепости. Был красным до потока (numbers_map 4a-0), решает основной поток: исключение для хижины или 0/1/1/2.
+- **W4B2-B4. Красные эталоны** (`GoldenReplayTests`, `M2/M3a/M4Raid/M4Siege/ResidentScenarioTests`): `contentHash` — новая профессия `rider`, гарнизон конюшни, `scouting`. Пересоздаёт основной поток.
+- **W4B2-B5. Арт всадника `unit_rider` и иконка профессии** — не мои: профессия временно показана иконкой `bld_stable` (`data/ui/icons.json`).
+- **W4B2-B6. Один раз использовал `;` в Bash** (запуск `tools/smoke.sh …; echo exit=$?` ради кода возврата) — штатный скрипт, смоук `OK`.
