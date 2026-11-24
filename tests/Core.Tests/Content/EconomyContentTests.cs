@@ -484,6 +484,27 @@ public sealed class EconomyContentTests
             ContentErrorKind.Validation, "buildings/buildings.json", "$.items[1].levels[1].work");
     }
 
+    // Critic, stream 7-F: a veteran's gold of an era is never below 0 (the loader and the schema refuse it).
+    [Fact]
+    [Trait("Req", "FR-PROG-01")]
+    [Trait("Req", "FR-MOD-01")]
+    public void TheVeteransGoldByEraIsNeverNegative()
+    {
+        static JsonNode Tavern(JsonArray items) => Item(items, "tavern")["levels"]![0]!["tavern"]!;
+        ContentLoadResult result = LoadWith("buildings/buildings.json", items => Tavern(items)["veteranGoldByEra"] = new JsonArray(0, 0, -1, 250));
+        Assert.Null(result.Catalog);
+        Assert.Contains(result.Errors, e => e.Kind == ContentErrorKind.Validation && e.File == "buildings/buildings.json"
+            && e.JsonPath.EndsWith(".levels[0].tavern.veteranGoldByEra", StringComparison.Ordinal));
+        Assert.NotNull(LoadWith("buildings/buildings.json", items => Tavern(items)["veteranGoldByEra"] = new JsonArray(0, 0, 0, 250)).Catalog);
+
+        JsonSchema schema = JsonSchema.Build(JsonDocument.Parse(Read("schema/buildings.schema.json")).RootElement);
+        JsonNode data = JsonNode.Parse(Read("buildings/buildings.json"))!;
+        bool Valid() => schema.Evaluate(JsonDocument.Parse(data.ToJsonString()).RootElement, new EvaluationOptions { OutputFormat = OutputFormat.Flag }).IsValid;
+        Assert.True(Valid());
+        Tavern(data["items"]!.AsArray())["veteranGoldByEra"] = new JsonArray(0, 0, -1, 250);
+        Assert.False(Valid());
+    }
+
     [Fact]
     [Trait("Req", "FR-MOD-01")]
     public void M3aSchemasRejectBadData()

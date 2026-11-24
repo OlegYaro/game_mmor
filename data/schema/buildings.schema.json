@@ -385,7 +385,9 @@
                     "veteranGoldByEra": {
                       "type": "array",
                       "items": {
-                        "type": "integer"
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
                       },
                       "description": "Gold a veteran costs in each era (camp, village, town, fortress); 0: not offered in that era (provisional)."
                     },

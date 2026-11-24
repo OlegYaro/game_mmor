@@ -215,9 +215,9 @@ public static class HordeRules
             return;
         }
 
-        if (sim.Tick < horde.MarchTick || stronghold.State == SettlementState.Active)
+        if (sim.Tick < horde.MarchTick || stronghold.State == SettlementState.Active || RaidDecision.RaidUnderway(world))
         {
-            return; // not yet, or the stronghold is on the map: the next hour
+            return; // not yet, the stronghold is on the map, or (stream 7-F) a raid is on its way: one raid at a time; the next hour
         }
 
         int entry = RaidParty.FindEntryTile(sim, world, stronghold.X, stronghold.Y);
@@ -278,7 +278,26 @@ public static class HordeRules
             LogField.Of("arrive", arrive));
     }
 
-    // The marching Horde's party: once it is home-bound or gone, it was beaten off or not.
+    /// <summary>
+    /// Stream 7-F: party <paramref name="party"/> ends without a fighter ever standing on the map (<see cref="PartyRecord.InitialCount"/> 0).
+    /// When it is the marching Horde's, the Horde is called off like one whose stronghold fell before the march: neither beaten off nor
+    /// failed, no milestone. A party wiped out on the map is removed too, and <see cref="Watch"/> books it as beaten off.
+    /// </summary>
+    internal static void OnPartyVanished(Simulation sim, GameWorld world, int party)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(world);
+        HordeState horde = world.Factions.Horde;
+        if (horde.Stage != HordeStage.Marching || horde.Party != party)
+        {
+            return;
+        }
+
+        sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "The Great Horde is called off: its party {id} came with no fighter", LogField.Of("id", party));
+        horde.CallOff();
+    }
+
+    // The marching Horde's party: once it is home-bound or gone (wiped out on the map), it was beaten off or not.
     private static void Watch(Simulation sim, GameWorld world, HordeDef rules)
     {
         HordeState horde = world.Factions.Horde;

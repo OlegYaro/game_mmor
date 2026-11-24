@@ -243,7 +243,7 @@ internal static partial class JobRules
                 return BuildResult.RecruitInAlarm;
             }
 
-            return BarracksWithRoom(sim, world, building) == EntityId.None ? BuildResult.NoBarracksPlace
+            return BarracksWithRoom(sim, world, building, profession) == EntityId.None ? BuildResult.NoBarracksPlace
                 : HasWeapon(sim, building, profession) ? BuildResult.Ok : NoWeaponFor(sim.Content, role);
         }
 
@@ -252,10 +252,11 @@ internal static partial class JobRules
 
     /// <summary>
     /// The barracks of the player that keeps the place of an ordinary resident hired straight into post <paramref name="post"/>
-    /// (wave 4): an active barracks with a free place, the nearest to the post (Chebyshev between the top-left tiles), ties to
-    /// the lower id; <see cref="EntityId.None"/> without one.
+    /// (wave 4) as <paramref name="profession"/>: an active barracks whose garrison takes the profession (a stable takes riders
+    /// only) with a free place, the nearest to the post (Chebyshev between the top-left tiles), ties to the lower id;
+    /// <see cref="EntityId.None"/> without one.
     /// </summary>
-    internal static EntityId BarracksWithRoom(Simulation sim, GameWorld world, Building post)
+    internal static EntityId BarracksWithRoom(Simulation sim, GameWorld world, Building post, string profession)
     {
         EntityId best = EntityId.None;
         long bestDistance = long.MaxValue;
@@ -265,7 +266,7 @@ internal static partial class JobRules
         {
             Building b = buildings[i];
             if (b.State != BuildingState.Active || !IsBarracks(sim, b) || Construction.LevelOf(sim.Content, b).Garrison is not { } garrison
-                || RosterCount(world, owners[i]) >= garrison.Slots)
+                || !garrison.Takes(profession) || RosterCount(world, owners[i]) >= garrison.Slots)
             {
                 continue;
             }
@@ -512,7 +513,7 @@ internal static partial class JobRules
             ref Resident homed = ref world.Residents.Get(soldier);
             homed = homed with { HomeBarracks = entity };
         }
-        else if (resident.Profession != id && BarracksWithRoom(sim, world, building) is var barracks && barracks != EntityId.None)
+        else if (resident.Profession != id && BarracksWithRoom(sim, world, building, profession.Id) is var barracks && barracks != EntityId.None)
         {
             // Wave 4: an ordinary resident hired straight into a post keeps its place in the nearest barracks with room.
             ref Resident homed = ref world.Residents.Get(soldier);

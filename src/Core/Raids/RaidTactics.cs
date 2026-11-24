@@ -267,6 +267,11 @@ public static class RaidTactics
             return false;
         }
 
+        if (party.InitialCount == 0)
+        {
+            HordeRules.OnPartyVanished(sim, world, party.Id); // stream 7-F: a party that never stood on the map was not beaten off
+        }
+
         parties.RemoveAt(index);
         world.AddFactionEvent(sim.Tick, FactionEventKind.RaidDefeated, party.Faction, party.Source, string.Empty, party.Id, stacks, direction, 0);
         sim.Log.Write(sim.Tick, LogLevel.Warning, RaidDecision.LogCategory, "Raid {id} of {faction} is beaten: no fighter got away",

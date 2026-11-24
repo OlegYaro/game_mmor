@@ -228,7 +228,7 @@ public static class TavernRules
             return Full;
         }
 
-        barracks = JobRules.BarracksWithRoom(sim, world, world.Buildings.Get(tavern));
+        barracks = JobRules.BarracksWithRoom(sim, world, world.Buildings.Get(tavern), offers.VeteranProfession);
         BuildResult check = barracks == EntityId.None ? BuildResult.NotAWorkplace : JobRules.RecruitCheck(sim, world, barracks, EntityId.None, offers.VeteranProfession);
         string? refusal = check switch
         {
