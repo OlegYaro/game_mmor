@@ -119,7 +119,15 @@
     { "kind": "order_failed", "level": 1 },
     { "kind": "ally_help_sent", "level": 1 },
     { "kind": "ally_arrived", "level": 1 },
-    { "kind": "ally_left", "level": 1 }
+    { "kind": "ally_left", "level": 1 },
+    { "kind": "charter_chosen", "level": 2 },
+    { "kind": "charter_in_force", "level": 1 },
+    { "kind": "rumour_bought", "level": 1 },
+    { "kind": "veteran_hired", "level": 1 },
+    { "kind": "horde_declared", "level": 2 },
+    { "kind": "horde_marched", "level": 1 },
+    { "kind": "horde_beaten", "level": 2 },
+    { "kind": "horde_not_beaten", "level": 1 }
   ],
   "chronicleLimit": 400,
   "raidRumourHours": 48,

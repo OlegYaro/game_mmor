@@ -729,10 +729,46 @@ public sealed class MomentWatcher
                 case Core.Heroes.ChiefEventKind.Deserted:
                     moments.Add(new Moment(MomentKind.Deserted, e.Tick) { Amount = e.Amount });
                     break;
+
+                // Wave 4b-4: the development ladder (charters, the tavern, the Great Horde).
+                case Core.Heroes.ChiefEventKind.CharterChosen:
+                    moments.Add(new Moment(MomentKind.CharterChosen, e.Tick) { Name = e.Name, Reason = e.Reason, Amount = e.Amount });
+                    break;
+                case Core.Heroes.ChiefEventKind.CharterInForce:
+                    moments.Add(new Moment(MomentKind.CharterInForce, e.Tick) { Name = e.Name });
+                    break;
+                case Core.Heroes.ChiefEventKind.RumourBought:
+                    moments.Add(PlaceOf(new Moment(MomentKind.RumourBought, e.Tick) { Name = e.Name, Amount = e.Amount }, e.Reason));
+                    break;
+                case Core.Heroes.ChiefEventKind.VeteranHired:
+                    moments.Add(new Moment(MomentKind.VeteranHired, e.Tick) { Profession = e.Name, Amount = e.Amount });
+                    break;
+                case Core.Heroes.ChiefEventKind.HordeDeclared:
+                    moments.Add(new Moment(MomentKind.HordeDeclared, e.Tick) { Faction = e.Name, Amount = e.Amount });
+                    break;
+                case Core.Heroes.ChiefEventKind.HordeMarched:
+                    moments.Add(new Moment(MomentKind.HordeMarched, e.Tick) { Faction = e.Name, Amount = e.Amount });
+                    break;
+                case Core.Heroes.ChiefEventKind.HordeBeaten:
+                    moments.Add(new Moment(MomentKind.HordeBeaten, e.Tick) { Faction = e.Name, Amount = e.Amount });
+                    break;
+                case Core.Heroes.ChiefEventKind.HordeNotBeaten:
+                    moments.Add(new Moment(MomentKind.HordeNotBeaten, e.Tick) { Faction = e.Name });
+                    break;
             }
         }
 
         _lastChief = world.LastChiefEventSequence;
+    }
+
+    // The place a rumour names (its event's reason is "x,y"); the moment as it is when the text is no place.
+    private static Moment PlaceOf(Moment moment, string place)
+    {
+        string[] parts = place.Split(',');
+        return parts.Length == 2 && int.TryParse(parts[0], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int x)
+            && int.TryParse(parts[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int y)
+            ? moment with { X = x, Y = y }
+            : moment;
     }
 
     private void ReadTrade(Simulation sim, GameWorld world, List<Moment> moments)

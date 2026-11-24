@@ -63,6 +63,9 @@ public partial class TargetCard : KitPanel
     /// <summary>«Выступить».</summary>
     public KitButton GoButton { get; private set; } = null!;
 
+    /// <summary>«Разведать» (wave 4b-4): sends a scout of a scout lodge to this camp; disabled with Core's reason when none can go.</summary>
+    public KitButton ScoutButton { get; private set; } = null!;
+
     /// <summary>The aim chosen (plunder, destroy, subjugate).</summary>
     public AssaultMode Aim => _aims[Math.Max(0, _aim.Selected)];
 
@@ -91,10 +94,15 @@ public partial class TargetCard : KitPanel
         GoButton = new KitButton("TargetGo", ButtonKind.Primary, "ui.target.go");
         GoButton.Pressed += Go;
         buttons.AddChild(GoButton);
+        ScoutButton = new KitButton("TargetScout", ButtonKind.Secondary, "ui.target.scout");
+        ScoutButton.Pressed += Scout;
+        buttons.AddChild(ScoutButton);
         var camera = new KitButton("TargetCamera", ButtonKind.Secondary, "ui.map.travel.camera");
         camera.Pressed += CameraHere;
         buttons.AddChild(camera);
         column.AddChild(GoButton.ReasonLine);
+        ScoutButton.ReasonLine.ThemeTypeVariation = UiTheme.PaperText; // the card is parchment: the muted grey would not read on it
+        column.AddChild(ScoutButton.ReasonLine);
         _hint = Line(column, "Hint", UiTheme.PaperText);
         Visible = false;
     }
@@ -180,6 +188,7 @@ public partial class TargetCard : KitPanel
 
         _aim.GetChild<Button>(2).TooltipText = SubjugateTip;
         GoButton.Visible = !here;
+        RefreshScout(sim, camp);
         string? refusal = Refusal(sim, Aim);
         if (refusal is null)
         {
@@ -194,6 +203,41 @@ public partial class TargetCard : KitPanel
         _hint.Text = refusal is null && CampaignRules.HeldAtHome(sim) is not null ? Tr("ui.campaign.held.before")
             : !FactionRules.IsHostile(sim, FactionIds.Player, camp.Faction) ? Tr("ui.player_raid.friendly") : string.Empty;
         _hint.Visible = _hint.Text.Length > 0;
+    }
+
+    // «Разведать» (wave 4b-4): shown for a camp of an AI faction when the data have scouting; the lodge Core would use is the first that can go.
+    private void RefreshScout(CoreSimulation sim, SettlementRecord camp)
+    {
+        ScoutButton.Visible = sim.Content.Campaign.Scouting is not null && FactionIds.IsAi(sim.Content, camp.Faction);
+        if (!ScoutButton.Visible)
+        {
+            return;
+        }
+
+        LadderText.LodgeFor(sim, camp.Id, out string? why);
+        if (why is null)
+        {
+            ScoutButton.Enable();
+        }
+        else
+        {
+            ScoutButton.Disable(Tr(LadderText.WhyKey("scout", why)));
+        }
+    }
+
+    /// <summary>«Разведать»: sends a scout of the first lodge that can go to the camp shown (smoke tests press it too).</summary>
+    public void Scout()
+    {
+        if (Window?.Simulation is not { } sim || Settlement == 0)
+        {
+            return;
+        }
+
+        EntityId lodge = LadderText.LodgeFor(sim, Settlement, out string? why);
+        if (why is null)
+        {
+            Window.Send(new ScoutCommand(lodge, Settlement));
+        }
     }
 
     /// <summary>«Выступить» with aim <paramref name="aim"/> (smoke tests): chooses it and presses the button.</summary>

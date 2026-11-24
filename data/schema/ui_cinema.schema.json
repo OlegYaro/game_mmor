@@ -236,7 +236,15 @@
                   "order_failed",
                   "ally_help_sent",
                   "ally_arrived",
-                  "ally_left"
+                  "ally_left",
+                  "charter_chosen",
+                  "charter_in_force",
+                  "rumour_bought",
+                  "veteran_hired",
+                  "horde_declared",
+                  "horde_marched",
+                  "horde_beaten",
+                  "horde_not_beaten"
                 ]
               },
               "value": {
@@ -365,7 +373,15 @@
               "order_failed",
               "ally_help_sent",
               "ally_arrived",
-              "ally_left"
+              "ally_left",
+              "charter_chosen",
+              "charter_in_force",
+              "rumour_bought",
+              "veteran_hired",
+              "horde_declared",
+              "horde_marched",
+              "horde_beaten",
+              "horde_not_beaten"
             ]
           },
           "level": {

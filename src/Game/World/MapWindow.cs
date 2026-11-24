@@ -42,6 +42,10 @@ public partial class MapWindow : Control
     private readonly Dictionary<MapLayer, CheckBox> _layerBoxes = [];
     private TravelPanel _travel = null!;
     private TargetCard _card = null!;
+    private HordeStrip _horde = null!;
+
+    /// <summary>The strip of the Great Horde (wave 4b-4): its stage, readiness and the camps that join.</summary>
+    public HordeStrip Horde => _horde;
 
     /// <summary>How near (local pixels) a click must fall to a settlement's marker to pick it as a target (iteration 2, Б9).</summary>
     public const float MarkerPickPixels = 14f;
@@ -133,6 +137,10 @@ public partial class MapWindow : Control
         close.Pressed += _minimap.ToggleExpanded;
         head.AddChild(close);
         column.AddChild(head);
+
+        // Wave 4b-4 (Г7): the declared Great Horde's strip, over the map while the Horde gathers or marches.
+        _horde = new HordeStrip { Source = () => Simulation };
+        column.AddChild(_horde);
 
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         body.AddThemeConstantOverride("separation", UiTheme.SpaceS);
