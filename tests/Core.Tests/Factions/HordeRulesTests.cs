@@ -150,6 +150,56 @@ public sealed class HordeRulesTests
         Assert.Equal(HordeStage.Declared, horde.Stage);
     }
 
+    // Critic, stream 7-F: a Horde party that comes with no fighter on the map (Materialize placed nobody) is gone without going home; it is
+    // called off, not beaten off: no milestone, no weakness, no failure.
+    [Fact]
+    [Trait("Req", "FR-WAR")]
+    [Trait("Req", "FR-PROG")]
+    public void AHordePartyThatArrivesWithNoFighterCallsTheHordeOffAndIsNotBeatenOff()
+    {
+        (Simulation sim, _, int stronghold) = NewWorld();
+        GameWorld world = sim.World!;
+        Declare(sim, stronghold);
+        HordeState horde = world.Factions.Horde;
+        CombatTestWorld.StepUntil(sim, () => horde.Stage == HordeStage.Marching, (int)sim.Calendar.TicksPerDay * 2);
+        int garrison = Garrison(world, stronghold);
+        int at = world.Factions.PartiesList.FindIndex(p => p.Id == horde.Party);
+        world.Factions.PartiesList[at] = world.Factions.PartiesList[at] with { Composition = [], ArriveTick = sim.Tick + 1 };
+
+        sim.Step(2);
+        Assert.Empty(world.Factions.Parties);
+        sim.Step();
+        Assert.True(horde.IsDefault);
+        Assert.DoesNotContain(world.ChiefEvents, e => e.Kind is ChiefEventKind.HordeBeaten or ChiefEventKind.HordeNotBeaten);
+        Assert.Equal(0, PartyRules.Milestone(sim));
+        Assert.Equal(garrison, Garrison(world, stronghold));
+    }
+
+    // Critic, stream 7-F: one raid at a time (RaidDecision.RaidUnderway); the declared Horde waits for the raid on its way to end, an hour at a
+    // time, and marches the first hour after it.
+    [Fact]
+    [Trait("Req", "FR-WAR")]
+    public void TheHordeWaitsForTheRaidUnderwayBeforeItMarches()
+    {
+        (Simulation sim, int camp, int stronghold) = NewWorld();
+        GameWorld world = sim.World!;
+        Declare(sim, stronghold);
+        HordeState horde = world.Factions.Horde;
+        FactionTable table = world.Factions;
+        long far = sim.Tick + (10L * sim.Calendar.TicksPerDay);
+        int raid = table.NextPartyId++;
+        table.PartiesList.Add(new PartyRecord(raid, Orc, PartyKind.Raid, camp, Core.Buildings.Building.PlayerSettlement, 0, [], PartyState.Marching,
+            sim.Tick, sim.Tick, far, far, -1, 0, FactionTable.Never));
+        Assert.True(RaidDecision.RaidUnderway(world));
+
+        CombatTestWorld.StepUntil(sim, () => sim.Tick > horde.MarchTick + sim.Calendar.TicksPerDay, (int)sim.Calendar.TicksPerDay * 3);
+        Assert.Equal(HordeStage.Declared, horde.Stage);
+
+        table.PartiesList.RemoveAll(p => p.Id == raid);
+        StepToHour(sim);
+        Assert.Equal(HordeStage.Marching, horde.Stage);
+    }
+
     [Fact]
     [Trait("Req", "FR-WAR")]
     public void TheHordeComesNotBeforeItsDayAndAStrongholdThatFallsBeforeTheMarchCallsItOff()

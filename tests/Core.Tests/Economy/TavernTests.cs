@@ -107,6 +107,31 @@ public sealed class TavernTests
         Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.VeteranHired && e.Amount == 250);
     }
 
+    // Critic, stream 7-F: a stable nearer to the tavern than the barracks takes no veteran guard; he goes to the barracks.
+    [Fact]
+    [Trait("Req", "FR-PROG-01")]
+    [Trait("Req", "FR-WAR-12")]
+    public void AVeteranGoesToABarracksNotToANearerStable()
+    {
+        (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement();
+        GameWorld world = sim.World!;
+        world.ReachedEra = Id(sim, "town");
+        (int x, int y) = FlatArea(sim, 13, 4);
+        EntityId tavern = Fort(sim, "tavern", x + 1, y + 1);
+        EntityId stable = Fort(sim, "stable", x + 5, y + 1);
+        EntityId barracks = Fort(sim, "barracks", x + 9, y + 1);
+        JobTestWorld.Fill(sim, storage, "sword", 1);
+        JobTestWorld.Fill(sim, storage, "berries", 100);
+        world.Treasury = 180;
+
+        Assert.Null(TavernRules.WhyNotVeteran(sim, tavern));
+        sim.Enqueue(new HireVeteranCommand(tavern));
+        sim.Step();
+        EntityId veteran = Assert.Single(world.Tavern.Veterans);
+        Assert.Equal(barracks, world.Residents.Get(veteran).HomeBarracks);
+        Assert.Equal(0, JobBoard.GarrisonCount(sim, stable));
+    }
+
     // Critic В2 (Г4, «ветеран вне порога жителей»): the town hall III needs 40 residents; 39 and a veteran are not enough, 40 without him are.
     [Fact]
     [Trait("Req", "FR-PROG-01")]

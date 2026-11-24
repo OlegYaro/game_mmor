@@ -59,6 +59,29 @@ public sealed class GarrisonHomeTests
         Assert.Equal(1, JobBoard.GarrisonCount(sim, barracks));
     }
 
+    // Critic, stream 7-F: a stable keeps places for riders only. A resident hired straight onto a tower keeps his place in the
+    // nearest barracks that takes his profession, not in a nearer stable with room (he would take a rider's place).
+    [Fact]
+    [Trait("Req", "FR-NPC-09")]
+    [Trait("Req", "FR-WAR-12")]
+    public void AResidentHiredOntoATowerKeepsHisPlaceInABarracksNotInANearerStable()
+    {
+        (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement();
+        Residents.ResidentTestWorld.StoreFood(sim, storage, 400);
+        GameWorld world = sim.World!;
+        (int x, int y) = SiegeTestWorld.FlatArea(sim, 12, 4);
+        EntityId barracks = SiegeTestWorld.Fort(sim, "barracks", x + 1, y + 1);
+        EntityId tower = SiegeTestWorld.Fort(sim, "tower", x + 5, y + 1);
+        EntityId stable = SiegeTestWorld.Fort(sim, "stable", x + 8, y + 1);
+        ArmBows(sim, 1);
+        EntityId farmer = JobTestWorld.SpawnIdle(sim, "farmer");
+
+        Assert.Equal(BuildResult.Ok, JobBoard.RecruitCheck(sim, tower, farmer, "archer"));
+        Assert.Equal(BuildResult.Ok, Buildings.BuildingTestWorld.Order(sim, new RecruitSoldierCommand(tower, farmer, "archer")).Result);
+        Assert.Equal(barracks, world.Residents.Get(farmer).HomeBarracks);
+        Assert.Equal((1, 0), (JobBoard.GarrisonCount(sim, barracks), JobBoard.GarrisonCount(sim, stable)));
+    }
+
     [Fact]
     [Trait("Req", "FR-NPC-09")]
     public void ARecruitWithoutAResidentIsRefusedNotThrown()

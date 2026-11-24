@@ -122,13 +122,34 @@ public sealed record TavernDef(
     [property: Range(0, 100000)] [property: Description("Gold a rumour of ruins costs (provisional).")] int RumourGold,
     [property: Range(1, 365)] [property: Description("Days after a rumour before the next one (provisional).")] int RumourCooldownDays,
     [property: Range(1, 64)] [property: Description("Radius in tiles explored around the ruins the rumour names (provisional).")] int RumourRevealTiles,
-    [property: Description("Gold a veteran costs in each era (camp, village, town, fortress); 0: not offered in that era (provisional).")] IReadOnlyList<int> VeteranGoldByEra,
+    [property: ItemRange(0, 100000)] [property: Description("Gold a veteran costs in each era (camp, village, town, fortress); 0: not offered in that era (provisional).")] IReadOnlyList<int> VeteranGoldByEra,
     [property: Range(1, 365)] [property: Description("Days after a veteran before the next one (provisional).")] int VeteranCooldownDays,
     [property: RegularExpression(ContentId.Pattern)] [property: Description("The soldier's profession a veteran comes as (a recruit of combat.json soldiers).")] string VeteranProfession) : IContentSection
 {
     /// <summary>Gold a veteran costs in the era of order <paramref name="eraOrder"/> (1-based; the last entry for a later era); 0: not offered.</summary>
     public int VeteranGoldIn(int eraOrder) =>
         VeteranGoldByEra is { Count: > 0 } gold ? Math.Max(0, gold[Math.Clamp(eraOrder, 1, gold.Count) - 1]) : 0;
+}
+
+/// <summary>
+/// A range every number of a list must keep (stream 7-F; the list's own <see cref="RangeAttribute"/> cannot say it): checked on loading,
+/// and the schema generator writes it as the items' <c>minimum</c> and <c>maximum</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class ItemRangeAttribute(int minimum, int maximum) : ValidationAttribute("Every number must be between {1} and {2}.")
+{
+    /// <summary>The least number allowed.</summary>
+    public int Minimum { get; } = minimum;
+
+    /// <summary>The greatest number allowed.</summary>
+    public int Maximum { get; } = maximum;
+
+    /// <inheritdoc/>
+    public override bool IsValid(object? value) => value is not IEnumerable<int> numbers || numbers.All(n => n >= Minimum && n <= Maximum);
+
+    /// <inheritdoc/>
+    public override string FormatErrorMessage(string name) =>
+        string.Format(System.Globalization.CultureInfo.InvariantCulture, ErrorMessageString, name, Minimum, Maximum);
 }
 
 /// <summary>
