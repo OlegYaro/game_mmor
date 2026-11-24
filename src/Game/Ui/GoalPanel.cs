@@ -6,16 +6,18 @@ using Game.Cinema;
 using Game.Goals;
 using Game.Sim;
 using Game.Sound;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
 
 /// <summary>
-/// The goals panel (wave 1a, docs/audit/03_plan.md §2.A; ONB-001, ONB-003, MOT-001, MOT-005, critic K1, K2): at the top of the
-/// alert column three lines — "now" (the next step of the first minutes, then what the settlement lacks), "next" (the next era,
-/// the first army) and the goal of the game with its milestone — each with why and what it opens; under them the hidden rules in
-/// words: when the next wanderer comes and with what chance, when the orcs come. A goal done is ticked off (a quill tick, a
-/// bell for the bigger ones), stays a moment in green and fades; the next one fades in. Not a tutorial: nothing waits for the
+/// The goals panel (wave 1a, docs/audit/03_plan.md §2.A; ONB-001, ONB-003, MOT-001, MOT-005, critic K1, K2; iteration 2, В14): at the top
+/// of the alert column two lines — «Сейчас» (the next step of the first minutes, then what the settlement lacks) and «Дальше» (the next
+/// era, the first army) — in a panel of 320 px; why and what it opens stand in the tooltip of a line. A click on a line or on «Подробнее»
+/// opens the details: the hints, the goal of the game with its milestone, the whole chain of the middle line (done, now, later) and under
+/// them the hidden rules in words: when the next wanderer comes and with what chance, when the orcs come. A goal done is ticked off (a quill
+/// tick, a bell for the bigger ones), stays a moment in green and fades; the next one fades in. Not a tutorial: nothing waits for the
 /// player, nothing is blocked, the panel folds to its title with one click. The logic is <see cref="GoalBoard"/> (Godot-free,
 /// tested); its memory is a small file next to the saves (<see cref="GoalBoard.FileName"/>), read on a load.
 /// </summary>
@@ -30,9 +32,18 @@ public partial class GoalPanel : PanelContainer
     private const double RefreshSeconds = 0.25;
     private const double SaveEverySeconds = 5;
     private const float FadeSeconds = 0.35f;
-    private const float Width = 400;
+
+    // The compact panel is two cards wide (320), the details the width of a tooltip (420).
+    private static float CompactWidth => Tok.CardWidth * 2;
+
+    private static float DetailWidth => Tok.TooltipWidth;
 
     private readonly Line[] _lines = new Line[3];
+    private readonly List<Label> _chainRows = [];
+    private string _chainKey = string.Empty;
+    private VBoxContainer _more = null!;
+    private VBoxContainer _chain = null!;
+    private KitButton _details = null!;
     private SimulationHost? _host;
     private GoalBoard? _board;
     private Simulation? _seen;
@@ -51,6 +62,23 @@ public partial class GoalPanel : PanelContainer
 
     /// <summary>True while the panel is folded to its title.</summary>
     public bool Folded { get; private set; }
+
+    /// <summary>True while the details (hints, the goal of the game, the chain, the rules) are open; false: the two compact lines.</summary>
+    public bool Detailed { get; private set; }
+
+    /// <summary>The rows of the middle line's chain as shown, in order (empty while the details are closed).</summary>
+    public IReadOnlyList<string> ChainTexts => _more.Visible ? [.. _chainRows.Where(r => r.Visible).Select(r => r.Text)] : [];
+
+    /// <summary>The «Подробнее» button.</summary>
+    public KitButton DetailsButton => _details;
+
+    /// <summary>Opens or closes the details (a click on a line does the same).</summary>
+    public void ToggleDetails()
+    {
+        Detailed = !Detailed;
+        ApplyDetail();
+        _sinceRefresh = RefreshSeconds;
+    }
 
     /// <summary>Goals ticked off so far (smoke tests).</summary>
     public int TickedOff { get; private set; }
@@ -87,9 +115,7 @@ public partial class GoalPanel : PanelContainer
         MouseFilter = MouseFilterEnum.Pass;
         ThemeTypeVariation = UiTheme.AlertPanel;
         SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        CustomMinimumSize = new Vector2(Width, 0);
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", 4);
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         AddChild(column);
 
         var header = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -97,29 +123,66 @@ public partial class GoalPanel : PanelContainer
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(title);
         _fold = new Button { Text = "−", FocusMode = FocusModeEnum.None, ThemeTypeVariation = UiTheme.FlatButton, TooltipText = "ui.goals.fold" };
-        _fold.CustomMinimumSize = new Vector2(32, 28);
+        _fold.CustomMinimumSize = new Vector2(Tok.ButtonCompactHeight, Tok.ButtonCompactHeight);
         _fold.Pressed += ToggleFold;
         header.AddChild(_fold);
         column.AddChild(header);
 
         _body = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        _body.AddThemeConstantOverride("separation", 6);
         column.AddChild(_body);
         string[] tags = ["ui.goals.tag.short", "ui.goals.tag.medium", "ui.goals.tag.long"];
         for (int i = 0; i < _lines.Length; i++)
         {
-            _lines[i] = new Line(tags[i], Width);
-            _body.AddChild(_lines[i].Root);
+            _lines[i] = new Line(tags[i], inline: i != (int)GoalHorizon.Long);
+            _lines[i].Title.GuiInput += OnLineInput;
         }
 
-        _body.AddChild(new HSeparator());
+        _body.AddChild(_lines[(int)GoalHorizon.Short].Root);
+        _body.AddChild(_lines[(int)GoalHorizon.Medium].Root);
+
+        // The details: the goal of the game, the chain of the middle line and the hidden rules in words.
+        _more = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _more.AddChild(_lines[(int)GoalHorizon.Long].Root);
+        _chain = new VBoxContainer { Name = "Chain", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
+        _chain.AddChild(new KitHeader("GoalChainHeader", "ui.goals.chain"));
+        _more.AddChild(_chain);
+        _more.AddChild(new HSeparator());
         _arrival = Small();
         _threat = Small();
-        _body.AddChild(_arrival);
-        _body.AddChild(_threat);
+        _more.AddChild(_arrival);
+        _more.AddChild(_threat);
+        _body.AddChild(_more);
+
+        _details = new KitButton("GoalDetails", ButtonKind.Ghost, "ui.goals.more");
+        _details.Pressed += ToggleDetails;
+        _body.AddChild(_details);
+        ApplyDetail();
 
         // The panel comes in softly on the first frame of a game (the slide of the other panels' fade, ADR 0019).
-        Modulate = new Color(1, 1, 1, 0);
+        Modulate = Colors.Transparent;
+    }
+
+    // A click on a goal's line opens or closes the details.
+    private void OnLineInput(InputEvent @event)
+    {
+        if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        {
+            ToggleDetails();
+            AcceptEvent();
+        }
+    }
+
+    // The width, the hints and the extra block follow the state of the details.
+    private void ApplyDetail()
+    {
+        float width = Detailed ? DetailWidth : CompactWidth;
+        CustomMinimumSize = new Vector2(width, 0);
+        _more.Visible = Detailed;
+        _details.Text = Detailed ? "ui.goals.less" : "ui.goals.more";
+        foreach (Line line in _lines)
+        {
+            line.Apply(width, Detailed);
+        }
     }
 
     /// <summary>Connects the panel to the simulation it shows.</summary>
@@ -219,13 +282,14 @@ public partial class GoalPanel : PanelContainer
         }
 
         _saved = string.Empty;
+        _chainKey = string.Empty;
         foreach (Line line in _lines)
         {
             line.Reset();
         }
 
         _sinceRefresh = RefreshSeconds;
-        Modulate = new Color(1, 1, 1, 0);
+        Modulate = Colors.Transparent;
         CreateTween().TweenProperty(this, "modulate:a", 1f, FadeSeconds * 2);
     }
 
@@ -276,6 +340,50 @@ public partial class GoalPanel : PanelContainer
 
         Apply(_arrival, SettlementText.Arrival(this, sim));
         Apply(_threat, SettlementText.Threat(this, sim));
+        if (Detailed)
+        {
+            ShowChain(board);
+        }
+    }
+
+    // The middle line as a chain: the steps done (✓), the one now (>) and the ones ahead (·), each with why in its tooltip.
+    private void ShowChain(GoalBoard board)
+    {
+        string current = board.MediumGoal?.Def.Id ?? string.Empty;
+        GoalDef[] steps = [.. board.Data.Of(GoalHorizon.Medium).Where(g => !g.Reactive)];
+        string key = string.Concat(current, ':', steps.Count(g => board.IsDone(g.Id)), ':', TranslationServer.GetLocale());
+        if (key == _chainKey)
+        {
+            return;
+        }
+
+        _chainKey = key;
+        while (_chainRows.Count < steps.Length)
+        {
+            Label row = UiTheme.Label(string.Empty);
+            row.MouseFilter = MouseFilterEnum.Stop;
+            row.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            row.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+            _chain.AddChild(row);
+            _chainRows.Add(row);
+        }
+
+        for (int i = 0; i < _chainRows.Count; i++)
+        {
+            Label row = _chainRows[i];
+            row.Visible = i < steps.Length;
+            if (!row.Visible)
+            {
+                continue;
+            }
+
+            GoalDef step = steps[i];
+            bool done = board.IsDone(step.Id);
+            bool now = step.Id == current;
+            row.Text = (done ? "✓ " : now ? "> " : "· ") + Tr("goal." + step.Id + ".title");
+            row.TooltipText = Tr("goal." + step.Id + ".why");
+            row.ThemeTypeVariation = done ? UiTheme.GoodText : now ? UiTheme.Strong : UiTheme.Muted;
+        }
     }
 
     // The conditions in words, only when there is more than one or a count above one: " · 2/5", " (residents 2/4 · town hall —)".
@@ -287,7 +395,8 @@ public partial class GoalPanel : PanelContainer
             return string.Create(CultureInfo.InvariantCulture, $"  {Math.Min(shown[0].Current, shown[0].Target)}/{shown[0].Target}");
         }
 
-        if (shown.Count < 2)
+        // Several conditions fill the compact line: they are listed in the details only.
+        if (shown.Count < 2 || !Detailed)
         {
             return string.Empty;
         }
@@ -361,7 +470,7 @@ public partial class GoalPanel : PanelContainer
     {
         ThemeTypeVariation = UiTheme.Muted,
         AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        CustomMinimumSize = new Vector2(Width - (2 * UiTheme.SpaceM), 0),
+        CustomMinimumSize = new Vector2(DetailWidth - (2 * UiTheme.SpaceM), 0),
         MouseFilter = MouseFilterEnum.Stop,
     };
 
@@ -403,22 +512,48 @@ public partial class GoalPanel : PanelContainer
         private bool _pendingWarn;
         private bool _hasPending;
 
-        internal Line(string tagKey, float width)
+        private readonly bool _inline;
+        private bool _detailed;
+
+        // An inline line is "tag  title" on one row (the compact panel); the other stacks the tag over the title.
+        internal Line(string tagKey, bool inline)
         {
             TagKey = tagKey;
-            Root = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            Root.AddThemeConstantOverride("separation", 0);
-            Tag = UiTheme.Label(string.Empty, UiTheme.Small);
-            Tag.AddThemeColorOverride("font_color", UiTheme.AccentLight);
-            Title = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(width - (2 * UiTheme.SpaceM), 0), MouseFilter = MouseFilterEnum.Stop };
-            Hint = new Label { ThemeTypeVariation = UiTheme.Muted, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(width - (2 * UiTheme.SpaceM), 0), MouseFilter = MouseFilterEnum.Ignore };
-            Root.AddChild(Tag);
-            Root.AddChild(Title);
+            _inline = inline;
+            Root = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
+            Tag = UiTheme.Label(string.Empty, UiTheme.ListHeader);
+            Title = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Stop, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            Hint = new Label { ThemeTypeVariation = UiTheme.Muted, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
+            if (inline)
+            {
+                var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
+                Tag.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+                row.AddChild(Tag);
+                row.AddChild(Title);
+                Root.AddChild(row);
+            }
+            else
+            {
+                Root.AddChild(Tag);
+                Root.AddChild(Title);
+            }
+
             Root.AddChild(Hint);
             Root.Visible = false;
         }
 
         internal string TagKey { get; }
+
+        // The details open or close: the labels' widths follow the panel's, the hint shows only in the details (else in the tooltip).
+        internal void Apply(float panelWidth, bool detailed)
+        {
+            _detailed = detailed;
+            float inner = panelWidth - (2 * UiTheme.SpaceM);
+            Title.CustomMinimumSize = new Vector2(_inline ? Tok.CardWidth : inner, 0);
+            Hint.CustomMinimumSize = new Vector2(inner, 0);
+            Hint.Visible = detailed && Hint.Text.Length > 0;
+            Title.TooltipText = detailed ? string.Empty : Hint.Text;
+        }
 
         internal VBoxContainer Root { get; }
 
@@ -433,7 +568,7 @@ public partial class GoalPanel : PanelContainer
             _doneLeft = 0;
             _hasPending = false;
             Root.Modulate = Colors.White;
-            Title.RemoveThemeColorOverride("font_color");
+            Title.ThemeTypeVariation = string.Empty;
         }
 
         // The goal's words; while a done goal is still shown in green, they wait for it to fade.
@@ -455,7 +590,8 @@ public partial class GoalPanel : PanelContainer
             Root.Visible = true;
             Root.Modulate = Colors.White;
             Title.Text = "✓ " + title;
-            Title.AddThemeColorOverride("font_color", UiTheme.Good);
+            Title.ThemeTypeVariation = UiTheme.GoodText;
+            Title.TooltipText = string.Empty;
             Hint.Text = string.Empty;
             Hint.Visible = false;
             _hasPending = false;
@@ -469,14 +605,14 @@ public partial class GoalPanel : PanelContainer
             }
 
             _doneLeft -= delta;
-            Root.Modulate = new Color(1, 1, 1, (float)Math.Clamp(_doneLeft / FadeSeconds, 0, 1));
+            Root.Modulate = Colors.White with { A = (float)Math.Clamp(_doneLeft / FadeSeconds, 0, 1) };
             if (_doneLeft > 0)
             {
                 return;
             }
 
-            Title.RemoveThemeColorOverride("font_color");
-            Root.Modulate = new Color(1, 1, 1, 0);
+            Title.ThemeTypeVariation = string.Empty;
+            Root.Modulate = Colors.Transparent;
             if (_hasPending)
             {
                 Write(_pendingTag, _pendingTitle, _pendingHint, _pendingOpens, _pendingWarn);
@@ -500,18 +636,11 @@ public partial class GoalPanel : PanelContainer
 
             Tag.Text = tag ?? string.Empty;
             Title.Text = title;
-            if (warn)
-            {
-                Title.AddThemeColorOverride("font_color", UiTheme.Warn);
-            }
-            else
-            {
-                Title.RemoveThemeColorOverride("font_color");
-            }
-
+            Title.ThemeTypeVariation = warn ? UiTheme.WarnText : string.Empty;
             string text = opens.Length == 0 ? hint : hint.Length == 0 ? opens : hint + "\n" + opens;
             Hint.Text = text;
-            Hint.Visible = text.Length > 0;
+            Hint.Visible = _detailed && text.Length > 0;
+            Title.TooltipText = _detailed ? string.Empty : text;
         }
     }
 }

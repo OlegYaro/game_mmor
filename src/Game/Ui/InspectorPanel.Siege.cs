@@ -29,8 +29,7 @@ public partial class InspectorPanel
 
     private VBoxContainer BuildSiege()
     {
-        _siege = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        _siege.AddThemeConstantOverride("separation", 4);
+        _siege = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false, ThemeTypeVariation = UiTheme.TightColumn };
         _siege.AddChild(new HSeparator());
         _siege.AddChild(UiTheme.Label("ui.inspector.siege", UiTheme.Muted));
         _siegeInfo = Wrapped(small: true);

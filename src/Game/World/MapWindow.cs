@@ -3,6 +3,7 @@ using Core.Sim;
 using Core.WorldGen;
 using Game.Sim;
 using Game.Ui;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.World;
@@ -39,9 +40,10 @@ public partial class MapWindow : Control
     private MapViewState _view = null!;
     private PanelContainer _panel = null!;
     private MapCanvas _canvas = null!;
-    private readonly Dictionary<MapLayer, CheckBox> _layerBoxes = [];
+    private readonly Dictionary<MapLayer, MapLayerToggle> _layerToggles = [];
     private TravelPanel _travel = null!;
     private TargetCard _card = null!;
+    private PlaceCard _place = null!;
     private HordeStrip _horde = null!;
 
     /// <summary>The strip of the Great Horde (wave 4b-4): its stage, readiness and the camps that join.</summary>
@@ -68,8 +70,11 @@ public partial class MapWindow : Control
     /// <summary>World point at the middle of the map area, or null for the map's middle.</summary>
     public Vector2? Center => _view.Center;
 
-    /// <summary>The check box of a map layer in the filter panel.</summary>
-    public CheckBox LayerBox(MapLayer layer) => _layerBoxes[layer];
+    /// <summary>The icon toggle of a map layer in the filter row (pressed while the layer is shown).</summary>
+    public Button LayerBox(MapLayer layer) => _layerToggles[layer];
+
+    /// <summary>The card of the place picked on its marker (iteration 2, В11): a chest, ruins, a place of power, a site or the start.</summary>
+    public PlaceCard Place => _place;
 
     /// <summary>The rectangle of the map area in viewport pixels.</summary>
     public Rect2 MapRect => _canvas.GetGlobalRect();
@@ -84,6 +89,11 @@ public partial class MapWindow : Control
     public void ShowSettlement(int settlement)
     {
         _card.Show(settlement);
+        if (_card.Visible)
+        {
+            _place.Show(null);
+        }
+
         _travel.Visible = !_card.Visible;
         Redraw();
     }
@@ -120,20 +130,18 @@ public partial class MapWindow : Control
         _panel.AnchorBottom = 1f - margin;
         AddChild(_panel);
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", UiTheme.SpaceS);
         _panel.AddChild(column);
 
-        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        head.AddThemeConstantOverride("separation", UiTheme.SpaceM);
+        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
         head.AddChild(UiTheme.Label("ui.map.title", UiTheme.Title));
         Label hint = UiTheme.Label("ui.map.hint2", UiTheme.Muted);
         hint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         hint.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         head.AddChild(hint);
-        head.AddChild(ZoomButton("−", "ui.map.zoom_out", () => ZoomCentered(-1)));
-        head.AddChild(ZoomButton("+", "ui.map.zoom_in", () => ZoomCentered(1)));
-        head.AddChild(ZoomButton("⌂", "ui.map.zoom_reset", ResetView));
-        var close = new Button { Text = "×", FocusMode = FocusModeEnum.None, ThemeTypeVariation = UiTheme.FlatButton, TooltipText = "ui.window.close", CustomMinimumSize = new Vector2(40, 36) };
+        head.AddChild(ZoomButton("MapZoomOut", "−", "ui.map.zoom_out", () => ZoomCentered(-1)));
+        head.AddChild(ZoomButton("MapZoomIn", "+", "ui.map.zoom_in", () => ZoomCentered(1)));
+        head.AddChild(ZoomButton("MapZoomReset", "⌂", "ui.map.zoom_reset", ResetView));
+        var close = new KitButton("MapClose", ButtonKind.Icon, "×") { TooltipText = "ui.window.close" };
         close.Pressed += _minimap.ToggleExpanded;
         head.AddChild(close);
         column.AddChild(head);
@@ -143,7 +151,6 @@ public partial class MapWindow : Control
         column.AddChild(_horde);
 
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
-        body.AddThemeConstantOverride("separation", UiTheme.SpaceS);
         _canvas = new MapCanvas { Window = this, SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipContents = true, MouseFilter = MouseFilterEnum.Stop };
         body.AddChild(_canvas);
         // Iteration 2 (Б9): the card of a camp picked on its marker stands over the travel panel; one of the two shows.
@@ -151,6 +158,8 @@ public partial class MapWindow : Control
         body.AddChild(side);
         _card = new TargetCard { Window = this, SizeFlagsVertical = SizeFlags.ShrinkBegin };
         side.AddChild(_card);
+        _place = new PlaceCard { Window = this, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        side.AddChild(_place);
         _travel = new TravelPanel { Window = this, Name = "TravelPanel", SizeFlagsVertical = SizeFlags.ExpandFill };
         side.AddChild(_travel);
         column.AddChild(body);
@@ -158,7 +167,7 @@ public partial class MapWindow : Control
         Sync();
     }
 
-    public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), new Color(0, 0, 0, 0.62f));
+    public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), Tok.Scrim);
 
     public override void _GuiInput(InputEvent @event)
     {
@@ -263,9 +272,9 @@ public partial class MapWindow : Control
 
     private void Sync() => _view.ViewSize = _canvas.Size;
 
-    private static Button ZoomButton(string text, string tip, Action pressed)
+    private static KitButton ZoomButton(string id, string text, string tip, Action pressed)
     {
-        var button = new Button { Text = text, FocusMode = FocusModeEnum.None, TooltipText = tip, CustomMinimumSize = new Vector2(40, 36) };
+        var button = new KitButton(id, ButtonKind.Icon, text) { TooltipText = tip };
         button.Pressed += pressed;
         return button;
     }
@@ -289,6 +298,16 @@ public partial class MapWindow : Control
             }
 
             ShowSettlement(0);
+
+            // A marker under the click: the place's card names it and the trip goes to the place itself.
+            if (_minimap.PlaceNear(x, y, radius) is { } place)
+            {
+                _place.Show(place);
+                PickTarget(place.X, place.Y);
+                return;
+            }
+
+            _place.Show(null);
             PickTarget(x, y);
             return;
         }
@@ -326,48 +345,34 @@ public partial class MapWindow : Control
         {
             (int px, int py) = IsoProjection.TileCenter(travel.Target.X, travel.Target.Y);
             Vector2 at = layout.ToLocal(new Vector2(px, py));
-            Color color = travel.Plan.CanStart ? new Color(1f, 0.85f, 0.3f) : new Color(0.9f, 0.35f, 0.3f);
+            Color color = travel.Plan.CanStart ? Tok.AccentGoldLight : Tok.StateBad;
             canvas.DrawArc(at, 9f, 0f, Mathf.Tau, 24, color, 2.5f);
             canvas.DrawLine(at + new Vector2(-4, 0), at + new Vector2(4, 0), color, 2f);
             canvas.DrawLine(at + new Vector2(0, -4), at + new Vector2(0, 4), color, 2f);
         }
     }
 
-    // The legend doubles as the layer filter: one check box per category with its colour dot; unchecked hides icon and name.
+    // The legend doubles as the layer filter (iteration 2, В11): a row of icon toggles, the colour in the icon, the name in the tooltip.
     private HFlowContainer Legend()
     {
         var row = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("h_separation", UiTheme.SpaceL);
+        row.AddChild(UiTheme.Label("ui.map.filters", UiTheme.Muted));
         AddLegend(row, MapLayer.Start, MinimapView.StartColor, MinimapView.StartKey);
         AddLegend(row, MapLayer.HumanSites, MinimapView.SiteColor(Faction.Human), MinimapView.SiteKey(Faction.Human));
         AddLegend(row, MapLayer.OrcSites, MinimapView.SiteColor(Faction.Orc), MinimapView.SiteKey(Faction.Orc));
         AddLegend(row, MapLayer.Chests, MinimapView.PoiColor(PoiKind.Chest), MinimapView.PoiKey(PoiKind.Chest));
         AddLegend(row, MapLayer.Ruins, MinimapView.PoiColor(PoiKind.Ruins), MinimapView.PoiKey(PoiKind.Ruins));
         AddLegend(row, MapLayer.Lairs, MinimapView.PoiColor(PoiKind.Lair), MinimapView.PoiKey(PoiKind.Lair));
-        AddLegend(row, MapLayer.Raids, MinimapView.RaidColor, "ui.map.legend.raid");
-        var frame = new Panel { CustomMinimumSize = new Vector2(18, 12), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        frame.AddThemeStyleboxOverride("panel", UiTheme.Box(new Color(0, 0, 0, 0), Colors.White, 1, 0, 0, 0));
-        var view = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        view.AddThemeConstantOverride("separation", 6);
-        view.AddChild(frame);
-        view.AddChild(UiTheme.Label("ui.map.legend.view", UiTheme.Muted));
-        row.AddChild(view);
+        AddLegend(row, MapLayer.Raids, MinimapView.RaidColor, "ui.map.legend.raid", MapGlyph.Ring);
+        row.AddChild(new MapLayerToggle(Tok.TextMain,"ui.map.legend.view"));
         return row;
     }
 
-    private void AddLegend(HFlowContainer row, MapLayer layer, Color color, string key)
+    private void AddLegend(HFlowContainer row, MapLayer layer, Color color, string key, MapGlyph glyph = MapGlyph.Dot)
     {
-        var item = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        item.AddThemeConstantOverride("separation", 4);
-        var box = new CheckBox { Text = key, ButtonPressed = UserSettings.IsMapLayerShown(layer), FocusMode = FocusModeEnum.None, TooltipText = "ui.map.layer_tip" };
-        box.Toggled += on =>
-        {
-            UserSettings.SetMapLayerShown(layer, on);
-            Redraw();
-        };
-        _layerBoxes[layer] = box;
-        item.AddChild(box);
-        item.AddChild(UiTheme.Dot(color, 12));
-        row.AddChild(item);
+        var toggle = new MapLayerToggle(layer, color, key, glyph);
+        toggle.Toggled += _ => Redraw();
+        _layerToggles[layer] = toggle;
+        row.AddChild(toggle);
     }
 }

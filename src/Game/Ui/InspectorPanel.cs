@@ -8,6 +8,7 @@ using Core.Heroes;
 using Core.Jobs;
 using Core.Sim;
 using Game.Sim;
+using Game.Ui.Kit;
 using Godot;
 
 namespace Game.Ui;
@@ -34,7 +35,8 @@ public partial class InspectorPanel : PanelContainer
     private SimulationHost? _host;
     private Label _title = null!;
     private TextureRect _icon = null!;
-    private ProgressBar _bar = null!;
+    private Bar _bar = null!;
+    private StatusLine _state = null!;
     private Label _info = null!;
     private Label _progress = null!;
     private Label _stock = null!;
@@ -101,24 +103,25 @@ public partial class InspectorPanel : PanelContainer
         CustomMinimumSize = new Vector2(PanelWidth, 0);
 
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", 6);
+        // The head (iteration 2, В14): the art of the building at the Kit's xl size, its name and level, the close cross; under it
+        // the state as one status line.
         var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        head.AddThemeConstantOverride("separation", UiTheme.SpaceM);
-        _icon = BuildingArt.Icon(new Vector2(72, 56));
+        _icon = BuildingArt.Icon(new Vector2(Tok.IconXl + Tok.SpaceXl, Tok.IconXl));
         head.AddChild(_icon);
-        var titles = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        titles.AddThemeConstantOverride("separation", 0);
+        var titles = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, ThemeTypeVariation = UiTheme.TightColumn };
         _title = UiTheme.Label(string.Empty, UiTheme.Title);
         _info = UiTheme.Label(string.Empty, UiTheme.Muted);
+        _info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         titles.AddChild(_title);
         titles.AddChild(_info);
         head.AddChild(titles);
-        var close = new Button { Text = "×", FocusMode = FocusModeEnum.None, ThemeTypeVariation = UiTheme.FlatButton, TooltipText = "ui.inspector.close", CustomMinimumSize = new Vector2(40, 36), SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        var close = new KitButton("InspectorClose", ButtonKind.Icon, "×") { TooltipText = "ui.inspector.close", SizeFlagsVertical = SizeFlags.ShrinkBegin };
         close.Pressed += () => CloseRequested?.Invoke();
         head.AddChild(close);
         column.AddChild(head);
-        _bar = new ProgressBar { CustomMinimumSize = new Vector2(0, 10), ShowPercentage = false, MaxValue = PermilleOfWhole, MouseFilter = MouseFilterEnum.Ignore };
-        _bar.AddThemeStyleboxOverride("fill", UiTheme.Box(UiTheme.AccentLight, UiTheme.AccentLight, 0, 4, 0, 0));
+        _state = new StatusLine("InspectorState", wrap: true);
+        column.AddChild(_state);
+        _bar = new Bar("InspectorProgress", BarKind.Neutral) { MouseFilter = MouseFilterEnum.Ignore };
         column.AddChild(_bar);
         _progress = Wrapped(small: true);
         _stock = Wrapped();
@@ -237,7 +240,8 @@ public partial class InspectorPanel : PanelContainer
         SetText(_title, levelName != levelKey ? levelName : Tr(BuildingText.NameKey(def.Id)));
         // A building of another settlement is shown for information only: no order of the player reaches it (Core refuses them all).
         bool own = building.Settlement == Building.PlayerSettlement;
-        string status = BuildingText.Format(this, "ui.inspector.level", building.Level, def.Levels.Count) + "  ·  " + Tr(BuildingText.StateKey(building.State));
+        string status = BuildingText.Format(this, "ui.inspector.level", building.Level, def.Levels.Count);
+        _state.Set(building.State == BuildingState.Active ? StatusKind.Good : StatusKind.Info, Tr(BuildingText.StateKey(building.State)));
         if (!own)
         {
             string owner = StrategicSettlements.TryGet(world, building.Settlement, out SettlementRecord record)
@@ -324,7 +328,7 @@ public partial class InspectorPanel : PanelContainer
             return;
         }
 
-        _bar.Value = Construction.ProgressPermille(content, building);
+        _bar.Set(Construction.ProgressPermille(content, building), PermilleOfWhole);
         int percent = Construction.ProgressPermille(content, building) / (PermilleOfWhole / 100);
         string text = BuildingText.Format(this, "ui.inspector.progress", percent, BuildingText.Seconds(content, building.TicksLeft));
 

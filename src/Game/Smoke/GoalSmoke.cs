@@ -116,6 +116,26 @@ public static class GoalSmoke
             return $"goals: after the wood the line reads '{panel.TitleOf(GoalHorizon.Short)}'";
         }
 
+        // Iteration 2 (В14): two compact lines by default; the details open the goal of the game and the chain of the middle line.
+        if (panel.Detailed || panel.ChainTexts.Count != 0)
+        {
+            return "goals: the panel does not start compact";
+        }
+
+        panel.DetailsButton.EmitSignal(BaseButton.SignalName.Pressed);
+        panel.Refresh(1.0);
+        if (!panel.Detailed || panel.ChainTexts.Count < 2 || !panel.ChainTexts.Any(t => t.StartsWith("> ", StringComparison.Ordinal)))
+        {
+            return $"goals: the details show a chain of {panel.ChainTexts.Count} steps";
+        }
+
+        panel.ToggleDetails();
+        panel.Refresh(1.0);
+        if (panel.Detailed || panel.ChainTexts.Count != 0)
+        {
+            return "goals: the details did not close";
+        }
+
         // Folding hides the lines, unfolding shows them again.
         Button fold = FindFold(panel);
         fold.EmitSignal(BaseButton.SignalName.Pressed);
@@ -211,7 +231,7 @@ public static class GoalSmoke
     {
         foreach (Node node in panel.FindChildren("*", nameof(Button), recursive: true, owned: false))
         {
-            if (node is Button button && button.TooltipText.StartsWith("ui.goals.", StringComparison.Ordinal))
+            if (node is Button button && button.TooltipText.StartsWith("ui.goals.", StringComparison.Ordinal) && button.TooltipText.EndsWith("fold", StringComparison.Ordinal))
             {
                 return button;
             }

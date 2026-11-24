@@ -2292,3 +2292,15 @@ goal.choose_charter.title,Выберите грамоту ратуши,Choose a 
 goal.choose_charter.why,"Ратуша города принимает одну грамоту: «Крепкие стены» или «Вольные дружины». Первая — бесплатно и сразу; выбор — в окне ратуши.","The town hall takes one charter: «Sturdy walls» or «Free companies». The first one is free and at once; choose it in the town hall's panel."
 goal.choose_charter.opens,Откроет: крепкие стены или дальние походы — на ваш выбор,Opens: sturdy walls or far campaigns — your choice
 ui.goals.count.charterchosen,грамота,charter
+ui.goals.more,Подробнее,Details
+ui.goals.less,Свернуть подробности,Hide details
+ui.goals.chain,Путь вперёд,The way ahead
+ui.map.filters,Слои,Layers
+ui.map.place.known.start,Здесь стоит ваше поселение.,Your settlement stands here.
+ui.map.place.known.humansites,Разведано: поселение людей.,Explored: a human settlement.
+ui.map.place.known.orcsites,Разведано: лагерь орков.,Explored: an orc camp.
+ui.map.place.known.chests,Разведано: сундук ещё не открыт.,Explored: the chest is not opened yet.
+ui.map.place.known.ruins,Разведано: руины ещё не вскрыты.,Explored: the ruins are not opened yet.
+ui.map.place.known.lairs,Разведано: место силы.,Explored: a place of power.
+ui.map.place.distance,От героя: {0} кл.,From the hero: {0} tiles
+ui.map.place.distance_eta,"От героя: {0} кл., в пути около {1} ч {2} мин","From the hero: {0} tiles, about {1} h {2} min on the road"
