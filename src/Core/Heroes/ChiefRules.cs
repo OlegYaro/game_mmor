@@ -74,6 +74,24 @@ public enum ChiefEventKind : byte
 
     /// <summary>Wave 5b: the settlement has no resident left; the party ends if none comes in <see cref="ChiefEvent.Amount"/> days.</summary>
     Deserted = 18,
+
+    /// <summary>
+    /// Wave 4b (Г7): the chief of faction <see cref="ChiefEvent.Name"/> (its race id) declared the Great Horde from its stronghold
+    /// <see cref="ChiefEvent.Reason"/> (the settlement number as text); it marches in <see cref="ChiefEvent.Amount"/> days (the letter).
+    /// </summary>
+    HordeDeclared = 19,
+
+    /// <summary>Wave 4b (Г7): the Horde of <see cref="ChiefEvent.Name"/> marches with <see cref="ChiefEvent.Amount"/> fighters.</summary>
+    HordeMarched = 20,
+
+    /// <summary>
+    /// Wave 4b (Г7): the Horde of <see cref="ChiefEvent.Name"/> is beaten off; its stronghold <see cref="ChiefEvent.Reason"/> is weakened for
+    /// <see cref="ChiefEvent.Amount"/> days.
+    /// </summary>
+    HordeBeaten = 21,
+
+    /// <summary>Wave 4b (Г7): the Horde of <see cref="ChiefEvent.Name"/> was not beaten off: the soft defeat (a <see cref="Setback"/> follows).</summary>
+    HordeNotBeaten = 22,
 }
 
 /// <summary>

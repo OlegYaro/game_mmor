@@ -833,6 +833,12 @@ public sealed class FactionTable : IStateHashable
     /// </summary>
     public CampGrowthState CampGrowth { get; } = new();
 
+    /// <summary>
+    /// The Great Horde (wave 4b, Г7, <see cref="HordeRules"/>); saved as its own block (<see cref="HordeState.Write"/>), not in
+    /// <see cref="CaptureState"/>.
+    /// </summary>
+    public HordeState Horde { get; } = new();
+
     /// <summary>Snapshot for saving.</summary>
     public FactionTableState CaptureState() =>
         new(GraceUntilTick, StatesList.ToArray(), RelationsList.ToArray(), SettlementsList.ToArray(), PartiesList.ToArray(), NextPartyId,
@@ -973,6 +979,7 @@ public sealed class FactionTable : IStateHashable
         Intel.WriteState(writer);
         TributeHolds.WriteState(writer);
         CampGrowth.WriteState(writer); // wave 4a (Г6, Б16): only once a settlement grows by points
+        Horde.WriteState(writer); // wave 4b (Г7): only once a Horde was declared
     }
 
     // True when a field of format v23 differs from its default.

@@ -185,6 +185,13 @@
       ]
     },
     {
+      "id": "scout_camp",
+      "horizon": "medium",
+      "conditions": [
+        { "kind": "scouted", "count": 1 }
+      ]
+    },
+    {
       "id": "become_town",
       "horizon": "medium",
       "conditions": [
@@ -195,6 +202,27 @@
       ]
     },
     {
+      "id": "build_siege_workshop",
+      "horizon": "medium",
+      "conditions": [
+        { "kind": "building", "id": "siege_workshop", "count": 1 }
+      ]
+    },
+    {
+      "id": "take_warcamp",
+      "horizon": "medium",
+      "conditions": [
+        { "kind": "camp_taken", "count": 1, "level": 2 }
+      ]
+    },
+    {
+      "id": "find_catapult_blueprint",
+      "horizon": "medium",
+      "conditions": [
+        { "kind": "blueprint", "id": "siege_catapult", "count": 1 }
+      ]
+    },
+    {
       "id": "become_fortress",
       "horizon": "medium",
       "conditions": [
@@ -202,6 +230,20 @@
         { "kind": "hero_level", "count": 6 },
         { "kind": "building", "id": "town_hall", "count": 1, "level": 3 },
         { "kind": "era", "id": "fortress", "count": 1 }
+      ]
+    },
+    {
+      "id": "beat_horde",
+      "horizon": "medium",
+      "conditions": [
+        { "kind": "horde_beaten", "count": 1 }
+      ]
+    },
+    {
+      "id": "take_stronghold",
+      "horizon": "medium",
+      "conditions": [
+        { "kind": "stronghold_taken", "count": 1 }
       ]
     }
   ]
