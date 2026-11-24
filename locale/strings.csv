@@ -2358,3 +2358,15 @@ ui.hero.charter,Грамота ратуши,Town hall charter
 ui.hero.charter_none,"Грамота не выбрана. Выбрать её можно в ратуше: первая бесплатно и сразу.","No charter chosen. Take one in the town hall: the first is free and at once."
 ui.hero.goal_hint,"Цель можно сменить, пока не достигнута её первая веха.","The goal can be changed until its first milestone is reached."
 ui.hero.goal_confirm,"Сменить цель на «{0}»? Это меняет стратегию партии.","Change the goal to «{0}»? This changes the strategy of the game."
+ui.goals.more,Подробнее,Details
+ui.goals.less,Свернуть подробности,Hide details
+ui.goals.chain,Путь вперёд,The way ahead
+ui.map.filters,Слои,Layers
+ui.map.place.known.start,Здесь стоит ваше поселение.,Your settlement stands here.
+ui.map.place.known.humansites,Разведано: поселение людей.,Explored: a human settlement.
+ui.map.place.known.orcsites,Разведано: лагерь орков.,Explored: an orc camp.
+ui.map.place.known.chests,Разведано: сундук ещё не открыт.,Explored: the chest is not opened yet.
+ui.map.place.known.ruins,Разведано: руины ещё не вскрыты.,Explored: the ruins are not opened yet.
+ui.map.place.known.lairs,Разведано: место силы.,Explored: a place of power.
+ui.map.place.distance,От героя: {0} кл.,From the hero: {0} tiles
+ui.map.place.distance_eta,"От героя: {0} кл., в пути около {1} ч {2} мин","From the hero: {0} tiles, about {1} h {2} min on the road"

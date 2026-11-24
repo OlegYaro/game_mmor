@@ -109,6 +109,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "goals")
+        {
+            await RunGoalsAsync(); // iteration 2 wave 5-D (В14, В11)
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "campaign")
         {
             await RunCampaignAsync();

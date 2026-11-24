@@ -637,6 +637,58 @@ public partial class MinimapView : Control
         return count;
     }
 
+    /// <summary>
+    /// The explored place nearest to tile (<paramref name="x"/>, <paramref name="y"/>) within <paramref name="radius"/> tiles (the start, a
+    /// settlement site, a chest, ruins or a place of power that has a marker), or null: the card of a place on the big map (iteration 2, В11).
+    /// </summary>
+    public MapPlace? PlaceNear(int x, int y, int radius)
+    {
+        if (Simulation is not { World: { } world } sim)
+        {
+            return null;
+        }
+
+        MapPlace? best = null;
+        long bestDistance = ((long)radius * radius) + 1;
+
+        void Consider(MapLayer layer, int px, int py, string labelKey)
+        {
+            long dx = px - x;
+            long dy = py - y;
+            long distance = (dx * dx) + (dy * dy);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                best = new MapPlace(layer, px, py, labelKey);
+            }
+        }
+
+        WorldMap map = world.Map;
+        (int X, int Y) start = Construction.CenterTile(sim) ?? (map.Start.X, map.Start.Y);
+        Consider(MapLayer.Start, start.X, start.Y, StartKey);
+        foreach (SettlementSite site in map.SettlementSites)
+        {
+            if (world.Fog.IsExplored(site.X, site.Y))
+            {
+                Consider(WorldNames.IsEvil(site.Faction) ? MapLayer.OrcSites : MapLayer.HumanSites, site.X, site.Y, SiteKey(site.Faction));
+            }
+        }
+
+        for (int i = 0; i < map.PointsOfInterest.Count; i++)
+        {
+            PointOfInterest poi = map.PointsOfInterest[i];
+            if (!ShowsPoiMarker(world, i))
+            {
+                continue;
+            }
+
+            MapLayer layer = poi.Kind switch { PoiKind.Lair => MapLayer.Lairs, PoiKind.Ruins => MapLayer.Ruins, _ => MapLayer.Chests };
+            Consider(layer, poi.X, poi.Y, poi.Kind == PoiKind.Lair && Core.Loot.LairSites.IsLair(sim, i) ? Game.Ui.LairText.MapLabel(this, sim, i) : PoiKey(poi.Kind));
+        }
+
+        return best;
+    }
+
     // Explored markers of the layers that are on (the minimap shows all of them), most important first.
     private List<MapMarker> CollectMarkers(MapLayout layout, bool detailed)
     {
@@ -732,14 +784,21 @@ public partial class MinimapView : Control
         }
 
         placed.Add(box);
-        canvas.DrawStringOutline(font, pos, text, HorizontalAlignment.Left, -1, FontSize, 4, new Color(0, 0, 0, 0.85f));
-        canvas.DrawString(font, pos, text, HorizontalAlignment.Left, -1, FontSize, Colors.White);
+
+        // Iteration 2 (В11): the name stands on a parchment plate with a brass edge, so it reads over any ground and the fog.
+        Rect2 plate = box.Grow(2f);
+        canvas.DrawRect(plate, Ui.Kit.Tok.SurfacePaper with { A = 0.92f });
+        canvas.DrawRect(plate, Ui.Kit.Tok.LineBrass, filled: false, width: 1f);
+        canvas.DrawString(font, pos, text, HorizontalAlignment.Left, -1, FontSize, Ui.Kit.Tok.TextPaper);
         return true;
     }
 
     // Wave 4: a place of power the player holds (its banner's blue) and one a band of the orcs stands on (red).
     private static readonly Color _heldColor = new(0.35f, 0.6f, 1f);
     private static readonly Color _occupiedColor = new(1f, 0.15f, 0.15f);
+
+    /// <summary>A place of the big map: its layer, its tile and the translation key (or text) of its name.</summary>
+    public readonly record struct MapPlace(MapLayer Layer, int X, int Y, string LabelKey);
 
     private readonly record struct MapMarker(MapLayer Layer, Vector2 At, float Radius, Color Color, string LabelKey, bool Major);
 

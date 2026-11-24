@@ -10,6 +10,7 @@ src/Game/Ui/FloatingText.cs|7|text over the world; the news levels rework it in 
 src/Game/Ui/GoalPanel.cs|11|the goals panel folds to «now / next» in wave 5 (B12)
 src/Game/Ui/InspectorPanel.Siege.cs|1|the inspector is rebuilt in wave 5 (B12: art head, StatusLine)
 src/Game/Ui/InspectorPanel.cs|6|the inspector is rebuilt in wave 5 (B12)
+src/Game/Ui/HeroWindow.cs|10|the hero window gets tabs in wave 5 (B11)
 src/Game/Ui/LetterCard.cs|5|letters move to the Kit in wave 5 (B9, the critical level)
 src/Game/Ui/RaidPanel.cs|7|the alarm block joins the battle HUD in wave 3 (B6.6, B13)
 src/Game/Ui/RecruitPicker.cs|6|recruiting with multiple choice is rebuilt in wave 3 (B6.4)
@@ -19,3 +20,5 @@ src/Game/Ui/SlotListPanel.cs|7|the worker lists move to KitList with the residen
 src/Game/Ui/SquadStrip.cs|8|the squad strip of the battle HUD replaces it in wave 3 (B6.5, B13)
 src/Game/Ui/TravelScreen.cs|4|the travel screen moves to the Kit with the world map in wave 5 (B8)
 src/Game/World/MapWindow.cs|14|the world map gets the place card and icon filters in wave 5 (B8)
+src/Game/Ui/WantStrip.cs|10|the «want» cards move to the Kit with the residents window in wave 5 (B5)
+src/Game/Ui/WorkerPicker.cs|4|the worker picker moves to KitList in wave 5 (B5)
