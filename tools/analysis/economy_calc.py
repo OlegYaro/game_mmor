@@ -626,15 +626,48 @@ md.append(table(["Машина", "Где строится", "Цена", "В зо
 p("\nЛестница штурма " + ", ".join(f"{c['item']} {c['count']}" for c in SIEGE["ladderCost"]) + " за штуку; котёл: установка "
   + ", ".join(f"{c['item']} {c['count']}" for c in SIEGE["oil"]["fitCost"]) + ", залп "
   + ", ".join(f"{c['item']} {c['count']}" for c in SIEGE["oil"]["pourCost"]) + ".")
-p("\nКаркас новых стоков (числа появятся в шаге 0 волн 3a/4a, до тех пор «—»):")
-md.append(table(["Сток", "Эпоха", "Цена", "Источник числа"],
-                [["Осадная мастерская", "город", None, "06_plan Б13, data/buildings"],
-                 ["Мантелет / баллиста / катапульта", "город / город / крепость", None, "06_plan Б14, data/balance/siege.json engines"],
-                 ["Навеска баллисты на башню", "город", None, "06_plan Б15"],
-                 ["Конюшня и всадник", "город (вопрос 8)", None, "06_plan Г5"],
-                 ["Хижина следопытов", "деревня", None, "06_plan Г3"],
-                 ["Слух и ветеран в таверне", "город", None, "06_plan Г4"],
-                 ["Смена грамоты", "город", None, "06_plan Г2"]]))
+p("\nНовые стоки лестницы (волна 4b: числа из данных, золото-эквивалент по цене покупки, «золотом» — только строка `gold`):")
+
+
+def costs(items):
+    return ", ".join(f"{c['item']} {c['count']}" for c in items)
+
+
+def gold_only(items):
+    return sum(c["count"] for c in items if c["item"] == "gold")
+
+
+def engine_row(unit):
+    e = next(x for x in SIEGE["engines"] if x["unit"] == unit)
+    return costs(e["cost"]), fmt(priced([(c["item"], c["count"]) for c in e["cost"]])[0], 0)
+
+
+def building_row(bid):
+    cost = level_cost(bdef[bid], 1)
+    return ", ".join(f"{i} {n}" for i, n in cost), fmt(priced(cost)[0], 0)
+
+
+CHARTERS = one("data/balance/charters.json")
+CAMPAIGN = one("data/balance/campaign.json")
+COMBAT_ROWS = load("data/balance/combat.json")
+RIDERS = next(c["riders"] for c in COMBAT_ROWS if "riders" in c)
+TAVERN = bdef["tavern"]["levels"][0]["tavern"]
+SCOUTING = CAMPAIGN["scouting"]
+sink_rows = []
+for name, bid in [("Осадная мастерская", "siege_workshop"), ("Хижина следопытов", "scout_lodge"), ("Конюшня", "stable")]:
+    cost, gold = building_row(bid)
+    sink_rows.append([name, level_era(bdef[bid], 1), cost, gold, "один раз; предел эпох " + "/".join(str(x) for x in bdef[bid]["eraLimits"])])
+for name, unit, era in [("Мантелет", "siege_mantlet", "город"), ("Баллиста", "siege_ballista", "город"), ("Катапульта (по чертежу)", "siege_catapult", "крепость")]:
+    cost, gold = engine_row(unit)
+    sink_rows.append([name, era, cost, gold, "за штуку; чертёж катапульты — руины, трофей лагеря или покупка у друга (loot.json engineBlueprints)"])
+sink_rows.append(["Всадник", "город", f"{RIDERS['goldCost']} зол. + {RIDERS['upkeepGoldPerDay']} в день", RIDERS["goldCost"], f"не более {RIDERS['places']} в конюшне"])
+sink_rows.append(["Слух таверны", "деревня", f"{TAVERN['rumourGold']} зол.", TAVERN["rumourGold"], f"раз в {TAVERN['rumourCooldownDays']} дн.; открывает ближайшие руины"])
+sink_rows.append(["Ветеран таверны", "город / крепость", " / ".join(str(x) for x in TAVERN["veteranGoldByEra"][2:]) + " зол.", TAVERN["veteranGoldByEra"][2],
+                  f"раз в {TAVERN['veteranCooldownDays']} дн.; нужно место в казарме"])
+sink_rows.append(["Смена грамоты", "город", f"{CHARTERS['switchGold']} зол. (первая бесплатно)", CHARTERS["switchGold"], f"эффекты новой через {CHARTERS['delayDays']} дн."])
+sink_rows.append(["Следопыт", "деревня", "труд жителя на время похода (" + str(SCOUTING["ticksPerTile"]) + " тиков на клетку, взгляд " + str(SCOUTING["lookTicks"]) + ")",
+                  0, f"потеря {SCOUTING['lossPermille']} ‰, при сборе набега {SCOUTING['gatheringLossPermille']} ‰"])
+md.append(table(["Сток", "Эпоха", "Цена", "В золоте", "Ограничение"], sink_rows))
 
 h("## 15. Золото по эпохам (итерация 2, волна 0)")
 p("Доход и расход казны по уровню центра (центр уровня N открывает эпоху: деревня — I, город — II, крепость — III). Население — потолок эпохи из `eras.json`; "
@@ -671,8 +704,34 @@ CAP = one("data/balance/captives.json")
 src_rows.append(["Выкуп пленных", f"{CAP['ransomGoldPerUnit']} зол. за бойца", f"не более {CAP['maxCaptives']} пленных"])
 src_rows.append(["Орки: казна лагеря", " / ".join(str(l["treasuryPerDay"]) for l in RACES["orc"]["settlementLevels"]) + " зол. в день по уровню", "то, что лагерь копит и теряет при грабеже"])
 md.append(table(["Источник", "Сколько", "Ограничение"], src_rows))
-p("\nСтоки золота: жалованье (раздел 9), золото в стройке и улучшениях (раздел 14), покупки на рынке (раздел 10), будущие стоки итерации 2 — "
-  "каркас в разделе 14. Контрольные точки плана: казна ≤ 1500 на 60-й день и ≤ 2500 на 90-й (P6), не менее 400 ‰ дохода уходит в новые стоки (P7).")
+p("\nСтоки золота: жалованье (раздел 9), золото в стройке и улучшениях (раздел 14), покупки на рынке (раздел 10), новые стоки итерации 2 — "
+  "в разделе 14. Контрольные точки плана: казна ≤ 1500 на 60-й день и ≤ 2500 на 90-й (P6), не менее 400 ‰ дохода уходит в новые стоки (P7).")
+
+# Wave 4b (Г10, Г11): the gold of the ladder bot's runs — LADDER_RUNS is the output folder of tools/analysis/design-audit.sh (its `runs/` holds one
+# CSV per run; the default folder docs/audit/sim). Skipped without runs of design_ladder.
+RUNS_DIR = os.environ.get("LADDER_RUNS") or os.path.join(ROOT, "docs", "audit", "sim")
+ladder_files = sorted(f for f in glob.glob(os.path.join(RUNS_DIR, "runs", "design_ladder_normal_s*.csv")) if not f.endswith(".meta.csv"))
+if ladder_files:
+    p("\nЗолото бота `design_ladder` (замер волны 4b: карта 1024, 90 дней, normal; казна по дням и доход за весь прогон — налог, находки, дань, выкупы, заказы, "
+      "продажи; «в новых стоках» — слухи, ветераны, всадники и три здания лестницы по ценам таблицы выше). Орда, объявленная с 45-го дня, разоряет город "
+      "(мягкое поражение, `chief.json defeat`), поэтому казна и жители к 90-му дню малы; в P6 это даёт запас, а не успех (см. PROGRESS-4b-notes, поток 4b-5).")
+    income_cols = ["taxed_gold", "found_gold", "tribute_gold", "ransom_gold", "order_gold", "sold_gold"]
+    rows = []
+    for path in ladder_files:
+        with open(path, encoding="utf-8") as f:
+            days = list(csv.DictReader(f))
+        seed = os.path.basename(path).split("_s")[-1].split(".")[0]
+        income = sum(int(float(d[c])) for d in days for c in income_cols if c in d)
+        veteran = TAVERN["veteranGoldByEra"][2]
+        sinks = (int(days[-1].get("rumours_bought", 0)) * TAVERN["rumourGold"] + int(days[-1].get("veterans_hired", 0)) * veteran
+                 + max(int(d.get("riders", 0)) for d in days) * RIDERS["goldCost"])
+        for bid in ("scout_lodge", "siege_workshop", "stable"):
+            if any(bid in d.get("buildings", "") for d in days):
+                sinks += sum(n for i, n in level_cost(bdef[bid], 1) if i == "gold")
+        at = lambda n, col: days[min(n, len(days)) - 1][col]  # noqa: E731
+        rows.append([seed, at(30, "gold"), at(60, "gold"), at(90, "gold"), income, sinks, fmt(sinks * 1000 / max(1, income), 0),
+                     at(60, "population"), at(len(days), "era")])
+    md.append(table(["seed", "Казна, день 30", "день 60", "день 90", "Доход за прогон", "В новых стоках", "‰ дохода", "Жителей на 60-й день", "Эпоха в конце"], rows))
 
 h("## 16. Армия: сила, содержание, ROI, машины и контры (итерация 2, волна 0)")
 p("Сила и содержание войск из `units.json`, `weapons.json`, `economy.json` и `campaign.json`. «Урон в секунду» — средний урон оружия за выстрел, делённый на "

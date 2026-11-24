@@ -22,7 +22,7 @@ public sealed class LadderPacingTests(ITestOutputHelper output)
         StrategyRunner.Run(StrategyCatalog.All.Single(e => e.Name == "design_ladder"), Seed, Size, Difficulty.Normal, days);
 
     [Fact]
-    [Trait("Req", "FR-PROG")]
+    [Trait("Req", "FR-PROG-01")]
     [Trait("Category", "Simulation")]
     public void TheLadderBotFollowsItsChainOfGoalsAndTheMiddleLineNeverStandsEmpty()
     {

@@ -367,8 +367,10 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         }
 
         bool raiding = RaidState is not RaidStage.None and not RaidStage.Done;
+        // Wave 4b: a declared Horde keeps the army at home — a campaign out of the town is a town without its soldiers when 80 orcs come.
+        bool hordeComing = _o.Ladder && Core.Factions.HordeRules.Stage(bot.Sim) is Core.Factions.HordeStage.Declared or Core.Factions.HordeStage.Marching;
         if (_o.Raid && (raiding || (RaidState == RaidStage.None && bot.Day >= _o.RaidDay && bot.Soldiers() >= _o.RaidSoldiers && !bot.AlarmOn
-            && CampWeakEnough(bot))))
+            && !hordeComing && CampWeakEnough(bot))))
         {
             if (_o.Campaign == CampaignTactic.None)
             {
@@ -450,11 +452,7 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         long garrison = camp.State == Core.Factions.SettlementState.Active
             ? Core.Factions.SettlementMaterializer.GarrisonOf(bot.Sim, bot.World, camp).Sum(f => (long)bot.Content.Get<UnitDef>(bot.World.Combatants.Get(f).Unit).Power)
             : camp.Garrison;
-
-        // Wave 4b (ROI of the machines, 03 §16): the engines of the ladder (the ram, the mantlets, the ballista, the catapult) stand for half
-        // as many fighters again as the ones on foot; without them a camp must be taken by numbers alone.
-        long strength = fighters * 30L;
-        return garrison <= (_o.Engines && _o.Ladder ? strength * 3 / 2 : strength);
+        return garrison <= fighters * 30L;
     }
 
     // Wave 1b, the storage window's "hold N": twice the trade reserve, so the surplus goes to the caravans (gold for weapons).
@@ -576,7 +574,14 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             BuildWallRing(bot);
         }
 
-        // A garrison of at most a quarter of the residents (swordsmen) and a sixth (archers): soldiers do not work.
+        // Wave 4b: the ladder's second barracks (the town era allows two) once the first is full — the Great Horde needs more than 12 soldiers.
+        if (_o.Ladder && bot.Era.Order >= 3 && bot.Soldiers() >= 10 && bot.Gold >= 200)
+        {
+            Ensure(bot, "barracks", 2);
+        }
+
+        // A garrison of at most a quarter of the residents (swordsmen) and a sixth (archers): soldiers do not work (a town that arms half of
+        // its residents for the Horde starves its taxes and its fields: measured on 24.11.2026, 1 resident left of 28).
         Recruit(bot, Math.Min(_o.Guards, Math.Max(2, bot.Population / 4)), Math.Min(_o.Archers, Math.Max(2, bot.Population / 6)));
         ManTowers(bot);
     }

@@ -387,6 +387,12 @@ internal static class DesignAuditThresholds
     /// <summary>P9 (strict): design_ladder ends 90 days with at least this share (permille) of the residents and the worth of each «ladder_no_X» over the seeds.</summary>
     public const int LadderNoTaxPermille = 850;
 
+    /// <summary>
+    /// P9 is read on this day: the one before the earliest day of the Great Horde (<c>chief.json horde.minDay</c> 45). The «not a tax» test asks what an
+    /// element costs the economy; after the Horde's day the outcome is the Horde's (a sack halves the town), not the element's.
+    /// </summary>
+    public const int LadderNoTaxDay = 44;
+
     /// <summary>P11 (goal): the residents and the worth of any two charters' bots differ by at most this share (permille) on every seed.</summary>
     public const int LadderCharterSpreadPermille = 150;
 

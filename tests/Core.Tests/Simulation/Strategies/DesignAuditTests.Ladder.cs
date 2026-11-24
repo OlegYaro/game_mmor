@@ -217,7 +217,7 @@ public sealed partial class DesignAuditTests
                     continue;
                 }
 
-                int day = Math.Min(full.Rows.Count, run.Rows.Count);
+                int day = Math.Min(DesignAuditThresholds.LadderNoTaxDay, Math.Min(full.Rows.Count, run.Rows.Count));
                 pop += At(full, day, "population");
                 popWithout += At(run, day, "population");
                 worth += At(full, day, "net_worth");
@@ -231,7 +231,7 @@ public sealed partial class DesignAuditTests
                 continue;
             }
 
-            output.WriteLine($"P9 {name}: residents {pop} against {popWithout} without the element ({pop * 1000 / popWithout}‰), worth {worth} against {worthWithout} ({(worthWithout == 0 ? 0 : worth * 1000 / worthWithout)}‰), strict ≥ {DesignAuditThresholds.LadderNoTaxPermille}‰; the fallen in campaigns {lost} against {lostWithout} (P10)");
+            output.WriteLine($"P9 {name} on day {DesignAuditThresholds.LadderNoTaxDay}: residents {pop} against {popWithout} without the element ({pop * 1000 / popWithout}‰), worth {worth} against {worthWithout} ({(worthWithout == 0 ? 0 : worth * 1000 / worthWithout)}‰), strict ≥ {DesignAuditThresholds.LadderNoTaxPermille}‰; the fallen in campaigns {lost} against {lostWithout} (P10)");
             if (pop * 1000 < popWithout * DesignAuditThresholds.LadderNoTaxPermille || worth * 1000 < worthWithout * DesignAuditThresholds.LadderNoTaxPermille)
             {
                 failures.Add($"P9 {name}: {LadderBot} has {pop} residents and {worth} worth against {popWithout} and {worthWithout} without the element — a tax");

@@ -23,8 +23,8 @@ internal static class StrategyCatalog
         Scouts = true,
         Stable = true,
         Tavern = true,
-        Guards = 16,
-        Archers = 6,
+        Guards = 24,
+        Archers = 8,
     };
 
     private static StrategyEntry Settler(SettlerOptions options, Difficulty[] difficulties) =>

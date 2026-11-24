@@ -87,6 +87,49 @@ public sealed class DesignInvariantsTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// «Поход окупается, но не доминирует» (03 §12 сценарий 6, 06_plan Б20; wave 4b): <c>war_only</c> (an early campaign, weapons from the
+    /// gold, no bread, tavern, chapel, specialists or walls) ends 60 days on a 1024 map with at most 900 ‰ of the residents and of the
+    /// worth of <c>design</c> on the same seeds (sums over the four seeds). Pending since wave 0 (WAVES-invariants-pending.md); never recreated.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-WAR-13")]
+    [Trait("Category", "Simulation")]
+    public void AWarOnlyBotIsNoBetterThanTheDesignByResidentsAndWorth()
+    {
+        StrategyEntry design = StrategyCatalog.All.Single(e => e.Name == "design");
+        StrategyEntry warOnly = StrategyCatalog.All.Single(e => e.Name == "war_only");
+        var designRuns = new AuditRun[_auditSeeds.Length];
+        var warRuns = new AuditRun[_auditSeeds.Length];
+        Parallel.For(0, _auditSeeds.Length * 2, i =>
+        {
+            if (i < _auditSeeds.Length)
+            {
+                designRuns[i] = StrategyRunner.Run(design, _auditSeeds[i], 1024, Difficulty.Normal, 60);
+            }
+            else
+            {
+                warRuns[i - _auditSeeds.Length] = StrategyRunner.Run(warOnly, _auditSeeds[i - _auditSeeds.Length], 1024, Difficulty.Normal, 60);
+            }
+        });
+
+        long designPop = designRuns.Sum(r => r.Last.Long("population"));
+        long warPop = warRuns.Sum(r => r.Last.Long("population"));
+        long designWorth = designRuns.Sum(r => r.Last.Long("net_worth"));
+        long warWorth = warRuns.Sum(r => r.Last.Long("net_worth"));
+        output.WriteLine($"1024, 60 days, sums over {_auditSeeds.Length} seeds: war_only {warPop} residents and worth {warWorth}, design {designPop} and {designWorth} " +
+            $"({warPop * 1000 / Math.Max(1, designPop)}‰ and {warWorth * 1000 / Math.Max(1, designWorth)}‰ of design)");
+        for (int i = 0; i < _auditSeeds.Length; i++)
+        {
+            output.WriteLine($"seed {_auditSeeds[i]}: war_only {warRuns[i].Last.Get("population")} residents, worth {warRuns[i].Last.Get("net_worth")}, campaigns {warRuns[i].Last.Get("campaigns")}; " +
+                $"design {designRuns[i].Last.Get("population")}, {designRuns[i].Last.Get("net_worth")}");
+        }
+
+        Assert.Empty(warRuns.SelectMany(r => r.Bugs));
+        Assert.True(warPop * 1000 <= designPop * 900, $"war_only has {warPop} residents against design's {designPop}: more than 900 ‰");
+        Assert.True(warWorth * 1000 <= designWorth * 900, $"war_only is worth {warWorth} against design's {designWorth}: more than 900 ‰");
+    }
+
+    /// <summary>
     /// A weakened camp (its war party away) falls to a small band: the best of the three tactics takes it in at least half of the
     /// runs, and a plain «Штурм!» of a whole campaign takes a camp of half the garrison in at least half of the runs (measured on
     /// 06.11.2026: 6 of 6 for both).
