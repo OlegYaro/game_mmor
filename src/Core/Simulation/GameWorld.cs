@@ -310,6 +310,9 @@ public sealed class GameWorld
     /// </summary>
     public Siege.Engines.SiegeEngineState Engines { get; } = new();
 
+    /// <summary>The scouts of the scout lodges out to a camp (wave 4b, Г3); a v25 tail block of the save.</summary>
+    public Raids.ScoutingState Scouting { get; } = new();
+
     /// <summary>
     /// What walls, gates and ladders change in movement and fighting (ADR 0014). <see cref="NoWallsSiegeHooks"/> until slice
     /// C4 sets its implementation; derived state, never saved.

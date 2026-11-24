@@ -65,7 +65,9 @@ public sealed record CampaignBalanceDef(
     [property: Description("Iteration 2 (Б8, К2): in the storm the army falls back to the field camp once its power is below this share of its power at the set-out (those holding stay); 0: never.")]
     int ArmyRetreatPermille = 0,
     [property: Description("Iteration 2 (Б11): the militia on a campaign — its share, its fame and its price in the work it leaves. Omitted: no militia goes.")]
-    CampaignMilitiaDef? Militia = null) : IContentDef
+    CampaignMilitiaDef? Militia = null,
+    [property: Description("Wave 4b (Г3): the scout lodge sends residents to look at known camps. Omitted: no scouting.")]
+    ScoutingDef? Scouting = null) : IContentDef
 {
     /// <summary>Checks the field camp's healing against the barracks' (07_critic_siege С27) and the bands of the estimate.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
@@ -198,6 +200,27 @@ public sealed record CampaignMilitiaDef(
         return DefaultGoldPerDay;
     }
 }
+
+/// <summary>
+/// The scouts of the scout lodge (wave 4b, Г3, 05_progression §3.2, 06_plan Г3, owner's question 10 = (а)): a finished
+/// <see cref="Building"/> of the player sends a resident (no soldier, no hero) to look at a known camp; at most
+/// <see cref="ScoutsPerLodge"/> of one lodge are out at once. The scout goes off the map, <see cref="TicksPerTile"/> a tile each way, watches
+/// the camp <see cref="LookTicks"/> and brings back a fresh intel record; it does not come back with a chance of <see cref="LossPermille"/>,
+/// <see cref="GatheringLossPermille"/> while a war party of the camp gathers. All numbers are provisional.
+/// </summary>
+/// <param name="Building">The building that sends the scouts (the scout lodge).</param>
+/// <param name="ScoutsPerLodge">Scouts of one lodge out at once.</param>
+/// <param name="TicksPerTile">Ticks a scout needs for a tile off the map (Chebyshev from the lodge to the camp), each way.</param>
+/// <param name="LookTicks">Ticks the scout watches the camp.</param>
+/// <param name="LossPermille">Chance, in thousandths, that the scout does not come back.</param>
+/// <param name="GatheringLossPermille">The same while a war party of the camp gathers.</param>
+public sealed record ScoutingDef(
+    [property: RegularExpression(ContentId.Pattern)] string Building,
+    [property: Range(1, 8)] int ScoutsPerLodge,
+    [property: Range(1, 100)] int TicksPerTile,
+    [property: Range(0, 100000)] int LookTicks,
+    [property: Range(0, 1000)] int LossPermille,
+    [property: Range(0, 1000)] int GatheringLossPermille) : IContentSection;
 
 /// <summary>A day of work of one profession, in gold.</summary>
 /// <param name="Profession">Profession id.</param>

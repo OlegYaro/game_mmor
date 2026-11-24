@@ -362,7 +362,8 @@
       "structuresOnly": false,
       "flees": false,
       "attackTag": "melee",
-      "targetTag": "cavalry"
+      "targetTag": "cavalry",
+      "profession": "rider"
     }
   ]
 }
