@@ -2292,3 +2292,17 @@ goal.choose_charter.title,Выберите грамоту ратуши,Choose a 
 goal.choose_charter.why,"Ратуша города принимает одну грамоту: «Крепкие стены» или «Вольные дружины». Первая — бесплатно и сразу; выбор — в окне ратуши.","The town hall takes one charter: «Sturdy walls» or «Free companies». The first one is free and at once; choose it in the town hall's panel."
 goal.choose_charter.opens,Откроет: крепкие стены или дальние походы — на ваш выбор,Opens: sturdy walls or far campaigns — your choice
 ui.goals.count.charterchosen,грамота,charter
+ui.residents.tab.trades,Ремёсла,Trades
+ui.residents.tab.people,Люди,People
+ui.residents.help,"«Ремёсла»: сколько людей нужно в каждом ремесле («хочу»). «Люди»: кто чем занят и кто стоит без дела; профессию меняет поле в строке. Приоритеты работ спрятаны под «Тонкой настройкой».","«Trades»: how many people each trade should have («want»). «People»: who does what and who stands idle; the field in a row changes the profession. The work priorities are behind «Fine tuning»."
+ui.residents.filter.all,Все,All
+ui.residents.filter.homeless,Без дома,Homeless
+ui.residents.filter.idle,Стоят,Waiting
+ui.residents.fine,Тонкая настройка,Fine tuning
+ui.residents.fine.tooltip,"Приоритеты работ каждого жителя вместо колонок состояния, дома и здоровья","Each resident's work priorities instead of the state, home and health columns"
+ui.residents.want.auto.toggle,Авто,Auto
+ui.residents.want.release,Вернутся в разнорабочие: {0},{0} will go back to the laborers
+ui.residents.summary.homeless,Бездомных: {0},Homeless: {0}
+ui.picker.col.now,Сейчас,Now
+ui.picker.col.distance,Путь,Distance
+ui.picker.tiles,{0} кл.,{0} tiles

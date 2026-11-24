@@ -158,6 +158,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "residents")
+        {
+            await RunResidentsAsync(); // iteration 2 wave 5-A, В9
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "storage")
         {
             await RunStorageAsync(); // iteration 2 wave 2-E, B3

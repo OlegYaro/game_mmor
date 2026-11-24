@@ -7,32 +7,44 @@ using Core.Jobs;
 using Core.Residents;
 using Core.Sim;
 using Game.Sim;
+using Game.Ui.Kit;
 using Godot;
 using CoreSimulation = Core.Sim.Simulation;
 
 namespace Game.Ui;
 
 /// <summary>
-/// Window "Residents" (J; FR-UI-04, FR-NPC-05, FR-NPC-06): on top the "want N" of every trade and the laborers' pool (wave 1b,
-/// <see cref="WantStrip"/>); then one row per resident with the name, the profession (a drop-down
-/// of the ordinary professions; specialists are only shown), what the resident is doing, the home, the health (a bar from
-/// <see cref="GameWorld.Combatants"/>) and the fighting skill (the better of melee and shooting), and a priority button
-/// 0 to 4 for every job type (a click goes to the next value). A summary row shows residents and places, food days and the
-/// daily tax. The window only shows <see cref="GameWorld.Residents"/> and sends <see cref="SetProfessionCommand"/> and
-/// <see cref="SetWorkPriorityCommand"/>; Core decides. Rows are pooled and a row's text is set only when its values change.
+/// Window "Residents" (J; iteration 2, В9, 04_ui_design.md §B5; FR-UI-04, FR-NPC-05, FR-NPC-06), a Kit window of the class L with two
+/// tabs. «Ремёсла» holds the "want N" cards of every trade and the laborers' pool (<see cref="WantStrip"/>). «Люди» (the one it opens
+/// on, so changing a profession is J, the field, the item) holds one row per resident: the profession's icon and the name, the
+/// profession (a drop-down of the ordinary professions; specialists are only shown), what the resident does now (a
+/// <see cref="StatusLine"/>), the home, the health (a <see cref="Bar"/> from <see cref="GameWorld.Combatants"/>) and the fighting
+/// skill (the better of melee and shooting); the filters «Все / Без дома / Стоят» thin the rows. The matrix of priorities 0 to 4 for
+/// every job type (a click goes to the next value) is behind the switch «Тонкая настройка» and replaces the state columns while it
+/// is on. A summary line shows residents and places, the homeless, food days and the daily tax. The window only shows
+/// <see cref="GameWorld.Residents"/> and sends <see cref="SetProfessionCommand"/> and <see cref="SetWorkPriorityCommand"/>; Core
+/// decides. Rows are pooled and a row's text is set only when its values change.
 /// </summary>
-public partial class ResidentsWindow : ToggleWindow
+public partial class ResidentsWindow : KitWindow
 {
-    private const int NameWidth = 120;
-    private const int ProfessionWidth = 170;
-    private const int StateWidth = 270;
-    private const int HomeWidth = 124;
-    private const int HealthWidth = 110;
-    private const int CombatWidth = 64;
+    /// <summary>Tab «Ремёсла»: the wants.</summary>
+    public const int TabTrades = 0;
+
+    /// <summary>Tab «Люди»: the table.</summary>
+    public const int TabPeople = 1;
+
+    /// <summary>Filter «Все».</summary>
+    public const int FilterAll = 0;
+
+    /// <summary>Filter «Без дома».</summary>
+    public const int FilterHomeless = 1;
+
+    /// <summary>Filter «Стоят»: residents waiting for work.</summary>
+    public const int FilterIdle = 2;
+
     private const int MeleeSkill = 10;
     private const int ShootingSkill = 11;
-    private const int PriorityWidth = 72;
-    private const int RowHeight = 36;
+    private const int VisibleRows = 10;
     private const int Unset = -1;
     private const string OrdinaryKind = "ordinary";
     private const string NameListId = "human_names";
@@ -40,45 +52,132 @@ public partial class ResidentsWindow : ToggleWindow
     // An optimistic value (a command sent, Core has not stepped yet, e.g. on pause) is shown for at most this long.
     private const ulong PendingMsec = 3000;
 
+    private static readonly Dictionary<string, AtlasTexture> _icons = new(StringComparer.Ordinal);
+
     private readonly List<Row> _rows = [];
     private readonly StringBuilder _text = new();
     private readonly List<string> _ordinary = [];
+    private readonly List<Label> _fineHeads = [];
+    private readonly List<Label> _plainHeads = [];
     private IReadOnlyList<string> _names = [];
     private VBoxContainer _list = null!;
     private ScrollContainer _scroll = null!;
+    private VBoxContainer _peoplePage = null!;
     private Label _summary = null!;
     private Label _empty = null!;
     private WantStrip _wants = null!;
+    private Segmented _filters = null!;
+    private KitButton _fineSwitch = null!;
     private string _summaryShown = string.Empty;
     private EntityId _focus = EntityId.None;
     private bool _scrollToFocus;
     private bool _languageDirty = true;
+    private int _tab = TabPeople;
+    private int _filter = FilterAll;
 
     /// <summary>Number of rows currently shown (for the smoke test).</summary>
     public int ShownRows { get; private set; }
 
-    /// <summary>The "want N" strip (wave 1b).</summary>
+    /// <summary>The "want N" cards of the tab «Ремёсла».</summary>
     public WantStrip WantStrip => _wants;
 
     /// <summary>The summary line under the table.</summary>
     public string SummaryText => _summary.Text;
 
+    /// <summary>The tab shown now.</summary>
+    public int Tab => _tab;
+
+    /// <summary>The filter of the table.</summary>
+    public int Filter => _filter;
+
+    /// <summary>True while the matrix of priorities («Тонкая настройка») is shown.</summary>
+    public bool FineTuning => _fineSwitch.ButtonPressed;
+
+    /// <summary>The switch «Тонкая настройка».</summary>
+    public KitButton FineSwitch => _fineSwitch;
+
+    /// <inheritdoc/>
     protected override string TitleKey => "ui.residents.title";
 
+    /// <inheritdoc/>
     protected override Key ToggleKey => Key.J;
 
-    protected override Vector2 WindowSize => new(1580, 760);
+    /// <inheritdoc/>
+    protected override WindowClass Class => WindowClass.L;
 
-    /// <summary>Opens the window and highlights the row of <paramref name="resident"/>, scrolling to it.</summary>
+    /// <inheritdoc/>
+    protected override Texture2D? HeadIcon => WorkshopUi.WindowIcon("residents");
+
+    /// <inheritdoc/>
+    protected override IReadOnlyList<string> TabKeys => ["ui.residents.tab.trades", "ui.residents.tab.people"];
+
+    /// <inheritdoc/>
+    protected override string? HelpKey => "ui.residents.help";
+
+    /// <summary>The icon of profession <paramref name="professionId"/> from the icon atlas, or null.</summary>
+    public static Texture2D? ProfessionIcon(string professionId)
+    {
+        string? iconId = IconAtlas.Icons is { } icons ? IconsFile.Lookup(icons.Professions, professionId) : null;
+        if (iconId is null || IconAtlas.Texture is not { } atlas || !IconAtlasLayout.Has(iconId))
+        {
+            return null;
+        }
+
+        if (!_icons.TryGetValue(iconId, out AtlasTexture? icon))
+        {
+            icon = new AtlasTexture { Atlas = atlas, Region = IconAtlas.Region(iconId) };
+            _icons[iconId] = icon;
+        }
+
+        return icon;
+    }
+
+    /// <summary>Opens the window on the tab «Люди» and highlights the row of <paramref name="resident"/>, scrolling to it.</summary>
     public void Focus(EntityId resident)
     {
         _focus = resident;
         _scrollToFocus = resident != EntityId.None;
+        if (_scrollToFocus)
+        {
+            // A row the filter hides cannot be shown: the filter goes back to «Все».
+            _filter = FilterAll;
+            _filters.Select(FilterAll);
+            ShowTab(TabPeople);
+        }
+
         Open();
         if (IsOpen)
         {
             Refresh();
         }
+    }
+
+    /// <summary>Chooses a tab as the tab bar does.</summary>
+    public void ShowTab(int tab)
+    {
+        _tab = Math.Clamp(tab, TabTrades, TabPeople);
+        Tabs?.Select(_tab);
+        _wants.Visible = _tab == TabTrades;
+        _peoplePage.Visible = _tab == TabPeople;
+        if (IsOpen)
+        {
+            Refresh();
+        }
+    }
+
+    /// <summary>Chooses a filter as the segmented control does.</summary>
+    public void ShowFilter(int filter)
+    {
+        _filter = Math.Clamp(filter, FilterAll, FilterIdle);
+        _filters.Select(_filter);
+        Refresh();
+    }
+
+    /// <summary>Switches the matrix of priorities on or off as the player's click does.</summary>
+    public void SetFineTuning(bool on)
+    {
+        _fineSwitch.SetPressedNoSignal(on);
+        ApplyFine();
     }
 
     /// <summary>The row of <paramref name="resident"/> among the shown ones, or null.</summary>
@@ -103,45 +202,82 @@ public partial class ResidentsWindow : ToggleWindow
         }
     }
 
-    protected override void BuildContent(VBoxContainer column)
+    /// <inheritdoc/>
+    protected override void BuildBody(VBoxContainer body, HBoxContainer footer)
     {
+        ArgumentNullException.ThrowIfNull(body);
+        body.ThemeTypeVariation = UiTheme.LooseColumn;
         _wants = WantStrip.Create(() => Host);
-        column.AddChild(_wants);
-        column.AddChild(new HSeparator());
-        var header = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        header.AddThemeConstantOverride("separation", 8);
-        header.AddChild(Cell("ui.residents.col.name", NameWidth));
-        header.AddChild(Cell("ui.residents.col.profession", ProfessionWidth));
-        header.AddChild(Cell("ui.residents.col.state", StateWidth));
-        header.AddChild(Cell("ui.residents.col.home", HomeWidth));
-        header.AddChild(Cell("ui.residents.col.health", HealthWidth));
-        Label combat = Cell("ui.residents.col.combat", CombatWidth);
+        body.AddChild(_wants);
+        _peoplePage = new VBoxContainer { Name = "People", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
+        body.AddChild(_peoplePage);
+
+        var tools = new HBoxContainer { Name = "Tools", MouseFilter = MouseFilterEnum.Ignore };
+        _filters = new Segmented("ResidentsFilter", ["ui.residents.filter.all", "ui.residents.filter.homeless", "ui.residents.filter.idle"]);
+        _filters.Chosen += index =>
+        {
+            _filter = index;
+            Refresh();
+        };
+        tools.AddChild(_filters);
+        var spacer = new Control { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        tools.AddChild(spacer);
+        _fineSwitch = new KitButton("ResidentsFine", ButtonKind.Secondary, "ui.residents.fine") { ToggleMode = true, TooltipText = "ui.residents.fine.tooltip" };
+        _fineSwitch.Toggled += _ => ApplyFine();
+        tools.AddChild(_fineSwitch);
+        _peoplePage.AddChild(tools);
+
+        // The header sits in the same panel as a row, so its columns start where the rows' do.
+        var headerPanel = new PanelContainer { Name = "HeaderPanel", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.RowPanel };
+        var header = new HBoxContainer { Name = "Header", MouseFilter = MouseFilterEnum.Ignore };
+        headerPanel.AddChild(header);
+        header.AddChild(Cell("ui.residents.col.name", Row.NameWidth, null));
+        header.AddChild(Cell("ui.residents.col.profession", Row.ProfessionWidth, null));
+        Label state = Cell("ui.residents.col.state", 0, _plainHeads);
+        state.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        header.AddChild(state);
+        header.AddChild(Cell("ui.residents.col.home", Row.HomeWidth, _plainHeads));
+        header.AddChild(Cell("ui.residents.col.health", Row.HealthWidth, _plainHeads));
+        Label combat = Cell("ui.residents.col.combat", Row.CombatWidth, _plainHeads);
         combat.TooltipText = "ui.residents.col.combat.tooltip";
         combat.MouseFilter = MouseFilterEnum.Stop;
         header.AddChild(combat);
         // One column per board job type; delivering the own load is not a priority.
         foreach (JobKind kind in JobKinds.WorkTypes)
         {
-            Label job = Cell("ui.residents.job." + JobKinds.NameOf(kind), PriorityWidth);
+            Label job = Cell("ui.residents.job." + JobKinds.NameOf(kind), Row.PriorityWidth, _fineHeads);
             job.TooltipText = "ui.residents.priority.tooltip";
             job.MouseFilter = MouseFilterEnum.Stop;
+            job.HorizontalAlignment = HorizontalAlignment.Center;
+            job.Visible = false;
             header.AddChild(job);
         }
 
-        column.AddChild(header);
-
-        _scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _list.AddThemeConstantOverride("separation", 2);
+        _peoplePage.AddChild(headerPanel);
+        _peoplePage.AddChild(new HSeparator { MouseFilter = MouseFilterEnum.Ignore });
+        _scroll = new ScrollContainer
+        {
+            Name = "Scroll",
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            CustomMinimumSize = new Vector2(0, Tok.RowHeight * VisibleRows),
+        };
+        _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
         _scroll.AddChild(_list);
-        column.AddChild(_scroll);
-        _empty = UiKit.Label("ui.residents.empty");
-        column.AddChild(_empty);
-        column.AddChild(new HSeparator());
-        _summary = UiKit.Label(string.Empty, 18);
-        column.AddChild(_summary);
+        _peoplePage.AddChild(_scroll);
+        _empty = UiTheme.Label("ui.residents.empty", UiTheme.Muted, HorizontalAlignment.Center);
+        _empty.Name = "Empty";
+        _peoplePage.AddChild(_empty);
+
+        _summary = UiTheme.Label(string.Empty);
+        _summary.Name = "Summary";
+        body.AddChild(new HSeparator { MouseFilter = MouseFilterEnum.Ignore });
+        body.AddChild(_summary);
+        TabChosen += ShowTab;
+        ShowTab(TabPeople);
     }
 
+    /// <inheritdoc/>
     protected override void OnBound()
     {
         _ordinary.Clear();
@@ -175,6 +311,7 @@ public partial class ResidentsWindow : ToggleWindow
         _languageDirty = true;
     }
 
+    /// <inheritdoc/>
     protected override void Update(SimulationHost host)
     {
         CoreSimulation sim = host.Simulation;
@@ -184,22 +321,32 @@ public partial class ResidentsWindow : ToggleWindow
         }
 
         ContentCatalog content = sim.Content;
-        _wants.Update(sim);
-        ReadOnlySpan<EntityId> owners = world.Residents.Entities;
-        Span<Resident> residents = world.Residents.Values;
-        while (_rows.Count < owners.Length)
+        if (_tab == TabTrades)
         {
-            Row row = new(this);
-            _rows.Add(row);
-            _list.AddChild(row.Root);
+            _wants.Update(sim);
         }
 
+        ReadOnlySpan<EntityId> owners = world.Residents.Entities;
+        Span<Resident> residents = world.Residents.Values;
+        int shown = 0;
         int housed = 0;
         for (int i = 0; i < owners.Length; i++)
         {
-            Row row = _rows[i];
-            row.Root.Visible = true;
             housed += residents[i].Home != EntityId.None ? 1 : 0;
+            if (_tab != TabPeople || !Passes(residents[i]))
+            {
+                continue;
+            }
+
+            if (shown == _rows.Count)
+            {
+                Row made = new(this);
+                _rows.Add(made);
+                _list.AddChild(made.Root);
+            }
+
+            Row row = _rows[shown++];
+            row.Root.Visible = true;
             StorageRefusal load = JobBoard.LoadRefusal(sim, owners[i]);
             StorageRefusal idle = load == StorageRefusal.None ? JobBoard.IdleRefusal(sim, owners[i]) : StorageRefusal.None;
             IdleReason why = load == StorageRefusal.None && idle == StorageRefusal.None ? JobBoard.IdleReasonOf(sim, owners[i]) : default;
@@ -209,13 +356,13 @@ public partial class ResidentsWindow : ToggleWindow
             row.ShowHealth(fights ? fighter.Hp : -1, fights ? Core.Combat.Combatants.MaxHp(sim, owners[i]) : 0, skill);
         }
 
-        for (int i = owners.Length; i < _rows.Count; i++)
+        for (int i = shown; i < _rows.Count; i++)
         {
             _rows[i].Root.Visible = false;
         }
 
-        ShownRows = owners.Length;
-        _empty.Visible = owners.Length == 0;
+        ShownRows = shown;
+        _empty.Visible = _tab == TabPeople && shown == 0;
         _languageDirty = false;
         UpdateSummary(sim, world, housed);
         if (_scrollToFocus)
@@ -235,12 +382,46 @@ public partial class ResidentsWindow : ToggleWindow
         }
     }
 
+    // True when the filter lets the resident through.
+    private bool Passes(Resident resident) => _filter switch
+    {
+        FilterHomeless => resident.Home == EntityId.None,
+        FilterIdle => resident.State == ResidentState.Idle,
+        _ => true,
+    };
+
+    // The matrix of priorities replaces the state columns, or the other way round.
+    private void ApplyFine()
+    {
+        bool fine = _fineSwitch.ButtonPressed;
+        foreach (Label head in _fineHeads)
+        {
+            head.Visible = fine;
+        }
+
+        foreach (Label head in _plainHeads)
+        {
+            head.Visible = !fine;
+        }
+
+        foreach (Row row in _rows)
+        {
+            row.SetFine(fine);
+        }
+    }
+
     private void UpdateSummary(CoreSimulation sim, GameWorld world, int housed)
     {
         int places = housed + Housing.TotalFreePlaces(sim);
         long days = FoodSupply.DaysLeft(sim);
+        int homeless = world.Residents.Count - housed;
         _text.Clear();
         _text.Append(BuildingText.Format(this, "ui.residents.summary.population", world.Residents.Count, places)).Append("     ");
+        if (homeless > 0)
+        {
+            _text.Append(BuildingText.Format(this, "ui.residents.summary.homeless", homeless)).Append("     ");
+        }
+
         _text.Append(days < 0
             ? Tr("ui.residents.summary.food_none")
             : BuildingText.Format(this, "ui.residents.summary.food", days)).Append("     ");
@@ -253,22 +434,38 @@ public partial class ResidentsWindow : ToggleWindow
         }
     }
 
-    private static Label Cell(string key, int width)
+    private static Label Cell(string key, int width, List<Label>? group)
     {
-        Label label = UiTheme.Label(key, UiTheme.Muted);
-        label.CustomMinimumSize = new Vector2(width, 0);
-        label.HorizontalAlignment = width is PriorityWidth or CombatWidth ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        Label label = UiTheme.Label(key, UiTheme.ListHeader);
+        label.CustomMinimumSize = new Vector2(width, Tok.ButtonCompactHeight);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.HorizontalAlignment = width == Row.CombatWidth ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        group?.Add(label);
         return label;
     }
 
     /// <summary>One pooled row of the table.</summary>
     public sealed class Row
     {
+        internal static int NameWidth => Tok.CardWidth - Tok.SpaceL;
+
+        internal static int ProfessionWidth => Tok.CardWidth + Tok.SpaceL;
+
+        internal static int HomeWidth => Tok.IconXl + Tok.SpaceXl;
+
+        internal static int HealthWidth => Tok.IconXl + Tok.SpaceXl;
+
+        internal static int CombatWidth => Tok.IconXl;
+
+        internal static int PriorityWidth => Tok.IconXl + Tok.SpaceL;
+
         private readonly ResidentsWindow _window;
+        private readonly TextureRect _icon;
         private readonly Label _name;
-        private readonly Label _state;
+        private readonly StatusLine _state;
         private readonly Label _home;
-        private readonly ProgressBar _health;
+        private readonly Control[] _plain;
+        private readonly Bar _health;
         private readonly Label _combat;
         private int _hpShown = int.MinValue;
         private int _maxShown = Unset;
@@ -288,43 +485,65 @@ public partial class ResidentsWindow : ToggleWindow
         internal Row(ResidentsWindow window)
         {
             _window = window;
-            Root = new HBoxContainer { CustomMinimumSize = new Vector2(0, RowHeight), MouseFilter = MouseFilterEnum.Ignore };
-            Root.AddThemeConstantOverride("separation", 8);
-            _name = Text(NameWidth);
+            Root = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.RowPanel, CustomMinimumSize = new Vector2(0, Tok.RowHeight) };
+            var cells = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            Root.AddChild(cells);
+
+            var identity = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow, CustomMinimumSize = new Vector2(NameWidth, 0) };
+            _icon = new TextureRect
+            {
+                Name = "Icon",
+                MouseFilter = MouseFilterEnum.Ignore,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                CustomMinimumSize = new Vector2(Tok.IconM, Tok.IconM),
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            };
+            _name = Text(0, UiTheme.Strong);
+            _name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            identity.AddChild(_icon);
+            identity.AddChild(_name);
+            cells.AddChild(identity);
+
             Profession = new MenuButton
             {
-                CustomMinimumSize = new Vector2(ProfessionWidth, 0),
+                CustomMinimumSize = new Vector2(ProfessionWidth, Tok.ButtonCompactHeight),
                 FocusMode = Control.FocusModeEnum.None,
                 Flat = false,
+                ThemeTypeVariation = UiTheme.CompactButton,
                 TooltipText = "ui.residents.profession.tooltip",
             };
             Profession.AboutToPopup += () => _popupEntity = Entity;
             Profession.GetPopup().IdPressed += OnProfessionChosen;
-            _state = Text(StateWidth);
-            _home = Text(HomeWidth);
-            Root.AddChild(_name);
-            Root.AddChild(Profession);
-            Root.AddChild(_state);
-            Root.AddChild(_home);
-            _health = new ProgressBar
-            {
-                CustomMinimumSize = new Vector2(HealthWidth, 18),
-                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
-                ShowPercentage = false,
-                MouseFilter = MouseFilterEnum.Stop,
-            };
-            Root.AddChild(_health);
-            _combat = Text(CombatWidth);
+            cells.AddChild(Profession);
+
+            _state = new StatusLine("ResidentState" + window._rows.Count.ToString(CultureInfo.InvariantCulture)) { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _home = Text(HomeWidth, null);
+            _health = new Bar("ResidentHealth" + window._rows.Count.ToString(CultureInfo.InvariantCulture)) { CustomMinimumSize = new Vector2(HealthWidth, Tok.SpaceM) };
+            var healthSlot = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(HealthWidth, 0) };
+            healthSlot.AddChild(_health);
+            _combat = Text(CombatWidth, null);
             _combat.HorizontalAlignment = HorizontalAlignment.Center;
-            Root.AddChild(_combat);
+            _plain = [_state, _home, healthSlot, _combat];
+            foreach (Control cell in _plain)
+            {
+                cells.AddChild(cell);
+            }
+
             Priorities = new Button[JobKinds.WorkTypes.Count];
             for (int i = 0; i < Priorities.Length; i++)
             {
                 int slot = i;
-                var button = new Button { CustomMinimumSize = new Vector2(PriorityWidth, 0), FocusMode = Control.FocusModeEnum.None };
+                var button = new Button
+                {
+                    CustomMinimumSize = new Vector2(PriorityWidth, Tok.ButtonCompactHeight),
+                    FocusMode = Control.FocusModeEnum.None,
+                    ThemeTypeVariation = UiTheme.CompactButton,
+                    Visible = false,
+                };
                 button.Pressed += () => OnPriorityPressed(slot);
                 Priorities[i] = button;
-                Root.AddChild(button);
+                cells.AddChild(button);
             }
 
             Shown = new int[Priorities.Length];
@@ -332,10 +551,11 @@ public partial class ResidentsWindow : ToggleWindow
             _pending = new int[Priorities.Length];
             _pendingUntil = new ulong[Priorities.Length];
             Array.Fill(_pending, Unset);
+            SetFine(window.FineTuning);
         }
 
         /// <summary>The row container.</summary>
-        public HBoxContainer Root { get; }
+        public PanelContainer Root { get; }
 
         /// <summary>The resident this row shows.</summary>
         public EntityId Entity { get; private set; }
@@ -349,6 +569,9 @@ public partial class ResidentsWindow : ToggleWindow
         /// <summary>The state text.</summary>
         public string StateText => _state.Text;
 
+        /// <summary>The kind of the state line (good: at work, bad: stuck, warn: has no place, muted: other).</summary>
+        public StatusKind StateKind => _state.Kind;
+
         /// <summary>The name text.</summary>
         public string NameText => _name.Text;
 
@@ -361,6 +584,23 @@ public partial class ResidentsWindow : ToggleWindow
         /// <summary>The fighting skill shown.</summary>
         public string CombatText => _combat.Text;
 
+        /// <summary>True while the row is the one the window was asked to focus.</summary>
+        public bool IsFocused => _focused;
+
+        /// <summary>Shows the matrix of priorities (<paramref name="fine"/>) or the state columns.</summary>
+        internal void SetFine(bool fine)
+        {
+            foreach (Control cell in _plain)
+            {
+                cell.Visible = !fine;
+            }
+
+            foreach (Button button in Priorities)
+            {
+                button.Visible = fine;
+            }
+        }
+
         /// <summary>Shows health <paramref name="hp"/> of <paramref name="max"/> (-1: no combat record) and the fighting skill.</summary>
         internal void ShowHealth(int hp, int max, int skill)
         {
@@ -369,11 +609,10 @@ public partial class ResidentsWindow : ToggleWindow
                 _hpShown = hp;
                 _maxShown = max;
                 _health.Visible = hp >= 0;
-                _health.MaxValue = Math.Max(1, max);
-                _health.Value = Math.Max(0, hp);
+                _health.Set(hp, max);
                 _health.TooltipText = string.Create(CultureInfo.InvariantCulture, $"{Math.Max(0, hp)} / {max}");
                 int permille = max > 0 ? hp * 1000 / max : 1000;
-                _health.ThemeTypeVariation = permille < 350 ? UiTheme.BadBar : permille < 700 ? UiTheme.WarnBar : string.Empty;
+                _health.Kind = permille < 350 ? BarKind.Bad : permille < 700 ? BarKind.Warn : BarKind.Good;
             }
 
             if (skill != _skillShown)
@@ -446,11 +685,28 @@ public partial class ResidentsWindow : ToggleWindow
             if (stateKey != _stateKey || languageDirty)
             {
                 _stateKey = stateKey;
-                _state.Text = refusal != StorageRefusal.None ? DescribeRefusal(window, content, refusal, job)
-                    : idle != StorageRefusal.None ? window.Tr(IdleRefusalKey(idle))
-                    : special != 0 ? window.Tr(SpecialistKeys[special])
-                    : why.Cause != IdleCause.None ? window.Tr(IdleReasonKey(why))
-                    : DescribeState(window, resident.State, job);
+                if (refusal != StorageRefusal.None)
+                {
+                    _state.Set(StatusKind.Bad, DescribeRefusal(window, content, refusal, job));
+                }
+                else if (idle != StorageRefusal.None)
+                {
+                    _state.Set(StatusKind.Bad, window.Tr(IdleRefusalKey(idle)));
+                }
+                else if (special != 0)
+                {
+                    _state.Set(special == 1 ? StatusKind.Good : special == 2 ? StatusKind.Muted : StatusKind.Warn, window.Tr(SpecialistKeys[special]));
+                }
+                else if (why.Cause != IdleCause.None)
+                {
+                    // A rest by choice (the stock is at its limit, nothing to do) is no trouble; a trade without a place is.
+                    _state.Set(why.Cause is IdleCause.LimitReached or IdleCause.NoHandsWork ? StatusKind.Muted : StatusKind.Warn, window.Tr(IdleReasonKey(why)));
+                }
+                else
+                {
+                    _state.Set(job.Kind != JobKind.None && resident.State is ResidentState.Walking or ResidentState.Working ? StatusKind.Good : StatusKind.Muted,
+                        DescribeState(window, resident.State, job));
+                }
             }
 
             int homeKey = resident.Home != EntityId.None ? 1 : 0;
@@ -458,6 +714,7 @@ public partial class ResidentsWindow : ToggleWindow
             {
                 _homeKey = homeKey;
                 _home.Text = window.Tr(homeKey == 1 ? "ui.residents.home.yes" : "ui.residents.home.no");
+                _home.ThemeTypeVariation = homeKey == 1 ? UiTheme.Muted : UiTheme.BadText;
             }
 
             // A job type the profession may not take is shut (soldiers train only; 25.10.2026: craftsmen craft only); Core
@@ -503,7 +760,7 @@ public partial class ResidentsWindow : ToggleWindow
             if (focused != _focused)
             {
                 _focused = focused;
-                Root.Modulate = focused ? UiTheme.Selection.Lightened(0.3f) : Colors.White;
+                Root.ThemeTypeVariation = focused ? UiTheme.RowChosenPanel : UiTheme.RowPanel;
             }
         }
 
@@ -512,7 +769,7 @@ public partial class ResidentsWindow : ToggleWindow
             [string.Empty, "ui.residents.state.healer_treats", "ui.residents.state.healer_waits", "ui.residents.state.smith_no_forge"];
 
         // 1 a healer by the wounded, 2 a healer with nobody to treat, 3 a smith at no forge; 0 for anyone else.
-        private static int SpecialistDuty(Simulation sim, ContentCatalog content, EntityId entity, Resident resident)
+        private static int SpecialistDuty(CoreSimulation sim, ContentCatalog content, EntityId entity, Resident resident)
         {
             if (content.Combat.Specialists is not { } work)
             {
@@ -565,9 +822,12 @@ public partial class ResidentsWindow : ToggleWindow
         {
             if (job.Kind != JobKind.None && state is ResidentState.Walking or ResidentState.Working)
             {
-                return BuildingText.Format(window, "ui.residents.work_format",
-                    window.Tr("ui.residents.work." + JobKinds.Names[(int)job.Kind]),
-                    window.Tr("ui.residents.phase." + JobKinds.PhaseNames[(int)job.Phase]));
+                string work = window.Tr("ui.residents.work." + JobKinds.Names[(int)job.Kind]);
+                // «Собирает ягоды: идёт на место» is a technical line (04_ui_design §B5): the phase is named only when it says
+                // something the work does not (a load on its way to a storage, the inputs fetched, a convoy waiting).
+                return job.Phase is JobPhase.None or JobPhase.ToTarget or JobPhase.Working
+                    ? work
+                    : BuildingText.Format(window, "ui.residents.work_format", work, window.Tr("ui.residents.phase." + JobKinds.PhaseNames[(int)job.Phase]));
             }
 
             return window.Tr("ui.residents.state." + state.ToString().ToLowerInvariant());
@@ -593,11 +853,12 @@ public partial class ResidentsWindow : ToggleWindow
 
             _professionShown = shownId;
             Profession.Text = window.Tr("profession." + shownId + ".name");
+            _icon.Texture = ProfessionIcon(shownId);
             // A soldier keeps its profession for good (25.10.2026: no disbanding): its drop-down is shut, the tooltip says why.
             bool soldier = WorkPriorities.IsSoldier(def);
             bool ordinary = string.Equals(def.Kind, OrdinaryKind, StringComparison.Ordinal) && !soldier;
             Profession.Disabled = !ordinary;
-            Profession.TooltipText = soldier ? "ui.residents.soldier_for_good" : string.Empty;
+            Profession.TooltipText = soldier ? "ui.residents.soldier_for_good" : "ui.residents.profession.tooltip";
             popup.Clear();
             if (!ordinary)
             {
@@ -611,9 +872,12 @@ public partial class ResidentsWindow : ToggleWindow
             }
         }
 
-        private Label Text(int width)
+        private static Label Text(int width, string? variation)
         {
-            var label = new Label { CustomMinimumSize = new Vector2(width, 0), VerticalAlignment = VerticalAlignment.Center, ClipText = true };
+            Label label = UiTheme.Label(string.Empty, variation);
+            label.CustomMinimumSize = new Vector2(width, 0);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            label.ClipText = true;
             return label;
         }
 
