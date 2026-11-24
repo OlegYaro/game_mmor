@@ -116,6 +116,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "trade")
+        {
+            await RunTradeAsync(); // iteration 2 wave 5-B, B7 and B12
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "pacify")
         {
             await RunPacifyAsync();

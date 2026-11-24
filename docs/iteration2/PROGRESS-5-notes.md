@@ -16,3 +16,21 @@
 Не сделано (см. `_blockers.md`, W5A-B1…B4): имена тех, кого заберут при уменьшении «хочу» (нужен метод Core); сортировка и виртуализация таблицы (нужен `ListRow` с виджетами); клики в `NewbieClicksSmoke` (файл потока 5-E).
 
 Файлы вне списка владения: `src/Game/Gameplay/UiShots.cs` (6 строк: ветка сцены `residents`), `tests/Core.Tests/Architecture/UiStyleBan.allow.txt` (три строки убраны), `locale/strings.csv` (новые ключи в конец).
+
+## Заметки потоков
+
+## Поток 5-B. Торговля и фракции (В10, фракции карточками)
+
+Ветка `iteration-2-w5b-trade`, коммит `feat(ui): ... (FR-UI-09)`. Файлы: `TradeWindow.cs`, `FactionsWindow.cs`, `FactionsText.cs`.
+
+**Торговля (окно M на `KitWindow`).** Вкладки «Товары» и «Специалисты»; абзац о памяти рынка ушёл в «?». Товары — один `KitList` (товар, у нас, цена купить, цена продать, в продаже), цены зелёные при дешёвом и янтарные при дорогом, строка выбирается кликом. Под списком блок сделки по выбранной строке: `Stepper` количества и быстрые ×1, ×10, ×50, «Купить ×N = X зол.», «Продать ×N = X зол.» и «До нормы: +N = X зол.» (докупить до нормы «держать» окна склада по `StockLimits`, для еды в днях пересчёт в штуки). Кнопка, которую Core откажет, закрыта и пишет причину (строка под ней и тултип); отказ Core по-прежнему приходит строкой над шапкой и тостом. Критерий «купить 30 дерева»: окно, строка, «Купить» (число 30 вводится в поле) — 3 клика вместо 5 (окно, ×10, три раза «Купить»).
+
+Публичный API окна сохранён, смоуки не трогал: `BuyButton(item)` и `SellButton(item)` выбирают строку и отдают кнопки блока сделки, `ChooseQuantity` принимает любое число от 1 до `TradeRules.MaxDealCount`, остались `ShowTab`, `HireButton`, `PoachButton`, `PoachReason`, `ShownBuyRows` и прочие. Новое: `Pick(item)`, `ChosenItem`, `NormButton`, `GoodsList`.
+
+**Фракции (окно M на `KitWindow`).** Карточка на фракцию: имя, отношение числом, словом и полосой, «разведано поселений N из M», известная сила как диапазон («5–11 бойцов», по записям `Intel` игрока и `Intel.GarrisonNow`) либо «неизвестна: пошлите следопыта», метка «Орда» у вождя с Ордой. Клик выбирает фракцию; под карточками: что даёт её отношение (`FactionsText.Gives`), блок Орды (`HordeRules.Stage`, `ReadinessPermille`, полоса готовности, отбитая Орда), «Торговать» и «Переманить мастеров», дела (лагеря, пленные, заказ) на `KitButton` с причиной отказа, причины отношения и поселения с гарнизоном по разведке. В `FactionsText` добавлены `Knowledge`, `GarrisonOf`, `Range`, `KnownLine`, `StrengthLine`, `Gives`, `HordeOf`, `RelationPermille`. Публичный API окна сохранён.
+
+**Проверки.** Сборка 0 предупреждений. `FactionsCardsTextTests` (новый, 4 теста), `PacificationGameTests`, `UiStyleBanTests`, `LocalizationTests` зелёные. `tools/smoke.sh` OK. `Category!=Simulation&Category!=Benchmark` без каталога `Replay`: 2888 пройдено, 0 красных; в `Replay` красные только эталоны с `contentHash` (известные, не пересоздавал). Снимки: `docs/iteration2/media/wave5/w5b_01…07` (сцена `UI_SHOTS_SCENE=trade`, для оркской карточки с Ордой `UI_SHOTS_SIZE=512`).
+
+**Вне списка владения.** `src/Game/Gameplay/UiShots.cs` (одна ветка выбора сцены `trade`), новый `UiShots.Trade.cs`, `locale/strings.csv` (ключи вставлены после `ui.trade.poach.friend_discount`), `tests/Core.Tests/Architecture/UiStyleBan.allow.txt` (убраны строки `TradeWindow.cs` и `FactionsWindow.cs`, у них теперь 0).
+
+**Не сделано.** Иконка отношения (щит, круг, скрещённые мечи) на карточке: значки в атласе не искал, отношение передано знаком, словом и полосой. Фишки золота в шапке торговли (`ResourceChip`): золото осталось в строке шапки.
