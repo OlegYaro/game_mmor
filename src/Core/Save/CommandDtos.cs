@@ -102,6 +102,8 @@ namespace Core.Save;
 [JsonDerivedType(typeof(ChooseCharterCommandDto), Core.Buildings.ChooseCharterCommand.KindName)]
 [JsonDerivedType(typeof(BuyRumourCommandDto), Core.Economy.BuyRumourCommand.KindName)]
 [JsonDerivedType(typeof(HireVeteranCommandDto), Core.Economy.HireVeteranCommand.KindName)]
+[JsonDerivedType(typeof(Core.Raids.ScoutCommandDto), Core.Raids.ScoutCommand.KindName)]
+[JsonDerivedType(typeof(Core.Buildings.TrainRiderCommandDto), Core.Buildings.TrainRiderCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -203,6 +205,9 @@ public abstract record CommandDto
             Core.Buildings.ChooseCharterCommand c => new ChooseCharterCommandDto(c.Charter),
             Core.Economy.BuyRumourCommand c => new BuyRumourCommandDto(c.Tavern.Index, c.Tavern.Generation),
             Core.Economy.HireVeteranCommand c => new HireVeteranCommandDto(c.Tavern.Index, c.Tavern.Generation),
+            Core.Raids.ScoutCommand c => new Core.Raids.ScoutCommandDto(c.Lodge.Index, c.Lodge.Generation, c.Settlement),
+            Core.Buildings.TrainRiderCommand c => new Core.Buildings.TrainRiderCommandDto(c.Stable.Index, c.Stable.Generation, c.Swordsman.Index,
+                c.Swordsman.Generation),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }

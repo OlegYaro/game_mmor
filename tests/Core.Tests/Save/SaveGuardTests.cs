@@ -502,6 +502,7 @@ public sealed class SaveGuardTests
             "CommandBreachCommandDto.index", "CommandBreachCommandDto.unitIndices", "FitCauldronCommandDto.index", "BuildEngineCommandDto.index",
             "CampaignSetCommandDto.unitIndices", "CommandRazeCommandDto.index", "CommandRazeCommandDto.unitIndices", "SetWorkshopKeepCommandDto.index",
             "SquadOrderDto.buildingIndex", "SquadOrderCommandDto.buildingIndex", "FitBallistaCommandDto.index",
+            "ScoutCommandDto.index", "TrainRiderCommandDto.index", "TrainRiderCommandDto.swordsmanIndex",
         ],
         ["EntityId.Generation"] =
         [
@@ -527,6 +528,7 @@ public sealed class SaveGuardTests
             "CampaignSetCommandDto.unitGenerations", "CommandRazeCommandDto.generation", "CommandRazeCommandDto.unitGenerations",
             "SetWorkshopKeepCommandDto.generation", "SquadOrderDto.buildingGeneration", "SquadOrderCommandDto.buildingGeneration",
             "FitBallistaCommandDto.generation",
+            "ScoutCommandDto.generation", "TrainRiderCommandDto.generation", "TrainRiderCommandDto.swordsmanGeneration",
         ],
         ["Position.X"] = ["PositionEntryDto.x", "SpawnMarkerCommandDto.x"],
         ["Position.Y"] = ["PositionEntryDto.y", "SpawnMarkerCommandDto.y"],
@@ -764,6 +766,12 @@ public sealed class SaveGuardTests
         ["BuyRumourCommand.Tavern"] = ["BuyRumourCommandDto.index", "BuyRumourCommandDto.generation"],
         ["HireVeteranCommand.Kind"] = ["CommandDto.kind"],
         ["HireVeteranCommand.Tavern"] = ["HireVeteranCommandDto.index", "HireVeteranCommandDto.generation"],
+        ["ScoutCommand.Kind"] = ["CommandDto.kind"],
+        ["ScoutCommand.Lodge"] = ["ScoutCommandDto.index", "ScoutCommandDto.generation"],
+        ["ScoutCommand.Settlement"] = ["ScoutCommandDto.settlement"],
+        ["TrainRiderCommand.Kind"] = ["CommandDto.kind"],
+        ["TrainRiderCommand.Stable"] = ["TrainRiderCommandDto.index", "TrainRiderCommandDto.generation"],
+        ["TrainRiderCommand.Swordsman"] = ["TrainRiderCommandDto.swordsmanIndex", "TrainRiderCommandDto.swordsmanGeneration"],
     };
 
     // State members deliberately not saved.
@@ -817,6 +825,8 @@ public sealed class SaveGuardTests
         ["SaveBodyDto.charter"] = "The town hall's charter lives outside SimulationState: Core.Buildings.CharterState writes and reads its own v25 tail block (ADR 0037).",
         ["SaveBodyDto.tavern"] = "The tavern lives outside SimulationState: Core.Economy.TavernState writes and reads its own v25 tail block (ADR 0037).",
         ["SaveBodyDto.eraFeast"] = "The feast of an era lives outside SimulationState: Core.Heroes.EraFeastState writes and reads its own v25 tail field (ADR 0037).",
+        ["SaveBodyDto.scouting"] = "The scouts out of the scout lodges live outside SimulationState: Core.Raids.ScoutingState writes and reads its own v25 tail block (wave 4b, Г3).",
+        ["FactionsDto.horde"] = "The Great Horde lives outside SimulationState: Core.Factions.HordeState writes and reads its own v25 tail block (ADR 0037).",
     };
 
     [Fact]
@@ -979,6 +989,8 @@ public sealed class SaveGuardTests
             new Core.Buildings.ChooseCharterCommand("sturdy_walls"),
             new Core.Economy.BuyRumourCommand(new Core.Entities.EntityId(22, 3)),
             new Core.Economy.HireVeteranCommand(new Core.Entities.EntityId(23, 1)),
+            new Core.Raids.ScoutCommand(new Core.Entities.EntityId(22, 1), 3),
+            new Core.Buildings.TrainRiderCommand(new Core.Entities.EntityId(23, 1), new Core.Entities.EntityId(7, 2)),
         ];
 
         foreach (ISimCommand command in commands)

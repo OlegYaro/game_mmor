@@ -134,6 +134,8 @@ internal sealed class FactionSystem : ISimSystem
 /// threat at home (the alarm, an announced raid) stops it on its way. Runs after the factions, so a raid warning given this
 /// tick stops it in the same tick, and before the residents and the raid, so the members are back on the map before the alarm
 /// shelters and posts them. The rules are <see cref="Travel.TravelRules.Update"/>. Returns at once while nobody travels.
+/// Wave 4b (Г3): the scouts of the scout lodges follow (<see cref="Raids.Scouting.Tick"/>), so a scout back this tick is on the map
+/// before the residents and the alarm.
 /// </summary>
 internal sealed class TravelSystem : ISimSystem
 {
@@ -141,7 +143,11 @@ internal sealed class TravelSystem : ISimSystem
 
     public string Name => SystemName;
 
-    public void Update(Simulation sim) => Core.Travel.TravelRules.Update(sim);
+    public void Update(Simulation sim)
+    {
+        Core.Travel.TravelRules.Update(sim);
+        Core.Raids.Scouting.Tick(sim); // wave 4b (Г3)
+    }
 }
 
 /// <summary>

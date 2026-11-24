@@ -47,14 +47,15 @@ public static class SaveGame
         SaveBodyDto bodyDto = SaveMapper.ToBody(state, simulation.Content) with { Battles = simulation.World?.Combat.Battles.Write(simulation.Content) };
         if (simulation.World is { } world)
         {
-            // Iteration 2 (Б10, Б20): the v25 tail blocks of the faction table, each only once it exists.
+            // Iteration 2 (Б10, Б20, Г7): the v25 tail blocks of the faction table, each only once it exists.
             bodyDto = bodyDto with
             {
-                Factions = bodyDto.Factions with { Intel = world.Factions.Intel.Write(simulation.Content), TributeHolds = world.Factions.TributeHolds.Write(), CampGrowth = world.Factions.CampGrowth.Write(simulation) },
+                Factions = bodyDto.Factions with { Intel = world.Factions.Intel.Write(simulation.Content), TributeHolds = world.Factions.TributeHolds.Write(), CampGrowth = world.Factions.CampGrowth.Write(simulation), Horde = world.Factions.Horde.Write() },
                 Engines = world.Engines.Write(simulation.Content), // wave 4a (Б14, Б15)
                 Charter = world.Charter.Write(), // wave 4b (Г2)
                 Tavern = world.Tavern.Write(), // wave 4b (Г4)
                 EraFeast = world.EraFeast.Write(simulation.Content), // wave 4b (Г9)
+                Scouting = world.Scouting.Write(simulation.Content), // wave 4b (Г3)
             };
         }
 
@@ -292,7 +293,8 @@ public static class SaveGame
                 return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {battles}"));
             }
 
-            if ((Core.Raids.IntelState.Read(simulation, bodyDto.Factions.Intel) ?? Core.Raids.TributeHoldState.Read(simulation, bodyDto.Factions.TributeHolds) ?? Core.Factions.CampGrowthState.Read(simulation, bodyDto.Factions.CampGrowth)) is { } factions)
+            if ((Core.Raids.IntelState.Read(simulation, bodyDto.Factions.Intel) ?? Core.Raids.TributeHoldState.Read(simulation, bodyDto.Factions.TributeHolds) ?? Core.Factions.CampGrowthState.Read(simulation, bodyDto.Factions.CampGrowth)
+                ?? Core.Factions.HordeState.Read(simulation, bodyDto.Factions.Horde)) is { } factions)
             {
                 return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {factions}"));
             }
@@ -300,6 +302,12 @@ public static class SaveGame
             if (Core.Siege.Engines.SiegeEngineState.Read(simulation, bodyDto.Engines) is { } engines)
             {
                 return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {engines}"));
+            }
+
+            // Wave 4b (Г3): the scouts out of the scout lodges, a v25 tail block read after the residents and the faction table.
+            if (Core.Raids.ScoutingState.Read(simulation, bodyDto.Scouting) is { } scouting)
+            {
+                return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {scouting}"));
             }
 
             // Wave 4b (Г2, Г4, Г9): the town hall's charter, the tavern and the feast of an era, each a v25 tail block.

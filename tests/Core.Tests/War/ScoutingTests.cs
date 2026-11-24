@@ -14,7 +14,7 @@ namespace Core.Tests.War;
 /// <summary>
 /// The scout lodge (wave 4b, Г3, 06_plan Г3, owner's question 10 = (а)): the order «Разведать» sends a resident, no hero and no soldier, to a
 /// known camp; it comes back with a fresh intel record or does not come back. The block is the lodge's own (<see cref="ScoutingState"/>),
-/// its tick is called here after every step, as the simulation will call it after the travel.
+/// its tick runs in the simulation's travel system, right after the travel.
 /// </summary>
 public sealed class ScoutingTests
 {
@@ -164,10 +164,11 @@ public sealed class ScoutingTests
         Assert.Equal(2, world.Scouting.Trips.Count);
         Assert.Contains(world.Scouting.Trips, t => t.Report is not null);
 
-        IReadOnlyList<ScoutTripDto> block = world.Scouting.Write(sim.Content)!;
-        Simulation copy = SiegeWorksTests.RoundTrip(sim);
-        Assert.Null(ScoutingState.Read(copy, block));
+        Assert.NotNull(world.Scouting.Write(sim.Content));
+        Simulation copy = SiegeWorksTests.RoundTrip(sim); // the save carries the block (SaveBodyDto.Scouting), byte for byte
+        Assert.Equal(2, copy.World!.Scouting.Trips.Count);
         Assert.Equal(Hash(sim), Hash(copy));
+        Assert.Null(sim.ComputeHashes().FindFirstMismatch(copy.ComputeHashes()));
         long end = world.Scouting.Trips.Max(t => t.HomeTick) + 5;
         while (sim.Tick < end)
         {
@@ -244,15 +245,8 @@ public sealed class ScoutingTests
         Run(sim, 1);
     }
 
-    // Steps with the scouting's part after each step.
-    private static void Run(Simulation sim, int ticks)
-    {
-        for (int i = 0; i < ticks; i++)
-        {
-            sim.Step();
-            Scouting.Tick(sim);
-        }
-    }
+    // Steps the simulation (the scouting's part runs in its travel system).
+    private static void Run(Simulation sim, int ticks) => sim.Step(ticks);
 
     private static string Hash(Simulation sim)
     {

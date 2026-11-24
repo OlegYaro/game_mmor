@@ -596,8 +596,13 @@ public sealed class CivilizationContentTests
         foreach (BuildingDef limited in catalog.Buildings.Where(b => b.EraLimits is not null))
         {
             Assert.Equal(catalog.Eras.Count, limited.EraLimits!.Count);
-            Assert.True(limited.EraLimits[^1] > limited.EraLimits[1] || limited.Category == "luxury", $"{limited.Id}: a later era raises the village's limit");
+            Assert.True(limited.EraLimits[^1] > limited.EraLimits[1] || limited.Category == "luxury" || limited.Id == "scout_lodge",
+                $"{limited.Id}: a later era raises the village's limit");
         }
+
+        // The one exception: the plan itself sets the scout lodge to a single lodge from the village on, never raised (06_plan Г3 and
+        // 05_progression §3.2 table: eraLimits 0/1/1/1), so it is pinned to exactly those numbers instead of growing.
+        Assert.Equal([0, 1, 1, 1], catalog.Buildings.Single(b => b.Id == "scout_lodge").EraLimits);
 
         string[] goldLevels = [.. catalog.Buildings.Where(b => b.PlayerBuildable).SelectMany(b => b.Levels.Select((l, i) => (b.Id, Level: i + 1, l.Cost)))
             .Where(x => x.Cost.Any(c => c.Item == "gold")).Select(x => $"{x.Id} {x.Level}").Order(StringComparer.Ordinal)];

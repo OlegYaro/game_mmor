@@ -221,11 +221,13 @@ public sealed class Simulation : IStateHashable
             World?.EraFeast.WriteState(w);
         });
 
-        // Wave 4a (Б14): the siege engines' block follows the fight's own state and writes nothing while it is empty.
+        // Wave 4a (Б14): the siege engines' block follows the fight's own state and writes nothing while it is empty; wave 4b (Г3): the scouts
+        // out of the scout lodges follow it, likewise only while one is out.
         _combatState = new StateWriterAdapter(w =>
         {
             World?.Combat.WriteState(w);
             World?.Engines.WriteState(w);
+            World?.Scouting.WriteState(w); // wave 4b (Г3)
         });
     }
 
