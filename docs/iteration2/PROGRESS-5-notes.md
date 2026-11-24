@@ -65,3 +65,28 @@ Core не тронут. Тексты — `locale/strings.csv` (ru и en), сни
 - **W5D-5. Проверки.** Сборка 0 предупреждений; `UiStyleBanTests` и архитектурные тесты — 13 зелёных; `--filter "Category!=Simulation&Category!=Benchmark&FullyQualifiedName!~Core.Tests.Replay"` — 2884 зелёных, 0 красных, 6 пропущено; с `Replay` красные только эталоны `contentHash` 24db68c7cbeca7b3 → 26fe2decec0eae83 (22, пересоздаёт основной поток). `tools/smoke.sh` (SMOKE_TIMEOUT=600) — OK (в нём `GoalSmoke` и `BuildingUiSmoke.CheckMapZoomAndLayers`).
 - **W5D-6. Не сделано.** Лента вестей закрывает кнопки заголовка карты, отношение и «что известно» глубже слоя у мест не лагерей, пергамент под всей картой — см. `_blockers.md`, W5D-B1…B4.
 - **W5D-7. Вне списка владения тронуто:** `src/Game/Smoke/GoalSmoke.cs`, `src/Game/Gameplay/UiShots.cs` (ветка сцены), новые `UiShots.Goals.cs`, `World/PlaceCard.cs`, `World/MapLayerToggle.cs`, `tests/Core.Tests/Architecture/UiStyleBan.allow.txt`, `locale/strings.csv` (хвост файла: слияние с другими потоками — конфликт в конце, брать обе стороны).
+
+## Поток 5-F1 «Калибровка боя» (FR-COMBAT, FR-WAR; 24.11.2026)
+
+Две правки поведения в Core. Пороги, коридоры, определение «победы» и `DesignInvariantsTests` не менялись. Детерминизм сохранён: целые числа, порядок сущностей, новых бросков нет. Формат сохранения тот же: новых полей нет, оба правила выводятся из уже сохранённых приказов и данных юнитов. Решения записаны как [предложение] в `_blockers.md`, W5F1-1…W5F1-8.
+
+- **5F1-1. Лучник не тратит стрелы на таран, пока рядом есть бойцы** (`CombatRules.PickTarget`, фильтр `PlaceAndWay(roofless)`). Стрелок без `engine` сначала ищет цель без крыши (`arrowCoverPermille` > 0, кроме мантелета). Таран он берёт, только если в зоне больше никого нет. Приказ игрока «атаковать» не меняется. Причина М12 — проба по камню: стенные лучники всю осаду стреляли в таран у ворот (крыша 750 ‰), а орочьи лучники с земли выбивали их по одному. Тест `CombatTests.AnArcherShootsAFighterInItsReachBeforeARamUnderItsRoof` без правки красный.
+- **5F1-2. Штурм игрока продолжается после сбора** (`Morale.TryRally`). Раньше приказ игрока (ворота, лестница, атака, агрессивное «держать» после сломанных ворот) после сбора заменялся на «держать» на месте сбора. Теперь он остаётся. Посты по-прежнему заменяются на «держать» (ADR 0034). Тест `SquadTests.AStormThePlayerOrderedGoesOnAfterTheRally` без правки красный; в `FallenMembers…` добавлена проверка, что посты так и переходят в «держать».
+- **5F1-3. Пробы, которые не вошли** (откачены, цифры в W5F1-3): «оборона с поводком у точки сбора» ничего не меняет; «после сбора бить всех, кого видит» делает поле зелёным, но ломает сценарий 8.
+- **5F1-4. Бенчмарки.** Release, по два прогона на этой ветке и на `d6e3c53`. `RaidBenchmarkTests`: худший тик 12,1–13,0 мс (порог 30), средний 0,65–0,67 мс. `PathfindingBenchmarkTests.TheRoadCostLayer…`: поиск по слою дорог от −1,1 % до +1,0 % к массиву (порог 15 %). Оба зелёные и на базе, регресса кода нет. Прежние 74 мс и 0,167, скорее всего, сняты под нагрузкой соседних потоков: здесь параллельно шли прогоны других worktree, и цифры всё равно в норме. Профилировать было нечего.
+
+| Тест | Было (`d6e3c53`) | Стало |
+|---|---|---|
+| `SiegeStandTests.TheActiveDefense…` (М12, М4) | красный: 277 > 249 < 333 ‰; М4 249 / 166 | **зелёный**: 277 > 138 > 96 ‰; М4 138 / 83 |
+| `SiegeStandTests.TheBestTactic…` (`CampAssault`) | зелёный; частокол «Direct» 0 из 6, М3 763 ‰ | зелёный; частокол «Direct» **6 из 6**, М3 763 ‰ |
+| `GuardBalanceTests` ×2 | красный: поле 3 из 6, набег 2 из 3 | красный, без изменений (W5F1-3) |
+| `SiegeSimulationTests` поле | красный: 281 ‰ | красный, 281 ‰ (W5F1-3) |
+| M4 открытый город (защитники) | 40 из 40 | 40 из 40, не тронут (W5F1-4) |
+| `SpiralScenarioTests` (сценарий 9) | зелёный: 902 / 857 ‰ | зелёный: 902 / 857 ‰ |
+| `M5AcceptanceTests` | зелёный, 3 из 3 | зелёный, 3 из 3 |
+| `RaidBenchmarkTests` / `PathfindingBenchmark…` | зелёные: 12,1 мс / +1,0 % | зелёные: 13,0 мс / −1,1 % |
+| `EngineStandTests` (мантелет) | зелёный | зелёный, 735 ‰ |
+| `CampaignEnginesStandTests.TwoMantlets…` | красный: 29 против 16 | красный: 29 против 21 (W5F1-1) |
+| `SubjugateAllScenarioTests` | красный: 0 лагерей за 60 дней | красный, тот же |
+
+- **5F1-5. Проверки.** Сборка 0 предупреждений. `tools/smoke.sh` (SMOKE_TIMEOUT=600) — OK. `Category!=Simulation&Category!=Benchmark`: 2941 зелёный, 1 красный, 6 пропущено. Красный — `UiStyleBanTests` (в списке допусков остались строки `GoalPanel`, `HeroWindow`, `InspectorPanel*`, `WantStrip`, `WorkerPicker`, `MapWindow` с нулём стилей). Это след слияния UI-потоков волны 5, `src/Game` этот поток не трогал: строки должен убрать основной поток. Прогнанные классы Simulation (`SiegeStand`, `SiegeSimulation`, `CampaignStand`, `CampaignEnginesStand`, `EngineStand`, `AssaultScenario`, `MoraleScenario`, `M4Balance`, `GuardBalance`, `Battle.*`, `DesignInvariants`, `CombatCalibration`, `BotSimulation`, `OwnerRequests`, `SaveUnderOrders`, `Spiral`, `SubjugateAll`, `EnemyGrowth`, `M5Acceptance`, `Replay.M4Scenario`): новых красных нет, остались только перечисленные в W5F1-7 и W5F1-3. Долгие `DesignInvariants.AWarOnlyBot…`, `BotSimulation`, `Spiral`, `SubjugateAll`, `EnemyGrowth`, `CombatCalibration` прогнаны с правкой 5F1-1, без 5F1-2. Правка 5F1-2 касается только приказов игрока, а боты ходят в поход через командира, у которого приказы не от игрока. Эталоны не пересоздавал.
