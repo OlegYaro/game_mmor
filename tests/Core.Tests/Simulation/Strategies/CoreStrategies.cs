@@ -130,6 +130,16 @@ internal sealed record SettlerOptions
     /// <summary>Wave 5b-2: the own raid is a campaign «одним действием», stormed the tactic's way (none: the raid of slice C6).</summary>
     public CampaignTactic Campaign { get; init; }
 
+    /// <summary>Wave 4a (Б13): the campaign takes the barracks' ram, built before it sets out (a day or two of waiting at most).</summary>
+    public bool CampaignRam { get; init; }
+
+    /// <summary>
+    /// Wave 4a (Б13, Б14, 05_progression §6.3): the new engines of the town — a siege workshop (the town hall II) that builds the campaign's
+    /// two mantlets and a ballista, which the campaign takes along with the ram. Without it (<c>ladder_no_engines</c>) the campaign has
+    /// the ram only.
+    /// </summary>
+    public bool Engines { get; init; }
+
     /// <summary>Wave 5b (К28): the chief proclaims decrees when they pay (see <see cref="SettlerStrategy"/>).</summary>
     public bool Edicts { get; init; }
 
@@ -337,7 +347,7 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
             {
                 RunRaid(bot, ram: _o.RaidRam, ladders: _o.RaidLadders);
             }
-            else
+            else if (RaidState != RaidStage.None || !_o.CampaignRam || PrepareEngines(bot, rams: 1, mantlets: _o.Engines ? 2 : 0, ballistas: _o.Engines ? 1 : 0))
             {
                 RunCampaign(bot, _o.Campaign, _o.Subjugate);
             }
@@ -515,6 +525,12 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
         if (bot.Population >= 12 && bot.Gold >= 150)
         {
             Ensure(bot, "tavern");
+        }
+
+        // Wave 4a (Б13): the siege workshop as soon as the town hall II and the barracks stand (the materials are the campaign's wait).
+        if (_o.Engines && bot.Count("barracks") > 0 && bot.Meets("siege_workshop"))
+        {
+            Ensure(bot, "siege_workshop");
         }
 
         if (bot.Era.Order >= 3 && bot.Gold >= 400)

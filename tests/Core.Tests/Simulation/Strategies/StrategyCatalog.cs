@@ -75,6 +75,23 @@ internal static class StrategyCatalog
         }, _normal),
         Settler(new SettlerOptions
         {
+            Name = "ladder_engines",
+            Description = "Волна 4a (Б13, Б14): как campaign_auto, но поход берёт машины — таран казармы, два мантелета и баллисту осадной мастерской (ратуша II); ждёт их не дольше двух дней. Образец для ladder_no_engines (тест правила 1, P9/P10).",
+            Bows = true,
+            Campaign = CampaignTactic.Auto,
+            CampaignRam = true,
+            Engines = true,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
+            Name = "ladder_no_engines",
+            Description = "Волна 4a (P9/P10, 05_progression §6.3): как ladder_engines без нового элемента лестницы: мастерской, мантелетов и баллисты нет, поход идёт с тараном казармы.",
+            Bows = true,
+            Campaign = CampaignTactic.Auto,
+            CampaignRam = true,
+        }, _normal),
+        Settler(new SettlerOptions
+        {
             Name = "campaign_ladders",
             Description = "Как campaign_auto, но перед штурмом половина мечников похода несёт лестницу к самому слабому участку стены и лезет по ней, остальные штурмуют ворота (06_siege_research §7.3, как assault_ladders).",
             Bows = true,
