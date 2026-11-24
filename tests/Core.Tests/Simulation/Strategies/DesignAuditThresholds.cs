@@ -63,6 +63,13 @@ internal static class DesignAuditThresholds
     public const int DesignMaxRealIdlePermille = 300;
 
     /// <summary>
+    /// Wave 5 (5-F2, docs/iteration2/_blockers.md W5F2-B4): the same on a map bigger than 512, where the bound above was set. Measured on
+    /// 24.11.2026 (design, normal, 90 days, 4 seeds): 512 — 241–289; 1024 — 250–315; 2048 — 280–317 (the means 270, 284, 303): the bigger map
+    /// adds about 30 ‰ of time with nothing to do at the same design (the farther stocks and fields), not a regression; 512 keeps 300.
+    /// </summary>
+    public const int DesignMaxRealIdleBigMapPermille = 330;
+
+    /// <summary>
     /// Wave 2 (SIM-001, 03_plan §4 "дизайн отбивает ≥ 70% набегов"): playing by design on normal, the raids repelled (beaten,
     /// broken at the retreat line or gone without a stack) make at least this share (permille) of the raids that ended, over all
     /// seeds of the audit (before the wave: 0 of 79; wave 2, 60 days: 21 of 24).
@@ -235,6 +242,14 @@ internal static class DesignAuditThresholds
 
     /// <summary>…on at least this share (permille) of the seeds — strict.</summary>
     public const int DesignVictorySeedsPermille = 500;
+
+    /// <summary>
+    /// Wave 5 (5-F2, docs/iteration2/_blockers.md W5F2-B3): the bot the two numbers above are checked on. They were set in wave 5b on <c>design</c>
+    /// (512, «burn every orc camp», won on days 30–32). Since 4b-3 «conquer the orcs» asks for the Great Horde beaten off and its stronghold taken
+    /// (P-218); <c>design</c> neither campaigns nor calls the Horde up and wins on 0 of 4 seeds on 512 and on 1024 (90 days, 24.11.2026), so the bot
+    /// that plays the whole ladder answers for the victory: <c>design_ladder</c> on 1024 won on days 54.6 and 57.4 (2 of 4). The numbers are kept.
+    /// </summary>
+    public const string DesignVictoryBot = "design_ladder";
 
     /// <summary>Wave 5b (Q2, the soft mode): design and its variants in the soft mode never lose the party (they are no failing play).</summary>
     public const bool DesignNeverLosesSoft = true;

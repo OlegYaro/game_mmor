@@ -26,7 +26,7 @@ public sealed class HordeRulesTests
         ("balance/raids.json", json => json.Replace("\"firstRaid\": { \"minDay\": 14,", "\"firstRaid\": { \"minDay\": 0,", StringComparison.Ordinal)),
         ("balance/factions.json", json => json.Replace("\"materializeTiles\": 96,", "\"materializeTiles\": 1,", StringComparison.Ordinal)),
         ("balance/chief.json", json => json.Replace("\"minDay\": 45, \"warnDays\": 5,", "\"minDay\": 0, \"warnDays\": 1,", StringComparison.Ordinal)
-            .Replace("\"weakenDays\": 5", "\"weakenDays\": 1", StringComparison.Ordinal))));
+            .Replace("\"weakenDays\": 10", "\"weakenDays\": 1", StringComparison.Ordinal))));
 
     private static ContentCatalog Content => _content.Value;
 
@@ -36,8 +36,10 @@ public sealed class HordeRulesTests
     [Trait("Req", "FR-WAR")]
     public void TheDataHoldsTheNumbersOfThePlan()
     {
+        // Wave 5 (5-F2, _blockers W5F2): the plan's share 600 and weakness 600 ‰ for 5 days made a Horde of 34–38 that no design_ladder town
+        // of 25–40 residents beat off on 1024, and each soft defeat brought the next one; now the share 300 (14–15 fighters) and 800 ‰ for 10 days.
         HordeDef horde = SimTestData.Real.Chief.Horde!;
-        Assert.Equal((80, -50, 45, 5, 600, -30, 600, 5), (horde.Cap, horde.DeclareRelationAtMost, horde.MinDay, horde.WarnDays, horde.GarrisonSharePermille,
+        Assert.Equal((80, -50, 45, 5, 300, -30, 800, 10), (horde.Cap, horde.DeclareRelationAtMost, horde.MinDay, horde.WarnDays, horde.GarrisonSharePermille,
             horde.SubjectRelationBelow, horde.WeakenPermille, horde.WeakenDays));
         Assert.True(horde.Cap > SimTestData.Real.Raids.MaxFighters); // the Horde is bigger than any raid
     }
