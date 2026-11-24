@@ -145,12 +145,12 @@ public sealed partial class LadderTextTests
         TavernDef offers = TavernRules.OffersOf(sim, tavern)!;
         Assert.Null(TavernRules.OffersOf(sim, storage));
 
-        Assert.Equal($"A rumour of ruins: {offers.RumourGold} gold, once in {offers.RumourCooldownDays} days at most. The ruins are marked on the map; the blueprint still has to be won.",
+        Assert.Equal($"A rumour of ruins with a blueprint: {offers.RumourGold} gold, once in {offers.RumourCooldownDays} days. The ruins are marked on the map.",
             LadderText.RumourLine(En, sim, offers));
         Assert.Equal(En("ui.tavern.veteran.none"), LadderText.VeteranLine(En, sim, tavern, offers)); // a camp: no veterans
         world.ReachedEra = Content.TryGetId("town", out DefId town) ? town : throw new KeyNotFoundException("town");
         string veteran = LadderText.VeteranLine(En, sim, tavern, offers);
-        Assert.Contains($"{offers.VeteranGoldIn(3)} gold, once in {offers.VeteranCooldownDays} days", veteran, StringComparison.Ordinal);
+        Assert.Contains($"{offers.VeteranGoldIn(3)} gold, once in {offers.VeteranCooldownDays} days.", veteran, StringComparison.Ordinal);
         Assert.DoesNotContain("Resting", veteran, StringComparison.Ordinal);
 
         // Bought a rumour: the line tells the days it rests, down to none.

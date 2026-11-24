@@ -2191,9 +2191,9 @@ ui.army.engines.none,"Машин нет: мастерская строит ма�
 ui.army.engines.row,"{0} · прочность {1}% · {2}","{0} · strength {1}% · {2}"
 ui.army.engines.assembly,Собрано к бою: {0} из {1},Set up for battle: {0} of {1}
 charter.sturdy_walls.name,Крепкие стены,Sturdy walls
-charter.sturdy_walls.opens,"стены и башни прочнее, котёл навешивается без материалов, баллиста собирается быстрее, бойцы на стене держатся твёрже","walls and towers are sturdier, a cauldron needs no materials, a ballista is fitted faster, fighters on the wall hold firmer"
+charter.sturdy_walls.opens,оборону за стенами и на башнях,defence behind the walls and on the towers
 charter.free_companies.name,Вольные дружины,Free companies
-charter.free_companies.opens,"дальние походы: больше припасов, быстрее марш, разведка стареет медленнее","longer campaigns: more supplies, a faster march, intel that ages slower"
+charter.free_companies.opens,дальние походы за добычей,far campaigns for plunder
 ui.charter.title,Грамоты ратуши,Town hall charters
 ui.charter.hint,"Ратуша держит одну грамоту. Первая — бесплатно и сразу; смена стоит золота, старая гаснет сразу, новая начинает действовать через несколько дней.","The town hall holds one charter. The first is free and starts at once; a change costs gold, the old one stops at once, the new one starts in a few days."
 ui.charter.opens,Откроет: {0},Opens: {0}
@@ -2201,8 +2201,8 @@ ui.charter.state.in_force,Действует,In force
 ui.charter.state.waiting,Вступит в силу через {0} дн.,Takes effect in {0} days
 ui.charter.state.locked,Пока закрыта: поселению нужна эпоха города (ратуша II),Closed for now: the settlement needs the era of the town (town hall II)
 ui.charter.state.open,Можно выбрать,May be chosen
-ui.charter.cost.free,"Первый выбор бесплатный, действует сразу","The first choice is free and starts at once"
-ui.charter.cost.change,"Смена: {0} зол.; старая грамота гаснет сразу, новая начнёт действовать через {1} дн.","Change: {0} gold; the old charter stops at once, the new one starts in {1} days"
+ui.charter.cost.free,"Бесплатно, действует сразу","Free, in force at once"
+ui.charter.cost.change,"Смена: {0} зол., вступит в силу через {1} дн.","Change: {0} gold, in force in {1} days"
 ui.charter.choose,Выбрать грамоту,Take this charter
 ui.charter.change,Сменить грамоту,Change to this charter
 ui.charter.why.unknown,Такой грамоты нет,There is no such charter
@@ -2220,8 +2220,8 @@ ui.charter.effect.intel_age_permille,Разведка стареет медле�
 ui.tavern.title,Таверна: слухи и ветераны,Tavern: rumours and veterans
 ui.tavern.rumour,Купить слух,Buy a rumour
 ui.tavern.veteran,Нанять ветерана,Hire a veteran
-ui.tavern.rumour.line,"Слух о руинах: {0} зол., не чаще раза в {1} дн. Руины с чертежом отметятся на карте; чертёж ещё нужно добыть.","A rumour of ruins: {0} gold, once in {1} days at most. The ruins are marked on the map; the blueprint still has to be won."
-ui.tavern.veteran.line,"Ветеран идёт в казарму с оружием со склада: {0} зол., не чаще раза в {1} дн. В порог жителей для эпохи он не входит.","A veteran joins a barracks with a weapon from the storages: {0} gold, once in {1} days at most. He does not count towards the era's residents."
+ui.tavern.rumour.line,"Слух о руинах с чертежом: {0} зол., раз в {1} дн. Руины отметятся на карте.","A rumour of ruins with a blueprint: {0} gold, once in {1} days. The ruins are marked on the map."
+ui.tavern.veteran.line,"Ветеран с оружием со склада: {0} зол., раз в {1} дн. В порог жителей не входит.","A veteran with a weapon from the storages: {0} gold, once in {1} days. He is not counted towards the era's residents."
 ui.tavern.veteran.none,В вашу эпоху ветеранов в таверне не нанимают.,No veterans are hired at the tavern in your era.
 ui.tavern.rest,Отдых: ещё {0} дн.,Resting: {0} more days
 ui.tavern.why.not_a_tavern,Это не готовая таверна,This is not a finished tavern

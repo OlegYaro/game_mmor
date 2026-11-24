@@ -102,6 +102,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "ladder")
+        {
+            await RunLadderAsync(); // iteration 2 wave 4b-4, ADR 0037
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "campaign")
         {
             await RunCampaignAsync();

@@ -23,7 +23,6 @@ public partial class CharterPicker : VBoxContainer
     private sealed record Card(string Id, KitPanel Panel, Label Title, StatusLine State, Label Effects, Label Opens, Label Cost, KitButton Choose);
 
     private readonly List<Card> _cards = [];
-    private Label _hint = null!;
     private Func<SimulationHost?> _host = () => null;
 
     /// <summary>The charter buttons, in the data's order.</summary>
@@ -42,10 +41,10 @@ public partial class CharterPicker : VBoxContainer
         ThemeTypeVariation = UiTheme.TightColumn;
         Visible = false;
         AddChild(new HSeparator());
-        AddChild(UiTheme.Label("ui.charter.title", UiTheme.Muted));
-        _hint = UiTheme.Label("ui.charter.hint", UiTheme.Muted);
-        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        AddChild(_hint);
+        Label title = UiTheme.Label("ui.charter.title", UiTheme.Muted);
+        title.TooltipText = "ui.charter.hint";
+        title.MouseFilter = MouseFilterEnum.Stop;
+        AddChild(title);
     }
 
     /// <summary>Shows the town hall's charters now (hides the picker when the data have none).</summary>
@@ -98,7 +97,7 @@ public partial class CharterPicker : VBoxContainer
     private static void Fill(Card card, CharterCard data, Func<string, string> tr)
     {
         card.Title.Text = tr(LadderText.NameKey(data.Id));
-        card.Effects.Text = string.Join('\n', data.Effects.Select(e => "· " + LadderText.EffectLine(tr, e)));
+        card.Effects.Text = string.Join(" · ", data.Effects.Select(e => LadderText.EffectLine(tr, e)));
         card.Opens.Text = string.Format(CultureInfo.InvariantCulture, tr("ui.charter.opens"), tr(LadderText.OpensKey(data.Id)));
         (StatusKind kind, string state) = data.State switch
         {
@@ -123,5 +122,8 @@ public partial class CharterPicker : VBoxContainer
         {
             card.Choose.Enable();
         }
+
+        // The charter in force or waiting has no button, so its «already chosen» needs no line under it.
+        card.Choose.ReasonLine.Visible = choosable && data.WhyNot is not null;
     }
 }

@@ -101,6 +101,7 @@ public partial class TargetCard : KitPanel
         camera.Pressed += CameraHere;
         buttons.AddChild(camera);
         column.AddChild(GoButton.ReasonLine);
+        ScoutButton.ReasonLine.ThemeTypeVariation = UiTheme.PaperText; // the card is parchment: the muted grey would not read on it
         column.AddChild(ScoutButton.ReasonLine);
         _hint = Line(column, "Hint", UiTheme.PaperText);
         Visible = false;
