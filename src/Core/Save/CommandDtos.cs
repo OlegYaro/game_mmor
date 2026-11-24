@@ -99,6 +99,9 @@ namespace Core.Save;
 [JsonDerivedType(typeof(BattleDelegateCommandDto), BattleDelegateCommand.KindName)]
 [JsonDerivedType(typeof(GatherSquadCommandDto), GatherSquadCommand.KindName)]
 [JsonDerivedType(typeof(SquadOrderCommandDto), SquadOrderCommand.KindName)]
+[JsonDerivedType(typeof(ChooseCharterCommandDto), Core.Buildings.ChooseCharterCommand.KindName)]
+[JsonDerivedType(typeof(BuyRumourCommandDto), Core.Economy.BuyRumourCommand.KindName)]
+[JsonDerivedType(typeof(HireVeteranCommandDto), Core.Economy.HireVeteranCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -197,6 +200,9 @@ public abstract record CommandDto
             GatherSquadCommand c => new GatherSquadCommandDto(c.Squad),
             SquadOrderCommand c => new SquadOrderCommandDto(c.Squad, Core.Combat.CombatNames.SquadOrders[(int)c.Order], c.Tile, c.Target, c.Building.Index,
                 c.Building.Generation, c.Queue),
+            Core.Buildings.ChooseCharterCommand c => new ChooseCharterCommandDto(c.Charter),
+            Core.Economy.BuyRumourCommand c => new BuyRumourCommandDto(c.Tavern.Index, c.Tavern.Generation),
+            Core.Economy.HireVeteranCommand c => new HireVeteranCommandDto(c.Tavern.Index, c.Tavern.Generation),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -886,6 +892,32 @@ public sealed record BuyEngineBlueprintCommandDto(string Unit, int Seller) : Com
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new Core.Siege.Engines.BuyEngineBlueprintCommand(Unit, Seller);
+}
+
+/// <summary>DTO of <see cref="Core.Buildings.ChooseCharterCommand"/> (format v25, wave 4b, a new command kind without a bump).</summary>
+/// <param name="Charter">Charter id.</param>
+public sealed record ChooseCharterCommandDto(string Charter) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new Core.Buildings.ChooseCharterCommand(Charter ?? string.Empty);
+}
+
+/// <summary>DTO of <see cref="Core.Economy.BuyRumourCommand"/> (format v25, wave 4b, a new command kind without a bump).</summary>
+/// <param name="Index">Tavern slot index.</param>
+/// <param name="Generation">Tavern generation.</param>
+public sealed record BuyRumourCommandDto(int Index, int Generation) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new Core.Economy.BuyRumourCommand(new EntityId(Index, Generation));
+}
+
+/// <summary>DTO of <see cref="Core.Economy.HireVeteranCommand"/> (format v25, wave 4b, a new command kind without a bump).</summary>
+/// <param name="Index">Tavern slot index.</param>
+/// <param name="Generation">Tavern generation.</param>
+public sealed record HireVeteranCommandDto(int Index, int Generation) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new Core.Economy.HireVeteranCommand(new EntityId(Index, Generation));
 }
 
 /// <summary>DTO of <see cref="BuildEngineCommand"/> (format v24, wave 5b-1, without a bump).</summary>

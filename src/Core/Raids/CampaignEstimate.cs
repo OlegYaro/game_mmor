@@ -326,7 +326,7 @@ public sealed record CampaignEstimate(StrengthBand Band, int GarrisonLow, int Ga
     {
         ArgumentNullException.ThrowIfNull(sim);
         RaidForecast forecast = RaidForecast.Of(sim);
-        long horizon = (long)sim.Content.Campaign.SupplyDays * sim.Calendar.TicksPerDay;
+        long horizon = (long)CampaignRules.SupplyDays(sim) * sim.Calendar.TicksPerDay;
         return forecast.Outlook is RaidOutlook.Coming or RaidOutlook.OnMap
             || (forecast.Outlook == RaidOutlook.Brewing && forecast.ArrivalTick >= 0 && forecast.ArrivalTick - sim.Tick <= horizon);
     }
@@ -335,6 +335,6 @@ public sealed record CampaignEstimate(StrengthBand Band, int GarrisonLow, int Ga
     private static int DaysLeft(Simulation sim, PartyRecord party, int residents)
     {
         long perDay = (long)residents * sim.Content.Campaign.FoodPerFighterPerDay;
-        return perDay <= 0 ? sim.Content.Campaign.SupplyDays : (int)(CampaignRules.FoodLeft(sim.Content, party) / perDay);
+        return perDay <= 0 ? CampaignRules.SupplyDays(sim) : (int)(CampaignRules.FoodLeft(sim.Content, party) / perDay);
     }
 }

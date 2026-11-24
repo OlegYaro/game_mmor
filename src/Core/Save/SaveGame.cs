@@ -52,6 +52,9 @@ public static class SaveGame
             {
                 Factions = bodyDto.Factions with { Intel = world.Factions.Intel.Write(simulation.Content), TributeHolds = world.Factions.TributeHolds.Write(), CampGrowth = world.Factions.CampGrowth.Write(simulation) },
                 Engines = world.Engines.Write(simulation.Content), // wave 4a (Б14, Б15)
+                Charter = world.Charter.Write(), // wave 4b (Г2)
+                Tavern = world.Tavern.Write(), // wave 4b (Г4)
+                EraFeast = world.EraFeast.Write(simulation.Content), // wave 4b (Г9)
             };
         }
 
@@ -297,6 +300,13 @@ public static class SaveGame
             if (Core.Siege.Engines.SiegeEngineState.Read(simulation, bodyDto.Engines) is { } engines)
             {
                 return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {engines}"));
+            }
+
+            // Wave 4b (Г2, Г4, Г9): the town hall's charter, the tavern and the feast of an era, each a v25 tail block.
+            if ((Core.Buildings.CharterState.Read(simulation, bodyDto.Charter) ?? Core.Economy.TavernState.Read(simulation, bodyDto.Tavern)
+                ?? Core.Heroes.EraFeastState.Read(simulation, bodyDto.EraFeast)) is { } ladder)
+            {
+                return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {ladder}"));
             }
 
             return new SaveLoadResult(simulation, headerDto, version, null);

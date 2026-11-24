@@ -224,7 +224,9 @@ internal sealed class LairSystem : ISimSystem
 /// Last system (wave 5a, frame K-3): the chief's clock: the smith hands over the gear that is ready, and every game hour the freed
 /// captives waiting at their places join once a house has room or go to the people when their time is up. Fame itself is added
 /// where the deeds happen. Wave 5b: the decrees end and finish their rest (<see cref="Core.Heroes.EdictRules"/>), and every game hour
-/// the party counts its state milestones and its ruin clock (<see cref="Core.Heroes.PartyRules"/>). Simulations without a world skip it.
+/// the party counts its state milestones and its ruin clock (<see cref="Core.Heroes.PartyRules"/>). Wave 4b: the town hall's charter starts
+/// its effects (<see cref="Core.Buildings.CharterRules"/>) and the tavern drops its fallen veterans (<see cref="Core.Economy.TavernRules"/>).
+/// Simulations without a world skip it.
 /// </summary>
 internal sealed class ChiefSystem : ISimSystem
 {
@@ -259,6 +261,10 @@ internal sealed class ChiefSystem : ISimSystem
         {
             Core.Heroes.PartyRules.Update(sim, world);
         }
+
+        // Wave 4b-1: the charter's effects start in their tick (Г2); the tavern forgets the veterans who fell or left (Г4).
+        Core.Buildings.CharterRules.Update(sim, world);
+        Core.Economy.TavernRules.Update(sim, world);
     }
 }
 

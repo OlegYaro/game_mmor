@@ -755,6 +755,12 @@ public static class Squads
         if (sim.Positions.TryGet(entity, out Position p) && world.SiegeHooks.RaiseAt((p.TileY * world.Size) + p.TileX) > 0)
         {
             start += rules.WallStartBonus;
+
+            // Wave 4b (Г2): the charter «Крепкие стены» steadies the player's garrison behind its wall.
+            if (world.Combatants.TryGet(entity, out Combatant self) && self.Faction == FactionIds.Player)
+            {
+                start += CharterRules.Effect(sim, CharterEffects.GarrisonMoraleStart);
+            }
         }
 
         return Math.Min(MoraleDef.Max, start);

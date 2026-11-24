@@ -311,6 +311,24 @@ public sealed class GameWorld
     public Siege.Engines.SiegeEngineState Engines { get; } = new();
 
     /// <summary>
+    /// The town hall's charter of wave 4b (Г2, subsystem <see cref="Simulation.PoisHashName"/>, after the chief): the charter chosen and the tick
+    /// its effects start; a v25 tail block of the save.
+    /// </summary>
+    public Buildings.CharterState Charter { get; } = new();
+
+    /// <summary>
+    /// The tavern of wave 4b (Г4, subsystem <see cref="Simulation.EconomyHashName"/>, after the economy): the last rumour and veteran and the
+    /// living veterans; a v25 tail block of the save.
+    /// </summary>
+    public Economy.TavernState Tavern { get; } = new();
+
+    /// <summary>
+    /// The feast of a new era of wave 4b (Г9, subsystem <see cref="Simulation.PoisHashName"/>, after the charter): the last era whose feast was
+    /// held; a v25 tail block of the save.
+    /// </summary>
+    public Heroes.EraFeastState EraFeast { get; } = new();
+
+    /// <summary>
     /// What walls, gates and ladders change in movement and fighting (ADR 0014). <see cref="NoWallsSiegeHooks"/> until slice
     /// C4 sets its implementation; derived state, never saved.
     /// </summary>

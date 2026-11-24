@@ -207,11 +207,18 @@ public sealed class Simulation : IStateHashable
         _commandState = new StateWriterAdapter(WriteCommandState);
         _gameState = new StateWriterAdapter(WriteGameState);
         _residentState = new StateWriterAdapter(w => World?.WriteResidentState(w));
-        _economyState = new StateWriterAdapter(w => World?.WriteEconomyState(w));
+        // Wave 4b-1 (Г2, Г4, Г9): the tavern follows the economy, the charter and the feast of the era the chief; each writes nothing while unused.
+        _economyState = new StateWriterAdapter(w =>
+        {
+            World?.WriteEconomyState(w);
+            World?.Tavern.WriteState(w);
+        });
         _poisState = new StateWriterAdapter(w =>
         {
             World?.Pois.WriteState(w);
             World?.Chief.WriteStateIfUsed(w);
+            World?.Charter.WriteState(w);
+            World?.EraFeast.WriteState(w);
         });
 
         // Wave 4a (Б14): the siege engines' block follows the fight's own state and writes nothing while it is empty.
@@ -580,7 +587,7 @@ public sealed class Simulation : IStateHashable
             World.Tiles.WriteState(writer);
             World.WriteResidentState(writer);
             World.Reservations.WriteState(writer);
-            World.WriteEconomyState(writer);
+            _economyState.WriteState(writer);
             _poisState.WriteState(writer);
             World.Factions.WriteState(writer);
             _combatState.WriteState(writer);

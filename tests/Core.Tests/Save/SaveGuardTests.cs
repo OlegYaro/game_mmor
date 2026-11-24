@@ -758,6 +758,12 @@ public sealed class SaveGuardTests
         ["TravelCommand.Y"] = ["TravelCommandDto.y"],
         ["TravelCommand.Companions"] = ["TravelCommandDto.companionIndices", "TravelCommandDto.companionGenerations"],
         ["TravelCancelCommand.Kind"] = ["CommandDto.kind"],
+        ["ChooseCharterCommand.Kind"] = ["CommandDto.kind"],
+        ["ChooseCharterCommand.Charter"] = ["ChooseCharterCommandDto.charter"],
+        ["BuyRumourCommand.Kind"] = ["CommandDto.kind"],
+        ["BuyRumourCommand.Tavern"] = ["BuyRumourCommandDto.index", "BuyRumourCommandDto.generation"],
+        ["HireVeteranCommand.Kind"] = ["CommandDto.kind"],
+        ["HireVeteranCommand.Tavern"] = ["HireVeteranCommandDto.index", "HireVeteranCommandDto.generation"],
     };
 
     // State members deliberately not saved.
@@ -808,6 +814,9 @@ public sealed class SaveGuardTests
         ["FactionsDto.intel"] = "The intel lives outside SimulationState: Core.Raids.IntelState writes and reads its own v25 tail block (ADR 0034).",
         ["FactionsDto.tributeHolds"] = "The unheld tribute lives outside SimulationState: Core.Raids.TributeHoldState writes and reads its own v25 tail block (ADR 0034).",
         ["FactionsDto.campGrowth"] = "The camp growth points live outside SimulationState: Core.Factions.CampGrowthState writes and reads its own v25 tail block (ADR 0036).",
+        ["SaveBodyDto.charter"] = "The town hall's charter lives outside SimulationState: Core.Buildings.CharterState writes and reads its own v25 tail block (ADR 0037).",
+        ["SaveBodyDto.tavern"] = "The tavern lives outside SimulationState: Core.Economy.TavernState writes and reads its own v25 tail block (ADR 0037).",
+        ["SaveBodyDto.eraFeast"] = "The feast of an era lives outside SimulationState: Core.Heroes.EraFeastState writes and reads its own v25 tail field (ADR 0037).",
     };
 
     [Fact]
@@ -967,6 +976,9 @@ public sealed class SaveGuardTests
             new SquadOrderCommand(2, Core.Combat.SquadOrderKind.Attack, -1, 5, Core.Entities.EntityId.None, false),
             new SquadOrderCommand(2, Core.Combat.SquadOrderKind.Hold, 1234, 0, Core.Entities.EntityId.None, true),
             new SquadOrderCommand(3, Core.Combat.SquadOrderKind.TakeWall, -1, 0, new Core.Entities.EntityId(15, 2), false),
+            new Core.Buildings.ChooseCharterCommand("sturdy_walls"),
+            new Core.Economy.BuyRumourCommand(new Core.Entities.EntityId(22, 3)),
+            new Core.Economy.HireVeteranCommand(new Core.Entities.EntityId(23, 1)),
         ];
 
         foreach (ISimCommand command in commands)

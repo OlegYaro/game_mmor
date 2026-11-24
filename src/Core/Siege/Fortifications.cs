@@ -32,11 +32,30 @@ public static class Fortifications
     /// <summary>Log category of the fortifications.</summary>
     public const string LogCategory = "siege";
 
-    /// <summary>The highest health of building <paramref name="building"/> (its working level's <see cref="DefenseDef.Hp"/>); 0 when it has none.</summary>
+    /// <summary>
+    /// The highest health of building <paramref name="building"/> (its working level's <see cref="DefenseDef.Hp"/>, with the charter's share for
+    /// the player's walls and towers, <see cref="FullHp"/>); 0 when it has none.
+    /// </summary>
     public static int MaxHp(Simulation sim, EntityId building)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return sim.World is { } world && world.Buildings.TryGet(building, out Building b) ? SiegeHooks.WorkingLevel(sim.Content, b)?.Defense?.Hp ?? 0 : 0;
+        return sim.World is { } world && world.Buildings.TryGet(building, out Building b) && SiegeHooks.WorkingLevel(sim.Content, b)?.Defense is { } defense
+            ? FullHp(sim, b, defense)
+            : 0;
+    }
+
+    /// <summary>
+    /// The full health of <paramref name="building"/> with the fortification <paramref name="defense"/>: its <see cref="DefenseDef.Hp"/>, and for a
+    /// wall or a tower of the player the thousandths of the charter in force on top (wave 4b, Г2, <see cref="Buildings.CharterRules"/>).
+    /// </summary>
+    public static int FullHp(Simulation sim, in Building building, DefenseDef defense)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        ArgumentNullException.ThrowIfNull(defense);
+        string? kind = building.Settlement != Building.PlayerSettlement ? null
+            : defense.Kind switch { "wall" => CharterEffects.WallHpPermille, "tower" => CharterEffects.TowerHpPermille, _ => null };
+        int permille = kind is null ? 0 : Math.Max(0, Buildings.CharterRules.Effect(sim, kind));
+        return defense.Hp + (int)((long)defense.Hp * permille / 1000);
     }
 
     /// <summary>
@@ -192,7 +211,7 @@ public static class Fortifications
     {
         if (level.Defense is { Hp: > 0 } defense && KeepsDurability(sim.Content, defense))
         {
-            world.Durabilities.Set(building, new Durability(defense.Hp, Durability.NeverDamaged));
+            world.Durabilities.Set(building, new Durability(FullHp(sim, world.Buildings.Get(building), defense), Durability.NeverDamaged));
         }
     }
 
@@ -264,7 +283,7 @@ public static class Fortifications
             // Wave 4a (Б14): a wall or a tower broken by stones grows whole the same way (no repair, OD-A10).
             if (d.LastDamageTick == Durability.NeverDamaged || sim.Tick - d.LastDamageTick < restoreTicks
                 || !world.Buildings.TryGet(owners[i], out Building b) || SiegeHooks.WorkingLevel(sim.Content, b)?.Defense is not { Kind: "gate" or "wall" or "tower" } defense
-                || d.Hp >= defense.Hp)
+                || d.Hp >= FullHp(sim, b, defense))
             {
                 continue;
             }
@@ -279,7 +298,7 @@ public static class Fortifications
                 world.Walls.MarkDirty(); // the breach is a wall again
             }
 
-            values[i] = d with { Hp = defense.Hp };
+            values[i] = d with { Hp = FullHp(sim, b, defense) };
             world.AddCombatEvent(sim.Tick, CombatEventKind.GateRestored, owners[i], EntityId.None, Construction.DefOf(sim.Content, b).Id, string.Empty, b.X, b.Y);
             sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "{building} at {x},{y} is whole again",
                 LogField.Of("building", owners[i].ToString()), LogField.Of("x", b.X), LogField.Of("y", b.Y));

@@ -28,7 +28,7 @@
       "edictsInForce": 2,
       "edicts": [
         {
-          "id": "feast", "gold": 40, "hours": 48, "restHours": 168,
+          "id": "feast", "gold": 40, "hours": 48, "restHours": 168, "eraFeast": true,
           "effects": [{ "kind": "arrival_points", "value": 10 }, { "kind": "build_permille", "value": 250 }]
         },
         {
