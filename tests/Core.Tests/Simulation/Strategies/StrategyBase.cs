@@ -1116,6 +1116,65 @@ internal abstract class StrategyBase : IStrategy
         return true;
     }
 
+    private long _enginesWaitSince = -1;
+
+    /// <summary>Wave 4a (Б13, 06_plan 4a-4): engines the bot ordered for its campaigns (ram, mantlets, ballistas).</summary>
+    protected int EnginesOrdered { get; private set; }
+
+    /// <summary>
+    /// Wave 4a (Б13, P9/P10): the campaign waits for its engines — the barracks' ram and the workshop's mantlets and ballistas the bot wants
+    /// (the engines of the earlier campaigns that came home count). True when they all stand, or after two days of waiting (the campaign
+    /// goes without what is missing); false while one is on order or ordered now. A building or a reason the bot cannot help
+    /// (the era, no blueprint) does not hold the campaign up.
+    /// </summary>
+    protected bool PrepareEngines(BotContext bot, int rams, int mantlets, int ballistas)
+    {
+        GameWorld world = bot.World;
+        _enginesWaitSince = _enginesWaitSince < 0 ? bot.Tick : _enginesWaitSince;
+        bool waiting = false;
+        foreach ((string unit, int wanted, string site) in new[] { ("orc_ram", rams, "barracks"), ("siege_mantlet", mantlets, "siege_workshop"), ("siege_ballista", ballistas, "siege_workshop") })
+        {
+            if (wanted <= 0 || Core.Siege.SiegeWorks.CountEngines(bot.Sim, bot.Id(unit)) >= wanted)
+            {
+                continue;
+            }
+
+            EntityId building = bot.Own(site).FirstOrDefault(b => BotQueries.IsActive(bot, b));
+            if (building == EntityId.None)
+            {
+                continue;
+            }
+
+            if (Core.Siege.SiegeWorks.TryGetOrder(world, building, out _))
+            {
+                waiting = true;
+                continue;
+            }
+
+            string? why = Core.Siege.SiegeWorks.WhyNotBuild(bot.Sim, building, unit);
+            if (why is null)
+            {
+                bot.Enqueue(new BuildEngineCommand(building, unit));
+                EnginesOrdered++;
+                bot.Note($"campaign: a {unit} is ordered at the {site} on day {bot.Day}");
+                waiting = true;
+            }
+            else if (why == Core.Siege.SiegeWorks.NoMaterials)
+            {
+                bot.Wait("engine_materials");
+                waiting = true;
+            }
+        }
+
+        if (!waiting || bot.Tick - _enginesWaitSince > 2 * bot.TicksPerDay)
+        {
+            _enginesWaitSince = -1;
+            return true;
+        }
+
+        return false;
+    }
+
     // Wave 5b-1: at the camp the ram storms the gate and half the swordsmen carry a ladder to the weakest stretch of wall.
     private void OrderTheStorm(BotContext bot, SettlementRecord camp, bool ram, bool ladders)
     {

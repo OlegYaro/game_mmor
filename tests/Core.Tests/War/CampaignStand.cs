@@ -28,7 +28,9 @@ internal enum CampaignStandTactic
 /// <param name="Strikes">Storms sounded.</param>
 /// <param name="Ticks">Ticks from the call to the way home.</param>
 /// <param name="CampSorties">Sorties of the camp's garrison while the campaign was out.</param>
-internal sealed record CampaignStandOutcome(bool Taken, CampaignReport Report, int Strikes, long Ticks, int CampSorties);
+/// <param name="SoldiersLost">Soldiers of the default fighters that fell.</param>
+/// <param name="EnginesLost">Engines of the default fighters that were destroyed.</param>
+internal sealed record CampaignStandOutcome(bool Taken, CampaignReport Report, int Strikes, long Ticks, int CampSorties, int SoldiersLost = 0, int EnginesLost = 0);
 
 /// <summary>
 /// A whole campaign of wave 5b-2 (ADR 0029) against the first orc camp of the 512² test map with a garrison of fixed points: called at
@@ -42,7 +44,7 @@ internal sealed class CampaignStand
     private readonly CampaignStandTactic _tactic;
     private int _strikes;
 
-    public CampaignStand(CampaignStandTactic tactic, int seed, int guards, int archers, int garrisonPoints, int rams = 0)
+    public CampaignStand(CampaignStandTactic tactic, int seed, int guards, int archers, int garrisonPoints, int rams = 0, int mantlets = 0, int ballistas = 0)
     {
         _tactic = tactic;
         (Simulation sim, EntityId storage, SettlementRecord camp, _) = CampaignTestWorld.NewGame(guards, archers, food: 600);
@@ -55,6 +57,13 @@ internal sealed class CampaignStand
         {
             (int x, int y) = CombatTestWorld.PassableNear(sim, hx + 3 + r, hy + 3);
             CombatTestWorld.Spawn(sim, "orc_ram", FactionIds.Player, x, y);
+        }
+
+        // Wave 4a (Б14): the workshop's engines, put out the same way (a mantlet walks ahead of the storm, a ballista shoots once set up).
+        for (int m = 0; m < mantlets + ballistas; m++)
+        {
+            (int x, int y) = CombatTestWorld.PassableNear(sim, hx - 3 - m, hy + 3);
+            CombatTestWorld.Spawn(sim, m < mantlets ? "siege_mantlet" : "siege_ballista", FactionIds.Player, x, y);
         }
 
         int index = world.Factions.SettlementsList.FindIndex(s => s.Id == camp.Id);
@@ -80,6 +89,8 @@ internal sealed class CampaignStand
     public CampaignStandOutcome Run(int limit = 60000)
     {
         long start = Sim.Tick;
+        List<EntityId> going = CampaignRules.DefaultFighters(Sim);
+        HashSet<EntityId> machines = [.. going.Where(f => Core.Siege.SiegeWorks.IsEngine(Sim, f))];
         CampaignTestWorld.Start(Sim, CampId, "plunder");
         int sorties = 0;
         long seen = Sim.World!.CombatEvents.Count == 0 ? 0 : Sim.World.CombatEvents[^1].Sequence;
@@ -125,7 +136,9 @@ internal sealed class CampaignStand
 
         Assert.False(CampaignRules.TryGet(Sim.World!, out _), "the campaign did not come home");
         CampaignReport report = Sim.World!.CampaignEvents.Last(e => e.Kind == CampaignEventKind.Report).Report!;
-        return new CampaignStandOutcome(report.Outcome == CampaignRules.NameOf(CampaignOutcome.Plundered), report, _strikes, Sim.Tick - start, sorties);
+        int engines = going.Count(f => machines.Contains(f) && !CombatRules.IsAlive(Sim, f));
+        int soldiers = going.Count(f => !machines.Contains(f) && !CombatRules.IsAlive(Sim, f));
+        return new CampaignStandOutcome(report.Outcome == CampaignRules.NameOf(CampaignOutcome.Plundered), report, _strikes, Sim.Tick - start, sorties, soldiers, engines);
     }
 
     // The kite storms again once nobody is badly hurt, the food is out, or half a day went by in the camp.
