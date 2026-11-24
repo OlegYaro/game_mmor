@@ -60,6 +60,10 @@ public sealed record SaveHeader(int FormatVersion, string GameVersion, int World
 /// Wave 4b (Г9): the id of the last era whose feast was held (<see cref="Core.Heroes.EraFeastState"/>); a v25 tail field written only once a
 /// feast of an era was held, a file without it reads as a game with none.
 /// </param>
+/// <param name="Scouting">
+/// Wave 4b (Г3): the scouts of the scout lodges out to a camp (<see cref="Core.Raids.ScoutingState"/>); a v25 tail block written only while
+/// a scout is out, a file without it reads as a game with none out.
+/// </param>
 public sealed record SaveBodyDto(
     long Tick,
     IReadOnlyList<RngStreamDto> Rng,
@@ -79,7 +83,8 @@ public sealed record SaveBodyDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Siege.Engines.SiegeEnginesDto? Engines = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Buildings.CharterDto? Charter = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Economy.TavernDto? Tavern = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EraFeast = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EraFeast = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.ScoutTripDto>? Scouting = null);
 
 /// <summary>
 /// The hero as chief (format v24, frame K-3 «вождь», wave 5a, ADR 0026). Without a world, and in a v23 save, it is
@@ -179,6 +184,10 @@ public sealed record EdictDto(string Edict, long StartTick, long UntilTick);
 /// Iteration 2 (Б20): the shares of the subjugated camps that are not held (<see cref="Core.Raids.TributeHoldState"/>), by settlement; a tail
 /// block of v25 written only while one pays less than in full, a file without it reads as every subjugated camp paying in full.
 /// </param>
+/// <param name="Horde">
+/// Wave 4b (Г7): the Great Horde (<see cref="Core.Factions.HordeState"/>); a tail block of v25 written only once a Horde was declared, a file
+/// without it reads as a game without one.
+/// </param>
 public sealed record FactionsDto(
     long GraceUntilTick,
     IReadOnlyList<FactionStateDto> States,
@@ -201,7 +210,8 @@ public sealed record FactionsDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LastRaidDto? LastRaid = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.IntelRecordDto>? Intel = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.TributeHold>? TributeHolds = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Factions.CampGrowthRecordDto>? CampGrowth = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Factions.CampGrowthRecordDto>? CampGrowth = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Factions.HordeDto? Horde = null);
 
 /// <summary>The last raid on the player that ended on the map (iteration 2 И4, format v24 with a defaulting field).</summary>
 /// <param name="Source">The settlement the raid came from.</param>

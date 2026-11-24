@@ -226,7 +226,7 @@ public sealed class HordeRulesTests
         SaveLoadResult loaded = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content);
         Assert.True(loaded.Succeeded, loaded.Error?.Message);
         Simulation copy = loaded.Simulation!;
-        Assert.Null(HordeState.Read(copy, dto)); // the block 4b-1 wires into the save (Save* is not this stream's)
+        Assert.Equal(dto, copy.World!.Factions.Horde.Write()); // the save carries the block (FactionsDto.Horde)
         Assert.Null(copy.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
         sim.Step(30);
         copy.Step(30);
@@ -243,6 +243,36 @@ public sealed class HordeRulesTests
         Assert.NotNull(HordeState.Read(copy, dto with { Failed = -1 }));
         Assert.True(copy.World.Factions.Horde.IsDefault);
         Assert.Null(HordeState.Read(copy, null));
+    }
+
+    // The v25 tail block through the real save (ADR 0007, 06_plan §1.7): saved half way to the march, the copy marches on the same tick with the
+    // same fighters; saved again while it marches, the copy beats it off alike.
+    [Fact]
+    [Trait("Req", "FR-SAVE-04")]
+    [Trait("Req", "NFR-04")]
+    public void ASaveInTheMiddleOfADeclaredHordeGoesOnTickForTickThroughItsMarchAndItsEnd()
+    {
+        (Simulation sim, _, int stronghold) = NewWorld();
+        Declare(sim, stronghold);
+        HordeState horde = sim.World!.Factions.Horde;
+        sim.Step((int)(sim.Calendar.TicksPerDay / 2));
+        Assert.Equal(HordeStage.Declared, horde.Stage);
+
+        Simulation copy = SiegeWorksTests.RoundTrip(sim); // the save carries the block (FactionsDto.Horde), byte for byte
+        Assert.Equal(horde.Write(), copy.World!.Factions.Horde.Write());
+        StepBoth(sim, copy, (int)(horde.MarchTick - sim.Tick) + 20);
+        Assert.Equal(HordeStage.Marching, horde.Stage);
+        Assert.Equal(horde.Write(), copy.World.Factions.Horde.Write());
+
+        Simulation marching = SiegeWorksTests.RoundTrip(sim);
+        GameWorld loaded = marching.World!;
+        Assert.Equal(HordeStage.Marching, loaded.Factions.Horde.Stage);
+        StepBoth(sim, marching, 20);
+        EndParty(sim.World!, horde.Party, fallen: true);
+        EndParty(loaded, loaded.Factions.Horde.Party, fallen: true);
+        StepBoth(sim, marching, 5);
+        Assert.Equal(HordeStage.Beaten, loaded.Factions.Horde.Stage);
+        Assert.Equal(horde.Write(), loaded.Factions.Horde.Write());
     }
 
     // A quiet town with an orc camp (garrison 240) and an orc stronghold (the race's last level, its full garrison) in the far corner; the orcs'
@@ -308,6 +338,17 @@ public sealed class HordeRulesTests
         world.Factions.PartiesList[at] = fallen
             ? party with { State = PartyState.Returning, InitialCount = count, Fallen = party.Composition, Composition = [], ReturnTick = long.MaxValue }
             : party with { State = PartyState.Returning, InitialCount = 10, Fallen = [], ReturnTick = long.MaxValue };
+    }
+
+    // Steps both games tick by tick; their hashes stay equal.
+    private static void StepBoth(Simulation sim, Simulation copy, int ticks)
+    {
+        for (int i = 0; i < ticks; i++)
+        {
+            sim.Step();
+            copy.Step();
+            Assert.True(sim.ComputeHashes().FindFirstMismatch(copy.ComputeHashes()) is null, $"Tick {sim.Tick} differs after the load.");
+        }
     }
 
     // Steps to the first tick of the next game hour.
