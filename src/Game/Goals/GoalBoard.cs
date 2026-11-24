@@ -371,6 +371,30 @@ public sealed class GoalBoard
                     : new Core.Heroes.MilestoneProgress(1, 1, true);
                 (current, target, met) = (progress.Current, progress.Target, progress.Met);
                 break;
+            case GoalConditionKind.Scouted:
+                current = world?.Factions.Intel.Records.Count(r => r.Observer == FactionIds.Player && r.Settlement != Building.PlayerSettlement) ?? 0;
+                met = current >= target;
+                break;
+            case GoalConditionKind.CampTaken:
+                current = world?.Factions.Settlements.Count(s => FactionIds.IsAi(content, s.Faction) && s.Level + 1 >= c.Level
+                    && (s.State is SettlementState.Plundered or SettlementState.Destroyed || s.IsSubjugated)) ?? 0;
+                met = current >= target;
+                break;
+            case GoalConditionKind.Blueprint:
+                current = Core.Siege.Engines.EngineRules.KnowsBlueprint(sim, c.Id!) ? 1 : 0;
+                target = 1;
+                met = current >= target;
+                break;
+            case GoalConditionKind.HordeBeaten:
+                current = HordeRules.IsBeaten(sim) ? 1 : 0;
+                target = 1;
+                met = current >= target;
+                break;
+            case GoalConditionKind.StrongholdTaken:
+                current = HordeRules.StrongholdTaken(sim) ? 1 : 0;
+                target = 1;
+                met = current >= target;
+                break;
             default:
                 throw new InvalidDataException($"Unknown goal condition {c.Kind}.");
         }

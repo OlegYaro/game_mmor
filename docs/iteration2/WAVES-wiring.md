@@ -170,3 +170,20 @@ public sealed record PrepareBattleCommandDto : CommandDto
 ```
 
 Кнопка сама показывается только в фазе «Угроза» театра обороны и шлёт `PrepareBattleCommand`; `BattleModeSmoke` проверяет её отдельно.
+
+## Поток 4b-3 «Финал и цели» (Г7): блок Орды — `Save*`, владелец 4b-1
+
+Тик и хэш уже подключены в самом потоке (как у роста лагерей 4a-2): `HordeRules.Tick` — в `FactionRules.Update` перед `RaidParty.UpdateStrategic`, `Horde.WriteState` — последней строкой `FactionTable.WriteState` (маркер −473, только после первого объявления). В `Simulation.cs` ничего не вносится. Нужен только хвостовой блок v25 (естественное умолчание «Орды не было», без бампа формата):
+
+1. `src/Core/Save/SaveDtos.cs`, `FactionsDto` — последним параметром после `CampGrowth`:
+   ```csharp
+   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Factions.HordeDto? Horde = null
+   ```
+   (в `<param name="Horde">`: «Wave 4b (Г7): the Great Horde (<see cref="Core.Factions.HordeState"/>); a tail block of v25 written only once a Horde was declared, a file without it reads as a game without one.»).
+2. `src/Core/Save/SaveGame.cs`, `ToBytes`, строка `Factions = bodyDto.Factions with { ... }` — дописать в инициализатор:
+   `, Horde = world.Factions.Horde.Write()`.
+3. `src/Core/Save/SaveGame.cs`, `Read`, шаг 5 — в цепочку проверок блоков фракций после `CampGrowthState.Read(...)`:
+   `?? Core.Factions.HordeState.Read(simulation, bodyDto.Factions.Horde)`.
+4. `tests/Core.Tests/Save/SaveGuardTests.cs`, `_dtoOnly`:
+   `["FactionsDto.horde"] = "The Great Horde lives outside SimulationState: Core.Factions.HordeState writes and reads its own v25 tail block (ADR 0037).",`
+5. После подключения в `tests/Core.Tests/Factions/HordeRulesTests.TheHordeGoesThroughItsSaveBlockAndHashesAlike` строку `Assert.Null(HordeState.Read(copy, dto));` можно заменить на `Assert.Equal(dto, copy.World!.Factions.Horde.Write());` — блок вернёт сам `SaveGame.Read`. Сохранения без Орды остаются байт в байт.

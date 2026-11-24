@@ -52,6 +52,7 @@ public static class FactionRules
             OrderRules.RunHour(sim, world); // wave 6: the neighbours' orders run out and new ones are given
         }
 
+        HordeRules.Tick(sim, world); // wave 4b (Г7): the Great Horde, before the parties move (its party is warned in the tick it marches)
         if (world.Factions.PartiesList.Count > 0)
         {
             Raids.RaidParty.UpdateStrategic(sim, world);

@@ -1120,6 +1120,24 @@ goal.become_town.opens,Откроет: {0},Opens: {0}
 goal.become_fortress.title,Станьте крепостью,Become a fortress
 goal.become_fortress.why,"Нужны жители, слава вождя (уровень 6) и замок — ратуша III. Замок держит свой гарнизон, крепость открывает казарму III.","You need residents, the chief's fame (level 6) and the castle — town hall III. The castle holds a garrison of its own, the fortress opens the barracks III."
 goal.become_fortress.opens,Откроет: {0},Opens: {0}
+goal.scout_camp.title,Разведайте лагерь орков,Scout an orc camp
+goal.scout_camp.why,"Лагерь виден, когда рядом герой, боец или следопыт. Разведка покажет гарнизон и стены.","A camp is seen when the hero, a fighter or a scout is near. Scouting shows its garrison and walls."
+goal.scout_camp.opens,Откроет: оценку похода на этот лагерь,Opens: the estimate of a march on that camp
+goal.build_siege_workshop.title,Постройте осадную мастерскую,Build a siege workshop
+goal.build_siege_workshop.why,"Против частокола и башен боевого лагеря нужны мантелеты и баллиста.","The palisade and towers of a war camp call for mantlets and a ballista."
+goal.build_siege_workshop.opens,"Откроет: мантелеты и баллисту для похода","Opens: mantlets and a ballista for the march"
+goal.take_warcamp.title,Возьмите боевой лагерь,Take a war camp
+goal.take_warcamp.why,"Разграбьте, сожгите или подчините лагерь второго уровня. Возьмите машины из мастерской.","Plunder, burn or subdue a camp of the second level. Take engines from the workshop."
+goal.take_warcamp.opens,Откроет: его добычу и чертежи его машин,Opens: its loot and the blueprints of its engines
+goal.find_catapult_blueprint.title,Найдите чертёж катапульты,Find the catapult blueprint
+goal.find_catapult_blueprint.why,"Чертёж лежит в руинах, у взятого лагеря или у союзника-людей. Слух в таверне подскажет, где руины.","The blueprint lies in ruins, in a taken camp or with an allied human town. A rumour in the tavern tells where the ruins are."
+goal.find_catapult_blueprint.opens,Откроет: катапульту против камня твердыни,Opens: the catapult against the stone of a stronghold
+goal.beat_horde.title,Отбейте Великую орду,Beat off the Great Horde
+goal.beat_horde.why,"Вождь орков с твердыней соберёт свои лагеря и пришлёт письмо за несколько дней. Держите стены, лучников и ополчение.","An orc chief with a stronghold gathers his camps and sends a letter days ahead. Hold the walls, the archers and the militia."
+goal.beat_horde.opens,"Откроет: твердыню вождя, ослабленную на несколько дней","Opens: the chief's stronghold, weakened for some days"
+goal.take_stronghold.title,Возьмите твердыню вождя,Take the chief's stronghold
+goal.take_stronghold.why,"После Орды твердыня ослаблена. Сожгите её или подчините: катапульта ломает камень.","After the Horde the stronghold is weak. Burn it or subdue it: the catapult breaks the stone."
+goal.take_stronghold.opens,Это конец партии: орки покорены,This ends the game's goal: the orcs are conquered
 goal.beat_raid.title,Отбейте набег орков,Beat off an orc raid
 goal.beat_raid.why,"Набег отбит, когда пали все налётчики. Помогут стены, башни и бойцы у ворот.","A raid is beaten when every raider has fallen. Walls, towers and fighters at the gate help."
 goal.beat_raid.opens,Откроет: поход на лагерь орков,Opens: the march on the orc camp
@@ -1128,7 +1146,7 @@ goal.plunder_camp.why,Соберите бойцов за героем (выбе�
 goal.plunder_camp.opens,Откроет: добычу из их казны,Opens: the loot of their treasury
 goal.destroy_camp.title,Сожгите лагерь орков,Burn down an orc camp
 goal.destroy_camp.why,Сломайте ворота и сожгите их зал: «В поход: уничтожить».,Break the gate and burn their hall: «March: destroy».
-goal.destroy_camp.opens,Дальше: остальные лагеря края,Next: the other camps of the land
+goal.destroy_camp.opens,"Дальше: Великая орда, её объявит вождь с твердыней","Next: the Great Horde, declared by a chief with a stronghold"
 goal.party.conquer_orcs.title,Покорить орков,Conquer the orcs
 goal.party.conquer_orcs.reached,Орки покорены! Цель партии достигнута — игра продолжается.,The orcs are conquered! The goal of the game is reached — play on.
 herald.raid_rumour,Слух с границы: {0} собираются в набег — дня через {1},Word from the border: {0} gather for a raid — in about {1} days
@@ -1423,6 +1441,11 @@ ui.goals.arrival.lairs,места силы: {0},places of power: {0}
 ui.build.req.hero_level,Слава вождя: уровень {0},Chief's fame: level {0}
 ui.build.reason.need_hero_level,"Нужна слава: уровень вождя {0} (сейчас {1}). Слава — за отбитые набеги, места силы, сундуки и руины, новых жителей и большие сделки","Needs fame: chief level {0} (now {1}). Fame comes from repelled raids, places of power, chests and ruins, newcomers and big deals"
 ui.goals.count.herolevel,слава вождя (уровень),chief's fame (level)
+ui.goals.count.scouted,лагеря разведаны,camps scouted
+ui.goals.count.camptaken,лагеря взяты,camps taken
+ui.goals.count.blueprint,чертёж,blueprint
+ui.goals.count.hordebeaten,Орда отбита,Horde beaten off
+ui.goals.count.strongholdtaken,твердыня взята,stronghold taken
 goal.need_fame.title,Нужна слава вождя — без неё ратушу не поставить,The chief needs fame — no town hall without it
 goal.need_fame.why,"Лагерь вырос до предела: дальше людей примет только деревня, а ратуше нужна слава вождя (уровень 2). Откройте сундук или руины, возьмите место силы, отбейте набег; каждый новый житель тоже прибавляет славы.","The camp has grown to its limit: only a village takes more people, and the town hall needs the chief's fame (level 2). Open a chest or ruins, take a place of power, repel a raid; each newcomer adds fame too."
 goal.need_fame.opens,"Что делать: отправьте героя к сундуку или руинам на карте (клик)","What to do: send the hero to a chest or ruins on the map (click)"
@@ -1597,7 +1620,7 @@ party.mode.soft.name,Мягкий,Soft
 party.mode.soft.desc,"Если ратуша пала и жителей не осталось, поселение отброшено: половина запасов и зданий пропадает, но игра идёт дальше. Конец — только если поселение пустует несколько дней.","If the town hall falls with nobody left, the settlement is set back: half the stores and buildings are lost, but the game goes on. It ends only if the settlement stays empty for several days."
 party.mode.hard.name,Железный,Iron
 party.mode.hard.desc,Ратуша пала и жителей не осталось — конец партии. Вождь пал в бою — конец партии: наследника нет.,The town hall falls with nobody left — the game ends. The chief falls in a fight — the game ends: there is no heir.
-goal.party.conquer_orcs.desc,"Сожгите все лагеря орков в крае. Сначала отбейтесь, потом ослабьте лагерь грабежом и сожгите его зал.","Burn every orc camp in the land. First hold them off, then weaken a camp by plunder and burn its hall."
+goal.party.conquer_orcs.desc,"Сломите орков: отбейтесь, сожгите лагерь, отбейте Великую орду и возьмите твердыню её вождя.","Break the orcs: hold them off, burn a camp, beat off the Great Horde and take its chief's stronghold."
 goal.party.become_king.title,Стать государем,Become the sovereign
 goal.party.become_king.desc,"Вырастите лагерь в крепость: деревня, город, крепость. Титул — это эпоха.","Grow the camp into a fortress: village, town, fortress. The title is the era."
 goal.party.become_king.reached,Вы — государь! Цель партии достигнута — игра продолжается.,You are the sovereign! The goal of the game is reached — play on.
@@ -1674,6 +1697,8 @@ goal.beat_raid.done,Набег орков отбит,An orc raid is beaten off
 goal.plunder_camp.done,Лагерь орков разграблен,An orc camp is plundered
 goal.destroy_camp.done,Лагерь орков сожжён,An orc camp is burnt
 goal.destroy_all_camps.done,Все лагеря орков сожжены,Every orc camp is burnt
+goal.beat_horde.done,Великая орда отбита,The Great Horde is beaten off
+goal.take_stronghold.done,Твердыня вождя взята,The chief's stronghold is taken
 goal.befriend_realm.done,Добрые соседи стали друзьями,A good neighbour became a friend
 goal.subjugate_camp.done,Лагерь орков подчинён,An orc camp is subdued
 goal.pacify_all_camps.done,Все лагеря орков усмирены,Every orc camp is pacified

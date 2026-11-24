@@ -25,7 +25,8 @@ public readonly record struct MilestoneProgress(long Current, long Target, bool 
 /// camp plundered) counts when the deed happens; a milestone of the state (camps destroyed, the era, the chief's level, the
 /// residents) every game hour and right after a camp falls. A later milestone reached first marks the earlier ones reached; the
 /// last one wins the party (<see cref="Victory"/>). The game goes on after a victory («continue»): nothing more is counted, nothing
-/// ends it.</para>
+/// ends it. Wave 4b (Г7): «conquer the orcs» ends with the Great Horde beaten off and its chief's stronghold taken
+/// (<see cref="HordeRules"/>); a Horde not beaten off sets the settlement back in any mode (<see cref="OnHordeNotBeaten"/>).</para>
 /// <para><b>Mode</b> (Q2: chosen on the first day, «soft» by default, <see cref="ChiefBalanceDef.Modes"/>). The settlement's center
 /// falls when a raid stands at it with no defender left (<see cref="Raids.RaidTactics"/>, the «undefended» retreat); when no
 /// resident is left either, the soft mode sets the settlement back — a share of every stack and of the treasury is lost and a share
@@ -235,6 +236,28 @@ public static class PartyRules
         if (sim.World is { } world && world.Chief.Outcome == None)
         {
             CheckState(sim, world);
+        }
+    }
+
+    /// <summary>The Great Horde was beaten off (<see cref="HordeRules"/>, wave 4b): the state milestones are counted at once.</summary>
+    internal static void OnHordeBeaten(Simulation sim)
+    {
+        if (sim.World is { } world && world.Chief.Outcome == None)
+        {
+            CheckState(sim, world);
+        }
+    }
+
+    /// <summary>
+    /// The Great Horde was not beaten off (<see cref="HordeRules"/>, wave 4b, 05_progression §4.4): the soft defeat — the settlement is set back
+    /// as when its center falls in the soft mode (<see cref="DefeatDef"/>), in any mode, and the party goes on. Nothing once the party is lost.
+    /// </summary>
+    internal static void OnHordeNotBeaten(Simulation sim)
+    {
+        if (sim.World is { } world && world.Chief.Outcome != Defeat)
+        {
+            sim.Log.Write(sim.Tick, LogLevel.Warning, LogCategory, "The Great Horde was not beaten off: the settlement is set back");
+            SetBack(sim, world);
         }
     }
 
@@ -539,6 +562,13 @@ public static class PartyRules
                 int camps = Camps(sim, m.Side!);
                 int held = CountSubjugated(sim, m.Side!);
                 return (held == 0 ? 0 : camps - CountFree(sim, m.Side!), Math.Max(1, camps));
+            case MilestoneKinds.HordeBeaten:
+                return (HordeRules.IsBeaten(sim) ? 1 : 0, 1);
+            case MilestoneKinds.StrongholdTaken:
+                // Wave 4b (Г7): the beaten Horde's stronghold taken; with no camp of the side left nobody calls a Horde, so that counts too.
+                int sideCamps = Camps(sim, m.Side!);
+                bool noneLeft = sideCamps > 0 && CampsDestroyed(sim, m.Side!) == sideCamps;
+                return (HordeRules.StrongholdTaken(sim) || noneLeft ? 1 : 0, 1);
             default:
                 return (0, 1);
         }

@@ -201,7 +201,7 @@ public sealed record EdictDef(
 public static class MilestoneKinds
 {
     /// <summary>Pattern of a milestone kind.</summary>
-    public const string Pattern = "^(raid_repelled|camp_plundered|camps_destroyed|camps_all_destroyed|era|chief_level|population|relation_at_least|camp_subjugated|camps_all_pacified)$";
+    public const string Pattern = "^(raid_repelled|camp_plundered|camps_destroyed|camps_all_destroyed|era|chief_level|population|relation_at_least|camp_subjugated|camps_all_pacified|horde_beaten|stronghold_taken)$";
 
     /// <summary>A raid on the settlement is repelled (a deed: counted when it happens).</summary>
     public const string RaidRepelled = "raid_repelled";
@@ -232,6 +232,15 @@ public static class MilestoneKinds
 
     /// <summary>Every camp of <see cref="MilestoneDef.Side"/> is subjugated or destroyed, and there was one (the state; wave 6).</summary>
     public const string CampsAllPacified = "camps_all_pacified";
+
+    /// <summary>The Great Horde was beaten off (the state; wave 4b, Г7, <see cref="Factions.HordeRules"/>).</summary>
+    public const string HordeBeaten = "horde_beaten";
+
+    /// <summary>
+    /// The stronghold of the chief who led the beaten Horde is destroyed or subjugated, or no camp of <see cref="MilestoneDef.Side"/> is left
+    /// to call one (every one destroyed, and there was one) (the state; wave 4b, Г7).
+    /// </summary>
+    public const string StrongholdTaken = "stronghold_taken";
 
     /// <summary>True for the kinds counted when their deed happens (they are never true of the state alone).</summary>
     public static bool IsDeed(string kind) => kind is RaidRepelled or CampPlundered;
@@ -264,13 +273,13 @@ public sealed record MilestoneDef(
     public string? Problem() => Kind switch
     {
         MilestoneKinds.CampPlundered or MilestoneKinds.CampsDestroyed or MilestoneKinds.CampsAllDestroyed
-            or MilestoneKinds.RelationAtLeast or MilestoneKinds.CampsAllPacified when Side is null =>
+            or MilestoneKinds.RelationAtLeast or MilestoneKinds.CampsAllPacified or MilestoneKinds.StrongholdTaken when Side is null =>
             $"Milestone '{Id}' ({Kind}) needs a side.",
         MilestoneKinds.Era when Era is null => $"Milestone '{Id}' (era) needs an era.",
         _ when Kind is not MilestoneKinds.Era && Era is not null => $"Milestone '{Id}' ({Kind}) names an era it does not use.",
         MilestoneKinds.RelationAtLeast when Count > 100 => $"Milestone '{Id}' (relation_at_least) asks for a relation above 100.",
         _ when Kind is not (MilestoneKinds.CampPlundered or MilestoneKinds.CampsDestroyed or MilestoneKinds.CampsAllDestroyed
-            or MilestoneKinds.RelationAtLeast or MilestoneKinds.CampSubjugated or MilestoneKinds.CampsAllPacified) && Side is not null =>
+            or MilestoneKinds.RelationAtLeast or MilestoneKinds.CampSubjugated or MilestoneKinds.CampsAllPacified or MilestoneKinds.StrongholdTaken) && Side is not null =>
             $"Milestone '{Id}' ({Kind}) names a side it does not use.",
         _ => null,
     };

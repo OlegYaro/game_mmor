@@ -56,7 +56,8 @@
             { "id": "beat_raid", "kind": "raid_repelled" },
             { "id": "plunder_camp", "kind": "camp_plundered", "side": "evil" },
             { "id": "destroy_camp", "kind": "camps_destroyed", "count": 1, "side": "evil" },
-            { "id": "destroy_all_camps", "kind": "camps_all_destroyed", "side": "evil" }
+            { "id": "beat_horde", "kind": "horde_beaten" },
+            { "id": "take_stronghold", "kind": "stronghold_taken", "side": "evil" }
           ]
         },
         {

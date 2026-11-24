@@ -517,10 +517,12 @@ public static class RaidParty
     /// (engine kind <c>ram</c>) when the target has a whole gate (<paramref name="wholeGate"/>), any other engine when a signal of its
     /// technology's weights holds in what the source's faction saw of the player's town (<see cref="CampGrowth.SignalHolds"/>: stone walls
     /// for the catapult, shooters on the wall for the mantlet). Then the infantry of the army allowed at the level, picked by weight among
-    /// those that fit the points left (an engine never by weight).
+    /// those that fit the points left (an engine never by weight). At most <paramref name="maxFighters"/> fighters (0: <see cref="RaidBalanceDef.MaxFighters"/>;
+    /// the Great Horde passes its own cap, wave 4b).
     /// </summary>
-    internal static List<PartyUnitCount> Compose(Simulation sim, RaceDef race, int level, int points, bool wholeGate, int source = -1)
+    internal static List<PartyUnitCount> Compose(Simulation sim, RaceDef race, int level, int points, bool wholeGate, int source = -1, int maxFighters = 0)
     {
+        int most = maxFighters > 0 ? maxFighters : sim.Content.Raids.MaxFighters;
         ContentCatalog content = sim.Content;
         var allowed = new List<(DefId Unit, int Weight, int Power)>();
         var counts = new SortedDictionary<int, int>();
@@ -555,7 +557,7 @@ public static class RaidParty
         }
 
         Xoshiro256StarStar rng = sim.Rng[RngStreamId.Factions];
-        while (picked < content.Raids.MaxFighters)
+        while (picked < most)
         {
             int total = 0;
             foreach ((_, int weight, int power) in allowed)

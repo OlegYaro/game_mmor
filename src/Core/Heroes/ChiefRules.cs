@@ -92,6 +92,24 @@ public enum ChiefEventKind : byte
 
     /// <summary>Wave 4b (Г4): a veteran came from the tavern for <see cref="ChiefEvent.Amount"/> gold as a <see cref="ChiefEvent.Name"/> (profession).</summary>
     VeteranHired = 22,
+
+    /// <summary>
+    /// Wave 4b (Г7): the chief of faction <see cref="ChiefEvent.Name"/> (its race id) declared the Great Horde from its stronghold
+    /// <see cref="ChiefEvent.Reason"/> (the settlement number as text); it marches in <see cref="ChiefEvent.Amount"/> days (the letter).
+    /// </summary>
+    HordeDeclared = 23,
+
+    /// <summary>Wave 4b (Г7): the Horde of <see cref="ChiefEvent.Name"/> marches with <see cref="ChiefEvent.Amount"/> fighters.</summary>
+    HordeMarched = 24,
+
+    /// <summary>
+    /// Wave 4b (Г7): the Horde of <see cref="ChiefEvent.Name"/> is beaten off; its stronghold <see cref="ChiefEvent.Reason"/> is weakened for
+    /// <see cref="ChiefEvent.Amount"/> days.
+    /// </summary>
+    HordeBeaten = 25,
+
+    /// <summary>Wave 4b (Г7): the Horde of <see cref="ChiefEvent.Name"/> was not beaten off: the soft defeat (a <see cref="Setback"/> follows).</summary>
+    HordeNotBeaten = 26,
 }
 
 /// <summary>

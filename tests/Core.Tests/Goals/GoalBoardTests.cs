@@ -76,7 +76,7 @@ public sealed class GoalBoardTests
         Assert.Equal("become_village", board.MediumGoal?.Def.Id);
         Assert.Equal("beat_raid", board.LongGoal?.Def.Id);
         Assert.Equal(0, board.PartyStep);
-        Assert.Equal(4, board.PartySteps);
+        Assert.Equal(5, board.PartySteps); // wave 4b (Г7): ... the Great Horde and its chief's stronghold
         Assert.Equal("conquer_orcs", board.PartyGoalId);
         ConditionState residents = board.MediumGoal!.Conditions[0];
         Assert.Equal((0, 4, false), (residents.Current, residents.Target, residents.Met));
@@ -296,7 +296,8 @@ public sealed class GoalBoardTests
         Assert.Equal(1, board.PartyStep);
         Assert.Equal([new GoalCompletion("beat_raid", GoalHorizon.Long, false)], board.TakeCompleted());
 
-        // The only orc camp destroyed: plundered, destroyed and every camp gone at once — the goal of the game is reached.
+        // The only orc camp destroyed: plundered, destroyed and every camp gone at once — nobody is left to call the Horde, so the Horde and
+        // the stronghold are counted with them and the goal of the game is reached.
         int camp = world.Factions.Settlements.Count == 0 ? FactionTable.FirstSettlementId : world.Factions.Settlements[^1].Id + 1;
         foreach (SettlementRecord other in world.Factions.Settlements.Where(r => r.Faction == orc).ToArray())
         {
@@ -308,14 +309,58 @@ public sealed class GoalBoardTests
         Core.Heroes.PartyRules.OnCampDestroyed(sim, orc);
         board.Update(sim);
         Assert.Null(board.LongGoal);
-        Assert.Equal(4, board.PartyStep);
+        Assert.Equal(5, board.PartyStep);
         Assert.Equal(
             [
                 new GoalCompletion("plunder_camp", GoalHorizon.Long, false),
                 new GoalCompletion("destroy_camp", GoalHorizon.Long, false),
-                new GoalCompletion("destroy_all_camps", GoalHorizon.Long, true),
+                new GoalCompletion("beat_horde", GoalHorizon.Long, false),
+                new GoalCompletion("take_stronghold", GoalHorizon.Long, true),
             ],
             board.TakeCompleted());
+    }
+
+    /// <summary>
+    /// Wave 4b (Г8, 05_progression §5): the middle line walks the ladder up to the Great Horde and the chief's stronghold, and its new
+    /// conditions read Core: a camp scouted, a war camp taken (plundered now, destroyed or subjugated), the catapult's blueprint, the Horde beaten
+    /// off and its stronghold taken. A blueprint names its engine; only a building or a camp takes a level.
+    /// </summary>
+    [Fact]
+    public void TheMiddleLineWalksTheLadderToTheHordeAndItsNewConditionsReadCore()
+    {
+        Assert.Equal(
+            ["become_village", "prepare_raid", "scout_camp", "become_town", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint", "become_fortress",
+                "beat_horde", "take_stronghold"],
+            Data.Of(GoalHorizon.Medium).Select(g => g.Id));
+        Assert.Throws<InvalidDataException>(() => GoalsFile.Parse(Changed(root => root["goals"]!.AsArray().Add(JsonNode.Parse(
+            """{ "id": "x", "horizon": "medium", "conditions": [ { "kind": "scouted", "count": 1, "level": 2 } ] }""")))));
+        Assert.Throws<InvalidDataException>(() => GoalsFile.Parse(Changed(root => root["goals"]!.AsArray().Add(JsonNode.Parse(
+            """{ "id": "x", "horizon": "medium", "conditions": [ { "kind": "blueprint", "count": 1 } ] }""")))));
+
+        Simulation sim = NewGame();
+        GameWorld world = sim.World!;
+        GoalState Of(string id) => GoalBoard.StateOf(sim, Data.Goals.Single(g => g.Id == id));
+        byte orc = FactionIds.TryOfRace(sim.Content, "orc", out byte o) ? o : throw new InvalidOperationException("no orcs");
+        int camp = world.Factions.Settlements.Count == 0 ? FactionTable.FirstSettlementId : world.Factions.Settlements[^1].Id + 1;
+        world.Factions.SettlementsList.Add(new SettlementRecord(camp, orc, 1, 1, 0, 0, 0, SettlementState.Plundered, sim.Tick + 100, AssaultMode.None, FactionTable.Never));
+        world.Factions.SettlementsList.Add(new SettlementRecord(camp + 1, orc, 3, 3, 1, 0, 0, SettlementState.Strategic, FactionTable.Never, AssaultMode.None,
+            FactionTable.Never));
+
+        // Nothing scouted, taken or found yet.
+        Assert.All(Data.Of(GoalHorizon.Medium).Skip(2).Where(g => g.Id != "become_town" && g.Id != "become_fortress" && g.Id != "build_siege_workshop"),
+            g => Assert.False(Of(g.Id).Met, g.Id));
+        Assert.Equal((0, 1), (Of("take_warcamp").Conditions[0].Current, Of("take_warcamp").Conditions[0].Target)); // a plundered camp of level I is no war camp
+
+        world.Factions.Intel.Set(new IntelRecord(FactionIds.Player, camp + 1, sim.Tick, 4, 4, 0, 0, 0, 0, false, [], 0, sim.Tick));
+        Assert.True(Of("scout_camp").Met);
+        int at = world.Factions.SettlementsList.FindIndex(s => s.Id == camp + 1);
+        world.Factions.SettlementsList[at] = world.Factions.SettlementsList[at] with { SubjugatedSinceTick = sim.Tick, State = SettlementState.Subjugated };
+        Assert.True(Of("take_warcamp").Met);
+        Assert.True(sim.Content.TryGetId("siege_catapult", out Core.Content.DefId catapult));
+        world.Engines.Learn(catapult);
+        Assert.True(Of("find_catapult_blueprint").Met);
+        Assert.Equal(HordeStage.None, HordeRules.Stage(sim));
+        Assert.False(Of("beat_horde").Met);
     }
 
     [Fact]

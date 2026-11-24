@@ -85,7 +85,12 @@
                     "ordered",
                     "guarded",
                     "hero_level",
-                    "milestone"
+                    "milestone",
+                    "scouted",
+                    "camp_taken",
+                    "blueprint",
+                    "horde_beaten",
+                    "stronghold_taken"
                   ]
                 },
                 "count": {

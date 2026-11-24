@@ -36,7 +36,7 @@ public sealed class PartyTests
     {
         Assert.Empty(Chief.CheckConsistency());
         Assert.Equal("conquer_orcs", Chief.DefaultGoal);
-        Assert.Equal(["beat_raid", "plunder_camp", "destroy_camp", "destroy_all_camps"], Chief.GoalOf(null)!.Milestones.Select(m => m.Id));
+        Assert.Equal(["beat_raid", "plunder_camp", "destroy_camp", "beat_horde", "take_stronghold"], Chief.GoalOf(null)!.Milestones.Select(m => m.Id)); // wave 4b (Г7)
         Assert.Equal(["king_village", "king_town", "king_fortress"], Chief.GoalOf("become_king")!.Milestones.Select(m => m.Id));
         Assert.Equal(["soft", "hard"], Chief.Modes.Select(m => m.Id));
         Assert.True(Chief.ModeOf("soft")!.Setback);
@@ -88,15 +88,15 @@ public sealed class PartyTests
         Assert.Equal((2, 1), (PartyRules.Camps(sim, "evil"), PartyRules.CampsDestroyed(sim, "evil")));
         PartyRules.OnCampDestroyed(sim, orc);
         Assert.Equal(3, PartyRules.Milestone(sim));
-        Assert.Equal(new MilestoneProgress(1, 2, false), PartyRules.Progress(sim, PartyRules.NextMilestone(sim)!));
+        Assert.Equal(new MilestoneProgress(0, 1, false), PartyRules.Progress(sim, PartyRules.NextMilestone(sim)!)); // wave 4b: the Great Horde next
         PartyRules.Update(sim, world);
         Assert.Equal(PartyRules.None, PartyRules.Outcome(sim));
 
-        // The last camp falls: the party is won, in that tick.
+        // The last camp falls: nobody is left to call a Horde, so the stronghold milestone counts — the party is won, in that tick.
         int last = world.Factions.SettlementsList.FindIndex(r => r.Id == 902);
         world.Factions.SettlementsList[last] = world.Factions.SettlementsList[last] with { State = SettlementState.Destroyed };
         PartyRules.OnCampDestroyed(sim, orc);
-        Assert.Equal((PartyRules.Victory, sim.Tick, 4), (world.Chief.Outcome, world.Chief.OutcomeTick, world.Chief.Milestone));
+        Assert.Equal((PartyRules.Victory, sim.Tick, 5), (world.Chief.Outcome, world.Chief.OutcomeTick, world.Chief.Milestone));
         Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.Victory && e.Name == "conquer_orcs");
         Assert.Null(PartyRules.NextMilestone(sim));
         Assert.True(PartyRules.Progress(sim, Chief.GoalOf(null)!.Milestones[0]).Met);
@@ -383,7 +383,7 @@ public sealed class PartyTests
             new Core.Logging.SimLog(), sim.Content, Path.GetTempPath()));
         Core.DevConsole.ConsoleResult status = console.Execute("party");
         Assert.True(status.Success);
-        Assert.Contains(status.Lines, l => l.Contains("goal conquer_orcs: 0/4", StringComparison.Ordinal));
+        Assert.Contains(status.Lines, l => l.Contains("goal conquer_orcs: 0/5", StringComparison.Ordinal)); // wave 4b: the Horde and the stronghold
         Assert.Contains(status.Lines, l => l.Contains("[ ] beat_raid", StringComparison.Ordinal));
         Assert.True(console.Execute("party goal become_king").Success);
         Assert.True(console.Execute("party mode hard").Success);
