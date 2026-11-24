@@ -147,6 +147,47 @@ public sealed class SquadTests
         int rally = Squads.RallyTile(sim, world, squad);
         Assert.InRange(AgentMovement.Distance(TileOf(sim, squad.Leader).X, TileOf(sim, squad.Leader).Y, rally % world.Size, rally / world.Size), 0,
             MoraleRules.RallyReachTiles);
+        Assert.All(squad.Members.Where(m => CombatRules.IsAlive(sim, m)),
+            m => Assert.Equal((CombatOrderKind.Hold, CombatStance.Hold), (world.CombatOrders.Get(m).Kind, world.CombatOrders.Get(m).Stance)));
+    }
+
+    [Fact]
+    [Trait("Req", "FR-COMBAT")]
+    [Trait("Req", "FR-WAR-15")]
+    public void AStormThePlayerOrderedGoesOnAfterTheRally()
+    {
+        // Wave 5-F1 (W3B4-4): the player's stormers broke at the gate, fled and rallied, then stood at the town's centre with «hold» until
+        // the end of the stand («Direct» 0 of 6). The player's order to storm outlives the rout; a post does not (the test above).
+        Simulation sim = NewSiege();
+        GameWorld world = sim.World!;
+        (int x, int y) = FlatArea(sim, 10, 12, level: false);
+        EntityId gate = Fort(sim, "gate", x + 4, y + 10);
+        List<EntityId> guards = [.. Enumerable.Range(0, 4).Select(i => Posted(sim, x + 3 + i, y))];
+        sim.Step(sim.Content.Combat.ThinkIntervalTicks);
+        int front = Tile(sim, x + 4, y + 9);
+        var storm = new CombatOrder(CombatOrderKind.Objective, front, gate, CombatStance.Aggressive, sim.Tick, ByPlayer: true);
+        foreach (EntityId guard in guards)
+        {
+            Assert.True(CombatRules.SetOrder(sim, guard, storm));
+        }
+
+        sim.Step();
+        Break(sim, guards[0]);
+        StepUntil(sim, () => world.CombatEvents.Any(e => e.Kind == CombatEventKind.SquadRallied), 3000);
+        Assert.All(guards, g => Assert.Equal(storm, world.CombatOrders.Get(g)));
+        Assert.All(guards, g => Assert.False(Squads.IsFleeing(world, g)));
+        StepUntil(sim, () => guards.All(g => AgentMovement.Distance(TileOf(sim, g).X, TileOf(sim, g).Y, x + 4, y + 9) <= sim.Content.Combat.ContactTiles), 600);
+
+        // A storm order that ended at a broken gate (LadderOrders: «hold» aggressively, of the player) goes on after a rally too.
+        Break(sim, guards[0]);
+        foreach (EntityId guard in guards)
+        {
+            world.CombatOrders.Get(guard) = storm with { Kind = CombatOrderKind.Hold, Target = EntityId.None };
+        }
+
+        long rallies = world.CombatEvents.Count(e => e.Kind == CombatEventKind.SquadRallied);
+        StepUntil(sim, () => world.CombatEvents.Count(e => e.Kind == CombatEventKind.SquadRallied) > rallies, 3000);
+        Assert.All(guards, g => Assert.Equal(storm with { Kind = CombatOrderKind.Hold, Target = EntityId.None }, world.CombatOrders.Get(g)));
     }
 
     [Fact]

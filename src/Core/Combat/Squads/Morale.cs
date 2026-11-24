@@ -442,8 +442,11 @@ internal static class Morale
             c = c with { Flags = c.Flags & ~CombatantConditions.Fleeing, NextThinkTick = sim.Tick };
 
             // A squad of the player stands where it rallied (its posts were given up) and fights what comes within reach: the post it
-            // fled from no longer pulls it back into the fight; the AI's commanders give their own fighters their next orders.
-            if (squad.Faction == FactionIds.Player && world.CombatOrders.Has(member) && sim.Positions.TryGet(member, out Position at))
+            // fled from no longer pulls it back into the fight; the AI's commanders give their own fighters their next orders. Wave 5-F1
+            // (W3B4-4): a storm the player ordered (the gate, a ladder, an attack) goes on: the rout only paused it, as it pauses a ladder
+            // order (LadderOrders); before, the rallied stormers stood at the town's centre until the end of the stand.
+            if (squad.Faction == FactionIds.Player && world.CombatOrders.TryGet(member, out CombatOrder given) && !IsPlayersStorm(given)
+                && sim.Positions.TryGet(member, out Position at))
             {
                 int tile = (at.TileY * world.Size) + at.TileX;
                 world.CombatOrders.Get(member) = new CombatOrder(CombatOrderKind.Hold, tile, EntityId.None, CombatStance.Hold, sim.Tick,
@@ -455,6 +458,11 @@ internal static class Morale
         sim.Log.Write(sim.Tick, LogLevel.Info, CombatRules.LogCategory, "Squad {id} of faction {faction} rallies", LogField.Of("id", squad.Id),
             LogField.Of("faction", squad.Faction));
     }
+
+    // An order of the player that storms: to a gate (CommandBreach), a ladder, an attack on an enemy, or the aggressive «hold» a storm ends
+    // in once its gate broke or its ladder was climbed (LadderOrders).
+    private static bool IsPlayersStorm(in CombatOrder order) =>
+        order.ByPlayer && (order.Kind is CombatOrderKind.Objective or CombatOrderKind.Ladder or CombatOrderKind.Attack || order.Stance == CombatStance.Aggressive);
 
     // What stands around the squad's leader: the powers of both sides within the odds radius, whether an enemy or the hero is near,
     // whether a member fights (and in front), the last tick a member was hurt.

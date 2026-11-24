@@ -668,6 +668,36 @@ public sealed class CombatTests
 
     [Fact]
     [Trait("Req", "FR-WAR-01")]
+    [Trait("Req", "FR-WAR-06")]
+    public void AnArcherShootsAFighterInItsReachBeforeARamUnderItsRoof()
+    {
+        // Wave 5-F1 (М12): the wall's archers spent the siege on the ram at the gate, whose roof stops most arrows, while the raid's
+        // archers shot them down. A ram is shot only when nothing else stands in reach.
+        Simulation sim = SiegeTestWorld.NewSiege();
+        GameWorld world = sim.World!;
+        StockArrows(sim, 10);
+        (int x, int y) = MeetingTile(sim);
+        EntityId archer = Soldier(sim, "archer", x, y);
+        Assert.True(CombatRules.SetOrder(sim, archer, new CombatOrder(CombatOrderKind.Hold, (y * world.Size) + x, EntityId.None, CombatStance.Hold, sim.Tick)));
+        (int rx, int ry) = PassableAt(sim, x, y, 2);
+        EntityId ram = Spawn(sim, "orc_ram", Orc, rx, ry);
+        Assert.True(sim.Content.Get<UnitDef>(Id(sim, "orc_ram")).ArrowCoverPermille > 0);
+        int distance = sim.Content.Get<UnitDef>(Id(sim, "unit_archer")).Range - 1;
+        (int ox, int oy) = PassableAt(sim, x, y, distance);
+        EntityId orc = Spawn(sim, "orc_warrior", Orc, ox, oy);
+        Assert.True(CombatRules.SetOrder(sim, orc, new CombatOrder(CombatOrderKind.Hold, (oy * world.Size) + ox, EntityId.None, CombatStance.Hold, sim.Tick)));
+
+        StepUntil(sim, () => world.Combat.Projectiles.Any(p => p.Shooter == archer), 30);
+        Assert.All(world.Combat.Projectiles.Where(p => p.Shooter == archer), p => Assert.Equal(orc, p.Target));
+        Assert.Equal(orc, CombatantOf(sim, archer).Target);
+
+        // With the warrior gone the ram is what is left in reach: the archer shoots it.
+        CombatRules.Damage(sim, orc, 1000, EntityId.None);
+        StepUntil(sim, () => world.Combat.Projectiles.Any(p => p.Shooter == archer && p.Target == ram), 60);
+    }
+
+    [Fact]
+    [Trait("Req", "FR-WAR-01")]
     [Trait("Req", "FR-WAR-05")]
     public void ARaiderShooterOnItsWayShootsBeyondTheContactWithinItsReach()
     {

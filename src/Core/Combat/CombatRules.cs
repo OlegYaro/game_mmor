@@ -848,11 +848,17 @@ public static class CombatRules
         if (conduct.Searches && ((sim.Tick + self.Index) % interval == 0 || (target == EntityId.None && c.NextThinkTick == sim.Tick)))
         {
             thought = true;
-            var filter = new PlaceAndWay(sim, world, cache.Occupancy, self, Occupancy.IsMelee(sim, c), conduct.Chases, ownTile);
-            EntityId nearest = cache.Index.FindNearest(anchorX, anchorY, conduct.Radius, hostile, world.Combatants, ref filter, out _);
-            if (nearest == EntityId.None && conduct.GuardTile >= 0)
+            bool melee = Occupancy.IsMelee(sim, c);
+
+            // Wave 5-F1 (М12): an archer shoots the fighters in its reach before a ram whose roof stops its arrows (a wall's
+            // archers spent the whole siege on the ram at the gate while the raid's archers shot them down); the roof only when nothing else.
+            bool archer = !melee && sim.Content.Get<UnitDef>(c.Unit).Engine is null;
+            var filter = new PlaceAndWay(sim, world, cache.Occupancy, self, melee, conduct.Chases, ownTile, roofless: archer);
+            EntityId nearest = FindNearest(world, cache, conduct, anchorX, anchorY, size, hostile, ref filter);
+            if (nearest == EntityId.None && filter.SkippedRoof)
             {
-                nearest = cache.Index.FindNearest(conduct.GuardTile % size, conduct.GuardTile / size, conduct.GuardRadius, hostile, world.Combatants, ref filter, out _);
+                var any = new PlaceAndWay(sim, world, cache.Occupancy, self, melee, conduct.Chases, ownTile, roofless: false);
+                nearest = FindNearest(world, cache, conduct, anchorX, anchorY, size, hostile, ref any);
             }
 
             if (nearest != EntityId.None)
@@ -862,6 +868,19 @@ public static class CombatRules
         }
 
         return target;
+    }
+
+    // The nearest target the filter accepts in the conduct's zone, else around its guard tile.
+    private static EntityId FindNearest(GameWorld world, CombatCache cache, in Conduct conduct, int anchorX, int anchorY, int size, uint hostile,
+        ref PlaceAndWay filter)
+    {
+        EntityId nearest = cache.Index.FindNearest(anchorX, anchorY, conduct.Radius, hostile, world.Combatants, ref filter, out _);
+        if (nearest == EntityId.None && conduct.GuardTile >= 0)
+        {
+            nearest = cache.Index.FindNearest(conduct.GuardTile % size, conduct.GuardTile / size, conduct.GuardRadius, hostile, world.Combatants, ref filter, out _);
+        }
+
+        return nearest;
     }
 
     // 24.10.2026: a fighter that chases keeps a shooter on the ground that is shooting at it while the shooter stands within
@@ -1025,17 +1044,30 @@ public static class CombatRules
 
     // Б1, Б5: the filter of a target search: a melee fighter takes only a target with a free place that it can get next to (a
     // tile at the target's height reachable by its way: the gates by its GateMode, the jumps down); a fighter that does not chase
-    // only checks the place.
-    private struct PlaceAndWay(Simulation sim, GameWorld world, Occupancy occupancy, EntityId self, bool melee, bool chases, int ownTile) : ITargetFilter
+    // only checks the place. Wave 5-F1: with `roofless` an archer passes over a target under a roof (UnitDef.ArrowCoverPermille of a ram; a
+    // mantlet's cover is a shield for the fighters behind it, Mantlets) and remembers that it did, so the search can be repeated without it
+    // when nothing else stands in reach.
+    private struct PlaceAndWay(Simulation sim, GameWorld world, Occupancy occupancy, EntityId self, bool melee, bool chases, int ownTile, bool roofless)
+        : ITargetFilter
     {
         private AgentMovement.Route _route;
         private int _from = -2;
+
+        /// <summary>True once a target was passed over for its roof.</summary>
+        public bool SkippedRoof { get; private set; }
 
         public bool Accepts(EntityId candidate)
         {
             // Б8: the fighters of a broken squad are let go, but by a pursuer or in passing.
             if (!Squads.MayStrike(sim, world, self, candidate))
             {
+                return false;
+            }
+
+            if (roofless && sim.Content.Get<UnitDef>(world.Combatants.Get(candidate).Unit) is { ArrowCoverPermille: > 0 } roofed
+                && roofed.Engine != Siege.Engines.Mantlets.Kind)
+            {
+                SkippedRoof = true;
                 return false;
             }
 
