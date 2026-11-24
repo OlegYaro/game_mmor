@@ -13,3 +13,12 @@
 | 06:09–06:55 | 5-E смоуки читаемости и кликов (Sonnet), 5-F1 калибровка боя (Opus), 5-F2 калибровка лестницы и Орды (Opus) | слиты в `b2f6396` |
 
 Подробности: `PROGRESS-4a-notes.md`, `PROGRESS-4b-notes.md`, `PROGRESS-5-notes.md`, `_blockers.md`.
+| 07:03–07:57 | Критик по диффу Core (Opus), 6-M мантелет в командире (Opus), 7-F правки по критику (Opus); полный Simulation (44 мин) | 4 дефекта исправлены; Simulation 67 из 76 до этих правок |
+| 08:03 | Итог: без Simulation и Benchmark 2951 зелёных, 6 пропущено; `tools/smoke.sh` OK; сборка 0 предупреждений | эталоны пересозданы |
+
+## Расход окна 03:30–08:30 (`tools/usage_report.py`)
+- Opus: output 0,77 млн, 34,6 единицы; Sonnet: output 0,73 млн, 5,7 единицы. Итого 40,3 единицы, output 1,50 млн токенов, 10 % от аудита (≈ 415 единиц, ≈ 7,5 млн output).
+- Замер включает подагентов (логи в подпапках сессий). Единицы считаются по моим весам (Opus 1, Sonnet 0,2), это не официальный лимит.
+
+## Красные Simulation после прогона (до правок 6-M и 7-F; эталоны M4 и bot_raid_12 затем пересозданы)
+`GuardBalanceTests` ×2, поле `SiegeSimulationTests` (решение владельца), `LadderEnginesScenarioTests` (P10), `SubjugateAllScenarioTests`, `TwoMantlets…` (снят 6-M). Повторный полный прогон Simulation после 6-M и 7-F не делался.
