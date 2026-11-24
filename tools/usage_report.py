@@ -3,10 +3,13 @@
 
 Usage: python3 -I tools/usage_report.py "2026-11-24 03:30" "2026-11-24 08:30"
 Times are local (Mac) time. Reads every *.jsonl under
-~/.claude/projects/-Users-krip-Gemini-Games-1* (subagents included),
-counts each message.id once and sums usage per model.
+~/.claude/projects/-Users-krip-Gemini-Games-1* (subagents included).
+One message.id is written several times while streaming; the record with the
+largest output_tokens wins (counted once, by its latest timestamp), and the time
+filter is applied after this de-duplication.
 Units = weight * (input + 5*output + 1.25*cache_creation + 0.1*cache_read) / 1e6,
-weights: opus 1, sonnet 0.2, haiku 0.07, fable 2. Audit of 1-5 Nov 2026 = ~415 units.
+weights: opus 1, sonnet 0.2, haiku 0.07, fable 2. Audit of 1-5 Nov 2026 = ~415 units
+(measured by the earlier, non-de-duplicated script, so the ratio is approximate).
 """
 import collections
 import datetime
@@ -31,8 +34,7 @@ def main():
     end = parse_local(sys.argv[2])
     root = os.path.expanduser("~/.claude/projects")
     files = glob.glob(root + "/-Users-krip-Gemini-Games-1*/**/*.jsonl", recursive=True)
-    seen = set()
-    per_model = collections.defaultdict(lambda: [0, 0, 0, 0, 0])
+    best = {}
     for path in files:
         with open(path, errors="ignore") as handle:
             for line in handle:
@@ -47,19 +49,29 @@ def main():
                 usage = message.get("usage")
                 if not usage:
                     continue
-                moment = datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
-                if not start <= moment <= end:
-                    continue
                 key = message.get("id") or record.get("uuid")
-                if key in seen:
-                    continue
-                seen.add(key)
-                row = per_model[message.get("model", "?")]
-                row[0] += usage.get("input_tokens", 0)
-                row[1] += usage.get("output_tokens", 0)
-                row[2] += usage.get("cache_creation_input_tokens", 0)
-                row[3] += usage.get("cache_read_input_tokens", 0)
-                row[4] += 1
+                moment = datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+                row = (
+                    usage.get("output_tokens", 0),
+                    usage.get("input_tokens", 0),
+                    usage.get("cache_creation_input_tokens", 0),
+                    usage.get("cache_read_input_tokens", 0),
+                    message.get("model", "?"),
+                    moment,
+                )
+                old = best.get(key)
+                if old is None or row[0] > old[0] or (row[0] == old[0] and row[5] > old[5]):
+                    best[key] = row
+    per_model = collections.defaultdict(lambda: [0, 0, 0, 0, 0])
+    for out, inp, cw, cr, model, moment in best.values():
+        if not start <= moment <= end:
+            continue
+        acc = per_model[model]
+        acc[0] += inp
+        acc[1] += out
+        acc[2] += cw
+        acc[3] += cr
+        acc[4] += 1
     total = 0.0
     total_out = 0
     for model, row in sorted(per_model.items()):
