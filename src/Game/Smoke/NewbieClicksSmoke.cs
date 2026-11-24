@@ -1,4 +1,5 @@
 using Core.Battle;
+using Core.Content;
 using Core.Entities;
 using Core.Factions;
 using Core.Raids;
@@ -33,7 +34,65 @@ public static class NewbieClicksSmoke
     public const int StormGoal = 3;
 
     /// <summary>Runs the checks with nodes parented under <paramref name="owner"/> (freed before returning).</summary>
-    public static string? Check(Node owner, ulong seed) => Run(owner, seed, "user://smoke_clicks_hire", Hire) ?? Run(owner, seed, "user://smoke_clicks_storm", Storm);
+    public static string? Check(Node owner, ulong seed) =>
+        Run(owner, seed, "user://smoke_clicks_hire", Hire) ?? Run(owner, seed, "user://smoke_clicks_storm", Storm) ?? Run(owner, seed, "user://smoke_clicks_trade", Trade);
+
+    /// <summary>The goal of «Купить 30 дерева» (04 §C4 п. 9).</summary>
+    public const int BuyGoal = 3;
+
+    // П. 9: «Купить 30 дерева»: the Trade button of the toolbar, the wood's row, «Купить ×30» (the 30 is typed into the stepper: a keystroke, no click).
+    private static string? Trade(SimulationHost host, GameRoot root)
+    {
+        CoreSimulation sim = host.Simulation;
+        var trade = root.GetNode<TradeWindow>("Ui/Root/TradeWindow");
+        if (PacifyScenario.BuildTown(host) is { } town)
+        {
+            return "clicks: " + town;
+        }
+
+        if (!sim.Content.TryGetId("wood", out DefId wood))
+        {
+            return "clicks: no wood item";
+        }
+
+        int clicks = 0;
+        Press(root.Hud.Buttons.TradeButton, ref clicks);
+        trade._Process(0); // the window starts reading the trade events here
+        BuildingUiSmoke.Give(host, "gold", 500);
+        host.Send(new DevCaravanCommand());
+        sim.Step(2);
+        trade._Process(0);
+        trade.Refresh();
+        root.CaravanLayer?.Sync();
+        root._Process(0);
+        int gold =Core.Trade.TradeRules.GoldOf(sim);
+        int before = Core.Buildings.Construction.CountAvailable(sim, wood);
+        trade.Refresh();
+        if (!trade.IsOpen || trade.ShowsNoCaravan)
+        {
+            return $"clicks: the Trade button opened no window with the caravan (open {trade.IsOpen})";
+        }
+
+        clicks++; // the click on the wood's row
+        trade.Pick("wood");
+        trade.ChooseQuantity(30);
+        trade.Refresh();
+        if (trade.BuyButton("wood") is not { Disabled: false } buy)
+        {
+            return $"clicks: «Купить ×30» is shut ('{trade.BuyButton("wood")?.Reason}')";
+        }
+
+        Press(buy, ref clicks);
+        sim.Step(1);
+        int bought = Core.Buildings.Construction.CountAvailable(sim, wood) - before;
+        if (bought != 30 || Core.Trade.TradeRules.GoldOf(sim) >= gold || clicks > BuyGoal)
+        {
+            return $"clicks: buying 30 wood took {clicks} clicks (goal ≤ {BuyGoal}) and brought {bought}";
+        }
+
+        GD.Print($"Smoke clicks: buy 30 wood = {clicks} clicks (goal ≤ {BuyGoal}, was 5)");
+        return null;
+    }
 
     private static string? Run(Node owner, ulong seed, string folder, Func<SimulationHost, GameRoot, string?> body)
     {
