@@ -109,6 +109,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "ui2")
+        {
+            await RunUi2Async(); // iteration 2 wave 5-E, В15: the «after» pictures of ui_before
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "goals")
         {
             await RunGoalsAsync(); // iteration 2 wave 5-D (В14, В11)
