@@ -289,7 +289,7 @@ public sealed partial class Atmosphere : Node
         if (TryGetShared(out AtmosphereFile data, out string error))
         {
             Data = data;
-            PresetId = data.DefaultPreset;
+            PresetId = UserPresetOr(data, data.DefaultPreset);
             HaloTexture = Rings(Color.FromHtml(data.Glow.HaloColor), data.Glow.Steps);
             PoolTexture = Rings(Color.FromHtml(data.Glow.PoolColor), data.Glow.Steps);
         }
@@ -300,7 +300,15 @@ public sealed partial class Atmosphere : Node
 
         _weights[(int)AtmosphereState.Normal] = 1f;
         UserSettings.EffectsChanged += OnEffectsChanged;
+        UserSettings.ColorPresetChanged += OnColorPresetChanged;
         Apply(0);
+    }
+
+    /// <summary>The preset the player chose in the settings when the data knows it, else <paramref name="fallback"/>.</summary>
+    public static string UserPresetOr(AtmosphereFile data, string fallback)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return data.PresetOf(UserSettings.ColorPreset) is not null ? UserSettings.ColorPreset : fallback;
     }
 
     /// <summary>Uses another effects quality (the settings page does it through <see cref="UserSettings"/>; review shots directly).</summary>
@@ -326,11 +334,24 @@ public sealed partial class Atmosphere : Node
         }
     }
 
-    public override void _ExitTree() => UserSettings.EffectsChanged -= OnEffectsChanged;
+    public override void _ExitTree()
+    {
+        UserSettings.EffectsChanged -= OnEffectsChanged;
+        UserSettings.ColorPresetChanged -= OnColorPresetChanged;
+    }
 
     public override void _Process(double delta) => Apply(delta);
 
     private void OnEffectsChanged() => SetQuality(UserSettings.Effects);
+
+    // The settings page chose another colour preset: the next Apply pushes its numbers (an empty choice is the data's default).
+    private void OnColorPresetChanged()
+    {
+        if (Data is { } data)
+        {
+            PresetId = UserPresetOr(data, data.DefaultPreset);
+        }
+    }
 
     // Finds the state, moves the blend on by `delta` seconds and pushes the numbers into the passes: the fixed ones only after a
     // change of data, quality or preset; the moving ones (state blend, drift, flicker strength) when they move.

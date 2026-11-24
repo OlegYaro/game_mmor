@@ -144,6 +144,13 @@ public partial class UiShots : Node
             return;
         }
 
+        if (GameSettings.UiShotsScene == "menus")
+        {
+            await RunMenusAsync(); // iteration 2 wave 5-C, В12 and В13
+            GetTree().Quit(0);
+            return;
+        }
+
         if (GameSettings.UiShotsScene == "build")
         {
             await RunBuildAsync(); // iteration 2 wave 2, В4
