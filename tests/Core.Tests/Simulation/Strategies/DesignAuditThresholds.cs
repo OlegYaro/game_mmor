@@ -350,6 +350,67 @@ internal static class DesignAuditThresholds
     /// <summary>М13 (NFR-02): a campaign of the most fighters storming a camp keeps the tick's 99th percentile at or under this many milliseconds (Release).</summary>
     public const double CampaignTickP99Milliseconds = 8.0;
 
+    // ------------------------------------------------------------ wave 4b: the ladder (05_progression §6.4 P1–P14, 06_plan Г10)
+    // Printed as GOAL MISSED while the number is out of reach (the measured values are in docs/iteration2/PROGRESS-4b-notes.md, «Поток 4b-5»);
+    // P5, P8, P9, P12 and P14 are strict (a violation fails the audit). The numbers are the plan's, not fitted to the runs.
+
+    /// <summary>P1 (goal): the longest wait between two goals of the schedule on days 0–12, in days.</summary>
+    public const double LadderMaxGoalGapEarlyDays = 1.0;
+
+    /// <summary>P2 (goal): the same on days 12–60.</summary>
+    public const double LadderMaxGoalGapLateDays = 2.0;
+
+    /// <summary>P3 (goal): days without an action of the bot on days 0–12 …</summary>
+    public const int LadderMaxEmptyDaysEarly = 1;
+
+    /// <summary>… and on days 12–60.</summary>
+    public const int LadderMaxEmptyDaysLate = 4;
+
+    /// <summary>P4 (goal): the share (permille) of the hero's decisions spent resting with the stocks full («hero_rests_stock_full»).</summary>
+    public const int LadderMaxHeroIdlePermille = 250;
+
+    /// <summary>P5 (strict): the goals panel's middle line is empty in this many decisions of a run (the party not won).</summary>
+    public const int LadderMaxEmptyMiddleDecisions = 0;
+
+    /// <summary>P6 (goal): the treasury on day 60 and on day 90.</summary>
+    public const int LadderMaxGoldDay60 = 1500;
+
+    /// <summary>P6 (goal): the treasury on day 90.</summary>
+    public const int LadderMaxGoldDay90 = 2500;
+
+    /// <summary>P7 (goal): the share (permille) of the gold income that flows into the new sinks (lodge, workshop, stable, rumours, veterans, riders).</summary>
+    public const int LadderMinNewSinksPermille = 400;
+
+    /// <summary>P8 (strict): in the campaigns of the town era a new kind of unit (mantlet, ballista, catapult, rider) is used on this share (permille) of the seeds.</summary>
+    public const int LadderNewKindSeedsPermille = 750;
+
+    /// <summary>P9 (strict): design_ladder ends 90 days with at least this share (permille) of the residents and the worth of each «ladder_no_X» over the seeds.</summary>
+    public const int LadderNoTaxPermille = 850;
+
+    /// <summary>P11 (goal): the residents and the worth of any two charters' bots differ by at most this share (permille) on every seed.</summary>
+    public const int LadderCharterSpreadPermille = 150;
+
+    /// <summary>P12 (strict): the nearest camp is a war camp (level 2) from this day …</summary>
+    public const int LadderWarcampFromDay = 18;
+
+    /// <summary>… and no later than this day, on every seed.</summary>
+    public const int LadderWarcampByDay = 32;
+
+    /// <summary>P12 (strict): the nearest camp is a stronghold no sooner than this day …</summary>
+    public const int LadderStrongholdFromDay = 36;
+
+    /// <summary>… and no later than this day, on every seed.</summary>
+    public const int LadderStrongholdByDay = 55;
+
+    /// <summary>P12 (strict): the AI's raid has a siege engine by this day on at least this share (permille) of the seeds (03 scenario 10).</summary>
+    public const int LadderRamInRaidByDay = 40;
+
+    /// <summary>P12/P13: the share (permille) of the seeds on which design_ladder gets to the Great Horde (declared by day 90) — the exit of wave 4b.</summary>
+    public const int LadderReachesHordeSeedsPermille = 750;
+
+    /// <summary>P13 (goal): the share (permille) of the seeds on which design_ladder beats the Horde off.</summary>
+    public const int LadderBeatsHordeSeedsPermille = 750;
+
     // ------------------------------------------------------------ wave 6: the living world (ADR 0030, plan «Замирить край»)
 
     /// <summary>

@@ -1127,12 +1127,16 @@ internal abstract class StrategyBase : IStrategy
     /// goes without what is missing); false while one is on order or ordered now. A building or a reason the bot cannot help
     /// (the era, no blueprint) does not hold the campaign up.
     /// </summary>
-    protected bool PrepareEngines(BotContext bot, int rams, int mantlets, int ballistas)
+    protected bool PrepareEngines(BotContext bot, int rams, int mantlets, int ballistas, int catapults = 0)
     {
         GameWorld world = bot.World;
         _enginesWaitSince = _enginesWaitSince < 0 ? bot.Tick : _enginesWaitSince;
         bool waiting = false;
-        foreach ((string unit, int wanted, string site) in new[] { ("orc_ram", rams, "barracks"), ("siege_mantlet", mantlets, "siege_workshop"), ("siege_ballista", ballistas, "siege_workshop") })
+        foreach ((string unit, int wanted, string site) in new[]
+        {
+            ("orc_ram", rams, "barracks"), ("siege_mantlet", mantlets, "siege_workshop"), ("siege_ballista", ballistas, "siege_workshop"),
+            ("siege_catapult", catapults, "siege_workshop"),
+        })
         {
             if (wanted <= 0 || Core.Siege.SiegeWorks.CountEngines(bot.Sim, bot.Id(unit)) >= wanted)
             {
@@ -1276,9 +1280,10 @@ internal abstract class StrategyBase : IStrategy
         switch (_raid)
         {
             case RaidStage.None:
-                if (!TryNearestCamp(bot, out SettlementRecord camp))
+                if (!TryNearestCamp(bot, SparesStronghold, out SettlementRecord camp))
                 {
-                    bot.Note("campaign: no orc camp left on the map");
+                    bot.Note("campaign: no orc camp left on the map (" + string.Join(' ', world.Factions.Settlements.Where(s => FactionIds.IsAi(bot.Content, s.Faction))
+                        .Select(s => $"#{s.Id}:L{s.Level}:{s.State}{(s.IsSubjugated ? ":sub" : string.Empty)}")) + ")");
                     _raid = RaidStage.Done;
                     RaidDoneTick = bot.Tick;
                     return;
@@ -1424,7 +1429,20 @@ internal abstract class StrategyBase : IStrategy
         world.FactionEvents.LastOrDefault(e => e.Kind == FactionEventKind.PlayerRaidEnded)?.Reason ?? "?";
 
     /// <summary>The orc camp nearest to the center that is not destroyed.</summary>
-    protected static bool TryNearestCamp(BotContext bot, out SettlementRecord camp)
+    protected static bool TryNearestCamp(BotContext bot, out SettlementRecord camp) => TryNearestCamp(bot, false, out camp);
+
+    /// <summary>Wave 4b (Г10): the day from which a bot that spares the stronghold (<see cref="SparesStronghold"/>) storms it without waiting for the Horde.</summary>
+    protected const int StrongholdSparedUntilDay = 75;
+
+    /// <summary>
+    /// Wave 4b (Г10): the campaigns of this bot leave the orcs' stronghold (a camp of the race's last level) alone until the Great Horde is
+    /// beaten off (or <see cref="StrongholdSparedUntilDay"/> passes): a stronghold burnt before the Horde is declared leaves the chief
+    /// without a place to declare it from (<c>HordeRules</c>), and the final of the ladder never comes.
+    /// </summary>
+    protected bool SparesStronghold { get; set; }
+
+    /// <summary>The nearest orc camp, leaving the stronghold out while <paramref name="spareStronghold"/> holds and the Horde is not beaten.</summary>
+    protected static bool TryNearestCamp(BotContext bot, bool spareStronghold, out SettlementRecord camp)
     {
         camp = default;
         if (!FactionIds.TryOfRace(bot.Content, "orc", out byte orc))
@@ -1432,8 +1450,14 @@ internal abstract class StrategyBase : IStrategy
             return false;
         }
 
+        // Only the last free stronghold is spared: while another stands, the chief still has a place to declare the Horde from.
+        int top = FactionIds.RaceOf(bot.Content, orc).SettlementLevels.Count - 1;
+        bool IsFreeStronghold(SettlementRecord s) => s.Faction == orc && s.Level == top && s.State is SettlementState.Strategic or SettlementState.Active && !s.IsSubjugated;
+        bool spare = spareStronghold && !HordeRules.IsBeaten(bot.Sim) && bot.Day < StrongholdSparedUntilDay
+            && bot.World.Factions.Settlements.Count(IsFreeStronghold) <= 1;
         (int cx, int cy) = bot.CenterTile;
-        return StrategicSettlements.TryGetNearest(bot.World, orc, cx, cy, out camp, s => s.State != SettlementState.Destroyed && !s.IsSubjugated);
+        return StrategicSettlements.TryGetNearest(bot.World, orc, cx, cy, out camp,
+            s => s.State != SettlementState.Destroyed && !s.IsSubjugated && !(spare && IsFreeStronghold(s)));
     }
 
     // ------------------------------------------------------------ the living world (wave 6, ADR 0030)

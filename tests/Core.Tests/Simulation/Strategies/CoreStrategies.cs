@@ -140,6 +140,28 @@ internal sealed record SettlerOptions
     /// </summary>
     public bool Engines { get; init; }
 
+    /// <summary>
+    /// Wave 4b (Г10, 05_progression §6.3): the new middle line of the ladder — the bot works its chain of goals in order (the charter, the
+    /// scouts, the stable, the tavern's purchases, the catapult's blueprint) and leaves the stronghold of the orcs for the Great Horde
+    /// (<see cref="StrategyBase.SparesStronghold"/>). Each part has its own switch, so <c>ladder_no_X</c> is the same bot without one.
+    /// </summary>
+    public bool Ladder { get; init; }
+
+    /// <summary>Wave 4b (Г2): the id of the charter the town hall takes as soon as the town comes («auto»: the first of the data; null: none).</summary>
+    public string? Charter { get; init; }
+
+    /// <summary>Wave 4b (Г3): a scout lodge, and its scouts sent to the nearest known camp whenever the report is missing or old.</summary>
+    public bool Scouts { get; init; }
+
+    /// <summary>Wave 4b (Г5): a stable, and its riders trained from the swordsmen while the gold is spare.</summary>
+    public bool Stable { get; init; }
+
+    /// <summary>Wave 4b (Г4): the tavern's rumours (while ruins stay unknown) and veterans, while the gold keeps a reserve.</summary>
+    public bool Tavern { get; init; }
+
+    /// <summary>Wave 4b (Г10, <c>war_only</c>): the bot builds nothing for the economy beyond what the war needs (no bread, tavern, chapel or specialists).</summary>
+    public bool WarOnly { get; init; }
+
     /// <summary>Wave 5b (К28): the chief proclaims decrees when they pay (see <see cref="SettlerStrategy"/>).</summary>
     public bool Edicts { get; init; }
 
@@ -185,7 +207,7 @@ internal enum CaptivePolicy
 /// caravans; once enough soldiers stand the hero leads them on the nearest orc camp (plunder, then destroy). The hero chops
 /// wood or quarries stone up to a stock cap whenever it has nothing else to do. <see cref="SettlerOptions"/> switch parts.
 /// </summary>
-internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
+internal sealed partial class SettlerStrategy(SettlerOptions options) : StrategyBase
 {
     // Wave 5a: the boards and blocks kept unsold cover the castle (the town hall III: 120 boards, 60 blocks).
     private static readonly Dictionary<string, int> _keepSurplus = new(StringComparer.Ordinal)
@@ -315,9 +337,14 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
             KeepNaiveWants(bot);
         }
 
+        SparesStronghold = _o.Ladder;
         if (bot.Era.Order >= 2)
         {
             Village(bot);
+            if (_o.Ladder)
+            {
+                Ladder(bot);
+            }
         }
 
         Trade(bot);
@@ -334,7 +361,7 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
 
         // Wave 5b: another raid once the last is a day home and a camp still stands (the plundered one is destroyed next).
         if (_o.Raid && _o.RaidAgain && RaidState == RaidStage.Done && RaidDoneTick >= 0 && bot.Tick - RaidDoneTick >= bot.TicksPerDay
-            && TryNearestCamp(bot, out _))
+            && TryNearestCamp(bot, SparesStronghold, out _))
         {
             ResetRaid();
         }
@@ -347,7 +374,8 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
             {
                 RunRaid(bot, ram: _o.RaidRam, ladders: _o.RaidLadders);
             }
-            else if (RaidState != RaidStage.None || !_o.CampaignRam || PrepareEngines(bot, rams: 1, mantlets: _o.Engines ? 2 : 0, ballistas: _o.Engines ? 1 : 0))
+            else if (RaidState != RaidStage.None || !_o.CampaignRam
+                || PrepareEngines(bot, rams: 1, mantlets: _o.Engines ? 2 : 0, ballistas: _o.Engines ? 1 : 0, catapults: _o.Engines && _o.Ladder ? 1 : 0))
             {
                 RunCampaign(bot, _o.Campaign, _o.Subjugate);
             }
@@ -413,7 +441,7 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
     // with a whole garrison, its record said «weak», and the bot stormed it again and again).
     private bool CampWeakEnough(BotContext bot)
     {
-        if (!_o.WaitForAWeakCamp || !TryNearestCamp(bot, out Core.Factions.SettlementRecord camp))
+        if (!_o.WaitForAWeakCamp || !TryNearestCamp(bot, SparesStronghold, out Core.Factions.SettlementRecord camp))
         {
             return true;
         }
@@ -422,7 +450,11 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
         long garrison = camp.State == Core.Factions.SettlementState.Active
             ? Core.Factions.SettlementMaterializer.GarrisonOf(bot.Sim, bot.World, camp).Sum(f => (long)bot.Content.Get<UnitDef>(bot.World.Combatants.Get(f).Unit).Power)
             : camp.Garrison;
-        return garrison <= fighters * 30L;
+
+        // Wave 4b (ROI of the machines, 03 §16): the engines of the ladder (the ram, the mantlets, the ballista, the catapult) stand for half
+        // as many fighters again as the ones on foot; without them a camp must be taken by numbers alone.
+        long strength = fighters * 30L;
+        return garrison <= (_o.Engines && _o.Ladder ? strength * 3 / 2 : strength);
     }
 
     // Wave 1b, the storage window's "hold N": twice the trade reserve, so the surplus goes to the caravans (gold for weapons).
@@ -453,7 +485,8 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
 
             // Wave 3: a town whose raids outgrow the six places of the barracks pays for the second level (12 places, 150 gold) —
             // the gold has somewhere to go and the garrison grows with the town (100 days: 7–11 raiders against 6 soldiers).
-            if (bot.Population >= 50 && bot.Gold >= 400 && bot.Soldiers() >= 6)
+            // Wave 4b: the ladder's army (riders, veterans, machines' crews) outgrows the six places early; a second level at 28 residents.
+            if (bot.Population >= (_o.Ladder ? 28 : 50) && bot.Gold >= (_o.Ladder ? 250 : 400) && bot.Soldiers() >= 6)
             {
                 foreach (EntityId barracks in bot.Own("barracks"))
                 {
@@ -517,12 +550,12 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
         }
 
         // Wave 3 (V3 = A): bread for the winter (it keeps and feeds twice), a tavern and later a chapel for the newcomers (gold).
-        if (_o.Fields && bot.Population >= 10)
+        if (_o.Fields && bot.Population >= 10 && !_o.WarOnly)
         {
             KeepBread(bot);
         }
 
-        if (bot.Population >= 12 && bot.Gold >= 150)
+        if (bot.Population >= 12 && bot.Gold >= 150 && !_o.WarOnly)
         {
             Ensure(bot, "tavern");
         }
@@ -533,7 +566,7 @@ internal sealed class SettlerStrategy(SettlerOptions options) : StrategyBase
             Ensure(bot, "siege_workshop");
         }
 
-        if (bot.Era.Order >= 3 && bot.Gold >= 400)
+        if (bot.Era.Order >= 3 && bot.Gold >= 400 && !_o.WarOnly)
         {
             Ensure(bot, "chapel");
         }

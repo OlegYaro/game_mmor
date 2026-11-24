@@ -19,7 +19,7 @@ namespace Core.Tests.Sim.Strategies;
 /// <c>DESIGN_AUDIT_PARALLEL</c> (runs at once, default 4), <c>DESIGN_AUDIT_OUT</c> (default docs/audit/sim).
 /// </remarks>
 [Trait("Category", "DesignAudit")]
-public sealed class DesignAuditTests(ITestOutputHelper output)
+public sealed partial class DesignAuditTests(ITestOutputHelper output)
 {
     public const string Variable = "DESIGN_AUDIT";
 
@@ -263,6 +263,7 @@ public sealed class DesignAuditTests(ITestOutputHelper output)
         CheckSiege(runs, failures, goals);
         CheckCampaign(runs, failures, goals);
         CheckLivingWorld(runs, failures, goals);
+        CheckLadder(runs, failures, goals);
         CheckEconomy(runs, failures);
         CheckArmyPays(runs, failures);
         foreach (string goal in goals)

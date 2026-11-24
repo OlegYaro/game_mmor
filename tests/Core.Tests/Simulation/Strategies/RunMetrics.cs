@@ -235,9 +235,73 @@ internal sealed class RunMetrics
     private int _allyArrivals;
     private int _subjugatedRaids;
 
+    // Wave 4b (Г10, 05_progression §6.3 п. 5): the goals panel of the run (the same board the game shows), the ticks its goals were done,
+    // the decisions with an empty middle line (P5), the engines built by kind, the engines and riders the campaigns stormed with (P8).
+    private readonly Game.Goals.GoalBoard _board = new(GuidedStrategy.Data);
+    private readonly List<long> _goalTicks = [];
+    private readonly Dictionary<string, int> _enginesBuilt = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _stormKinds = new(StringComparer.Ordinal);
+    private long _lastGoalTick;
+    private int _mediumEmpty;
+    private int _shortEmpty;
+    private string _shortGoal = "-";
+    private string _mediumGoal = "-";
+    private int _rumoursBought;
+    private int _veteransHired;
+    private int _hordeNotBeaten;
+
     private void Reach(string milestone)
     {
         _milestones.TryAdd(milestone, _bot.Tick);
+    }
+
+    // The panel of this decision: the goals done since the last one (the gap between two is P1/P2), the empty lines (P5), the next goal.
+    private void SampleGoals(GameWorld world)
+    {
+        _board.Update(_bot.Sim);
+        foreach (Game.Goals.GoalCompletion done in _board.TakeCompleted())
+        {
+            _goalTicks.Add(_bot.Tick);
+            _lastGoalTick = _bot.Tick;
+            Reach("goal:" + done.Id);
+        }
+
+        if (HordeRules.StrongholdTaken(_bot.Sim))
+        {
+            Reach("stronghold_taken");
+        }
+
+        _shortGoal = _board.ShortGoal?.Def.Id ?? "-";
+        _mediumGoal = _board.MediumGoal?.Def.Id ?? "-";
+        _shortEmpty += _board.ShortGoal is null ? 1 : 0;
+        _mediumEmpty += _board.MediumGoal is null && world.Chief.Outcome == PartyRules.None ? 1 : 0;
+    }
+
+    // The longest wait between two goals done in the days [from, to) — the start counts as a goal done at tick 0 (P1, P2).
+    private long LongestGoalGap(int fromDay, int toDay)
+    {
+        long from = (long)fromDay * AuditRun.TicksPerDay;
+        long to = Math.Min((long)toDay * AuditRun.TicksPerDay, _bot.Tick);
+        long previous = from;
+        long longest = 0;
+        foreach (long tick in _goalTicks)
+        {
+            if (tick < from)
+            {
+                previous = from;
+                continue;
+            }
+
+            if (tick >= to)
+            {
+                break;
+            }
+
+            longest = Math.Max(longest, tick - previous);
+            previous = tick;
+        }
+
+        return to > from ? Math.Max(longest, to - previous) : 0;
     }
 
     /// <summary>A decision sample: what the player could do now (the "nothing to do" metric) and the milestones.</summary>
@@ -304,14 +368,49 @@ internal sealed class RunMetrics
 
         foreach (Core.Heroes.ChiefEvent e in world.ChiefEvents)
         {
-            if (e.Sequence > _lastChiefEvent && e.Kind == Core.Heroes.ChiefEventKind.EdictIssued)
+            if (e.Sequence <= _lastChiefEvent)
             {
-                _edictsIssued++;
-                Reach("edict");
+                continue;
+            }
+
+            switch (e.Kind)
+            {
+                case Core.Heroes.ChiefEventKind.EdictIssued:
+                    _edictsIssued++;
+                    Reach("edict");
+                    break;
+                case Core.Heroes.ChiefEventKind.CharterChosen:
+                    Reach("charter:" + e.Name); // wave 4b (Г2)
+                    break;
+                case Core.Heroes.ChiefEventKind.RumourBought:
+                    _rumoursBought++;
+                    Reach("rumour");
+                    break;
+                case Core.Heroes.ChiefEventKind.VeteranHired:
+                    _veteransHired++;
+                    Reach("veteran");
+                    break;
+                case Core.Heroes.ChiefEventKind.BlueprintFound:
+                    Reach("blueprint:" + e.Name);
+                    break;
+                case Core.Heroes.ChiefEventKind.HordeDeclared:
+                    Reach("horde_announced");
+                    break;
+                case Core.Heroes.ChiefEventKind.HordeMarched:
+                    Reach("horde_marched");
+                    break;
+                case Core.Heroes.ChiefEventKind.HordeBeaten:
+                    Reach("horde_beaten");
+                    break;
+                case Core.Heroes.ChiefEventKind.HordeNotBeaten:
+                    _hordeNotBeaten++;
+                    Reach("horde_not_beaten");
+                    break;
             }
         }
 
         _lastChiefEvent = world.LastChiefEventSequence;
+        SampleGoals(world);
 
         foreach (BuildingDef def in _bot.Content.Buildings)
         {
@@ -581,6 +680,14 @@ internal sealed class RunMetrics
                 case FactionEventKind.RaidWarning or FactionEventKind.RetaliationWarning:
                     Reach(e.Kind == FactionEventKind.RaidWarning ? "raid_warning" : "retaliation_warning");
                     _raids.Add(new AuditRaid(e.Tick, -1, e.Total, -1, 0, false, _bot.Soldiers(), _bot.Population));
+                    foreach (PartyRecord party in world.Factions.Parties.Where(p => p.Target == Building.PlayerSettlement && p.Kind != PartyKind.Player))
+                    {
+                        if (party.Composition.Any(u => _bot.Content.Get<UnitDef>(u.Unit).Engine is not null))
+                        {
+                            Reach("raid_with_engine"); // wave 4b (P12): the AI's raids grow by themselves — a ram in the raid by the day 40
+                        }
+                    }
+
                     break;
                 case FactionEventKind.RaidArrived when _raids.Count > 0:
                     _raids[^1] = _raids[^1] with { Arrived = e.Tick };
@@ -887,6 +994,33 @@ internal sealed class RunMetrics
         Add("goods_wealth", Core.Raids.RaidDecision.GoodsWealth(sim));
         Add("camp_level", CampOf(sim) is { } camp ? camp.Level : -1);
         Add("camp_garrison", CampOf(sim) is { } garrison ? garrison.Garrison : -1);
+
+        // Wave 4b (Г10, 05_progression §6.3 п. 5): the goals panel and the new rungs of the ladder.
+        Add("short_goal", _shortGoal);
+        Add("next_goal", _mediumGoal);
+        Add("goal_gap_ticks", sim.Tick - _lastGoalTick);
+        Add("goal_gap_max_0_12", LongestGoalGap(0, 12));
+        Add("goal_gap_max_12_60", LongestGoalGap(12, 60));
+        Add("goals_done", _goalTicks.Count);
+        Add("short_empty", _shortEmpty);
+        Add("medium_empty", _mediumEmpty);
+        Add("charter", Core.Buildings.CharterRules.Chosen(sim)?.Id ?? "-");
+        Add("scouted", world.Factions.Intel.Records.Count(r => r.Observer == FactionIds.Player && r.Settlement != Building.PlayerSettlement));
+        Add("scouts_out", world.Scouting.Trips.Count);
+        foreach (string kind in new[] { "orc_ram", "siege_mantlet", "siege_ballista", "siege_catapult" })
+        {
+            Add("engines_built_" + kind[(kind.IndexOf('_', StringComparison.Ordinal) + 1)..], _enginesBuilt.GetValueOrDefault(kind));
+        }
+
+        Add("engines_alive", world.Combatants.Entities.ToArray().Count(e => Core.Siege.SiegeWorks.IsEngine(sim, e) && world.Combatants.Get(e).Faction == FactionIds.Player));
+        Add("riders", Core.Buildings.Stables.Riders(sim));
+        Add("rumours_bought", _rumoursBought);
+        Add("veterans_hired", _veteransHired);
+        Add("blueprint_catapult", Core.Siege.Engines.EngineRules.KnowsBlueprint(sim, "siege_catapult") ? 1 : 0);
+        Add("storm_kinds", string.Join('+', _stormKinds.Order(StringComparer.Ordinal)));
+        Add("horde_stage", HordeRules.Stage(sim));
+        Add("horde_not_beaten", _hordeNotBeaten);
+        Add("stronghold_taken", HordeRules.StrongholdTaken(sim) ? 1 : 0);
         (int hx, int hy) = _bot.HeroTile;
         Add("hero_x", hx);
         Add("hero_y", hy);
@@ -1078,6 +1212,8 @@ internal sealed class RunMetrics
             case Core.Combat.CombatEventKind.EngineBuilt when e.Reason.Length == 0:
                 _ramsBuilt++;
                 Reach("ram_built");
+                _enginesBuilt[e.Name] = _enginesBuilt.GetValueOrDefault(e.Name) + 1;
+                Reach("engine_" + e.Name);
                 break;
             case Core.Combat.CombatEventKind.EngineDestroyed:
                 _ramsLost += e.Reason == "player" ? 1 : 0;
@@ -1112,6 +1248,7 @@ internal sealed class RunMetrics
                 case Core.Raids.CampaignEventKind.Assault:
                     _campaignStorms++;
                     Reach("campaign_storm");
+                    NoteStormKinds(world);
                     break;
                 case Core.Raids.CampaignEventKind.FellBack:
                     _campaignFallbacks++;
@@ -1132,6 +1269,22 @@ internal sealed class RunMetrics
                     }
 
                     break;
+            }
+        }
+    }
+
+    // Wave 4b (P8): the kinds of engine (and the riders) in the campaign the moment it storms — «a new type was used in the campaign».
+    private void NoteStormKinds(GameWorld world)
+    {
+        foreach (EntityId member in Core.Raids.PlayerRaidRules.Members(world))
+        {
+            if (member != world.HeroEntity && world.Combatants.TryGet(member, out Core.Combat.Combatant c))
+            {
+                string unit = _bot.Content.Get<UnitDef>(c.Unit).Id;
+                if (_stormKinds.Add(unit))
+                {
+                    Reach("storm_with:" + unit);
+                }
             }
         }
     }
