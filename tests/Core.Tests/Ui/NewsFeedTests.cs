@@ -47,6 +47,32 @@ public sealed class NewsFeedTests
     }
 
     [Fact]
+    [Trait("Req", "FR-UI-06")]
+    public void OnlyGoodNewsCarriesTheCheckAndEveryRuleIconIsKnown()
+    {
+        IconsFile map = IconsFile.Parse(System.IO.File.ReadAllText(Path.Combine(TestPaths.Data, IconsFile.Folder, IconsFile.FileName)));
+        Assert.All(File.Rules.Where(r => r.Icon is not null), r => Assert.True(map.States.ContainsKey(r.Icon!), $"icon '{r.Icon}' of {r.Prefix} is not a state"));
+
+        // UX-16: plain news no longer wears the check; it belongs to good news only, and bad news is never plain.
+        Assert.NotEqual("check", File.IconOf("Ready text that is no key", NewsLevel.News));
+        Assert.NotEqual("check", File.IconOf("ui.residents.toast.autumn", NewsLevel.News));
+        Assert.Equal("check", File.IconOf("event.faction.raid_defeated", File.LevelOf("event.faction.raid_defeated")));
+        Assert.Equal("check", File.IconOf("ui.toast.saved", File.LevelOf("ui.toast.saved")));
+        Assert.Equal("lock", File.IconOf("event.trade.refused.no_gold", File.LevelOf("event.trade.refused.no_gold")));
+        Assert.All(File.Rules.Where(r => r.Icon == "check"), r => Assert.Equal(NewsLevel.News, r.Level));
+        foreach (string bad in new[]
+        {
+            "event.faction.raid_warning", "event.faction.raid_arrived", "event.faction.player_raid_ended.beaten",
+            "event.faction.player_raid_ended.losses", "event.travel.interrupted.raid", "ui.lair.toast.attacked", "ui.poi.toast.lost",
+            "ui.res.storage.toast_full", "ui.residents.toast.food_low", "ui.outpost.full.toast",
+        })
+        {
+            Assert.NotEqual(NewsLevel.News, File.LevelOf(bad));
+            Assert.NotEqual("check", File.IconOf(bad, File.LevelOf(bad)));
+        }
+    }
+
+    [Fact]
     public void ASchemaViolationIsRefused()
     {
         string json = System.IO.File.ReadAllText(Path.Combine(TestPaths.Data, NewsFile.Folder, NewsFile.FileName)).Replace("\"maxShown\": 3", "\"maxShown\": 99", StringComparison.Ordinal);

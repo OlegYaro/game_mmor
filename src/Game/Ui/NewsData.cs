@@ -45,7 +45,17 @@ public sealed record NewsFile(
     public static NewsFile Parse(string json) => AudioJson.Read<NewsFile>(json, FileName);
 
     /// <summary>The level of message <paramref name="key"/>: that of the longest rule prefix it starts with, else <see cref="NewsLevel.News"/>.</summary>
-    public NewsLevel LevelOf(string key)
+    public NewsLevel LevelOf(string key) => RuleOf(key)?.Level ?? NewsLevel.News;
+
+    /// <summary>
+    /// The icon of message <paramref name="key"/> shown at <paramref name="level"/> (UX-16): the icon of its rule when the rule names one
+    /// (the check only for good news), else that of the level. Empty when neither has one.
+    /// </summary>
+    public string IconOf(string key, NewsLevel level) =>
+        RuleOf(key)?.Icon ?? Icons.GetValueOrDefault(level.ToString().ToLowerInvariant()) ?? string.Empty;
+
+    // The rule with the longest prefix that key starts with, or null.
+    private NewsRule? RuleOf(string key)
     {
         NewsRule? best = null;
         foreach (NewsRule rule in Rules)
@@ -56,7 +66,7 @@ public sealed record NewsFile(
             }
         }
 
-        return best?.Level ?? NewsLevel.News;
+        return best;
     }
 
     /// <summary>The seconds a message of <paramref name="level"/> stays.</summary>
@@ -84,6 +94,8 @@ public sealed record NewsTiming(
 /// <summary>One rule of <see cref="NewsFile.Rules"/>.</summary>
 /// <param name="Prefix">The start of a translation key (<c>event.combat.alarm_on</c>, <c>ui.toast.</c>).</param>
 /// <param name="Level">The level of the messages it matches.</param>
+/// <param name="Icon">Optional icon of the messages it matches (an id of the <c>states</c> section of <c>data/ui/icons.json</c>), in place of the level's: the check for good news (UX-16).</param>
 public sealed record NewsRule(
     [property: RegularExpression("^[a-z][a-z0-9_.]*$")] string Prefix,
-    NewsLevel Level);
+    NewsLevel Level,
+    [property: RegularExpression("^[a-z][a-z0-9_]*$")] string? Icon = null);
