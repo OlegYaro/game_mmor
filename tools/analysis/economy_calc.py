@@ -797,8 +797,7 @@ md.append(table(["Юнит", "hp", "Атака", "Защита", "Урон", "Д
                 [["Мантелет", None, None, None, None, None, None, None, None, "06_plan Б14"],
                  ["Баллиста", None, None, None, None, None, None, None, None, "06_plan Б14"],
                  ["Катапульта", None, None, None, None, None, None, None, None, "06_plan Б14"],
-                 ["Ополченец-отряд (Militia)", None, None, None, None, None, None, None, None, "06_plan Б11"],
-                 ["Ветеран таверны", None, None, None, None, None, None, None, None, "06_plan Г4"]]))
+                 ["Ополченец-отряд (Militia)", None, None, None, None, None, None, None, None, "06_plan Б11"]]))
 p("\nТаблица контр (атакующий тег × тег цели, ‰) из `combat.json counters`; пары, которых нет в таблице, — 1000. Остальные числа 03 §11.4 "
   "входят со стендом составов (3b) и машинами (4a).")
 md.append(table(["Атака \\ цель"] + COUNTERS["targetTags"],
