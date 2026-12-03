@@ -38,6 +38,7 @@ public static class UserSettings
     private const string UiThemeKey = "ui_theme";
     private const string BuildMenuKey = "build_menu";
     private const string PlatesKey = "plates_for_all";
+    private const string WeatherKey = "weather";
     private const string MapSection = "map";
     private const string MapLayerPrefix = "layer_";
     private const string KeysSection = "keys";
@@ -262,6 +263,23 @@ public static class UserSettings
         }
     }
 
+    /// <summary>«Погода» (Q22, VIS-19): rain, thunderstorms and blizzards over the world, only the look; on by default.</summary>
+    public static bool Weather { get; private set; } = true;
+
+    /// <summary>Raised after <see cref="Weather"/> changed.</summary>
+    public static event Action? WeatherChanged;
+
+    /// <summary>Turns «Погода» on or off and saves.</summary>
+    public static void SetWeather(bool on)
+    {
+        if (Weather != on)
+        {
+            Weather = on;
+            WeatherChanged?.Invoke();
+            Save();
+        }
+    }
+
     /// <summary>The volume (0 to 1) of a bus: music, ambience, effects or interface.</summary>
     public static float BusVolume(AudioBusKind bus) => _busVolumes[(int)bus];
 
@@ -308,6 +326,7 @@ public static class UserSettings
                 : null;
             BuildMenu = UiPrefs.BuildMenuOr(config.GetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenuMode.Shelf)).AsString());
             PlatesForAll = config.GetValue(Section, PlatesKey, false).AsBool();
+            Weather = config.GetValue(Section, WeatherKey, true).AsBool();
             foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
             {
                 float value = config.GetValue(Section, BusKey(bus), _busDefaults[(int)bus]).AsSingle();
@@ -406,6 +425,7 @@ public static class UserSettings
         config.SetValue(Section, ColorPresetKey, ColorPreset);
         config.SetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenu));
         config.SetValue(Section, PlatesKey, PlatesForAll);
+        config.SetValue(Section, WeatherKey, Weather);
         if (_uiTheme is { } style)
         {
             config.SetValue(Section, UiThemeKey, UiPrefs.Id(style));

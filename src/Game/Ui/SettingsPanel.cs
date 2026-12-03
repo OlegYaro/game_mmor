@@ -52,6 +52,7 @@ public partial class SettingsPanel : MenuWindow
     private Segmented _uiStyle = null!;
     private Segmented _buildMenu = null!;
     private CheckButton _platesForAll = null!;
+    private CheckButton _weather = null!;
     private Segmented? _preset;
     private Label? _presetTip;
     private string[] _presetIds = [];
@@ -143,6 +144,9 @@ public partial class SettingsPanel : MenuWindow
     /// <summary>The «Плашки жителей у всех» switch (smoke tests).</summary>
     public CheckButton PlatesForAllBox => _platesForAll;
 
+    /// <summary>The «Погода» switch (Q22; smoke tests).</summary>
+    public CheckButton WeatherBox => _weather;
+
     /// <summary>The «Трекпад: прокрутка — зум» switch (smoke tests).</summary>
     public CheckButton TrackpadZoomBox => _trackpadZoom;
 
@@ -224,6 +228,7 @@ public partial class SettingsPanel : MenuWindow
         _raidPause.ButtonPressed = UserSettings.RaidAutoPause;
         _instantText.ButtonPressed = UserSettings.InstantText;
         _trackpadZoom.ButtonPressed = UserSettings.TrackpadScrollZooms;
+        _weather.ButtonPressed = UserSettings.Weather;
         if (_preset is not null && Atmosphere.TryGetShared(out AtmosphereFile data, out _))
         {
             _preset.Select(Math.Max(0, Array.IndexOf(_presetIds, Atmosphere.UserPresetOr(data, data.DefaultPreset))));
@@ -245,6 +250,10 @@ public partial class SettingsPanel : MenuWindow
         _effects = new Segmented("Effects", EffectsKeys);
         _effects.Chosen += index => Apply(() => UserSettings.SetEffects((EffectsQuality)index));
         page.AddChild(MenuKit.Setting("ui.settings.effects", _effects, "ui.settings.effects_hint"));
+
+        // Q22 (VIS-19): rain, thunderstorms and blizzards, only the look.
+        _weather = Switch("Weather", on => UserSettings.SetWeather(on));
+        page.AddChild(MenuKit.Setting("ui.fx.weather.setting", _weather, "ui.fx.weather.setting_hint"));
 
         // The colour of the world: the presets of data/art/atmosphere.json, kept in the user's settings (not in a save).
         if (Atmosphere.TryGetShared(out AtmosphereFile data, out _))
@@ -547,6 +556,7 @@ public partial class SettingsPanel : MenuWindow
             case 0:
                 UserSettings.SetEffects(UserSettings.DefaultEffects);
                 UserSettings.SetColorPreset(string.Empty);
+                UserSettings.SetWeather(true);
                 break;
             case 1:
                 UserSettings.SetUiTheme(ThemeConfig.Shared.DefaultStyle);

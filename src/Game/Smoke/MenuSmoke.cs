@@ -7,6 +7,7 @@ using Game.Sim;
 using Game.Sound;
 using Game.Ui;
 using Game.Ui.Kit;
+using Game.World;
 using Godot;
 
 namespace Game.Smoke;
@@ -67,7 +68,7 @@ public static class MenuSmoke
             root = GD.Load<PackedScene>("res://Gameplay/GameRoot.tscn").Instantiate<GameRoot>();
             owner.AddChild(root);
             root.Bind(host);
-            return CheckMainMenu(ui, host) ?? CheckPause(root, host) ?? CheckCredits(ui) ?? CheckLoading(ui) ?? Readability(ui, host, root);
+            return CheckMainMenu(ui, host) ?? CheckPause(root, host) ?? CheckWeather(root) ?? CheckCredits(ui) ?? CheckLoading(ui) ?? Readability(ui, host, root);
         }
         finally
         {
@@ -196,6 +197,74 @@ public static class MenuSmoke
         }
 
         GD.Print("Smoke menu: F5 and F9 open the pause menu's saves on saving and loading, Esc goes back, a closed menu ignores Enter and Space");
+        return null;
+    }
+
+    // Q22 (VIS-19): a storm fades in, rains with as many streaks as its strength asks and strikes lightning; «Погода» off clears the
+    // sky (the forced weather aside, the day's is clear then); a blizzard follows the storm only after the storm has faded.
+    private static string? CheckWeather(GameRoot root)
+    {
+        if (root.Weather is not { } weather)
+        {
+            return "menu: no weather layer";
+        }
+
+        bool kept = UserSettings.Weather;
+        try
+        {
+            weather.Forced = new WeatherNow(WeatherKind.Storm, 1f);
+            weather.Advance(0.5);
+            if (weather.Current.Kind != WeatherKind.Storm || weather.Current.Strength is <= 0f or >= 1f)
+            {
+                return $"menu: the storm did not fade in ({weather.Current})";
+            }
+
+            for (int i = 0; i < 1200 && weather.Strikes == 0; i++)
+            {
+                weather.Advance(0.05);
+            }
+
+            if (weather.Strikes == 0 || weather.Drops == 0 || !weather.Visible)
+            {
+                return $"menu: the storm drew {weather.Drops} streaks and struck {weather.Strikes} times";
+            }
+
+            weather.Forced = new WeatherNow(WeatherKind.Blizzard, 1f);
+            weather.Advance(0.5);
+            if (weather.Current.Kind != WeatherKind.Storm)
+            {
+                return "menu: the blizzard came in before the storm faded";
+            }
+
+            for (int i = 0; i < 200; i++)
+            {
+                weather.Advance(0.05);
+            }
+
+            if (weather.Current != new WeatherNow(WeatherKind.Blizzard, 1f))
+            {
+                return $"menu: the blizzard did not settle ({weather.Current})";
+            }
+
+            weather.Forced = null;
+            UserSettings.SetWeather(false);
+            for (int i = 0; i < 200; i++)
+            {
+                weather.Advance(0.05);
+            }
+
+            if (weather.Target != WeatherNow.Clear || weather.Current.Strength > 0f || weather.Drops != 0 || weather.Visible)
+            {
+                return $"menu: «Погода» off left {weather.Current} with {weather.Drops} streaks";
+            }
+        }
+        finally
+        {
+            weather.Forced = null;
+            UserSettings.SetWeather(kept);
+        }
+
+        GD.Print("Smoke menu: a storm fades in and strikes lightning, a blizzard waits for it to fade, «Погода» off clears the sky");
         return null;
     }
 

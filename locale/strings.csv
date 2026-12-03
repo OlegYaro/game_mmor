@@ -2860,6 +2860,8 @@ ui.fx.keys.settings.press,Нажмите клавишу…,Press a key…
 ui.fx.keys.settings.done,Назначено: {0},Bound: {0}
 ui.fx.keys.settings.taken,"Клавиша {0} уже занята: «{1}». Сначала переназначьте её.","{0} is already taken: “{1}”. Rebind that one first."
 ui.fx.keys.settings.reserved,Клавишу {0} назначить нельзя: она нужна игре.,{0} cannot be bound: the game needs it.
+ui.fx.weather.setting,Погода,Weather
+ui.fx.weather.setting_hint,"Дождь, гроза и метель над миром. Только вид: на работу и бой не влияют.","Rain, thunderstorms and blizzards over the world. Only the look: work and battle are not affected."
 ui.fx.build.places,Места: +{0},Places: +{0}
 ui.fx.build.storage,Склад: +{0},Storage: +{0}
 ui.fx.build.done,Готово!,Done!
