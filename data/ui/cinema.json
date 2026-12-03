@@ -124,8 +124,6 @@
     { "kind": "ally_help_sent", "level": 1 },
     { "kind": "ally_arrived", "level": 1 },
     { "kind": "ally_left", "level": 1 },
-    { "kind": "rumour_bought", "level": 1 },
-    { "kind": "veteran_hired", "level": 1 },
     { "kind": "horde_declared", "level": 2 },
     { "kind": "horde_marched", "level": 1 },
     { "kind": "horde_beaten", "level": 2 },

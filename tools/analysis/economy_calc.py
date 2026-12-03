@@ -645,7 +645,6 @@ def building_row(bid):
 CAMPAIGN = one("data/balance/campaign.json")
 COMBAT_ROWS = load("data/balance/combat.json")
 RIDERS = next(c["riders"] for c in COMBAT_ROWS if "riders" in c)
-TAVERN = bdef["tavern"]["levels"][0]["tavern"]
 SCOUTING = CAMPAIGN["scouting"]
 sink_rows = []
 for name, bid in [("Осадная мастерская", "siege_workshop"), ("Хижина следопытов", "scout_lodge"), ("Конюшня", "stable")]:
@@ -655,9 +654,6 @@ for name, unit, era in [("Мантелет", "siege_mantlet", "город"), ("�
     cost, gold = engine_row(unit)
     sink_rows.append([name, era, cost, gold, "за штуку; чертёж катапульты — руины, трофей лагеря или покупка у друга (loot.json engineBlueprints)"])
 sink_rows.append(["Всадник", "город", f"{RIDERS['goldCost']} зол. + {RIDERS['upkeepGoldPerDay']} в день", RIDERS["goldCost"], f"не более {RIDERS['places']} в конюшне"])
-sink_rows.append(["Слух таверны", "деревня", f"{TAVERN['rumourGold']} зол.", TAVERN["rumourGold"], f"раз в {TAVERN['rumourCooldownDays']} дн.; открывает ближайшие руины"])
-sink_rows.append(["Ветеран таверны", "город / крепость", " / ".join(str(x) for x in TAVERN["veteranGoldByEra"][2:]) + " зол.", TAVERN["veteranGoldByEra"][2],
-                  f"раз в {TAVERN['veteranCooldownDays']} дн.; нужно место в казарме"])
 sink_rows.append(["Следопыт", "деревня", "труд жителя на время похода (" + str(SCOUTING["ticksPerTile"]) + " тиков на клетку, взгляд " + str(SCOUTING["lookTicks"]) + ")",
                   0, f"потеря {SCOUTING['lossPermille']} ‰, при сборе набега {SCOUTING['gatheringLossPermille']} ‰"])
 md.append(table(["Сток", "Эпоха", "Цена", "В золоте", "Ограничение"], sink_rows))
@@ -706,7 +702,7 @@ RUNS_DIR = os.environ.get("LADDER_RUNS") or os.path.join(ROOT, "docs", "audit", 
 ladder_files = sorted(f for f in glob.glob(os.path.join(RUNS_DIR, "runs", "design_ladder_normal_s*.csv")) if not f.endswith(".meta.csv"))
 if ladder_files:
     p("\nЗолото бота `design_ladder` (замер волны 4b: карта 1024, 90 дней, normal; казна по дням и доход за весь прогон — налог, находки, дань, выкупы, заказы, "
-      "продажи; «в новых стоках» — слухи, ветераны, всадники и три здания лестницы по ценам таблицы выше). Орда, объявленная с 45-го дня, разоряет город "
+      "продажи; «в новых стоках» — всадники и три здания лестницы по ценам таблицы выше). Орда, объявленная с 45-го дня, разоряет город "
       "(мягкое поражение, `chief.json defeat`), поэтому казна и жители к 90-му дню малы; в P6 это даёт запас, а не успех (см. PROGRESS-4b-notes, поток 4b-5).")
     income_cols = ["taxed_gold", "found_gold", "tribute_gold", "ransom_gold", "order_gold", "sold_gold"]
     rows = []
@@ -715,9 +711,7 @@ if ladder_files:
             days = list(csv.DictReader(f))
         seed = os.path.basename(path).split("_s")[-1].split(".")[0]
         income = sum(int(float(d[c])) for d in days for c in income_cols if c in d)
-        veteran = TAVERN["veteranGoldByEra"][2]
-        sinks = (int(days[-1].get("rumours_bought", 0)) * TAVERN["rumourGold"] + int(days[-1].get("veterans_hired", 0)) * veteran
-                 + max(int(d.get("riders", 0)) for d in days) * RIDERS["goldCost"])
+        sinks = max(int(d.get("riders", 0)) for d in days) * RIDERS["goldCost"]
         for bid in ("scout_lodge", "siege_workshop", "stable"):
             if any(bid in d.get("buildings", "") for d in days):
                 sinks += sum(n for i, n in level_cost(bdef[bid], 1) if i == "gold")

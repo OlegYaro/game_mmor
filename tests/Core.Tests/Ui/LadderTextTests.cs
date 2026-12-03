@@ -19,8 +19,7 @@ using static Core.Tests.Buildings.BuildingTestWorld;
 namespace Core.Tests.Ui;
 
 /// <summary>
-/// The words and the arithmetic of the development ladder's interface (wave 4b-4, 05_progression §2–§4, ADR 0037): the tavern's offers,
-/// the scout lodge's order and its scouts, the stable's rider, the Horde's strip and the letters of the ladder. Core decides, the interface
+/// The words and the arithmetic of the development ladder's interface (wave 4b-4, 05_progression §2–§4, ADR 0037): the scout lodge's order and its scouts, the stable's rider, the Horde's strip and the letters of the ladder. Core decides, the interface
 /// only says: every refusal Core can give has its words in both languages, the lines follow the data, and the cinema turns each event of
 /// the ladder into a moment with a level.
 /// </summary>
@@ -43,12 +42,10 @@ public sealed partial class LadderTextTests
     public void EveryKeyTheLadderShowsIsInBothLanguagesAndTakesItsArguments()
     {
         var keys = new List<(string Key, int Args)>();
-        keys.AddRange(LadderText.TavernReasons.Select(r => (LadderText.WhyKey("tavern", r), 0)));
         keys.AddRange(LadderText.ScoutReasons.Select(r => (LadderText.WhyKey("scout", r), 0)));
         keys.AddRange(LadderText.StableReasons.Select(r => (LadderText.WhyKey("stable", r), 0)));
-        keys.AddRange([("ui.scout.phase.going", 0), ("ui.scout.phase.watching", 0), ("ui.scout.phase.returning", 0), ("ui.tavern.rumour.line", 2), ("ui.tavern.veteran.line", 2),
-            ("ui.tavern.rest", 1), ("ui.scout.out", 2), ("ui.scout.trip", 4), ("ui.scout.camp", 2), ("ui.stable.line", 5), ("ui.horde.declared", 4), ("ui.horde.marching", 2),
-            ("ui.tavern.title", 0), ("ui.tavern.rumour", 0), ("ui.tavern.veteran", 0), ("ui.tavern.veteran.none", 0),
+        keys.AddRange([("ui.scout.phase.going", 0), ("ui.scout.phase.watching", 0), ("ui.scout.phase.returning", 0),
+            ("ui.scout.out", 2), ("ui.scout.trip", 4), ("ui.scout.camp", 2), ("ui.stable.line", 5), ("ui.horde.declared", 4), ("ui.horde.marching", 2),
             ("ui.scout.title", 0), ("ui.scout.empty", 0), ("ui.scout.go", 0), ("ui.target.scout", 0), ("ui.stable.title", 0), ("ui.stable.empty", 0), ("ui.stable.full", 0),
             ("ui.stable.train", 0)]);
 
@@ -67,29 +64,11 @@ public sealed partial class LadderTextTests
 
     [Fact]
     [Trait("Req", "FR-UI-09")]
-    [Trait("Req", "FR-PROG-01")]
-    public void TheTavernLinesSayThePricesTheRestAndTheEraWithoutVeterans()
+    public void TheDaysUntilATickAreRoundedUp()
     {
-        (Simulation sim, EntityId storage) = JobTestWorld.NewSettlement();
-        GameWorld world = sim.World!;
-        (int x, int y) = SiegeTestWorld.FlatArea(sim, 9, 4);
-        EntityId tavern = SiegeTestWorld.Fort(sim, "tavern", x + 1, y + 1);
-        TavernDef offers = TavernRules.OffersOf(sim, tavern)!;
-        Assert.Null(TavernRules.OffersOf(sim, storage));
-
-        Assert.Equal($"A rumour of ruins with a blueprint: {offers.RumourGold} gold, once in {offers.RumourCooldownDays} days. The ruins are marked on the map.",
-            LadderText.RumourLine(En, sim, offers));
-        Assert.Equal(En("ui.tavern.veteran.none"), LadderText.VeteranLine(En, sim, tavern, offers)); // a camp: no veterans
-        world.ReachedEra = Content.TryGetId("town", out DefId town) ? town : throw new KeyNotFoundException("town");
-        string veteran = LadderText.VeteranLine(En, sim, tavern, offers);
-        Assert.Contains($"{offers.VeteranGoldIn(3)} gold, once in {offers.VeteranCooldownDays} days.", veteran, StringComparison.Ordinal);
-        Assert.DoesNotContain("Resting", veteran, StringComparison.Ordinal);
-
-        // Bought a rumour: the line tells the days it rests, down to none.
-        world.Tavern.LastRumourTick = sim.Tick;
-        Assert.EndsWith($"Resting: {offers.RumourCooldownDays} more days", LadderText.RumourLine(En, sim, offers), StringComparison.Ordinal);
-        Core.Tests.Residents.ResidentTestWorld.StepTo(sim, sim.Tick + (sim.Calendar.TicksPerDay * offers.RumourCooldownDays));
-        Assert.DoesNotContain("Resting", LadderText.RumourLine(En, sim, offers), StringComparison.Ordinal);
+        (Simulation sim, _) = JobTestWorld.NewSettlement();
+        Core.Tests.Residents.ResidentTestWorld.StepTo(sim, sim.Tick + sim.Calendar.TicksPerDay);
+        Assert.Equal(0, LadderText.DaysUntil(sim, sim.Tick - 1));
         Assert.Equal(0, LadderText.DaysUntil(sim, sim.Tick));
         Assert.Equal(1, LadderText.DaysUntil(sim, sim.Tick + 1));
         Assert.Equal(2, LadderText.DaysUntil(sim, sim.Tick + sim.Calendar.TicksPerDay + 1));
@@ -200,8 +179,6 @@ public sealed partial class LadderTextTests
         GameWorld world = sim.World!;
         var watcher = new MomentWatcher();
         watcher.Collect(sim, []);
-        world.AddChiefEvent(sim.Tick, ChiefEventKind.RumourBought, "ruins", "12,34", 80);
-        world.AddChiefEvent(sim.Tick, ChiefEventKind.VeteranHired, "guard", string.Empty, 180);
         world.AddChiefEvent(sim.Tick, ChiefEventKind.HordeDeclared, "orc", "7", 5);
         world.AddChiefEvent(sim.Tick, ChiefEventKind.HordeMarched, "orc", "7", 55);
         world.AddChiefEvent(sim.Tick, ChiefEventKind.HordeBeaten, "orc", "7", 5);
@@ -212,7 +189,7 @@ public sealed partial class LadderTextTests
         CinemaFile cinema = CinemaFile.Parse(File.ReadAllText(Path.Combine(TestPaths.Root, "data", "ui", "cinema.json")));
         MomentKind[] kinds =
         [
-            MomentKind.RumourBought, MomentKind.VeteranHired, MomentKind.HordeDeclared, MomentKind.HordeMarched, MomentKind.HordeBeaten, MomentKind.HordeNotBeaten,
+            MomentKind.HordeDeclared, MomentKind.HordeMarched, MomentKind.HordeBeaten, MomentKind.HordeNotBeaten,
         ];
         foreach (MomentKind kind in kinds)
         {
@@ -222,8 +199,6 @@ public sealed partial class LadderTextTests
             Assert.Equal(cinema.LevelOf(kind) >= CinemaFile.LetterLevel, card.HasLetter);
         }
 
-        Assert.Equal((12, 34), (moments.Single(m => m.Kind == MomentKind.RumourBought).X, moments.Single(m => m.Kind == MomentKind.RumourBought).Y));
-        Assert.Equal("guard", moments.Single(m => m.Kind == MomentKind.VeteranHired).Profession);
         Assert.Equal(5, moments.Single(m => m.Kind == MomentKind.HordeDeclared).Amount);
         Assert.All(new[] { MomentKind.HordeDeclared, MomentKind.HordeBeaten }, k => Assert.Equal(CinemaFile.LetterLevel, cinema.LevelOf(k)));
     }

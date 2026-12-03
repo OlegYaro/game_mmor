@@ -257,11 +257,7 @@ public enum MomentKind
 
     // 75 and 76 were the town hall's charter chosen and in force (cut in step 2, wave 2.2, CUT-26); the numbers stay free.
 
-    /// <summary>Wave 4b-4 (Г4): a rumour of the tavern explored the ruins it named (<see cref="Moment.Amount"/> the gold, the place when known).</summary>
-    RumourBought = 77,
-
-    /// <summary>Wave 4b-4 (Г4): a veteran came from the tavern into a barracks (<see cref="Moment.Profession"/> his profession, <see cref="Moment.Amount"/> the gold).</summary>
-    VeteranHired = 78,
+    // 77 and 78 were the tavern's rumour bought and veteran hired (cut in step 2, wave 2.2, CUT-07); the numbers stay free.
 
     /// <summary>Wave 4b-4 (Г7): a chief declared the Great Horde (a letter: <see cref="Moment.Amount"/> the days before it marches).</summary>
     HordeDeclared = 79,

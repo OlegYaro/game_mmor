@@ -247,8 +247,6 @@ internal sealed class RunMetrics
     private int _shortEmpty;
     private string _shortGoal = "-";
     private string _mediumGoal = "-";
-    private int _rumoursBought;
-    private int _veteransHired;
     private int _hordeNotBeaten;
 
     // Concept rework step 1: the tick somebody went on the track still followed, or null.
@@ -388,14 +386,6 @@ internal sealed class RunMetrics
                 case Core.Heroes.ChiefEventKind.EdictIssued:
                     _edictsIssued++;
                     Reach("edict");
-                    break;
-                case Core.Heroes.ChiefEventKind.RumourBought:
-                    _rumoursBought++;
-                    Reach("rumour");
-                    break;
-                case Core.Heroes.ChiefEventKind.VeteranHired:
-                    _veteransHired++;
-                    Reach("veteran");
                     break;
                 case Core.Heroes.ChiefEventKind.BlueprintFound:
                     Reach("blueprint:" + e.Name);
@@ -1039,8 +1029,6 @@ internal sealed class RunMetrics
 
         Add("engines_alive", world.Combatants.Entities.ToArray().Count(e => Core.Siege.SiegeWorks.IsEngine(sim, e) && world.Combatants.Get(e).Faction == FactionIds.Player));
         Add("riders", Core.Buildings.Stables.Riders(sim));
-        Add("rumours_bought", _rumoursBought);
-        Add("veterans_hired", _veteransHired);
         Add("blueprint_catapult", Core.Siege.Engines.EngineRules.KnowsBlueprint(sim, "siege_catapult") ? 1 : 0);
         Add("storm_kinds", string.Join('+', _stormKinds.Order(StringComparer.Ordinal)));
         Add("horde_stage", HordeRules.Stage(sim));

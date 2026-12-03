@@ -7,9 +7,9 @@ namespace Core.Tests.Sim.Strategies;
 /// <summary>
 /// Wave 4b (Г10, 05_progression §6.3): the new middle line of the ladder as a player works it — after the village's chores each decision
 /// takes the next step of the chain that can be done now: the scout lodge and the scouts' reports of the next
-/// camp, the stable and its riders, the tavern's rumours and veterans, the catapult's blueprint (bought from a friend, or found in the
-/// ruins the rumour names). Every step is cheap and idempotent; gold keeps its reserve for the soldiers' pay (the stable, the tavern and
-/// the lodge are the stocks the plan wants the gold to flow into, P6 and P7).
+/// camp, the stable and its riders, the catapult's blueprint (bought from a friend, or found in the ruins). Every step is cheap and
+/// idempotent; gold keeps its reserve for the soldiers' pay (the stable and the lodge are the stocks the plan wants the gold to flow into,
+/// P6 and P7).
 /// </summary>
 internal sealed partial class SettlerStrategy
 {
@@ -25,7 +25,7 @@ internal sealed partial class SettlerStrategy
     /// <summary>Riders the bot trained.</summary>
     public int RidersTrained { get; private set; }
 
-    // The gold the ladder's purchases (riders, rumours, veterans) leave in the treasury: the soldiers' pay, and — until the fortress stands —
+    // The gold the ladder's purchases (riders) leave in the treasury: the soldiers' pay, and — until the fortress stands —
     // what the town hall III asks (a player saves for the center before he buys horses).
     private static int Reserve(BotContext bot)
     {
@@ -47,11 +47,6 @@ internal sealed partial class SettlerStrategy
         if (_o.Stable)
         {
             KeepStable(bot);
-        }
-
-        if (_o.Tavern)
-        {
-            KeepTavern(bot);
         }
 
         if (_o.Engines)
@@ -172,34 +167,7 @@ internal sealed partial class SettlerStrategy
         }
     }
 
-    // Rumours while ruins stay unknown (the engine's blueprint and the fame lie there) and a veteran whenever the barracks has a place;
-    // each only while the treasury keeps its reserve.
-    private static void KeepTavern(BotContext bot)
-    {
-        foreach (EntityId tavern in bot.Own("tavern"))
-        {
-            if (!BotQueries.IsActive(bot, tavern) || Core.Economy.TavernRules.OffersOf(bot.Sim, tavern) is not { } offers)
-            {
-                continue;
-            }
-
-            if (bot.Gold >= offers.RumourGold + Reserve(bot) && Core.Economy.TavernRules.WhyNotRumour(bot.Sim, tavern) is null)
-            {
-                bot.Enqueue(new Core.Economy.BuyRumourCommand(tavern));
-                return;
-            }
-
-            if (bot.Gold >= Core.Economy.TavernRules.VeteranGold(bot.Sim, tavern) + Reserve(bot)
-                && Core.Economy.TavernRules.WhyNotVeteran(bot.Sim, tavern) is null)
-            {
-                bot.Enqueue(new Core.Economy.HireVeteranCommand(tavern));
-                return;
-            }
-        }
-    }
-
-    // The catapult's blueprint: bought from a friend when one sells it, else the hero goes to the ruins (a rumour or the fog shows them),
-    // between the campaigns.
+    // The catapult's blueprint: bought from a friend when one sells it, else the hero goes to the ruins the fog shows, between the campaigns.
     private void KeepBlueprint(BotContext bot)
     {
         if (Core.Siege.Engines.EngineRules.KnowsBlueprint(bot.Sim, "siege_catapult"))

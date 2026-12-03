@@ -100,57 +100,7 @@ public sealed record BuildingLevelDef(
     [property: Description("Outposts only (P-58): radius in tiles of the territory around the building; other buildings may stand in it. 0 for every other building. Provisional.")]
     int TerritoryRadius = 0,
     [property: Description("Wave 3 (К13): a luxury building (tavern, chapel) at this level: its pull on newcomers and its weekly feast paid in gold. Provisional.")]
-    LuxuryDef? Luxury = null,
-    [property: Description("Wave 4b (Г4): the tavern's rumour of ruins and its veteran for hire at this level. Provisional.")]
-    TavernDef? Tavern = null) : IContentSection;
-
-/// <summary>
-/// The tavern's offers (wave 4b, Г4, 05_progression §3.1–3.2 and §9 п. 5, 06_plan Г4; <see cref="Economy.TavernRules"/>): one kind of rumour,
-/// «where are ruins with a blueprint», for <paramref name="RumourGold"/> at most once in <paramref name="RumourCooldownDays"/> days, which
-/// explores <paramref name="RumourRevealTiles"/> around the nearest ruins not opened and not explored yet; and a veteran, a resident who
-/// comes armed as <paramref name="VeteranProfession"/>, for the era's <paramref name="VeteranGoldByEra"/> at most once in
-/// <paramref name="VeteranCooldownDays"/> days: he takes a place in a barracks and a weapon out of the storages and does not count towards
-/// the population threshold of the eras (critic В2).
-/// </summary>
-/// <param name="RumourGold">Gold a rumour costs.</param>
-/// <param name="RumourCooldownDays">Days after a rumour before the next one.</param>
-/// <param name="RumourRevealTiles">Radius in tiles explored around the ruins the rumour names.</param>
-/// <param name="VeteranGoldByEra">Gold a veteran costs in each era (camp, village, town, fortress); 0: not offered in that era.</param>
-/// <param name="VeteranCooldownDays">Days after a veteran before the next one.</param>
-/// <param name="VeteranProfession">The soldier's profession a veteran comes as (a recruit of <see cref="SoldierRulesDef.Recruits"/>).</param>
-public sealed record TavernDef(
-    [property: Range(0, 100000)] [property: Description("Gold a rumour of ruins costs (provisional).")] int RumourGold,
-    [property: Range(1, 365)] [property: Description("Days after a rumour before the next one (provisional).")] int RumourCooldownDays,
-    [property: Range(1, 64)] [property: Description("Radius in tiles explored around the ruins the rumour names (provisional).")] int RumourRevealTiles,
-    [property: ItemRange(0, 100000)] [property: Description("Gold a veteran costs in each era (camp, village, town, fortress); 0: not offered in that era (provisional).")] IReadOnlyList<int> VeteranGoldByEra,
-    [property: Range(1, 365)] [property: Description("Days after a veteran before the next one (provisional).")] int VeteranCooldownDays,
-    [property: RegularExpression(ContentId.Pattern)] [property: Description("The soldier's profession a veteran comes as (a recruit of combat.json soldiers).")] string VeteranProfession) : IContentSection
-{
-    /// <summary>Gold a veteran costs in the era of order <paramref name="eraOrder"/> (1-based; the last entry for a later era); 0: not offered.</summary>
-    public int VeteranGoldIn(int eraOrder) =>
-        VeteranGoldByEra is { Count: > 0 } gold ? Math.Max(0, gold[Math.Clamp(eraOrder, 1, gold.Count) - 1]) : 0;
-}
-
-/// <summary>
-/// A range every number of a list must keep (stream 7-F; the list's own <see cref="RangeAttribute"/> cannot say it): checked on loading,
-/// and the schema generator writes it as the items' <c>minimum</c> and <c>maximum</c>.
-/// </summary>
-[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
-public sealed class ItemRangeAttribute(int minimum, int maximum) : ValidationAttribute("Every number must be between {1} and {2}.")
-{
-    /// <summary>The least number allowed.</summary>
-    public int Minimum { get; } = minimum;
-
-    /// <summary>The greatest number allowed.</summary>
-    public int Maximum { get; } = maximum;
-
-    /// <inheritdoc/>
-    public override bool IsValid(object? value) => value is not IEnumerable<int> numbers || numbers.All(n => n >= Minimum && n <= Maximum);
-
-    /// <inheritdoc/>
-    public override string FormatErrorMessage(string name) =>
-        string.Format(System.Globalization.CultureInfo.InvariantCulture, ErrorMessageString, name, Minimum, Maximum);
-}
+    LuxuryDef? Luxury = null) : IContentSection;
 
 /// <summary>
 /// A luxury building's level (wave 3, К13, plan §2.E п. 5; <see cref="Economy.Luxury"/>): while it stands finished it adds

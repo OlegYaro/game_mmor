@@ -13,7 +13,7 @@ public sealed partial class DesignAuditTests
 {
     private const string LadderBot = "design_ladder";
 
-    private static readonly string[] _ladderWithout = ["ladder_no_machines", "ladder_no_stable", "ladder_no_scouts", "ladder_no_tavern"];
+    private static readonly string[] _ladderWithout = ["ladder_no_machines", "ladder_no_stable", "ladder_no_scouts"];
 
     private static readonly string[] _newKinds = ["unit_rider", "siege_mantlet", "siege_ballista", "siege_catapult"];
 
@@ -115,7 +115,8 @@ public sealed partial class DesignAuditTests
     }
 
     // P7 (goal): the share of the gold that came in (tax, finds, tribute, ransoms, orders, sales) that went into the ladder's sinks, priced from the
-    // data: the lodge, the workshop and the stable at their gold cost, a rumour, a veteran of the town and a rider at theirs.
+    // data: the lodge, the workshop and the stable at their gold cost and a rider at his (the tavern's rumours and veterans were cut in step 2,
+    // wave 2.2, CUT-07).
     private void CheckLadderSinks(AuditRun run, List<string> goals)
     {
         ContentCatalog content = SimTestData.Real;
@@ -129,8 +130,6 @@ public sealed partial class DesignAuditTests
             }
         }
 
-        TavernDef? tavern = content.Buildings.First(b => b.Id == "tavern").Levels[0].Tavern;
-        sinks += tavern is null ? 0 : (run.Last.Long("rumours_bought") * tavern.RumourGold) + (run.Last.Long("veterans_hired") * tavern.VeteranGoldIn(3));
         sinks += run.Rows.Max(d => d.Long("riders")) * (content.Combat.Riders?.GoldCost ?? 0);
         long share = income == 0 ? 0 : sinks * 1000 / income;
         output.WriteLine($"P7 {run.Key}: {sinks} of {income} gold income in the new sinks: {share}‰ (goal ≥ {DesignAuditThresholds.LadderMinNewSinksPermille})");

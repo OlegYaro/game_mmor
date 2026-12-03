@@ -24,20 +24,12 @@ public sealed record HordeStripInfo(HordeStage Stage, int ReadinessPermille, int
 }
 
 /// <summary>
-/// The words and the arithmetic of the development ladder's interface (wave 4b-4, 05_progression §2–§4, ADR 0037): the tavern's rumour
-/// and veteran, the scout lodge's order, the stable's rider and the Horde's strip on the map. Godot-free, so the tests read what the panels
-/// show. It decides nothing: every refusal is Core's (<see cref="TavernRules.WhyNotRumour"/>, <see cref="Scouting.WhyNot"/>,
-/// <see cref="Stables.WhyNot"/>), only its text is made here.
+/// The words and the arithmetic of the development ladder's interface (wave 4b-4, 05_progression §2–§4, ADR 0037): the scout lodge's
+/// order, the stable's rider and the Horde's strip on the map. Godot-free, so the tests read what the panels show. It decides nothing: every
+/// refusal is Core's (<see cref="Scouting.WhyNot"/>, <see cref="Stables.WhyNot"/>), only its text is made here.
 /// </summary>
 public static class LadderText
 {
-    /// <summary>Every refusal of the tavern's offers (<c>ui.tavern.why.*</c>).</summary>
-    public static readonly IReadOnlyList<string> TavernReasons =
-    [
-        TavernRules.NotATavern, TavernRules.Cooldown, TavernRules.NoGold, TavernRules.NoRuins, TavernRules.EraTooLow, TavernRules.Full,
-        TavernRules.NoBarracks, TavernRules.NoWeapon, TavernRules.Alarm,
-    ];
-
     /// <summary>Every refusal of an order «Разведать» (<c>ui.scout.why.*</c>).</summary>
     public static readonly IReadOnlyList<string> ScoutReasons =
     [
@@ -50,7 +42,7 @@ public static class LadderText
         Stables.NoRiders, Stables.NotAStable, Stables.StableFull, Stables.NotASwordsman, Stables.InAlarm, Stables.NoGold,
     ];
 
-    /// <summary>The key of the line for a refusal of <paramref name="area"/> (<c>tavern</c>, <c>scout</c>, <c>stable</c>).</summary>
+    /// <summary>The key of the line for a refusal of <paramref name="area"/> (<c>scout</c>, <c>stable</c>).</summary>
     public static string WhyKey(string area, string why) => "ui." + area + ".why." + why;
 
     /// <summary>Whole game days from now to <paramref name="tick"/>, rounded up; 0 when it is not ahead.</summary>
@@ -59,34 +51,6 @@ public static class LadderText
         ArgumentNullException.ThrowIfNull(sim);
         long perDay = Math.Max(1, sim.Calendar.TicksPerDay);
         return tick <= sim.Tick ? 0 : (int)Math.Min(int.MaxValue, (tick - sim.Tick + perDay - 1) / perDay);
-    }
-
-    /// <summary>The tavern's rumour line: the price and the cooldown, and the days left while it rests.</summary>
-    public static string RumourLine(Func<string, string> tr, Simulation sim, TavernDef offers)
-    {
-        ArgumentNullException.ThrowIfNull(tr);
-        ArgumentNullException.ThrowIfNull(sim);
-        ArgumentNullException.ThrowIfNull(offers);
-        string line = string.Format(CultureInfo.InvariantCulture, tr("ui.tavern.rumour.line"), offers.RumourGold, offers.RumourCooldownDays);
-        int left = DaysUntil(sim, TavernRules.NextRumourTick(sim, offers));
-        return left > 0 ? line + " " + string.Format(CultureInfo.InvariantCulture, tr("ui.tavern.rest"), left) : line;
-    }
-
-    /// <summary>The tavern's veteran line: the price in this era and the cooldown, the days left while it rests; «в эту эпоху нет» when none is offered.</summary>
-    public static string VeteranLine(Func<string, string> tr, Simulation sim, EntityId tavern, TavernDef offers)
-    {
-        ArgumentNullException.ThrowIfNull(tr);
-        ArgumentNullException.ThrowIfNull(sim);
-        ArgumentNullException.ThrowIfNull(offers);
-        int gold = TavernRules.VeteranGold(sim, tavern);
-        if (gold <= 0)
-        {
-            return tr("ui.tavern.veteran.none");
-        }
-
-        string line = string.Format(CultureInfo.InvariantCulture, tr("ui.tavern.veteran.line"), gold, offers.VeteranCooldownDays);
-        int left = DaysUntil(sim, TavernRules.NextVeteranTick(sim, offers));
-        return left > 0 ? line + " " + string.Format(CultureInfo.InvariantCulture, tr("ui.tavern.rest"), left) : line;
     }
 
     /// <summary>The camps a scout of <paramref name="lodge"/> may be sent to, nearest first (ties to the lower number); only camps Core calls known.</summary>

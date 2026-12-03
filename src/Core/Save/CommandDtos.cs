@@ -97,8 +97,6 @@ namespace Core.Save;
 [JsonDerivedType(typeof(BattleDelegateCommandDto), BattleDelegateCommand.KindName)]
 [JsonDerivedType(typeof(GatherSquadCommandDto), GatherSquadCommand.KindName)]
 [JsonDerivedType(typeof(SquadOrderCommandDto), SquadOrderCommand.KindName)]
-[JsonDerivedType(typeof(BuyRumourCommandDto), Core.Economy.BuyRumourCommand.KindName)]
-[JsonDerivedType(typeof(HireVeteranCommandDto), Core.Economy.HireVeteranCommand.KindName)]
 [JsonDerivedType(typeof(Core.Raids.ScoutCommandDto), Core.Raids.ScoutCommand.KindName)]
 [JsonDerivedType(typeof(Core.Buildings.TrainRiderCommandDto), Core.Buildings.TrainRiderCommand.KindName)]
 [JsonDerivedType(typeof(Core.Raids.TrackRaidCommandDto), Core.Raids.TrackRaidCommand.KindName)]
@@ -199,8 +197,6 @@ public abstract record CommandDto
             GatherSquadCommand c => new GatherSquadCommandDto(c.Squad),
             SquadOrderCommand c => new SquadOrderCommandDto(c.Squad, Core.Combat.CombatNames.SquadOrders[(int)c.Order], c.Tile, c.Target, c.Building.Index,
                 c.Building.Generation, c.Queue),
-            Core.Economy.BuyRumourCommand c => new BuyRumourCommandDto(c.Tavern.Index, c.Tavern.Generation),
-            Core.Economy.HireVeteranCommand c => new HireVeteranCommandDto(c.Tavern.Index, c.Tavern.Generation),
             Core.Raids.ScoutCommand c => new Core.Raids.ScoutCommandDto(c.Lodge.Index, c.Lodge.Generation, c.Settlement),
             Core.Buildings.TrainRiderCommand c => new Core.Buildings.TrainRiderCommandDto(c.Stable.Index, c.Stable.Generation, c.Swordsman.Index,
                 c.Swordsman.Generation),
@@ -889,24 +885,6 @@ public sealed record BuyEngineBlueprintCommandDto(string Unit, int Seller) : Com
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new Core.Siege.Engines.BuyEngineBlueprintCommand(Unit, Seller);
-}
-
-/// <summary>DTO of <see cref="Core.Economy.BuyRumourCommand"/> (format v25, wave 4b, a new command kind without a bump).</summary>
-/// <param name="Index">Tavern slot index.</param>
-/// <param name="Generation">Tavern generation.</param>
-public sealed record BuyRumourCommandDto(int Index, int Generation) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new Core.Economy.BuyRumourCommand(new EntityId(Index, Generation));
-}
-
-/// <summary>DTO of <see cref="Core.Economy.HireVeteranCommand"/> (format v25, wave 4b, a new command kind without a bump).</summary>
-/// <param name="Index">Tavern slot index.</param>
-/// <param name="Generation">Tavern generation.</param>
-public sealed record HireVeteranCommandDto(int Index, int Generation) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new Core.Economy.HireVeteranCommand(new EntityId(Index, Generation));
 }
 
 /// <summary>DTO of <see cref="BuildEngineCommand"/> (format v24, wave 5b-1, without a bump).</summary>

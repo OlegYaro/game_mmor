@@ -336,23 +336,9 @@ internal static class ResidentRules
         return Spawn(sim, world, spawn, mover, state, profession, home, ResidentEventKind.Arrived);
     }
 
-    /// <summary>
-    /// A veteran hired at the tavern (wave 4b, Г4) appears on <paramref name="tile"/> next to the center, waiting, as a resident of
-    /// <paramref name="profession"/> in the nearest house with a free place or homeless (a <see cref="ResidentEventKind.Spawned"/> event, no
-    /// fame). It joins the tavern's veterans before the era is judged, so it never raises the era (critic В2). The caller checked the resident
-    /// limit and the tile.
-    /// </summary>
-    internal static EntityId SpawnVeteran(Simulation sim, DefId profession, int tile)
-    {
-        GameWorld world = sim.World!;
-        PassabilityGrid grid = world.Pathfinder.Grid;
-        EntityId home = Housing.FindHome(sim, grid.XOf(tile), grid.YOf(tile));
-        return Spawn(sim, world, tile, Mover.Idle, ResidentState.Idle, profession, home, ResidentEventKind.Spawned, veteran: true);
-    }
-
-    // Creates the resident at once: name and skills from the events stream, position on `tile`; a veteran joins the tavern's list first.
+    // Creates the resident at once: name and skills from the events stream, position on `tile`.
     private static EntityId Spawn(Simulation sim, GameWorld world, int tile, Mover mover, ResidentState state, DefId profession, EntityId home,
-        ResidentEventKind kind, bool veteran = false)
+        ResidentEventKind kind)
     {
         Xoshiro256StarStar rng = sim.Rng[RngStreamId.Events];
         int name = rng.NextInt(NameList(sim.Content).Names.Count);
@@ -371,11 +357,6 @@ internal static class ResidentRules
         world.Residents.Add(entity, resident);
         world.Jobs.Add(entity, ResidentJob.Idle(sim.Tick));
         world.Combatants.Add(entity, Combat.Combatants.ForResident(sim.Content, profession));
-        if (veteran)
-        {
-            world.Tavern.Add(entity);
-        }
-
         world.ReachedEra = IdOf(sim.Content, Construction.CurrentEra(sim).Id);
         Report(sim, world, kind, entity, resident);
         if (kind == ResidentEventKind.Arrived)

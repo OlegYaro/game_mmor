@@ -74,7 +74,7 @@ public static class GrowthSheet
             return null;
         }
 
-        var rows = new List<GrowthRow> { new(GrowthRowKind.Residents, string.Empty, Construction.EraPopulation(sim), next.MinPopulation) };
+        var rows = new List<GrowthRow> { new(GrowthRowKind.Residents, string.Empty, Construction.SettlementPopulation(sim), next.MinPopulation) };
         BuildingLevelDef def = center.Levels[level - 1];
         foreach (RequirementDef requirement in def.Requirements)
         {

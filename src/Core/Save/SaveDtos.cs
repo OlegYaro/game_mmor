@@ -48,10 +48,6 @@ public sealed record SaveHeader(int FormatVersion, string GameVersion, int World
 /// Wave 4a (Б14, Б15): the set-up siege engines, the fitted ballistas and the known engine blueprints (<see cref="Core.Siege.Engines.SiegeEngineState"/>);
 /// a v25 tail block written only while any exists, a file without it reads as a game with none.
 /// </param>
-/// <param name="Tavern">
-/// Wave 4b (Г4): the tavern's last rumour and veteran and the living veterans (<see cref="Core.Economy.TavernState"/>); a v25 tail block written
-/// only once used, a file without it reads as a game in which nothing was bought.
-/// </param>
 /// <param name="EraFeast">
 /// Wave 4b (Г9): the id of the last era whose feast was held (<see cref="Core.Heroes.EraFeastState"/>); a v25 tail field written only once a
 /// feast of an era was held, a file without it reads as a game with none.
@@ -77,7 +73,6 @@ public sealed record SaveBodyDto(
     ChiefDto Chief,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Battle.BattleTheatresDto? Battles = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Siege.Engines.SiegeEnginesDto? Engines = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Core.Economy.TavernDto? Tavern = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EraFeast = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Core.Raids.ScoutTripDto>? Scouting = null);
 

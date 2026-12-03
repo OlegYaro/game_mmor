@@ -12,8 +12,7 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Gameplay;
 
 /// <summary>
-/// Wave 4b-4 screenshots (<c>UI_SHOTS_SCENE=ladder</c>, ADR 0037): the development ladder in the era of the town. The tavern's rumour and
-/// veteran; the scout lodge with its camps and a scout on the road; the stable with the swordsmen it may mount; the world map's card of a camp
+/// Wave 4b-4 screenshots (<c>UI_SHOTS_SCENE=ladder</c>, ADR 0037): the development ladder in the era of the town. The scout lodge with its camps and a scout on the road; the stable with the swordsmen it may mount; the world map's card of a camp
 /// with «Разведать» and the strip of the declared Great Horde; the letter «Что открылось» of the era and the letters of the Horde. Not a test:
 /// the pictures are looked at by a person.
 /// </summary>
@@ -52,7 +51,6 @@ public partial class UiShots
             view.Camera.SetZoom(4f);
             view.Camera.CenterOnTile(hx + 1, hy + 1);
             LadderTownEra(sim, hall);
-            await LadderTavern(sim, view, selection);
             await LadderScouts(sim, view, selection);
             await LadderStable(sim, view, selection);
             await LadderMap(sim, world);
@@ -75,30 +73,7 @@ public partial class UiShots
         ref Building centre = ref sim.World!.Buildings.Get(hall);
         centre = centre with { Level = 2 };
         sim.Step(10);
-        GD.Print($"UI_SHOTS ladder: era {Construction.CurrentEra(sim).Id}, residents {Construction.EraPopulation(sim)}, centre era {Construction.CenterEra(sim).Id}, level {sim.World.Buildings.Get(hall).Level}");
-    }
-
-    // The tavern: a rumour and a veteran with their prices, the days they rest and what is missing.
-    private async Task LadderTavern(CoreSimulation sim, WorldView view, BuildingSelection selection)
-    {
-        if (!Smoke.BuildingRenderSmoke.TryFreeArea(sim, 3, 3, out int x, out int y))
-        {
-            GD.PushError("UI_SHOTS ladder: no place for the tavern");
-            return;
-        }
-
-        EntityId tavern = Smoke.BuildingRenderSmoke.PutFinished(sim, "tavern", x, y, 0, []);
-        sim.Step(2);
-        view.Camera.CenterOnTile(x + 1, y + 1);
-        selection.Select(tavern);
-        await Frames(6);
-        await Shot("w4b4_05_tavern");
-        _host.Send(new Core.Economy.BuyRumourCommand(tavern));
-        sim.Step(2);
-        await Frames(6);
-        GD.Print($"UI_SHOTS ladder: tavern {Inspector.Tavern.Text.Replace('\n', ' ')}");
-        await Shot("w4b4_06_tavern_rumour_rests");
-        selection.Select(EntityId.None);
+        GD.Print($"UI_SHOTS ladder: era {Construction.CurrentEra(sim).Id}, residents {Construction.SettlementPopulation(sim)}, centre era {Construction.CenterEra(sim).Id}, level {sim.World.Buildings.Get(hall).Level}");
     }
 
     // The scout lodge: the camps nearest first, then a scout on the road.

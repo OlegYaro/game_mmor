@@ -133,6 +133,24 @@ public sealed class StableTests
         Assert.Contains("riders", error, StringComparison.Ordinal);
     }
 
+    // Critic, stream 7-F: the stable takes riders only, so a guard hired straight into a post is kept by the barracks even when a stable
+    // stands nearer to the post.
+    [Fact]
+    [Trait("Req", "FR-WAR-04")]
+    [Trait("Req", "FR-WAR-12")]
+    public void AGuardHiredIntoAPostIsKeptByABarracksNotByANearerStable()
+    {
+        (Simulation sim, _) = JobTestWorld.NewSettlement();
+        GameWorld world = sim.World!;
+        (int x, int y) = SiegeTestWorld.FlatArea(sim, 13, 4);
+        EntityId post = SiegeTestWorld.Fort(sim, "tavern", x + 1, y + 1);
+        EntityId stable = SiegeTestWorld.Fort(sim, Riders.Building, x + 5, y + 1);
+        EntityId barracks = SiegeTestWorld.Fort(sim, "barracks", x + 9, y + 1);
+
+        Assert.Equal(barracks, JobRules.BarracksWithRoom(sim, world, world.Buildings.Get(post), "guard"));
+        Assert.Equal(stable, JobRules.BarracksWithRoom(sim, world, world.Buildings.Get(post), "rider"));
+    }
+
     // A settlement with food, a barracks (6 places) and a stable put straight into the world.
     private static (Simulation Sim, EntityId Barracks, EntityId Stable) Fortified()
     {

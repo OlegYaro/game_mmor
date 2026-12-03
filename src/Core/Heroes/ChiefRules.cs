@@ -76,14 +76,7 @@ public enum ChiefEventKind : byte
 
     // 19 and 20 were the town hall's charter chosen and in force (cut in step 2, wave 2.2, CUT-26); the numbers stay free.
 
-    /// <summary>
-    /// Wave 4b (Г4): a rumour of the tavern for <see cref="ChiefEvent.Amount"/> gold named the <see cref="ChiefEvent.Name"/> (a point of interest
-    /// kind) at <see cref="ChiefEvent.Reason"/> (<c>x,y</c>), now explored on the map.
-    /// </summary>
-    RumourBought = 21,
-
-    /// <summary>Wave 4b (Г4): a veteran came from the tavern for <see cref="ChiefEvent.Amount"/> gold as a <see cref="ChiefEvent.Name"/> (profession).</summary>
-    VeteranHired = 22,
+    // 21 and 22 were the tavern's rumour bought and veteran hired (cut in step 2, wave 2.2, CUT-07); the numbers stay free.
 
     /// <summary>
     /// Wave 4b (Г7): the chief of faction <see cref="ChiefEvent.Name"/> (its race id) declared the Great Horde from its stronghold

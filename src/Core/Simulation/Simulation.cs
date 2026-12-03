@@ -207,12 +207,9 @@ public sealed class Simulation : IStateHashable
         _commandState = new StateWriterAdapter(WriteCommandState);
         _gameState = new StateWriterAdapter(WriteGameState);
         _residentState = new StateWriterAdapter(w => World?.WriteResidentState(w));
-        // Wave 4b-1 (Г4, Г9): the tavern follows the economy, the feast of the era the chief; each writes nothing while unused.
-        _economyState = new StateWriterAdapter(w =>
-        {
-            World?.WriteEconomyState(w);
-            World?.Tavern.WriteState(w);
-        });
+        _economyState = new StateWriterAdapter(w => World?.WriteEconomyState(w));
+
+        // Wave 4b-1 (Г9): the feast of the era follows the chief; it writes nothing while unused.
         _poisState = new StateWriterAdapter(w =>
         {
             World?.Pois.WriteState(w);

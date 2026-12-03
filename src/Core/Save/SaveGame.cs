@@ -52,7 +52,6 @@ public static class SaveGame
             {
                 Factions = bodyDto.Factions with { Intel = world.Factions.Intel.Write(simulation.Content), TributeHolds = world.Factions.TributeHolds.Write(), CampGrowth = world.Factions.CampGrowth.Write(simulation), Horde = world.Factions.Horde.Write() },
                 Engines = world.Engines.Write(simulation.Content), // wave 4a (Б14, Б15)
-                Tavern = world.Tavern.Write(), // wave 4b (Г4)
                 EraFeast = world.EraFeast.Write(simulation.Content), // wave 4b (Г9)
                 Scouting = world.Scouting.Write(simulation.Content), // wave 4b (Г3)
             };
@@ -305,8 +304,8 @@ public static class SaveGame
                 return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {scouting}"));
             }
 
-            // Wave 4b (Г4, Г9): the tavern and the feast of an era, each a v25 tail block.
-            if ((Core.Economy.TavernState.Read(simulation, bodyDto.Tavern) ?? Core.Heroes.EraFeastState.Read(simulation, bodyDto.EraFeast)) is { } ladder)
+            // Wave 4b (Г9): the feast of an era, a v25 tail field.
+            if (Core.Heroes.EraFeastState.Read(simulation, bodyDto.EraFeast) is { } ladder)
             {
                 return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {ladder}"));
             }

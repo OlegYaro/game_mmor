@@ -1523,14 +1523,6 @@
             "feastGoldPerResident": 3,
             "feastArrivalPoints": 30,
             "feastDayOfWeek": 6
-          },
-          "tavern": {
-            "rumourGold": 80,
-            "rumourCooldownDays": 1,
-            "rumourRevealTiles": 8,
-            "veteranGoldByEra": [ 0, 0, 180, 250 ],
-            "veteranCooldownDays": 3,
-            "veteranProfession": "guard"
           }
         }
       ],

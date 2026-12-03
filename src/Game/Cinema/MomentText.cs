@@ -492,8 +492,6 @@ public static class MomentText
                     Signature = TextLine.Of("letter.deserted.sign"),
                     Seal = SealKind.Threat,
                 };
-            case MomentKind.RumourBought:
-            case MomentKind.VeteranHired:
             case MomentKind.HordeDeclared:
             case MomentKind.HordeMarched:
             case MomentKind.HordeBeaten:
@@ -511,11 +509,6 @@ public static class MomentText
         TextArg amount = Number(m.Amount);
         switch (m.Kind)
         {
-            case MomentKind.RumourBought:
-                return Card(m, herald: TextLine.Of("herald.rumour_bought", amount), chronicle: TextLine.Of("chronicle.rumour_bought"), mark: "mark_sack");
-            case MomentKind.VeteranHired:
-                TextArg trade = TextArg.Key("profession." + (m.Profession.Length == 0 ? "guard" : m.Profession) + ".name");
-                return Card(m, herald: TextLine.Of("herald.veteran_hired", trade, amount), chronicle: TextLine.Of("chronicle.veteran_hired", trade), mark: "mark_sword");
             case MomentKind.HordeDeclared:
                 return Card(m, herald: TextLine.Of("herald.horde_declared", faction, amount), chronicle: TextLine.Of("chronicle.horde_declared", faction), mark: "mark_sword") with
                 {

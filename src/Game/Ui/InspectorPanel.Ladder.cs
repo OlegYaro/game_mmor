@@ -6,16 +6,12 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The development ladder's blocks of <see cref="InspectorPanel"/> (wave 4b-4, ADR 0037): at the tavern its rumour and veteran
-/// (<see cref="TavernPanel"/>), at the scout lodge the scouts and the camps to send them to (<see cref="ScoutLodgePanel"/>), at the stable
-/// the swordsmen who may become riders (<see cref="StablePanel"/>). Each block reads Core and sends one command; none of them decides
-/// anything.
+/// The development ladder's blocks of <see cref="InspectorPanel"/> (wave 4b-4, ADR 0037): at the scout lodge the scouts and the camps
+/// to send them to (<see cref="ScoutLodgePanel"/>), at the stable the swordsmen who may become riders (<see cref="StablePanel"/>). Each
+/// block reads Core and sends one command; none of them decides anything.
 /// </summary>
 public partial class InspectorPanel
 {
-    /// <summary>The tavern's rumour and veteran.</summary>
-    public TavernPanel Tavern { get; private set; } = null!;
-
     /// <summary>The scout lodge's scouts and camps.</summary>
     public ScoutLodgePanel Scouts { get; private set; } = null!;
 
@@ -25,13 +21,10 @@ public partial class InspectorPanel
     private VBoxContainer BuildLadder()
     {
         var ladder = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
-        Tavern = new TavernPanel();
         Scouts = new ScoutLodgePanel();
         Stable = new StablePanel();
-        Tavern.Bind(() => _host);
         Scouts.Bind(() => _host);
         Stable.Bind(() => _host);
-        ladder.AddChild(Tavern);
         ladder.AddChild(Scouts);
         ladder.AddChild(Stable);
         return ladder;
@@ -42,7 +35,6 @@ public partial class InspectorPanel
         bool finished = own && building.State is BuildingState.Active or BuildingState.Upgrading;
         if (finished)
         {
-            Tavern.Update(sim, Selected);
             Scouts.Visible = false;
             Stable.Visible = false;
             if (string.Equals(def.Id, sim.Content.Campaign.Scouting?.Building, StringComparison.Ordinal))
@@ -58,7 +50,6 @@ public partial class InspectorPanel
             return;
         }
 
-        Tavern.Visible = false;
         Scouts.Visible = false;
         Stable.Visible = false;
     }

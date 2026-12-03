@@ -1162,7 +1162,7 @@ goal.take_warcamp.title,Возьмите боевой лагерь,Take a war ca
 goal.take_warcamp.why,"Замысел для войска из шести бойцов и больше: разграбьте, сожгите или подчините лагерь второго уровня. Возьмите машины из мастерской.","A plan for an army of six fighters or more: plunder, burn or subdue a camp of the second level. Take engines from the workshop."
 goal.take_warcamp.opens,Откроет: его добычу и чертежи его машин,Opens: its loot and the blueprints of its engines
 goal.find_catapult_blueprint.title,Найдите чертёж катапульты,Find the catapult blueprint
-goal.find_catapult_blueprint.why,"Чертёж лежит в руинах, у взятого лагеря или у союзника-людей. Слух в таверне подскажет, где руины.","The blueprint lies in ruins, in a taken camp or with an allied human town. A rumour in the tavern tells where the ruins are."
+goal.find_catapult_blueprint.why,"Чертёж лежит в руинах, у взятого лагеря или у союзника-людей. Руины ищите в тумане: их открывает герой в походе.","The blueprint lies in ruins, in a taken camp or with an allied human town. Look for the ruins in the fog: the hero finds them on his travels."
 goal.find_catapult_blueprint.opens,Откроет: катапульту против камня твердыни,Opens: the catapult against the stone of a stronghold
 goal.beat_horde.title,Отбейте Великую орду,Beat off the Great Horde
 goal.beat_horde.why,"Вождь орков с твердыней соберёт свои лагеря и пришлёт письмо за несколько дней. Держите стены, лучников и ополчение.","An orc chief with a stronghold gathers his camps and sends a letter days ahead. Hold the walls, the archers and the militia."
@@ -2216,22 +2216,6 @@ ui.army.engines,Машины,Engines
 ui.army.engines.none,"Машин нет: мастерская строит мантелеты, баллисты и катапульты","No engines: the siege workshop builds mantlets, ballistas and catapults"
 ui.army.engines.row,"{0} · прочность {1}% · {2}","{0} · strength {1}% · {2}"
 ui.army.engines.assembly,Собрано к бою: {0} из {1},Set up for battle: {0} of {1}
-ui.tavern.title,Таверна: слухи и ветераны,Tavern: rumours and veterans
-ui.tavern.rumour,Купить слух,Buy a rumour
-ui.tavern.veteran,Нанять ветерана,Hire a veteran
-ui.tavern.rumour.line,"Слух о руинах с чертежом: {0} зол., раз в {1} дн. Руины отметятся на карте.","A rumour of ruins with a blueprint: {0} gold, once in {1} days. The ruins are marked on the map."
-ui.tavern.veteran.line,"Ветеран с оружием со склада: {0} зол., раз в {1} дн. В порог жителей не входит.","A veteran with a weapon from the storages: {0} gold, once in {1} days. He is not counted towards the era's residents."
-ui.tavern.veteran.none,В вашу эпоху ветеранов в таверне не нанимают.,No veterans are hired at the tavern in your era.
-ui.tavern.rest,Отдых: ещё {0} дн.,Resting: {0} more days
-ui.tavern.why.not_a_tavern,Это не готовая таверна,This is not a finished tavern
-ui.tavern.why.cooldown,Таверна ещё отдыхает после прошлого раза,The tavern is still resting after the last time
-ui.tavern.why.no_gold,Не хватает золота в казне,Not enough gold in the treasury
-ui.tavern.why.no_ruins,Все руины уже открыты или разведаны,All ruins are opened or explored already
-ui.tavern.why.era,В эту эпоху ветеранов нет,There are no veterans in this era
-ui.tavern.why.full,В поселении уже предельное число жителей,The settlement holds as many residents as it may
-ui.tavern.why.no_barracks,Нет казармы со свободным местом,No barracks with a free place
-ui.tavern.why.no_weapon,На складах нет оружия для ветерана,No storage holds a weapon for the veteran
-ui.tavern.why.alarm,Тревога: сейчас никого не нанять,Alarm: nobody can be hired now
 ui.scout.title,Следопыты,Scouts
 ui.scout.out,В пути следопытов: {0} из {1},Scouts out: {0} of {1}
 ui.scout.trip,"{0} → {1}: {2}, ещё {3} ч","{0} → {1}: {2}, {3} h left"
@@ -2262,10 +2246,6 @@ ui.stable.why.alarm,Тревога: сейчас не посадить,Alarm: no
 ui.stable.why.no_gold,Не хватает золота в казне,Not enough gold in the treasury
 ui.horde.declared,"Великая орда ({0}): рог протрубил, выход через {1} дн. Присоединяются лагерей: {2}, около {3} очков","The Great Horde ({0}): the horn has sounded, it marches in {1} days. Camps joining: {2}, about {3} points"
 ui.horde.marching,Великая орда ({0}) идёт на вас: бойцов — {1},The Great Horde ({0}) marches on you: {1} fighters
-herald.rumour_bought,В таверне куплен слух о руинах за {0} зол.: место отмечено на карте,A rumour of ruins was bought at the tavern for {0} gold: the place is marked on the map
-chronicle.rumour_bought,В таверне купили слух о руинах.,A rumour of ruins was bought at the tavern.
-herald.veteran_hired,В таверне нанят ветеран ({0}) за {1} зол.,A veteran ({0}) was hired at the tavern for {1} gold
-chronicle.veteran_hired,В казарму пришёл ветеран ({0}).,A veteran ({0}) joined a barracks.
 herald.horde_declared,Протрубил рог: {0} собирают Великую орду — выход через {1} дн.,The horn sounds: {0} gather the Great Horde — it marches in {1} days
 chronicle.horde_declared,{0} объявили Великую орду.,{0} declared the Great Horde.
 letter.horde_declared.title,Великая орда,The Great Horde

@@ -1408,12 +1408,6 @@ public sealed class ContentCatalog
                 }
             }
 
-            if (levelDef.Tavern is { } tavern)
-            {
-                // Wave 4b (Г4): the veteran comes as a soldier's profession.
-                CheckTarget<ProfessionDef>(file, $"$.items[{index}].levels[{level}].tavern.veteranProfession", building.Id, tavern.VeteranProfession, "profession", byId, errors);
-            }
-
             if (level > 0 && levelDef.Defense?.Kind != building.Levels[0].Defense?.Kind)
             {
                 // A wall stays a wall over its levels: the siege layer keys the fortification by the building.

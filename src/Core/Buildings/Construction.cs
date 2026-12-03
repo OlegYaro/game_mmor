@@ -118,18 +118,6 @@ public static class Construction
     }
 
     /// <summary>
-    /// The residents that count towards the population threshold of the eras (wave 4b, Г4, critic В2): <see cref="SettlementPopulation"/>
-    /// without the tavern's veterans (<see cref="Economy.TavernState"/>), so gold buys no era. The era by population
-    /// (<see cref="CurrentEra"/>), the <c>population</c> requirement of a level and the era's cap on newcomers
-    /// (<see cref="Residents.Arrivals"/>) read it.
-    /// </summary>
-    public static int EraPopulation(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        return sim.World is { } world ? world.Residents.Count - world.Tavern.CountLiving(sim, world) : 0;
-    }
-
-    /// <summary>
     /// The era for <paramref name="population"/> residents: the era whose population range holds it. Below the first
     /// era's minimum (no residents yet) it is the first era.
     /// </summary>
@@ -162,14 +150,14 @@ public static class Construction
 
     /// <summary>
     /// The era of the player's settlement (FR-TECH-03, GDD §6 "gate = population + key building"): the era of the current
-    /// <see cref="EraPopulation"/> (the tavern's veterans left out, wave 4b) capped by the era the center opens (<see cref="CenterEra"/>), but never below
+    /// <see cref="SettlementPopulation"/> capped by the era the center opens (<see cref="CenterEra"/>), but never below
     /// the highest era reached before (<see cref="GameWorld.ReachedEra"/>). A settlement that loses residents keeps its
     /// era and territory, so no building ends up outside the territory.
     /// </summary>
     public static EraDef CurrentEra(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        EraDef byPopulation = EraFor(sim.Content, EraPopulation(sim));
+        EraDef byPopulation = EraFor(sim.Content, SettlementPopulation(sim));
         if (sim.World is not { } world)
         {
             return byPopulation;
@@ -464,7 +452,7 @@ public static class Construction
             bool met = requirement.Kind switch
             {
                 EraRequirement => sim.Content.TryGet(requirement.Value, out EraDef era) && CurrentEra(sim).Order >= era.Order,
-                PopulationRequirement => sim.Content.TryGet(requirement.Value, out EraDef era) && EraPopulation(sim) >= era.MinPopulation,
+                PopulationRequirement => sim.Content.TryGet(requirement.Value, out EraDef era) && SettlementPopulation(sim) >= era.MinPopulation,
                 SpecialistRequirement => HasResidentOf(sim, requirement.Value),
                 BuildingRequirement => CountFinished(sim, requirement.Value) >= (requirement.Count ?? 1),
                 HeroLevelRequirement => Heroes.ChiefRules.Level(sim) >= (requirement.Count ?? 1),

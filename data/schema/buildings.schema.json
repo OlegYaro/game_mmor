@@ -357,63 +357,6 @@
                   "additionalProperties": false,
                   "default": null,
                   "description": "Wave 3 (К13): a luxury building (tavern, chapel) at this level: its pull on newcomers and its weekly feast paid in gold. Provisional."
-                },
-                "tavern": {
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "rumourGold": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 100000,
-                      "description": "Gold a rumour of ruins costs (provisional)."
-                    },
-                    "rumourCooldownDays": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 365,
-                      "description": "Days after a rumour before the next one (provisional)."
-                    },
-                    "rumourRevealTiles": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 64,
-                      "description": "Radius in tiles explored around the ruins the rumour names (provisional)."
-                    },
-                    "veteranGoldByEra": {
-                      "type": "array",
-                      "items": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 100000
-                      },
-                      "description": "Gold a veteran costs in each era (camp, village, town, fortress); 0: not offered in that era (provisional)."
-                    },
-                    "veteranCooldownDays": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 365,
-                      "description": "Days after a veteran before the next one (provisional)."
-                    },
-                    "veteranProfession": {
-                      "type": "string",
-                      "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
-                      "description": "The soldier's profession a veteran comes as (a recruit of combat.json soldiers)."
-                    }
-                  },
-                  "required": [
-                    "rumourGold",
-                    "rumourCooldownDays",
-                    "rumourRevealTiles",
-                    "veteranGoldByEra",
-                    "veteranCooldownDays",
-                    "veteranProfession"
-                  ],
-                  "additionalProperties": false,
-                  "default": null,
-                  "description": "Wave 4b (Г4): the tavern's rumour of ruins and its veteran for hire at this level. Provisional."
                 }
               },
               "required": [

@@ -134,11 +134,6 @@ public static class SchemaGenerator
                         obj["minimum"] = Convert.ToDouble(range.Minimum, System.Globalization.CultureInfo.InvariantCulture);
                         obj["maximum"] = Convert.ToDouble(range.Maximum, System.Globalization.CultureInfo.InvariantCulture);
                         break;
-                    case Core.Content.ItemRangeAttribute range when obj["items"] is JsonObject items:
-                        // A range of every number of a list (the veteran's gold by era).
-                        items["minimum"] = range.Minimum;
-                        items["maximum"] = range.Maximum;
-                        break;
                     case RangeAttribute range:
                         obj["minimum"] = Convert.ToInt32(range.Minimum, System.Globalization.CultureInfo.InvariantCulture);
                         obj["maximum"] = Convert.ToInt32(range.Maximum, System.Globalization.CultureInfo.InvariantCulture);
