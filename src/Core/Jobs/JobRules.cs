@@ -800,7 +800,9 @@ internal static partial class JobRules
         job.ReplantTile >= 0 && job.FelledTrees >= sim.Content.Regrowth.TreesPerSapling;
 
     // Planting (FR-WORLD-04, P-70): a free tile near the last felled tree inside the territory, reserved like a node. Step 1 of
-    // the concept rework (A1-17): with no forest edge away from the buildings there, the debt is forgiven (cleared land stays clear).
+    // the concept rework (A1-17): only forest land away from the buildings (cleared land stays clear). Wave 3: with no such tile
+    // the debt is kept (up to maxOwedSaplings, as before wave 1a) and paid near a later felled tree, so the forest grows back
+    // even where its last tree near the settlement was felled.
     private static bool TryStartPlant(Simulation sim, GameWorld world, EntityId entity, Spot at, ref ResidentJob job, ref int checkedTiles)
     {
         if (WorkTerritory(sim, world, entity) is not { } territory)
@@ -811,8 +813,6 @@ internal static partial class JobRules
         int tile = JobSearch.FindPlantTile(sim, world, entity, job.ReplantTile, territory, at.Component, ref checkedTiles);
         if (tile < 0)
         {
-            Log(sim, LogLevel.Info, $"{entity} plants none of its {job.FelledTrees} felled trees: no forest edge away from the buildings near the last one");
-            job = job with { FelledTrees = 0 };
             return false;
         }
 

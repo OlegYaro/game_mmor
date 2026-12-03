@@ -6,7 +6,8 @@ namespace Game.Ui;
 /// <summary>
 /// The one top bar (FR-UI-01; UI v2 wave 3, FINAL-SPEC §5.1, mockups 01 and 05): a strip 40 high across the whole top edge on the
 /// HUD's surface (glass or leather) with its bottom hairline, and in one row with margins of 8: the clock (the day's arc, the time in
-/// the number type, «День 23 · Лето, 5-й» muted), a divider, the speed switch, a divider, the <see cref="ResourceBar"/> (six groups,
+/// the number type, «День 23 · Лето, 5-й» muted), a divider, the speed switch with «Ждать до…» beside it (concept rework step 1,
+/// wave 3), a divider, the <see cref="ResourceBar"/> (six groups,
 /// a divider, residents and storages), then the free space and the tools on the right — «Вести» and «Письма» with their counts,
 /// «?» (the keys) and the menu's lines. Overlap is impossible by construction: the row hands its width to its parts, the clock,
 /// the speed and the tools take their minimum, and the resources take the rest (on a narrow bar their changes hide first, see
@@ -36,6 +37,9 @@ public partial class TopBar : Control
 
     /// <summary>The speed switch.</summary>
     public SpeedSwitch Speed { get; private set; } = null!;
+
+    /// <summary>«Ждать до…» beside the speed (concept rework step 1, wave 3, UX-19): its menu of goals, or the goal on and its cancel.</summary>
+    public HudButton Wait { get; private set; } = null!;
 
     /// <summary>The resource strip in the middle.</summary>
     public ResourceBar Resources { get; private set; } = null!;
@@ -97,6 +101,8 @@ public partial class TopBar : Control
 
         Speed = new SpeedSwitch("Speeds") { TooltipText = "ui.hud.speed_tooltip" };
         row.AddChild(Speed);
+        Wait = new HudButton("HudWait", "ui.warp.button") { TooltipText = "ui.warp.button_tip" };
+        row.AddChild(Wait);
         row.AddChild(new HudSeparator(vertical: true));
 
         Resources = new ResourceBar { Name = "ResourceBar" };

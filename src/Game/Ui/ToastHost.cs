@@ -88,6 +88,12 @@ public partial class ToastHost : Control
     /// <summary>New messages since the player last opened the chronicle («Вести» on the top bar counts them).</summary>
     public int Unread { get; private set; }
 
+    /// <summary>
+    /// Messages of level «important» or «critical» shown since the start, repeats included (concept rework step 1, wave 3: «Ждать до
+    /// следующей вести» stops when it grows).
+    /// </summary>
+    public int ImportantShown { get; private set; }
+
     /// <summary>The player has seen the news (the chronicle opened): «Вести» counts from zero again.</summary>
     public void MarkRead() => Unread = 0;
 
@@ -152,6 +158,11 @@ public partial class ToastHost : Control
 
         Build();
         NewsItem item = _feed.Add(key);
+        if (item.Level >= NewsLevel.Important)
+        {
+            ImportantShown++;
+        }
+
         if (_views.TryGetValue(item, out Notice? view))
         {
             // The same message again: its time starts over and the counter goes up.

@@ -82,11 +82,12 @@ public sealed partial class TileChanges
     }
 
     /// <summary>
-    /// The grown trees (a node or a regrown tree with wood left; no saplings) within <paramref name="radius"/> (Chebyshev) of
-    /// (<paramref name="x"/>, <paramref name="y"/>), the tile itself aside, counted up to <paramref name="enough"/> (the count
-    /// stops there; 0 counts nothing). Step 1 of the concept rework (A1-17): the forest's edge for a sapling.
+    /// The forest within <paramref name="radius"/> (Chebyshev) of (<paramref name="x"/>, <paramref name="y"/>), the tile itself
+    /// aside: grown trees (a node or a regrown tree with wood left) and, since wave 3 of step 1, saplings in either stage, so a
+    /// replanted grove is a forest too; counted up to <paramref name="enough"/> (the count stops there; 0 counts nothing). Step 1
+    /// of the concept rework (A1-17): the forest's edge for a sapling.
     /// </summary>
-    public int CountTreesWithin(int x, int y, int radius, int enough)
+    public int CountForestWithin(int x, int y, int radius, int enough)
     {
         CheckTile(x, y);
         int count = 0;
@@ -94,7 +95,7 @@ public sealed partial class TileChanges
         {
             for (int nx = Math.Max(0, x - radius); nx <= Math.Min(Size - 1, x + radius) && count < enough; nx++)
             {
-                count += (nx != x || ny != y) && GetEffectiveResource(nx, ny) == ResourceKind.Tree ? 1 : 0;
+                count += (nx != x || ny != y) && (GetEffectiveResource(nx, ny) == ResourceKind.Tree || IsSapling(nx, ny)) ? 1 : 0;
             }
         }
 

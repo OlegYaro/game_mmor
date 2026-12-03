@@ -65,7 +65,7 @@
             "default": 0,
             "minimum": 0,
             "maximum": 100,
-            "description": "A sapling goes only to the forest's edge: at least this many trees within plantEdgeRadius; 0 anywhere (provisional)."
+            "description": "A sapling goes only to the forest's edge: at least this many trees or saplings within plantEdgeRadius; 0 anywhere (provisional)."
           },
           "plantEdgeRadius": {
             "type": "integer",
@@ -80,6 +80,18 @@
             "minimum": 0,
             "maximum": 64,
             "description": "Least distance in tiles from a sapling to any building, so cleared land stays clear; 0 only the tiles around a building (provisional)."
+          },
+          "plantOnForestGround": {
+            "type": "boolean",
+            "default": false,
+            "description": "A tile where the map's own tree was felled is forest ground and takes a sapling without plantEdgeTrees around it (provisional)."
+          },
+          "plantFarRadius": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 64,
+            "description": "When no tile within plantRadius fits (the tree stood on cleared land), the sapling goes to the nearest fitting tile within this radius; 0 or not above plantRadius: only plantRadius (provisional)."
           },
           "maxFelledTrees": {
             "type": "integer"

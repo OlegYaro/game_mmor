@@ -184,4 +184,30 @@ public sealed class LocalizationTests
             }
         }
     }
+
+    // The stop reasons the game finds itself (src/Game/Ui/TimeWarpDriver.cs).
+    private static readonly string[] _gameStops = ["letter", "news", "battle"];
+
+    /// <summary>
+    /// The fast time (concept rework step 1, wave 3, UX-19; src/Game/Ui/Hud.cs, TimeWarpDriver.cs): every stop reason Core names, the
+    /// game's own (a letter, the news, the battle), every refusal and block, and every goal's line, tip and caption have a text.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-TIME-02")]
+    [Trait("Req", "FR-UI-09")]
+    public void EveryKeyOfTheFastTimeHasAText()
+    {
+        Dictionary<string, string[]> rows = ReadCsv(out _);
+        Assert.All(Enum.GetValues<Core.Sim.TimeStop>(), stop => Assert.Contains(Core.Sim.TimeWarp.KeyOf(stop), rows.Keys));
+        Assert.All(_gameStops, name => Assert.Contains("ui.warp.stop." + name, rows.Keys));
+        Assert.All(Enum.GetValues<Core.Sim.WaitRefusal>(), r => Assert.Contains("ui.warp.refused." + Core.Sim.TimeWarp.NameOf(r), rows.Keys));
+        Assert.All(Enum.GetValues<Core.Sim.FastBlock>(), b => Assert.Contains("ui.warp.block." + Core.Sim.TimeWarp.NameOf(b), rows.Keys));
+        foreach (Core.Sim.WaitGoal goal in Enum.GetValues<Core.Sim.WaitGoal>().Where(g => g != Core.Sim.WaitGoal.None))
+        {
+            string name = Core.Sim.TimeWarp.NameOf(goal);
+            Assert.Contains("ui.warp.goal." + name, rows.Keys);
+            Assert.Contains("ui.warp.goal_tip." + name, rows.Keys);
+            Assert.Contains("ui.warp.on." + name, rows.Keys);
+        }
+    }
 }

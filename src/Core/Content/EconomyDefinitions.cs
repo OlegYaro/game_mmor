@@ -237,12 +237,23 @@ public sealed record RoadsBalanceDef(
 /// <param name="PlantMinTreeDistance">Least Chebyshev distance from a sapling to any other tree, sapling or tile reserved for one.</param>
 /// <param name="PlantEdgeTrees">
 /// Step 1 of the concept rework (A1-17): a sapling goes only to the forest's edge, a tile with at least this many trees within
-/// <paramref name="PlantEdgeRadius"/>; 0: anywhere.
+/// <paramref name="PlantEdgeRadius"/> (saplings count too since wave 3); 0: anywhere.
 /// </param>
 /// <param name="PlantEdgeRadius">Radius in tiles (Chebyshev) in which <paramref name="PlantEdgeTrees"/> are counted.</param>
 /// <param name="PlantBuildingDistance">
 /// Step 1 of the concept rework (A1-17): least Chebyshev distance from a sapling to any building's footprint, so the land the
 /// settlement cleared does not grow over again; 0: only the eight tiles around a building stay free.
+/// </param>
+/// <param name="PlantOnForestGround">
+/// Step 1 of the concept rework, wave 3 (A1-17 fix): a tile where the map's own tree stood (felled, its stump gone) is forest
+/// ground and takes a sapling without <paramref name="PlantEdgeTrees"/> around it, so a felled forest grows back where it was
+/// even when no tree of it is left; the building distance and the other rules still hold.
+/// </param>
+/// <param name="PlantFarRadius">
+/// Step 1 of the concept rework, wave 3 (A1-17 fix): when nothing within <paramref name="PlantRadius"/> fits — the tree stood on
+/// the land the settlement cleared — the sapling still goes to the nearest fitting tile within this radius (the forest away from
+/// the buildings), so the forest as a whole keeps its trees; with no tile there either the planter keeps its debt (up to
+/// <paramref name="MaxOwedSaplings"/>) for a later felled tree.
 /// </param>
 public sealed record RegrowthBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
@@ -253,9 +264,11 @@ public sealed record RegrowthBalanceDef(
     [property: Range(1, 100)] [property: Description("Most saplings a resident owes at once (provisional).")] int MaxOwedSaplings,
     [property: Range(1, 32)] [property: Description("Radius in tiles around the last felled tree where its sapling may go (provisional).")] int PlantRadius,
     [property: Range(1, 8)] [property: Description("Least Chebyshev distance from a sapling to another tree or sapling (provisional).")] int PlantMinTreeDistance,
-    [property: Range(0, 100)] [property: Description("A sapling goes only to the forest's edge: at least this many trees within plantEdgeRadius; 0 anywhere (provisional).")] int PlantEdgeTrees = 0,
+    [property: Range(0, 100)] [property: Description("A sapling goes only to the forest's edge: at least this many trees or saplings within plantEdgeRadius; 0 anywhere (provisional).")] int PlantEdgeTrees = 0,
     [property: Range(1, 8)] [property: Description("Radius in tiles where plantEdgeTrees are counted (provisional).")] int PlantEdgeRadius = 3,
-    [property: Range(0, 64)] [property: Description("Least distance in tiles from a sapling to any building, so cleared land stays clear; 0 only the tiles around a building (provisional).")] int PlantBuildingDistance = 0) : IContentDef
+    [property: Range(0, 64)] [property: Description("Least distance in tiles from a sapling to any building, so cleared land stays clear; 0 only the tiles around a building (provisional).")] int PlantBuildingDistance = 0,
+    [property: Description("A tile where the map's own tree was felled is forest ground and takes a sapling without plantEdgeTrees around it (provisional).")] bool PlantOnForestGround = false,
+    [property: Range(0, 64)] [property: Description("When no tile within plantRadius fits (the tree stood on cleared land), the sapling goes to the nearest fitting tile within this radius; 0 or not above plantRadius: only plantRadius (provisional).")] int PlantFarRadius = 0) : IContentDef
 {
     /// <summary>The most felled trees a saved job may count (the bound of <see cref="MaxFelledTrees"/> the data may give).</summary>
     public const int MaxSavedFelledTrees = 1000;

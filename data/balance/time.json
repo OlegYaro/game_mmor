@@ -25,7 +25,8 @@
           "coldSlowdownPermille": 700
         }
       ],
-      "firewoodItem": "wood"
+      "firewoodItem": "wood",
+      "morningHour": 6
     }
   ]
 }

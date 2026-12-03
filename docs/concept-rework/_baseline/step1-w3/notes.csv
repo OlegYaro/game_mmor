@@ -1,0 +1,27 @@
+run,day,note
+design_normal_s1001,16.42,track: somebody went on the track of camp 5 on day 16
+design_normal_s1001,18.38,track: somebody went on the track of camp 5 on day 18
+design_normal_s1001,19.41,track: camp 5 told by the hunters on day 19 after 72 game hours
+design_normal_s2002,15.11,track: somebody went on the track of camp 5 on day 15
+design_normal_s2002,17.83,track: camp 5 found by the scout on day 17 after 65 game hours
+design_normal_s3003,4.65,mine: the vein is outside the territory (90 tiles); an outpost goes first
+design_normal_s3003,15.66,track: somebody went on the track of camp 5 on day 15
+design_normal_s3003,16.67,track: somebody went on the track of camp 5 on day 16
+design_normal_s3003,18.31,track: somebody went on the track of camp 5 on day 18
+design_normal_s3003,18.65,track: camp 5 told by the hunters on day 18 after 72 game hours
+design_normal_s4004,14.33,track: somebody went on the track of camp 5 on day 14
+design_normal_s4004,16.29,track: camp 5 found by the scout on day 16 after 46 game hours
+design_normal_s4004,21.26,raid: ended on day 21 (beaten)
+novice_hints_normal_s1001,16.14,track: somebody went on the track of camp 5 on day 16
+novice_hints_normal_s1001,17.84,track: camp 5 found by the scout on day 17 after 40 game hours
+novice_hints_normal_s1001,56,hero: no reachable BerryBush within 48 tiles
+novice_hints_normal_s2002,14.64,track: somebody went on the track of camp 5 on day 14
+novice_hints_normal_s2002,15.8,track: camp 5 found by the scout on day 15 after 27 game hours
+novice_hints_normal_s2002,72.8,hero: no reachable BerryBush within 48 tiles
+novice_hints_normal_s2002,81.71,caravan turned back: alarm
+novice_hints_normal_s3003,15.52,track: somebody went on the track of camp 5 on day 15
+novice_hints_normal_s3003,18.28,track: camp 5 found by the scout on day 18 after 66 game hours
+novice_hints_normal_s4004,0.25,hero: no reachable BerryBush within 48 tiles
+novice_hints_normal_s4004,14.33,track: somebody went on the track of camp 5 on day 14
+novice_hints_normal_s4004,17.28,track: somebody went on the track of camp 5 on day 17
+novice_hints_normal_s4004,17.33,track: camp 5 told by the hunters on day 17 after 72 game hours

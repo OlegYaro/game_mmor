@@ -10,9 +10,11 @@
       "maxOwedSaplings": 5,
       "plantRadius": 6,
       "plantMinTreeDistance": 2,
-      "plantEdgeTrees": 3,
+      "plantEdgeTrees": 1,
       "plantEdgeRadius": 3,
-      "plantBuildingDistance": 12
+      "plantBuildingDistance": 12,
+      "plantOnForestGround": true,
+      "plantFarRadius": 40
     }
   ]
 }

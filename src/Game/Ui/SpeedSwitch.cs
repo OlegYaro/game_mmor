@@ -4,16 +4,36 @@ using Godot;
 namespace Game.Ui;
 
 /// <summary>
-/// The speed switch of the top bar (UI v2 wave 3, FINAL-SPEC §5.1): four segments 28 × 24 — pause (two bars 10 × 12), ×1, ×2, ×4 —
-/// in a sunken well with a margin of 2; the chosen one filled with the HUD's accent, the one under the pointer lighter. Drawn in
-/// code; a click raises <see cref="Chosen"/> with the segment (0: pause). The owner says which one is on (<see cref="Selected"/>).
+/// The speed switch of the top bar (UI v2 wave 3, FINAL-SPEC §5.1): segments 28 × 24 — pause (two bars 10 × 12), ×1, ×2, ×4 and,
+/// since step 1 wave 3 of the concept rework (UX-19), ×8 — in a sunken well with a margin of 2; the chosen one filled with the HUD's
+/// accent, the one under the pointer lighter; ×8 muted while <see cref="FastBlocked"/> (no peace: the click is still raised, the
+/// owner says why). Drawn in code; a click raises <see cref="Chosen"/> with the segment (0: pause). The owner says which one is on
+/// (<see cref="Selected"/>).
 /// </summary>
 public partial class SpeedSwitch : Control
 {
-    private static readonly string[] _labels = ["", "×1", "×2", "×4"];
+    /// <summary>The segment of ×8.</summary>
+    public const int FastSegment = 4;
+
+    private static readonly string[] _labels = ["", "×1", "×2", "×4", "×8"];
 
     private int _selected = 1;
     private int _hover = -1;
+    private bool _fastBlocked;
+
+    /// <summary>True while ×8 is not available (drawn muted, never lit by the pointer).</summary>
+    public bool FastBlocked
+    {
+        get => _fastBlocked;
+        set
+        {
+            if (_fastBlocked != value)
+            {
+                _fastBlocked = value;
+                QueueRedraw();
+            }
+        }
+    }
 
     /// <summary>A switch with the id <paramref name="id"/>.</summary>
     public SpeedSwitch(string id)
@@ -32,10 +52,10 @@ public partial class SpeedSwitch : Control
     {
     }
 
-    /// <summary>A segment was clicked: 0 pause, 1 to 3 the speeds ×1, ×2, ×4.</summary>
+    /// <summary>A segment was clicked: 0 pause, 1 to 4 the speeds ×1, ×2, ×4, ×8.</summary>
     public event Action<int>? Chosen;
 
-    /// <summary>The segment shown on (0 pause, 1 to 3 the speeds).</summary>
+    /// <summary>The segment shown on (0 pause, 1 to 4 the speeds).</summary>
     public int Selected
     {
         get => _selected;
@@ -95,6 +115,10 @@ public partial class SpeedSwitch : Control
             {
                 HudDraw.Gradient(this, box, HudDraw.Hud.AccentLight, HudDraw.Hud.Accent, Tok.Grid - 1);
                 ink = HudDraw.Hud.AccentInk;
+            }
+            else if (i == FastSegment && _fastBlocked)
+            {
+                ink = HudDraw.Hud.LineStrong; // dimmer than the muted captions: not available now
             }
             else if (i == _hover)
             {

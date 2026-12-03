@@ -27,7 +27,15 @@ public partial class Hud : Control
     private static readonly string[] _seasonKeys =
         ["ui.hud.season.spring", "ui.hud.season.summer", "ui.hud.season.autumn", "ui.hud.season.winter"];
 
-    private static readonly GameSpeed[] _speeds = [GameSpeed.X1, GameSpeed.X2, GameSpeed.X4];
+    // Concept rework step 1, wave 3 (UX-19): ×8 is the fourth speed, offered only in peace (TimeWarpDriver).
+    private static readonly GameSpeed[] _speeds = [GameSpeed.X1, GameSpeed.X2, GameSpeed.X4, TimeWarp.FastSpeed];
+
+    // The ids of the «Ждать до…» menu: the goals by their value, then the construction brake.
+    private const int BrakeItem = 100;
+
+    private static readonly WaitGoal[] _waitGoals = [WaitGoal.Morning, WaitGoal.Resident, WaitGoal.News, WaitGoal.Construction, WaitGoal.Raid];
+
+    private PopupMenu _waitMenu = null!;
 
     // Iteration 2 (Б22): the city's windows and panels hidden by the battle mode, with how they were.
     private readonly List<(Node Node, bool Visible, ProcessModeEnum Mode)> _cityUi = [];
@@ -62,6 +70,12 @@ public partial class Hud : Control
 
     /// <summary>The top bar (clock, speed, resources, tools).</summary>
     public TopBar Bar { get; private set; } = null!;
+
+    /// <summary>The fast time ×8 and «Ждать до…» (concept rework step 1, wave 3); the owner gives it the letters and the feed to watch.</summary>
+    public TimeWarpDriver Warp { get; } = new();
+
+    /// <summary>The menu of «Ждать до…» (smoke tests read its items).</summary>
+    public PopupMenu WaitMenu => _waitMenu;
 
     /// <summary>The resource strip of the top bar.</summary>
     public ResourceBar Resources => Bar.Resources;
@@ -148,6 +162,10 @@ public partial class Hud : Control
         Bar = new TopBar();
         AddChild(Bar);
         Bar.Speed.Chosen += OnSpeed;
+        Bar.Wait.Pressed += OnWaitPressed;
+        _waitMenu = new PopupMenu { Name = "WaitMenu" };
+        _waitMenu.IdPressed += id => ChooseWait((int)id);
+        AddChild(_waitMenu);
         Bar.News.Pressed += () => NewsRequested?.Invoke();
         Bar.Letters.Pressed += () => LettersRequested?.Invoke();
         Bar.Menu.Pressed += () => MenuRequested?.Invoke();
@@ -261,6 +279,12 @@ public partial class Hud : Control
     public override void _Process(double delta)
     {
         StepCard(delta);
+        if (_host is { IsRunning: true } running)
+        {
+            // Every frame: the brake of the fast time must not wait for the refresh.
+            Warp.Step(running, InBattle);
+        }
+
         if (_host is not { IsRunning: true } || ++_frame % FramesPerRefresh != 0)
         {
             return;
@@ -272,6 +296,7 @@ public partial class Hud : Control
         TickScheduler scheduler = _host.Scheduler;
         int speed = scheduler.IsPaused ? 0 : Math.Max(0, Array.IndexOf(_speeds, scheduler.Speed)) + 1;
         Bar.Speed.Selected = speed;
+        RefreshWarp(sim);
 
         string season = d.Season < _seasonKeys.Length
             ? Tr(_seasonKeys[d.Season])
@@ -446,14 +471,99 @@ public partial class Hud : Control
         {
             _host.Scheduler.TogglePause();
         }
+        else if (slot == SpeedSwitch.FastSegment)
+        {
+            // ×8 only in peace: refused with the reason in a toast, the speed stays.
+            Warp.TryFast(_host);
+        }
         else
         {
             _host.Scheduler.IsPaused = false;
             _host.Scheduler.TrySetSpeed(_speeds[slot - 1]);
         }
 
-        Bar.Speed.Selected = _host.Scheduler.IsPaused ? 0 : slot;
+        Bar.Speed.Selected = _host.Scheduler.IsPaused ? 0 : Math.Max(0, Array.IndexOf(_speeds, _host.Scheduler.Speed)) + 1;
         _shown = string.Empty;
+        _frame = FramesPerRefresh - 1;
+    }
+
+    // ×8 muted out of peace (its reason in the switch's tooltip); «Ждать до…» shows the goal on, lit.
+    private void RefreshWarp(Simulation sim)
+    {
+        FastBlock block = TimeWarp.WhyNotFast(sim);
+        Bar.Speed.FastBlocked = block != FastBlock.None || InBattle;
+        Bar.Speed.TooltipText = block == FastBlock.None
+            ? "ui.hud.speed_tooltip"
+            : Tr("ui.hud.speed_tooltip") + "\n" + Tr("ui.warp.block." + TimeWarp.NameOf(block));
+        WaitGoal goal = Warp.Goal;
+        Bar.Wait.SetCaption(goal == WaitGoal.None ? "ui.warp.button" : "ui.warp.on." + TimeWarp.NameOf(goal));
+        Bar.Wait.Selected = goal != WaitGoal.None;
+        Bar.Wait.TooltipText = goal == WaitGoal.None ? "ui.warp.button_tip" : "ui.warp.cancel_tip";
+    }
+
+    // «Ждать до…»: while a wait is on, the press calls it off; otherwise the menu of goals opens under the button.
+    private void OnWaitPressed()
+    {
+        if (_host is not { IsRunning: true } host)
+        {
+            return;
+        }
+
+        if (Warp.Goal != WaitGoal.None)
+        {
+            Warp.Cancel(host);
+            host.ShowToast("ui.warp.cancelled");
+            _frame = FramesPerRefresh - 1;
+            return;
+        }
+
+        OpenWaitMenu();
+    }
+
+    /// <summary>Fills the menu of «Ждать до…» from the state now and opens it under the button (smoke tests call it too).</summary>
+    public void OpenWaitMenu()
+    {
+        if (_host is not { IsRunning: true } host)
+        {
+            return;
+        }
+
+        _waitMenu.Clear();
+        foreach (WaitGoal goal in _waitGoals)
+        {
+            _waitMenu.AddItem(Tr("ui.warp.goal." + TimeWarp.NameOf(goal)), (int)goal);
+            int index = _waitMenu.GetItemIndex((int)goal);
+            WaitRefusal refusal = TimeWarp.WhyNotWait(host.Simulation, goal);
+            _waitMenu.SetItemDisabled(index, refusal != WaitRefusal.None);
+            _waitMenu.SetItemTooltip(index, refusal == WaitRefusal.None
+                ? Tr("ui.warp.goal_tip." + TimeWarp.NameOf(goal))
+                : Tr("ui.warp.refused." + TimeWarp.NameOf(refusal)));
+        }
+
+        _waitMenu.AddSeparator();
+        _waitMenu.AddCheckItem(Tr("ui.warp.brake_construction"), BrakeItem);
+        _waitMenu.SetItemChecked(_waitMenu.GetItemIndex(BrakeItem), UserSettings.WarpBrakeOnConstruction);
+        _waitMenu.SetItemTooltip(_waitMenu.GetItemIndex(BrakeItem), Tr("ui.warp.brake_construction_tip"));
+        Rect2 button = Bar.Wait.GetGlobalRect();
+        _waitMenu.Popup(new Rect2I(new Vector2I((int)button.Position.X, (int)button.End.Y), Vector2I.Zero));
+    }
+
+    /// <summary>A line of the menu of «Ждать до…»: a goal starts the wait, the check line turns the construction brake on or off.</summary>
+    public void ChooseWait(int id)
+    {
+        if (_host is not { IsRunning: true } host)
+        {
+            return;
+        }
+
+        if (id == BrakeItem)
+        {
+            UserSettings.SetWarpBrakeOnConstruction(!UserSettings.WarpBrakeOnConstruction);
+            return;
+        }
+
+        Warp.TryWait(host, (WaitGoal)id);
+        Bar.Speed.Selected = host.Scheduler.IsPaused ? 0 : Math.Max(0, Array.IndexOf(_speeds, host.Scheduler.Speed)) + 1;
         _frame = FramesPerRefresh - 1;
     }
 }

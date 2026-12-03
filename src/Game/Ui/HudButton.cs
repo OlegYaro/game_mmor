@@ -51,6 +51,18 @@ public partial class HudButton : BaseButton
     /// <summary>The caption as shown (translated).</summary>
     public string Caption => Tr(_caption);
 
+    /// <summary>Changes the caption (a translation key or text); the button resizes to it.</summary>
+    public void SetCaption(string caption)
+    {
+        ArgumentNullException.ThrowIfNull(caption);
+        if (caption != _caption)
+        {
+            _caption = caption;
+            UpdateMinimumSize();
+            QueueRedraw();
+        }
+    }
+
     /// <summary>The count in the pill (0: no pill).</summary>
     public int Count
     {

@@ -200,7 +200,13 @@ public sealed class OwnerRequestsEndToEndTests
         Simulation sim = FactionTestWorld.NewRealGame();
         var recorder = new ReplayRecorder(sim);
         recorder.Enqueue(new RevealAllCommand());
-        recorder.Enqueue(new SetWantCommand("farmer", 0)); // the test world's farmers' want (no automatic one), for the replay too
+        // The test world has no automatic wants (WithoutAutoWants sets them straight, outside the commands): the same by command for
+        // the replay too. Since step 1 of the concept rework (P-239) the lumberjacks and the stonemasons are automatic as well as the
+        // farmers, and a replay that kept them automatic went its own way.
+        foreach (WantDef want in sim.Content.Labor.Wants.Where(w => w.Default == LaborBalanceDef.AutoWant))
+        {
+            recorder.Enqueue(new SetWantCommand(want.Profession, 0));
+        }
         foreach (string id in new[] { "campfire", "storage" })
         {
             BuildingDef def = sim.Content.Get<BuildingDef>(Item(sim, id));

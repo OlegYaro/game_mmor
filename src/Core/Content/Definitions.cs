@@ -21,6 +21,7 @@ public interface IContentDef
 /// <param name="SeasonsPerYear">Seasons in a year.</param>
 /// <param name="Seasons">What each season does (wave 3, V3 = A, К15), in calendar order from spring; omitted: no season changes anything.</param>
 /// <param name="FirewoodItem">Item the houses burn while a season asks for firewood (<see cref="SeasonDef.FirewoodPerResidentPermille"/>).</param>
+/// <param name="MorningHour">The hour «Ждать до утра» stops at (concept rework step 1, wave 3, UX-19; <see cref="Sim.TimeWarpWatch"/>).</param>
 public sealed record TimeBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 1000)] int TicksPerSecond,
@@ -33,7 +34,10 @@ public sealed record TimeBalanceDef(
     IReadOnlyList<SeasonDef>? Seasons = null,
     [property: RegularExpression(ContentId.Pattern)]
     [property: Description("Item the houses burn while a season asks for firewood (wave 3). Default wood.")]
-    string FirewoodItem = "wood") : IContentDef
+    string FirewoodItem = "wood",
+    [property: Range(0, 23)]
+    [property: Description("Hour of the morning «Ждать до утра» stops at (concept rework step 1, wave 3, UX-19). Default 6.")]
+    int MorningHour = 6) : IContentDef
 {
     // A season that changes nothing (no season data). A field, not a property: the content check walks properties.
     private static readonly SeasonDef _plainSeason = new("plain");

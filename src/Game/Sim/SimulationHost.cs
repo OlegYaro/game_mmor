@@ -30,6 +30,15 @@ public partial class SimulationHost : Node
     /// <summary>Most ticks of a travel in one frame, whatever the budget (a guard for very fast machines and a stalled clock).</summary>
     public const int TravelMaxTicksPerFrame = 3000;
 
+    /// <summary>
+    /// Real time the ticks of one frame may take at ×8 (concept rework step 1, wave 3, UX-19): the tick budget of NFR-02; the ticks
+    /// over it are dropped like those over the scheduler's cap, so the frame rate holds and the game runs a little slower.
+    /// </summary>
+    public const long FastFrameBudgetMicroseconds = 8_000;
+
+    /// <summary>Ticks dropped at ×8 by <see cref="FastFrameBudgetMicroseconds"/> since the start (diagnostics).</summary>
+    public long FastTicksDropped { get; private set; }
+
     private CoreSimulation? _observed;
 
     /// <summary>Holder of the current simulation (the console's <c>load</c> replaces its content).</summary>
@@ -322,9 +331,18 @@ public partial class SimulationHost : Node
         }
 
         int ticks = Scheduler.Advance((long)(delta * MicrosecondsPerSecond) * _timeScale / FullTimeScale);
+        ulong started = Time.GetTicksUsec();
         for (int i = 0; i < ticks; i++)
         {
             Step(Holder.Current);
+
+            // Concept rework step 1, wave 3 (UX-19): at ×8 the ticks of a frame stop at the budget, the rest is dropped (the game
+            // runs slower than ×8 on a slow machine instead of dropping frames); the result is the same as at ×1.
+            if (Scheduler.Speed == TimeWarp.FastSpeed && i + 1 < ticks && (long)(Time.GetTicksUsec() - started) >= FastFrameBudgetMicroseconds)
+            {
+                FastTicksDropped += ticks - i - 1;
+                break;
+            }
         }
 
         if (ticks > 0)

@@ -38,6 +38,7 @@ public static class UserSettings
     private const string UiThemeKey = "ui_theme";
     private const string BuildMenuKey = "build_menu";
     private const string PlatesKey = "plates_for_all";
+    private const string WarpBrakeKey = "warp_brake_construction";
     private const string MapSection = "map";
     private const string MapLayerPrefix = "layer_";
 
@@ -142,6 +143,22 @@ public static class UserSettings
         _instantText = on;
         CinemaChanged?.Invoke();
         Save();
+    }
+
+    /// <summary>
+    /// Concept rework step 1, wave 3 (UX-19): the end of a construction brakes the fast time ×8 to ×1 too (off by default: the
+    /// dangers, the letters and the goal of «Ждать до…» always brake).
+    /// </summary>
+    public static bool WarpBrakeOnConstruction { get; private set; }
+
+    /// <summary>Turns the construction brake of the fast time on or off and saves.</summary>
+    public static void SetWarpBrakeOnConstruction(bool on)
+    {
+        if (on != WarpBrakeOnConstruction)
+        {
+            WarpBrakeOnConstruction = on;
+            Save();
+        }
     }
 
     /// <summary>
@@ -288,6 +305,7 @@ public static class UserSettings
                 : null;
             BuildMenu = UiPrefs.BuildMenuOr(config.GetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenuMode.Shelf)).AsString());
             PlatesForAll = config.GetValue(Section, PlatesKey, false).AsBool();
+            WarpBrakeOnConstruction = config.GetValue(Section, WarpBrakeKey, false).AsBool();
             foreach (AudioBusKind bus in Enum.GetValues<AudioBusKind>())
             {
                 float value = config.GetValue(Section, BusKey(bus), _busDefaults[(int)bus]).AsSingle();
@@ -377,6 +395,7 @@ public static class UserSettings
         config.SetValue(Section, ColorPresetKey, ColorPreset);
         config.SetValue(Section, BuildMenuKey, UiPrefs.Id(BuildMenu));
         config.SetValue(Section, PlatesKey, PlatesForAll);
+        config.SetValue(Section, WarpBrakeKey, WarpBrakeOnConstruction);
         if (_uiTheme is { } style)
         {
             config.SetValue(Section, UiThemeKey, UiPrefs.Id(style));

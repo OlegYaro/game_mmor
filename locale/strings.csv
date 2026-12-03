@@ -553,7 +553,53 @@ event.faction.player_raid_ended.no_hall,"Поход окончен: в посе�
 event.faction.player_raid_ended.subjugated,"Лагерь покорён: он платит дань",The camp is subjugated: it pays tribute
 ui.hud.hints,"WASD — герой · стрелки, край экрана, средняя кнопка — камера · колесо — масштаб · F — к герою · B — стройка · M — карта · ЛКМ по бойцу — выбрать, ПКМ — приказ · Ctrl+1…9 — запомнить отряд, 1…9 — выбрать · Пробел — пауза · [ ] — медленнее и быстрее · H — летопись · F2 — язык · Esc — меню","WASD — hero · arrows, screen edge, middle button — camera · wheel — zoom · F — to the hero · B — build · M — map · LMB on a fighter — select, RMB — order · Ctrl+1…9 — remember a squad, 1…9 — select it · Space — pause · [ ] — slower and faster · H — chronicle · F2 — language · Esc — menu"
 ui.hud.pause_tooltip,Пауза (Пробел),Pause (Space)
-ui.hud.speed_tooltip,Скорость игры (клавиши [ и ]),Game speed (keys [ and ])
+ui.hud.speed_tooltip,"Скорость игры (клавиши [ и ] до ×4); ×8 — только в мирное время, сама тормозит до ×1 на важной вести","Game speed (keys [ and ] up to ×4); ×8 only in peace, it brakes to ×1 by itself on important news"
+ui.warp.button,Ждать до…,Wait until…
+ui.warp.button_tip,"Время идёт ×8 и само останавливается: до утра, жителя, вести, конца стройки или набега","Time runs at ×8 and stops by itself: until the morning, a newcomer, news, the end of a construction or a raid"
+ui.warp.cancel_tip,Нажмите — отменить ожидание (скорость ×1),Click to call the wait off (speed ×1)
+ui.warp.cancelled,"Ожидание отменено, скорость ×1","Wait called off, speed ×1"
+ui.warp.goal.morning,До утра (06:00),Until morning (06:00)
+ui.warp.goal.resident,До прихода жителя,Until a newcomer arrives
+ui.warp.goal.news,До следующей вести,Until the next news
+ui.warp.goal.construction,До конца стройки,Until a construction ends
+ui.warp.goal.raid,До набега (весть гонца),Until a raid (the messenger's warning)
+ui.warp.goal_tip.morning,"Остановится в 06:00 на паузе","Stops at 06:00, paused"
+ui.warp.goal_tip.resident,"Остановится, когда новичок войдёт в поселение","Stops when a newcomer walks in"
+ui.warp.goal_tip.news,"Остановится на первой важной или срочной вести","Stops at the first important or urgent news"
+ui.warp.goal_tip.construction,"Остановится, когда достроят, улучшат или перенесут здание","Stops when a building is finished, upgraded or moved"
+ui.warp.goal_tip.raid,"Остановится, когда гонец предупредит о набеге: ещё будет время собраться","Stops when the messenger warns of a raid: there is still time to get ready"
+ui.warp.brake_construction,Тормозить ×8 на конце стройки,Brake ×8 at the end of a construction
+ui.warp.brake_construction_tip,"Включено — конец любой стройки тоже сбрасывает ×8 до ×1","On: the end of any construction also drops ×8 to ×1"
+ui.warp.on.morning,До утра ×8 ✕,Until morning ×8 ✕
+ui.warp.on.resident,До жителя ×8 ✕,Until a newcomer ×8 ✕
+ui.warp.on.news,До вести ×8 ✕,Until news ×8 ✕
+ui.warp.on.construction,До конца стройки ×8 ✕,Until the build ends ×8 ✕
+ui.warp.on.raid,До набега ×8 ✕,Until a raid ×8 ✕
+ui.warp.refused.not_peaceful,"Не время ждать: тревога, набег или поход","No time to wait: an alarm, a raid or a campaign"
+ui.warp.refused.nothing_built,Ничего не строится,Nothing is being built
+ui.warp.refused.no_raids,Набегов не ждут,No raids are expected
+ui.warp.refused.no_goal,"Не выбрано, чего ждать",Nothing to wait for was chosen
+ui.warp.refused.none,Можно ждать,You can wait
+ui.warp.block.alarm,"×8 недоступно: тревога","×8 unavailable: the alarm is on"
+ui.warp.block.raid_coming,"×8 недоступно: набег на подходе","×8 unavailable: a raid is coming"
+ui.warp.block.raid_on_map,"×8 недоступно: набег у стен","×8 unavailable: raiders at the walls"
+ui.warp.block.travel,"×8 недоступно: отряд в пути","×8 unavailable: the party travels"
+ui.warp.block.assault,"×8 недоступно: идёт штурм","×8 unavailable: an assault is on"
+ui.warp.block.none,×8 доступно,×8 available
+ui.warp.stop.morning,"Утро: время остановлено","Morning: time stopped"
+ui.warp.stop.resident,"Пришёл новый житель: время остановлено","A newcomer arrived: time stopped"
+ui.warp.stop.construction,"Стройка окончена: скорость ×1","A construction ended: speed ×1"
+ui.warp.stop.raid_warning,"Гонец: идёт набег! Скорость ×1","Messenger: a raid is coming! Speed ×1"
+ui.warp.stop.raid_arrived,"Налётчики у стен! Скорость ×1","Raiders at the walls! Speed ×1"
+ui.warp.stop.alarm,"Тревога! Скорость ×1","Alarm! Speed ×1"
+ui.warp.stop.killed,"Погиб житель. Скорость ×1","A resident was killed. Speed ×1"
+ui.warp.stop.hero_downed,"Вождь ранен. Скорость ×1","The chief is down. Speed ×1"
+ui.warp.stop.winter,"Пришла зима. Скорость ×1","Winter came. Speed ×1"
+ui.warp.stop.danger,"Не мирное время. Скорость ×1","No longer peaceful. Speed ×1"
+ui.warp.stop.none,Время идёт,Time runs
+ui.warp.stop.letter,"Пришло письмо. Скорость ×1","A letter came. Speed ×1"
+ui.warp.stop.news,"Важная весть: время остановлено","Important news: time stopped"
+ui.warp.stop.battle,"Бой: ×8 недоступно, скорость ×1","Battle: ×8 unavailable, speed ×1"
 ui.res.group.food,Еда,Food
 ui.res.group.wood,Дерево,Wood
 ui.res.group.stone,Камень,Stone

@@ -573,6 +573,11 @@ public partial class GameRoot : Node
         AddChild(new Sound.GameAudio().Attach(host, this)); // The sound of the game: events, ambience, work, music mood (ADR 0017).
         Director = new Cinema.MomentDirector().Attach(host, this); // Scenes, letters, the herald, the chronicle (ADR 0019).
         AddChild(Director);
+
+        // Concept rework step 1, wave 3 (UX-19): a letter brakes the fast time; «Ждать до следующей вести» watches the feed.
+        Hud warpHud = GetNode<Hud>("Ui/Root/Hud");
+        warpHud.Warp.Letters = () => Director?.LettersShown ?? 0;
+        warpHud.Warp.News = () => GetNodeOrNull<ToastHost>("../Overlay/Root/Toasts")?.ImportantShown ?? 0;
         _outpostFull?.Bind(host);
         _raidPanel?.Bind(host);
         if (_raidPanel is not null)

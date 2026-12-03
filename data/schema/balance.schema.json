@@ -125,6 +125,13 @@
             "default": "wood",
             "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
             "description": "Item the houses burn while a season asks for firewood (wave 3). Default wood."
+          },
+          "morningHour": {
+            "type": "integer",
+            "default": 6,
+            "minimum": 0,
+            "maximum": 23,
+            "description": "Hour of the morning «Ждать до утра» stops at (concept rework step 1, wave 3, UX-19). Default 6."
           }
         },
         "required": [

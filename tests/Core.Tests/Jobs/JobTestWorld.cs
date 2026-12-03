@@ -49,7 +49,9 @@ internal static class JobTestWorld
             .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
             .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)),
         ("balance/regrowth.json", json => json
-            .Replace("\"plantEdgeTrees\": 3", "\"plantEdgeTrees\": 0", StringComparison.Ordinal)
+            .Replace("\"plantEdgeTrees\": 1", "\"plantEdgeTrees\": 0", StringComparison.Ordinal)
+            .Replace("\"plantOnForestGround\": true", "\"plantOnForestGround\": false", StringComparison.Ordinal)
+            .Replace("\"plantFarRadius\": 40", "\"plantFarRadius\": 0", StringComparison.Ordinal)
             .Replace("\"plantBuildingDistance\": 12", "\"plantBuildingDistance\": 0", StringComparison.Ordinal))));
 
     /// <summary>

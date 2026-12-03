@@ -46,8 +46,9 @@ public sealed class PlantJobTests
 
     private static (int X, int Y) TileOf(Simulation sim, int index) => (index % sim.World!.Size, index / sim.World.Size);
 
-    // Every rule of a planting tile (JobSearch.FindPlantTile) at this moment, the reservation of the tile itself aside.
-    private static void AssertPlantable(Simulation sim, int tile, int felled)
+    // Every rule of a planting tile (JobSearch.FindPlantTile) at this moment, the reservation of the tile itself aside; within the
+    // plant radius of the felled tree, or with `far` beyond it within the far radius (wave 3: a tree felled on the cleared land).
+    private static void AssertPlantable(Simulation sim, int tile, int felled, bool far = false)
     {
         GameWorld world = sim.World!;
         RegrowthBalanceDef regrowth = sim.Content.Regrowth;
@@ -55,12 +56,13 @@ public sealed class PlantJobTests
         (int fx, int fy) = TileOf(sim, felled);
         Assert.True(world.Tiles.CanPlant(x, y));
         Assert.True(Construction.GetTerritory(sim)!.Value.Contains(x, y));
-        Assert.InRange(Math.Max(Math.Abs(x - fx), Math.Abs(y - fy)), 0, regrowth.PlantRadius);
+        Assert.InRange(Math.Max(Math.Abs(x - fx), Math.Abs(y - fy)), far ? regrowth.PlantRadius + 1 : 0, far ? regrowth.PlantFarRadius : regrowth.PlantRadius);
         Assert.Contains(world.Map.Terrain.GetBiome(x, y), new[] { Biome.Meadow, Biome.Forest });
         Assert.Equal(RoadClass.None, world.Tiles.GetRoadClass(x, y));
         Assert.False(world.Tiles.HasTreeWithin(x, y, regrowth.PlantMinTreeDistance - 1));
         Assert.DoesNotContain(Around(x, y, 1), t => world.Map.Terrain.Contains(t.X, t.Y) && world.Tiles.IsOccupied(t.X, t.Y));
-        Assert.True(world.Tiles.CountTreesWithin(x, y, regrowth.PlantEdgeRadius, regrowth.PlantEdgeTrees) >= regrowth.PlantEdgeTrees);
+        Assert.True(world.Tiles.CountForestWithin(x, y, regrowth.PlantEdgeRadius, regrowth.PlantEdgeTrees) >= regrowth.PlantEdgeTrees
+            || (regrowth.PlantOnForestGround && world.Map.GetResource(x, y) == ResourceKind.Tree));
         Assert.True(DistanceToBuildings(sim, x, y) >= regrowth.PlantBuildingDistance);
     }
 
@@ -77,41 +79,70 @@ public sealed class PlantJobTests
         return best;
     }
 
+    // The real data without the far radius: a tree felled on the cleared land has no tile near it.
+    private static readonly Lazy<ContentCatalog> _noFarPlanting = new(() => Core.Tests.Sim.SimTestData.WithFiles(
+        ("balance/economy.json", json => json
+            .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
+            .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
+            .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
+            .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)),
+        ("balance/regrowth.json", json => json.Replace("\"plantFarRadius\": 40", "\"plantFarRadius\": 0", StringComparison.Ordinal))));
+
     /// <summary>
     /// Step 1 of the concept rework (A1-17, P0-20): a sapling goes only to the forest's edge (at least
-    /// <see cref="RegrowthBalanceDef.PlantEdgeTrees"/> trees within <see cref="RegrowthBalanceDef.PlantEdgeRadius"/>) and at least
-    /// <see cref="RegrowthBalanceDef.PlantBuildingDistance"/> from every building; next to the settlement, where iteration 2 planted
-    /// on the cleared land, there is no such tile and the planter forgets its debt.
+    /// <see cref="RegrowthBalanceDef.PlantEdgeTrees"/> trees or saplings within <see cref="RegrowthBalanceDef.PlantEdgeRadius"/>,
+    /// or forest ground) and at least <see cref="RegrowthBalanceDef.PlantBuildingDistance"/> from every building; next to the
+    /// settlement, where iteration 2 planted on the cleared land, there is no such tile within the plant radius. Wave 3: the planter
+    /// then carries the sapling to the nearest such tile within <see cref="RegrowthBalanceDef.PlantFarRadius"/>, so the felled
+    /// tree is not lost to the forest; without the far radius it plants nothing there and keeps the debt for a later felled tree
+    /// (wave 1a forgave it, and a settlement whose nearest grove was felled stopped planting at all).
     /// </summary>
     [Fact]
     [Trait("Req", "FR-WORLD-04")]
     [Trait("Req", "FR-BUILD-01")]
-    public void ASaplingGoesOnlyToTheForestEdgeAwayFromTheBuildingsOrTheDebtIsForgiven()
+    public void ASaplingGoesOnlyToTheForestEdgeAwayFromTheBuildings()
     {
         (Simulation sim, EntityId storage) = NewSettlement();
         GameWorld world = sim.World!;
         RegrowthBalanceDef regrowth = sim.Content.Regrowth;
         Assert.True(regrowth.PlantEdgeTrees > 0 && regrowth.PlantBuildingDistance > regrowth.PlantRadius);
+        Assert.True(regrowth.PlantFarRadius > regrowth.PlantBuildingDistance);
         Territory territory = Construction.GetTerritory(sim)!.Value;
         Building store = world.Buildings.Get(storage);
         int beside = TileIndex(sim, store.X - 1, store.Y);
         int checkedTiles = 0;
 
-        // Beside the storage: the rule of iteration 2 found a free tile there (the cleared land grew over); now there is none.
+        // Beside the storage: the rule of iteration 2 found a free tile there (the cleared land grew over).
         (Simulation open, EntityId openStorage) = NewSettlement(OpenPlanting);
         Building openStore = open.World!.Buildings.Get(openStorage);
         Assert.Equal((store.X, store.Y), (openStore.X, openStore.Y));
         Assert.True(JobSearch.FindPlantTile(open, open.World, Spawn(open, "lumberjack"), beside, territory, ConnectivityOf(open, beside), ref checkedTiles) >= 0);
-        EntityId planter = Planter(sim, beside);
-        Assert.Equal(-1, JobSearch.FindPlantTile(sim, world, planter, beside, territory, ConnectivityOf(sim, beside), ref checkedTiles));
 
-        // The planter forgets the debt and plants nothing.
-        StepUntil(sim, () => JobOf(sim, planter).FelledTrees == 0);
-        sim.Step(200);
+        // Now the sapling goes beyond the plant radius, to the forest away from the buildings, and is planted there.
+        EntityId planter = Planter(sim, beside);
+        int far = JobSearch.FindPlantTile(sim, world, planter, beside, territory, ConnectivityOf(sim, beside), ref checkedTiles);
+        Assert.True(far >= 0);
+        AssertPlantable(sim, far, beside, far: true);
+        StepUntil(sim, () => JobOf(sim, planter).FelledTrees == 0, 5_000);
         var saplings = new List<int>();
         world.Tiles.CollectFlora(FloraState.Sapling, saplings);
+        int planted = Assert.Single(saplings);
+        Assert.True(DistanceToBuildings(sim, TileOf(sim, planted).X, TileOf(sim, planted).Y) >= regrowth.PlantBuildingDistance);
+
+        // Without the far radius there is no tile at all: the planter plants nothing on the cleared land and keeps its debt.
+        (Simulation near, EntityId _) = NewSettlement(_noFarPlanting.Value);
+        EntityId keeper = Planter(near, beside);
+        Assert.Equal(-1, JobSearch.FindPlantTile(near, near.World!, keeper, beside, territory, ConnectivityOf(near, beside), ref checkedTiles));
+        for (int i = 0; i < 400; i++)
+        {
+            near.Step();
+            Assert.NotEqual(JobKind.Plant, JobOf(near, keeper).Kind);
+        }
+
+        saplings.Clear();
+        near.World!.Tiles.CollectFlora(FloraState.Sapling, saplings);
         Assert.Empty(saplings);
-        Assert.NotEqual(JobKind.Plant, JobOf(sim, planter).Kind);
+        Assert.Equal(regrowth.TreesPerSapling, JobOf(near, keeper).FelledTrees);
 
         // A tree at the forest's edge far from the settlement: the sapling goes next to the forest, away from the buildings.
         int edge = NodesByRing(sim, ResourceKind.Tree, TileOf(sim, beside))
@@ -119,6 +150,63 @@ public sealed class PlantJobTests
         int tile = JobSearch.FindPlantTile(sim, world, planter, edge, territory, ConnectivityOf(sim, edge), ref checkedTiles);
         AssertPlantable(sim, tile, edge);
         Assert.True(DistanceToBuildings(sim, TileOf(sim, tile).X, TileOf(sim, tile).Y) >= regrowth.PlantBuildingDistance);
+    }
+
+    /// <summary>
+    /// Step 1 of the concept rework, wave 3 (A1-17 fix, <see cref="RegrowthBalanceDef.PlantOnForestGround"/>): a grove felled to
+    /// the last tree has no edge left, yet the ground where its map trees stood takes the sapling back, away from the buildings;
+    /// without the rule it would be no forest land and the felled forest would never grow back. A meadow tile with no tree
+    /// around it is never forest land.
+    /// </summary>
+    [Fact]
+    [Trait("Req", "FR-WORLD-04")]
+    public void AForestFelledToTheLastTreeGrowsBackOnItsOwnGround()
+    {
+        (Simulation sim, _) = NewSettlement();
+        GameWorld world = sim.World!;
+        RegrowthBalanceDef regrowth = sim.Content.Regrowth;
+        Assert.True(regrowth.PlantOnForestGround);
+        Territory territory = Construction.GetTerritory(sim)!.Value;
+        int reach = regrowth.PlantEdgeRadius;
+        int grove = NodesByRing(sim, ResourceKind.Tree, Residents.ResidentTestWorld.CenterTile(sim)).First(t =>
+        {
+            (int x, int y) = TileOf(sim, t);
+            return x - reach >= 0 && y - reach >= 0 && x + reach < world.Size && y + reach < world.Size && territory.Contains(x, y)
+                && DistanceToBuildings(sim, x, y) > regrowth.PlantBuildingDistance && !world.Tiles.IsOccupied(x, y)
+                && (world.Map.Terrain.GetBiome(x, y) is Biome.Meadow or Biome.Forest);
+        });
+        (int gx, int gy) = TileOf(sim, grove);
+
+        // Every tree within the edge radius is felled and its stump is gone: no edge is left around the grove's tile.
+        for (int y = gy - reach; y <= gy + reach; y++)
+        {
+            for (int x = gx - reach; x <= gx + reach; x++)
+            {
+                if (world.Tiles.GetEffectiveResource(x, y) == ResourceKind.Tree)
+                {
+                    Assert.True(world.Tiles.TakeResource(x, y, int.MaxValue) > 0);
+                }
+            }
+        }
+
+        sim.Step((regrowth.StumpDays * sim.Calendar.TicksPerDay) + 1);
+        Assert.Equal(FloraState.None, world.Tiles.GetFlora(gx, gy));
+        Assert.True(world.Tiles.CountForestWithin(gx, gy, reach, regrowth.PlantEdgeTrees) < regrowth.PlantEdgeTrees);
+        Assert.True(JobSearch.IsForestLand(world, regrowth, gx, gy));
+        Assert.False(JobSearch.IsForestLand(world, regrowth with { PlantOnForestGround = false }, gx, gy));
+
+        // The planter owing that tree plants it back on its own tile (ring 0), and the sapling grows there.
+        EntityId planter = Planter(sim, grove);
+        int checkedTiles = 0;
+        Assert.Equal(grove, JobSearch.FindPlantTile(sim, world, planter, grove, territory, ConnectivityOf(sim, grove), ref checkedTiles));
+        AssertPlantable(sim, grove, grove);
+        StepUntil(sim, () => world.Tiles.GetFlora(gx, gy) == FloraState.Sapling, 5_000);
+
+        // A meadow tile where no map tree stood and with no tree around: not forest land.
+        (int mx, int my) = Enumerable.Range(0, world.Size * world.Size).Select(t => TileOf(sim, t))
+            .First(t => world.Map.GetResource(t.X, t.Y) != ResourceKind.Tree
+                && world.Tiles.CountForestWithin(t.X, t.Y, reach, regrowth.PlantEdgeTrees) < regrowth.PlantEdgeTrees);
+        Assert.False(JobSearch.IsForestLand(world, regrowth, mx, my));
     }
 
     /// <summary>

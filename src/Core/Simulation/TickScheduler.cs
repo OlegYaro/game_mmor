@@ -12,6 +12,12 @@ public enum GameSpeed
     /// <summary>Quadruple speed.</summary>
     X4 = 4,
 
+    /// <summary>
+    /// Eight times (concept rework step 1, wave 3, UX-19): the player's fast time, offered only while peaceful
+    /// (<see cref="TimeWarp.WhyNotFast"/>); the scheduler allows it, the game decides when to offer it.
+    /// </summary>
+    X8 = 8,
+
     /// <summary>Developer speed, only allowed when <see cref="TickScheduler.DevSpeedsEnabled"/> is set.</summary>
     X20 = 20,
 }
@@ -96,7 +102,7 @@ public sealed class TickScheduler
     /// <summary>True when <paramref name="speed"/> may be selected right now.</summary>
     public bool IsSpeedAllowed(GameSpeed speed) => speed switch
     {
-        GameSpeed.X1 or GameSpeed.X2 or GameSpeed.X4 => true,
+        GameSpeed.X1 or GameSpeed.X2 or GameSpeed.X4 or GameSpeed.X8 => true,
         GameSpeed.X20 => _devSpeedsEnabled,
         _ => false,
     };

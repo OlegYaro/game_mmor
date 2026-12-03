@@ -86,11 +86,13 @@ internal static class JobSearch
     /// the holder and approachable from its connectivity component; with no building on the eight tiles around it (so
     /// entrances and plots next to buildings stay free); and at least <see cref="RegrowthBalanceDef.PlantMinTreeDistance"/>
     /// (Chebyshev) from every tree, sapling and reserved tile (another planter's tile or a node being gathered). Step 1 of the
-    /// concept rework (A1-17, cut plots): only at the forest's edge — at least <see cref="RegrowthBalanceDef.PlantEdgeTrees"/>
-    /// trees within <see cref="RegrowthBalanceDef.PlantEdgeRadius"/> — and at least
+    /// concept rework (A1-17, cut plots): only on forest land (<see cref="IsForestLand"/>: the forest's edge or, since wave 3,
+    /// the ground where a map tree was felled) and at least
     /// <see cref="RegrowthBalanceDef.PlantBuildingDistance"/> (Chebyshev) from every building's footprint, so land cleared next
     /// to the houses and the roads does not grow over again. Rings by Chebyshev distance from the felled tile, inside a ring the
-    /// lowest tile index. -1 when there is none (the planter then forgets its debt).
+    /// lowest tile index. Since wave 3 a tree felled on the cleared land, with no such tile within the plant radius, still owes
+    /// its sapling to the nearest fitting tile within <see cref="RegrowthBalanceDef.PlantFarRadius"/>: the cleared land stays
+    /// clear and the forest keeps its trees. -1 when there is none (the planter keeps its debt for a later felled tree).
     /// </summary>
     /// <remarks>
     /// Decision of 24.10.2026 (P-70): planting next to stumps only when nothing was left to fell (M3a wave 3) never
@@ -107,8 +109,9 @@ internal static class JobSearch
         int y = grid.YOf(felledTile);
         int spacing = regrowth.PlantMinTreeDistance - 1;
         TerrainMap terrain = world.Map.Terrain;
-        List<(int X0, int Y0, int X1, int Y1)> near = BuildingsNear(sim, world, x, y, regrowth.PlantRadius + regrowth.PlantBuildingDistance);
-        for (int ring = 0; ring <= regrowth.PlantRadius; ring++)
+        int reach = Math.Max(regrowth.PlantRadius, regrowth.PlantFarRadius);
+        List<(int X0, int Y0, int X1, int Y1)> near = BuildingsNear(sim, world, x, y, reach + regrowth.PlantBuildingDistance);
+        for (int ring = 0; ring <= reach; ring++)
         {
             // Row by row, left to right: the first hit of a ring has the lowest index.
             for (int ty = y - ring; ty <= y + ring; ty++)
@@ -130,7 +133,7 @@ internal static class JobSearch
                         && !world.Tiles.HasTreeWithin(tx, ty, spacing) && !ReservedWithin(world, tx, ty, spacing)
                         && CanApproach(world.Pathfinder, component, tx, ty) && !NextToBuilding(world, tx, ty)
                         && FarFrom(near, tx, ty, regrowth.PlantBuildingDistance)
-                        && world.Tiles.CountTreesWithin(tx, ty, regrowth.PlantEdgeRadius, regrowth.PlantEdgeTrees) >= regrowth.PlantEdgeTrees)
+                        && IsForestLand(world, regrowth, tx, ty))
                     {
                         return index;
                     }
@@ -139,6 +142,21 @@ internal static class JobSearch
         }
 
         return -1;
+    }
+
+    /// <summary>
+    /// True when a sapling on (<paramref name="x"/>, <paramref name="y"/>) belongs to a forest (A1-17): the forest's edge, at least
+    /// <see cref="RegrowthBalanceDef.PlantEdgeTrees"/> trees or saplings within <see cref="RegrowthBalanceDef.PlantEdgeRadius"/>
+    /// (<see cref="Tiles.TileChanges.CountForestWithin"/>), or, with
+    /// <see cref="RegrowthBalanceDef.PlantOnForestGround"/>, forest ground: the map's own tree stood there and was felled. A
+    /// meadow far from the trees takes none, while a forest felled to the last tree still grows back where it stood.
+    /// </summary>
+    public static bool IsForestLand(GameWorld world, RegrowthBalanceDef regrowth, int x, int y)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(regrowth);
+        return (regrowth.PlantOnForestGround && world.Map.GetResource(x, y) == ResourceKind.Tree)
+            || world.Tiles.CountForestWithin(x, y, regrowth.PlantEdgeRadius, regrowth.PlantEdgeTrees) >= regrowth.PlantEdgeTrees;
     }
 
     // The footprints (inclusive corners) of the buildings within `reach` (Chebyshev, footprint to tile) of (x, y), in store order.
