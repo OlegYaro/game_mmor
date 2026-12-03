@@ -2850,6 +2850,16 @@ ui.fx.keys.action.console,консоль,console
 ui.fx.keys.action.flank,обойти с фланга,flank
 ui.fx.keys.action.delegate,доверить командиру,leave it to the commander
 ui.fx.keys.action.field_view,обзор поля,field view
+ui.fx.keys.settings.hint,"Приказы войску можно переназначить: нажмите кнопку с клавишей, затем новую клавишу (Esc — отмена). Остальные клавиши заданы игрой. F1 в игре показывает клавиши, что работают сейчас.","Army orders can be rebound: press the key's button, then the new key (Esc cancels). The other keys are the game's own. F1 in the game shows the keys that work right now."
+ui.fx.keys.settings.city,Город,Town
+ui.fx.keys.settings.battle,Бой,Battle
+ui.fx.keys.settings.map,Карта мира,World map
+ui.fx.keys.settings.fixed,задана игрой,set by the game
+ui.fx.keys.settings.when_selection,при выбранных бойцах,with fighters selected
+ui.fx.keys.settings.press,Нажмите клавишу…,Press a key…
+ui.fx.keys.settings.done,Назначено: {0},Bound: {0}
+ui.fx.keys.settings.taken,"Клавиша {0} уже занята: «{1}». Сначала переназначьте её.","{0} is already taken: “{1}”. Rebind that one first."
+ui.fx.keys.settings.reserved,Клавишу {0} назначить нельзя: она нужна игре.,{0} cannot be bound: the game needs it.
 ui.fx.build.places,Места: +{0},Places: +{0}
 ui.fx.build.storage,Склад: +{0},Storage: +{0}
 ui.fx.build.done,Готово!,Done!

@@ -40,8 +40,28 @@ public static class UserSettings
     private const string PlatesKey = "plates_for_all";
     private const string MapSection = "map";
     private const string MapLayerPrefix = "layer_";
+    private const string KeysSection = "keys";
 
     private static readonly bool[] _mapLayers = Enumerable.Repeat(true, MapLayers.All.Length).ToArray();
+    private static Dictionary<string, string> _keys = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Q20 (UX-04): the player's own keys, binding id («city.selection.H») to key name, over <c>data/ui/keys.json</c> (the file
+    /// itself never changes; <c>Game.Gameplay.KeyRebind</c> applies them). Empty: the keys of the file.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> KeyOverrides => _keys;
+
+    /// <summary>Raised after <see cref="KeyOverrides"/> changed (the key table is built again).</summary>
+    public static event Action? KeysChanged;
+
+    /// <summary>Replaces the player's own keys, tells the game and saves.</summary>
+    public static void SetKeyOverrides(IReadOnlyDictionary<string, string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        _keys = new Dictionary<string, string>(keys, StringComparer.Ordinal);
+        KeysChanged?.Invoke();
+        Save();
+    }
 
     // Volume of each bus (0 to 1), in the order of AudioBusKind; the music a little lower so the signals stand out.
     private static readonly float[] _busDefaults = [0.7f, 0.8f, 0.8f, 0.8f];
@@ -298,6 +318,15 @@ public static class UserSettings
                 _mapLayers[(int)layer] = config.GetValue(MapSection, MapLayerPrefix + MapLayers.Name(layer), true).AsBool();
             }
 
+            _keys = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (config.HasSection(KeysSection))
+            {
+                foreach (string id in config.GetSectionKeys(KeysSection))
+                {
+                    _keys[id] = config.GetValue(KeysSection, id, string.Empty).AsString();
+                }
+            }
+
             // A cinema value the player never chose is absent: the data's default stays in charge of it.
             if (config.HasSectionKey(Section, CinemaKey))
             {
@@ -389,6 +418,11 @@ public static class UserSettings
         foreach (MapLayer layer in MapLayers.All)
         {
             config.SetValue(MapSection, MapLayerPrefix + MapLayers.Name(layer), _mapLayers[(int)layer]);
+        }
+
+        foreach ((string id, string key) in _keys)
+        {
+            config.SetValue(KeysSection, id, key);
         }
 
         if (_cinema is { } cinema)

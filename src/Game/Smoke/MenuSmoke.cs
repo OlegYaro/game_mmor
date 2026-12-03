@@ -143,13 +143,18 @@ public static class MenuSmoke
                 return "menu: «Сбросить вкладку» did not give the trackpad its default";
             }
 
+            if (CheckRebind(menu.Settings) is { } rebind)
+            {
+                return "menu: " + rebind;
+            }
+
             Press(menu, Key.Escape);
             if (menu.OpenWindow is not null)
             {
                 return "menu: Esc did not close the window";
             }
 
-            GD.Print("Smoke menu: «Продолжить» and the newest save's card, N / L / O / Esc / Enter, the new game cards, the saves, the settings' reset");
+            GD.Print("Smoke menu: «Продолжить» and the newest save's card, N / L / O / Esc / Enter, the new game cards, the saves, the settings' reset, a rebound key");
             return null;
         }
         finally
@@ -325,6 +330,56 @@ public static class MenuSmoke
 
         GD.Print($"Smoke menu readability: {views} views of the menu windows (crystal and parchment, ru and en, 1280x720 and 2560x1440): no cut text, nothing out of its window");
         return null;
+    }
+
+    // Q20 (UX-04): on «Управление» the city's «hold» takes another key from a press of its button and the next key; a key another
+    // order has is refused; the game plays with the new key at once; «Сбросить вкладку» brings the file's keys back. The player's
+    // own keys are put back as they were.
+    private static string? CheckRebind(Game.Ui.SettingsPanel settings)
+    {
+        const string Hold = "city.selection.H";
+        var kept = new Dictionary<string, string>(UserSettings.KeyOverrides, StringComparer.Ordinal);
+        try
+        {
+            UserSettings.SetKeyOverrides(new Dictionary<string, string>());
+            settings.ShowTab(4);
+            if (!settings.KeyButtons.TryGetValue(Hold, out Game.Menu.MenuItemButton? button) || settings.KeyButtons.Count < 10)
+            {
+                return $"«Управление» lists {settings.KeyButtons.Count} keys that can move, without the city's «hold»";
+            }
+
+            button.EmitSignal(BaseButton.SignalName.Pressed);
+            if (settings.Capturing != Hold)
+            {
+                return "pressing the button of «hold» did not wait for a key";
+            }
+
+            settings._Input(new InputEventKey { Pressed = true, Keycode = Key.Q, PhysicalKeycode = Key.Q });
+            if (Game.Gameplay.KeyTable.Shared.ActionOf(Game.Gameplay.KeyContext.City, "Q", selection: true) != "attack" || settings.KeyStatus.Text.Length == 0)
+            {
+                return "Q, the key of «attack», was given to «hold» or nothing said why not";
+            }
+
+            button.EmitSignal(BaseButton.SignalName.Pressed);
+            settings._Input(new InputEventKey { Pressed = true, Keycode = Key.U, PhysicalKeycode = Key.U });
+            if (Game.Gameplay.KeyTable.Shared.ActionOf(Game.Gameplay.KeyContext.City, "U", selection: true) != "hold"
+                || UserSettings.KeyOverrides.GetValueOrDefault(Hold) != "U" || button.Title != "U")
+            {
+                return $"U did not become the key of «hold» (button {button.Title}, stored {UserSettings.KeyOverrides.GetValueOrDefault(Hold)})";
+            }
+
+            KitIds.Find<Button>(settings, "SettingsReset")!.EmitSignal(BaseButton.SignalName.Pressed);
+            if (UserSettings.KeyOverrides.Count != 0 || Game.Gameplay.KeyTable.Shared.ActionOf(Game.Gameplay.KeyContext.City, "H", selection: true) != "hold" || button.Title != "H")
+            {
+                return "«Сбросить вкладку» did not bring the keys of the file back";
+            }
+
+            return null;
+        }
+        finally
+        {
+            UserSettings.SetKeyOverrides(kept);
+        }
     }
 
     private static void Press(Node target, Key key)

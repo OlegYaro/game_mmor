@@ -57,6 +57,9 @@ public partial class SettingsPanel : MenuWindow
     private string[] _presetIds = [];
     private int _tab;
     private bool _refreshing;
+    private readonly Dictionary<string, MenuItemButton> _keyButtons = new(StringComparer.Ordinal);
+    private Label _keyStatus = null!;
+    private string? _capturing;
 
     /// <summary>The window and its five tabs.</summary>
     public SettingsPanel()
@@ -227,6 +230,11 @@ public partial class SettingsPanel : MenuWindow
             ShowPresetTip();
         }
 
+        if (_capturing is null)
+        {
+            RefreshKeys();
+        }
+
         _refreshing = false;
     }
 
@@ -335,15 +343,134 @@ public partial class SettingsPanel : MenuWindow
         page.AddChild(MenuKit.Setting("ui.settings.language", _language, "ui.settings.language_hint"));
     }
 
-    // The trackpad (ADR 0031); the keys themselves are listed under «?» of the top bar.
+    // The trackpad (ADR 0031) and, Q20 (UX-04), every key of data/ui/keys.json by context: the army's orders take another key
+    // at a press of their button and the next key; the rest are the game's own and only listed.
     private void BuildControls(VBoxContainer page)
     {
         page.AddChild(MenuKit.Section("ui.settings.tab.controls"));
         _trackpadZoom = Switch("TrackpadZoom", on => UserSettings.SetTrackpadScrollZooms(on));
         page.AddChild(MenuKit.Setting("ui.settings.trackpad_zoom", _trackpadZoom, "ui.settings.trackpad_zoom_tooltip"));
-        Label keys = UiTheme.Label("ui.settings.keys_hint", UiTheme.Muted);
+        Label keys = UiTheme.Label("ui.fx.keys.settings.hint", UiTheme.Muted);
         keys.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         page.AddChild(keys);
+        _keyStatus = UiTheme.Label(string.Empty, UiTheme.Strong);
+        _keyStatus.Name = "KeyStatus";
+        _keyStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        page.AddChild(_keyStatus);
+
+        IReadOnlyList<Game.Gameplay.KeyBinding> bindings = Game.Gameplay.KeyTable.Defaults.Keys;
+        foreach (Game.Gameplay.KeyContext context in Enum.GetValues<Game.Gameplay.KeyContext>())
+        {
+            page.AddChild(MenuKit.Gap(0, Tok.SpaceS));
+            page.AddChild(MenuKit.Section("ui.fx.keys.settings." + context.ToString().ToLowerInvariant()));
+            foreach (Game.Gameplay.KeyBinding binding in bindings.Where(b => b.Context == context))
+            {
+                string id = Game.Gameplay.KeyRebind.IdOf(binding);
+                bool movable = Game.Gameplay.KeyRebind.CanRebind(binding);
+                string hint = !movable ? "ui.fx.keys.settings.fixed"
+                    : binding.When == Game.Gameplay.KeyWhen.Selection ? "ui.fx.keys.settings.when_selection"
+                    : string.Empty;
+                Control control;
+                if (movable)
+                {
+                    var button = new MenuItemButton("Key_" + id.Replace('.', '_'), ButtonKind.Secondary, KeySheet.LabelOf(binding.Key)) { FocusMode = FocusModeEnum.None };
+                    button.Pressed += () => StartCapture(id);
+                    _keyButtons[id] = button;
+                    control = button;
+                }
+                else
+                {
+                    control = new KeyCap("KeyFixed_" + id.Replace('.', '_'), KeySheet.LabelOf(binding.Key));
+                }
+
+                page.AddChild(MenuKit.Setting(KeySheet.ActionPrefix + binding.Action, control, hint));
+            }
+        }
+    }
+
+    /// <summary>Q20: the buttons of the keys that can move, by binding id (<see cref="Game.Gameplay.KeyRebind.IdOf"/>; smoke tests).</summary>
+    public IReadOnlyDictionary<string, MenuItemButton> KeyButtons => _keyButtons;
+
+    /// <summary>Q20: the line that tells the outcome of the last key pressed for a binding (smoke tests).</summary>
+    public Label KeyStatus => _keyStatus;
+
+    /// <summary>Q20: the binding waiting for its key, or null.</summary>
+    public string? Capturing => _capturing;
+
+    /// <summary>Q20: waits for the key of binding <paramref name="id"/> (its button says so); Esc gives up.</summary>
+    public void StartCapture(string id)
+    {
+        CancelCapture();
+        if (_keyButtons.TryGetValue(id, out MenuItemButton? button))
+        {
+            _capturing = id;
+            button.Title = "ui.fx.keys.settings.press";
+            _keyStatus.Text = string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Q20: gives binding <paramref name="id"/> the key <paramref name="key"/> (a table name: <c>B</c>, <c>F3</c>) when it may take
+    /// it and says the outcome; returns why not, or <see cref="Game.Gameplay.RebindRefusal.None"/>.
+    /// </summary>
+    public Game.Gameplay.RebindRefusal Bind(string id, string key)
+    {
+        Game.Gameplay.KeysFile defaults = Game.Gameplay.KeyTable.Defaults;
+        Game.Gameplay.RebindRefusal why = Game.Gameplay.KeyRebind.WhyNot(defaults, UserSettings.KeyOverrides, id, key, out string? holder);
+        string label = KeySheet.LabelOf(key);
+        _keyStatus.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        _keyStatus.Text = why switch
+        {
+            Game.Gameplay.RebindRefusal.None => string.Format(CultureInfo.InvariantCulture, Tr("ui.fx.keys.settings.done"), label),
+            Game.Gameplay.RebindRefusal.Taken => string.Format(CultureInfo.InvariantCulture, Tr("ui.fx.keys.settings.taken"), label, Tr(KeySheet.ActionPrefix + holder)),
+            Game.Gameplay.RebindRefusal.Reserved => string.Format(CultureInfo.InvariantCulture, Tr("ui.fx.keys.settings.reserved"), label),
+            _ => Tr("ui.fx.keys.settings.fixed"),
+        };
+        if (why == Game.Gameplay.RebindRefusal.None)
+        {
+            UserSettings.SetKeyOverrides(Game.Gameplay.KeyRebind.With(defaults, UserSettings.KeyOverrides, id, key));
+        }
+
+        _capturing = null;
+        RefreshKeys();
+        return why;
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (_capturing is null || !IsVisibleInTree() || @event is not InputEventKey { Pressed: true, Echo: false } key)
+        {
+            return;
+        }
+
+        GetViewport().SetInputAsHandled();
+        if (key.PhysicalKeycode == Godot.Key.Escape)
+        {
+            CancelCapture();
+            return;
+        }
+
+        Bind(_capturing, Game.Gameplay.KeyTable.NameOf(key.PhysicalKeycode));
+    }
+
+    private void CancelCapture()
+    {
+        _capturing = null;
+        RefreshKeys();
+    }
+
+    // The buttons show the keys the game plays with now.
+    private void RefreshKeys()
+    {
+        IReadOnlyList<Game.Gameplay.KeyBinding> defaults = Game.Gameplay.KeyTable.Defaults.Keys;
+        IReadOnlyList<Game.Gameplay.KeyBinding> now = Game.Gameplay.KeyTable.Shared.Keys;
+        for (int i = 0; i < defaults.Count && i < now.Count; i++)
+        {
+            if (_keyButtons.TryGetValue(Game.Gameplay.KeyRebind.IdOf(defaults[i]), out MenuItemButton? button))
+            {
+                button.Title = KeySheet.LabelOf(now[i].Key);
+            }
+        }
     }
 
     private static ChoiceCard PictureCard(string id, Control picture, string titleKey, string descKey)
@@ -443,6 +570,9 @@ public partial class SettingsPanel : MenuWindow
                 break;
             default:
                 UserSettings.SetTrackpadScrollZooms(false);
+                UserSettings.SetKeyOverrides(new Dictionary<string, string>());
+                _capturing = null;
+                _keyStatus.Text = string.Empty;
                 break;
         }
 
