@@ -174,13 +174,51 @@ public static class CinemaSmoke
             return $"cinema: the chronicle has {director.Chronicle.Entries.Count} entries, its window shows {shown}";
         }
 
-        string? album = CheckAlbum(host, sim, director, camera, ui) ?? CheckHelp(root, director);
+        string? album = CheckAlbum(host, sim, director, camera, ui) ?? CheckHelp(root, director) ?? CheckClues(sim, view);
         if (album is not null)
         {
             return album;
         }
 
         GD.Print($"Smoke cinema: dawn skipped, raid letter with the pause and the arrow, horde scene {director.ScenesPlayed} played, camera back, chronicle {shown} entries, album and photo mode");
+        return null;
+    }
+
+    // Q29 (VIS-27): a broken raid leaves its trail at the territory's edge on its side, its camp's shield in the grass and crows going
+    // off the way it went (with the small things drawn at all: at the lowest quality there is nothing to look at).
+    private static string? CheckClues(CoreSimulation sim, WorldView view)
+    {
+        AmbientFx ambient = view.Ambient;
+        if (sim.World!.Factions.Parties.FirstOrDefault(p => p.EntryTile >= 0) is not { } party)
+        {
+            return "cinema: no raid on the map to leave its clues";
+        }
+
+        ambient.ForcedRaid = new LastRaidRecord(party.Source, party.Faction, party.EntryTile, sim.Tick, RaidOutcome.Repelled, 2);
+        try
+        {
+            int crowsBefore = ambient.OmenCensus().Crows;
+            int free = ambient.Capacity - ambient.Count;
+            Vector2? spot = ambient.LookAtClues();
+            if (ambient.Capacity == 0)
+            {
+                return spot is null ? null : "cinema: the clues have a place to look at while no small things are drawn";
+            }
+
+            int crows = ambient.OmenCensus().Crows - crowsBefore;
+            if (spot is null || ambient.Clues is not { Shield: true } clues || ambient.ClueSteps != RaidClueRules.RoutSteps
+                || ambient.ClueShieldArms != ClanCrest.OfSettlement(sim, party.Source) || ambient.ClueShieldArms is null
+                || crows != Math.Min(clues.Crows, free))
+            {
+                return $"cinema: the raid left no clues (spot {spot}, steps {ambient.ClueSteps}, shield {ambient.ClueShieldArms}, crows {crows})";
+            }
+        }
+        finally
+        {
+            ambient.ForcedRaid = null;
+            ambient.LookAtClues();
+        }
+
         return null;
     }
 

@@ -32,6 +32,12 @@ public partial class MomentDirector : Node
     private const float SceneGrace = 0.5f;
     private const float PicturePeakLead = 0.05f;
 
+    // Q29 (VIS-27) [на глаз]: the shot at the clues of a beaten raid — how close, the glide there and the hold before the camera
+    // goes home (with the victory's two seconds and the way back it stays inside maxSceneSeconds 4).
+    private const float ClueZoom = 2f;
+    private const float ClueGlideSeconds = 0.7f;
+    private const float ClueHoldSeconds = 0.3f;
+
     private readonly MomentWatcher _watcher = new();
     private readonly List<Moment> _moments = [];
     private readonly List<(MomentCard Card, Presentation How)> _pending = [];
@@ -519,6 +525,7 @@ public partial class MomentDirector : Node
         Moment m = card.Moment;
         Vector2 place = m.HasPlace ? TileWorld(m.X, m.Y) : camera.Position;
         Atmosphere? atmosphere = _root?.View?.Atmosphere;
+        float? pictureAt = null;
         switch (m.Kind)
         {
             case MomentKind.FirstDawn:
@@ -563,8 +570,17 @@ public partial class MomentDirector : Node
                 // The victory: a pull-back over the settlement in the gold of the day.
                 float glide = Math.Max(0.2f, t.VictorySeconds - t.ShotOutSeconds);
                 _steps.Add((0f, () => camera.PlayShot(place, 1f, glide)));
-                _steps.Add((glide, () => camera.EndShots(t.ShotOutSeconds)));
-                _sceneLength = glide + t.ShotOutSeconds;
+                _sceneLength = glide;
+                // Q29 (VIS-27): then down to the clues of the raid — the trail into the forest, the dropped shield, the crows going.
+                if (m.Kind == MomentKind.RaidDefeated && _root?.View?.Ambient.LookAtClues() is { } clues)
+                {
+                    pictureAt = glide - PicturePeakLead;
+                    _steps.Add((glide, () => camera.PlayShot(clues, ClueZoom, ClueGlideSeconds)));
+                    _sceneLength += ClueGlideSeconds + ClueHoldSeconds;
+                }
+
+                _steps.Add((_sceneLength, () => camera.EndShots(t.ShotOutSeconds)));
+                _sceneLength += t.ShotOutSeconds;
                 SetSceneTone(atmosphere, AtmosphereState.Victory);
                 break;
         }
@@ -572,9 +588,10 @@ public partial class MomentDirector : Node
         if (Pictured(m.Kind))
         {
             // VIS-34: the picture at the scene's peak — the last shot before the camera glides home (the ring round the town, the
-            // pull-back over the settlement); a skipped scene takes it as it ends.
+            // pull-back over the settlement; with the clues of a raid, before the camera leaves the settlement for them); a skipped
+            // scene takes it as it ends.
             _pictureDue = m.Tick;
-            float peak = Math.Max(0f, (_steps.Count > 0 ? _steps[^1].At : _sceneLength) - PicturePeakLead);
+            float peak = pictureAt ?? Math.Max(0f, (_steps.Count > 0 ? _steps[^1].At : _sceneLength) - PicturePeakLead);
             int at = _steps.FindIndex(s => s.At > peak);
             _steps.Insert(at < 0 ? _steps.Count : at, (peak, TakeScenePicture));
         }

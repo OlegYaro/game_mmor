@@ -4,6 +4,7 @@ using Core.Geometry;
 using Core.Raids;
 using Core.Sim;
 using Core.WorldGen;
+using Game.Cinema;
 using Godot;
 
 namespace Game.World;
@@ -74,6 +75,53 @@ public sealed partial class AmbientFx : Node2D
     private double _smokeBudget;
     private Vector2 _omenSide = Vector2.Up;
     private WorldView? _view;
+
+    // Q29 (VIS-27) [на глаз]: the trail of the last raid — footprints (dark earth), the shield lying in the grass (its height in
+    // pixels, flattened), crows flying off along the trail (pixels a second, seconds between flocks while the trail is in view).
+    private static readonly Color _footprint = new(0.16f, 0.12f, 0.09f, 0.55f);
+    private const float ClueShieldHeight = 11f;
+    private const float ClueShieldFlat = 0.5f;
+    private const float ClueCrowSpeed = 24f;
+    private const double ClueCrowsEvery = 30;
+    private readonly List<(Vector2 At, bool Left)> _clueSteps = [];
+    private RaidClueSite? _clues;
+    private Vector2 _clueShield;
+    private Vector2 _clueGate;
+    private ClanHeraldry? _clueArms;
+    private long _clueEnd = -1;
+    private double _nextClueCrows;
+
+    /// <summary>The clues of the last raid on the ground now (Q29), or null.</summary>
+    public RaidClueSite? Clues => _clues;
+
+    /// <summary>Footprints drawn now (Q29).</summary>
+    public int ClueSteps => _clues is null ? 0 : _clueSteps.Count;
+
+    /// <summary>The arms on the dropped shield (Q29), or null when no shield lies there.</summary>
+    public ClanHeraldry? ClueShieldArms => _clues is { Shield: true } ? _clueArms : null;
+
+    /// <summary>
+    /// The middle of the trail in world pixels (Q29), where the camera of the victory scene looks at the clues; null without clues.
+    /// </summary>
+    public Vector2? ClueSpot => _clues is null || _clueSteps.Count == 0 ? null : (_clueGate + _clueSteps[_clueSteps.Count / 2].At) / 2f;
+
+    /// <summary>When set, the raid whose clues are shown instead of the last one Core keeps (smoke tests and review screenshots).</summary>
+    public Core.Factions.LastRaidRecord? ForcedRaid { get; set; }
+
+    /// <summary>
+    /// Reads the clues of the last raid now, not at the next look (the raid has just ended), and returns <see cref="ClueSpot"/>; null
+    /// when the quality draws no small things (nothing would lie there to look at).
+    /// </summary>
+    public Vector2? LookAtClues()
+    {
+        if (_data is null || _capacity == 0)
+        {
+            return null;
+        }
+
+        ReadClues(_data.Particles);
+        return ClueSpot;
+    }
 
     /// <summary>The omen of a raid shown now (Q24): its stage; tests and the smoke log read it.</summary>
     public OmenStage Omen { get; private set; }
@@ -190,6 +238,9 @@ public sealed partial class AmbientFx : Node2D
         _nextCrows = -1;
         _omenLeft = 0;
         Omen = OmenStage.None;
+        _clues = null;
+        _clueEnd = -1;
+        _clueSteps.Clear();
         QueueRedraw();
         Ground.QueueRedraw();
     }
@@ -234,10 +285,12 @@ public sealed partial class AmbientFx : Node2D
         {
             _omenLeft = OmenLookSeconds;
             ReadOmen();
+            ReadClues(p);
         }
 
         SpawnSmoke(view, dt);
         SpawnCrows(p, view, dt);
+        SpawnClueCrows(p, view, dt);
         if (winter || Omen == OmenStage.Coming)
         {
             _nextFlock = Math.Max(_nextFlock, 1);
@@ -255,14 +308,15 @@ public sealed partial class AmbientFx : Node2D
         }
 
         Step(dt, view);
-        // Nothing to draw now and nothing drawn last frame: no redraw.
-        if (_count > 0 || _drawn > 0)
+        // Nothing to draw now and nothing drawn last frame: no redraw (the clues of a raid keep the ground drawn while they fade).
+        int drawn = _count + (_clues is null ? 0 : 1);
+        if (drawn > 0 || _drawn > 0)
         {
             QueueRedraw();
             Ground.QueueRedraw();
         }
 
-        _drawn = _count;
+        _drawn = drawn;
     }
 
     public override void _Draw()
@@ -306,6 +360,7 @@ public sealed partial class AmbientFx : Node2D
     // The ground half: dust puffs and bird shadows (drawn by GroundDrawer, which sits under the objects).
     private void DrawGround(Node2D canvas)
     {
+        DrawClues(canvas);
         for (int i = 0; i < _count; i++)
         {
             ref Particle q = ref _pool[i];
@@ -600,6 +655,117 @@ public sealed partial class AmbientFx : Node2D
                 Life = SmokeLife * (0.7f + (0.3f * GD.Randf())),
                 Phase = GD.Randf() * Mathf.Tau,
             });
+        }
+    }
+
+    // Q29: the clues of the last raid from the record Core keeps (read only; once a second). A new raid lays a new trail and sends
+    // its crows off at once.
+    private void ReadClues(ParticleSettings p)
+    {
+        if (_view?.Simulation is not { World: { } world } sim || Construction.GetTerritory(sim) is not { } home)
+        {
+            _clues = null;
+            return;
+        }
+
+        long ticksPerHour = Math.Max(1L, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
+        _clues = RaidClueRules.Of(ForcedRaid ?? world.Factions.LastRaid, world.Size, home.CenterX, home.CenterY, home.Radius, sim.Tick, ticksPerHour);
+        if (_clues is not { } site || site.EndTick == _clueEnd)
+        {
+            return;
+        }
+
+        _clueEnd = site.EndTick;
+        _clueSteps.Clear();
+        foreach (ClueStep step in RaidClueRules.StepsOf(site, sim.Seed))
+        {
+            _clueSteps.Add((GroundAt(world, step.X, step.Y), step.Left));
+        }
+
+        (float sx, float sy) = RaidClueRules.ShieldOf(site, sim.Seed);
+        _clueShield = GroundAt(world, sx, sy);
+        _clueGate = GroundAt(world, site.GateX, site.GateY);
+        _clueArms = ClanCrest.OfSettlement(sim, site.Source);
+        LaunchClueCrows(p, site);
+    }
+
+    // The ground point of a place given in tile units (between tile centres), at the height of the tile it lies on.
+    private Vector2 GroundAt(GameWorld world, float x, float y)
+    {
+        int tx = Math.Clamp((int)MathF.Round(x), 0, world.Size - 1);
+        int ty = Math.Clamp((int)MathF.Round(y), 0, world.Size - 1);
+        int height = _view?.Chunks.Art is { } art && world.Map.Terrain.Contains(tx, ty)
+            ? art.VisualHeight(world.Map.Terrain.GetBiome(tx, ty), world.Map.Terrain.GetFeatures(tx, ty), world.Map.Terrain.GetHeight(tx, ty))
+            : 0;
+        (int px, int py) = IsoProjection.TileCenter(tx, ty, height);
+        return new Vector2(px + (IsoProjection.HalfWidth * ((x - tx) - (y - ty))), py + (IsoProjection.HalfHeight * ((x - tx) + (y - ty))));
+    }
+
+    // Footprints: two dark pixels each (toe and heel), and the clan's shield lying flat by the trail.
+    private void DrawClues(Node2D canvas)
+    {
+        if (_clues is not { } site)
+        {
+            return;
+        }
+
+        Color mark = _footprint with { A = _footprint.A * site.Strength };
+        (float dx, float dy) = RaidClueRules.ScreenDirection(site);
+        Vector2 ahead = new Vector2(dx, dy) * 1.5f;
+        foreach ((Vector2 at, bool _) in _clueSteps)
+        {
+            canvas.DrawRect(new Rect2(at.Floor(), new Vector2(2, 1)), mark);
+            canvas.DrawRect(new Rect2((at + ahead).Floor(), Vector2.One), mark);
+        }
+
+        if (site.Shield && _clueArms is { } arms)
+        {
+            canvas.DrawSetTransform(_clueShield.Floor(), 0.35f, new Vector2(1f, ClueShieldFlat));
+            ClanShield.Draw(canvas, Vector2.Zero, ClueShieldHeight, arms, site.Strength);
+            canvas.DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+        }
+    }
+
+    // The crows of the trail: a loose flock that rises at the gate and flies off the way the raid went, low and fast.
+    private void LaunchClueCrows(ParticleSettings p, in RaidClueSite site)
+    {
+        (float dx, float dy) = RaidClueRules.ScreenDirection(site);
+        Vector2 velocity = new Vector2(dx, dy) * ClueCrowSpeed;
+        _nextClueCrows = ClueCrowsEvery;
+        for (int i = 0; i < site.Crows; i++)
+        {
+            Vector2 start = _clueGate + new Vector2(GD.RandRange(-10, 10), GD.RandRange(-6, 6)) - (velocity * 0.3f * i);
+            Add(new Particle
+            {
+                Kind = Crow,
+                Position = start,
+                Center = start,
+                Velocity = velocity * (0.85f + (0.3f * GD.Randf())),
+                Life = 10f + (3f * GD.Randf()),
+                Phase = GD.Randf() * Mathf.Tau,
+                Spin = (GD.Randf() < 0.5f ? -1f : 1f) * (2.5f + GD.Randf()),
+                Radius = 2f + (3f * GD.Randf()),
+                Height = p.BirdHeight * 1.5f,
+            });
+        }
+    }
+
+    // While the trail is fresh and in view, a flock flies off it now and then.
+    private void SpawnClueCrows(ParticleSettings p, Rect2 view, float dt)
+    {
+        if (_clues is not { } site)
+        {
+            return;
+        }
+
+        _nextClueCrows -= dt;
+        if (_nextClueCrows <= 0)
+        {
+            _nextClueCrows = ClueCrowsEvery;
+            if (view.Grow(view.Size.X * 0.25f).HasPoint(_clueGate))
+            {
+                LaunchClueCrows(p, site);
+            }
         }
     }
 
