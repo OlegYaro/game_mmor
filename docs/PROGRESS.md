@@ -1857,3 +1857,17 @@
 - `tools/test.sh` без Simulation и Benchmark (Release): 3065 прошло, 6 пропущено, 0 упало.
 - `tools/smoke.sh`: OK.
 - Simulation по отдельности: `OwnerRequestsEndToEndTests` 5/5, `DelegateScenarioTests` 1/1, `ForestBalanceTests` 1/1, `BotSimulationTests` 7/8 (красный набег 12, AX17, известный).
+
+## Шаг 1: сочность стройки слита (03.12.2026)
+
+По слову владельца последний пункт шага 1, A1-36 «сочность стройки» (билет Q14), перенесён в `iteration-2` отдельным коммитом **`9c33900f`** (`feat(visual): сочность стройки — леса, хлопок, пыль и «+N» при завершении`). Источник: коммит `981220cb` ветки `parallel-fight-visuals`, из него взяты только хунки Q14. Шаг 1 теперь закрыт полностью.
+
+**Что вошло.** Готовая стройка или улучшение: спрайт пружинит от земли (0,5 с), кольцо пыли из 10 клубков, над крышей «Места: +N» (жильё), «Склад: +N» (склад) или «Готово!», только у зданий игрока; каждый новый этап стройки (колышки, доски, леса) даёт маленький подскок. Здание, впервые увиденное после загрузки, не хлопает. Файлы: новые `src/Game/World/BuildJuice.cs`, `BuildPopFx.cs` (с `.cs.uid`), `tests/Core.Tests/World/BuildJuiceTests.cs`; хунки в `BuildingLayer.cs` (`UpdateJuice`, `SpawnPop`, `PopCount`, `LastPopText`, четыре поля `Entry`; рядом с уже слитыми значками Q9 легли без конфликтов), `BuildingRenderSmoke.cs` (проверка хлопка готового костра), одна строка `Compile` в `Core.Tests.csproj`, три ключа `ui.fx.build.*` в `locale/strings.csv`. Core не менялся.
+
+**Что осталось в ветке из `981220cb`.** Q13 (шпаргалка F1, курсор-глагол), Q15 (боевой HUD UI v2), Q16 (обрушение ворот). При позднем слиянии ветки хунки Q14 придут второй раз рядом с хунками Q13/Q15/Q16 из того же коммита: ожидаемые конфликты в `BuildingLayer.cs`, `Core.Tests.csproj`, `locale/strings.csv` (оставить одну копию хунков Q14).
+
+**Проверки.**
+- Сборка Release: 0 предупреждений.
+- `BuildJuiceTests`, `LocalizationTests`, `BuildModeLocalizationTests`, `ArchitectureTests`, `UiStyleBanTests`: 19 из 19.
+- `tools/test.sh` без Simulation и Benchmark (Release): 3068 прошло, 6 пропущено, 0 упало.
+- `tools/smoke.sh`: OK (в нём `BuildingRenderSmoke` с проверкой хлопка).
