@@ -155,6 +155,16 @@ public static class CinemaSmoke
             return raid;
         }
 
+        // Q28 (VIS-26): every orc camp standing on the map that the player has seen (the map is revealed) has its shield over it, with its
+        // own arms (a camp still far off, not on the map yet, has none: the smoke world's camp may be one).
+        root.SiegeLayer?._Process(Frame);
+        int camps = sim.World!.Factions.Settlements.Count(s => s.State == SettlementState.Active && !s.IsSubjugated && ClanCrest.IsRaidingCamp(sim, s.Faction));
+        if (root.SiegeLayer?.Crests is not { } crests || crests.Crests.Count != camps
+            || crests.Crests.Any(c => c.Arms != ClanCrest.Of(sim.Seed, c.Settlement)))
+        {
+            return $"cinema: the camps' shields are {root.SiegeLayer?.Crests?.Crests.Count} for {camps} orc camps";
+        }
+
         director.Book.Open();
         director.Book.Refresh();
         int shown = director.Book.ShownEntries;
@@ -306,6 +316,12 @@ public static class CinemaSmoke
             || director.Letter.Card.Moment.Habit.Length == 0)
         {
             return $"cinema: the raid letter names no force or habit ('{director.Letter.BodyText}')";
+        }
+
+        // Q28 (VIS-26): the messenger's letter carries the shield of the camp the raid comes from.
+        if (!director.Letter.Crest.Visible || director.Letter.Crest.Arms != ClanCrest.OfSettlement(sim, party.Source) || director.Letter.Crest.Arms is null)
+        {
+            return $"cinema: the raid letter shows no shield of camp {party.Source} (shown {director.Letter.Crest.Visible}, arms {director.Letter.Crest.Arms})";
         }
 
         director.Letter.Close();

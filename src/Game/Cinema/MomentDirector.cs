@@ -455,6 +455,11 @@ public partial class MomentDirector : Node
             _host.Scheduler.IsPaused = true;
         }
 
+        // Q28 (VIS-26): a letter about a raid on the player carries the shield of the camp it comes from.
+        Letter.Crest.Arms = card.Moment.Kind is MomentKind.RaidRumour or MomentKind.RaidWarning or MomentKind.RaidArrived or MomentKind.RaidDefeated
+            or MomentKind.RaidRetreated && _host?.Simulation is { } raidSim
+            ? ClanCrest.OfRaidOnPlayer(raidSim, card.Moment.Tick, card.Moment.AtTick)
+            : null;
         Letter.Present(card, extra, UserSettings.InstantText, _data!.Timing.TypeCharsPerSecond);
         LettersShown++;
         if (_host?.Simulation is { } sim)

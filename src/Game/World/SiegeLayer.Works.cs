@@ -53,7 +53,12 @@ public partial class SiegeLayer
     private readonly List<int> _campStale = [];
     private readonly Dictionary<string, (AtlasCell Cell, Texture2D Atlas)> _worksArt = [];
     private IReadOnlyList<CampSign> _signs = [];
+    private readonly List<(int Settlement, Vector2 At, ClanHeraldry Arms)> _crestList = [];
+    private CampCrests? _crests;
     private BuildingLayer? _buildingLayer;
+
+    /// <summary>Q28 (VIS-26): the shields over the camps the player has seen, or null before the layer is bound.</summary>
+    public CampCrests? Crests => _crests;
     private long _worksTick = long.MinValue;
 
     /// <summary>Walls and towers showing wear (cracks or rubble) now.</summary>
@@ -101,10 +106,18 @@ public partial class SiegeLayer
         }
 
         _worksTick = long.MinValue;
+        if (_crests is null)
+        {
+            // Over the huts and the creatures, under the plaques and the floating words.
+            _crests = new CampCrests { Name = "CampCrests", ZIndex = 45 };
+            AddChild(_crests);
+        }
     }
 
     private void UnbindWorks()
     {
+        _crestList.Clear();
+        _crests?.Show(_crestList);
         foreach (WearMark mark in _wear.Values)
         {
             mark.Free();
@@ -145,6 +158,7 @@ public partial class SiegeLayer
             _worksTick = _sim.Tick;
             RefreshWear(world, root);
             _signs = CampSigns.Of(_sim);
+            RefreshCrests(world);
         }
 
         PlaceWear(world);
@@ -279,6 +293,22 @@ public partial class SiegeLayer
         var sprite = new Sprite2D { Name = name, Texture = atlas, Centered = false, RegionEnabled = true, TextureFilter = TextureFilterEnum.Nearest };
         root.AddChild(sprite);
         return sprite;
+    }
+
+    // Q28 (VIS-26): a shield over every active orc camp the player has seen (its centre in sight, or known from intel).
+    private void RefreshCrests(GameWorld world)
+    {
+        _crestList.Clear();
+        foreach (Core.Factions.SettlementRecord s in world.Factions.Settlements)
+        {
+            if (s.State == Core.Factions.SettlementState.Active && !s.IsSubjugated && ClanCrest.IsRaidingCamp(_sim!, s.Faction) && CampSigns.Scouted(world, s))
+            {
+                Vector2 at = BuildingGeometry.TileTop(_art!, world, s.X, s.Y) + new Vector2(0, Core.Geometry.IsoProjection.HalfHeight);
+                _crestList.Add((s.Id, at - Position, ClanCrest.Of(_sim!.Seed, s.Id)));
+            }
+        }
+
+        _crests?.Show(_crestList);
     }
 
     // The yards and the flares of the camps whose signs the player has seen.

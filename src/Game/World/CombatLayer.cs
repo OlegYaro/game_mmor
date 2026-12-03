@@ -145,6 +145,7 @@ public partial class CombatLayer : Node2D
     private readonly Dictionary<long, int> _peaks = [];
     private readonly Dictionary<EntityId, int> _squadOf = [];
     private readonly Dictionary<int, int> _partyStart = [];
+    private readonly Dictionary<int, ClanHeraldry?> _partyArms = [];
     private readonly Dictionary<(int Variant, int Side, int Colour), ShaderMaterial?> _materials = [];
     private readonly Dictionary<long, Banner> _banners = [];
     private readonly List<long> _droppedBanners = [];
@@ -447,6 +448,10 @@ public partial class CombatLayer : Node2D
 
     /// <summary>Q18: the colour index of the tunic of a shown enemy fighter (<see cref="SquadColors.IndexOf"/>), or -1.</summary>
     public int ColourOf(EntityId enemy) => _slots.TryGetValue(enemy, out Slot? slot) ? slot.Colour : -1;
+
+    /// <summary>Q28 (VIS-26): the clan arms on the banner of <paramref name="fighter"/>'s group (a raid from an orc camp), or null.</summary>
+    public ClanHeraldry? ArmsOf(EntityId fighter) =>
+        _groupOf.TryGetValue(fighter, out long key) && _groups.TryGetValue(key, out Group? group) ? group.Arms : null;
 
     /// <summary>
     /// Q18: the material of a resident of the player in look variant <paramref name="variant"/>: the tunic of its squad's
@@ -787,9 +792,11 @@ public partial class CombatLayer : Node2D
         }
 
         _partyStart.Clear();
+        _partyArms.Clear();
         foreach (PartyRecord party in world.Factions.Parties)
         {
             _partyStart[party.Id] = party.InitialCount;
+            _partyArms[party.Id] = ClanCrest.OfParty(_sim!, party.Id); // Q28: the camp a raid set out from
         }
 
         for (int i = 0; i < entities.Length; i++)
@@ -820,6 +827,7 @@ public partial class CombatLayer : Node2D
             long key;
             int total;
             int colour = 0;
+            ClanHeraldry? arms = null;
             if (_squadOf.TryGetValue(entity, out int number))
             {
                 key = (1L << 40) | (uint)number;
@@ -830,7 +838,8 @@ public partial class CombatLayer : Node2D
             {
                 key = (2L << 40) | (uint)member.Party;
                 total = _partyStart.GetValueOrDefault(member.Party);
-                colour = SquadColors.IndexOf(SideOf(combatant.Faction), member.Party + 1);
+                arms = _partyArms.GetValueOrDefault(member.Party);
+                colour = arms?.Paint ?? SquadColors.IndexOf(SideOf(combatant.Faction), member.Party + 1);
             }
             else
             {
@@ -853,6 +862,7 @@ public partial class CombatLayer : Node2D
                 group.Total = total;
                 group.Side = SideOf(combatant.Faction);
                 group.Colour = colour;
+                group.Arms = arms;
                 group.Engaged = false;
                 group.Shown = false;
                 _groups[key] = group;
@@ -953,8 +963,11 @@ public partial class CombatLayer : Node2D
         slot.Fleeing = (combatant.Flags & CombatantConditions.Fleeing) != 0;
         int variant = human ? LifeMath.Variant(entity.Index) : 0;
 
-        // Q18: the tunic takes the colour of its party (a raid, a garrison sent out) in its side's family, else the side's first.
-        int colour = world.PartyMembers.TryGet(entity, out PartyMember party) ? SquadColors.IndexOf(side, party.Party + 1) : 0;
+        // Q18: the tunic takes the colour of its party (a raid, a garrison sent out) in its side's family, else the side's first;
+        // Q28 (VIS-26): a raid from an orc camp wears its clan's war paint, so every party of one camp looks alike.
+        int colour = world.PartyMembers.TryGet(entity, out PartyMember party)
+            ? _partyArms.GetValueOrDefault(party.Party)?.Paint ?? SquadColors.IndexOf(side, party.Party + 1)
+            : 0;
         if (variant != slot.Variant || side != slot.Side || colour != slot.Colour || slot.Fresh)
         {
             slot.Variant = variant;
@@ -1427,6 +1440,12 @@ public partial class CombatLayer : Node2D
         canvas.DrawRect(new Rect2(1, top + (H / 2), W - 6, H / 2), shade);
         canvas.DrawRect(new Rect2(1, top, 3, H), side);
         canvas.DrawPolyline([.. flag, flag[0]], ink, 1f);
+        if (group.Arms is { } arms)
+        {
+            // Q28 (VIS-26): the clan's shield on the cloth of a raid from an orc camp.
+            ClanShield.Draw(canvas, new Vector2(1 + ((W - 6) / 2) + 1, top + (H / 2)), H - 2, arms, alpha);
+        }
+
         canvas.DrawRect(new Rect2(-2, -Pole - 3, 4, 3), new Color(0.91f, 0.79f, 0.35f));
         canvas.DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
     }
@@ -1558,6 +1577,7 @@ public partial class CombatLayer : Node2D
         public int Fleeing;
         public int Side;
         public int Colour;
+        public ClanHeraldry? Arms;
         public bool Engaged;
         public bool Shown;
     }
