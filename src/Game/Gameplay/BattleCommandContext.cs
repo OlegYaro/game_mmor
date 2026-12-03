@@ -11,7 +11,8 @@ namespace Game.Gameplay;
 /// the digits are squads as in the city; Tab switches the field view
 /// (<see cref="World.WorldCamera.ToggleFieldView"/>); <c>[</c> and <c>]</c> step the pace among ×0,5, ×1 and ×2
 /// (<see cref="InputRules.StepBattlePace"/>). The keys of the city (R, G, B and the windows' keys) mean nothing here: the city's handlers
-/// are switched off while the mode lasts and this context does not know them. «Командиру» (R) comes with the delegated battle (Б23).
+/// are switched off while the mode lasts and this context does not know them. R is «Доверить командиру» (UX-21, Б23): the selection's
+/// squads, or the whole battle with nobody selected (<see cref="CommandMode.DelegateToCommander"/>).
 /// </summary>
 public sealed class BattleCommandContext
 {
@@ -42,6 +43,8 @@ public sealed class BattleCommandContext
                 return mode.RunOrder(Game.Battle.RingOrders.Tower);
             case "order_ring" when any && plain:
                 return mode.ToggleRing();
+            case "delegate" when plain:
+                return mode.DelegateToCommander();
             case "squad":
                 return mode.OnDigit(key);
             case "field_view" when plain && mode.View is { } view:

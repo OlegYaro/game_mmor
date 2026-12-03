@@ -2776,3 +2776,12 @@ ui.tip.12,"F2 переключает язык игры между русским
 ui.raid.incoming_head,"Набег, направление: {0}","Raid from the {0}"
 ui.raid.countdown,через {0},in {0}
 ui.map.minimap_title,Окрестности,Surroundings
+ui.battle2.delegate,Доверить командиру (R),Leave it to the commander (R)
+ui.battle2.delegate_back,Взять командование (R),Take command (R)
+ui.battle2.delegate_tip,"Командир ведёт бой сам по тем же правилам: держит посты, зовёт ополчение, штурмует или уводит войско. Ваши приказы бойцам снимаются. С выбранными бойцами R отдаёт командиру только их отряды.","The commander fights the battle by the same rules: keeps the posts, calls the militia, storms or leads the army home. Your orders to the fighters are dropped. With fighters selected, R hands over only their squads."
+ui.battle2.delegate_given,Бой доверен командиру,The battle is left to the commander
+ui.battle2.delegate_taken,Вы снова командуете боем,You command the battle again
+ui.battle2.delegate_squads,Отрядов доверено командиру: {0},Squads left to the commander: {0}
+ui.battle2.delegate_refused.no_squad,Выбранные бойцы не в отряде,The selected fighters are in no squad
+ui.battle2.delegate_refused.not_in_battle,Отряд не участвует в этом бою,The squad is not in this battle
+ui.battle2.delegate_refused.no_theatre,Боя больше нет,The battle is over

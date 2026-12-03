@@ -18,7 +18,7 @@ namespace Game.Ui.Battle;
 /// approaches the time in the camp, in the fight the time since it began), the pace (pause, ×0,5, ×1, ×2 — ×4 comes with «Доверить командиру»),
 /// the strength of both sides by the one formula as two bars and a word («перевес»), «Город: N» counting the city's news while the mode lasts
 /// (its tooltip keeps the last ones), and in a defence «Ополчение: созвать N» with the price asked first, in a storm «Отступить» with its price
-/// asked first (03 §17.2 «арьергард»). On the left the targets (the fortifications inside the theatre, how many are damaged and destroyed), the
+/// asked first (03 §17.2 «арьергард»), and «Доверить командиру» (UX-21: the whole battle to the commander and back). On the left the targets (the fortifications inside the theatre, how many are damaged and destroyed), the
 /// deployment («В бой») or the approaches («Штурм!», «В город»), and the card of the second theatre (03 §17.2 «Два театра сразу»: «Орки идут
 /// на город, будут через 2:40 — К обороне», or «Штурм: идёт, наших 18»). On the right the panel of the selected squad
 /// (<see cref="SquadPanel"/>), at the bottom the squads strip (<see cref="BattleSquadBar"/>).
@@ -32,6 +32,7 @@ public partial class BattleHud : Control
 
     private readonly List<string> _news = [];
     private SimulationHost? _host;
+    private CommandMode? _mode;
     private BattleTheatre? _theatre;
     private StatusLine _phase = null!;
     private Segmented _speed = null!;
@@ -100,6 +101,9 @@ public partial class BattleHud : Control
 
     /// <summary>«Отступить» of the storm.</summary>
     public KitButton RetreatButton => _retreat;
+
+    /// <summary>«Доверить командиру» / «Взять командование» (UX-21, Б23): the whole battle to the commander and back; R does the same.</summary>
+    public KitButton DelegateButton { get; private set; } = null!;
 
     /// <summary>«К обороне» on the card of the second theatre.</summary>
     public KitButton DefenceButton => _toDefence;
@@ -186,6 +190,9 @@ public partial class BattleHud : Control
         _retreat = new KitButton("BattleRetreat", ButtonKind.Danger, "ui.battle.retreat") { SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "ui.battle.retreat_tip" };
         _retreat.Pressed += PressRetreat;
         top.AddChild(_retreat);
+        DelegateButton = new KitButton("BattleDelegate", ButtonKind.Secondary, "ui.battle2.delegate") { SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "ui.battle2.delegate_tip" };
+        DelegateButton.Pressed += PressDelegate;
+        top.AddChild(DelegateButton);
         return strip;
     }
 
@@ -252,6 +259,7 @@ public partial class BattleHud : Control
         ArgumentNullException.ThrowIfNull(host);
         Close();
         _host = host;
+        _mode = mode;
         _news.Clear();
         _cityNews.TooltipText = string.Empty;
         host.Toast += OnToast;
@@ -280,6 +288,7 @@ public partial class BattleHud : Control
 
         _question = null;
         _host = null;
+        _mode = null;
         _theatre = null;
         Visible = false;
     }
@@ -332,6 +341,7 @@ public partial class BattleHud : Control
             }
         }
 
+        DelegateButton.Text = Tr(BattleDelegate.ButtonKey(theatre));
         _deploy.Visible = theatre.Kind == BattleKind.Defense && theatre.Phase == BattlePhase.Deploy && scheduler.IsPaused;
         _approach.Visible = assault && theatre.Phase == BattlePhase.Approach;
         if (_approach.Visible)
@@ -520,6 +530,23 @@ public partial class BattleHud : Control
             _host?.Send(new CampaignOrderCommand(CampaignRules.WithdrawOrder));
             Ordered?.Invoke();
         });
+    }
+
+    /// <summary>«Доверить командиру» / «Взять командование»: the whole battle goes to the commander or comes back (UX-21, Б23).</summary>
+    public void PressDelegate()
+    {
+        if (_host is not { IsRunning: true } host || _theatre is not { } theatre)
+        {
+            return;
+        }
+
+        if (_mode is not null)
+        {
+            _mode.ToggleBattleDelegation(theatre);
+            return;
+        }
+
+        host.Send(BattleDelegate.Toggle(theatre));
     }
 
     /// <summary>«К обороне» on the card of the second theatre: the city's defence deploys now and the mode goes to it.</summary>

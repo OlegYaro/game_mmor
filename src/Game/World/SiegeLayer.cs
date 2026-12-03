@@ -58,6 +58,9 @@ public partial class SiegeLayer : Node2D
     /// <summary>Debris bursts started since binding (blows on gates and walls; smoke tests).</summary>
     public int DebrisStarted { get; private set; }
 
+    /// <summary>Camera shakes from blows on buildings since binding (VIS-04; smoke tests).</summary>
+    public int ShakesStarted { get; private set; }
+
     /// <summary>Where a fighter's feet are drawn now (the layers glide between ticks), or null; set by the game root.</summary>
     public Func<EntityId, Vector2?>? DrawnFeet { get; set; }
 
@@ -105,6 +108,7 @@ public partial class SiegeLayer : Node2D
         _lastCombat = simulation.World?.LastCombatEventSequence ?? 0;
         _lastSeq = simulation.CombatFeed.LastSeq;
         DebrisStarted = 0;
+        ShakesStarted = 0;
         BindWorks(art);
     }
 
@@ -151,11 +155,13 @@ public partial class SiegeLayer : Node2D
         ProcessWorks(world);
     }
 
-    // The blows on buildings since the last one seen: dust and debris at the struck gate or wall (one burst per building and read).
+    // The blows on buildings since the last one seen: dust and debris at the struck gate or wall (one burst per building and read), and
+    // the camera shakes by the strongest blow seen on the screen (VIS-04, HitShake; none with the cinema off, like the cinema's shake).
     private void ReadHits(GameWorld world)
     {
         CombatFeed feed = _sim!.CombatFeed;
         EntityId last = EntityId.None;
+        float shake = 0f;
         while (feed.LastSeq > _lastSeq)
         {
             int count = feed.ReadSince(_lastSeq, _hits);
@@ -173,13 +179,27 @@ public partial class SiegeLayer : Node2D
                 {
                     last = hit.Building;
                     (int width, int height) = Construction.FootprintOf(Construction.DefOf(_sim.Content, building), building.Rotation);
-                    Debris(BuildingGeometry.TileTop(_art!, world, building.X + ((width - 1) / 2), building.Y + ((height - 1) / 2)) + new Vector2(0, -8));
+                    Vector2 at = BuildingGeometry.TileTop(_art!, world, building.X + ((width - 1) / 2), building.Y + ((height - 1) / 2)) + new Vector2(0, -8);
+                    Debris(at);
+                    if (OnScreen(at))
+                    {
+                        shake = HitShake.Strongest(shake, hit.Kind, hit.Damage);
+                    }
                 }
             }
 
             _lastSeq = _hits[count - 1].Seq;
         }
+
+        if (shake > 0f && Game.Sim.UserSettings.Cinema != Game.Cinema.CinemaLevel.Off && GetViewport()?.GetCamera2D() is WorldCamera camera)
+        {
+            camera.AddTrauma(shake);
+            ShakesStarted++;
+        }
     }
+
+    // True when the layer's point `at` is on the screen or near its edge.
+    private bool OnScreen(Vector2 at) => GetViewportRect().Grow(HitShake.ScreenMargin).HasPoint(GetGlobalTransformWithCanvas() * at);
 
     private void Debris(Vector2 at)
     {
