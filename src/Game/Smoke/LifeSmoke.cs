@@ -130,6 +130,13 @@ public static class LifeSmoke
             return "life: no street layer";
         }
 
+        // Q23 (VIS-36): the cart's creak and its horse's snort load (the oggs are imported) and the street has a way to play them.
+        if (Sound.AudioRoot.Instance is { Bank.Config: not null } audio
+            && (!audio.Bank.TryGet(StreetRules.CartCreakSound, out _, out _) || !audio.Bank.TryGet(StreetRules.HorseSnortSound, out _, out _) || street.PlaySound is null))
+        {
+            return "life: the cart sounds are not loaded or not wired";
+        }
+
         CoreSimulation sim = host.Simulation;
         GameWorld world = sim.World!;
         int games = 0, pens = 0;

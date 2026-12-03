@@ -1153,6 +1153,195 @@
       "positional": false,
       "loop": false,
       "duck": true
+    },
+    {
+      "id": "amb_crowd_yard",
+      "bus": "ambient",
+      "files": [
+        "amb_crowd_yard.ogg"
+      ],
+      "volumeDb": 0,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": false,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "amb_crowd_market",
+      "bus": "ambient",
+      "files": [
+        "amb_crowd_market.ogg"
+      ],
+      "volumeDb": 0,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": false,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "amb_crowd_square",
+      "bus": "ambient",
+      "files": [
+        "amb_crowd_square.ogg"
+      ],
+      "volumeDb": 0,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": false,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "crowd_cheer",
+      "bus": "sfx",
+      "files": [
+        "crowd_cheer_1.ogg",
+        "crowd_cheer_2.ogg"
+      ],
+      "volumeDb": -6,
+      "pitchJitter": 0.04,
+      "maxVoices": 1,
+      "cooldownMs": 4000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "crowd_wail",
+      "bus": "sfx",
+      "files": [
+        "crowd_wail.ogg"
+      ],
+      "volumeDb": -8,
+      "pitchJitter": 0.02,
+      "maxVoices": 1,
+      "cooldownMs": 6000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "crowd_prayer",
+      "bus": "sfx",
+      "files": [
+        "crowd_prayer.ogg"
+      ],
+      "volumeDb": -8,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 8000,
+      "positional": false,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "horse_snort",
+      "bus": "sfx",
+      "files": [
+        "horse_snort_1.ogg",
+        "horse_snort_2.ogg",
+        "horse_snort_3.ogg"
+      ],
+      "volumeDb": -10,
+      "pitchJitter": 0.08,
+      "maxVoices": 2,
+      "cooldownMs": 1500,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "horse_neigh",
+      "bus": "sfx",
+      "files": [
+        "horse_neigh_1.ogg",
+        "horse_neigh_2.ogg"
+      ],
+      "volumeDb": -9,
+      "pitchJitter": 0.06,
+      "maxVoices": 1,
+      "cooldownMs": 4000,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "hooves_trot",
+      "bus": "sfx",
+      "files": [
+        "hooves_trot_1.ogg",
+        "hooves_trot_2.ogg"
+      ],
+      "volumeDb": -10,
+      "pitchJitter": 0.05,
+      "maxVoices": 2,
+      "cooldownMs": 1500,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "cart_creak",
+      "bus": "sfx",
+      "files": [
+        "cart_creak_1.ogg",
+        "cart_creak_2.ogg",
+        "cart_creak_3.ogg"
+      ],
+      "volumeDb": -10,
+      "pitchJitter": 0.08,
+      "maxVoices": 2,
+      "cooldownMs": 1200,
+      "positional": true,
+      "loop": false,
+      "duck": false
+    },
+    {
+      "id": "fire_blaze_loop",
+      "bus": "ambient",
+      "files": [
+        "fire_blaze_loop.ogg"
+      ],
+      "volumeDb": -3,
+      "pitchJitter": 0.0,
+      "maxVoices": 1,
+      "cooldownMs": 0,
+      "positional": true,
+      "loop": true,
+      "duck": false
+    },
+    {
+      "id": "horn_kin",
+      "bus": "ui",
+      "files": [
+        "horn_kin.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.02,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": true
+    },
+    {
+      "id": "horn_muster",
+      "bus": "ui",
+      "files": [
+        "horn_muster.ogg"
+      ],
+      "volumeDb": -4,
+      "pitchJitter": 0.02,
+      "maxVoices": 1,
+      "cooldownMs": 3000,
+      "positional": false,
+      "loop": false,
+      "duck": true
     }
   ],
   "events": [
@@ -1190,7 +1379,7 @@
     },
     {
       "event": "alarm.call_to_arms",
-      "sound": "horn_raid"
+      "sound": "horn_kin"
     },
     {
       "event": "militia.called",
@@ -1470,7 +1659,7 @@
     },
     {
       "event": "campaign.muster",
-      "sound": "campaign_muster"
+      "sound": "horn_muster"
     },
     {
       "event": "campaign.set_out",

@@ -53,6 +53,28 @@ public sealed class AudioDataTests
     }
 
     [Fact]
+    public void TheTownMurmursByItsCrowdAndOurHornIsNotTheFoes()
+    {
+        // Q23 (VIS-36): our call to arms and the muster of the host are not the low horn of the foe; the crowd of the town is a yard
+        // for a handful of people, a market from about ten and a full square only from 25; the cart, its horse and a blaze have sounds.
+        AudioConfig config = Config;
+        string Of(string key) => config.Sounds.Events.Single(e => e.Event == key).Sound;
+        AmbienceLayer Bed(string id) => config.Ambience.Layers.Single(l => l.Id == id);
+
+        Assert.Equal("horn_kin", Of(AudioEventKeys.CallToArms));
+        Assert.Equal("horn_muster", Of(AudioEventKeys.CampaignMustered));
+        Assert.Equal("horn_raid", Of(AudioEventKeys.RaidWarning));
+        Assert.True(SoundMath.PopulationWeight(Bed("crowd_yard").Population, 5) > 0);
+        Assert.Equal(0f, SoundMath.PopulationWeight(Bed("crowd_market").Population, 5));
+        Assert.Equal(0f, SoundMath.PopulationWeight(Bed("crowd_square").Population, 20));
+        Assert.True(SoundMath.PopulationWeight(Bed("crowd_square").Population, 60) > SoundMath.PopulationWeight(Bed("crowd_yard").Population, 60));
+        Assert.All(new[] { Game.World.StreetRules.CartCreakSound, Game.World.StreetRules.HorseSnortSound }, id => Assert.True(config.Sounds.Find(id) is { Positional: true, Loop: false }, id));
+        Assert.True(config.Sounds.Find("fire_blaze_loop") is { Positional: true, Loop: true });
+        List<string> forScenes = ["crowd_cheer", "crowd_wail", "crowd_prayer", "horse_neigh", "hooves_trot"];
+        Assert.All(forScenes, id => Assert.NotNull(config.Sounds.Find(id)));
+    }
+
+    [Fact]
     public void EveryFileTheDataNamesIsInTheGameFolder()
     {
         string audio = Path.Combine(TestPaths.Root, "src", "Game", "audio");

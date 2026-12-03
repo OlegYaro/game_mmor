@@ -100,6 +100,22 @@ public static class StreetRules
     /// <summary>True when lane tile (<paramref name="x"/>, <paramref name="y"/>) may start a barrow or a cart (one in <see cref="LaneRarity"/>).</summary>
     public static bool IsLaneStart(int x, int y) => Hash(x, y, 36) % LaneRarity == 0;
 
+    /// <summary>Q23 (VIS-36): the creak of a cart's axle (<c>data/audio/sounds.json</c>).</summary>
+    public const string CartCreakSound = "cart_creak";
+
+    /// <summary>Q23: the snort of the cart's horse.</summary>
+    public const string HorseSnortSound = "horse_snort";
+
+    /// <summary>[на глаз] A cart creaks on one tile in this many, its horse snorts on one in <see cref="SnortRarity"/>.</summary>
+    public const int CreakRarity = 3;
+
+    /// <summary>[на глаз] See <see cref="CreakRarity"/>.</summary>
+    public const int SnortRarity = 7;
+
+    /// <summary>What a cart says as it rolls onto its next tile, by <paramref name="roll"/>: a snort, a creak or nothing.</summary>
+    public static string? CartSound(uint roll) =>
+        roll % SnortRarity == 0 ? HorseSnortSound : (roll / SnortRarity) % CreakRarity == 0 ? CartCreakSound : null;
+
     /// <summary>
     /// The next tile of a barrow or a cart on tile (<paramref name="x"/>, <paramref name="y"/>) that came from
     /// (<paramref name="fromX"/>, <paramref name="fromY"/>): one of the four neighbours that <paramref name="lane"/> allows, never back

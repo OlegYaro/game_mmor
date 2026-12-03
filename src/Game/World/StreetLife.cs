@@ -122,6 +122,12 @@ public partial class StreetLife : Node
     /// <summary>Where the feet of the hero and the residents are drawn (the dog trots up to them).</summary>
     public Action<List<Vector2>>? CollectFeet { get; set; }
 
+    /// <summary>Plays a positional sound at a place of the world (Q23: the creak of a cart, the snort of its horse); null is silent.</summary>
+    public Func<string, Vector2, bool>? PlaySound { get; set; }
+
+    /// <summary>Sounds the carts have started (tests and the smoke log).</summary>
+    public int CartSounds { get; private set; }
+
     /// <summary>Street sprites shown now, the fences included.</summary>
     public int Count => _groups.Values.Sum(g => g.Actors.Count);
 
@@ -676,6 +682,10 @@ public partial class StreetLife : Node
                 a.LiftTo = EntityMotion.Lift(world, art, nx, ny);
                 from = to;
                 to = Center(a.To);
+                if (a.Kind == Kind.Cart && StreetRules.CartSound(a.Dice.Next()) is { } sound && PlaySound?.Invoke(sound, from) == true)
+                {
+                    CartSounds++;
+                }
             }
             else
             {

@@ -289,7 +289,12 @@ public partial class GameRoot : Node
             _animals = new AmbientLife { Name = "AmbientLife", CollectFeet = CollectWalkerFeet };
             AddChild(_animals);
             _animals.Attach(_worldView);
-            _street = new StreetLife { Name = "StreetLife", CollectFeet = CollectWalkerFeet };
+            _street = new StreetLife
+            {
+                Name = "StreetLife",
+                CollectFeet = CollectWalkerFeet,
+                PlaySound = (id, at) => Sound.AudioRoot.Instance is { IsPaused: false } audio && audio.Pool.Play(id, at), // Q23
+            };
             AddChild(_street);
             _street.Attach(_worldView);
             _weather = new WeatherFx { Name = "Weather" };

@@ -100,6 +100,28 @@ public sealed class StreetRulesTests
     }
 
     [Fact]
+    public void ACartCreaksNowAndThenAndItsHorseSnortsMoreRarely()
+    {
+        // Q23 (VIS-36): on a new tile a cart creaks about once in three, its horse snorts about once in seven, mostly it is quiet.
+        int creaks = 0, snorts = 0, quiet = 0;
+        for (uint roll = 0; roll < 2100; roll++)
+        {
+            switch (StreetRules.CartSound(roll * 2654435761u))
+            {
+                case StreetRules.CartCreakSound: creaks++; break;
+                case StreetRules.HorseSnortSound: snorts++; break;
+                case null: quiet++; break;
+                default: Assert.Fail("an unknown sound"); break;
+            }
+        }
+
+        Assert.InRange(snorts, 200, 400);
+        Assert.InRange(creaks, 500, 800);
+        Assert.True(quiet > creaks + snorts, $"{quiet} quiet, {creaks} creaks, {snorts} snorts");
+        Assert.Equal(StreetRules.HorseSnortSound, StreetRules.CartSound(0));
+    }
+
+    [Fact]
     public void TheStreetAtlasHoldsEveryCellInsideItsSizeAndStaysOutOfTheContentTable()
     {
         Canvas atlas = StreetArt.Atlas();
