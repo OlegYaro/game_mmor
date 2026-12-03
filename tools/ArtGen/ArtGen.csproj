@@ -14,5 +14,7 @@
     <Compile Include="../../src/Game/Ui/IconAtlasLayout.cs" Link="Game/IconAtlasLayout.cs" />
     <!-- And of the resident portrait atlas (UI v2 wave 2). -->
     <Compile Include="../../src/Game/Ui/PortraitAtlasLayout.cs" Link="Game/PortraitAtlasLayout.cs" />
+    <!-- And of the street atlas (VIS-16), kept out of data/art/atlas.json. -->
+    <Compile Include="../../src/Game/World/StreetAtlasLayout.cs" Link="Game/StreetAtlasLayout.cs" />
   </ItemGroup>
 </Project>

@@ -35,6 +35,7 @@ public partial class GameRoot : Node
     private CaravanLayer? _caravan;
     private Bodies? _bodies;
     private AmbientLife? _animals;
+    private StreetLife? _street;
     private LifeFx? _lifeFx;
     private CreatureShadows? _creatureShadows;
     private ResidentPicker? _residentPicker;
@@ -110,6 +111,9 @@ public partial class GameRoot : Node
 
     /// <summary>The animals of the world (ADR 0018), or null.</summary>
     public AmbientLife? Animals => _animals;
+
+    /// <summary>The street life of the towns (Q21, VIS-16), or null.</summary>
+    public StreetLife? Street => _street;
 
     /// <summary>The building-site dust, the pop of a finished building and the confetti (ADR 0018), or null.</summary>
     public LifeFx? LifeFx => _lifeFx;
@@ -281,6 +285,9 @@ public partial class GameRoot : Node
             _animals = new AmbientLife { Name = "AmbientLife", CollectFeet = CollectWalkerFeet };
             AddChild(_animals);
             _animals.Attach(_worldView);
+            _street = new StreetLife { Name = "StreetLife", CollectFeet = CollectWalkerFeet };
+            AddChild(_street);
+            _street.Attach(_worldView);
             _lifeFx = new LifeFx { Name = "LifeFx" };
             _worldView.AddChild(_lifeFx);
             _lifeFx.Attach(_worldView, buildings);
