@@ -2792,6 +2792,9 @@ ui.battle2.stop.routed,Быстрый бой остановлен: наш отр
 ui.battle2.stop.chief_down,Быстрый бой остановлен: вождь пал,Fast battle stopped: the chief is down
 ui.battle2.stop.city_threat,Быстрый бой остановлен: враг идёт на город,Fast battle stopped: an enemy marches on the town
 ui.battle2.stop.taken_back,Быстрый бой остановлен: вы снова командуете,Fast battle stopped: you command again
+ui.battle2.confirm.title,Подтвердите приказ,Confirm the order
+ui.battle2.confirm.no,Отмена,Cancel
+ui.battle2.confirm.militia,Созвать ополчение,Call the militia
 ui.fx.callout.gate,ВОРОТА ПАЛИ!,THE GATE IS DOWN!
 ui.fx.callout.enemy_gate,ВОРОТА ВЫБИТЫ!,THE GATE IS BROKEN!
 ui.fx.callout.breach,ПРОЛОМ!,BREACH!
@@ -2799,3 +2802,54 @@ ui.fx.callout.engine.ram,ТАРАН РАЗБИТ!,THE RAM IS SMASHED!
 ui.fx.callout.engine.catapult,КАТАПУЛЬТА РАЗБИТА!,THE CATAPULT IS SMASHED!
 ui.fx.callout.engine.ballista,БАЛЛИСТА РАЗБИТА!,THE BALLISTA IS SMASHED!
 ui.fx.callout.engine.mantlet,МАНТЕЛЕТ РАЗБИТ!,THE MANTLET IS SMASHED!
+ui.fx.keys.title.city,Клавиши города (отпустите F1),Town keys (let go of F1)
+ui.fx.keys.title.battle,Клавиши боя (отпустите F1),Battle keys (let go of F1)
+ui.fx.keys.title.map,Клавиши карты мира (отпустите F1),World map keys (let go of F1)
+ui.fx.keys.action.deselect,снять выбор,deselect
+ui.fx.keys.action.hold,стоять на месте,hold the ground
+ui.fx.keys.action.release,вернуть к делам,back to duty
+ui.fx.keys.action.follow,за героем,follow the hero
+ui.fx.keys.action.attack,в атаку,attack
+ui.fx.keys.action.retreat,отступить,retreat
+ui.fx.keys.action.take_wall,на стену,onto the wall
+ui.fx.keys.action.tower,на башню,onto the tower
+ui.fx.keys.action.order_ring,круг приказов,ring of orders
+ui.fx.keys.action.squad,выбрать отряд,select a squad
+ui.fx.keys.action.hero_up,герой вверх,hero up
+ui.fx.keys.action.hero_left,герой влево,hero left
+ui.fx.keys.action.hero_down,герой вниз,hero down
+ui.fx.keys.action.hero_right,герой вправо,hero right
+ui.fx.keys.action.camera_up,камера вверх,camera up
+ui.fx.keys.action.camera_left,камера влево,camera left
+ui.fx.keys.action.camera_down,камера вниз,camera down
+ui.fx.keys.action.camera_right,камера вправо,camera right
+ui.fx.keys.action.camera_hero,камера к герою,camera to the hero
+ui.fx.keys.action.zoom_in,приблизить,zoom in
+ui.fx.keys.action.zoom_out,отдалить,zoom out
+ui.fx.keys.action.zoom_reset,обычный масштаб,reset the zoom
+ui.fx.keys.action.pause,пауза,pause
+ui.fx.keys.action.slower,медленнее,slower
+ui.fx.keys.action.faster,быстрее,faster
+ui.fx.keys.action.build_menu,строительство,build
+ui.fx.keys.action.rotate,повернуть,rotate
+ui.fx.keys.action.build_cancel,отменить стройку,cancel building
+ui.fx.keys.action.assignments,назначения,assignments
+ui.fx.keys.action.storage,склад,storage
+ui.fx.keys.action.factions,народы,factions
+ui.fx.keys.action.trade,торговля,trade
+ui.fx.keys.action.hero,герой,hero
+ui.fx.keys.action.residents,жители,residents
+ui.fx.keys.action.army,войско,army
+ui.fx.keys.action.chronicle,летопись,chronicle
+ui.fx.keys.action.world_map,карта мира,world map
+ui.fx.keys.action.pause_menu,меню,menu
+ui.fx.keys.action.save_menu,сохранить,save
+ui.fx.keys.action.load_menu,загрузить,load
+ui.fx.keys.action.language,язык,language
+ui.fx.keys.action.console,консоль,console
+ui.fx.keys.action.flank,обойти с фланга,flank
+ui.fx.keys.action.delegate,доверить командиру,leave it to the commander
+ui.fx.keys.action.field_view,обзор поля,field view
+ui.fx.build.places,Места: +{0},Places: +{0}
+ui.fx.build.storage,Склад: +{0},Storage: +{0}
+ui.fx.build.done,Готово!,Done!

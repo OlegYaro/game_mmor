@@ -268,7 +268,13 @@ public static class NewbieClicksSmoke
         }
 
         Press(horn, ref retreat);
-        Confirm(hud.LastQuestion, ref retreat);
+
+        // Q15: the battle HUD asks on a card of its own over the field, not in the system dialog.
+        if (hud.LastQuestion is { } question)
+        {
+            retreat++;
+            question.Answer(true);
+        }
         if (!PacifyScenario.StepUntil(sim, () => !CampaignRules.TryGet(world, out PartyRecord p) || p.Phase == CampaignPhase.Withdraw, 300) || retreat != 2)
         {
             return $"clicks: «Отступить» took {retreat} clicks and the army did not withdraw";

@@ -61,6 +61,57 @@ public partial class CommandOverlay : Control
         _hintText = UiTheme.Label(string.Empty);
         _hint.AddChild(_hintText);
         AddChild(_hint);
+        _sheet = new KeySheetPanel();
+        AddChild(_sheet);
+    }
+
+    public override void _ExitTree() => ApplyVerb(CursorVerb.Plain);
+
+    private KeySheetPanel _sheet = null!;
+    private CursorVerb _verb = CursorVerb.Plain;
+
+    /// <summary>Q13: the cursor's verb set last frame (smoke tests read it).</summary>
+    public CursorVerb Verb => _verb;
+
+    /// <summary>Q13: the key sheet (F1 held).</summary>
+    public KeySheetPanel KeySheetPanel => _sheet;
+
+    /// <summary>Q13 (smoke tests): shows the key sheet as if F1 were held, until set back to false.</summary>
+    public bool ForceKeySheet { get; set; }
+
+    // Q13 (UX-05): the sheet shows while F1 is held and the game is not behind a modal window.
+    private void UpdateSheet(bool on)
+    {
+        bool held = ForceKeySheet || (on && Input.IsKeyPressed(KeySheetPanel.HoldKey));
+        if (held && _mode is { } mode)
+        {
+            _sheet.Present(true, mode.SheetContext, mode.Selected.Count > 0, mode.BuildModeOn, Size);
+        }
+        else
+        {
+            _sheet.Present(false, default, false, false, Size);
+        }
+    }
+
+    // Q13 (UX-06): the cursor over the world tells what a click there does; elsewhere (and over the panels, which set their own
+    // shapes) it is the plain arrow again.
+    private void ApplyVerb(CursorVerb verb)
+    {
+        if (verb == _verb)
+        {
+            return;
+        }
+
+        _verb = verb;
+        Input.SetDefaultCursorShape(verb switch
+        {
+            CursorVerb.Select or CursorVerb.Join => Input.CursorShape.PointingHand,
+            CursorVerb.Move => Input.CursorShape.Move,
+            CursorVerb.Attack => Input.CursorShape.Cross,
+            CursorVerb.Climb => Input.CursorShape.Vsize,
+            CursorVerb.Forbidden => Input.CursorShape.Forbidden,
+            _ => Input.CursorShape.Arrow,
+        });
     }
 
     /// <summary>Connects the overlay to the mode it shows; a click on a banner selects its squad.</summary>
@@ -94,6 +145,7 @@ public partial class CommandOverlay : Control
     {
         bool on = _mode is { Simulation: not null };
         UpdateHint(on);
+        UpdateSheet(on);
         if (on || _ghosts.Count > 0)
         {
             if (!on)
@@ -110,7 +162,15 @@ public partial class CommandOverlay : Control
     {
         string? text = null;
         Vector2 at = default;
-        if (on && _mode is { DragRect: null, MouseOverWorld: { } mouse, InputAllowed: true } mode && mode.HintAt(mouse) is { } key)
+        string? hint = null;
+        bool overWorld = on && _mode is { DragRect: null, MouseOverWorld: not null, InputAllowed: true };
+        if (overWorld)
+        {
+            hint = _mode!.HintAt(_mode.MouseOverWorld!.Value);
+        }
+
+        ApplyVerb(overWorld ? CursorVerbs.Of(hint, _mode!.Selected.Count > 0) : CursorVerb.Plain);
+        if (hint is { } key && _mode is { MouseOverWorld: { } mouse } mode)
         {
             text = mode.HintText(key);
             at = mouse;

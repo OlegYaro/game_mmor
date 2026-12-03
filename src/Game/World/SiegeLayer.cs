@@ -153,6 +153,7 @@ public partial class SiegeLayer : Node2D
         }
 
         _callouts.Clear();
+        UnbindCollapses();
         UnbindWorks();
         _cauldrons.Clear();
         _carried.Clear();
@@ -178,6 +179,7 @@ public partial class SiegeLayer : Node2D
         UpdateEffects(delta);
         UpdateCallouts(delta);
         ProcessWorks(world);
+        UpdateCollapses(world, delta);
     }
 
     // The blows on buildings since the last one seen: dust and debris at the struck gate or wall (one burst per building and read), and
@@ -329,6 +331,12 @@ public partial class SiegeLayer : Node2D
             if (BattleCallouts.Of(e, _sim!.Content) is { } callout && world.Fog.GetState(callout.X, callout.Y) != Core.Fog.FogState.Unknown)
             {
                 ShowCallout(world, callout);
+            }
+
+            // Q16 (VIS-24): the broken gate or the breached wall or tower falls as a picture.
+            if (CollapseFx.Falls(e.Kind))
+            {
+                StartCollapse(world, e);
             }
 
             if (_effects.Count >= MaxEffects)

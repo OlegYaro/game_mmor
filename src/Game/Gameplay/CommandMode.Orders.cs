@@ -56,6 +56,12 @@ public partial class CommandMode
     /// <summary>The input context of the keys now: the battle's in the battle mode, else the city's.</summary>
     public KeyContext KeyContextNow => _state.BattleActive ? KeyContext.Battle : KeyContext.City;
 
+    /// <summary>Q13 (UX-05): the context of the key sheet (F1): the map's while the world map is open, else <see cref="KeyContextNow"/>.</summary>
+    public KeyContext SheetContext => _state.KeyContext;
+
+    /// <summary>Q13 (UX-05): true while the build mode owns the mouse (the sheet shows its keys then).</summary>
+    public bool BuildModeOn => _state.BuildModeActive;
+
     /// <summary>The orders the ring offers now, in ring order (those the key table binds for a selection in the context).</summary>
     public IReadOnlyList<string> RingActions => RingOrders.For(KeyTable.Shared, KeyContextNow);
 

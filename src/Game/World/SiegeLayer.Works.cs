@@ -139,11 +139,7 @@ public partial class SiegeLayer
             return;
         }
 
-        if (_buildingLayer is null || !IsInstanceValid(_buildingLayer))
-        {
-            _buildingLayer = GetTree()?.Root.FindChild("BuildingLayer", true, false) as BuildingLayer;
-        }
-
+        BuildingLayerNow();
         if (_worksTick == long.MinValue || _sim.Tick - _worksTick >= WorksRefreshTicks || _sim.Tick < _worksTick)
         {
             _worksTick = _sim.Tick;
