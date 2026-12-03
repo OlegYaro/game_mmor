@@ -1,0 +1,13 @@
+metric,strategy,value,bound,ok,seeds
+town_day,novice_hints,21.51,≤ 24,1,1001:22 2002:23 3003:20 4004:21
+town_seeds,novice_hints,4,≥ 4,1,4 of 4
+idle_real_permille,novice_hints,195.95,≤ 240,1,1001:182.8 2002:176.5 3003:233.8 4004:190.7
+idle_laborer_permille,novice_hints,35.42,≤ 60,1,1001:39.3 2002:38.9 3003:28.7 4004:34.9
+repelled_permille,novice_hints,333.33,≥ 160,1,2 of 6; 1001:1 2002:0 3003:1 4004:0
+decisions_per_hour,novice_hints,7.67,≥ 6,1,1001:7.8 2002:8.4 3003:5.8 4004:8.7
+goal_gap_days,novice_hints,5.76,≤ 8.8,1,1001:5.8 2002:4.8 3003:4.6 4004:3.8
+idle_real_permille,design,174.21,≤ 220,1,1001:203.7 2002:118 3003:215.7 4004:159.5
+idle_laborer_permille,design,12.75,≤ 40,1,1001:22.4 2002:12.9 3003:15.2 4004:0.5
+repelled_permille,design,875,≥ 700,1,7 of 8; 1001:2 2002:2 3003:2 4004:1
+decisions_per_hour,design,25.56,≥ 20.5,1,1001:21.8 2002:30 3003:22.4 4004:28
+goal_gap_days,design,14.91,≤ 17.9,1,1001:13.7 2002:14.9 3003:13.9 4004:7.3

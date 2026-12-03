@@ -1,0 +1,70 @@
+using System.Globalization;
+
+namespace Core.Tests.Sim.Strategies;
+
+/// <summary>A bound of one gauge metric: a ceiling (the value must not go above it) or a floor, for the quick and the full profile.</summary>
+/// <param name="Metric">The metric's id (<see cref="StepTwoGauge"/>).</param>
+/// <param name="Strategy">The bot.</param>
+/// <param name="Ceiling">True: the value must stay at or below the bound; false: at or above.</param>
+/// <param name="Quick">The bound of the quick profile (512, 30 days).</param>
+/// <param name="Full">The bound of the full profile (2048, 90 days).</param>
+internal sealed record GaugeLimit(string Metric, string Strategy, bool Ceiling, double Quick, double Full)
+{
+    /// <summary>The bound of the profile this run uses.</summary>
+    public double Bound => StepTwoGaugeThresholds.FullProfile ? Full : Quick;
+
+    public bool Holds(double value) => Ceiling ? value <= Bound : value >= Bound;
+
+    public string Describe() => string.Create(CultureInfo.InvariantCulture, $"{(Ceiling ? "≤" : "≥")} {Bound:0.#}");
+}
+
+/// <summary>
+/// The gauge's bounds (concept rework step 2, wave 2.0 «Мерка», STEP2-PLAN.md row 27 and STEP2-GAUGE.md). They are a regression net,
+/// not goals: each was set from the measure «before» of 03.12.2026 (the game at commit 2b49080a, normal, seeds 1001, 2002, 3003, 4004)
+/// with a margin for the noise between the seeds, so a cut of step 2 that makes the game poorer or harder for the novice shows at once.
+/// A cut that changes a metric on purpose lowers or raises its bound here, with the reason in STEP2-GAUGE.md and PROGRESS.md.
+/// <para>
+/// The goals of the plan stay apart (STEP2-PLAN.md §6 «Как меряем»): the novice's town no later than day 26 and its laborers idle at
+/// about 100 ‰ or less (step 1's criteria), all idle ≤ 200 ‰ after step 2, the novice repelling raids no worse than step 1 (2 of 8.5 on
+/// the 2048 map; «as many as design» waits for Р15 and A2-28 in step 4), the decisions per hour at least 80 % of the measure before and
+/// the wait between the goals in the middle of the party not longer than before.
+/// </para>
+/// </summary>
+internal static class StepTwoGaugeThresholds
+{
+    /// <summary>True when the gauge runs the full profile (<c>GAUGE_FULL=1</c>: the map 2048, 90 days).</summary>
+    public static bool FullProfile => Environment.GetEnvironmentVariable("GAUGE_FULL") == "1";
+
+    /// <summary>Every bound of the gauge. The comments give the measure before (quick | full) and, where the plan has one, the goal.</summary>
+    public static readonly GaugeLimit[] Limits =
+    [
+        // Metric 1: the novice's town day (mean; a seed without a town counts the run's days) and the seeds that reach it.
+        // Before: 21.5 (20–23) | 21.8 (21–22), 4 of 4 seeds both. Goal: no later than day 26 on every seed (step 1's criterion).
+        new(StepTwoGauge.TownDay, "novice_hints", Ceiling: true, Quick: 24, Full: 24),
+        new(StepTwoGauge.TownSeeds, "novice_hints", Ceiling: false, Quick: 4, Full: 4),
+
+        // Metric 2: the real idle time of all residents and the laborers' idle time.
+        // Before, all: novice 196 (177–234) | 247 (232–268), design 174 (118–216) | 281 (238–313). Goal: ≤ 200 ‰ after step 2.
+        // Before, laborers: novice 35 | 74, design 13 | 56. Goal: about 100 ‰ or less (step 1's criterion).
+        new(StepTwoGauge.Idle, "novice_hints", Ceiling: true, Quick: 240, Full: 290),
+        new(StepTwoGauge.Idle, "design", Ceiling: true, Quick: 220, Full: 320),
+        new(StepTwoGauge.LaborerIdle, "novice_hints", Ceiling: true, Quick: 60, Full: 100),
+        new(StepTwoGauge.LaborerIdle, "design", Ceiling: true, Quick: 40, Full: 85),
+
+        // Metric 3: the raids repelled. Before: novice 333 (2 of 6) | 242 (8 of 33), design 875 (7 of 8) | 842 (32 of 38).
+        // Goal: the novice no worse than step 1; «as many as design» waits for Р15 and A2-28 (step 4). Design's invariant is 700 (DesignAuditThresholds.DesignMinRepelledPermille, SIM-001).
+        new(StepTwoGauge.Repelled, "novice_hints", Ceiling: false, Quick: 160, Full: 180),
+        new(StepTwoGauge.Repelled, "design", Ceiling: false, Quick: 700, Full: 750),
+
+        // Metric 5: «не обеднело». The decisions per real hour at ×1 from day 12 on: before novice 7.7 | 5.9, design 25.6 | 26.7;
+        // the bound is the plan's own «at least 80 % of the measure before». The longest wait between two goals of the panel on the days
+        // 12–30 | 12–60, the worst seed: novice 5.8 | 7.4, design 14.9 | 13.9 days; goal: not longer than before (+3 days of noise).
+        new(StepTwoGauge.DecisionsPerHour, "novice_hints", Ceiling: false, Quick: 6, Full: 4.7),
+        new(StepTwoGauge.DecisionsPerHour, "design", Ceiling: false, Quick: 20.5, Full: 21.3),
+        new(StepTwoGauge.GoalGap, "novice_hints", Ceiling: true, Quick: 8.8, Full: 10.4),
+        new(StepTwoGauge.GoalGap, "design", Ceiling: true, Quick: 17.9, Full: 16.9),
+    ];
+
+    /// <summary>The bound of a measured value, or null when it has none.</summary>
+    public static GaugeLimit? Of(GaugeValue value) => Limits.FirstOrDefault(l => l.Metric == value.Metric && l.Strategy == value.Strategy);
+}

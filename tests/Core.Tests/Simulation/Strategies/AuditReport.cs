@@ -183,6 +183,7 @@ internal static class AuditReport
             ("campaign_hours", last.Get("campaign_hours")),
             ("campaign_last", last.Get("campaign_last")),
             ("actions", Sum("actions").ToString(CultureInfo.InvariantCulture)),
+            ("decisions", Sum("decisions").ToString(CultureInfo.InvariantCulture)),
             ("refusals", Sum("refusals").ToString(CultureInfo.InvariantCulture)),
             ("bugs", run.Bugs.Count.ToString(CultureInfo.InvariantCulture)),
             ("seconds", F(run.Seconds)),
@@ -262,7 +263,7 @@ internal static class AuditReport
         [
             "population", "max_population", "net_worth", "gold", "buildings", "soldiers", "idle_permille", "idle_real_permille", "idle_laborer_permille", "idle_limit_permille", "no_option_permille",
             "options_avg_x10", "hero_idle_permille", "starving_days", "left_hungry", "killed", "killed_soldiers", "raids_arrived", "raids_ended", "raids_beaten", "raids_repelled",
-            "raids_hunger", "raid_civilians_killed", "militia_calls", "militia_called", "stacks_lost", "taxed_gold", "found_gold", "sold_gold", "bought_gold", "made_ingot", "made_sword", "relation_orc", "relation_human", "actions", "refusals", "bugs", "seconds",
+            "raids_hunger", "raid_civilians_killed", "militia_calls", "militia_called", "stacks_lost", "taxed_gold", "found_gold", "sold_gold", "bought_gold", "made_ingot", "made_sword", "relation_orc", "relation_human", "actions", "decisions", "refusals", "bugs", "seconds",
             "found_20", "found_value", "worth_20", "pois_opened", "pois_empty", "lairs_taken", "lair_income", "lair_attacks", "lair_plundered", "lair_defended",
             "specialists", "healer_busy", "healer_treated",
             "orders_given", "orders_done", "orders_failed", "captives_taken", "captives_released", "captives_ransomed", "camps_subjugated", "tribute_gold",

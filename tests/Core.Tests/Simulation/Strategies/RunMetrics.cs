@@ -135,6 +135,7 @@ internal sealed class RunMetrics
     private long _heroSamples;
     private long _heroIdle;
     private long _actionsAtDayStart;
+    private long _decisionsAtDayStart;
     private int _refusals;
 
     // Wave 2b: the militia's calls, villagers called and members who withdrew wounded (cumulative).
@@ -972,6 +973,9 @@ internal sealed class RunMetrics
         Add("sold_gold", _soldGold);
         Add("bought_gold", _boughtGold);
         Add("actions", _bot.Actions - _actionsAtDayStart);
+
+        // Concept rework step 2 (the gauge): the player's decisions of the day, the hero's own walking and gathering left out.
+        Add("decisions", _bot.Decisions - _decisionsAtDayStart);
         Add("refusals", _refusals);
         Add("raids_warned", _raids.Count);
         Add("raids_arrived", _raids.Count(r => r.Arrived >= 0));
@@ -1060,6 +1064,7 @@ internal sealed class RunMetrics
             (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         (_soldGold, _boughtGold, _caravans, _killedSoldiers, _idleLaborerTicks, _idleLimitTicks) = (0, 0, 0, 0, 0, 0);
         _actionsAtDayStart = _bot.Actions;
+        _decisionsAtDayStart = _bot.Decisions;
 
         // Impossible states the ledger check does not see.
         if (_bot.Population > _bot.Content.Economy.MaxResidents)

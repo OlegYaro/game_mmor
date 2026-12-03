@@ -1,0 +1,16 @@
+run,raid,warned_day;arrived_day;fighters;ended_day;stacks_lost;beaten;soldiers;population;repelled;fallen;civilians_killed;hunger
+design_normal_s1001,0,15.96;16.08;4;16.22;0;False;6;24;True;2;0;False
+design_normal_s1001,1,29.75;29.88;3;29.98;0;True;6;37;True;3;0;False
+design_normal_s2002,0,14.71;14.83;4;14.96;0;True;4;19;True;4;0;False
+design_normal_s2002,1,29.67;29.79;3;29.89;0;True;6;34;True;3;0;False
+design_normal_s3003,0,15.46;15.58;4;15.77;1;False;6;23;True;3;0;False
+design_normal_s3003,1,29.25;29.38;4;29.67;0;True;6;32;True;4;0;False
+design_normal_s4004,0,14.08;14.21;4;14.35;0;False;5;19;True;2;0;False
+design_normal_s4004,1,20.67;20.79;6;20.95;6;False;6;25;False;0;0;False
+novice_hints_normal_s1001,0,15.58;15.71;4;15.78;0;False;2;22;True;3;0;False
+novice_hints_normal_s1001,1,29.96;-;5;-;0;False;2;34;False;0;0;False
+novice_hints_normal_s2002,0,14.46;14.58;4;14.68;3;False;2;21;False;0;0;False
+novice_hints_normal_s3003,0,15.04;15.17;4;15.26;1;False;2;21;True;2;0;False
+novice_hints_normal_s3003,1,29.67;29.79;6;29.92;4;False;2;32;False;0;0;False
+novice_hints_normal_s4004,0,14.17;14.29;4;14.37;3;False;2;20;False;0;0;False
+novice_hints_normal_s4004,1,29.29;29.42;5;29.54;2;False;2;31;False;0;0;False

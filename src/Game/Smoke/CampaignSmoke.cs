@@ -146,11 +146,16 @@ public static class CampaignSmoke
 
         root.Minimap!.ToggleExpanded();
         letter.Present(Game.Cinema.MomentText.For(end, era, perHour, sim.Content), string.Empty, instant: true, charsPerSecond: 1000);
-        letter.PressTrack();
+        letter.TrackButton.EmitSignal(BaseButton.SignalName.Pressed); // the one click of the click gauge (step 2, metric 4)
         sim.Step(2);
         if (letter.Visible || TrackText.TripOf(sim) is not { } trip || !world.FactionEvents.Any(e => e.Kind == FactionEventKind.RaidTrack && e.Reason == Scouting.TrackSetOut))
         {
             return "track: «Пойти по следу» sent nobody on the track (or left the letter open)";
+        }
+
+        if (ClickGauge.Record("track", 1) is { } over)
+        {
+            return over;
         }
 
         letter.Present(Game.Cinema.MomentText.For(end, era, perHour, sim.Content), string.Empty, instant: true, charsPerSecond: 1000);

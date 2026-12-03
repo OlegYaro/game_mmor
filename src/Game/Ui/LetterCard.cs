@@ -68,6 +68,9 @@ public partial class LetterCard : PanelContainer
     /// <summary>The reason «Пойти по следу» is disabled (its tooltip), or empty (smoke tests).</summary>
     public string TrackReason => _track.Disabled ? _track.TooltipText : string.Empty;
 
+    /// <summary>«Пойти по следу» itself (the click gauge of step 2 presses it as the player does).</summary>
+    public Button TrackButton => _track;
+
     /// <summary>The player closed the letter.</summary>
     public event Action? Closed;
 

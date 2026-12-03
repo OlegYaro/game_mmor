@@ -56,6 +56,12 @@ internal sealed class BotContext
     private readonly HashSet<long> _visitedCells = [];
     private readonly Dictionary<string, long> _noSpaceUntil = new(StringComparer.Ordinal);
     private readonly HashSet<EntityId> _pendingRecruits = [];
+
+    // The command kinds this decision gave already (a decision that places three houses is one decision to build).
+    private readonly HashSet<string> _decisionKinds = new(StringComparer.Ordinal);
+
+    // Every command given and its last tick (the commands are records: equal orders are equal), to tell a decision from a repeat.
+    private readonly Dictionary<ISimCommand, long> _given = [];
     private int _pendingPurse;
     private string _gatherItem = string.Empty;
     private int _gatherTarget;
@@ -95,6 +101,13 @@ internal sealed class BotContext
 
     /// <summary>Commands the bot gave so far.</summary>
     public long Actions { get; private set; }
+
+    /// <summary>
+    /// Concept rework step 2 (the gauge's «решений в час»): the player's decisions so far — the commands about the settlement, the army
+    /// and the world, each kind counted once per decision of the strategy, an order equal to one given less than a game day ago not at
+    /// all; the hero's walking, gathering, opening and unloading are none.
+    /// </summary>
+    public long Decisions { get; private set; }
 
     /// <summary>Why the bot waited (a target it could not afford or place), counted per decision.</summary>
     public Dictionary<string, long> Waits { get; } = new(StringComparer.Ordinal);
@@ -285,9 +298,25 @@ internal sealed class BotContext
         _pendingRecruits.Clear();
         ClearPendingProfessions();
         _pendingPurse = 0;
+        _decisionKinds.Clear();
     }
 
     public void Enqueue(ISimCommand command)
+    {
+        EnqueueHero(command);
+
+        // The same order again within a game day (a limit set to the same number, the same building's worker once more) is no new
+        // decision: the bot repeats what a player would have decided once.
+        bool repeat = _given.TryGetValue(command, out long at) && Sim.Tick - at < TicksPerDay;
+        _given[command] = Sim.Tick;
+        if (!repeat && _decisionKinds.Add(command.Kind))
+        {
+            Decisions++;
+        }
+    }
+
+    // A command of the hero's own task (walk, gather, open, unload): an action, not a decision of the player.
+    private void EnqueueHero(ISimCommand command)
     {
         Sim.Enqueue(command);
         Actions++;
@@ -963,7 +992,7 @@ internal sealed class BotContext
 
     private void Order(ISimCommand command, (int X, int Y) target)
     {
-        Enqueue(command);
+        EnqueueHero(command);
         _orderTick = Sim.Tick;
         _orderTarget = target;
     }
@@ -1051,7 +1080,7 @@ internal sealed class BotContext
         int dy = Math.Max(Math.Max(b.Y - hy, 0), hy - (b.Y + h - 1));
         if (Math.Max(dx, dy) <= Content.Hero.InteractionRange && !moving)
         {
-            Enqueue(new DepositHeroItemsCommand(storage));
+            EnqueueHero(new DepositHeroItemsCommand(storage));
             Task = HeroTaskKind.None;
             return;
         }

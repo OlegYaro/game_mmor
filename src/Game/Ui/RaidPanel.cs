@@ -168,6 +168,9 @@ public partial class RaidPanel : PanelContainer
     /// <summary>The militia button (smoke tests press it).</summary>
     public Button MilitiaButton => _militia;
 
+    /// <summary>The bell button (the click gauge of step 2 presses it as the player does).</summary>
+    public Button BellButton => _bell;
+
     /// <summary>The announced raid's composition and habit as shown, or empty (smoke tests read it).</summary>
     public string ForceText => _force.Visible ? _force.Text : string.Empty;
 

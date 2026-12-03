@@ -28,6 +28,8 @@ docs/ui-redesign/v2/styles/
 docs/ui-redesign/v2/schemes/
 # Coordination files of the two Claude sessions (rewritten constantly), kept outside git by decision of 03.12.2026
 docs/concept-rework/_coord/
+# Run files of the step 2 gauge (tools/analysis/gauge.sh); the snapshots worth keeping go to docs/concept-rework/_baseline/
+docs/audit/gauge/
 
 # Godot
 .godot/

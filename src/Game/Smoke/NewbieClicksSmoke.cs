@@ -33,9 +33,159 @@ public static class NewbieClicksSmoke
     /// <summary>The goal of «собрать, цель, штурм» (06 В12).</summary>
     public const int StormGoal = 3;
 
-    /// <summary>Runs the checks with nodes parented under <paramref name="owner"/> (freed before returning).</summary>
-    public static string? Check(Node owner, ulong seed) =>
-        Run(owner, seed, "user://smoke_clicks_hire", Hire) ?? Run(owner, seed, "user://smoke_clicks_storm", Storm) ?? Run(owner, seed, "user://smoke_clicks_trade", Trade);
+    /// <summary>Runs the checks with nodes parented under <paramref name="owner"/> (freed before returning), then prints the click gauge of step 2.</summary>
+    public static string? Check(Node owner, ulong seed)
+    {
+        string? failure = Run(owner, seed, "user://smoke_clicks_hire", Hire) ?? Run(owner, seed, "user://smoke_clicks_storm", Storm)
+            ?? Run(owner, seed, "user://smoke_clicks_trade", Trade) ?? Run(owner, seed, "user://smoke_clicks_gauge", Gauge);
+        if (failure is null)
+        {
+            GD.Print(ClickGauge.Line());
+        }
+
+        return failure;
+    }
+
+    // Concept rework step 2, wave 2.0 (STEP2-GAUGE.md, metric 4): the newcomer's typical actions of the town on a camp with its campfire —
+    // a worker put into a sawmill, a house placed from the shelf, the alarm raised with the bell — each click counted (ClickGauge).
+    private static string? Gauge(SimulationHost host, GameRoot root)
+    {
+        CoreSimulation sim = host.Simulation;
+        host.Send(new RevealAllCommand());
+        sim.Step(2);
+        if (!BuildingRenderSmoke.TryFreeArea(sim, 2, 2, out int cx, out int cy))
+        {
+            return "click gauge: no room for the campfire";
+        }
+
+        BuildingRenderSmoke.PutFinished(sim, "campfire", cx, cy, 0, []);
+        sim.Step();
+        return GaugeAssign(host, root) ?? GaugeBuild(host, root, cx, cy) ?? GaugeAlarm(host, root);
+    }
+
+    // «Поставить здание»: «Город» on the dock opens the shelf, the house's tab when it is not the one shown, the house's card, the place.
+    private static string? GaugeBuild(SimulationHost host, GameRoot root, int cx, int cy)
+    {
+        CoreSimulation sim = host.Simulation;
+        BuildingUiSmoke.Give(host, "wood", 100);
+        BuildingUiSmoke.Give(host, "stone", 50);
+        var menu = root.GetNode<BuildMenu>("Ui/Root/BuildMenu");
+        if (menu.IsOpen)
+        {
+            menu.ToggleVisible();
+        }
+
+        int clicks = 0;
+        Press(root.Hud.Dock.TownButton, ref clicks);
+        if (!menu.IsOpen || menu.TabOf("house") is not { } tab)
+        {
+            return $"click gauge: «Город» did not open the build shelf (open {menu.IsOpen}) or the house has no tab";
+        }
+
+        if (menu.Category != tab)
+        {
+            Press(menu.Tabs.Tabs[menu.Categories.ToList().IndexOf(tab)], ref clicks);
+        }
+
+        if (menu.ButtonOf("house") is not { Disabled: false } card)
+        {
+            return $"click gauge: the house's card is missing or shut ('{menu.CardReasonOf("house")}')";
+        }
+
+        Press(card, ref clicks);
+        if (!root.BuildMode.IsActive || !BuildingRenderSmoke.FindSpot(sim, "house", EntityId.None, cx, cy, out int hx, out int hy))
+        {
+            return $"click gauge: the house's card started no build mode ({root.BuildMode.IsActive}) or there is no spot";
+        }
+
+        int before = CountOf(sim, "house");
+        clicks++; // the click on the map
+        if (!root.BuildMode.Preview(hx, hy) || !root.BuildMode.Confirm())
+        {
+            return $"click gauge: the house was not placed ({root.BuildMode.Placement.Reason})";
+        }
+
+        sim.Step();
+        root.BuildMode.Cancel(); // Esc: the build mode stays for the next house otherwise
+        if (CountOf(sim, "house") != before + 1)
+        {
+            return "click gauge: the placed house did not appear";
+        }
+
+        return ClickGauge.Record("build", clicks);
+    }
+
+    // «Назначить работника»: the click on a sawmill opens its card, «+» puts a free laborer in.
+    private static string? GaugeAssign(SimulationHost host, GameRoot root)
+    {
+        CoreSimulation sim = host.Simulation;
+        GameWorld world = sim.World!;
+        if (!BuildingRenderSmoke.TryFreeArea(sim, 5, 5, out int x, out int y))
+        {
+            return "click gauge: no room for a sawmill";
+        }
+
+        // Two laborers always stay free for the building sites (labor.json workshopMinLaborers): the third and the fourth may go to work.
+        EntityId sawmill = BuildingRenderSmoke.PutFinished(sim, "sawmill", x + 1, y + 1, 0, []);
+        for (int i = 0; i < 4; i++)
+        {
+            host.Send(new SpawnResidentCommand("builder"));
+        }
+
+        sim.Step(30);
+        int before = Core.Jobs.WorkCrews.Of(world, sawmill).Count;
+        var inspector = root.GetNode<InspectorPanel>("Ui/Root/InspectorPanel");
+        int clicks = 1; // the click on the building
+        root.Selection.Select(sawmill);
+        if (inspector.Selected != sawmill || inspector.AddWorkerButton is not { Visible: true, Disabled: false } plus)
+        {
+            return $"click gauge: the sawmill's card shows {inspector.Selected} with «+» shut ('{inspector.AddWorkerButton.Reason}')";
+        }
+
+        Press(plus, ref clicks);
+        bool sent = sim.PendingCommands.Any(p => p.Command is AssignWorkerCommand or AssignResidentCommand);
+        sim.Step(3);
+        if (!sent || Core.Jobs.WorkCrews.Of(world, sawmill).Count <= before)
+        {
+            return $"click gauge: «+» sent no assignment ({sent}) or the crew stayed at {before}";
+        }
+
+        root.Selection.Clear();
+        return ClickGauge.Record("assign", clicks);
+    }
+
+    // «Поднять тревогу»: the bell of the raid block.
+    private static string? GaugeAlarm(SimulationHost host, GameRoot root)
+    {
+        CoreSimulation sim = host.Simulation;
+        if (root.RaidPanel is not { } panel || sim.World!.Combat.Alarm.On)
+        {
+            return "click gauge: no raid block, or the alarm is on already";
+        }
+
+        int clicks = 0;
+        Press(panel.BellButton, ref clicks);
+        sim.Step();
+        if (!sim.World.Combat.Alarm.On)
+        {
+            return "click gauge: the bell did not raise the alarm";
+        }
+
+        return ClickGauge.Record("alarm", clicks);
+    }
+
+    // The player's buildings of a kind, those under construction included.
+    private static int CountOf(CoreSimulation sim, string id)
+    {
+        sim.Content.TryGetId(id, out DefId def);
+        int count = 0;
+        foreach (Core.Buildings.Building b in sim.World!.Buildings.Values)
+        {
+            count += b.Def == def && b.Settlement == Core.Buildings.Building.PlayerSettlement ? 1 : 0;
+        }
+
+        return count;
+    }
 
     /// <summary>The goal of «Купить 30 дерева» (04 §C4 п. 9).</summary>
     public const int BuyGoal = 3;
@@ -196,7 +346,7 @@ public static class NewbieClicksSmoke
         }
 
         GD.Print($"Smoke clicks: hire 6 soldiers = {clicks} clicks (goal ≤ {HireGoal}, was 31)");
-        return null;
+        return ClickGauge.Record("hire", clicks);
     }
 
     // Пп. 11, 13, 16, 17: «Собрать войско» → «Выступить» → «Штурм!» without a squad order, then «Отступить» with its price, then «В город».

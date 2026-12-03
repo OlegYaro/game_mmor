@@ -797,7 +797,7 @@ public static class BuildingRenderSmoke
     }
 
     // The first tile, scanning rings around (x, y), where Core accepts the building.
-    private static bool FindSpot(Simulation sim, string building, EntityId moving, int x, int y, out int foundX, out int foundY)
+    internal static bool FindSpot(Simulation sim, string building, EntityId moving, int x, int y, out int foundX, out int foundY)
     {
         for (int r = 0; r <= SearchRadius; r++)
         {
