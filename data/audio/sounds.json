@@ -740,20 +740,6 @@
       "duck": false
     },
     {
-      "id": "feast",
-      "bus": "ui",
-      "files": [
-        "feast.ogg"
-      ],
-      "volumeDb": -7,
-      "pitchJitter": 0,
-      "maxVoices": 1,
-      "cooldownMs": 5000,
-      "positional": false,
-      "loop": false,
-      "duck": false
-    },
-    {
       "id": "wolf_howl",
       "bus": "sfx",
       "files": [
@@ -1343,10 +1329,6 @@
     {
       "event": "season.cold",
       "sound": "cold_shiver"
-    },
-    {
-      "event": "luxury.feast",
-      "sound": "feast"
     },
     {
       "event": "army.grumbling",

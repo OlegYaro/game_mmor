@@ -501,8 +501,8 @@ public partial class ResourceBar : HBoxContainer
         AppendTrend(tip, group.Trend, level == StockLevel.Normal ? group.DaysToEmpty : -1);
         if (group.Id == ItemUiGroups.Money)
         {
-            // Wave 3 (К8, К13): the day's balance: tax in, wages and feasts out (trade and building come on top: the trend above).
-            DailyBalance day = _balance ?? new DailyBalance(overview.TaxPerDay, 0, 0, 0, 0, 0, 0, -1);
+            // Wave 3 (К8): the day's balance: tax in, wages out (trade and building come on top: the trend above).
+            DailyBalance day = _balance ?? new DailyBalance(overview.TaxPerDay, 0, 0, 0, 0, 0, -1);
             tip.Append('\n').Append(BuildingText.Format(this, "ui.res.tax", day.Tax));
             if (day.Places > 0)
             {
@@ -523,11 +523,6 @@ public partial class ResourceBar : HBoxContainer
                 {
                     tip.Append('\n').Append(BuildingText.Format(this, "ui.res.wages_for", unpaidIn));
                 }
-            }
-
-            if (day.FeastsPerWeek > 0)
-            {
-                tip.Append('\n').Append(BuildingText.Format(this, "ui.res.feasts", day.FeastsPerWeek));
             }
 
             tip.Append('\n').Append(BuildingText.Format(this, "ui.res.balance", Signed(day.Net)));

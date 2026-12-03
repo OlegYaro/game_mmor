@@ -395,10 +395,6 @@ public static class MomentText
                 };
             case MomentKind.SpringCame:
                 return Card(m, herald: TextLine.Of("herald.spring"), chronicle: TextLine.Of("chronicle.spring"));
-            case MomentKind.Feast:
-                TextArg hall = TextArg.Key(BuildingKey(m.Reason.Length == 0 ? "tavern" : m.Reason));
-                TextArg spent = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                return Card(m, herald: TextLine.Of("herald.feast", hall, spent), chronicle: TextLine.Of("chronicle.feast", hall), mark: "mark_crown");
             case MomentKind.Grumbling:
                 TextArg grumblers = TextArg.Plain(m.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 return Card(m, herald: TextLine.Of("herald.grumbling", grumblers), chronicle: TextLine.Of("chronicle.grumbling", grumblers), mark: "mark_cross");

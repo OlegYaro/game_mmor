@@ -147,7 +147,7 @@ internal sealed record SettlerOptions
     /// <summary>Wave 4b (Г5): a stable, and its riders trained from the swordsmen while the gold is spare.</summary>
     public bool Stable { get; init; }
 
-    /// <summary>Wave 4b (Г10, <c>war_only</c>): the bot builds nothing for the economy beyond what the war needs (no bread, tavern, chapel or specialists).</summary>
+    /// <summary>Wave 4b (Г10, <c>war_only</c>): the bot builds nothing for the economy beyond what the war needs (no bread or specialists).</summary>
     public bool WarOnly { get; init; }
 
     /// <summary>Wave 5b (К28): the chief proclaims decrees when they pay (see <see cref="SettlerStrategy"/>).</summary>
@@ -552,26 +552,17 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
             KeepSmith(bot);
         }
 
-        // Wave 3 (V3 = A): bread for the winter (it keeps and feeds twice), a tavern and later a chapel for the newcomers (gold).
+        // Wave 3 (V3 = A): bread for the winter (it keeps and feeds twice). The tavern and the chapel drew newcomers until step 2
+        // (wave 2.2, CUT-07); they are buildings only now, so the bot no longer builds them.
         if (_o.Fields && bot.Population >= 10 && !_o.WarOnly)
         {
             KeepBread(bot);
-        }
-
-        if (bot.Population >= 12 && bot.Gold >= 150 && !_o.WarOnly)
-        {
-            Ensure(bot, "tavern");
         }
 
         // Wave 4a (Б13): the siege workshop as soon as the town hall II and the barracks stand (the materials are the campaign's wait).
         if (_o.Engines && bot.Count("barracks") > 0 && bot.Meets("siege_workshop"))
         {
             Ensure(bot, "siege_workshop");
-        }
-
-        if (bot.Era.Order >= 3 && bot.Gold >= 400 && !_o.WarOnly)
-        {
-            Ensure(bot, "chapel");
         }
 
         if (_o.Walls && bot.Population >= 10)

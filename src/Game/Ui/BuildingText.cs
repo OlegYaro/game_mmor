@@ -163,12 +163,6 @@ public static class BuildingText
             lines.Add(Format(owner, "ui.build.gives.era", owner.Tr(EraKey(eraId))));
         }
 
-        if (level.Luxury is { } luxury)
-        {
-            // Wave 3 (К13): the pull on the newcomers and the weekly feast in gold.
-            lines.Add(Format(owner, "ui.build.gives.luxury", luxury.ArrivalPoints * 10, luxury.FeastGoldPerResident, luxury.FeastDayOfWeek + 1));
-        }
-
         if (Construction.IsCenter(def))
         {
             lines.Add(owner.Tr("ui.build.gives.territory"));
@@ -179,8 +173,8 @@ public static class BuildingText
 
     /// <summary>
     /// What the first level of <paramref name="def"/> gives in one short line for a card («Жильё: 2», «Овощи ×4», «→ Хлеб»): the
-    /// first thing of the work's yield, the housing, the storage, a fortification, a garrison, the era a center opens, the pull of
-    /// a luxury building, the territory. Empty when it gives none of these; <see cref="Gives"/> has them all.
+    /// first thing of the work's yield, the housing, the storage, a fortification, a garrison, the era a center opens, the
+    /// territory. Empty when it gives none of these; <see cref="Gives"/> has them all.
     /// </summary>
     public static string GivesShort(Node owner, ContentCatalog content, BuildingDef def)
     {
@@ -224,11 +218,6 @@ public static class BuildingText
         if (level.Era is { } eraId)
         {
             return Format(owner, "ui.build.short.era", owner.Tr(EraKey(eraId)));
-        }
-
-        if (level.Luxury is not null)
-        {
-            return owner.Tr("ui.build.short.luxury");
         }
 
         return Construction.IsCenter(def) ? owner.Tr("ui.build.short.territory") : string.Empty;

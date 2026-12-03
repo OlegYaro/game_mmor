@@ -10,9 +10,9 @@ using static Core.Tests.Jobs.JobTestWorld;
 namespace Core.Tests.Economy;
 
 /// <summary>
-/// The army's upkeep and the gold sinks (wave 3, К8, К13, К35): a soldier eats twice, pays no tax and is paid 1 gold plus 1 per
+/// The army's upkeep and the gold sinks (wave 3, К8, К35): a soldier eats twice, pays no tax and is paid 1 gold plus 1 per
 /// center level, so it never brings in gold; unpaid, one soldier a day leaves. Gold costs of buildings come out of the treasury
-/// and go back into it; the luxury buildings draw newcomers and feast once a week for gold.
+/// and go back into it.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class UpkeepTests
@@ -54,7 +54,7 @@ public sealed class UpkeepTests
 
     [Fact]
     [Trait("Req", "FR-ECO-06")]
-    public void TheDailyBalanceIsTaxLessWagesLessTheFeastsShare()
+    public void TheDailyBalanceIsTaxLessWages()
     {
         (Simulation sim, _) = NewSettlement();
         for (int i = 0; i < 6; i++)
@@ -63,19 +63,19 @@ public sealed class UpkeepTests
         }
 
         SpawnIdle(sim, "guard");
-        DailyBalance none = DailyBalance.Of(sim);
-        Assert.Equal((7, 2, 1, 0), (none.Tax, none.Wages, none.Soldiers, none.FeastsPerWeek)); // the guard pays its tax too
-        Assert.Equal(5, none.Net);
-        Assert.Equal(sim.Content.Economy.Army!.ExtraFoodPerDay, none.ArmyFood);
-        Assert.Equal(21, none.DaysToWinter);
-        Assert.Equal(4, none.Firewood); // 7 × 500 ‰, rounded up
+        DailyBalance day = DailyBalance.Of(sim);
+        Assert.Equal((7, 2, 1), (day.Tax, day.Wages, day.Soldiers)); // the guard pays its tax too
+        Assert.Equal(5, day.Net);
+        Assert.Equal(sim.Content.Economy.Army!.ExtraFoodPerDay, day.ArmyFood);
+        Assert.Equal(21, day.DaysToWinter);
+        Assert.Equal(4, day.Firewood); // 7 × 500 ‰, rounded up
 
+        // A tavern is a building only (its feast was cut in step 2, wave 2.2, CUT-07): the day's gold stays the same.
         Core.Tests.Buildings.BuildingTestWorld.UnlockEraOf(sim, "tavern");
         sim.World!.Treasury = 100;
         Core.Tests.Buildings.BuildingTestWorld.Build(sim, "tavern");
-        DailyBalance feasting = DailyBalance.Of(sim);
-        Assert.Equal(7 * 3, feasting.FeastsPerWeek);
-        Assert.Equal(7 - 2 - 3, feasting.Net);
+        DailyBalance withTavern = DailyBalance.Of(sim);
+        Assert.Equal((day.Tax, day.Wages, day.Net), (withTavern.Tax, withTavern.Wages, withTavern.Net));
     }
 
     [Fact]
@@ -195,49 +195,6 @@ public sealed class UpkeepTests
         // Cancelled, the gold comes back into the treasury.
         Assert.Equal(BuildResult.Ok, Core.Tests.Buildings.BuildingTestWorld.Order(sim, new CancelBuildingCommand(sawmill)).Result);
         Assert.Equal(100, sim.World.Treasury);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-NPC-01")]
-    [Trait("Req", "FR-ECO-06")]
-    public void ATavernDrawsWanderersAndFeastsOnceAWeekForGold()
-    {
-        Simulation sim = Residents.ResidentTestWorld.NewResidentGame();
-        Residents.ResidentTestWorld.Settle(sim, houses: 3);
-        for (int i = 0; i < 3; i++)
-        {
-            Residents.ResidentTestWorld.Spawn(sim);
-        }
-
-        Core.Tests.Buildings.BuildingTestWorld.UnlockEraOf(sim, "tavern");
-        sim.World!.Treasury = 50;
-        EntityId tavern = Core.Tests.Buildings.BuildingTestWorld.Build(sim, "tavern");
-        LuxuryDef luxury = sim.Content.Get<BuildingDef>(sim.World.Buildings.Get(tavern).Def).Levels[0].Luxury!;
-        Assert.Equal(luxury.ArrivalPoints, Arrivals.ComputeOdds(sim).LuxuryPoints);
-        Assert.Equal(luxury.FeastGoldPerResident * 3, Luxury.FeastCost(sim, luxury));
-
-        // The feast day's second roll: the feast is paid and opens the roll (three residents, chance or not).
-        long feastDay = sim.Now.Day + Luxury.DaysToFeast(sim, luxury);
-        Assert.True(Luxury.IsFeastDay(sim, luxury, feastDay));
-        Assert.True(Luxury.FeastDue(sim, feastDay));
-        long roll = sim.Calendar.FirstTickOf(feastDay, sim.Content.Economy.ArrivalExtraHour);
-        Residents.ResidentTestWorld.StepTo(sim, roll - 1);
-        int cost = Luxury.FeastCost(sim, luxury);
-        sim.World.Treasury = 1000;
-        Residents.ResidentTestWorld.StepTo(sim, roll + 1);
-        EconomyEvent feast = sim.World.EconomyEvents.Last(e => e.Kind == EconomyEventKind.Feast);
-        Assert.Equal(("tavern", cost, luxury.FeastArrivalPoints, tavern), (feast.Item, feast.Amount, feast.DaysLeft, feast.Building));
-        Assert.Equal(1000 - cost, sim.World.Treasury);
-
-        // Without the gold there is no feast (and nothing is paid).
-        long next = sim.Calendar.FirstTickOf(feastDay + sim.Content.Time.DaysPerWeek, sim.Content.Economy.ArrivalExtraHour);
-        Residents.ResidentTestWorld.StepTo(sim, next - 1);
-        cost = Luxury.FeastCost(sim, luxury);
-        sim.World.Treasury = cost - 1;
-        Residents.ResidentTestWorld.StepTo(sim, next + 1);
-        EconomyEvent none = sim.World.EconomyEvents.Last(e => e.Kind == EconomyEventKind.Feast);
-        Assert.Equal((0, cost), (none.Amount, none.Lost));
-        Assert.Equal(cost - 1, sim.World.Treasury);
     }
 
     [Fact]

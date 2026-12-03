@@ -15,7 +15,7 @@ namespace Game.Gameplay;
 /// Wave 3 screenshots (<c>UI_SHOTS_SCENE=winter</c>, ADR 0024): the world runs to the first winter (day 21) before the town of
 /// the atmosphere shots and a tavern are put down with thirty residents and firewood in the storage. Then: the town in winter
 /// (the cold grade and the snow, the season in the top bar), the build menu at the era's house limit and on the luxury tab, the
-/// tavern's feast in the inspector, the caravan's trade window before and after a purchase (the price follows the market's
+/// tavern in the inspector (a building only since its feast was cut in step 2, wave 2.2, CUT-07), the caravan's trade window before and after a purchase (the price follows the market's
 /// memory), and the houses without firewood ("cold" in the top bar). Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
@@ -107,7 +107,7 @@ public partial class UiShots
 
             menu.ToggleVisible();
             _root.Selection.Select(tavern);
-            await Shot("w3_05_tavern_feast");
+            await Shot("w3_05_tavern");
             _root.Selection.Clear();
 
             // The caravan: prices per lot, cheap and wanted goods; buying wood raises its price, selling all of it leaves the

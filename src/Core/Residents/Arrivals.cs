@@ -29,8 +29,6 @@ namespace Core.Residents;
 /// <param name="Harvest">Food units a day the staffed fields and bakeries give now (<see cref="FoodSupply.HarvestPerDay"/>, wave 3).</param>
 /// <param name="NeedPerDay">Food units a day everyone including the newcomer eats (soldiers eat more, wave 3).</param>
 /// <param name="Gate">Whether the food lets a newcomer come at all (wave 3, AL9; <see cref="ArrivalGate"/>).</param>
-/// <param name="LuxuryPoints">Points of the luxury buildings that stand (<see cref="Luxury.ArrivalPoints"/>, wave 3).</param>
-/// <param name="FeastPoints">Points of today's feasts, only in the main roll that holds them (wave 3).</param>
 /// <param name="Feared">
 /// True when the wanderers fear the settlement (wave 3, AO14): a raid ended within <see cref="EconomyBalanceDef.ArrivalFearDays"/>
 /// days and not one soldier stands guard; the chance is then <see cref="EconomyBalanceDef.ArrivalFearPermille"/> of itself.
@@ -52,14 +50,12 @@ public sealed record ArrivalOdds(
     long Harvest = 0,
     long NeedPerDay = 0,
     ArrivalGate Gate = ArrivalGate.Open,
-    int LuxuryPoints = 0,
-    int FeastPoints = 0,
     bool Feared = false,
     int PlacePoints = 0,
     int EdictPoints = 0)
 {
     /// <summary>The sum of all points (percent) before the cap.</summary>
-    public int Points => SlotPoints + FoodPoints + NoRaidPoints + FamePoints + EraPoints + LuxuryPoints + FeastPoints + PlacePoints + EdictPoints;
+    public int Points => SlotPoints + FoodPoints + NoRaidPoints + FamePoints + EraPoints + PlacePoints + EdictPoints;
 }
 
 /// <summary>
@@ -156,7 +152,7 @@ public static class Arrivals
         ArgumentNullException.ThrowIfNull(sim);
         EconomyBalanceDef economy = sim.Content.Economy;
         long next = NextOf(sim, economy.ArrivalHour);
-        if (economy.ArrivalExtraHour >= 0 && (IsExtraRollOpen(sim, ComputeOdds(sim)) || Luxury.FeastDue(sim, sim.Calendar.At(NextOf(sim, economy.ArrivalExtraHour)).Day)))
+        if (economy.ArrivalExtraHour >= 0 && IsExtraRollOpen(sim, ComputeOdds(sim)))
         {
             next = Math.Min(next, NextOf(sim, economy.ArrivalExtraHour));
         }
@@ -172,19 +168,7 @@ public static class Arrivals
     }
 
     /// <summary>The odds of a newcomer right now, with every term of the formula.</summary>
-    public static ArrivalOdds ComputeOdds(Simulation sim) => ComputeOdds(sim, 0);
-
-    /// <summary>
-    /// The chance of a second roll that only a feast opened (wave 3, К13: a weak pull): the feasts' points × 10 ‰, never above the
-    /// day's chance.
-    /// </summary>
-    public static int FeastChancePermille(int feastPoints) => Math.Max(0, feastPoints) * PermillePerPoint;
-
-    /// <summary>
-    /// The odds as <see cref="ComputeOdds(Simulation)"/>, with <paramref name="feastPoints"/> of the feasts the main roll holds
-    /// today (<see cref="Luxury.HoldFeasts"/>).
-    /// </summary>
-    public static ArrivalOdds ComputeOdds(Simulation sim, int feastPoints)
+    public static ArrivalOdds ComputeOdds(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
         EconomyBalanceDef economy = sim.Content.Economy;
@@ -205,7 +189,6 @@ public static class Arrivals
             ? needPerDay * Seasons.DaysLeft(sim)
             : (long)economy.FoodPerResidentPerDay * (population + 1) * economy.ArrivalFoodDays;
         int foodPoints = gate is ArrivalGate.Harvest or ArrivalGate.WinterStock || (gate == ArrivalGate.Open && food >= foodNeeded) ? economy.ArrivalFoodPoints : 0;
-        int luxuryPoints = Luxury.ArrivalPoints(sim);
 
         // Wave 4 (Q9): a held place of power such as a sacred grove draws wanderers.
         int placePoints = Loot.LairSites.ArrivalPoints(sim);
@@ -218,7 +201,7 @@ public static class Arrivals
         int famePoints = (Heroes.ChiefRules.Fame(sim) / economy.ArrivalFamePointsDivisor) + Heroes.ChiefRules.Effect(sim, TalentEffects.ArrivalPoints) - edictPoints;
         int eraOrder = Construction.CurrentEra(sim).Order;
         int eraPoints = economy.ArrivalEraPoints[Math.Min(eraOrder, economy.ArrivalEraPoints.Count) - 1];
-        int points = slotPoints + foodPoints + noRaidPoints + famePoints + eraPoints + luxuryPoints + feastPoints + placePoints + edictPoints;
+        int points = slotPoints + foodPoints + noRaidPoints + famePoints + eraPoints + placePoints + edictPoints;
         bool fed = gate is ArrivalGate.Open or ArrivalGate.Harvest or ArrivalGate.WinterStock;
         bool possible = hasCenter && freePlaces > 0 && population < economy.MaxResidents && fed;
         int chance = possible ? Math.Min(points * PermillePerPoint, economy.ArrivalChanceCapPermille) : 0;
@@ -232,7 +215,7 @@ public static class Arrivals
         }
 
         return new ArrivalOdds(hasCenter, population, freePlaces, slotPoints, food, foodNeeded, foodPoints, noRaidPoints, famePoints, eraPoints, chance,
-            harvest, needPerDay, gate, luxuryPoints, feastPoints, feared, placePoints, edictPoints);
+            harvest, needPerDay, gate, feared, placePoints, edictPoints);
     }
 
     // Wave 3 (AL9): the cold closes the door; past the camp the harvest (or, without one, the stock to the season's end) decides.

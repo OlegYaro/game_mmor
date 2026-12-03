@@ -600,9 +600,6 @@ public static class AudioEventKeys
     /// <summary>Wave 3: the houses had no firewood this morning (a low gust, an ember going out).</summary>
     public const string ColdHouses = "season.cold";
 
-    /// <summary>Wave 3 (К13): a luxury building's feast (a frame drum and a pipe).</summary>
-    public const string Feast = "luxury.feast";
-
     /// <summary>Wave 3 (К8): an unpaid soldier left.</summary>
     public const string Grumbling = "army.grumbling";
 
@@ -751,7 +748,7 @@ public static class AudioEventKeys
         ResidentArrived, ResidentLeft, ResidentKilled, HeroDowned, EnemyKilled, GateBroken, LadderPlaced, CommandRejected,
         Hit, ArrowShot, FoodLow, Tax, Found, CaravanArrived, Deal, TradeRefused, BuildingPlaced, BuildingRemoved, BuildingRefused,
         BuildingDone, EraReached, UiClick, GoalStep, GoalDone, OrderTarget, StorageWarning, RaidRumour, ResidentTrade, LootReturned, Trophies,
-        MilitiaCalled, MilitiaDismissed, WinterCame, ColdHouses, Feast, Grumbling, LairGuard, LairTaken, LairCaptive, LairThreat,
+        MilitiaCalled, MilitiaDismissed, WinterCame, ColdHouses, Grumbling, LairGuard, LairTaken, LairCaptive, LairThreat,
         LairDefended, LairPlundered, ChiefRose, GearWorn, ChiefFound, TalentChosen, EdictIssued, Milestone, PartyWon, PartyLost, Setback,
         Deserted, RamHit, StoneDropped, OilPoured, LadderPushed, EngineBuilt, EngineDestroyed, Sortie, CauldronReady, CampaignMustered,
         CampaignSetOut, CampaignCamped, CampaignAssault, CampaignWithdraw, CampaignHome, HutRazed, CampSubjugated, TributePaid, CaptiveFreed,

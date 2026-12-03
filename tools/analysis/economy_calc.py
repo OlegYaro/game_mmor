@@ -5,9 +5,9 @@ Reads data/*.json and, when present, the bot runs of docs/audit/sim/runs, and wr
 Read-only for the game: it never touches data/ or src/. Numbers taken from the C# code (not from data) are listed in
 CODE_CONSTANTS with the file they live in, so the tables stay honest.
 
-Wave 3 (V2 = A, К8, К11, К13, К15, R11): the trade prices follow from the work an item takes (section 4: LABOR_* below are the
-model's inputs; the data's prices are checked against it), the market remembers (section 11), the soldiers' upkeep, the
-luxury buildings, the era limits and the winter are tabled, and the gold of the bots' runs is put against its sinks.
+Wave 3 (V2 = A, К8, К11, К15, R11): the trade prices follow from the work an item takes (section 4: LABOR_* below are the
+model's inputs; the data's prices are checked against it), the market remembers (section 11), the soldiers' upkeep, the era
+limits and the winter are tabled, and the gold of the bots' runs is put against its sinks.
 
 Run: python3 tools/analysis/economy_calc.py
 """
@@ -69,7 +69,7 @@ CODE_CONSTANTS = [
     ("Базовая скорость работы, ‰", 1000, "src/Core/Jobs/JobBoard.cs (BaseSpeedPermille)"),
     ("Слава героя для прихода жителей", 0, "src/Core/Residents/Arrivals.cs (HeroFame = 0, волна 5)"),
     ("‰ шанса прихода за очко", 10, "src/Core/Residents/Arrivals.cs (PermillePerPoint)"),
-    ("Броски прихода в день", "06:00 и, при шансе ≥ 600 ‰ и < 20 жителях, 15:00; пир открывает второй бросок со своим шансом", "src/Core/Residents/ResidentRules.cs (TryArrive)"),
+    ("Броски прихода в день", "06:00 и, при шансе ≥ 600 ‰ и < 20 жителях, 15:00", "src/Core/Residents/ResidentRules.cs (TryArrive)"),
     ("Ворота прихода (волна 3)", "с 4 жителей: урожай полей и пекарен ≥ еды всех с новичком; зимой — запас до конца зимы; без дров — никого", "src/Core/Residents/Arrivals.cs (GateOf)"),
     ("Налог", "налог × (жители − солдаты) × уровень центра", "src/Core/Economy/FoodSupply.cs (TaxPerDay)"),
     ("Жалованье (волна 3)", "(база + за уровень центра × уровень) × солдаты; без золота уходит один солдат в день", "src/Core/Economy/EconomyRules.cs (PayWages)"),
@@ -332,9 +332,6 @@ for b in BUILDINGS:
         if "work" in L:
             w = L["work"]
             extra.append(f"{w['job']} ×{w['slots']}" + (f" {w['craftSpeedPercent']}%" if "craftSpeedPercent" in w else ""))
-        if "luxury" in L:
-            x = L["luxury"]
-            extra.append(f"странники +{x['arrivalPoints']}, пир {x['feastGoldPerResident']} зол./жит. в день {x['feastDayOfWeek'] + 1}")
         rows.append([b["id"], lvl, ", ".join(f"{c} {i}" for i, c in cost), fmt(value(cost, unit_sell), 0), next((c for i, c in cost if i == "gold"), 0),
                      req, "; ".join(extra), "/".join(str(x) for x in lim) if (lim and lvl == 1) else ""])
 md.append(table(["Здание", "Ур.", "Стоимость", "Стоимость по продаже", "Из них золото", "Требования", "Что даёт",
@@ -419,9 +416,6 @@ for lvl in (1, 2, 3):
     rows.append([lvl, tax * lvl, wage(lvl), wage(lvl) + (0 if ARMY.get("paysTax") else tax * lvl), need + extra])
 md.append(table(["Уровень центра", "Налог мирного жителя/день", "Жалованье солдата/день", "Солдат дороже мирного на (золото/день)", "Солдат ест/день"], rows))
 p("\nК8: солдат налог не платит и получает жалованье, поэтому ни на одном уровне центра не приносит дохода. Без золота в казне в день уходит один солдат.")
-lux = [(b["id"], b["levels"][0]["luxury"]) for b in BUILDINGS if b["levels"][0].get("luxury")]
-p("Роскошь (К13): " + "; ".join(f"{bid} — пир {x['feastGoldPerResident']} зол. на жителя раз в неделю (при 40 жителях {40 * x['feastGoldPerResident']} в неделю), "
-                              f"странники +{x['arrivalPoints'] * 10} ‰, пир открывает второй бросок с шансом {x['feastArrivalPoints'] * 10} ‰" for bid, x in lux) + ".")
 gold_levels = [(b["id"], lvl, c["count"]) for b in BUILDINGS for lvl, L in enumerate(b["levels"], 1) for c in L.get("cost", []) if c["item"] == "gold"]
 p("Золото в стройке: " + ", ".join(f"{bid} {lvl} — {n}" for bid, lvl, n in gold_levels) + f"; всего {sum(n for _, _, n in gold_levels)} за одну постройку каждого.")
 runs = sorted(f for f in glob.glob(os.path.join(ROOT, "docs", "audit", "sim", "runs", "design_normal_s*.csv")) if not f.endswith(".meta.csv"))
@@ -518,7 +512,7 @@ for iid, it in ITEMS.items():
         snk.append("продажа")
     if iid == "gold":
         src.append("налог, продажа")
-        snk.append("покупка, найм, жалованье, пиры, улучшения II–III")
+        snk.append("покупка, найм, жалованье, указы, улучшения II–III")
     users = sorted({b["id"] for b in BUILDINGS for L in b["levels"] for c in L.get("cost", []) if c["item"] == iid})
     if users:
         snk.append(f"стройка ({len(users)} зданий)")

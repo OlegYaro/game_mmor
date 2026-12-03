@@ -345,7 +345,7 @@ public sealed class GoalBoardTests
     {
         Assert.Equal(
             ["become_village", "staff_sawmill", "staff_stonecutter", "bread_chain", "storage_two", "houses_two", "become_town", "iron_chain",
-                "build_chapel", "houses_three", "scout_camp", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint", "become_fortress", "beat_horde", "take_stronghold"],
+                "houses_three", "scout_camp", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint", "become_fortress", "beat_horde", "take_stronghold"],
             Data.Of(GoalHorizon.Medium).Select(g => g.Id));
         Assert.Equal(["scout_camp", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint"], Data.Of(GoalHorizon.Medium).Where(GoalBoard.IsPlan).Select(g => g.Id));
         Assert.Equal(6, Data.Goals.Single(g => g.Id == "take_warcamp").When!.Single(c => c.Kind == GoalConditionKind.Soldiers).Count); // AX14: an army of six

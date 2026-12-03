@@ -98,25 +98,7 @@ public sealed record BuildingLevelDef(
     GarrisonDef? Garrison = null,
     [property: Range(0, 4096)]
     [property: Description("Outposts only (P-58): radius in tiles of the territory around the building; other buildings may stand in it. 0 for every other building. Provisional.")]
-    int TerritoryRadius = 0,
-    [property: Description("Wave 3 (К13): a luxury building (tavern, chapel) at this level: its pull on newcomers and its weekly feast paid in gold. Provisional.")]
-    LuxuryDef? Luxury = null) : IContentSection;
-
-/// <summary>
-/// A luxury building's level (wave 3, К13, plan §2.E п. 5; <see cref="Economy.Luxury"/>): while it stands finished it adds
-/// <paramref name="ArrivalPoints"/> to the newcomers' chance; once a week, on <paramref name="FeastDayOfWeek"/>, at the second
-/// arrival hour it holds a feast for <paramref name="FeastGoldPerResident"/> × residents gold out of the treasury (not held
-/// without the gold), which opens that roll and adds <paramref name="FeastArrivalPoints"/> to it.
-/// </summary>
-/// <param name="ArrivalPoints">Arrival chance points while it stands.</param>
-/// <param name="FeastGoldPerResident">Gold a feast costs per resident.</param>
-/// <param name="FeastArrivalPoints">Arrival chance points of the feast's roll.</param>
-/// <param name="FeastDayOfWeek">Day of the week of the feast (0-based, <see cref="TimeBalanceDef.DaysPerWeek"/>).</param>
-public sealed record LuxuryDef(
-    [property: Range(0, 100)] [property: Description("Arrival chance points while the building stands (provisional).")] int ArrivalPoints,
-    [property: Range(0, 10000)] [property: Description("Gold a feast costs per resident (provisional).")] int FeastGoldPerResident,
-    [property: Range(0, 100)] [property: Description("Arrival chance points of the feast day's second roll, which the feast opens (provisional).")] int FeastArrivalPoints,
-    [property: Range(0, 99)] [property: Description("Day of the week (0-based) of the feast (provisional).")] int FeastDayOfWeek) : IContentSection;
+    int TerritoryRadius = 0) : IContentSection;
 
 /// <summary>
 /// Fortification of a building level (M4, ADR 0014, <c>docs/research/siege-walls.md</c>). A raised tile is a surface

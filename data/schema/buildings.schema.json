@@ -316,47 +316,6 @@
                   "minimum": 0,
                   "maximum": 4096,
                   "description": "Outposts only (P-58): radius in tiles of the territory around the building; other buildings may stand in it. 0 for every other building. Provisional."
-                },
-                "luxury": {
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "arrivalPoints": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 100,
-                      "description": "Arrival chance points while the building stands (provisional)."
-                    },
-                    "feastGoldPerResident": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 10000,
-                      "description": "Gold a feast costs per resident (provisional)."
-                    },
-                    "feastArrivalPoints": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 100,
-                      "description": "Arrival chance points of the feast day's second roll, which the feast opens (provisional)."
-                    },
-                    "feastDayOfWeek": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 99,
-                      "description": "Day of the week (0-based) of the feast (provisional)."
-                    }
-                  },
-                  "required": [
-                    "arrivalPoints",
-                    "feastGoldPerResident",
-                    "feastArrivalPoints",
-                    "feastDayOfWeek"
-                  ],
-                  "additionalProperties": false,
-                  "default": null,
-                  "description": "Wave 3 (К13): a luxury building (tavern, chapel) at this level: its pull on newcomers and its weekly feast paid in gold. Provisional."
                 }
               },
               "required": [

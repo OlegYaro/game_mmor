@@ -88,7 +88,7 @@ public sealed class DesignInvariantsTests(ITestOutputHelper output)
 
     /// <summary>
     /// «Поход окупается, но не доминирует» (03 §12 сценарий 6, 06_plan Б20; wave 4b): <c>war_only</c> (an early campaign, weapons from the
-    /// gold, no bread, tavern, chapel, specialists or walls) ends 60 days on a 1024 map with at most 900 ‰ of the residents and of the
+    /// gold, no bread, specialists or walls) ends 60 days on a 1024 map with at most 900 ‰ of the residents and of the
     /// worth of <c>design</c> on the same seeds (sums over the four seeds). Pending since wave 0 (WAVES-invariants-pending.md); never recreated.
     /// </summary>
     [Fact]

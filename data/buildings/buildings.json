@@ -1517,13 +1517,7 @@
               "kind": "era",
               "value": "village"
             }
-          ],
-          "luxury": {
-            "arrivalPoints": 5,
-            "feastGoldPerResident": 3,
-            "feastArrivalPoints": 30,
-            "feastDayOfWeek": 6
-          }
+          ]
         }
       ],
       "eraLimits": [ 0, 1, 1, 2 ]
@@ -1562,13 +1556,7 @@
               "kind": "era",
               "value": "town"
             }
-          ],
-          "luxury": {
-            "arrivalPoints": 5,
-            "feastGoldPerResident": 4,
-            "feastArrivalPoints": 30,
-            "feastDayOfWeek": 3
-          }
+          ]
         }
       ],
       "eraLimits": [ 0, 0, 1, 1 ]

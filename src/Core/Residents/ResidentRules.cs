@@ -266,25 +266,20 @@ internal static class ResidentRules
     // day rolls only at a good chance (wave 1b, К9), and then without drawing from the stream otherwise.
     private static void TryArrive(Simulation sim, GameWorld world)
     {
-        // Wave 3 (К13): the feasts of the luxury buildings are held at the day's second roll; a feast opens that roll whatever
-        // the population and the chance (then at the feast's own, weak chance), and its points count in it.
-        int feast = Arrivals.IsExtraArrivalTick(sim) ? Luxury.HoldFeasts(sim, world) : 0;
-        ArrivalOdds odds = Arrivals.ComputeOdds(sim, feast);
+        ArrivalOdds odds = Arrivals.ComputeOdds(sim);
         if (odds.ChancePermille == 0)
         {
             Log(sim, LogLevel.Info, $"Nobody arrives today (center {odds.HasCenter}, free places {odds.FreePlaces}, population {odds.Population})");
             return;
         }
 
-        bool extraOpen = !Arrivals.IsExtraArrivalTick(sim) || Arrivals.IsExtraRollOpen(sim, odds);
-        if (!extraOpen && feast == 0)
+        if (Arrivals.IsExtraArrivalTick(sim) && !Arrivals.IsExtraRollOpen(sim, odds))
         {
             Log(sim, LogLevel.Info, $"No second wanderer today (chance {odds.ChancePermille}‰, needs {sim.Content.Economy.ArrivalExtraMinPermille}‰; residents {odds.Population}, below {sim.Content.Economy.ArrivalExtraMaxResidents} only)");
             return;
         }
 
-        // A roll that only the feast opened is a weak pull: the feast's own points, at most the day's chance.
-        int chance = extraOpen ? odds.ChancePermille : Math.Min(odds.ChancePermille, Arrivals.FeastChancePermille(feast));
+        int chance = odds.ChancePermille;
         if (!sim.Rng[RngStreamId.Events].ChancePermille(chance))
         {
             Log(sim, LogLevel.Info, $"Nobody arrives today (chance {chance}‰)");

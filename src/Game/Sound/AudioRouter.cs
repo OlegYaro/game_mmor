@@ -303,7 +303,6 @@ public sealed class AudioRouter
                 EconomyEventKind.Found => AudioEventKeys.Found,
                 EconomyEventKind.SeasonBegan when e.Item == "winter" => AudioEventKeys.WinterCame,
                 EconomyEventKind.Firewood when e.Lost > 0 => AudioEventKeys.ColdHouses,
-                EconomyEventKind.Feast when e.Amount > 0 => AudioEventKeys.Feast,
                 EconomyEventKind.Grumbling => AudioEventKeys.Grumbling,
                 _ => null,
             };

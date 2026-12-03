@@ -102,8 +102,7 @@ public enum MomentKind
     /// <summary>Wave 3: the spring after a winter: the fields grow again, the orcs leave their camps.</summary>
     SpringCame = 25,
 
-    /// <summary>Wave 3 (К13): a luxury building held its feast for gold (the herald names it).</summary>
-    Feast = 26,
+    // 26 was a luxury building's feast (cut in step 2, wave 2.2, CUT-07); the number stays free.
 
     /// <summary>Wave 3 (К8): an unpaid soldier left the settlement.</summary>
     Grumbling = 27,

@@ -582,10 +582,6 @@ public sealed class MomentWatcher
             {
                 moments.Add(new Moment(MomentKind.SpringCame, e.Tick));
             }
-            else if (e.Kind == EconomyEventKind.Feast && e.Amount > 0)
-            {
-                moments.Add(new Moment(MomentKind.Feast, e.Tick) { Reason = e.Item, Amount = e.Amount }); // the building
-            }
             else if (e.Kind == EconomyEventKind.Grumbling)
             {
                 moments.Add(new Moment(MomentKind.Grumbling, e.Tick) { Amount = e.Amount });

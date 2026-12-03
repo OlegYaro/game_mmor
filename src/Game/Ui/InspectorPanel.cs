@@ -21,7 +21,7 @@ namespace Game.Ui;
 /// (<see cref="SceneView"/>; the forge forges a sword or a bow or its smith sleeps), with the state line over its foot — what it does
 /// with the progress, or the reason it stands in red, a click on which leads to the remedy. The body: the order of a workshop
 /// (<c>InspectorPanel.Work.cs</c>: recipe tiles, the quantity ribbon, three modes), the workers, the garrison or the dwellers with
-/// «Сменить J» to «Назначения», and every block of the older inspector in the same skeleton (the siege, the scout lodge, the stable, a storage's stock and limits, a mine's vein, a feast). The foot:
+/// «Сменить J» to «Назначения», and every block of the older inspector in the same skeleton (the siege, the scout lodge, the stable, a storage's stock and limits, a mine's vein). The foot:
 /// «Улучшить» with its price as chips (the top bar lights what is missing while the pointer is on it) and «⋯» (Перенести, Снести
 /// red, after a question with the refund). Whether an order is possible is answered by Core (<see cref="Construction.CheckUpgrade"/>,
 /// <see cref="Construction.CheckDemolish"/>); the card only shows the answer and sends commands through <see cref="SimulationHost.Send"/>.
@@ -118,7 +118,7 @@ public partial class InspectorPanel : Control
     /// <summary>The translated title (building name).</summary>
     public string TitleText => _title.Text;
 
-    /// <summary>The subtitle and the details: the kind and level, the owner of a foreign building, a feast.</summary>
+    /// <summary>The subtitle and the details: the kind and level, the owner of a foreign building.</summary>
     public string InfoText => _details.Visible && _details.Text.Length > 0 ? _info.Text + "\n" + _details.Text : _info.Text;
 
     /// <summary>The line under the upgrade: the reason it is shut, or its cost.</summary>
@@ -336,7 +336,7 @@ public partial class InspectorPanel : Control
         return kind + " · " + level + " " + marks;
     }
 
-    // The lines under the scene that are not blocks of their own: a foreign building's owner, a feast.
+    // The lines under the scene that are not blocks of their own: a foreign building's owner.
     private void ShowDetails(Simulation sim, GameWorld world, BuildingDef def, Building building, bool own)
     {
         ContentCatalog content = sim.Content;
@@ -355,17 +355,6 @@ public partial class InspectorPanel : Control
             if (string.Equals(def.Id, content.Trade.MarketBuilding, StringComparison.Ordinal))
             {
                 _text.Append('\n').Append(Tr("ui.inspector.market"));
-            }
-        }
-        else if (building.State != BuildingState.Constructing && def.Levels[Math.Max(0, building.Level - 1)].Luxury is { } luxury)
-        {
-            // Wave 3 (К13): when the next feast is, what it costs at today's population and whether the treasury has it.
-            int cost = Luxury.FeastCost(sim, luxury);
-            int days = Luxury.DaysToFeast(sim, luxury);
-            _text.Append(BuildingText.Format(this, days == 0 ? "ui.inspector.feast_today" : "ui.inspector.feast", days, cost, world.Treasury));
-            if (world.Treasury < cost)
-            {
-                _text.Append('\n').Append(Tr("ui.inspector.feast_short"));
             }
         }
 

@@ -38,10 +38,9 @@ public static partial class Recipes
         new("militia_muster", 1, false, 2.2, 3.4, MilitiaMuster, -2),
         new("militia_home", 1, false, 1.2, 2.2, MilitiaHome, -4),
 
-        // The seasons and the feasts (wave 3).
+        // The seasons (wave 3; the luxury buildings' feast was cut in step 2, wave 2.2, CUT-07).
         new("winter_gust", 1, false, 2.6, 3.6, WinterGust, -3),
         new("cold_shiver", 1, false, 1.0, 2.0, ColdShiver, -5),
-        new("feast", 1, false, 2.2, 3.4, Feast, -3),
 
         // The places of power (wave 4).
         new("wolf_howl", 1, false, 3.6, 4.8, WolfHowl, -4),

@@ -60,7 +60,7 @@ public sealed class BuildMenuLayoutTests
         {
             "later", "card.hall_level", "card.population", "card.no_center", "card.center_exists", "card.needs", "card.limit",
             "short.housing", "short.storage", "short.craft", "short.yield", "short.vein", "short.defense", "short.garrison", "short.era",
-            "short.luxury", "short.territory",
+            "short.territory",
         })
         {
             Assert.Contains("ui.build." + key, rows.Keys);

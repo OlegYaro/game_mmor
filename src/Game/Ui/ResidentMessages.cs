@@ -234,13 +234,6 @@ public partial class ResidentMessages : Node
                 case EconomyEventKind.Firewood when entry.Lost > 0 && !MomentDirector.Covers(MomentKind.ColdHouses):
                     Enqueue(Format("ui.residents.toast.cold", entry.Lost));
                     break;
-                case EconomyEventKind.Feast when entry.Amount == 0 && entry.Lost > 0:
-                    // Wave 3 (К13): a feast the treasury could not pay is not held: say why.
-                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.residents.toast.no_feast"), Tr("building." + entry.Item + ".name"), entry.Lost));
-                    break;
-                case EconomyEventKind.Feast when entry.Amount > 0 && !MomentDirector.Covers(MomentKind.Feast):
-                    Enqueue(string.Format(CultureInfo.InvariantCulture, Tr("ui.residents.toast.feast"), Tr("building." + entry.Item + ".name"), entry.Amount));
-                    break;
                 case EconomyEventKind.SeasonBegan when entry.Item == "winter" && !MomentDirector.Covers(MomentKind.WinterCame):
                     Enqueue(Format("ui.residents.toast.winter", entry.DaysLeft));
                     break;

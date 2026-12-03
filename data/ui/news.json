@@ -74,7 +74,6 @@
     { "prefix": "ui.lair.toast.taken", "level": "news", "icon": "check" },
     { "prefix": "ui.poi.toast.gold", "level": "news", "icon": "check" },
     { "prefix": "ui.poi.toast.item", "level": "news", "icon": "check" },
-    { "prefix": "ui.residents.toast.feast", "level": "news", "icon": "check" },
     { "prefix": "ui.toast.saved", "level": "news", "icon": "check" }
   ]
 }

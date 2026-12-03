@@ -116,10 +116,6 @@ public static class SettlementText
         {
             text.Append(BuildingText.Format(owner, "ui.goals.arrival.fame", Signed(odds.FamePoints), Core.Heroes.ChiefRules.Fame(sim))).Append('\n'); // wave 5a
         }
-        if (odds.LuxuryPoints + odds.FeastPoints != 0)
-        {
-            text.Append(BuildingText.Format(owner, "ui.goals.arrival.luxury", Signed(odds.LuxuryPoints + odds.FeastPoints))).Append('\n');
-        }
 
         if (odds.PlacePoints != 0)
         {

@@ -585,7 +585,7 @@ public sealed class CivilizationContentTests
 
     /// <summary>
     /// Wave 3 (MOT-003, К13, К14): each era limits how many of a type stand (the fortress raises them all), the houses' limits are
-    /// the plan's 4 / 10 / 24 / 50, the levels II–III of the center and the workshops cost gold, the luxury buildings feast in gold;
+    /// the plan's 4 / 10 / 24 / 50, the levels II–III of the center and the workshops cost gold;
     /// a limit list of the wrong length or falling with the era is rejected.
     /// </summary>
     [Fact]
@@ -614,7 +614,6 @@ public sealed class CivilizationContentTests
         Assert.Equal(["bakery 2", "bakery 3", "barracks 2", "barracks 3", "chapel 1", "forge 2", "forge 3", "gate 2", "house 3", "mill 2", "mill 3", "sawmill 2",
             "sawmill 3", "scout_lodge 1", "siege_workshop 1", "smelter 2", "smelter 3", "stable 1", "stonecutter 2", "stonecutter 3", "storage 3", "tavern 1", "tower 2",
             "town_hall 2", "town_hall 3"], goldLevels);
-        Assert.All(catalog.Buildings.Where(b => b.Category == "luxury"), b => Assert.NotNull(b.Levels[0].Luxury));
 
         const string BuildingsFile = "buildings/buildings.json";
         AssertSingleError(LoadWith(BuildingsFile, items => Item(items, "house")["eraLimits"] = JsonNode.Parse("[ 4, 10, 24 ]")),

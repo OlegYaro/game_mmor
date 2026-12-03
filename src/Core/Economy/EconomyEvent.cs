@@ -66,11 +66,8 @@ public enum EconomyEventKind : byte
     /// <summary>The wages fell short and the soldiers grumble (wave 3): <see cref="EconomyEvent.Amount"/> soldiers, <see cref="EconomyEvent.Lost"/> gold unpaid.</summary>
     Grumbling = 12,
 
-    /// <summary>A luxury building held its feast (wave 3): <see cref="EconomyEvent.Amount"/> gold, <see cref="EconomyEvent.Building"/> the building, <see cref="EconomyEvent.Item"/> its id.</summary>
-    Feast = 13,
-
-    /// <summary>The luxury buildings were kept (wave 3): <see cref="EconomyEvent.Amount"/> gold paid, <see cref="EconomyEvent.Lost"/> unpaid.</summary>
-    Upkeep = 14,
+    // 13 was a luxury building's feast and 14 the luxury buildings' upkeep, never raised since wave 3 (cut in step 2, wave 2.2,
+    // CUT-07); the numbers stay free.
 }
 
 /// <summary>

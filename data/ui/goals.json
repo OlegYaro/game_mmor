@@ -246,13 +246,6 @@
       ]
     },
     {
-      "id": "build_chapel",
-      "horizon": "medium",
-      "conditions": [
-        { "kind": "building", "id": "chapel", "count": 1 }
-      ]
-    },
-    {
       "id": "houses_three",
       "horizon": "medium",
       "conditions": [
