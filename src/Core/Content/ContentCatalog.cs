@@ -765,9 +765,9 @@ public sealed class ContentCatalog
             string path = $"$.items[{index}].lairs.captives[{i}]";
             CheckTarget<ProfessionDef>(file, path, loot.Id, lairs.Captives[i], "profession", byId, errors);
             if (byId.TryGetValue(lairs.Captives[i], out IContentDef? found) && found is ProfessionDef profession
-                && (!string.Equals(profession.Kind, "specialist", StringComparison.Ordinal) || profession.Hidden))
+                && !string.Equals(profession.Kind, "specialist", StringComparison.Ordinal))
             {
-                errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{loot.Id}': a captive is a specialist of the game (not hidden)."));
+                errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{loot.Id}': a captive is a specialist of the game."));
             }
         }
 
@@ -901,10 +901,6 @@ public sealed class ContentCatalog
             if (byId.TryGetValue(trade.Specialists[i].Profession, out IContentDef? found) && found is ProfessionDef { Kind: not "specialist" })
             {
                 errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{trade.Id}': '{found.Id}' is not a specialist profession."));
-            }
-            else if (found is ProfessionDef { Hidden: true })
-            {
-                errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{trade.Id}': '{found.Id}' is hidden (cut from the game) and cannot be hired."));
             }
         }
 
@@ -1188,7 +1184,7 @@ public sealed class ContentCatalog
                     {
                         string path = $"$.items[{index}].specialists.{field}";
                         CheckTarget<ProfessionDef>(file, path, combat.Id, id, "profession", byId, errors);
-                        if (byId.TryGetValue(id, out IContentDef? found) && found is ProfessionDef { Kind: not "specialist" } or ProfessionDef { Hidden: true })
+                        if (byId.TryGetValue(id, out IContentDef? found) && found is ProfessionDef { Kind: not "specialist" })
                         {
                             errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"'{combat.Id}': '{id}' is not a specialist of the game."));
                         }

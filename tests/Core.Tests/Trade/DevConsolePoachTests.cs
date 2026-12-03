@@ -36,7 +36,7 @@ public sealed class DevConsolePoachTests
             shown.Lines);
 
         Assert.Equal($"poach healer queued for tick {sim.Tick + 1} (105 gold)", console.Execute("poach healer").Text);
-        Assert.False(console.Execute("poach armorer").Success); // wave 4: the armorer is cut from the game
+        Assert.False(console.Execute("poach astronaut").Success); // no such profession
         Assert.Equal([new PoachCommand("healer")], sim.PendingCommands.Select(p => p.Command));
         Assert.False(console.Execute("poach farmer").Success);
         Assert.False(console.Execute("poach healer blacksmith").Success);

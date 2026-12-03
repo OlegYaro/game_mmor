@@ -355,7 +355,7 @@ public sealed class ChiefTests
     [Trait("Req", "NFR-04")]
     public void AChiefInTheMiddleOfAGameSavesLoadsAndGoesOnLikeTheRun()
     {
-        Simulation sim = Core.Tests.Save.SaveTestData.BuildV24Sample();
+        Simulation sim = Core.Tests.Save.SaveTestData.BuildChiefSlice();
         byte[] bytes = SaveGame.ToBytes(sim);
         Simulation restored = SaveGame.Read(bytes, SimTestData.Real).Simulation!;
         Assert.Null(restored.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
@@ -378,7 +378,7 @@ public sealed class ChiefTests
     [Trait("Req", "FR-SAVE-04")]
     public void AnInconsistentSavedChiefIsRejected()
     {
-        Simulation sim = Core.Tests.Save.SaveTestData.BuildV24Sample();
+        Simulation sim = Core.Tests.Save.SaveTestData.BuildChiefSlice();
         Assert.False(Load(sim, c => c with { Fame = -1 }));
         Assert.False(Load(sim, c => c with { Talents = [.. c.Talents, c.Talents[0]] }));
         Assert.False(Load(sim, c => c with { Fame = 0 })); // two talents for level 1

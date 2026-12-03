@@ -44,12 +44,7 @@ public enum CombatEventKind : byte
     /// </summary>
     CommandRejected = 11,
 
-    /// <summary>
-    /// "Everyone to the defence" went on or off (24.10.2026, <see cref="Sim.CallToArmsCommand"/>; <see cref="CombatEvent.Name"/>
-    /// <c>on</c> or <c>off</c>, <see cref="CombatEvent.Reason"/> <c>manual</c>, or <c>alarm_off</c> when the alarm's end
-    /// turned it off).
-    /// </summary>
-    CallToArmsChanged = 12,
+    // 12 was "everyone to the defence" went on or off (call_to_arms, cut on 03.12.2026, step 2 wave 2.1); the number stays free.
 
     /// <summary>
     /// A thief was killed and its loot went back (wave 2, MOT-021; <see cref="CombatEvent.Subject"/> the dead raider,

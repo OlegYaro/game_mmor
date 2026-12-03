@@ -46,6 +46,10 @@ public partial class SmokeTest : Node
     private const int LargeMapSize = 1024;
     private const int LargeMapTicks = 20;
     private const string SmokeLargeFolder = "user://smoke_large";
+    private const string SmokeOldFolder = "user://smoke_old_saves";
+
+    // The last save format before the reset of 03.12.2026 (ADR 0040).
+    private const int OldFormatVersion = 25;
 
     private int _frames;
     private bool _throwOnPurpose;
@@ -153,7 +157,7 @@ public partial class SmokeTest : Node
             return NewbieClicksSmoke.Check(this, seed) ?? UiReadabilitySmoke.Check(this, seed) ?? MenuSmoke.Check(this, seed);
         }
 
-        return CheckWorld(content, seed, saveDir) ?? CheckConsole(content, seed, saveDir) ?? CheckSeedText() ?? CheckSlots(content, seed) ?? CheckLargeMap(seed)
+        return CheckWorld(content, seed, saveDir) ?? CheckConsole(content, seed, saveDir) ?? CheckSeedText() ?? CheckSlots(content, seed) ?? CheckOldSaves(content, seed) ?? CheckLargeMap(seed)
             ?? WorldRenderSmoke.Check(this, content, seed) ?? RiverRenderSmoke.Check(this, content, seed) ?? AtmosphereSmoke.Check(this, content, seed) ?? BuildingUiSmoke.Check(this, seed) ?? ResidentSmoke.Check(this, seed) ?? CombatSmoke.Check(this, seed) ?? RaidSmoke.Check(this, seed) ?? MilitiaSmoke.Check(this, seed) ?? CommandSmoke.Check(this, seed)
             ?? WindowsUiSmoke.Check(this) ?? ProductionSmoke.Check(this) ?? UiRootSmoke.Check(this, seed) ?? TravelSmoke.Check(this) ?? AudioSmoke.Check(this) ?? LifeSmoke.Check(this, seed)
             ?? CinemaSmoke.Check(this, seed) ?? GoalSmoke.Check(this, seed) ?? WarpSmoke.Check(this, seed) ?? LairSmoke.Check(this, seed) ?? ChiefSmoke.Check(this, seed) ?? PartySmoke.Check(this, seed) ?? SiegeSmoke.Check(this, seed) ?? CampaignSmoke.Check(this, seed) ?? CampaignSmoke.CheckTrack(this, seed)
@@ -296,6 +300,105 @@ public partial class SmokeTest : Node
                 System.IO.Directory.Delete(dir, recursive: true);
             }
         }
+    }
+
+    // The save format reset (ADR 0040, 03.12.2026): the menu starts without saves («Продолжить» hidden); then a manual slot, an
+    // autosave and the crash save hold files of an old build (format v25, the last one before the reset). The slot list reads them
+    // as old without decoding them, «Продолжить» stays hidden, loading each one gives the toast about the old build (no parse error,
+    // no crash, no game), and the window «Сохранения» names them «(старая сборка)» with loading disabled for that reason.
+    private string? CheckOldSaves(ContentCatalog content, ulong seed)
+    {
+        string dir = ProjectSettings.GlobalizePath(SmokeOldFolder);
+        if (System.IO.Directory.Exists(dir))
+        {
+            System.IO.Directory.Delete(dir, recursive: true);
+        }
+
+        var host = new SimulationHost();
+        AddChild(host);
+        host.SetProcess(false);
+        host.SetProcessUnhandledInput(false);
+        MainMenu? menu = null;
+        Ui.SlotListPanel? saves = null;
+        try
+        {
+            if (!host.Initialize(dir))
+            {
+                return "old saves: host did not initialize";
+            }
+
+            menu = GD.Load<PackedScene>("res://Menu/MainMenu.tscn").Instantiate<MainMenu>();
+            AddChild(menu);
+            menu.Bind(host);
+            if (host.Slots.List().Count != 0 || menu.ContinueButton.Visible || menu.LastSaveCard.Visible)
+            {
+                return "old saves: without saves the menu shows «Продолжить» or a save card";
+            }
+
+            System.IO.Directory.CreateDirectory(dir);
+            CoreSimulation game = CoreSimulation.CreateNewGame(content, new NewGameOptions(seed, SmokeMapSize, Difficulty.Normal));
+            game.Step(ExtraTicks);
+            byte[] old = AsOldFormat(SaveGame.ToBytes(game), OldFormatVersion);
+            SaveSlotId[] ids = [new(SaveSlotKind.Manual, 1), new(SaveSlotKind.Auto, 1), SaveSlotId.CrashSlot];
+            foreach (SaveSlotId id in ids)
+            {
+                System.IO.File.WriteAllBytes(host.Slots.PathOf(id), old);
+            }
+
+            IReadOnlyList<SaveSlotEntry> list = host.Slots.List();
+            if (list.Count != ids.Length || list.Any(e => e.IsReadable || !e.OldFormat) || SaveSlots.FindNewest(list) is not null)
+            {
+                return $"old saves: the slot list does not read {ids.Length} old files as old ({string.Join(", ", list.Select(e => $"{e.Id} {e.OldFormat} {e.Error}"))})";
+            }
+
+            foreach (SaveSlotId id in ids)
+            {
+                string? error = host.LoadSlot(id);
+                if (error != "ui.toast.load_old_format" || host.IsRunning)
+                {
+                    return $"old saves: loading {id} gave '{error}' instead of the toast about the old build";
+                }
+            }
+
+            menu.Bind(host);
+            if (menu.ContinueButton.Visible)
+            {
+                return "old saves: «Продолжить» is offered for a save of an old build";
+            }
+
+            saves = new Ui.SlotListPanel(Ui.SlotListMode.Load);
+            AddChild(saves);
+            saves.Bind(host);
+            saves.Choose(ids[0]);
+            if (saves.Shown.Count != ids.Length || !saves.ActionButton.Disabled || saves.ActionButton.Reason != "ui.saves.old_format_reason"
+                || Tr(Ui.SaveText.UnreadableKey(list[0])) == "ui.slot.old_format" || Tr("ui.toast.load_old_format") == "ui.toast.load_old_format")
+            {
+                return "old saves: the window «Сохранения» does not show the old files as «(старая сборка)» with loading disabled";
+            }
+
+            GD.Print($"Smoke old saves: no saves, then {ids.Length} files of format v{OldFormatVersion} refused as an old build (format reset {SaveFormat.ResetDate}, v{SaveFormat.CurrentVersion})");
+            return null;
+        }
+        finally
+        {
+            saves?.QueueFree();
+            menu?.QueueFree();
+            host.QueueFree();
+            if (System.IO.Directory.Exists(dir))
+            {
+                System.IO.Directory.Delete(dir, recursive: true);
+            }
+        }
+    }
+
+    // The bytes of `save` with the header's format version set to `version` (the header is the first line, compact JSON).
+    private static byte[] AsOldFormat(byte[] save, int version)
+    {
+        int newline = Array.IndexOf(save, (byte)'\n');
+        var header = (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(save.AsSpan(0, newline))!;
+        header[SaveFormat.VersionProperty] = version;
+        byte[] head = System.Text.Encoding.UTF8.GetBytes(header.ToJsonString());
+        return [.. head, .. save.AsSpan(newline)];
     }
 
     // Starts a 1024x1024 game through SimulationHost.StartNew, steps 20 ticks, saves a manual slot and loads it back:

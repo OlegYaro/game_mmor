@@ -29,7 +29,6 @@ namespace Core.Content;
 /// <param name="MaxGarrisonSharePermille">Most of the source settlement's garrison one raid takes, in thousandths (К17).</param>
 /// <param name="MinSourceGarrison">A settlement with a smaller garrison sends no raid...</param>
 /// <param name="MinSourceGarrisonPermille">...nor one whose garrison is below this share of its level's (its rest after a raid), in thousandths.</param>
-/// <param name="GarrisonRegenDepletedPermille">A beaten garrison regrows faster the emptier it is: the daily regrowth is multiplied by <c>1 + this × missing share / 1000</c>.</param>
 /// <param name="MaxFighters">Most fighters in one raid.</param>
 /// <param name="GatherTicks">Ticks a raid gathers in its settlement before it marches.</param>
 /// <param name="StrategicTicksPerTile">March time per tile of straight distance on the strategic layer.</param>
@@ -79,7 +78,6 @@ public sealed record RaidBalanceDef(
     [property: Range(0, 1000)] [property: Description("Most of the source camp's garrison one raid takes, in thousandths (К17: a weakened camp sends a weaker raid).")] int MaxGarrisonSharePermille,
     [property: Range(0, 100000)] int MinSourceGarrison,
     [property: Range(0, 1000)] [property: Description("A camp sends no raid while its garrison is below this share of its level's, in thousandths.")] int MinSourceGarrisonPermille,
-    [property: Range(0, 10000)] [property: Description("The daily garrison regrowth is multiplied by 1 + this × missing share / 1000.")] int GarrisonRegenDepletedPermille,
     [property: Range(1, 1000)] int MaxFighters,
     [property: Range(0, 1000000)] int GatherTicks,
     [property: Range(1, 1000)] int StrategicTicksPerTile,

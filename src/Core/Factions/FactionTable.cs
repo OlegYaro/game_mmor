@@ -213,19 +213,21 @@ internal static class FactionTableV23
 /// The adaptation of the faction's raids (wave 2, К6, <see cref="RaidAdaptationDef"/>): their raid points times this, in
 /// thousandths; 1000 for a faction that has not raided.
 /// </param>
-/// <param name="TributePerDay">Gold the player pays the faction every day (wave 6, К16; frame K-2: always 0 today).</param>
-/// <param name="TributeSinceTick">Tick the player began to pay the tribute; -1 while no tribute is paid (frame K-2).</param>
+/// <remarks>
+/// The frame of a tribute the player pays a faction (К16, <c>TributePerDay</c>/<c>TributeSinceTick</c>, always 0 and -1) was cut
+/// on 03.12.2026 (step 2 wave 2.1); the tribute a subjugated camp pays the player is <see cref="Raids.SubjugationRules"/>.
+/// </remarks>
 public readonly record struct FactionState(byte Faction, int Anger, int CycleThreshold, long CooldownUntilTick, long LastRaidEndTick,
-    int AdaptPermille = FactionState.NoAdaptation, int TributePerDay = 0, long TributeSinceTick = FactionTable.Never) : IStateHashable
+    int AdaptPermille = FactionState.NoAdaptation) : IStateHashable
 {
     /// <summary>The adaptation of a faction that has not raided: its raids at their full points.</summary>
     public const int NoAdaptation = 1000;
 
-    /// <summary>The state of a faction that has not raided yet: no anger, no threshold, no cooldown, no adaptation, no tribute.</summary>
+    /// <summary>The state of a faction that has not raided yet: no anger, no threshold, no cooldown, no adaptation.</summary>
     public static FactionState Fresh(byte faction) => new(faction, 0, FactionTable.NoThreshold, 0, FactionTable.Never);
 
     /// <summary>True when the fields of format v23 have their defaults.</summary>
-    internal bool HasV23Defaults => AdaptPermille == NoAdaptation && TributePerDay == 0 && TributeSinceTick == FactionTable.Never;
+    internal bool HasV23Defaults => AdaptPermille == NoAdaptation;
 
     /// <summary>Writes the fields before format v23 in declaration order (the v23 ones: <see cref="WriteV23"/>).</summary>
     public void WriteState(StateWriter writer)
@@ -242,8 +244,6 @@ public readonly record struct FactionState(byte Faction, int Anger, int CycleThr
     internal void WriteV23(StateWriter writer)
     {
         writer.WriteInt32(AdaptPermille);
-        writer.WriteInt32(TributePerDay);
-        writer.WriteInt64(TributeSinceTick);
     }
 }
 
@@ -1004,7 +1004,7 @@ public sealed class FactionTable : IStateHashable
         foreach (FactionState s in state.States)
         {
             if (!FactionIds.IsAi(content, s.Faction) || s.Faction <= previous || s.Anger < 0 || s.CycleThreshold < NoThreshold
-                || s.AdaptPermille < 1 || s.AdaptPermille > 10_000 || s.TributePerDay < 0 || s.TributeSinceTick < Never)
+                || s.AdaptPermille < 1 || s.AdaptPermille > 10_000)
             {
                 return $"faction state {s} is invalid or out of order";
             }

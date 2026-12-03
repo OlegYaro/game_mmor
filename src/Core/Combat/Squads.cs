@@ -582,40 +582,14 @@ public static class Squads
     }
 
     /// <summary>
-    /// Restores the squads of a loaded game (after the combatants). A squad a v24 save brought (<see cref="SquadRecord.StateTick"/>
-    /// <see cref="SquadRecord.Never"/>, <see cref="SaveMigrationV24ToV25"/>) keeps only its members that fight in a line, at most
-    /// <see cref="SquadsDef.SquadMax"/> of them (the others find a squad of their own at the next think), and gets its leader's role and
-    /// start morale now; a squad left without members is gone. Any other squad must hold living fighters of a line of its faction
+    /// Checks the squads of a loaded game (after the combatants): every squad must hold living fighters of a line of its faction
     /// whose fleeing flags match its state.
     /// </summary>
-    /// <exception cref="ArgumentException">A v25 squad names a fighter that is gone, of another faction, not of a line, or fleeing out of step.</exception>
+    /// <exception cref="ArgumentException">A squad names a fighter that is gone, of another faction, not of a line, or fleeing out of step.</exception>
     internal static void Restore(Simulation sim, GameWorld world)
     {
-        List<SquadRecord> squads = world.Combat.SquadsList;
-        int max = sim.Content.Combat.SquadRules.SquadMax;
-        for (int i = squads.Count - 1; i >= 0; i--)
+        foreach (SquadRecord squad in world.Combat.SquadsList)
         {
-            SquadRecord squad = squads[i];
-            if (squad.StateTick == SquadRecord.Never)
-            {
-                EntityId[] kept = [.. squad.Members.Where(m => sim.Entities.IsAlive(m) && world.Combatants.TryGet(m, out Combatant c)
-                    && c.Faction == squad.Faction && IsEligible(sim, world, m, c) && !IsFleeing(c)).Take(max)];
-                if (kept.Length == 0)
-                {
-                    squads.RemoveAt(i);
-                    continue;
-                }
-
-                UnitDef leader = sim.Content.Get<UnitDef>(world.Combatants.Get(kept[0]).Unit);
-                int start = StartMorale(sim, world, kept[0], leader);
-                squads[i] = squad with
-                {
-                    Members = kept, Role = RoleOf(sim.Content, leader), Morale = start, StartCount = kept.Length,
-                    State = start >= sim.Content.Combat.MoraleRules.SteadyMin ? MoraleState.Steady : MoraleState.Wavering, StateTick = sim.Tick,
-                };
-                continue;
-            }
-
             foreach (EntityId member in squad.Members)
             {
                 if (!sim.Entities.IsAlive(member) || !world.Combatants.TryGet(member, out Combatant c) || c.Faction != squad.Faction || !IsEligible(sim, world, member, c))
@@ -669,7 +643,7 @@ public static class Squads
             }
 
             if (squad.Party < SquadRecord.NoParty || squad.Morale < 0 || squad.Morale > MoraleDef.Max || !Enum.IsDefined(squad.State) || !Enum.IsDefined(squad.Role)
-                || !Enum.IsDefined(squad.Formation) || squad.StateTick < SquadRecord.Never || squad.StateTick > tick || squad.StartCount < Math.Max(1, squad.Members.Count)
+                || !Enum.IsDefined(squad.Formation) || squad.StateTick < 0 || squad.StateTick > tick || squad.StartCount < Math.Max(1, squad.Members.Count)
                 || squad.Facing >= PassabilityGrid.DirectionCount || squad.TurnFacing >= PassabilityGrid.DirectionCount
                 || squad.TurnTick < SquadRecord.Never || squad.TurnTick > tick || squad.IsTurning != (squad.TurnTick != SquadRecord.Never)
                 || squad.ChargedTick < SquadRecord.Never || squad.ChargedTick > tick || squad.StruckTick < SquadRecord.Never || squad.StruckTick > tick

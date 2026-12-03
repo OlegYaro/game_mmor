@@ -155,14 +155,17 @@ public sealed class SaveGameTests
     [InlineData("not json\n", SaveErrorKind.InvalidHeader)]
     [InlineData("[1,2]\n", SaveErrorKind.InvalidHeader)]
     [InlineData("{\"codec\":\"json\"}\n{}", SaveErrorKind.InvalidHeader)]
-    [InlineData("{\"formatVersion\":\"1\",\"codec\":\"json\"}\n{}", SaveErrorKind.InvalidHeader)]
-    [InlineData("{\"formatVersion\":1}\n{}", SaveErrorKind.InvalidHeader)]
-    [InlineData("{\"formatVersion\":1,\"codec\":\"zip\"}\n{}", SaveErrorKind.UnknownCodec)]
-    [InlineData("{\"formatVersion\":1,\"codec\":\"json\"}\n{\"tick\":", SaveErrorKind.CorruptBody)]
-    [InlineData("{\"formatVersion\":1,\"codec\":\"json\"}\n[]", SaveErrorKind.CorruptBody)]
-    [InlineData("{\"formatVersion\":1,\"codec\":\"json\"}\n{}", SaveErrorKind.CorruptBody)]
-    [InlineData("{\"formatVersion\":1,\"codec\":\"json-brotli\"}\nthis is not brotli", SaveErrorKind.CorruptBody)]
-    [InlineData("{\"formatVersion\":0,\"codec\":\"json\"}\n{}", SaveErrorKind.MissingMigration)]
+    [InlineData("{\"formatVersion\":\"100\",\"codec\":\"json\"}\n{}", SaveErrorKind.InvalidHeader)]
+    [InlineData("{\"formatVersion\":100}\n{}", SaveErrorKind.InvalidHeader)]
+    [InlineData("{\"formatVersion\":100,\"codec\":\"zip\"}\n{}", SaveErrorKind.UnknownCodec)]
+    [InlineData("{\"formatVersion\":100,\"codec\":\"json\"}\n{\"tick\":", SaveErrorKind.CorruptBody)]
+    [InlineData("{\"formatVersion\":100,\"codec\":\"json\"}\n[]", SaveErrorKind.CorruptBody)]
+    [InlineData("{\"formatVersion\":100,\"codec\":\"json\"}\n{}", SaveErrorKind.CorruptBody)]
+    [InlineData("{\"formatVersion\":100,\"codec\":\"json-brotli\"}\nthis is not brotli", SaveErrorKind.CorruptBody)]
+    [InlineData("{\"formatVersion\":0,\"codec\":\"json\"}\n{}", SaveErrorKind.OldFormat)]
+    [InlineData("{\"formatVersion\":1}\n{}", SaveErrorKind.OldFormat)]
+    [InlineData("{\"formatVersion\":25,\"codec\":\"json-brotli\"}\nthis is not brotli", SaveErrorKind.OldFormat)]
+    [InlineData("{\"formatVersion\":-5,\"codec\":\"zip\"}\n", SaveErrorKind.OldFormat)]
     public void MalformedFilesGiveErrorsNotExceptions(string text, SaveErrorKind expected)
     {
         SaveLoadResult result = SaveGame.Read(Encoding.UTF8.GetBytes(text), SimTestData.Real);
@@ -263,78 +266,6 @@ public sealed class SaveGameTests
         string text = Encoding.UTF8.GetString(good).Replace("\"tick\": 120,", "\"tick\": 120, \"tick\": 121,", StringComparison.Ordinal);
 
         Assert.Equal(SaveErrorKind.CorruptBody, SaveGame.Read(Encoding.UTF8.GetBytes(text), SimTestData.Real).Error!.Kind);
-    }
-
-    // FR-SAVE-02 / ADR 0007: the migration chain on a synthetic older version. v1 is the first shipped format, so
-    // the "v0" layout and its migration exist only in this test; after it, the shipped v1 -> v2 migration runs too.
-    [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    public void OlderVersionIsMigratedBeforeBinding()
-    {
-        Simulation sim = SaveTestData.BuildBusy();
-        byte[] v0 = MakeSyntheticV0(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true)));
-
-        SaveLoadResult withoutMigration = SaveGame.Read(v0, SimTestData.Real);
-        SaveLoadResult migrated = SaveGame.Read(v0, SimTestData.Real, null, [new TestV0ToV1Migration(), .. SaveMigrations.All]);
-
-        Assert.Equal(SaveErrorKind.MissingMigration, withoutMigration.Error!.Kind);
-        Assert.Contains("v0", withoutMigration.Error.Message, StringComparison.Ordinal);
-        Assert.True(migrated.Succeeded, migrated.Error?.Message);
-        Assert.Equal(0, migrated.SourceFormatVersion);
-        Assert.Equal(SaveFormat.CurrentVersion, migrated.Header!.FormatVersion);
-        Assert.Null(migrated.Simulation!.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
-        Assert.Equal(SaveGame.ToBytes(sim), SaveGame.ToBytes(migrated.Simulation));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    public void ChainRunsEveryStepInOrderUpToTheCurrentVersion()
-    {
-        Simulation sim = SaveTestData.BuildBusy();
-        byte[] v1 = AsFormatVersion(SaveGame.ToBytes(sim), 1);
-        List<int> applied = [];
-
-        // Pretend the build is at v3 (labels only; the body is today's layout): v1 -> v2 renames "commands", v2 -> v3 renames it back. Registered out of order.
-        SaveLoadResult result = SaveGame.Read(v1, SimTestData.Real, null,
-        [
-            new RenameMigration(2, "queue", "commands", applied),
-            new RenameMigration(1, "commands", "queue", applied),
-        ], currentVersion: 3);
-
-        Assert.True(result.Succeeded, result.Error?.Message);
-        Assert.Equal([1, 2], applied);
-        Assert.Equal(1, result.SourceFormatVersion);
-        Assert.Equal(3, result.Header!.FormatVersion);
-        Assert.Null(result.Simulation!.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    public void BrokenChainsAreReported()
-    {
-        byte[] v1 = AsFormatVersion(SaveGame.ToBytes(SaveTestData.BuildBusy()), 1);
-        List<int> applied = [];
-
-        SaveLoadResult gap = SaveGame.Read(v1, SimTestData.Real, null, [new RenameMigration(2, "a", "b", applied)], currentVersion: 3);
-        SaveLoadResult twice = SaveGame.Read(v1, SimTestData.Real, null,
-            [new RenameMigration(1, "a", "b", applied), new RenameMigration(1, "a", "b", applied)], currentVersion: 2);
-
-        Assert.Equal(SaveErrorKind.MissingMigration, gap.Error!.Kind);
-        Assert.Contains("v1 to v2", gap.Error.Message, StringComparison.Ordinal);
-        Assert.Equal(SaveErrorKind.MissingMigration, twice.Error!.Kind);
-        Assert.Empty(applied);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    public void ShippedMigrationsFormAChainEndingAtTheCurrentVersion()
-    {
-        int[] from = SaveMigrations.All.Select(m => m.FromVersion).Order().ToArray();
-
-        Assert.Equal(from.Distinct().Count(), from.Length);
-        Assert.All(from, v => Assert.InRange(v, 1, SaveFormat.CurrentVersion - 1));
-        int steps = SaveFormat.CurrentVersion - 1; // one migration per version step since v1
-        Assert.Equal(steps, from.Length);
     }
 
     [Fact]
@@ -454,34 +385,6 @@ public sealed class SaveGameTests
         return Join(header, tree.ToJsonString());
     }
 
-    // The synthetic "v0" layout: the command queue was called "commandQueue" and its counter "next".
-    private static byte[] AsFormatVersion(byte[] bytes, int version) => EditHeader(bytes, h => h["formatVersion"] = version);
-
-    // Today's save of a core simulation, turned into the v1 layout (no game, fog, revealer) and then into "v0".
-    private static byte[] MakeSyntheticV0(byte[] indentedCurrent)
-    {
-        (JsonObject header, string body) = Split(indentedCurrent);
-        JsonObject tree = JsonNode.Parse(body)!.AsObject();
-        Assert.Equal(0, (int)tree["game"]!["mapSize"]!);
-        tree.Remove("game");
-        tree.Remove("fog");
-        tree.Remove("tiles");
-        tree.Remove("settlement");
-        tree.Remove("jobs");
-        SaveTestData.UndoV9(tree);
-        foreach (string store in new[] { "revealer", "hero", "inventory", "mover", "building", "resident", "job", "workOutput", "storageFilter", "workshop", "workCrew" })
-        {
-            tree["components"]!.AsObject().Remove(store);
-        }
-
-        tree.Remove("commands", out JsonNode? commands);
-        commands!.AsObject().Remove("nextSequence", out JsonNode? next);
-        commands.AsObject().Add("next", next);
-        tree.Add("commandQueue", commands);
-        header["formatVersion"] = 0;
-        return Join(header, tree.ToJsonString());
-    }
-
     private static byte[] DecompressBrotli(byte[] data)
     {
         using var input = new MemoryStream(data);
@@ -489,33 +392,6 @@ public sealed class SaveGameTests
         using var output = new MemoryStream();
         brotli.CopyTo(output);
         return output.ToArray();
-    }
-
-    private sealed class TestV0ToV1Migration : ISaveMigration
-    {
-        public int FromVersion => 0;
-
-        public void Migrate(JsonObject header, JsonObject body)
-        {
-            body.Remove("commandQueue", out JsonNode? queue);
-            queue!.AsObject().Remove("next", out JsonNode? next);
-            var commands = new JsonObject { ["nextSequence"] = next };
-            queue.AsObject().Remove("pending", out JsonNode? pending);
-            commands["pending"] = pending;
-            body["commands"] = commands;
-        }
-    }
-
-    private sealed class RenameMigration(int from, string oldName, string newName, List<int> applied) : ISaveMigration
-    {
-        public int FromVersion => from;
-
-        public void Migrate(JsonObject header, JsonObject body)
-        {
-            applied.Add(from);
-            body.Remove(oldName, out JsonNode? value);
-            body[newName] = value;
-        }
     }
 
     private sealed class FailingStream : MemoryStream

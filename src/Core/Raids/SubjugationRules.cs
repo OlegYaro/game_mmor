@@ -163,8 +163,7 @@ public sealed class TributeHoldState : IStateHashable
 /// <para><b>Release</b> (<see cref="ReleaseCampCommand"/>, <see cref="WhyNotRelease"/>, when <see cref="SubjugationDef.ReleaseCampAllowed"/>):
 /// the camp is free again — strategic off the map, still active on it (its warriors come back at its next materialization) —, it
 /// pays no more, and the relation stays as it is.</para>
-/// <para>The faction state's <see cref="FactionState.TributePerDay"/> is the frame of the tribute the player pays a faction (К16) and is
-/// not used here: a subjugated camp's tribute follows from its level. Integers only, nothing rolls.</para>
+/// <para>A subjugated camp's tribute follows from its level. Integers only, nothing rolls.</para>
 /// </remarks>
 public static class SubjugationRules
 {

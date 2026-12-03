@@ -237,9 +237,9 @@ public sealed class CivilizationContentTests
     {
         ContentCatalog catalog = RealCatalog();
 
-        // The orc camp's hall and huts (M4), the human town's hall and market (M5 slice C3), the human well and the orc bonfire
-        // (slice 1d) stand only in faction settlements.
-        Assert.Equal(["human_hall", "market", "orc_bonfire", "orc_hall", "orc_hut", "well"], catalog.Buildings.Where(b => !b.PlayerBuildable).Select(b => b.Id));
+        // The orc camp's hall and huts (M4), the human town's hall and market (M5 slice C3) and the orc bonfire (slice 1d)
+        // stand only in faction settlements.
+        Assert.Equal(["human_hall", "market", "orc_bonfire", "orc_hall", "orc_hut"], catalog.Buildings.Where(b => !b.PlayerBuildable).Select(b => b.Id));
         BuildingDef wall = catalog.Buildings.Single(b => b.Id == "wall");
         BuildingDef gate = catalog.Buildings.Single(b => b.Id == "gate");
         BuildingDef tower = catalog.Buildings.Single(b => b.Id == "tower");
@@ -352,7 +352,7 @@ public sealed class CivilizationContentTests
         HeroBalanceDef hero = RealCatalog().Hero;
 
         Assert.True(hero.Provisional);
-        Assert.Equal((2, 2, 1, 1), (hero.Attack, hero.Defense, hero.SpellPower, hero.Knowledge));
+        Assert.Equal((2, 2), (hero.Attack, hero.Defense));
         Assert.Equal((100, 100), (hero.Health, hero.Stamina));
         Assert.Equal((2, 1500, 2, 1, 2), (hero.StepTicks, hero.SprintPermille, hero.SprintStaminaDrain, hero.StaminaRegen, hero.InteractionRange));
         Assert.Equal(
@@ -465,18 +465,18 @@ public sealed class CivilizationContentTests
         IReadOnlyList<ProfessionDef> professions = RealCatalog().Professions;
 
         Assert.Equal(
-            ["archer", "armorer", "blacksmith", "builder", "craftsman", "farmer", "guard", "healer", "hunter", "lumberjack", "miner", "rider", "stonemason"],
+            ["archer", "blacksmith", "builder", "craftsman", "farmer", "guard", "healer", "lumberjack", "miner", "rider", "stonemason"],
             professions.Select(p => p.Id));
-        Assert.Equal(["armorer", "blacksmith", "healer"], professions.Where(p => p.Kind == "specialist").Select(p => p.Id));
-        Assert.Equal(10, professions.Count(p => p.Kind == "ordinary")); // wave 4b: the stable's rider
+        Assert.Equal(["blacksmith", "healer"], professions.Where(p => p.Kind == "specialist").Select(p => p.Id));
+        Assert.Equal(9, professions.Count(p => p.Kind == "ordinary")); // wave 4b: the stable's rider
         Assert.Equal("shooting", professions.Single(p => p.Id == "archer").Skill); // M4
         Assert.Equal(["train"], professions.Single(p => p.Id == "archer").JobTypes); // soldiers train (24.10.2026)
         Assert.Equal("crafting", professions.Single(p => p.Id == "craftsman").Skill);
         Assert.Equal(["craft"], professions.Single(p => p.Id == "craftsman").JobTypes); // the workshops' job
         Assert.Equal("smithing", professions.Single(p => p.Id == "blacksmith").Skill);
         Assert.Equal("medicine", professions.Single(p => p.Id == "healer").Skill);
-        Assert.Contains(LoadWith("professions/professions.json", items => Item(items, "guard")["skill"] = "magic").Errors, e => e.JsonPath == "$.items[6].skill");
-        Assert.Contains(LoadWith("professions/professions.json", items => Item(items, "guard")["kind"] = "boss").Errors, e => e.JsonPath == "$.items[6].kind");
+        Assert.Contains(LoadWith("professions/professions.json", items => Item(items, "guard")["skill"] = "magic").Errors, e => e.JsonPath == "$.items[5].skill");
+        Assert.Contains(LoadWith("professions/professions.json", items => Item(items, "guard")["kind"] = "boss").Errors, e => e.JsonPath == "$.items[5].kind");
     }
 
     [Fact]

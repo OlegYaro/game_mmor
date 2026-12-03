@@ -53,9 +53,7 @@ public static class PortraitArt
         ["stonemason"] = new() { Hat = "brim", HatC = Slate, Cloth = Stone, Top = "apron" },
         ["miner"] = new() { Hat = "lamp", HatC = Leather, Cloth = Slate, Top = "apron", Soot = true },
         ["farmer"] = new() { Hat = "straw", HatC = Green, Cloth = Linen, Top = "shirt" },
-        ["hunter"] = new() { Hat = "fur", Cloth = Olive, Top = "cloak", Cloak = Leather },
         ["guard"] = new() { Hat = "helmet", Cloth = Iron, Top = "mail", Tabard = Blue },
-        ["armorer"] = new() { Hat = "headband", HatC = Leather, Cloth = Iron, Top = "smith", Soot = true },
         ["archer"] = new() { Hat = "feather", HatC = Green, Cloth = Olive, Top = "quiver" },
         ["rider"] = new() { Hat = "helmet", Plume = true, Cloth = Iron, Top = "cloak", Cloak = Navy },
         ["craftsman"] = new() { Hat = "cap", HatC = White, Cloth = Sack, Top = "miller" },
@@ -182,7 +180,7 @@ public static class PortraitArt
 
         // Front hair, unless a helmet or hood covers it.
         string hs = o.Hs ?? "short";
-        if (hs != "bald" && o.Hat is not ("helmet" or "hood" or "fur"))
+        if (hs != "bald" && o.Hat is not ("helmet" or "hood"))
         {
             Shape cap = Cut(E(12, 9.5, 6, 6.2), faceWindow);
             if (hs is "short" or "bun")
@@ -267,13 +265,6 @@ public static class PortraitArt
                 g.F(P(7.4, 24.4, 8, 19.2, 16, 19.2, 16.6, 24.4), Leather, ol: true);
                 g.Ln(8, 19, 9, 17, Leather, 1).Ln(16, 19, 15, 17, Leather, 1);
                 g.P(12, 21, Iron, 3).P(11, 21, Iron, 2);
-                break;
-            case "smith":
-                // An armourer: a heavy leather apron with a riveted plate on the chest.
-                g.F(P(6.4, 24.4, 7.2, 18.8, 16.8, 18.8, 17.6, 24.4), Leather, ol: true);
-                g.Ln(7, 19, 8, 17, Leather, 1).Ln(17, 19, 16, 17, Leather, 1);
-                g.F(P(9.4, 19.6, 14.6, 19.6, 14, 23, 12, 24, 10, 23), Iron, ol: true);
-                g.Ps(Iron, 4, 10, 20, 11, 20).Ps(Gold, 3, 12, 22);
                 break;
             case "shirt":
                 g.Ln(8, 18, 8, 23, Leather, 2).Ln(16, 18, 16, 23, Leather, 1);
@@ -379,13 +370,6 @@ public static class PortraitArt
                 g.P(19, 10, k, 2).P(20, 11, k, 1).P(18, 10, k, 1);
                 g.Ps(k, 4, 9, 6, 10, 6);
                 break;
-            case "headband":
-                // A leather band with goggles pushed up on the forehead.
-                g.F(R(6, 6.6, 12, 1.6), k, tone: 1, ol: true);
-                g.F(E(9.4, 6.2, 1.8, 1.5), Glass, ol: true);
-                g.F(E(14.6, 6.2, 1.8, 1.5), Glass, ol: true);
-                g.P(9, 6, Glass, 4).P(14, 6, Glass, 4);
-                break;
             case "helmet":
                 g.F(And(E(12, 9, 6.4, 6.2), Hp((_, y) => y < 9.2)), Iron, ol: true);
                 g.F(R(5.6, 8, 12.8, 1.8), Iron, tone: 1, ol: true);
@@ -400,20 +384,6 @@ public static class PortraitArt
             case "hood":
                 g.F(Cut(Or(E(12, 10.4, 7.4, 8.2), P(3.4, 13, 20.6, 13, 22.6, 21, 1.4, 21)), E(12, 11.6, 4.6, 5.6)), k, ol: true);
                 g.Each(E(12, 4, 6, 2.4), (x, y) => g.Tone(x, y, 3));
-                break;
-            case "fur":
-                // A hunter's fur cap with ear flaps.
-                g.F(Or(R(5.2, 7.2, 2.6, 6.4), R(16.2, 7.2, 2.6, 6.4)), Fur, ol: true, b: -0.06);
-                g.F(And(E(12, 7.4, 6.8, 5.4), Hp((_, y) => y < 7.6)), Fur, ol: true);
-                g.F(R(5.4, 6.4, 13.2, 2), Fur, tone: 3, ol: true);
-                g.Each(E(12, 7.4, 6.8, 5.4), (x, y) =>
-                {
-                    if (y < 6 && (x + (2 * y)) % 4 == 0)
-                    {
-                        g.Tone(x, y, 1);
-                    }
-                });
-                g.Ps(Fur, 1, 6, 10, 17, 11, 6, 12, 17, 9);
                 break;
             case "lamp":
                 // A miner's leather skullcap with an oil lamp on a bracket, its flame burning above the brow.

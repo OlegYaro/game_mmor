@@ -270,13 +270,6 @@ internal static class StrategyCatalog
         }, _normal),
         Settler(new SettlerOptions
         {
-            Name = "design_arms",
-            Description = "Как design, но при набеге зовёт скрытое «Все к оружию» (все жители с дубинами у постов): для сравнения с ополчением (SIM-011).",
-            CallToArms = true,
-            Bows = true,
-        }, _normal),
-        Settler(new SettlerOptions
-        {
             Name = "defend_militia",
             Description = "Оборона ополчением: как design, но вдвое меньше солдат (5 мечников, 2 лучника) и ополчение по каждой вести о набеге.",
             MilitiaAtWarning = true,

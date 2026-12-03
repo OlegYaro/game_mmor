@@ -248,7 +248,7 @@ public partial class SlotListPanel : MenuWindow
     private void AddCard(SaveSlotId id, SaveSlotEntry? entry)
     {
         string name = SaveText.Name(this, id);
-        string when = entry is null ? Tr("ui.slot.empty") : entry.Info is null ? Tr("ui.slot.unreadable") : SaveText.When(this, entry.Info, _calendar!);
+        string when = entry is null ? Tr("ui.slot.empty") : entry.Info is null ? Tr(SaveText.UnreadableKey(entry)) : SaveText.When(this, entry.Info, _calendar!);
         var card = new ChoiceCard("Slot" + id.Kind + id.Index.ToString(CultureInfo.InvariantCulture), SaveText.Icon(id, entry), name, when);
         card.TitleLabel.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         card.DescLabel!.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
@@ -313,7 +313,7 @@ public partial class SlotListPanel : MenuWindow
         }
         else
         {
-            _detailWhen.Text = s.Entry is null ? Tr("ui.slot.empty") : Tr("ui.slot.unreadable");
+            _detailWhen.Text = s.Entry is null ? Tr("ui.slot.empty") : Tr(SaveText.UnreadableKey(s.Entry));
             if (s.Entry is not null)
             {
                 AddFact("ui.saves.fact.written", SaveText.Written(s.Entry));
@@ -325,7 +325,7 @@ public partial class SlotListPanel : MenuWindow
             : _canSave ? "ui.saves.hint_load_running" : "ui.saves.hint_load";
         if (_mode == SlotListMode.Load && s.Entry is not { IsReadable: true })
         {
-            _action.Disable("ui.saves.unreadable_reason");
+            _action.Disable(s.Entry is { OldFormat: true } ? "ui.saves.old_format_reason" : "ui.saves.unreadable_reason");
         }
         else
         {
@@ -413,6 +413,16 @@ public static class SaveText
     {
         ArgumentNullException.ThrowIfNull(entry);
         return entry.FileTime.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// The word for a file that cannot be read: «(старая сборка)» for a file of a build before the format reset of 03.12.2026
+    /// (ADR 0040), «(повреждено)» for any other.
+    /// </summary>
+    public static string UnreadableKey(SaveSlotEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return entry.OldFormat ? "ui.slot.old_format" : "ui.slot.unreadable";
     }
 
     /// <summary>The icon of a slot's card: the clock for an autosave, the book for a manual one, the alert for a crash or a broken file.</summary>

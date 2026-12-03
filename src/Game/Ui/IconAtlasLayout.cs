@@ -37,9 +37,9 @@ public static class IconAtlasLayout
         // Top bar groups (7) and the residents.
         "group_food", "group_wood", "group_stone", "group_metal", "group_weapon", "group_money", "group_storage", "group_residents",
 
-        // Professions (12).
-        "prof_builder", "prof_lumberjack", "prof_stonemason", "prof_miner", "prof_farmer", "prof_hunter", "prof_guard",
-        "prof_archer", "prof_craftsman", "prof_blacksmith", "prof_healer", "prof_armorer",
+        // Professions (10).
+        "prof_builder", "prof_lumberjack", "prof_stonemason", "prof_miner", "prof_farmer", "prof_guard",
+        "prof_archer", "prof_craftsman", "prof_blacksmith", "prof_healer",
 
         // Jobs (8).
         "job_farm", "job_craft", "job_forage", "job_chop", "job_quarry", "job_mine", "job_plant", "job_train",
@@ -58,8 +58,8 @@ public static class IconAtlasLayout
         "rel_ally", "rel_neutral",
         "layer_settlement", "layer_camp", "layer_chest", "layer_ruins", "layer_power", "layer_raid", "layer_view",
 
-        // Building symbols that nothing else stands for (10).
-        "bld_hall", "bld_mill", "bld_tower", "bld_wall", "bld_tavern", "bld_chapel", "bld_well",
+        // Building symbols that nothing else stands for (9).
+        "bld_hall", "bld_mill", "bld_tower", "bld_wall", "bld_tavern", "bld_chapel",
         "bld_siege", "bld_lodge", "bld_stable",
 
         // UI v2 (FINAL-SPEC §6): the orders «На стену» and «К башне», and the settings gear.

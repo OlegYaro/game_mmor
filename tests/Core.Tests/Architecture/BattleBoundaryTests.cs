@@ -21,7 +21,7 @@ public sealed partial class BattleBoundaryTests
     private static readonly string[] _raidTactics =
     [
         "src/Core/Raids/RaidTactics.cs", "src/Core/Raids/PlayerRaidRules.cs", "src/Core/Raids/SortieRules.cs", "src/Core/Raids/PlunderRules.cs",
-        "src/Core/Raids/RazeRules.cs", "src/Core/Raids/AlarmRules.cs", "src/Core/Raids/AlarmRules.Arms.cs", "src/Core/Raids/AlarmRules.Militia.cs",
+        "src/Core/Raids/RazeRules.cs", "src/Core/Raids/AlarmRules.cs", "src/Core/Raids/AlarmRules.Militia.cs",
         "src/Core/Raids/CampaignRules.Supplies.cs",
     ];
 

@@ -359,7 +359,7 @@ public sealed class CityPort : IBattleCity
 
             // Iteration 2 (Б11): a villager going with the campaign stays with it.
             bool member = (militia is not null && militia.Contains(entity)) || AlarmRules.IsCampaignMilitia(_sim, entity);
-            if (content.Get<UnitDef>(c.Unit).Flees || (!world.Combat.Alarm.CallToArms && !member && Combatants.IsVillager(_sim, entity)))
+            if (content.Get<UnitDef>(c.Unit).Flees || (!member && Combatants.IsVillager(_sim, entity)))
             {
                 ShelterResident(world, entity, resident);
             }

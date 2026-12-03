@@ -40,7 +40,6 @@ public sealed class TradeContentTests
         Assert.Equal(["human"], trade.Races);
         Assert.Equal((3, 5, 9000, 20, "trade"), (trade.IntervalMinDays, trade.IntervalMaxDays, trade.StandTicks, trade.SpecialistMarkupPercent, trade.TradeReason));
         Assert.Equal([1, 2, 2], trade.Levels.Select(l => l.MaxSpecialists));
-        // Wave 4 (plan §5): the armorer is cut from the MVP (hidden in professions.json, nobody offers it).
         Assert.Equal([("healer", 180), ("blacksmith", 240)], trade.Specialists.Select(s => (s.Profession, trade.HirePrice(s))));
         Assert.All(trade.Goods, g => Assert.True(g.Sell <= g.Buy, g.Item));
         Assert.Equal(trade.Levels[^1], trade.LevelAt(99));
@@ -147,7 +146,7 @@ public sealed class TradeContentTests
         PoachingDef poaching = Assert.IsType<PoachingDef>(trade.Poaching);
 
         // Wave 4 (ECO-040): 70 % of the price at any level, below the town's hire (100 %) and the caravan's (120 %).
-        Assert.Equal(new PoachingDef("poach_resident", -10, 20, 25, 10, 2, 1, 10, 70, 0), poaching);
+        Assert.Equal(new PoachingDef("poach_resident", -10, 20, 25, 10, 2, 1, 10, 70), poaching);
         Assert.Equal([[2, 3, 4], [2, 3, 4]], trade.Specialists.Select(s => s.SettlementStock!.ToArray()));
         Assert.Equal(2, trade.Specialists[1].StockAt(0));
         Assert.Equal(4, trade.Specialists[1].StockAt(7));

@@ -58,7 +58,6 @@
           { "profession": "builder", "goldPerDay": 45 },
           { "profession": "lumberjack", "goldPerDay": 45 },
           { "profession": "stonemason", "goldPerDay": 45 },
-          { "profession": "hunter", "goldPerDay": 45 },
           { "profession": "miner", "goldPerDay": 45 },
           { "profession": "farmer", "goldPerDay": 34 }
         ]

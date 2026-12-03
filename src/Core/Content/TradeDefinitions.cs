@@ -30,7 +30,6 @@ namespace Core.Content;
 /// <param name="Specialists">The specialists a caravan may bring, with their price before the markup.</param>
 /// <param name="MarketBuilding">Building of a human settlement's layout where the hero trades with the town (M5 slice C3); omitted: no town trades.</param>
 /// <param name="MarketRadiusTiles">The hero trades with a town on the map while it stands within this many tiles (Chebyshev) of its market's footprint.</param>
-/// <param name="TownSpecialistMarkupPercent">A specialist costs its price plus this share at a town's market (a caravan adds <paramref name="SpecialistMarkupPercent"/>).</param>
 /// <param name="Poaching">Poaching specialists from a town (M5 slice C4); omitted: no poaching.</param>
 /// <param name="Market">How a town's market remembers deals and prices move (wave 3, К11, V2 = A); omitted: fixed prices, full stock every day.</param>
 public sealed record TradeBalanceDef(
@@ -59,8 +58,6 @@ public sealed record TradeBalanceDef(
     string? MarketBuilding = null,
     [property: Range(1, 32)] [property: Description("The hero trades with a town while within this many tiles of its market (Chebyshev, provisional).")]
     int MarketRadiusTiles = 4,
-    [property: Range(0, 1000)] [property: Description("Markup of a specialist at a town's market in percent (provisional: none).")]
-    int TownSpecialistMarkupPercent = 0,
     [property: Description("Poaching specialists from a town on the map (M5 slice C4, FR-NPC-14, FR-FAC-04); omitted: no poaching.")]
     PoachingDef? Poaching = null,
     [property: Description("Wave 3 (К11, V2 = A): the market's memory (stock and purse come back a share a day), the price's move with each lot and the towns' cheap and wanted goods. Omitted: fixed prices, full stock every day.")]
@@ -102,13 +99,6 @@ public sealed record TradeBalanceDef(
     {
         ArgumentNullException.ThrowIfNull(specialist);
         return (int)((long)specialist.Price * (100 + SpecialistMarkupPercent) / 100);
-    }
-
-    /// <summary>What hiring <paramref name="specialist"/> at a town's market costs: its price plus the town's markup, rounded down.</summary>
-    public int TownHirePrice(TradeSpecialistDef specialist)
-    {
-        ArgumentNullException.ThrowIfNull(specialist);
-        return (int)((long)specialist.Price * (100 + TownSpecialistMarkupPercent) / 100);
     }
 
     /// <summary>Checks the intervals, the levels, the prices and that nothing is listed twice.</summary>
@@ -262,7 +252,7 @@ public sealed record MarketDef(
 /// </param>
 public sealed record TradeSpecialistDef(
     [property: RegularExpression(ContentId.Pattern)] string Profession,
-    [property: Range(1, 1000000)] [property: Description("Price before the markup (research: healer 150, blacksmith 200, armorer 250; provisional).")] int Price,
+    [property: Range(1, 1000000)] [property: Description("Price before the markup (research: healer 150, blacksmith 200; provisional).")] int Price,
     [property: Description("Specialists of this profession a settlement of a trading race has per level (index = level; provisional, M5 slice C4).")]
     IReadOnlyList<int>? SettlementStock = null) : IContentSection
 {
@@ -274,7 +264,7 @@ public sealed record TradeSpecialistDef(
 /// <summary>
 /// Poaching specialists (M5 slice C4, FR-NPC-14, FR-FAC-04; owner's decision d2, <c>docs/research/specialists-poaching.md</c>,
 /// variant A): the hero at a town's market talks a specialist into moving for gold. Price
-/// <c>P = price × (level + 1) × (100 + recentStepPercent × n) / 100</c>, where <c>n</c> is the poachings from this settlement in the
+/// <c>P = price × pricePercent / 100 × (100 + recentStepPercent × n) / 100</c> (the town's level does not move it), where <c>n</c> is the poachings from this settlement in the
 /// last <see cref="RecentDays"/> days; never the last <see cref="KeepAtLeast"/> of a profession, at most <see cref="LimitCount"/>
 /// in <see cref="LimitDays"/> days per settlement, only while the relation is at least <see cref="MinRelation"/>; each poaching
 /// adds a modifier of <see cref="Reason"/> (−5, fading, in the data). All numbers provisional.
@@ -291,7 +281,6 @@ public sealed record TradeSpecialistDef(
 /// Wave 4 (ECO-040): the poaching price before the steps, in percent of the specialist's price. Below the town's hire, so
 /// poaching is the cheaper way to any specialist the town has (not only today's offer) paid for with the relation.
 /// </param>
-/// <param name="LevelStepPercent">Wave 4: the price rises by this share of itself per level of the town (100: ×(level + 1) as before).</param>
 public sealed record PoachingDef(
     [property: RegularExpression(ContentId.Pattern)] string Reason,
     [property: Range(FactionBalanceDef.RelationMin, FactionBalanceDef.RelationMax)]
@@ -304,9 +293,7 @@ public sealed record PoachingDef(
     [property: Range(0, 100)] [property: Description("Specialists of a profession a settlement always keeps (provisional: 1, never the last).")] int KeepAtLeast,
     [property: Range(1, 1000)] [property: Description("Days per specialist a settlement gets back (provisional: 10).")] int RefillDays,
     [property: Range(1, 1000)] [property: Description("Wave 4 (ECO-040): the price in percent of the specialist's price (provisional: 70, below the town's hire).")]
-    int PricePercent = 100,
-    [property: Range(0, 1000)] [property: Description("Wave 4: the price rise per level of the town, percent (100: ×(level + 1); provisional: 0).")]
-    int LevelStepPercent = 100) : IContentSection;
+    int PricePercent = 100) : IContentSection;
 
 /// <summary>File envelope for <c>data/balance/trade.json</c>.</summary>
 /// <param name="Items">Definitions in the file.</param>

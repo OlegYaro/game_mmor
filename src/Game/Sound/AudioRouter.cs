@@ -228,7 +228,6 @@ public sealed class AudioRouter
             string? key = e.Kind switch
             {
                 CombatEventKind.AlarmChanged => e.Name == "on" ? AudioEventKeys.AlarmOn : AudioEventKeys.AlarmOff,
-                CombatEventKind.CallToArmsChanged when e.Name == "on" => AudioEventKeys.CallToArms,
                 CombatEventKind.HeroDowned => AudioEventKeys.HeroDowned,
                 CombatEventKind.EnemyKilled => AudioEventKeys.EnemyKilled,
                 CombatEventKind.GateBroken => AudioEventKeys.GateBroken,

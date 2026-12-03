@@ -241,18 +241,6 @@ public sealed class SaveWorldTests
     }
 
     [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    public void MigrationRejectsAV1BodyThatAlreadyHasV2Members()
-    {
-        byte[] bytes = Edit(SaveTestData.BuildBusy(), (header, _) => header["formatVersion"] = 1);
-
-        SaveLoadResult result = Load(bytes);
-
-        Assert.Equal(SaveErrorKind.CorruptBody, result.Error!.Kind);
-        Assert.Contains("v2 members", result.Error.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
     [Trait("Req", "FR-SAVE-05")]
     public void RestoreRejectsDifficultyWithoutAWorld()
     {

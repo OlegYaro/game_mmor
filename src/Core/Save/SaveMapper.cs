@@ -228,7 +228,7 @@ internal static class SaveMapper
     private static FactionsDto ToDto(FactionTableState table, ContentCatalog content) => new(
         table.GraceUntilTick,
         table.States.Select(s => new FactionStateDto(FactionIds.NameOf(content, s.Faction), s.Anger, s.CycleThreshold, s.CooldownUntilTick, s.LastRaidEndTick,
-            s.AdaptPermille, s.TributePerDay, s.TributeSinceTick)).ToArray(),
+            s.AdaptPermille)).ToArray(),
         table.Relations.Select(r => new RelationPairDto(FactionIds.NameOf(content, r.A), FactionIds.NameOf(content, r.B),
             r.Modifiers.Select(m => new RelationModifierDto(content.Get(m.Reason).Id, m.Param, m.Delta, m.CreatedTick)).ToArray())).ToArray(),
         table.Settlements.Select(s => new SettlementRecordDto(s.Id, FactionIds.NameOf(content, s.Faction), s.X, s.Y,
@@ -280,8 +280,7 @@ internal static class SaveMapper
             : null);
 
     private static CombatDto ToDto(CombatSnapshot combat, ContentCatalog content) => new(
-        new AlarmDto(combat.Alarm.On, NameOf(CombatNames.AlarmReasons, (int)combat.Alarm.Reason, "alarm reason"), combat.Alarm.SinceTick, combat.Alarm.QuietSinceTick,
-            combat.Alarm.CallToArms),
+        new AlarmDto(combat.Alarm.On, NameOf(CombatNames.AlarmReasons, (int)combat.Alarm.Reason, "alarm reason"), combat.Alarm.SinceTick, combat.Alarm.QuietSinceTick),
         combat.Projectiles.Select(p => new ProjectileDto(p.Id, p.Shooter.Index, p.Shooter.Generation, p.Target.Index, p.Target.Generation, p.FromTile,
             p.ImpactTick, p.Attack, p.DamageMin, p.DamageMax, p.TargetTile, p.Splash)).ToArray(),
         combat.NextProjectileId,
@@ -345,7 +344,7 @@ internal static class SaveMapper
     private static HeroEntryDto ToDto(ComponentEntry<Hero> entry)
     {
         Hero h = entry.Value;
-        return new HeroEntryDto(entry.Entity.Index, entry.Entity.Generation, h.Attack, h.Defense, h.SpellPower, h.Knowledge, h.Health, h.Stamina,
+        return new HeroEntryDto(entry.Entity.Index, entry.Entity.Generation, h.Attack, h.Defense, h.Health, h.Stamina,
             NameOf(HeroActivityNames, (int)h.Activity, "hero activity"), h.TargetX, h.TargetY, h.ActionTicks,
             NameOf(HeroStopReasonNames, (int)h.LastStop, "hero stop reason"), NameOf(HeroOrderResultNames, (int)h.LastOrder, "hero order result"));
     }
@@ -589,7 +588,7 @@ internal static class SaveMapper
         && (factions.AllyHelps?.Count ?? 0) == 0 && factions.LastRaid is null;
 
     private static bool IsEmpty(CombatDto combat) =>
-        combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1, CallToArms: false } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
+        combat.Alarm is { On: false, SinceTick: -1, QuietSinceTick: -1 } && combat.Alarm.Reason == CombatNames.AlarmReasons[(int)AlarmReason.None]
         && combat.Projectiles.Count == 0 && combat.NextProjectileId == CombatState.FirstProjectileId && combat.Squads.Count == 0
         && combat.NextSquadId == CombatState.FirstSquadId && combat.Burning.Count == 0 && combat.Militia is null && combat.Cauldrons is null && combat.EngineOrders is null;
 
@@ -650,8 +649,7 @@ internal static class SaveMapper
         {
             FactionStateDto? s = dto.States[i];
             NotNull(s, "faction state");
-            states[i] = new FactionState(ToFaction(s.Faction, content), s.Anger, s.CycleThreshold, s.CooldownUntilTick, s.LastRaidEndTick, s.AdaptPermille,
-                s.TributePerDay, s.TributeSinceTick);
+            states[i] = new FactionState(ToFaction(s.Faction, content), s.Anger, s.CycleThreshold, s.CooldownUntilTick, s.LastRaidEndTick, s.AdaptPermille);
         }
 
         var relations = new RelationPair[dto.Relations.Count];
@@ -875,7 +873,7 @@ internal static class SaveMapper
         }
 
         var alarm = new AlarmState(dto.Alarm.On, (AlarmReason)ValueOf(CombatNames.AlarmReasons, dto.Alarm.Reason, "alarm reason"), dto.Alarm.SinceTick,
-            dto.Alarm.QuietSinceTick, dto.Alarm.CallToArms);
+            dto.Alarm.QuietSinceTick);
         NotNull(dto.Squads, "squads");
         var squads = new SquadRecord[dto.Squads.Count];
         for (int i = 0; i < squads.Length; i++)
@@ -1115,7 +1113,7 @@ internal static class SaveMapper
     private static ComponentEntry<Hero> ToHero(HeroEntryDto? h)
     {
         NotNull(h, "hero entry");
-        return new ComponentEntry<Hero>(new EntityId(h.Index, h.Generation), new Hero(h.Attack, h.Defense, h.SpellPower, h.Knowledge, h.Health, h.Stamina,
+        return new ComponentEntry<Hero>(new EntityId(h.Index, h.Generation), new Hero(h.Attack, h.Defense, h.Health, h.Stamina,
             (HeroActivity)ValueOf(HeroActivityNames, h.Activity, "hero activity"), h.TargetX, h.TargetY, h.ActionTicks,
             (HeroStopReason)ValueOf(HeroStopReasonNames, h.LastStop, "hero stop reason"),
             (HeroOrderResult)ValueOf(HeroOrderResultNames, h.LastOrder, "hero order result")));

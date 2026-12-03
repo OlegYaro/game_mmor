@@ -31,7 +31,7 @@ public partial class UiShots
         new("house", 0, 2), new("house", 3, 2, Level: 2), new("house", 6, 2, Level: 3), new("house", 9, 2, Level: 2), new("house", 12, 2, Level: 3), new("house", 15, 2),
         new("storage", 0, 5, Level: 2), new("forge", 4, 5, Level: 2), new("smelter", 7, 5, Level: 2), new("bakery", 10, 5, Level: 3), new("mill", 13, 5, Level: 2), new("stonecutter", 16, 5),
         new("sawmill", 0, 8, Level: 2), new("house", 4, 8, Level: 3), new("field", 7, 8), new("wheat_field", 11, 8), new("house", 15, 8, Level: 2),
-        new("house", 0, 12), new("house", 3, 12, Level: 2), new("barracks", 6, 12), new("well", 10, 12), new("market", 12, 12), new("house", 15, 12, Level: 3),
+        new("house", 0, 12), new("house", 3, 12, Level: 2), new("barracks", 6, 12), new("market", 12, 12), new("house", 15, 12, Level: 3),
         new("campfire", 10, 9),
     ];
 

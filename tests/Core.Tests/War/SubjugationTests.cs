@@ -361,12 +361,12 @@ public sealed class SubjugationTests
         Assert.Equal(before, again);
     }
 
-    // The frozen save of format v24 (before wave 6) loads: every settlement is free, and saving it again writes no subjugation.
+    // A game that never subjugated (the chief's slice of the save tests) loads with every settlement free and writes no subjugation.
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
-    public void TheV24SampleWithoutTheFieldsLoadsFree()
+    public void AGameWithoutSubjugationLoadsFreeAndWritesNoSubjugation()
     {
-        SaveLoadResult result = SaveGame.Read(GoldenFiles.ReadBytes("save_v24.sav"), SimTestData.Real);
+        SaveLoadResult result = SaveGame.Read(SaveGame.ToBytes(Core.Tests.Save.SaveTestData.BuildChiefSlice()), SimTestData.Real);
         Assert.True(result.Succeeded, result.Error?.Message);
         Simulation sim = result.Simulation!;
         Assert.All(sim.World!.Factions.Settlements, s => Assert.True(s.HasSubjugationDefaults && s.State != SettlementState.Subjugated));

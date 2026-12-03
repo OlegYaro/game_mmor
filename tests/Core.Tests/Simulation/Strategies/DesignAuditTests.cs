@@ -110,7 +110,7 @@ public sealed partial class DesignAuditTests(ITestOutputHelper output)
                 .Select(g => g.Key + ":" + g.Count().ToString(CultureInfo.InvariantCulture)));
             string killed = string.Join(' ', world.ResidentEvents.Where(e => e.Kind == Core.Residents.ResidentEventKind.Killed && e.Tick > bot.Tick - StrategyRunner.DecisionTicks)
                 .Select(e => e.Profession + "@" + e.X.ToString(CultureInfo.InvariantCulture) + "," + e.Y.ToString(CultureInfo.InvariantCulture)));
-            output.WriteLine($"   residents {professions} | killed {killed} | call {world.Combat.Alarm.CallToArms}");
+            output.WriteLine($"   residents {professions} | killed {killed}");
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"t{bot.Tick} d{bot.Tick / (double)bot.TicksPerDay:0.00} hero {hx},{hy} {bot.Hero.Activity} hp {world.Combatants.Get(world.HeroEntity).Hp} task {bot.Task} goal {bot.Goal} last {bot.Hero.LastOrder} | party {party} | {members} | alarm {bot.AlarmOn} | parties {raids} | fighters {bot.Fighters().Count}"));
         });

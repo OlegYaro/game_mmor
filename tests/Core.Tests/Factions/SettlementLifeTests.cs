@@ -82,14 +82,12 @@ public sealed class SettlementLifeTests(ITestOutputHelper output)
 
     [Fact]
     [Trait("Req", "FR-WAR-09")]
-    public void HumanTownsGetFieldsWellsAndWorkshopsAndOrcsFiresByTheLevel()
+    public void HumanTownsGetFieldsAndWorkshopsAndOrcsFiresByTheLevel()
     {
         ContentCatalog content = SimTestData.Real;
         int Count(string level, string building) => content.SettlementTemplates.Single(t => t.Level == level).Buildings.Count(b => b.Building == building);
 
         Assert.Equal([1, 2, 3], _humanLevels.Select(l => Count(l, "wheat_field")));
-        // Iteration 2 (I2, question 5 option b): the well does nothing until fire arrives, so no human settlement has one.
-        Assert.Equal([0, 0, 0], _humanLevels.Select(l => Count(l, "well")));
         Assert.Equal([0, 1, 2], _humanLevels.Select(l => Count(l, "forge") + Count(l, "smelter")));
         Assert.Equal(1, Count("human_castle", "barracks"));
         Assert.Equal([1, 2, 3], _orcLevels.Select(l => Count(l, "orc_bonfire")));

@@ -391,12 +391,13 @@ public sealed class OrderTests
     }
 
     // A game without orders writes no orders and hashes without their block (a closed record changes the hash, removing it gives the old
-    // one back); the frozen v24 sample loads without orders; a file with an inconsistent order or a lair order on no lair is refused.
+    // one back); the chief's slice of the save tests loads without orders; a file with an inconsistent order or a lair order on no lair
+    // is refused.
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
     public void AGameWithoutOrdersSavesAsBeforeAndBadOrdersAreRefused()
     {
-        SaveLoadResult sample = SaveGame.Read(GoldenFiles.ReadBytes("save_v24.sav"), SimTestData.Real);
+        SaveLoadResult sample = SaveGame.Read(SaveGame.ToBytes(Core.Tests.Save.SaveTestData.BuildChiefSlice()), SimTestData.Real);
         Assert.True(sample.Succeeded, sample.Error?.Message);
         Assert.Empty(sample.Simulation!.World!.Factions.Orders);
         Assert.DoesNotContain("\"orders\"", System.Text.Encoding.UTF8.GetString(SaveGame.ToBytes(sample.Simulation, new SaveWriteOptions(Indented: true))),

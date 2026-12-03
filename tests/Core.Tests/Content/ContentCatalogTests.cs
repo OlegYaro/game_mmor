@@ -64,25 +64,25 @@ public sealed class ContentCatalogTests
         // the loot tables since K1; units, weapons, the combat, faction, raid and siege balances and the camp layouts since M4;
         // the outpost since P-58; the bow and its recipe in, coal out since 24.10.2026; the trade balance "trading" since M5 C2;
         // the human hall, the market, the townsperson and the three human layouts since M5 C3; the travel balance since M5 C5;
-        // the well, the orc bonfire, the peon and the orc war camp and stronghold layouts since slice 1d; the labor balance since wave 1b; the campaign balance since wave 2;
+        // the orc bonfire, the peon and the orc war camp and stronghold layouts since slice 1d; the labor balance since wave 1b; the campaign balance since wave 2;
         // the tavern and the chapel since wave 3; the wolf and the relation reason "freed_captive" since wave 4; the chief balance, 14
         // pieces of gear and 12 talents since wave 5a; the pacification balances and five relation reasons since wave 6; the assault
         // and battle balances since iteration 2, step 3a-0; the charters balance, three buildings, three engines and the rider since
-        // step 4a-0; the rider's profession since wave 4b: 159 ids).
+        // step 4a-0; the rider's profession since wave 4b; the hunter, the armorer and the well out since step 2 wave 2.1: 156 ids).
         Assert.True(catalog.TryGetId("fog", out DefId fog));
         Assert.True(catalog.TryGetId("loot", out DefId loot));
         Assert.True(catalog.TryGetId("stone", out DefId stone));
         Assert.True(catalog.TryGetId("time", out DefId time));
         Assert.True(catalog.TryGetId("wood", out DefId wood));
         Assert.True(catalog.TryGetId("world", out DefId world));
-        Assert.Equal(new DefId(30), fog);
+        Assert.Equal(new DefId(29), fog);
         Assert.Equal(catalog.Loot, catalog.Get(loot));
-        Assert.Equal(new DefId(112), stone);
-        Assert.Equal(new DefId(126), time);
-        Assert.Equal(new DefId(158), wood);
-        Assert.Equal(new DefId(159), world);
+        Assert.Equal(new DefId(110), stone);
+        Assert.Equal(new DefId(124), time);
+        Assert.Equal(new DefId(155), wood);
+        Assert.Equal(new DefId(156), world);
         Assert.Equal("wood", catalog.Get(wood).Id);
-        Assert.Equal(159, catalog.Count);
+        Assert.Equal(156, catalog.Count);
         Assert.False(catalog.TryGetId("nope", out _));
         Assert.Throws<KeyNotFoundException>(() => catalog.Get(new DefId(0)));
         Assert.Throws<InvalidCastException>(() => catalog.Get<ItemDef>(time));

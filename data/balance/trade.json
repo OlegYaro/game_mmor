@@ -18,7 +18,6 @@
       "minBonusGold": 30,
       "marketBuilding": "market",
       "marketRadiusTiles": 4,
-      "townSpecialistMarkupPercent": 0,
       "poaching": {
         "reason": "poach_resident",
         "minRelation": -10,
@@ -28,8 +27,7 @@
         "limitCount": 2,
         "keepAtLeast": 1,
         "refillDays": 10,
-        "pricePercent": 70,
-        "levelStepPercent": 0
+        "pricePercent": 70
       },
       "levels": [
         { "purse": 120, "stockPermille": 1000, "maxSpecialists": 1 },

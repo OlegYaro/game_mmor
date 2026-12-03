@@ -251,6 +251,7 @@ public partial class SimulationHost : Node
             return result.Error?.Kind switch
             {
                 SaveErrorKind.UnsupportedVersion => "ui.toast.load_version",
+                SaveErrorKind.OldFormat => "ui.toast.load_old_format", // ADR 0040: a file of a build before the format reset
                 SaveErrorKind.UnsupportedWorldGenVersion or SaveErrorKind.WorldGenMismatch => "ui.toast.load_worldgen",
                 _ => "ui.toast.load_failed",
             };

@@ -103,7 +103,7 @@ public sealed class EconomyContentTests
         Assert.Equal(["quarry"], JobsOf("stonemason"));
         Assert.Equal(["farm", "forage"], JobsOf("farmer"));
         Assert.Equal(["mine"], JobsOf("miner"));
-        foreach (string id in new[] { "builder", "hunter", "blacksmith", "healer", "armorer" })
+        foreach (string id in new[] { "builder", "blacksmith", "healer" })
         {
             Assert.Empty(JobsOf(id));
         }
@@ -122,18 +122,18 @@ public sealed class EconomyContentTests
     [Trait("Req", "FR-NPC-06")]
     public void JobTypesMustBeKnownAndUnique()
     {
-        // The hunter (no job types in the data); the builder is the laborers' pool since wave 1b and must stay without any.
+        // The healer (no job types in the data); the builder is the laborers' pool since wave 1b and must stay without any.
         AssertSingleError(
-            LoadWith("professions/professions.json", items => Item(items, "hunter")["jobTypes"] = new JsonArray("fly")),
-            ContentErrorKind.Validation, "professions/professions.json", "$.items[5].jobTypes[0]");
+            LoadWith("professions/professions.json", items => Item(items, "healer")["jobTypes"] = new JsonArray("fly")),
+            ContentErrorKind.Validation, "professions/professions.json", "$.items[10].jobTypes[0]");
         AssertSingleError(
-            LoadWith("professions/professions.json", items => Item(items, "hunter")["jobTypes"] = new JsonArray("chop", "chop")),
-            ContentErrorKind.Validation, "professions/professions.json", "$.items[5].jobTypes[1]");
+            LoadWith("professions/professions.json", items => Item(items, "healer")["jobTypes"] = new JsonArray("chop", "chop")),
+            ContentErrorKind.Validation, "professions/professions.json", "$.items[10].jobTypes[1]");
         foreach (string notABoardJob in new[] { "haul", "deliver", "build", "tidy" })
         {
             AssertSingleError(
-                LoadWith("professions/professions.json", items => Item(items, "hunter")["jobTypes"] = new JsonArray(notABoardJob)),
-                ContentErrorKind.Validation, "professions/professions.json", "$.items[5].jobTypes[0]");
+                LoadWith("professions/professions.json", items => Item(items, "healer")["jobTypes"] = new JsonArray(notABoardJob)),
+                ContentErrorKind.Validation, "professions/professions.json", "$.items[10].jobTypes[0]");
         }
 
         AssertSingleError(
@@ -141,8 +141,8 @@ public sealed class EconomyContentTests
             ContentErrorKind.Reference, "balance/labor.json", "$.items[0].laborerProfession");
 
         ContentLoadResult all = LoadWith("professions/professions.json", items =>
-            Item(items, "hunter")["jobTypes"] = new JsonArray("chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train"));
-        Assert.Equal(8, all.Catalog!.Professions.Single(p => p.Id == "hunter").JobTypes.Count);
+            Item(items, "healer")["jobTypes"] = new JsonArray("chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train"));
+        Assert.Equal(8, all.Catalog!.Professions.Single(p => p.Id == "healer").JobTypes.Count);
 
         // A unit's profession is a soldier's: it trains (24.10.2026).
         AssertSingleError(

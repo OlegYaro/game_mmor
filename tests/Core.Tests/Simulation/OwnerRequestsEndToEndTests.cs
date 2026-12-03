@@ -480,21 +480,28 @@ public sealed class OwnerRequestsEndToEndTests
     [Fact]
     [Trait("Category", "Simulation")]
     [Trait("Req", "FR-SAVE-04")]
-    public void EverySaveSampleFromV2LoadsIntoTheCurrentFormat()
+    public void TheOneSaveSampleIsOfTheCurrentFormatAndFilesOfTheFormatsBeforeTheResetAreRefused()
     {
+        // ADR 0040 (format reset of 03.12.2026): one golden sample, of the current format; it loads, plays on and saves again.
         string golden = Path.Combine(TestPaths.Root, "tests", "Core.Tests", "Golden");
-        for (int version = 2; version <= SaveFormat.CurrentVersion; version++)
-        {
-            SaveLoadResult result = SaveGame.ReadFile(Path.Combine(golden, $"save_v{version}.sav"), SimTestData.Real);
-            Assert.True(result.Succeeded, $"save_v{version}.sav: {result.Error?.Kind} {result.Error?.Message}");
-            Assert.Equal(version, result.SourceFormatVersion);
-            Simulation sim = result.Simulation!;
-            sim.Step(20);
-            SaveLoadResult again = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content);
-            Assert.True(again.Succeeded, $"save_v{version}.sav saved again: {again.Error?.Message}");
-            Assert.Equal(SaveFormat.CurrentVersion, again.SourceFormatVersion);
-        }
+        Assert.Equal([$"save_v{SaveFormat.CurrentVersion}.sav"], Directory.GetFiles(golden, "save_v*.sav").Select(Path.GetFileName));
+        SaveLoadResult result = SaveGame.ReadFile(Path.Combine(golden, $"save_v{SaveFormat.CurrentVersion}.sav"), SimTestData.Real);
+        Assert.True(result.Succeeded, $"{result.Error?.Kind} {result.Error?.Message}");
+        Simulation sim = result.Simulation!;
+        sim.Step(20);
+        SaveLoadResult again = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content);
+        Assert.True(again.Succeeded, again.Error?.Message);
+        Assert.Equal(SaveFormat.CurrentVersion, again.SourceFormatVersion);
 
-        Assert.False(File.Exists(Path.Combine(golden, $"save_v{SaveFormat.CurrentVersion + 1}.sav")));
+        // Every format before the reset (v1 to v25 were real, the rest up to v99 never existed) is an old build's file.
+        byte[] bytes = SaveGame.ToBytes(sim);
+        int newline = Array.IndexOf(bytes, (byte)'\n');
+        for (int version = 1; version < SaveFormat.CurrentVersion; version++)
+        {
+            var header = System.Text.Json.Nodes.JsonNode.Parse(bytes.AsSpan(0, newline))!.AsObject();
+            header[SaveFormat.VersionProperty] = version;
+            SaveLoadResult old = SaveGame.Read([.. System.Text.Encoding.UTF8.GetBytes(header.ToJsonString()), .. bytes.AsSpan(newline)], SimTestData.Real);
+            Assert.Equal(SaveErrorKind.OldFormat, old.Error?.Kind);
+        }
     }
 }

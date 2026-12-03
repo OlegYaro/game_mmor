@@ -132,35 +132,6 @@ public sealed record DevTestRaidCommand(int Count, string Side, bool Ram, string
     }
 }
 
-/// <summary>
-/// "Everyone to the defence" (24.10.2026, save format v11, <see cref="Raids.AlarmRules.CallToArms"/>): on raises the alarm
-/// when it is off and keeps the villagers out of the shelters, at the posts with the soldiers, while the alarm lasts; off
-/// sends them back to the shelters (the alarm stays on). The alarm's end turns it off.
-/// </summary>
-/// <param name="On">True to call everyone to arms, false to send the villagers back to the shelters.</param>
-public sealed record CallToArmsCommand(bool On) : ISimCommand
-{
-    /// <summary>Value of <see cref="Kind"/>.</summary>
-    public const string KindName = "call_to_arms";
-
-    /// <inheritdoc />
-    public string Kind => KindName;
-
-    /// <inheritdoc />
-    public void Execute(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        Raids.AlarmRules.CallToArms(sim, On);
-    }
-
-    /// <summary>Writes the flag.</summary>
-    public void WriteState(StateWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-        writer.WriteBool(On);
-    }
-}
-
 /// <summary>«К обороне» (iteration 2, Б21, <see cref="Battle.BattleRules.Prepare"/>): the city's defence in its threat deploys now.</summary>
 public sealed record PrepareBattleCommand : ISimCommand
 {
@@ -186,7 +157,7 @@ public sealed record PrepareBattleCommand : ISimCommand
 /// soldier — up to <see cref="Content.MilitiaDef.SharePermille"/> of the residents to the defenders' posts for a while; off sends
 /// them back (to work, or to the shelters while the alarm lasts). The call ends by itself with the alarm or after
 /// <see cref="Content.MilitiaDef.DurationTicks"/>. The game shows its price before the call
-/// (<see cref="Raids.AlarmRules.QuoteMilitia"/>). «Все к оружию» (<see cref="CallToArmsCommand"/>) stays for the replays only.
+/// (<see cref="Raids.AlarmRules.QuoteMilitia"/>).
 /// </summary>
 /// <param name="On">True to call the militia, false to dismiss it.</param>
 public sealed record CallMilitiaCommand(bool On) : ISimCommand

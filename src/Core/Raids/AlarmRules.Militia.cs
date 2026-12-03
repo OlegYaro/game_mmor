@@ -48,7 +48,6 @@ public readonly record struct MilitiaQuote(int Count, int Eligible, int Resident
 /// <item><b>Until.</b> The alarm's end, <see cref="MilitiaDef.DurationTicks"/> after the call, the player's dismissal, or when no
 /// member is left; then they go back to work (or to the shelters while the alarm still lasts).</item>
 /// </list>
-/// «Все к оружию» (<see cref="CallToArmsCommand"/>) stays for old replays and tests; the game no longer offers it.
 /// </summary>
 public static partial class AlarmRules
 {

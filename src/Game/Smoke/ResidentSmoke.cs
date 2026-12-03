@@ -305,7 +305,7 @@ public static class ResidentSmoke
         }
 
         List<Core.Content.ProfessionDef> ordinary = sim.Content.Professions
-            .Where(p => p.Kind == "ordinary" && !Core.Jobs.WorkPriorities.IsSoldier(p) && !p.Hidden).ToList();
+            .Where(p => p.Kind == "ordinary" && !Core.Jobs.WorkPriorities.IsSoldier(p)).ToList();
         DefId current = world.Residents.Get(first).Profession;
         int pick = ordinary.FindIndex(p => sim.Content.TryGetId(p.Id, out DefId id) && id != current);
         clicks++;

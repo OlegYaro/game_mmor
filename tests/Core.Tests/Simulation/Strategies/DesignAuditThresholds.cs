@@ -95,8 +95,8 @@ internal static class DesignAuditThresholds
     /// map) loses at most this many residents other than soldiers per ended raid, in permille, over all seeds on normal — an
     /// invariant; for defend_militia (half the army, the militia at every warning) the same number is a goal. Measured after the
     /// calibration (withdraw at 600 ‰, Defense +3), 60 days: design_call 1 in 24 raids, defend_militia 5 in 24; 100 days:
-    /// 7 in 56 and 15 in 57 (docs/audit/sim_report.md «Волна 2b»); «Все к оружию», now <c>design_arms</c>, 67 in 24 — before the
-    /// wave about 23 a run.
+    /// 7 in 56 and 15 in 57 (docs/audit/sim_report.md «Волна 2b»); «Все к оружию» (the bot <c>design_arms</c>; the command
+    /// and the bot were cut on 03.12.2026, step 2 wave 2.1) 67 in 24 — before the wave about 23 a run.
     /// </summary>
     public const int MilitiaMaxCiviliansKilledPerRaidPermille = 250;
 

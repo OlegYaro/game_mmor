@@ -2,8 +2,8 @@ using System.Text.Json.Serialization;
 
 namespace Core.Save;
 
-// Save format DTOs (ADR 0007; current version in SaveFormat.CurrentVersion). They describe ONLY the current format version: older files are brought up to
-// date by ISaveMigration on the JSON tree before they are bound to these types. Property order is the declaration
+// Save format DTOs (ADR 0007, ADR 0040; current version in SaveFormat.CurrentVersion). They describe ONLY the current format version:
+// older files are refused at the header (the format was reset on 03.12.2026, no migrations). Property order is the declaration
 // order (constructor parameter order) and is part of the format; every property is always written. There are no
 // dictionaries: collections are arrays in a canonical order, so output is byte-stable.
 
@@ -328,10 +328,7 @@ public sealed record CaravanGoodsDto(string Item, int Count);
 /// <param name="CooldownUntilTick">Anger does not grow before this tick.</param>
 /// <param name="LastRaidEndTick">Tick the last raid ended; -1 before the first.</param>
 /// <param name="AdaptPermille">The adaptation of its raids in thousandths (since v23, wave 2; 1000 before).</param>
-/// <param name="TributePerDay">Gold the player pays it every day (since v23, frame K-2; 0).</param>
-/// <param name="TributeSinceTick">Tick the tribute began; -1 without one (since v23).</param>
-public sealed record FactionStateDto(string Faction, int Anger, int CycleThreshold, long CooldownUntilTick, long LastRaidEndTick, int AdaptPermille,
-    int TributePerDay, long TributeSinceTick);
+public sealed record FactionStateDto(string Faction, int Anger, int CycleThreshold, long CooldownUntilTick, long LastRaidEndTick, int AdaptPermille);
 
 /// <summary>The relation modifiers of a pair of factions.</summary>
 /// <param name="A">The lower faction's name (<c>player</c> or a race id).</param>
@@ -503,8 +500,7 @@ public sealed record MilitiaDto(long StartTick, long UntilTick, int Called, IRea
 public sealed record BurningDto(int Index, int Generation, long StartTick, long UntilTick);
 
 /// <summary>
-/// A squad of any faction (format v25, iteration 2 Б7, <c>Core.Combat.SquadRecord</c>; a squad of the player's hotkey with its number and
-/// fighters only in v14 to v24, <see cref="SaveMigrationV24ToV25"/>); the fighters are two parallel arrays, as in <c>workCrew</c>.
+/// A squad of any faction (iteration 2 Б7, <c>Core.Combat.SquadRecord</c>); the fighters are two parallel arrays, as in <c>workCrew</c>.
 /// </summary>
 /// <param name="Id">Its id, from 1.</param>
 /// <param name="Faction">Its faction's name.</param>
@@ -545,8 +541,7 @@ public sealed record SquadOrderDto(string Kind, int Tile, int TargetSquad, int B
 /// <param name="Reason"><c>none</c>, <c>raid</c> or <c>manual</c>.</param>
 /// <param name="SinceTick">Tick it was raised; -1 when off.</param>
 /// <param name="QuietSinceTick">Tick since which no enemy has been in the settlement; -1 otherwise.</param>
-/// <param name="CallToArms">"Everyone to the defence": the villagers do not shelter (since v11; false when the alarm is off).</param>
-public sealed record AlarmDto(bool On, string Reason, long SinceTick, long QuietSinceTick, bool CallToArms);
+public sealed record AlarmDto(bool On, string Reason, long SinceTick, long QuietSinceTick);
 
 /// <summary>A projectile in flight.</summary>
 /// <param name="Id">Projectile number.</param>
@@ -814,8 +809,6 @@ public sealed record RevealerEntryDto(int Index, int Generation, string Kind);
 /// <param name="Generation">Owner generation.</param>
 /// <param name="Attack">Attack.</param>
 /// <param name="Defense">Defense.</param>
-/// <param name="SpellPower">Spell Power.</param>
-/// <param name="Knowledge">Knowledge.</param>
 /// <param name="Health">Current health.</param>
 /// <param name="Stamina">Current stamina.</param>
 /// <param name="Activity">Activity name: <c>idle</c>, <c>walking</c> or <c>gathering</c>.</param>
@@ -829,8 +822,6 @@ public sealed record HeroEntryDto(
     int Generation,
     int Attack,
     int Defense,
-    int SpellPower,
-    int Knowledge,
     int Health,
     int Stamina,
     string Activity,

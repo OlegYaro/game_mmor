@@ -183,39 +183,11 @@ public sealed class LaborTests
 
     [Fact]
     [Trait("Req", "FR-ECO-10")]
-    [Trait("Req", "FR-NPC-06")]
-    public void WithFieldHelpInTheDataALaborerHelpsOnAFieldWhileFoodIsShortAndStopsAtTheLimit()
-    {
-        // labor.json "fieldHelp": true (off by default: the owner's rule of 27.10.2026, fields are the farmers').
-        ContentCatalog helping = WithLabor(text => text.Replace("\"fieldHelp\": false", "\"fieldHelp\": true", StringComparison.Ordinal));
-        (Simulation sim, EntityId storage) = NewSettlement(helping);
-        EntityId field = Build(sim, "field");
-        EntityId laborer = Spawn(sim, Laborer);
-        Assert.True(StockLimits.IsFoodShort(sim));
-        StepUntil(sim, () => JobOf(sim, laborer) is { Kind: JobKind.Farm } job && job.Building == field, limit: 2000);
-        Assert.Equal("builder", ProfessionOf(sim, laborer)); // it helps, it does not become a farmer
-
-        // The food reaches its limit: the helper leaves the field and does not come back.
-        Fill(sim, storage, "vegetable", 200);
-        Assert.False(StockLimits.IsFoodShort(sim));
-        StepUntil(sim, () => JobOf(sim, laborer).Kind != JobKind.Farm, limit: 10_000);
-        for (int i = 0; i < 2000; i++)
-        {
-            sim.Step();
-            Assert.NotEqual(JobKind.Farm, JobOf(sim, laborer).Kind);
-        }
-
-        // A lumberjack (a trade) never helps on a field.
-        Assert.False(WorkPriorities.Allows(sim.Content.Get<ProfessionDef>(sim.World!.Residents.Get(Spawn(sim, "lumberjack")).Profession), JobKind.Farm));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-ECO-10")]
-    public void ByDefaultALaborerNeverWorksAFieldEvenWhenFoodIsShortButPicksBerries()
+    public void ALaborerNeverWorksAFieldEvenWhenFoodIsShortButPicksBerries()
     {
         // The owner's rule of 27.10.2026 (AL2): the fields are the farmers'; a laborer without work gathers berries
-        // ("жители без своей работы берут любую", 17.10.2026), never a crop.
-        Assert.False(Core.Tests.Sim.SimTestData.Real.Labor.FieldHelp);
+        // ("жители без своей работы берут любую", 17.10.2026), never a crop. The knob labor.json "fieldHelp" (false) was cut
+        // on 03.12.2026 (step 2 wave 2.1).
         (Simulation sim, _) = NewSettlement();
         Build(sim, "field");
         EntityId laborer = Spawn(sim, Laborer);
@@ -404,20 +376,6 @@ public sealed class LaborTests
     {
         sim.Enqueue(command);
         sim.Step();
-    }
-
-    private static ContentCatalog WithLabor(Func<string, string> edit)
-    {
-        InMemoryContentSource source = new();
-        foreach (ContentFile file in TestPaths.LoadDataSource().GetFiles())
-        {
-            string text = file.Path == "balance/labor.json" ? edit(file.Text) : file.Text;
-            Assert.True(file.Path != "balance/labor.json" || text != file.Text);
-            source.Add(file.Path, text);
-        }
-
-        ContentLoadResult result = ContentCatalog.Load(source);
-        return result.Catalog ?? throw new InvalidOperationException(string.Join("\n", result.Errors));
     }
 
     [Fact]

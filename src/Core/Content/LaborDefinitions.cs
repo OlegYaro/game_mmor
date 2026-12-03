@@ -22,10 +22,6 @@ namespace Core.Content;
 /// <param name="BuildHelpersPerSite">Laborers that may help at one construction site at once.</param>
 /// <param name="BuildActionTicks">Work ticks (at base speed) of one helper's action at a site.</param>
 /// <param name="BuildHelpPermille">Construction ticks one finished action takes off the site, in thousandths of <paramref name="BuildActionTicks"/>.</param>
-/// <param name="FieldHelp">
-/// True: laborers help on the food fields while the food is below its hold (К12). False keeps every field to its farmers, as
-/// the owner decided on 27.10.2026 ("поля обрабатывают только фермеры"); open question AL2.
-/// </param>
 /// <param name="WorkshopMinLaborers">
 /// Step 1 of the concept rework (A1-05, 02.12.2026): a finished workshop of the player that would work but has nobody takes a
 /// free laborer by itself (<see cref="Jobs.JobBoard"/>), while that leaves at least this many free laborers. -1: workshops never
@@ -40,7 +36,6 @@ public sealed record LaborBalanceDef(
     [property: Range(1, 16)] [property: Description("Laborers that may help at one construction site at once (provisional).")] int BuildHelpersPerSite,
     [property: Range(1, 100000)] [property: Description("Work ticks at base speed of one helper's action at a construction site (provisional).")] int BuildActionTicks,
     [property: Range(1, 100000)] [property: Description("Construction ticks one finished helper's action takes off the site, in thousandths of buildActionTicks (provisional).")] int BuildHelpPermille,
-    [property: Description("Laborers help on the food fields while the food is below its hold (false: fields are the farmers' only).")] bool FieldHelp,
     [property: Range(-1, 1000)] [property: Description("A workshop that would work but has nobody takes a free laborer by itself while that leaves at least this many free laborers; -1: never, only '+' (provisional).")] int WorkshopMinLaborers = -1) : IContentDef
 {
     /// <summary>A stock limit that never stops anybody ("no limit").</summary>

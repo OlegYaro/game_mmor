@@ -64,8 +64,7 @@ public sealed record MarketRecord(int Settlement, long Day, int Purse, IReadOnly
 /// <c>(settlement + day + i) mod n</c>, skipping a profession the town cannot spare (M5 slice C4, <see cref="Spare"/>). What the
 /// player buys, sells and hires changes the town's <see cref="MarketRecord"/>; since wave 3 (К11) the market remembers it and
 /// comes back to the normal stock and purse a share a day (<see cref="MarketMemory"/>), and its caravans trade from the same
-/// record. A hire costs the price plus <see cref="TradeBalanceDef.TownSpecialistMarkupPercent"/> (the caravan's markup is for
-/// bringing it).</para>
+/// record. A hire costs the bare price (the caravan's markup is for bringing it).</para>
 /// <para><b>Closed.</b> A town does not trade while the player's raid goes for it or it recovers from a plunder
 /// (<see cref="TradeRefusal.TownClosed"/>, checked first), nor while its faction is hostile or the relation is below
 /// <see cref="TradeBalanceDef.MinRelation"/> (<see cref="TradeRefusal.Relation"/>).</para>

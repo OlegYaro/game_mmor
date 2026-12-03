@@ -16,7 +16,6 @@
       "maxGarrisonSharePermille": 600,
       "minSourceGarrison": 60,
       "minSourceGarrisonPermille": 500,
-      "garrisonRegenDepletedPermille": 0,
       "maxFighters": 40,
       "gatherTicks": 750,
       "strategicTicksPerTile": 4,

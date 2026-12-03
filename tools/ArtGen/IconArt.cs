@@ -22,8 +22,8 @@ public static class IconArt
     private static readonly Dictionary<string, string> Professions = new(StringComparer.Ordinal)
     {
         ["prof_builder"] = "builder", ["prof_lumberjack"] = "hale", ["prof_stonemason"] = "stonemason_1", ["prof_miner"] = "miner_1",
-        ["prof_farmer"] = "emmett", ["prof_hunter"] = "hunter_1", ["prof_guard"] = "edric", ["prof_archer"] = "wistan",
-        ["prof_craftsman"] = "fenna", ["prof_blacksmith"] = "cedric", ["prof_healer"] = "brina", ["prof_armorer"] = "armorer_1",
+        ["prof_farmer"] = "emmett", ["prof_guard"] = "edric", ["prof_archer"] = "wistan",
+        ["prof_craftsman"] = "fenna", ["prof_blacksmith"] = "cedric", ["prof_healer"] = "brina",
     };
 
     // cos and sin of 22.5° + k·45° (the eight teeth of a gear), written out so no platform's trigonometry is involved.
@@ -1096,14 +1096,6 @@ public static class IconArt
                 g.F(E(8, 7.4, 1.2, 1.2), Glass, tone: 2);
                 g.F(Or(R(6.8, 11.8, 2.4, 3.4), E(8, 11.8, 1.2, 1.2)), Wood, tone: 0);
                 g.F(Or(R(2.2, 10.6, 1.6, 2.4), E(3, 10.6, 0.8, 0.8)), Glass, tone: 1).F(Or(R(12.2, 10.6, 1.6, 2.4), E(13, 10.6, 0.8, 0.8)), Glass, tone: 1);
-                break;
-            case "bld_well":
-                Well(g);
-                // A bucket on the rim and the crank handle.
-                g.F(P(12.4, 8.4, 15.6, 8.4, 15, 11.6, 13, 11.6), Wood, ol: true);
-                g.Ln(13, 9, 15, 9, Iron, 3);
-                g.F(R(0, 5.4, 2.4, 1.2), Iron, ol: true);
-                g.F(R(0, 6.4, 1.2, 2), Wood);
                 break;
             case "bld_siege":
                 g.F(R(1, 11, 13, 2.4), Wood);

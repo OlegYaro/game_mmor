@@ -12,8 +12,8 @@ namespace Core.Save;
 /// To add a command: a sealed record deriving from <see cref="CommandDto"/>, a <see cref="JsonDerivedTypeAttribute"/>
 /// line here with the command's <c>KindName</c>, and an arm in <see cref="FromCommand"/>. A test fails for any
 /// <see cref="ISimCommand"/> in Core without a DTO. Kinds are never renamed; a changed payload is a format change.
-/// A removed command's kind is never used again: <c>promote_archer</c> (format v11 to v13) is gone since v14
-/// (25.10.2026), <see cref="SaveMigrationV13ToV14"/> drops it from the saved queue.
+/// A removed command's kind is never used again (<c>promote_archer</c>, <c>send_haulers</c>, <c>set_gather_enabled</c>,
+/// <c>call_to_arms</c>).
 /// </remarks>
 [JsonPolymorphic(
     TypeDiscriminatorPropertyName = KindProperty,
@@ -52,7 +52,6 @@ namespace Core.Save;
 [JsonDerivedType(typeof(DevForceRaidCommandDto), DevForceRaidCommand.KindName)]
 [JsonDerivedType(typeof(DevKillCommandDto), DevKillCommand.KindName)]
 [JsonDerivedType(typeof(SetGarrisonCommandDto), SetGarrisonCommand.KindName)]
-[JsonDerivedType(typeof(CallToArmsCommandDto), CallToArmsCommand.KindName)]
 [JsonDerivedType(typeof(CallMilitiaCommandDto), CallMilitiaCommand.KindName)]
 
 [JsonDerivedType(typeof(DevTestRaidCommandDto), DevTestRaidCommand.KindName)]
@@ -156,7 +155,6 @@ public abstract record CommandDto
             DevForceRaidCommand c => new DevForceRaidCommandDto(c.Faction, c.Points),
             DevKillCommand c => new DevKillCommandDto(c.Entity.Index, c.Entity.Generation),
             SetGarrisonCommand c => new SetGarrisonCommandDto(c.Building.Index, c.Building.Generation, c.Target, c.AutoRecruit),
-            CallToArmsCommand c => new CallToArmsCommandDto(c.On),
             CallMilitiaCommand c => new CallMilitiaCommandDto(c.On),
 
             DevTestRaidCommand c => new DevTestRaidCommandDto(c.Count, c.Side, c.Ram, string.IsNullOrEmpty(c.Habit) ? null : c.Habit, c.Catapults > 0 ? c.Catapults : null),
@@ -556,13 +554,6 @@ public sealed record SetGarrisonCommandDto(int Index, int Generation, int Target
     public override ISimCommand ToCommand() => new SetGarrisonCommand(new EntityId(Index, Generation), Target, AutoRecruit);
 }
 
-/// <summary>DTO of <see cref="CallToArmsCommand"/> (since format v11).</summary>
-/// <param name="On">True to call everyone to arms.</param>
-public sealed record CallToArmsCommandDto(bool On) : CommandDto
-{
-    /// <inheritdoc />
-    public override ISimCommand ToCommand() => new CallToArmsCommand(On);
-}
 
 /// <summary>DTO of <see cref="CallMilitiaCommand"/> (format v23, added in wave 2b without a bump: older saves never hold it).</summary>
 /// <param name="On">True to call the militia, false to dismiss it.</param>

@@ -91,7 +91,7 @@
         "fightTicks": 750,
         "attackBonus": 2,
         "defenseBonus": 3,
-        "professionOrder": ["builder", "lumberjack", "stonemason", "hunter", "miner", "farmer"]
+        "professionOrder": ["builder", "lumberjack", "stonemason", "miner", "farmer"]
       },
       "formations": {
         "move": "line",

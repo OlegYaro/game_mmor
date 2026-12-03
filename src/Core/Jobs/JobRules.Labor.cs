@@ -224,8 +224,8 @@ internal static partial class JobRules
     }
 
     /// <summary>
-    /// Hands work (wave 1b, К12) for a resident without work of its own, in this order: while the food is short of its limit a
-    /// laborer helps on a food field and anybody gathers berries; a laborer plants the saplings it owes (from its days as a
+    /// Hands work (wave 1b, К12) for a resident without work of its own, in this order: while the food is short of its limit
+    /// anybody gathers berries (fields are the farmers' only, the owner's rule of 27.10.2026); a laborer plants the saplings it owes (from its days as a
     /// lumberjack); a construction or upgrade site gets
     /// help; goods in a yard go to a storage with room. A resident holding a load no storage takes only builds. A trade's
     /// resident whose every priority the player set to 0 is benched and does none.
@@ -243,17 +243,9 @@ internal static partial class JobRules
 
         if (!job.IsCarrying)
         {
-            if (StockLimits.IsFoodShort(sim))
+            if (StockLimits.IsFoodShort(sim) && TryStartGather(sim, world, entity, JobKind.Forage, at, ref job, ref checkedTiles))
             {
-                if (laborer && sim.Content.Labor.FieldHelp && TryStartCycleWork(sim, world, entity, resident, JobKind.Farm, at, ref job, foodOnly: true))
-                {
-                    return true;
-                }
-
-                if (TryStartGather(sim, world, entity, JobKind.Forage, at, ref job, ref checkedTiles))
-                {
-                    return true;
-                }
+                return true;
             }
 
             // A former lumberjack (now a laborer) still plants the saplings it owes; a trade plants by its own priority (tiers).

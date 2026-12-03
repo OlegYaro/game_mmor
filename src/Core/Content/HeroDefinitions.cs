@@ -12,8 +12,6 @@ namespace Core.Content;
 /// <param name="Provisional">True while the numbers are placeholders.</param>
 /// <param name="Attack">Starting Attack.</param>
 /// <param name="Defense">Starting Defense.</param>
-/// <param name="SpellPower">Starting Spell Power.</param>
-/// <param name="Knowledge">Starting Knowledge.</param>
 /// <param name="Health">Starting and maximum health.</param>
 /// <param name="Stamina">Starting and maximum stamina.</param>
 /// <param name="StepTicks">Ticks the hero needs to cross one tile at walking speed.</param>
@@ -31,8 +29,6 @@ public sealed record HeroBalanceDef(
     bool Provisional,
     [property: Range(0, 1000)] int Attack,
     [property: Range(0, 1000)] int Defense,
-    [property: Range(0, 1000)] int SpellPower,
-    [property: Range(0, 1000)] int Knowledge,
     [property: Range(1, 100000)] int Health,
     [property: Range(1, 100000)] int Stamina,
     [property: Description("Ticks per tile at walking speed. 3 ticks at 10 Hz is about 3.3 tiles per second, a comfortable pace on the small 32x16 tile grid.")]

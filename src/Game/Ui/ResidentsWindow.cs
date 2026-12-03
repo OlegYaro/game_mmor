@@ -347,8 +347,7 @@ public partial class ResidentsWindow : KitWindow
         foreach (ProfessionDef profession in Host!.Content.Professions)
         {
             // Soldiers are recruited in a garrison (25.10.2026), never chosen here.
-            // Wave 4: a profession cut from the game (the hunter) is offered nowhere.
-            if (string.Equals(profession.Kind, OrdinaryKind, StringComparison.Ordinal) && !WorkPriorities.IsSoldier(profession) && !profession.Hidden)
+            if (string.Equals(profession.Kind, OrdinaryKind, StringComparison.Ordinal) && !WorkPriorities.IsSoldier(profession))
             {
                 _ordinary.Add(profession.Id);
             }

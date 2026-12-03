@@ -85,6 +85,7 @@ public sealed class CombatFeedTests
                 CombatEventKind.EngineFired, CombatEventKind.WallBreached, CombatEventKind.EnginePacked, CombatEventKind.EngineAssembled,
                 CombatEventKind.BattleOpened, CombatEventKind.BattlePhaseChanged, CombatEventKind.BattleClosed],
             Enum.GetValues<CombatEventKind>().Where(k => k > CombatEventKind.Sortie));
-        Assert.Equal(Enumerable.Range(0, 34), Enum.GetValues<CombatEventKind>().Select(k => (int)k));
+        // 12 (everyone to the defence) was cut on 03.12.2026 and its number stays free.
+        Assert.Equal(Enumerable.Range(0, 34).Where(k => k != 12), Enum.GetValues<CombatEventKind>().Select(k => (int)k));
     }
 }

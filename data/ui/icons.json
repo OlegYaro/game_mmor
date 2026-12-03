@@ -32,14 +32,12 @@
     "stonemason": "prof_stonemason",
     "miner": "prof_miner",
     "farmer": "prof_farmer",
-    "hunter": "prof_hunter",
     "guard": "prof_guard",
     "archer": "prof_archer",
     "rider": "bld_stable",
     "craftsman": "prof_craftsman",
     "blacksmith": "prof_blacksmith",
-    "healer": "prof_healer",
-    "armorer": "prof_armorer"
+    "healer": "prof_healer"
   },
   "jobs": {
     "farm": "job_farm",
@@ -144,7 +142,6 @@
     "orc_hut": "layer_camp",
     "human_hall": "layer_settlement",
     "market": "win_trade",
-    "well": "bld_well",
     "orc_bonfire": "layer_camp"
   }
 }

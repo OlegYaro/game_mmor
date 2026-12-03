@@ -37,7 +37,7 @@ public sealed class AtlasTests
     private const int ObjectCellCount = 101; // wave 4a: the two wall crack overlays and the rubble
 
     private static readonly string[] _dirs = ["se", "sw", "ne", "nw"];
-    private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "hunter", "archer", "specialist", "unemployed"];
+    private static readonly string[] _professions = ["lumberjack", "stonemason", "farmer", "miner", "guard", "craftsman", "builder", "archer", "specialist", "unemployed"];
 
     // Every building of data/buildings has at least level 1 (BuildingSpecsMatchTheBuildingData checks the full list).
     private static readonly string[] _buildingIds = ["campfire", "house", "storage", "field", "sawmill", "stonecutter", "town_hall", "mine", "smelter", "forge", "mill", "bakery", "wheat_field", "barracks", "wall", "gate", "tower", "wall_stairs"];
@@ -313,8 +313,8 @@ public sealed class AtlasTests
         using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(TestPaths.Data, "buildings", "buildings.json")));
 
         // The buildings the player never places (playerBuildable false) are drawn too: the human town's hall and market (M5
-        // slice C3), the orc hall and huts (R42) and the well and the orc bonfire (slice 1d).
-        string[] drawnUnbuildable = ["human_hall", "market", "orc_hall", "orc_hut", "well", "orc_bonfire"];
+        // slice C3), the orc hall and huts (R42) and the orc bonfire (slice 1d).
+        string[] drawnUnbuildable = ["human_hall", "market", "orc_hall", "orc_hut", "orc_bonfire"];
         JsonElement[] items = doc.RootElement.GetProperty("items").EnumerateArray()
             .Where(i => !i.TryGetProperty("playerBuildable", out JsonElement buildable) || buildable.GetBoolean()
                 || drawnUnbuildable.Contains(i.GetProperty("id").GetString())).ToArray();

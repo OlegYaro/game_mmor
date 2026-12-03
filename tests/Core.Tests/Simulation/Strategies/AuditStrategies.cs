@@ -333,7 +333,7 @@ internal sealed class SpamStrategy(string target, bool village, bool residents =
 /// </summary>
 internal sealed class RandomStrategy : StrategyBase
 {
-    private static readonly string[] _professions = ["lumberjack", "farmer", "stonemason", "miner", "craftsman", "builder", "hunter"];
+    private static readonly string[] _professions = ["lumberjack", "farmer", "stonemason", "miner", "craftsman", "builder"];
     private static readonly string[] _jobs = ["chop", "plant", "quarry", "forage", "farm", "craft", "mine", "train"];
     private static readonly string[] _gatherable = ["wood", "stone", "berries"];
     private static readonly string[] _limits = ["wood", "stone", "food", "wheat", "ore"];
@@ -474,10 +474,9 @@ internal sealed class RandomStrategy : StrategyBase
 
                 break;
             case 20:
-                bot.Enqueue(rng.Next(3) switch
+                bot.Enqueue(rng.Next(2) switch
                 {
                     0 => new SetAlarmCommand(rng.Chance(500)),
-                    1 => new CallToArmsCommand(rng.Chance(500)),
                     _ => new HeroShelterCommand(rng.Chance(500)),
                 });
                 break;

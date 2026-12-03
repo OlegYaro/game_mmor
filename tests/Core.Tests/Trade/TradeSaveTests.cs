@@ -12,8 +12,7 @@ using static Core.Tests.Trade.TradeTestWorld;
 namespace Core.Tests.Trade;
 
 /// <summary>
-/// Save format v18 (M5 slice C2, FR-SAVE-02/04): the caravans and the trade bonus are saved in the factions' table; a v17 save
-/// gets a table without caravans (<see cref="SaveMigrationV17ToV18"/>).
+/// The caravans in saves (M5 slice C2, FR-SAVE-04): the caravans and the trade bonus are saved in the factions' table.
 /// </summary>
 public sealed class TradeSaveTests
 {
@@ -25,10 +24,10 @@ public sealed class TradeSaveTests
         (Simulation sim, EntityId storage, _) = NewTradeTown(gold: 600);
         JobTestWorld.Fill(sim, storage, "stone", 30);
         ArriveNow(sim);
-        WithSpecialists(sim, "healer", "armorer");
+        WithSpecialists(sim, "healer", "blacksmith");
         Run(sim, new TradeBuyCommand("bread", 12));
         Run(sim, new TradeSellCommand("stone", 30));
-        Run(sim, new HireSpecialistCommand("armorer"));
+        Run(sim, new HireSpecialistCommand("blacksmith"));
         sim.Enqueue(new TradeBuyCommand("wood", 5));
 
         Simulation loaded = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content).Simulation!;
@@ -90,67 +89,22 @@ public sealed class TradeSaveTests
     }
 
     [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    public void MigrationGivesTheTableNoCaravansAndTheFirstOnTheTradeDay()
-    {
-        var body = new JsonObject
-        {
-            ["factions"] = new JsonObject { ["graceUntilTick"] = 90000, ["nextPartyId"] = 3 },
-        };
-
-        new SaveMigrationV17ToV18().Migrate(new JsonObject(), body);
-
-        Assert.Equal(
-            """{"graceUntilTick":90000,"nextPartyId":3,"caravans":[],"nextCaravanId":1,"nextCaravanTick":-1,"tradeBonusDay":-1,"tradeBonusCount":0}""",
-            body["factions"]!.ToJsonString());
-    }
-
-    [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    public void MigrationRefusesABodyThatIsNotV17()
-    {
-        var migration = new SaveMigrationV17ToV18();
-
-        Assert.Equal(17, migration.FromVersion);
-        Assert.Contains(SaveMigrations.All, m => m is SaveMigrationV17ToV18);
-        Assert.True(SaveFormat.CurrentVersion >= 18); // v19 (M5 slice C3) added the towns' markets on top
-        Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), new JsonObject()));
-        Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(),
-            new JsonObject { ["factions"] = new JsonObject { ["caravans"] = new JsonArray() } }));
-        Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(),
-            new JsonObject { ["factions"] = new JsonObject { ["tradeBonusCount"] = 0 } }));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-SAVE-02")]
+    [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "FR-ECO-07")]
-    public void TodaysGameSavedAsV17LoadsWithTheSameStateAndItsFirstCaravanComes()
+    public void AGameBeforeItsFirstCaravanLoadsWithTheSameStateAndTheCaravanComes()
     {
         (Simulation sim, _, _) = NewTradeTown();
         sim.Step(20);
 
-        byte[] v17 = AsV17(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true)));
-        SaveLoadResult loaded = SaveGame.Read(v17, sim.Content);
+        SaveLoadResult loaded = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content);
 
         Assert.True(loaded.Succeeded, loaded.Error?.ToString());
-        Assert.Equal(17, loaded.SourceFormatVersion);
-        Simulation migrated = loaded.Simulation!;
-        Assert.Equal(sim.World!.Factions.CaptureState(), migrated.World!.Factions.CaptureState());
-        Assert.Null(migrated.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
+        Simulation copy = loaded.Simulation!;
+        Assert.Equal(sim.World!.Factions.CaptureState(), copy.World!.Factions.CaptureState());
+        Assert.Null(copy.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
         long first = (long)TradeData.FirstCaravanDay * sim.Calendar.TicksPerDay;
-        ResidentTestWorld.StepTo(migrated, first);
-        Assert.Single(migrated.World.Factions.Caravans);
-    }
-
-    // Today's save turned into format v17: the header's version and the v18 members of the table taken out.
-    private static byte[] AsV17(byte[] indented)
-    {
-        int newline = Array.IndexOf(indented, (byte)'\n');
-        JsonObject header = JsonNode.Parse(Encoding.UTF8.GetString(indented, 0, newline))!.AsObject();
-        header["formatVersion"] = 17;
-        JsonObject body = JsonNode.Parse(Encoding.UTF8.GetString(indented, newline + 1, indented.Length - newline - 1))!.AsObject();
-        SaveTestData.UndoV17(body);
-        return [.. Encoding.UTF8.GetBytes(header.ToJsonString() + "\n"), .. Encoding.UTF8.GetBytes(body.ToJsonString())];
+        ResidentTestWorld.StepTo(copy, first);
+        Assert.Single(copy.World.Factions.Caravans);
     }
 
     // An indented save with its body edited.

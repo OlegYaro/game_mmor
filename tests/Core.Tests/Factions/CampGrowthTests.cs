@@ -208,26 +208,6 @@ public sealed class CampGrowthTests
     }
 
     [Fact]
-    [Trait("Req", "FR-SAVE-04")]
-    [Trait("Req", "FR-FAC-09")]
-    public void TheFixtureOfThreeBLoadsAndItsCampsGetThePointsOfTheirLevel()
-    {
-        byte[] bytes = File.ReadAllBytes(Path.Combine(Content.TestPaths.Root, "tests", "Core.Tests", "Save", "Fixtures", "town_army_march_v24.sav"));
-        SaveLoadResult loaded = SaveGame.Read(bytes, Data);
-        Assert.Null(loaded.Error);
-        Simulation sim = loaded.Simulation!;
-        GameWorld world = sim.World!;
-        Assert.True(world.Factions.CampGrowth.IsDefault);
-        StepTo(sim, sim.Calendar.FirstTickOf(sim.Now.Day, sim.Now.Hour + 1));
-
-        foreach (SettlementRecord s in world.Factions.Settlements.Where(s => s.Faction == Orc && s.State != SettlementState.Destroyed && !s.IsSubjugated))
-        {
-            Assert.True(world.Factions.CampGrowth.TryGet(s.Id, out CampGrowthRecord record), $"camp {s.Id}");
-            Assert.True(record.Growth >= FactionIds.RaceOf(sim.Content, Orc).SettlementLevels[s.Level].GrowthPoints, $"camp {s.Id}: {record.Growth}");
-        }
-    }
-
-    [Fact]
     [Trait("Req", "FR-WAR-05")]
     public void TheRaidsPlanBuysTheEnginesItsScoutingAsksFor()
     {

@@ -209,7 +209,7 @@ public sealed class SaveSlotsTests : IDisposable
         File.WriteAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Manual, 2)), "garbage with no header"u8.ToArray());
         File.WriteAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Manual, 3)), good[..(good.Length / 2)]);
         File.WriteAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Manual, 4)), []);
-        File.WriteAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Auto, 1)), "{\"formatVersion\":99,\"codec\":\"json\",\"seed\":1}\n{}"u8.ToArray());
+        File.WriteAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Auto, 1)), "{\"formatVersion\":100,\"codec\":\"json\",\"seed\":1}\n{}"u8.ToArray());
         File.WriteAllText(Path.Combine(_dir, "notes.txt"), "ignored");
         File.WriteAllBytes(slots.PathOf(new SaveSlotId(SaveSlotKind.Manual, 9)), good); // outside the configured range
 
@@ -236,12 +236,12 @@ public sealed class SaveSlotsTests : IDisposable
     }
 
     [Fact]
-    public void V1SaveWithoutWorldReportsZeroMapSize()
+    public void ASaveWithoutAWorldReportsZeroMapSize()
     {
-        byte[] v1 = File.ReadAllBytes(Path.Combine(TestPathsRoot(), "Golden", "save_v1.sav"));
-        Assert.True(SaveSlots.TryReadInfo(v1, 9000, out SaveInfo? info, out _));
+        byte[] core = SaveGame.ToBytes(SaveTestData.BuildBusy(seed: 9));
+        Assert.True(SaveSlots.TryReadInfo(core, 9000, out SaveInfo? info, out _));
         Assert.Equal(0, info!.MapSize);
-        Assert.Equal(1, info.FormatVersion);
+        Assert.Equal(SaveFormat.CurrentVersion, info.FormatVersion);
         Assert.Equal(Difficulty.Normal, info.Difficulty);
     }
 
@@ -269,6 +269,4 @@ public sealed class SaveSlotsTests : IDisposable
         Assert.True(policy.Poll(11));
         Assert.Equal(11, policy.LastAutosaveDay);
     }
-
-    private static string TestPathsRoot() => Path.Combine(Core.Tests.Content.TestPaths.Root, "tests", "Core.Tests");
 }

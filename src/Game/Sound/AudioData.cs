@@ -551,7 +551,6 @@ public static class AudioEventKeys
     public const string PlayerRaidLost = "player_raid.lost";
     public const string AlarmOn = "alarm.on";
     public const string AlarmOff = "alarm.off";
-    public const string CallToArms = "alarm.call_to_arms";
     public const string ResidentArrived = "resident.arrived";
     public const string ResidentLeft = "resident.left";
     public const string ResidentKilled = "resident.killed";
@@ -752,7 +751,7 @@ public static class AudioEventKeys
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         RaidWarning, RaidArrived, RaidDefeated, RaidRetreated, PlayerRaidStarted, PlayerRaidWon, PlayerRaidLost, AlarmOn, AlarmOff,
-        CallToArms, ResidentArrived, ResidentLeft, ResidentKilled, HeroDowned, EnemyKilled, GateBroken, LadderPlaced, CommandRejected,
+        ResidentArrived, ResidentLeft, ResidentKilled, HeroDowned, EnemyKilled, GateBroken, LadderPlaced, CommandRejected,
         Hit, ArrowShot, FoodLow, Tax, Found, CaravanArrived, Deal, TradeRefused, BuildingPlaced, BuildingRemoved, BuildingRefused,
         BuildingDone, EraReached, UiClick, GoalStep, GoalDone, OrderTarget, StorageWarning, RaidRumour, ResidentTrade, LootReturned, Trophies,
         MilitiaCalled, MilitiaDismissed, WinterCame, ColdHouses, Feast, Grumbling, NoArrows, LairGuard, LairTaken, LairCaptive, LairThreat,

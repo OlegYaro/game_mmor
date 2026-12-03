@@ -15,8 +15,9 @@ namespace Core.Tests.Replay;
 /// <para>Goldens are never rewritten by a normal test run. To regenerate them on purpose (after an intended change
 /// to the simulation, the hash layout, or data/), run:</para>
 /// <code>UPDATE_GOLDEN=1 tools/test.sh          (Windows: $env:UPDATE_GOLDEN=1; tools/test.ps1)</code>
-/// <para>then review the diff and commit it. Past-version save samples (<c>save_v*.sav</c>) are only created when
-/// missing and never overwritten, even with UPDATE_GOLDEN=1: they must load forever (ADR 0007).</para>
+/// <para>then review the diff and commit it. Since the save format reset of 03.12.2026 (ADR 0040) there is one save sample, of the
+/// current format (<c>save_v100.sav</c>); UPDATE_GOLDEN=1 writes it again like the replays (never in CI). From the first public build
+/// on, the samples of past formats come back and are never overwritten (ADR 0007).</para>
 /// </remarks>
 internal static class GoldenFiles
 {
@@ -47,7 +48,7 @@ internal static class GoldenFiles
     public static bool Updating => Environment.GetEnvironmentVariable(UpdateVariable) == "1";
 
     /// <summary>
-    /// True when a missing frozen save sample (<c>save_vN.sav</c>) may be created: only with <see cref="UpdateVariable"/>=1
+    /// True when the save sample of the current format (<c>save_vN.sav</c>) may be written: only with <see cref="UpdateVariable"/>=1
     /// and never in CI (<c>CI=true</c>), so a deleted sample fails the run instead of coming back from today's code (tests
     /// audit 30.10.2026).
     /// </summary>

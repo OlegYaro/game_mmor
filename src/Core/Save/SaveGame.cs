@@ -118,7 +118,7 @@ public static class SaveGame
             return Fail(SaveErrorKind.Io, $"Cannot read save: {ex.Message}");
         }
 
-        return Read(data, content, log, SaveMigrations.All);
+        return Read(data, content, log);
     }
 
     /// <summary>Reads the save file at <paramref name="path"/> and restores the simulation.</summary>
@@ -142,20 +142,17 @@ public static class SaveGame
             return Fail(SaveErrorKind.Io, $"Cannot read save '{name}': {ex.GetType().Name}");
         }
 
-        return Read(data, content, log, SaveMigrations.All);
+        return Read(data, content, log);
     }
 
     /// <summary>Reads a save held in memory and restores the simulation.</summary>
-    public static SaveLoadResult Read(ReadOnlySpan<byte> data, ContentCatalog content, SimLog? log = null) =>
-        Read(data, content, log, SaveMigrations.All);
-
-    // Test hook: an explicit migration chain and target version. The one barrier of reading (robustness audit 4.1): any
-    // exception the checks below do not expect is a refused file, never a crash of the game (marked Unexpected for the fuzz).
-    internal static SaveLoadResult Read(ReadOnlySpan<byte> data, ContentCatalog content, SimLog? log,
-        IReadOnlyList<ISaveMigration> migrations, int currentVersion = SaveFormat.CurrentVersion)
+    /// <remarks>
+    /// The one barrier of reading (robustness audit 4.1): any exception the checks below do not expect is a refused file, never a
+    /// crash of the game (marked Unexpected for the fuzz).
+    /// </remarks>
+    public static SaveLoadResult Read(ReadOnlySpan<byte> data, ContentCatalog content, SimLog? log = null)
     {
         ArgumentNullException.ThrowIfNull(content);
-        ArgumentNullException.ThrowIfNull(migrations);
         if (data.Length > MaxFileBytes)
         {
             return Fail(SaveErrorKind.CorruptBody, $"Save is larger than {MaxFileBytes} bytes.");
@@ -164,7 +161,7 @@ public static class SaveGame
 #pragma warning disable CA1031 // The barrier of reading: a damaged file must never crash the game; the failure is returned.
         try
         {
-            return ReadChecked(data, content, log, migrations, currentVersion);
+            return ReadChecked(data, content, log);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -174,10 +171,8 @@ public static class SaveGame
 #pragma warning restore CA1031
     }
 
-    private static SaveLoadResult ReadChecked(ReadOnlySpan<byte> data, ContentCatalog content, SimLog? log,
-        IReadOnlyList<ISaveMigration> migrations, int currentVersion)
+    private static SaveLoadResult ReadChecked(ReadOnlySpan<byte> data, ContentCatalog content, SimLog? log)
     {
-
         // 1. Header line.
         int newline = data[..Math.Min(data.Length, SaveFormat.MaxHeaderBytes + 1)].IndexOf((byte)'\n');
         if (newline < 0)
@@ -195,15 +190,21 @@ public static class SaveGame
             return Fail(SaveErrorKind.InvalidHeader, $"Header is not valid JSON: {ex.Message}");
         }
 
-        if (header is null || !TryGetInt(header, SaveMigrator.VersionProperty, out int version))
+        if (header is null || !TryGetInt(header, SaveFormat.VersionProperty, out int version))
         {
             return Fail(SaveErrorKind.InvalidHeader, "Header has no integer 'formatVersion'.");
         }
 
-        if (version > currentVersion)
+        if (version > SaveFormat.CurrentVersion)
         {
             return Fail(SaveErrorKind.UnsupportedVersion,
-                $"Save format v{version} is newer than this build supports (v{currentVersion}). Update the game to load it.", version);
+                $"Save format v{version} is newer than this build supports (v{SaveFormat.CurrentVersion}). Update the game to load it.", version);
+        }
+
+        if (SaveFormat.IsResetVersion(version))
+        {
+            // ADR 0040: no migrations before the first public build; the body of an old file is not even decoded.
+            return Fail(SaveErrorKind.OldFormat, OldFormatMessage(version), version);
         }
 
         if (header[CodecProperty] is not JsonValue codecValue || !codecValue.TryGetValue(out string? codec))
@@ -250,28 +251,23 @@ public static class SaveGame
             return Fail(SaveErrorKind.CorruptBody, "Body is not a JSON object.", version);
         }
 
-        // 3. Migrations on the tree, then bind to the current-version DTOs.
+        // 3. Bind the tree to the DTOs of the format.
         SaveHeader headerDto;
         SaveBodyDto bodyDto;
         try
         {
-            SaveMigrator.Run(header, body, version, currentVersion, migrations);
             headerDto = header.Deserialize(SaveJsonContext.Default.SaveHeader)
                 ?? throw new JsonException("Header is null.");
             bodyDto = body.Deserialize(SaveJsonContext.Default.SaveBodyDto)
                 ?? throw new JsonException("Body is null.");
         }
-        catch (MissingMigrationException ex)
-        {
-            return Fail(SaveErrorKind.MissingMigration, ex.Message, version);
-        }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException or NullReferenceException
             or InvalidCastException or FormatException or OverflowException or ArgumentException or IndexOutOfRangeException
             or KeyNotFoundException)
         {
-            // NotSupportedException: missing command 'kind'; the rest: the migrations walk the JsonNode tree with casts and
-            // indices, so a tree of the wrong shape (a null, a string for a number, a short array) fails there by design.
-            return Fail(SaveErrorKind.CorruptBody, $"Save does not match format v{currentVersion}: {ex.Message}", version);
+            // NotSupportedException: a command without its 'kind'; the rest: a tree of the wrong shape (a null, a string for a
+            // number, a short array) that the binding refuses.
+            return Fail(SaveErrorKind.CorruptBody, $"Save does not match format v{SaveFormat.CurrentVersion}: {ex.Message}", version);
         }
 
         // 4. The world is rebuilt from the seed, so the generator version must be one this build can run.
@@ -328,6 +324,10 @@ public static class SaveGame
             return new SaveLoadResult(null, headerDto, version, new SaveError(SaveErrorKind.InvalidState, $"Save describes an invalid state: {ex.Message}"));
         }
     }
+
+    /// <summary>The English message (for logs) of a file of format <paramref name="version"/> from before the reset (ADR 0040).</summary>
+    internal static string OldFormatMessage(int version) =>
+        $"Save format v{version} is from an old build: the save format was reset on {SaveFormat.ResetDate} (v{SaveFormat.CurrentVersion}), so the file cannot be loaded.";
 
     private static bool TryGetInt(JsonObject obj, string name, out int value)
     {

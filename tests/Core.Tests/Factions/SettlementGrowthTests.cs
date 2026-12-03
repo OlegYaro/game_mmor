@@ -114,7 +114,7 @@ public sealed class SettlementGrowthTests
         StepTo(sim, TicksPerDay);
         SetAll(table, s => s with { Garrison = 100 });
 
-        // Wave 2 (К17): no boost of an emptied garrison any more (garrisonRegenDepletedPermille 0), so beating a camp's raid weakens
+        // Wave 2 (К17): no boost of an emptied garrison any more (the knob was cut on 03.12.2026), so beating a camp's raid weakens
         // it for days: at 100 of 300 the village regrows 30 a day, the camp at 100 of 240 24; the 25th hour of the game credits the
         // running total's step: 31 − 30 and 25 − 24.
         StepTo(sim, TicksPerDay + TicksPerHour);
@@ -128,17 +128,6 @@ public sealed class SettlementGrowthTests
         StepTo(sim, (2L * TicksPerDay) + (3 * TicksPerHour));
         Assert.Equal([300, 300, 300, 240, 240, 240], table.Settlements.Select(s => s.Garrison));
     }
-
-    [Theory]
-    [Trait("Req", "FR-FAC-09")]
-    [InlineData(300, 300, 100, 1000, 30_000)] // full: the level's rate
-    [InlineData(300, 0, 100, 1000, 60_000)] // empty: twice the rate
-    [InlineData(300, 100, 100, 1000, 49_980)] // 30 × (1000 + 666) / 1000
-    [InlineData(300, 100, 100, 0, 30_000)] // no boost in the data
-    [InlineData(240, 400, 100, 1000, 24_000)] // above the cap: nothing missing
-    [InlineData(0, 0, 100, 1000, 0)]
-    public void TheDailyRegrowthGrowsWithTheMissingShare(int cap, int garrison, int regen, int boost, long perDayPermille) =>
-        Assert.Equal(perDayPermille, FactionRules.GarrisonRegenPerDayPermille(cap, garrison, regen, boost));
 
     // Wave 2 (V1-C, 03_plan §D п. 5): the level is the highest of the one it has, the calendar's (the floor) and the might's.
     [Fact]

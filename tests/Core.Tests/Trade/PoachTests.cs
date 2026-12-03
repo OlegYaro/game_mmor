@@ -33,12 +33,10 @@ public sealed class PoachTests
         Assert.Equal(105, PoachRules.Price(Poaching, healer, village with { Level = 1 }, 0));
         Assert.Equal(157, PoachRules.Price(Poaching, healer, village with { Level = 2 }, 2));
 
-        // The formula of M5 C4 is the case of 100 % and a full step per level.
-        PoachingDef before = Poaching with { PricePercent = 100, LevelStepPercent = 100 };
-        Assert.Equal(150, PoachRules.Price(before, healer, village, 0));
-        Assert.Equal(187, PoachRules.Price(before, healer, village, 1));
-        Assert.Equal(300, PoachRules.Price(before, healer, village with { Level = 1 }, 0));
-        Assert.Equal(675, PoachRules.Price(before, healer, village with { Level = 2 }, 2));
+        // At 100 % the price is the base, with the same quarter per recent poaching.
+        PoachingDef full = Poaching with { PricePercent = 100 };
+        Assert.Equal(150, PoachRules.Price(full, healer, village, 0));
+        Assert.Equal(187, PoachRules.Price(full, healer, village, 1));
     }
 
     [Fact]
@@ -94,7 +92,7 @@ public sealed class PoachTests
     [Trait("Req", "FR-NPC-14")]
     public void TheTownKeepsItsLastSpecialistOfAProfession()
     {
-        (Simulation sim, _, SettlementRecord town) = PoachTown(level: 0); // a village: 2 healers, 2 blacksmiths (wave 4: no armorer)
+        (Simulation sim, _, SettlementRecord town) = PoachTown(level: 0); // a village: 2 healers, 2 blacksmiths
         Assert.Equal(TradeRefusal.None, PoachRules.Check(sim, "healer", out int price, out _));
         Assert.Equal(105, price);
 

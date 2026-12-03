@@ -14,8 +14,11 @@ public enum SaveErrorKind
     /// <summary>The file was written by a newer build (format version above <see cref="SaveFormat.CurrentVersion"/>).</summary>
     UnsupportedVersion,
 
-    /// <summary>The file is older than the oldest version the migration chain can bring up to date.</summary>
-    MissingMigration,
+    /// <summary>
+    /// The file was written by a build before the format reset of 03.12.2026 (ADR 0040, format version below
+    /// <see cref="SaveFormat.CurrentVersion"/>): it is refused at the header, its body is not read.
+    /// </summary>
+    OldFormat,
 
     /// <summary>The header names a codec this build does not know.</summary>
     UnknownCodec,
@@ -50,7 +53,7 @@ public sealed record SaveError(SaveErrorKind Kind, string Message, bool Unexpect
 
 /// <summary>Outcome of <see cref="SaveGame.Read(Stream, Content.ContentCatalog, Logging.SimLog?)"/>.</summary>
 /// <param name="Simulation">The restored simulation, or null on failure.</param>
-/// <param name="Header">The header after migration (format version is current), or null when it could not be read.</param>
+/// <param name="Header">The header of a file of the current format, or null when it could not be read or was refused.</param>
 /// <param name="SourceFormatVersion">Format version found in the file, or 0 when the header could not be read.</param>
 /// <param name="Error">Why loading failed, or null on success.</param>
 public sealed record SaveLoadResult(Simulation? Simulation, SaveHeader? Header, int SourceFormatVersion, SaveError? Error)

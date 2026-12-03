@@ -192,22 +192,6 @@ public static class FactionRules
     }
 
     /// <summary>
-    /// The garrison's regrowth per day in thousandths of a point: <c>cap × regenPermille × (1000 + depletedPermille ×
-    /// (cap − garrison) / cap) / 1000</c> (27.10.2026: a beaten garrison regrows faster the emptier it is). 0 at a cap of 0.
-    /// </summary>
-    public static long GarrisonRegenPerDayPermille(int cap, int garrison, int regenPermillePerDay, int depletedPermille)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(cap);
-        if (cap == 0)
-        {
-            return 0;
-        }
-
-        long missing = Math.Clamp(cap - (long)garrison, 0, cap);
-        return (long)cap * regenPermillePerDay * (Permille + ((long)depletedPermille * missing / cap)) / Permille;
-    }
-
-    /// <summary>
     /// What a daily amount of <paramref name="perDayPermille"/> thousandths credits in the hour that ends after
     /// <paramref name="hours"/> game hours (from 1): the whole amounts of the running total, so 24 hours credit exactly the
     /// daily amount when it is whole and nothing is lost to rounding.
@@ -266,7 +250,6 @@ public static class FactionRules
 
         long hours = (now.Day * Calendar.HoursPerDay) + now.Hour;
         int capDays = sim.Content.Factions.TreasuryCapDays;
-        int depleted = sim.Content.Raids.GarrisonRegenDepletedPermille;
         CampaignBalanceDef campaign = sim.Content.Campaign;
         List<SettlementRecord> settlements = table.SettlementsList;
         for (int i = 0; i < settlements.Count; i++)
@@ -279,7 +262,8 @@ public static class FactionRules
 
             // The level follows the calendar (the floor) and the might of the events and never falls (wave 2); the garrison
             // regrows to its level's, slower while its huts are razed (frame K-2, the campaign of wave 5b-2), and a garrison
-            // already gathered above it is not cut.
+            // already gathered above it is not cut. The regrowth a day is cap × the level's rate in thousandths of a point, however
+            // empty the garrison (the boost of an emptied one, 0 in the data since wave 2, was cut on 03.12.2026, step 2 wave 2.1).
             // Wave 4a (Г6): a race that grows by points first gets the hour's growth and craft points (and pays for a plunder).
             RaceDef race = FactionIds.RaceOf(sim.Content, s.Faction);
             int growth = CampGrowth.CreditHour(sim, world, s, race, hours);
@@ -289,7 +273,7 @@ public static class FactionRules
             int garrison = s.Garrison;
             if (s.State != SettlementState.Active && garrison < cap)
             {
-                long perDay = GarrisonRegenPerDayPermille(cap, garrison, def.GarrisonRegenPermillePerDay, depleted);
+                long perDay = (long)cap * def.GarrisonRegenPermillePerDay;
                 if (s.RazedUntilTick != FactionTable.Never && sim.Tick < s.RazedUntilTick)
                 {
                     perDay = perDay * campaign.RazeRegenPermille / Permille;

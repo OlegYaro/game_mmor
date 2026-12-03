@@ -104,7 +104,7 @@ public readonly record struct SquadOrder(SquadOrderKind Kind, int Tile, int Targ
 /// <param name="Morale">Its morale, 0 to <see cref="Content.MoraleDef.Max"/>.</param>
 /// <param name="State">Its morale state.</param>
 /// <param name="StartCount">Fighters it had at the start: a fallen one costs <see cref="Content.MoraleDef.LossPenalty"/> divided by this.</param>
-/// <param name="StateTick">Tick the state was last entered; <see cref="Never"/> for a squad a v24 save brought that was not judged yet.</param>
+/// <param name="StateTick">Tick the state was last entered (the squad's forming at the latest).</param>
 /// <param name="TurnFacing">The direction it is turning to; equal to <paramref name="Facing"/> when it is not turning.</param>
 /// <param name="TurnTick">Tick the turn began; <see cref="Never"/> when it is not turning.</param>
 /// <param name="ChargedTick">Tick it was last charged into; <see cref="Never"/> for never.</param>

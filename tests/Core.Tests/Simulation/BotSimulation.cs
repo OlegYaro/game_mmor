@@ -113,7 +113,6 @@ internal sealed record BotScenario(ulong Seed, int MapSize, int Days, int Houses
                     raid.TryGetProperty("swords", out JsonElement swords) ? swords.GetInt32() : 0,
                     raid.TryGetProperty("extraResidents", out JsonElement extra) ? extra.GetInt32() : 0,
                     raid.TryGetProperty("extraFields", out JsonElement fields) ? fields.GetInt32() : 0,
-                    raid.TryGetProperty("callToArms", out JsonElement arms) && arms.GetBoolean(),
                     raid.TryGetProperty("archers", out JsonElement archers) ? archers.GetInt32() : 0,
                     raid.TryGetProperty("bows", out JsonElement bows) ? bows.GetInt32() : 0)
                 : null,
@@ -199,11 +198,10 @@ internal sealed record BotChainsDemand(ulong Seed, IReadOnlyList<string> Farms, 
 /// <param name="Swords">Swords given and handed in at the storage for the recruits (and the replacements of the fallen).</param>
 /// <param name="ExtraResidents">Residents spawned on top of the settlement size before the recruiting (the guards' share of the work).</param>
 /// <param name="ExtraFields">Fields placed on top of the scenario's (their cost given): food for the guards, who do not work.</param>
-/// <param name="CallToArms">True: once a raid is on the map the bot calls everyone to the defence (<see cref="CallToArmsCommand"/>).</param>
 /// <param name="Archers">Archers the bot recruits by choice into the barracks (25.10.2026; the barracks holds both).</param>
 /// <param name="Bows">Bows given and handed in at the storage for the archers (and the replacements of the fallen).</param>
 internal sealed record BotRaidDemand(ulong Seed, int MapSize, Difficulty Difficulty, int Guards, IReadOnlyList<int> Residents, string? Barracks = null,
-    int Swords = 0, int ExtraResidents = 0, int ExtraFields = 0, bool CallToArms = false, int Archers = 0, int Bows = 0);
+    int Swords = 0, int ExtraResidents = 0, int ExtraFields = 0, int Archers = 0, int Bows = 0);
 
 /// <summary>One raid of a bot run.</summary>
 /// <param name="Warned">Tick of the warning.</param>
@@ -368,10 +366,6 @@ internal static class BotSimulation
                 Recruit(sim, barracks, raid); // the fallen are replaced once an hour while the weapons last
             }
 
-            if (raid is { CallToArms: true } && world.Combat.Alarm is { On: true, CallToArms: false } && world.Factions.Parties.Any(p => p.State == Core.Factions.PartyState.Engaged))
-            {
-                sim.Enqueue(new CallToArmsCommand(true)); // everyone to the defence once the raiders are on the map
-            }
             foreach (ResidentEvent e in world.ResidentEvents)
             {
                 if (e.Tick == sim.Tick)

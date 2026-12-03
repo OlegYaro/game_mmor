@@ -106,8 +106,6 @@ public enum HeroOrderResult : byte
 /// </summary>
 /// <param name="Attack">Attack.</param>
 /// <param name="Defense">Defense.</param>
-/// <param name="SpellPower">Spell Power.</param>
-/// <param name="Knowledge">Knowledge.</param>
 /// <param name="Health">
 /// The hero's maximum health (from M4, ADR 0014 a; it starts at <see cref="HeroBalanceDef.Health"/> and grows with the level,
 /// FR-HERO-05). The current health is the hero's <see cref="Combat.Combatant.Hp"/>. Before M4 nothing hurt the hero, so
@@ -123,8 +121,6 @@ public enum HeroOrderResult : byte
 public readonly record struct Hero(
     int Attack,
     int Defense,
-    int SpellPower,
-    int Knowledge,
     int Health,
     int Stamina,
     HeroActivity Activity,
@@ -138,7 +134,7 @@ public readonly record struct Hero(
     public static Hero FromBalance(HeroBalanceDef balance)
     {
         ArgumentNullException.ThrowIfNull(balance);
-        return new Hero(balance.Attack, balance.Defense, balance.SpellPower, balance.Knowledge, balance.Health, balance.Stamina,
+        return new Hero(balance.Attack, balance.Defense, balance.Health, balance.Stamina,
             HeroActivity.Idle, -1, -1, 0, HeroStopReason.None, HeroOrderResult.None);
     }
 
@@ -158,8 +154,6 @@ public readonly record struct Hero(
         ArgumentNullException.ThrowIfNull(writer);
         writer.WriteInt32(Attack);
         writer.WriteInt32(Defense);
-        writer.WriteInt32(SpellPower);
-        writer.WriteInt32(Knowledge);
         writer.WriteInt32(Health);
         writer.WriteInt32(Stamina);
         writer.WriteByte((byte)Activity);

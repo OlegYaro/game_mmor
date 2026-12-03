@@ -37,7 +37,7 @@ public sealed class DevConsoleHeroTests
         (int x, int y) = HeroTestWorld.HeroTile(sim);
         Assert.StartsWith($"hero #0v1 at tile {x},{y} (", hero.Lines[0], StringComparison.Ordinal);
         Assert.EndsWith("| health 100/100 | stamina 100/100", hero.Lines[0], StringComparison.Ordinal);
-        Assert.Equal("attack 2 | defense 2 | spell power 1 | knowledge 1", hero.Lines[1]);
+        Assert.Equal("attack 2 | defense 2", hero.Lines[1]);
         Assert.Equal("activity idle | last stop none | last order none | path none", hero.Lines[2]);
         Assert.Equal("backpack 2/30: [0] wood 100, [1] wood 20", hero.Lines[3]);
         Assert.Equal("equipment: head -, body -, hands -, legs -, weapon -, shield -, ring1 -, ring2 -, amulet -", hero.Lines[4]);

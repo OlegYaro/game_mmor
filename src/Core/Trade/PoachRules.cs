@@ -30,16 +30,17 @@ public static class PoachRules
 {
     /// <summary>
     /// The poaching price of <paramref name="specialist"/> from <paramref name="town"/> after <paramref name="recent"/> recent
-    /// poachings from it: <c>price × pricePercent / 100 × (100 + levelStepPercent × level) / 100 × (100 + recentStepPercent ×
-    /// recent) / 100 × (1000 − discount) / 1000</c>, rounded down once (wave 4, ECO-040; with 100 and 100 the old <c>price × (level + 1) ×
-    /// …</c>; wave 6: <paramref name="discountPermille"/> is the friend's discount, <see cref="FriendPerks.PoachDiscountPermille"/>).
+    /// poachings from it: <c>price × pricePercent / 100 × (100 + recentStepPercent × recent) / 100 × (1000 − discount) / 1000</c>,
+    /// rounded down once (wave 4, ECO-040; the town's level does not move it since the step per level, 0 in the data, was cut on
+    /// 03.12.2026, step 2 wave 2.1; wave 6: <paramref name="discountPermille"/> is the friend's discount,
+    /// <see cref="FriendPerks.PoachDiscountPermille"/>).
     /// </summary>
     public static int Price(PoachingDef poaching, TradeSpecialistDef specialist, SettlementRecord town, int recent, int discountPermille = 0)
     {
         ArgumentNullException.ThrowIfNull(poaching);
         ArgumentNullException.ThrowIfNull(specialist);
-        long price = (long)specialist.Price * poaching.PricePercent * (100 + ((long)poaching.LevelStepPercent * town.Level))
-            * (100 + ((long)poaching.RecentStepPercent * recent)) * (1000 - discountPermille) / 1_000_000_000;
+        long price = (long)specialist.Price * poaching.PricePercent * (100 + ((long)poaching.RecentStepPercent * recent)) * (1000 - discountPermille)
+            / 10_000_000;
         return (int)Math.Min(int.MaxValue, price);
     }
 

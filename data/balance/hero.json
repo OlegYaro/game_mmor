@@ -6,8 +6,6 @@
       "provisional": true,
       "attack": 2,
       "defense": 2,
-      "spellPower": 1,
-      "knowledge": 1,
       "health": 100,
       "stamina": 100,
       "stepTicks": 2,

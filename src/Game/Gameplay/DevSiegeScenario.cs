@@ -27,7 +27,7 @@ public partial class DevSiegeScenario : Node
     private static readonly string[] _interior =
     [
         "barracks", "storage", "campfire", "siege_workshop", "house", "house", "smelter", "forge", "field", "wheat_field", "sawmill", "house",
-        "house", "bakery", "mill", "house", "market", "stonecutter", "well", "house", "house", "house", "house", "house", "house", "house",
+        "house", "bakery", "mill", "house", "market", "stonecutter", "house", "house", "house", "house", "house", "house", "house",
         "house", "house", "house", "house",
     ];
 

@@ -84,7 +84,7 @@ public sealed class VillagerDefenceTests
     [Fact]
     [Trait("Req", "FR-NPC-10")]
     [Trait("Req", "FR-WAR-02")]
-    public void TheAlarmHidesVillagersButEveryoneToTheDefenceKeepsThemFighting()
+    public void TheAlarmHidesVillagersAndTheGuardDefends()
     {
         (Simulation sim, _) = JobTestWorld.NewSettlement();
         GameWorld world = sim.World!;
@@ -98,76 +98,6 @@ public sealed class VillagerDefenceTests
         sim.Enqueue(new SetAlarmCommand(true));
         StepUntil(sim, () => world.Residents.Get(farmer).State == ResidentState.Sheltered, 2000);
         Assert.Equal(ResidentState.Defending, world.Residents.Get(guard).State);
-
-        // Everyone to the defence: the farmer leaves the shelter for a post and takes orders.
-        sim.Enqueue(new CallToArmsCommand(true));
-        sim.Step();
-        Assert.True(AlarmRules.IsCallToArms(sim));
-        Assert.Contains(world.CombatEvents, e => e.Kind == CombatEventKind.CallToArmsChanged && e.Name == "on");
-        StepUntil(sim, () => world.Residents.Get(farmer).State == ResidentState.Defending, 50);
-        Assert.Equal(CombatantConditions.None, CombatantOf(sim, farmer).Flags & CombatantConditions.Sheltered);
-        Assert.True(world.CombatOrders.TryGet(farmer, out CombatOrder post));
-        Assert.Equal((CombatOrderKind.Hold, CombatStance.Defend), (post.Kind, post.Stance));
-        Assert.True(CommandOrders.IsCommandable(sim, farmer));
-
-        // Back to the shelters while the alarm goes on.
-        sim.Enqueue(new CallToArmsCommand(false));
-        StepUntil(sim, () => world.Residents.Get(farmer).State == ResidentState.Sheltered, 2000);
-        Assert.True(AlarmRules.IsOn(sim));
-        Assert.False(world.CombatOrders.Has(farmer));
-
-        // Called to arms again, then the bell calls the alarm off: everyone to the defence ends with it.
-        sim.Enqueue(new CallToArmsCommand(true));
-        sim.Step(5);
-        sim.Enqueue(new SetAlarmCommand(false));
-        sim.Step();
-        Assert.False(AlarmRules.IsOn(sim));
-        Assert.False(AlarmRules.IsCallToArms(sim));
-        Assert.Contains(world.CombatEvents, e => e.Kind == CombatEventKind.CallToArmsChanged && e.Name == "off" && e.Reason == "alarm_off");
-        Assert.NotEqual(ResidentState.Defending, world.Residents.Get(farmer).State);
-
-        // With the alarm off, a call to arms raises it.
-        sim.Enqueue(new CallToArmsCommand(true));
-        sim.Step();
-        Assert.True(AlarmRules.IsOn(sim) && AlarmRules.IsCallToArms(sim));
-        Assert.Equal(AlarmReason.Manual, world.Combat.Alarm.Reason);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-NPC-10")]
-    [Trait("Req", "FR-WAR-02")]
-    public void AVillagerOrderedDuringACallToArmsIsReleasedWhenTheAlarmEnds()
-    {
-        // Correctness audit C-3: a villager the player ordered while everyone was called to arms kept the order for ever.
-        (Simulation sim, _) = JobTestWorld.NewSettlement();
-        GameWorld world = sim.World!;
-        EntityId farmer = JobTestWorld.Spawn(sim, "farmer");
-        EntityId guard = JobTestWorld.Spawn(sim, "guard");
-        sim.Step(20);
-        sim.Enqueue(new CallToArmsCommand(true));
-        StepUntil(sim, () => world.Residents.Get(farmer).State == ResidentState.Defending, 200);
-
-        // The player's own order to both (ByPlayer).
-        sim.Enqueue(new CommandHoldCommand(new UnitSelection([farmer, guard])));
-        sim.Step();
-        Assert.True(world.CombatOrders.TryGet(farmer, out CombatOrder order) && order.ByPlayer);
-        Assert.True(world.CombatOrders.TryGet(guard, out CombatOrder guardOrder) && guardOrder.ByPlayer);
-
-        // While the alarm lasts, release works for the villager (it takes an alarm post again, not the player's order).
-        sim.Enqueue(new CommandReleaseCommand(new UnitSelection([farmer])));
-        sim.Step();
-        Assert.False(world.CombatOrders.TryGet(farmer, out CombatOrder released) && released.ByPlayer);
-        sim.Enqueue(new CommandHoldCommand(new UnitSelection([farmer])));
-        sim.Step();
-        Assert.True(world.CombatOrders.TryGet(farmer, out CombatOrder again) && again.ByPlayer);
-
-        // The bell ends the alarm: the villager loses the order and goes back to work; the soldier's post stays (P-81).
-        sim.Enqueue(new SetAlarmCommand(false));
-        sim.Step();
-        Assert.False(AlarmRules.IsOn(sim));
-        Assert.False(world.CombatOrders.Has(farmer));
-        Assert.True(world.CombatOrders.Has(guard));
-        StepUntil(sim, () => world.Residents.Get(farmer).State is not (ResidentState.Idle or ResidentState.Defending), 2000);
     }
 
     [Fact]

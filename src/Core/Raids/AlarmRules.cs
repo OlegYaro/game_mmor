@@ -22,8 +22,7 @@ namespace Core.Raids;
 /// that leaves the shelter is not sent back for this alarm.</para>
 /// <para><b>While on</b> (every tick of the <c>raid</c> system, residents in entity order; newcomers and leavers are left
 /// alone): a villager (<see cref="Combatants.IsVillager"/>; since 24.10.2026 villagers fight with a club, but the alarm
-/// still hides them unless everyone is called to arms, <see cref="CallToArmsCommand"/>, which makes them defenders like the
-/// soldiers) leaves its job and walks to its home, the center or a finished outpost (P-58), whichever is
+/// still hides them unless they stand in the militia, <see cref="CallMilitiaCommand"/>) leaves its job and walks to its home, the center or a finished outpost (P-58), whichever is
 /// nearest, and takes shelter there (<see cref="ResidentState.Sheltering"/>, then <see cref="ResidentState.Sheltered"/>
 /// with <see cref="CombatantConditions.Sheltered"/>: off the map for the fight; without a way there it shelters where it
 /// stands). A soldier leaves its job (<see cref="ResidentState.Defending"/>) and, while it has no order, gets a
@@ -44,7 +43,7 @@ namespace Core.Raids;
 /// defenders become idle, the fighters of the player lose the orders the alarm gave them (their alarm posts) and the hero
 /// leaves the shelter. The player's own orders stay (25.10.2026, owner's decision «пост держится»: a post lasts until the
 /// player releases it, <see cref="CombatOrder.ByPlayer"/>; before, command-mode.md had the alarm's end take every order),
-/// except those of villagers given during a call to arms: they end with the alarm (30.10.2026, P-125).</para>
+/// except those of villagers: they end with the alarm (30.10.2026, P-125).</para>
 /// </remarks>
 public static partial class AlarmRules
 {
@@ -91,12 +90,7 @@ public static partial class AlarmRules
             return false;
         }
 
-        bool armed = world.Combat.Alarm.CallToArms;
         world.Combat.Alarm = AlarmState.Off;
-        if (armed)
-        {
-            ReportArms(sim, world, "off", "alarm_off");
-        }
 
         // Wave 2b: the militia goes home with the alarm (with the alarm off its members return to work).
         DismissMilitia(sim, world, "alarm_off");
@@ -109,8 +103,8 @@ public static partial class AlarmRules
         Span<CombatOrder> orders = world.CombatOrders.Values;
         for (int i = 0; i < owners.Length; i++)
         {
-            // A villager loses even the player's own order (correctness audit C-3, P-125): out of a call to arms it takes no
-            // orders and could not be released, so it would hold the order and never work again.
+            // A villager loses even the player's own order (correctness audit C-3, P-125): out of the militia it takes no orders and
+            // could not be released, so it would hold the order and never work again.
             if (world.Combatants.TryGet(owners[i], out Combatant c) && c.Faction == FactionIds.Player
                 && (!orders[i].ByPlayer || Combatants.IsVillager(sim, owners[i])))
             {
@@ -233,15 +227,14 @@ public static partial class AlarmRules
                 continue;
             }
 
-            // Villagers take shelter unless everyone is called to arms (24.10.2026) or they stand in the militia (wave 2b); a unit
-            // that never fights always does.
+            // Villagers take shelter unless they stand in the militia (wave 2b); a unit that never fights always does.
             bool member = militia is not null && militia.Contains(entity);
             if (militiaOnly && !member)
             {
                 continue;
             }
 
-            if (content.Get<UnitDef>(c.Unit).Flees || (!world.Combat.Alarm.CallToArms && !member && Combatants.IsVillager(sim, entity)))
+            if (content.Get<UnitDef>(c.Unit).Flees || (!member && Combatants.IsVillager(sim, entity)))
             {
                 continue; // sheltered by the port above (or still at work in the defence's threat)
             }

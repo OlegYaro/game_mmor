@@ -32,16 +32,6 @@
             "minimum": 0,
             "maximum": 1000
           },
-          "spellPower": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1000
-          },
-          "knowledge": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1000
-          },
           "health": {
             "type": "integer",
             "minimum": 1,
@@ -174,8 +164,6 @@
           "provisional",
           "attack",
           "defense",
-          "spellPower",
-          "knowledge",
           "health",
           "stamina",
           "stepTicks",

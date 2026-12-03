@@ -14,7 +14,7 @@ namespace Core.Tests.Travel;
 
 /// <summary>
 /// The travel in saves and replays (M5 slice C5, format v21): a save taken on the way and loaded arrives at the same tick in
-/// the same state; a replay with a travel and its cancelling gives the same hashes; the migration v20 -> v21; the console.
+/// the same state; a replay with a travel and its cancelling gives the same hashes; the console.
 /// </summary>
 [Collection(Buildings.BuildingTestWorld.Collection)]
 public sealed class TravelSaveTests
@@ -76,30 +76,6 @@ public sealed class TravelSaveTests
         Assert.Equal(sim.World.TravelEvents.Select(e => (e.Kind, e.Tick, e.Tile)), player.Simulation.World!.TravelEvents.Select(e => (e.Kind, e.Tick, e.Tile)));
         Assert.Contains(sim.World.TravelEvents, e => e.Kind == TravelEventKind.Cancelled);
         Assert.Contains(sim.World.TravelEvents, e => e.Kind == TravelEventKind.Arrived);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    public void TheV20MigrationAddsNoTravelAndRefusesATableThatHasOne()
-    {
-        (Simulation sim, _, _) = NewTown();
-        byte[] indented = SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true));
-        int newline = Array.IndexOf(indented, (byte)'\n');
-        JsonObject header = JsonNode.Parse(Encoding.UTF8.GetString(indented, 0, newline))!.AsObject();
-        header["formatVersion"] = 20;
-        JsonObject body = JsonNode.Parse(Encoding.UTF8.GetString(indented, newline + 1, indented.Length - newline - 1))!.AsObject();
-        JsonObject withTravels = body.DeepClone().AsObject();
-        Save.SaveTestData.UndoV20(body);
-
-        SaveLoadResult migrated = SaveGame.Read([.. Encoding.UTF8.GetBytes(header.ToJsonString() + "\n"), .. Encoding.UTF8.GetBytes(body.ToJsonString())], sim.Content);
-        SaveLoadResult refused = SaveGame.Read([.. Encoding.UTF8.GetBytes(header.ToJsonString() + "\n"), .. Encoding.UTF8.GetBytes(withTravels.ToJsonString())], sim.Content);
-
-        Assert.True(migrated.Succeeded, migrated.Error?.Message);
-        Assert.Equal(20, migrated.SourceFormatVersion);
-        Assert.Null(migrated.Simulation!.World!.Factions.Travel);
-        // The squads of v25 (the combat hash) form anew after the load of a save before them.
-        Assert.Equal(sim.ComputeHashes().Entries.Where(e => e.Name != "combat"), migrated.Simulation.ComputeHashes().Entries.Where(e => e.Name != "combat"));
-        Assert.False(refused.Succeeded);
     }
 
     [Fact]

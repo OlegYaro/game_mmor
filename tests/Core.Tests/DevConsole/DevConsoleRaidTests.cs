@@ -237,25 +237,14 @@ public sealed class DevConsoleRaidTests
     [Fact]
     [Trait("Req", "NFR-07")]
     [Trait("Req", "FR-NPC-10")]
-    public void AlarmArmsCallsEveryoneToTheDefenceAndResidentsShowHealthAndFightingSkills()
+    public void AlarmHasNoArmsAndResidentsShowHealthAndFightingSkills()
     {
         (Simulation sim, _) = RaidTestWorld.NewTown(villagers: 1);
         ConsoleType console = Console(sim);
 
-        ConsoleResult arms = console.Execute("alarm arms");
-        Assert.True(arms.Success, arms.Text);
-        Assert.Equal($"everyone to the defence on queued for tick {sim.Tick + 1}", arms.Text);
-        Assert.Equal(new CallToArmsCommand(true), Assert.Single(sim.PendingCommands).Command);
-        sim.Step();
-        Assert.True(AlarmRules.IsOn(sim) && AlarmRules.IsCallToArms(sim));
-        Assert.EndsWith("everyone to the defence", console.Execute("raids").Lines[0], StringComparison.Ordinal);
-        Assert.True(console.Execute("alarm arms off").Success);
-        sim.Step();
-        Assert.False(AlarmRules.IsCallToArms(sim));
-        Assert.False(console.Execute("alarm arms maybe").Success);
-        Assert.False(console.Execute("alarm arms on now").Success);
-
-        // Wave 1a: the player is not offered "everyone to arms" any more; the argument is hidden from the usage and the help.
+        // «Все к оружию» was cut on 03.12.2026 (step 2 wave 2.1): `alarm arms` is no command and nothing is queued.
+        Assert.False(console.Execute("alarm arms").Success);
+        Assert.Empty(sim.PendingCommands);
         Assert.DoesNotMatch(@"\barms\b", console.Execute("help").Text);
         Assert.DoesNotMatch(@"\barms\b", console.Execute("help alarm").Text);
         Assert.DoesNotMatch(@"\barms\b", console.Execute("alarm maybe").Text);

@@ -84,12 +84,6 @@
             "maximum": 1000,
             "description": "A camp sends no raid while its garrison is below this share of its level's, in thousandths."
           },
-          "garrisonRegenDepletedPermille": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 10000,
-            "description": "The daily garrison regrowth is multiplied by 1 + this × missing share / 1000."
-          },
           "maxFighters": {
             "type": "integer",
             "minimum": 1,
@@ -746,7 +740,6 @@
           "maxGarrisonSharePermille",
           "minSourceGarrison",
           "minSourceGarrisonPermille",
-          "garrisonRegenDepletedPermille",
           "maxFighters",
           "gatherTicks",
           "strategicTicksPerTile",

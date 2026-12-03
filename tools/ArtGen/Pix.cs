@@ -58,7 +58,6 @@ public static class Ramps
     public static readonly Ramp Roof = new(0x220a06, 0x7a2818, 0xa83c24, 0xcc5a36, 0xec8a5c);
     public static readonly Ramp Plaster = new(0x2a2418, 0xb3a282, 0xd6c6a2, 0xece0c2, 0xfbf4e2);
     public static readonly Ramp Orc = new(0x0e1a0a, 0x34501c, 0x4e7028, 0x6e9236, 0xa0c060);
-    public static readonly Ramp Fur = new(0x1a1008, 0x5a3a1c, 0x86603a, 0xae8a5e, 0xd8bc90);
     public static readonly Ramp Skin = new(0x3a1d12, 0xb46e4c, 0xdc966c, 0xf2b98e, 0xffdcbc);
     public static readonly Ramp SkinT = new(0x2e160c, 0x94573a, 0xbd7a52, 0xd99b6e, 0xf3c296);
     public static readonly Ramp SkinD = new(0x1e0e08, 0x5e3420, 0x83492c, 0xa5643e, 0xc88a5c);

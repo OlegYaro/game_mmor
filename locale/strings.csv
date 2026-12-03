@@ -64,6 +64,7 @@ ui.crash.report,"Отчёт об ошибке (зерно, тик, журнал)
 ui.crash.content,"Игра не может запуститься: данные игры повреждены или не найдены.","The game cannot start: its data is damaged or missing."
 ui.slot.info,День {0} | зерно {1} | {2} | {3},Day {0} | seed {1} | {2} | {3}
 ui.slot.unreadable,(повреждено),(unreadable)
+ui.slot.old_format,(старая сборка),(old build)
 ui.slot.load,Загрузить,Load
 ui.slot.save,Сохранить,Save
 ui.slot.delete,Удалить,Delete
@@ -103,6 +104,7 @@ ui.toast.save_failed,Не удалось сохранить. Проверьте 
 ui.toast.autosave_failed,Автосохранение не удалось,Autosave failed
 ui.toast.load_failed,Не удалось загрузить сохранение,Could not load the save
 ui.toast.load_version,Сохранение сделано в более новой версии игры,The save was made by a newer game version
+ui.toast.load_old_format,"Сохранение от старой сборки: формат сброшен 03.12.2026, файл не открывается","The save is from an old build: the save format was reset on 03.12.2026, the file does not open"
 ui.toast.load_worldgen,Сохранение несовместимо с этим генератором мира,The save does not match this world generator
 ui.toast.start_failed,Не удалось начать игру,Could not start the game
 ui.error.world_missing,Сцена мира не найдена (World/WorldView.tscn). Карта недоступна,World scene not found (World/WorldView.tscn). The map is unavailable
@@ -374,13 +376,11 @@ profession.lumberjack.name,Лесоруб,Lumberjack
 profession.stonemason.name,Каменотёс,Stonemason
 profession.miner.name,Шахтёр,Miner
 profession.farmer.name,Фермер,Farmer
-profession.hunter.name,Охотник,Hunter
 profession.guard.name,Стражник,Guard
 profession.rider.name,Всадник,Rider
 profession.craftsman.name,Ремесленник,Craftsman
 profession.blacksmith.name,Кузнец,Blacksmith
 profession.healer.name,Лекарь,Healer
-profession.armorer.name,Бронник,Armorer
 build.reason.not_buildable,Это здание пока нельзя построить,This building cannot be built yet
 ui.build.result.not_buildable,Это здание пока нельзя построить,This building cannot be built yet
 build.reason.not_next_to_wall,Лестницу ставят вплотную к стене,Stairs must stand next to a wall
@@ -440,7 +440,6 @@ building.orc_hall.name,Шатёр вождя,Chieftain's hall
 building.orc_hut.name,Хижина орков,Orc hut
 building.human_hall.name,Ратуша людей,Human town hall
 building.market.name,Рынок,Market
-building.well.name,Колодец,Well
 building.orc_bonfire.name,Костёр орков,Orc bonfire
 profession.archer.name,Лучник,Archer
 ui.residents.state.sheltering,Идёт в укрытие,Taking shelter
@@ -726,7 +725,6 @@ building.orc_hall.desc,Шатёр вождя в лагере орков.,The chi
 building.orc_hut.desc,Хижина в лагере орков.,A hut of an orc camp.
 building.human_hall.desc,"Ратуша деревни, города или замка людей: при уничтожении поселение исчезает.","The hall of a human village, town or castle: when it falls, the settlement is gone."
 building.market.desc,"Рынок в поселении людей: герой рядом с ним торгует с городом (клавиша T).","The market of a human settlement: the hero standing next to it trades with the town (key T)."
-building.well.desc,Колодец в поселении людей: у него собираются горожане.,The well of a human settlement: the townsfolk gather there.
 building.orc_bonfire.desc,Костёр в лагере орков: у него греются батраки.,The bonfire of an orc camp: the peons warm themselves there.
 ui.build.card.needs,Нужно: {0},Needs: {0}
 ui.map.expand_hint,Карта: клик или M,Map: click or M
@@ -2762,6 +2760,7 @@ ui.saves.hint_overwrite,"В слоте уже есть запись: она бу
 ui.saves.hint_load,Игра начнётся с этого места.,The game starts from this point.
 ui.saves.hint_load_running,"Текущая партия будет заменена: всё после её последнего сохранения пропадёт.","The game running now is replaced: everything since its last save is lost."
 ui.saves.unreadable_reason,"Файл повреждён или записан другой версией: загрузить нельзя, только удалить.","The file is broken or from another version: it cannot be loaded, only deleted."
+ui.saves.old_format_reason,"Сохранение от старой сборки, формат сброшен 03.12.2026: загрузить нельзя, только удалить.","The save is from an old build, the save format was reset on 03.12.2026: it cannot be loaded, only deleted."
 ui.saves.when,"день {0}, {1}","day {0}, {1}"
 ui.saves.seed,зерно {0},seed {0}
 ui.saves.written,записано {0},written {0}

@@ -1189,10 +1189,6 @@
       "sound": "bell_alarm"
     },
     {
-      "event": "alarm.call_to_arms",
-      "sound": "horn_raid"
-    },
-    {
       "event": "militia.called",
       "sound": "militia_muster"
     },

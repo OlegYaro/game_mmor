@@ -26,7 +26,6 @@
       "buildHelpersPerSite": 3,
       "buildActionTicks": 50,
       "buildHelpPermille": 1000,
-      "fieldHelp": false,
       "workshopMinLaborers": 2
     }
   ]

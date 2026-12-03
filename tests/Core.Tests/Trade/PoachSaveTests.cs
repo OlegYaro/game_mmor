@@ -13,42 +13,13 @@ using static Core.Tests.Trade.TownTestWorld;
 namespace Core.Tests.Trade;
 
 /// <summary>
-/// Save format v20 (M5 slice C4, FR-SAVE-02/04): the specialists of the settlements that lost some are saved in the factions'
-/// table with the ticks of the poachings and the next refill; a v19 save gets none, so every settlement has the full stock of
-/// its level (<see cref="SaveMigrationV19ToV20"/>). A game saved between poachings and loaded goes on exactly as the one that
-/// was not saved, also when its commands are played back from a replay.
+/// The poaching specialists in saves (M5 slice C4, FR-SAVE-04): the specialists of the settlements that lost some are saved in the
+/// factions' table with the ticks of the poachings and the next refill. A game saved between poachings and loaded goes on exactly as
+/// the one that was not saved, also when its commands are played back from a replay.
 /// </summary>
 [Collection(Buildings.BuildingTestWorld.Collection)]
 public sealed class PoachSaveTests
 {
-    [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    public void MigrationGivesTheTableNoSpecialistRecords()
-    {
-        var body = new JsonObject
-        {
-            ["factions"] = new JsonObject { ["graceUntilTick"] = 90000, ["markets"] = new JsonArray() },
-        };
-
-        new SaveMigrationV19ToV20().Migrate(new JsonObject(), body);
-
-        Assert.Equal("""{"graceUntilTick":90000,"markets":[],"specialists":[]}""", body["factions"]!.ToJsonString());
-    }
-
-    [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    public void MigrationRefusesABodyThatIsNotV19()
-    {
-        var migration = new SaveMigrationV19ToV20();
-
-        Assert.Equal(19, migration.FromVersion);
-        Assert.Contains(SaveMigrations.All, m => m is SaveMigrationV19ToV20);
-        Assert.True(SaveFormat.CurrentVersion >= 20);
-        Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(), new JsonObject()));
-        Assert.Throws<InvalidOperationException>(() => migration.Migrate(new JsonObject(),
-            new JsonObject { ["factions"] = new JsonObject { ["specialists"] = new JsonArray() } }));
-    }
-
     [Fact]
     [Trait("Req", "FR-SAVE-04")]
     public void ABrokenSpecialistRecordIsRejectedOnLoad()
@@ -75,28 +46,6 @@ public sealed class PoachSaveTests
             body => body["factions"]!["specialists"]![0]!["counts"]![0]!["profession"] = "farmer_x");
         Assert.False(SaveGame.Read(unknown, sim.Content).Succeeded);
         Assert.Equal(town.Id, Assert.Single(sim.World!.Factions.Specialists).Settlement);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    [Trait("Req", "FR-NPC-14")]
-    public void TodaysTownSavedAsV19LoadsWithTheSameStateAndTheFullStock()
-    {
-        (Simulation sim, _, SettlementRecord town) = PoachTests.PoachTown(level: 2);
-        sim.Step(20);
-
-        SaveLoadResult loaded = SaveGame.Read(AsV19(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true))), sim.Content);
-
-        Assert.True(loaded.Succeeded, loaded.Error?.ToString());
-        Assert.Equal(19, loaded.SourceFormatVersion);
-        Simulation migrated = loaded.Simulation!;
-        Assert.Equal(sim.World!.Factions.CaptureState(), migrated.World!.Factions.CaptureState());
-        // The squads of v25 (the combat hash) form anew after the load of a save before them.
-        Assert.Equal(sim.ComputeHashes().Entries.Where(e => e.Name != "combat"), migrated.ComputeHashes().Entries.Where(e => e.Name != "combat"));
-        Assert.Empty(migrated.World.Factions.Specialists);
-        Assert.True(sim.Content.TryGetId("blacksmith", out DefId blacksmith));
-        Assert.Equal(4, SettlementSpecialists.CountOf(migrated, town, blacksmith)); // a castle's stock from the data
-        Assert.Equal(TradeRefusal.None, PoachRules.Check(migrated, "blacksmith", out _, out _));
     }
 
     [Fact]
@@ -142,17 +91,6 @@ public sealed class PoachSaveTests
             Assert.Null(straight.Simulation.ComputeHashes().FindFirstMismatch(after.Simulation.ComputeHashes()));
             Assert.Equal(straight.Simulation.World!.Factions.CaptureState(), after.Simulation.World!.Factions.CaptureState());
         }
-    }
-
-    // Today's save turned into format v19: the header's version and the v20 member of the table taken out.
-    private static byte[] AsV19(byte[] indented)
-    {
-        int newline = Array.IndexOf(indented, (byte)'\n');
-        JsonObject header = JsonNode.Parse(Encoding.UTF8.GetString(indented, 0, newline))!.AsObject();
-        header["formatVersion"] = 19;
-        JsonObject body = JsonNode.Parse(Encoding.UTF8.GetString(indented, newline + 1, indented.Length - newline - 1))!.AsObject();
-        SaveTestData.UndoV19(body);
-        return [.. Encoding.UTF8.GetBytes(header.ToJsonString() + "\n"), .. Encoding.UTF8.GetBytes(body.ToJsonString())];
     }
 
     // An indented save with its body edited.

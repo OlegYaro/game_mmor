@@ -139,8 +139,7 @@ internal static partial class BuiltInCommands
     private static ConsoleResult Alarm(DevConsoleContext context, IReadOnlyList<string> args)
     {
         const string UsageText = "Usage: alarm [on|off]";
-        bool arms = args.Count > 0 && args[0] == "arms";
-        if (arms ? args.Count > 2 || (args.Count == 2 && args[1] is not ("on" or "off")) : args.Count > 1 || (args.Count == 1 && args[0] is not ("on" or "off")))
+        if (args.Count > 1 || (args.Count == 1 && args[0] is not ("on" or "off")))
         {
             return ConsoleResult.Fail(UsageText);
         }
@@ -148,13 +147,6 @@ internal static partial class BuiltInCommands
         if (!TryGetWorld(context, out GameWorld? world))
         {
             return NoWorld();
-        }
-
-        if (arms)
-        {
-            bool call = args.Count == 1 || args[1] == "on";
-            PendingCommand queued = context.Simulation.Current.Enqueue(new CallToArmsCommand(call));
-            return ConsoleResult.Ok(string.Create(CultureInfo.InvariantCulture, $"everyone to the defence {(call ? "on" : "off")} queued for tick {queued.ExecuteTick}"));
         }
 
         bool on = args.Count == 0 ? !world.Combat.Alarm.On : args[0] == "on";
@@ -207,7 +199,7 @@ internal static partial class BuiltInCommands
         AlarmState alarm = world.Combat.Alarm;
         List<string> lines =
         [
-            string.Create(inv, $"alarm: {(alarm.On ? $"on ({CombatNames.AlarmReasons[(int)alarm.Reason]}) since tick {alarm.SinceTick}, quiet since {alarm.QuietSinceTick}{(alarm.CallToArms ? ", everyone to the defence" : string.Empty)}" : "off")}{(world.Combat.Militia is { } m ? $", militia {m.Members.Count} of {m.Called} until tick {m.UntilTick}" : string.Empty)}"),
+            string.Create(inv, $"alarm: {(alarm.On ? $"on ({CombatNames.AlarmReasons[(int)alarm.Reason]}) since tick {alarm.SinceTick}, quiet since {alarm.QuietSinceTick}" : "off")}{(world.Combat.Militia is { } m ? $", militia {m.Members.Count} of {m.Called} until tick {m.UntilTick}" : string.Empty)}"),
             string.Create(inv, $"goods wealth {RaidDecision.GoodsWealth(sim)}, grace {(RaidDecision.IsInGrace(sim, world) ? "yes" : "no")} (until tick {world.Factions.GraceUntilTick}, first raid not before tick {RaidDecision.FirstRaidTick(sim, world)}), difficulty {DifficultyNames.ToName(sim.Difficulty)}"),
         ];
         foreach (FactionState state in world.Factions.States)

@@ -836,7 +836,7 @@ internal static partial class JobRules
     // A field or a mine (`kind`): the building with a free slot and something to yield that is nearest by weight; `only`:
     // the building the resident is assigned to (its crew looks there first), or None for every building.
     private static bool TryStartCycleWork(Simulation sim, GameWorld world, EntityId entity, Resident resident, JobKind kind, Spot at, ref ResidentJob job,
-        EntityId only = default, bool foodOnly = false)
+        EntityId only = default)
     {
         EntityId best = EntityId.None;
         int bestGoal = -1;
@@ -847,8 +847,7 @@ internal static partial class JobRules
         {
             if ((only != EntityId.None && owners[i] != only)
                 || !TryGetWorkplace(sim, world, owners[i], kind, out Building building, out WorkDef? work)
-                || !TryCycleOf(sim, world, building, work, out FieldCycle cycle) || !StockLimits.IsWanted(sim, cycle.Item)
-                || (foodOnly && sim.Content.Get<ItemDef>(cycle.Item).FoodValue <= 0))
+                || !TryCycleOf(sim, world, building, work, out FieldCycle cycle) || !StockLimits.IsWanted(sim, cycle.Item))
             {
                 continue;
             }

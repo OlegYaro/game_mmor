@@ -169,7 +169,7 @@ public sealed class TownTests(ITestOutputHelper output)
         JobTestWorld.Fill(sim, storage, "stone", 20);
         Assert.Equal(TradeEventKind.Sold, Assert.Single(TradeTestWorld.Run(sim, new TradeSellCommand("stone", 20))).Kind);
         TradeSpecialistView specialist = Assert.Single(TradeView.Build(sim)!.Specialists);
-        Assert.Equal(trade.TownHirePrice(trade.SpecialistOf(specialist.Profession)!), specialist.Price);
+        Assert.Equal(trade.SpecialistOf(specialist.Profession)!.Price, specialist.Price);
         Assert.True(specialist.Price < trade.HirePrice(trade.SpecialistOf(specialist.Profession)!));
         int residents = sim.World.Residents.Count;
         TradeEvent hired = Assert.Single(TradeTestWorld.Run(sim, new HireSpecialistCommand(specialist.Profession)));

@@ -57,11 +57,12 @@ public sealed record TradePartner(
         return 0;
     }
 
-    /// <summary>What hiring <paramref name="specialist"/> costs here (the caravan's or the town's markup).</summary>
+    /// <summary>What hiring <paramref name="specialist"/> costs here: the caravan adds its markup, a town asks the bare price.</summary>
     public int HirePrice(TradeBalanceDef trade, TradeSpecialistDef specialist)
     {
         ArgumentNullException.ThrowIfNull(trade);
-        return Kind == TradePartnerKind.Town ? trade.TownHirePrice(specialist) : trade.HirePrice(specialist);
+        ArgumentNullException.ThrowIfNull(specialist);
+        return Kind == TradePartnerKind.Town ? specialist.Price : trade.HirePrice(specialist);
     }
 }
 

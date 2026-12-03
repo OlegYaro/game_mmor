@@ -23,7 +23,7 @@ public sealed record BuildingSpec(string Id, int Width, int Height, int Levels, 
 /// <para>
 /// Stages: <c>s0</c> staked-out footprint over a ghost of the building; <c>s1</c> the stone footing and the lower two thirds
 /// of the bare timber frame plus plank piles; <c>s2</c> the walls plastered, the roof battened but not tiled, scaffolding
-/// around; <c>s3</c> the finished building. The campfire, the well and the orc buildings keep the cropped stages (lower third, two thirds).
+/// around; <c>s3</c> the finished building. The campfire and the orc buildings keep the cropped stages (lower third, two thirds).
 /// </para>
 /// <para>
 /// Levels: every building with more than one level is drawn per level. The workshops (sawmill, stonecutter, smelter, forge,
@@ -70,7 +70,6 @@ public static partial class BuildingArt
         new("chapel", 3, 3, 1, 58),
         new("human_hall", 3, 3, 3, 64),
         new("market", 2, 2, 1, 30),
-        new("well", 1, 1, 1, 30),
         new("orc_bonfire", 1, 1, 1, 26),
         new("orc_hut", 2, 2, 1, 40),
         new("orc_hall", 3, 3, 1, 64),
@@ -388,7 +387,6 @@ public static partial class BuildingArt
             case "chapel": Chapel(s, g); break;
             case "human_hall": HumanHall(s, g, level); break;
             case "market": Market(s, g); break;
-            case "well": Well(s.C, g); break;
             case "orc_bonfire": OrcBonfire(s.C, g); break;
             case "orc_hut": OrcHut(s.C, g); break;
             case "orc_hall": OrcHall(s.C, g); break;

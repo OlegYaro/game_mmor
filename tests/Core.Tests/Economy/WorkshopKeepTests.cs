@@ -290,31 +290,6 @@ public sealed class WorkshopKeepTests
         Assert.Throws<ArgumentException>(() => Simulation.Restore(sim.Content, negative));
     }
 
-    [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    public void OlderSavesLoadTheirWorkshopsWithAKeepOfZero()
-    {
-        int workshops = 0;
-        for (int version = 6; version <= SaveFormat.CurrentVersion; version++)
-        {
-            string name = "save_v" + version.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".sav";
-            if (!File.Exists(GoldenFiles.PathOf(name)))
-            {
-                continue;
-            }
-
-            SaveLoadResult loaded = SaveGame.Read(GoldenFiles.ReadBytes(name), SimTestData.Real);
-            Assert.True(loaded.Succeeded, name + ": " + loaded.Error?.Message);
-            foreach (ComponentEntry<Workshop> entry in loaded.Simulation!.World?.Workshops.GetEntries() ?? [])
-            {
-                Assert.Equal(0, entry.Value.Keep);
-                workshops++;
-            }
-        }
-
-        Assert.True(workshops > 0, "no sample has a workshop");
-    }
-
     private static byte[] Hash(Workshop workshop)
     {
         var writer = new Core.Determinism.StateWriter();

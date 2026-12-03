@@ -113,7 +113,11 @@ public sealed record SaveInfo(ulong Seed, long Tick, long Day, int MapSize, Diff
 /// <param name="FileTime">Last write time of the file as reported by the file system (not the wall clock).</param>
 /// <param name="Info">Header data, or null when the file is unreadable.</param>
 /// <param name="Error">Why the file is unreadable, or null.</param>
-public sealed record SaveSlotEntry(SaveSlotId Id, string Path, DateTimeOffset FileTime, SaveInfo? Info, string? Error)
+/// <param name="OldFormat">
+/// True when the file is unreadable because an old build wrote it, before the save format reset of 03.12.2026 (ADR 0040): the
+/// game says so instead of calling the file damaged.
+/// </param>
+public sealed record SaveSlotEntry(SaveSlotId Id, string Path, DateTimeOffset FileTime, SaveInfo? Info, string? Error, bool OldFormat = false)
 {
     /// <summary>True when <see cref="Info"/> could be read.</summary>
     public bool IsReadable => Info is not null;
@@ -309,9 +313,17 @@ public sealed class SaveSlots
     /// and scanned token by token for <c>tick</c> and <c>game</c>, stopping once both are read: no JSON tree is built, so a
     /// slot list stays cheap however large or hostile a file is (robustness audit 4.1, 30.10.2026).
     /// </summary>
-    public static bool TryReadInfo(ReadOnlySpan<byte> data, int ticksPerDay, out SaveInfo? info, out string? error)
+    public static bool TryReadInfo(ReadOnlySpan<byte> data, int ticksPerDay, out SaveInfo? info, out string? error) =>
+        TryReadInfo(data, ticksPerDay, out info, out error, out _);
+
+    /// <summary>
+    /// <see cref="TryReadInfo(ReadOnlySpan{byte}, int, out SaveInfo?, out string?)"/> that also says whether a refused file was
+    /// written before the format reset of 03.12.2026 (<paramref name="oldFormat"/>, ADR 0040); the body of such a file is not read.
+    /// </summary>
+    public static bool TryReadInfo(ReadOnlySpan<byte> data, int ticksPerDay, out SaveInfo? info, out string? error, out bool oldFormat)
     {
         info = null;
+        oldFormat = false;
         int newline = data[..Math.Min(data.Length, SaveFormat.MaxHeaderBytes + 1)].IndexOf((byte)'\n');
         if (newline < 0)
         {
@@ -323,7 +335,7 @@ public sealed class SaveSlots
         try
         {
             if (JsonNode.Parse(data[..newline]) is not JsonObject header
-                || !TryGetInt(header, "formatVersion", out int version)
+                || !TryGetInt(header, SaveFormat.VersionProperty, out int version)
                 || !TryGetString(header, "codec", out string? codec)
                 || header["seed"] is not JsonValue seedNode || !seedNode.TryGetValue(out ulong seed))
             {
@@ -334,6 +346,13 @@ public sealed class SaveSlots
             if (version > SaveFormat.CurrentVersion)
             {
                 error = $"Save format v{version} is newer than this build supports.";
+                return false;
+            }
+
+            if (SaveFormat.IsResetVersion(version))
+            {
+                error = SaveGame.OldFormatMessage(version);
+                oldFormat = true;
                 return false;
             }
 
@@ -502,9 +521,9 @@ public sealed class SaveSlots
             }
 
             byte[] data = File.ReadAllBytes(path);
-            return TryReadInfo(data, _ticksPerDay, out SaveInfo? info, out string? error)
+            return TryReadInfo(data, _ticksPerDay, out SaveInfo? info, out string? error, out bool oldFormat)
                 ? new SaveSlotEntry(id, path, time, info, null)
-                : new SaveSlotEntry(id, path, time, null, error);
+                : new SaveSlotEntry(id, path, time, null, error, oldFormat);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {

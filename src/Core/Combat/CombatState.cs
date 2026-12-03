@@ -22,13 +22,9 @@ public enum AlarmReason : byte
 /// <param name="Reason">Why it is on; <see cref="AlarmReason.None"/> when off.</param>
 /// <param name="SinceTick">Tick it was raised; -1 when off.</param>
 /// <param name="QuietSinceTick">Tick since which no living enemy has been in the settlement; -1 while there is one or the alarm is off.</param>
-/// <param name="CallToArms">
-/// "Everyone to the defence" (24.10.2026, format v11, <see cref="Sim.CallToArmsCommand"/>): while the alarm is on, the
-/// villagers do not take shelter but stand at the posts with the soldiers. False whenever the alarm is off.
-/// </param>
-public readonly record struct AlarmState(bool On, AlarmReason Reason, long SinceTick, long QuietSinceTick, bool CallToArms = false) : IStateHashable
+public readonly record struct AlarmState(bool On, AlarmReason Reason, long SinceTick, long QuietSinceTick) : IStateHashable
 {
-    /// <summary>The alarm when it is off (new game, saves from before format v10).</summary>
+    /// <summary>The alarm when it is off (a new game).</summary>
     public static AlarmState Off { get; } = new(false, AlarmReason.None, -1, -1);
 
     /// <summary>Writes every field in declaration order.</summary>
@@ -39,7 +35,6 @@ public readonly record struct AlarmState(bool On, AlarmReason Reason, long Since
         writer.WriteByte((byte)Reason);
         writer.WriteInt64(SinceTick);
         writer.WriteInt64(QuietSinceTick);
-        writer.WriteBool(CallToArms);
     }
 }
 
@@ -483,7 +478,7 @@ public sealed class CombatState : IStateHashable
         ArgumentNullException.ThrowIfNull(state);
         AlarmState alarm = state.Alarm;
         if (!Enum.IsDefined(alarm.Reason) || alarm.On == (alarm.Reason == AlarmReason.None) || alarm.SinceTick > tick || alarm.QuietSinceTick > tick
-            || (!alarm.On && (alarm.SinceTick != -1 || alarm.QuietSinceTick != -1 || alarm.CallToArms)))
+            || (!alarm.On && (alarm.SinceTick != -1 || alarm.QuietSinceTick != -1)))
         {
             return $"alarm {alarm} is inconsistent";
         }

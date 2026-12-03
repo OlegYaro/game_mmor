@@ -14,7 +14,7 @@ namespace Core.Tests.Jobs;
 
 /// <summary>
 /// The specialists' work (wave 4, ECO-039, ECO-040, ECO-046, SIM-007, ADR 0025): the smith at the forge lets its level raise the
-/// weapon tier, the healer walks to the wounded and treats them; the hunter and the armorer are hidden; poaching is cheaper
+/// weapon tier, the healer walks to the wounded and treats them; poaching is cheaper
 /// than hiring and costs the relation.
 /// </summary>
 [Collection(BuildingTestWorld.Collection)]
@@ -117,22 +117,6 @@ public sealed class SpecialistWorkTests
     }
 
     [Fact]
-    [Trait("Req", "FR-NPC-05")]
-    public void TheHunterAndTheArmorerAreCutFromTheGame()
-    {
-        ContentCatalog content = SimTestData.Real;
-        Assert.True(content.Professions.Single(p => p.Id == "hunter").Hidden);
-        Assert.True(content.Professions.Single(p => p.Id == "armorer").Hidden);
-        Assert.DoesNotContain(content.Trade.Specialists, s => s.Profession is "armorer" or "hunter");
-        Assert.All(content.Loot.Lairs!.Captives, c => Assert.False(content.Professions.Single(p => p.Id == c).Hidden));
-
-        (Simulation sim, _) = JobTestWorld.NewSettlement();
-        EntityId farmer = JobTestWorld.SpawnIdle(sim, "farmer");
-        Assert.NotNull(JobRules.ProfessionRefusal(sim, sim.World!, farmer, "hunter"));
-        Assert.Null(JobRules.ProfessionRefusal(sim, sim.World!, farmer, "lumberjack"));
-    }
-
-    [Fact]
     [Trait("Req", "FR-NPC-14")]
     [Trait("Req", "FR-FAC-04")]
     public void PoachingIsCheaperThanHiringButCostsTheRelation()
@@ -145,7 +129,7 @@ public sealed class SpecialistWorkTests
         {
             int price = PoachRules.Price(poaching, blacksmith, town with { Level = level }, 0);
             Assert.Equal(blacksmith.Price * 70 / 100, price);
-            Assert.True(price < trade.TownHirePrice(blacksmith) && price < trade.HirePrice(blacksmith));
+            Assert.True(price < blacksmith.Price && price < trade.HirePrice(blacksmith));
         }
 
         Assert.Equal(blacksmith.Price * 70 / 100 * 150 / 100, PoachRules.Price(poaching, blacksmith, town, 2));

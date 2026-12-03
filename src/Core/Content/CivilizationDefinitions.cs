@@ -364,23 +364,17 @@ public sealed record TechWeightDef(
 /// specialists must be lured, hired or found (FR-NPC-05, P-15).
 /// </summary>
 /// <param name="Id">Definition id.</param>
-/// <param name="Kind"><c>ordinary</c> or <c>specialist</c>. The specialist list (blacksmith, healer, armorer) is proposal A7 and awaits the owner.</param>
+/// <param name="Kind"><c>ordinary</c> or <c>specialist</c>. The specialists are the blacksmith and the healer.</param>
 /// <param name="Skill">The skill this profession works with.</param>
 /// <param name="JobTypes">Job types residents of this profession take from the job board (values of <see cref="Content.JobTypes"/>), no repeats; empty when none yet.</param>
-/// <param name="Hidden">
-/// Wave 4 (plan §5: the hunter and the armorer are cut from the MVP, v1): the profession stays readable for old saves but the
-/// game offers it nowhere (not in the residents window, not for hire, not as a captive).
-/// </param>
 public sealed record ProfessionDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: RegularExpression("^(ordinary|specialist)$")]
-    [property: Description("ordinary or specialist (wave 4: the blacksmith works at the forge, the healer treats the wounded; the armorer is hidden, v1).")]
+    [property: Description("ordinary or specialist (wave 4: the blacksmith works at the forge, the healer treats the wounded).")]
     string Kind,
     [property: RegularExpression(SkillNames.Pattern)] string Skill,
     [property: Description("Job types this profession takes: chop, plant, quarry, forage, farm, craft, mine or train (a soldier's profession: no other work). No repeats; may be empty.")]
-    IReadOnlyList<string> JobTypes,
-    [property: Description("Wave 4: cut from the MVP (v1); kept for old saves, offered nowhere in the game.")]
-    bool Hidden = false) : IContentDef;
+    IReadOnlyList<string> JobTypes) : IContentDef;
 
 /// <summary>Job types of the resident job board (M3a); the pattern is also emitted into the JSON schemas.</summary>
 public static class JobTypes

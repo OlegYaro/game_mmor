@@ -1,7 +1,6 @@
 namespace ArtGen;
 
-// Slice 1d: the buildings of the faction settlements that grow by level. A human well is a round stone ring with two posts,
-// a little shingle roof, a windlass and a bucket. The orcs live in hide huts (a cone of stitched hides on poles, a dark door
+// Slice 1d: the buildings of the faction settlements that grow by level. The orcs live in hide huts (a cone of stitched hides on poles, a dark door
 // flap, red paint and bones), their chieftain in a large hide hall on a log skirt with a war banner and tusks at the door,
 // and they gather at a big bonfire with a spit. These have no scaffolding: like the campfire their construction stages are
 // the pegged-out ghost, the lower third with plank piles, the lower two thirds and the finished frame.
@@ -13,43 +12,7 @@ public static partial class BuildingArt
     private static readonly Rgba Bone = Rgba.Hex(0xE4DCC4);
 
     // Buildings drawn without a shell or scaffolding (their stages crop the finished frame).
-    private static bool IsSimple(string id) => id is "campfire" or "well" or "orc_bonfire" or "orc_hut" or "orc_hall";
-
-    private static void Well(Canvas c, Geo g)
-    {
-        // The ring: a short cylinder of stones, dark water inside.
-        int rx = 9;
-        int ry = 4;
-        int h = 6;
-        Pt top = new(g.Cx, g.Cy - h);
-        for (int dx = -rx; dx <= rx; dx++)
-        {
-            int dy = (int)Math.Round(ry * Math.Sqrt(1.0 - ((double)(dx * dx) / (rx * rx))));
-            Rgba stone = (((dx + rx) / 3) % 2 == 0 ? Stone : Stone.Shift(-14)).Scale(dx < 0 ? 82 : 100);
-            c.Line(g.Cx + dx, top.Y + dy, g.Cx + dx, g.Cy + dy, stone);
-            c.Set(g.Cx + dx, top.Y + dy + (h / 2), stone.Scale(70));
-        }
-
-        c.FillEllipse(top.X - rx, top.Y - ry, (2 * rx) + 1, (2 * ry) + 1, CutStone);
-        c.FillEllipse(top.X - rx + 2, top.Y - ry + 1, (2 * rx) - 3, (2 * ry) - 1, Rgba.Hex(0x23384C));
-        c.Set(top.X + 2, top.Y - 1, Rgba.Hex(0x5C7C9C));
-
-        // Two posts, the windlass with its rope and bucket, and a small shingle roof.
-        const int postH = 16;
-        Pt left = new(g.Cx - rx + 1, g.Cy - 1);
-        Pt right = new(g.Cx + rx - 1, g.Cy - 1);
-        Post(c, left, postH);
-        Post(c, right, postH);
-        c.Line(left.X, left.Y - postH + 4, right.X, right.Y - postH + 4, Wood);
-        c.Line(g.Cx, left.Y - postH + 5, g.Cx, top.Y - 2, CutWood.Scale(70));
-        c.FillRect(g.Cx - 2, top.Y - 5, 4, 4, Rgba.Hex(0x7A5230));
-        c.FillRect(g.Cx - 2, top.Y - 4, 4, 1, Rgba.Hex(0x4A4A50));
-        Pt ridgeL = new(left.X - 2, left.Y - postH);
-        Pt ridgeR = new(right.X + 2, right.Y - postH);
-        Pt peak = new(g.Cx, left.Y - postH - 7);
-        c.FillAndOutline([ridgeL, peak, ridgeR, new Pt(g.Cx, left.Y - postH + 2)], RoofTile, Ridge);
-        c.Line(peak.X, peak.Y, g.Cx, left.Y - postH + 2, Ridge);
-    }
+    private static bool IsSimple(string id) => id is "campfire" or "orc_bonfire" or "orc_hut" or "orc_hall";
 
     private static void OrcBonfire(Canvas c, Geo g)
     {

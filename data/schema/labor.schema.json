@@ -151,10 +151,6 @@
             "maximum": 100000,
             "description": "Construction ticks one finished helper's action takes off the site, in thousandths of buildActionTicks (provisional)."
           },
-          "fieldHelp": {
-            "type": "boolean",
-            "description": "Laborers help on the food fields while the food is below its hold (false: fields are the farmers' only)."
-          },
           "workshopMinLaborers": {
             "type": "integer",
             "default": -1,
@@ -171,8 +167,7 @@
           "stockLimits",
           "buildHelpersPerSite",
           "buildActionTicks",
-          "buildHelpPermille",
-          "fieldHelp"
+          "buildHelpPermille"
         ],
         "additionalProperties": false
       }

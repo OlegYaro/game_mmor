@@ -334,7 +334,7 @@ internal static partial class BuiltInCommands
         return ConsoleResult.Ok(
         [
             string.Create(inv, $"hero {entity} at tile {position.TileX},{position.TileY} ({position.X},{position.Y}) | health {hero.Health}/{content.Hero.Health} | stamina {hero.Stamina}/{content.Hero.Stamina}"),
-            string.Create(inv, $"attack {hero.Attack} | defense {hero.Defense} | spell power {hero.SpellPower} | knowledge {hero.Knowledge}"),
+            string.Create(inv, $"attack {hero.Attack} | defense {hero.Defense}"),
             $"activity {activity} | last stop {SaveMapper.HeroStopReasonNames[(int)hero.LastStop]} | last order {SaveMapper.HeroOrderResultNames[(int)hero.LastOrder]} | {path}",
             string.Create(inv, $"backpack {inventory.UsedStacks}/{inventory.Backpack.Count}{(backpack.Length == 0 ? string.Empty : ": " + backpack)}"),
             "equipment: " + equipment,

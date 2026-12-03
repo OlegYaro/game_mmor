@@ -160,22 +160,6 @@ public sealed class SaveHeroTests
     }
 
     [Fact]
-    [Trait("Req", "FR-SAVE-02")]
-    public void MigrationRejectsAV2BodyThatAlreadyHasV3Members()
-    {
-        byte[] indented = SaveGame.ToBytes(SaveTestData.BuildHeroGame(1), new SaveWriteOptions(Indented: true));
-        int newline = Array.IndexOf(indented, (byte)'\n');
-        JsonObject header = JsonNode.Parse(indented.AsSpan(0, newline))!.AsObject();
-        header["formatVersion"] = 2;
-        byte[] bytes = [.. Encoding.UTF8.GetBytes(header.ToJsonString()), .. indented.AsSpan(newline)];
-
-        SaveLoadResult result = Load(bytes);
-
-        Assert.Equal(SaveErrorKind.CorruptBody, result.Error!.Kind);
-        Assert.Contains("v3 members", result.Error.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
     [Trait("Req", "FR-SAVE-04")]
     [Trait("Req", "FR-HERO-01")]
     public void AWorldStateWithoutHeroComponentsPromotesTheHeroRevealer()

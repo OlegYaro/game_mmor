@@ -144,7 +144,7 @@ public sealed class WarContentTests
         Assert.Equal((2, 200, 500, 5, 1000, 200), (raids.BaseAngerPerHour, raids.RelationAngerPermille, raids.WealthPerAnger, raids.AngerDecayPerHour, raids.AngerThreshold, raids.ThresholdSpreadPermille));
         Assert.Equal((27_000, 18_000), (raids.CooldownTicks, raids.MinArrivalGapTicks)); // 27.10.2026: three days and two days
         // Wave 2 (V1-C, ADR 0022): the size from the camp (the garrison's share, К17; the population cap, К7), no mirror of the player.
-        Assert.Equal((60, 600, 60, 500, 0, 40), (raids.MinPoints, raids.MaxGarrisonSharePermille, raids.MinSourceGarrison, raids.MinSourceGarrisonPermille, raids.GarrisonRegenDepletedPermille, raids.MaxFighters));
+        Assert.Equal((60, 600, 60, 500, 40), (raids.MinPoints, raids.MaxGarrisonSharePermille, raids.MinSourceGarrison, raids.MinSourceGarrisonPermille, raids.MaxFighters));
         Assert.Equal([(0, 0), (1000, 1000), (1300, 750)], new[] { Core.Sim.Difficulty.Peaceful, Core.Sim.Difficulty.Normal, Core.Sim.Difficulty.Hard }
             .Select(d => (raids.DifficultyOf(d).SizePermille, raids.DifficultyOf(d).IntervalPermille)));
         Assert.Equal(new FirstRaidDef(14, 5), raids.FirstRaid);

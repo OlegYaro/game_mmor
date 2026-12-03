@@ -22,7 +22,7 @@ namespace Core.Tests.Save;
 public sealed class SaveUnderOrdersTests(ITestOutputHelper output)
 {
     private static readonly string[] _jobTypes = ["chop", "plant", "quarry", "forage", "farm"];
-    private static readonly string[] _professions = ["builder", "lumberjack", "stonemason", "miner", "farmer", "hunter", "guard"];
+    private static readonly string[] _professions = ["builder", "lumberjack", "stonemason", "miner", "farmer", "guard"];
 
     [Theory]
     [Trait("Category", "Simulation")]

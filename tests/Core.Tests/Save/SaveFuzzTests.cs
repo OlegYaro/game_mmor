@@ -25,7 +25,7 @@ public sealed class SaveFuzzTests
     [InlineData(2UL, true)]
     public void SinglePointMutationsOfAValidSaveNeverThrow(ulong seed, bool busy)
     {
-        Simulation sim = busy ? SaveTestData.BuildBusy() : SaveTestData.BuildV21Sample();
+        Simulation sim = busy ? SaveTestData.BuildBusy() : SaveTestData.BuildTravelSlice();
         byte[] good = SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true));
         int newline = Array.IndexOf(good, (byte)'\n');
         byte[] headerPart = good.AsSpan(0, newline + 1).ToArray();
@@ -105,7 +105,7 @@ public sealed class SaveFuzzTests
     [Trait("Req", "FR-SAVE-02")]
     public void EveryTruncationOfTheHeaderAndBodyIsAnErrorNotAnException()
     {
-        byte[] good = SaveGame.ToBytes(SaveTestData.BuildV21Sample());
+        byte[] good = SaveGame.ToBytes(SaveTestData.BuildTravelSlice());
         // Cut after every byte of the first part, then in steps through the compressed body.
         for (int length = 0; length < good.Length; length += length < 300 ? 1 : 7)
         {
@@ -120,7 +120,7 @@ public sealed class SaveFuzzTests
     [Trait("Req", "FR-SAVE-02")]
     public void FlippedBytesOfACompressedSaveNeverThrow()
     {
-        byte[] good = SaveGame.ToBytes(SaveTestData.BuildV21Sample());
+        byte[] good = SaveGame.ToBytes(SaveTestData.BuildTravelSlice());
         int newline = Array.IndexOf(good, (byte)'\n');
         for (int at = 0; at < good.Length; at += 3)
         {
@@ -135,22 +135,19 @@ public sealed class SaveFuzzTests
     [Theory]
     [Trait("Req", "FR-SAVE-02")]
     [Trait("Req", "FR-SAVE-04")]
-    [InlineData(2, 11UL)]
-    [InlineData(5, 12UL)]
-    [InlineData(9, 13UL)]
-    [InlineData(10, 14UL)]
-    [InlineData(14, 15UL)]
-    [InlineData(17, 16UL)]
-    [InlineData(19, 17UL)]
-    [InlineData(21, 18UL)]
-    [InlineData(23, 19UL)]
-    public void MutationsOfEveryFrozenSampleGoThroughTheMigrationsWithoutAnUnexpectedFailure(int version, ulong seed)
+    [InlineData("chief", 11UL)]
+    [InlineData("raid", 12UL)]
+    [InlineData("caravan", 13UL)]
+    [InlineData("squads", 14UL)]
+    [InlineData("labor", 15UL)]
+    [InlineData("march", 16UL)]
+    public void MultiPointMutationsOfTheSlicesOfAGameNeverFailUnexpectedly(string slice, ulong seed)
     {
-        // The frozen samples of past formats run the whole migration chain (JsonNode casts), where the audit expected the
-        // uncaught exceptions: three points of each sample's tree are set to edge values per case.
-        byte[] sample = Replay.GoldenFiles.ReadBytes($"save_v{version}.sav");
-        (JsonObject header, string body) = Unpack(sample);
-        Assert.True(SaveGame.Read(Pack(header, body), SimTestData.Real).Succeeded, $"save_v{version}.sav must load unchanged");
+        // Since the format reset (ADR 0040) the slices of a game stand where the frozen samples of past formats stood: three points
+        // of each slice's tree are set to edge values per case.
+        byte[] save = SaveGame.ToBytes(SaveTestData.Slices[slice]());
+        (JsonObject header, string body) = Unpack(save);
+        Assert.True(SaveGame.Read(Pack(header, body), SimTestData.Real).Succeeded, $"{slice} must load unchanged");
 
         ulong state = seed * 0x9E3779B97F4A7C15UL;
         object?[] edges = [0, -1, int.MaxValue, int.MinValue, long.MaxValue, "", null, "array", "object"];
@@ -182,7 +179,7 @@ public sealed class SaveFuzzTests
 
             SaveLoadResult result = SaveGame.Read(Pack(header, tree.ToJsonString()), SimTestData.Real);
             Assert.True(result.Succeeded || result.Error is not null);
-            Assert.False(result.Error?.Unexpected ?? false, $"v{version} case {i}: {result.Error?.Message}");
+            Assert.False(result.Error?.Unexpected ?? false, $"{slice} case {i}: {result.Error?.Message}");
         }
     }
 
@@ -194,7 +191,7 @@ public sealed class SaveFuzzTests
     [InlineData(64 * 256, 0)] // one tile past the 64² map (fixed point, 256 per tile)
     public void APositionOffTheMapIsAnInvalidState(int x, int y)
     {
-        Simulation sim = SaveTestData.BuildV21Sample();
+        Simulation sim = SaveTestData.BuildTravelSlice();
         (JsonObject header, string body) = Unpack(SaveGame.ToBytes(sim, new SaveWriteOptions(Indented: true)));
         JsonObject tree = JsonNode.Parse(body)!.AsObject();
         JsonObject position = tree["components"]!["position"]!.AsArray()[0]!.AsObject();
@@ -239,20 +236,18 @@ public sealed class SaveFuzzTests
 
     [Fact]
     [Trait("Req", "FR-SAVE-01")]
-    public void TheSlotListReadsEveryFrozenSampleAndEveryDamagedOneWithoutThrowing()
+    public void TheSlotListReadsTheGoldenSampleAndEveryDamagedOneWithoutThrowing()
     {
-        for (int version = 1; version <= SaveFormat.CurrentVersion; version++)
+        byte[] sample = Replay.GoldenFiles.ReadBytes(SaveRoundTripTests.GoldenSample);
+        Assert.True(SaveSlots.TryReadInfo(sample, 9000, out SaveInfo? info, out string? error, out bool oldFormat), error);
+        Assert.Equal(SaveFormat.CurrentVersion, info!.FormatVersion);
+        Assert.False(oldFormat);
+        for (int at = 0; at < sample.Length; at += 5)
         {
-            byte[] sample = Replay.GoldenFiles.ReadBytes($"save_v{version}.sav");
-            Assert.True(SaveSlots.TryReadInfo(sample, 9000, out SaveInfo? info, out string? error), $"v{version}: {error}");
-            Assert.Equal(version, info!.FormatVersion);
-            for (int at = 0; at < sample.Length; at += 5)
-            {
-                byte[] damaged = (byte[])sample.Clone();
-                damaged[at] ^= 0x21;
-                bool ok = SaveSlots.TryReadInfo(damaged, 9000, out SaveInfo? read, out string? why);
-                Assert.True(ok ? read is not null : why is not null, $"v{version} byte {at}");
-            }
+            byte[] damaged = (byte[])sample.Clone();
+            damaged[at] ^= 0x21;
+            bool ok = SaveSlots.TryReadInfo(damaged, 9000, out SaveInfo? read, out string? why);
+            Assert.True(ok ? read is not null : why is not null, $"byte {at}");
         }
     }
 

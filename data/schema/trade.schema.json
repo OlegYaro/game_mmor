@@ -209,7 +209,7 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 1000000,
-                  "description": "Price before the markup (research: healer 150, blacksmith 200, armorer 250; provisional)."
+                  "description": "Price before the markup (research: healer 150, blacksmith 200; provisional)."
                 },
                 "settlementStock": {
                   "type": [
@@ -245,13 +245,6 @@
             "minimum": 1,
             "maximum": 32,
             "description": "The hero trades with a town while within this many tiles of its market (Chebyshev, provisional)."
-          },
-          "townSpecialistMarkupPercent": {
-            "type": "integer",
-            "default": 0,
-            "minimum": 0,
-            "maximum": 1000,
-            "description": "Markup of a specialist at a town's market in percent (provisional: none)."
           },
           "poaching": {
             "type": [
@@ -311,13 +304,6 @@
                 "minimum": 1,
                 "maximum": 1000,
                 "description": "Wave 4 (ECO-040): the price in percent of the specialist's price (provisional: 70, below the town's hire)."
-              },
-              "levelStepPercent": {
-                "type": "integer",
-                "default": 100,
-                "minimum": 0,
-                "maximum": 1000,
-                "description": "Wave 4: the price rise per level of the town, percent (100: ×(level + 1); provisional: 0)."
               }
             },
             "required": [

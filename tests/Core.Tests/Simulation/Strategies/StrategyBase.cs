@@ -422,16 +422,6 @@ internal abstract class StrategyBase : IStrategy
         return changed;
     }
 
-    /// <summary>Calls everyone to arms once raiders are on the map (villagers fight with clubs then).</summary>
-    protected static void CallToArmsOnRaid(BotContext bot)
-    {
-        GameWorld world = bot.World;
-        if (world.Combat.Alarm is { On: true, CallToArms: false } && world.Factions.Parties.Any(p => p.Target == Building.PlayerSettlement && p.State == PartyState.Engaged))
-        {
-            bot.Enqueue(new CallToArmsCommand(true));
-        }
-    }
-
     /// <summary>
     /// Iteration 2 (Б23): «Доверить командиру» for the city's defence as soon as its battle opens (the raid's warning): the alarm's posts
     /// and the defence's commander hold it, the bot gives no order of the fight.

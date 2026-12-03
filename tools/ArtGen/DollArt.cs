@@ -109,7 +109,7 @@ public static class DollArt
     public static readonly IReadOnlyList<(string Profession, DollStyle Style)> Residents =
     [
         // UI v2 wave 8: the headgear follows the profession portraits of wave 2 (beanie, felt hat, straw hat with a band, the
-        // miner's leather cap with a lamp, the hunter's fur cap with ear flaps), and each profession wears its own garb.
+        // miner's leather cap with a lamp), and each profession wears its own garb.
         ("lumberjack", new(Rgba.Hex(0xC0392B), Rgba.Hex(0x3C4A5C), Rgba.Hex(0x6B3A1E), Lumberjack, ToolKind.Axe, ToolKind.Axe, Belt: Rgba.Hex(0x1E1E22), Garb: Plaid)),
         ("stonemason", new(Rgba.Hex(0xB9B6AE), Rgba.Hex(0x5C5F6A), Rgba.Hex(0x7A7A7A), FeltHat, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x7C521F), Garb: MasonApron)),
         ("farmer", new(Rgba.Hex(0x5BA24A), Rgba.Hex(0x7A6240), Rgba.Hex(0x5B3A1E), StrawHat, ToolKind.Hoe, ToolKind.Hoe, Garb: Suspenders)),
@@ -118,7 +118,6 @@ public static class DollArt
         ("specialist", new(Rgba.Hex(0x7B4FB0), Rgba.Hex(0x7B4FB0), null, WizardHat, ToolKind.Book, ToolKind.Book, Robe: true, Garb: RobeTrim)),
         ("craftsman", new(Rgba.Hex(0x3E7C8C), Rgba.Hex(0x4A3F34), Rgba.Hex(0x5B3A1E), Headband, ToolKind.Hammer, ToolKind.Hammer, Apron: Rgba.Hex(0x5A3A22), Garb: ToolPocket)),
         ("builder", new(Rgba.Hex(0xD9A441), Rgba.Hex(0x5E4B33), Rgba.Hex(0x4A3320), BuilderCap, ToolKind.Hammer, ToolKind.Hammer, Belt: Rgba.Hex(0x3A2A18), Garb: Vest)),
-        ("hunter", new(Rgba.Hex(0x4E6B3A), Rgba.Hex(0x5A4630), Rgba.Hex(0x3B2A1A), FurCap, ToolKind.Spear, ToolKind.Spear, Pack: Rgba.Hex(0x7A5230), Garb: FurCollar)),
         ("archer", new(Rgba.Hex(0x2F6B4F), Rgba.Hex(0x4A4030), Rgba.Hex(0x5B3A1E), ArcherHood, ToolKind.Bow, ToolKind.Bow, Pack: Rgba.Hex(0x8A5A2B), Belt: Rgba.Hex(0x3A2A18), Garb: Arrows)),
         ("unemployed", new(Rgba.Hex(0x9C9684), Rgba.Hex(0x6E6A5C), Rgba.Hex(0x8A8A8A), null, ToolKind.Bundle, ToolKind.Bundle, Garb: Patched)),
     ];
@@ -947,31 +946,6 @@ public static class DollArt
             c.FillRect(x, y + 2, 1, 4, Haft);
             c.Set(x, y, Rgba.Hex(0xE9E2CF));
             c.Set(x, y + 1, Rgba.Hex(0xC8324B));
-        }
-    }
-
-    // The hunter's fur cap with ear flaps (his portrait's cap).
-    private static void FurCap(Canvas c, bool back)
-    {
-        Rgba fur = Rgba.Hex(0x86603A);
-        c.FillAndOutline([new Pt(12, 6), new Pt(12, 3), new Pt(14, 1), new Pt(18, 1), new Pt(20, 3), new Pt(20, 6)], fur, fur.Scale(45));
-        c.FillRect(12, 4, 8, 2, Rgba.Hex(0xD8BC90));
-        c.Set(14, 2, fur.Shift(30));
-        c.Set(17, 2, fur.Shift(30));
-        c.FillAndOutline([new Pt(11, 4), new Pt(13, 4), new Pt(13, 9), new Pt(11, 9)], fur, fur.Scale(45));
-        c.FillAndOutline([new Pt(19, 4), new Pt(21, 4), new Pt(21, 9), new Pt(19, 9)], fur, fur.Scale(45));
-    }
-
-    // A fur collar on the shoulders and the quiver strap across the chest.
-    private static void FurCollar(Canvas c, bool back)
-    {
-        Rgba fur = Rgba.Hex(0xAE8A5E);
-        c.FillRect(12, 10, 8, 1, fur);
-        c.Set(13, 11, fur.Scale(80));
-        c.Set(18, 11, fur.Scale(80));
-        if (!back)
-        {
-            c.Line(13, 11, 19, 17, Rgba.Hex(0x55311A));
         }
     }
 

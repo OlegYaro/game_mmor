@@ -35,9 +35,6 @@ internal sealed record SettlerOptions
     /// <summary>The hero gathers after the founding (false: only the campfire, storage and first house by hand).</summary>
     public bool HeroWorks { get; init; } = true;
 
-    /// <summary>"Everyone to arms" once raiders are on the map (hidden since wave 1a; kept for the replays and the comparison).</summary>
-    public bool CallToArms { get; init; }
-
     /// <summary>Wave 2b: calls the militia (<see cref="Core.Sim.CallMilitiaCommand"/>) once raiders are on the map.</summary>
     public bool Militia { get; init; }
 
@@ -286,11 +283,6 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
         KeepHousing(bot, spare: 2);
         KeepTownHall(bot);
         KeepStorage(bot);
-        if (_o.CallToArms)
-        {
-            CallToArmsOnRaid(bot);
-        }
-
         if (_o.Militia || _o.MilitiaAtWarning)
         {
             CallMilitiaOnRaid(bot, atWarning: _o.MilitiaAtWarning);

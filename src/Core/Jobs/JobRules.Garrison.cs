@@ -344,11 +344,6 @@ internal static partial class JobRules
             return $"'{profession}' is not an ordinary profession";
         }
 
-        if (def.Hidden)
-        {
-            return $"'{profession}' is cut from the game (wave 4) and offered nowhere";
-        }
-
         if (WorkPriorities.IsSoldier(def))
         {
             return $"'{profession}' is a soldier's profession: soldiers are recruited in a garrison with a weapon";

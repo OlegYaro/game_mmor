@@ -167,14 +167,14 @@ public sealed class SoldierTests
 
         // The order survives a save, the new commands too, and both go on alike.
         sim.Enqueue(new SetGarrisonCommand(barracks, 3, true));
-        sim.Enqueue(new CallToArmsCommand(false)); // refused: nobody is called to arms
+        sim.Enqueue(new CallMilitiaCommand(false)); // refused: no militia is called
         Simulation loaded = SaveGame.Read(SaveGame.ToBytes(sim), sim.Content).Simulation!;
         Assert.Equal(new GarrisonOrder(3, true), loaded.World!.GarrisonOrders.Get(barracks));
         Assert.Equal(sim.ComputeHashes().Entries, loaded.ComputeHashes().Entries);
         sim.Step();
         loaded.Step();
         Assert.Equal(sim.ComputeHashes().Entries, loaded.ComputeHashes().Entries);
-        Assert.Contains(world.CombatEvents, e => e.Kind == CombatEventKind.CommandRejected && e.Name == CallToArmsCommand.KindName);
+        Assert.Contains(world.CombatEvents, e => e.Kind == CombatEventKind.CommandRejected && e.Name == CallMilitiaCommand.KindName);
 
         // 25.10.2026: soldiers are never disbanded. A lower target and "-" are refused; the crew stays.
         EntityId[] before = [.. WorkCrews.Of(world, barracks)];
