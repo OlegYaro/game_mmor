@@ -250,6 +250,9 @@ internal sealed class RunMetrics
     private int _veteransHired;
     private int _hordeNotBeaten;
 
+    // Concept rework step 1: the tick somebody went on the track still followed, or null.
+    private long? _trackOut;
+
     private void Reach(string milestone)
     {
         _milestones.TryAdd(milestone, _bot.Tick);
@@ -763,6 +766,23 @@ internal sealed class RunMetrics
                     break;
                 case FactionEventKind.AllyArrived:
                     _allyArrivals++;
+                    break;
+                case FactionEventKind.RaidTrack:
+                    // Concept rework step 1 (Р5): the steps of «Пойти по следу»; the game hours from the setting out (or, for the hunters'
+                    // word, from the raid's end) to the camp found go to the notes.
+                    Reach("track_" + e.Reason);
+                    if (e.Reason == Core.Raids.Scouting.TrackSetOut)
+                    {
+                        _trackOut ??= e.Tick;
+                    }
+                    else if (e.Reason is Core.Raids.Scouting.TrackFound or Core.Raids.Scouting.TrackHunters)
+                    {
+                        long from = e.Reason == Core.Raids.Scouting.TrackFound && _trackOut is { } setOut ? setOut : world.Factions.LastRaid?.EndTick ?? e.Tick;
+                        long perHour = Math.Max(1, AuditRun.TicksPerDay / Core.Sim.Calendar.HoursPerDay);
+                        _bot.Note($"track: camp {e.Settlement} {(e.Reason == Core.Raids.Scouting.TrackFound ? "found by the scout" : "told by the hunters")} on day {_bot.Day} after {(e.Tick - from) / perHour} game hours");
+                        _trackOut = null;
+                    }
+
                     break;
             }
         }

@@ -583,6 +583,7 @@ public sealed class ContentCatalog
                 if (campaign.Scouting is { } scouting)
                 {
                     CheckTarget<BuildingDef>(file, $"$.items[{index}].scouting.building", campaign.Id, scouting.Building, "building", byId, errors);
+                    AddConsistency(file, index, scouting.CheckConsistency(), errors);
                 }
             }
             else if (def is CharterBalanceDef charters)

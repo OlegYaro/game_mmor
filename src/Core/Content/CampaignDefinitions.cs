@@ -214,13 +214,74 @@ public sealed record CampaignMilitiaDef(
 /// <param name="LookTicks">Ticks the scout watches the camp.</param>
 /// <param name="LossPermille">Chance, in thousandths, that the scout does not come back.</param>
 /// <param name="GatheringLossPermille">The same while a war party of the camp gathers.</param>
+/// <param name="TrackTicksPerTile">
+/// Concept rework step 1 (decision Р5, «Пойти по следу»): ticks a scout on the last raid's track needs for a tile on the way out (Chebyshev
+/// from its lodge, or from where it left, to the raid's camp); slower than to a known camp. Home again at <see cref="TicksPerTile"/>.
+/// </param>
+/// <param name="TrackTripMinTicks">
+/// Fewest ticks a trip on the track takes from leaving to coming home with the camp (the owner's «пара дней», 0.8 of a day); the search at
+/// the camp's end fills what the way out and home leave of it, at least <see cref="LookTicks"/>.
+/// </param>
+/// <param name="TrackTripMaxTicks">Most ticks such a trip takes (2.1 days; the length is a hash of the seed, the scout and the tick it left).</param>
+/// <param name="TrackLostMinTicks">Fewest ticks a scout that lost the track searches on before it finds the camp.</param>
+/// <param name="TrackLostMaxTicks">Most ticks it searches on.</param>
+/// <param name="TrackRetreatedPermille">Chance, in thousandths, that the search ends with the camp found when the raid left with its loot.</param>
+/// <param name="TrackRepelledPermille">The same when the player broke the raid.</param>
+/// <param name="TrackDecayPermillePerDay">The chance falls by this much for every whole day between the raid's end and the scout's leaving.</param>
+/// <param name="TrackMinPermille">The chance never falls below this.</param>
+/// <param name="TrackFledPermille">
+/// Share of the trip the raiders who fled a broken raid spare the scout (they show the way, A2-37): the trip is this much shorter.
+/// </param>
+/// <param name="TrackLaborerPacePermille">
+/// A resident who goes without a scout lodge (none stands, or its scouts are out) needs this much of a scout's time for the whole trip.
+/// </param>
+/// <param name="TrackLaborerLossPermille">Chance, in thousandths, that such a resident does not come back (the lodge's scout: <see cref="LossPermille"/>).</param>
+/// <param name="TrackHintTicks">Ticks after a raid's end when, with its camp unfound and nobody on its track, a letter reminds the player of the track.</param>
+/// <param name="TrackGuaranteeTicks">
+/// Ticks after a raid's end when its camp is known whatever happened: the hunters bring word of it (nobody gets stuck, the owner's Р5).
+/// </param>
 public sealed record ScoutingDef(
     [property: RegularExpression(ContentId.Pattern)] string Building,
     [property: Range(1, 8)] int ScoutsPerLodge,
     [property: Range(1, 100)] int TicksPerTile,
     [property: Range(0, 100000)] int LookTicks,
     [property: Range(0, 1000)] int LossPermille,
-    [property: Range(0, 1000)] int GatheringLossPermille) : IContentSection;
+    [property: Range(0, 1000)] int GatheringLossPermille,
+    [property: Range(1, 100)] int TrackTicksPerTile,
+    [property: Range(1, 1000000)] int TrackTripMinTicks,
+    [property: Range(1, 1000000)] int TrackTripMaxTicks,
+    [property: Range(1, 1000000)] int TrackLostMinTicks,
+    [property: Range(1, 1000000)] int TrackLostMaxTicks,
+    [property: Range(0, 1000)] int TrackRetreatedPermille,
+    [property: Range(0, 1000)] int TrackRepelledPermille,
+    [property: Range(0, 1000)] int TrackDecayPermillePerDay,
+    [property: Range(0, 1000)] int TrackMinPermille,
+    [property: Range(0, 900)] int TrackFledPermille,
+    [property: Range(1000, 5000)] int TrackLaborerPacePermille,
+    [property: Range(0, 1000)] int TrackLaborerLossPermille,
+    [property: Range(1, 10000000)] int TrackHintTicks,
+    [property: Range(1, 10000000)] int TrackGuaranteeTicks) : IContentSection
+{
+    /// <summary>Checks that every range of the track is ordered and that the reminder comes before the hunters' word.</summary>
+    /// <returns>(JSON path below the definition, message) per problem.</returns>
+    public IEnumerable<(string Path, string Message)> CheckConsistency()
+    {
+        if (TrackTripMaxTicks < TrackTripMinTicks)
+        {
+            yield return ("scouting.trackTripMaxTicks", "trackTripMaxTicks is below trackTripMinTicks");
+        }
+
+        if (TrackLostMaxTicks < TrackLostMinTicks)
+        {
+            yield return ("scouting.trackLostMaxTicks", "trackLostMaxTicks is below trackLostMinTicks");
+        }
+
+        if (TrackGuaranteeTicks <= TrackHintTicks)
+        {
+            yield return ("scouting.trackGuaranteeTicks", "the hunters' word (trackGuaranteeTicks) must come after the reminder (trackHintTicks)");
+        }
+    }
+}
 
 /// <summary>A day of work of one profession, in gold.</summary>
 /// <param name="Profession">Profession id.</param>

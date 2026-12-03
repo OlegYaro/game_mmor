@@ -628,7 +628,7 @@
             "default": 0,
             "minimum": 0,
             "maximum": 64,
-            "description": "A raid that was repelled or retreated reveals this many tiles around its source camp: the player's scouts follow its track (iteration 2 И4). 0: none."
+            "description": "Tiles explored around a raid's source camp once it is found: a scout on the raid's track comes home with it, the hunters bring word of it, or (easy scouting) the raid ends (step 1, Р5). 0: none."
           },
           "intel": {
             "type": [

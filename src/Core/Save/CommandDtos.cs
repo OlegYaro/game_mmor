@@ -104,6 +104,8 @@ namespace Core.Save;
 [JsonDerivedType(typeof(HireVeteranCommandDto), Core.Economy.HireVeteranCommand.KindName)]
 [JsonDerivedType(typeof(Core.Raids.ScoutCommandDto), Core.Raids.ScoutCommand.KindName)]
 [JsonDerivedType(typeof(Core.Buildings.TrainRiderCommandDto), Core.Buildings.TrainRiderCommand.KindName)]
+[JsonDerivedType(typeof(Core.Raids.TrackRaidCommandDto), Core.Raids.TrackRaidCommand.KindName)]
+[JsonDerivedType(typeof(ChooseScoutingCommandDto), ChooseScoutingCommand.KindName)]
 public abstract record CommandDto
 {
     /// <summary>JSON name of the discriminator property.</summary>
@@ -208,6 +210,8 @@ public abstract record CommandDto
             Core.Raids.ScoutCommand c => new Core.Raids.ScoutCommandDto(c.Lodge.Index, c.Lodge.Generation, c.Settlement),
             Core.Buildings.TrainRiderCommand c => new Core.Buildings.TrainRiderCommandDto(c.Stable.Index, c.Stable.Generation, c.Swordsman.Index,
                 c.Swordsman.Generation),
+            Core.Raids.TrackRaidCommand => new Core.Raids.TrackRaidCommandDto(),
+            ChooseScoutingCommand c => new ChooseScoutingCommandDto(c.Easy),
             _ => throw new NotSupportedException($"Command kind '{command.Kind}' ({command.GetType().Name}) has no CommandDto."),
         };
     }
@@ -843,6 +847,14 @@ public sealed record ChooseModeCommandDto(string Mode) : CommandDto
 {
     /// <inheritdoc />
     public override ISimCommand ToCommand() => new ChooseModeCommand(Mode ?? string.Empty);
+}
+
+/// <summary>DTO of <see cref="ChooseScoutingCommand"/> (concept rework step 1, format v25 without a bump: a new command kind).</summary>
+/// <param name="Easy">True: «лёгкая разведка».</param>
+public sealed record ChooseScoutingCommandDto(bool Easy) : CommandDto
+{
+    /// <inheritdoc />
+    public override ISimCommand ToCommand() => new ChooseScoutingCommand(Easy);
 }
 
 /// <summary>DTO of <see cref="DevPartyCommand"/> (format v24, wave 5b).</summary>

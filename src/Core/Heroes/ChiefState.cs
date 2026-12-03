@@ -103,10 +103,16 @@ public sealed class ChiefState
     /// <summary>Times the settlement was set back (the soft mode, wave 5b).</summary>
     public int Setbacks { get; internal set; }
 
+    /// <summary>
+    /// Concept rework step 1 (A2-38): «лёгкая разведка», chosen with the party — the camp a raid came from is explored when the raid ends, as
+    /// before decision Р5; off by default (a scout goes on the raid's track, <see cref="Raids.Scouting"/>).
+    /// </summary>
+    public bool EasyScouting { get; internal set; }
+
     /// <summary>True while every field has its default (a new game, or a save before format v24): then it adds nothing to the state hash.</summary>
     public bool IsDefault => Fame == 0 && _talents.Count == 0 && _armory.Count == 0 && _blueprints.Count == 0 && _forge.Count == 0 && _captives.Count == 0
         && _wounds.Count == 0 && BigDealDay == -1 && BigDeals == 0 && TrophiesGiven == 0 && _edicts.Count == 0 && Goal.Length == 0
-        && Mode == DefaultMode && Milestone == 0 && Outcome == PartyRules.None && OutcomeTick == -1 && RuinSinceTick == -1 && Setbacks == 0;
+        && Mode == DefaultMode && Milestone == 0 && Outcome == PartyRules.None && OutcomeTick == -1 && RuinSinceTick == -1 && Setbacks == 0 && !EasyScouting;
 
     internal List<DefId> TalentList => _talents;
 
@@ -160,11 +166,12 @@ public sealed class ChiefState
         OutcomeTick = snapshot.OutcomeTick;
         RuinSinceTick = snapshot.RuinSinceTick;
         Setbacks = snapshot.Setbacks;
+        EasyScouting = snapshot.EasyScouting;
     }
 
     /// <summary>A copy of everything for a save.</summary>
     public ChiefSnapshot Snapshot() => new(Fame, [.. _talents], [.. _armory], [.. _blueprints], [.. _forge], [.. _captives], [.. _wounds], BigDealDay, BigDeals,
-        TrophiesGiven, [.. _edicts], Goal, Mode, Milestone, Outcome, OutcomeTick, RuinSinceTick, Setbacks);
+        TrophiesGiven, [.. _edicts], Goal, Mode, Milestone, Outcome, OutcomeTick, RuinSinceTick, Setbacks, EasyScouting);
 
     /// <summary>
     /// Writes the state when it is not <see cref="IsDefault"/> (a marker, then every field in declaration order), nothing
@@ -230,6 +237,12 @@ public sealed class ChiefState
             writer.WriteInt64(RuinSinceTick);
             writer.WriteInt32(Setbacks);
         }
+
+        // Concept rework step 1 (A2-38): only a party with easy scouting writes it, so every other game hashes as before.
+        if (EasyScouting)
+        {
+            writer.WriteString("easy_scouting");
+        }
     }
 
     private static void WriteIds(StateWriter writer, List<DefId> ids)
@@ -267,6 +280,7 @@ public sealed class ChiefState
 /// <param name="OutcomeTick">Tick of the outcome.</param>
 /// <param name="RuinSinceTick">Tick since which the settlement has had no resident; -1 while it has one (wave 5b).</param>
 /// <param name="Setbacks">Times the settlement was set back (wave 5b).</param>
+/// <param name="EasyScouting">The party's «лёгкая разведка» (concept rework step 1, A2-38).</param>
 public sealed record ChiefSnapshot(
     int Fame,
     IReadOnlyList<DefId> Talents,
@@ -285,4 +299,5 @@ public sealed record ChiefSnapshot(
     string Outcome,
     long OutcomeTick,
     long RuinSinceTick = -1,
-    int Setbacks = 0);
+    int Setbacks = 0,
+    bool EasyScouting = false);

@@ -50,6 +50,29 @@ public static class LineText
     {
         TextArgKind.Key => TranslationServer.Translate(arg.Value).ToString(),
         TextArgKind.KeyList => string.Join(", ", arg.Value.Split('|', StringSplitOptions.RemoveEmptyEntries).Select(Entry)),
+        TextArgKind.Clause => Clause(arg.Value),
         _ => arg.Value,
     };
+
+    // A clause: «key|arg1|arg2» — the text of the key with the translations of the rest as its arguments (concept rework step 1).
+    private static string Clause(string value)
+    {
+        string[] parts = value.Split('|', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        string format = TranslationServer.Translate(parts[0]).ToString();
+        object[] args = [.. parts.Skip(1).Select(p => (object)TranslationServer.Translate(p).ToString())];
+        try
+        {
+            return string.Format(CultureInfo.InvariantCulture, format, args);
+        }
+        catch (FormatException)
+        {
+            GD.PushWarning($"Cinema: the clause '{parts[0]}' does not take {args.Length} argument(s).");
+            return format;
+        }
+    }
 }

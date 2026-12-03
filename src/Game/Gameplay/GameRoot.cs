@@ -534,6 +534,11 @@ public partial class GameRoot : Node
         // Iteration 2 И4: the letter's and the result card's «Ответный поход» open the map on the card of the raid's camp.
         LetterCard.RetaliationTarget = () => _host is { IsRunning: true } h ? Battle.CampaignTargets.RetaliationOf(h.Simulation) : 0;
         LetterCard.Retaliate = settlement => OpenTarget(settlement);
+        // Concept rework step 1 (Р5): «Пойти по следу» in the letters and the result card sends somebody on the last raid's track.
+        LetterCard.TrackTarget = () => _host is { IsRunning: true } h ? Battle.CampaignTargets.TrackTarget(h.Simulation) : 0;
+        LetterCard.TrackRefusal = () => _host is { IsRunning: true } h ? TrackText.Refusal(h.Simulation, key => Tr(key)) : null;
+        LetterCard.Track = () => _host?.Send(new Core.Raids.TrackRaidCommand());
+        LetterCard.TrackNote = () => _host is { IsRunning: true } h ? TrackText.Who(h.Simulation, key => Tr(key)) : string.Empty;
         if (_worldView is not null)
         {
             _playerInput?.Bind(host, _worldView, InputState);

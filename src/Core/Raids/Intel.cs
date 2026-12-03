@@ -267,8 +267,8 @@ public static class Intel
 
     /// <summary>
     /// A battle theatre closed (wired at the end of <see cref="BattleOutcomeRules.Apply"/>): after a defence the raiding faction knows the
-    /// defenders that fought it and the town's fortifications, and the player follows the raid's track to its camp and learns its garrison.
-    /// An assault teaches nothing new: the player saw the camp while there.
+    /// defenders that fought it and the town's fortifications; the player learns the raid's camp on its track (<see cref="Scouting"/>), at once
+    /// only with easy scouting. An assault teaches nothing new: the player saw the camp while there.
     /// </summary>
     public static void OnBattleClosed(Simulation sim, BattleTheatre theatre)
     {
@@ -297,8 +297,11 @@ public static class Intel
         world.Factions.Intel.Set(new IntelRecord(faction, Building.PlayerSettlement, sim.Tick, seen.Count, seen.Count, shooters, gate, wall, towers, cauldron, [],
             CampaignRules.IsOut(world) ? IntelFlags.ArmyAway : 0, before?.WatchedTick ?? FactionTable.Never));
 
-        // The player's scouts follow the track: the camp's garrison after the raid, told as fighters of its level.
-        if (StrategicSettlements.TryGet(world, theatre.Party.Source, out SettlementRecord source) && SettlementMaterializer.TemplateOf(sim.Content, source) is { } template)
+        // Concept rework step 1 (Р5): the player learns the camp on its track (Scouting), so its record is no longer written here: a known camp
+        // would close the goal «Разведайте лагерь» by itself. Only a party with easy scouting (A2-38) still learns the camp's garrison after
+        // the raid, told as fighters of its level.
+        if (Scouting.EasyScouting(sim) && StrategicSettlements.TryGet(world, theatre.Party.Source, out SettlementRecord source)
+            && SettlementMaterializer.TemplateOf(sim.Content, source) is { } template)
         {
             int count = FightersOfPoints(sim.Content, source, source.Garrison);
             (byte g, byte w, byte t) = CampaignEstimate.LayoutOf(sim.Content, template);

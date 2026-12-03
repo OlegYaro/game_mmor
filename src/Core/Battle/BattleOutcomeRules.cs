@@ -16,8 +16,9 @@ namespace Core.Battle;
 /// <item><b>Defence.</b> A raid broken at its retreat line (<c>raids.json retreatAtPermille</c>) brings the chief
 /// <c>chief.json fame.raidRepelled</c>; its adaptation steps as <see cref="RaidDecision.Adapt"/> says; the camp gathers might for the
 /// stacks carried off and the residents killed once survivors walk home (<c>raids.json campGrowth</c>; a beaten raid brings nothing);
-/// the raid becomes <see cref="FactionTable.LastRaid"/> (repelled or retreated) and the circle of <c>raids.json trackRevealTiles</c>
-/// around its camp is explored.</item>
+/// the raid becomes <see cref="FactionTable.LastRaid"/> (repelled or retreated, with the fighters that fled); its camp is found on its track
+/// (<see cref="Scouting"/>, concept rework step 1), and only with easy scouting the circle of <c>raids.json trackRevealTiles</c> around it is
+/// explored at once.</item>
 /// <item><b>Assault.</b> A camp taken (<see cref="BattleRules.OnTaken"/>) brings the chief the deed's fame
 /// (<c>fame.campPlundered</c>, <c>fame.campDestroyed</c>) and the relation reason with its faction (<c>factions.json plunderReason</c>,
 /// <c>destroyReason</c>). The camp's own state (plundered, destroyed, subjugated) and with it the territory it holds stays with
@@ -84,16 +85,18 @@ public static class BattleOutcomeRules
             }
         }
 
-        // Iteration 2 И4: the raid becomes the last raid, and the player's scouts follow its track to its camp.
+        // Iteration 2 И4: the raid becomes the last raid (with the fighters that fled, A2-37). Concept rework step 1 (Р5): its camp is found
+        // on its track (Scouting); only a party with easy scouting (A2-38) explores it now, as before.
         BattlePartyView party = theatre.Party;
         RaidOutcome outcome = Repelled(sim.Content, party) ? RaidOutcome.Repelled : RaidOutcome.Retreated;
-        world.Factions.LastRaid = new LastRaidRecord(party.Source, (byte)theatre.Setup.AttackerFaction, theatre.Setup.EntryTile, result.EndTick, outcome, party.Fallen);
-        if (StrategicSettlements.TryGet(world, party.Source, out SettlementRecord source))
+        world.Factions.LastRaid = new LastRaidRecord(party.Source, (byte)theatre.Setup.AttackerFaction, theatre.Setup.EntryTile, result.EndTick, outcome, party.Fallen,
+            Math.Max(0, party.Survivors));
+        if (Scouting.EasyScouting(sim) && StrategicSettlements.TryGet(world, party.Source, out SettlementRecord source))
         {
             world.Fog.Explore(source.X, source.Y, sim.Content.Raids.TrackRevealTiles);
         }
 
-        // Iteration 2 (Б10): what the raid saw of the town goes home with it; the player's scouts learn the camp's garrison.
+        // Iteration 2 (Б10): what the raid saw of the town goes home with it (with easy scouting the player learns the camp's garrison too).
         Intel.OnBattleClosed(sim, theatre);
     }
 

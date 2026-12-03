@@ -69,7 +69,21 @@
         "ticksPerTile": 3,
         "lookTicks": 375,
         "lossPermille": 100,
-        "gatheringLossPermille": 400
+        "gatheringLossPermille": 400,
+        "trackTicksPerTile": 8,
+        "trackTripMinTicks": 7200,
+        "trackTripMaxTicks": 18900,
+        "trackLostMinTicks": 4500,
+        "trackLostMaxTicks": 9000,
+        "trackRetreatedPermille": 900,
+        "trackRepelledPermille": 750,
+        "trackDecayPermillePerDay": 150,
+        "trackMinPermille": 250,
+        "trackFledPermille": 250,
+        "trackLaborerPacePermille": 1500,
+        "trackLaborerLossPermille": 250,
+        "trackHintTicks": 9000,
+        "trackGuaranteeTicks": 27000
       }
     }
   ]

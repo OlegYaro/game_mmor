@@ -955,7 +955,7 @@ herald.raid_warning,Дозорный: {0} идут {1}! Будут через {2
 chronicle.raid_warning,Дозорный принёс весть: {0} идут {1}.,The watchman brought word: {0} are coming {1}.
 letter.raid_warning.title,Дым на горизонте,Smoke on the horizon
 letter.retaliation.title,Идут мстить,They come for revenge
-letter.raid_warning.body,"{0}, {1} тянет дымом. {2} идут, и их много. Будут через {3} ч. Я насчитал: {4}. {5} Вели звонить в колокол и запирать ворота.","{0}, smoke rises {1}. {2} are coming, and they are many. They will be here in {3} h. I counted: {4}. {5} Bid them ring the bell and bar the gates."
+letter.raid_warning.body,"{0}, {1} тянет дымом. {2} идут — {6}. Будут через {3} ч. Я насчитал: {4}. {5} {7}Вели звонить в колокол и запирать ворота.","{0}, smoke rises {1}. {2} are coming — {6}. They will be here in {3} h. I counted: {4}. {5} {7}Bid them ring the bell and bar the gates."
 cinema.habit.direct,Идут прямо на ворота.,They are heading straight for the gate.
 cinema.habit.weak_wall,"Несут лестницы и высматривают, где стена слабее.",They carry ladders and look for where the wall is weakest.
 cinema.habit.none,"Чего замышляют, не разобрать.","What they are up to, I cannot tell."
@@ -1109,7 +1109,7 @@ goal.become_fortress.title,Станьте крепостью,Become a fortress
 goal.become_fortress.why,"Нужны жители, доски, блоки, золото и замок — ратуша III. Замок держит свой гарнизон, крепость открывает казарму III.","You need residents, boards, blocks, gold and the castle — town hall III. The castle holds a garrison of its own, the fortress opens the barracks III."
 goal.become_fortress.opens,Откроет: {0},Opens: {0}
 goal.scout_camp.title,Разведайте лагерь орков,Scout an orc camp
-goal.scout_camp.why,"Лагерь виден, когда рядом герой, боец или следопыт. Разведка покажет гарнизон и стены.","A camp is seen when the hero, a fighter or a scout is near. Scouting shows its garrison and walls."
+goal.scout_camp.why,"После набега пошлите по следу («Пойти по следу» в итоге боя или в письме): через день-два следопыт найдёт лагерь. Лагерь виден и рядом с героем или бойцом. Разведка покажет гарнизон и стены.","After a raid, send somebody on its track («Follow the track» in the battle result or the letter): in a day or two the scout finds the camp. A camp is also seen when the hero or a fighter is near. Scouting shows its garrison and walls."
 goal.scout_camp.opens,Откроет: оценку похода на этот лагерь,Opens: the estimate of a march on that camp
 goal.build_siege_workshop.title,Постройте осадную мастерскую,Build a siege workshop
 goal.build_siege_workshop.why,"Против частокола и башен боевого лагеря нужны мантелеты и баллиста.","The palisade and towers of a war camp call for mantlets and a ballista."
@@ -2025,7 +2025,7 @@ ui.news.folded_tip,"Окно закрыло ленту вестей. Пока о
 ui.hint.raid_threat,Набег! Следите за врагом на карте.,Raid! Keep an eye on the enemy.
 ui.hint.raid_deploy,Расставьте отряды на стенах и у ворот.,Place squads on the walls and at the gate.
 ui.hint.raid_battle,ПКМ - приказ отряду. Пробел - пауза.,Right click orders a squad. Space pauses.
-ui.hint.raid_result,Итог боя: потери и добыча. Враг вернётся.,Result: losses and loot. The enemy will return.
+ui.hint.raid_result,"Итог боя: потери и добыча. «Пойти по следу» найдёт, откуда пришёл враг.","Result: losses and loot. «Follow the track» finds where the enemy came from."
 ui.window.trade_here_badge,{0} ч,{0} h
 ui.battle.kind.defense,НАБЕГ,RAID
 ui.battle.kind.assault,ШТУРМ,ASSAULT
@@ -2776,3 +2776,96 @@ ui.tip.12,"F2 переключает язык игры между русским
 ui.raid.incoming_head,"Набег, направление: {0}","Raid from the {0}"
 ui.raid.countdown,через {0},in {0}
 ui.map.minimap_title,Окрестности,Surroundings
+ui.track.why.no_scouting,Разведка в этой игре не предусмотрена,Scouting is not part of this game
+ui.track.why.no_raid,"Набегов ещё не было: идти не по чему","No raid yet: there is no track"
+ui.track.why.camp_gone,"Лагеря, откуда пришёл набег, больше нет",The camp the raid came from is gone
+ui.track.why.camp_found,"Лагерь уже найден: он на карте","The camp is found already: it is on the map"
+ui.track.why.scout_out,По следу уже идут,Somebody is on the track already
+ui.track.why.scout_out_hours,"По следу уже идут: вернутся примерно через {0} ч","Somebody is on the track already: back in about {0} h"
+ui.track.why.alarm,"Тревога: по следу сейчас никто не выйдет","Alarm: nobody goes out on the track now"
+ui.track.why.no_scout,"Некого послать: нет свободного жителя","Nobody to send: no free resident"
+ui.track.who.scout,"Пойдёт следопыт из хижины: день-два пути","A scout of the lodge goes: a day or two"
+ui.track.who.alone,"Свободных следопытов нет: пойдёт житель, медленнее и с большим риском","No scout is free: a villager goes, slower and at more risk"
+ui.track.trip,{0} · {1} · вернётся примерно через {2} ч,{0} · {1} · back in about {2} h
+ui.track.phase.searching,ищет след набега,searching the raid's track
+ui.track.phase.returning,возвращается со следа,coming back from the track
+ui.track.sent,Ушли по следу,On the track
+ui.battle.result.track,Пойти по следу,Follow the track
+letter.button.track,Пойти по следу,Follow the track
+ui.target.track_first,"Лагерь не найден: пошлите по следу","The camp is not found: send somebody on the track"
+ui.target.clan,{0} клана «{1}» (вождь {2}),{0} of the {1} clan (chief {2})
+ui.battle.result.clan,"Это был клан «{0}», вождь — {1}","It was the {0} clan, led by {1}"
+ui.newgame.scouting,Разведка,Scouting
+ui.newgame.scouting.track,По следу,On the track
+ui.newgame.scouting.easy,Лёгкая разведка,Easy scouting
+ui.newgame.scouting.track.desc,"После набега лагерь врага надо найти: следопыт идёт по следу и через день-два находит, откуда пришли. Никто не нашёл за 3 дня — весть принесут охотники.","After a raid the enemy camp has to be found: a scout follows the track and finds it in a day or two. If nobody finds it in 3 days, the hunters bring word."
+ui.newgame.scouting.easy.desc,"После набега лагерь врага сразу отмечен на карте, как раньше: можно сразу идти в ответный поход.","After a raid the enemy camp is marked on the map at once, as before: you can strike back right away."
+cinema.raid_size.handful,их горстка,only a handful
+cinema.raid_size.band,это целый отряд,a whole band
+cinema.raid_size.many,и их много,and they are many
+cinema.clan.line,"Это клан «{0}», вождь — {1}. ","It is the {0} clan, led by {1}. "
+clan.blackford.name,Чёрный Брод,Black Ford
+clan.bloodfang.name,Кровавый Клык,Blood Fang
+clan.brokenhorn.name,Сломанный Рог,Broken Horn
+clan.ravenrock.name,Воронья Скала,Raven Rock
+clan.ironjaw.name,Железная Челюсть,Iron Jaw
+clan.ashtusk.name,Пепельный Бивень,Ash Tusk
+clan.grimwater.name,Мёртвая Вода,Grim Water
+clan.redmaw.name,Красная Пасть,Red Maw
+clan.skullhill.name,Черепной Холм,Skull Hill
+clan.thornback.name,Терновый Хребет,Thorn Back
+clan.wolfmire.name,Волчья Топь,Wolf Mire
+clan.stonegut.name,Каменное Брюхо,Stone Gut
+clan.mudfang.name,Грязный Клык,Mud Fang
+clan.crowcliff.name,Вороний Утёс,Crow Cliff
+clan.bonepike.name,Костяная Пика,Bone Pike
+clan.smokevale.name,Дымная Долина,Smoke Vale
+clan.chief.ghash,Гхаш Одноухий,Ghash One-Ear
+clan.chief.uzgar,Узгар Хромой,Uzgar the Lame
+clan.chief.morbuk,Морбук Кривозубый,Morbuk Crooktooth
+clan.chief.rakhul,Ракхул Рыжий,Rakhul the Red
+clan.chief.durbag,Дурбаг Толстошкурый,Durbag Thickhide
+clan.chief.krumpa,Крумпа Старая,Krumpa the Old
+clan.chief.bolgrak,Болграк Бешеный,Bolgrak the Mad
+clan.chief.zhurak,Журак Тихий,Zhurak the Quiet
+clan.chief.narzug,Нарзуг Костолом,Narzug Bonebreaker
+clan.chief.throk,Трок Безносый,Throk Noseless
+clan.chief.skarn,Скарн Меченый,Skarn the Scarred
+clan.chief.varguk,Варгук Волчий,Varguk Wolfkin
+clan.chief.hruzak,Хрузак Дымный,Hruzak Smoke
+clan.chief.brugash,Бругаш Седой,Brugash Greymane
+clan.chief.kaldur,Калдур Железнорукий,Kaldur Ironhand
+clan.chief.murgol,Мургол Лис,Murgol the Fox
+herald.raid_broken,"Набег сломлен! Бежали {1}: по их следу пройти легко.","The raid is broken! {1} fled: their track is easy to follow."
+chronicle.raid_broken,"Сломлен набег: {0} потеряли {1}, бежали {2}.","A raid broken: the {0} lost {1}, {2} fled."
+title.victory.sub_broken,"Бежали {0}: по их следу пройти легко.","{0} fled: their track is easy to follow."
+letter.broken.title,Набег сломлен!,The raid is broken!
+letter.broken.body,"{0}, набег сломлен! {1} потеряли бойцов: {2}, ещё {3} бежали, бросив добычу. Пришли они {4}: по свежему следу беглецов пройти легко — пошли следопыта. {5}Наши павшие: {6}.","{0}, the raid is broken! The {1} lost {2} fighters, and {3} fled, dropping their loot. They came {4}: the fugitives' track is fresh and easy to follow — send a scout. {5}Our fallen: {6}."
+letter.broken.body_none,"{0}, набег сломлен! {1} потеряли бойцов: {2}, ещё {3} бежали, бросив добычу. Пришли они {4}: по свежему следу беглецов пройти легко — пошли следопыта. {5}Наши все живы.","{0}, the raid is broken! The {1} lost {2} fighters, and {3} fled, dropping their loot. They came {4}: the fugitives' track is fresh and easy to follow — send a scout. {5}All of ours are alive."
+letter.track.title,По следу набега,On the raid's track
+letter.track.set_out,"{0}, иду по следу тех, кто пришёл {1}. След свежий. Вернусь примерно через {2} ч.","{0}, I am on the track of those who came {1}. The track is fresh. I will be back in about {2} h."
+letter.track.set_out_alone,"{0}, свободных следопытов нет — иду по следу сам, за теми, кто пришёл {1}. Хожу я медленнее следопыта, и мне опаснее. Вернусь примерно через {2} ч.","{0}, no scout is free, so I follow the track myself — those who came {1}. I am slower than a scout, and it is more dangerous for me. I will be back in about {2} h."
+letter.track.sign_scout,Следопыт {0},"{0}, scout"
+letter.track.sign_alone,"{0}, житель","{0}, a villager"
+letter.track.sign_anon,Следопыт,The scout
+herald.track.set_out,"{0} ушёл по следу набега: вернётся примерно через {1} ч.","{0} went on the raid's track: back in about {1} h."
+chronicle.track.set_out,"{0} ушёл по следу: {1} пришли не из ниоткуда.","{0} went on the track: the {1} came from somewhere."
+herald.track.lost_trail,"{0} потерял след и ищет дальше: ещё около {1} ч.","{0} lost the track and searches on: about {1} h more."
+chronicle.track.lost_trail,"{0} потерял след набега, но не сдался.","{0} lost the raid's track but did not give up."
+letter.track.lost_trail,"{0}, след оборвался у ручья: дождь его смыл. Ищу дальше, по кострищам и сломанным веткам. Вернусь примерно через {1} ч.","{0}, the track broke off at a stream: the rain washed it away. I search on, by old fires and broken twigs. I will be back in about {1} h."
+herald.track.found,"{0} нашёл стоянку: {1} у нас на карте!","{0} found their camp: the {1} are on our map!"
+chronicle.track.found,"{0} нашёл по следу стоянку: {1}.","{0} found the camp on the track: {1}."
+letter.track.found.title,Лагерь найден,The camp is found
+letter.track.found,"{0}, я нашёл их стоянку: {1} сидят там, откуда пришли. {2}Лагерь отмечен на карте: можно разведать его и идти походом.","{0}, I found their camp: the {1} are back where they came from. {2}The camp is marked on the map: you can scout it and march on it."
+herald.track.scout_lost,{0} не вернулся со следа.,{0} did not come back from the track.
+chronicle.track.scout_lost,{0} ушёл по следу и не вернулся.,{0} went on the track and never came back.
+letter.track.scout_lost,"{0}, {1} не вернулся со следа. Пошли другого — или жди: охотники рано или поздно принесут весть.","{0}, {1} did not come back from the track. Send another — or wait: sooner or later the hunters will bring word."
+herald.track.cooling,"След набега остывает: пошлите по следу.","The raid's track grows cold: send somebody on it."
+letter.track.cooling.title,След остывает,The track grows cold
+letter.track.cooling,"{0}, след тех, кто пришёл {1}, остывает. Пошли следопыта, а нет хижины — пойдёт житель. Не пошлёшь — охотники принесут весть примерно через {2} ч.","{0}, the track of those who came {1} grows cold. Send a scout — or, without a lodge, a villager goes. Send nobody and the hunters bring word in about {2} h."
+herald.track.hunters,"Охотники нашли стоянку: {0} отмечены на карте.","The hunters found the camp: the {0} are on the map."
+chronicle.track.hunters,"Охотники принесли весть о стоянке: {0}.","The hunters brought word of the camp: {0}."
+letter.track.hunters.title,Весть от охотников,Word from the hunters
+letter.track.hunters,"{0}, мы видели их костры: {1} стоят там, откуда пришёл набег. {2}Стоянку мы отметили на карте.","{0}, we saw their fires: the {1} camp where the raid came from. {2}We marked it on the map."
+herald.track.nothing,"{0} вернулся ни с чем: лагеря на месте нет.","{0} came back with nothing: the camp is gone."
+chronicle.track.nothing,{0} вернулся со следа ни с чем.,{0} came back from the track with nothing.

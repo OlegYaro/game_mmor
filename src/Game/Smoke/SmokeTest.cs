@@ -156,8 +156,8 @@ public partial class SmokeTest : Node
         return CheckWorld(content, seed, saveDir) ?? CheckConsole(content, seed, saveDir) ?? CheckSeedText() ?? CheckSlots(content, seed) ?? CheckLargeMap(seed)
             ?? WorldRenderSmoke.Check(this, content, seed) ?? RiverRenderSmoke.Check(this, content, seed) ?? AtmosphereSmoke.Check(this, content, seed) ?? BuildingUiSmoke.Check(this, seed) ?? ResidentSmoke.Check(this, seed) ?? CombatSmoke.Check(this, seed) ?? RaidSmoke.Check(this, seed) ?? MilitiaSmoke.Check(this, seed) ?? CommandSmoke.Check(this, seed)
             ?? WindowsUiSmoke.Check(this) ?? ProductionSmoke.Check(this) ?? UiRootSmoke.Check(this, seed) ?? TravelSmoke.Check(this) ?? AudioSmoke.Check(this) ?? LifeSmoke.Check(this, seed)
-            ?? CinemaSmoke.Check(this, seed) ?? GoalSmoke.Check(this, seed) ?? LairSmoke.Check(this, seed) ?? ChiefSmoke.Check(this, seed) ?? PartySmoke.Check(this, seed) ?? SiegeSmoke.Check(this, seed) ?? CampaignSmoke.Check(this, seed) ?? PacifySmoke.Check(this, seed)
-            ?? BattleModeSmoke.Check(this, seed) ?? BattleModeSmoke.CheckAssault(this, seed) ?? NewbieClicksSmoke.Check(this, seed) ?? UiReadabilitySmoke.Check(this, seed) ?? MenuSmoke.Check(this, seed);
+            ?? CinemaSmoke.Check(this, seed) ?? GoalSmoke.Check(this, seed) ?? LairSmoke.Check(this, seed) ?? ChiefSmoke.Check(this, seed) ?? PartySmoke.Check(this, seed) ?? SiegeSmoke.Check(this, seed) ?? CampaignSmoke.Check(this, seed) ?? CampaignSmoke.CheckTrack(this, seed)
+            ?? PacifySmoke.Check(this, seed) ?? BattleModeSmoke.Check(this, seed) ?? BattleModeSmoke.CheckAssault(this, seed) ?? NewbieClicksSmoke.Check(this, seed) ?? UiReadabilitySmoke.Check(this, seed) ?? MenuSmoke.Check(this, seed);
     }
 
     // A small new game (world + fog) survives a save and load through user:// with the same hashes.

@@ -59,8 +59,10 @@ namespace Core.Content;
 /// <param name="WeakWall">How the habit «weak wall» rates a stretch of the player's wall.</param>
 /// <param name="TestRaid">The console's test raid (<c>raidtest</c>, 24.10.2026, P-68).</param>
 /// <param name="TrackRevealTiles">
-/// Radius in tiles explored around the source camp once a raid on the player was repelled or retreated (iteration 2 И4: the scouts follow
-/// its track, so a retaliation is not refused as unexplored); 0 reveals nothing.
+/// Radius in tiles explored around the source camp of a raid once it is found (concept rework step 1, decision Р5): when a scout that went
+/// on the raid's track comes home with its camp (<see cref="Core.Raids.Scouting"/>), when the hunters bring word of it after
+/// <see cref="ScoutingDef.TrackGuaranteeTicks"/>, and right when the raid ends in a game with easy scouting (the old instant reveal of И4);
+/// 0 reveals nothing.
 /// </param>
 public sealed record RaidBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
@@ -104,7 +106,7 @@ public sealed record RaidBalanceDef(
     [property: Description("The raid's habits by weight, chosen by seed (03_plan §C п. 3).")] IReadOnlyList<RaidHabitDef> Habits,
     [property: Description("How the habit «weak_wall» rates a stretch of the player's wall.")] WeakWallDef WeakWall,
     [property: Description("The console's test raid, raidtest (24.10.2026).")] TestRaidDef? TestRaid = null,
-    [property: Range(0, FogBalanceDef.MaxRadius)] [property: Description("A raid that was repelled or retreated reveals this many tiles around its source camp: the player's scouts follow its track (iteration 2 И4). 0: none.")] int TrackRevealTiles = 0,
+    [property: Range(0, FogBalanceDef.MaxRadius)] [property: Description("Tiles explored around a raid's source camp once it is found: a scout on the raid's track comes home with it, the hunters bring word of it, or (easy scouting) the raid ends (step 1, Р5). 0: none.")] int TrackRevealTiles = 0,
     [property: Description("Iteration 2 (Б10): what one side knows of the other's settlement — how the knowledge ages and when the camps strike while the army is away. Omitted: no intel weight.")] RaidIntelDef? Intel = null) : IContentDef
 {
     /// <summary>The test raid's numbers (<see cref="TestRaid"/>); the content check makes sure the data gives them.</summary>

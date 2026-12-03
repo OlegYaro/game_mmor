@@ -66,6 +66,12 @@ public sealed record Moment(MomentKind Kind, long Tick, int X = -1, int Y = -1)
     /// <summary>Wave 5b-2: the numbers of a campaign's letter (the report, the strength at the camp), in the order its kind names; empty otherwise.</summary>
     public IReadOnlyList<long> Numbers { get; init; } = [];
 
+    /// <summary>Concept rework step 1 (A2-15): the clan of the camp the moment is about (an id of the data's list), or empty.</summary>
+    public string Clan { get; init; } = string.Empty;
+
+    /// <summary>Concept rework step 1 (A2-15): the chief of that clan (an id of the data's list), or empty.</summary>
+    public string Chief { get; init; } = string.Empty;
+
     /// <summary>True when the moment has a place on the map.</summary>
     public bool HasPlace => X >= 0 && Y >= 0;
 }
@@ -102,6 +108,9 @@ public sealed class MomentWatcher
     private int _arrivals;
     private long _rumourCycle = long.MinValue;
     private long _rumourHour = -1;
+
+    // Concept rework step 1 (A2-37): the last raid broken (its tick, its camp, its fallen), so its end the same tick is told as a victory.
+    private (long Tick, int Settlement, int Fallen) _repelled = (-1, 0, 0);
 
     /// <summary>
     /// How far ahead the rumour of a raid comes, in ticks (wave 1a, critic K1: the strategic warning days before the messenger;
@@ -269,6 +278,7 @@ public sealed class MomentWatcher
         _fallen.Clear();
         _rumourCycle = long.MinValue;
         _rumourHour = -1;
+        _repelled = (-1, 0, 0);
     }
 
     // The faction and combat journals in the order things happened: within a tick a warning comes before the fights and the end
@@ -313,7 +323,7 @@ public sealed class MomentWatcher
                 _fallen.Clear();
                 (int wx, int wy) = EntryOf(world, e.AtTick);
                 PartyRecord? party = world.Factions.Parties.FirstOrDefault(p => p.Id == e.Shift);
-                moments.Add(new Moment(MomentKind.RaidWarning, e.Tick, wx, wy)
+                moments.Add(Named(sim, e.Settlement, new Moment(MomentKind.RaidWarning, e.Tick, wx, wy)
                 {
                     Faction = faction,
                     Direction = e.Direction,
@@ -322,7 +332,8 @@ public sealed class MomentWatcher
                     Watchman = Watchman(sim, world),
                     Force = party is null ? [] : [.. party.Composition.Select(c => $"{c.Count}*unit.{sim.Content.Get(c.Unit).Id}.name")],
                     Habit = e.Reason.Length == 0 ? "none" : e.Reason,
-                });
+                    Amount = e.Total, // concept rework step 1 (A2-15): the count of the force, so «их много» is said only of many
+                }));
                 break;
             case FactionEventKind.RaidArrived:
                 (int ax, int ay) = EntryOf(world, e.Tick);
@@ -337,16 +348,28 @@ public sealed class MomentWatcher
                     Habit = e.Reason.Length == 0 ? "none" : e.Reason,
                 });
                 break;
+            case FactionEventKind.RaidRepelled:
+                // Concept rework step 1 (A2-37): a broken raid; when some of it fled, its end (RaidRetreated, the same tick) is told as a victory.
+                _repelled = (e.Tick, e.Settlement, e.Shift);
+                break;
             case FactionEventKind.RaidDefeated or FactionEventKind.RaidRetreated:
                 Territory? home = Construction.GetTerritory(sim);
-                moments.Add(new Moment(e.Kind == FactionEventKind.RaidDefeated ? MomentKind.RaidDefeated : MomentKind.RaidRetreated, e.Tick,
+                bool broken = e.Kind == FactionEventKind.RaidRetreated && _repelled.Tick == e.Tick && _repelled.Settlement == e.Settlement;
+                PartyRecord? fled = broken ? world.Factions.Parties.FirstOrDefault(p => p.Id == e.Shift) : null;
+                moments.Add(Named(sim, e.Settlement, new Moment(e.Kind == FactionEventKind.RaidDefeated || broken ? MomentKind.RaidDefeated : MomentKind.RaidRetreated, e.Tick,
                     home?.CenterX ?? -1, home?.CenterY ?? -1)
                 {
                     Faction = faction,
                     Amount = e.Total,
                     Fallen = [.. _fallen],
-                });
+                    Reason = broken ? MomentText.BrokenReason : string.Empty,
+                    Direction = e.Direction,
+                    Numbers = broken ? [_repelled.Fallen, fled is null ? world.Factions.LastRaid?.Fled ?? 0 : RaidParty.CountOf(fled.Composition)] : [],
+                }));
                 _fallen.Clear();
+                break;
+            case FactionEventKind.RaidTrack:
+                moments.Add(Track(sim, world, e, faction));
                 break;
             case FactionEventKind.PlayerRaidStarted:
                 moments.Add(new Moment(MomentKind.PlayerRaidStarted, e.Tick) { Faction = faction, Reason = e.Reason, Amount = e.Total });
@@ -363,6 +386,28 @@ public sealed class MomentWatcher
                 ReadPacification(sim, world, e, faction, moments);
                 break;
         }
+    }
+
+    // Concept rework step 1 (A2-15): the moment with the clan and the chief of camp `settlement` when it has a name.
+    private static Moment Named(Simulation sim, int settlement, Moment moment) =>
+        CampNames.Of(sim, settlement) is { } name ? moment with { Clan = name.Clan, Chief = name.Chief } : moment;
+
+    // Concept rework step 1 (Р5): a step on the last raid's track, told as a report (MomentText.TrackPrefix). The place is the camp once it is
+    // found (the letter's «Показать»), else none.
+    private static Moment Track(Simulation sim, GameWorld world, FactionEvent e, string faction)
+    {
+        bool found = e.Reason is Scouting.TrackFound or Scouting.TrackHunters;
+        (int x, int y) = found && StrategicSettlements.TryGet(world, e.Settlement, out SettlementRecord camp) ? (camp.X, camp.Y) : (-1, -1);
+        var moment = new Moment(MomentKind.CampaignReport, e.Tick, x, y)
+        {
+            Faction = faction,
+            Reason = MomentText.TrackPrefix + e.Reason,
+            Name = e.Total >= 0 ? NameOf(sim.Content, e.Total) : string.Empty,
+            Amount = e.Shift,
+            Direction = e.Direction,
+            AtTick = e.AtTick,
+        };
+        return found ? Named(sim, e.Settlement, moment) : moment;
     }
 
     // Wave 6: the living world — subjugated camps and their tribute, captives, the neighbours' orders and the ally's guards. Every kind

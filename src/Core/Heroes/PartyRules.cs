@@ -208,6 +208,36 @@ public static class PartyRules
         return true;
     }
 
+    /// <summary>
+    /// Executes <see cref="ChooseScoutingCommand"/> (concept rework step 1, A2-38): on the first day, «лёгкая разведка» is turned on or off.
+    /// False with a reason otherwise.
+    /// </summary>
+    internal static bool ChooseScouting(Simulation sim, bool easy, out string? refusal)
+    {
+        refusal = null;
+        if (sim.World is not { } world)
+        {
+            refusal = "no world";
+            return false;
+        }
+
+        if (!CanChooseMode(sim))
+        {
+            refusal = world.Chief.Outcome != None ? "the party is over" : "the scouting is chosen at the start";
+            return false;
+        }
+
+        if (world.Chief.EasyScouting == easy)
+        {
+            refusal = easy ? "easy scouting is on already" : "easy scouting is off already";
+            return false;
+        }
+
+        world.Chief.EasyScouting = easy;
+        sim.Log.Write(sim.Tick, LogLevel.Info, LogCategory, "The party's scouting: {scouting}", LogField.Of("scouting", easy ? "easy" : "on the track"));
+        return true;
+    }
+
     /// <summary>A raid on the settlement was repelled (<see cref="Raids.RaidTactics"/>): a deed milestone of the goal.</summary>
     internal static void OnRaidRepelled(Simulation sim) => OnDeed(sim, MilestoneKinds.RaidRepelled, -1);
 

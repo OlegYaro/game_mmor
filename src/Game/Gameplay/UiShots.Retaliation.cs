@@ -9,9 +9,11 @@ using CoreSimulation = Core.Sim.Simulation;
 namespace Game.Gameplay;
 
 /// <summary>
-/// Iteration 2 wave 1 screenshots (<c>UI_SHOTS_SCENE=retaliation</c>, И4): a town with four guards beats a forced orc raid; the letter of
-/// the beaten raid with «Ответный поход»; the target card of the raid's source on the world map (wave 3b; the HUD panel before); the source
-/// camp explored by the scouts on the map; the card after every soldier fell, which says why. Not a test: the pictures are looked at by a person.
+/// Iteration 2 wave 1 screenshots (<c>UI_SHOTS_SCENE=retaliation</c>, И4; concept rework step 1, the owner's decision Р5): a town with four
+/// guards and a laborer beats a forced orc raid; the letter of the beaten raid with «Пойти по следу» (no «Ответный поход»: the camp is not
+/// found); the target card of the unfound source with «Выступить» shut («Лагерь не найден: пошлите по следу»); the letter of the laborer who
+/// sets out on the track; the letter of the camp found; the source camp on the map; the letter of the beaten raid now with «Ответный поход»;
+/// the card after every soldier fell, which says why. Not a test: the pictures are looked at by a person.
 /// </summary>
 public partial class UiShots
 {
@@ -41,6 +43,7 @@ public partial class UiShots
                 _host.Send(new SpawnResidentCommand("guard"));
             }
 
+            _host.Send(new SpawnResidentCommand(sim.Content.Get(Core.Residents.Wants.LaborerId(sim.Content)).Id));
             sim.Step(2);
             _host.Send(new DevForceRaidCommand("orc", 120));
             sim.Step();
@@ -63,25 +66,67 @@ public partial class UiShots
                 return;
             }
 
+            Step(sim, () => !world.Combat.Alarm.On && world.Heroes.Get(world.HeroEntity).Activity is not (Core.Heroes.HeroActivity.Sheltering
+                or Core.Heroes.HeroActivity.Sheltered), 3000);
             Position hero = sim.Positions.Get(world.HeroEntity);
             view.Camera.CenterOnTile(hero.TileX, hero.TileY);
+            string era = Core.Buildings.Construction.CurrentEra(sim).Id;
+            long perHour = sim.Calendar.TicksPerDay / Calendar.HoursPerDay;
             var moment = new Cinema.Moment(Cinema.MomentKind.RaidDefeated, sim.Tick) { Faction = FactionIds.NameOf(sim.Content, last.Faction) };
-            director.Letter.Present(Cinema.MomentText.For(moment, Core.Buildings.Construction.CurrentEra(sim).Id, sim.Calendar.TicksPerDay / Calendar.HoursPerDay,
-                sim.Content), string.Empty, instant: true, charsPerSecond: 1000);
+            director.Letter.Present(Cinema.MomentText.For(moment, era, perHour, sim.Content), string.Empty, instant: true, charsPerSecond: 1000);
             await Frames(8);
-            await Shot("w1_01_letter_raid_beaten");
+            await Shot("w1_01_letter_raid_beaten_track");
+            director.Letter.Close();
 
-            // Wave 3b: «Ответный поход» opens the world map on the target card of the raid's source.
-            director.Letter.PressRetaliate();
+            // Concept rework step 1 (Р5): the camp is not found, so «Выступить» is shut with the way to find it.
+            _root.OpenTarget(last.Source);
             await Frames(6);
-            await Shot("w1_02_panel_aimed_at_source");
+            await Shot("w1_02_card_camp_not_found");
             _root.Minimap?.Window?.Close();
 
+            // «Пойти по следу»: the laborer sets out (no lodge), and his letter says when he is back.
+            var watcher = new Cinema.MomentWatcher();
+            watcher.Collect(sim, []);
+            director.Letter.Present(Cinema.MomentText.For(moment, era, perHour, sim.Content), string.Empty, instant: true, charsPerSecond: 1000);
+            director.Letter.PressTrack();
+            sim.Step(2);
+            var moments = new List<Cinema.Moment>();
+            watcher.Collect(sim, moments);
+            if (moments.FirstOrDefault(Cinema.MomentText.IsTrack) is { } setOut)
+            {
+                director.Letter.Present(Cinema.MomentText.For(setOut, era, perHour, sim.Content), string.Empty, instant: true, charsPerSecond: 1000);
+                await Frames(8);
+                await Shot("w1_03_letter_track_set_out");
+                director.Letter.Close();
+            }
+
             SettlementRecord source = world.Factions.Settlements.First(s => s.Id == last.Source);
+            long deadline = last.EndTick + (sim.Content.Campaign.Scouting?.TrackGuaranteeTicks ?? 0) + 2;
+            Step(sim, () => Scouting.IsFound(world, source) || sim.Tick >= deadline, 40_000);
+            moments.Clear();
+            watcher.Collect(sim, moments);
+            if (moments.LastOrDefault(Cinema.MomentText.IsTrack) is { } found)
+            {
+                director.Letter.Present(Cinema.MomentText.For(found, era, perHour, sim.Content), string.Empty, instant: true, charsPerSecond: 1000);
+                await Frames(8);
+                await Shot("w1_04_letter_track_found");
+                director.Letter.Close();
+            }
+
             view.Camera.SetZoom(0.5f);
             view.Camera.CenterOnTile(source.X, source.Y);
             await Frames(10);
-            await Shot("w1_03_source_explored");
+            await Shot("w1_05_source_found");
+
+            // Found: the letter of the beaten raid offers «Ответный поход» now.
+            view.Camera.CenterOnTile(hero.TileX, hero.TileY);
+            director.Letter.Present(Cinema.MomentText.For(moment, era, perHour, sim.Content), string.Empty, instant: true, charsPerSecond: 1000);
+            await Frames(8);
+            await Shot("w1_06_letter_raid_beaten_answer");
+            director.Letter.PressRetaliate();
+            await Frames(6);
+            await Shot("w1_07_panel_aimed_at_source");
+            _root.Minimap?.Window?.Close();
 
             foreach (EntityId resident in world.Residents.Entities)
             {
@@ -91,14 +136,11 @@ public partial class UiShots
                 }
             }
 
-            Step(sim, () => !world.Combat.Alarm.On && world.Heroes.Get(world.HeroEntity).Activity is not (Core.Heroes.HeroActivity.Sheltering
-                or Core.Heroes.HeroActivity.Sheltered), 3000);
             sim.Step(2);
-            view.Camera.CenterOnTile(hero.TileX, hero.TileY);
             World.TargetCard? card = _root.OpenTarget(last.Source);
             await Frames(6);
-            await Shot("w1_04_panel_no_army");
-            GD.Print($"UI_SHOTS retaliation: source {last.Source}, card {card?.Settlement}, refusal {CampaignRules.WhyNot(sim, last.Source, "plunder", default)}");
+            await Shot("w1_08_panel_no_army");
+            GD.Print($"UI_SHOTS retaliation: source {last.Source}, found {Scouting.IsFound(world, source)}, card {card?.Settlement}, refusal {CampaignRules.WhyNot(sim, last.Source, "plunder", default)}");
             _root.Minimap?.Window?.Close();
         }
         catch (Exception e)

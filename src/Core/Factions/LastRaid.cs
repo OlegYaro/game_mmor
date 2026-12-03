@@ -37,9 +37,19 @@ internal static class FactionTableLastRaid
 /// <param name="EndTick">Tick the raid's last fighter left the map or fell.</param>
 /// <param name="Outcome">Repelled or retreated.</param>
 /// <param name="Fallen">The raid's fighters killed on the map.</param>
-public sealed record LastRaidRecord(int Source, byte Faction, int EntryTile, long EndTick, RaidOutcome Outcome, int Fallen) : IStateHashable
+/// <param name="Fled">
+/// Concept rework step 1 (A2-37): the raid's fighters that left the map alive (walking home); 0 when none got away. Format v25 without a
+/// bump: written to the save and the hash only when above 0, so a file without it reads as «none fled».
+/// </param>
+public sealed record LastRaidRecord(int Source, byte Faction, int EntryTile, long EndTick, RaidOutcome Outcome, int Fallen, int Fled = 0) : IStateHashable
 {
-    /// <summary>Writes every field in declaration order (the outcome as one byte).</summary>
+    /// <summary>Marks <see cref="Fled"/> in the hash (only when above 0).</summary>
+    public const int FledMarker = -291;
+
+    /// <summary>True for a raid the player broke while some of its fighters fled (they show the way home, A2-37).</summary>
+    public bool BrokenWithFugitives => Outcome == RaidOutcome.Repelled && Fled > 0;
+
+    /// <summary>Writes every field in declaration order (the outcome as one byte); the fled behind their marker only when above 0.</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -49,5 +59,10 @@ public sealed record LastRaidRecord(int Source, byte Faction, int EntryTile, lon
         writer.WriteInt64(EndTick);
         writer.WriteByte((byte)Outcome);
         writer.WriteInt32(Fallen);
+        if (Fled > 0)
+        {
+            writer.WriteInt32(FledMarker);
+            writer.WriteInt32(Fled);
+        }
     }
 }

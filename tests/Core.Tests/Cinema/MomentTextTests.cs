@@ -131,6 +131,84 @@ public sealed partial class MomentTextTests
         yield return new Moment(MomentKind.CampSubjugated, 10, 3, 4) { Faction = "orc", Amount = 30, Numbers = [30, -20] };
         yield return new Moment(MomentKind.TributePaid, 10, 3, 4) { Faction = "orc", Amount = 45, Numbers = [45, 2] };
         yield return new Moment(MomentKind.CaptiveRansomed, 10, 3, 4) { Faction = "orc", Amount = 20, Numbers = [20, 3] };
+
+        // Concept rework step 1: every step of the raid's track (Р5), by a lodge's scout, a resident on his own and nobody; a raid broken with
+        // fugitives (A2-37) with and without our fallen; the warning of a raid of every size naming its clan (A2-15).
+        RaceDef orcs = Content.Races.Single(r => r.Id == "orc");
+        foreach (string step in new[] { Scouting.TrackSetOut, Scouting.TrackLostTrail, Scouting.TrackFound, Scouting.TrackScoutLost, Scouting.TrackNothing,
+            Scouting.TrackCooling, Scouting.TrackHunters })
+        {
+            foreach ((string name, int lodge) in new[] { ("Bram", 1), ("Ann", 0), (string.Empty, 0) })
+            {
+                yield return new Moment(MomentKind.CampaignReport, 10, 3, 4)
+                {
+                    Faction = "orc", Reason = MomentText.TrackPrefix + step, Name = name, Amount = lodge, AtTick = 9000, Clan = orcs.ClanList[0], Chief = orcs.ChiefList[0],
+                };
+            }
+        }
+
+        yield return new Moment(MomentKind.RaidDefeated, 10) { Faction = "orc", Reason = MomentText.BrokenReason, Numbers = [3, 2], Fallen = ["Ann"], Clan = orcs.ClanList[1], Chief = orcs.ChiefList[1] };
+        yield return new Moment(MomentKind.RaidDefeated, 10) { Faction = "orc", Reason = MomentText.BrokenReason, Numbers = [3, 1] };
+        foreach (int count in new[] { 0, 2, 6, 14 })
+        {
+            yield return new Moment(MomentKind.RaidWarning, 10) { Faction = "orc", Reason = "raid", AtTick = 50, Amount = count, Clan = orcs.ClanList[^1], Chief = orcs.ChiefList[^1] };
+        }
+    }
+
+    // Concept rework step 1 (A2-15, A2-37, Р5): the warning says «горстка», «отряд» or «их много» by the force counted and names the clan; a
+    // raid broken with fugitives is a victory with a good seal; every step of the track is a letter, the found camp with a place to show.
+    [Fact]
+    [Trait("Req", "FR-WAR-09")]
+    public void TheRaidsSizeClanVictoryAndTrackAreToldInLetters()
+    {
+        Assert.Equal("cinema.raid_size.handful", MomentText.SizeKey(3));
+        Assert.Equal("cinema.raid_size.band", MomentText.SizeKey(5));
+        Assert.Equal("cinema.raid_size.many", MomentText.SizeKey(10));
+        MomentCard warning = MomentText.For(new Moment(MomentKind.RaidWarning, 0) { Faction = "orc", AtTick = 250, Amount = 4, Clan = "Blackford", Chief = "Ghash" }, "camp", 100, Content);
+        Assert.Equal("cinema.raid_size.handful", warning.LetterBody!.Args[6].Value);
+        Assert.Equal(TextArgKind.Clause, warning.LetterBody.Args[7].Kind);
+        Assert.Equal("cinema.clan.line|clan.blackford.name|clan.chief.ghash", warning.LetterBody.Args[7].Value);
+        MomentCard nameless = MomentText.For(new Moment(MomentKind.RaidWarning, 0) { Faction = "orc", AtTick = 250, Amount = 4 }, "camp", 100, Content);
+        Assert.Equal((TextArgKind.Plain, string.Empty), (nameless.LetterBody!.Args[7].Kind, nameless.LetterBody.Args[7].Value));
+
+        MomentCard broken = MomentText.For(new Moment(MomentKind.RaidDefeated, 0) { Faction = "orc", Reason = MomentText.BrokenReason, Numbers = [3, 2] }, "camp", 100, Content);
+        Assert.Equal((SealKind.Good, "letter.broken.title", "letter.broken.body_none"), (broken.Seal, broken.LetterTitle!.Key, broken.LetterBody!.Key));
+        Assert.Equal(("3", "2"), (broken.LetterBody.Args[2].Value, broken.LetterBody.Args[3].Value));
+
+        foreach (string step in new[] { Scouting.TrackSetOut, Scouting.TrackLostTrail, Scouting.TrackFound, Scouting.TrackScoutLost, Scouting.TrackCooling, Scouting.TrackHunters })
+        {
+            var moment = new Moment(MomentKind.CampaignReport, 0, 3, 4) { Faction = "orc", Reason = MomentText.TrackPrefix + step, Name = "Bram", Amount = 1, AtTick = 1200 };
+            MomentCard card = MomentText.For(moment, "camp", 100, Content);
+            Assert.True(MomentText.IsTrack(moment));
+            Assert.True(card.HasLetter, step);
+            Assert.Equal(step is Scouting.TrackScoutLost or Scouting.TrackCooling, MomentText.OffersTrack(moment));
+        }
+
+        MomentCard setOut = MomentText.For(new Moment(MomentKind.CampaignReport, 0) { Faction = "orc", Reason = MomentText.TrackPrefix + Scouting.TrackSetOut, Name = "Ann", AtTick = 1200 },
+            "camp", 100, Content);
+        Assert.Equal(("letter.track.set_out_alone", "12"), (setOut.LetterBody!.Key, setOut.LetterBody.Args[2].Value)); // a resident on his own, back in 12 h
+        Assert.Equal("letter.track.sign_alone", setOut.Signature!.Key);
+    }
+
+    // A2-15: every clan and chief of the data has its words in both languages.
+    [Fact]
+    public void EveryClanAndChiefOfTheDataIsTranslated()
+    {
+        foreach (RaceDef race in Content.Races)
+        {
+            Assert.Equal(race.ClanList.Count, race.ChiefList.Count);
+            foreach (string clan in race.ClanList)
+            {
+                AssertTranslated(MomentText.ClanKey(clan));
+            }
+
+            foreach (string chief in race.ChiefList)
+            {
+                AssertTranslated(MomentText.ChiefKey(chief));
+            }
+        }
+
+        Assert.NotEmpty(Content.Races.Single(r => r.Id == "orc").ClanList);
     }
 
     [Fact]

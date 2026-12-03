@@ -1,6 +1,7 @@
 using Core.Entities;
 using Core.Factions;
 using Core.Fog;
+using Core.Raids;
 using Core.Sim;
 
 namespace Game.Battle;
@@ -20,11 +21,26 @@ public static class CampaignTargets
             && s.State != SettlementState.Destroyed && !s.IsSubjugated && SettlementMaterializer.TemplateOf(sim.Content, s) is not null;
     }
 
-    /// <summary>The camp the last raid on the player came from while it can still be attacked (И4 «Ответный поход»), or 0.</summary>
+    /// <summary>
+    /// The camp the last raid on the player came from while it can still be attacked (И4 «Ответный поход»), or 0. Concept rework step 1 (Р5):
+    /// only once it is found (its center tile explored: the scout on its track came back, the hunters brought word, easy scouting, or the hero
+    /// saw it); until then the answer is «Пойти по следу» (<see cref="TrackTarget"/>).
+    /// </summary>
     public static int RetaliationOf(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return sim.World is { Factions.LastRaid: { } last } && IsAttackable(sim, last.Source) ? last.Source : 0;
+        return sim.World is { Factions.LastRaid: { } last } world && IsAttackable(sim, last.Source) && StrategicSettlements.TryGet(world, last.Source, out SettlementRecord camp)
+            && Scouting.IsFound(world, camp) ? last.Source : 0;
+    }
+
+    /// <summary>
+    /// The camp of the last raid while it is still to be found on its track (concept rework step 1, Р5: «Пойти по следу» is offered, enabled or
+    /// with Core's reason), or 0.
+    /// </summary>
+    public static int TrackTarget(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        return Scouting.TrackSource(sim);
     }
 
     /// <summary>

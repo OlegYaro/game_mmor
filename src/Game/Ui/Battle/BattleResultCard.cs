@@ -10,9 +10,10 @@ namespace Game.Ui.Battle;
 /// <summary>
 /// The card «Итог боя» (iteration 2, Б22 part 1, 04_ui_design §B13, 03_combat_design §17.4), the window class M of the Kit: the outcome
 /// in large type, our fallen by name, the wounded, how many of the enemy fell and how many got away, what was carried off as chips, the
-/// buildings damaged and destroyed, the fame. «В город» (Primary) ends the mode; «Ответный поход» (after a defence, while the raid's camp
-/// can be answered, <see cref="LetterCard.RetaliationTarget"/>) ends the mode too and opens the world map on the camp's target card. Everything it
-/// shows is <see cref="BattleResult"/> of Core: the card never changes the world.
+/// buildings damaged and destroyed, the fame. «В город» (Primary) ends the mode. After a defence, concept rework step 1 (Р5): «Пойти по
+/// следу» while the raid's camp is still to be found (<see cref="LetterCard.TrackTarget"/>; disabled with Core's reason under it when nobody
+/// can go), and «Ответный поход» once it is found (<see cref="LetterCard.RetaliationTarget"/>), which ends the mode too and opens the world map
+/// on the camp's target card. The result is <see cref="BattleResult"/> of Core; the only command the card sends is the track's.
 /// </summary>
 public partial class BattleResultCard : Control
 {
@@ -25,6 +26,7 @@ public partial class BattleResultCard : Control
     private VBoxContainer _lines = null!;
     private HFlowContainer _loot = null!;
     private KitButton _retaliate = null!;
+    private KitButton _track = null!;
 
     /// <summary>The player asked to go back to the city (either button).</summary>
     public event Action? CityRequested;
@@ -38,8 +40,14 @@ public partial class BattleResultCard : Control
     /// <summary>The «В город» button (smoke tests press it).</summary>
     public KitButton CityButton { get; private set; } = null!;
 
-    /// <summary>True while «Ответный поход» is offered.</summary>
+    /// <summary>True while «Ответный поход» is offered (its camp is found already).</summary>
     public bool RetaliationOffered => _retaliate.Visible;
+
+    /// <summary>True while «Пойти по следу» is offered (concept rework step 1, Р5).</summary>
+    public bool TrackOffered => _track.Visible;
+
+    /// <summary>«Пойти по следу» (smoke tests read its reason and press it).</summary>
+    public KitButton TrackButton => _track;
 
     public override void _Ready()
     {
@@ -72,12 +80,16 @@ public partial class BattleResultCard : Control
         column.AddChild(_loot);
         var footer = new HBoxContainer { Name = "Footer", MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End, ThemeTypeVariation = UiTheme.TightRow };
         column.AddChild(footer);
+        _track = new KitButton("BattleTrack", ButtonKind.Secondary, "ui.battle.result.track");
+        _track.Pressed += PressTrack;
+        footer.AddChild(_track);
         _retaliate = new KitButton("BattleRetaliate", ButtonKind.Secondary, "ui.battle.result.retaliate");
         _retaliate.Pressed += PressRetaliate;
         footer.AddChild(_retaliate);
         CityButton = new KitButton("BattleToCity", ButtonKind.Primary, "ui.battle.result.to_city");
         CityButton.Pressed += () => CityRequested?.Invoke();
         footer.AddChild(CityButton);
+        column.AddChild(_track.ReasonLine);
     }
 
     /// <summary>Shows <paramref name="result"/> of <paramref name="theatre"/>.</summary>
@@ -101,6 +113,15 @@ public partial class BattleResultCard : Control
         AddLine(string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.result.wounded"), result.Wounded.Count), UiTheme.Muted);
         int enemyFell = result.Fallen.Count(c => c.Side != ours);
         AddLine(string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.result.enemy"), enemyFell, theatre.Party.Survivors), null);
+
+        // Concept rework step 1 (A2-15): which camp it was — the clan and its chief (the raid's camp, or the camp stormed).
+        int camp = theatre.Kind == BattleKind.Defense ? theatre.Party.Source : theatre.Setup.Settlement;
+        if (Core.Factions.CampNames.Of(sim, camp) is { } name)
+        {
+            AddLine(string.Format(CultureInfo.InvariantCulture, Tr("ui.battle.result.clan"), Tr(Cinema.MomentText.ClanKey(name.Clan)),
+                Tr(Cinema.MomentText.ChiefKey(name.Chief))), UiTheme.Muted);
+        }
+
         int destroyed = result.Damage.Count(d => d.Destroyed);
         if (result.Damage.Count > 0)
         {
@@ -116,7 +137,45 @@ public partial class BattleResultCard : Control
 
         _loot.Visible = _loot.GetChildCount() > 0;
         _retaliate.Visible = theatre.Kind == BattleKind.Defense && LetterCard.RetaliationTarget?.Invoke() is int target and not 0;
+        RefreshTrack(theatre.Kind == BattleKind.Defense);
         Visible = true;
+    }
+
+    /// <summary>
+    /// «Пойти по следу» (concept rework step 1, Р5): somebody goes on the raid's track (the card stays: the player still reads it, and
+    /// «В город» ends the mode). Refused presses do nothing: the button is disabled with Core's reason then.
+    /// </summary>
+    public void PressTrack()
+    {
+        if ((LetterCard.TrackTarget?.Invoke() ?? 0) != 0 && LetterCard.TrackRefusal?.Invoke() is null && LetterCard.Track is { } track)
+        {
+            track();
+            _track.Disable(Tr("ui.track.sent")); // the order goes with the next tick; until then the card says it is given
+            return;
+        }
+
+        RefreshTrack(true);
+    }
+
+    // Shown after a defence while the raid's camp is still to be found; enabled with who would go, or disabled with the reason.
+    private void RefreshTrack(bool defence)
+    {
+        _track.Visible = defence && LetterCard.Track is not null && (LetterCard.TrackTarget?.Invoke() ?? 0) != 0;
+        if (!_track.Visible)
+        {
+            _track.ReasonLine.Visible = false;
+            return;
+        }
+
+        if (LetterCard.TrackRefusal?.Invoke() is { } why)
+        {
+            _track.Disable(why);
+        }
+        else
+        {
+            _track.Enable();
+            _track.TooltipText = LetterCard.TrackNote?.Invoke() ?? string.Empty;
+        }
     }
 
     /// <summary>«Ответный поход»: the mode ends, then the world map opens on the card of the raid's camp (wave 3b: the target card, not a HUD panel).</summary>

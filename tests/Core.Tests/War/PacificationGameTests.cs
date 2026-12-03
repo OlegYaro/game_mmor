@@ -223,7 +223,10 @@ public sealed class PacificationGameTests
             [FactionEventKind.AllyArrived] = MomentKind.AllyArrived,
             [FactionEventKind.AllyLeft] = MomentKind.AllyLeft,
         };
-        Assert.Equal(Enum.GetValues<FactionEventKind>().Where(k => k >= FactionEventKind.SubjugationStarted).OrderBy(k => k), expected.Keys.OrderBy(k => k));
+        // The kinds of wave 6 are the run from SubjugationStarted to AllyLeft; the track of concept rework step 1 (RaidTrack) has its own test
+        // (War/TrackRaidTests: every step becomes a letter of the track).
+        Assert.Equal(Enum.GetValues<FactionEventKind>().Where(k => k is >= FactionEventKind.SubjugationStarted and <= FactionEventKind.AllyLeft).OrderBy(k => k),
+            expected.Keys.OrderBy(k => k));
 
         foreach ((FactionEventKind kind, _) in expected)
         {

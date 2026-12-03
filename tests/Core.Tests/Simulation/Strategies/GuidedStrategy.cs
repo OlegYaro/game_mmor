@@ -32,6 +32,9 @@ internal sealed class GuidedStrategy : StrategyBase
     /// <summary>The goal the bot followed in its last decision (traces and tests).</summary>
     public string? Following { get; private set; }
 
+    // Concept rework step 1 (Р5): the letter of a raid's end says «пошли следопыта» with its button «Пойти по следу»: the novice presses it.
+    protected override bool FollowsTracks => true;
+
     protected override void Decide(BotContext bot)
     {
         _board ??= new GoalBoard(_data.Value);
@@ -206,9 +209,17 @@ internal sealed class GuidedStrategy : StrategyBase
     }
 
     // Wave 4b (Г8, «scout_camp»): a scout lodge (the village era), then its scout to the nearest camp the map shows; a camp the fog still
-    // hides is walked to by the hero (its sight counts as a report too). False when nothing can be done now (no camp, no lodge yet).
-    private static bool ScoutACamp(BotContext bot)
+    // hides is walked to by the hero (its sight counts as a report too). Concept rework step 1 (Р5, the panel's words): after a raid, «Пойти
+    // по следу» first, and the raid's camp is waited for. False when nothing can be done now (no camp, no lodge yet).
+    private bool ScoutACamp(BotContext bot)
     {
+        if (Core.Raids.Scouting.TrackSource(bot.Sim) is var source and not 0)
+        {
+            FollowTheTrack(bot, source);
+            bot.Wait("hint_track_out");
+            return true;
+        }
+
         if (!TryNearestCamp(bot, out Core.Factions.SettlementRecord camp))
         {
             return false;

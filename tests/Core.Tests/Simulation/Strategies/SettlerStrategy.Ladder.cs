@@ -111,6 +111,8 @@ internal sealed partial class SettlerStrategy
     // whenever the player's report of it is missing or stale (a lost scout is sent again at the next decision).
     private void KeepScouts(BotContext bot)
     {
+        // Concept rework step 1 (Р5): the last raid's track is followed from the letter (StrategyBase.Act, FollowsTracks), with the lodge's
+        // scout or, without a lodge, by a resident.
         if (bot.Count("scout_lodge") == 0)
         {
             if (bot.Count("barracks") > 0 && bot.Gold >= bot.Def("scout_lodge").Levels[0].Cost.First(c => c.Item == Core.Economy.FoodSupply.TaxItem).Count + 40)

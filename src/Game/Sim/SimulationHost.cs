@@ -209,9 +209,14 @@ public partial class SimulationHost : Node
             {
                 Send(new ChooseGoalCommand(party.Goal));
             }
+
+            if (party.EasyScouting)
+            {
+                Send(new ChooseScoutingCommand(true)); // concept rework step 1 (A2-38)
+            }
         }
 
-        GD.Print($"Game started: seed {simulation.Seed}, map {options.MapSize}, difficulty {DifficultyNames.ToName(options.Difficulty)}, goal {(party?.Goal is { Length: > 0 } g ? g : Content.Chief.DefaultGoal)}, mode {party?.Mode ?? PartyChoice.DefaultMode}");
+        GD.Print($"Game started: seed {simulation.Seed}, map {options.MapSize}, difficulty {DifficultyNames.ToName(options.Difficulty)}, goal {(party?.Goal is { Length: > 0 } g ? g : Content.Chief.DefaultGoal)}, mode {party?.Mode ?? PartyChoice.DefaultMode}, scouting {(party?.EasyScouting == true ? "easy" : "track")}");
         return null;
     }
 
@@ -435,10 +440,14 @@ public partial class SimulationHost : Node
     }
 }
 
-/// <summary>The party chosen on the new game form (wave 5b, Q1, Q2): the goal id and the mode id (empty goal: the content's default).</summary>
+/// <summary>
+/// The party chosen on the new game form (wave 5b, Q1, Q2): the goal id and the mode id (empty goal: the content's default); concept rework
+/// step 1 (A2-38): «лёгкая разведка».
+/// </summary>
 /// <param name="Goal">Goal id.</param>
 /// <param name="Mode">Mode id.</param>
-public sealed record PartyChoice(string Goal, string Mode)
+/// <param name="EasyScouting">True: a raid's camp is explored when the raid ends (no track to follow).</param>
+public sealed record PartyChoice(string Goal, string Mode, bool EasyScouting = false)
 {
     /// <summary>The mode of a party that chose none (Q2: the soft catastrophe).</summary>
     public const string DefaultMode = Core.Content.PartyModeDef.DefaultId;

@@ -11,7 +11,8 @@ namespace Core.Tests.Battle;
 /// <summary>
 /// <see cref="BattleOutcomeRules"/> (iteration 2, Б21, 03_combat_design §17.4): what a result brings is computed by the rules the raid used
 /// before the theatres (the fame of a broken raid, the camp's might for what its survivors carried off, the adaptation), and applying it
-/// writes the fame, the relations, the might, the adaptation, the last raid and the explored circle around its camp — each once.
+/// writes the fame, the relations, the might, the adaptation and the last raid (with the fled) — each once; concept rework step 1 (Р5): the
+/// camp is found on its track, and only easy scouting explores it at the close.
 /// </summary>
 public sealed class BattleOutcomeTests
 {
@@ -56,8 +57,33 @@ public sealed class BattleOutcomeTests
         Assert.Equal(relationsBefore + 1, RelationCount(world, party.Faction, reason));
         Assert.Equal(source.Might + might, world.Factions.Settlements.Single(s => s.Id == party.Source).Might);
         Assert.Equal(adaptBefore + adapt, world.Factions.States.Single(s => s.Faction == party.Faction).AdaptPermille);
-        Assert.Equal(new LastRaidRecord(party.Source, party.Faction, party.EntryTile, sim.Tick, RaidOutcome.Repelled, 6), world.Factions.LastRaid);
-        Assert.NotEqual(FogState.Unknown, world.Fog.GetState(source.X, source.Y)); // the scouts followed the track
+        Assert.Equal(new LastRaidRecord(party.Source, party.Faction, party.EntryTile, sim.Tick, RaidOutcome.Repelled, 6, Fled: 4), world.Factions.LastRaid);
+        Assert.True(world.Factions.LastRaid!.BrokenWithFugitives);
+
+        // Concept rework step 1 (Р5): the camp is not explored and not known when the battle closes: it is found on its track.
+        Assert.Equal(FogState.Unknown, world.Fog.GetState(source.X, source.Y));
+        Assert.False(world.Factions.Intel.TryGet(FactionIds.Player, source.Id, out _));
+        Assert.Equal(party.Source, Scouting.TrackSource(sim)); // «Пойти по следу» is what the result offers
+    }
+
+    // A2-38: with easy scouting the battle's close explores the camp and the player learns its garrison, as before Р5.
+    [Fact]
+    [Trait("Req", "FR-COMBAT")]
+    public void WithEasyScoutingTheCloseOfABattleExploresTheRaidsCampAsBefore()
+    {
+        (Simulation sim, _, PartyRecord party, BattleTheatre theatre) = DefenceAtWarning(villagers: 2, guards: 1);
+        GameWorld world = sim.World!;
+        world.Chief.EasyScouting = true;
+        theatre.Party = new BattlePartyView(party.Source, 10, 10, 1, 2, 0, 0, 0);
+        var result = new BattleResult(theatre.Id, BattleOutcome.Held, sim.Tick, [], [], [], [], [], [], [], 0, [], 0, 0, []);
+        SettlementRecord source = world.Factions.Settlements.Single(s => s.Id == party.Source);
+
+        BattleOutcomeRules.Apply(sim, theatre, result);
+
+        Assert.NotEqual(FogState.Unknown, world.Fog.GetState(source.X, source.Y));
+        Assert.True(world.Factions.Intel.TryGet(FactionIds.Player, source.Id, out _));
+        Assert.Equal(0, world.Factions.LastRaid!.Fled);
+        Assert.Equal(Scouting.CampFound, Scouting.WhyNotTrack(sim));
     }
 
     private static int RelationCount(GameWorld world, byte faction, DefId reason) =>

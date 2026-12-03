@@ -306,6 +306,34 @@
             "minimum": 0,
             "maximum": 100000,
             "description": "Wave 4a (Г6, крит. М10): most growth points the might of events (successful raids, captives, tribute) adds in one day (20). 0: no cap is read."
+          },
+          "clans": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default": null,
+            "description": "Concept rework step 1 (A2-15): the clans the race's camps are named after (ids: a capital Latin letter and 2 to 11 lowercase ones; the words are the locale's clan.<id>.name). Omitted: the camps have no names."
+          },
+          "chiefs": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "default": null,
+            "description": "Concept rework step 1 (A2-15): the chiefs of those clans (ids like the clans'; the words are the locale's clan.chief.<id>). Omitted: the camps have no names."
           }
         },
         "required": [

@@ -1069,7 +1069,7 @@ public sealed class FactionTable : IStateHashable
     }
 
     // The last raid (iteration 2 И4): of an AI faction, from a settlement of the table, onto a tile of the map, ended at a tick, a known
-    // outcome, no negative fallen.
+    // outcome, no negative fallen or fled.
     private static string? CheckLastRaid(FactionTableState state, ContentCatalog content, int mapSize)
     {
         if (state.LastRaid is not { } r)
@@ -1078,7 +1078,7 @@ public sealed class FactionTable : IStateHashable
         }
 
         bool ok = FactionIds.IsAi(content, r.Faction) && state.Settlements.Any(s => s.Id == r.Source) && r.EntryTile >= 0
-            && r.EntryTile < (long)mapSize * mapSize && r.EndTick >= 0 && Enum.IsDefined(r.Outcome) && r.Fallen >= 0;
+            && r.EntryTile < (long)mapSize * mapSize && r.EndTick >= 0 && Enum.IsDefined(r.Outcome) && r.Fallen >= 0 && r.Fled >= 0;
         return ok ? null : $"last raid {r} is invalid";
     }
 

@@ -110,6 +110,16 @@ public static class MenuSmoke
                 return "menu: the new game cards do not choose, or the goals of the content are not all offered";
             }
 
+            // Concept rework step 1 (A2-38): «Разведка» starts on the track and turns to «Лёгкая разведка».
+            bool track = !menu.NewGame.EasyScouting;
+            menu.NewGame.ChooseScouting(true);
+            bool easy = menu.NewGame.EasyScouting;
+            menu.NewGame.ChooseScouting(false);
+            if (!track || !easy || menu.NewGame.EasyScouting)
+            {
+                return "menu: the new game's «Разведка» does not start on the track or does not turn to «Лёгкая разведка»";
+            }
+
             Press(menu, Key.Escape);
             Press(menu, Key.L);
             if (menu.OpenWindow != menu.Saves || menu.Saves.Shown.Count != host.Slots.List().Count || menu.Saves.Shown.Count < 2)

@@ -54,7 +54,15 @@
       "campBudgetPermille": 900,
       "growthPermille": 500,
       "craftPermille": 400,
-      "mightGrowthCapPerDay": 20
+      "mightGrowthCapPerDay": 20,
+      "clans": [
+        "Blackford", "Bloodfang", "Brokenhorn", "Ravenrock", "Ironjaw", "Ashtusk", "Grimwater", "Redmaw",
+        "Skullhill", "Thornback", "Wolfmire", "Stonegut", "Mudfang", "Crowcliff", "Bonepike", "Smokevale"
+      ],
+      "chiefs": [
+        "Ghash", "Uzgar", "Morbuk", "Rakhul", "Durbag", "Krumpa", "Bolgrak", "Zhurak",
+        "Narzug", "Throk", "Skarn", "Varguk", "Hruzak", "Brugash", "Kaldur", "Murgol"
+      ]
     }
   ]
 }

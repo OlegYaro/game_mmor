@@ -19,10 +19,22 @@ namespace Core.Raids;
 /// <param name="WatchEndTick">The tick its look at the camp ends: it is lost then, or takes what it saw home.</param>
 /// <param name="HomeTick">The tick it is back next to the lodge with its report.</param>
 /// <param name="Report">What it saw (an intel record of the player), from <paramref name="WatchEndTick"/> on; null before, or when the camp was gone.</param>
-public sealed record ScoutTrip(EntityId Scout, EntityId Lodge, int Settlement, int FromTile, long StartTick, long WatchEndTick, long HomeTick, IntelRecord? Report)
+/// <param name="Purpose">
+/// Concept rework step 1 (Р5): a look at a known camp (<see cref="ScoutPurpose.Camp"/>, every trip before it) or a search on the last raid's
+/// track (<see cref="ScoutPurpose.Track"/>, <see cref="ScoutPurpose.TrackLost"/> once the track was lost). A trip on the track may have no
+/// lodge (<see cref="EntityId.None"/>): a resident went by himself.
+/// </param>
+public sealed record ScoutTrip(EntityId Scout, EntityId Lodge, int Settlement, int FromTile, long StartTick, long WatchEndTick, long HomeTick, IntelRecord? Report,
+    ScoutPurpose Purpose = ScoutPurpose.Camp)
     : IStateHashable
 {
-    /// <summary>Writes every field in declaration order, the report after a presence flag.</summary>
+    /// <summary>Marks the purpose of a trip on the track in the hash (a look at a camp writes none, so a game without a track hashes as before).</summary>
+    public const int PurposeMarker = -451;
+
+    /// <summary>True for a search on the last raid's track.</summary>
+    public bool OnTrack => Purpose != ScoutPurpose.Camp;
+
+    /// <summary>Writes every field in declaration order, the report after a presence flag, the purpose behind its marker only when on the track.</summary>
     public void WriteState(StateWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -35,12 +47,41 @@ public sealed record ScoutTrip(EntityId Scout, EntityId Lodge, int Settlement, i
         writer.WriteInt64(HomeTick);
         writer.WriteBool(Report is not null);
         Report?.WriteState(writer);
+        if (OnTrack)
+        {
+            writer.WriteInt32(PurposeMarker);
+            writer.WriteByte((byte)Purpose);
+        }
     }
 }
 
-/// <summary>One <see cref="ScoutTrip"/> in the save block: the entities by index and generation, the report as an intel record of the save.</summary>
+/// <summary>What a scout's trip is for (concept rework step 1, Р5). Append only: saves name it by <see cref="ScoutPurposeNames.Names"/>.</summary>
+public enum ScoutPurpose : byte
+{
+    /// <summary>A look at a known camp («Разведать»).</summary>
+    Camp = 0,
+
+    /// <summary>A search for the last raid's camp on its track («Пойти по следу»).</summary>
+    Track = 1,
+
+    /// <summary>The same once the track was lost: the scout searches on, longer, and then finds the camp.</summary>
+    TrackLost = 2,
+}
+
+/// <summary>Save names of <see cref="ScoutPurpose"/> (snake_case, indexed by value, append only).</summary>
+public static class ScoutPurposeNames
+{
+    /// <summary>Names of <see cref="ScoutPurpose"/>.</summary>
+    public static IReadOnlyList<string> Names { get; } = ["camp", "track", "track_lost"];
+}
+
+/// <summary>
+/// One <see cref="ScoutTrip"/> in the save block: the entities by index and generation, the report as an intel record of the save; the purpose
+/// (concept rework step 1, format v25 without a bump) only for a trip on the track, so a file without it reads as a look at a camp.
+/// </summary>
 public sealed record ScoutTripDto(int ScoutIndex, int ScoutGeneration, int LodgeIndex, int LodgeGeneration, int Settlement, int FromTile, long StartTick,
-    long WatchEndTick, long HomeTick, IntelRecordDto? Report);
+    long WatchEndTick, long HomeTick, IntelRecordDto? Report,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Purpose = null);
 
 /// <summary>
 /// The scouts out of the scout lodges (wave 4b, Г3): one <see cref="ScoutTrip"/> per scout, by the scout's entity index. Part of the hash
@@ -90,7 +131,8 @@ public sealed class ScoutingState : IStateHashable
     {
         ArgumentNullException.ThrowIfNull(content);
         return IsDefault ? null : [.. _trips.Select(t => new ScoutTripDto(t.Scout.Index, t.Scout.Generation, t.Lodge.Index, t.Lodge.Generation, t.Settlement,
-            t.FromTile, t.StartTick, t.WatchEndTick, t.HomeTick, t.Report is { } r ? ToDto(content, r) : null))];
+            t.FromTile, t.StartTick, t.WatchEndTick, t.HomeTick, t.Report is { } r ? ToDto(content, r) : null,
+            t.OnTrack ? ScoutPurposeNames.Names[(int)t.Purpose] : null))];
     }
 
     /// <summary>
@@ -144,8 +186,15 @@ public sealed class ScoutingState : IStateHashable
                 return $"scout {scout}: a report of another observer, settlement or tick, or with an unknown engine";
             }
 
+            // Concept rework step 1: the purpose of a trip on the track (none: a look at a camp, as every trip before it).
+            int purpose = t.Purpose is null ? (int)ScoutPurpose.Camp : IndexOf(ScoutPurposeNames.Names, t.Purpose);
+            if (purpose < 0 || (t.Purpose is not null && purpose == (int)ScoutPurpose.Camp))
+            {
+                return $"scout {scout}: unknown purpose '{t.Purpose}'";
+            }
+
             loaded.Add(new ScoutTrip(scout, new EntityId(t.LodgeIndex, t.LodgeGeneration), t.Settlement, t.FromTile, t.StartTick, t.WatchEndTick,
-                t.HomeTick, report));
+                t.HomeTick, report, (ScoutPurpose)purpose));
         }
 
         state._trips.AddRange(loaded);
@@ -168,6 +217,19 @@ public sealed class ScoutingState : IStateHashable
 
     /// <summary>Removes the trip of <paramref name="scout"/>, if any.</summary>
     internal void Remove(EntityId scout) => _trips.RemoveAll(t => t.Scout == scout);
+
+    private static int IndexOf(IReadOnlyList<string> names, string name)
+    {
+        for (int i = 0; i < names.Count; i++)
+        {
+            if (string.Equals(names[i], name, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
 
     private static IntelRecordDto ToDto(ContentCatalog content, IntelRecord r) =>
         new(r.Observer, r.Settlement, r.SeenTick, r.GarrisonLow, r.GarrisonHigh, r.Shooters, r.GateLevel, r.WallLevel, r.Towers, r.Cauldron,

@@ -142,11 +142,23 @@ public sealed record RaceDef(
     int CraftPermille = 0,
     [property: Range(0, 100000)]
     [property: Description("Wave 4a (Г6, крит. М10): most growth points the might of events (successful raids, captives, tribute) adds in one day (20). 0: no cap is read.")]
-    int MightGrowthCapPerDay = 0) : IContentDef
+    int MightGrowthCapPerDay = 0,
+    [property: Description("Concept rework step 1 (A2-15): the clans the race's camps are named after (ids: a capital Latin letter and 2 to 11 lowercase ones; the words are the locale's clan.<id>.name). Omitted: the camps have no names.")]
+    IReadOnlyList<string>? Clans = null,
+    [property: Description("Concept rework step 1 (A2-15): the chiefs of those clans (ids like the clans'; the words are the locale's clan.chief.<id>). Omitted: the camps have no names.")]
+    IReadOnlyList<string>? Chiefs = null) : IContentDef
 {
     /// <summary>The technology orders of <see cref="TechOrder"/>, never null.</summary>
     [JsonIgnore]
     public IReadOnlyList<TechOrderDef> TechOrderList => TechOrder ?? [];
+
+    /// <summary>The clans of <see cref="Clans"/>, never null.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> ClanList => Clans ?? [];
+
+    /// <summary>The chiefs of <see cref="Chiefs"/>, never null.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> ChiefList => Chiefs ?? [];
 
     /// <summary>The reserved name of the player's faction; no race may use it.</summary>
     public const string PlayerFactionName = "player";
@@ -210,6 +222,23 @@ public sealed record RaceDef(
         if (string.Equals(Id, PlayerFactionName, StringComparison.Ordinal))
         {
             yield return ("id", $"'{PlayerFactionName}' is the player's faction; a race cannot use it.");
+        }
+
+        // Concept rework step 1 (A2-15): the names of the clans and their chiefs come in pairs of lists of unique ids.
+        if ((ClanList.Count == 0) != (ChiefList.Count == 0))
+        {
+            yield return ("clans", $"Race '{Id}' needs both clans and chiefs, or neither.");
+        }
+
+        foreach ((string path, IReadOnlyList<string> names) in new[] { ("clans", ClanList), ("chiefs", ChiefList) })
+        {
+            for (int i = 0; i < names.Count; i++)
+            {
+                if (names[i] is null || !System.Text.RegularExpressions.Regex.IsMatch(names[i], NameListDef.NamePattern) || names.Take(i).Contains(names[i], StringComparer.Ordinal))
+                {
+                    yield return ($"{path}[{i}]", $"'{names[i]}' must be a unique id: a capital Latin letter and 2 to 11 lowercase ones.");
+                }
+            }
         }
 
         if (SettlementLevels.Count == 0)

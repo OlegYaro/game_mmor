@@ -233,6 +233,9 @@ internal sealed partial class SettlerStrategy(SettlerOptions options) : Strategy
 
     protected override string? TalentBranch => _o.TalentBranch;
 
+    // Concept rework step 1 (Р5): the settlers press «Пойти по следу» in the letter of a raid's end.
+    protected override bool FollowsTracks => true;
+
     protected override void Decide(BotContext bot)
     {
         if (_o.Mode is { } mode && bot.Tick == 0)

@@ -385,6 +385,76 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000
+              },
+              "trackTicksPerTile": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "trackTripMinTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "trackTripMaxTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "trackLostMinTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "trackLostMaxTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              "trackRetreatedPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "trackRepelledPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "trackDecayPermillePerDay": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "trackMinPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "trackFledPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 900
+              },
+              "trackLaborerPacePermille": {
+                "type": "integer",
+                "minimum": 1000,
+                "maximum": 5000
+              },
+              "trackLaborerLossPermille": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "trackHintTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000000
+              },
+              "trackGuaranteeTicks": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000000
               }
             },
             "required": [
@@ -393,7 +463,21 @@
               "ticksPerTile",
               "lookTicks",
               "lossPermille",
-              "gatheringLossPermille"
+              "gatheringLossPermille",
+              "trackTicksPerTile",
+              "trackTripMinTicks",
+              "trackTripMaxTicks",
+              "trackLostMinTicks",
+              "trackLostMaxTicks",
+              "trackRetreatedPermille",
+              "trackRepelledPermille",
+              "trackDecayPermillePerDay",
+              "trackMinPermille",
+              "trackFledPermille",
+              "trackLaborerPacePermille",
+              "trackLaborerLossPermille",
+              "trackHintTicks",
+              "trackGuaranteeTicks"
             ],
             "additionalProperties": false,
             "default": null,

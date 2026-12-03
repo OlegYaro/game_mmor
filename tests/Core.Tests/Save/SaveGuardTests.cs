@@ -286,6 +286,7 @@ public sealed class SaveGuardTests
         ["LastRaidRecord.EndTick"] = ["LastRaidDto.endTick"],
         ["LastRaidRecord.Outcome"] = ["LastRaidDto.outcome"],
         ["LastRaidRecord.Fallen"] = ["LastRaidDto.fallen"],
+        ["LastRaidRecord.Fled"] = ["LastRaidDto.fled"],
         ["PartyUnitCount.Unit"] = ["UnitCountDto.unit"],
         ["PartyUnitCount.Count"] = ["UnitCountDto.count"],
         ["WorldState.Combat"] = ["SaveBodyDto.combat"],
@@ -390,6 +391,7 @@ public sealed class SaveGuardTests
         ["ChiefSnapshot.OutcomeTick"] = ["ChiefDto.outcomeTick"],
         ["ChiefSnapshot.RuinSinceTick"] = ["ChiefDto.ruinTick"],
         ["ChiefSnapshot.Setbacks"] = ["ChiefDto.setbacks"],
+        ["ChiefSnapshot.EasyScouting"] = ["ChiefDto.easyScouting"],
         ["ForgeOrder.Gear"] = ["ForgeOrderDto.gear"],
         ["ForgeOrder.ReadyTick"] = ["ForgeOrderDto.readyTick"],
         ["WaitingCaptive.Point"] = ["WaitingCaptiveDto.point"],
@@ -770,6 +772,9 @@ public sealed class SaveGuardTests
         ["ScoutCommand.Kind"] = ["CommandDto.kind"],
         ["ScoutCommand.Lodge"] = ["ScoutCommandDto.index", "ScoutCommandDto.generation"],
         ["ScoutCommand.Settlement"] = ["ScoutCommandDto.settlement"],
+        ["TrackRaidCommand.Kind"] = ["CommandDto.kind"],
+        ["ChooseScoutingCommand.Kind"] = ["CommandDto.kind"],
+        ["ChooseScoutingCommand.Easy"] = ["ChooseScoutingCommandDto.easy"],
         ["TrainRiderCommand.Kind"] = ["CommandDto.kind"],
         ["TrainRiderCommand.Stable"] = ["TrainRiderCommandDto.index", "TrainRiderCommandDto.generation"],
         ["TrainRiderCommand.Swordsman"] = ["TrainRiderCommandDto.swordsmanIndex", "TrainRiderCommandDto.swordsmanGeneration"],
@@ -806,6 +811,7 @@ public sealed class SaveGuardTests
         ["SquadRecord.IsTurning"] = "Derived from TurnFacing and Facing (iteration 2, Б7).",
         ["SquadRecord.IsRouting"] = "Derived from State (iteration 2, Б8).",
         ["PartyRecord.FallenList"] = "Derived from Fallen (never null).",
+        ["LastRaidRecord.BrokenWithFugitives"] = "Derived from Outcome and Fled (concept rework step 1, A2-37).",
     };
 
     // DTO members that have no state member behind them.
@@ -992,6 +998,9 @@ public sealed class SaveGuardTests
             new Core.Economy.HireVeteranCommand(new Core.Entities.EntityId(23, 1)),
             new Core.Raids.ScoutCommand(new Core.Entities.EntityId(22, 1), 3),
             new Core.Buildings.TrainRiderCommand(new Core.Entities.EntityId(23, 1), new Core.Entities.EntityId(7, 2)),
+            new Core.Raids.TrackRaidCommand(),
+            new ChooseScoutingCommand(true),
+            new ChooseScoutingCommand(false),
         ];
 
         foreach (ISimCommand command in commands)

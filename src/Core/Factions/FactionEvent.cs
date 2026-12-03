@@ -144,6 +144,16 @@ public enum FactionEventKind : byte
     /// those that fell.
     /// </summary>
     AllyLeft = 26,
+
+    /// <summary>
+    /// A step on the track of the last raid (concept rework step 1, decision Р5, <see cref="Scouting"/>): <see cref="FactionEvent.Settlement"/> is
+    /// the raid's camp, <see cref="FactionEvent.Reason"/> the step (<see cref="Scouting.TrackSetOut"/>, <see cref="Scouting.TrackLostTrail"/>,
+    /// <see cref="Scouting.TrackFound"/>, <see cref="Scouting.TrackScoutLost"/>, <see cref="Scouting.TrackNothing"/>,
+    /// <see cref="Scouting.TrackCooling"/>, <see cref="Scouting.TrackHunters"/>), <see cref="FactionEvent.Shift"/> 1 for a lodge's scout and 0 for a
+    /// resident on his own or nobody, <see cref="FactionEvent.Total"/> the scout's name index (-1 for none), <see cref="FactionEvent.Direction"/>
+    /// where the raid came from, <see cref="FactionEvent.AtTick"/> the tick the scout is back (set out, lost trail) or the hunters' word (cooling).
+    /// </summary>
+    RaidTrack = 27,
 }
 
 /// <summary>

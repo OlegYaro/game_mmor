@@ -113,11 +113,16 @@ public sealed record SaveBodyDto(
 /// written only while the ruin clock runs, a file without it reads as -1.
 /// </param>
 /// <param name="Setbacks">Wave 5b, a v24 field with a natural default: times the settlement was set back; written only when above 0.</param>
+/// <param name="EasyScouting">
+/// Concept rework step 1 (A2-38), format v25 without a bump: the party's «лёгкая разведка» (a raid's camp is explored when the raid ends);
+/// written only when on, a file without it reads as off.
+/// </param>
 public sealed record ChiefDto(int Fame, IReadOnlyList<string> Talents, IReadOnlyList<string> Armory, IReadOnlyList<string> Blueprints,
     IReadOnlyList<ForgeOrderDto> Forge, IReadOnlyList<WaitingCaptiveDto> Captives, IReadOnlyList<PlaceWoundDto> Wounds, long BigDealDay, int BigDeals,
     int Trophies, IReadOnlyList<EdictDto> Edicts, string Goal, string Mode, int Milestone, string Outcome, long OutcomeTick,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? RuinTick = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Setbacks = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Setbacks = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EasyScouting = null);
 
 /// <summary>A piece of gear on the forge (format v24).</summary>
 /// <param name="Gear">Gear id.</param>
@@ -220,7 +225,12 @@ public sealed record FactionsDto(
 /// <param name="EndTick">Tick the raid ended.</param>
 /// <param name="Outcome"><c>repelled</c> or <c>retreated</c>.</param>
 /// <param name="Fallen">The raid's fighters killed on the map.</param>
-public sealed record LastRaidDto(int Source, string Faction, int EntryTile, long EndTick, string Outcome, int Fallen);
+/// <param name="Fled">
+/// Concept rework step 1 (A2-37), format v25 without a bump: the raid's fighters that got away; written only when above 0, a file without it
+/// reads as 0.
+/// </param>
+public sealed record LastRaidDto(int Source, string Faction, int EntryTile, long EndTick, string Outcome, int Fallen,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Fled = null);
 
 /// <summary>The help of one allied faction (wave 6, format v24 with a defaulting field).</summary>
 /// <param name="Faction">Race id of the allied faction.</param>

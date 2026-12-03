@@ -146,6 +146,13 @@ public partial class TargetCard : KitPanel
         Visible = true;
         Func<string, string> tr = key => Tr(key);
         string faction = Tr("faction." + FactionIds.NameOf(sim.Content, camp.Faction) + ".name");
+        if (CampNames.Of(sim, camp.Id) is { } name)
+        {
+            // Concept rework step 1 (A2-15): «Орки клана «Чёрный Брод» (вождь Гхаш Одноухий)».
+            faction = string.Format(CultureInfo.InvariantCulture, Tr("ui.target.clan"), faction, Tr(Cinema.MomentText.ClanKey(name.Clan)),
+                Tr(Cinema.MomentText.ChiefKey(name.Chief)));
+        }
+
         _title.Text = string.Format(CultureInfo.InvariantCulture, Tr("ui.target.title"), faction, Tr(StateKey(sim, camp)));
         int relation = RelationRules.Get(sim, FactionIds.Player, camp.Faction);
         _relation.Text = string.Format(CultureInfo.InvariantCulture, Tr(FactionRules.IsHostile(sim, FactionIds.Player, camp.Faction) ? "ui.target.hostile" : "ui.target.peaceful"),
@@ -196,7 +203,10 @@ public partial class TargetCard : KitPanel
         }
         else
         {
-            GoButton.Disable(refusal == CampaignRules.Unexplored ? Tr("ui.target.scout_first") : Tr("ui.campaign.refused." + refusal));
+            // Concept rework step 1 (Р5): the last raid's camp, still unfound, is found on its track.
+            bool raidCamp = world.Factions.LastRaid is { } last && last.Source == camp.Id;
+            GoButton.Disable(refusal != CampaignRules.Unexplored ? Tr("ui.campaign.refused." + refusal)
+                : Tr(raidCamp ? "ui.target.track_first" : "ui.target.scout_first"));
         }
 
         // Iteration 2 И4: a threat at home does not shut the march, it holds the setting out; the card says so.

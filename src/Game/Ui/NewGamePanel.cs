@@ -35,6 +35,8 @@ public partial class NewGamePanel : MenuWindow
     private readonly Label _modeDesc;
     private readonly VBoxContainer _summary;
     private readonly MenuItemButton _start;
+    private readonly Segmented _scouting;
+    private readonly Label _scoutingDesc;
     private Segmented? _mode;
     private string[] _goalIds = [];
     private string[] _modeIds = [];
@@ -96,6 +98,16 @@ public partial class NewGamePanel : MenuWindow
         _modeDesc = UiTheme.Label(string.Empty, UiTheme.Muted);
         _modeDesc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         second.AddChild(_modeDesc);
+
+        // Concept rework step 1 (A2-38): how a raid's camp is found — on its track (by default) or at once («лёгкая разведка»).
+        second.AddChild(MenuKit.Gap(0, Tok.SpaceS));
+        second.AddChild(MenuKit.Section("ui.newgame.scouting"));
+        _scouting = new Segmented("Scouting", ["ui.newgame.scouting.track", "ui.newgame.scouting.easy"]);
+        _scouting.Chosen += _ => ShowScouting();
+        second.AddChild(_scouting);
+        _scoutingDesc = UiTheme.Label(string.Empty, UiTheme.Muted);
+        _scoutingDesc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        second.AddChild(_scoutingDesc);
         columns.AddChild(second);
 
         // Column 3: the seed and the summary.
@@ -133,8 +145,16 @@ public partial class NewGamePanel : MenuWindow
         Foot.AddChild(_start);
         ChooseDifficulty(_difficulty);
         ChooseSize(_size);
+        _scouting.Select(0);
+        ShowScouting();
         Randomize();
     }
+
+    /// <summary>True when «Лёгкая разведка» is chosen (concept rework step 1, A2-38).</summary>
+    public bool EasyScouting => _scouting.Selected == 1;
+
+    /// <summary>Chooses «Лёгкая разведка» or the track, as the player would (smoke tests).</summary>
+    public void ChooseScouting(bool easy) => _scouting.Select(easy ? 1 : 0);
 
     /// <summary>The player pressed Start: the options of the world and the party's choice.</summary>
     public event Action<NewGameOptions, PartyChoice>? StartRequested;
@@ -180,7 +200,7 @@ public partial class NewGamePanel : MenuWindow
         }
 
         string mode = _mode is { Selected: >= 0 } m && m.Selected < _modeIds.Length ? _modeIds[m.Selected] : PartyChoice.DefaultMode;
-        StartRequested?.Invoke(new NewGameOptions(seed, _size, _difficulty), new PartyChoice(ChosenGoal, mode));
+        StartRequested?.Invoke(new NewGameOptions(seed, _size, _difficulty), new PartyChoice(ChosenGoal, mode, EasyScouting));
     }
 
     /// <summary>Fills the goal cards and the modes from the content (the menu calls it once the content is loaded).</summary>
@@ -258,6 +278,12 @@ public partial class NewGamePanel : MenuWindow
         ShowSummary();
     }
 
+    private void ShowScouting()
+    {
+        _scoutingDesc.Text = EasyScouting ? "ui.newgame.scouting.easy.desc" : "ui.newgame.scouting.track.desc";
+        ShowSummary();
+    }
+
     private void ShowMode()
     {
         if (_mode is { Selected: >= 0 } mode && mode.Selected < _modeIds.Length)
@@ -289,6 +315,11 @@ public partial class NewGamePanel : MenuWindow
         if (_mode is { Selected: >= 0 } mode && mode.Selected < _modeIds.Length)
         {
             parts.Add(Tr("party.mode." + _modeIds[mode.Selected] + ".name"));
+        }
+
+        if (_scouting is not null && EasyScouting)
+        {
+            parts.Add(Tr("ui.newgame.scouting.easy"));
         }
 
         string seed = SeedText.TryParse(_seed.Text, out ulong value) ? value.ToString(CultureInfo.InvariantCulture) : Tr("ui.newgame.seed_random");

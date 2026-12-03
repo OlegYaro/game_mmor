@@ -8,9 +8,10 @@ namespace Game.Ui;
 /// A letter (ADR 0019, <c>docs/audit/_atm_4_cinema.md</c> §2.4): a parchment card in the middle of the screen with a wax seal
 /// (its shape tells the kind of news without colour: a red triangle a threat, a green circle good news, a blue square trade and
 /// neighbours), a title, the text written letter by letter with a drop cap, the signature, and the buttons: «Показать» (when the
-/// news has a place), an extra action (the bell for a raid, the market for a caravan), «Ответный поход» in the letter of a raid that
-/// was beaten or retreated (iteration 2 И4) and «Понял». A click on the text finishes the writing. The director decides when it shows
-/// and whether the game pauses meanwhile.
+/// news has a place), an extra action (the bell for a raid, the market for a caravan), «Пойти по следу» in the letter of a raid's end and of
+/// the track while the raid's camp is still to be found (concept rework step 1, Р5; disabled with Core's reason when nobody can go),
+/// «Ответный поход» in the letter of a raid's end once its camp is found (iteration 2 И4) and «Понял». A click on the text finishes the
+/// writing. The director decides when it shows and whether the game pauses meanwhile.
 /// </summary>
 public partial class LetterCard : PanelContainer
 {
@@ -20,6 +21,7 @@ public partial class LetterCard : PanelContainer
     private const string OkKey = "letter.button.ok";
     private const string ShowKey = "letter.button.show";
     private const string RetaliateKey = "letter.button.retaliate";
+    private const string TrackKey = "letter.button.track";
 
     private TextureRect _seal = null!;
     private Label _title = null!;
@@ -28,6 +30,7 @@ public partial class LetterCard : PanelContainer
     private Button _show = null!;
     private Button _extra = null!;
     private Button _retaliate = null!;
+    private Button _track = null!;
     private Button _ok = null!;
     private TypeWriter _writer = null!;
 
@@ -41,8 +44,29 @@ public partial class LetterCard : PanelContainer
     /// <summary>Iteration 2 И4: aims the target card of the army window at a camp.</summary>
     public static Action<int>? Retaliate { get; set; }
 
+    /// <summary>
+    /// Concept rework step 1 (Р5): the camp of the last raid while it is still to be found on its track, or 0; the game root sets it. The letters of
+    /// a raid's end and of the track offer «Пойти по следу» while it names one.
+    /// </summary>
+    public static Func<int>? TrackTarget { get; set; }
+
+    /// <summary>Concept rework step 1: why «Пойти по следу» cannot go now (the text of Core's reason), or null; the game root sets it.</summary>
+    public static Func<string?>? TrackRefusal { get; set; }
+
+    /// <summary>Concept rework step 1: sends somebody on the last raid's track (<c>TrackRaidCommand</c>); the game root sets it.</summary>
+    public static Action? Track { get; set; }
+
+    /// <summary>Concept rework step 1: who would go on the track now (the tooltip of an enabled «Пойти по следу»); the game root sets it.</summary>
+    public static Func<string>? TrackNote { get; set; }
+
     /// <summary>True while the letter offers «Ответный поход» (smoke tests).</summary>
     public bool RetaliationOffered => _retaliate.Visible;
+
+    /// <summary>True while the letter offers «Пойти по следу» (smoke tests).</summary>
+    public bool TrackOffered => _track.Visible;
+
+    /// <summary>The reason «Пойти по следу» is disabled (its tooltip), or empty (smoke tests).</summary>
+    public string TrackReason => _track.Disabled ? _track.TooltipText : string.Empty;
 
     /// <summary>The player closed the letter.</summary>
     public event Action? Closed;
@@ -119,11 +143,13 @@ public partial class LetterCard : PanelContainer
         _extra = UiKit.Button(string.Empty, () => ExtraRequested?.Invoke());
         _extra.ThemeTypeVariation = UiTheme.DangerButton;
         _retaliate = UiKit.Button(RetaliateKey, PressRetaliate);
+        _track = UiKit.Button(TrackKey, PressTrack);
         _ok = UiKit.Button(OkKey, Close);
         _ok.ThemeTypeVariation = UiTheme.AccentButton;
         _ok.CustomMinimumSize = new Vector2((2 * Tok.IconXl) + Tok.SpaceM, Tok.ButtonHeight);
         buttons.AddChild(_show);
         buttons.AddChild(_extra);
+        buttons.AddChild(_track);
         buttons.AddChild(_retaliate);
         buttons.AddChild(_ok);
         column.AddChild(buttons);
@@ -150,8 +176,14 @@ public partial class LetterCard : PanelContainer
         _show.Visible = card.Moment.HasPlace;
         _extra.Visible = extraKey.Length > 0;
         _extra.Text = extraKey;
-        _retaliate.Visible = card.Moment.Kind is MomentKind.RaidDefeated or MomentKind.RaidRetreated && Retaliate is not null
-            && (RetaliationTarget?.Invoke() ?? 0) != 0;
+        bool raidEnd = card.Moment.Kind is MomentKind.RaidDefeated or MomentKind.RaidRetreated;
+        _retaliate.Visible = raidEnd && Retaliate is not null && (RetaliationTarget?.Invoke() ?? 0) != 0;
+
+        // Concept rework step 1 (Р5): the camp is found on the track; the button says why it cannot go when it cannot (like the other buttons).
+        _track.Visible = (raidEnd || MomentText.OffersTrack(card.Moment)) && Track is not null && (TrackTarget?.Invoke() ?? 0) != 0;
+        string? refusal = _track.Visible ? TrackRefusal?.Invoke() : null;
+        _track.Disabled = refusal is not null;
+        _track.TooltipText = refusal ?? (_track.Visible ? TrackNote?.Invoke() ?? string.Empty : string.Empty);
         _writer.CharsPerSecond = charsPerSecond;
         Visible = true;
         // As small as its content (a shorter letter than the last one shrinks), then in the middle of the screen.
@@ -168,6 +200,20 @@ public partial class LetterCard : PanelContainer
         if (RetaliationTarget?.Invoke() is int target and not 0)
         {
             Retaliate?.Invoke(target);
+        }
+
+        Close();
+    }
+
+    /// <summary>
+    /// «Пойти по следу» (concept rework step 1, Р5; smoke tests press it): somebody goes on the last raid's track, and the letter closes. A
+    /// refused press (the button is disabled then) does nothing.
+    /// </summary>
+    public void PressTrack()
+    {
+        if ((TrackTarget?.Invoke() ?? 0) != 0 && TrackRefusal?.Invoke() is null)
+        {
+            Track?.Invoke();
         }
 
         Close();

@@ -15,6 +15,12 @@ public enum TextArgKind
 
     /// <summary>Translation keys separated by <c>|</c>, translated and joined with commas.</summary>
     KeyList = 2,
+
+    /// <summary>
+    /// A clause (concept rework step 1): translation keys separated by <c>|</c>, the first one the clause's text, the others translated into its
+    /// <c>{0}</c>, <c>{1}</c>… (a sentence a line takes or leaves out as a whole, like the name of a clan).
+    /// </summary>
+    Clause = 3,
 }
 
 /// <summary>One argument of a localized line.</summary>
@@ -30,6 +36,9 @@ public readonly record struct TextArg(string Value, TextArgKind Kind)
 
     /// <summary>Several translation keys, shown as a list.</summary>
     public static TextArg Keys(IEnumerable<string> keys) => new(string.Join('|', keys), TextArgKind.KeyList);
+
+    /// <summary>A clause: the text of <paramref name="key"/> with the translations of <paramref name="keys"/> as its arguments.</summary>
+    public static TextArg Clause(string key, params string[] keys) => new(string.Join('|', [key, .. keys]), TextArgKind.Clause);
 }
 
 /// <summary>A localized line: a key of <c>locale/strings.csv</c> and its <c>{0}</c>, <c>{1}</c>… arguments.</summary>
@@ -109,6 +118,53 @@ public static class MomentText
     public static string FactionKey(string faction) => "faction." + (faction.Length == 0 ? "orc" : faction) + ".name";
 
     /// <summary>
+    /// Concept rework step 1 (A2-37): <see cref="Moment.Reason"/> of a <see cref="MomentKind.RaidDefeated"/> for a raid the player broke while
+    /// some of it fled (<see cref="Moment.Numbers"/>: the enemy fallen, the fled).
+    /// </summary>
+    public const string BrokenReason = "broken";
+
+    /// <summary>
+    /// Concept rework step 1 (Р5): the prefix of <see cref="Moment.Reason"/> of a <see cref="MomentKind.CampaignReport"/> that tells a step on the
+    /// last raid's track (the step after it: <c>set_out</c>, <c>lost_trail</c>, <c>found</c>, <c>scout_lost</c>, <c>nothing</c>, <c>cooling</c>,
+    /// <c>hunters</c>). The letter of the track goes as a report: <c>data/ui/cinema.json</c> has no moment of its own for it yet.
+    /// </summary>
+    public const string TrackPrefix = "track:";
+
+    // Concept rework step 1 (A2-15): the force of a raid in words by its count — a handful up to this many, a band up to the next.
+    private const int HandfulAtMost = 4;
+    private const int BandAtMost = 9;
+
+    /// <summary>The key of a clan's name (A2-15): <c>clan.&lt;id&gt;.name</c>.</summary>
+    public static string ClanKey(string clan) => "clan." + clan.ToLowerInvariant() + ".name";
+
+    /// <summary>The key of a clan chief's name (A2-15): <c>clan.chief.&lt;id&gt;</c>.</summary>
+    public static string ChiefKey(string chief) => "clan.chief." + chief.ToLowerInvariant();
+
+    /// <summary>The words for a raid of <paramref name="count"/> fighters (A2-15: «горстка», «отряд», «их много»; 0 when it was not counted).</summary>
+    public static string SizeKey(int count) => count switch
+    {
+        <= 0 => "cinema.raid_size.many",
+        <= HandfulAtMost => "cinema.raid_size.handful",
+        <= BandAtMost => "cinema.raid_size.band",
+        _ => "cinema.raid_size.many",
+    };
+
+    /// <summary>True for a step of the track (<see cref="TrackPrefix"/>).</summary>
+    public static bool IsTrack(Moment m)
+    {
+        ArgumentNullException.ThrowIfNull(m);
+        return m.Kind == MomentKind.CampaignReport && m.Reason.StartsWith(TrackPrefix, StringComparison.Ordinal);
+    }
+
+    /// <summary>True for a letter that offers «Пойти по следу» besides the end of a raid: the scout did not come back, the track cools.</summary>
+    public static bool OffersTrack(Moment m) =>
+        IsTrack(m) && m.Reason[TrackPrefix.Length..] is Core.Raids.Scouting.TrackScoutLost or Core.Raids.Scouting.TrackCooling;
+
+    // «Это клан «Чёрный Брод», вождь Гхаш Одноухий. » when the moment names a clan, else nothing.
+    private static TextArg ClanClause(Moment m) =>
+        m.Clan.Length > 0 && m.Chief.Length > 0 ? TextArg.Clause("cinema.clan.line", ClanKey(m.Clan), ChiefKey(m.Chief)) : TextArg.Plain(string.Empty);
+
+    /// <summary>
     /// The card of <paramref name="m"/>: <paramref name="rulerEra"/> is the era whose title addresses the ruler,
     /// <paramref name="ticksPerHour"/> turns arrival ticks into game hours, <paramref name="content"/> lists what a new era opens.
     /// </summary>
@@ -154,8 +210,10 @@ public static class MomentText
                     chronicle: TextLine.Of("chronicle.raid_warning", faction, from), mark: "mark_sword") with
                 {
                     LetterTitle = TextLine.Of(m.Reason == "retaliation" ? "letter.retaliation.title" : "letter.raid_warning.title"),
+
+                    // Concept rework step 1 (A2-15): «их много» only when they are many (the count of the force), and the clan by name.
                     LetterBody = TextLine.Of("letter.raid_warning.body", ruler, from, faction, hours, m.Force.Count > 0 ? TextArg.Keys(m.Force) : TextArg.Key("cinema.force.unknown"),
-                        TextArg.Key("cinema.habit." + (m.Habit.Length == 0 ? "none" : m.Habit))),
+                        TextArg.Key("cinema.habit." + (m.Habit.Length == 0 ? "none" : m.Habit)), TextArg.Key(SizeKey(m.Amount)), ClanClause(m)),
                     Signature = m.Watchman.Length > 0 ? TextLine.Of("letter.raid_warning.sign", TextArg.Plain(m.Watchman)) : TextLine.Of("letter.raid_warning.sign_anon"),
                     Seal = SealKind.Threat,
                 };
@@ -227,6 +285,8 @@ public static class MomentText
             case MomentKind.CampaignWithdraw:
                 TextArg why = TextArg.Key("cinema.campaign.outcome." + (m.Reason.Length == 0 ? "withdrew" : m.Reason));
                 return Card(m, herald: TextLine.Of("herald.campaign_withdraw", why), chronicle: TextLine.Of("chronicle.campaign_withdraw", faction, why));
+            case MomentKind.CampaignReport when IsTrack(m):
+                return TrackCard(m, ruler, faction, ticksPerHour);
             case MomentKind.CampaignReport:
                 return ReportCard(m, ruler, faction);
             case MomentKind.CampaignHomeThreat:
@@ -263,6 +323,8 @@ public static class MomentText
                 return PacificationCard(m, ruler, faction, ticksPerHour, content);
             case MomentKind.HeroDowned:
                 return Card(m, herald: TextLine.Of("herald.hero_downed", ruler), chronicle: TextLine.Of("chronicle.hero_downed", ruler), mark: "mark_cross");
+            case MomentKind.RaidDefeated when m.Reason == BrokenReason:
+                return BrokenCard(m, ruler, faction, fallen);
             case MomentKind.RaidDefeated:
                 bool none = m.Fallen.Count == 0;
                 return Card(m, herald: TextLine.Of("herald.raid_defeated", faction),
@@ -554,6 +616,93 @@ public static class MomentText
             Signature = TextLine.Of("letter.sign.captain"),
             Seal = band is "advantage" or "even" ? SealKind.Good : SealKind.Threat,
         };
+    }
+
+    // Concept rework step 1 (A2-37): a raid broken while some of it fled is a victory: the scene of the victory, the enemy fallen and fled, where
+    // they came from (the fled show the way, «Пойти по следу»), the clan, our fallen.
+    private static MomentCard BrokenCard(Moment m, TextArg ruler, TextArg faction, TextArg fallen)
+    {
+        long N(int i) => i < m.Numbers.Count ? m.Numbers[i] : 0;
+        TextArg slain = Number(N(0));
+        TextArg fled = Number(N(1));
+        TextArg from = TextArg.Key(FromKey(m.Direction));
+        bool none = m.Fallen.Count == 0;
+        return Card(m, herald: TextLine.Of("herald.raid_broken", faction, fled), chronicle: TextLine.Of("chronicle.raid_broken", faction, slain, fled), mark: "mark_crown") with
+        {
+            Title = TextLine.Of("title.victory"),
+            Subtitle = TextLine.Of("title.victory.sub_broken", fled),
+            LetterTitle = TextLine.Of("letter.broken.title"),
+            LetterBody = none
+                ? TextLine.Of("letter.broken.body_none", ruler, faction, slain, fled, from, ClanClause(m))
+                : TextLine.Of("letter.broken.body", ruler, faction, slain, fled, from, ClanClause(m), fallen),
+            Signature = TextLine.Of("letter.sign.scribe"),
+            Seal = SealKind.Good,
+        };
+    }
+
+    // Concept rework step 1 (Р5): a step on the last raid's track (TrackPrefix). Name is the scout (empty for the hunters and the reminder),
+    // Amount 1 for a lodge's scout and 0 for a resident on his own, AtTick when he is back (or the hunters' word), the clan when it is found.
+    private static MomentCard TrackCard(Moment m, TextArg ruler, TextArg faction, long ticksPerHour)
+    {
+        string step = m.Reason[TrackPrefix.Length..];
+        TextArg who = TextArg.Plain(m.Name.Length == 0 ? "?" : m.Name);
+        TextArg from = TextArg.Key(FromKey(m.Direction));
+        TextArg hours = Hours(m.AtTick - m.Tick, ticksPerHour);
+        TextLine sign = m.Name.Length == 0 ? TextLine.Of("letter.track.sign_anon")
+            : TextLine.Of(m.Amount > 0 ? "letter.track.sign_scout" : "letter.track.sign_alone", who);
+        switch (step)
+        {
+            case Core.Raids.Scouting.TrackSetOut:
+                return Card(m, herald: TextLine.Of("herald.track.set_out", who, hours), chronicle: TextLine.Of("chronicle.track.set_out", who, faction), mark: "mark_sword") with
+                {
+                    LetterTitle = TextLine.Of("letter.track.title"),
+                    LetterBody = TextLine.Of(m.Amount > 0 ? "letter.track.set_out" : "letter.track.set_out_alone", ruler, from, hours),
+                    Signature = sign,
+                    Seal = SealKind.Good,
+                };
+            case Core.Raids.Scouting.TrackLostTrail:
+                return Card(m, herald: TextLine.Of("herald.track.lost_trail", who, hours), chronicle: TextLine.Of("chronicle.track.lost_trail", who)) with
+                {
+                    LetterTitle = TextLine.Of("letter.track.title"),
+                    LetterBody = TextLine.Of("letter.track.lost_trail", ruler, hours),
+                    Signature = sign,
+                    Seal = SealKind.Threat,
+                };
+            case Core.Raids.Scouting.TrackFound:
+                return Card(m, herald: TextLine.Of("herald.track.found", who, faction), chronicle: TextLine.Of("chronicle.track.found", who, faction), mark: "mark_crown") with
+                {
+                    LetterTitle = TextLine.Of("letter.track.found.title"),
+                    LetterBody = TextLine.Of("letter.track.found", ruler, faction, ClanClause(m)),
+                    Signature = sign,
+                    Seal = SealKind.Good,
+                };
+            case Core.Raids.Scouting.TrackScoutLost:
+                return Card(m, herald: TextLine.Of("herald.track.scout_lost", who), chronicle: TextLine.Of("chronicle.track.scout_lost", who), mark: "mark_cross") with
+                {
+                    LetterTitle = TextLine.Of("letter.track.title"),
+                    LetterBody = TextLine.Of("letter.track.scout_lost", ruler, who),
+                    Signature = TextLine.Of("letter.sign.scribe"),
+                    Seal = SealKind.Threat,
+                };
+            case Core.Raids.Scouting.TrackCooling:
+                return Card(m, herald: TextLine.Of("herald.track.cooling")) with
+                {
+                    LetterTitle = TextLine.Of("letter.track.cooling.title"),
+                    LetterBody = TextLine.Of("letter.track.cooling", ruler, from, hours),
+                    Signature = TextLine.Of("letter.sign.scribe"),
+                    Seal = SealKind.Threat,
+                };
+            case Core.Raids.Scouting.TrackHunters:
+                return Card(m, herald: TextLine.Of("herald.track.hunters", faction), chronicle: TextLine.Of("chronicle.track.hunters", faction), mark: "mark_crown") with
+                {
+                    LetterTitle = TextLine.Of("letter.track.hunters.title"),
+                    LetterBody = TextLine.Of("letter.track.hunters", ruler, faction, ClanClause(m)),
+                    Signature = TextLine.Of("letter.raid_rumour.sign"),
+                    Seal = SealKind.Good,
+                };
+            default:
+                return Card(m, herald: TextLine.Of("herald.track.nothing", who), chronicle: TextLine.Of("chronicle.track.nothing", who));
+        }
     }
 
     // Wave 5b-2: the campaign is home — the report (06 §3.7): how it ended, who went and who fell, the foes slain, the huts razed, the

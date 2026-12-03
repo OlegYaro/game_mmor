@@ -20,6 +20,8 @@ obj/
 .vs/
 TestResults/
 coverage/
+# Stray test log left by agent worktrees
+.logs-unused
 
 # Godot
 .godot/

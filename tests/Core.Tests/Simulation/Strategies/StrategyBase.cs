@@ -29,9 +29,20 @@ internal abstract class StrategyBase : IStrategy
     /// </summary>
     protected virtual string? TalentBranch => null;
 
+    /// <summary>
+    /// Concept rework step 1 (Р5): true for a strategy that presses «Пойти по следу» when the letter of a raid's end offers it (every
+    /// decision while the last raid's camp is still to be found and somebody can go).
+    /// </summary>
+    protected virtual bool FollowsTracks => false;
+
     public void Act(BotContext bot)
     {
         ChooseTalent(bot, TalentBranch);
+        if (FollowsTracks)
+        {
+            FollowTheTrack(bot, 0);
+        }
+
         Decide(bot);
     }
 
@@ -1260,6 +1271,35 @@ internal abstract class StrategyBase : IStrategy
     /// <summary>Starts a new raid later (after <see cref="RaidStage.Done"/>).</summary>
     protected void ResetRaid() => _raid = RaidStage.None;
 
+    private long _trackSentTick = -1;
+
+    /// <summary>Concept rework step 1 (Р5): times the bot sent somebody on a raid's track («Пойти по следу»).</summary>
+    public int TracksFollowed { get; private set; }
+
+    /// <summary>
+    /// Concept rework step 1 (Р5, «Пойти по следу»): while the last raid's camp is still to be found, sends somebody on its track when the
+    /// letter's button would (no refusal). True when <paramref name="camp"/> is that camp and it is not found yet: the bot waits for the scout
+    /// or the hunters' word instead of walking the hero there (a player does not know where it is).
+    /// </summary>
+    protected bool FollowTheTrack(BotContext bot, int camp)
+    {
+        int source = Core.Raids.Scouting.TrackSource(bot.Sim);
+        if (source == 0)
+        {
+            return false;
+        }
+
+        if (Core.Raids.Scouting.WhyNotTrack(bot.Sim) is null && _trackSentTick != bot.Tick)
+        {
+            _trackSentTick = bot.Tick; // the order goes with the next tick: once per decision
+            bot.Enqueue(new Core.Raids.TrackRaidCommand());
+            TracksFollowed++;
+            bot.Note($"track: somebody went on the track of camp {source} on day {bot.Day}");
+        }
+
+        return source == camp;
+    }
+
     // ------------------------------------------------------------ the campaign (wave 5b-2, ADR 0029)
 
     private bool _stormOrdered;
@@ -1291,6 +1331,14 @@ internal abstract class StrategyBase : IStrategy
 
                 if (bot.AlarmOn || !bot.HeroFree)
                 {
+                    return;
+                }
+
+                // Concept rework step 1 (Р5): the camp of the last raid is found on its track — «Пойти по следу» as the letter offers it; a
+                // campaign on that camp waits for the scout (or the hunters' word) instead of the hero's walk.
+                if (FollowTheTrack(bot, camp.Id))
+                {
+                    bot.Wait("campaign_track");
                     return;
                 }
 

@@ -278,6 +278,37 @@ public sealed record ChooseModeCommand(string Mode) : ISimCommand
 }
 
 /// <summary>
+/// The party's «лёгкая разведка» is turned on or off (concept rework step 1, A2-38, <see cref="PartyRules.ChooseScouting"/>): a setting of
+/// the new game, on the first day only, like the mode.
+/// </summary>
+/// <param name="Easy">True: a raid's camp is explored when the raid ends; false: a scout has to go on its track.</param>
+public sealed record ChooseScoutingCommand(bool Easy) : ISimCommand
+{
+    /// <summary>Value of <see cref="Kind"/>.</summary>
+    public const string KindName = "choose_scouting";
+
+    /// <inheritdoc />
+    public string Kind => KindName;
+
+    /// <inheritdoc />
+    public void Execute(Simulation sim)
+    {
+        ArgumentNullException.ThrowIfNull(sim);
+        if (!PartyRules.ChooseScouting(sim, Easy, out string? refusal))
+        {
+            ChiefRules.Refuse(sim, KindName, refusal!);
+        }
+    }
+
+    /// <summary>Writes the choice.</summary>
+    public void WriteState(StateWriter writer)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteBool(Easy);
+    }
+}
+
+/// <summary>
 /// Developer command (console <c>party step|win|lose|setback</c>, the smoke and the screenshots; wave 5b): the next milestone, the
 /// victory, a defeat or the setback of the soft mode, as if they had happened.
 /// </summary>

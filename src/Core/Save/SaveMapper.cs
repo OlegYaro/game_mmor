@@ -171,7 +171,8 @@ internal static class SaveMapper
         chief.Outcome,
         chief.OutcomeTick,
         chief.RuinSinceTick == -1 ? null : chief.RuinSinceTick,
-        chief.Setbacks == 0 ? null : chief.Setbacks);
+        chief.Setbacks == 0 ? null : chief.Setbacks,
+        chief.EasyScouting ? true : null);
 
     // The saved chief: ids must name the content's kinds (the simulation checks the rest on restore).
     private static Heroes.ChiefSnapshot ToChief(ChiefDto? dto, ContentCatalog content)
@@ -212,7 +213,8 @@ internal static class SaveMapper
             dto.Outcome ?? throw new InvalidDataException("The chief has no outcome."),
             dto.OutcomeTick,
             dto.RuinTick ?? -1,
-            dto.Setbacks ?? 0);
+            dto.Setbacks ?? 0,
+            dto.EasyScouting ?? false);
     }
 
     private static CombatantEntryDto ToDto(ComponentEntry<Combatant> entry, ContentCatalog content)
@@ -274,7 +276,7 @@ internal static class SaveMapper
             h.Fallen, h.Guards.Select(g => g.Index).ToArray(), h.Guards.Select(g => g.Generation).ToArray())).ToArray(),
         table.LastRaid is { } r
             ? new LastRaidDto(r.Source, FactionIds.NameOf(content, r.Faction), r.EntryTile, r.EndTick, NameOf(LastRaidNames.Outcomes, (int)r.Outcome, "raid outcome"),
-                r.Fallen)
+                r.Fallen, r.Fled > 0 ? r.Fled : null)
             : null);
 
     private static CombatDto ToDto(CombatSnapshot combat, ContentCatalog content) => new(
@@ -524,7 +526,7 @@ internal static class SaveMapper
         chief is not null && chief.Fame == 0 && (chief.Talents?.Count ?? 0) == 0 && (chief.Armory?.Count ?? 0) == 0 && (chief.Blueprints?.Count ?? 0) == 0
         && (chief.Forge?.Count ?? 0) == 0 && (chief.Captives?.Count ?? 0) == 0 && (chief.Wounds?.Count ?? 0) == 0 && chief.BigDealDay == -1 && chief.BigDeals == 0
         && chief.Trophies == 0 && (chief.Edicts?.Count ?? 0) == 0 && chief.Goal == string.Empty && chief.Mode == Heroes.ChiefState.DefaultMode && chief.Milestone == 0
-        && chief.Outcome == "none" && chief.OutcomeTick == -1 && chief.RuinTick is null && chief.Setbacks is null;
+        && chief.Outcome == "none" && chief.OutcomeTick == -1 && chief.RuinTick is null && chief.Setbacks is null && chief.EasyScouting is null;
 
     // Wave 1b (format v22): the treasury, the holds and wants in data order, the yards.
     private static SettlementDto ToDto(WorldState? world, ContentCatalog content)
@@ -854,7 +856,7 @@ internal static class SaveMapper
 
         LastRaidRecord? lastRaid = dto.LastRaid is { } last
             ? new LastRaidRecord(last.Source, ToFaction(last.Faction, content), last.EntryTile, last.EndTick,
-                (RaidOutcome)ValueOf(LastRaidNames.Outcomes, last.Outcome, "raid outcome"), last.Fallen)
+                (RaidOutcome)ValueOf(LastRaidNames.Outcomes, last.Outcome, "raid outcome"), last.Fallen, last.Fled ?? 0)
             : null;
         return new FactionTableState(dto.GraceUntilTick, states, relations, settlements, parties, dto.NextPartyId, caravans, dto.NextCaravanId,
             dto.NextCaravanTick, dto.TradeBonusDay, dto.TradeBonusCount, markets, specialists, travel, captives, dto.NextCaptiveId, orders, allyHelps, lastRaid);

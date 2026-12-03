@@ -280,6 +280,11 @@ public static class LadderText
         ArgumentNullException.ThrowIfNull(tr);
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(trip);
+        if (trip.OnTrack)
+        {
+            return TrackText.TripLine(tr, sim, trip, scout); // concept rework step 1: the camp on the track is not named, it is looked for
+        }
+
         string camp = sim.World is { } world && StrategicSettlements.TryGet(world, trip.Settlement, out SettlementRecord record)
             ? tr("faction." + FactionIds.NameOf(sim.Content, record.Faction) + ".name")
             : "?";
