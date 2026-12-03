@@ -171,31 +171,22 @@ public sealed class EconomyContentTests
         Assert.Equal(1, economy.TaxPerResidentPerDay); // wave 3 (К8, К13): halved, the gold has to go somewhere first
         Assert.Equal(100, economy.MaxResidents);
         Assert.Equal(3, economy.ResidentStepTicks);
+        // Step 2, wave 2.3a (P-261): one morning roll of 850 ‰ while a place, food for 3 days and a quiet day are there; two at once
+        // below 20 residents (the former second roll at 15:00 of a young settlement).
         Assert.Equal(6, economy.ArrivalHour);
-        Assert.Equal(25, economy.ArrivalFreeSlotPoints);
-        Assert.Equal(2, economy.ArrivalMaxSlots);
-        Assert.Equal(25, economy.ArrivalFoodPoints);
+        Assert.Equal(850, economy.ArrivalChancePermille);
         Assert.Equal(3, economy.ArrivalFoodDays);
-        Assert.Equal(20, economy.ArrivalNoRaidPoints);
-        Assert.Equal(2, economy.ArrivalNoRaidDays);
-        Assert.Equal(25, economy.ArrivalFamePointsDivisor); // wave 5a: fame is earned now (60 fame for a wanderer's +2 points)
-        Assert.Equal([0, 10, 20, 30], economy.ArrivalEraPoints);
-        Assert.Equal(800, economy.ArrivalChanceCapPermille);
+        Assert.Equal(1, economy.ArrivalQuietDays);
+        Assert.Equal((2, 20), (economy.ArrivalGroupSize, economy.ArrivalGroupBelowResidents));
         Assert.Equal(10, economy.CarryCapacity);
         Assert.Equal(200, economy.ResidentGatherYieldPermille); // wave 3 (ECO-018): a fifth of the hero, exact for wood, stone and berries
         Assert.Equal(600, economy.JobRetryCooldownTicks);
         Assert.Equal(10, economy.ThinkIntervalTicks);
         Assert.Equal(25, economy.SkillSpeedPermillePerPoint);
         Assert.Equal(6, economy.InitialSkillMax);
-        Assert.Equal(15, economy.ArrivalExtraHour);
-        Assert.Equal(600, economy.ArrivalExtraMinPermille);
-        Assert.Equal(RealCatalog().Eras.Count, economy.ArrivalEraPoints.Count);
 
-        // Wave 3 (AL9, К8, К35, P-78, AO14): past the camp the harvest decides the newcomers, and a week after a raid that met no
-        // soldier they come at 600 ‰; a soldier eats twice, pays a resident's tax and is paid one gold plus one per center level
+        // Wave 3 (К8, К35, P-78): a soldier eats twice, pays a resident's tax and is paid one gold plus one per center level
         // (always more than the tax); unpaid it grumbles (−2 Attack and Defense, no posts, no raid) but stays.
-        Assert.Equal(4, economy.ArrivalHarvestFromPopulation);
-        Assert.Equal((7, 600), (economy.ArrivalFearDays, economy.ArrivalFearPermille));
         Assert.Equal(new ArmyUpkeepDef(4, 1, 1, PaysTax: true, GrumbleAttackMalus: 2, GrumbleDefenseMalus: 2, WarnDays: 3), economy.Army);
     }
 
@@ -207,8 +198,8 @@ public sealed class EconomyContentTests
         [
             ("foodPerResidentPerDay", 0), ("shortageSlowdownPermille", 1001), ("shortageSlowdownPermille", 0),
             ("leaveIntervalDays", 0), ("taxPerResidentPerDay", -1), ("maxResidents", 0), ("arrivalHour", 24),
-            ("arrivalFreeSlotPoints", 101), ("arrivalMaxSlots", 0), ("arrivalFoodDays", 0), ("arrivalFamePointsDivisor", 0),
-            ("arrivalChanceCapPermille", 1001), ("carryCapacity", 0), ("residentGatherYieldPermille", 0), ("residentGatherYieldPermille", 1001), ("thinkIntervalTicks", 0),
+            ("arrivalChancePermille", 1001), ("arrivalFoodDays", -1), ("arrivalQuietDays", 101), ("arrivalGroupSize", 0),
+            ("arrivalGroupBelowResidents", -1), ("carryCapacity", 0), ("residentGatherYieldPermille", 0), ("residentGatherYieldPermille", 1001), ("thinkIntervalTicks", 0),
 
             // A ban of 0 ticks would end in the tick it was given, and a save of that tick would hold an ended ban
             // (review of M3a).
@@ -220,22 +211,6 @@ public sealed class EconomyContentTests
             ContentLoadResult result = LoadWith("balance/economy.json", items => First(items)[member] = value);
             AssertSingleError(result, ContentErrorKind.Validation, "balance/economy.json", "$.items[0]." + member);
         }
-    }
-
-    [Fact]
-    [Trait("Req", "FR-NPC-01")]
-    public void EconomyListsAreChecked()
-    {
-        AssertSingleError(
-            LoadWith("balance/economy.json", items => First(items)["arrivalEraPoints"] = new JsonArray(0, 10, 20)),
-            ContentErrorKind.Validation, "balance/economy.json", "$.items[0].arrivalEraPoints");
-        AssertSingleError(
-            LoadWith("balance/economy.json", items => First(items)["arrivalEraPoints"] = new JsonArray(0, 10, 20, 101)),
-            ContentErrorKind.Validation, "balance/economy.json", "$.items[0].arrivalEraPoints[3]");
-
-        // An extra era needs an extra points entry.
-        ContentLoadResult extraEra = LoadWith("balance/economy.json", items => First(items)["arrivalEraPoints"] = new JsonArray(0, 10, 20, 30, 40));
-        AssertSingleError(extraEra, ContentErrorKind.Validation, "balance/economy.json", "$.items[0].arrivalEraPoints");
     }
 
     [Fact]

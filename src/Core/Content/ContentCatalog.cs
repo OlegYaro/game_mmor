@@ -536,7 +536,6 @@ public sealed class ContentCatalog
             else if (def is EconomyBalanceDef economy)
             {
                 AddConsistency(file, index, economy.CheckConsistency(), errors);
-                CheckEconomy(file, index, economy, loaded.Count(l => l.Def is EraDef), errors);
             }
             else if (def is LaborBalanceDef labor)
             {
@@ -931,15 +930,6 @@ public sealed class ContentCatalog
             {
                 errors.Add(new ContentError(ContentErrorKind.Validation, file, path, $"Profession '{profession.Id}' lists job type '{job}' twice."));
             }
-        }
-    }
-
-    private static void CheckEconomy(string file, int index, EconomyBalanceDef economy, int eraCount, List<ContentError> errors)
-    {
-        if (economy.ArrivalEraPoints.Count != eraCount)
-        {
-            errors.Add(new ContentError(ContentErrorKind.Validation, file, $"$.items[{index}].arrivalEraPoints",
-                $"arrivalEraPoints has {economy.ArrivalEraPoints.Count} entries but there are {eraCount} eras."));
         }
     }
 

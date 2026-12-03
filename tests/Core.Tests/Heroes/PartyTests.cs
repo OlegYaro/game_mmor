@@ -307,7 +307,7 @@ public sealed class PartyTests
         Assert.Equal((world.Chief.Goal, world.Chief.Mode, world.Chief.Milestone, world.Chief.Outcome, world.Chief.RuinSinceTick, world.Chief.Setbacks),
             (back.Goal, back.Mode, back.Milestone, back.Outcome, back.RuinSinceTick, back.Setbacks));
         Assert.Equal(world.Chief.Edicts, back.Edicts);
-        Assert.Equal(ChiefRules.Effect(sim, TalentEffects.ArrivalPoints), ChiefRules.Effect(restored, TalentEffects.ArrivalPoints));
+        Assert.Equal(ChiefRules.Effect(sim, TalentEffects.ArrivalPeople), ChiefRules.Effect(restored, TalentEffects.ArrivalPeople));
 
         // Both go on through the end of the watch: the same ticks, the same effects, the same bytes.
         long end = world.Chief.Edicts.Max(e => e.UntilTick) + 10;

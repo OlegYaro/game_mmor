@@ -376,7 +376,8 @@ public sealed class RaidDecisionTests
         PartyRecord party = ForceRaid(sim, 30);
         StepUntil(sim, PartyState.Engaged);
         Assert.False(RaidDecision.RaidFreeFor(sim, 3));
-        Assert.Equal(0, Arrivals.ComputeOdds(sim).NoRaidPoints);
+        Assert.False(Arrivals.ComputeOdds(sim).Quiet); // step 2, wave 2.3a: the quiet reason fails, nobody comes
+        Assert.Equal(0, Arrivals.ComputeOdds(sim).ChancePermille);
         foreach (EntityId member in Members(sim, party))
         {
             sim.Enqueue(new DevKillCommand(member));
@@ -384,12 +385,13 @@ public sealed class RaidDecisionTests
 
         StepUntil(sim, null);
         long ended = OrcState(sim).LastRaidEndTick;
-        int days = Data.Economy.ArrivalNoRaidDays;
+        int days = Data.Economy.ArrivalQuietDays;
         Factions.FactionTestWorld.StepTo(sim, ended + ((long)days * sim.Calendar.TicksPerDay) - 1);
         Assert.False(RaidDecision.RaidFreeFor(sim, days));
+        Assert.False(Arrivals.ComputeOdds(sim).Quiet);
         sim.Step();
         Assert.True(RaidDecision.RaidFreeFor(sim, days));
-        Assert.Equal(Data.Economy.ArrivalNoRaidPoints, Arrivals.ComputeOdds(sim).NoRaidPoints);
+        Assert.True(Arrivals.ComputeOdds(sim).Quiet);
     }
 
     private static FactionState OrcState(Simulation sim) => sim.World!.Factions.States.First(s => s.Faction == Orc);

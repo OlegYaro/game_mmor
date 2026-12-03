@@ -37,8 +37,7 @@ namespace Core.Loot;
 /// <see cref="LairBalanceDef.CaptiveReason"/> with the first trading race). A lair whose post tiles are all blocked has no guard
 /// to stand: the first fighter of the player near it takes it.</para>
 /// <para><b>Income.</b> At the start of a day, after the tax (<see cref="CollectIncome"/>), every held place without a band on it
-/// pays its <see cref="LairKindDef.IncomeGold"/> into the treasury (ledger <see cref="LedgerFlow.Found"/>); a held grove adds its
-/// <see cref="LairKindDef.ArrivalPoints"/> to the wanderer's chance (<see cref="Arrivals"/>).</para>
+/// pays its <see cref="LairKindDef.IncomeGold"/> into the treasury (ledger <see cref="LedgerFlow.Found"/>).</para>
 /// <para><b>Attacks</b> (<see cref="LairAttackDef"/>). At the first tick of an hour, for every held place: the herald warns
 /// <see cref="LairAttackDef.WarnHours"/> before this week's attack (<see cref="LairSites.AttackTickOfWeek"/>), and at the attack
 /// the nearest camp of the faction on the strategic layer whose garrison can send a raid (<see cref="RaidDecision.MinSourceGarrison"/>)
@@ -134,7 +133,7 @@ internal static class LairRules
             return;
         }
 
-        (int gold, _) = LairSites.Yield(sim);
+        int gold = LairSites.Yield(sim);
         if (gold <= 0)
         {
             return;

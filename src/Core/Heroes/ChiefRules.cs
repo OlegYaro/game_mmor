@@ -187,7 +187,7 @@ public static class ChiefRules
         (TalentEffects.TaxPerResident, Combine.Sum, 0),
         (TalentEffects.BuildPermille, Combine.Sum, 0),
         (TalentEffects.FirewoodPermille, Combine.Min, Permille),
-        (TalentEffects.ArrivalPoints, Combine.Sum, 0),
+        (TalentEffects.ArrivalPeople, Combine.Sum, 0),
         (TalentEffects.TravelPermille, Combine.Min, Permille),
         (TalentEffects.BuyPermille, Combine.Min, Permille),
         (TalentEffects.SellPermille, Combine.Max, Permille),
@@ -564,7 +564,7 @@ public static class ChiefRules
 
     /// <summary>
     /// The value of the effect <paramref name="kind"/> of the decrees in force alone (wave 5b; the neutral value without one): what the
-    /// screens show apart from the talents (e.g. the arrival chance's «decrees» term).
+    /// screens show apart from the talents (e.g. the newcomers the decrees call, <see cref="Residents.ArrivalOdds.EdictPeople"/>).
     /// </summary>
     public static int EdictEffect(Simulation sim, string kind)
     {

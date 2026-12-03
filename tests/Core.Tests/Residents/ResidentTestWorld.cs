@@ -13,10 +13,24 @@ namespace Core.Tests.Residents;
 /// <summary>Helpers for resident tests on the small real game of the building tests (64², the hero test seed).</summary>
 internal static class ResidentTestWorld
 {
-    // Every morning with a free place brings a newcomer: the raid-free points alone make 100 % and the cap is 100 %.
-    private static readonly Lazy<ContentCatalog> _certain = new(() => WithEconomy(json => json
-        .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 100", StringComparison.Ordinal)
-        .Replace("\"arrivalChanceCapPermille\": 800", "\"arrivalChanceCapPermille\": 1000", StringComparison.Ordinal)));
+    // Every morning with a free place brings one newcomer: the chance is 1000 ‰, food is not asked, one comes at a time.
+    private static readonly Lazy<ContentCatalog> _certain = new(() => WithEconomy(json => Set(Groups(json), "arrivalGroupSize", 1)));
+
+    /// <summary>
+    /// <c>data/balance/economy.json</c> without newcomers (the morning chance 0), for tests whose settlements live on spawned
+    /// residents only.
+    /// </summary>
+    public static string NoArrivals(string json) => Set(json, "arrivalChancePermille", 0);
+
+    /// <summary>
+    /// <c>data/balance/economy.json</c> where every morning with a free place brings its newcomers (chance 1000 ‰, food not asked),
+    /// the young settlement's group as in the data.
+    /// </summary>
+    public static string Groups(string json) => Set(Set(json, "arrivalChancePermille", 1000), "arrivalFoodDays", 0);
+
+    // The whole-number member `name` of economy.json set to `value`, whatever the data holds.
+    private static string Set(string json, string name, int value) =>
+        System.Text.RegularExpressions.Regex.Replace(json, $"\"{name}\": \\d+", $"\"{name}\": {value}");
 
     // A 256² map (seed 1) with one site of good people, generated once.
     private static readonly Lazy<Core.WorldGen.WorldMap> _largeMap = new(() =>
@@ -30,7 +44,7 @@ internal static class ResidentTestWorld
         Buildings.BuildingTestWorld.WithoutAutoWants(
             Simulation.CreateNewGame(content ?? SimTestData.Real, new NewGameOptions(LargeSeed, 256, Difficulty.Normal), null, _largeMap.Value));
 
-    /// <summary>The real data, except that a newcomer arrives on every morning with a free place (chance 1000 ‰).</summary>
+    /// <summary>The real data, except that one newcomer arrives on every morning with a free place (chance 1000 ‰, food not asked).</summary>
     public static ContentCatalog Certain => _certain.Value;
 
     /// <summary>The real data with <c>data/balance/economy.json</c> edited by <paramref name="edit"/> (the edit must change it).</summary>

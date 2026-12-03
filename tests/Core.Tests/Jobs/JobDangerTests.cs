@@ -18,11 +18,7 @@ namespace Core.Tests.Jobs;
 public sealed class JobDangerTests
 {
     private static readonly Lazy<ContentCatalog> _noDanger = new(() => Core.Tests.Sim.SimTestData.WithFiles(
-        ("balance/economy.json", json => json
-            .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)
+        ("balance/economy.json", json => Residents.ResidentTestWorld.NoArrivals(json)
             .Replace("\"jobDangerTiles\": 12", "\"jobDangerTiles\": 0", StringComparison.Ordinal))));
 
     [Fact]

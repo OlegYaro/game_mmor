@@ -375,37 +375,11 @@ public static class LairSites
             Estimate(lairs.Assess, points, ForcePoints(sim)), attack);
     }
 
-    /// <summary>The gold the places the player holds pay this morning (those without a band on them) and the wanderer's points they add.</summary>
-    public static (int Gold, int ArrivalPoints) Yield(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world || !IsEnabled(sim))
-        {
-            return (0, 0);
-        }
-
-        int gold = 0;
-        int points = 0;
-        foreach (int point in CacheOf(sim, world).Lairs)
-        {
-            if (!world.Pois.IsOpened(point))
-            {
-                continue;
-            }
-
-            LairKindDef kind = KindOf(sim, point);
-            points += kind.ArrivalPoints;
-            if (OccupantsOf(sim, point).Count == 0)
-            {
-                gold += kind.IncomeGold;
-            }
-        }
-
-        return (gold, points);
-    }
-
-    /// <summary>The wanderer's points of the places the player holds (<see cref="LairKindDef.ArrivalPoints"/>; held under attack too).</summary>
-    public static int ArrivalPoints(Simulation sim)
+    /// <summary>
+    /// The gold the places the player holds pay this morning (those without a band on them). Step 2, wave 2.3a: a place no longer
+    /// draws wanderers (the newcomers have three reasons only, <see cref="Residents.Arrivals"/>).
+    /// </summary>
+    public static int Yield(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
         if (sim.World is not { } world || !IsEnabled(sim))
@@ -413,13 +387,16 @@ public static class LairSites
             return 0;
         }
 
-        int points = 0;
+        int gold = 0;
         foreach (int point in CacheOf(sim, world).Lairs)
         {
-            points += world.Pois.IsOpened(point) ? KindOf(sim, point).ArrivalPoints : 0;
+            if (world.Pois.IsOpened(point) && OccupantsOf(sim, point).Count == 0)
+            {
+                gold += KindOf(sim, point).IncomeGold;
+            }
         }
 
-        return points;
+        return gold;
     }
 
     /// <summary>The ring tiles around lair <paramref name="point"/> a guard stands on, ring by ring, row by row, passable for the AI.</summary>

@@ -38,7 +38,7 @@ public sealed class DevConsoleResidentTests
         ConsoleResult list = console.Execute("residents");
         Assert.True(list.Success, list.Text);
         Assert.Equal("population 2/100 | era camp (reached camp) | free places 0 | homeless 0", list.Lines[0]);
-        Assert.Equal("newcomer at 06:00: chance 0‰ from 20 points | center yes | places 0 -> 0 | food 0/36 -> 0 | no raids -> 20 | fame -> 0 | era -> 0", list.Lines[1]);
+        Assert.Equal("newcomers at 06:00: 0 with chance 0‰ | center yes | place: room 0 (free 0, limit 4) | food: 0/24 (stock 0, harvest 0 a day) no | quiet: yes | group 2, decrees +0, talents +0", list.Lines[1]);
         EntityId first = sim.World!.Residents.Entities[0];
         Resident resident = sim.World.Residents.Get(first);
         (int x, int y) = TileOf(sim, first);

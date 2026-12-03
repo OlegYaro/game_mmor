@@ -427,8 +427,9 @@ public static class TopBarSmoke
             return $"top bar: the storage slot shows '{resources.ValueText(ResourceBar.StorageSlot)}', Core says '{stacks}'";
         }
 
-        // Wave 1a (ONB-003): the residents slot names the next wanderer and the terms of the chance.
-        if (!resources.TooltipOf(ResourceBar.ResidentsSlot).Contains(resources.Tr("ui.goals.arrival.rule"), StringComparison.Ordinal)
+        // Wave 1a (ONB-003), step 2 wave 2.3a: the residents slot names the next wanderers and the three reasons.
+        string rule = resources.Tr("ui.arrival.rule");
+        if (!resources.TooltipOf(ResourceBar.ResidentsSlot).Contains(rule[..rule.IndexOf('{', StringComparison.Ordinal)], StringComparison.Ordinal)
             && sim.World!.Residents.Count < sim.Content.Economy.MaxResidents)
         {
             return "top bar: the residents tooltip does not explain the arrivals: " + resources.TooltipOf(ResourceBar.ResidentsSlot);

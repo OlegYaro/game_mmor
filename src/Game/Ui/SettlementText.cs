@@ -16,52 +16,52 @@ namespace Game.Ui;
 public readonly record struct StateLine(string Text, string Tooltip, bool Warn);
 
 /// <summary>
-/// The hidden rules said in words (wave 1a, ONB-003, critic K1): when the next wanderer comes and with what chance — the formula of
-/// <see cref="Arrivals.ComputeOdds"/> term by term — and when the orcs come (<see cref="RaidForecast"/>). Shared by the goals
+/// The hidden rules said in words (wave 1a, ONB-003, critic K1): when the next wanderers come and with what chance — the three
+/// reasons of <see cref="Arrivals.ComputeOdds"/> (step 2, wave 2.3a) — and when the orcs come (<see cref="RaidForecast"/>). Shared by the goals
 /// panel and the residents slot of the top bar; Core says the numbers, this only words them.
 /// </summary>
 public static class SettlementText
 {
-    /// <summary>The next wanderer: when, with what chance, or why nobody comes; the tooltip lists every term of the chance.</summary>
+    /// <summary>
+    /// The next wanderers (step 2, wave 2.3a): when, how many and with what chance, or which of the three reasons — a free place,
+    /// food, quiet — keeps them away; the tooltip says each reason with its numbers.
+    /// </summary>
     public static StateLine Arrival(Node owner, Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(sim);
-        EconomyBalanceDef economy = sim.Content.Economy;
         ArrivalOdds odds = Arrivals.ComputeOdds(sim);
-        string chain = Chain(owner, sim, odds);
-        if (!odds.HasCenter)
-        {
-            return new StateLine(owner.Tr("ui.goals.arrival.no_center"), owner.Tr("ui.goals.arrival.rule") + "\n" + chain, false);
-        }
-
-        if (odds.Population >= economy.MaxResidents)
-        {
-            return new StateLine(owner.Tr("ui.goals.arrival.max"), chain, false);
-        }
-
-        // Wave 5a (К9): the era holds the growth until the next center stands (its title, its fame gate).
-        if (odds.Gate == ArrivalGate.EraCap)
-        {
-            EraDef era = Core.Buildings.Construction.CurrentEra(sim);
-            EraDef? nextEra = sim.Content.Eras.FirstOrDefault(e => e.Order == era.Order + 1);
-            string nextName = nextEra is null ? string.Empty : owner.Tr(BuildingText.EraKey(nextEra.Id));
-            return new StateLine(BuildingText.Format(owner, "ui.goals.arrival.era_cap", Core.Buildings.Construction.PopulationLimit(sim), nextName),
-                BuildingText.Format(owner, "ui.goals.arrival.era_cap_tip", owner.Tr(BuildingText.EraKey(era.Id)), nextName) + "\n" + chain, true);
-        }
-
-        if (odds.FreePlaces == 0)
-        {
-            return new StateLine(owner.Tr("ui.goals.arrival.no_places"), owner.Tr("ui.goals.arrival.rule") + "\n" + chain, true);
-        }
-
         long next = Arrivals.NextArrivalTick(sim);
         CalendarDate at = sim.Calendar.At(next);
-        string day = owner.Tr(at.Day == sim.Now.Day ? "ui.goals.today" : "ui.goals.tomorrow");
         string time = string.Create(CultureInfo.InvariantCulture, $"{at.Hour:D2}:{at.Minute:D2}");
-        int percent = odds.ChancePermille / 10;
-        return new StateLine(BuildingText.Format(owner, "ui.goals.arrival.next", day, time, percent),
-            owner.Tr("ui.goals.arrival.rule") + "\n" + chain, false);
+        string tip = BuildingText.Format(owner, "ui.arrival.rule", time) + "\n" + Reasons(owner, sim, odds);
+        if (!odds.HasCenter)
+        {
+            return new StateLine(owner.Tr("ui.arrival.no_center"), tip, false);
+        }
+
+        if (odds.Population >= sim.Content.Economy.MaxResidents)
+        {
+            return new StateLine(owner.Tr("ui.arrival.full"), tip, false);
+        }
+
+        if (odds.People > 0)
+        {
+            string day = owner.Tr(at.Day == sim.Now.Day ? "ui.goals.today" : "ui.goals.tomorrow");
+            return new StateLine(BuildingText.Format(owner, "ui.arrival.next", day, time, odds.People, odds.ChancePermille / 10), tip, false);
+        }
+
+        // The first reason that fails names the line: the place (the era's limit or a house), the food, the quiet.
+        if (odds.Room == 0)
+        {
+            return odds.FreePlaces > 0
+                ? new StateLine(BuildingText.Format(owner, "ui.arrival.wait.limit", odds.Limit, NextEraName(owner, sim)), tip, true)
+                : new StateLine(owner.Tr("ui.arrival.wait.place"), tip, true);
+        }
+
+        return !odds.Fed
+            ? new StateLine(owner.Tr("ui.arrival.wait.food"), tip, true)
+            : new StateLine(owner.Tr("ui.arrival.wait.quiet"), tip, false);
     }
 
     /// <summary>The orcs: calm, not yet, about when, coming, at the walls; the tooltip says what makes them come sooner.</summary>
@@ -103,33 +103,51 @@ public static class SettlementText
             : BuildingText.Format(owner, "ui.goals.in_hours", Math.Max(1, (ticks + perHour - 1) / perHour));
     }
 
-    // Every term of the newcomer's chance, as Core counts it.
-    private static string Chain(Node owner, Simulation sim, ArrivalOdds odds)
+    // The three reasons as Core counts them, each with its numbers and whether it holds, then how many a morning brings.
+    private static string Reasons(Node owner, Simulation sim, ArrivalOdds odds)
     {
         EconomyBalanceDef economy = sim.Content.Economy;
         var text = new StringBuilder();
-        text.Append(BuildingText.Format(owner, "ui.goals.arrival.places", Signed(odds.SlotPoints), odds.FreePlaces, economy.ArrivalMaxSlots)).Append('\n');
-        text.Append(BuildingText.Format(owner, "ui.goals.arrival.food", Signed(odds.FoodPoints), odds.Food, odds.FoodNeeded, economy.ArrivalFoodDays)).Append('\n');
-        text.Append(BuildingText.Format(owner, "ui.goals.arrival.no_raids", Signed(odds.NoRaidPoints), economy.ArrivalNoRaidDays)).Append('\n');
-        text.Append(BuildingText.Format(owner, "ui.goals.arrival.era", Signed(odds.EraPoints))).Append('\n');
-        if (odds.FamePoints != 0)
+        if (odds.Room > 0)
         {
-            text.Append(BuildingText.Format(owner, "ui.goals.arrival.fame", Signed(odds.FamePoints), Core.Heroes.ChiefRules.Fame(sim))).Append('\n'); // wave 5a
+            text.Append(BuildingText.Format(owner, "ui.arrival.place.ok", odds.Room, odds.Population, odds.Limit));
+        }
+        else if (odds.FreePlaces > 0)
+        {
+            text.Append(BuildingText.Format(owner, "ui.arrival.place.limit", odds.Limit, NextEraName(owner, sim)));
+        }
+        else
+        {
+            text.Append(owner.Tr("ui.arrival.place.none"));
         }
 
-        if (odds.PlacePoints != 0)
+        if (economy.ArrivalFoodDays > 0)
         {
-            text.Append(BuildingText.Format(owner, "ui.goals.arrival.lairs", Signed(odds.PlacePoints))).Append('\n'); // wave 4
+            text.Append('\n').Append(BuildingText.Format(owner, odds.Fed ? "ui.arrival.food.ok" : "ui.arrival.food.short",
+                odds.FoodHave, odds.FoodNeeded, economy.ArrivalFoodDays, odds.Food, odds.Harvest));
         }
 
-        if (odds.EdictPoints != 0)
+        text.Append('\n').Append(BuildingText.Format(owner, odds.Quiet ? "ui.arrival.quiet.ok" : "ui.arrival.quiet.raid", economy.ArrivalQuietDays));
+
+        text.Append('\n').Append(odds.Group > 1
+            ? BuildingText.Format(owner, "ui.arrival.group", odds.Group, economy.ArrivalGroupBelowResidents)
+            : owner.Tr("ui.arrival.single"));
+        if (odds.EdictPeople != 0 || odds.TalentPeople != 0)
         {
-            text.Append(BuildingText.Format(owner, "ui.goals.arrival.edicts", Signed(odds.EdictPoints))).Append('\n'); // wave 5b
+            text.Append('\n').Append(BuildingText.Format(owner, "ui.arrival.bonus", odds.EdictPeople, odds.TalentPeople));
         }
 
-        text.Append(BuildingText.Format(owner, "ui.goals.arrival.total", odds.Points, odds.ChancePermille / 10, economy.ArrivalChanceCapPermille / 10));
+        text.Append('\n').Append(odds.People > 0
+            ? BuildingText.Format(owner, "ui.arrival.chance", odds.People, odds.ChancePermille / 10)
+            : owner.Tr("ui.arrival.nobody"));
         return text.ToString();
     }
 
-    private static string Signed(int value) => value.ToString("+0;−0;0", CultureInfo.InvariantCulture);
+    // The name of the era after the current one (empty at the last era): its center lifts the residents' limit.
+    private static string NextEraName(Node owner, Simulation sim)
+    {
+        EraDef era = Core.Buildings.Construction.CurrentEra(sim);
+        EraDef? nextEra = sim.Content.Eras.FirstOrDefault(e => e.Order == era.Order + 1);
+        return nextEra is null ? string.Empty : owner.Tr(BuildingText.EraKey(nextEra.Id));
+    }
 }

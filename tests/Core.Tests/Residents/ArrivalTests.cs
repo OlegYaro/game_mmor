@@ -14,19 +14,18 @@ using static Core.Tests.Residents.ResidentTestWorld;
 namespace Core.Tests.Residents;
 
 /// <summary>
-/// Newcomers (FR-NPC-01, FR-NPC-02): the morning roll from the events stream, at most one a day, where they appear and
-/// how they walk in, their name, skills, profession and home.
+/// Newcomers (FR-NPC-01, FR-NPC-02): the morning roll from the events stream (step 2, wave 2.3a: the only one of the day; a young
+/// settlement's group comes together), where they appear and how they walk in, their name, skills, profession and home.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class ArrivalTests
 {
     [Fact]
     [Trait("Req", "FR-NPC-01")]
-    public void ANewcomerComesOnlyAtTheArrivalHourAndAtMostOneAMorning()
+    public void NewcomersComeOnlyAtTheMorningHour()
     {
         Simulation sim = NewResidentGame(Certain);
         Settle(sim, houses: 2);
-        Feed(sim); // the day's second roll needs food that lasts (wave 1b)
         long morning = ArrivalTick(sim, 0);
         Assert.Equal(2250, morning); // 06:00 of day 0: 6 of 24 hours of a 9000-tick day
 
@@ -37,87 +36,63 @@ public sealed class ArrivalTests
         Assert.Equal(ResidentEventKind.Arrived, sim.World.ResidentEvents[^1].Kind);
         Assert.Equal(morning, sim.World.ResidentEvents[^1].Tick);
 
-        // Four free places, but one newcomer a roll: at a good chance (wave 1b, К9) the second roll of the day at
-        // arrivalExtraHour, then the next morning.
-        long extra = sim.Calendar.FirstTickOf(0, sim.Content.Economy.ArrivalExtraHour);
-        Assert.True(extra > morning);
-        StepTo(sim, extra - 1);
-        Assert.Equal(1, sim.World.Residents.Count);
-        Assert.Equal(extra, Arrivals.NextArrivalTick(sim));
-        sim.Step();
-        Assert.Equal(2, sim.World.Residents.Count);
+        // Step 2, wave 2.3a: no second roll in the afternoon any more; the next newcomers come the next morning.
         StepTo(sim, ArrivalTick(sim, 1) - 1);
-        Assert.Equal(2, sim.World.Residents.Count);
+        Assert.Equal(1, sim.World.Residents.Count);
+        Assert.Equal(ArrivalTick(sim, 1), Arrivals.NextArrivalTick(sim));
         sim.Step();
-        Assert.Equal(3, sim.World.Residents.Count);
+        Assert.Equal(2, sim.World.Residents.Count);
     }
 
     [Fact]
     [Trait("Req", "FR-NPC-01")]
-    public void TheSecondRollOfTheDayNeedsAGoodChance()
+    public void AYoungSettlementsGroupComesTogetherUpToTheFreePlaces()
     {
-        // With a threshold above every chance the day's second roll never happens and takes nothing from the events stream;
-        // the top bar then names the next morning's roll.
-        ContentCatalog strict = WithEconomy(text => text.Replace("\"arrivalExtraMinPermille\": 600", "\"arrivalExtraMinPermille\": 1000", StringComparison.Ordinal));
-        Simulation sim = NewResidentGame(strict);
-        Build(sim, "campfire");
-        Build(sim, "house");
-        long extra = sim.Calendar.FirstTickOf(0, sim.Content.Economy.ArrivalExtraHour);
-        StepTo(sim, ArrivalTick(sim, 0) + 1);
-        int residents = sim.World!.Residents.Count;
-        Assert.InRange(Arrivals.ComputeOdds(sim).ChancePermille, 1, 999);
-        Assert.Equal(ArrivalTick(sim, 1), Arrivals.NextArrivalTick(sim));
-        Xoshiro256State before = sim.Rng[RngStreamId.Events].GetState();
-        StepTo(sim, extra + 1);
-        Assert.Equal(before, sim.Rng[RngStreamId.Events].GetState());
-        Assert.Equal(residents, sim.World.Residents.Count);
-    }
-
-    [Fact]
-    [Trait("Req", "FR-NPC-01")]
-    public void TheSecondRollOfTheDayIsOnlyForAYoungSettlement()
-    {
-        // From arrivalExtraMaxResidents residents on only the morning roll is left (the quick start, not a doubled growth).
-        ContentCatalog grown = WithEconomy(text => text
-            .Replace("\"arrivalExtraMaxResidents\": 20", "\"arrivalExtraMaxResidents\": 1", StringComparison.Ordinal)
-            .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 100", StringComparison.Ordinal)
-            .Replace("\"arrivalChanceCapPermille\": 800", "\"arrivalChanceCapPermille\": 1000", StringComparison.Ordinal));
-        Simulation sim = NewResidentGame(grown);
+        // Two come on one morning below arrivalGroupBelowResidents; three places: two on day 0, the last one on day 1.
+        Simulation sim = NewResidentGame(WithEconomy(Groups));
         Settle(sim, houses: 2);
-        long extra = sim.Calendar.FirstTickOf(0, sim.Content.Economy.ArrivalExtraHour);
+        Spawn(sim);
         StepTo(sim, ArrivalTick(sim, 0) + 1);
-        int residents = sim.World!.Residents.Count;
-        Assert.Equal(1, residents);
-        Assert.True(Arrivals.ComputeOdds(sim).ChancePermille >= sim.Content.Economy.ArrivalExtraMinPermille);
-        Assert.False(Arrivals.IsExtraRollOpen(sim, Arrivals.ComputeOdds(sim)));
-        Assert.Equal(ArrivalTick(sim, 1), Arrivals.NextArrivalTick(sim));
-        Xoshiro256State before = sim.Rng[RngStreamId.Events].GetState();
-        StepTo(sim, extra + 1);
-        Assert.Equal(before, sim.Rng[RngStreamId.Events].GetState());
-        Assert.Equal(residents, sim.World.Residents.Count);
+        ResidentEvent[] first = sim.World!.ResidentEvents.Where(e => e.Kind == ResidentEventKind.Arrived).ToArray();
+        Assert.Equal(2, first.Length);
+        Assert.All(first, e => Assert.Equal(ArrivalTick(sim, 0), e.Tick));
+        Assert.NotEqual(first[0].Resident, first[1].Resident);
+        Assert.All(first, e => Assert.NotEqual(EntityId.None, ResidentOf(sim, e.Resident).Home));
+
+        StepTo(sim, ArrivalTick(sim, 1) + 1);
+        Assert.Equal(4, sim.World.Residents.Count);
+        StepTo(sim, ArrivalTick(sim, 2) + 1);
+        Assert.Equal(4, sim.World.Residents.Count); // no place left
     }
 
     [Fact]
     [Trait("Req", "FR-NPC-01")]
     [Trait("Req", "NFR-04")]
-    public void TheRollUsesTheEventsStreamOnlyWhenTheChanceIsAboveZero()
+    public void TheRollUsesTheEventsStreamOnlyWhenAllThreeReasonsHold()
     {
         Simulation sim = NewResidentGame();
         Build(sim, "campfire");
         Xoshiro256State before = sim.Rng[RngStreamId.Events].GetState();
-        StepTo(sim, ArrivalTick(sim, 0));
-        Assert.Equal(before, sim.Rng[RngStreamId.Events].GetState()); // no places, chance 0, no roll
+        StepTo(sim, ArrivalTick(sim, 0) + 1);
+        Assert.Equal(before, sim.Rng[RngStreamId.Events].GetState()); // no places, nobody, no roll
 
-        // With a house and food: one permille roll (the day's second, at a good chance), then (only on success) the name and
-        // the twelve skills.
+        // A house and a resident without food (the resident eats): still no roll.
         Build(sim, "house");
+        Build(sim, "house");
+        Spawn(sim);
+        before = sim.Rng[RngStreamId.Events].GetState();
+        StepTo(sim, ArrivalTick(sim, 1) + 1);
+        Assert.False(Arrivals.ComputeOdds(sim).Fed);
+        Assert.Equal(before, sim.Rng[RngStreamId.Events].GetState());
+
+        // With food: one permille roll, then (only on success) the name and the twelve skills of each of the group.
         Feed(sim);
-        StepTo(sim, sim.Calendar.FirstTickOf(0, sim.Content.Economy.ArrivalExtraHour) - 1);
-        int chance = Arrivals.ComputeOdds(sim).ChancePermille;
-        Assert.Equal(sim.Content.Economy.ArrivalChanceCapPermille, chance);
+        StepTo(sim, ArrivalTick(sim, 2) - 1);
+        ArrivalOdds odds = Arrivals.ComputeOdds(sim);
+        Assert.Equal((sim.Content.Economy.ArrivalChancePermille, 2), (odds.ChancePermille, odds.People));
         var expected = new Xoshiro256StarStar(sim.Rng[RngStreamId.Events].GetState());
-        bool arrives = expected.ChancePermille(chance);
-        if (arrives)
+        bool arrives = expected.ChancePermille(odds.ChancePermille);
+        for (int person = 0; arrives && person < odds.People; person++)
         {
             expected.NextInt(sim.Content.Names[0].Names.Count);
             for (int i = 0; i < SkillSet.Count; i++)
@@ -128,7 +103,7 @@ public sealed class ArrivalTests
 
         sim.Step();
 
-        Assert.Equal(arrives ? 1 : 0, sim.World!.Residents.Count);
+        Assert.Equal(1 + (arrives ? odds.People : 0), sim.World!.Residents.Count);
         Assert.Equal(expected.GetState(), sim.Rng[RngStreamId.Events].GetState());
     }
 
@@ -241,38 +216,21 @@ public sealed class ArrivalTests
     [Trait("Req", "NFR-04")]
     public void TwoRunsOfTheSameArrivalsGiveTheSameHashes()
     {
-        Simulation a = NewResidentGame(Certain);
-        Simulation b = NewResidentGame(Certain);
+        ContentCatalog groups = WithEconomy(Groups);
+        Simulation a = NewResidentGame(groups);
+        Simulation b = NewResidentGame(groups);
         Settle(a, houses: 2);
         Settle(b, houses: 2);
-        Feed(a);
-        Feed(b);
 
         StepTo(a, ArrivalTick(a, 1) + 300);
         StepTo(b, ArrivalTick(b, 1) + 300);
 
-        Assert.Equal(3, a.World!.Residents.Count); // two on day 0 (wave 1b, the second roll at a good chance), one on day 1
+        Assert.Equal(4, a.World!.Residents.Count); // two on each morning
         Assert.Null(a.ComputeHashes().FindFirstMismatch(b.ComputeHashes()));
     }
 
-    // A storage with food for many days (the second roll of the day needs the food points).
+    // A storage with food for many days.
     private static void Feed(Simulation sim) => StoreFood(sim, Build(sim, "storage"), 1000);
-
-    [Fact]
-    [Trait("Req", "FR-NPC-01")]
-    public void TheSecondRollOfTheDayNeedsFoodThatLasts()
-    {
-        // Wave 1b: a hungry settlement gets no second mouth a day, however many places it has.
-        Simulation sim = NewResidentGame(Certain);
-        Settle(sim, houses: 2);
-        StepTo(sim, ArrivalTick(sim, 0) + 1);
-        ArrivalOdds odds = Arrivals.ComputeOdds(sim);
-        Assert.Equal(0, odds.FoodPoints);
-        Assert.True(odds.ChancePermille >= sim.Content.Economy.ArrivalExtraMinPermille);
-        Assert.False(Arrivals.IsExtraRollOpen(sim, odds));
-        Feed(sim);
-        Assert.True(Arrivals.IsExtraRollOpen(sim, Arrivals.ComputeOdds(sim)));
-    }
 
     private static long DistanceSquared(int ax, int ay, int bx, int by) => ((long)(ax - bx) * (ax - bx)) + ((long)(ay - by) * (ay - by));
 

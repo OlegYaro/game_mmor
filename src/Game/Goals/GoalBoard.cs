@@ -369,10 +369,11 @@ public sealed class GoalBoard
                 met = target < 0 || current < target;
                 break;
             case GoalConditionKind.Harvest:
-                ArrivalOdds odds = Arrivals.ComputeOdds(sim);
-                current = odds.Harvest;
-                target = odds.NeedPerDay;
-                met = odds.Gate is not (ArrivalGate.NoHarvest or ArrivalGate.WinterShort);
+                // Step 2, wave 2.3a: advice only (no gate of the newcomers any more): in a season with harvest the fields and
+                // bakeries should feed everyone with one more mouth, else the stock melts.
+                current = FoodSupply.HarvestPerDay(sim);
+                target = world is null ? 0 : FoodSupply.NeedOf(sim, FoodSupply.Eaters(world) + 1, FoodSupply.Soldiers(sim));
+                met = !Seasons.FieldsGrow(sim) || current >= target;
                 break;
             case GoalConditionKind.Firewood:
                 (current, target) = FirewoodFor(sim);
@@ -387,9 +388,11 @@ public sealed class GoalBoard
                 met = current >= target;
                 break;
             case GoalConditionKind.Guarded:
+                // Step 2, wave 2.3a: advice only (the wanderers' fear is gone): a raid ended within the condition's count of days
+                // and not one soldier stands guard.
                 current = Core.Economy.FoodSupply.Soldiers(sim);
                 target = 1;
-                met = !Arrivals.ComputeOdds(sim).Feared;
+                met = current >= target || !Core.Raids.RaidDecision.RaidEndedWithin(sim, c.Count);
                 break;
             case GoalConditionKind.Ordered:
                 int finished = 0;

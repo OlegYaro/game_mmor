@@ -18,29 +18,17 @@ namespace Core.Content;
 /// <param name="TaxPerResidentPerDay">Gold per resident per day; multiplied by the settlement center level in code.</param>
 /// <param name="MaxResidents">Upper limit of residents (NFR-01).</param>
 /// <param name="ResidentStepTicks">Ticks a resident needs to cross one tile walking.</param>
-/// <param name="ArrivalHour">Hour of the day (0..23) when a newcomer may arrive.</param>
-/// <param name="ArrivalExtraHour">
-/// Hour of the day of the second roll (wave 1b, К9: up to two wanderers a day); -1 for none. It rolls only while the odds are
-/// at least <paramref name="ArrivalExtraMinPermille"/> (a good chance).
+/// <param name="ArrivalHour">Hour of the day (0..23) of the one arrival roll of the day (step 2, wave 2.3a: the morning only).</param>
+/// <param name="ArrivalChancePermille">
+/// The chance of the morning roll, in thousandths, while all three reasons hold: a free place, food and quiet (step 2, wave 2.3a;
+/// <see cref="Residents.Arrivals"/>).
 /// </param>
-/// <param name="ArrivalExtraMinPermille">Least chance (thousandths) at which the second roll of the day happens.</param>
-/// <param name="ArrivalExtraFoodDays">
-/// The second roll happens only while the stored food lasts this many days for everyone including the newcomer: a settlement
-/// that lives from hand to mouth (berries only) grows by one a day.
+/// <param name="ArrivalFoodDays">
+/// The food reason: the stock plus the harvest of this many days feeds the residents for this many days; 0: food is not asked.
 /// </param>
-/// <param name="ArrivalExtraMaxResidents">
-/// The second roll happens only while the settlement has fewer residents than this: the quick start of a young settlement
-/// (village by day 3), not a doubled growth for the whole game (eras by К9/§H).
-/// </param>
-/// <param name="ArrivalFreeSlotPoints">Chance points (percent) per free house place.</param>
-/// <param name="ArrivalMaxSlots">Free places counted at most.</param>
-/// <param name="ArrivalFoodPoints">Chance points when food lasts <paramref name="ArrivalFoodDays"/> days for everyone including the newcomer.</param>
-/// <param name="ArrivalFoodDays">Days of food needed for the food points.</param>
-/// <param name="ArrivalNoRaidPoints">Chance points when there was no raid for <paramref name="ArrivalNoRaidDays"/> days.</param>
-/// <param name="ArrivalNoRaidDays">Raid-free days needed for the no-raid points.</param>
-/// <param name="ArrivalFamePointsDivisor">Fame is divided by this to get chance points.</param>
-/// <param name="ArrivalEraPoints">Chance points per era, in era order; one entry per era.</param>
-/// <param name="ArrivalChanceCapPermille">Largest arrival chance, in thousandths.</param>
+/// <param name="ArrivalQuietDays">The quiet reason: no raid on the map now and none ended within this many days; 0: only none on the map now.</param>
+/// <param name="ArrivalGroupSize">Newcomers who come together on a successful morning while the settlement is young (fewer residents than <paramref name="ArrivalGroupBelowResidents"/>).</param>
+/// <param name="ArrivalGroupBelowResidents">Below this many residents <paramref name="ArrivalGroupSize"/> come at once; from it on one at a time.</param>
 /// <param name="CarryCapacity">Items a resident carries at most (a gatherer's or a farmer's load, delivered to a storage in one trip).</param>
 /// <param name="ResidentGatherYieldPermille">Yield of a resident's gathering action (chop, quarry, forage) against the hero's yield per action, in thousandths, rounded down but at least 1; the action itself takes the hero's ticks.</param>
 /// <param name="JobRetryCooldownTicks">Ticks a failed job stays banned for the resident.</param>
@@ -67,20 +55,12 @@ public sealed record EconomyBalanceDef(
     [property: Range(0, 1000)] [property: Description("Gold per resident per day; multiplied by the settlement center level in code (provisional).")] int TaxPerResidentPerDay,
     [property: Range(1, 1000)] [property: Description("Upper limit of residents (NFR-01).")] int MaxResidents,
     [property: Range(1, 100)] [property: Description("Ticks a resident needs to cross one tile walking (provisional).")] int ResidentStepTicks,
-    [property: Range(0, 23)] [property: Description("Hour of the day when a newcomer may arrive (provisional).")] int ArrivalHour,
-    [property: Range(-1, 23)] [property: Description("Hour of the day of a second arrival roll, -1 for none; it rolls only at a good chance (provisional).")] int ArrivalExtraHour,
-    [property: Range(0, 1000)] [property: Description("Least chance in thousandths at which the second roll of the day happens (provisional).")] int ArrivalExtraMinPermille,
-    [property: Range(0, 1000)] [property: Description("The second roll of the day happens only below this many residents (provisional).")] int ArrivalExtraMaxResidents,
-    [property: Range(0, 100)] [property: Description("The second roll of the day needs food for this many days for everyone including the newcomer (provisional).")] int ArrivalExtraFoodDays,
-    [property: Range(0, 100)] [property: Description("Arrival chance points per free house place (provisional).")] int ArrivalFreeSlotPoints,
-    [property: Range(1, 100)] [property: Description("Free places counted at most (provisional).")] int ArrivalMaxSlots,
-    [property: Range(0, 100)] [property: Description("Arrival chance points when food lasts arrivalFoodDays for everyone including the newcomer (provisional).")] int ArrivalFoodPoints,
-    [property: Range(1, 100)] [property: Description("Days of food needed for the food points (provisional).")] int ArrivalFoodDays,
-    [property: Range(0, 100)] [property: Description("Arrival chance points when there was no raid for arrivalNoRaidDays (provisional).")] int ArrivalNoRaidPoints,
-    [property: Range(1, 100)] [property: Description("Raid-free days needed for the no-raid points (provisional).")] int ArrivalNoRaidDays,
-    [property: Range(1, 1000)] [property: Description("Fame is divided by this to get arrival chance points (provisional).")] int ArrivalFamePointsDivisor,
-    [property: Description("Arrival chance points per era, in era order; one entry per era, each 0..100 (provisional).")] IReadOnlyList<int> ArrivalEraPoints,
-    [property: Range(0, 1000)] [property: Description("Largest arrival chance, in thousandths (provisional).")] int ArrivalChanceCapPermille,
+    [property: Range(0, 23)] [property: Description("Hour of the day of the one arrival roll (provisional).")] int ArrivalHour,
+    [property: Range(0, 1000)] [property: Description("Chance of the morning roll in thousandths while a free place, food and quiet are all there (provisional).")] int ArrivalChancePermille,
+    [property: Range(0, 100)] [property: Description("Food reason: the stock plus the harvest of this many days feeds the residents for this many days; 0: not asked (provisional).")] int ArrivalFoodDays,
+    [property: Range(0, 100)] [property: Description("Quiet reason: no raid on the map and none ended within this many days; 0: only none on the map now (provisional).")] int ArrivalQuietDays,
+    [property: Range(1, 10)] [property: Description("Newcomers who come together on a successful morning while the settlement has fewer residents than arrivalGroupBelowResidents (provisional).")] int ArrivalGroupSize,
+    [property: Range(0, 1000)] [property: Description("Below this many residents arrivalGroupSize newcomers come at once, from it on one at a time (provisional).")] int ArrivalGroupBelowResidents,
     [property: Range(1, 1000)] [property: Description("Items a resident carries at most: a gatherer's or a farmer's load, delivered to a storage in one trip (provisional).")] int CarryCapacity,
     [property: Range(1, 1000)] [property: Description("Yield of a resident's gathering action (chop, quarry, forage) against the hero's yieldPerAction, in thousandths, rounded down but at least 1 item; the action takes the hero's ticksPerAction (provisional).")] int ResidentGatherYieldPermille,
     [property: Range(1, 1000000)] [property: Description("Ticks a failed job stays banned for the resident, at least 1 so a ban outlives the tick it was given in (provisional).")] int JobRetryCooldownTicks,
@@ -93,15 +73,6 @@ public sealed record EconomyBalanceDef(
     [property: Range(1, Economy.EconomyTrend.MaxWindowDays)] [property: Description("Completed game days the top bar's trend (inflow minus outflow per day) averages over.")] int TrendWindowDays,
     [property: Range(0, 100)] [property: Description("The top bar marks food as low (amber, '!') while it lasts fewer days than this; 0 days is 'none' (red).")] int LowFoodDays,
     [property: Range(0, 100)] [property: Description("The top bar marks a slot as low while its daily trend empties it in fewer days than this; an empty slot is 'none'.")] int LowStockDays,
-    [property: Range(0, 1000)]
-    [property: Description("Wave 3 (AL9): from this many residents on a newcomer comes only while the harvest of the staffed fields and bakeries feeds everyone with it (in a season without harvest: while the stock lasts to the season's end); below it the stock for arrivalFoodDays is enough. 0: the stock rule always (provisional).")]
-    int ArrivalHarvestFromPopulation = 0,
-    [property: Range(0, 100)]
-    [property: Description("Wave 3 (AO14): for this many days after a raid the wanderers fear a settlement without a single soldier (0: never; provisional).")]
-    int ArrivalFearDays = 0,
-    [property: Range(0, 1000)]
-    [property: Description("Wave 3 (AO14): the newcomer's chance, in thousandths, in a feared settlement (see arrivalFearDays; provisional).")]
-    int ArrivalFearPermille = 1000,
     [property: Description("Wave 3 (К8, К35): what a soldier costs a day; omitted: soldiers cost nothing beyond a resident.")]
     ArmyUpkeepDef? Army = null,
     [property: Range(0, 64)]
@@ -112,24 +83,6 @@ public sealed record EconomyBalanceDef(
     /// <returns>(JSON path below the definition, message) per problem.</returns>
     public IEnumerable<(string Path, string Message)> CheckConsistency()
     {
-        if (ArrivalEraPoints.Count == 0)
-        {
-            yield return ("arrivalEraPoints", "Needs one entry per era.");
-        }
-
-        for (int i = 0; i < ArrivalEraPoints.Count; i++)
-        {
-            if (ArrivalEraPoints[i] is < 0 or > 100)
-            {
-                yield return ($"arrivalEraPoints[{i}]", "Era arrival points must be 0..100.");
-            }
-        }
-
-        if (ArrivalExtraHour == ArrivalHour)
-        {
-            yield return ("arrivalExtraHour", "The second arrival roll needs another hour than arrivalHour.");
-        }
-
         if (IdleThinkMaxIntervalTicks < ThinkIntervalTicks)
         {
             yield return ("idleThinkMaxIntervalTicks", "idleThinkMaxIntervalTicks must not be below thinkIntervalTicks.");

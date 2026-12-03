@@ -28,11 +28,11 @@
       "edicts": [
         {
           "id": "feast", "gold": 40, "hours": 48, "restHours": 168, "eraFeast": true,
-          "effects": [{ "kind": "arrival_points", "value": 10 }, { "kind": "build_permille", "value": 250 }]
+          "effects": [{ "kind": "arrival_people", "value": 1 }, { "kind": "build_permille", "value": 250 }]
         },
         {
           "id": "call_wanderers", "gold": 60, "hours": 72, "restHours": 240,
-          "effects": [{ "kind": "arrival_points", "value": 20 }]
+          "effects": [{ "kind": "arrival_people", "value": 1 }]
         },
         {
           "id": "martial_law", "gold": 0, "hours": 72, "restHours": 144,

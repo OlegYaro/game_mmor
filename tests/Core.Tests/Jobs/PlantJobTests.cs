@@ -81,11 +81,7 @@ public sealed class PlantJobTests
 
     // The real data without the far radius: a tree felled on the cleared land has no tile near it.
     private static readonly Lazy<ContentCatalog> _noFarPlanting = new(() => Core.Tests.Sim.SimTestData.WithFiles(
-        ("balance/economy.json", json => json
-            .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)),
+        ("balance/economy.json", Residents.ResidentTestWorld.NoArrivals),
         ("balance/regrowth.json", json => json.Replace("\"plantFarRadius\": 40", "\"plantFarRadius\": 0", StringComparison.Ordinal))));
 
     /// <summary>

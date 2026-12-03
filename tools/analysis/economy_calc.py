@@ -457,15 +457,16 @@ if MARKET:
 
 # ---------------------------------------------------------------- arrivals
 h("## 11. Рост населения")
-pts = ECO["arrivalFreeSlotPoints"] * ECO["arrivalMaxSlots"] + ECO["arrivalFoodPoints"] + ECO["arrivalNoRaidPoints"]
+chance = ECO["arrivalChancePermille"]
+group, below = ECO["arrivalGroupSize"], ECO["arrivalGroupBelowResidents"]
 rows = []
-for era_i, era in enumerate(ERAS):
-    ep = ECO["arrivalEraPoints"][era_i]
-    ch = min((pts + ep) * 10, ECO["arrivalChanceCapPermille"])
-    rows.append([era["id"], f"{era['minPopulation']}–{era['maxPopulation']}", ep, pts + ep, ch])
-md.append(table(["Эпоха", "Население", "Очки эпохи", "Очки максимум", "Шанс ‰ (06:00)"], rows))
-p(f"\nВолна 3 (AL9): с {ECO.get('arrivalHarvestFromPopulation', 0)} жителей странник приходит, только если урожай полей и пекарен кормит всех с ним "
-  "(запас не зовёт); зимой — если запаса хватит до конца зимы; в холодную деревню (нет дров) — никто. Без полей деревня не растёт, а не голодает (spam_house, no_farms).")
+for era in ERAS:
+    people = group if era["minPopulation"] < below else 1
+    rows.append([era["id"], f"{era['minPopulation']}–{era['maxPopulation']}", era.get("populationCap", "—"), people, fmt(chance * people / 1000, 1)])
+md.append(table(["Эпоха", "Население", "Предел жителей", "Приходят за утро (с начала эпохи)", "В день при всех причинах"], rows))
+p(f"\nШаг 2, волна 2.3а: один бросок в 06:00 с шансом {chance} ‰, если есть три причины — свободное место (ниже предела эпохи), еда "
+  f"(запас + урожай за {ECO['arrivalFoodDays']} дн. кормит всех с новичками столько же дней) и тишина (без набегов {ECO['arrivalQuietDays']} дн.). "
+  f"Пока жителей меньше {below}, приходят по {group}, потом по одному; указы «Праздник» и «Призыв странников» и талант «Глашатай» — +1 человек за утро.")
 
 # ---------------------------------------------------------------- raids
 h("## 12. Набеги против возможностей экономики")

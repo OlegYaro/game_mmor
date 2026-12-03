@@ -571,7 +571,7 @@ internal static partial class BuiltInCommands
         List<string> lines =
         [
             string.Create(inv, $"population {odds.Population}/{sim.Content.Economy.MaxResidents} | era {Construction.CurrentEra(sim).Id} (reached {sim.Content.Get(world.ReachedEra).Id}) | free places {Housing.TotalFreePlaces(sim)} | homeless {Housing.CountHomeless(world)}"),
-            string.Create(inv, $"newcomer at {sim.Content.Economy.ArrivalHour:D2}:00: chance {odds.ChancePermille}‰ from {odds.Points} points | center {(odds.HasCenter ? "yes" : "no")} | places {odds.FreePlaces} -> {odds.SlotPoints} | food {odds.Food}/{odds.FoodNeeded} -> {odds.FoodPoints} | no raids -> {odds.NoRaidPoints} | fame -> {odds.FamePoints} | era -> {odds.EraPoints}"),
+            string.Create(inv, $"newcomers at {sim.Content.Economy.ArrivalHour:D2}:00: {odds.People} with chance {odds.ChancePermille}‰ | center {(odds.HasCenter ? "yes" : "no")} | place: room {odds.Room} (free {odds.FreePlaces}, limit {odds.Limit}) | food: {odds.FoodHave}/{odds.FoodNeeded} (stock {odds.Food}, harvest {odds.Harvest} a day) {(odds.Fed ? "yes" : "no")} | quiet: {(odds.Quiet ? "yes" : "no")} | group {odds.Group}, decrees +{odds.EdictPeople}, talents +{odds.TalentPeople}"),
         ];
 
         ReadOnlySpan<EntityId> owners = world.Residents.Entities;

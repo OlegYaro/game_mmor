@@ -47,7 +47,7 @@ public sealed class EdictTests
         world.Treasury = 100;
         JobTestWorld.SpawnIdle(sim, "farmer"); // somebody lives here, fed: the week of the decree's rest is no ruin
         JobTestWorld.Fill(sim, storage, "bread", 200);
-        int arrival = Arrivals.ComputeOdds(sim).Points;
+        int wanted = Arrivals.ComputeOdds(sim).Wanted;
         Assert.Equal(EdictRefusal.None, EdictRules.Check(sim, "feast"));
 
         sim.Enqueue(new IssueEdictCommand("feast"));
@@ -57,21 +57,21 @@ public sealed class EdictTests
         Assert.Equal(("feast", sim.Tick, sim.Tick + (48 * perHour)), (record.Edict, record.StartTick, record.UntilTick));
         Assert.Equal(60, world.Treasury);
         Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.EdictIssued && e.Name == "feast" && e.Amount == 48);
-        Assert.Equal((10, 250), (ChiefRules.Effect(sim, TalentEffects.ArrivalPoints), ChiefRules.Effect(sim, TalentEffects.BuildPermille)));
-        Assert.Equal(10, ChiefRules.EdictEffect(sim, TalentEffects.ArrivalPoints));
+        Assert.Equal((1, 250), (ChiefRules.Effect(sim, TalentEffects.ArrivalPeople), ChiefRules.Effect(sim, TalentEffects.BuildPermille)));
+        Assert.Equal(1, ChiefRules.EdictEffect(sim, TalentEffects.ArrivalPeople));
         ArrivalOdds odds = Arrivals.ComputeOdds(sim);
-        Assert.Equal((10, 0), (odds.EdictPoints, odds.FamePoints)); // the decree's term, not the fame's
-        Assert.Equal(arrival + 10, odds.Points);
+        Assert.Equal((1, 0), (odds.EdictPeople, odds.TalentPeople)); // step 2, wave 2.3a: one more newcomer a morning, the decree's
+        Assert.Equal(wanted + 1, odds.Wanted);
         Assert.Equal(EdictRefusal.InForce, EdictRules.Check(sim, "feast"));
         Assert.Equal(1, EdictRules.InForceCount(sim));
         Assert.False(world.Chief.IsDefault);
 
         // The last tick in force, then the end: the effects go in that very tick, the decree rests.
         Core.Tests.Residents.ResidentTestWorld.StepTo(sim, record.UntilTick - 1);
-        Assert.Equal(10, ChiefRules.Effect(sim, TalentEffects.ArrivalPoints));
+        Assert.Equal(1, ChiefRules.Effect(sim, TalentEffects.ArrivalPeople));
         sim.Step();
         Assert.Equal(record.UntilTick, sim.Tick);
-        Assert.Equal((0, 0), (ChiefRules.Effect(sim, TalentEffects.ArrivalPoints), ChiefRules.EdictEffect(sim, TalentEffects.ArrivalPoints)));
+        Assert.Equal((0, 0), (ChiefRules.Effect(sim, TalentEffects.ArrivalPeople), ChiefRules.EdictEffect(sim, TalentEffects.ArrivalPeople)));
         Assert.Contains(world.ChiefEvents, e => e.Kind == ChiefEventKind.EdictEnded && e.Name == "feast");
         Assert.Equal(EdictRefusal.Resting, EdictRules.Check(sim, "feast"));
         Assert.Equal(record.UntilTick + (168 * perHour), EdictRules.RestUntil(sim, record));
@@ -231,17 +231,17 @@ public sealed class EdictTests
         sim.Step();
         EdictRecord record = sim.World.Chief.Edicts[0];
         Core.Tests.Residents.ResidentTestWorld.StepTo(sim, record.UntilTick - 1);
-        Assert.Equal(20, ChiefRules.Effect(sim, TalentEffects.ArrivalPoints)); // the cache is warm in the run
+        Assert.Equal(1, ChiefRules.Effect(sim, TalentEffects.ArrivalPeople)); // the cache is warm in the run
 
         Simulation restored = Core.Save.SaveGame.Read(Core.Save.SaveGame.ToBytes(sim), SimTestData.Real).Simulation!;
         for (int i = 0; i < 3; i++)
         {
             sim.Step();
             restored.Step();
-            Assert.Equal(ChiefRules.Effect(sim, TalentEffects.ArrivalPoints), ChiefRules.Effect(restored, TalentEffects.ArrivalPoints));
+            Assert.Equal(ChiefRules.Effect(sim, TalentEffects.ArrivalPeople), ChiefRules.Effect(restored, TalentEffects.ArrivalPeople));
             Assert.Null(restored.ComputeHashes().FindFirstMismatch(sim.ComputeHashes()));
         }
 
-        Assert.Equal(0, ChiefRules.Effect(restored, TalentEffects.ArrivalPoints));
+        Assert.Equal(0, ChiefRules.Effect(restored, TalentEffects.ArrivalPeople));
     }
 }

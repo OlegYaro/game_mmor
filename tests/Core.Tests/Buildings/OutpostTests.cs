@@ -55,11 +55,7 @@ public sealed class OutpostTests
                 "eras/eras.json" => file.Text.Replace("\"territoryRadius\": 48", $"\"territoryRadius\": {SmallRadius}", StringComparison.Ordinal)
                     .Replace("\"territoryRadius\": 80", $"\"territoryRadius\": {SmallRadius}", StringComparison.Ordinal),
                 "buildings/buildings.json" => buildings(file.Text),
-                "balance/economy.json" => file.Text
-                    .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
-                    .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
-                    .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
-                    .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal),
+                "balance/economy.json" => Residents.ResidentTestWorld.NoArrivals(file.Text),
                 _ => file.Text,
             };
             source.Add(file.Path, text);

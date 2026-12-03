@@ -42,13 +42,9 @@ public sealed class ResidentScenarioTests(ITestOutputHelper output)
         Simulation sim = player.Simulation;
         GameWorld world = sim.World!;
         Assert.Equal(ResidentScenario.Newcomers, arrivals.Count);
-        // At an arrival hour: the morning's, or the day's second at a good chance (wave 1b, К9); at most two a day.
-        Assert.All(arrivals, a => Assert.Contains(a.Tick, new[]
-        {
-            sim.Calendar.FirstTickOf(sim.Calendar.At(a.Tick).Day, sim.Content.Economy.ArrivalHour),
-            sim.Calendar.FirstTickOf(sim.Calendar.At(a.Tick).Day, sim.Content.Economy.ArrivalExtraHour),
-        }));
-        Assert.All(arrivals.GroupBy(a => sim.Calendar.At(a.Tick).Day), day => Assert.True(day.Count() <= 2));
+        // Step 2, wave 2.3a: only at the morning's arrival hour, a young settlement's group at most.
+        Assert.All(arrivals, a => Assert.Equal(sim.Calendar.FirstTickOf(sim.Calendar.At(a.Tick).Day, sim.Content.Economy.ArrivalHour), a.Tick));
+        Assert.All(arrivals.GroupBy(a => sim.Calendar.At(a.Tick).Day), day => Assert.True(day.Count() <= sim.Content.Economy.ArrivalGroupSize));
         // The trades the player wants, the one whose stock is furthest below its limit first (wave 1b): no stone at all, then wood
         // (the hero's wood went into the buildings), the food last (the berries in the storage cover days of it).
         Assert.Equal(["farmer", "lumberjack", "stonemason"], arrivals.Select(a => a.Profession).Order(StringComparer.Ordinal));
@@ -88,17 +84,22 @@ public sealed class ResidentScenarioTests(ITestOutputHelper output)
         ReplayFile replay = GoldenFiles.Residents.Replay;
         ReplayPlayer reference = ReplayPlayer.Start(replay, SimTestData.Real);
         var saveTicks = new SortedSet<long> { 1, replay.EndTick - 1 };
+        int newcomers = 0;
         while (!reference.IsFinished)
         {
             reference.Step();
             Simulation current = reference.Simulation;
-            if (current.World!.ResidentEvents.Any(e => e.Kind == ResidentEventKind.Arrived && e.Tick == current.Tick - 7))
+            int walking = current.World!.ResidentEvents.Count(e => e.Kind == ResidentEventKind.Arrived && e.Tick == current.Tick - 7);
+            if (walking > 0)
             {
                 saveTicks.Add(current.Tick);
+                newcomers += walking;
             }
         }
 
-        Assert.Equal(ResidentScenario.Newcomers + 2, saveTicks.Count);
+        // Step 2, wave 2.3a: a young settlement's group comes on one morning, so one save tick may follow several newcomers.
+        Assert.Equal(ResidentScenario.Newcomers, newcomers);
+        Assert.InRange(saveTicks.Count, 3, ResidentScenario.Newcomers + 2);
         foreach (long saveTick in saveTicks)
         {
             ReplayPlayer before = ReplayPlayer.Start(replay, SimTestData.Real);

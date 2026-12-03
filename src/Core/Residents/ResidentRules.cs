@@ -33,8 +33,8 @@ internal static class ResidentRules
     public static DefId FirstEra(ContentCatalog content) => IdOf(content, Construction.EraFor(content, 0).Id);
 
     /// <summary>
-    /// Resident system body: homeless residents move into free places, at an arrival hour (once or twice a day) a newcomer
-    /// may arrive (<see cref="Arrivals"/>), and the trades are balanced against the player's wants (<see cref="Wants.Balance"/>,
+    /// Resident system body: homeless residents move into free places, at the arrival hour (once a morning) newcomers may
+    /// arrive (<see cref="Arrivals"/>), and the trades are balanced against the player's wants (<see cref="Wants.Balance"/>,
     /// wave 1b).
     /// </summary>
     public static void Update(Simulation sim)
@@ -262,20 +262,15 @@ internal static class ResidentRules
     /// <summary>The first name of <paramref name="resident"/>.</summary>
     public static string NameOf(ContentCatalog content, Resident resident) => NameList(content).Names[resident.Name];
 
-    // At an arrival hour: roll the odds, and on success a newcomer appears and walks to the center. The second hour of the
-    // day rolls only at a good chance (wave 1b, К9), and then without drawing from the stream otherwise.
+    // At the arrival hour (step 2, wave 2.3a): while a free place, food and quiet are all there, one roll from the events stream
+    // brings the morning's newcomers (ArrivalOdds.People); they appear together and walk to the center. Without a reason nothing
+    // is drawn from the stream.
     private static void TryArrive(Simulation sim, GameWorld world)
     {
         ArrivalOdds odds = Arrivals.ComputeOdds(sim);
-        if (odds.ChancePermille == 0)
+        if (odds.People == 0)
         {
-            Log(sim, LogLevel.Info, $"Nobody arrives today (center {odds.HasCenter}, free places {odds.FreePlaces}, population {odds.Population})");
-            return;
-        }
-
-        if (Arrivals.IsExtraArrivalTick(sim) && !Arrivals.IsExtraRollOpen(sim, odds))
-        {
-            Log(sim, LogLevel.Info, $"No second wanderer today (chance {odds.ChancePermille}‰, needs {sim.Content.Economy.ArrivalExtraMinPermille}‰; residents {odds.Population}, below {sim.Content.Economy.ArrivalExtraMaxResidents} only)");
+            Log(sim, LogLevel.Info, $"Nobody arrives today (center {odds.HasCenter}, room {odds.Room}, fed {odds.Fed}, quiet {odds.Quiet}, population {odds.Population})");
             return;
         }
 
@@ -289,16 +284,19 @@ internal static class ResidentRules
         IReadOnlyList<int> meeting = Arrivals.MeetingTiles(sim);
         int spawn = Arrivals.FindSpawnTile(sim, meeting);
         int goal = spawn < 0 ? -1 : Arrivals.NearestMeetingTile(world, spawn, meeting);
-        if (goal < 0 || !AgentMovement.TryPlanFrom(world, spawn, goal, 0, sprint: false, out Mover mover))
-        {
-            Log(sim, LogLevel.Warning, "A newcomer would arrive, but no tile it could walk in from reaches the center");
-            return;
-        }
-
         PassabilityGrid grid = world.Pathfinder.Grid;
-        EntityId home = Housing.FindHome(sim, grid.XOf(goal), grid.YOf(goal));
-        ResidentState state = mover.IsMoving ? ResidentState.Arriving : ResidentState.Idle;
-        Spawn(sim, world, spawn, mover, state, Wants.ProfessionForNewcomer(sim), home, ResidentEventKind.Arrived);
+        for (int i = 0; i < odds.People; i++)
+        {
+            if (goal < 0 || !AgentMovement.TryPlanFrom(world, spawn, goal, 0, sprint: false, out Mover mover))
+            {
+                Log(sim, LogLevel.Warning, "A newcomer would arrive, but no tile it could walk in from reaches the center");
+                return;
+            }
+
+            EntityId home = Housing.FindHome(sim, grid.XOf(goal), grid.YOf(goal));
+            ResidentState state = mover.IsMoving ? ResidentState.Arriving : ResidentState.Idle;
+            Spawn(sim, world, spawn, mover, state, Wants.ProfessionForNewcomer(sim), home, ResidentEventKind.Arrived);
+        }
     }
 
     /// <summary>

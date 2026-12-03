@@ -277,11 +277,7 @@ public sealed class JobSelectionTests
     [InlineData(1000)]
     public void AResidentGathersExactlyTheHerosRateTimesThePermille(int permille)
     {
-        ContentCatalog content = permille == 200 ? Quiet : Residents.ResidentTestWorld.WithEconomy(json => json
-            .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)
+        ContentCatalog content = permille == 200 ? Quiet : Residents.ResidentTestWorld.WithEconomy(json => Residents.ResidentTestWorld.NoArrivals(json)
             .Replace("\"residentGatherYieldPermille\": 200", $"\"residentGatherYieldPermille\": {permille}", StringComparison.Ordinal));
         Assert.Equal(permille, content.Economy.ResidentGatherYieldPermille);
         (Simulation sim, _) = NewSettlement(content);

@@ -51,10 +51,10 @@ internal static partial class BuiltInCommands
         }
 
         explored.Sort();
-        (int gold, int arrival) = LairSites.Yield(sim);
+        int gold = LairSites.Yield(sim);
         List<string> lines =
         [
-            string.Create(inv, $"places of power: {LairSites.All(sim).Count}, {explored.Count} explored, {held} held; income {gold} gold a day, wanderers +{arrival}; force near the hero {LairSites.ForcePoints(sim)} points"),
+            string.Create(inv, $"places of power: {LairSites.All(sim).Count}, {explored.Count} explored, {held} held; income {gold} gold a day; force near the hero {LairSites.ForcePoints(sim)} points"),
         ];
         foreach ((int distance, int point) in explored.Take(MaxListedLairs))
         {

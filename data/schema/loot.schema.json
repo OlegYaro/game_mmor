@@ -243,11 +243,6 @@
                       "minimum": 0,
                       "maximum": 10000
                     },
-                    "arrivalPoints": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 100
-                    },
                     "captivePermille": {
                       "type": "integer",
                       "minimum": 0,
@@ -296,7 +291,6 @@
                     "minCount",
                     "guard",
                     "incomeGold",
-                    "arrivalPoints",
                     "captivePermille",
                     "cache"
                   ],

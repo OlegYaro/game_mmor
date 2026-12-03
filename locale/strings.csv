@@ -1084,16 +1084,26 @@ ui.goals.today,сегодня,today
 ui.goals.tomorrow,завтра,tomorrow
 ui.goals.in_days,через {0} дн.,in {0} d
 ui.goals.in_hours,через {0} ч,in {0} h
-ui.goals.arrival.no_center,"Странники придут, когда загорится костёр",Wanderers come once a campfire burns
-ui.goals.arrival.max,Поселение полно: больше никто не придёт,The settlement is full: nobody else will come
-ui.goals.arrival.no_places,Странники не придут: нет мест — нужен дом,No wanderer will come: no free place — build a house
-ui.goals.arrival.next,"Следующий странник: {0} в {1}, шанс {2}%","Next wanderer: {0} at {1}, chance {2}%"
-ui.goals.arrival.rule,"Странник приходит раз в день, утром, на свободное место в доме. Шанс складывается так:","A wanderer comes once a day, in the morning, to a free place in a house. The chance adds up like this:"
-ui.goals.arrival.places,"места: {0} (свободно {1}, считается не больше {2})","places: {0} ({1} free, at most {2} count)"
-ui.goals.arrival.food,"еда: {0} (на складах {1} из {2}, нужных на {3} дн. для всех)","food: {0} ({1} of {2} in the storages, needed for {3} days for everyone)"
-ui.goals.arrival.no_raids,без набегов {1} дн.: {0},no raid for {1} days: {0}
-ui.goals.arrival.era,эпоха: {0},era: {0}
-ui.goals.arrival.total,итого {0} очков → шанс {1}% (не больше {2}%),{0} points in all → chance {1}% (at most {2}%)
+ui.arrival.no_center,"Странники придут, когда загорится костёр",Wanderers come once a campfire burns
+ui.arrival.full,Поселение полно: больше никто не придёт,The settlement is full: nobody else will come
+ui.arrival.next,"Странники: {0} в {1} придут {2}, шанс {3}%","Wanderers: {0} at {1} {2} will come, chance {3}%"
+ui.arrival.wait.place,Странники не придут: нет мест — нужен дом,No wanderer will come: no free place — build a house
+ui.arrival.wait.limit,"Предел эпохи: {0} жителей — больше примет {1}","The era's limit: {0} residents — {1} will take more"
+ui.arrival.wait.food,Странники не придут: мало еды,No wanderer will come: too little food
+ui.arrival.wait.quiet,Странники не придут: недавно был набег,No wanderer will come: a raid was too recent
+ui.arrival.rule,"Каждое утро в {0} приходят странники, если есть все три причины:","Every morning at {0} wanderers come when all three reasons hold:"
+ui.arrival.place.ok,"Места: свободно {0} (жителей {1} из {2}) — есть","Places: {0} free ({1} of {2} residents) — yes"
+ui.arrival.place.none,"Места: свободных нет — мешает, постройте дом","Places: none free — this blocks, build a house"
+ui.arrival.place.limit,"Места: предел эпохи — {0} жителей — мешает, больше примет {1}","Places: the era's limit of {0} residents — this blocks, {1} will take more"
+ui.arrival.food.ok,"Еда: {0} из {1} нужных на {2} дн. (запас {3} + урожай {4} в день) — есть","Food: {0} of {1} needed for {2} days (stock {3} + harvest {4} a day) — yes"
+ui.arrival.food.short,"Еда: {0} из {1} нужных на {2} дн. (запас {3} + урожай {4} в день) — мешает","Food: {0} of {1} needed for {2} days (stock {3} + harvest {4} a day) — this blocks"
+ui.arrival.quiet.ok,Тишина: набегов не было {0} дн. — есть,Quiet: no raid for {0} days — yes
+ui.arrival.quiet.raid,"Тишина: набег был меньше {0} дн. назад — мешает, переждите","Quiet: a raid less than {0} days ago — this blocks, wait"
+ui.arrival.group,"Пока жителей меньше {1}, приходят по {0}","While there are fewer than {1} residents, {0} come at once"
+ui.arrival.single,Приходят по одному,They come one at a time
+ui.arrival.bonus,"Указы: +{0}, таланты вождя: +{1} человек за утро","Decrees: +{0}, the chief's talents: +{1} people a morning"
+ui.arrival.chance,Утром придут {0} с шансом {1}%,"In the morning {0} will come, chance {1}%"
+ui.arrival.nobody,Утром никто не придёт,Nobody will come in the morning
 ui.goals.threat.rule,"Орки решают набег сами: их злость растёт каждый час — быстрее от вашего богатства и плохих отношений. Перед набегом придут слухи, а потом гонец.","The orcs decide a raid themselves: their anger grows every hour — faster with your wealth and bad relations. Before a raid come rumours, then a messenger."
 ui.goals.threat.on_map,{0} у стен! Бейте в колокол,{0} at the walls! Ring the bell
 ui.goals.threat.coming,{0} идут в набег: {1},{0} are marching on you: {1}
@@ -1125,7 +1135,7 @@ goal.build_storage.why,Жители носят добычу на склад; б�
 goal.build_storage.opens,"Откроет: работу жителей, налог, караваны","Opens: the residents' work, the tax, the caravans"
 goal.plant_field.title,Заложите поле,Lay out a field
 goal.plant_field.why,Жители едят каждый день; ягод вокруг надолго не хватит.,Residents eat every day; the berries around will not last.
-goal.plant_field.opens,"Откроет: запас еды — странники охотнее идут туда, где сыто",Opens: a food stock — wanderers come more readily where there is food
+goal.plant_field.opens,Откроет: запас еды — без еды странники не придут,Opens: a food stock — without food no wanderer comes
 goal.need_food.title,Еды мало — нужно поле,Food runs short — lay out a field
 goal.need_food.why,"Голод замедляет работу, потом жители уходят. Пока поле растёт, герой может собрать ягоды и сдать их на склад (K).","Hunger slows the work, then residents leave. While the field grows, the hero can pick berries and hand them in at a storage (K)."
 goal.need_food.opens,"Что делать: поле с фермером, ягоды от героя","What to do: a field with a farmer, berries from the hero"
@@ -1193,8 +1203,8 @@ goal.need_fields.opens,Откроет: урожай для всех фермер
 ui.goals.count.workers,работники,workers
 ui.goals.count.places,места работы,work places
 ui.goals.count.guarded,стража,guard
-goal.spare_house.title,Ещё один дом — и странники пойдут охотнее,One more house — and wanderers will come more readily
-goal.spare_house.why,Шанс странника растёт с каждым свободным местом (до двух мест).,A wanderer's chance grows with each free place (up to two places).
+goal.spare_house.title,Ещё один дом — места для новичков,One more house — room for newcomers
+goal.spare_house.why,"Странники приходят утром по нескольку (пока жителей меньше 20 — по двое), и каждому нужно свободное место.","Wanderers come several at a time in the morning (two at once below 20 residents), and each needs a free place."
 goal.spare_house.opens,Откроет: быстрее рост поселения,Opens: faster growth of the settlement
 ui.goals.missing,— нет,— none yet
 ui.residents.idle.no_workplace.farm,Ждёт работы: нет поля — постройте поле,Waiting for work: no field — build one
@@ -1337,25 +1347,25 @@ building.chapel.desc,"Часовня — каменный зал под крут
 ui.build.category.luxury,Роскошь,Luxury
 build.reason.era_limit,Предел эпохи,Era limit
 ui.build.result.era_limit,Нельзя: эпоха не позволяет больше таких зданий — следующая эпоха поднимет предел,Not now: the era allows no more buildings of this kind — the next era raises the limit
-goal.need_harvest.title,Урожая не хватает — новые жители не придут,The harvest is short — no newcomers will come
-goal.need_harvest.why,"В деревню идут туда, где поля кормят всех. Пока фермеры с полей дают меньше, чем едят все с новичком (солдаты едят вдвое), странников не будет: запас в амбаре их не зовёт.","Wanderers come where the fields feed everyone. While the farmers bring less than all with a newcomer eat (soldiers eat twice), nobody comes: food in the barn does not call them."
+goal.need_harvest.title,Урожая не хватает — запас тает,The harvest is short — the stock melts
+goal.need_harvest.why,"Фермеры с полей дают меньше, чем едят все с новичком (солдаты едят вдвое). Пока в амбаре есть запас, странники ещё придут, но он тает, а без еды приход встанет.","The farmers bring less than all with a newcomer eat (soldiers eat twice). While the barn holds a stock, wanderers still come, but it melts, and without food nobody comes."
 goal.need_harvest.opens,Что делать: «хочу» фермеров в окне «Жители» и поля для них; пекарня тоже кормит,What to do: more farmers wanted in the residents window and fields for them; a bakery feeds too
 goal.winter_food.title,Запасите еду на зиму,Store food for the winter
 goal.winter_food.why,"Зимой поля спят и ягод нет: до весны город ест то, что лежит на складе. Хлеб кормит вдвое.","In winter the fields sleep and there are no berries: until the spring the town eats what lies in the storage. Bread feeds twice."
 goal.winter_food.opens,"Что делать: больше фермеров до зимы, держать еды на 10 дней, мельница и пекарня","What to do: more farmers before the winter, a ten-day food hold, a mill and a bakery"
 goal.winter_wood.title,Запасите дрова на зиму,Store firewood for the winter
-goal.winter_wood.why,"Зимой каждый житель сжигает полено в два дня. Без дров дома холодные: работа идёт медленнее, и странники не приходят.",In winter every resident burns a log every two days. Without firewood the houses are cold: the work is slower and no wanderer comes.
+goal.winter_wood.why,"Зимой каждый житель сжигает полено в два дня. Без дров дома холодные: работа идёт медленнее.",In winter every resident burns a log every two days. Without firewood the houses are cold: the work is slower.
 goal.winter_wood.opens,Что делать: лесорубы и лимит дерева повыше в окне «Склад»,What to do: lumberjacks and a higher wood hold in the storage window
 goal.house_limit.title,"Домов столько, сколько позволяет эпоха",As many houses as the era allows
 goal.house_limit.why,Новых домов эпоха не даёт: улучшайте дома (дом II и III — по месту больше) или растите до следующей эпохи — она поднимет предел.,"The era allows no more houses: upgrade the houses (levels II and III add a place each) or grow to the next era, which raises the limit."
 goal.house_limit.opens,Что делать: дом → «Улучшить»; следующая эпоха — ратуша,"What to do: a house → ""Upgrade""; the next era — the town hall"
-goal.guard_after_raid.title,Странники боятся: в поселении нет стражи,Wanderers are afraid: the settlement has no guard
-goal.guard_after_raid.why,"После набега, не встретившего ни одного солдата, странники неделю обходят поселение стороной (шанс прихода ниже). Хватит одного стражника или лучника.","After a raid that met not one soldier, the wanderers keep away for a week (a lower chance of a newcomer). One guard or archer is enough."
+goal.guard_after_raid.title,Набег застал поселение без стражи,A raid found the settlement without a guard
+goal.guard_after_raid.why,"Набег прошёл, а встретить его было некому. Хватит одного стражника или лучника, чтобы следующий не застал врасплох.","The raid came and nobody met it. One guard or archer is enough so the next one finds somebody on watch."
 goal.guard_after_raid.opens,"Что делать: казарма → «+», боец с мечом или луком (лук — кузница из досок)","What to do: the barracks → ""+"", a fighter with a sword or a bow (a bow — the forge, from boards)"
 ui.hud.cold,холодно,cold
 ui.hud.season.left,До смены сезона: {0} дн.,Days to the next season: {0}
 ui.hud.winter.rules,"Зима: поля спят, ягод нет; дома жгут {0} дров в день; орки сидят в лагерях; походы на {1} % дольше.","Winter: the fields sleep, no berries; the houses burn {0} firewood a day; the orcs stay in their camps; journeys take {1} % longer."
-ui.hud.winter.cold,"Дров нет: дома холодные, работа идёт медленнее, странники не приходят.","No firewood: the houses are cold, the work is slower, no wanderer comes."
+ui.hud.winter.cold,"Дров нет: дома холодные, работа идёт медленнее.","No firewood: the houses are cold, the work is slower."
 ui.hud.winter.coming,Зима через {0} дн.: на неё нужно ≈{1} дров и ≈{2} еды (поля зимой спят).,Winter in {0} days: it needs about {1} firewood and {2} food (the fields sleep in winter).
 ui.res.wages,Жалованье: −{0} в день ({1} солдат; жалованье больше их налога),Wages: −{0} per day ({1} soldiers; the wage is more than their tax)
 ui.res.grumbling,"Солдаты ропщут: казна не платит жалованье — не встают на посты, в поход не идут, слабее в бою","The soldiers grumble: the treasury does not pay them — no posts, no raid, weaker in a fight"
@@ -1380,14 +1390,14 @@ event.trade.refused.not_yet,Ещё рано: этот товар продают 
 herald.winter,Пришла зима — {0} дней холода,Winter has come — {0} days of cold
 chronicle.winter,Пришла зима.,The winter came.
 letter.winter.title,Зима,Winter
-letter.winter.body,"{0}, пришла зима, и продлится она {1} дней. Поля уснули, ягод в лесу нет: до весны едим то, что в амбарах. Каждый дом жжёт дрова — без них люди мёрзнут и работают вполсилы, и странник в холодную деревню не придёт. Орки тоже сидят у своих костров: до весны набегов не будет, но и дороги в снегу — походы дольше.","{0}, the winter has come and will last {1} days. The fields sleep, there are no berries in the woods: until the spring we eat what lies in the barns. Every house burns firewood — without it people freeze and work at half strength, and no wanderer comes to a cold village. The orcs sit by their fires too: no raids until the spring, but the roads are deep in snow — journeys take longer."
+letter.winter.body,"{0}, пришла зима, и продлится она {1} дней. Поля уснули, ягод в лесу нет: до весны едим то, что в амбарах. Каждый дом жжёт дрова — без них люди мёрзнут и работают вполсилы. Орки тоже сидят у своих костров: до весны набегов не будет, но и дороги в снегу — походы дольше.","{0}, the winter has come and will last {1} days. The fields sleep, there are no berries in the woods: until the spring we eat what lies in the barns. Every house burns firewood — without it people freeze and work at half strength. The orcs sit by their fires too: no raids until the spring, but the roads are deep in snow — journeys take longer."
 herald.spring,Весна! Поля снова растут,Spring! The fields grow again
 chronicle.spring,Пришла весна.,The spring came.
 herald.grumbling,"Солдаты ропщут ({0}): жалованье не заплачено — не встают на посты, в поход не идут","The soldiers grumble ({0}): the wages are unpaid — no posts, no raid"
 chronicle.grumbling,"Жалованья не хватило, и {0} солдат роптали, пока казна не наполнилась.","The wages fell short, and {0} soldiers grumbled until the treasury filled."
 herald.cold,Дров нет — дома холодные,No firewood — the houses are cold
 ui.residents.toast.wages_short,Казны на жалованье хватит на {0} дн.: потом солдаты будут роптать — не встанут на посты и не пойдут в поход,"The treasury pays the soldiers for {0} more days: then they grumble — no posts, no raid"
-ui.residents.toast.cold,"Дров не хватило ({0}): дома холодные — работа медленнее, странники не придут","Firewood ran short ({0}): the houses are cold — slower work, no wanderers"
+ui.residents.toast.cold,Дров не хватило ({0}): дома холодные — работа медленнее,Firewood ran short ({0}): the houses are cold — slower work
 ui.residents.toast.winter,"Пришла зима на {0} дн.: поля спят, дома жгут дрова, орков не будет до весны","Winter has come for {0} days: the fields sleep, the houses burn firewood, no orcs until the spring"
 ui.residents.toast.autumn,Осень: через {0} дн. зима — запасите еду и дрова,Autumn: winter in {0} days — store food and firewood
 ui.residents.toast.unpaid,"Казна пуста: солдатам не доплатили {0} зол. — ропщут: не встают на посты, в поход не идут и слабее в бою, пока не будет золота","The treasury is empty: the soldiers are {0} gold short — they grumble: no posts, no raid, weaker in a fight until the gold comes"
@@ -1410,7 +1420,6 @@ lair.estimate.hard,опасно: можно проиграть,dangerous: you ma
 lair.estimate.deadly,"не по силам тем, кто рядом с героем: приведите отряд",beyond the force near the hero: bring a squad
 ui.lair.guard,{0}: {1},{0}: {1}
 ui.lair.income,+{0} зол. в день,+{0} gold a day
-ui.lair.wanderers,", странники охотнее (+{0})",", wanderers come more readily (+{0})"
 ui.lair.card.guarded,{0} · {1} — {2}. Возьмёте: {3}.,{0} · {1} — {2}. Take it: {3}.
 ui.lair.card.captive,"В плену: {0} — придёт к вам, если в доме есть место.",Held captive: {0} — joins you if a house has room.
 ui.lair.card.held,{0} — ваше место: {1}.,{0} — your place: {1}.
@@ -1431,7 +1440,7 @@ herald.lair_taken,Место «{0}» — наше: +{1} зол. в день,{0} 
 chronicle.lair_taken,Взято место силы: {0}.,A place of power is taken: {0}.
 letter.lair_taken.title,Найдено: {0},Found: {0}
 letter.lair_taken.body,"{0}! Охрана пала, и место «{1}» теперь наше. Что хранила стража, отдано в казну и на склады; отныне место приносит {2} зол. каждое утро. Берегите его: орки вернутся за своим — аванпост с гарнизоном рядом их встретит.",{0}! The guard has fallen and {1} is ours. What it kept went to the treasury and the storages; from now on the place pays {2} gold every morning. Guard it: the orcs will come back for it — an outpost with a garrison nearby will meet them.
-letter.lair_taken.body_grove,"{0}! Охрана пала, и место «{1}» теперь наше. Что хранила стража, отдано на склады; место приносит {2} зол. в день, а слух о святой роще зовёт странников. Берегите его: орки вернутся.","{0}! The guard has fallen and {1} is ours. What it kept went to the storages; the place pays {2} gold a day, and the word of the sacred grove draws wanderers. Guard it: the orcs will be back."
+letter.lair_taken.body_grove,"{0}! Охрана пала, и место «{1}» теперь наше. Что хранила стража, отдано на склады; место приносит {2} зол. в день. Берегите его: орки вернутся.","{0}! The guard has fallen and {1} is ours. What it kept went to the storages; the place pays {2} gold a day. Guard it: the orcs will be back."
 letter.lair_taken.sign,Ваш верный разведчик,Your faithful scout
 herald.lair_captive_freed,Освобождён пленник: {0} из места «{1}»,A captive is free: the {0} of {1}
 chronicle.lair_captive_freed,Из плена в месте «{1}» освобождён: {0}.,Freed from captivity at {1}: the {0}.
@@ -1454,7 +1463,6 @@ ui.recruit.via_barracks,наймётся через казарму,hired through
 ui.recruit.confirm_post_hire,"Нанять {0} как {1} и поставить сюда? Место в казарме останется за ним. Назад вернуть нельзя: солдат не распускают, оружие не вернётся.","Recruit {0} as {1} and station them here? Their place in a barracks stays. There is no way back: soldiers are not disbanded, the weapon does not come back."
 ui.trade.none_no_center,"Пока нет костра (центра), караваны не ходят и рынки людей с вами не торгуют: поставьте костёр.","Until there is a campfire (a center), no caravan comes and the human markets do not trade with you: build a campfire."
 ui.res.places,места силы: +{0},places of power: +{0}
-ui.goals.arrival.lairs,места силы: {0},places of power: {0}
 ui.build.req.hero_level,Слава вождя: уровень {0},Chief's fame: level {0}
 ui.build.reason.need_hero_level,"Нужна слава: уровень вождя {0} (сейчас {1}). Слава — за отбитые набеги, места силы, сундуки и руины, новых жителей и большие сделки","Needs fame: chief level {0} (now {1}). Fame comes from repelled raids, places of power, chests and ruins, newcomers and big deals"
 ui.goals.count.herolevel,слава вождя (уровень),chief's fame (level)
@@ -1463,9 +1471,6 @@ ui.goals.count.camptaken,лагеря взяты,camps taken
 ui.goals.count.blueprint,чертёж,blueprint
 ui.goals.count.hordebeaten,Орда отбита,Horde beaten off
 ui.goals.count.strongholdtaken,твердыня взята,stronghold taken
-ui.goals.arrival.era_cap,"Предел эпохи: {0} жителей — больше примет {1}","The era's limit: {0} residents — {1} will take more"
-ui.goals.arrival.era_cap_tip,"Эпоха «{0}» держит рост: новых жителей примет только «{1}» — её центр открывается числом жителей, его строят из материалов и золота.","The era «{0}» holds the growth: only «{1}» takes newcomers — its center opens with the residents and is built of materials and gold."
-ui.goals.arrival.fame,"слава вождя: {0} (слава {1})","the chief's fame: {0} (fame {1})"
 ui.window.hero_button,Вождь (C),Chief (C)
 ui.window.hero_level,Вождь · ур. {0} (C),Chief · lv {0} (C)
 ui.window.hero_talent,Вождь: талант! (C),Chief: talent! (C)
@@ -1537,7 +1542,7 @@ talent.steward_granary.name,Закрома,Granaries
 talent.steward_granary.desc,Зимой дома жгут вдвое меньше дров.,In winter the houses burn half as much firewood.
 talent.steward_granary.style,Зима без голода: можно жить шире и держать больше жителей.,A winter without hunger: you can live wider and keep more residents.
 talent.steward_herald.name,Глашатай,Herald
-talent.steward_herald.desc,Шанс странника +12 очков каждый день.,The wanderer's chance +12 points every day.
+talent.steward_herald.desc,Каждое утро приходит на одного странника больше.,One more wanderer comes every morning.
 talent.steward_herald.style,Люди идут сами: рост без набегов и походов.,People come by themselves: growth without raids or marches.
 talent.wanderer_eye.name,Зоркий глаз,Keen eye
 talent.wanderer_eye.desc,Вождь видит на 8 клеток дальше.,The chief sees 8 tiles farther.
@@ -1596,9 +1601,9 @@ ui.hero.edict_militia,"Ополчение · без золота
 The villagers take up pitchforks and stand at the posts for a while. The price in people is shown before the call."
 ui.hero.edict_militia_dismiss,"Ополчение у постов: {0}. Нажмите, чтобы распустить.",Militia at the posts: {0}. Click to dismiss it.
 edict.feast.name,Праздник,Feast
-edict.feast.desc,"Столы на площади и музыка: странники идут охотнее (+10 к шансу), стройка спорится (+25 %).","Tables on the square and music: wanderers come more willingly (+10 to the chance), the building goes faster (+25 %)."
+edict.feast.desc,"Столы на площади и музыка: утром приходит на одного странника больше, стройка спорится (+25 %).","Tables on the square and music: one more wanderer comes each morning, the building goes faster (+25 %)."
 edict.call_wanderers.name,Призыв странников,Call of the wanderers
-edict.call_wanderers.desc,Гонцы по дорогам зовут людей в ваш край: +20 к шансу странника.,Messengers on the roads call people to your land: +20 to the wanderer's chance.
+edict.call_wanderers.desc,Гонцы по дорогам зовут людей в ваш край: утром приходит на одного странника больше.,Messengers on the roads call people to your land: one more wanderer comes each morning.
 edict.martial_law.name,Военное положение,Martial law
 edict.martial_law.desc,"Муштра каждый день: обучение солдат вдвое быстрее, ополчение больше и крепче (+15 % жителей, +1/+1). Налог меньше на полмонеты с человека.","Drill every day: soldiers train twice as fast, the militia is larger and sturdier (+15 % of the villagers, +1/+1). The tax is half a coin less a head."
 edict.watch.name,Дозор,Watch
@@ -1687,7 +1692,6 @@ chronicle.deserted,Поселение опустело.,The settlement stood emp
 letter.deserted.title,Поселение опустело,The settlement stands empty
 letter.deserted.body,"{0}! В домах никого: ни жителей, ни солдат. Если за {1} дн. никто не поселится — партия окончена. Нужны свободный дом и еда: тогда странники придут.","{0}! The houses are empty: no residents, no soldiers. If nobody settles within {1} days, the game is over. A free house and food are needed: then wanderers come."
 letter.deserted.sign,Ветер над пустой площадью,The wind over the empty square
-ui.goals.arrival.edicts,указы вождя: {0},the chief's decrees: {0}
 goal.beat_raid.done,Набег орков отбит,An orc raid is beaten off
 goal.plunder_camp.done,Лагерь орков разграблен,An orc camp is plundered
 goal.destroy_camp.done,Лагерь орков сожжён,An orc camp is burnt

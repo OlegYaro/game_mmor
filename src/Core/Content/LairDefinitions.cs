@@ -124,9 +124,9 @@ public sealed record LairBalanceDef(
                 }
             }
 
-            if (kind.IncomeGold == 0 && kind.ArrivalPoints == 0)
+            if (kind.IncomeGold == 0)
             {
-                yield return ($"kinds[{i}]", $"A taken '{kind.Id}' gives nothing: neither an income nor a bonus.");
+                yield return ($"kinds[{i}].incomeGold", $"A taken '{kind.Id}' gives nothing: it needs an income.");
             }
         }
 
@@ -171,7 +171,7 @@ public sealed record LairUnitDef(
 /// <summary>
 /// A kind of place of power (wave 4): what lies around the lair (<paramref name="Near"/> within <paramref name="Radius"/>, at
 /// least <paramref name="MinCount"/> nodes), its guard, what it pays once taken (the cache) and every morning after (the
-/// income, a permanent bonus), and the chance it holds a captive.
+/// income), and the chance it holds a captive.
 /// </summary>
 /// <param name="Id">Kind id; the name the player reads is <c>lair.kind.&lt;id&gt;</c>.</param>
 /// <param name="Near">A resource node kind looked for around the lair (<c>tree</c>, <c>stone</c>, <c>ore_vein</c>, <c>berry_bush</c>), or <c>none</c>.</param>
@@ -179,7 +179,6 @@ public sealed record LairUnitDef(
 /// <param name="MinCount">Least nodes in the radius (a vein counts by its centre).</param>
 /// <param name="Guard">The guard's id.</param>
 /// <param name="IncomeGold">Gold into the treasury every morning while the place is the player's and nobody occupies it.</param>
-/// <param name="ArrivalPoints">Points (percent) the place adds to the chance of a wanderer while it is the player's.</param>
 /// <param name="CaptivePermille">Chance in thousandths that the place holds a captive specialist.</param>
 /// <param name="Cache">What the guard kept: found once, when the place is taken.</param>
 public sealed record LairKindDef(
@@ -189,7 +188,6 @@ public sealed record LairKindDef(
     [property: Range(0, 10000)] int MinCount,
     [property: RegularExpression(ContentId.Pattern)] string Guard,
     [property: Range(0, 10000)] int IncomeGold,
-    [property: Range(0, 100)] int ArrivalPoints,
     [property: Range(0, 1000)] int CaptivePermille,
     LairCacheDef Cache) : IContentSection;
 

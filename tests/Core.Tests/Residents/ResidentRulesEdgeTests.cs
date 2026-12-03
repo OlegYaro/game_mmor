@@ -37,7 +37,7 @@ public sealed class ResidentRulesEdgeTests
     [Trait("Req", "FR-NPC-01")]
     public void AFailedRollDrawsOneNumberAndBringsNobody()
     {
-        ContentCatalog content = WithEconomy(json => json.Replace("\"arrivalChanceCapPermille\": 800", "\"arrivalChanceCapPermille\": 1", StringComparison.Ordinal));
+        ContentCatalog content = WithEconomy(json => Groups(json).Replace("\"arrivalChancePermille\": 1000", "\"arrivalChancePermille\": 1", StringComparison.Ordinal));
         Simulation sim = NewResidentGame(content);
         Settle(sim, houses: 1);
         StepTo(sim, ArrivalTick(sim, 0) - 1);

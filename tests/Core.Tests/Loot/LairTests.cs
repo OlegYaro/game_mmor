@@ -78,7 +78,6 @@ public sealed class LairTests
         Assert.Equal(["old_mine", "quarry", "grove", "farmstead"], Lairs.Kinds.Select(k => k.Id));
         Assert.Equal(["ore_vein", "stone", "tree", "none"], Lairs.Kinds.Select(k => k.Near));
         Assert.Equal([12, 8, 3, 6], Lairs.Kinds.Select(k => k.IncomeGold));
-        Assert.Equal(8, Lairs.Kinds.Single(k => k.Id == "grove").ArrivalPoints);
         Assert.Equal(["pack", "squad"], Lairs.Guards.Select(g => g.Id));
         Assert.Equal(["blacksmith", "healer"], Lairs.Captives);
         Assert.All(Lairs.Kinds, k => Assert.True(k.Cache.GoldMin > 0 && k.Cache.Items.Count > 0, k.Id)); // MOT-016: never empty
@@ -259,14 +258,12 @@ public sealed class LairTests
     [Fact]
     [Trait("Req", "FR-WORLD-07")]
     [Trait("Req", "FR-ECO-02")]
-    public void AHeldPlacePaysEveryMorningAndAGroveDrawsWanderers()
+    public void AHeldPlacePaysEveryMorning()
     {
         (Simulation sim, int point) = NewGame();
         LairKindDef kind = LairSites.KindOf(sim, point);
         Take(sim, point);
-        Assert.Equal((kind.IncomeGold, kind.ArrivalPoints), LairSites.Yield(sim));
-        Assert.Equal(kind.ArrivalPoints, LairSites.ArrivalPoints(sim));
-        Assert.Equal(kind.ArrivalPoints, Arrivals.ComputeOdds(sim).PlacePoints);
+        Assert.Equal(kind.IncomeGold, LairSites.Yield(sim));
 
         long morning = sim.Calendar.FirstTickOf(sim.Now.Day + 1, 0);
         Core.Tests.Residents.ResidentTestWorld.StepTo(sim, morning);
@@ -335,7 +332,7 @@ public sealed class LairTests
         Assert.Equal(band.Count, Assert.Single(world.LairEvents, e => e.Kind == LairEventKind.Attacked).Amount);
         int spent = band.Sum(f => sim.Content.Get<UnitDef>(world.Combatants.Get(f).Unit).Power);
         Assert.Equal(garrison - spent, StrategicSettlements.All(world).Where(s => s.Faction == FactionTestWorld.Orc).Sum(s => s.Garrison));
-        Assert.Equal(0, LairSites.Yield(sim).Gold); // occupied: no income
+        Assert.Equal(0, LairSites.Yield(sim)); // occupied: no income
         Assert.True(LairSites.Describe(sim, point).Occupied);
         Assert.False(LairRules.DevAttack(sim, point, out _));
 
@@ -361,7 +358,7 @@ public sealed class LairTests
         Assert.Equal(lastTreasury - plundered.Amount, world.Treasury); // out of the treasury in the tick it went home
         Assert.True(OrcGarrison() >= last + spent, $"the band's {spent} points go back to its camp ({last} → {OrcGarrison()})");
         Assert.True(world.Pois.IsOpened(point)); // the place stays the player's
-        Assert.Equal(kind.IncomeGold, LairSites.Yield(sim).Gold);
+        Assert.Equal(kind.IncomeGold, LairSites.Yield(sim));
     }
 
     [Fact]

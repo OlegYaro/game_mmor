@@ -16,24 +16,15 @@ namespace Core.Tests.Jobs;
 internal static class JobTestWorld
 {
     /// <summary>
-    /// The real data without arrivals (no free-place points, no raid points: chance 0), so only spawned residents live in
-    /// the test settlements.
+    /// The real data without arrivals (the morning chance 0), so only spawned residents live in the test settlements.
     /// </summary>
-    private static readonly Lazy<ContentCatalog> _quiet = new(() => Residents.ResidentTestWorld.WithEconomy(json => json
-        .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
-        .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
-        .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
-        .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)));
+    private static readonly Lazy<ContentCatalog> _quiet = new(() => Residents.ResidentTestWorld.WithEconomy(Residents.ResidentTestWorld.NoArrivals));
 
     /// <summary>The real data, except that nobody arrives on their own.</summary>
     public static ContentCatalog Quiet => _quiet.Value;
 
     private static readonly Lazy<ContentCatalog> _quietArmed = new(() => Core.Tests.Sim.SimTestData.WithFiles(
-        ("balance/economy.json", json => json
-            .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)),
+        ("balance/economy.json", Residents.ResidentTestWorld.NoArrivals),
         ("balance/combat.json", json => json.Replace("\"baseTier\": 1,", "\"baseTier\": 3,", StringComparison.Ordinal))));
 
     /// <summary>
@@ -43,11 +34,7 @@ internal static class JobTestWorld
     public static ContentCatalog QuietArmed => _quietArmed.Value;
 
     private static readonly Lazy<ContentCatalog> _openPlanting = new(() => Core.Tests.Sim.SimTestData.WithFiles(
-        ("balance/economy.json", json => json
-            .Replace("\"arrivalFreeSlotPoints\": 25", "\"arrivalFreeSlotPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalFoodPoints\": 25", "\"arrivalFoodPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalNoRaidPoints\": 20", "\"arrivalNoRaidPoints\": 0", StringComparison.Ordinal)
-            .Replace("\"arrivalEraPoints\": [ 0, 10, 20, 30 ]", "\"arrivalEraPoints\": [ 0, 0, 0, 0 ]", StringComparison.Ordinal)),
+        ("balance/economy.json", Residents.ResidentTestWorld.NoArrivals),
         ("balance/regrowth.json", json => json
             .Replace("\"plantEdgeTrees\": 1", "\"plantEdgeTrees\": 0", StringComparison.Ordinal)
             .Replace("\"plantOnForestGround\": true", "\"plantOnForestGround\": false", StringComparison.Ordinal)

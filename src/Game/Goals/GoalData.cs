@@ -71,7 +71,10 @@ public enum GoalConditionKind
     /// <summary>Wave 3 (MOT-003): fewer buildings of type <see cref="GoalCondition.Id"/> than the era allows (none at the limit; no limit always holds).</summary>
     BelowLimit = 14,
 
-    /// <summary>Wave 3 (AL9): the harvest of the staffed fields and bakeries feeds everyone with a newcomer (the newcomers' gate is open).</summary>
+    /// <summary>
+    /// Wave 3 (AL9): in a season with harvest the staffed fields and bakeries feed everyone with one more mouth (step 2, wave 2.3a:
+    /// advice only, no gate of the newcomers).
+    /// </summary>
     Harvest = 15,
 
     /// <summary>Wave 3 (К15): firewood for the coming (or this) winter in the storages, and the houses are not cold.</summary>
@@ -83,7 +86,10 @@ public enum GoalConditionKind
     /// <summary>Wave 3: every finished workshop of type <see cref="GoalCondition.Id"/> has an order (a new one has none).</summary>
     Ordered = 18,
 
-    /// <summary>Wave 3 (AO14): the wanderers do not fear the settlement — a soldier stands guard, or no raid ended lately.</summary>
+    /// <summary>
+    /// Wave 3 (AO14): a soldier stands guard, or no raid ended within <see cref="GoalCondition.Count"/> days (step 2, wave 2.3a:
+    /// advice only, the wanderers' fear is gone).
+    /// </summary>
     Guarded = 19,
 
     /// <summary>

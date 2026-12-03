@@ -37,13 +37,12 @@ public static class LairText
         return owner.Tr("lair.estimate." + estimate.ToString().ToLowerInvariant());
     }
 
-    /// <summary>What a taken place pays: «+12 зол. в день», and the wanderers' points of a grove.</summary>
+    /// <summary>What a taken place pays: «+12 зол. в день».</summary>
     public static string Reward(Node owner, LairKindDef kind)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(kind);
-        string text = string.Format(CultureInfo.InvariantCulture, owner.Tr("ui.lair.income"), kind.IncomeGold);
-        return kind.ArrivalPoints > 0 ? text + string.Format(CultureInfo.InvariantCulture, owner.Tr("ui.lair.wanderers"), kind.ArrivalPoints) : text;
+        return string.Format(CultureInfo.InvariantCulture, owner.Tr("ui.lair.income"), kind.IncomeGold);
     }
 
     /// <summary>

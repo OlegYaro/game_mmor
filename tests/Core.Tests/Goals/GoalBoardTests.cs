@@ -240,15 +240,10 @@ public sealed class GoalBoardTests
         Core.Tests.Jobs.JobTestWorld.Fill(sim, storage, "bread", (int)(food.Conditions[0].Target / 2) + 1);
         Assert.True(Of("winter_food").Met);
 
-        // Four residents and no harvest in winter: the stock to the spring decides — for them and a newcomer (a fifth eater). Wave 5a:
-        // in a village (a camp of four waits for its town hall, the era's cap).
-        Core.Content.DefId camp = sim.World!.ReachedEra;
-        Assert.True(sim.Content.TryGetId("village", out Core.Content.DefId village));
-        sim.World.ReachedEra = village;
-        Assert.False(Of("need_harvest").Met);
-        Core.Tests.Jobs.JobTestWorld.Fill(sim, storage, "bread", (int)(4L * Core.Economy.Seasons.DaysLeft(sim) / 2) + 1);
+        // Step 2, wave 2.3a: the harvest is advice for a season with harvest only (no gate of the newcomers); in winter the stock to
+        // the spring is the winter food's business.
+        Assert.False(Core.Economy.Seasons.FieldsGrow(sim));
         Assert.True(Of("need_harvest").Met);
-        sim.World.ReachedEra = camp;
 
         // The camp allows four houses: at the fourth the limit warning shows.
         Assert.True(Of("house_limit").Met);
@@ -261,6 +256,40 @@ public sealed class GoalBoardTests
 
         GoalState limit = Of("house_limit");
         Assert.Equal((false, 4L, 4L), (limit.Met, limit.Conditions[0].Current, limit.Conditions[0].Target));
+    }
+
+    /// <summary>
+    /// Step 2, wave 2.3a: the harvest and the guard warnings are advice, no gates of the newcomers any more. In a season with harvest
+    /// the fields should feed everyone with one more mouth; without a raid lately no guard is asked for.
+    /// </summary>
+    [Fact]
+    public void TheHarvestAndTheGuardWarningsAreAdviceOnly()
+    {
+        Simulation sim = NewGame();
+        GoalState Of(string id) => GoalBoard.StateOf(sim, Data.Goals.Single(g => g.Id == id));
+        Build(sim, "campfire");
+        Build(sim, "house");
+        Build(sim, "house");
+        Build(sim, "field");
+        for (int i = 0; i < 3; i++)
+        {
+            sim.Enqueue(new SpawnResidentCommand());
+        }
+
+        sim.Step();
+        Assert.True(Core.Economy.Seasons.FieldsGrow(sim));
+        GoalState harvest = Of("need_harvest");
+        Assert.Equal((false, 0L, 16L), (harvest.Met, harvest.Conditions[0].Current, harvest.Conditions[0].Target)); // (3 + 1) × 4
+
+        // A farmer's field gives 24 a day: enough for the four with one more (5 × 4 = 20).
+        sim.Enqueue(new SpawnResidentCommand("farmer"));
+        sim.Step();
+        harvest = Of("need_harvest");
+        Assert.Equal((true, 24L, 20L), (harvest.Met, harvest.Conditions[0].Current, harvest.Conditions[0].Target));
+
+        // No raid so far: no guard is asked for, soldiers or not.
+        GoalState guard = Of("guard_after_raid");
+        Assert.Equal((true, 0L), (guard.Met, guard.Conditions[0].Current));
     }
 
     [Fact]

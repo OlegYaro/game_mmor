@@ -28,6 +28,6 @@ public sealed record DailyBalance(int Tax, int Wages, int Soldiers, long ArmyFoo
         int toWinter = Seasons.DaysUntilWinter(sim);
         SeasonDef winter = toWinter < 0 ? Seasons.Current(sim) : Seasons.OfDay(sim, sim.Now.Day + toWinter);
         return new DailyBalance(FoodSupply.TaxPerDay(sim), FoodSupply.WagesPerDay(sim), FoodSupply.Soldiers(sim), FoodSupply.ArmyFoodPerDay(sim),
-            FoodSupply.HarvestPerDay(sim), toWinter < 0 ? 0 : Seasons.FirewoodPerDay(sim, winter), toWinter, Loot.LairSites.Yield(sim).Gold);
+            FoodSupply.HarvestPerDay(sim), toWinter < 0 ? 0 : Seasons.FirewoodPerDay(sim, winter), toWinter, Loot.LairSites.Yield(sim));
     }
 }

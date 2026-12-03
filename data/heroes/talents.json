@@ -8,7 +8,7 @@
     { "id": "steward_tax", "branch": "steward", "rank": 1, "effects": [ { "kind": "tax_per_resident", "value": 500 } ] },
     { "id": "steward_builder", "branch": "steward", "rank": 2, "effects": [ { "kind": "build_permille", "value": 500 } ] },
     { "id": "steward_granary", "branch": "steward", "rank": 3, "effects": [ { "kind": "firewood_permille", "value": 500 } ] },
-    { "id": "steward_herald", "branch": "steward", "rank": 4, "effects": [ { "kind": "arrival_points", "value": 12 } ] },
+    { "id": "steward_herald", "branch": "steward", "rank": 4, "effects": [ { "kind": "arrival_people", "value": 1 } ] },
     { "id": "wanderer_eye", "branch": "wanderer", "rank": 1, "effects": [ { "kind": "hero_sight", "value": 8 } ] },
     { "id": "wanderer_stride", "branch": "wanderer", "rank": 2, "effects": [ { "kind": "hero_speed", "value": 300 }, { "kind": "travel_permille", "value": 700 } ] },
     { "id": "wanderer_trader", "branch": "wanderer", "rank": 3, "effects": [ { "kind": "buy_permille", "value": 800 }, { "kind": "sell_permille", "value": 1200 } ] },

@@ -391,7 +391,7 @@ public sealed record GearScoreDef(
 public static class TalentEffects
 {
     /// <summary>Pattern of an effect kind.</summary>
-    public const string Pattern = "^(hero_attack|hero_defense|hero_health|hero_sight|hero_speed|banner_attack|banner_defense|banner_radius|stand_in_alarm|train_cycles|militia_share|militia_attack|militia_defense|tax_per_resident|build_permille|firewood_permille|arrival_points|travel_permille|buy_permille|sell_permille|find_permille|place_cache_permille)$";
+    public const string Pattern = "^(hero_attack|hero_defense|hero_health|hero_sight|hero_speed|banner_attack|banner_defense|banner_radius|stand_in_alarm|train_cycles|militia_share|militia_attack|militia_defense|tax_per_resident|build_permille|firewood_permille|arrival_people|travel_permille|buy_permille|sell_permille|find_permille|place_cache_permille)$";
 
     /// <summary>The hero's Attack (+value).</summary>
     public const string HeroAttack = "hero_attack";
@@ -441,8 +441,8 @@ public static class TalentEffects
     /// <summary>The houses' firewood in winter, in thousandths of the data's (the smallest value counts).</summary>
     public const string FirewoodPermille = "firewood_permille";
 
-    /// <summary>Points to the wanderer's chance (+value).</summary>
-    public const string ArrivalPoints = "arrival_points";
+    /// <summary>More newcomers a successful morning brings (+value; step 2, wave 2.3a: people, not chance points).</summary>
+    public const string ArrivalPeople = "arrival_people";
 
     /// <summary>Time of a travel across the world map in thousandths of the normal (the smallest value counts).</summary>
     public const string TravelPermille = "travel_permille";

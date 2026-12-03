@@ -161,8 +161,11 @@
       "id": "guard_after_raid",
       "horizon": "short",
       "reactive": true,
+      "when": [
+        { "kind": "population", "count": 4 }
+      ],
       "conditions": [
-        { "kind": "guarded", "count": 0 }
+        { "kind": "guarded", "count": 7 }
       ]
     },
     {

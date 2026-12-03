@@ -89,7 +89,7 @@ public static class GoalSmoke
             return $"goals: the first step reads '{panel.TitleOf(GoalHorizon.Short)}' / '{panel.HintOf(GoalHorizon.Short)}'";
         }
 
-        if (panel.ArrivalText != panel.Tr("ui.goals.arrival.no_center") || panel.ThreatText.Length == 0)
+        if (panel.ArrivalText != panel.Tr("ui.arrival.no_center") || panel.ThreatText.Length == 0)
         {
             return $"goals: the rule lines read '{panel.ArrivalText}' / '{panel.ThreatText}'";
         }
