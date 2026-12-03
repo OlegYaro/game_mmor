@@ -234,7 +234,6 @@ public sealed class AudioRouter
                 CombatEventKind.LadderPlaced => AudioEventKeys.LadderPlaced,
                 CombatEventKind.CommandRejected => AudioEventKeys.CommandRejected,
                 CombatEventKind.LootReturned => AudioEventKeys.LootReturned,
-                CombatEventKind.OutOfAmmo => AudioEventKeys.NoArrows,
                 CombatEventKind.MilitiaChanged when e.Name == "on" => AudioEventKeys.MilitiaCalled,
                 CombatEventKind.MilitiaChanged when e.Name == "off" => AudioEventKeys.MilitiaDismissed,
                 CombatEventKind.StoneThrown => AudioEventKeys.StoneDropped,

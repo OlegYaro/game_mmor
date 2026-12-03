@@ -168,22 +168,6 @@
             "minimum": 0,
             "maximum": 1000,
             "description": "Share of the arrows a roof stops, in thousandths (frame K-2; 0: none)."
-          },
-          "ammoItem": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null,
-            "pattern": "^([a-z][a-z0-9_]*:)?[a-z][a-z0-9_]*$",
-            "description": "Wave 3 (К10): item a player's shooter of this unit uses up as arrows, out of the main storages; without any it cannot shoot. Omitted: none."
-          },
-          "shotsPerAmmo": {
-            "type": "integer",
-            "default": 0,
-            "minimum": 0,
-            "maximum": 10000,
-            "description": "Wave 3 (К10): shots per ammo item on average (a shot uses one with a chance of 1 in this, from a hash of the shooter and the tick). 0: none."
           }
         },
         "required": [

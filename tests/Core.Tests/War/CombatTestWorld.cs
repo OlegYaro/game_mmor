@@ -27,24 +27,6 @@ internal static class CombatTestWorld
     /// <summary>A quiet settlement (nobody arrives) with a campfire and a storage.</summary>
     public static Simulation NewSettlement() => JobTestWorld.NewSettlement().Sim;
 
-    /// <summary>Puts <paramref name="boards"/> lumber into the settlement's first main storage.</summary>
-    public static void StockArrows(Simulation sim, int boards)
-    {
-        GameWorld world = sim.World!;
-        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
-        Span<Building> buildings = world.Buildings.Values;
-        for (int i = 0; i < owners.Length; i++)
-        {
-            if (Construction.IsAvailableStorage(world, owners[i], buildings[i]) && !Outposts.IsOutpost(Construction.DefOf(sim.Content, buildings[i])))
-            {
-                Jobs.JobTestWorld.Fill(sim, owners[i], "lumber", boards);
-                return;
-            }
-        }
-
-        throw new InvalidOperationException("No storage for the arrows.");
-    }
-
     /// <summary>A meeting tile next to the settlement center (passable, reachable from the settlement).</summary>
     public static (int X, int Y) MeetingTile(Simulation sim)
     {

@@ -6,19 +6,17 @@ namespace Core.Economy;
 /// <summary>
 /// The fixed part of an item's "from / to" (the storage window's tooltip, 04_ui_design.md B3), read from the content: which
 /// buildings make the item (a work's yield, a mine's ore, a recipe's output), which use it up (a recipe's input), whether
-/// buildings cost it, whether it is eaten and which units shoot it. The live part is <see cref="EconomyTrend.Buckets"/>.
+/// buildings cost it and whether it is eaten. The live part is <see cref="EconomyTrend.Buckets"/>.
 /// </summary>
 /// <param name="MadeBy">Ids of the buildings that make the item, in content order.</param>
 /// <param name="UsedBy">Ids of the workshops whose recipes take the item, in content order.</param>
 /// <param name="Built">True when some building level costs the item.</param>
 /// <param name="Edible">True when the item feeds residents.</param>
-/// <param name="ShotBy">Ids of the units that use the item as ammunition, in content order.</param>
 public sealed record ItemRoutes(
     IReadOnlyList<string> MadeBy,
     IReadOnlyList<string> UsedBy,
     bool Built,
-    bool Edible,
-    IReadOnlyList<string> ShotBy)
+    bool Edible)
 {
     /// <summary>The routes of <paramref name="item"/> in <paramref name="content"/>.</summary>
     public static ItemRoutes Of(ContentCatalog content, DefId item)
@@ -50,11 +48,7 @@ public sealed record ItemRoutes(
             AddOnce(usedBy, recipe.Inputs.Any(i => i.Item == def.Id) ? recipe.Building : null);
         }
 
-        var shotBy = content.Units
-            .Where(u => string.Equals(u.AmmoItem, def.Id, StringComparison.Ordinal))
-            .Select(u => u.Id)
-            .ToArray();
-        return new ItemRoutes(madeBy, usedBy, built, def.FoodValue > 0, shotBy);
+        return new ItemRoutes(madeBy, usedBy, built, def.FoodValue > 0);
     }
 
     private static void AddOnce(List<string> list, string? id)

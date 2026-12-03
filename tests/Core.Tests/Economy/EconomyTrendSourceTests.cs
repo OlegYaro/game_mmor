@@ -178,13 +178,11 @@ public sealed class EconomyTrendSourceTests
         ItemRoutes lumber = ItemRoutes.Of(content, Item(sim, "lumber"));
         Assert.Contains("sawmill", lumber.MadeBy);
         Assert.True(lumber.Built); // buildings cost boards
-        Assert.NotEmpty(lumber.ShotBy); // archers shoot them
         Assert.False(lumber.Edible);
 
         ItemRoutes wood = ItemRoutes.Of(content, Item(sim, "wood"));
         Assert.Contains("sawmill", wood.UsedBy);
         Assert.Empty(wood.MadeBy); // wood is gathered from trees by residents, no building makes it
-        Assert.Empty(wood.ShotBy);
 
         Assert.NotEmpty(ItemRoutes.Of(content, Item(sim, "vegetable")).MadeBy); // a field's yield
         Assert.True(ItemRoutes.Of(content, Item(sim, "berries")).Edible);

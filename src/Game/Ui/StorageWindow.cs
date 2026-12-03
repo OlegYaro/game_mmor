@@ -869,11 +869,6 @@ public partial class StorageWindow : KitWindow
             users.Add(Tr("ui.storage.tip.food"));
         }
 
-        if (routes.ShotBy.Count > 0)
-        {
-            users.Add(Tr("ui.storage.tip.arrows"));
-        }
-
         if (users.Count > 0)
         {
             to += "\n" + BuildingText.Format(this, "ui.storage.tip.used_by", string.Join(", ", users));

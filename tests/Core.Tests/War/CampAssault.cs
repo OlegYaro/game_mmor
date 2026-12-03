@@ -101,7 +101,6 @@ internal sealed class CampAssault
         _garrison = PlayerRaidTestWorld.Garrison(Sim, Camp.Id);
         _gate = SettlementMaterializer.BuildingsOf(world, Camp.Id).First(b => Construction.DefOf(Sim.Content, world.Buildings.Get(b)).Levels[0].Defense?.Kind == "gate");
         Core.Tests.Buildings.BuildingTestWorld.Give(Sim, "wood", 200);
-        StockArrows(Sim, 100);
 
         (int hx, int hy) = TileOf(Sim, world.HeroEntity);
         foreach ((int x, int y) in FreeTiles(Guards + Archers + 1, hx, hy))

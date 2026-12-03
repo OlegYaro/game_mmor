@@ -85,12 +85,7 @@ public sealed record UnitDef(
     [property: Range(0, 64)] [property: Description("Least reach of a shooter, in tiles (frame K-2; 0: none).")] int MinRange = 0,
     [property: Range(0, 8)] [property: Description("Tiles around the struck tile a shot hits (frame K-2; 0: one target).")] int SplashTiles = 0,
     [property: Range(0, 100000)] [property: Description("Ticks to set up or pack an engine (frame K-2; 0: none).")] int PackTicks = 0,
-    [property: Range(0, 1000)] [property: Description("Share of the arrows a roof stops, in thousandths (frame K-2; 0: none).")] int ArrowCoverPermille = 0,
-    [property: RegularExpression(ContentId.Pattern)]
-    [property: Description("Wave 3 (К10): item a player's shooter of this unit uses up as arrows, out of the main storages; without any it cannot shoot. Omitted: none.")]
-    string? AmmoItem = null,
-    [property: Range(0, 10000)] [property: Description("Wave 3 (К10): shots per ammo item on average (a shot uses one with a chance of 1 in this, from a hash of the shooter and the tick). 0: none.")]
-    int ShotsPerAmmo = 0) : IContentDef
+    [property: Range(0, 1000)] [property: Description("Share of the arrows a roof stops, in thousandths (frame K-2; 0: none).")] int ArrowCoverPermille = 0) : IContentDef
 {
     /// <summary>True for a ranged unit: it shoots projectiles instead of striking.</summary>
     [JsonIgnore]

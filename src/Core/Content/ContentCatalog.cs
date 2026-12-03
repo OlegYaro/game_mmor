@@ -1083,11 +1083,6 @@ public sealed class ContentCatalog
         {
             case UnitDef unit:
                 CheckUnit(file, index, unit, byId, errors);
-                if (unit.AmmoItem is { } ammo)
-                {
-                    CheckTarget<ItemDef>(file, $"$.items[{index}].ammoItem", unit.Id, ammo, "item", byId, errors);
-                }
-
                 break;
             case WeaponDef weapon:
                 AddConsistency(file, index, weapon.CheckConsistency(), errors);

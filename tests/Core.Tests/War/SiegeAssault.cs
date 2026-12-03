@@ -107,9 +107,6 @@ internal sealed class SiegeAssault
         // The settlement's forge is at level 2 by default: the defenders' weapons of the research's example (siege-walls.md).
         Fort(Sim, "forge", x0 + 4, y0 + 2, level: forge);
 
-        // Wave 3 (К10): the archers' arrows are boards in the settlement's storage, a board for about twenty shots.
-        CombatTestWorld.StockArrows(Sim, 200);
-
         // Defenders: archers on the towers and the south wall, guards behind the gate (holding: no sally through the gate).
         (int X, int Y)[] archerPosts = [(gateX - 2, y1), (gateX + 3, y1), (x0 + 1, y1), (x1 - 1, y1)];
         (int X, int Y)[] guardPosts = [.. Enumerable.Range(0, 8).Select(i => (gateX - 1 + (i % 4), y1 - 2 - (i / 4)))];

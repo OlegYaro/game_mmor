@@ -199,7 +199,6 @@ public sealed class SiegeEngineTests
 
         EntityId first = Holder(sim, "unit_archer", FactionIds.Player, x + 1, y + 1);
         EntityId second = Holder(sim, "unit_archer", FactionIds.Player, x + 2, y + 2);
-        StockArrows(sim, 20);
         EntityId ram = Spawn(sim, "orc_ram", Orc, x + 2, y + 20); // out of the archers' reach, in the bolt's (16 + 3)
         int ramHp = CombatantOf(sim, ram).Hp;
         StepUntil(sim, () => sim.Tick >= world.Engines.Fits.Single().ReadyTick, fit.FitTicks + 5);
@@ -242,7 +241,6 @@ public sealed class SiegeEngineTests
         GameWorld world = sim.World!;
         (int x, int y) = FlatArea(sim, 4, 14);
         EntityId archer = Holder(sim, "unit_archer", FactionIds.Player, x + 1, y + 1);
-        StockArrows(sim, 40);
         EntityId mantlet = Holder(sim, "siege_mantlet", Orc, x + 1, y + 7);
         EntityId warrior = Holder(sim, "orc_warrior", Orc, x + 1, y + 8);
         Assert.True(CombatRules.SetOrder(sim, archer, new CombatOrder(CombatOrderKind.Attack, -1, warrior, CombatStance.Aggressive, sim.Tick, ByPlayer: true)));

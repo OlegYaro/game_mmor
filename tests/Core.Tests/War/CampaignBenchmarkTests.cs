@@ -38,7 +38,6 @@ public sealed class CampaignBenchmarkTests(ITestOutputHelper output)
         Assert.Equal(fighters, CampaignRules.FighterCap(sim));
         int index = world.Factions.SettlementsList.FindIndex(s => s.Id == camp.Id);
         RaceLevel(sim, index);
-        CombatTestWorld.StockArrows(sim, 200);
         PartyRecord party = CampaignTestWorld.Start(sim, camp.Id);
         Assert.Equal(fighters + 1, PlayerRaidRules.Members(world).Count);
         CampaignTestWorld.StepUntil(sim, CampaignPhase.Camp, 30000);

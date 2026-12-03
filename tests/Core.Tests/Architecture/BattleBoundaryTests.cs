@@ -28,7 +28,7 @@ public sealed partial class BattleBoundaryTests
     // The files whose storage calls step 3a-6 moved onto the port: none of them names the storages, the treasury or the yards again.
     private static readonly string[] _moved =
     [
-        "src/Core/Raids/PlunderRules.cs", "src/Core/Raids/RazeRules.cs", "src/Core/Combat/Ammo.cs", "src/Core/Raids/AlarmRules.cs",
+        "src/Core/Raids/PlunderRules.cs", "src/Core/Raids/RazeRules.cs", "src/Core/Raids/AlarmRules.cs",
         "src/Core/Raids/AlarmRules.Militia.cs", "src/Core/Raids/CampaignRules.Supplies.cs",
     ];
 
@@ -119,7 +119,7 @@ public sealed partial class BattleBoundaryTests
         Assert.Equal(0, CountText("// Storages.DeliverToStorages(sim, item, count);"));
         Assert.Equal(0, CountText("Log(\"Storages are full\");"));
         Assert.Equal(0, CountText("IBattleCity port = new Economy.CityPort(sim);"));
-        Assert.Equal(0, CountText("Battle.BattleRules.City(sim).TakeAmmo(item, 1);"));
+        Assert.Equal(0, CountText("Battle.BattleRules.City(sim).TakeSupplies(item, 1);"));
         Assert.Matches(StorageCall(), "Treasury.Steal(sim, gold);");
         Assert.DoesNotMatch(StorageCall(), "camp.Treasury");
     }

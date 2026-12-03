@@ -928,11 +928,9 @@ public static class CombatRules
 
         if (stats.IsRanged)
         {
-            // Wave 3 (К10): a player's archer shoots arrows out of the storages; without any it cannot shoot.
             // Wave 4a (Б14, Б15): an engine shoots set up, crewed and not too close; an archer that works a fitted ballista shoots no arrow.
             UnitDef shooter = sim.Content.Get<UnitDef>(values[slot].Unit);
-            if (!Ammo.HasFor(sim, world, self, shooter) || !Siege.Engines.EngineRules.MayShoot(sim, world, self, shooter, distance)
-                || Siege.Engines.BallistaFits.IsCrewing(sim, world, self))
+            if (!Siege.Engines.EngineRules.MayShoot(sim, world, self, shooter, distance) || Siege.Engines.BallistaFits.IsCrewing(sim, world, self))
             {
                 return;
             }
@@ -940,7 +938,6 @@ public static class CombatRules
             if (Projectiles.TryFire(sim, world, self, target, ownTile, distance, stats))
             {
                 values[slot] = values[slot] with { Cooldown = stats.CooldownTicks };
-                Ammo.Spend(sim, world, self, shooter);
                 Siege.Engines.EngineRules.OnShot(sim, world, self, shooter, target);
             }
 

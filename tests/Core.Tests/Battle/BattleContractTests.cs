@@ -98,7 +98,6 @@ public sealed class BattleContractTests
         Assert.True(port.TryTakeLoot(Raider, Storage, out ItemSlot taken));
         port.ReturnLoot(Storage, taken);
         Assert.Equal(20, port.TakeGold(Raider, 20));
-        Assert.Equal(2, port.TakeAmmo(new DefId(6), 2));
         Assert.Equal(4, port.TakeSupplies(new DefId(8), 4));
         port.Shelter(true);
         IReadOnlyList<EntityId> militia = port.DraftMilitia(2);
@@ -106,7 +105,7 @@ public sealed class BattleContractTests
         port.DamageBuilding(Gate, 12, HitKind.Ram);
 
         Assert.Equal(
-            ["loot 3", "return 3 x2", "gold 20", "ammo 2", "supplies 4", "shelter True", "draft 2", "release 2", "damage 7 12 Ram"],
+            ["loot 3", "return 3 x2", "gold 20", "supplies 4", "shelter True", "draft 2", "release 2", "damage 7 12 Ram"],
             city.Ledger);
     }
 
@@ -157,12 +156,6 @@ public sealed class BattleContractTests
         public int TakeGold(EntityId raider, int wanted)
         {
             Ledger.Add($"gold {wanted}");
-            return wanted;
-        }
-
-        public int TakeAmmo(DefId item, int wanted)
-        {
-            Ledger.Add($"ammo {wanted}");
             return wanted;
         }
 

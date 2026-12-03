@@ -62,7 +62,6 @@ internal sealed class MantletStand
         _sim = NewSiege(Jobs.JobTestWorld.Quiet);
         (_x, _y) = FlatArea(_sim, 16, 26, level: false);
         _destY = _y + 7;
-        StockArrows(_sim, 200);
         Xoshiro256StarStar combat = _sim.Rng[RngStreamId.Combat];
         for (int i = 0; i < seed * DrawsPerSeed; i++)
         {
@@ -215,7 +214,6 @@ internal sealed class BallistaStand
         Fort(_sim, "tower", gateX + 2, y1 - 1, level: fit.TowerLevel);
         _gate = Fort(_sim, "gate", gateX, y1);
         Fort(_sim, "wall_stairs", x0 + 1, y0 + 1);
-        StockArrows(_sim, 200);
         for (int i = 0; i < 4; i++)
         {
             Post(Soldier(_sim, "guard", gateX - 1 + i, y1 - 2));

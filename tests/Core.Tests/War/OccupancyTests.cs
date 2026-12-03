@@ -349,7 +349,6 @@ public sealed class OccupancyTests(ITestOutputHelper output)
     private static Simulation Skirmish()
     {
         Simulation sim = SiegeTestWorld.NewSiege();
-        StockArrows(sim, 50);
         (int x, int y) = SiegeTestWorld.FlatArea(sim, 12, 12);
         for (int i = 0; i < 4; i++)
         {

@@ -1353,10 +1353,6 @@
       "sound": "food_warning"
     },
     {
-      "event": "army.no_arrows",
-      "sound": "order_ack"
-    },
-    {
       "event": "lair.guard",
       "sound": "wolf_howl"
     },

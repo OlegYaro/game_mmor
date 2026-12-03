@@ -51,10 +51,6 @@ public interface IBattleCity
     /// <returns>The gold taken (0 when the treasury is empty).</returns>
     int TakeGold(EntityId raider, int wanted);
 
-    /// <summary>Takes up to <paramref name="wanted"/> of <paramref name="item"/> out of the main storages as ammunition (arrows, the cauldron's wood, a ladder's wood).</summary>
-    /// <returns>How many were taken (0 when there are none).</returns>
-    int TakeAmmo(DefId item, int wanted);
-
     /// <summary>Takes up to <paramref name="wanted"/> of <paramref name="item"/> out of the main storages as a campaign's supplies (food for the march).</summary>
     /// <returns>How many were taken.</returns>
     int TakeSupplies(DefId item, int wanted);

@@ -70,7 +70,6 @@ internal sealed class CampaignStand
         world.Factions.SettlementsList[index] = world.Factions.SettlementsList[index] with { Garrison = garrisonPoints };
         CampId = camp.Id;
         Core.Tests.Jobs.JobTestWorld.Fill(sim, storage, "wood", 100);
-        CombatTestWorld.StockArrows(sim, 100);
         Xoshiro256StarStar combat = sim.Rng[RngStreamId.Combat];
         for (int i = 0; i < seed * DrawsPerSeed; i++)
         {

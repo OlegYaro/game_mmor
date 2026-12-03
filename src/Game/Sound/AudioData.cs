@@ -606,9 +606,6 @@ public static class AudioEventKeys
     /// <summary>Wave 3 (К8): an unpaid soldier left.</summary>
     public const string Grumbling = "army.grumbling";
 
-    /// <summary>Wave 3 (К10): an archer has no arrows (boards) in the storages.</summary>
-    public const string NoArrows = "army.no_arrows";
-
     /// <summary>Wave 4: a place of power's guard came onto the map (a wolf's howl or the orcs' far drums).</summary>
     public const string LairGuard = "lair.guard";
 
@@ -754,7 +751,7 @@ public static class AudioEventKeys
         ResidentArrived, ResidentLeft, ResidentKilled, HeroDowned, EnemyKilled, GateBroken, LadderPlaced, CommandRejected,
         Hit, ArrowShot, FoodLow, Tax, Found, CaravanArrived, Deal, TradeRefused, BuildingPlaced, BuildingRemoved, BuildingRefused,
         BuildingDone, EraReached, UiClick, GoalStep, GoalDone, OrderTarget, StorageWarning, RaidRumour, ResidentTrade, LootReturned, Trophies,
-        MilitiaCalled, MilitiaDismissed, WinterCame, ColdHouses, Feast, Grumbling, NoArrows, LairGuard, LairTaken, LairCaptive, LairThreat,
+        MilitiaCalled, MilitiaDismissed, WinterCame, ColdHouses, Feast, Grumbling, LairGuard, LairTaken, LairCaptive, LairThreat,
         LairDefended, LairPlundered, ChiefRose, GearWorn, ChiefFound, TalentChosen, EdictIssued, Milestone, PartyWon, PartyLost, Setback,
         Deserted, RamHit, StoneDropped, OilPoured, LadderPushed, EngineBuilt, EngineDestroyed, Sortie, CauldronReady, CampaignMustered,
         CampaignSetOut, CampaignCamped, CampaignAssault, CampaignWithdraw, CampaignHome, HutRazed, CampSubjugated, TributePaid, CaptiveFreed,

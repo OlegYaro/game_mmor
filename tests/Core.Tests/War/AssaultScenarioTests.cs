@@ -411,7 +411,6 @@ public sealed class AssaultScenarioTests(ITestOutputHelper output)
                 SiegeTestWorld.Fort(sim, "tower", x, y);
                 EntityId archer = CombatTestWorld.Soldier(sim, "archer", x, y);
                 Assert.True(CombatRules.SetOrder(sim, archer, new CombatOrder(CombatOrderKind.Hold, (y * world.Size) + x, EntityId.None, CombatStance.Hold, sim.Tick, ByPlayer: true)));
-                CombatTestWorld.StockArrows(sim, 100);
                 return;
             }
         }

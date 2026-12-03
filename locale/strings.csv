@@ -1405,7 +1405,6 @@ ui.residents.toast.feast,{0}: пир за {1} зол. — вечером мож�
 ui.residents.toast.winter,"Пришла зима на {0} дн.: поля спят, дома жгут дрова, орков не будет до весны","Winter has come for {0} days: the fields sleep, the houses burn firewood, no orcs until the spring"
 ui.residents.toast.autumn,Осень: через {0} дн. зима — запасите еду и дрова,Autumn: winter in {0} days — store food and firewood
 ui.residents.toast.unpaid,"Казна пуста: солдатам не доплатили {0} зол. — ропщут: не встают на посты, в поход не идут и слабее в бою, пока не будет золота","The treasury is empty: the soldiers are {0} gold short — they grumble: no posts, no raid, weaker in a fight until the gold comes"
-ui.residents.toast.no_arrows,Лучникам нечем стрелять: нужны доски на складе (стрелы),The archers have nothing to shoot: boards are needed in the storage (arrows)
 hero.order.no_berries_season,Здесь нечего добывать — а зимой и ягод нет: кусты голые до весны,Nothing to gather here — and in winter no berries either: the bushes are bare until the spring
 building.town_hall.name.l3,Замок,Castle
 build.reason.no_barracks_place,Нет места в казарме,No place in a barracks
@@ -2046,7 +2045,7 @@ ui.storage.flow.taxed,налог,tax
 ui.storage.flow.produced,мастерские,workshops
 ui.storage.flow.found,находки,finds
 ui.storage.flow.eaten,еда жителей,residents' meals
-ui.storage.flow.consumed,"в дело (ремёсла, дрова, стрелы)","put to use (crafts, firewood, arrows)"
+ui.storage.flow.consumed,"в дело (ремёсла, дрова)","put to use (crafts, firewood)"
 ui.storage.flow.lost,потери,losses
 ui.storage.flow.spent,стройка и покупки,building and purchases
 ui.storage.tip.from,Откуда:,From:
@@ -2058,7 +2057,6 @@ ui.storage.tip.used_by,Идёт в: {0},Goes into: {0}
 ui.storage.tip.nothing,ничего за день,nothing per day
 ui.storage.tip.build,стройка,building
 ui.storage.tip.food,еда жителей,residents' meals
-ui.storage.tip.arrows,стрелы лучников,archers' arrows
 ui.storage.row.title,{0} · уровень {1},{0} · level {1}
 ui.storage.tip.short,Не хватает: нужно для заказа мастерской,Short: a workshop order needs it
 ui.storage.tip.short_food,Еды меньше чем на 2 дня,Food for less than 2 days

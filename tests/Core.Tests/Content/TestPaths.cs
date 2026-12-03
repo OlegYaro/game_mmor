@@ -92,10 +92,6 @@ internal static class TestPaths
         // The items the war files name: the soldiers' weapons (combat.json: a sword and a bow, 25.10.2026), as in the real items file.
         System.Text.Json.Nodes.JsonNode combat = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "balance/combat.json")))!;
         HashSet<string> weapons = [.. combat["items"]![0]!["soldiers"]!["recruits"]!.AsArray().Select(r => r!["weapon"]!.GetValue<string>())];
-
-        // Wave 3 (К10): and the archers' arrows (units.json ammoItem).
-        System.Text.Json.Nodes.JsonNode units = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "combat/units.json")))!;
-        weapons.UnionWith(units["items"]!.AsArray().Select(u => u!["ammoItem"]?.GetValue<string>()).OfType<string>());
         System.Text.Json.Nodes.JsonObject items = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Data, "items/basic.json")))!.AsObject();
         System.Text.Json.Nodes.JsonArray kept = [.. items["items"]!.AsArray().Where(i => weapons.Contains(i!["id"]!.GetValue<string>())).Select(i => i!.DeepClone())];
         items["items"] = kept;

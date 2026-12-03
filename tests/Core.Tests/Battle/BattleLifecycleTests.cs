@@ -30,7 +30,7 @@ public sealed class BattleLifecycleTests
     [Trait("Req", "FR-WAR-06")]
     public void TheDefenceGoesFromTheThreatThroughTheDeploymentAndTheFightToItsResult()
     {
-        (Simulation sim, EntityId storage, PartyRecord party, BattleTheatre theatre) = DefenceAtWarning(villagers: 6, guards: 3, archers: 2, arrows: 60);
+        (Simulation sim, EntityId storage, PartyRecord party, BattleTheatre theatre) = DefenceAtWarning(villagers: 6, guards: 3, archers: 2);
         GameWorld world = sim.World!;
         BattleSetup setup = theatre.Setup;
         Assert.Equal((BattleKind.Defense, BattlePhase.Threat, party.Id, BattleSetup.None), (theatre.Kind, theatre.Phase, setup.Party, setup.Settlement));
@@ -62,9 +62,6 @@ public sealed class BattleLifecycleTests
         StepUntil(sim, () => theatre.Phase == BattlePhase.Fight, 2000);
         Assert.Equal(PartyState.Engaged, Party(sim, party.Id)?.State);
         Assert.Equal(theatre.PhaseTick, theatre.FightTick);
-        DefId lumber = JobTestWorld.Item(sim, "lumber");
-        long usedAtFight = world.Ledger.Get(Core.Economy.LedgerFlow.Consumed, lumber);
-        Assert.True(JobTestWorld.Stored(sim, storage, "lumber") > 0);
 
         // To the result: never later than 10 ticks after the last raider stood alive inside the bounds.
         long lastInside = sim.Tick;
@@ -90,8 +87,6 @@ public sealed class BattleLifecycleTests
         Assert.All(result.Fallen, f => Assert.False(CombatRules.IsAlive(sim, f.Entity)));
         Assert.All(result.Wounded, w => Assert.True(CombatRules.IsAlive(sim, w)));
         Assert.Equal(theatre.Ledger.Sum(BattleLedgerKind.Spent), result.Spent.Sum(s => (long)s.Count));
-        // Every arrow shot in the fight went through the port (the raiders may carry the rest of the stack off).
-        Assert.Equal(world.Ledger.Get(Core.Economy.LedgerFlow.Consumed, lumber) - usedAtFight, theatre.Ledger.Sum(BattleLedgerKind.Spent));
         Assert.Equal(theatre.Ledger.CountOf(BattleLedgerKind.LootTaken) + theatre.Ledger.CountOf(BattleLedgerKind.GoldTaken)
             + theatre.Ledger.CountOf(BattleLedgerKind.LootReturned) + theatre.Ledger.CountOf(BattleLedgerKind.Delivered), result.Loot.Count);
         Assert.Equal(BattleOutcomeRules.Repelled(sim.Content, theatre.Party) ? BattleOutcome.Held : BattleOutcome.AttackersWithdrew, result.Outcome);
@@ -262,7 +257,7 @@ public sealed class BattleLifecycleTests
     [Trait("Req", "NFR-04")]
     public void ASaveInEveryPhaseOfTheDefenceGoesOnTickForTick()
     {
-        (Simulation sim, _, PartyRecord party, BattleTheatre theatre) = DefenceAtWarning(villagers: 4, guards: 2, archers: 1, arrows: 20);
+        (Simulation sim, _, PartyRecord party, BattleTheatre theatre) = DefenceAtWarning(villagers: 4, guards: 2, archers: 1);
         GoesOnAlike(sim, BattlePhase.Threat);
         StepTo(sim, party.ArriveTick - Rules.DeployLeadTicks);
         GoesOnAlike(sim, BattlePhase.Deploy);

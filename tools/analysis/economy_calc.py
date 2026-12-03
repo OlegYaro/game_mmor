@@ -78,7 +78,6 @@ CODE_CONSTANTS = [
     ("Торговля: что продаётся", "рюкзак героя и главные склады (склад аванпоста — нет, ECO-010)", "src/Core/Trade/TradeRules.cs (CountTradable)"),
     ("Рынок и караван (волна 3)", "одна память на город: проданное остаётся на рынке, запас и кошелёк возвращаются к норме на долю в день", "src/Core/Trade/MarketMemory.cs"),
     ("Цена сделки", "каждая единица по запасу до неё; ‰ в сумме, покупка вверх, продажа вниз", "src/Core/Trade/MarketMemory.cs (BuyMilli, SellMilli)"),
-    ("Стрелы (волна 3)", "выстрел лучника игрока тратит доску с шансом 1/shotsPerAmmo (хэш стрелка и тика)", "src/Core/Combat/Ammo.cs"),
     ("Сезоны (волна 3)", "день → сезон по календарю; ничего не хранится", "src/Core/Economy/Seasons.cs"),
     ("Регенерация ягод и камня", "нет (только деревья: пень → саженец)", "src/Core/Tiles/TileChanges.cs"),
 ]
@@ -527,13 +526,11 @@ for iid, it in ITEMS.items():
         snk.append("еда")
     if WINTER and iid == TIME.get("firewoodItem", "wood"):
         snk.append("дрова зимой")
-    if any(u.get("ammoItem") == iid for u in UNITS.values()):
-        snk.append("стрелы лучников")
     if iid in ("sword", "bow"):
         snk.append("найм солдата")
     snk.append("набег (самый ценный стек)")
     recurring = "да" if (it.get("foodValue", 0) > 0 or iid in ("wheat", "flour", "ore", "ingot", "sword", "bow", "gold")) else (
-        "дрова зимой и топливо плавильни" if iid == "wood" else "стрелы и луки" if iid == "lumber" else "нет")
+        "дрова зимой и топливо плавильни" if iid == "wood" else "луки" if iid == "lumber" else "нет")
     rows.append([iid, "; ".join(dict.fromkeys(src)), "; ".join(snk), recurring])
 md.append(table(["Предмет", "Источники", "Стоки", "Постоянный сток"], rows))
 

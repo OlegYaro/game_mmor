@@ -49,7 +49,6 @@
     { "prefix": "ui.residents.toast.wages_short", "level": "important" },
     { "prefix": "ui.residents.toast.cold", "level": "important" },
     { "prefix": "ui.residents.toast.winter", "level": "important" },
-    { "prefix": "ui.residents.toast.no_arrows", "level": "important" },
     { "prefix": "event.combat.command_rejected", "level": "news", "icon": "lock" },
     { "prefix": "event.combat.order_skipped", "level": "news", "icon": "lock" },
     { "prefix": "event.trade.refused", "level": "news", "icon": "lock" },

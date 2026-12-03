@@ -652,7 +652,6 @@ public sealed class CombatTests
         // M4 balance: the post's leash (6 tiles) must not shorten the bow (10), command-mode.md "в пределах дальности".
         Simulation sim = SiegeTestWorld.NewSiege();
         GameWorld world = sim.World!;
-        StockArrows(sim, 10); // wave 3 (К10): an archer shoots boards out of the storages
         (int x, int y) = MeetingTile(sim);
         EntityId archer = Soldier(sim, "archer", x, y);
         Assert.True(CombatRules.SetOrder(sim, archer, new CombatOrder(CombatOrderKind.Hold, (y * world.Size) + x, EntityId.None, CombatStance.Defend, sim.Tick)));
@@ -675,7 +674,6 @@ public sealed class CombatTests
         // archers shot them down. A ram is shot only when nothing else stands in reach.
         Simulation sim = SiegeTestWorld.NewSiege();
         GameWorld world = sim.World!;
-        StockArrows(sim, 10);
         (int x, int y) = MeetingTile(sim);
         EntityId archer = Soldier(sim, "archer", x, y);
         Assert.True(CombatRules.SetOrder(sim, archer, new CombatOrder(CombatOrderKind.Hold, (y * world.Size) + x, EntityId.None, CombatStance.Hold, sim.Tick)));

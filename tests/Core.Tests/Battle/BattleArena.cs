@@ -77,11 +77,6 @@ internal sealed class BattleArena
         int orcLine = playerLine + rows + Gap;
         Place(player.Units, FactionIds.Player, PlayerParty, left, playerLine, +1, _player);
         Place(orcs.Units, Orc, OrcParty, left, orcLine, -1, _orcs);
-        if (player.Units.Any(u => Sim.Content.Get<UnitDef>(Id(Sim, u)).IsRanged))
-        {
-            StockArrows(Sim, 200);
-        }
-
         int middle = left + (Row / 2);
         March(_player, Tile(Sim, middle, orcLine));
         March(_orcs, Tile(Sim, middle, playerLine));

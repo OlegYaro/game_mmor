@@ -194,12 +194,6 @@ public partial class ResidentMessages : Node
             {
                 Enqueue(HeroRevivedKey);
             }
-            else if (entry.Kind == CombatEventKind.OutOfAmmo && entry.Tick - _lastNoArrowsTick >= TicksPerDay(sim) / 4)
-            {
-                // Wave 3 (К10): the archers stand without boards for arrows; at most every six game hours.
-                _lastNoArrowsTick = entry.Tick;
-                Enqueue("ui.residents.toast.no_arrows");
-            }
         }
 
         foreach (EconomyEvent entry in world.EconomyEvents)
@@ -327,9 +321,6 @@ public partial class ResidentMessages : Node
 
     // The toast host translates what it is given; a text with a number is translated and filled in here (it is a few seconds old at most).
     private string Format(string key, int value) => string.Format(CultureInfo.InvariantCulture, Tr(key), value);
-
-    // Wave 3: the tick of the last "no arrows" toast (archers shoot every few ticks; one word is enough).
-    private long _lastNoArrowsTick = long.MinValue / 2;
 
     // Wave 3 (К8, P-78): a morning's warning that the treasury will not pay the soldiers in a few days (they would grumble).
     private void WarnOfWages(Core.Sim.Simulation sim)

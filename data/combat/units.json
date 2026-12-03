@@ -65,9 +65,7 @@
       "attackTag": "arrow",
       "targetTag": "ranged",
       "profession": "archer",
-      "weapon": "weapon_bow",
-      "ammoItem": "lumber",
-      "shotsPerAmmo": 20
+      "weapon": "weapon_bow"
     },
     {
       "id": "unit_hero",

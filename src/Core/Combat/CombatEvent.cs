@@ -61,11 +61,7 @@ public enum CombatEventKind : byte
     /// </summary>
     MilitiaChanged = 14,
 
-    /// <summary>
-    /// Wave 3 (К10): a player's shooter found no arrows (<see cref="Content.UnitDef.AmmoItem"/>) in the main storages and did not
-    /// shoot (<see cref="CombatEvent.Subject"/> the shooter, <see cref="CombatEvent.Name"/> the item). At most one a game hour.
-    /// </summary>
-    OutOfAmmo = 15,
+    // 15 was "out of arrows" (arrows from boards, cut in step 2, wave 2.2, CUT-18); the number stays free.
 
     /// <summary>
     /// Wave 4 (ECO-039): a healer treated a wounded fighter this hour: <see cref="CombatEvent.Subject"/> the patient,

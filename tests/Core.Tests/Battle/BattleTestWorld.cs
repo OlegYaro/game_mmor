@@ -75,17 +75,12 @@ internal static class BattleTestWorld
     /// its warning (as the raid's warning will open it, step 3a-2).
     /// </summary>
     public static (Simulation Sim, EntityId Storage, PartyRecord Party, BattleTheatre Theatre) DefenceAtWarning(int villagers, int guards, int archers = 0,
-        int points = 60, int arrows = 0)
+        int points = 60)
     {
         (Simulation sim, EntityId storage) = War.RaidTestWorld.NewTown(villagers: villagers, guards: guards);
         for (int i = 0; i < archers; i++)
         {
             Jobs.JobTestWorld.SpawnIdle(sim, "archer");
-        }
-
-        if (arrows > 0)
-        {
-            Jobs.JobTestWorld.Fill(sim, storage, "lumber", arrows);
         }
 
         PartyRecord party = War.RaidTestWorld.ForceRaid(sim, points);

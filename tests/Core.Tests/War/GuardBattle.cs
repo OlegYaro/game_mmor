@@ -130,8 +130,6 @@ internal static class GuardBattle
     {
         Simulation sim = NewSiege();
         Shift(sim, seed);
-        // The player's archers shoot the arrows of the storages (wave 3, К10): without them the stand compared 0 with 0 (B1, step 3a-4).
-        CombatTestWorld.StockArrows(sim, 100);
         (int x0, int y0) = FlatArea(sim, 11, 11, level: false);
         int front = y0 + 6;
         if (onWall)
@@ -207,9 +205,6 @@ internal static class GuardBattle
             EntityId tower = garrison.Tower ? Buildings.BuildingTestWorld.Build(sim, "tower", minDistance: 3) : EntityId.None;
             ArmBows(sim, garrison.Archers);
 
-            // The archers shoot the storages' arrows (wave 3, К10): without boards in the storage the tower's two archers never shot,
-            // and the stand measured four guards alone (step 3a-4, like B1 of the archers' stand).
-            StockArrows(sim, 100);
             for (int i = 0; i < garrison.Archers; i++)
             {
                 EntityId recruit = JobTestWorld.Spawn(sim, "farmer");

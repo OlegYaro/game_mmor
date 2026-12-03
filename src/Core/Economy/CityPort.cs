@@ -157,34 +157,6 @@ public sealed class CityPort : IBattleCity
     }
 
     /// <inheritdoc />
-    public int TakeAmmo(DefId item, int wanted)
-    {
-        GameWorld world = World;
-        int taken = 0;
-        ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
-        Span<Building> buildings = world.Buildings.Values;
-        for (int i = 0; i < owners.Length && taken < wanted; i++)
-        {
-            if (!Construction.IsAvailableStorage(world, owners[i], buildings[i]) || Outposts.IsOutpost(Construction.DefOf(_sim.Content, buildings[i])))
-            {
-                continue;
-            }
-
-            ref Inventory stock = ref world.Inventories.Get(owners[i]);
-            stock = stock.Remove(item, wanted - taken, out int removed);
-            taken += removed;
-        }
-
-        if (taken > 0)
-        {
-            world.Ledger.Add(LedgerFlow.Consumed, item, taken);
-            Write(BattleRules.CityTheatre(world), BattleLedgerKind.Spent, EntityId.None, EntityId.None, item, taken);
-        }
-
-        return taken;
-    }
-
-    /// <inheritdoc />
     public int TakeSupplies(DefId item, int wanted)
     {
         GameWorld world = World;
