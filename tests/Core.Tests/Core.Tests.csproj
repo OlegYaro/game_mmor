@@ -68,6 +68,7 @@
     <Compile Include="../../src/Game/Battle/EngineReadouts.cs" Link="Battle/EngineReadouts.cs" />
     <Compile Include="../../src/Game/World/WallDamage.cs" Link="World/WallDamage.cs" />
     <Compile Include="../../src/Game/World/HitShake.cs" Link="World/HitShake.cs" />
+    <Compile Include="../../src/Game/World/RuinFire.cs" Link="World/RuinFire.cs" />
     <Compile Include="../../src/Game/World/CampSigns.cs" Link="World/CampSigns.cs" />
     <!-- The Godot-free presets of the hub «Люди» that replaced the matrix of priorities (UI v2 wave 5, RES-03 removed). -->
     <Compile Include="../../src/Game/Ui/WorkPresets.cs" Link="Ui/WorkPresets.cs" />
