@@ -273,10 +273,25 @@ public partial class CampaignLayer : Node2D
         }
 
         // Burning: thick and dark; smouldering: half as much, pale and thin.
+        // Written only when it changes: Godot's CpuParticles2D.Amount setter reallocates and restarts the particles, so setting it every frame
+        // would wipe the smoke before it could rise.
         bool burning = stage == RuinStage.Burning;
-        ruin.Smoke.Amount = burning ? 14 : 6;
-        ruin.Smoke.Color = burning ? new Color(0.22f, 0.2f, 0.19f, 0.55f) : new Color(0.55f, 0.55f, 0.55f, 0.3f);
-        ruin.Smoke.Emitting = true;
+        int amount = burning ? 14 : 6;
+        if (ruin.Smoke.Amount != amount)
+        {
+            ruin.Smoke.Amount = amount;
+        }
+
+        Color color = burning ? new Color(0.22f, 0.2f, 0.19f, 0.55f) : new Color(0.55f, 0.55f, 0.55f, 0.3f);
+        if (ruin.Smoke.Color != color)
+        {
+            ruin.Smoke.Color = color;
+        }
+
+        if (!ruin.Smoke.Emitting)
+        {
+            ruin.Smoke.Emitting = true;
+        }
     }
 
     private Vector2 Top(GameWorld world, int x, int y) =>
