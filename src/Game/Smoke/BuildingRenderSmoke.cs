@@ -209,6 +209,12 @@ public static class BuildingRenderSmoke
             return $"buildings: construction showed frames [{string.Join(", ", seen)}], want all four stages and an active building";
         }
 
+        // Q14 (A1-36): the finished campfire popped: a dust ring with the words over it under the objects root.
+        if (layer.PopCount < 1 || layer.LastPopText.Length == 0 || !view.ObjectsRoot.GetChildren().OfType<BuildPopFx>().Any(p => p.Text == layer.LastPopText))
+        {
+            return $"buildings: the finished campfire did not pop (pops {layer.PopCount}, words '{layer.LastPopText}')";
+        }
+
         return CheckFire(view, layer, campfire);
     }
 

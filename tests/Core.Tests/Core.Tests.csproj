@@ -47,6 +47,7 @@
     <!-- The Godot-free logic of the battle's show and the enemy's intent (iteration 2, Б3, Б17). -->
     <Compile Include="../../src/Game/World/CrowdSolver.cs" Link="World/CrowdSolver.cs" />
     <Compile Include="../../src/Game/Ui/EnemyIntent.cs" Link="Ui/EnemyIntent.cs" />
+    <Compile Include="../../src/Game/World/BuildJuice.cs" Link="World/BuildJuice.cs" />
     <!-- The Godot-free logic of the cinema (ADR 0019); its data types come with SchemaGen, the UI atlas layout with ArtGen. -->
     <Compile Include="../../src/Game/Cinema/MomentWatcher.cs" Link="Cinema/MomentWatcher.cs" />
     <Compile Include="../../src/Game/Cinema/MomentText.cs" Link="Cinema/MomentText.cs" />

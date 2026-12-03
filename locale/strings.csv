@@ -2938,3 +2938,6 @@ ui.fx.callout.engine.ram,ТАРАН РАЗБИТ!,THE RAM IS SMASHED!
 ui.fx.callout.engine.catapult,КАТАПУЛЬТА РАЗБИТА!,THE CATAPULT IS SMASHED!
 ui.fx.callout.engine.ballista,БАЛЛИСТА РАЗБИТА!,THE BALLISTA IS SMASHED!
 ui.fx.callout.engine.mantlet,МАНТЕЛЕТ РАЗБИТ!,THE MANTLET IS SMASHED!
+ui.fx.build.places,Места: +{0},Places: +{0}
+ui.fx.build.storage,Склад: +{0},Storage: +{0}
+ui.fx.build.done,Готово!,Done!

@@ -311,6 +311,7 @@ public partial class BuildingLayer : Node
             UpdateShadow(entry, def, building, world, art);
             UpdateLight(entry, def, building, world, art);
             UpdateBadge(entry, sim, building, recheck);
+            UpdateJuice(entry, def, building, stage, delta);
         }
 
         UpdateLadders(world, art);
@@ -382,6 +383,81 @@ public partial class BuildingLayer : Node
             entry.Badge.Visible = true;
             entry.BadgeCell = cell;
         }
+    }
+
+    /// <summary>Q14: finished constructions and upgrades seen since the layer was bound (smoke tests read it).</summary>
+    public int PopCount { get; private set; }
+
+    /// <summary>Q14: the words of the last pop over a finished building of the player («+2 места»), or empty.</summary>
+    public string LastPopText { get; private set; } = string.Empty;
+
+    // Q14 (A1-36): a construction or upgrade that just ended bounces its sprite from the ground and throws a ring of dust with the
+    // words of what it gave; a new stage of a construction (stakes, planks, scaffolding) bounces a little. A building first seen
+    // (a loaded game) does not pop.
+    private void UpdateJuice(Entry entry, BuildingDef def, Building building, int stage, double delta)
+    {
+        BuildingState? was = entry.LastState;
+        int wasStage = entry.LastStage;
+        entry.LastState = building.State;
+        entry.LastStage = stage;
+        if (entry.Body.Sprite is not { } body)
+        {
+            return;
+        }
+
+        if (was is BuildingState.Constructing or BuildingState.Upgrading && building.State == BuildingState.Active)
+        {
+            entry.PopAge = 0;
+            entry.PopAmplitude = BuildJuice.FinishAmplitude;
+            SpawnPop(entry, def, building);
+        }
+        else if (was == BuildingState.Constructing && building.State == BuildingState.Constructing && stage != wasStage)
+        {
+            entry.PopAge = 0;
+            entry.PopAmplitude = BuildJuice.StageAmplitude;
+        }
+
+        if (entry.PopAge < 0)
+        {
+            return;
+        }
+
+        (double x, double y) = BuildJuice.Scale(entry.PopAge, entry.PopAmplitude);
+        entry.PopAge += delta;
+        Vector2 scale = entry.PopAge >= BuildJuice.PopSeconds ? Vector2.One : new Vector2((float)x, (float)y);
+        body.Scale = scale;
+        if (entry.Front?.Sprite is { } front)
+        {
+            front.Scale = scale;
+        }
+
+        if (entry.PopAge >= BuildJuice.PopSeconds)
+        {
+            entry.PopAge = -1;
+        }
+    }
+
+    private void SpawnPop(Entry entry, BuildingDef def, Building building)
+    {
+        PopCount++;
+        if (_view is null || entry.Body.Cell is not { } cell)
+        {
+            return;
+        }
+
+        (int width, int height) = Construction.FootprintOf(def, building.Rotation);
+        float sink = (width + height) * Core.Geometry.IsoProjection.HalfHeight / 2f;
+        float half = (width + height) * Core.Geometry.IsoProjection.HalfWidth / 2f;
+        string text = string.Empty;
+        if (building.Settlement == Building.PlayerSettlement)
+        {
+            (string key, int count) = BuildJuice.GainOf(def, building.Level);
+            text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Tr(key), count);
+            LastPopText = text;
+        }
+
+        var pop = new BuildPopFx(half, Math.Max(8f, cell.Origin.Y - sink), text) { Position = entry.Body.Bottom - new Vector2(0, sink) };
+        _view.ObjectsRoot.AddChild(pop);
     }
 
     // Frees everything of a building that is gone: its sprites, shadow and fire.
@@ -1092,6 +1168,15 @@ public partial class BuildingLayer : Node
         public string? BadgeIcon { get; set; }
 
         public AtlasCell? BadgeCell { get; set; }
+
+        // Q14: the state and stage seen last frame (null before the first), and the bounce under way (-1: none).
+        public BuildingState? LastState { get; set; }
+
+        public int LastStage { get; set; }
+
+        public double PopAge { get; set; } = -1;
+
+        public double PopAmplitude { get; set; }
 
         public void FreeLight()
         {
