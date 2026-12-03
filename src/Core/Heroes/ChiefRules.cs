@@ -201,7 +201,6 @@ public static class ChiefRules
         (TalentEffects.MilitiaDefense, Combine.Sum, 0),
         (TalentEffects.TaxPerResident, Combine.Sum, 0),
         (TalentEffects.BuildPermille, Combine.Sum, 0),
-        (TalentEffects.SpoilPermille, Combine.Min, Permille),
         (TalentEffects.FirewoodPermille, Combine.Min, Permille),
         (TalentEffects.ArrivalPoints, Combine.Sum, 0),
         (TalentEffects.TravelPermille, Combine.Min, Permille),

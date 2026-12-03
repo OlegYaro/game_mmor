@@ -414,7 +414,7 @@ public partial class Hud : Control
         if (now.Winter)
         {
             DailyBalance balance = DailyBalance.Of(sim);
-            tip.Append('\n').Append(BuildingText.Format(this, "ui.hud.winter.rules", balance.Firewood, now.SpoilPermille / 10,
+            tip.Append('\n').Append(BuildingText.Format(this, "ui.hud.winter.rules", balance.Firewood,
                 1000 * 100 / Math.Max(1, now.TravelPermille) - 100));
             if (Seasons.IsCold(sim))
             {

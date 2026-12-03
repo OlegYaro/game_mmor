@@ -16,8 +16,8 @@ namespace Core.Tests.Economy;
 
 /// <summary>
 /// The seasons (wave 3, V3 = A, К15, CON-012; <see cref="Seasons"/>): a year of 28 days with a winter of 7 that comes twice in
-/// the first 60 days; in winter the houses burn firewood, cold houses slow the work, vegetables and berries spoil while bread
-/// keeps, the fields give nothing, no berries, the orcs stay in their camps, the ways across the map are slower.
+/// the first 60 days; in winter the houses burn firewood, cold houses slow the work, the stored food keeps, the fields give
+/// nothing, no berries, the orcs stay in their camps, the ways across the map are slower.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed class SeasonTests
@@ -86,24 +86,20 @@ public sealed class SeasonTests
 
     [Fact]
     [Trait("Req", "FR-ECO-10")]
-    public void InWinterVegetablesAndBerriesSpoilAndBreadKeeps()
+    public void InWinterTheStoredFoodKeeps()
     {
+        // Step 2, wave 2.2 (CUT-10): the winter spoilage was cut; only eating takes food out of the storages.
         (Simulation sim, EntityId storage) = NewSettlement(SimTestData.WinterFirst);
         int berries = Stored(sim, storage, "berries");
         Fill(sim, storage, "vegetable", 100);
         Fill(sim, storage, "berries", 50 - berries);
         Fill(sim, storage, "bread", 40);
 
-        StepToDay(sim, 1); // nobody eats: only the spoilage
-        Assert.Equal(97, Stored(sim, storage, "vegetable")); // 30 ‰ of 100
-        Assert.Equal(48, Stored(sim, storage, "berries")); // 30 ‰ of 50 = 1.5, rounded up
+        StepToDay(sim, 1); // nobody eats
+        Assert.True(Seasons.IsWinter(sim));
+        Assert.Equal(100, Stored(sim, storage, "vegetable"));
+        Assert.Equal(50, Stored(sim, storage, "berries"));
         Assert.Equal(40, Stored(sim, storage, "bread"));
-        Assert.Contains(sim.World!.EconomyEvents, e => e.Kind == EconomyEventKind.Spoiled && e.Item == "vegetable" && e.Amount == 3);
-
-        StepToDay(sim, 8); // spring: nothing spoils
-        int vegetables = Stored(sim, storage, "vegetable");
-        StepToDay(sim, 9);
-        Assert.Equal(vegetables, Stored(sim, storage, "vegetable"));
     }
 
     [Fact]

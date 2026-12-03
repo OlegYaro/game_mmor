@@ -195,13 +195,13 @@ rows = []
 for iid, it in ITEMS.items():
     g = GOODS.get(iid)
     stock = [int(g["stock"] * L["stockPermille"] / 1000) if g and g["minLevel"] <= li else 0 for li, L in enumerate(LEVELS)] if g else None
-    rows.append([iid, it["category"], it.get("foodValue", 0), "да" if it.get("perishable") else "нет", it["stackSize"],
+    rows.append([iid, it["category"], it.get("foodValue", 0), it["stackSize"],
                  f"{g['buy']}/{g['sell']} за {g.get('lot', 1)}" if g else None,
                  fmt(unit_buy(iid), 2) if g else None, fmt(unit_sell(iid), 2) if g else None,
                  f"{g['sell'] * 100 // g['buy']}%" if g else None,
                  "/".join(str(s) for s in stock) if stock else None,
                  (f"с ур. {g['minLevel']}" + (f", эпоха {g['minEra']}" if g.get("minEra") else "")) if g else None])
-md.append(table(["Предмет", "Категория", "Еда", "Портится зимой", "Стек", "Покупка/продажа", "Купить за 1", "Продать за 1", "Продажа/покупка",
+md.append(table(["Предмет", "Категория", "Еда", "Стек", "Покупка/продажа", "Купить за 1", "Продать за 1", "Продажа/покупка",
                  "Норма запаса ур.0/1/2", "Продают"], rows))
 p("\nКошелёк города (и его каравана) по уровням: " + ", ".join(f"ур.{i}: {L['purse']}" for i, L in enumerate(LEVELS))
   + ". Специалисты: " + ", ".join(f"{s['profession']} {s['price']} (у каравана +{TRADE['specialistMarkupPercent']}%)" for s in TRADE["specialists"]) + ".")
@@ -360,7 +360,7 @@ need = ECO["foodPerResidentPerDay"]
 extra = ARMY["extraFoodPerDay"]
 p(f"Житель ест {need} в день, солдат — {need + extra}. Год {YEAR} дней; поля растут {fmt(GROW_SHARE * 100, 0)} % года, "
   + (f"зима {TIME['daysPerSeason']} дн. (дни {', '.join(str(d) for d in range(YEAR) if SEASONS[d // TIME['daysPerSeason']].get('winter'))} каждого года): "
-     f"дрова {WINTER['firewoodPerResidentPermille'] / 1000} на жителя в день, порча {WINTER['spoilPermille'] / 10} % в день у овощей и ягод, работа без дров ×{WINTER['coldSlowdownPermille'] / 1000}, "
+     f"дрова {WINTER['firewoodPerResidentPermille'] / 1000} на жителя в день, работа без дров ×{WINTER['coldSlowdownPermille'] / 1000}, "
      f"походы ×{WINTER['travelPermille'] / 1000} скорости, набегов нет." if WINTER else "зимы нет."))
 rows = []
 for n, soldiers in [(4, 0), (8, 2), (16, 4), (25, 6), (40, 10), (60, 16), (100, 25)]:
@@ -379,12 +379,12 @@ bread_food = min(wheat_day / 2, flour, bakes) * 2 * bread
 workers = wheat_day / 2 / max(1, min(wheat_day / 2, flour, bakes)) and (min(wheat_day / 2, flour, bakes) * 2 / wheat_day + min(wheat_day / 2, flour, bakes) / flour + min(wheat_day / 2, flour, bakes) / bakes)
 h("### Хлеб против овощей")
 rows = [
-    ["фермер на овощах", fmt(veg_day), 1, fmt(veg_day), "портятся зимой", fmt(100 * ITEMS["vegetable"].get("foodValue", 1))],
-    ["пшеница + мельница I + пекарня I", fmt(bread_food), fmt(workers, 2), fmt(bread_food / workers, 1), "не портится", fmt(100 * bread)],
-    ["то же, мельница и пекарня II", fmt(min(wheat_day / 2 * 2, recipe_rate('recipe_flour', 2), recipe_rate('recipe_bread', 2)) * 2 * bread), "", "", "", ""],
+    ["фермер на овощах", fmt(veg_day), 1, fmt(veg_day), fmt(100 * ITEMS["vegetable"].get("foodValue", 1))],
+    ["пшеница + мельница I + пекарня I", fmt(bread_food), fmt(workers, 2), fmt(bread_food / workers, 1), fmt(100 * bread)],
+    ["то же, мельница и пекарня II", fmt(min(wheat_day / 2 * 2, recipe_rate('recipe_flour', 2), recipe_rate('recipe_bread', 2)) * 2 * bread), "", "", ""],
 ]
-md.append(table(["Схема", "Еды в день", "Работников", "Еды на работника", "Зимой", "Еды в стеке склада"], rows))
-p(f"\nХлеб кормит ×{bread} и не портится: зимний запас хлеба вдвое меньше места на складе и не теряет {WINTER['spoilPermille'] / 10 if WINTER else 0} % в день; "
+md.append(table(["Схема", "Еды в день", "Работников", "Еды на работника", "Еды в стеке склада"], rows))
+p(f"\nХлеб кормит ×{bread}: зимний запас хлеба вдвое меньше места на складе (порчи зимой нет с шага 2, CUT-10); "
   "на работника цепочка теперь не хуже поля (ECO-006, CON-003).")
 
 # ---------------------------------------------------------------- iron
@@ -525,8 +525,6 @@ for iid, it in ITEMS.items():
         snk.append(f"стройка ({len(users)} зданий)")
     if it.get("foodValue", 0) > 0:
         snk.append("еда")
-    if it.get("perishable"):
-        snk.append("порча зимой")
     if WINTER and iid == TIME.get("firewoodItem", "wood"):
         snk.append("дрова зимой")
     if any(u.get("ammoItem") == iid for u in UNITS.values()):

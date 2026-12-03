@@ -95,7 +95,6 @@ public sealed class FoodAndTaxTests
         (Simulation sim, EntityId storage) = NewSettlement();
         Assert.True(sim.Content.TryGet("bread", out ItemDef bread));
         Assert.Equal((ItemCategories.Food, 2), (bread.Category, bread.FoodValue)); // from the data: wave 3 (V3 = A), bread feeds twice
-        Assert.False(bread.Perishable); // and keeps all winter
         Assert.True(sim.Content.TryGet("flour", out ItemDef flour));
         Assert.Equal(0, flour.FoodValue); // flour is not eaten
         EntityId[] residents = [SpawnIdle(sim, "blacksmith"), SpawnIdle(sim, "blacksmith"), SpawnIdle(sim, "blacksmith")];

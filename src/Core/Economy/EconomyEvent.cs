@@ -55,8 +55,7 @@ public enum EconomyEventKind : byte
     /// <summary>A season began (wave 3): <see cref="EconomyEvent.Item"/> is its id, <see cref="EconomyEvent.Amount"/> its index, <see cref="EconomyEvent.DaysLeft"/> its length.</summary>
     SeasonBegan = 8,
 
-    /// <summary>Perishable food spoilt at the day's start (wave 3, winter): <see cref="EconomyEvent.Amount"/> of <see cref="EconomyEvent.Item"/>.</summary>
-    Spoiled = 9,
+    // 9 was the winter spoilage (cut in step 2, wave 2.2, CUT-10); the number stays free.
 
     /// <summary>The houses burnt firewood (wave 3, winter): <see cref="EconomyEvent.Amount"/> burnt, <see cref="EconomyEvent.Lost"/> missing (cold houses).</summary>
     Firewood = 10,

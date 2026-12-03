@@ -12,10 +12,9 @@ namespace Core.Economy;
 /// follows from the calendar and the stocks: nothing of it is saved (format v23 unchanged).
 /// </summary>
 /// <remarks>
-/// <para><b>The day's start</b> (<see cref="OnDayStart"/>, after the meal): a season that spoils food takes
-/// <see cref="SeasonDef.SpoilPermille"/> of each perishable food (<see cref="ItemDef.Perishable"/>, rounded up) from the
-/// storages in entity order; a season that asks for firewood burns <see cref="FirewoodPerDay"/> of
-/// <see cref="TimeBalanceDef.FirewoodItem"/> from the storages (no outpost, entity order). What is short is not owed.</para>
+/// <para><b>The day's start</b> (<see cref="OnDayStart"/>, after the meal): a season that asks for firewood burns
+/// <see cref="FirewoodPerDay"/> of <see cref="TimeBalanceDef.FirewoodItem"/> from the storages (no outpost, entity order).
+/// What is short is not owed. Food does not spoil (winter spoilage was cut in step 2, wave 2.2, CUT-10).</para>
 /// <para><b>Cold.</b> While a firewood season has residents and no firewood is left in the storages
 /// (<see cref="IsCold"/>), the residents work at <see cref="SeasonDef.ColdSlowdownPermille"/>
 /// (<see cref="Jobs.JobBoard.SkillSpeedPermille"/>) and no newcomer comes (<see cref="Residents.Arrivals"/>). The answer is
@@ -147,15 +146,10 @@ public static class Seasons
             sim.Log.Write(sim.Tick, LogLevel.Info, EconomyRules.LogCategory, "{message}", LogField.Of("message", $"Day {day}: {season.Id} begins"));
         }
 
-        if (season.SpoilPermille > 0)
-        {
-            Spoil(sim, world, season);
-        }
-
         long firewood = FirewoodPerDay(sim, season);
         if (firewood > 0 && sim.Content.TryGetId(sim.Content.Time.FirewoodItem, out DefId wood))
         {
-            int burnt = TakeFromStorages(sim, world, wood, (int)Math.Min(int.MaxValue, firewood), LedgerFlow.Consumed);
+            int burnt = TakeFromStorages(sim, world, wood, (int)Math.Min(int.MaxValue, firewood));
             int missing = (int)(firewood - burnt);
             world.AddEconomyEvent(sim.Tick, EconomyEventKind.Firewood, sim.Content.Time.FirewoodItem, burnt, missing, 0);
             sim.Log.Write(sim.Tick, missing > 0 ? LogLevel.Warning : LogLevel.Info, EconomyRules.LogCategory, "{message}",
@@ -163,30 +157,6 @@ public static class Seasons
         }
 
         world.ColdTick = -1;
-    }
-
-    // Each perishable food in the storages loses the season's share (rounded up), in entity order.
-    private static void Spoil(Simulation sim, GameWorld world, SeasonDef season)
-    {
-        IReadOnlyList<IContentDef> defs = sim.Content.All;
-        for (int d = 0; d < defs.Count; d++)
-        {
-            if (defs[d] is not ItemDef { Perishable: true, FoodValue: > 0 } food)
-            {
-                continue;
-            }
-
-            var item = new DefId(d + 1);
-            long stored = InStorages(sim, world, item);
-            int share = (int)Math.Min(int.MaxValue, Heroes.ChiefRules.Scale(sim, TalentEffects.SpoilPermille, ((stored * season.SpoilPermille) + 999) / 1000, up: true));
-            if (share <= 0)
-            {
-                continue;
-            }
-
-            int spoilt = TakeFromStorages(sim, world, item, share, LedgerFlow.Lost);
-            world.AddEconomyEvent(sim.Tick, EconomyEventKind.Spoiled, food.Id, spoilt, 0, 0);
-        }
     }
 
     // Count of `item` in the settlement's available storages, outposts left out (they hold the mine's ore only).
@@ -206,8 +176,8 @@ public static class Seasons
         return total;
     }
 
-    // Takes up to `count` of `item` from the main storages in entity order; returns how many it took (ledger: `flow`).
-    private static int TakeFromStorages(Simulation sim, GameWorld world, DefId item, int count, LedgerFlow flow)
+    // Takes up to `count` of `item` from the main storages in entity order; returns how many it took (ledger: consumed).
+    private static int TakeFromStorages(Simulation sim, GameWorld world, DefId item, int count)
     {
         int left = count;
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
@@ -224,7 +194,7 @@ public static class Seasons
             left -= removed;
         }
 
-        world.Ledger.Add(flow, item, count - left);
+        world.Ledger.Add(LedgerFlow.Consumed, item, count - left);
         return count - left;
     }
 

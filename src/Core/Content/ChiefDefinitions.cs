@@ -393,7 +393,7 @@ public sealed record GearScoreDef(
 public static class TalentEffects
 {
     /// <summary>Pattern of an effect kind.</summary>
-    public const string Pattern = "^(hero_attack|hero_defense|hero_health|hero_sight|hero_speed|banner_attack|banner_defense|banner_radius|stand_in_alarm|train_cycles|militia_share|militia_attack|militia_defense|tax_per_resident|build_permille|spoil_permille|firewood_permille|arrival_points|travel_permille|buy_permille|sell_permille|find_permille|place_cache_permille)$";
+    public const string Pattern = "^(hero_attack|hero_defense|hero_health|hero_sight|hero_speed|banner_attack|banner_defense|banner_radius|stand_in_alarm|train_cycles|militia_share|militia_attack|militia_defense|tax_per_resident|build_permille|firewood_permille|arrival_points|travel_permille|buy_permille|sell_permille|find_permille|place_cache_permille)$";
 
     /// <summary>The hero's Attack (+value).</summary>
     public const string HeroAttack = "hero_attack";
@@ -439,9 +439,6 @@ public static class TalentEffects
 
     /// <summary>Construction, upgrade and move speed of the player's buildings in thousandths of the normal (+value).</summary>
     public const string BuildPermille = "build_permille";
-
-    /// <summary>What the season's spoilage takes, in thousandths of the data's share (the smallest value counts).</summary>
-    public const string SpoilPermille = "spoil_permille";
 
     /// <summary>The houses' firewood in winter, in thousandths of the data's (the smallest value counts).</summary>
     public const string FirewoodPermille = "firewood_permille";

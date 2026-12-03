@@ -85,13 +85,6 @@
                   "maximum": 100000,
                   "description": "Firewood each resident's house burns a day, in thousandths (rounded up for the whole settlement). Default 0."
                 },
-                "spoilPermille": {
-                  "type": "integer",
-                  "default": 0,
-                  "minimum": 0,
-                  "maximum": 1000,
-                  "description": "Share of each perishable food in the storages that spoils at a day's start, in thousandths (rounded up). Default 0."
-                },
                 "travelPermille": {
                   "type": "integer",
                   "default": 1000,

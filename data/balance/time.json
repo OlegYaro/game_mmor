@@ -19,7 +19,6 @@
           "fieldsGrow": false,
           "forage": false,
           "firewoodPerResidentPermille": 500,
-          "spoilPermille": 30,
           "travelPermille": 700,
           "raids": false,
           "coldSlowdownPermille": 700

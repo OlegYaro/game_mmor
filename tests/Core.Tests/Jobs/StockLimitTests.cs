@@ -40,7 +40,7 @@ public sealed class StockLimitTests
         Assert.Equal(labor.StockLimits.Select(l => l.Hold), sim.World!.StockHolds);
         Assert.Equal(200, HoldOf(sim, "wood"));
         Assert.Equal(120, HoldOf(sim, "stone"));
-        Assert.Equal(12, HoldOf(sim, "food")); // wave 3 (К15): a winter of 7 days, its spoilage and the newcomers on top
+        Assert.Equal(12, HoldOf(sim, "food")); // wave 3 (К15): a winter of 7 days and the newcomers on top
         Assert.True(labor.StockLimits[labor.LimitIndexOf("food")].IsFoodDays);
         foreach (string item in new[] { "wood", "stone", "berries", "vegetable", "wheat", "ore", "bread" })
         {

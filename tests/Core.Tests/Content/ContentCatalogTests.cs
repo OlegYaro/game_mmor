@@ -45,7 +45,7 @@ public sealed class ContentCatalogTests
         Assert.Equal(7, catalog.Time.DaysPerSeason); // wave 3 (К15): short seasons, so winter comes twice in the first 60 days
         Assert.Equal(4, catalog.Time.SeasonsPerYear);
         Assert.Equal(["spring", "summer", "autumn", "winter"], catalog.Time.Seasons!.Select(z => z.Id));
-        Assert.Equal(new SeasonDef("winter", Winter: true, FieldsGrow: false, Forage: false, FirewoodPerResidentPermille: 500, SpoilPermille: 30, TravelPermille: 700,
+        Assert.Equal(new SeasonDef("winter", Winter: true, FieldsGrow: false, Forage: false, FirewoodPerResidentPermille: 500, TravelPermille: 700,
             Raids: false, ColdSlowdownPermille: 700), catalog.Time.SeasonAt(3));
         Assert.Equal("wood", catalog.Time.FirewoodItem);
         Assert.Equal(["berries", "bow", "bread", "flour", "gold", "ingot", "lumber", "ore", "stone", "stone_block", "sword", "vegetable", "wheat", "wood"], catalog.Items.Select(i => i.Id));

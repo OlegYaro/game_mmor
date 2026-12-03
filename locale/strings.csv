@@ -711,7 +711,7 @@ building.mine.desc,"Рудник ставят на жилу руды: шахтё
 building.smelter.desc,"Плавильня выплавляет слитки металла из руды и дерева.","The smelter turns ore and wood into metal ingots."
 building.forge.desc,"Кузница куёт из слитков оружие для стражников, а из досок делает луки.","The forge makes weapons for the guards out of ingots and bows out of lumber."
 building.mill.desc,"Мельница мелет пшеницу в муку.","The mill grinds wheat into flour."
-building.bakery.desc,Пекарня печёт из муки хлеб: он кормит вдвое сытнее овощей и не портится зимой.,The bakery bakes bread from flour: it feeds twice as well as vegetables and does not spoil in winter.
+building.bakery.desc,Пекарня печёт из муки хлеб: он кормит вдвое сытнее овощей.,The bakery bakes bread from flour: it feeds twice as well as vegetables.
 building.wall.desc,"Участок стены. Тянется линией: зажмите мышь и проведите. По стене ходят защитники, враги ломают её тараном.","A wall section. Drag with the mouse to build a line. Defenders walk on top; enemies break it with a ram."
 building.gate.desc,"Ворота в линии стены: свои проходят, враги должны их выбить.","A gate in the wall line: your people pass, enemies have to break it."
 building.tower.desc,"Башня у стены. Лучники в ней стреляют дальше и прячутся за зубцами.","A tower by the wall. Archers in it shoot farther and take cover behind the battlements."
@@ -1346,7 +1346,7 @@ goal.need_harvest.title,Урожая не хватает — новые жите
 goal.need_harvest.why,"В деревню идут туда, где поля кормят всех. Пока фермеры с полей дают меньше, чем едят все с новичком (солдаты едят вдвое), странников не будет: запас в амбаре их не зовёт.","Wanderers come where the fields feed everyone. While the farmers bring less than all with a newcomer eat (soldiers eat twice), nobody comes: food in the barn does not call them."
 goal.need_harvest.opens,Что делать: «хочу» фермеров в окне «Жители» и поля для них; пекарня тоже кормит,What to do: more farmers wanted in the residents window and fields for them; a bakery feeds too
 goal.winter_food.title,Запасите еду на зиму,Store food for the winter
-goal.winter_food.why,"Зимой поля спят, ягод нет, овощи и ягоды подгнивают (3 % в день). Хлеб не портится и кормит вдвое.","In winter the fields sleep, there are no berries, vegetables and berries rot (3 % a day). Bread keeps and feeds twice."
+goal.winter_food.why,"Зимой поля спят и ягод нет: до весны город ест то, что лежит на складе. Хлеб кормит вдвое.","In winter the fields sleep and there are no berries: until the spring the town eats what lies in the storage. Bread feeds twice."
 goal.winter_food.opens,"Что делать: больше фермеров до зимы, держать еды на 10 дней, мельница и пекарня","What to do: more farmers before the winter, a ten-day food hold, a mill and a bakery"
 goal.winter_wood.title,Запасите дрова на зиму,Store firewood for the winter
 goal.winter_wood.why,"Зимой каждый житель сжигает полено в два дня. Без дров дома холодные: работа идёт медленнее, и странники не приходят.",In winter every resident burns a log every two days. Without firewood the houses are cold: the work is slower and no wanderer comes.
@@ -1359,7 +1359,7 @@ goal.guard_after_raid.why,"После набега, не встретившег�
 goal.guard_after_raid.opens,"Что делать: казарма → «+», боец с мечом или луком (лук — кузница из досок)","What to do: the barracks → ""+"", a fighter with a sword or a bow (a bow — the forge, from boards)"
 ui.hud.cold,холодно,cold
 ui.hud.season.left,До смены сезона: {0} дн.,Days to the next season: {0}
-ui.hud.winter.rules,"Зима: поля спят, ягод нет; дома жгут {0} дров в день; овощи и ягоды портятся на {1} % в день, хлеб — нет; орки сидят в лагерях; походы на {2} % дольше.","Winter: the fields sleep, no berries; the houses burn {0} firewood a day; vegetables and berries spoil {1} % a day, bread keeps; the orcs stay in their camps; journeys take {2} % longer."
+ui.hud.winter.rules,"Зима: поля спят, ягод нет; дома жгут {0} дров в день; орки сидят в лагерях; походы на {1} % дольше.","Winter: the fields sleep, no berries; the houses burn {0} firewood a day; the orcs stay in their camps; journeys take {1} % longer."
 ui.hud.winter.cold,"Дров нет: дома холодные, работа идёт медленнее, странники не приходят.","No firewood: the houses are cold, the work is slower, no wanderer comes."
 ui.hud.winter.coming,Зима через {0} дн.: на неё нужно ≈{1} дров и ≈{2} еды (поля зимой спят).,Winter in {0} days: it needs about {1} firewood and {2} food (the fields sleep in winter).
 ui.res.wages,Жалованье: −{0} в день ({1} солдат; жалованье больше их налога),Wages: −{0} per day ({1} soldiers; the wage is more than their tax)
@@ -1370,7 +1370,7 @@ ui.res.balance,Итого в день: {0} (без торговли и стро�
 ui.res.harvest,Урожай полей и пекарен: ≈{0} в день,Harvest of the fields and bakeries: about {0} per day
 ui.res.army_food,"Армия ест сверх жителей: {0} в день ({1} солдат, вдвое)","The army eats on top: {0} per day ({1} soldiers, twice)"
 ui.res.winter_now,"Сейчас зима: урожая нет, живём запасом.","It is winter: no harvest, the stock feeds everyone."
-ui.res.winter_in,До зимы {0} дн.: запасите еду (хлеб не портится).,Winter in {0} days: store food (bread keeps).
+ui.res.winter_in,До зимы {0} дн.: запасите еду.,Winter in {0} days: store food.
 ui.build.card.limit,Предел {0}/{1},Limit {0}/{1}
 ui.build.reason.era_limit,Предел эпохи: {0} из {1} — в эпохе «{2}» больше нельзя. Эпоха «{3}» позволит {4}.,Era limit: {0} of {1} — no more in the {2} era. The {3} era allows {4}.
 ui.build.reason.era_limit_max,Предел: {0} из {1} — больше таких зданий не бывает.,Limit: {0} of {1} — there can be no more of these.
@@ -1390,7 +1390,7 @@ ui.inspector.feast_short,Золота на пир не хватит — праз
 herald.winter,Пришла зима — {0} дней холода,Winter has come — {0} days of cold
 chronicle.winter,Пришла зима.,The winter came.
 letter.winter.title,Зима,Winter
-letter.winter.body,"{0}, пришла зима, и продлится она {1} дней. Поля уснули, ягод в лесу нет, овощи и ягоды в амбарах подгнивают; хлеб лежит и не портится. Каждый дом жжёт дрова — без них люди мёрзнут и работают вполсилы, и странник в холодную деревню не придёт. Орки тоже сидят у своих костров: до весны набегов не будет, но и дороги в снегу — походы дольше.","{0}, the winter has come and will last {1} days. The fields sleep, there are no berries in the woods, vegetables and berries rot in the barns; bread keeps. Every house burns firewood — without it people freeze and work at half strength, and no wanderer comes to a cold village. The orcs sit by their fires too: no raids until the spring, but the roads are deep in snow — journeys take longer."
+letter.winter.body,"{0}, пришла зима, и продлится она {1} дней. Поля уснули, ягод в лесу нет: до весны едим то, что в амбарах. Каждый дом жжёт дрова — без них люди мёрзнут и работают вполсилы, и странник в холодную деревню не придёт. Орки тоже сидят у своих костров: до весны набегов не будет, но и дороги в снегу — походы дольше.","{0}, the winter has come and will last {1} days. The fields sleep, there are no berries in the woods: until the spring we eat what lies in the barns. Every house burns firewood — without it people freeze and work at half strength, and no wanderer comes to a cold village. The orcs sit by their fires too: no raids until the spring, but the roads are deep in snow — journeys take longer."
 herald.spring,Весна! Поля снова растут,Spring! The fields grow again
 chronicle.spring,Пришла весна.,The spring came.
 herald.feast,Пир: {0} угостила округу за {1} зол.,A feast: the {0} treated the land for {1} gold
@@ -1563,7 +1563,7 @@ talent.steward_builder.name,Зодчий,Builder
 talent.steward_builder.desc,"Стройка, улучшение и перенос зданий идут в полтора раза быстрее.","Building, upgrades and moves go one and a half times faster."
 talent.steward_builder.style,"Быстрые ратуши, стены и мастерские: рывок к следующей эпохе.","Quick town halls, walls and workshops: a dash to the next era."
 talent.steward_granary.name,Закрома,Granaries
-talent.steward_granary.desc,"Зимой еда портится втрое меньше, дров уходит на две пятых меньше.",In winter food spoils a third as much and the houses burn two fifths less firewood.
+talent.steward_granary.desc,Зимой дома жгут вдвое меньше дров.,In winter the houses burn half as much firewood.
 talent.steward_granary.style,Зима без голода: можно жить шире и держать больше жителей.,A winter without hunger: you can live wider and keep more residents.
 talent.steward_herald.name,Глашатай,Herald
 talent.steward_herald.desc,Шанс странника +12 очков каждый день.,The wanderer's chance +12 points every day.
@@ -2402,7 +2402,7 @@ goal.staff_stonecutter.title,Поставьте каменотёсную с ра
 goal.staff_stonecutter.why,"Каменные блоки нужны ратуше II и всему каменному. Камень несут каменщики, блоки тешет работник мастерской.","Stone blocks go into town hall II and everything of stone. The stonemasons bring the stone, the workshop's worker cuts the blocks."
 goal.staff_stonecutter.opens,Откроет: каменные блоки,Opens: stone blocks
 goal.bread_chain.title,"Наладьте хлеб: пшеница, мельница, пекарня","Make bread: wheat, a mill, a bakery"
-goal.bread_chain.why,"Поле пшеницы кормит мельницу, мельница — пекарню. Хлеб не портится зимой и кормит вдвое против овощей.","The wheat field feeds the mill, the mill feeds the bakery. Bread keeps through the winter and feeds twice as much as vegetables."
+goal.bread_chain.why,"Поле пшеницы кормит мельницу, мельница — пекарню. Хлеб кормит вдвое против овощей.","The wheat field feeds the mill, the mill feeds the bakery. Bread feeds twice as much as vegetables."
 goal.bread_chain.opens,Откроет: зимний запас и сытый рост деревни,Opens: a winter stock and a well-fed growth of the village
 goal.storage_two.title,Улучшите склад до II,Upgrade a storage to II
 goal.storage_two.why,"Город копит доски, блоки, хлеб и руду. Склад II держит больше, и жители не стоят с грузом.","A town stores boards, blocks, bread and ore. Storage II holds more, so the residents do not stand still with their loads."

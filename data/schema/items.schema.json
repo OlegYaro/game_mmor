@@ -72,11 +72,6 @@
             "type": "boolean",
             "default": false,
             "description": "True: the item is listed in its slot's breakdown but not counted in the slot's number (processed goods next to their raw material, e.g. lumber next to wood). False by default."
-          },
-          "perishable": {
-            "type": "boolean",
-            "default": false,
-            "description": "True: a season with spoilPermille (data/balance/time.json, winter) spoils a share of it in the storages every day. Only food. False by default (bread keeps)."
           }
         },
         "required": [

@@ -159,8 +159,8 @@ public sealed class ChiefTests
             world.Chief.TalentList.Add(Id(sim, talent));
         }
 
-        Assert.Equal((800, 1200, 300, 600), (ChiefRules.Effect(sim, TalentEffects.BuyPermille), ChiefRules.Effect(sim, TalentEffects.SellPermille),
-            ChiefRules.Effect(sim, TalentEffects.SpoilPermille), ChiefRules.Effect(sim, TalentEffects.FirewoodPermille)));
+        Assert.Equal((800, 1200, 500), (ChiefRules.Effect(sim, TalentEffects.BuyPermille), ChiefRules.Effect(sim, TalentEffects.SellPermille),
+            ChiefRules.Effect(sim, TalentEffects.FirewoodPermille)));
         Assert.Equal((81L, 107L, 120L), (ChiefRules.Scale(sim, TalentEffects.BuyPermille, 101, up: true), ChiefRules.Scale(sim, TalentEffects.BuyPermille, 134, up: false),
             ChiefRules.Scale(sim, TalentEffects.SellPermille, 100, up: false)));
         Assert.True(ChiefRules.HasEffect(sim, TalentEffects.StandInAlarm));

@@ -79,7 +79,6 @@ public sealed record TimeBalanceDef(
 /// <param name="FieldsGrow">False: fields give nothing, farmers do hands work instead.</param>
 /// <param name="Forage">False: no berries on the bushes (nobody forages them, neither the hero).</param>
 /// <param name="FirewoodPerResidentPermille">Firewood each resident's house burns a day, in thousandths of an item (the day's sum is rounded up).</param>
-/// <param name="SpoilPermille">Share of each perishable food (<see cref="ItemDef.Perishable"/>) in the storages that spoils at every day's start, in thousandths (rounded up).</param>
 /// <param name="TravelPermille">Speed of travel and marches across the map, in thousandths of the usual.</param>
 /// <param name="Raids">False: no faction decides a new raid (parties already on their way go on).</param>
 /// <param name="ColdSlowdownPermille">Work speed, in thousandths, while the houses have no firewood left.</param>
@@ -94,9 +93,6 @@ public sealed record SeasonDef(
     [property: Range(0, 100000)]
     [property: Description("Firewood each resident's house burns a day, in thousandths (rounded up for the whole settlement). Default 0.")]
     int FirewoodPerResidentPermille = 0,
-    [property: Range(0, 1000)]
-    [property: Description("Share of each perishable food in the storages that spoils at a day's start, in thousandths (rounded up). Default 0.")]
-    int SpoilPermille = 0,
     [property: Range(1, 10000)]
     [property: Description("Speed of travel and marches across the map, in thousandths of the usual. Default 1000.")]
     int TravelPermille = 1000,
@@ -134,7 +130,6 @@ public sealed record FogBalanceDef(
 /// <param name="FoodValue">Food units one item gives when eaten (provisional); 0 means not edible. Only food items may have more than 0.</param>
 /// <param name="UiGroup">Slot of the top bar the item belongs to (<see cref="ItemUiGroups"/>); the slot's tooltip and the storage window list it there.</param>
 /// <param name="UiDetailOnly">Listed in its slot's breakdown but not counted in the slot's number (processed goods next to their raw material).</param>
-/// <param name="Perishable">Spoils in a season with <see cref="SeasonDef.SpoilPermille"/> (wave 3, К15: vegetables and berries; bread keeps).</param>
 public sealed record ItemDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 100000)] int StackSize,
@@ -151,9 +146,7 @@ public sealed record ItemDef(
     [property: Description("Slot of the top bar the item belongs to: food, wood, stone, metal, weapon or money. Its tooltip and the storage window list the item there. Every item of the base content has one.")]
     string? UiGroup = null,
     [property: Description("True: the item is listed in its slot's breakdown but not counted in the slot's number (processed goods next to their raw material, e.g. lumber next to wood). False by default.")]
-    bool UiDetailOnly = false,
-    [property: Description("True: a season with spoilPermille (data/balance/time.json, winter) spoils a share of it in the storages every day. Only food. False by default (bread keeps).")]
-    bool Perishable = false) : IContentDef
+    bool UiDetailOnly = false) : IContentDef
 {
     /// <summary>The localization key of the name: the explicit one or <c>item.{id}.name</c>.</summary>
     [JsonIgnore]
@@ -166,11 +159,6 @@ public sealed record ItemDef(
         if (FoodValue > 0 && Category != ItemCategories.Food)
         {
             yield return ("foodValue", $"Item '{Id}' has a foodValue but is not in the food category.");
-        }
-
-        if (Perishable && FoodValue <= 0)
-        {
-            yield return ("perishable", $"Item '{Id}' is perishable but not edible: only food spoils.");
         }
     }
 }
