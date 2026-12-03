@@ -505,8 +505,10 @@ public partial class MomentDirector : Node
                 SetSceneTone(atmosphere, AtmosphereState.Victory);
                 break;
             case MomentKind.RaidArrived:
+                // VIS-07: closer, and at the horde itself when it is already out of the mist.
                 camera.AddTrauma(_planner!.TraumaOf(m.Kind));
-                _steps.Add((0f, () => camera.PlayShot(place, 2f, t.ShotInSeconds)));
+                Vector2 horde = m.HasPlace ? TileWorld(SceneAim.Horde((m.X, m.Y), EnemyTiles(sim), t.HornAimTiles)) : place;
+                _steps.Add((0f, () => camera.PlayShot(horde, t.HornZoom, t.ShotInSeconds)));
                 _steps.Add((t.ShotInSeconds + t.ShotHoldSeconds, () => camera.EndShots(t.ShotOutSeconds)));
                 _sceneLength = t.ShotInSeconds + t.ShotHoldSeconds + t.ShotOutSeconds;
                 SetSceneTone(atmosphere, AtmosphereState.Siege);
@@ -517,12 +519,13 @@ public partial class MomentDirector : Node
                 {
                     int before = PreviousRadius(sim.Content, m.EraId, territory.Radius);
                     PlayWave(territory.CenterX, territory.CenterY, before, territory.Radius, orbit + t.ShotOutSeconds);
-                    float ring = Math.Max(4f, territory.Radius * 0.35f);
+                    // VIS-07: the flight keeps close to the town (cinema.json eraRingFraction, eraZoom).
+                    float ring = Math.Max(4f, territory.Radius * t.EraRingFraction);
                     for (int i = 0; i < t.OrbitPoints; i++)
                     {
                         float a = (MathF.Tau * i / t.OrbitPoints) + (MathF.PI / 4);
                         Vector2 point = TileWorld((int)(territory.CenterX + (MathF.Cos(a) * ring)), (int)(territory.CenterY + (MathF.Sin(a) * ring)));
-                        _steps.Add((i * t.OrbitSecondsPerPoint, () => camera.PlayShot(point, 1f, t.OrbitSecondsPerPoint)));
+                        _steps.Add((i * t.OrbitSecondsPerPoint, () => camera.PlayShot(point, t.EraZoom, t.OrbitSecondsPerPoint)));
                     }
                 }
 
@@ -734,6 +737,31 @@ public partial class MomentDirector : Node
     }
 
     private static long TicksPerHour(Simulation sim) => Math.Max(1, sim.Calendar.TicksPerDay / Calendar.HoursPerDay);
+
+    // VIS-07: the tiles of the living enemy fighters the player can see (the mist hides the rest from the shot as well).
+    private static List<(int X, int Y)> EnemyTiles(Simulation sim)
+    {
+        List<(int X, int Y)> tiles = [];
+        if (sim.World is not { } world)
+        {
+            return tiles;
+        }
+
+        ReadOnlySpan<Core.Entities.EntityId> entities = world.Combatants.Entities;
+        Span<Combatant> fighters = world.Combatants.Values;
+        for (int i = 0; i < entities.Length; i++)
+        {
+            if (fighters[i].Hp > 0 && FactionRules.IsHostile(sim, FactionIds.Player, fighters[i].Faction)
+                && sim.Positions.TryGet(entities[i], out Core.Entities.Position p) && world.Fog.GetState(p.TileX, p.TileY) != Core.Fog.FogState.Unknown)
+            {
+                tiles.Add((p.TileX, p.TileY));
+            }
+        }
+
+        return tiles;
+    }
+
+    private static Vector2 TileWorld((int X, int Y) tile) => TileWorld(tile.X, tile.Y);
 
     private static Vector2 TileWorld(int x, int y)
     {

@@ -21,7 +21,11 @@
     "typeCharsPerSecond": 25,
     "heraldSeconds": 8,
     "heraldMergeSeconds": 60,
-    "edgeArrowMargin": 56
+    "edgeArrowMargin": 56,
+    "hornZoom": 3,
+    "hornAimTiles": 12,
+    "eraZoom": 2,
+    "eraRingFraction": 0.2
   },
   "shake": {
     "maxPixels": 6,

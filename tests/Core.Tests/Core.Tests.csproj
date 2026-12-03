@@ -55,6 +55,7 @@
     <Compile Include="../../src/Game/Ui/LadderText.cs" Link="Ui/LadderText.cs" />
     <Compile Include="../../src/Game/Cinema/MomentPlanner.cs" Link="Cinema/MomentPlanner.cs" />
     <Compile Include="../../src/Game/Cinema/Chronicle.cs" Link="Cinema/Chronicle.cs" />
+    <Compile Include="../../src/Game/Cinema/SceneAim.cs" Link="Cinema/SceneAim.cs" />
     <!-- The Godot-free logic of the goals panel, the storage alerts and the key rules (wave 1a); the goals data type comes with SchemaGen. -->
     <Compile Include="../../src/Game/Goals/GoalBoard.cs" Link="Goals/GoalBoard.cs" />
     <Compile Include="../../src/Game/Goals/StorageAlerts.cs" Link="Goals/StorageAlerts.cs" />
@@ -63,12 +64,15 @@
     <!-- The Godot-free logic of the battle mode's squads (iteration 2, Б22 part 2). -->
     <Compile Include="../../src/Game/Battle/BattleOrders.cs" Link="Battle/BattleOrders.cs" />
     <Compile Include="../../src/Game/Battle/BattleDelegate.cs" Link="Battle/BattleDelegate.cs" />
+    <Compile Include="../../src/Game/Battle/DelegateRun.cs" Link="Battle/DelegateRun.cs" />
     <Compile Include="../../src/Game/Battle/CampaignTargets.cs" Link="Battle/CampaignTargets.cs" />
     <!-- The Godot-free readout of the siege engines (wave 4a). -->
     <Compile Include="../../src/Game/Battle/EngineReadouts.cs" Link="Battle/EngineReadouts.cs" />
     <Compile Include="../../src/Game/World/WallDamage.cs" Link="World/WallDamage.cs" />
     <Compile Include="../../src/Game/World/HitShake.cs" Link="World/HitShake.cs" />
     <Compile Include="../../src/Game/World/RuinFire.cs" Link="World/RuinFire.cs" />
+    <Compile Include="../../src/Game/World/BattleCallouts.cs" Link="World/BattleCallouts.cs" />
+    <Compile Include="../../src/Game/World/BuildingBadges.cs" Link="World/BuildingBadges.cs" />
     <Compile Include="../../src/Game/World/CampSigns.cs" Link="World/CampSigns.cs" />
     <!-- The Godot-free presets of the hub «Люди» that replaced the matrix of priorities (UI v2 wave 5, RES-03 removed). -->
     <Compile Include="../../src/Game/Ui/WorkPresets.cs" Link="Ui/WorkPresets.cs" />

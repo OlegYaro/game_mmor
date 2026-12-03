@@ -4,6 +4,7 @@ using Core.Entities;
 using Core.Jobs;
 using Core.Siege;
 using Core.Sim;
+using Game.Ui;
 using Godot;
 
 namespace Game.World;
@@ -134,11 +135,24 @@ public partial class BuildingLayer : Node
     private ShadowCanvas? _shadows;
     private AtmosphereFile? _shadowData;
     private long _busyTick = -1;
+    private long _badgeStep = -1;
     private bool _artFailed;
     private int _pass;
 
     /// <summary>Number of building sprites (moving targets not counted).</summary>
     public int SpriteCount => _entries.Count;
+
+    /// <summary>UX-07: on-screen size of the sign over a building that stands still, in world pixels.</summary>
+    public const float BadgePixels = 14f;
+
+    // UX-07: gap between the top of the building's frame and the sign, in world pixels.
+    private const float BadgeGap = 3f;
+
+    /// <summary>UX-07: the icon id of the sign over <paramref name="building"/> (nobody at work, no input...), or null; public for tests and smoke.</summary>
+    public string? BadgeOf(EntityId building) => _entries.TryGetValue(building, out Entry? entry) && entry.Badge is { Visible: true } ? entry.BadgeIcon : null;
+
+    /// <summary>UX-07: how many buildings show a sign now.</summary>
+    public int BadgeCount => _entries.Values.Count(e => e.Badge is { Visible: true });
 
     /// <summary>Starts following <paramref name="view"/>: sprites go under its <see cref="WorldView.ObjectsRoot"/>.</summary>
     public void Attach(WorldView view)
@@ -259,6 +273,9 @@ public partial class BuildingLayer : Node
 
         _pass++;
         CollectBusy(world, sim.Tick);
+        long badgeStep = sim.Tick / BuildingBadges.CheckTicks;
+        bool recheck = badgeStep != _badgeStep;
+        _badgeStep = badgeStep;
         ReadOnlySpan<EntityId> owners = world.Buildings.Entities;
         ReadOnlySpan<Building> buildings = world.Buildings.Values;
         for (int i = 0; i < owners.Length; i++)
@@ -293,6 +310,7 @@ public partial class BuildingLayer : Node
             UpdateSails(entry, art, building, delta);
             UpdateShadow(entry, def, building, world, art);
             UpdateLight(entry, def, building, world, art);
+            UpdateBadge(entry, sim, building, recheck);
         }
 
         UpdateLadders(world, art);
@@ -309,6 +327,60 @@ public partial class BuildingLayer : Node
         foreach (EntityId id in _stale)
         {
             Forget(id);
+        }
+    }
+
+    // UX-07: the sign over a finished building of the player that stands still (BuildingBadges), a child of the body sprite above the
+    // top of its frame, drawn over the world like floating text. The reason is asked again every BuildingBadges.CheckTicks ticks.
+    private static void UpdateBadge(Entry entry, Simulation sim, Building building, bool recheck)
+    {
+        Sprite2D? body = entry.Body.Sprite;
+        if (body is null || entry.Body.Cell is not { } cell)
+        {
+            return;
+        }
+
+        if (recheck || entry.BadgeCell != cell)
+        {
+            string? icon = building.State == BuildingState.Active
+                ? BuildingBadges.IconOf(BuildingStatuses.Of(sim, entry.Owner), IconAtlasLayout.Has, s => IconAtlas.Icons is { } icons ? IconsFile.Lookup(icons.States, s) : null)
+                : null;
+            if (icon is null || IconTextures.Of(icon) is not { } texture)
+            {
+                if (entry.Badge is not null)
+                {
+                    entry.Badge.Visible = false;
+                }
+
+                entry.BadgeIcon = null;
+                entry.BadgeCell = cell;
+                return;
+            }
+
+            if (entry.Badge is null)
+            {
+                entry.Badge = new Sprite2D
+                {
+                    Name = "StatusBadge",
+                    Centered = true,
+                    TextureFilter = CanvasItem.TextureFilterEnum.Linear,
+                    ZIndex = FloatingText.ZLayer,
+                    ZAsRelative = false,
+                };
+                body.AddChild(entry.Badge);
+            }
+
+            if (entry.BadgeIcon != icon)
+            {
+                entry.Badge.Texture = texture;
+                float side = Math.Max(1f, Math.Max(texture.GetWidth(), texture.GetHeight()));
+                entry.Badge.Scale = Vector2.One * (BadgePixels / side);
+                entry.BadgeIcon = icon;
+            }
+
+            entry.Badge.Position = new Vector2(body.Offset.X + (cell.Region.Size.X / 2f), body.Offset.Y - BadgeGap - (BadgePixels / 2f));
+            entry.Badge.Visible = true;
+            entry.BadgeCell = cell;
         }
     }
 
@@ -1014,6 +1086,13 @@ public partial class BuildingLayer : Node
 
         public int Seen { get; set; }
 
+        // UX-07: the sign over a building that stands still (a child of the body sprite), its icon id and the frame it was placed on.
+        public Sprite2D? Badge { get; set; }
+
+        public string? BadgeIcon { get; set; }
+
+        public AtlasCell? BadgeCell { get; set; }
+
         public void FreeLight()
         {
             foreach (Sprite2D? sprite in new[] { Halo, Pool })
@@ -1030,8 +1109,11 @@ public partial class BuildingLayer : Node
 
         public void Free()
         {
-            // The lit windows are a child of the body sprite and go with it.
+            // The lit windows and the status sign are children of the body sprite and go with it.
             Emit = null;
+            Badge = null;
+            BadgeIcon = null;
+            BadgeCell = null;
             FreeLight();
             Body.Free();
             Ghost?.Free();

@@ -2785,3 +2785,17 @@ ui.battle2.delegate_squads,Отрядов доверено командиру: {
 ui.battle2.delegate_refused.no_squad,Выбранные бойцы не в отряде,The selected fighters are in no squad
 ui.battle2.delegate_refused.not_in_battle,Отряд не участвует в этом бою,The squad is not in this battle
 ui.battle2.delegate_refused.no_theatre,Боя больше нет,The battle is over
+ui.battle2.fast_shut,Быстрый бой — только когда бой доверен командиру,Fast battle only while the battle is left to the commander
+ui.battle2.stop.phase,Быстрый бой остановлен: бой перешёл в новую фазу,Fast battle stopped: the battle moved on to a new phase
+ui.battle2.stop.closed,Быстрый бой остановлен: бой окончен,Fast battle stopped: the battle is over
+ui.battle2.stop.routed,Быстрый бой остановлен: наш отряд бежит,Fast battle stopped: a squad of ours is routed
+ui.battle2.stop.chief_down,Быстрый бой остановлен: вождь пал,Fast battle stopped: the chief is down
+ui.battle2.stop.city_threat,Быстрый бой остановлен: враг идёт на город,Fast battle stopped: an enemy marches on the town
+ui.battle2.stop.taken_back,Быстрый бой остановлен: вы снова командуете,Fast battle stopped: you command again
+ui.fx.callout.gate,ВОРОТА ПАЛИ!,THE GATE IS DOWN!
+ui.fx.callout.enemy_gate,ВОРОТА ВЫБИТЫ!,THE GATE IS BROKEN!
+ui.fx.callout.breach,ПРОЛОМ!,BREACH!
+ui.fx.callout.engine.ram,ТАРАН РАЗБИТ!,THE RAM IS SMASHED!
+ui.fx.callout.engine.catapult,КАТАПУЛЬТА РАЗБИТА!,THE CATAPULT IS SMASHED!
+ui.fx.callout.engine.ballista,БАЛЛИСТА РАЗБИТА!,THE BALLISTA IS SMASHED!
+ui.fx.callout.engine.mantlet,МАНТЕЛЕТ РАЗБИТ!,THE MANTLET IS SMASHED!

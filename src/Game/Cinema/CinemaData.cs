@@ -379,6 +379,10 @@ public sealed record CinemaDefaults(CinemaLevel Level, bool RaidAutoPause, bool 
 /// <param name="HeraldSeconds">Time the herald's line stays after it is written.</param>
 /// <param name="HeraldMergeSeconds">Same-kind news within this many seconds is merged into one line.</param>
 /// <param name="EdgeArrowMargin">Distance of the raid arrow from the screen edge, in design pixels.</param>
+/// <param name="HornZoom">VIS-07: the zoom the horn's scene glides in to (a step of <c>camera.json</c>; the nearest is taken).</param>
+/// <param name="HornAimTiles">VIS-07: the horn aims at the middle of the enemy fighters within this many tiles of where the raid comes out.</param>
+/// <param name="EraZoom">VIS-07: the zoom of the flight round the town in the new era's scene.</param>
+/// <param name="EraRingFraction">VIS-07: the flight's ring, as a share of the territory's radius (smaller: closer to the town).</param>
 public sealed record CinemaTiming(
     [property: Range(0.0, 3600.0)] float SceneCooldownSeconds,
     [property: Range(1.0, 10.0)] float MaxSceneSeconds,
@@ -395,7 +399,11 @@ public sealed record CinemaTiming(
     [property: Range(5.0, 200.0)] float TypeCharsPerSecond,
     [property: Range(1.0, 30.0)] float HeraldSeconds,
     [property: Range(0.0, 600.0)] float HeraldMergeSeconds,
-    [property: Range(8, 400)] int EdgeArrowMargin);
+    [property: Range(8, 400)] int EdgeArrowMargin,
+    [property: Range(0.5, 4.0)] float HornZoom = 2f,
+    [property: Range(0, 64)] int HornAimTiles = 0,
+    [property: Range(0.5, 4.0)] float EraZoom = 1f,
+    [property: Range(0.05, 1.0)] float EraRingFraction = 0.35f);
 
 /// <summary>The camera shake: trauma 0..1 decays; the offset is trauma² × noise × <see cref="MaxPixels"/>, whole pixels, no rotation.</summary>
 /// <param name="MaxPixels">Largest offset in screen pixels.</param>

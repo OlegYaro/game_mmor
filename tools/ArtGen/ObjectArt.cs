@@ -224,17 +224,17 @@ public static class ObjectArt
             case "rock_v1": Rock(c, 1); break;
             case "rock_v2": Rock(c, 2); break;
             case "berry_bush": Bush(c); break;
-            case "poi_chest": Labelled(c, Chest, "CHEST"); break;
-            case "poi_ruins": Labelled(c, Ruins, "RUINS"); break;
-            case "poi_lair": Labelled(c, Lair, "LAIR"); break;
-            case "poi_lair_old_mine": Labelled(c, LairMine, "MINE"); break;
-            case "poi_lair_quarry": Labelled(c, LairQuarry, "STONE"); break;
-            case "poi_lair_grove": Labelled(c, LairGrove, "GROVE"); break;
-            case "poi_lair_farmstead": Labelled(c, LairFarmstead, "FARM"); break;
-            case "poi_lair_taken": Labelled(c, LairTaken, "OURS"); break;
+            case "poi_chest": Marked(c, Chest); break;
+            case "poi_ruins": Marked(c, Ruins); break;
+            case "poi_lair": Marked(c, Lair); break;
+            case "poi_lair_old_mine": Marked(c, LairMine); break;
+            case "poi_lair_quarry": Marked(c, LairQuarry); break;
+            case "poi_lair_grove": Marked(c, LairGrove); break;
+            case "poi_lair_farmstead": Marked(c, LairFarmstead); break;
+            case "poi_lair_taken": Marked(c, LairTaken); break;
             case "poi_chest_open": Muted(c, OpenChest); break;
             case "poi_ruins_open": Muted(c, SearchedRuins); break;
-            case "settlement_site": Labelled(c, Site, "SITE"); break;
+            case "settlement_site": Marked(c, Site); break;
             case "start_marker": Marker(c); break;
             case "hero": Hero(c); break;
             case "resident_lumberjack": Lumberjack(c); break;
@@ -538,17 +538,23 @@ public static class ObjectArt
         }
     }
 
-    // Icons are drawn in ground-standing coordinates (base near y=22) and lifted by IconLift so the label
-    // (own row, 5 glyphs * 6 px fit the 32 px cell) stays above the ground centre row and is never covered
-    // by the tiles in front of the cell.
+    // Icons are drawn in ground-standing coordinates (base near y=22) and lifted by IconLift so they stay above the ground
+    // centre row and are never covered by the tiles in front of the cell.
     private const int IconLift = 6;
 
-    private static void Labelled(Canvas c, Action<Canvas> icon, string text)
+    // VIS-01: a place to visit (chest, ruins, lair, a site for a settlement) carries no word on the map — the old Latin labels
+    // (CHEST, RUINS, SITE...) are gone; the name is the interface's, in the player's language. What marks it as a goal is a gold
+    // ring on the ground under the lifted icon, which the plundered (Muted) look lacks.
+    private static void Marked(Canvas c, Action<Canvas> icon)
     {
+        Rgba gold = Rgba.Hex(0xF2C230);
+        Pt[] ring = [new Pt(16, 14), new Pt(26, 19), new Pt(16, 24), new Pt(6, 19)];
+        Pt[] inner = [new Pt(16, 15), new Pt(25, 19), new Pt(16, 23), new Pt(7, 19)];
+        c.Outline(ring, Black);
+        c.Outline(inner, gold);
         Canvas tmp = new(CellSize, CellSize);
         icon(tmp);
         c.Blit(tmp, 0, IconLift, CellSize, CellSize - IconLift, 0, 0);
-        BitmapFont.DrawLabel(c, text, 16, 17, White, Black);
     }
 
     // A plundered decoration (iteration 2 И3): the icon on the ground without a label, its colours half way to grey and darker,
