@@ -135,14 +135,11 @@ internal sealed record SettlerOptions
     public bool Engines { get; init; }
 
     /// <summary>
-    /// Wave 4b (Г10, 05_progression §6.3): the new middle line of the ladder — the bot works its chain of goals in order (the charter, the
-    /// scouts, the stable, the tavern's purchases, the catapult's blueprint) and leaves the stronghold of the orcs for the Great Horde
+    /// Wave 4b (Г10, 05_progression §6.3): the new middle line of the ladder — the bot works its chain of goals in order (the scouts,
+    /// the stable, the tavern's purchases, the catapult's blueprint) and leaves the stronghold of the orcs for the Great Horde
     /// (<see cref="StrategyBase.SparesStronghold"/>). Each part has its own switch, so <c>ladder_no_X</c> is the same bot without one.
     /// </summary>
     public bool Ladder { get; init; }
-
-    /// <summary>Wave 4b (Г2): the id of the charter the town hall takes as soon as the town comes («auto»: the first of the data; null: none).</summary>
-    public string? Charter { get; init; }
 
     /// <summary>Wave 4b (Г3): a scout lodge, and its scouts sent to the nearest known camp whenever the report is missing or old.</summary>
     public bool Scouts { get; init; }

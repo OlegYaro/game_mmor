@@ -53,7 +53,6 @@ public sealed class ContentCatalog
         Orders = defs.OfType<OrdersBalanceDef>().Single();
         Assault = defs.OfType<AssaultBalanceDef>().Single();
         Battle = defs.OfType<BattleBalanceDef>().Single();
-        Charters = defs.OfType<CharterBalanceDef>().Single();
         Talents = [.. defs.OfType<TalentDef>().OrderBy(t => t.Rank).ThenBy(t => t.Id, StringComparer.Ordinal)];
         Gear = defs.OfType<GearDef>().ToArray();
         Units = defs.OfType<UnitDef>().ToArray();
@@ -140,11 +139,6 @@ public sealed class ContentCatalog
 
     /// <summary>The battle theatre's Core numbers (data/balance/battle.json, iteration 2, Б21).</summary>
     public BattleBalanceDef Battle { get; }
-
-    /// <summary>
-    /// The pair of charters of the town hall (data/balance/charters.json, wave 4b, Г2; required since wave 4b-1, <see cref="Buildings.CharterRules"/>).
-    /// </summary>
-    public CharterBalanceDef Charters { get; }
 
     /// <summary>The chief's talents by rank, then id (data/heroes/talents.json, wave 5a).</summary>
     public IReadOnlyList<TalentDef> Talents { get; }
@@ -307,7 +301,6 @@ public sealed class ContentCatalog
         RequireExactlyOne<OrdersBalanceDef>(loaded, errors, "data/balance/orders.json");
         RequireExactlyOne<AssaultBalanceDef>(loaded, errors, "data/balance/assault.json");
         RequireExactlyOne<BattleBalanceDef>(loaded, errors, "data/balance/battle.json");
-        RequireExactlyOne<CharterBalanceDef>(loaded, errors, "data/balance/charters.json");
         if (!loaded.Any(l => l.Def is NameListDef))
         {
             errors.Add(new ContentError(ContentErrorKind.Missing, string.Empty, string.Empty, "No NameListDef found (data/names/*.json)."));
@@ -410,7 +403,6 @@ public sealed class ContentCatalog
                 GearFile f => f.Items,
                 AssaultBalanceFile f => f.Items,
                 BattleBalanceFile f => f.Items,
-                CharterBalanceFile f => f.Items,
                 _ => throw new JsonException("Unexpected file content."),
             };
         }
@@ -585,11 +577,6 @@ public sealed class ContentCatalog
                     CheckTarget<BuildingDef>(file, $"$.items[{index}].scouting.building", campaign.Id, scouting.Building, "building", byId, errors);
                     AddConsistency(file, index, scouting.CheckConsistency(), errors);
                 }
-            }
-            else if (def is CharterBalanceDef charters)
-            {
-                AddConsistency(file, index, charters.CheckConsistency(), errors);
-                CheckTarget<EraDef>(file, $"$.items[{index}].era", charters.Id, charters.Era, "era", byId, errors);
             }
             else if (def is ChiefBalanceDef chief)
             {

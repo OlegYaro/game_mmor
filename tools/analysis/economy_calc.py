@@ -642,7 +642,6 @@ def building_row(bid):
     return ", ".join(f"{i} {n}" for i, n in cost), fmt(priced(cost)[0], 0)
 
 
-CHARTERS = one("data/balance/charters.json")
 CAMPAIGN = one("data/balance/campaign.json")
 COMBAT_ROWS = load("data/balance/combat.json")
 RIDERS = next(c["riders"] for c in COMBAT_ROWS if "riders" in c)
@@ -659,7 +658,6 @@ sink_rows.append(["Всадник", "город", f"{RIDERS['goldCost']} зол.
 sink_rows.append(["Слух таверны", "деревня", f"{TAVERN['rumourGold']} зол.", TAVERN["rumourGold"], f"раз в {TAVERN['rumourCooldownDays']} дн.; открывает ближайшие руины"])
 sink_rows.append(["Ветеран таверны", "город / крепость", " / ".join(str(x) for x in TAVERN["veteranGoldByEra"][2:]) + " зол.", TAVERN["veteranGoldByEra"][2],
                   f"раз в {TAVERN['veteranCooldownDays']} дн.; нужно место в казарме"])
-sink_rows.append(["Смена грамоты", "город", f"{CHARTERS['switchGold']} зол. (первая бесплатно)", CHARTERS["switchGold"], f"эффекты новой через {CHARTERS['delayDays']} дн."])
 sink_rows.append(["Следопыт", "деревня", "труд жителя на время похода (" + str(SCOUTING["ticksPerTile"]) + " тиков на клетку, взгляд " + str(SCOUTING["lookTicks"]) + ")",
                   0, f"потеря {SCOUTING['lossPermille']} ‰, при сборе набега {SCOUTING['gatheringLossPermille']} ‰"])
 md.append(table(["Сток", "Эпоха", "Цена", "В золоте", "Ограничение"], sink_rows))

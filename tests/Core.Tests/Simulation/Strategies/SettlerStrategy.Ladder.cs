@@ -6,7 +6,7 @@ namespace Core.Tests.Sim.Strategies;
 
 /// <summary>
 /// Wave 4b (Г10, 05_progression §6.3): the new middle line of the ladder as a player works it — after the village's chores each decision
-/// takes the next step of the chain that can be done now: the charter of the town, the scout lodge and the scouts' reports of the next
+/// takes the next step of the chain that can be done now: the scout lodge and the scouts' reports of the next
 /// camp, the stable and its riders, the tavern's rumours and veterans, the catapult's blueprint (bought from a friend, or found in the
 /// ruins the rumour names). Every step is cheap and idempotent; gold keeps its reserve for the soldiers' pay (the stable, the tavern and
 /// the lodge are the stocks the plan wants the gold to flow into, P6 and P7).
@@ -39,11 +39,6 @@ internal sealed partial class SettlerStrategy
     private void Ladder(BotContext bot)
     {
         KeepStoneWalls(bot);
-        if (_o.Charter is { } charter)
-        {
-            KeepCharter(bot, charter);
-        }
-
         if (_o.Scouts)
         {
             KeepScouts(bot);
@@ -88,22 +83,6 @@ internal sealed partial class SettlerStrategy
             {
                 return;
             }
-        }
-    }
-
-    // The first charter is free: chosen as soon as the era allows it (the town hall II).
-    private static void KeepCharter(BotContext bot, string charter)
-    {
-        if (Core.Buildings.CharterRules.Chosen(bot.Sim) is not null)
-        {
-            return;
-        }
-
-        string id = charter == "auto" ? bot.Content.Charters.Charters[0].Id : charter;
-        if (Core.Buildings.CharterRules.WhyNot(bot.Sim, id) is null)
-        {
-            bot.Enqueue(new Core.Buildings.ChooseCharterCommand(id));
-            bot.Note($"charter {id} chosen on day {bot.Day}");
         }
     }
 

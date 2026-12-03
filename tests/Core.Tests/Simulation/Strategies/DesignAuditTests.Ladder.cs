@@ -5,8 +5,9 @@ using Core.Sim;
 namespace Core.Tests.Sim.Strategies;
 
 /// <summary>
-/// Wave 4b (Г10, 05_progression §6.4): the ladder's metrics P1–P14 over the runs of <c>design_ladder</c> and its variants. Every metric is
-/// printed (<c>P1 …</c> lines of the test output); P5, P8, P9, P12 and P14 fail the audit, the others are goals (<c>GOAL MISSED</c>).
+/// Wave 4b (Г10, 05_progression §6.4): the ladder's metrics P1–P14 over the runs of <c>design_ladder</c> and its variants (P11, the charters
+/// that did not dominate each other, was cut with them in step 2, wave 2.2, CUT-26). Every metric is printed (<c>P1 …</c> lines of the test
+/// output); P5, P8, P9, P12 and P14 fail the audit, the others are goals (<c>GOAL MISSED</c>).
 /// </summary>
 public sealed partial class DesignAuditTests
 {
@@ -107,7 +108,6 @@ public sealed partial class DesignAuditTests
         CheckLadderGrowth(ladder, failures);
         CheckLadderHorde(ladder, failures, goals);
         CheckLadderWithout(runs, ladder, failures, goals);
-        CheckLadderCharters(runs, goals);
 
         // P14: every threshold of the earlier waves held in the same audit (the invariants above are listed in the failures).
         int regressions = failures.Count(f => !_strictPrefixes.Any(p => f.StartsWith(p, StringComparison.Ordinal)));
@@ -240,31 +240,6 @@ public sealed partial class DesignAuditTests
             if (name == "ladder_no_machines" && lostWithout * 1000 < lost * 1300)
             {
                 goals.Add($"P10 {name}: the campaigns lost {lostWithout} without machines against {lost} with them (+30 % wanted)");
-            }
-        }
-    }
-
-    // P11 (goal): the charters do not dominate each other.
-    private void CheckLadderCharters(IReadOnlyList<AuditRun> runs, List<string> goals)
-    {
-        foreach (ulong seed in runs.Where(r => r.Strategy == LadderBot).Select(r => r.Seed).Distinct().Order())
-        {
-            AuditRun[] trio = [.. runs.Where(r => r.Seed == seed && r.Difficulty == Difficulty.Normal && r.Rows.Count >= 60
-                && r.Strategy is "design_bastion" or "design_raider" or LadderBot)];
-            if (trio.Length < 3)
-            {
-                continue;
-            }
-
-            long minPop = trio.Min(r => r.Last.Long("population"));
-            long maxPop = trio.Max(r => r.Last.Long("population"));
-            long minWorth = trio.Min(r => r.Last.Long("net_worth"));
-            long maxWorth = trio.Max(r => r.Last.Long("net_worth"));
-            output.WriteLine($"P11 seed {seed}: residents {minPop}–{maxPop}, worth {minWorth}–{maxWorth} over the three charters");
-            if ((maxPop - minPop) * 1000 > maxPop * DesignAuditThresholds.LadderCharterSpreadPermille
-                || (maxWorth - minWorth) * 1000 > maxWorth * DesignAuditThresholds.LadderCharterSpreadPermille)
-            {
-                goals.Add($"P11 seed {seed}: the charters differ by more than {DesignAuditThresholds.LadderCharterSpreadPermille}‰ (residents {minPop}–{maxPop}, worth {minWorth}–{maxWorth})");
             }
         }
     }

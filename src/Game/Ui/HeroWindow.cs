@@ -19,7 +19,7 @@ namespace Game.Ui;
 /// passed, the next with its progress, the later ones; the outcome, the ruin clock and, while it may still change, the other goals).
 /// Left, the hero: the title and the level with the fame towards the next one (the tooltip names every deed and how much), the portrait
 /// between the equipment slots (a click takes a piece off) and the armory under it (a click puts a piece on). Middle, the chief's strength as tiles (attack, defence, health, sight, step — the tooltip
-/// says where each comes from), the charter of the town hall in force, and the chronicle's last lines. Right, the decrees as scrolls (the
+/// says where each comes from) and the chronicle's last lines. Right, the decrees as scrolls (the
 /// price, the hours and what it does; in force or resting with the hours left, or why it cannot be proclaimed) with the militia last.
 /// Below, the talents as cards: those taken, the two offered at a new level (a click takes one), those still to come. The tab «Летопись»
 /// (H) holds the <see cref="ChroniclePane"/> with its «Вести» and «Письма». The window only reads Core and sends the chief's commands.
@@ -53,7 +53,6 @@ public partial class HeroWindow : KitWindow
     private Bar _fame = null!;
     private Label _fameText = null!;
     private HFlowContainer _statRow = null!;
-    private Label _charter = null!;
     private Label _offerHint = null!;
     private HBoxContainer _talentRow = null!;
     private Label _later = null!;
@@ -88,9 +87,6 @@ public partial class HeroWindow : KitWindow
 
     /// <summary>The text of the hero's numbers (the tiles' numbers and names), for the smoke test.</summary>
     public string StatsText => string.Join(", ", _statValues.Zip(_statNames, (v, n) => Tr(n.Text) + " " + v.Text));
-
-    /// <summary>The text of the charter in force (or why there is none), for the smoke test.</summary>
-    public string CharterText => _charter.Text;
 
     /// <summary>The button of the offered talent <paramref name="index"/> (for the smoke test).</summary>
     public Button OfferButton(int index) => _offer[index];
@@ -278,7 +274,7 @@ public partial class HeroWindow : KitWindow
         return doll;
     }
 
-    // The middle: the strength as tiles, the charter, the chronicle's last lines.
+    // The middle: the strength as tiles, the chronicle's last lines.
     private VBoxContainer BuildStrength()
     {
         var middle = new VBoxContainer { Name = "Strength", MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn, SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -313,11 +309,6 @@ public partial class HeroWindow : KitWindow
         }
 
         middle.AddChild(_statRow);
-        middle.AddChild(Caps("ui.hero.charter"));
-        _charter = UiTheme.Label(string.Empty);
-        _charter.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _charter.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
-        middle.AddChild(_charter);
         var recentHead = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightRow };
         Label recentTitle = Caps("ui.hero.recent");
         recentTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -435,7 +426,6 @@ public partial class HeroWindow : KitWindow
         _shown = signature;
         _languageDirty = false;
         FillHeader(sim);
-        FillCharter(sim);
         FillParty(sim, world);
         FillEdicts(sim, world);
         FillTalents(sim, world);
@@ -545,31 +535,6 @@ public partial class HeroWindow : KitWindow
         }
 
         _recent.Text = count == 0 ? Tr("ui.chronicle.empty") : _text.ToString().TrimEnd('\n');
-    }
-
-    // ------------------------------------------------------------ the town hall's charter (wave 4b-4, ADR 0037)
-
-    // The charter in force or waiting with its lasting effects; without one, why not (the era, or the choice still to make).
-    private void FillCharter(CoreSimulation sim)
-    {
-        IReadOnlyList<CharterCard> cards = LadderText.Charters(sim);
-        CharterCard? chosen = cards.FirstOrDefault(c => c.State is CharterStanding.InForce or CharterStanding.Waiting);
-        _text.Clear();
-        if (chosen is null)
-        {
-            _text.Append(Tr(cards.Count > 0 && cards[0].State == CharterStanding.Locked ? "ui.charter.state.locked" : "ui.hero.charter_none"));
-        }
-        else
-        {
-            _text.Append(Tr(LadderText.NameKey(chosen.Id))).Append(" — ")
-                .Append(chosen.State == CharterStanding.InForce ? Tr("ui.charter.state.in_force") : BuildingText.Format(this, "ui.charter.state.waiting", chosen.DaysLeft));
-            foreach (CharterEffectDef effect in chosen.Effects)
-            {
-                _text.Append('\n').Append(LadderText.EffectLine(k => Tr(k), effect));
-            }
-        }
-
-        _charter.Text = _text.ToString();
     }
 
     // ------------------------------------------------------------ the party's goal (wave 5b)
@@ -1093,9 +1058,6 @@ public partial class HeroWindow : KitWindow
         hash = (hash * 1_000_003) ^ chief.Goal.Length;
         hash = (hash * 1_000_003) ^ chief.Outcome.Length;
         hash = (hash * 1_000_003) ^ (world.Combat.Militia?.Members.Count ?? -1);
-        // Wave 5-C: the town hall's charter (its choice and the day it starts).
-        hash = (hash * 1_000_003) ^ world.Charter.Charter.Length;
-        hash = (hash * 1_000_003) ^ world.Charter.ActiveFromTick;
         return (hash * 1_000_003) ^ (sim.Tick / 100);
     }
 }

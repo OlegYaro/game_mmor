@@ -15,15 +15,14 @@ using Core.Tests.War;
 using Game.Cinema;
 using Game.Ui;
 using static Core.Tests.Buildings.BuildingTestWorld;
-using CharterState = Game.Ui.CharterStanding;
 
 namespace Core.Tests.Ui;
 
 /// <summary>
-/// The words and the arithmetic of the development ladder's interface (wave 4b-4, 05_progression §2–§4, ADR 0037): the charters of the town
-/// hall, the tavern's offers, the scout lodge's order and its scouts, the stable's rider, the Horde's strip and the letters of the ladder.
-/// Core decides, the interface only says: every refusal Core can give and every effect a charter can have has its words in both languages,
-/// the cards and the lines follow the data, and the cinema turns each event of the ladder into a moment with a level.
+/// The words and the arithmetic of the development ladder's interface (wave 4b-4, 05_progression §2–§4, ADR 0037): the tavern's offers,
+/// the scout lodge's order and its scouts, the stable's rider, the Horde's strip and the letters of the ladder. Core decides, the interface
+/// only says: every refusal Core can give has its words in both languages, the lines follow the data, and the cinema turns each event of
+/// the ladder into a moment with a level.
 /// </summary>
 [Collection(Core.Tests.Buildings.BuildingTestWorld.Collection)]
 public sealed partial class LadderTextTests
@@ -44,25 +43,14 @@ public sealed partial class LadderTextTests
     public void EveryKeyTheLadderShowsIsInBothLanguagesAndTakesItsArguments()
     {
         var keys = new List<(string Key, int Args)>();
-        foreach (CharterDef charter in Content.Charters.Charters)
-        {
-            keys.Add((LadderText.NameKey(charter.Id), 0));
-            keys.Add((LadderText.OpensKey(charter.Id), 0));
-            Assert.All(charter.Effects, e => Assert.Contains(e.Kind, LadderText.EffectKinds));
-        }
-
-        keys.AddRange(LadderText.EffectKinds.Select(k => (LadderText.EffectKey(k), 1)));
-        keys.AddRange(LadderText.CharterReasons.Select(r => (LadderText.WhyKey("charter", r), 0)));
         keys.AddRange(LadderText.TavernReasons.Select(r => (LadderText.WhyKey("tavern", r), 0)));
         keys.AddRange(LadderText.ScoutReasons.Select(r => (LadderText.WhyKey("scout", r), 0)));
         keys.AddRange(LadderText.StableReasons.Select(r => (LadderText.WhyKey("stable", r), 0)));
-        keys.AddRange([("ui.scout.phase.going", 0), ("ui.scout.phase.watching", 0), ("ui.scout.phase.returning", 0), ("ui.charter.opens", 1), ("ui.charter.state.waiting", 1), ("ui.charter.cost.change", 2), ("ui.tavern.rumour.line", 2), ("ui.tavern.veteran.line", 2),
+        keys.AddRange([("ui.scout.phase.going", 0), ("ui.scout.phase.watching", 0), ("ui.scout.phase.returning", 0), ("ui.tavern.rumour.line", 2), ("ui.tavern.veteran.line", 2),
             ("ui.tavern.rest", 1), ("ui.scout.out", 2), ("ui.scout.trip", 4), ("ui.scout.camp", 2), ("ui.stable.line", 5), ("ui.horde.declared", 4), ("ui.horde.marching", 2),
-            ("ui.charter.title", 0), ("ui.charter.hint", 0), ("ui.charter.choose", 0), ("ui.charter.change", 0), ("ui.charter.state.in_force", 0), ("ui.charter.state.locked", 0),
-            ("ui.charter.state.open", 0), ("ui.charter.cost.free", 0), ("ui.tavern.title", 0), ("ui.tavern.rumour", 0), ("ui.tavern.veteran", 0), ("ui.tavern.veteran.none", 0),
+            ("ui.tavern.title", 0), ("ui.tavern.rumour", 0), ("ui.tavern.veteran", 0), ("ui.tavern.veteran.none", 0),
             ("ui.scout.title", 0), ("ui.scout.empty", 0), ("ui.scout.go", 0), ("ui.target.scout", 0), ("ui.stable.title", 0), ("ui.stable.empty", 0), ("ui.stable.full", 0),
-            ("ui.stable.train", 0), ("letter.era.note.charter", 0), ("goal.choose_charter.title", 0), ("goal.choose_charter.why", 0), ("goal.choose_charter.opens", 0),
-            ("ui.goals.count.charterchosen", 0)]);
+            ("ui.stable.train", 0)]);
 
         foreach ((string key, int args) in keys)
         {
@@ -76,62 +64,6 @@ public sealed partial class LadderTextTests
     // The highest placeholder number plus one (0 for a text without any).
     private static int Placeholders(string text) =>
         Placeholder().Matches(text).Select(m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) + 1).DefaultIfEmpty(0).Max();
-
-    [Fact]
-    [Trait("Req", "FR-UI-09")]
-    public void ACharterEffectIsSaidInThePercentOrDaysTheDataGive()
-    {
-        string Line(string charter, string kind) => LadderText.EffectLine(En, Content.Charters.CharterOf(charter)!.Effects.Single(e => e.Kind == kind));
-        Assert.Equal("Walls 20 % sturdier", Line("sturdy_walls", CharterEffects.WallHpPermille));
-        Assert.Equal("Towers 20 % sturdier", Line("sturdy_walls", CharterEffects.TowerHpPermille));
-        Assert.Equal("A ballista is fitted 50 % faster", Line("sturdy_walls", CharterEffects.BallistaFitTicksPermille));
-        Assert.Equal("A squad on the wall starts the fight with morale +50", Line("sturdy_walls", CharterEffects.GarrisonMoraleStart));
-        Assert.Equal("A cauldron is fitted without materials", Line("sturdy_walls", CharterEffects.CauldronFree));
-        Assert.Equal("2 more days of supplies on a campaign", Line("free_companies", CharterEffects.MarchSupplyDays));
-        Assert.Equal("A campaign marches 20 % faster", Line("free_companies", CharterEffects.MarchSpeedPermille));
-        Assert.Equal("Intel ages 50 % slower", Line("free_companies", CharterEffects.IntelAgePermille));
-        Assert.Equal("Walls 20 % sturdier", LadderText.EffectLine(En, new CharterEffectDef(CharterEffects.WallHpPermille, 200)));
-        Assert.Equal("Стены прочнее на 20 %", LadderText.EffectLine(Ru, new CharterEffectDef(CharterEffects.WallHpPermille, 200)));
-    }
-
-    [Fact]
-    [Trait("Req", "FR-UI-09")]
-    [Trait("Req", "FR-PROG-01")]
-    public void TheCharterCardsFollowTheEraTheFirstFreeChoiceTheChangeAndItsDelay()
-    {
-        (Simulation sim, _) = JobTestWorld.NewSettlement(Content);
-        GameWorld world = sim.World!;
-        CharterBalanceDef rules = Content.Charters;
-
-        // A camp: both are shut, and Core says why.
-        IReadOnlyList<CharterCard> cards = LadderText.Charters(sim);
-        Assert.Equal(rules.Charters.Select(c => c.Id), cards.Select(c => c.Id));
-        Assert.All(cards, c => Assert.Equal((CharterState.Locked, CharterRules.EraTooLow, 0), (c.State, c.WhyNot, c.Price)));
-
-        // A town: free, at once, both may be chosen.
-        world.ReachedEra = Content.TryGetId(rules.Era, out DefId town) ? town : throw new KeyNotFoundException(rules.Era);
-        cards = LadderText.Charters(sim);
-        Assert.All(cards, c => Assert.Equal((CharterState.Open, (string?)null, 0, 0), (c.State, c.WhyNot, c.Price, c.DelayDays)));
-        string first = cards[0].Id;
-        string second = cards[1].Id;
-        sim.Enqueue(new ChooseCharterCommand(first));
-        sim.Step();
-        cards = LadderText.Charters(sim);
-        Assert.Equal((CharterState.InForce, CharterRules.Same), (cards[0].State, cards[0].WhyNot));
-        Assert.Equal((CharterState.Open, rules.SwitchGold, rules.DelayDays, CharterRules.NoGold), (cards[1].State, cards[1].Price, cards[1].DelayDays, cards[1].WhyNot));
-
-        // A change: it waits out its delay, the days run down, and then it is in force.
-        world.Treasury = rules.SwitchGold;
-        sim.Enqueue(new ChooseCharterCommand(second));
-        sim.Step();
-        cards = LadderText.Charters(sim);
-        Assert.Equal((CharterState.Waiting, rules.DelayDays), (cards[1].State, cards[1].DaysLeft));
-        Assert.Equal(CharterState.Open, cards[0].State);
-        Core.Tests.Residents.ResidentTestWorld.StepTo(sim, world.Charter.ActiveFromTick - (sim.Calendar.TicksPerDay / 2));
-        Assert.Equal(1, LadderText.Charters(sim)[1].DaysLeft);
-        Core.Tests.Residents.ResidentTestWorld.StepTo(sim, world.Charter.ActiveFromTick);
-        Assert.Equal((CharterState.InForce, 0), (LadderText.Charters(sim)[1].State, LadderText.Charters(sim)[1].DaysLeft));
-    }
 
     [Fact]
     [Trait("Req", "FR-UI-09")]
@@ -268,8 +200,6 @@ public sealed partial class LadderTextTests
         GameWorld world = sim.World!;
         var watcher = new MomentWatcher();
         watcher.Collect(sim, []);
-        world.AddChiefEvent(sim.Tick, ChiefEventKind.CharterChosen, "sturdy_walls", "later", 300);
-        world.AddChiefEvent(sim.Tick, ChiefEventKind.CharterInForce, "sturdy_walls", string.Empty, 0);
         world.AddChiefEvent(sim.Tick, ChiefEventKind.RumourBought, "ruins", "12,34", 80);
         world.AddChiefEvent(sim.Tick, ChiefEventKind.VeteranHired, "guard", string.Empty, 180);
         world.AddChiefEvent(sim.Tick, ChiefEventKind.HordeDeclared, "orc", "7", 5);
@@ -282,8 +212,7 @@ public sealed partial class LadderTextTests
         CinemaFile cinema = CinemaFile.Parse(File.ReadAllText(Path.Combine(TestPaths.Root, "data", "ui", "cinema.json")));
         MomentKind[] kinds =
         [
-            MomentKind.CharterChosen, MomentKind.CharterInForce, MomentKind.RumourBought, MomentKind.VeteranHired, MomentKind.HordeDeclared, MomentKind.HordeMarched,
-            MomentKind.HordeBeaten, MomentKind.HordeNotBeaten,
+            MomentKind.RumourBought, MomentKind.VeteranHired, MomentKind.HordeDeclared, MomentKind.HordeMarched, MomentKind.HordeBeaten, MomentKind.HordeNotBeaten,
         ];
         foreach (MomentKind kind in kinds)
         {
@@ -296,25 +225,20 @@ public sealed partial class LadderTextTests
         Assert.Equal((12, 34), (moments.Single(m => m.Kind == MomentKind.RumourBought).X, moments.Single(m => m.Kind == MomentKind.RumourBought).Y));
         Assert.Equal("guard", moments.Single(m => m.Kind == MomentKind.VeteranHired).Profession);
         Assert.Equal(5, moments.Single(m => m.Kind == MomentKind.HordeDeclared).Amount);
-        Assert.All(new[] { MomentKind.CharterChosen, MomentKind.HordeDeclared, MomentKind.HordeBeaten }, k => Assert.Equal(CinemaFile.LetterLevel, cinema.LevelOf(k)));
-
-        // The charter letter says it starts later when it follows a change, and now when it was the first.
-        MomentCard later = MomentText.For(moments.Single(m => m.Kind == MomentKind.CharterChosen), "town", 100, Content);
-        Assert.Equal("letter.charter.body_later", later.LetterBody!.Key);
-        Assert.Equal(Content.Charters.DelayDays.ToString(System.Globalization.CultureInfo.InvariantCulture), later.LetterBody.Args[3].Value);
-        MomentCard now = MomentText.For(new Moment(MomentKind.CharterChosen, 0) { Name = "sturdy_walls", Reason = "now" }, "town", 100, Content);
-        Assert.Equal("letter.charter.body_now", now.LetterBody!.Key);
+        Assert.All(new[] { MomentKind.HordeDeclared, MomentKind.HordeBeaten }, k => Assert.Equal(CinemaFile.LetterLevel, cinema.LevelOf(k)));
     }
 
     [Fact]
     [Trait("Req", "FR-UI-09")]
-    public void TheEraOfTheChartersTellsThatTheTownHallMayTakeOneAndOtherErasDoNot()
+    public void TheLetterOfAnEraFillsEveryPlaceOfItsTextAndNothingMore()
     {
-        MomentCard town = MomentText.For(new Moment(MomentKind.EraReached, 0) { EraId = Content.Charters.Era }, "town", 100, Content);
-        MomentCard village = MomentText.For(new Moment(MomentKind.EraReached, 0) { EraId = "village" }, "village", 100, Content);
-        Assert.Equal("letter.era.note.charter", town.LetterBody!.Args[^1].Value);
-        Assert.Equal(TextArgKind.Plain, village.LetterBody!.Args[^1].Kind);
-        Assert.Equal(string.Empty, village.LetterBody.Args[^1].Value);
+        foreach (string era in new[] { "village", "town" })
+        {
+            MomentCard card = MomentText.For(new Moment(MomentKind.EraReached, 0) { EraId = era }, era, 100, Content);
+            string[] row = _strings.Value[card.LetterBody!.Key];
+            Assert.Equal(card.LetterBody.Args.Count, Placeholders(row[1]));
+            Assert.Equal(card.LetterBody.Args.Count, Placeholders(row[2]));
+        }
     }
 
     // Steps with the scouting's part after each step.

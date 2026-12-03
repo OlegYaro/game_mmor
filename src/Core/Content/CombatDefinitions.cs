@@ -1015,7 +1015,7 @@ public sealed record MantletDef(
 /// <param name="TowerLevel">The lowest level (1-based) of the tower that takes the fit.</param>
 /// <param name="Unit">The unit whose bolt (damage, cooldown, range, attack and counter tag) the fitted ballista shoots.</param>
 /// <param name="FitCost">What a fit costs.</param>
-/// <param name="FitTicks">Ticks until a fitted ballista is ready (the Крепкие стены charter halves it).</param>
+/// <param name="FitTicks">Ticks until a fitted ballista is ready.</param>
 /// <param name="RangeBonus">Tiles added to the tower's reach.</param>
 /// <param name="CrewMin">Archers of the post that work it.</param>
 /// <param name="EraLimits">Most fits the player's settlement may have in each era, in era order (camp, village, town, fortress).</param>

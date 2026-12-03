@@ -218,7 +218,7 @@ public static class EdictRules
 
 /// <summary>
 /// The feast of a new era (wave 4b, Г9, <see cref="EdictRules.EraFeastOpen"/>): the order of the last era whose feast was held. Part of the
-/// <c>pois</c> hash after the charter, only once a feast was held, and saved as a tail block of format v25 (the era's id, <see cref="Write"/>,
+/// <c>pois</c> hash after the chief, only once a feast was held, and saved as a tail block of format v25 (the era's id, <see cref="Write"/>,
 /// <see cref="Read"/>) whose natural default is «no feast of an era yet».
 /// </summary>
 public sealed class EraFeastState : IStateHashable

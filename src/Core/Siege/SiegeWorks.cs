@@ -94,14 +94,7 @@ public static class SiegeWorks
             return HasCauldron;
         }
 
-        return Construction.CanPay(sim, CauldronCost(sim, oil)) ? null : NoMaterials;
-    }
-
-    /// <summary>What fitting a cauldron costs the player now: the data's <see cref="OilDef.FitCost"/>, nothing under a charter with <c>cauldron_free</c> (wave 4b, Г2).</summary>
-    public static IReadOnlyList<ItemAmountDef> CauldronCost(Simulation sim, OilDef oil)
-    {
-        ArgumentNullException.ThrowIfNull(oil);
-        return Buildings.CharterRules.Effect(sim, CharterEffects.CauldronFree) > 0 ? [] : oil.FitCost;
+        return Construction.CanPay(sim, oil.FitCost) ? null : NoMaterials;
     }
 
     /// <summary>Executes <see cref="FitCauldronCommand"/> (see the class remarks).</summary>
@@ -115,7 +108,7 @@ public static class SiegeWorks
 
         GameWorld world = sim.World!;
         OilDef oil = sim.Content.Siege.Oil!;
-        BuildingRules.Spend(sim, CauldronCost(sim, oil));
+        BuildingRules.Spend(sim, oil.FitCost);
         Insert(world.Combat.CauldronsList, new CauldronRecord(gate, sim.Tick + oil.FitTicks, CauldronRecord.NeverPoured));
         Building b = world.Buildings.Get(gate);
         world.AddCombatEvent(sim.Tick, CombatEventKind.CauldronFitted, gate, EntityId.None, oil.FitTicks == 0 ? "ready" : "ordered", string.Empty, b.X, b.Y);

@@ -169,7 +169,6 @@ public static partial class CampaignRules
         {
             int walkFrom = FreeTileToward(sim, world, camp.X, camp.Y, heroAt.TileX, heroAt.TileY, rules.WalkTiles, component);
             trip = walkFrom >= 0 && TravelRules.TryTrip(sim, world, heroTile, walkFrom, [hero, .. going], out arrival, out ticks);
-            ticks = MarchTicks(sim, ticks); // wave 4b (Г2): the charter's march is faster
         }
 
         if (trip)
@@ -546,7 +545,7 @@ public static partial class CampaignRules
             TravelRules.TakeOff(sim, world, traveller);
         }
 
-        ticks = Math.Max(1, MarchTicks(sim, ticks)); // wave 4b (Г2): the charter's march is faster home too
+        ticks = Math.Max(1, ticks);
         world.Factions.PartiesList[index] = party with { ReturnTick = sim.Tick + ticks, EntryTile = arrival };
         world.AddCampaignEvent(sim.Tick, CampaignEventKind.HomeBound, party.Target, string.Empty, arrival, ticks);
     }

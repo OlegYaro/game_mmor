@@ -255,11 +255,7 @@ public enum MomentKind
     /// <summary>Wave 6: the ally's guards are gone (<see cref="Moment.Reason"/> <c>home</c> or <c>turned_back</c>; <see cref="Moment.Numbers"/>: went home, fell).</summary>
     AllyLeft = 74,
 
-    /// <summary>Wave 4b-4 (Г2): the town hall took a charter (a letter «Что открылось»: what it opens, when it starts, what it cost; <see cref="Moment.Reason"/> <c>later</c> after a change).</summary>
-    CharterChosen = 75,
-
-    /// <summary>Wave 4b-4 (Г2): the effects of a charter chosen after a change are in force now (the herald).</summary>
-    CharterInForce = 76,
+    // 75 and 76 were the town hall's charter chosen and in force (cut in step 2, wave 2.2, CUT-26); the numbers stay free.
 
     /// <summary>Wave 4b-4 (Г4): a rumour of the tavern explored the ruins it named (<see cref="Moment.Amount"/> the gold, the place when known).</summary>
     RumourBought = 77,

@@ -116,8 +116,7 @@ public enum GoalConditionKind
     /// <summary>Wave 4b (Г7): the beaten Horde's stronghold is destroyed or subjugated (Core's <c>HordeRules</c>).</summary>
     StrongholdTaken = 26,
 
-    /// <summary>Wave 4b-4 (Г2): the town hall has taken a charter (Core's <c>CharterRules</c>).</summary>
-    CharterChosen = 27,
+    // 27 was the town hall's charter chosen (cut in step 2, wave 2.2, CUT-26); the number stays free.
 
     /// <summary>
     /// Concept rework 1b (A1-32, the raid warning): no raid fights at the settlement, or its militia stands (or none can be called — the

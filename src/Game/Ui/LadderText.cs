@@ -9,32 +9,6 @@ using Core.Sim;
 
 namespace Game.Ui;
 
-/// <summary>Where a charter stands for the player (wave 4b-4).</summary>
-public enum CharterStanding
-{
-    /// <summary>The settlement has not reached the charters' era.</summary>
-    Locked = 0,
-
-    /// <summary>It may be chosen now (or later, when the treasury lacks the price).</summary>
-    Open = 1,
-
-    /// <summary>Chosen and in force.</summary>
-    InForce = 2,
-
-    /// <summary>Chosen after a change: its effects start after the delay.</summary>
-    Waiting = 3,
-}
-
-/// <summary>One charter as the town hall's picker shows it.</summary>
-/// <param name="Id">Charter id (<c>charter.&lt;id&gt;.name</c>).</param>
-/// <param name="State">Where it stands.</param>
-/// <param name="Price">Gold choosing it costs now (0 for the first, free choice).</param>
-/// <param name="DelayDays">Days a change waits before the new effects start (0 for the first choice).</param>
-/// <param name="DaysLeft">Days until a waiting charter is in force (0 otherwise).</param>
-/// <param name="WhyNot">The refusal of Core (<see cref="CharterRules.WhyNot"/>), or null.</param>
-/// <param name="Effects">The lasting effects, in the data's order.</param>
-public sealed record CharterCard(string Id, CharterStanding State, int Price, int DelayDays, int DaysLeft, string? WhyNot, IReadOnlyList<CharterEffectDef> Effects);
-
 /// <summary>The Great Horde's strip on the world map: what is known, in numbers and words (the translation comes in as a function).</summary>
 /// <param name="Stage">The Horde's stage; the strip shows for <see cref="HordeStage.Declared"/> and <see cref="HordeStage.Marching"/> only.</param>
 /// <param name="ReadinessPermille">How far it is from marching (0..1000).</param>
@@ -50,16 +24,13 @@ public sealed record HordeStripInfo(HordeStage Stage, int ReadinessPermille, int
 }
 
 /// <summary>
-/// The words and the arithmetic of the development ladder's interface (wave 4b-4, 05_progression §2–§4, ADR 0037): the charters of the
-/// town hall, the tavern's rumour and veteran, the scout lodge's order, the stable's rider and the Horde's strip on the map. Godot-free,
-/// so the tests read what the panels show. It decides nothing: every refusal is Core's (<see cref="CharterRules.WhyNot"/>,
-/// <see cref="TavernRules.WhyNotRumour"/>, <see cref="Scouting.WhyNot"/>, <see cref="Stables.WhyNot"/>), only its text is made here.
+/// The words and the arithmetic of the development ladder's interface (wave 4b-4, 05_progression §2–§4, ADR 0037): the tavern's rumour
+/// and veteran, the scout lodge's order, the stable's rider and the Horde's strip on the map. Godot-free, so the tests read what the panels
+/// show. It decides nothing: every refusal is Core's (<see cref="TavernRules.WhyNotRumour"/>, <see cref="Scouting.WhyNot"/>,
+/// <see cref="Stables.WhyNot"/>), only its text is made here.
 /// </summary>
 public static class LadderText
 {
-    /// <summary>Every refusal of a charter, in Core's words (<c>ui.charter.why.*</c>).</summary>
-    public static readonly IReadOnlyList<string> CharterReasons = [CharterRules.Unknown, CharterRules.EraTooLow, CharterRules.Same, CharterRules.NoGold];
-
     /// <summary>Every refusal of the tavern's offers (<c>ui.tavern.why.*</c>).</summary>
     public static readonly IReadOnlyList<string> TavernReasons =
     [
@@ -79,66 +50,8 @@ public static class LadderText
         Stables.NoRiders, Stables.NotAStable, Stables.StableFull, Stables.NotASwordsman, Stables.InAlarm, Stables.NoGold,
     ];
 
-    /// <summary>The effect kinds a charter may have (<c>ui.charter.effect.*</c>), the ones <see cref="CharterEffects"/> names.</summary>
-    public static readonly IReadOnlyList<string> EffectKinds =
-    [
-        CharterEffects.WallHpPermille, CharterEffects.TowerHpPermille, CharterEffects.CauldronFree, CharterEffects.BallistaFitTicksPermille,
-        CharterEffects.GarrisonMoraleStart, CharterEffects.MarchSupplyDays, CharterEffects.MarchSpeedPermille, CharterEffects.IntelAgePermille,
-    ];
-
-    /// <summary>The key of a charter's name.</summary>
-    public static string NameKey(string charter) => "charter." + charter + ".name";
-
-    /// <summary>The key of «Откроет»: what a charter lets the player do (its own words, not a number).</summary>
-    public static string OpensKey(string charter) => "charter." + charter + ".opens";
-
-    /// <summary>The key of a charter effect's line (<c>{0}</c> is the value).</summary>
-    public static string EffectKey(string kind) => "ui.charter.effect." + kind;
-
-    /// <summary>The key of the line for a refusal of <paramref name="area"/> (<c>charter</c>, <c>tavern</c>, <c>scout</c>, <c>stable</c>).</summary>
+    /// <summary>The key of the line for a refusal of <paramref name="area"/> (<c>tavern</c>, <c>scout</c>, <c>stable</c>).</summary>
     public static string WhyKey(string area, string why) => "ui." + area + ".why." + why;
-
-    /// <summary>The line of effect <paramref name="effect"/>: «Стены и башни +20 % прочности».</summary>
-    public static string EffectLine(Func<string, string> tr, CharterEffectDef effect)
-    {
-        ArgumentNullException.ThrowIfNull(tr);
-        ArgumentNullException.ThrowIfNull(effect);
-        return string.Format(CultureInfo.InvariantCulture, tr(EffectKey(effect.Kind)), ShownValue(effect));
-    }
-
-    // Permille effects are shown as percent; a multiplier (500 = half) as the percent it saves; days and points as they are.
-    private static int ShownValue(CharterEffectDef effect) => effect.Kind switch
-    {
-        CharterEffects.WallHpPermille or CharterEffects.TowerHpPermille or CharterEffects.MarchSpeedPermille => effect.Value / 10,
-        CharterEffects.BallistaFitTicksPermille or CharterEffects.IntelAgePermille => (1000 - effect.Value) / 10,
-        _ => effect.Value,
-    };
-
-    /// <summary>The cards of the charters on offer, in the data's order (empty without a world or the charters' data).</summary>
-    public static IReadOnlyList<CharterCard> Charters(Simulation sim)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        if (sim.World is not { } world)
-        {
-            return [];
-        }
-
-        CharterBalanceDef rules = sim.Content.Charters;
-        bool eraReached = sim.Content.TryGet(rules.Era, out EraDef era) && Construction.CurrentEra(sim).Order >= era.Order;
-        var cards = new List<CharterCard>(rules.Charters.Count);
-        foreach (CharterDef charter in rules.Charters)
-        {
-            bool chosen = !world.Charter.IsDefault && string.Equals(world.Charter.Charter, charter.Id, StringComparison.Ordinal);
-            CharterStanding state = !eraReached ? CharterStanding.Locked
-                : !chosen ? CharterStanding.Open
-                : CharterRules.InForce(sim) ? CharterStanding.InForce : CharterStanding.Waiting;
-            int left = state == CharterStanding.Waiting ? DaysUntil(sim, world.Charter.ActiveFromTick) : 0;
-            bool first = world.Charter.IsDefault;
-            cards.Add(new CharterCard(charter.Id, state, CharterRules.PriceNow(sim), first ? 0 : rules.DelayDays, left, CharterRules.WhyNot(sim, charter.Id), charter.Effects));
-        }
-
-        return cards;
-    }
 
     /// <summary>Whole game days from now to <paramref name="tick"/>, rounded up; 0 when it is not ahead.</summary>
     public static int DaysUntil(Simulation sim, long tick)

@@ -401,9 +401,6 @@ internal static class DesignAuditThresholds
     /// </summary>
     public const int LadderNoTaxDay = 44;
 
-    /// <summary>P11 (goal): the residents and the worth of any two charters' bots differ by at most this share (permille) on every seed.</summary>
-    public const int LadderCharterSpreadPermille = 150;
-
     /// <summary>P12 (strict): the nearest camp is a war camp (level 2) from this day …</summary>
     public const int LadderWarcampFromDay = 18;
 

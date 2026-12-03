@@ -21,25 +21,11 @@ public static partial class CampaignRules
         return (long)eaters * sim.Content.Campaign.FoodPerFighterPerDay * SupplyDays(sim);
     }
 
-    /// <summary>
-    /// The days of supplies a campaign takes now: <see cref="CampaignBalanceDef.SupplyDays"/> and the days of the charter in force (wave 4b,
-    /// Г2: «Вольные дружины» 3 → 5).
-    /// </summary>
+    /// <summary>The days of supplies a campaign takes: <see cref="CampaignBalanceDef.SupplyDays"/>.</summary>
     public static int SupplyDays(Simulation sim)
     {
         ArgumentNullException.ThrowIfNull(sim);
-        return Math.Max(0, sim.Content.Campaign.SupplyDays + Buildings.CharterRules.Effect(sim, CharterEffects.MarchSupplyDays));
-    }
-
-    /// <summary>
-    /// The ticks of a trip of the campaign off the map that would take <paramref name="ticks"/>: shorter by the thousandths of speed of the
-    /// charter in force (wave 4b, Г2: «Вольные дружины» +20 %), at least one.
-    /// </summary>
-    public static long MarchTicks(Simulation sim, long ticks)
-    {
-        ArgumentNullException.ThrowIfNull(sim);
-        int speed = Math.Max(0, Buildings.CharterRules.Effect(sim, CharterEffects.MarchSpeedPermille));
-        return speed == 0 ? ticks : Math.Max(1, ticks * 1000 / (1000 + speed));
+        return Math.Max(0, sim.Content.Campaign.SupplyDays);
     }
 
     /// <summary>

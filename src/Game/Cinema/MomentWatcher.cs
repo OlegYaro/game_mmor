@@ -775,13 +775,7 @@ public sealed class MomentWatcher
                     moments.Add(new Moment(MomentKind.Deserted, e.Tick) { Amount = e.Amount });
                     break;
 
-                // Wave 4b-4: the development ladder (charters, the tavern, the Great Horde).
-                case Core.Heroes.ChiefEventKind.CharterChosen:
-                    moments.Add(new Moment(MomentKind.CharterChosen, e.Tick) { Name = e.Name, Reason = e.Reason, Amount = e.Amount });
-                    break;
-                case Core.Heroes.ChiefEventKind.CharterInForce:
-                    moments.Add(new Moment(MomentKind.CharterInForce, e.Tick) { Name = e.Name });
-                    break;
+                // Wave 4b-4: the development ladder (the tavern, the Great Horde).
                 case Core.Heroes.ChiefEventKind.RumourBought:
                     moments.Add(PlaceOf(new Moment(MomentKind.RumourBought, e.Tick) { Name = e.Name, Amount = e.Amount }, e.Reason));
                     break;

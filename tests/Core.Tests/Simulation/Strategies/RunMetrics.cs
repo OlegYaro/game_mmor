@@ -389,9 +389,6 @@ internal sealed class RunMetrics
                     _edictsIssued++;
                     Reach("edict");
                     break;
-                case Core.Heroes.ChiefEventKind.CharterChosen:
-                    Reach("charter:" + e.Name); // wave 4b (Г2)
-                    break;
                 case Core.Heroes.ChiefEventKind.RumourBought:
                     _rumoursBought++;
                     Reach("rumour");
@@ -1033,7 +1030,6 @@ internal sealed class RunMetrics
         Add("goals_done", _goalTicks.Count);
         Add("short_empty", _shortEmpty);
         Add("medium_empty", _mediumEmpty);
-        Add("charter", Core.Buildings.CharterRules.Chosen(sim)?.Id ?? "-");
         Add("scouted", world.Factions.Intel.Records.Count(r => r.Observer == FactionIds.Player && r.Settlement != Building.PlayerSettlement));
         Add("scouts_out", world.Scouting.Trips.Count);
         foreach (string kind in new[] { "orc_ram", "siege_mantlet", "siege_ballista", "siege_catapult" })

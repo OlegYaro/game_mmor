@@ -173,16 +173,6 @@ internal sealed class GuidedStrategy : StrategyBase
                     }
 
                     continue;
-                case GoalConditionKind.CharterChosen:
-                    // Wave 4b (Г2): "the town hall's charters": the first of the list, free the first time.
-                    if (Core.Buildings.CharterRules.Chosen(bot.Sim) is null
-                        && Core.Buildings.CharterRules.WhyNot(bot.Sim, bot.Content.Charters.Charters[0].Id) is null)
-                    {
-                        bot.Enqueue(new Core.Buildings.ChooseCharterCommand(bot.Content.Charters.Charters[0].Id));
-                        return true;
-                    }
-
-                    continue;
                 case GoalConditionKind.CampTaken or GoalConditionKind.StrongholdTaken:
                     // Wave 4b (Г8): "take a camp with a campaign": six soldiers, then «Выступить» and «Штурм!» as the panel says.
                     if (GoalTargetsAnArmy(bot))

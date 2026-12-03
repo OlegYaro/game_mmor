@@ -236,13 +236,6 @@
       ]
     },
     {
-      "id": "choose_charter",
-      "horizon": "medium",
-      "conditions": [
-        { "kind": "charter_chosen", "count": 1 }
-      ]
-    },
-    {
       "id": "iron_chain",
       "horizon": "medium",
       "conditions": [

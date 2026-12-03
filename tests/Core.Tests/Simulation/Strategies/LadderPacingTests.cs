@@ -6,7 +6,7 @@ namespace Core.Tests.Sim.Strategies;
 /// <summary>
 /// Wave 4b (Г10, 05_progression §6.3 п. 8, critic К1): the quick regression of the ladder's pace on the map the menu offers — one seed, 30 days,
 /// <c>design_ladder</c> on a 1024 map (about 15 s). The panel's middle line never stands empty in a decision (P5), the bot plays no bugs, it
-/// follows its chain of goals (a village, the first raid beaten, a town with its charter) and plays the same game twice. The full set P1–P14
+/// follows its chain of goals (a village, the first raid beaten, a town) and plays the same game twice. The full set P1–P14
 /// stays in <see cref="DesignAuditTests"/>. Category <c>Simulation</c>: <c>tools/test.sh --filter Category=Simulation</c>.
 /// </summary>
 public sealed class LadderPacingTests(ITestOutputHelper output)
@@ -30,7 +30,7 @@ public sealed class LadderPacingTests(ITestOutputHelper output)
         long gapEarly = run.Rows[11].Long("goal_gap_max_0_12");
         long gapLate = run.Last.Long("goal_gap_max_12_60");
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"design_ladder, 1024, seed {Seed}, {Days} days: {run.Last.Get("goals_done")} goals done, the longest wait {gapEarly / (double)AuditRun.TicksPerDay:0.0} days (0–12) and {gapLate / (double)AuditRun.TicksPerDay:0.0} days (12–{Days}), middle line empty in {run.Last.Get("medium_empty")} decisions, the next goal «{run.Last.Get("next_goal")}», era {run.Last.Get("era")}, charter {run.Last.Get("charter")}"));
+            $"design_ladder, 1024, seed {Seed}, {Days} days: {run.Last.Get("goals_done")} goals done, the longest wait {gapEarly / (double)AuditRun.TicksPerDay:0.0} days (0–12) and {gapLate / (double)AuditRun.TicksPerDay:0.0} days (12–{Days}), middle line empty in {run.Last.Get("medium_empty")} decisions, the next goal «{run.Last.Get("next_goal")}», era {run.Last.Get("era")}"));
         foreach (string milestone in run.Milestones.Keys.Where(k => k.StartsWith("goal:", StringComparison.Ordinal)).OrderBy(k => run.Milestones[k]))
         {
             output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  day {run.DayOf(milestone):0.0}: {milestone}"));
@@ -42,7 +42,7 @@ public sealed class LadderPacingTests(ITestOutputHelper output)
         Assert.True(run.Last.Long("goals_done") >= MinGoalsDone, $"only {run.Last.Get("goals_done")} goals of the panel done in {Days} days");
         Assert.True(run.DayOf("goal:become_village") is { } village && village <= DesignAuditThresholds.DesignVillageByDay, "a village by day 9");
         Assert.True(run.Milestones.ContainsKey("goal:beat_raid"), "the first raid beaten in a month");
-        Assert.True(run.Milestones.ContainsKey("goal:become_town") && run.Milestones.ContainsKey("goal:choose_charter"), "a town with its charter in a month");
+        Assert.True(run.Milestones.ContainsKey("goal:become_town"), "a town in a month");
         // Concept rework 1b (A1-32): «scout_camp» is a plan of the ribbon, shown only with barracks; the bot's own scouting counts.
         Assert.True(run.Milestones.ContainsKey("scout_lodge") && run.Milestones.ContainsKey("camp_scouted"), "a scout lodge and a camp scouted in a month");
     }

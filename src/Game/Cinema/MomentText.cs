@@ -352,15 +352,12 @@ public static class MomentText
                 TextArg newRuler = TextArg.Key(RulerKey(m.EraId));
                 TextArg built = TextArg.Keys(buildings.Select(BuildingKey));
                 TextArg improved = TextArg.Keys(upgrades.Select(u => BuildingKey(u.Building)).Distinct());
-
-                // Wave 4b-4: the era of the charters says that the town hall may take one now.
-                TextArg note = string.Equals(m.EraId, content.Charters.Era, StringComparison.Ordinal) ? TextArg.Key("letter.era.note.charter") : TextArg.Plain(string.Empty);
                 TextLine body = (buildings.Count > 0, upgrades.Count > 0) switch
                 {
-                    (true, true) => TextLine.Of("letter.era.body_upgrades", newRuler, built, improved, note),
-                    (true, false) => TextLine.Of("letter.era.body", newRuler, built, note),
-                    (false, true) => TextLine.Of("letter.era.body_upgrades_only", newRuler, improved, note),
-                    _ => TextLine.Of("letter.era.body_none", newRuler, note),
+                    (true, true) => TextLine.Of("letter.era.body_upgrades", newRuler, built, improved),
+                    (true, false) => TextLine.Of("letter.era.body", newRuler, built),
+                    (false, true) => TextLine.Of("letter.era.body_upgrades_only", newRuler, improved),
+                    _ => TextLine.Of("letter.era.body_none", newRuler),
                 };
                 return Card(m, herald: TextLine.Of("title.era." + m.EraId), chronicle: TextLine.Of("chronicle.era", TextArg.Key("title.era." + m.EraId), newRuler), mark: "mark_crown") with
                 {
@@ -495,44 +492,25 @@ public static class MomentText
                     Signature = TextLine.Of("letter.deserted.sign"),
                     Seal = SealKind.Threat,
                 };
-            case MomentKind.CharterChosen:
-            case MomentKind.CharterInForce:
             case MomentKind.RumourBought:
             case MomentKind.VeteranHired:
             case MomentKind.HordeDeclared:
             case MomentKind.HordeMarched:
             case MomentKind.HordeBeaten:
             case MomentKind.HordeNotBeaten:
-                return LadderCard(m, ruler, faction, content);
+                return LadderCard(m, ruler, faction);
             default:
                 throw new ArgumentOutOfRangeException(nameof(m), m.Kind, "No words for this moment.");
         }
     }
 
-    // Wave 4b-4: the development ladder. A charter chosen has the letter «Что открылось» (what it opens, when it starts, what it cost); the
-    // Horde's declaration and its defeat have letters (the days it gives, the days the stronghold stays weak); the rest is told by the herald
-    // and the chronicle.
-    private static MomentCard LadderCard(Moment m, TextArg ruler, TextArg faction, ContentCatalog content)
+    // Wave 4b-4: the development ladder. The Horde's declaration and its defeat have letters (the days it gives, the days the stronghold
+    // stays weak); the rest is told by the herald and the chronicle.
+    private static MomentCard LadderCard(Moment m, TextArg ruler, TextArg faction)
     {
         TextArg amount = Number(m.Amount);
         switch (m.Kind)
         {
-            case MomentKind.CharterChosen:
-                TextArg charter = TextArg.Key("charter." + m.Name + ".name");
-                TextArg opens = TextArg.Key("charter." + m.Name + ".opens");
-                bool later = m.Reason == "later";
-                return Card(m, herald: TextLine.Of("herald.charter_chosen", charter), chronicle: TextLine.Of("chronicle.charter_chosen", charter), mark: "mark_crown") with
-                {
-                    LetterTitle = TextLine.Of("letter.charter.title", charter),
-                    LetterBody = later
-                        ? TextLine.Of("letter.charter.body_later", ruler, charter, opens, Number(content.Charters.DelayDays), amount)
-                        : TextLine.Of("letter.charter.body_now", ruler, charter, opens, amount),
-                    Signature = TextLine.Of("letter.sign.scribe"),
-                    Seal = SealKind.Good,
-                };
-            case MomentKind.CharterInForce:
-                TextArg started = TextArg.Key("charter." + m.Name + ".name");
-                return Card(m, herald: TextLine.Of("herald.charter_in_force", started), chronicle: TextLine.Of("chronicle.charter_in_force", started), mark: "mark_crown");
             case MomentKind.RumourBought:
                 return Card(m, herald: TextLine.Of("herald.rumour_bought", amount), chronicle: TextLine.Of("chronicle.rumour_bought"), mark: "mark_sack");
             case MomentKind.VeteranHired:

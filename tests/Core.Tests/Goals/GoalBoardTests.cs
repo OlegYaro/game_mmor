@@ -344,7 +344,7 @@ public sealed class GoalBoardTests
     public void TheMiddleLineWalksTheLadderToTheHordeAndItsNewConditionsReadCore()
     {
         Assert.Equal(
-            ["become_village", "staff_sawmill", "staff_stonecutter", "bread_chain", "storage_two", "houses_two", "become_town", "choose_charter", "iron_chain",
+            ["become_village", "staff_sawmill", "staff_stonecutter", "bread_chain", "storage_two", "houses_two", "become_town", "iron_chain",
                 "build_chapel", "houses_three", "scout_camp", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint", "become_fortress", "beat_horde", "take_stronghold"],
             Data.Of(GoalHorizon.Medium).Select(g => g.Id));
         Assert.Equal(["scout_camp", "build_siege_workshop", "take_warcamp", "find_catapult_blueprint"], Data.Of(GoalHorizon.Medium).Where(GoalBoard.IsPlan).Select(g => g.Id));
@@ -378,11 +378,6 @@ public sealed class GoalBoardTests
         Assert.True(Of("find_catapult_blueprint").Met);
         Assert.Equal(HordeStage.None, HordeRules.Stage(sim));
         Assert.False(Of("beat_horde").Met);
-
-        // Wave 4b-4: the town hall's charter is a step of the middle line once one is taken.
-        Assert.False(Of("choose_charter").Met);
-        world.Charter.Charter = "sturdy_walls";
-        Assert.True(Of("choose_charter").Met);
     }
 
     /// <summary>

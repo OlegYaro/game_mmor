@@ -25,7 +25,6 @@ public sealed partial class MomentTextTests
         [
             MomentKind.TalentChosen, MomentKind.GearFound, MomentKind.BlueprintFound, MomentKind.EdictIssued, MomentKind.EdictEnded, MomentKind.GoalChosen,
             MomentKind.MilestoneReached, MomentKind.PartyWon, MomentKind.Setback, MomentKind.EngineBuilt, MomentKind.EngineDestroyed, MomentKind.OrderGiven,
-            MomentKind.CharterChosen, MomentKind.CharterInForce,
         ];
         foreach (MomentKind kind in Enum.GetValues<MomentKind>().Where(k => k != MomentKind.Found && !chief.Contains(k)))
         {
@@ -74,14 +73,6 @@ public sealed partial class MomentTextTests
         }
 
         yield return new Moment(MomentKind.Setback, 10) { Name = "120", Reason = "340", Amount = 5 };
-
-        // Wave 4b-4: a charter of the town hall, taken at once, taken after a change, and in force after its delay.
-        foreach (CharterDef charter in Content.Charters.Charters)
-        {
-            yield return new Moment(MomentKind.CharterChosen, 10) { Name = charter.Id, Reason = "now", Amount = 0 };
-            yield return new Moment(MomentKind.CharterChosen, 10) { Name = charter.Id, Reason = "later", Amount = Content.Charters.SwitchGold };
-            yield return new Moment(MomentKind.CharterInForce, 10) { Name = charter.Id };
-        }
 
         // Wave 5b-1: the engine moments name the engine's unit; built or not, the player's or the enemy's.
         foreach (EngineDef engine in Content.Siege.EngineList)
