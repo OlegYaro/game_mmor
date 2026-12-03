@@ -49,6 +49,7 @@
     <Compile Include="../../src/Game/Ui/EnemyIntent.cs" Link="Ui/EnemyIntent.cs" />
     <Compile Include="../../src/Game/Ui/PlateCrowd.cs" Link="Ui/PlateCrowd.cs" />
     <Compile Include="../../src/Game/Ui/KeySheet.cs" Link="Ui/KeySheet.cs" />
+    <Compile Include="../../src/Game/Ui/HelpTopics.cs" Link="Ui/HelpTopics.cs" />
     <Compile Include="../../src/Game/Ui/CursorVerb.cs" Link="Ui/CursorVerb.cs" />
     <Compile Include="../../src/Game/World/BuildJuice.cs" Link="World/BuildJuice.cs" />
     <Compile Include="../../src/Game/World/CollapseFx.cs" Link="World/CollapseFx.cs" />

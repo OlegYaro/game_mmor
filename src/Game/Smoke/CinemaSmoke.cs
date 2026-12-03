@@ -164,13 +164,38 @@ public static class CinemaSmoke
             return $"cinema: the chronicle has {director.Chronicle.Entries.Count} entries, its window shows {shown}";
         }
 
-        string? album = CheckAlbum(host, sim, director, camera, ui);
+        string? album = CheckAlbum(host, sim, director, camera, ui) ?? CheckHelp(root, director);
         if (album is not null)
         {
             return album;
         }
 
         GD.Print($"Smoke cinema: dawn skipped, raid letter with the pause and the arrow, horde scene {director.ScenesPlayed} played, camera back, chronicle {shown} entries, album and photo mode");
+        return null;
+    }
+
+    // UX-15: the storage window's «?» and a «?» of the raids open the chronicle on the guide's page, its words translated, its live
+    // numbers under them.
+    private static string? CheckHelp(GameRoot root, MomentDirector director)
+    {
+        if (root.FindChild("HelpStorage", true, false) is not BaseButton storage || root.FindChild("HelpRaids", true, false) is not BaseButton)
+        {
+            return "cinema: the «?» of the storage window or of the goals panel is missing";
+        }
+
+        storage.EmitSignal(BaseButton.SignalName.Pressed);
+        ChroniclePane book = director.Book;
+        string title = book.Tr(HelpTopics.TitleKey(HelpTopic.Storage));
+        bool storagePage = book.Tab == ChroniclePane.HelpTab && book.Topic == HelpTopic.Storage && book.HelpText.Contains(title, StringComparison.Ordinal);
+        HelpTopics.Open(HelpTopic.Raids);
+        string text = book.HelpText;
+        book.ShowTab(ChroniclePane.NewsTab);
+        book.Close();
+        if (!storagePage || book.Topic != HelpTopic.Raids || text.Contains("ui.fx.help.", StringComparison.Ordinal) || text.Split('\n').Length < 6)
+        {
+            return $"cinema: the guide did not show its pages (storage page {storagePage}, topic {book.Topic}): '{text}'";
+        }
+
         return null;
     }
 

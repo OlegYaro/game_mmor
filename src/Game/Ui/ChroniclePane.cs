@@ -32,8 +32,18 @@ public partial class ChroniclePane : HubPane
     /// <summary>Tab «Альбом» (VIS-34).</summary>
     public const int AlbumTab = 2;
 
+    /// <summary>Tab «Справка» (UX-15): the guide «Как это устроено».</summary>
+    public const int HelpTab = 3;
+
     /// <summary>Most pictures the tab shows (the newest); the rest stay in the album folder.</summary>
     public const int AlbumShown = 24;
+
+    private VBoxContainer _helpPage = null!;
+    private Segmented _helpTopics = null!;
+    private VBoxContainer _helpText = null!;
+    private Label _helpNow = null!;
+    private string _helpLocale = string.Empty;
+    private HelpTopic _helpShown = (HelpTopic)(-1);
 
     private const int ThumbWidth = AlbumRules.Width * 2 / 5;
     private const int ThumbHeight = AlbumRules.Height * 2 / 5;
@@ -67,6 +77,39 @@ public partial class ChroniclePane : HubPane
     /// <summary>Pictures shown on the tab «Альбом» (smoke tests).</summary>
     public int ShownShots => _shownShots;
 
+    /// <summary>The page of the guide chosen on the tab «Справка».</summary>
+    public HelpTopic Topic { get; private set; } = HelpTopic.Arrivals;
+
+    /// <summary>The words shown on the tab «Справка» now: the page's title and paragraphs, then the live numbers (smoke tests).</summary>
+    public string HelpText
+    {
+        get
+        {
+            var text = new System.Text.StringBuilder();
+            foreach (Node child in _helpText.GetChildren())
+            {
+                if (child is Label label)
+                {
+                    text.Append(label.Text).Append('\n');
+                }
+            }
+
+            return text.Append(_helpNow.Text).ToString();
+        }
+    }
+
+    /// <summary>Opens the chronicle on the guide's page <paramref name="topic"/> (a «?» was pressed).</summary>
+    public void ShowHelp(HelpTopic topic)
+    {
+        Topic = topic;
+        Open();
+        ShowTab(HelpTab);
+    }
+
+    public override void _EnterTree() => HelpTopics.Requested += ShowHelp;
+
+    public override void _ExitTree() => HelpTopics.Requested -= ShowHelp;
+
     /// <summary>The player asked to see the place of an entry.</summary>
     public event Action<ChronicleEntry>? ShowRequested;
 
@@ -82,14 +125,15 @@ public partial class ChroniclePane : HubPane
     /// <summary>The tab shown now.</summary>
     public int Tab { get; private set; }
 
-    /// <summary>Shows tab <paramref name="tab"/> (<see cref="NewsTab"/>, <see cref="LettersTab"/> or <see cref="AlbumTab"/>).</summary>
+    /// <summary>Shows tab <paramref name="tab"/> (<see cref="NewsTab"/>, <see cref="LettersTab"/>, <see cref="AlbumTab"/> or <see cref="HelpTab"/>).</summary>
     public void ShowTab(int tab)
     {
-        Tab = Math.Clamp(tab, NewsTab, AlbumTab);
+        Tab = Math.Clamp(tab, NewsTab, HelpTab);
         _tabs.Select(Tab);
         _newsPage.Visible = Tab == NewsTab;
         _lettersPage.Visible = Tab == LettersTab;
         _albumPage.Visible = Tab == AlbumTab;
+        _helpPage.Visible = Tab == HelpTab;
         Refresh();
     }
 
@@ -98,7 +142,7 @@ public partial class ChroniclePane : HubPane
     {
         ThemeTypeVariation = UiTheme.LooseColumn;
         SizeFlagsVertical = SizeFlags.ExpandFill;
-        _tabs = new Segmented("ChronicleTabs", ["ui.chronicle.tab.news", "ui.chronicle.tab.letters", "ui.fx.album.tab"]);
+        _tabs = new Segmented("ChronicleTabs", ["ui.chronicle.tab.news", "ui.chronicle.tab.letters", "ui.fx.album.tab", HelpTopics.Prefix + "tab"]);
         _tabs.Chosen += ShowTab;
         AddChild(_tabs);
 
@@ -127,6 +171,23 @@ public partial class ChroniclePane : HubPane
         album.AddChild(_noShots);
         _shots = new VBoxContainer { Name = "Shots", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseColumn };
         album.AddChild(_shots);
+
+        // UX-15: the guide — a switch of its pages, the page's words, then what the rule says in this game now.
+        _helpPage = Page("HelpPage", out VBoxContainer help);
+        _helpTopics = new Segmented("HelpTopics", [.. HelpTopics.All.Select(HelpTopics.TitleKey)]);
+        _helpTopics.Chosen += i =>
+        {
+            Topic = HelpTopics.All[Math.Clamp(i, 0, HelpTopics.All.Count - 1)];
+            Refresh();
+        };
+        help.AddChild(_helpTopics);
+        _helpText = new VBoxContainer { Name = "HelpText", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseColumn };
+        help.AddChild(_helpText);
+        help.AddChild(new KitHeader("HelpNow", HelpTopics.Prefix + "now"));
+        _helpNow = UiTheme.Label(string.Empty, UiTheme.Muted);
+        _helpNow.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _helpNow.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        help.AddChild(_helpNow);
         ShowTab(NewsTab);
     }
 
@@ -141,6 +202,52 @@ public partial class ChroniclePane : HubPane
         if (Tab == AlbumTab)
         {
             UpdateAlbum(host, language);
+        }
+        else if (Tab == HelpTab)
+        {
+            UpdateHelp(host);
+        }
+    }
+
+    // The guide's page: its words rebuilt when the page or the language changed, the live numbers every refresh.
+    private void UpdateHelp(SimulationHost host)
+    {
+        string locale = TranslationServer.GetLocale();
+        if (Topic != _helpShown || !string.Equals(locale, _helpLocale, StringComparison.Ordinal))
+        {
+            _helpShown = Topic;
+            _helpLocale = locale;
+            _helpTopics.Select(HelpTopics.All.ToList().IndexOf(Topic));
+            Clear(_helpText);
+            Label title = UiTheme.Label(Tr(HelpTopics.TitleKey(Topic)), UiTheme.Strong);
+            title.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+            _helpText.AddChild(title);
+            foreach (string key in HelpTopics.ParagraphKeys(Topic))
+            {
+                Label paragraph = UiTheme.Label(Tr(key));
+                paragraph.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                paragraph.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+                _helpText.AddChild(paragraph);
+            }
+        }
+
+        _helpNow.Text = host.Simulation is { World: not null } sim ? HelpNow(sim) : string.Empty;
+    }
+
+    // What the page's rule says in this game now: the same lines the goals panel and the storage window show.
+    private string HelpNow(Core.Sim.Simulation sim)
+    {
+        switch (Topic)
+        {
+            case HelpTopic.Arrivals:
+                StateLine arrival = SettlementText.Arrival(this, sim);
+                return arrival.Text + "\n" + arrival.Tooltip;
+            case HelpTopic.Raids:
+                StateLine threat = SettlementText.Threat(this, sim);
+                return threat.Text + "\n" + threat.Tooltip;
+            default:
+                Core.Economy.StorageFill fill = Core.Economy.StorageFill.Capture(sim);
+                return fill.Capacity == 0 ? Tr("ui.storage.none") : BuildingText.Format(this, "ui.storage.cells", fill.Used, fill.Capacity, fill.Storages.Count);
         }
     }
 

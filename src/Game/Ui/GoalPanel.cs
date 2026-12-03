@@ -184,10 +184,14 @@ public partial class GoalPanel : PanelContainer
         _growth = Small();
         _growth.Name = "Growth";
         _arrival = Small();
+        _arrival.Name = "Arrival";
         _threat = Small();
+        _threat.Name = "Threat";
         _more.AddChild(_growth);
-        _more.AddChild(_arrival);
-        _more.AddChild(_threat);
+
+        // UX-15: a «?» after the wanderer's chance and the orcs' line opens the guide's page about them.
+        _more.AddChild(HelpButton.Row(_arrival, HelpTopic.Arrivals));
+        _more.AddChild(HelpButton.Row(_threat, HelpTopic.Raids));
         _body.AddChild(_more);
 
         _details = new KitButton("GoalDetails", ButtonKind.Ghost, "ui.goals.more");

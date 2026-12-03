@@ -431,6 +431,7 @@ public partial class StorageWindow : KitWindow
         summary.AddChild(_cellsBar);
         summary.AddChild(_food);
         summary.AddChild(_deposit);
+        summary.AddChild(HelpButton.For(HelpTopic.Storage)); // UX-15: how the storages fill
         _stockPage.AddChild(summary);
         _full = new StatusLine("Full") { Visible = false };
         _stockPage.AddChild(_full);
