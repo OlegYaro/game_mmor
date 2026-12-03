@@ -33,6 +33,7 @@
       "skillSpeedPermillePerPoint": 25,
       "initialSkillMax": 6,
       "jobSearchMarginTiles": 8,
+      "jobDangerTiles": 12,
       "convoyWaitTicks": 300,
       "trendWindowDays": 3,
       "lowFoodDays": 3,

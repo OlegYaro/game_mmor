@@ -25,7 +25,8 @@ internal static class JobSearch
     /// <summary>
     /// The nearest tile with a node of <paramref name="kind"/> that <paramref name="holder"/> can work (a planted or
     /// regrown tree counts, a stump does not): inside the territory disc grown by <paramref name="margin"/>, with stock
-    /// left, not reserved, not banned for the holder, and with a neighbour in the holder's connectivity component. Rings by Chebyshev distance from
+    /// left, not reserved, not banned for the holder, not watched by a hostile fighter (<see cref="JobDanger"/>, step 1, AX23), and with a
+    /// neighbour in the holder's connectivity component. Rings by Chebyshev distance from
     /// (<paramref name="x"/>, <paramref name="y"/>); inside a ring the lowest tile index wins. -1 when there is none.
     /// </summary>
     /// <param name="checkedTiles">Incremented by every tile looked at.</param>
@@ -42,6 +43,7 @@ internal static class JobSearch
         int maxRing = Math.Max(Math.Max(x - minX, maxX - x), Math.Max(y - minY, maxY - y));
         ReadOnlySpan<ResourceKind> kinds = world.Map.ResourceKinds;
         bool grownTrees = kind == ResourceKind.Tree && world.Tiles.FloraTiles > 0;
+        var danger = new JobDanger(sim, world, minX, minY, maxX, maxY);
         for (int ring = 0; ring <= maxRing; ring++)
         {
             // Row by row, left to right: the first hit of a ring has the lowest index.
@@ -67,7 +69,7 @@ internal static class JobSearch
                         && world.Tiles.GetEffectiveResource(tx, ty) == kind && world.Tiles.GetEffectiveAmount(tx, ty) > 0
                         && !world.Reservations.IsReserved(ReservationTarget.OfTile(index))
                         && !world.Reservations.IsBanned(holder, ReservationTarget.OfTile(index), sim.Tick)
-                        && CanApproach(world.Pathfinder, component, tx, ty))
+                        && CanApproach(world.Pathfinder, component, tx, ty) && !danger.Watches(tx, ty))
                     {
                         return index;
                     }
@@ -92,7 +94,8 @@ internal static class JobSearch
     /// to the houses and the roads does not grow over again. Rings by Chebyshev distance from the felled tile, inside a ring the
     /// lowest tile index. Since wave 3 a tree felled on the cleared land, with no such tile within the plant radius, still owes
     /// its sapling to the nearest fitting tile within <see cref="RegrowthBalanceDef.PlantFarRadius"/>: the cleared land stays
-    /// clear and the forest keeps its trees. -1 when there is none (the planter keeps its debt for a later felled tree).
+    /// clear and the forest keeps its trees. A tile a hostile fighter watches (<see cref="JobDanger"/>, AX23) is skipped. -1 when there is
+    /// none (the planter keeps its debt for a later felled tree).
     /// </summary>
     /// <remarks>
     /// Decision of 24.10.2026 (P-70): planting next to stumps only when nothing was left to fell (M3a wave 3) never
@@ -111,6 +114,7 @@ internal static class JobSearch
         TerrainMap terrain = world.Map.Terrain;
         int reach = Math.Max(regrowth.PlantRadius, regrowth.PlantFarRadius);
         List<(int X0, int Y0, int X1, int Y1)> near = BuildingsNear(sim, world, x, y, reach + regrowth.PlantBuildingDistance);
+        var danger = new JobDanger(sim, world, x - reach, y - reach, x + reach, y + reach);
         for (int ring = 0; ring <= reach; ring++)
         {
             // Row by row, left to right: the first hit of a ring has the lowest index.
@@ -133,7 +137,7 @@ internal static class JobSearch
                         && !world.Tiles.HasTreeWithin(tx, ty, spacing) && !ReservedWithin(world, tx, ty, spacing)
                         && CanApproach(world.Pathfinder, component, tx, ty) && !NextToBuilding(world, tx, ty)
                         && FarFrom(near, tx, ty, regrowth.PlantBuildingDistance)
-                        && IsForestLand(world, regrowth, tx, ty))
+                        && IsForestLand(world, regrowth, tx, ty) && !danger.Watches(tx, ty))
                     {
                         return index;
                     }

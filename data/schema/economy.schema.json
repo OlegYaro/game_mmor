@@ -303,6 +303,13 @@
             "additionalProperties": false,
             "default": null,
             "description": "Wave 3 (К8, К35): what a soldier costs a day; omitted: soldiers cost nothing beyond a resident."
+          },
+          "jobDangerTiles": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 64,
+            "description": "Concept rework step 1 (AX23): a gatherer or a planter takes no node or tile within this many tiles (Chebyshev) of a fighter hostile to the player that can fight, such as the guard of a place of power; 0: off (provisional)."
           }
         },
         "required": [

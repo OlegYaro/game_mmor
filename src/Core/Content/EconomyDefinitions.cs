@@ -53,6 +53,10 @@ namespace Core.Content;
 /// <param name="TrendWindowDays">Completed game days the top bar's trend averages over (<see cref="Economy.EconomyTrend"/>).</param>
 /// <param name="LowFoodDays">The top bar marks food as low while it lasts fewer days than this (and as gone at 0 days).</param>
 /// <param name="LowStockDays">The top bar marks a slot as low while its trend empties it in fewer days than this (and as gone at 0).</param>
+/// <param name="JobDangerTiles">
+/// Concept rework step 1 (AX23): a gatherer or a planter takes no node or tile within this many tiles (Chebyshev) of a fighter hostile
+/// to the player that can fight (<see cref="Jobs.JobDanger"/>); 0 turns the check off.
+/// </param>
 public sealed record EconomyBalanceDef(
     [property: RegularExpression(ContentId.Pattern)] string Id,
     [property: Range(1, 100)] [property: Description("Food units one resident eats per game day (provisional).")] int FoodPerResidentPerDay,
@@ -99,7 +103,10 @@ public sealed record EconomyBalanceDef(
     [property: Description("Wave 3 (AO14): the newcomer's chance, in thousandths, in a feared settlement (see arrivalFearDays; provisional).")]
     int ArrivalFearPermille = 1000,
     [property: Description("Wave 3 (К8, К35): what a soldier costs a day; omitted: soldiers cost nothing beyond a resident.")]
-    ArmyUpkeepDef? Army = null) : IContentDef
+    ArmyUpkeepDef? Army = null,
+    [property: Range(0, 64)]
+    [property: Description("Concept rework step 1 (AX23): a gatherer or a planter takes no node or tile within this many tiles (Chebyshev) of a fighter hostile to the player that can fight, such as the guard of a place of power; 0: off (provisional).")]
+    int JobDangerTiles = 0) : IContentDef
 {
     /// <summary>Checks the cross-field rules that attributes cannot express.</summary>
     /// <returns>(JSON path below the definition, message) per problem.</returns>
