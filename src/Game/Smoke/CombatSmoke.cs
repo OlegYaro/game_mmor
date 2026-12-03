@@ -109,6 +109,10 @@ public static class CombatSmoke
         }
 
         EntityId guard = world.Residents.Entities[0];
+
+        // Q18: the guard is squad 2, whose colour is the second of the player's family.
+        host.Send(new SetSquadCommand(2, new UnitSelection([guard])));
+        sim.Step();
         EntityId enemy = SpawnOrc(host, world, guard);
         if (enemy == EntityId.None)
         {
@@ -131,8 +135,15 @@ public static class CombatSmoke
             return "combat: an unhurt orc has a plaque or a health bar";
         }
 
+        if (TunicOf(sprite.Material) is not { } orcTunic || layer.ColourOf(enemy) != 0 || !Near(orcTunic, SquadColors.Of(SquadColors.OtherSide, 0)))
+        {
+            return $"combat: the orc's tunic is not the orcs' first colour (colour {layer.ColourOf(enemy)}, tunic {TunicOf(sprite.Material)})";
+        }
+
         ResidentLayer? residents = root.ResidentLayer;
         bool plaqueSeen = false;
+        bool bannerSeen = false;
+        string? tunicMiss = "the guard was never drawn";
         bool killed = false;
         float least = float.PositiveInfinity;
         long events = world.LastCombatEventSequence;
@@ -148,6 +159,17 @@ public static class CombatSmoke
                 residents?._Process(FrameSeconds);
                 layer._Process(FrameSeconds);
                 least = Math.Min(least, Math.Min(GapOf(layer, residents, enemy, guard), layer.MinSideGap));
+            }
+
+            bannerSeen |= layer.BannerTiltOf(guard) is not null && layer.BannerCount > 0;
+            if (tunicMiss is not null && residents?.SpriteOf(guard) is { } guardSprite)
+            {
+                (float, float, float) gold = SquadColors.Of(SquadColors.PlayerSide, SquadColors.IndexOf(SquadColors.PlayerSide, 2));
+                tunicMiss = !ReferenceEquals(guardSprite.Material, layer.LookOf(guard, residents.VariantOf(guard)))
+                    ? "the guard of squad 2 does not wear its squad's material"
+                    : TunicOf(guardSprite.Material) is not { } guardTunic || !Near(guardTunic, gold)
+                        ? $"the guard's tunic is {TunicOf(guardSprite.Material)}, not squad 2's {gold}"
+                        : null;
             }
 
             foreach (EntityId fighter in new[] { enemy, guard })
@@ -169,6 +191,16 @@ public static class CombatSmoke
         if (!plaqueSeen)
         {
             return "combat: no squad plaque was shown over a hurt fighter";
+        }
+
+        if (tunicMiss is not null)
+        {
+            return "combat: " + tunicMiss;
+        }
+
+        if (!bannerSeen)
+        {
+            return "combat: squad 2 raised no banner in its fight";
         }
 
         int hits = layer.HitsSeen;
@@ -196,9 +228,24 @@ public static class CombatSmoke
         }
 
         GD.Print($"Smoke combat: orc drawn, squad plaques, {hits} hits from the feed, bodies at least {least:0.00} px apart, "
-            + $"fight resolved ({(enemyGone ? "orc" : "guard")} fell) OK");
+            + $"tunics by squad and a banner, fight resolved ({(enemyGone ? "orc" : "guard")} fell) OK");
         return null;
     }
+
+    // Q18: the tunic colour a creature material puts on, or null when it recolours no tunic.
+    private static (float, float, float)? TunicOf(Material? material)
+    {
+        if (material is not ShaderMaterial shader || shader.GetShaderParameter("tunic_on").AsSingle() < 0.5f)
+        {
+            return null;
+        }
+
+        Vector3 c = shader.GetShaderParameter("tunic_color").AsVector3();
+        return (c.X, c.Y, c.Z);
+    }
+
+    private static bool Near((float R, float G, float B) a, (float R, float G, float B) b) =>
+        Math.Abs(a.R - b.R) < 0.01f && Math.Abs(a.G - b.G) < 0.01f && Math.Abs(a.B - b.B) < 0.01f;
 
     // The distance between the drawn feet of the orc and the guard now, or +∞ when one of them is not drawn.
     private static float GapOf(CombatLayer layer, ResidentLayer? residents, EntityId enemy, EntityId guard)

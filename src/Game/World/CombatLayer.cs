@@ -69,6 +69,9 @@ public partial class CombatLayer : Node2D
     /// <summary>Tiles of the square blocks the fighters of no squad are put together by for a plaque.</summary>
     public const int LoneBlockTiles = 8;
 
+    /// <summary>Q18: seconds a squad's banner stays up after its last fighter with a foe (so it does not blink between blows).</summary>
+    public const double BannerHoldSeconds = 6.0;
+
     /// <summary>Zoom from which the fighters drawn here get the outline of their side.</summary>
     public const float OutlineZoom = 2f;
 
@@ -142,7 +145,9 @@ public partial class CombatLayer : Node2D
     private readonly Dictionary<long, int> _peaks = [];
     private readonly Dictionary<EntityId, int> _squadOf = [];
     private readonly Dictionary<int, int> _partyStart = [];
-    private readonly Dictionary<(int Variant, int Side), ShaderMaterial?> _materials = [];
+    private readonly Dictionary<(int Variant, int Side, int Colour), ShaderMaterial?> _materials = [];
+    private readonly Dictionary<long, Banner> _banners = [];
+    private readonly List<long> _droppedBanners = [];
     private double _clock;
     private double _delta;
     private Overlay? _overlay;
@@ -302,6 +307,7 @@ public partial class CombatLayer : Node2D
         _groupOf.Clear();
         _peaks.Clear();
         _materials.Clear();
+        _banners.Clear();
         _atlas = null;
         _sim = null;
         _art = null;
@@ -357,6 +363,12 @@ public partial class CombatLayer : Node2D
 
         _alpha = (float)Math.Clamp(_sinceTick / _tickSeconds, 0.0, 1.0);
         UpdateOutline();
+        foreach ((long key, Banner banner) in _banners)
+        {
+            bool fleeing = _groups.TryGetValue(key, out Group? group) && group.Fleeing * 2 > group.Alive;
+            banner.Tilt = SquadColors.Tilt(banner.Tilt, fleeing, delta);
+        }
+
         foreach (Slot slot in _slots.Values)
         {
             Apply(slot, _alpha);
@@ -425,6 +437,25 @@ public partial class CombatLayer : Node2D
 
     /// <summary>True when the fighters drawn here show the outline of their side (from a zoom of <see cref="OutlineZoom"/>).</summary>
     public bool OutlineShown => _outline;
+
+    /// <summary>Q18: number of squad banners up now (a squad or party with a foe in the last <see cref="BannerHoldSeconds"/>).</summary>
+    public int BannerCount => _banners.Count;
+
+    /// <summary>Q18: how far the banner of the squad of <paramref name="entity"/> has fallen (0 up, 1 down), or null without a banner.</summary>
+    public float? BannerTiltOf(EntityId entity) =>
+        _groupOf.TryGetValue(entity, out long key) && _banners.TryGetValue(key, out Banner? banner) ? banner.Tilt : null;
+
+    /// <summary>Q18: the colour index of the tunic of a shown enemy fighter (<see cref="SquadColors.IndexOf"/>), or -1.</summary>
+    public int ColourOf(EntityId enemy) => _slots.TryGetValue(enemy, out Slot? slot) ? slot.Colour : -1;
+
+    /// <summary>
+    /// Q18: the material of a resident of the player in look variant <paramref name="variant"/>: the tunic of its squad's
+    /// colour and the outline of the player's side, or null when it is in no squad (it keeps its plain look).
+    /// </summary>
+    public Material? LookOf(EntityId resident, int variant) =>
+        _sim is not null && _squadOf.TryGetValue(resident, out int number)
+            ? MaterialOf(variant, SquadColors.PlayerSide, SquadColors.IndexOf(SquadColors.PlayerSide, number))
+            : null;
 
     /// <summary>The ids of the enemy fighters shown, in no particular order.</summary>
     public IEnumerable<EntityId> Enemies => _slots.Keys.Where(IsForeign);
@@ -787,15 +818,18 @@ public partial class CombatLayer : Node2D
 
             long key;
             int total;
+            int colour = 0;
             if (_squadOf.TryGetValue(entity, out int number))
             {
                 key = (1L << 40) | (uint)number;
                 total = 0;
+                colour = SquadColors.IndexOf(SquadColors.PlayerSide, number);
             }
             else if (world.PartyMembers.TryGet(entity, out PartyMember member))
             {
                 key = (2L << 40) | (uint)member.Party;
                 total = _partyStart.GetValueOrDefault(member.Party);
+                colour = SquadColors.IndexOf(SideOf(combatant.Faction), member.Party + 1);
             }
             else
             {
@@ -817,17 +851,23 @@ public partial class CombatLayer : Node2D
                 group.Fleeing = 0;
                 group.Total = total;
                 group.Side = SideOf(combatant.Faction);
+                group.Colour = colour;
+                group.Engaged = false;
                 group.Shown = false;
                 _groups[key] = group;
             }
 
+            bool fleeing = (combatant.Flags & CombatantConditions.Fleeing) != 0;
             group.Members.Add(entity);
             group.Alive++;
             group.Hp += combatant.Hp;
             group.MaxHp += max;
-            group.Fleeing += (combatant.Flags & CombatantConditions.Fleeing) != 0 ? 1 : 0;
+            group.Fleeing += fleeing ? 1 : 0;
+            group.Engaged |= fleeing || combatant.Target != EntityId.None;
             _groupOf[entity] = key;
         }
+
+        UpdateBanners();
 
         foreach ((long key, Group group) in _groups)
         {
@@ -846,6 +886,39 @@ public partial class CombatLayer : Node2D
 
     // 0: the player's side; 1: a human town; 2: everyone else (the orcs).
     private int SideOf(byte faction) => faction == FactionIds.Player ? 0 : faction == _humanFaction ? 1 : 2;
+
+    // Q18: a squad of the player or a party raises its banner while a fighter of it has a foe or flees, and keeps it up
+    // BannerHoldSeconds after; a banner whose squad is gone (all fallen, dissolved) is dropped at once.
+    private void UpdateBanners()
+    {
+        foreach ((long key, Group group) in _groups)
+        {
+            if (group.Engaged && key >> 40 is 1 or 2)
+            {
+                if (!_banners.TryGetValue(key, out Banner? banner))
+                {
+                    banner = new Banner();
+                    _banners[key] = banner;
+                }
+
+                banner.Until = _clock + BannerHoldSeconds;
+            }
+        }
+
+        _droppedBanners.Clear();
+        foreach ((long key, Banner banner) in _banners)
+        {
+            if (!_groups.ContainsKey(key) || _clock > banner.Until)
+            {
+                _droppedBanners.Add(key);
+            }
+        }
+
+        foreach (long key in _droppedBanners)
+        {
+            _banners.Remove(key);
+        }
+    }
 
     private void SampleEnemy(GameWorld world, EntityId entity, Combatant combatant)
     {
@@ -875,13 +948,18 @@ public partial class CombatLayer : Node2D
 
         slot.Set = SetOf(combatant, out Color tint, out bool human);
         slot.Tint = tint;
-        slot.Side = SideOf(combatant.Faction);
+        int side = SideOf(combatant.Faction);
         slot.Fleeing = (combatant.Flags & CombatantConditions.Fleeing) != 0;
         int variant = human ? LifeMath.Variant(entity.Index) : 0;
-        if (variant != slot.Variant || slot.Fresh)
+
+        // Q18: the tunic takes the colour of its party (a raid, a garrison sent out) in its side's family, else the side's first.
+        int colour = world.PartyMembers.TryGet(entity, out PartyMember party) ? SquadColors.IndexOf(side, party.Party + 1) : 0;
+        if (variant != slot.Variant || side != slot.Side || colour != slot.Colour || slot.Fresh)
         {
             slot.Variant = variant;
-            slot.Sprite.Material = MaterialOf(variant, slot.Side);
+            slot.Side = side;
+            slot.Colour = colour;
+            slot.Sprite.Material = MaterialOf(variant, side, colour);
         }
 
         (float sx, float sy) = _crowd.PlaceOf(entity.Index);
@@ -941,10 +1019,11 @@ public partial class CombatLayer : Node2D
         return set;
     }
 
-    // The material of a look variant with the outline of a side (Б3): the variant's tints, the side's colour, on from the zoom.
-    private ShaderMaterial? MaterialOf(int variant, int side)
+    // The material of a look variant with the outline of a side (Б3) and the tunic of a squad's colour (Q18): the variant's
+    // tints, the side's colour, on from the zoom, the colour of the side's family at `colour`.
+    private ShaderMaterial? MaterialOf(int variant, int side, int colour)
     {
-        if (_materials.TryGetValue((variant, side), out ShaderMaterial? cached))
+        if (_materials.TryGetValue((variant, side, colour), out ShaderMaterial? cached))
         {
             return cached;
         }
@@ -957,7 +1036,10 @@ public partial class CombatLayer : Node2D
 
         material?.SetShaderParameter("outline_color", _sideColors[side]);
         material?.SetShaderParameter("outline_on", _outline ? 1f : 0f);
-        _materials[(variant, side)] = material;
+        (float r, float g, float b) = SquadColors.Of(side, colour);
+        material?.SetShaderParameter("tunic_color", new Vector3(r, g, b));
+        material?.SetShaderParameter("tunic_on", 1f);
+        _materials[(variant, side, colour)] = material;
         return material;
     }
 
@@ -1283,6 +1365,15 @@ public partial class CombatLayer : Node2D
             }
         }
 
+        // Q18: the banners under the plaques, so a plaque is never hidden by its cloth.
+        foreach ((long key, Banner banner) in _banners)
+        {
+            if (_groups.TryGetValue(key, out Group? group))
+            {
+                DrawBanner(canvas, group, banner.Tilt);
+            }
+        }
+
         foreach (Group group in _groups.Values)
         {
             if (group.Shown)
@@ -1290,6 +1381,53 @@ public partial class CombatLayer : Node2D
                 DrawPlaque(canvas, group);
             }
         }
+    }
+
+    // Q18 (VIS-20): a squad's banner on a pole held by its highest fighter: a swallow-tailed cloth of the squad's colour with
+    // the side's colour at the hoist and a gold finial, twice the plaque's area. A fleeing squad lets it fall (tilt 0 to 1)
+    // and its cloth fades.
+    private void DrawBanner(CanvasItem canvas, Group group, float tilt)
+    {
+        Vector2 bearer = default;
+        bool found = false;
+        foreach (EntityId member in group.Members)
+        {
+            if (TryFeet(member, out Vector2 feet) && (!found || feet.Y < bearer.Y))
+            {
+                bearer = feet;
+                found = true;
+            }
+        }
+
+        if (!found)
+        {
+            return;
+        }
+
+        const float W = SquadColors.BannerWidth;
+        const float H = SquadColors.BannerHeight;
+        const float Pole = SquadColors.PoleHeight + 6f;
+        var foot = new Vector2(MathF.Round(bearer.X + 4f), MathF.Round(bearer.Y - SquadColors.HandRise + 6f));
+        float alpha = Mathf.Lerp(1f, SquadColors.FallenAlpha, tilt);
+        (float r, float g, float b) = SquadColors.Of(group.Side, group.Colour);
+        var cloth = new Color(r, g, b, alpha);
+        Color shade = new(cloth.R * 0.78f, cloth.G * 0.78f, cloth.B * 0.78f, alpha);
+        Color side = _sideColors[group.Side] with { A = alpha };
+        Color ink = new(0.06f, 0.05f, 0.07f, 0.9f * alpha);
+
+        canvas.DrawSetTransform(foot, Mathf.DegToRad(SquadColors.AngleOf(tilt)), Vector2.One);
+        canvas.DrawRect(new Rect2(-1, -Pole, 2, Pole), new Color(0.36f, 0.24f, 0.13f));
+        float top = -Pole + 2;
+        Vector2[] flag =
+        [
+            new(1, top), new(1 + W, top), new(1 + W - 6, top + (H / 2)), new(1 + W, top + H), new(1, top + H),
+        ];
+        canvas.DrawColoredPolygon(flag, cloth);
+        canvas.DrawRect(new Rect2(1, top + (H / 2), W - 6, H / 2), shade);
+        canvas.DrawRect(new Rect2(1, top, 3, H), side);
+        canvas.DrawPolyline([.. flag, flag[0]], ink, 1f);
+        canvas.DrawRect(new Rect2(-2, -Pole - 3, 4, 3), new Color(0.91f, 0.79f, 0.35f));
+        canvas.DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
     }
 
     // An arrow (a bolt, a stone) on its arc, turned along it, and its shadow on the ground under it.
@@ -1418,7 +1556,16 @@ public partial class CombatLayer : Node2D
         public int MaxHp;
         public int Fleeing;
         public int Side;
+        public int Colour;
+        public bool Engaged;
         public bool Shown;
+    }
+
+    // Q18: a squad's banner that is up: until when it stays without a foe, and how far it has fallen.
+    private sealed class Banner
+    {
+        public double Until;
+        public float Tilt;
     }
 
     private sealed class Slot
@@ -1439,6 +1586,7 @@ public partial class CombatLayer : Node2D
         public Color Tint = Colors.White;
         public int Variant = -1;
         public int Side;
+        public int Colour = -1;
         public double Tempo = 1.0;
         public Vector2 Spot;
         public Vector2 SpotTarget;

@@ -735,7 +735,8 @@ public partial class ResidentLayer : Node2D
         slot.Carry.Visible = false;
         slot.CarryCell = null;
         slot.Variant = LifeMath.Variant(entity.Index);
-        slot.Sprite.Material = CreatureLook.MaterialOf(slot.Variant);
+        slot.Look = CreatureLook.MaterialOf(slot.Variant);
+        slot.Sprite.Material = slot.Look;
         slot.Tempo = LifeMath.Tempo(entity.Index);
         slot.BowAt = double.NegativeInfinity;
         slot.LastBow = -1;
@@ -1021,6 +1022,15 @@ public partial class ResidentLayer : Node2D
         Vector2 offset = slot.Spot + (Combat?.OffsetOf(slot.Entity) ?? Vector2.Zero);
         slot.Sprite.Position = offset + new Vector2(0, -lift - bias);
         slot.Sprite.Modulate = Combat?.ModulateOf(slot.Entity, Colors.White) ?? Colors.White;
+
+        // Q18: a fighter of a squad wears its squad's colour (the combat layer's material); anyone else the plain look.
+        Material? look = Combat?.LookOf(slot.Entity, slot.Variant) ?? CreatureLook.MaterialOf(slot.Variant);
+        if (!ReferenceEquals(look, slot.Look))
+        {
+            slot.Look = look;
+            slot.Sprite.Material = look;
+        }
+
         Vector2 load = slot.Far ? new Vector2(0, -CarryRise) : slot.Shoulder ? ShoulderLoad : new Vector2(0, -HandsRise);
         if (!slot.Far && slot.Facing is Facing.SW or Facing.NW)
         {
@@ -1173,6 +1183,7 @@ public partial class ResidentLayer : Node2D
         public int PostTile = -1;
         public ResidentState State;
         public int Variant;
+        public Material? Look;
         public double Tempo = 1.0;
         public Vector2 Spot;
         public Vector2 SpotTarget;

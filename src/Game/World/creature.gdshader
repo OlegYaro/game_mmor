@@ -4,6 +4,8 @@
 // multiplied by their tints. Untagged pixels and the modulate (a hit flash, a faction tint) pass as they are.
 // Iteration 2 (Б3, 03_combat_design §2.5): a fighter's material may draw a 1 px outline of its side's colour round the doll
 // (`outline_color`, its alpha 0: none) while `outline_on` is 1 — the combat layer turns it on from a zoom of 2.
+// Q18 (VIS-20): the tunic is tagged 251; while `tunic_on` is 1 it takes the squad's `tunic_color`, shaded by the drawn
+// pixel's luma (the same formula as SquadColors.ShadeOf), so the doll keeps its light and shade in any colour.
 shader_type canvas_item;
 
 uniform vec3 hair_tint = vec3(1.0);
@@ -12,6 +14,8 @@ uniform vec3 skin_tint = vec3(1.0);
 uniform vec3 pants_tint = vec3(1.0);
 uniform vec4 outline_color = vec4(0.0);
 uniform float outline_on = 0.0;
+uniform vec3 tunic_color = vec3(1.0);
+uniform float tunic_on = 0.0;
 
 varying vec4 modulate;
 
@@ -32,6 +36,12 @@ void fragment() {
 		c.a = 1.0;
 	} else if (tag == 252) {
 		rgb *= pants_tint;
+		c.a = 1.0;
+	} else if (tag == 251) {
+		if (tunic_on > 0.5) {
+			float luma = dot(rgb, vec3(0.299, 0.587, 0.114));
+			rgb = tunic_color * clamp(0.3 + 1.9 * luma, 0.3, 1.3);
+		}
 		c.a = 1.0;
 	}
 

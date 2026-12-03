@@ -95,6 +95,9 @@ public static class DollArt
     /// <summary>Alpha of a trousers pixel.</summary>
     public const byte PantsAlpha = 252;
 
+    /// <summary>Alpha of a tunic pixel (torso, sleeves, the guard's tabard): the combat layer gives it the squad's colour (Q18, VIS-20).</summary>
+    public const byte TunicAlpha = 251;
+
     private static readonly Rgba Skin = Rgba.Hex(0xF1C27D);
     private static readonly Rgba Boots = Rgba.Hex(0x4A3320);
     private static readonly Rgba Steel = Rgba.Hex(0xC9CED6);
@@ -550,7 +553,9 @@ public static class DollArt
     {
         BodyPose b = body ?? new BodyPose();
         Rgba skin = Tagged(s.SkinColor ?? Skin, SkinAlpha);
-        Rgba sleeve = s.Cloth.Scale(88);
+        Rgba cloth = Tagged(s.Cloth, TunicAlpha);
+        Rgba clothEdge = Tagged(s.Cloth.Scale(45), TunicAlpha);
+        Rgba sleeve = Tagged(s.Cloth.Scale(88), TunicAlpha);
         if (s.Pack is Rgba pack && !back)
         {
             c.FillAndOutline([new Pt(19, 6), new Pt(27, 6), new Pt(27, 16), new Pt(19, 16)], pack, pack.Scale(45));
@@ -563,7 +568,7 @@ public static class DollArt
         if (b.LeftX == 0)
         {
             int leftHand = 18 + swing;
-            c.FillAndOutline([new Pt(9, 10), new Pt(12, 10), new Pt(12, leftHand), new Pt(9, leftHand)], sleeve, s.Cloth.Scale(45));
+            c.FillAndOutline([new Pt(9, 10), new Pt(12, 10), new Pt(12, leftHand), new Pt(9, leftHand)], sleeve, clothEdge);
             c.FillRect(9, leftHand - 2, 3, 3, skin);
         }
         else if (!leftRaised)
@@ -571,7 +576,7 @@ public static class DollArt
             Arm(c, 10, 11, b.LeftX, b.LeftY, sleeve, skin);
         }
 
-        c.FillAndOutline([new Pt(11, 10), new Pt(21, 10), new Pt(21, 18), new Pt(11, 18)], s.Cloth, s.Cloth.Scale(45));
+        c.FillAndOutline([new Pt(11, 10), new Pt(21, 10), new Pt(21, 18), new Pt(11, 18)], cloth, clothEdge);
         if (s.Belt is Rgba belt)
         {
             c.FillRect(12, 15, 8, 1, belt);
@@ -636,7 +641,7 @@ public static class DollArt
         };
         if (stance == Stance.Carry)
         {
-            c.FillAndOutline([new Pt(20, 10), new Pt(23, 10), new Pt(23, hy), new Pt(20, hy)], sleeve, s.Cloth.Scale(45));
+            c.FillAndOutline([new Pt(20, 10), new Pt(23, 10), new Pt(23, hy), new Pt(20, hy)], sleeve, clothEdge);
         }
         else
         {
@@ -1047,7 +1052,8 @@ public static class DollArt
             }
         }
 
-        Rgba tabard = Rgba.Hex(0x9B2A2F);
+        // The tabard is tagged as the tunic: in a squad it takes the squad's colour (Q18), out of one it stays red.
+        Rgba tabard = Tagged(Rgba.Hex(0x9B2A2F), TunicAlpha);
         c.FillRect(14, 10, 4, 8, tabard);
         c.FillRect(14, 10, 1, 8, Rgba.Hex(0xC8901E));
         c.FillRect(17, 10, 1, 8, Rgba.Hex(0xC8901E).Scale(80));
