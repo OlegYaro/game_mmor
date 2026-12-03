@@ -2850,6 +2850,7 @@ ui.fx.keys.action.console,консоль,console
 ui.fx.keys.action.flank,обойти с фланга,flank
 ui.fx.keys.action.delegate,доверить командиру,leave it to the commander
 ui.fx.keys.action.field_view,обзор поля,field view
+ui.fx.keys.action.photo_mode,фоторежим,photo mode
 ui.fx.keys.settings.hint,"Приказы войску можно переназначить: нажмите кнопку с клавишей, затем новую клавишу (Esc — отмена). Остальные клавиши заданы игрой. F1 в игре показывает клавиши, что работают сейчас.","Army orders can be rebound: press the key's button, then the new key (Esc cancels). The other keys are the game's own. F1 in the game shows the keys that work right now."
 ui.fx.keys.settings.city,Город,Town
 ui.fx.keys.settings.battle,Бой,Battle
@@ -2867,6 +2868,13 @@ ui.fx.shake.setting_hint,"Дрожь экрана от ударов и обва�
 ui.fx.shake.full,Полностью,Full
 ui.fx.shake.soft,Мягко,Soft
 ui.fx.shake.off,Нет,None
+ui.fx.photo.hint,"Фоторежим: игра на паузе, камера свободна (стрелки, колесо, край экрана). F12 или Esc — выйти.","Photo mode: the game is paused, the camera is free (arrows, wheel, screen edge). F12 or Esc leaves."
+ui.fx.photo.shot,Снимок,Take a picture
+ui.fx.photo.exit,Выйти,Leave
+ui.fx.photo.saved,Снимок лёг в альбом рода (Летопись → Альбом).,The picture went into the family album (Chronicle → Album).
+ui.fx.album.tab,Альбом,Album
+ui.fx.album.empty,"Альбом рода пока пуст. Снимки ложатся сюда сами, когда приходит новая эпоха и когда набег отбит, а ещё из фоторежима (F12).","The family album is empty so far. Pictures come here by themselves when a new era begins and when a raid is beaten, and from the photo mode (F12)."
+ui.fx.album.photo,Вид с холма,A view from the hill
 ui.fx.build.places,Места: +{0},Places: +{0}
 ui.fx.build.storage,Склад: +{0},Storage: +{0}
 ui.fx.build.done,Готово!,Done!

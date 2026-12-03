@@ -16,9 +16,10 @@ public sealed record LetterRecord(long Year, int Season, int DayOfSeason, Moment
 /// The chronicle inside the hub «Вождь» (key H; ADR 0019, UI v2 wave 5, CONTROLS §3 «Летопись (H) = история вестей внутри Вождь»): two
 /// tabs. «Вести» — the reign newest first, the margin mark, the date in the manner of the age («Лето 1-го года, день 12»), the line in
 /// the past tense and «Показать» for an entry with a place; under it the names of the fallen. «Письма» — every letter the chief received
-/// since the game started (newest first): its date, title, text and signature, «Показать» for a letter with a place. The «Вести» and
-/// «Письма» of the top bar open this pane on their tab. The entries come from the director's <see cref="Chronicle"/> and its letters; the
-/// lists are rebuilt only when they or the language changed.
+/// since the game started (newest first): its date, title, text and signature, «Показать» for a letter with a place. «Альбом» (VIS-34) —
+/// the pictures of the family album, newest first, each under its caption («Лето 1-го года, день 12. Набег отбит…»). The «Вести» and
+/// «Письма» of the top bar open this pane on their tab. The entries come from the director's <see cref="Chronicle"/>, its letters and its
+/// <see cref="PhotoAlbum"/>; the lists are rebuilt only when they or the language changed (the album only while its tab is shown).
 /// </summary>
 public partial class ChroniclePane : HubPane
 {
@@ -28,6 +29,20 @@ public partial class ChroniclePane : HubPane
     /// <summary>Tab «Письма».</summary>
     public const int LettersTab = 1;
 
+    /// <summary>Tab «Альбом» (VIS-34).</summary>
+    public const int AlbumTab = 2;
+
+    /// <summary>Most pictures the tab shows (the newest); the rest stay in the album folder.</summary>
+    public const int AlbumShown = 24;
+
+    private const int ThumbWidth = AlbumRules.Width * 2 / 5;
+    private const int ThumbHeight = AlbumRules.Height * 2 / 5;
+
+    private VBoxContainer _albumPage = null!;
+    private VBoxContainer _shots = null!;
+    private Label _noShots = null!;
+    private int _shownAlbum = -1;
+    private int _shownShots;
     private VBoxContainer _entries = null!;
     private VBoxContainer _letters = null!;
     private VBoxContainer _newsPage = null!;
@@ -46,6 +61,12 @@ public partial class ChroniclePane : HubPane
     /// <summary>The letters received, oldest first; set by the director.</summary>
     public Func<IReadOnlyList<LetterRecord>>? Letters { get; set; }
 
+    /// <summary>The family album (VIS-34); set by the director.</summary>
+    public PhotoAlbum? Album { get; set; }
+
+    /// <summary>Pictures shown on the tab «Альбом» (smoke tests).</summary>
+    public int ShownShots => _shownShots;
+
     /// <summary>The player asked to see the place of an entry.</summary>
     public event Action<ChronicleEntry>? ShowRequested;
 
@@ -61,13 +82,14 @@ public partial class ChroniclePane : HubPane
     /// <summary>The tab shown now.</summary>
     public int Tab { get; private set; }
 
-    /// <summary>Shows tab <paramref name="tab"/> (<see cref="NewsTab"/> or <see cref="LettersTab"/>).</summary>
+    /// <summary>Shows tab <paramref name="tab"/> (<see cref="NewsTab"/>, <see cref="LettersTab"/> or <see cref="AlbumTab"/>).</summary>
     public void ShowTab(int tab)
     {
-        Tab = Math.Clamp(tab, NewsTab, LettersTab);
+        Tab = Math.Clamp(tab, NewsTab, AlbumTab);
         _tabs.Select(Tab);
         _newsPage.Visible = Tab == NewsTab;
         _lettersPage.Visible = Tab == LettersTab;
+        _albumPage.Visible = Tab == AlbumTab;
         Refresh();
     }
 
@@ -76,7 +98,7 @@ public partial class ChroniclePane : HubPane
     {
         ThemeTypeVariation = UiTheme.LooseColumn;
         SizeFlagsVertical = SizeFlags.ExpandFill;
-        _tabs = new Segmented("ChronicleTabs", ["ui.chronicle.tab.news", "ui.chronicle.tab.letters"]);
+        _tabs = new Segmented("ChronicleTabs", ["ui.chronicle.tab.news", "ui.chronicle.tab.letters", "ui.fx.album.tab"]);
         _tabs.Chosen += ShowTab;
         AddChild(_tabs);
 
@@ -98,6 +120,13 @@ public partial class ChroniclePane : HubPane
         letters.AddChild(_noLetters);
         _letters = new VBoxContainer { Name = "Letters", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseColumn };
         letters.AddChild(_letters);
+
+        _albumPage = Page("AlbumPage", out VBoxContainer album);
+        _noShots = UiTheme.Label("ui.fx.album.empty", UiTheme.Muted);
+        _noShots.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        album.AddChild(_noShots);
+        _shots = new VBoxContainer { Name = "Shots", SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.LooseColumn };
+        album.AddChild(_shots);
         ShowTab(NewsTab);
     }
 
@@ -109,6 +138,86 @@ public partial class ChroniclePane : HubPane
         _shownLocale = locale;
         UpdateNews(language);
         UpdateLetters(language);
+        if (Tab == AlbumTab)
+        {
+            UpdateAlbum(host, language);
+        }
+    }
+
+    // The pictures, newest first, loaded only while the tab is shown and only when the album or the language changed.
+    private void UpdateAlbum(SimulationHost host, bool language)
+    {
+        int version = Album?.Version ?? 0;
+        if (version == _shownAlbum && !language)
+        {
+            return;
+        }
+
+        _shownAlbum = version;
+        _shownShots = 0;
+        Clear(_shots);
+        IReadOnlyList<AlbumShot> shots = Album?.Shots ?? [];
+        for (int i = shots.Count - 1; i >= 0 && _shownShots < AlbumShown; i--)
+        {
+            if (ShotRow(host, shots[i]) is { } row)
+            {
+                _shots.AddChild(row);
+                _shownShots++;
+            }
+        }
+
+        _noShots.Visible = _shownShots == 0;
+    }
+
+    // One picture: the thumbnail over its caption — the date and the chronicle's line of its tick (a photo mode's picture has none).
+    private Control? ShotRow(SimulationHost host, AlbumShot shot)
+    {
+        if (!System.IO.File.Exists(shot.Path) || Image.LoadFromFile(shot.Path) is not { } image || image.IsEmpty())
+        {
+            return null;
+        }
+
+        image.Resize(ThumbWidth, ThumbHeight, Image.Interpolation.Bilinear);
+        var panel = new KitPanel("AlbumShot", PanelKind.Inset) { MouseFilter = MouseFilterEnum.Ignore };
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, ThemeTypeVariation = UiTheme.TightColumn };
+        panel.AddChild(column);
+        column.AddChild(new TextureRect
+        {
+            Name = "Picture",
+            Texture = ImageTexture.CreateFromImage(image),
+            CustomMinimumSize = new Vector2(ThumbWidth, ThumbHeight),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = MouseFilterEnum.Ignore,
+            SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+        });
+        Label caption = UiTheme.Label(Caption(host, shot));
+        caption.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        caption.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+        column.AddChild(caption);
+        return panel;
+    }
+
+    private string Caption(SimulationHost host, AlbumShot shot)
+    {
+        string date = string.Empty;
+        if (host.Simulation is { } sim)
+        {
+            Core.Sim.CalendarDate at = sim.Calendar.At(Math.Max(0, shot.Tick));
+            date = LineText.Date(at.Year, at.Season, at.DayOfSeason);
+        }
+
+        ChronicleEntry? entry = null;
+        if (Book is not null)
+        {
+            for (int i = Book.Entries.Count - 1; i >= 0 && entry is null; i--)
+            {
+                entry = Book.Entries[i].Tick == shot.Tick ? Book.Entries[i] : null;
+            }
+        }
+
+        string line = entry is not null ? LineText.Of(entry.Line) : Tr("ui.fx.album.photo");
+        return date.Length > 0 ? $"{date}. {line}" : line;
     }
 
     private void UpdateNews(bool language)

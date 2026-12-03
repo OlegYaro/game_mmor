@@ -164,7 +164,69 @@ public static class CinemaSmoke
             return $"cinema: the chronicle has {director.Chronicle.Entries.Count} entries, its window shows {shown}";
         }
 
-        GD.Print($"Smoke cinema: dawn skipped, raid letter with the pause and the arrow, horde scene {director.ScenesPlayed} played, camera back, chronicle {shown} entries");
+        string? album = CheckAlbum(host, sim, director, camera, ui);
+        if (album is not null)
+        {
+            return album;
+        }
+
+        GD.Print($"Smoke cinema: dawn skipped, raid letter with the pause and the arrow, horde scene {director.ScenesPlayed} played, camera back, chronicle {shown} entries, album and photo mode");
+        return null;
+    }
+
+    // VIS-34: a picture goes into the game's album folder at 960×540, reads back from the folder (not past the loaded tick), shows on
+    // the chronicle's tab «Альбом»; the photo mode pauses, hides the interface, frees the camera and gives everything back.
+    private static string? CheckAlbum(SimulationHost host, CoreSimulation sim, MomentDirector director, WorldCamera camera, CanvasLayer ui)
+    {
+        PhotoAlbum album = director.Album;
+        string folderName = AlbumRules.FolderName(sim.Seed, sim.World!.Size);
+        if (!album.Folder.EndsWith(folderName, StringComparison.Ordinal))
+        {
+            return $"cinema: the album folder is '{album.Folder}', not the game's {folderName}";
+        }
+
+        Image frame = Image.CreateEmpty(1280, 800, false, Image.Format.Rgba8);
+        frame.Fill(new Color(0.4f, 0.6f, 0.3f));
+        string? path = album.Save(frame, sim.Tick);
+        Image? back = path is not null && System.IO.File.Exists(path) ? Image.LoadFromFile(path) : null;
+        if (back is null || back.GetWidth() != AlbumRules.Width || back.GetHeight() != AlbumRules.Height)
+        {
+            return $"cinema: the album picture was not written at {AlbumRules.Width}x{AlbumRules.Height} ('{path}', {back?.GetWidth()}x{back?.GetHeight()})";
+        }
+
+        album.Open(album.Folder, sim.Tick - 1);
+        int past = album.Shots.Count;
+        album.Open(album.Folder, sim.Tick);
+        if (past != 0 || album.Shots.Count != 1)
+        {
+            return $"cinema: the album read back {album.Shots.Count} pictures ({past} before the picture's tick)";
+        }
+
+        director.Book.Open();
+        director.Book.ShowTab(ChroniclePane.AlbumTab);
+        int shots = director.Book.ShownShots;
+        director.Book.ShowTab(ChroniclePane.NewsTab);
+        director.Book.Close();
+        if (shots != 1)
+        {
+            return $"cinema: the chronicle's album tab shows {shots} pictures, not 1";
+        }
+
+        bool paused = host.Scheduler.IsPaused;
+        PhotoMode photo = director.Photo;
+        if (!photo.Enter() || !host.Scheduler.IsPaused || !host.InputBlocked || ui.Visible || !photo.Bar.Visible || camera.IsFollowing || !camera.InputEnabled)
+        {
+            return $"cinema: the photo mode did not take the screen (on {photo.IsOn}, paused {host.Scheduler.IsPaused}, blocked {host.InputBlocked}, hud {ui.Visible}, bar {photo.Bar.Visible}, following {camera.IsFollowing})";
+        }
+
+        int failed = album.Failed;
+        photo.Shoot();
+        bool counted = PhotoAlbum.CanCapture || album.Failed == failed + 1;
+        if (!photo.Leave() || photo.IsOn || !ui.Visible || photo.Bar.Visible || host.InputBlocked || host.Scheduler.IsPaused != paused || !camera.IsFollowing || !counted)
+        {
+            return $"cinema: leaving the photo mode did not give everything back (hud {ui.Visible}, bar {photo.Bar.Visible}, blocked {host.InputBlocked}, paused {host.Scheduler.IsPaused}, following {camera.IsFollowing}, shot counted {counted})";
+        }
+
         return null;
     }
 
